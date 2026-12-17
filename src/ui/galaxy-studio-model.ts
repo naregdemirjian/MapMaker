@@ -1,4 +1,4 @@
-// The Galaxy Studio's words and limits (D385): what differs between two designs, named as a person would; how many
+// The Galaxy Studio's words and limits (D490): what differs between two designs, named as a person would; how many
 // star systems a kept map must keep (until star systems ride the galaxy, the plan's step 3, a system is its number,
 // so fewer would take held ones off the map); and what Apply does to the realms, said before it is pressed.
 import type { GalaxySettings } from '../space/galaxy.ts';
@@ -22,7 +22,7 @@ export function galaxyDifferences(a: GalaxySettings, b: GalaxySettings): string[
 }
 
 /**
- * The star systems in What it is: the design's, which on a kept map is not the map's until applied (D386: "342 star
+ * The star systems in What it is: the design's, which on a kept map is not the map's until applied (D491: "342 star
  * systems on the map" stood beside a map still showing 600).
  */
 export const systemsLine = (design: number, onMap?: number): string =>

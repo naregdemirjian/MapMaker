@@ -1,4 +1,4 @@
-// The five studios (S1, D234): their pages, the panels each page can hold, each page's first layout, and what is
+// The studios (S1, D234; the Globe, D444): their pages, the panels each page can hold, each page's first layout, and what is
 // kept of the layouts on this computer made valid again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ function sig(n: DockNode): string {
   return `(${n.children.map(sig).join(n.dir === 'row' ? ' | ' : ' / ')})${size}`;
 }
 
-test('five studios; Presentation has two pages, the others one each', () => {
+test('five studios (the globe is a view, not a studio, D439); Presentation has two pages, the others one each', () => {
   assert.deepEqual(STUDIOS.map((s) => s.name), ['Map Studio', 'History', 'Timeline', 'Looks', 'Presentation']);
   assert.deepEqual(STUDIOS.map((s) => s.pages), [['map'], ['history'], ['timeline'], ['looks'], ['shots', 'export']]);
   assert.deepEqual(PAGES.map((p) => [p.id, studioOf(p.id)]), [['map', 'map'], ['history', 'history'], ['timeline', 'timeline'], ['looks', 'looks'], ['shots', 'present'], ['export', 'present']]);
@@ -29,6 +29,8 @@ test('every panel has a name and the pages it opens in; the viewer opens everywh
   const viewer = PANELS.find((p) => p.id === VIEWER)!;
   assert.deepEqual(viewer.pages, PAGES.map((p) => p.id));
   assert.equal(viewer.closable, false);
+  // (D439) The globe has no panels of its own in the dock: it stands in the viewer, its options with it.
+  assert.ok(PANELS.every((p) => !p.id.startsWith('globe')));
   assert.ok(panelOn('countries', 'history') && panelOn('countries', 'looks') && !panelOn('countries', 'shots'));
   assert.ok(panelOn('shots', 'export') && !panelOn('shots', 'history'));
   assert.ok(panelOn('tools', 'map') && panelOn('tools', 'history') && panelOn('tools', 'looks') && !panelOn('tools', 'timeline'), 'the tools only where there is drawing, and designing by hand (D251)');
@@ -86,6 +88,10 @@ test('the layouts kept, made valid page by page: nothing kept, the first layouts
   const noViewer = { looks: { live: null, saved: { root: stack(['countries']), floats: [] } } };
   const c = cleanDocks(noViewer);
   assert.ok(sameShape(c.looks.saved!, defaultDock('looks')));
+  // (D439) A layout kept from the Globe studio, and its panels kept in another page, are let go.
+  const g = cleanDocks({ globe: { live: { root: stack(['globe']), floats: [] }, saved: null }, history: { live: { root: split('row', [stack(['globe-look', 'countries']), stack([VIEWER])]), floats: [] }, saved: null } });
+  assert.ok(!('globe' in g));
+  assert.equal(sig(g.history.live.root), '([countries] | [viewer])');
   // The layout worked in, unreadable: the one saved stands in for it.
   const saved = { root: split('col', [stack([VIEWER]), stack(['timeline'], 200)]), floats: [] };
   const d = cleanDocks({ timeline: { live: { root: 42 }, saved } });

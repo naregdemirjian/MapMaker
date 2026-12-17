@@ -10,6 +10,7 @@ import { tileXY, tileLonLat, TILE } from '../src/terrain/detail.ts';
 import { gregorian, calendarOf, daysFromCivil, CALENDAR_TEMPLATES } from '../src/core-time/index.ts';
 import { join } from 'node:path';
 import { Harness, ROOT, blob, readPNG, pixel, hexRGB, near, compositeOver, writeTerrainTiles, writePhotoTiles, type LL } from './harness.ts';
+import { scrubValue } from '../src/ui/number-scrub.ts';
 
 const h = new Harness('workflows', 4395);
 const P: Record<string, LL> = {};
@@ -2376,7 +2377,7 @@ try {
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.get('map_space', (window as any).__mapmaker.store.spaceId)?.name === 'Old Town');
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.camera.projection), 'flat', 'seen in plan');
     assert.equal(await page.getByTestId('basemap-toggle').count(), 0, 'no Earth geography for a flat map');
-    assert.match((await page.locator('.list-panel .row', { hasText: 'Old Town' }).textContent()) ?? '', /flat, 10 km wide/);
+    assert.match((await page.locator('.list-panel .row', { hasText: 'Old Town' }).textContent()) ?? '', /flat, 10 × 4 km/); // (D381: any rectangle)
     // A square with the precise shape tool: drawn, owned, straight.
     await h.newCountry('Guild Quarter');
     await h.chooseTool('polygon');
@@ -2684,15 +2685,17 @@ try {
     const shaded = await patch(P.a, 24);
     assert.ok(meanDiff(plain, shaded) > 0.5, `relief over the country (mean change ${meanDiff(plain, shaded).toFixed(2)})`);
     await h.screenshot('terrain-relief-over-countries');
-    // Hidden while working: gone from the working view, kept in the presentation (and exports).
+    // Hidden while working: gone from the working view, kept in the presentation (and exports). (D439: the working
+    // view's terrain is the View button's choice, kept on this computer: no change to the map, no step to undo.)
     await show(() => page.getByTestId('show-working-terrain').uncheck());
+    assert.equal(await page.getByTestId('view-button').getAttribute('data-view'), 'map');
     await page.waitForFunction(() => !(window as any).__mapmaker.store.renderer.lastTerrain.colours);
     await h.goto('shots');
     await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastTerrain.colours);
     await page.getByTestId('studio-history').click();
     assert.deepEqual(await terrain(), { colours: false, relief: false, overTerritories: false, seaLevel: 0, cover: false, detail: '', nest: '', photo: '' });
     // Undone, step by step, to no terrain.
-    for (let i = 0; i < 9; i++) await page.getByTestId('undo').click();
+    for (let i = 0; i < 8; i++) await page.getByTestId('undo').click();
     await h.saved();
     assert.equal(await steps(), before, 'each change was one step');
     assert.equal(await page.evaluate(() => JSON.parse((window as any).__mapmaker.store.world.get('map_space', (window as any).__mapmaker.store.spaceId).settings).terrain ?? null), null);
@@ -4853,7 +4856,11 @@ try {
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.kind === 'space')), false);
   });
 
-  await h.step('The Milky Way: the whole galaxy in three dimensions, its arms and places; rendered until it looks like a photograph, kept, and seen flat as the map; back to three dimensions and to the render; its own look; drawn flat without the graphics card (D380); the Orion Nebula found and its panel; star systems held in a box by a country; a frame of it; another galaxy of one\'s own; undone', async () => {
+  await h.step('The Milky Way: the whole galaxy in three dimensions, its arms and places; rendered until it looks like a photograph, kept, and seen flat as the map; back to three dimensions and to the render; its own look; drawn flat without the graphics card (D434); the Orion Nebula found and its panel; star systems held in a box by a country; a frame of it; another galaxy of one\'s own; undone', async () => {
+    // (Without a graphics card, as on the Windows build machine, a view of the galaxy still being drawn holds the page
+    // for half a minute or more at a time, and every click and wait waits on it: in this step they wait up to five
+    // minutes, D436.)
+    page.setDefaultTimeout(300000);
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-galaxies').check();
@@ -4866,8 +4873,15 @@ try {
     await page.getByTestId('studio-history').click({ timeout: 300000 });
     // (Waited for by the clock, not by frames: without a graphics card the browser's first frames of the galaxy are slow.)
     const slow = { timeout: 180000, polling: 500 };
+    // (So after the view moves it is left to rest, all its samples taken, before its buttons are used: the new view's
+    // drawing begun first, unless it already has been, then done. Without a graphics card on Windows, a click on a view
+    // still being drawn waited more than half a minute, D436.)
+    const rested = async () => {
+      await page.waitForFunction(() => !(window as any).__mapmaker.galaxyVolume()?.drawn?.done, undefined, { timeout: 10000, polling: 200 }).catch(() => undefined);
+      await page.waitForFunction(() => !!(window as any).__mapmaker.galaxyVolume()?.drawn?.done, undefined, { timeout: 600000, polling: 1000 });
+    };
     await page.waitForFunction(() => /The Milky Way · 400 star systems and 33 places · rings every 10,000 ly/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''), undefined, slow);
-    // The galaxy in three dimensions (D380): drawn by the graphics card, a sample more each frame while the view rests.
+    // The galaxy in three dimensions (D434): drawn by the graphics card, a sample more each frame while the view rests.
     await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 6, undefined, slow);
     // (Without a graphics card the first frames at full size take half a minute, and a click then waits on them: so
     // the view is left to rest, all its samples taken, before it is looked at and its buttons used.)
@@ -4937,11 +4951,14 @@ try {
     await page.getByTestId('star-panel').waitFor();
     assert.equal(await page.getByTestId('star-kind').textContent(), 'Nebula');
     assert.match((await page.getByTestId('star-distance').textContent()) ?? '', /1,344 light-years/);
-    // Star systems given to a country with the Star systems tool and a box.
-    await page.getByTestId('space-home').click();
+    // Star systems given to a country with the Star systems tool and a box. (The view at the nebula left to rest first,
+    // and the whole map's view again after ⌂.)
+    await rested();
+    await page.getByTestId('space-home').click({ timeout: 300000 });
+    await rested();
     const empire = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return s.execute((w: any) => (window as any).__mapmaker.bench.commands.createEntity(w, { type_id: 'polity', name: 'Galactic Empire', color: '#c0392b' })); });
-    await page.getByTestId('tool-systems').click();
-    await page.getByTestId('systems-owner').selectOption(empire);
+    await page.getByTestId('tool-systems').click({ timeout: 300000 });
+    await page.getByTestId('systems-owner').selectOption(empire, { timeout: 300000 });
     const sun = (await page.evaluate(() => (window as any).__mapmaker.starToPage(0))) as [number, number];
     await page.keyboard.down('Control');
     await page.mouse.move(sun[0] - 70, sun[1] - 70);
@@ -4972,24 +4989,28 @@ try {
       return { all: painted('all'), realms: painted('fills') };
     });
     assert.ok(frame.all > 3000 && frame.realms > 50, `the galaxy and its realm in the frame (${frame.all}, ${frame.realms})`);
+    await rested();
     // A galaxy of one's own: two arms.
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-galaxies').check();
     await page.getByTestId('new-map-galaxy').check();
     await page.getByTestId('new-map-galaxy-arms').fill('2');
     await page.getByTestId('new-map-galaxy-seed').fill('3');
-    // (Today's kind of galaxy, made at once: the Galaxy Studio is the other way, D384.)
+    // (Today's kind of galaxy, made at once: the Galaxy Studio is the other way, D489.)
     await page.getByRole('button', { name: 'Make one now' }).click();
-    await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
-    await page.waitForFunction(() => /A galaxy of your own · 600 star systems/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''));
-    await page.getByTestId('galaxy-again').click();
-    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.seed === 4; });
+    await page.getByTestId('studio-history').click({ timeout: 300000 }); // (made in Map Studio, D235; drawn on in History; its first frames as slow)
+    await page.waitForFunction(() => /A galaxy of your own · 600 star systems/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''), undefined, slow);
+    await rested();
+    await page.getByTestId('galaxy-again').click({ timeout: 300000 });
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.seed === 4; }, undefined, slow);
+    await rested();
     await h.screenshot('galaxy-own');
     // Undone; back to Earth.
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
-    await page.getByTestId('map-select').selectOption({ label: 'Earth' });
+    await page.getByTestId('map-select').selectOption({ label: 'Earth' }, { timeout: 300000 });
     for (let i = 0; i < 14 && (await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.kind === 'space'))); i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.kind === 'space')), false);
+    page.setDefaultTimeout(30000);
   });
 
   await h.step('How the stars look (D130, D131, D132): presets from their pictures, any part changed, a look by chance; the map as a flat chart, moved and turned; realms as territories, a front where two at war meet; stars twinkling in a shot, an SVG frame of it; undone', async () => {
@@ -6867,6 +6888,19 @@ try {
     await h.screenshot('planet-closeup');
     const keptTiles = await page.evaluate(async () => { for (let i = 0; i < 120; i++) { const u = await (await fetch('/api/closeups')).json(); if (u.tiles > 10) return u.tiles; await new Promise((ok) => setTimeout(ok, 500)); } return 0; });
     assert.ok(keptTiles > 10, `${keptTiles} close-up tiles kept`);
+    // (D433) Zoomed out two notches, at once and while the map rests: always drawn from close-ups, never the relief's
+    // cells alone (the blobs of before): what was sharp over the pictures made with it of more around it.
+    const zoomedOut = await page.evaluate(async () => {
+      const s = (window as any).__mapmaker.store, seen = new Set<string>();
+      s.setCamera({ ...s.camera, zoom: s.camera.zoom - 0.5 });
+      for (const t0 = performance.now(); performance.now() - t0 < 4000;) {
+        await new Promise((ok) => requestAnimationFrame(ok));
+        seen.add(String(s.renderer.lastTerrain.detail).split(':')[0]);
+      }
+      s.setCamera({ ...s.camera, zoom: s.camera.zoom + 0.5 });
+      return [...seen];
+    });
+    assert.deepEqual(zoomedOut, ['closeup']);
     // (D288) An export close in waits for its own frame's close-up: moved on (the map not yet at rest) and exported at
     // once, the frame's close-up is made for it.
     const exported = await page.evaluate(async () => {
@@ -7115,7 +7149,7 @@ try {
     assert.deepEqual(await page.getByTestId('new-map-group-galaxies').locator('.map-card-name').allTextContents(), ['The Milky Way', 'Custom galaxyBeta ?']);
     assert.equal(await page.getByTestId('new-map-group-newplanet').count(), 0, 'one family open at a time');
     await page.getByTestId('new-map-starmap').check();
-    assert.deepEqual(await page.getByTestId('new-map-group-starmap').locator('.map-card-name').allTextContents(), ['The stars around the Sun', 'Custom star map']);
+    assert.deepEqual(await page.getByTestId('new-map-group-starmap').locator('.map-card-name').allTextContents(), ['Star map with borders', 'The stars around the Sun', 'Custom star map']);
     await page.getByTestId('new-map-newplanet').check();
     await page.getByTestId('new-map-planet').check();
     await page.getByTestId('planet-seed').waitFor();
@@ -9065,7 +9099,7 @@ try {
     // A country: its properties in named groups.
     await page.getByTestId(`entity-row-${A}`).click();
     const groups = () => page.locator('.properties-panel .prop-head').allTextContents().then((t) => t.map((x) => x.replace(/^[▾▸]/, '').trim()));
-    assert.deepEqual(await groups(), ['Country', 'Notes and pictures', 'Territory', 'Relationships', 'Names over time']);
+    assert.deepEqual(await groups(), ['Country', 'Its map', 'Notes and pictures', 'Territory', 'Relationships', 'Names over time']);
     await page.getByTestId('relations').waitFor();
     // Folded, a group stays folded for the next country too, and after loading the project again.
     await page.getByTestId('group-head-entity:relations').click();
@@ -9139,6 +9173,26 @@ try {
     assert.equal(await width.inputValue(), before, 'what was typed took the place of the number');
     await width.press('Enter');
     await h.saved();
+    // While it is being typed in, a drag up still moves the number; the whole drag is one step to undo (D483).
+    assert.ok(await width.evaluate((e) => e === document.activeElement), 'in the box');
+    await page.mouse.move(wb.x + 12, wb.y + wb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(wb.x + 12, wb.y + wb.height / 2 - 12, { steps: 4 });
+    await page.mouse.up();
+    await h.saved();
+    assert.equal(await width.inputValue(), String(scrubValue(Number(before), 3, { step: 0.25, min: 0 })), 'three steps up, in the box being typed in');
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.equal(await width.inputValue(), before, 'one undo takes the whole drag back');
+    // An arrow key held: a step for every repeat, the whole hold one step to undo (D483).
+    await width.focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.down('ArrowUp');
+    await page.keyboard.up('ArrowUp');
+    await h.saved();
+    assert.equal(await width.inputValue(), String(scrubValue(Number(before), 4, { step: 0.25, min: 0 })), 'four steps up');
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.equal(await width.inputValue(), before, 'one undo takes the whole hold back');
     await h.screenshot('properties-layer');
     // The whole row chooses it (not only its name); a second click lets it go again.
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
@@ -9154,13 +9208,14 @@ try {
     // Nothing selected (the map's row clicked): the map itself (D202); its setting-up is Map Studio's, a link leads there (D235).
     await page.getByTestId('map-row-Earth').click();
     await page.getByTestId('map-panel').waitFor();
-    assert.deepEqual(await groups(), ['This map', 'What is shown', 'Statistics', 'Speed of the working view', 'Getting started']);
+    // (D482: the map's links, D441, are a group of their own; this list was left without it when they came.)
+    assert.deepEqual(await groups(), ['This map', 'Links to other maps', 'What is shown', 'Statistics', 'Speed of the working view', 'Getting started']);
     assert.equal(await page.getByTestId('map-setup').count(), 0);
     await page.getByTestId('map-setup-in-studio').click();
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.pageNow()), 'map');
     await page.getByTestId('map-row-Earth').click();
     await page.getByTestId('map-setup').waitFor();
-    assert.deepEqual(await groups(), ['This map', 'What is shown', 'Sea level over time', 'Calendar', 'Statistics', 'Speed of the working view', 'Getting started']);
+    assert.deepEqual(await groups(), ['This map', 'Links to other maps', 'What is shown', 'Sea level over time', 'Calendar', 'Statistics', 'Speed of the working view', 'Getting started']);
     await page.getByTestId('studio-history').click();
     // The map's settings in place (D209): folded at first; opened, the window's contents, without its frame.
     assert.equal(await page.getByTestId('settings-dialog-inline').count(), 0);
@@ -10038,11 +10093,88 @@ try {
     await page.locator('.modal-actions').getByRole('button', { name: 'Close' }).click();
   });
 
+  await h.step('Links between maps (D441): a flat map said to be a city on a planet map, the city new by its name; taken in hand to place there; its map opened from the city; a map made for the city; unlinked, undone', async () => {
+    const st = <T>(fn: () => T) => page.evaluate(fn);
+    const was = await st(() => { const s = (window as any).__mapmaker.store; return { spaceId: s.spaceId as string, maps: s.world.all('map_space').length as number }; });
+    await page.getByTestId('studio-map').click();
+    await st(() => (window as any).__mapmaker.store.openGallery());
+    await page.getByTestId('new-map-city').check();
+    await page.getByTestId('new-map-name').fill('Linkton');
+    await page.getByTestId('new-map-create').click();
+    await page.getByTestId('map-link').waitFor();
+    assert.equal(await page.getByTestId('map-crumb').count(), 0, 'a map stands alone until linked');
+    // "This map is…": a city, on the first planet map, by the map's own name; new, so it is added to the lists.
+    await page.getByTestId('map-link').click();
+    await page.getByTestId('link-dialog').waitFor();
+    assert.equal(await page.getByTestId('link-kind').inputValue(), 'city');
+    assert.equal(await page.getByTestId('link-name').inputValue(), 'Linkton');
+    assert.match(await page.getByTestId('link-note').textContent() ?? '', /is new: it is added to your Places list/);
+    const on = (await page.getByTestId('link-on').locator('option:checked').textContent()) ?? '';
+    await page.getByTestId('link-ok').click();
+    await page.getByTestId('map-link-now').waitFor();
+    assert.equal(await page.getByTestId('map-link-now').textContent(), `This map is Linkton, a city on ${on}.`);
+    assert.match(await page.getByTestId('map-crumb').textContent() ?? '', new RegExp(`^a city on ${on.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    assert.match(await st(() => (window as any).__mapmaker.store.journal.undoLabel as string), /^Link "Linkton" as "Linkton", a city new on/);
+    const city = await st(() => (window as any).__mapmaker.store.world.all('entity').find((e: any) => e.name === 'Linkton' && e.type_id === 'settlement')?.id as string);
+    assert.ok(city, 'the city is in the project\'s lists at once');
+    // The Maps list: the linked map under the map it is on.
+    assert.equal(await page.getByTestId('map-row-Linkton').getAttribute('data-depth'), '1');
+    // Not on that map yet: "Place it" opens the wider map in History with the city in hand.
+    await page.getByTestId('map-link-place').click();
+    await page.waitForFunction(() => (window as any).__mapmaker.store.tool === 'place');
+    assert.deepEqual(await st(() => { const s = (window as any).__mapmaker.store; return [s.world.get('map_space', s.spaceId).name, s.pageNow(), s.placeValue]; }), [on, 'history', city]);
+    // From the city's side: its Properties name its map and open it; a second map is made for it, linked from the start.
+    await st(() => { const s = (window as any).__mapmaker.store; s.set({ tool: 'select', selection: { kind: 'entity', id: s.world.all('entity').find((e: any) => e.name === 'Linkton' && e.type_id === 'settlement').id } }); });
+    await page.getByTestId('thing-map-open-Linkton').waitFor();
+    await page.getByTestId('thing-map-create').click();
+    await page.getByTestId('link-create-dialog').waitFor();
+    assert.equal(await page.getByTestId('link-create-name').inputValue(), 'Linkton');
+    assert.equal(await page.getByTestId('link-create-size').inputValue(), 'city');
+    await page.getByTestId('link-create-name').fill('Linkton of old');
+    await page.getByTestId('link-create-ok').click();
+    await page.getByTestId('map-link-now').waitFor();
+    assert.deepEqual(await st(() => { const s = (window as any).__mapmaker.store; return [s.world.get('map_space', s.spaceId).name, s.pageNow(), s.world.get('map_space', s.spaceId).kind]; }), ['Linkton of old', 'map', 'plane']);
+    assert.equal(await page.getByTestId('map-link-now').textContent(), `This map is Linkton, a city on ${on}.`);
+    await h.screenshot('links-between-maps');
+    // The crumb opens the wider map at the city.
+    await page.getByTestId('map-crumb').click();
+    await page.waitForFunction((id) => { const s = (window as any).__mapmaker.store; return s.selection?.kind === 'entity' && s.selection.id === id; }, city);
+    assert.equal(await st(() => { const s = (window as any).__mapmaker.store; return s.world.get('map_space', s.spaceId).name as string; }), on);
+    // Unlink takes the link away and nothing else; undo brings it back.
+    await st(() => { const s = (window as any).__mapmaker.store; s.openMap(s.world.all('map_space').find((m: any) => m.name === 'Linkton').id); s.set({ selection: null }); });
+    await page.getByTestId('map-link-unlink').click();
+    await page.getByTestId('map-link').waitFor();
+    assert.equal(await page.getByTestId('map-crumb').count(), 0);
+    assert.ok(await st(() => (window as any).__mapmaker.store.world.all('entity').some((e: any) => e.name === 'Linkton' && e.type_id === 'settlement')), 'the city stays');
+    await page.getByTestId('undo').click();
+    await page.getByTestId('map-crumb').waitFor();
+    assert.equal(await st(() => (window as any).__mapmaker.store.world.all('map_space').length as number), was.maps + 2);
+    // (Back on the map the steps before worked on.)
+    await st(() => { const s = (window as any).__mapmaker.store; s.set({ tool: 'select' }); });
+    await page.evaluate((id) => (window as any).__mapmaker.store.openMap(id), was.spaceId);
+    await page.getByTestId('studio-history').click();
+  });
+
   await h.step('The projects page (D372): the project\'s picture taken as it closes; duplicated, renamed, its information and location; deleted to Recently deleted, restored, deleted for good', async () => {
     await page.getByTestId('menu-file').click();
     await page.getByRole('menuitem', { name: 'Projects…' }).click();
     const tile = page.locator('.project-row', { hasText: 'Workflows Test' });
     await tile.waitFor();
+    // (D440) A popup over the open project, which stays open behind it and is marked; Escape closes it, nothing changed.
+    assert.match(await page.getByTestId('projects-popup').getAttribute('class') ?? '', /\bover\b/);
+    assert.equal(await page.getByTestId('map-canvas').count(), 1, 'the project still open behind the popup');
+    assert.equal(await tile.getByTestId('pp-open-now').count(), 1, 'the open project marked');
+    await page.keyboard.press('Escape');
+    await page.getByTestId('projects-popup').waitFor({ state: 'detached' });
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.projectId), 'Workflows Test');
+    await page.getByTestId('menu-file').click();
+    await page.getByRole('menuitem', { name: 'Projects…' }).click();
+    await tile.waitFor();
+    // The open project's folder is in use: not renamed or deleted from here.
+    await tile.click({ button: 'right' });
+    assert.equal(await page.getByTestId('pm-rename').isDisabled(), true);
+    assert.equal(await page.getByTestId('pm-delete').isDisabled(), true);
+    await page.keyboard.press('Escape');
     // The picture: the working view, kept in the project's folder (fetched again once taken).
     await page.waitForFunction(() => [...document.querySelectorAll('.project-row img')].some((i) => (i as HTMLImageElement).naturalWidth === 640), null, { timeout: 30000 });
     // A picture of one's own (D373): any picture file, cut to the tile's shape; then the map's own again.
@@ -10091,8 +10223,18 @@ try {
     await page.getByTestId('pp-purge-ok').click();
     await page.getByTestId('deleted-Workflows Spare').waitFor({ state: 'detached' });
     assert.deepEqual(await page.evaluate(async () => (await (await fetch('/api/deleted')).json()).length), 0);
-    // The project itself is as it was: opened with a double click.
+    // The project itself is as it was: a double click goes back to it (the popup only closes).
     await page.getByTestId('pp-view-home').click();
+    await tile.dblclick();
+    await page.getByTestId('projects-popup').waitFor({ state: 'detached' });
+    await page.getByTestId('map-canvas').waitFor();
+    // File › Close project: the popup alone, as at the start; the project opened from it again.
+    await page.getByTestId('menu-file').click();
+    await page.getByRole('menuitem', { name: 'Close project' }).click();
+    await tile.waitFor();
+    assert.doesNotMatch(await page.getByTestId('projects-popup').getAttribute('class') ?? '', /\bover\b/);
+    assert.equal(await page.getByTestId('map-canvas').count(), 0);
+    assert.equal(await tile.getByTestId('pp-open-now').count(), 0);
     await tile.dblclick();
     await page.getByTestId('map-canvas').waitFor();
   });

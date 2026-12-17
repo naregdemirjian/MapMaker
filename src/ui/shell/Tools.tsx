@@ -1,6 +1,7 @@
 // The tool strip down the left edge and the options bar of the tool in hand (D198, D205); the options of each tool
 // (tidy stage, D213: moved here from Panels.tsx).
 import { useState, useEffect, useRef } from 'react';
+import { FlatToolOptions, BuildTools, buildToolsLeft } from '../components/FlatBuild.tsx';
 import { useStore, DEFAULT_STROKE, type Tool } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { SCULPT_TOOLS, tipped } from '../../terrain/sculpt.ts';
@@ -61,6 +62,8 @@ function PenControls() {
 export function ToolStrip() {
   const s = useStore();
   const page = s.pageNow();
+  // (D390) A flat map's building tools take the strip's place: a column of them, their choices beside it.
+  if (buildToolsLeft(s)) return <BuildTools />;
   const tools = toolsFor(s.world!, s.spaceId, page === 'map' ? 'map' : page === 'looks' ? 'looks' : 'history');
   // Stacked tools take one place, at the first of them (D205).
   const slots: Array<{ tools: ToolInfo[]; stack: string | null }> = [];
@@ -84,7 +87,7 @@ function ToolButton({ t, stacked, onPointerDown }: { t: ToolInfo; stacked?: bool
   const s = useStore();
   return (
     <button className={`tool ${s.tool === t.id ? 'on' : ''} ${stacked ? 'stacked' : ''}`} title={`${t.name} (${t.key})${stacked ? ' · hold or rest the pointer on it for the others' : ''}\n${t.hint}`} aria-label={t.name} aria-pressed={s.tool === t.id}
-      onClick={() => s.set({ tool: t.id })} onPointerDown={onPointerDown} data-testid={`tool-${t.id}`}><ToolIcon id={t.id} /></button>
+      onClick={() => { s.leaveGlobe(); s.set({ tool: t.id }); }} onPointerDown={onPointerDown} data-testid={`tool-${t.id}`}><ToolIcon id={t.id} /></button>
   );
 }
 
@@ -114,7 +117,7 @@ function ToolStack({ stack, tools }: { stack: string; tools: ToolInfo[] }) {
           onPointerEnter={() => { if (timer.current) clearTimeout(timer.current); }}>
           {tools.map((t) => (
             <button key={t.id} role="menuitemradio" aria-checked={s.tool === t.id} className={`tool-flyout-item ${s.tool === t.id ? 'on' : ''}`} title={t.hint}
-              onClick={() => { stackFace.set(stack, t.id); s.set({ tool: t.id }); setOpen(null); }} data-testid={t.id === face.id ? undefined : `tool-${t.id}`}>
+              onClick={() => { stackFace.set(stack, t.id); s.leaveGlobe(); s.set({ tool: t.id }); setOpen(null); }} data-testid={t.id === face.id ? undefined : `tool-${t.id}`}>
               <span className="tool-flyout-mark">{s.tool === t.id ? '■' : ''}</span><ToolIcon id={t.id} size={16} /><span className="tool-flyout-name">{t.name}</span><span className="tool-flyout-key">{t.key}</span>
             </button>
           ))}
@@ -201,6 +204,7 @@ export function ToolOptions() {
     {s.tool === 'feature' && <FeatureToolOptions />}
     {(s.tool === 'shape' || s.tool === 'draw-pen' || s.tool === 'draw-text' || s.tool === 'draw-brush') && <DrawToolOptions />}
     {s.tool === 'sculpt' && <SculptToolOptions />}
+      {s.tool === 'build' && <FlatToolOptions />}
     {s.tool === 'field' && <FieldToolOptions />}
     {s.tool === 'disaster' && <DisasterToolOptions />}
     {s.tool === 'split' && <SplitToolOptions />}

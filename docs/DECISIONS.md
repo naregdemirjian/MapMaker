@@ -61,9 +61,32 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
-### D386. The Galaxy Studio, step 2a: the picture while a dial or the view moves; brightness without starting again
+### D492. The galaxy line joined with the interface line; the Galaxy Studio paused (17 December 2026)
 
-**Why.** The plan (D383), step 2's first part: dials that follow the finger on any computer. Measured first (test
+**Why.** The user is overhauling the whole interface on `claude/new-features` (review D485, plan D486) while the
+Galaxy Studio was being built on `claude/epic-hawking-sii9jx`. The two had parted at the galaxy close in (D435 here,
+then D381): 135 commits on one side, 8 on the other, 13 program files changed by both, and the same numbers D382 to
+D386 meaning different entries. The user chose: join them now, then the overhaul first; the studio waits.
+
+**What.** `claude/new-features` merged into `claude/epic-hawking-sii9jx`. The galaxy line's entries renumbered after
+the interface line's: D382 → D487 (the side view), D383 → D488 (the studio's plan), D384 → D489, D385 → D490,
+D386 → D491 (studio steps 1a, 1b, 2a); in the code, tests and the studio's folder the galaxy's D380 and D381 read
+D434 and D435, as the interface line had already renamed them. Conflicts: the galaxy files (the other side had only
+renumbered comments: the galaxy line's kept); the studio's dialog and the flat maps' three dialogs both kept; their
+styles both kept; closing a project clears the studio's note and any dialog; the workflow test's galaxy step keeps
+"Make one now" (D489) and the other side's waits for slow machines.
+
+**Paused.** The Galaxy Studio (steps 2b to 17) waits until the interface overhaul is done; then its screens are made
+to match the overhaul's shared parts (undo, keys, work kept on closing, buttons, panels), and the overhaul's review
+takes in the studio. The automatic hand-off between its steps is off.
+
+**Checked:** type check; `npm test` (1,268 pass); the build; in the test browser the Galaxy Studio's checks `stills`
+(today's galaxies drawn as before), `studio` and `keys` (both studios' undo, keys and work kept). Not run: the long
+workflows suite and the other side's browser suites.
+
+### D491. The Galaxy Studio, step 2a: the picture while a dial or the view moves; brightness without starting again
+
+**Why.** The plan (D488), step 2's first part: dials that follow the finger on any computer. Measured first (test
 browser, no graphics card): a 3D sample at the studio's size (1,252 × 1,013) took 6.2 s, so a dragged dial showed the
 old galaxy for seconds; and Brightness and Glow threw the 3D's gathered light away (its samples keyed on the whole look).
 
@@ -100,9 +123,9 @@ Brightness comes with its Photograph step; the map's Look… shows the change.
 **Checked:** type check; `npm test` (924 pass, three new); the build; in the test browser `GALAXY_STUDIO_ONLY=stills`
 (today's 9 pictures identical), `agree`, `drag` (the 3D at low detail too); pictures in `docs/research/galaxy-studio/step-2a/`.
 
-### D385. The Galaxy Studio, step 1b: its own undo; the map's keys kept out of both studios; work kept on closing; Use and Apply
+### D490. The Galaxy Studio, step 1b: its own undo; the map's keys kept out of both studios; work kept on closing; Use and Apply
 
-**Why.** The plan (D383), step 1's second part, which ends step 1: the studio becomes something to work in. Two faults of
+**Why.** The plan (D488), step 1's second part, which ends step 1: the studio becomes something to work in. Two faults of
 today's app mended on the way (the plan's section 11): Ctrl+Z in the Planet Studio undid the project behind it (seen in
 the app: it removed a map made before), and Delete, Ctrl+E, Space and Alt+1 to Alt+5 reached the map behind either
 studio (Delete removed the chosen country without a question); × dropped the Planet Studio's work.
@@ -139,9 +162,9 @@ Studio's draft); pictures at 1,916 × 1,118 in `docs/research/galaxy-studio/step
 
 **The user's eye (16 December):** the studio's layout is right, as in those pictures; step 1 is closed.
 
-### D384. The Galaxy Studio, step 1a: today's galaxies frozen and fingerprinted; the studio's layout; "Beta ?"
+### D489. The Galaxy Studio, step 1a: today's galaxies frozen and fingerprinted; the studio's layout; "Beta ?"
 
-**Why.** The plan (D383), step 1's first part: before the studio changes anything, prove today's galaxies never change
+**Why.** The plan (D488), step 1's first part: before the studio changes anything, prove today's galaxies never change
 and keep their code apart; then the studio's frame at the user's window size, for the user's eye at the end of step 1.
 
 **Frozen and fingerprinted.** First the record, on today's code: 8 galaxies (the Milky Way twice, Galactic Ages', five
@@ -174,7 +197,7 @@ map behind. The badge's "?" broke onto a second line on the card: mended for eve
 **Checked:** type check, `npm test` (918 pass), the build; the click-through test above (2 steps) and its
 pictures at 1,916 × 1,118 (`docs/research/galaxy-studio/step-1a/`); `e2e/workflows.e2e.ts` changed for the renamed button and badge, not run (a long suite).
 
-### D383. The Galaxy Studio: a plan (not built; the user's choices open)
+### D488. The Galaxy Studio: a plan (not built; the user's choices open)
 
 **Why.** The user (16 December): not a custom galaxy made in one go with a new map, but a whole menu like the
 map-making one to design galaxies in: many options, endless variety, simple and working together, fast where it can
@@ -214,7 +237,7 @@ default camera (Hubble-like); real photographs in the app; disk to re-colour fin
 kinds; Windows builds for timing; two longer checks (about 10 minutes each, on a snapshot); one's own drawing as a
 start. By eye: the studio's layout, the look, the variety, the new way of drawing arms.
 
-### D382. The galaxy seen from the side: no straight edges, as thick as the Milky Way, a dark lane
+### D487. The galaxy seen from the side: no straight edges, as thick as the Milky Way, a dark lane
 
 **Why.** The user (16 December, with a picture): tilted to the side, the galaxy is a slab with straight edges, not
 a real galaxy.
@@ -230,7 +253,7 @@ a real galaxy.
   falls by e every 900 light-years up (the Milky Way's 300 parsecs), the thick disc's every 2,900; young stars, gas
   and dust twice as thick as before too, and the single stars of the disc and arms (the map's star systems stay).
 - **The young stars of the outer disc lay beyond the dust** (it ended from 70 % of the radius out), so edge on they
-  shone along the middle as a bright line where real galaxies have a dark lane (D380 had seen it). The dust now
+  shone along the middle as a bright line where real galaxies have a dark lane (D434 had seen it). The dust now
   reaches as far out as the young stars, as real galaxies' does (seen in the far infrared): edge on, the plane is
   darker than the light beside it along three quarters of its length (median 0.78 of it; with the thicker discs
   alone 1.03, a bright line), its darkest row against the light on both sides 0.87 (the photo of NGC 5907: 0.88).
@@ -249,9 +272,763 @@ the working view from the side, likewise. Time the same (edge on 138 → 131 s, 
 real one's are brown; edge on, the exposure (metered on the light) lifts a wide glow round the bulge; the outer
 disc is flat (the Milky Way's is warped).
 
-### D381. The galaxy close in: close maps, a thin sheet in the plane, single stars, dark clouds
+### D486. A plan to build every point of the interface review: six stages, a model and an effort for each (17 December 2026)
 
-**Why.** D380's known fault: close in, the galaxy was soft (its maps hold 70 light-years a texel while working, 35 in
+**Why.** The user (17 December): "I want to implement everything… plan out the workflow… If it needs multiple stages…
+And alongside that the effort and model for each one. Do not start yet".
+
+**What** (`docs/UI_REVIEW_PLAN.md`; nothing in the app changed). Six stages, about 80 steps: 0 prepare (one work list,
+disagreeing points settled, a checklist, a photo script); 1 the ten shared parts that recur on every page (about 250
+points, the eight "across the whole app" parts); 2 the 56 worst faults left after stage 1; 3 screen by screen (about
+1,600 points and the 1,678 texts, in ten groups, the user's own complaint first); 4 the ten other large points; 5 one
+name for each thing, laptop size, the checklist closed. Every step: fast checks, photos before and after, an entry.
+Each stage ends with an independent check and a sheet of pictures for the user.
+
+**Models** (relative cost from the price list: Fable 5.2 about twice Opus 5.5, Sonnet 5.5 half, Haiku 5.5 a
+fortieth): Opus 5.5 for nearly everything (high for shared parts, faults and large points; medium for screen work);
+Fable 5.2, high, only for Undo, the keys and keeping work (they touch every page); Sonnet 5.5, medium, for the texts
+(the new words are given); Haiku not used.
+
+**Why this order.** Shared parts built once keep the screens alike and avoid 25 versions of the same thing; the order is
+by gain, so a pause at the month's usage limit leaves the most useful work done.
+
+**A guess, not checked**: the step counts and the usage. **For the user**: Fable or Opus extra-high for the three
+riskiest parts; each screen's own interface test at its stage's end; one step at a time or two side by side.
+
+### D485. The interface reviewed for focus and creative flow: every workspace, menu and text (17 December 2026)
+
+**Why.** The user (16 December): the Timeline page's small map "has too much UI… It's meant to just almost act like a
+mini preview"; "analyse everything in the software… every workspace, every menu, every small detail… Do not change
+anything yet… write them all down into a PDF"; and of the text: "see which ones to keep, which ones to largely shorten
+and make concise, See where it would be better to just have a question mark icon".
+
+**What** (`docs/research/ui-review/`; nothing in the app changed): `Map-Maker-interface-review.pdf` (339 pages, with
+pictures); `review.md` and `review.json` (every point by part: pid, kind, priority, size, where, why, and for what is
+hidden or moved, where it stays reachable); `texts.md` and `texts.json` (every text to change: now and becomes).
+
+**How.** About 1,000 screens photographed in the test browser (2,560 × 1,440 and 1,440 × 900; every kind of map; six
+examples). 15 parts, each read by two reviewers (the flow of the work; every detail) and an adversarial checker. A
+completeness check found 10 more parts (moving between workspaces, a first project, mouse and keys, big projects,
+messages, long jobs, saving, easy on the eyes, building a city on the map, the story line in use), each with a
+reviewer who tried things out and a checker. Repeats across parts merged (586 points into 224, kept once where the
+user would look, "also found under" the others). The first pages: a writer and a checker. Every text of six words or
+more that the app can show (2,510) judged and checked.
+
+**Found.** 1,986 points in 25 parts: 405 faults (67 rated a big gain), 181 big gains in all. First the user's own
+example (a small map that is only there to look at shows the picture alone, one faint ☰ for its few options), then
+the 25 ideas that matter most and 12 rules for everywhere. Words always on screen: about 23,700 → 9,646.
+
+**Faults that break work** (the PDF's "worst faults" lists all 67): keys act behind an open window (Delete deletes
+the chosen country); a click beside a window throws away what was drawn or typed; on the star map screen '+ Layer' and
+'Create alternative version' do nothing in the desktop app (the browser's typing box); a view chosen on the Timeline's
+small map changes the map on every page and fills Undo; that small map takes History's tools (a drag drew land, a
+click moved a city); Fill, Site and Divide find no block in the Layout's own blocks.
+
+**A guess, not checked**: the priorities and the sizes of the work are judgements; no change was tried; the test
+browser has no graphics card and no internet; nothing was tried on the user's computer. The scratch scripts that
+gathered the results and printed the PDF were not kept. **Next**: the user chooses what to build; each change gets
+its own entry.
+
+### D484. A border's width dragged: the map drawn again about twice as fast (16 December 2026)
+
+**Why.** The user, with D483: "if you notice that the performance is actually dropping or moving the sliders up and
+down is actually slow and low framerate kinda, then optimize until it's smooth". A step of a layer's border width drew
+the whole territory picture again.
+
+**Measured, before** (the test machine draws in software; the border width dragged up 80 pixels and back, the map at
+1,684 × 1,172): the Mongols example 141 ms a step (7 a second), Greater Armenia 242. Of a redraw of the Mongols: the
+countries' colours 40 ms, the borders 29, the border along the coast 55 (the coastline stroked over the whole view,
+33, then cut to the layer's land).
+
+**What** (`map-renderer.ts`; each picture the same as before, pixel for pixel):
+- **The coast's border drawn only near the layer's land** (`coastLine`, `nearSets`, `BlockPath.boxes`): the coastline
+  is stroked, and its buffers laid, only in rectangles round each ring of the layer's countries, grown by the rim and
+  the line; what lay beyond was cut away anyway. A coast in a style of its own (a glow, a blur) is drawn whole, as
+  before; so is a frame whose rectangles come to 80 % of it.
+- **The countries' colours kept while only borders change** (`keptFills`, `keepFills`, `layFills`): colours drawn
+  twice alike in the same part of a kept picture are kept (before its borders); the next time they are laid back and
+  the borders alone are drawn. Alike: the picture's key with the world less the layers' borders' settings
+  (`fillsWorldKey`: each table's changes, the parcel map's, the layers' rows less `borderWidth`, `borders`, `fronts`,
+  `frontColor`), at the same moment, in the same frame and part. Let go as soon as anything else is drawn.
+- **Where the coast's border may show, kept** (`keptWhere`): the layer's land and the rim beside it along the coast,
+  which no border setting changes; kept once drawn twice alike, for the last four layers' states.
+
+**After**: the Mongols 54 ms a step (2.6 times as fast), Greater Armenia 132 (1.8 times). A layer's opacity dragged
+(its colours change, so they are drawn): the Mongols 140 → 97 ms.
+
+**Checked**: four examples (the Mongols, the end of empires, Orrun, Greater Armenia) photographed in six states each
+(opened, a width typed, zoomed in, during a drag, after it, moved): 24 of 24 the same as before, pixel for pixel.
+During a drag the colours and the coast's mask were laid back at 6 of 8 steps (the first two draw them). Unit tests.
+
+**Tried and not kept**: rectangles per country from its parcels' degrees (`boxOnScreen`: one copy of a repeating
+map only, unsafe there); one rectangle per country (109 ms a step; one per ring, 96).
+
+**Left**: the borders themselves, stroked again at each width (on the Mongols 29 ms, on Greater Armenia some 60:
+lines along every coast and border); the cuts of their buffers to the land could keep to the countries as the coast's
+line does (some 15 ms in software, little on a graphics card). **Not known**: the times on the user's computer (a
+graphics card draws lines and lays buffers faster than software).
+
+### D483. Number boxes and sliders take effect as they move; a drag is one step to undo (16 December 2026)
+
+**Why.** The user: "When adjusting sliders or numbers for anything, it doesn't take effect until I click out of the
+box. Fix it so it automatically changes as soon as I press the up or down arrow (example: border thickness)"; a
+press anywhere in the box and a drag up or down to change it; and smooth while doing so.
+
+**Found, in the test browser.** The star maps' screen (D482) had its own copy of the number box, saving only on Enter
+or on leaving it: a step of its arrows waited for a click elsewhere, a drag there was never saved. A drag did nothing
+in a box the cursor was in (D228 left that box to the browser). Nine sliders changed the map only when let go. A
+held arrow key queued steps faster than a large map is drawn, so the number ran on after the key was let go.
+
+**What.**
+- **Every number box** is the app's (`inputs.tsx` `NumberField`; the star screen's copy gone): its arrows and the
+  arrow keys take effect at once (D228). Pressed and dragged up or down it changes **also while being typed in**
+  (sideways there still chooses text; a press without moving puts the cursor in). A held arrow key steps once per
+  repeat, as the box's own arrows would (`stepUp` on a copy of the box: its limits and grid), shown once a frame.
+- **Sliders that waited for let go now follow as they move**: the label looks (and the cities', the galaxy's and the
+  sky's, the same slider), the cities' share of a country's people, the smallest lake, the relief's strength, a
+  character's icon size, a star map's curve of words, a shot's own look settings, the star map's layer (height and
+  reach: a step costs some 40 ms with 300 stars and the slice on).
+- **One gesture, one step to undo** (`number-scrub.ts` tells the store `beginGesture`, `endGesture`): a drag, a box's
+  arrow held, an arrow key held, a slider dragged or stepped is shown at once and saved once, when let go, as one
+  change (`composeDiffs`: each row as before the first step and after the last; a row back where it began is left
+  out, so a drag up and back saves nothing). Undo, redo, closing the project and `flush` save a gesture under way
+  first; one left 4 seconds without a change is saved.
+- **Left as they were, knowingly**: the river's winding and tributaries (each change works the river out again,
+  seconds), the planet studio's sliders, and sliders that already show their effect as they move (the star map's
+  look, transitions, story design, the globe).
+
+**Measured** (the test machine draws in software). A drag of a layer's border width on the Mongols example at
+1,684 × 1,172: 135 ms a step (7 a second), all of it the territory picture drawn again; see D484.
+
+**Tests.** `number-scrub.test.ts` (when a press becomes a drag), `compose-diffs.test.ts` (4); the workflows' layer
+step: a drag in the box being typed in and an arrow key held, each one undo. In the test browser: one arrow, a held
+arrow (12 steps, one undo), drags typed in and not, up and back (nothing saved), the box's arrow held, the relief
+slider, a star's box (arrow, drag), the star map's layer slider (live, 16.7 ms frames).
+
+### D482. The star maps folded into the joined line; the Mac build for Apple chips only (14 December 2026)
+
+**Why.** The user: "prepare the merge, also if there was anything from the flat maps sessions, fold it all and push
+for both a windows and mac build. Mac build being the priority - only for the newer macs" (a 2024 MacBook Pro, M4 Pro).
+
+**What.**
+- One line on `claude/youthful-lovelace-81yw8i`: the joined line (city maps to D431; the globe, views and links, the
+  Mac build, own solar systems as D432 to D451; the flat maps D380 to D386 were already in it) with the star maps
+  overhaul. The overhaul's own numbers D23 to D52 became D452 to D481.
+- **Two kinds of star map, side by side**: the three-dimensional ones of D110 to D118 (unchanged) and *star maps with
+  borders* (the overhaul: flat, in light-years). Both flat kinds are `plane` maps; the unit tells them apart
+  (`isStarMap`: light-years; `isFlatMap`: the rest), and the flat maps' code passes star maps by. In the gallery,
+  Star map › "Star map with borders" comes first.
+- **A screen of its own.** A star map with borders shows the overhaul's screen (Stars, Territory, Style, Shots; its
+  map chooser; "+ Map" opens the gallery over it); every other map has the studios. Its parts are copies in
+  `src/ui/star/` (`StarMapView`, `StarTimeline`, `StarPanels`, `StarShots`); its style sheet `star.css` is the star
+  line's, every rule kept inside `.star-screen` (made by a small script: it prefixes each selector). Only undo and
+  redo are shared keys there.
+- **Drawing**: `StarMapRenderer` (the star line's renderer, its own passes) draws star maps; `MapRenderer.render`
+  hands them over. A star map never has the Earth's land under it.
+- **Export**: star shots go through the joined export, so they gain video and TIFF; their seventeen layers, mattes and
+  poster stills come with them (stills are for star maps only; other maps have posters). The combined layer is
+  "all" (it was "beauty").
+- **The file** is format 16. A file of the star line (its formats 3 to 6, known by its entity table lacking the style
+  column) is read as 13 to 16 and upgraded with a backup first. Restoring a version restores every table. A shot's
+  theme is kept as `theme` (the star line's `look`: the joined shot has a look of its own, D137); such files are
+  renamed on opening.
+- **The kernel** stays the joined line's (its own fixes for refused strokes, D23's way of painting); the star line's
+  mend (D460) is not taken whole. The star line's random strokes test found the joined line still refusing about one
+  freehand stroke in fifteen on a planet (6 of 87): strokes that crossed themselves, where one loop held nothing at
+  that zoom. Mended as D460 did it: such a loop is left out and the rest painted (`dropTooSmall`; a loop with no area
+  is skipped, a stroke all of whose loops are empty is still refused), and "too small" is its own kind of refusal.
+  Now 0 of 87 refused, and every test point owned as drawn. A figure of eight paints both its loops (the user's
+  choice, D23), so that test of the star line now says so. Re-centring (D481) needed `transformVertices`, which was
+  added.
+- **History**: the joined engine is incremental, so a star made or deleted is now noted in the history, and the star
+  claims are worked out again when their changes move.
+- **Mac**: Apple chips only (arm64); the Intel installer is no longer made.
+- **Faults the fold showed, mended**: the star map did not follow the wheel or a drag (the joined store tells only
+  the views that follow it while the view moves; the star map's view now does); deleting a theme a shot used was
+  allowed (it looked for the old name `look`); the gallery's cards lost their layout over a star map's screen; in a
+  window under about 1,320 pixels wide the View button was pushed off the right edge of the studios bar (found by the
+  Mac build's test machine, 1,024 wide: the globe could not be reached), so there Save and Reset workspace (also in
+  the Window menu) give way, and under 1,120 the studio tabs narrow. The
+  star line's tests now expect the joined line's rules where the two differ: the file format's number (16), history
+  at an even pace in a new shot (D190), the joined command for a layer's look (its words, borders 0 to 20 pixels),
+  and an area drawn with "Correct this period" changing the map from the date drawn on (D32; the star line's
+  corrected the whole period). Claiming stars with "Set up / correct" is unchanged. The city maps' test, on the
+  Windows build's slower machine, asked what Undo would take back before the server's record of a strip had come
+  back (the strip was on the map already); it now waits for the record, as it waits for the map.
+
+**Checked.** Type check clean; the unit tests, 1,255 of 1,255; the build. Interface tests in the test browser: star
+maps 20 of 20 steps, the first visit 25 of 25, city maps 11 of 11, the renderer against its reference 16 of 16; the
+workflows 120 of 121, the one failing an old list of the map's Properties groups that had not been given the links
+group (D441), now given it: run again, 134 of 134. Looked at in the test
+browser: the gallery, the four modes of a star map, the gallery over it, back to the Earth's studios. The desktop app
+and the globe through Direct3D and Metal are checked by the Windows and Mac builds (Electron is not installed here):
+the Mac build passed both once the View button stayed in reach, and made the installer for Apple chips. The Windows
+build passed every check but the last, the globe through Direct3D: its test machine never answered when the app was
+started right after the desktop app's test (the app's server was up, the window never reported). Run alone the same
+check passed, the globe ready in 2.1 seconds on Windows' software adapter: taken for the machine, not the app.
+
+**Open.** Planet maps do not get the star screen, nor star maps the studios (their views, the globe). A star map
+with borders links to other maps as a flat map does (a country, an area, a part of it). The project tile shows a
+flat map's icon for it. Which of the two kinds of star map to keep is the user's to say.
+
+### D451. A solar system of the user's own starts blank: Add star, Add planet, Add moon (11 December 2026)
+
+**Why.** The user: "Custom solar systems need to be overhauled completely. It should not start with our current
+solar system. It should start completely blank", with Add star, Add planet, Add moon, an orbit to choose (and a
+default, "earths current orbit"); a planet map linked there should be able to become a new planet; and a new planet
+should be able to have its map made with it "in the planet map simulation", from its orbit. (Until now the custom
+solar system was ours under another name: D235 said so.)
+
+**What.** `space/own-system.ts`: the system kept with the map (`settings.space.own`: bodies numbered from 1001,
+numbers never given twice), each going round the middle, a star or a planet on an orbit (distance, how stretched,
+tilt, where it starts; the year from Kepler's law and what holds it, or set by hand). Where each is on a date, the
+orbits and rings, drawn by the map of the real solar system (compressed or true to scale). The usual, when nothing
+else is given: a Sun-like star in the middle, the Earth's orbit (JPL's elements: the planet stands where the Earth
+does), the Moon's. Eight kinds of star. `domain/own-system.ts`: add, change, remove (a planet with its moons; a map
+linked to what went stays, as a place of its own), `linkMapAsNewBody`, and a planet's own map (`definitionForBody`:
+an Earth-like world of the planet maker, second calculation, with the system's star, the planet's orbit, year and
+size; a moon is lit from its planet's orbit), made with the planet in one step or later from its panel.
+`ui/components/OwnSystem.tsx`: + Star, + Planet, + Moon on the map and a note while it is empty; the window (the
+orbit: the usual, or "an orbit of my own"; said under it: the year, the light it gets against the Earth's, and
+where seas could stay liquid round that star, by the planet maker's own physics); the body's panel (Change, Add a
+moon, Remove, Make its map); a right click on the map; the list in the map's Properties. The link window on such a
+system: "A new planet" (or a new moon of one of its planets), on the usual orbit, the map's own (a planet of the
+planet maker) or the user's. Side by side, photographs and the globe of a planet are the real system's.
+Maps made as "custom solar system" before are the real solar system and stay so.
+
+**Checked.** `test/own-system.test.ts` (6): blank; the usual three (the planet within 0.01 au of the Earth's place,
+the moon's month 27.4 days); an own orbit, a heavier star, changes, refusals; the map made with the planet and
+undone as one step; a map linked as a new planet, removed and undone; a broken stored system. In the test browser
+(1,916 × 1,118), no page errors: all of the above by hand, time moved, true scale, the map of a planet round an
+orange dwarf at 1 au opened (a frozen world, as its light says: 0.32 of the Earth's). Pictures:
+`docs/research/views-links/own-1` to `own-5`. `npm test` 1,022. Not run: the long suites.
+
+**Limits.** Planets are coloured dots (no looks of their own yet, as the user said); no rings, belts or comets; a
+changed orbit does not change a map made before; side by side and the globe's way out are not for such systems.
+
+### D450. Any map linked to any map; a map's own menu: rename, copy, delete (11 December 2026)
+
+**Why.** The user: links by a right click on a map in the Maps list, with copy, delete and rename there; solar
+systems linked to galaxies; and "I really don't like how limiting this is": a planet with no solar system linked to
+a galaxy, a thing that is no planet linked to a solar system.
+
+**What.** *Links.* A fourth kind beside "a thing drawn there" and the bodies and stars: **a place of its own**
+(`link.kind: 'part'`, a name if wished), tied to nothing on the wider map. `linkKindsFor` asks the wider map alone
+what a link there can be, so every map can be linked to every other (the usual kind first: a planet in a solar
+system as one of its bodies, a solar system in a galaxy as a star system; otherwise a place of its own). Only itself
+and a ring are refused. `globeReach`: the widest real-sky map anywhere up the links, steps skipped or not.
+"Links to other maps" is in every map's Properties.
+*The menu* (`mapMenuItems`, a right click on a map in the Maps list; the same in the Map menu for the map open):
+Open, Rename, Make a copy, Link to another map (or Change the link, Open the wider map there, Unlink), New map,
+Delete. *Rename* (`renameMap`): the row, and its body where it bore the same name.
+*Delete* (`deleteMap`, new `domain/map-ops.ts`): the map with its layers, parcels, things, its changes of history
+and its shots; maps linked to it are unlinked, not deleted. Not asked twice (as for countries and events): the
+notice says what went, and Undo brings all of it back. The open map deleted: the map it was linked to is shown, or
+the first; none left, the gallery; a map come back by Undo is opened (`validateSelection`).
+*Copy* (`copyMap`): a second map with the same ground, layers, things and history (its changes written again in the
+same events under new numbers), its link too; shots are not copied. A map chosen in the list comes in front of the
+gallery (`showMap`); a map's row stays one line.
+
+**Checked.** `test/map-ops.test.ts` (4: a copy equal piece for piece and apart afterwards; delete, undo and redo
+row for row; a flat map; the last map; rename), `test/links.test.ts` (9). In the test browser (1,916 × 1,118), no
+page errors: the menu; the Earth linked straight into the Milky Way as "a rogue planet" and its globe offering "Out
+to the galaxy"; the solar system as a star system of the galaxy; a city map as a place in the solar system;
+renamed, copied, deleted and undone; every map deleted and all brought back. Pictures:
+`docs/research/views-links/menu-1` to `menu-4`. Not run: the long suites (one of them had a stale check from D441,
+"Its map" among a country's groups: mended, found by the Windows build of D449).
+
+**Limits.** The globe leaves only to the real sky, and shows the real solar system and stars on the way though a
+link skipped them; an invented planet's globe has no way out. A place of its own has no spot on the wider map yet.
+A copy's history stands in the same events as the original's.
+
+### D449. A Mac build; the Windows installer alone in a few minutes (11 December 2026)
+
+**Why.** The user: "make it compatible for mac"; and the Windows build was too long to wait for.
+
+**What.** `package.json`: a `mac` target, two disk images (`arm64` for Apple's chips, `x64` for Intel), signed for
+the computer alone (`identity: "-"`: no Apple developer account), `dist:mac`. `.github/workflows/mac.yml`: build,
+the desktop test, the globe through Metal, the installers kept even where a test failed; started by hand (or by a
+change to the file itself, which is what lets a branch start it at all). The app needed no change: its top bar
+already left room for the Mac's three buttons (D214). `windows.yml`: a choice `installer` (the installer with the
+two desktop checks, about 5 minutes, without the 35-minute workflow suite); the installer is made even where a test
+failed. The Windows build was said to take 95 minutes: the last took 45.
+
+**Checked.** On GitHub's Mac machine (Apple chip, Metal): the desktop test 8 of 8, the globe ready in 4.7 s
+(`docs/research/views-links/mac-first-run-globe.png`); both installers made (355 MB together). The first run
+failed in the test alone: that machine's screen is hardly larger than the start window, which then counts as
+maximised (the test now allows it, and a failed step closes the app, which had kept the next test from starting).
+
+**Not checked.** No real Mac has opened the installers. The long suites were not run on the Mac. Unsigned, a Mac
+refuses the app the first time (right-click, Open; or Privacy & Security, "Open Anyway").
+
+### D442. Links to and among the space maps, and the globe going outward along them (11 December 2026)
+
+**Why.** Step 4 of D438, the last. The user: a map "only becomes connected to something like other planets, or a
+solar system, or a galaxy … when the user manually connects it"; "and same for star maps and everything like that".
+
+**What.** The same sentence and the same window as D441, one step outward each time (`src/domain/links.ts`):
+
+- **A planet map is a planet or moon of a solar system; a solar system is a star of a star map; a star map is a star
+  system of a galaxy.** Never the other way round, never a step skipped. Kept as before on the closer map, the thing
+  by its number in that space map and the name it had (`link.body`, `link.name`); nothing is made by it.
+- **From the map** (its Properties: "This map is…"): the likeliest thing stands there already (the body of the map's
+  own name; the Earth for an Earth map; the home star of a star map or galaxy); any other is chosen by name.
+- **From the thing** (the Properties of a planet, a moon, a star or a star system: "Its map"): its maps with Open,
+  and **Link a map…** (one that exists). No "Create a map…" here: a planet map, a solar system and a star map each
+  have their own choices in the gallery.
+- **Used from both ends**: the crumb ("Earth in The solar system ↗") opens the wider map with the thing chosen and
+  in view; the Maps list shows the whole chain as a tree; each space map lists the maps of its things.
+- **The globe goes out as far as the links lead** (`globeReach`; `Reach`, `REACH_KM` in `globe3d/far.ts`): alone, no
+  further than the Moon (D439); linked into a solar system, out to it (it stops 110 times the Earth's distance from
+  the Sun out: the system whole from any side, no star map showing yet); that system linked to a star map, on to
+  the stars (150 light-years: their 50 whole, before they fade); that linked to a galaxy, on to the whole galaxy.
+  The wheel, the path out (named by where it ends: "Out to the solar system / the stars / the galaxy", its hint
+  saying which link takes it further) and films all stop there. A link made, taken away or undone is followed at
+  once; a camera further out than it may now be comes back to the whole world. A solar-system map's own globe
+  reaches its system, and further by that map's own links (before, D439, it went all the way by itself).
+- **Only to the real sky**: far out the globe draws the Sun's real neighbours and the Milky Way, so it goes on to
+  the map of the stars around the Sun and to the Milky Way, not to invented stars or an invented galaxy (those
+  links are kept and shown, and the window says the globe does not follow them).
+
+**Checked.** `test/links.test.ts` (8), `test/globe3d-far.test.ts` (6). In the test browser, an Earth map (pictures
+`out-*.jpg` in `docs/research/views-links/`): alone, the wheel stops 1.5 million km up and there is no way out;
+linked to the solar system, the way out ends at 16 billion km with the planets' orbits whole; the solar system
+linked from the Sun of the star map, at 150 light-years among the named stars; the star map linked to the Milky
+Way, at 211,400 light-years over the galaxy; the crumb, the tree, a link above undone while far out (the camera
+came back). No page errors. `npm test`: 1,011 of 1,011. No kept interface test was added for these links (the look
+was by a scratch script); the whole workflow suite and Windows were not run.
+
+**Known limits.** The globe of an invented planet still has no way out (it has no place among the real planets;
+said in the link's note). A solar system's bodies are the real ones, so a planet map is linked as one of them. The
+planet the globe leaves from is the map's own world, whichever body the link names.
+
+### D441. Links between maps: a flat map as a city, a country or an area of another map (11 December 2026)
+
+**Why.** Step 3 of D438. The user: maps connect only "when the user manually connects it. Almost like a link, and
+then they decide on how it is linked up. For example, flat maps, you link it up to a planet map, and then you decide
+if this is a country, city, or whatever. Or you could just choose on the list of preexisting countries/cities/areas
+on the planet map … and if it is not already on the map, you could place it on the map. Or you could do the
+reverse, like when you select a city, you have the option to create a map for the city/region/country."
+
+**What.** One sentence everywhere: "this map is ⟨a thing⟩ on ⟨another map⟩" (`src/domain/links.ts`).
+
+- **Kept on the closer map**: the wider map in its row's `parent_space_id` (never used until now), what it is there
+  in its settings (`link`: a city or country of the project, or an area drawn on that map). One link upward for a
+  map; a thing may have several maps (a city in two ages). No rings. Nothing is written on the wider map.
+- **From the flat map** (its Properties, nothing chosen: "This map is…"): what it is (a city, a country, an area),
+  on which map (a planet map or a wider flat map), and which one, by name in one field: a name that exists there
+  is linked to; a new name makes the city or country, in the same undo step, and it stands in the lists at once.
+  (An area must be drawn first: it has no being without a shape.)
+- **From the thing** (Properties of a country, a city or an area: "Its map"; a country's or city's right-click
+  menu): its maps with Open; **Create a map…** (a new flat map named after it, city or region size or one's own,
+  linked from the start, opened in Map Studio; one step); **Link a map…** (one that exists).
+- **Used from both ends**: a crumb beside the map's name ("a city on Earth ↗") opens the wider map at the thing;
+  the Maps list is a tree (linked maps under the map they are on); a planet map's Properties list "maps of its
+  places". **Place it on ⟨map⟩** shows where the thing is not there yet: that map opens in History with the city
+  in hand (a click places it) or the country chosen for the Territory brush.
+- **Unlink** takes the link away and nothing else; undo brings it back. A thing deleted later is said ("no longer
+  there") and the link can be made anew.
+
+**Checked.** `test/links.test.ts` (4). In the test browser (pictures in `docs/research/views-links/`): a city map
+linked to the Earth by a new name, the city placed with a click, its map opened from the city, a map created for a
+country, the crumb, the tree, the wider map's list, the attach window, unlink and undo; no page errors. The
+workflow suite has a step for it (run with its neighbours; the whole suite not run).
+
+**Known limits.** A map still cannot be deleted. Links to and among the space maps, and the globe going outward
+along them, are step 4 (D442). The linked thing's outline is not drawn on its own flat map, and the flat map's
+picture is not shown on the wider map: the link joins, it does not copy.
+
+### D440. The projects as a popup: at the start, and over the open project (11 December 2026)
+
+**Why.** Step 2 of D438. The user: "The projects menu at the start shouldn't be full screen, it should be like
+DaVinci Resolve where it is a popup menu at the start and then you choose the project and then it actually enters
+the full software."
+
+**What.**
+
+- **At the start** the projects are a window in the middle (1,180 × 760), not a whole page. In the desktop app the
+  window itself opens that small, the popup filling it, and is made full (maximised) once a project is open: the
+  interface tells the local service (`POST /api/window`), the desktop app answers with its hook; the browser
+  version has no window to size and the call does nothing. Made full once: a window the user then makes smaller
+  stays so. Where the window is no larger than the popup (a small screen) the popup fills it.
+- **Over the open project** (File › Projects…): the same popup, the project open behind it and marked "Open now",
+  its picture taken afresh. Close, Escape or a click beside it returns, nothing changed. Another project chosen
+  opens in its place (the open one closed first, exactly as before); a new project or an example likewise. The
+  keys are the popup's alone while it is up (its Delete is a project's, never the chosen country's behind).
+- **The open project's folder is in use**: its Rename and Delete are off there and say why. **File › Close project**
+  (new; what File › Projects… did before) closes it and leaves the popup alone, where it can be renamed or deleted.
+- Tiles three across (four before): at the popup's width their words were cut off.
+
+**Checked.** In the test browser at 1,916 × 1,118 (pictures in `docs/research/views-links/`): the popup at the
+start, over a project, the open one's menu, Delete refused, Escape, another project opened from it, the small
+window filled. The desktop app (Linux, no window manager): 1,180 × 760 at the start, the whole work area once a
+project is open; its suite passes with both asserted. The workflow suite's projects step passes, with the popup's
+rules added. `test/window-hook.test.ts`. Not checked: Windows (the next build; its desktop suite asserts the
+small window and the maximising).
+
+**Known limits.** A project closed in the desktop app leaves the window full, the popup in its middle (it is not
+made small again). A project's picture shows the map as kept, not the view chosen with the View button.
+
+### D439. The View button, and the globe as a view of the map open (11 December 2026)
+
+**Why.** Step 1 of D438. The user: the globe is "simply a view", not a page beside History and Timeline; a "View"
+button at the top right, "very very simple", which "does not change the actual map".
+
+**What.**
+
+- **The View button**, at the right end of the studios' bar, in every studio; the same choices head the View menu.
+  A planet map: Map, Terrain, Globe. A flat map: Map. A solar system: Orbits, Side by side, Globe. A star map: 3D,
+  Chart. A galaxy: 3D, Picture. A choice that cannot be shown is grey and says why.
+- **A view changes nothing of the map.** Map or Terrain is kept for each map on this computer, not in the project
+  and not in undo (four choices: the undo steps stayed at 2). The Show dialog's "while working" box for the terrain
+  is the same choice. A kept choice yields as soon as the map's own setting changes. A map with heights can be seen
+  as terrain at once, with the first look, before a look is ever stored.
+- **In Presentation** the button offers Map and Terrain and sets what shots, the preview and exports show: that is
+  the map's own, so it is a step ("Show the terrain of … in presentation and exports") and Undo takes it back.
+- **The globe is a view, not a studio.** The Globe studio (Alt+6) is gone: five studios again. The globe draws in
+  the Map panel's place, of the map open, with the lists and Properties round it. It opens over the place the flat
+  map looked at, shown as the map is drawn ("Shown as": your map, photo, atlas and the rest). Its Look and its
+  Pictures and films open as a sheet at its side; the clock is under it. A planet map has no picker of worlds and
+  goes no farther out than its moon (links will open that, D442); a solar system's Globe view keeps the picker and
+  the way out to the stars. Taking a tool in hand, or choosing Map or Terrain, returns to the flat map. A kept
+  layout of the old Globe studio is dropped.
+
+**Checked** in the test browser at 1,916 × 1,118 (pictures in `docs/research/views-links/`): an Earth map (menu,
+terrain, globe, photo look, a tool returning to the map), Presentation (the preview follows; one undo step), a
+solar system (the three views, Saturn on the globe), a star map (3D, Chart), a flat map (Map alone), a generated
+planet on the globe (no way out offered), switching maps (each keeps its own view; the globe stays with its map).
+No page errors. The workflow suite's terrain step passes. Not checked: a graphics card (software drawing here);
+Windows, until the next build.
+
+**Faults found on the way and mended.** The globe opened over the Pacific under the lamp-lit looks (it followed
+the Sun). Presentation's preview showed the working view while the button said otherwise. A kept choice could mask
+the Show dialog's box.
+
+**Known limits.** An invented planet's globe has no zoom out yet. A solar system's Globe view still goes out to the
+built-in galaxy whatever is linked (D442 gives it its limits).
+
+### D438. Views, links between maps and the projects popup: the plan (11 December 2026)
+
+**Why.** The user, 11 December: the globe is "simply a view", not a page beside History and Timeline; "you're meant
+to just see the map you made in a global view. It only becomes connected to something like other planets, or a solar
+system, or a galaxy (or even a flat map connected to a planet map) when the user manually connects it. Almost like a
+link, and then they decide on how it is linked up." A "View" button at the top right, "very very simple", which
+"does not change the actual map". The projects page a popup at the start, as in DaVinci Resolve. "First plan how
+this is going to work out … and then execute on it."
+
+**What is decided** (`docs/VIEWS_AND_LINKS_PLAN.md`; the picture `docs/research/views-links/plan.png`).
+
+- **Three ideas.** A map is what the user makes. A view is a way to see one map and changes nothing of it. A link is
+  the only thing that joins two maps, and only the user makes one.
+- **The View button**, right end of the studios bar: a planet map's Map, Terrain, Globe; a flat map's Map; a solar
+  system's Orbits, Side by side, Globe; a star map's 3D, Chart; a galaxy's 3D, Picture. A choice is kept on this
+  computer, map by map, out of the undo history and the project. In Presentation it offers Map and Terrain and sets
+  what the shots show (kept with the map, as "What is shown" does).
+- **The globe is a view**: no Globe studio; it stands in the Map panel's place and shows the map open, the map as
+  drawn first. Its options come with it. No picker of worlds on a planet map; the other planets are a solar-system
+  map's Globe view. Nothing beyond the planet unless linked.
+- **Links**: "this map is ⟨a thing⟩ on ⟨another map⟩" (a flat map a country, city or area of a planet map; a planet
+  map a body of a solar system; that a star of a star map; that a system of a galaxy). Made from either side (the
+  map's Properties; the thing's Properties and right-click: Create a map…, Link a map…), opened both ways, shown in
+  the Maps list as a tree, kept on the closer map (`parent_space_id`, unused until now). Unlinking deletes nothing.
+- **The projects popup**: a window in the middle at the start (the desktop app's own window at that size, full once
+  a project opens); File › Projects… shows it over the work.
+
+**What was found on the way.** Countries and cities already belong to the whole project and are placed map by map
+(a city can stand in the list unplaced): a link needs no new kind of thing. A map's terrain shown is kept in the map
+today, with a column for working and one for exports: the first choice of a map never viewed here, and still what
+exports show. A new Earth map has no terrain look of its own: the Terrain view draws it with the first look. A space
+map's bodies are not kept anywhere (a "custom solar system" is the real one's): a planet map links as one of them.
+A map still cannot be deleted (left for its own decision by the flat maps' entry).
+
+**Order.** The View button and the globe as a view (D439); the projects popup (D440); links between flat maps and
+planet maps (D441); links to and among space maps, and the globe leaving its planet along them (D442).
+
+### D437. The globe did not appear on Windows graphics cards: its main program read 17 pictures, one too many
+
+**Why.** The user (11 December), with the first installer that held the globe: it stays at "Reading the pictures".
+
+**Cause.** A program may read 16 pictures at once: all WebGL2 promises, and all Direct3D gives, which is how every
+Windows graphics card draws. The scene's program read 17 (the two tables of the air, twelve of the worlds, the
+air's two, the stars' points), so it never linked there. The test machines have no card and draw in software
+through Vulkan, which allows more: every test passed. And the failure was not said: the globe put away lets go of
+its drawing, which was taken for the card letting go, so the globe was made again, without end, the error wiped
+each time.
+
+**What.** The air's two pictures are the two layers of one (`u_air`, a `sampler2DArray`; `airTarget`, `layers` in
+`renderer.ts`): 16. A globe put away no longer counts as lost (`view.ts`); a card that truly lets go three times in
+a minute is said to, with Try again (`globe-state.ts`).
+
+**Guards.** `test/globe3d-shaders.test.ts` counts each program's pictures. `e2e/globe-direct3d.e2e.ts` opens the
+globe in the desktop app through Direct3D (Windows' software adapter on the build machine: the same compiler and
+limits as a card's), waits for it and looks for the Earth in the picture; it is a step of the Windows build, and
+runs alone in four minutes (the workflow's `check: globe`).
+
+**Measured.** On Windows through Direct3D: before, never ready (the error after seven starts); after, ready in
+2.2 s, no drawing lost. Pictures at three heights before and after: the same to the last pixel.
+
+**Not known.** How fast it runs on the user's card (their speed test, D444, waits for this build).
+
+### D436. All the branches joined into one, and a Windows build of it (10 December 2026)
+
+**Why.** The user (10 December): fold in everything the other sessions made while the globe was built, and make a
+Windows build with all of it.
+
+**What.** `claude/nifty-pascal-tkzcet` now holds it all: the main line (`claude/blissful-ride-vlwibx`, to D388: flat maps
+D380 to D386, the city maps' design D387 and D388), the globe (D443 to D448), a
+planet's land in detail faster and its close-ups nested (`claude/youthful-ride-mvbzzt`), and the galaxy in three
+dimensions (`claude/epic-hawking-sii9jx`). `main`, `gallant-thompson`, `new-features` and `upbeat-ptolemy` were
+inside already. No session was working when it was joined.
+
+**Numbers.** Two branches had used numbers the main line used too: the close-ups' D370 and D371 are now **D432 and
+D433**; the galaxy's D380 and D381 now **D434 and D435**. Only the lines each branch added were renumbered (entries,
+comments, test names); those branches' own commits still show the old numbers.
+
+**Settled by hand.** The datasets list and the styles (both sides' entries); the maps list's note (the galaxy's for
+a map of space, the main line's size text for a flat map); a map's first view (a flat map fits its rectangle, a
+galaxy's render opens as its picture); the film export's imports (both); the notes and these entries (both, in
+order).
+
+**Checked.** The type check; `npm test` 996 of 996; the build; in the test browser the globe's zoom out to the
+galaxy, now drawn with the galaxy branch's picture (no errors). Here all four interface tests pass: the vertical slice
+25 of 25, the renderer's comparison, workflows 133 of 133 (34 minutes), the desktop app.
+
+**A fault the Windows build found, in a test.** Its machine has no graphics card: there a view of the galaxy still
+being drawn holds the page for more than half a minute, and the galaxy's step (D434) clicked one and gave up. The step
+now lets each new view rest before its buttons are used, and its clicks and waits may take five minutes (passed here
+with the machine kept busy, 12.6 minutes). The job's limit is two hours: workflows took 74 minutes there (26 before
+the galaxy's step), the whole build 95. **The Windows build passes** (run 48685132505: every step, the installer).
+
+### D448. The globe, step 5 (G5): camera paths, films, and out past the Moon to the stars and the galaxy
+
+(On the side branch, as D443.) **Why.** D443's step G5: camera paths, the zoom out to the Space maps, films.
+
+**What.** A row **Camera** under the views: **Round the world** (a turn in 48 seconds, westward, so the world is seen
+turning its own way); **Station's orbit** (420 km up, 51.6° to the equator, eastward, round in the time the world's
+gravity gives so low an orbit, the Earth's 93 minutes; the camera's look kept, ahead or back along the track as the
+station's cameras look; right-drag turns it and keeps the orbit); **Over the shadow** (9,000 km over the Moon's shadow
+in an eclipse of the Sun); **Out to the galaxy** (ten times further every 2 seconds). **Past the Moon** the wheel goes
+on out (not round the invented planet, whose place among the stars is not known), and from 2 million km the Space maps
+are laid over the globe where its camera sees them: the solar system to scale (orbits, planets named), the nearby stars
+named (from 300 times the Sun's distance), the Milky Way's picture (from 8,000 light-years), each faded into the next;
+the readout says how far ("15 million km", "32 light-years from the Earth"). Out there the camera stays still among
+the stars as the clock runs (near the world it turns with it, as before). The path out swings, from a tenth of a
+light-year, to 60° over the galaxy's plane behind the Sun, turns to its middle, north up, and ends 211,000 light-years
+out with the whole Milky Way in view. **A film** (panel Pictures and films): a path or the camera still; the clock from
+stopped to a day a second; 5 to 60 seconds; 1,280 × 720 to 3,840 × 2,160; 24, 30 or 60 frames a second; MP4 (H.264) or
+WebM (VP9) by the shots' encoder (D121). Each frame drawn at full quality and fixed by where the path began, so a slow
+frame changes nothing; progress, time left, Stop (nothing saved).
+
+**Seen in the test browser and mended.** The station's path forgot the camera's look. The galaxy's picture a grey haze
+from 1,000 to 8,000 light-years (its texels 34 to 137 light-years) and cut off at 105,700: it comes in from 8,000, and
+the path goes to 211,000. **A black screen from 2,000 to 8,000 light-years** (the nearby stars a speck, the galaxy not
+in yet): the globe's own stars come back as the nearby ones go (tested: never less than half a sky). The wheel slowed
+at exactly the Moon's distance (a rounding). Films and pictures far out used the galaxy's rough draft: they wait for
+its full picture, as the Space maps' films do (D193; painted once on a computer, about 15 seconds). **Far out a running
+clock turned the camera with the Earth**: the galaxy wheeled round once a day and was painted again every frame.
+
+**Checked.** In Node: the maps' shares by distance; the wheel, flying and gliding in from far; the path out (the near
+part as before, 60° over the plane at its end, no jumps, Mars's too); the maps where the sky has things (the Sun on one
+pixel in all three, Alpha Centauri within 19 px, Sagittarius A* within 3); the camera still among the stars far out,
+turning with the world near it. In the test browser at 1,916 × 1,118: the readout and the maps at 13 distances; films in
+MP4 and WebM (read back with ffprobe), progress and Stop; a film out to the galaxy; no page errors. **Speed** there (no
+graphics card): the maps cost nothing near the world (0.1 ms a frame), 2.4 ms for the solar system, 4 to 5 for the
+nearby stars, 6 for the galaxy with the camera still and the clock running (56 before the mend), 55 while the camera
+moves (as in the Space maps, whose galaxy the graphics card lays: here drawn in software).
+
+**Not done.** Close to the galaxy's plane its picture would blur, so it is not shown there; the sky between is the
+Earth's (right in its directions, its stars as seen from here). Not measured on a graphics card.
+
+### D447. The globe, step 4 (G4): any world: the planets, your invented planet, rings, and a look editor
+
+(On the side branch, as D443.) **Why.** D443's step G4: "the project's invented planets, the real planets, rings;
+the planet look editor".
+
+**What.** A row **The world** heads the Look panel: Earth, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune and
+**Your planet**. The planets stand where they are for the date (the Space maps' orbits) and turn as the IAU's models
+say, so their seasons are right; drawn from Solar System Scope's pictures (CC BY 4.0, from NASA's), their air as the
+Earth's scaled, Saturn's rings from its picture, lit on the side the Sun lights and glowing through on the other.
+**Your planet** is the map open, if it is of an invented planet: its relief and its ground's colours as the map shows
+them (a simulated planet's land in detail once made), its sea coloured by its depth, frozen sea white; its size, day,
+year, tilt (a locked one's star fixed over longitude 0) and air from its settings; grey until made, made again when the
+map changes. Views elsewhere: Whole planet, Low orbit, Looking down (from 2,500 km: closer, the pictures' pixels show),
+and Sunrise where there is air. **The look editor** (your planet): the sea's and the land's colour and how strongly
+(light and shade kept, snow and ice white), the sky's colour (the colour the air scatters; sunsets its opposite, blue
+under a red sky, as on Mars), rings (inner and outer edge, density, colour; Saturn's bands), and looks kept by name.
+
+**Seen in the test browser and mended.** The planets grey (their picture came after the frame and no redraw was asked).
+A black dot in the Sun from Jupiter out (its light past what the picture's half floats hold: capped). No Sun at Neptune
+(less than a pixel across: drawn at least 1.2 pixels, as much light). A sunrise on airless Mercury (a glare over a black
+rim: not offered). **Your planet blue-grey**: its colours are measured on Sentinel-2 cloudless (D273), the map's
+photograph, brighter and bluer than the Blue Marble the globe's light is set by (land 1.8 times, sea 6 times): mapped
+channel by channel in linear light, fitted on the Earth's land (bytes' error 12, 13, 29 → 10, 8, 11), snow kept, the sea
+as the deep seas compare. From afar it changed little: the air's blue rules a cloudless world (the Earth's air alike).
+**Rings in front of a planet hidden** by the haze of its rim (Saturn's too): rings outside the air are laid over it now.
+
+**Checked.** Oppositions of Mars, Jupiter (two), Saturn, Uranus and Neptune within 1° of 180°; the equinoxes of Mars
+(1.5°), Saturn (2009 and 2025, 0.5°) and Uranus (1°); the Earth turned as before (1e-5); the fitted colours on the
+Earth's forest, desert and deep sea; an invented planet's seasons, day and locked star; its air (none below 0.5 mbar,
+the Earth's like the Earth's, a thick one capped); the look's settings made valid; looks kept. In the test browser at
+1,916 × 1,118: the seven planets' views; a generated planet and a simulated one with its land in detail (history 40 s,
+relief 3 min, ground 45 s), each view and map look, rings, a red sky, colours, a look kept and shown again; no page errors.
+The pictures are made a few rows at a time (0.3 s spread over frames for 4,096 × 2,048).
+
+**Seen, not mended.** Close in (below about 1,500 km) your planet shows its ground's 10 km pixels and its coasts'
+steps: the finer pattern (D369) is the map's alone, and the Earth's 500 m pictures have no planet's. No clouds: from afar
+it looks hazier than the Earth. A generated planet (D97) takes the Earth's day, year, tilt and air. One look is shown for
+all your planets (kept looks by name). A small lit sliver of ring beside a planet's rim, between it and its shadow on the
+rings, is true. Not measured on a graphics card.
+
+### D446. The globe, step 3 (G3): the Moon and the shadows: eclipses found and seen, both ways
+
+(On the side branch, as D443.) **Why.** D443's step G3: "the Moon; eclipses both ways; the corona; earthshine; the Sun
+and Moon views". The Moon, both shadows and earthshine were drawn since G1; nothing found an eclipse or showed one.
+
+**What.** Two views more: **Earth and Moon** (side by side, lit as they are at that moment: seen from beyond the one
+nearer the Sun, far enough that the Moon looks smaller than the Earth) and **Sunrise** (from the Space Station's
+height, the Sun just over the Earth's rim). A row **Eclipse of the Sun ◀ ▶, of the Moon ◀ ▶** goes to the one before
+or after the moment shown (within five years) and stops the clock; a note names it ("Total eclipse of the Sun ·
+2 August 2027, 10:07 UTC · greatest over 25° N, 33° E") with **From space** (the Moon's shadow on the Earth from
+12,000 km; the Moon in the Earth's shadow from 40,000 km) and **From the ground** (where it is greatest, through a
+long lens: the Sun or the Moon a fifth of the picture across). Found as NASA finds them: the new or full Moon, then
+the moment the shadow's axis passes nearest the Earth's centre (the Sun's) or the Moon nearest the shadow's axis (the
+Moon's); the kind from the shadows' sizes (Danjon's rule for the Earth's). Faint (penumbral) eclipses of the Moon are
+left out of the buttons.
+
+**Seen in the test browser and mended** (each was wrong at first): the Moon in the Earth's shadow was black (the red
+light bent through the air was there, ten thousand times too faint for the camera): now shown as the eye adapts, the
+light it gets on a squeezed scale (its fourth root, its colour kept): dark red, the shadow's edge clear. The ring
+eclipse was lost in glare: looking at the Sun close (its disc over 1.5 % of the picture across) while it shows, the
+camera takes it through a Sun filter (the exposure set for its disc), so the bite or the ring is seen; the filter
+comes off as totality comes. The corona was a thin ring: now bright at the rim, streamers out to two or three of the
+Sun's radii, small pink prominences (seen in the short eclipse of 12 August 2026; the long one of 2027 hides them, as
+the real Moon does); only when the Moon hides the Sun (at first also when the Earth's rim did). The Moon looked bigger
+than the Earth (the camera 120,000 km beyond it; now 300,000). The note's time was cut to the minute (17:45:57
+showed 17:45): now rounded. Kept views may be as narrow as 1° (were 5°: the long lens's would not have come back).
+
+**Checked.** Against NASA's catalogues (Espenak): the eleven eclipses of 2024 to 2026 one after another, greatest
+moments within 1.5 minutes (solar −93 to +47 s, lunar −20 to +43 s), kinds, places within 100 km, the shadow axis's
+distance and the umbral magnitude within 0.003; those of 2027 and 2028 the app showed have NASA's dates, kinds and
+places; eleven found in 0.11 s. Back as well as on, never the eclipse at the moment itself; new and full Moons to the minute. Tests also:
+both bodies in the Earth and Moon view and lit, the Moon the smaller; the Sun 0.2 to 1.2° over the rim at sunrise;
+from the ground the Sun hidden (over 99.9 %), the corona on, no filter; an hour before and at a ring, the filter on.
+In the test browser at 1,916 × 1,118: both views and the buttons through seven eclipses, no page errors.
+**Seen, not mended**: at totality the sky is black and starry (the air's light is reckoned once scattered, so the
+shadowed air gives none; the true sky is deep blue with a few stars); city lights close in are soft blots (G1).
+
+### D445. The globe, step 2 (G2): your map on the globe, in six looks, its names upright
+
+(On the side branch, as D443.) **Why.** D443's step G2: "see the map, atlas, tint, night and glass looks made from
+their own map, names upright; change a look and keep it".
+
+**What.** "Your map" heads the Look panel: six looks (Photo, as before; **Map**, as drawn, under a lamp; **Atlas**,
+the countries' colours, the sea by its depth, the relief raised; **Tint**, the photograph tinted; **Night lines**,
+borders glowing on the night side; **Glass**, a dark globe of glowing borders, coasts and a grid), a strength (0 to 2)
+and names on or off, kept with the globe's other settings. For maps of the Earth (a sphere whose ground is the
+Earth's; other maps say why, G4); the map as on History's date, on the timeline viewed; nothing of the project is
+written. The app's own map drawing makes a flat picture of the whole world (4,096 × 2,048: the whole map, or its
+fills and borders, or its borders alone, as the look needs) and, when the camera rests close in, a sharper one of
+what is in view (at most 12 million pixels); each goes to the card a slice a frame, the one before kept until it is
+whole. Names are placed on the flat pictures and drawn upright over the globe after each frame, and on pictures
+saved: kept off the sky, clear of the globe's buttons, faded towards the rim.
+
+**The lamp** (Map, Atlas, Glass): from over the viewer's left shoulder, 29° off the line of sight, with half the air
+(a thin halo; the colours clear through it). **Tried and not kept**: 53° off, as a desk lamp: the edge of the light
+crossed the globe and the air there glowed red as at sunset. The Atlas at first was pale: its fills are see-through
+on the map (here made solid), its sea and bare land too light under the lamp (now as dark as the map's own sea).
+
+**Speed.** A frame costs the names alone (1 to 3 ms in software; in the photograph's look nothing). Drawing the map
+holds the page: the whole world 1 to 1.9 s in software, once for a look or a change of map; the sharper picture 0.3 to
+1.4 s, only with the camera at rest and the clock slower than 60 times (then when it slows), given up if the camera
+moves first. **Not known**: these times on the user's computer (its card draws maps faster than software; not
+measured).
+
+**Checked.** Tests: the looks kept and made valid; places on the picture, the rays' inverse, the globe told from the
+sky; what a view shows (its box across the date line, a pole, how sharp); the flat pictures' boxes. In the test
+browser at 1,916 × 1,118: each look's sharp frame; close views over land (Europe from 1,500 km, the Alps from 300 km
+looking ahead, India from 4,000 km) with the sharper picture; a picture saved with its names; no page errors.
+**Mended on the way**: a jump to a view never asked for the sharper picture; one could start in the middle of a drag;
+Space on the globe ran the clock without the panel knowing (G1); names hung over the rim and under the buttons.
+**Seen, not mended**: looking ahead from low, the near ground is softer than straight down (one picture serves
+the whole view, to the horizon).
+
+### D444. The globe, step 1 (G1): a Globe studio, the Earth in space with the real Sun for any date and time
+
+(On the side branch, as D443.) **Why.** The user (10 December): "Ok lets build it", every step in this session.
+D443's three choices were not answered: its recommendations are taken, as near as the app allows.
+
+**What.** A sixth studio, **Globe** (Alt+6; a studio rather than D443's tab: the app's pages are studios), its own
+panels: the globe, Look, Speed and pictures, Time. Nothing of a project is read or written; a session never opens
+in it; away from it nothing is drawn; Space, arrows and Delete there never reach the map. Its code (110 KB) loads on
+first opening. The **pictures ship with the app** (`data/globe`, 16 MB, not 30: WebP, and the stars split): there is
+no place to download them from. Four views (Whole Earth; Station, 420 km up with the afternoon below and the Sun
+just over the horizon; Looking down; Night side), glided between; drag turns the globe under the pointer, right-drag
+looks, the wheel comes closer, W A S D R F fly. Time: now, played at 1 to 3,600 times, any date and hour, the Sun's
+overhead point and the Moon's age said. Quick while moving, sharp when still; a frame meter; a speed test at the
+size shown, full HD and 2,560 × 1,440; pictures to 3,840 × 2,160 at full quality. Its settings are kept in the
+browser, never the time.
+
+**The stars, made again**: the Milky Way's glow as a picture (2,048 × 1,024) and 333,292 stars as points drawn
+each frame, sharp at any zoom. Gaia's terms allow no use that is sold (CC BY-NC 3.0 IGO): were the app ever sold,
+the stars need ESA's leave or another source.
+
+**Checked.** Tests: six studios and the Globe's layout; the camera (the ground grabbed stays under the pointer, the
+glide stays looking down, the station's Sun 3 to 9° up at the upper left); the Sun by the date; the files' readers.
+In the test browser (in software, no graphics card): every view reaches its sharp frame, a drag, the map's date
+unchanged by the keys, away and back, the speed test (1.2 to 2.9 s a frame in software: says nothing of a card), a
+picture saved; no page errors. **Mended on the way**: bright stars drawn twice (Canopus, Alpha Centauri, Capella,
+Procyon; of the brightest 50, 8 had a twin, now none: the glow taken away had made a saturated top uneven);
+near the poles a star broke into a row of points (2 to 3 times the stars a square degree at the same distance from
+the Milky Way, now 1.25: the climb looks along a row as far as a texel is high); the city lights lost every town
+below a fifth of full brightness (now only the picture's moonlit land, at most 43 of 255, is taken away, and the
+lights are twice as bright: the towns between the cities show, as in NASA's picture).
+
+**Not known**: the speed on the user's card (Speed and pictures, Test the speed); the colours on the user's screen.
+**Seen, not mended**: close in (Looking down) the clouds and the sea are soft: the pictures hold 5 km a texel.
+**Tried and not kept**: the stars from the 4,096 picture alone (close in, a grid of dots in square glows); at the
+poles, a wider box alone (still twice the stars).
+
+### D443. The globe: the Earth and any planet as a sphere, with the real Sun and Moon: a plan (not built yet)
+
+(Numbered D443 because it was made on a side branch, `claude/side-17968754092507`, beside the main line's D384 onward;
+renumber it if the lines are joined.)
+
+**Why.** The user (10 December): a map of the Earth as a sphere for space maps, with a photographic view, the Sun in
+its place, the Moon, a free camera, films as from the Space Station, the shadows of the Sun and of the Moon, a zoom
+out to the solar system and the galaxy; "the top priority ... is performance", 60 frames a second; beauty second;
+"this feature shouldn't interfeer with anything else". Plan: `docs/GLOBE_PLAN.md`; pictures: `docs/research/globe/`.
+
+**The idea.** A Globe tab: five views (Map, Photo, Sun, Moon, Station); 18 ideas for beauty (air from physics, the
+real Sun and Moon by the date, eclipses both ways, city lights at dusk, cloud shadows, glint, relief, detail where
+close, real stars, airglow, a photographer's camera, camera rigs, your map in four looks, a look editor, the zoom out
+to the Space maps, time-lapse, pictures and films out) and 12 for speed (spheres by maths, the air's tables once, the
+air at half size, steps where they count, drawing only on change, a size that gives way, quick moving and sharp when
+still, pictures in slices, shaders prepared in the background, camera-relative positions, loaded only when opened,
+a frame meter). Apart from the rest: its own folder, bundle and drawing surface; reads maps (D127's flat picture)
+and planets, never writes them.
+
+**The concept** (`docs/research/globe/concept/`): a WebGL2 renderer drawing 32 frames from NASA's pictures and the
+app's data, in software here. Checked: the 2024 eclipse's shadow within 19 to 46 km of NASA's path (Meeus); the
+air's share of a frame, 58 % (whole Earth) to 74 % (station looking down). Estimated on a card like the user's
+(software times divided by 1,000 to 300) at 1,920 × 1,080: 1.7 to 9.8 ms a frame with the air at half size and at
+most 32 steps; up to 26 ms as the concept draws. Found: close in, an invented planet's mountains show their cells
+(the planets' own fault, D344).
+
+**Steps**: G1 the globe and the real Sun, first measuring speed on the user's PC (2 to 3 sessions); G2 your map on
+the globe; G3 the Moon and the shadows; G4 any world; G5 films (2 each; G5 2 to 3): about ten to twelve.
+**Not known**: any speed on a graphics card; stutters when shaders and pictures are prepared; colours on the user's
+screen; real clouds of a chosen day; aurora; the handover to the Space maps.
+
+**Tried and not kept** (in the concept): the upper air's glow at full strength (everything green; now a thin line);
+the night look's map colours glowing (a muddy mosaic; now borders and coasts); a backlit Earth with the Sun behind
+its edge as the Sun view (the air's ring too thin to see; now a crescent beside the Sun).
+
+**For the user to choose** (recommendations first): a Globe tab of its own; the pictures (about 30 MB) downloaded on
+first use; built whenever the user says.
+
+### D435. The galaxy close in: close maps, a thin sheet in the plane, single stars, dark clouds
+
+**Why.** D434's known fault: close in, the galaxy was soft (its maps hold 70 light-years a texel while working, 35 in
 a render), and at a slant each speck of the maps, carried up through the layers, showed as a streak.
 
 **What.**
@@ -270,7 +1047,7 @@ a render), and at a slant each speck of the maps, carried up through the layers,
   times brighter; a class comes in as its cells grow from 2 to 7 pixels apart, so the closer the view the more stars.
   Where the disc is bright, more; blue-white in the arms, yellow-white elsewhere, some orange; dimmed by the dust in
   front. The glow gives up the light they take (4.5 % a class), so the galaxy is as bright from afar as before.
-- **Mended (D380)**: on a card too slow for the view (frames seconds apart, as without a graphics card) the working
+- **Mended (D434)**: on a card too slow for the view (frames seconds apart, as without a graphics card) the working
   view stayed at full size, its rule counting only frames under 2 s apart; it now counts every frame asked for while
   the view is being drawn, and paints a close map in fewer rows a frame there.
 
@@ -289,7 +1066,7 @@ alike and many orange (glitter).
 **Known faults.** Close in, dark clouds let more light through than the same dust spread evenly, so a lane is a
 little lighter there than from afar. The flat render is still a picture: zoomed past its pixels it shows them.
 
-### D380. The Milky Way overhauled: a galaxy in three dimensions, rendered as a photograph, seen flat as the map
+### D434. The Milky Way overhauled: a galaxy in three dimensions, rendered as a photograph, seen flat as the map
 
 **Why.** The user (10 December): "complete overhaul of the milky way thing": in three dimensions; "render" instead of
 bake, worked on until it looks like a real photograph of the galaxy; that render saved, opened at any time, and the
@@ -327,8 +1104,1944 @@ then speed while working; and a look of the galaxy map's own, not the star map's
 near the Sun; a render made, kept, seen flat, zoomed, 3D and back; the look panel; the workflow's Milky Way step alone.
 **Not kept.** A log curve metered on the mean light (edge on, burnt white); dust as thin as the young stars (the lane
 a bright orange line). **Known faults.** Close in the galaxy is soft (maps of 70 light-years a pixel at work, 35 in a
-render; mended in D381). A render takes minutes in the test browser (no graphics card); on a card it should take seconds (not
+render; mended in D435). A render takes minutes in the test browser (no graphics card); on a card it should take seconds (not
 measured).
+
+### D433. A planet's close-ups drawn nested, as the Earth's: zooming out keeps the detail
+
+**Why.** The user, 10 December 2026, with two pictures: close in a planet looks good, "zoom out a tiny bit more and it
+looks awful": blobs. The detail is to stay at every zoom, as in the Earth's terrain view; while a picture is being
+made, "almost pixelated" will do, never blobs; with High, by itself. **What a user could see:** zooming out of a
+close-up, the land as sharp at once as when finished.
+
+**Cause** (reproduced: High, the user's map size). A close-up covered the view and a tenth more. At every second turn
+of the wheel out (1.19 times the view each) it no longer did, and the map drew the relief's own picture alone: cells of
+2.44 km magnified 8 to 22 times, the blobs, until the view's own close-up was made (40 to 60 s here).
+
+**What** (no law changed: the same land; kept planets as they were).
+- **Nested, as the Earth's (D357)** (`closeUpStack`, `planet-closeups.ts`): the finest picture that covers the view;
+  while not as fine as wanted, over it the finer ones kept that show part of it (what was sharp stays sharp); under
+  them, while one fades in (0.3 s), what was drawn before. The shader draws each grid's own colours
+  (`u_underColour`, `u_under2Colour`). The relief's picture only where no close-up covers the view.
+- **Pictures of more around each close-up** (`CLOSEUP_ROOM`): a level coarser over 1.6 times the view, two over 2.6,
+  three over 4.2 (where finer than the relief): two, five and eight turns of the wheel out. Made from the coarser
+  levels as they are blended (`makeCloseUp`'s `onLevel`), whose tiles reach that far anyway (1.7, 2.7, 4.4 times at
+  least, six views measured): they cost colours and pictures alone. The last grid, where it covers the view, is
+  drawn to its edge (`u_nestHard`): soft edges only where a grid ends inside the view.
+- **A making the view no longer wants is given up softly** (`stop`): tiles being made finish and are kept.
+- **Pictures laid out a little at a time** (`closeUpDetailGently`, 16 ms pieces): the same to the bit, 15 % longer in
+  all; the window's thread had stopped 0.6 to 1.8 s for each. Eight pictures kept (were three).
+
+**Measured** (High test planet at 7.3, 17.4, from 150 km; 14 turns out, each let finish; the picture 0.25 s after).
+- At once: before, the relief alone at 7 turns of 14 (2, 4, 6, 8, 10, 12, 14); now never: a close-up always, at once
+  as when finished (`docs/research/zoom/`). Close-ups made: 5, not 7 (at 6, 9 and 14 one around was fine enough).
+- Eight turns at once, as a wheel spun fast (to 600 km): before, the relief alone; now at once the close-up of before
+  over those made around it (cells of 0.6 and 1.2 km, two to four pixels), no soft frame at the view's edge (a first
+  try faded the outermost grid into the whole picture there: now drawn to its edge). A making here: 42 to 150 s.
+
+**A fault on the way.** Grids as fine ordered as kept: the map drew afresh each time and never rested; now one order.
+
+**Left.** Flat land close in soft (no colour finer than 2.44 km, D369); straight colour seams inside some close-ups
+(there before); the window's thread stops while a making plans its tiles (1.5 s here at 150 m).
+
+**Tests.** `planet-closeup` (levels handed over as their own close-ups', to the bit; in hand; stopped, continued),
+`planet-closeup-map` (a little at a time the same; given up), `workflows` (two turns out: close-ups only).
+
+### D432. A planet's land in detail made faster again: twelve changes, the same land to the last bit
+
+**Why.** The user's choice of 5 December 2026 (speed), the third of the three asked for on 9 December. **What a user
+could see:** Standard, High and the first close-up after them ready sooner; less memory at High's peak. Where the
+time goes measured first (CPU profiles); each change proved alone, byte for byte, and read by a second hand.
+
+**What** (no law changed, no version: kept planets as they were):
+- Standard's tiles blended at their joins as they come, as High's are (`detail/whole.ts`): the 7 s of joins after
+  the last tile gone; the window's thread holds 230 MB at most, not 350. Cells along a face looked up, not raised to
+  a power each time (`cube.ts`): the joins on the window's thread 4.8 → 2.8 s (Standard), 18.1 → 11.7 s (High).
+- The whole planet at the coarsest level as WebAssembly in a memory of its own, let go after (`lem-kernel.ts`): a
+  third less of its time; its worker peaks some 150 MB higher meanwhile (D345 had left it in JavaScript).
+- The first close-up after a making starts from the making's own coarsest level (kept, 5 MB), not one made again.
+- High's lakes take the water worked out with Standard's (the same heights, the same climate: checked to the bit).
+- A relief and its ground in memory shared with the workers from the start (`reliefArray`): no copy for each
+  picture or the lakes (High's peaks 0.4 to 0.9 GB lower); Blob, TextDecoder, crypto.subtle, storage want a copy.
+- After the lakes are laid, the heights picture made again only where they reach (`markPicture`, `pictureReach`;
+  every place checked); the frozen sea begun beside the lakes.
+- A High window's start worked out alone; a tile's groups numbered in an array; the ground's sea cells skipped where
+  their colour is replaced anyway; kinds tried without their colours (`life/kind.ts`); the fine pattern's box means
+  64 columns at a time (the same order of sums).
+
+**Measured.** The same land: the kit's fingerprints (Standard and High through Node workers, tiles at 5 and 2.5 km,
+the ground, seed 7's tiles); in the app (`kit/same.e2e.ts`, `same.py`; four runs each) every array of the test
+planet's Standard and High (55 and 56) and the map's pictures (Standard, a close-up of 500 km, High), pixel for
+pixel (only the map's buttons differ). Times in the app (three workers; before and after in turn; this machine
+wanders by a tenth from run to run; the look-up came after): Standard until the map shows it 180 → 168 s (its ground
+33 → 29); the first close-up after it 103 → 93 s; High after it 455 → 424 s (its ground 80 → 63). Every pair faster;
+the tiles' erosion, most of the time, is as it was.
+
+**Tried and not kept.** High's windows handed the start kept from the relief at 5 km: 29 cells beyond a face differ
+by up to 35 m. The shared kernel large enough for the top: 180 MB of a worker held for good. A worker's water graph
+kept between makings, the box's rows in blocks: no gain.
+
+**Left.** The tiles' erosion and a fine tile's reading of the foundation (D345). Copies still made: the fine
+pattern's (48 MB), the colours' spread (32), the rivers' corridor (16); the model's JavaScript arrays (60 at the top).
+
+**Tests.** `test/planet-speed.test.ts` (each faster way against the slow way, bit for bit), `planet-ground`,
+`planet-colours`, `planet-relief-water`, `planet-relief-map`, `planet-pattern`.
+### D431. City maps: a kept interface test of the city tools; the long suite run (13 December 2026)
+
+**Why.** The kept interface tests held one step on flat maps and none on the city tools (D390 to D430 were each
+looked at with scratch scripts, which are not kept). A later change could break a city tool unseen.
+
+**What.**
+- **`e2e/city-maps.e2e.ts`** (11 steps, some 20 seconds): a city map made; a street and a building drawn by hand; a
+  layout tried and kept; a block filled, a strip along a road, a site; undo and redo; a skyline, the heights seen,
+  the map tilted; a building's year (not standing before, standing after; "Work in"); Find; the side view; the
+  three files for other software, of the whole and of the part in view, read back and counted; a city by the
+  square (60,000 buildings) from far, near in, and dragged (D428's band: the edge compared with the same view drawn
+  afresh). Nothing by fixed pixels: places from the plan's metres. It fails on the code before D428 and D430.
+- It is in `scripts/check-all.sh` and in the Windows build's steps.
+- **Found by it and mended**: on a narrow map the side view's "Within m" box was squeezed to nothing and showed no
+  number; now the sentence beside it gives way (`styles.css`).
+- `docs/research/city-maps/kit/big-city.cjs`: the speed trial at city size, kept so it can be run again.
+
+**Noted, not changed**: after a building is drawn with "Draw one", Properties still shows the thing chosen before.
+
+**Checked**: the new test three times and at another window size (1,500 × 900); the long suite on a snapshot of
+this commit (`sh scripts/check-all.sh`): all passed: `npm test` 1,040 pass, 0 fail; the interface tests 25 of 25,
+133 of 133, 16 of 16, the city's 11 of 11, the desktop app's 8 of 8. Pictures: `docs/research/city-maps/c7d/`.
+
+### D430. City maps: a great city goes to 3D tools and QGIS a part at a time (13 December 2026)
+
+**Why.** Found in D428's trial: of the city of 2.3 million buildings the OpenStreetMap file worked for 17 seconds
+and then failed with "Invalid string length" (the file would be 1.4 GB; a text cannot be that long); the GeoPackage
+and the 3D file stopped at their limits (600,000 things, 250,000 buildings) and said to hide layers, which does not
+help when the city is in one layer. So a great city could not be sent on at all. And no 3D tool takes two million
+buildings in one file.
+
+**What.**
+- **"Only the part of the map in view"**, a choice in Export data under the three files of a flat map (3D, .osm,
+  GeoPackage): the things that meet the view are written (a road that reaches into it whole), the 3D file's ground
+  and sea cut to the part, the GeoPackage's contours those that pass through it, the .osm file's bounds the part.
+  The files are named `…_part`; the window says how large the part is.
+- `eachThingIn(world, map, box, fn)` in `flat.ts`; `flatGltf`, `flatOsm`, `flatLayers` take the box last.
+- **The OpenStreetMap file has a limit too** (`OSM_MOST`, 500,000 things, some 300 MB) and says so in 2 seconds.
+  All three limits now say what to do: tick the choice (zoom in to the part first), or hide layers.
+
+**Looked into, nothing to mend**: the side view and Skyline, which "did nothing" in the first trial: the trial's own
+clicks were off the map. At city size the side view across 7 km comes in 0.25 s; a peak reaching 3 km (46,295
+buildings) in 0.16 s, kept in 1.4 s; a reach of 20 km says plainly that it is too wide (400,000 buildings).
+
+**Measured** (the same city; the view 8.0 by 6.8 km, 85,276 things): .osm 3.2 s (50 MB), GeoPackage 1.7 s (20 MB),
+3D 4.4 s (70 MB, 913,634 triangles); the app held up for 0.5 to 1.9 s of each.
+
+**Checked**: type check; `test/flat-3d.test.ts` (a part: the three files hold what meets it, the ground under it, a
+building as high as in the whole; a city by the square as the same things kept singly); `npm test` (1,040
+pass, 0 fail, with D431's long suite); build; the test browser: the three files of the part written and opened again (the GeoPackage's tables
+counted, the 3D file's extent, the .osm file's bounds); pictures in `docs/research/city-maps/c7c/`. Not checked:
+the files of a part in Blender or QGIS themselves (their form is the one checked in D425 and D427).
+
+### D429. City maps at city size: Find, the years and the project's small picture made lighter (13 December 2026)
+
+**Why.** The second step after D428's timing of the city of 2.3 million buildings: what a user waits for there.
+Each question of Find held the app up for 1.1 to 3.4 seconds (and it is asked again at every change of the window);
+every change of the year drew the whole view anew, though most years change nothing in it. **Found by looking at the
+timings**: 20 seconds after a project opens, every ten minutes after and at closing, the app stood still for 5 seconds:
+the project's small picture (D372) drew all 2.3 million buildings at once.
+
+**What.**
+- **Find reads a city's squares by columns** (`chunkAsk`, `eachShape` in `flat-chunks.ts`; `findThings`): kinds, layers
+  and the places of the details from the square's text, no thing unpacked; a question about details is answered once
+  for each different set of details in a square; sizes and middles of a square are kept once made. The same answers
+  in the same order.
+- **A picture is kept until a year in which something changes.** Each square says the years its things are built or
+  gone in (`ys` in its head; read from its details where an older square lacks it); `mapYears`, `yearBand`. The
+  painter's key holds the band of the year, not the year; each far picture is judged by its own squares' years.
+- **The project's small picture takes a city from far pictures** made a few at a time (`sketch` on the painter;
+  `drawThumbnail` draws again when they are there), a dozen across at most. Near in it is drawn as before.
+- Far pictures asked for and no longer wanted (the map zoomed near) are let go; the count still to come is true.
+
+**Measured** (2,317,775 buildings, 1,916 × 1,118, headless, no graphics card; before → after). Find, in the app:
+buildings 1,468 → 870 to 940 ms the first time; 20 m or more 1,205 → 183; built before 1900 1,176 → 175; the ground
+above 40 m 3,413 → 1,370 to 1,530 (another height after it 590). The year changed near in: 380 to 480 ms with the
+app held up for 115 to 127 ms → 300 ms, not held up; dragging in a year of the past, where houses turn to blocks,
+33 → 60 frames a second. The small picture: the app held up 5.0 to 5.8 s → 0.3 s at most.
+
+**Not done, knowingly** (each hours of work for a wait a user meets seldom): a stroke of the ground brush on a ground
+50 km wide holds the app up for half a second (the contours and the ground's picture are made whole again); a
+question "within so many metres of a road" takes 5 to 8 seconds at this size; the year changed from far redraws the
+far pictures that change (0.5 to 1.9 s, the app not held up).
+
+**Checked**: type check; `test/flat-find.test.ts` (a city by the square answers 42 questions as the same things kept
+singly do, hidden layers and a changed thing among them); `test/flat-year-bands.test.ts`; `test/flat-strips.test.ts`
+(the small picture: far pictures in steps, an export still every house); `npm test` (1,039 pass, 0 fail); build;
+the test browser: 63 of 63 pictures of years equal to the same year drawn afresh (283,299 buildings, heights seen);
+the big city timed again in every look, no slower anywhere; the small picture looked at
+(`docs/research/city-maps/c7b/`). A guess: that a graphics card changes none of this for the worse.
+
+### D428. City maps: a dragged map lost its buildings at the edge; dragging made lighter (13 December 2026)
+
+**Why.** The user asked for what else matters in the city maps, with testing and optimising. The city of 2.3 million
+buildings (D416's trial) was timed again with every feature of C6 on. **Found by looking**: after a flat map is
+dragged, a band along the edge it was dragged from stands without its roads and buildings, and stays so until the next
+zoom. In the app since D381.
+
+**Cause.** While a map is dragged, the picture kept of its roads and buildings slides, and the strip the view newly
+lacks is drawn with some 120 pixels of room ahead. The painter took the things for that strip from the view and 60
+pixels round it: the outer half of the room got none, and was then shown as right. And every thing in view was gone
+through for each strip, however narrow.
+
+**What.**
+- **A strip is drawn from its own things** (`drawnBoxes`, `eachBox` in `flat-draw.ts`; the renderer's paint region,
+  read through the canvas's own placing): the room ahead holds its roads, buildings, water and land, and only the
+  things that meet the strip are gone through. Two strips (a drag aslant) are each cut at their own edges.
+- **Far or near is said by the whole view**, so a strip is drawn as the rest was; far pictures asked for and not yet
+  made are kept by name and let go only when a whole view is drawn anew (a strip no longer drops them).
+
+**Measured** (2,317,775 buildings, 535,045 with heights, 1,916 × 1,118, headless, no graphics card; frames a second
+while dragged, before → after): heights seen, at the zoom step where houses turn from specks to blocks 45 → 54, one
+step nearer 54 → 60; the map tilted 24 → 50, 49 → 57 and 55 → 60; the plain map 59 to 61 as before. Not changed: a
+whole new picture after a zoom (heights 60 to 75 ms, tilted 100 to 140 ms at that step).
+
+**Checked**: type check; `test/flat-strips.test.ts` (2: a strip ahead holds its houses, those beyond 60 pixels too,
+none from elsewhere, a third of the view's or fewer; two strips; the kept picture standing elsewhere in its buffer; it
+fails on the code before); `npm test` (1,036 pass, 0 fail); build; the test browser: a town of 31,040 houses
+dragged and held (the band gone, `docs/research/city-maps/c7a/`); a town of 71,267 buildings with roads, a lake and a
+park dragged five ways in three looks at four zooms and compared with the same view drawn afresh: no more differing
+pixels than the code before, and none of its faults at the edges.
+
+**Also seen in the trial, for the next steps**: Find holds the app 1.1 to 3.4 s at each change of a question in that
+city; a brush stroke on its ground 0.7 s, its undo 1 s; the OpenStreetMap file fails ("Invalid string length") and the
+3D file and the GeoPackage stop at their limits; another year shown takes 0.6 to 1.7 s from far. Made in 13 s (D416:
+24), opened again in 6.6 s (9.9).
+
+### D427. City maps, step C6, ninth and last part: a flat map as a GeoPackage for QGIS (13 December 2026)
+
+**Why.** The plan: "glTF, OSM and GeoPackage under your kinds' names". The GeoPackage is the file QGIS opens as
+layers; it was the last piece of C6, and with it the city-maps plan (C0 to C6) is through.
+
+**What.**
+- **Export data** (the Maps list) offers a third file for a flat map, as it stands in the year of the date chosen,
+  only what is shown: **GeoPackage (.gpkg)**. One file, written beside the others in the project's exports.
+- **Each kind is a layer under its own name**, kinds of the user's own too: "Buildings: Hall", "Lines: Street",
+  "Areas: Park", "Water: Lakes", "Water: Rivers", "Names", "Symbols", and "Ground: Contours" (the contours of that
+  year's ground, each with its height). Each thing carries its numbers as columns: name, kind, height, floors, width,
+  its level and that level's height, the years built and gone, its layer on the map.
+- **In metres**, x east and y north of the map's middle. The file names a metric reference system of its own (a
+  transverse Mercator about latitude 0, longitude 0 with no scaling), so a GIS tool measures in metres; the invented
+  place lies nowhere on the Earth, as in the OSM file.
+- **With a spatial index** a layer (the standard's R-tree, with its triggers), so a large city draws fast in QGIS and
+  stays right when edited there.
+- **How**: the layers are made in the app; the file by the service (a GeoPackage is an SQLite database, which the
+  service already uses). No new dependency.
+
+**Checked**: type check; `test/flat-gpkg.test.ts` (3: the layers by kind and by year, kinds of the user's own, a
+bridge's level; the file read back as a database: the standard's tables, shapes, the index; names made safe); `npm
+test` (1,034 pass, 0 fail); build; the test browser at 1,916 × 1,118 (0 errors): the city of 28,439 buildings with a
+skyline, a lake, a park, a wall, a river and names exported in 0.7 s (7 MB, 10 layers, 28,549 things, 118 contours).
+**The file was read with GDAL 3.12** (the library QGIS reads GeoPackages with): all 10 layers, every thing, the
+columns, the reference system in metres, a search by a box through the index; **GDAL's GeoPackage checker passes it**;
+a shape added with GDAL kept the index right. Pictures: `docs/research/city-maps/c6i/` (the third is drawn from what
+GDAL read back).
+
+**Not checked**: QGIS itself and ArcGIS (neither can be run here). **Not built**: more than 600,000 things in one file
+(it says so and stops: the whole is sent to the service in one piece); a look saved in the file (QGIS draws each layer
+in a colour of its own choosing); buildings with their heights as 3D shapes (the height is a column); pictures; maps
+on a globe (their GeoJSON stays).
+
+### D426. City maps, step C6, eighth part: the ground by year (12 December 2026)
+
+**Why.** The plan: "ground and sea by year". A harbour is dug, a hill levelled, land won from the sea: the user says
+when, and the map before that year keeps the old ground.
+
+**What.**
+- **Work in <year> ticked** (D422), what the Ground tools do holds from that year on: the brushes, "Make it" (it then
+  reads "Make it from 1900"), a height picture, the valley a new river cuts. Before that year the ground stays as it
+  was; the undo list says "Lower the ground from 1900".
+- **The Ground panel lists the years**: "Ground from 1900: 33 ha, up 25 m, down 60 m", each with × to take that year's
+  changes away (later years keep their own). Not working in a year, a stroke changes every year alike (as moving a
+  thing does, D422); the panel says so.
+- **The map follows the timeline**: colours, shading, contours, spot heights, the shore; with them the makers that
+  read the ground, the side view, Find's questions of height and slope, and the 3D file (D425).
+- **How it is kept**: a square of ground changed in a year is kept a second time, whole, under that year (rows beside
+  the map's own; the project's form is unchanged). The ground seen takes exactly the heights the brush gave; later
+  keepings of the square move by the difference. A map with no years reads and is written as before.
+
+**Faults found by looking, and mended.** (1) **A fault of D424**: the picture did not follow the year when nothing on
+the map had a year of its own (the sea by year showed only after another change; D424's pictures 2 and 3 were one
+picture). The kept picture now knows the sea's level and the ground's years in force; D424's pictures were taken
+again. (2) Contours of another year were kept under a key that began like the new one. (3) A year with another ground
+took 0.75 s to show each time: the last three pictures of the ground are kept (grounds up to 3 million cells), so
+going back and forth takes 0.06 s after the first time.
+
+**Checked**: type check; `test/flat-ground-years.test.ts` (3: a stroke in a year and its undo; years lying on each
+other, no year, a year taken away, the whole ground from a year; a map with no years as before); `npm test` (1,031
+pass, 0 fail); build; the test browser at 1,916 × 1,118 (0 errors): a coast town of 13,936 houses; in 1900 a harbour
+dug and a mole raised with the brushes, in 2000 land won from the sea and a hill flattened; seen in 1850, 1950, 2000;
+a stroke with no year; 1900 taken away (2000 kept its own) and undone; the whole ground made anew from 2100 and
+undone; the picture by year with nothing changed between (ground and sea); dragging 61 frames a second. Pictures:
+`docs/research/city-maps/c6h/`.
+
+**Not checked in the app** (tests only): a river's valley and a height picture in a year; the side view and the 3D
+file across a change of ground. **Seen and left**: houses and streets on ground dug away still stand (give them a year
+gone, D422); lakes and rivers drawn before do not follow a later ground; the first showing of another ground takes
+0.75 s on this map; the ground steps at its year. **Not built**: taking one year's change away in one place only;
+GeoPackage (the last piece of C6).
+
+### D425. City maps, step C6, seventh part: a flat map as a 3D file and as an OpenStreetMap file (12 December 2026)
+
+**Why.** The plan: "glTF, OSM and GeoPackage under your kinds' names": the city into Blender, Houdini, Unreal and
+Unity (glTF is the safe way in; Blender's Blosm and Houdini's Labs read OSM files).
+
+**What.**
+- **Export data** (the Maps list) offers two more files for a flat map, as it stands in the year of the date chosen,
+  only what is shown: **3D (glTF)** and **OpenStreetMap (.osm)**. They are written beside the others in the project's
+  exports.
+- **The 3D file**: every building raised from the ground to its height, on its level; lines as ribbons of their width
+  (a wall or any line with a height stands up); areas, lakes and rivers as sheets; the ground from its heights; the
+  sea of that year. Each kind is a mesh of its own under its name ("Buildings: Hall", "Lines: Street", "Areas: Park")
+  in its colour. Metres; one file, nothing beside it. A building of no known height is written 4 m high, and the
+  window says how many there are.
+- **The OpenStreetMap file**: buildings (height, floors, the year built and gone), lines (a road by its kind, a
+  railway, a wall, a hedge; its width; a bridge or a tunnel by its level), areas (a park, a wood, fields… for the
+  built-in kinds), water and names. Each carries its kind's name as `mapmaker:kind`. The map lies at latitude 0,
+  longitude 0, true to size.
+
+**Checked**: type check; `test/flat-3d.test.ts` (4: a ring cut into triangles; the 3D file read back: each kind a
+mesh, the heights, no face inside out, a year; on hilly ground and on a level; the OSM file read back: tags, closed
+buildings, true sizes); `npm test` (1,028 pass, 0 fail); build; the test browser at 1,916 × 1,118 (0 errors): the city
+of 28,439 buildings with a skyline, a lake, a park and a wall exported in 6 s (3D: 34 MB, 571,270 triangles under 8
+names; OSM: 16 MB, 28,546 ways). **The 3D file passes the Khronos glTF validator** (0 errors, 0 warnings) and opens in
+three.js (pictures); the OSM file reads back as XML with every corner present, 5,940 × 3,360 m. Pictures:
+`docs/research/city-maps/c6g/`.
+
+**Not checked**: Blender, Houdini, Unreal and Unity themselves (none can be run here); how Blosm and Labs take the OSM
+file. **Not built**: GeoPackage (it needs the server's SQLite and a binary file: a part of its own; QGIS reads the
+GeoJSON meanwhile); roofs' shapes, symbols and pictures in 3D; areas laid over hills follow the ground only at their
+corners; more than 250,000 buildings in one 3D file (it says so and stops); kinds of the user's own count as plain
+`area`, or a road by its width, in the OSM file ("a kind says what it counts as" is not a setting yet).
+
+### D424. City maps, step C6, sixth part: the sea by year (12 December 2026)
+
+**Why.** The plan: "Ground and sea by year: land you raise or dig, and the sea's height, can each have a year (your
+numbers). The app redraws the shore and changes nothing else." The sea's half is built here: a flood, a rising sea, a
+drained bay through a story's years.
+
+**What.**
+- In the Ground panel, under the Sea box: **Sea from 1900 on…** adds the year the timeline shows to a list; each year
+  in the list has a level of yours (metres) and a × to take it away. From that year on the sea stands at that level,
+  until the next year in the list; before the first, at the map's own level (the Sea box).
+- **The map shows the shore of the year the timeline stands at**: the sea's colour, the coast line, the contours and
+  the spot heights. A line under the list says which level is shown.
+- With "Work in <year>" ticked (D422), the Sea box itself sets that year's level.
+- What works on the map takes the sea as it is seen: the makers keep off the water of the year shown, a river drawn
+  runs down to it, the side view draws it.
+- Nothing else changes: no thing is moved or erased (a house under the later sea still stands there); a map with no
+  years in the list is stored exactly as before.
+
+**Checked**: type check; `test/flat-sea-years.test.ts` (2: levels by year set, changed, undone, taken away, the map as
+stored before when the last is gone; the water the makers see and the side view's sea by the year shown); `npm test`
+(TESTS); build; the test browser at 1,916 × 1,118 (0 errors), a coast with a town of 13,936 houses: the sea at 8 m
+from 1900 and 20 m from 2000, seen in 1850, 1950, 2000; working in 2100 the Sea box typed to 35 m; that year taken
+away, two undos; the map's own level typed with the years kept; another year shown in 32 ms; dragged at 51 and 61
+frames a second. Pictures: `docs/research/city-maps/c6f/`.
+
+**Not built**: the ground's heights by year (land raised or dug with a year: it needs the ground kept in dated layers,
+a step of its own); the sea rising smoothly between two years (it steps at each year); lakes and rivers by the sea's
+year (as things they have years of their own, D393). **Not checked in the app**: a fill, a layout or a river made in a
+year with a higher sea (the test shows the water they are given). **Seen and fixed**: a year's number box too narrow
+for two digits.
+
+### D423. City maps, step C6, fifth part: years spread between outlines (12 December 2026)
+
+**Why.** The plan's maker **Years**: "outlines at dates, a brush, or a number: a year for everything inside, spread in
+between". A city of thousands of buildings gets its history from a few outlines, not thing by thing.
+
+**What.**
+- A maker **Years** at the left (under Skyline). Draw where the town's edge lay at a date of your own (click its
+  corners, Enter closes it); draw more for other dates. Each outline's date can be changed in the list, or the outline
+  taken away.
+- **Everything inside gets the year it was built**: inside the first outline, that outline's date; between two
+  outlines, a year between their dates by how far it lies from the one edge towards the other. One outline alone gives
+  everything inside one year. What lies outside all outlines is not touched.
+- Buildings go by their middle; a line is there from the date its first part is; an area wholly inside from the date
+  its last corner is (one that reaches outside is left alone). Water, names, symbols and pictures get no year. Ticks
+  say which of the three get years.
+- A year typed by hand, or given by working in a year (D422), is kept (a tick; on at first). Years the maker gave are
+  its own to change when it is used again. Locked things stay.
+- It is tried on the map first: every thing in the colour of its year, with the count standing by each date; Keep
+  (Enter) or Cancel (Esc); one undo. Then the timeline shows the town grow. Nothing is made, moved or erased.
+
+**Checked**: type check; `test/flat-spread.test.ts` (2: the years by place, nested outlines and two old villages; a
+town with a hand year, a locked house, a line, a park, a forest reaching outside, a packed house; one undo); `npm
+test` (TESTS); build; the test browser at 1,916 × 1,118 (0 errors), the city of 28,439 buildings and 104 roads:
+outlines of 1700, 1800, 1900 and 2000 (standing by 1700: 290 things, by 1800: 2,038, by 1900: 13,540, by 2000:
+28,543); a date changed; lines unticked; kept in 0.3 s; the map seen in 1700, 1750, 1800, 1850, 1900, 1950; a hand
+year kept when spread again (2,037 given, 1 kept); three undos; Esc. Dragged with all 28,543 tried: 53 frames a second
+(the whole city), 47 nearer. Pictures: `docs/research/city-maps/c6e/`.
+
+**Tried and not kept**: the trial's shapes built anew each frame (35 and 40 frames a second); gathered once as
+outlines for every distance (23 for the whole city): far off they are plain boxes now.
+**Not built**: a brush for years; years made uneven by lot (the edge of growth is a clean line); a line shown in part
+(a long road is one thing: it shows whole from the date its first part is); years gone (what was pulled down);
+outlines kept with the map to change later (draw them again); the outlines' corners dragged. **Not checked in the
+app**: areas (in the test only); a city of hundreds of thousands (the limit is 600,000 things inside, a guess).
+
+### D422. City maps, step C6, fourth part: working in a year (12 December 2026)
+
+**Why.** The plan: "working in a year": a map's history made by working at a year on the timeline, not by typing years
+into each thing's settings (the years a thing is built and gone are in since D393).
+
+**What.**
+- A tick **Work in 1850** at the top (it names the year the timeline shows). Unticked, all is as before.
+- Ticked, **what is drawn or made is built that year**: a street, a building, a stamp, a layout, a fill, a strip, a
+  site (every way of adding goes through one place). In the years before it is not on the map.
+- Ticked, **what is deleted is gone from that year on, not erased** (the Delete key, the Delete buttons, many at
+  once): go back on the timeline and it stands. A note says so. A thing made that very year, or later, is erased: it
+  never stood before.
+- Ticked, **a fill kept over standing buildings replaces them**: those inside its outline (and lines wholly inside)
+  are gone from that year, the new ones built that year, in one undo step. What is locked or on a fixed layer stays
+  and is built round, as before; so does what is built in a later year.
+- The map's keys work straight after a tick box at the top is ticked (they did nothing until the map was clicked).
+
+**Checked**: type check; `test/flat-years.test.ts` (2: built and gone by year, erased when made that year, locked
+things, one undo; what a fill replaces); `npm test` (1,020 pass, 0 fail); build; the test browser at 1,916 × 1,118 (0
+errors), a town of 508 houses and 15 streets: in 1850 a street and a hall drawn (built 1850), a block filled anew (12
+houses gone from 1850, 11 buildings built 1850; one undo takes both back, redo brings both); in 1900 a house and the
+hall deleted (gone from 1900), a building drawn and deleted (erased; undone), 53 things chosen in a box deleted
+(gone); the map seen in 1840, 1870 and 1950; unticked, a delete erases; ticked again, the Delete key works at once.
+Pictures: `docs/research/city-maps/c6d/`.
+
+**Not built**: the tick is not kept with the project (off at each start, so nothing happens unasked); a fill changed
+afterwards (D407) remakes its things without the year; moving or reshaping a thing in a year changes it in all years;
+the ground's heights and the sea's level have no years yet (the plan's "ground and sea by year"); years spread between
+outlines. **A choice of the app's**: the year is the timeline's, in the map's calendar. **Not checked in the app**: a
+stamp, a layout, a strip and a site made in a year (they go the same way as the street and the fill).
+
+### D421. City maps, step C6, third part: the map tilted (12 December 2026)
+
+**Why.** The plan's third way to see heights: "the map tilted" ("the buildings' drawing with a slanted camera (WebGL
+if needed)").
+
+**What.**
+- A tick **Tilted** at the top, beside Heights. Every building whose height is known stands up from the plan: its
+  walls that face the viewer, then its roof, drawn half as far up the picture as it is high and a little to the right,
+  so two walls of a building show; the far ones first, the near before them. The plan under it (streets, land, names)
+  stays as it is, true to scale: nothing is squeezed, so everything is still drawn, clicked and measured where it was.
+- Walls are the building's colour, darker the less they face the light: the sun's side at the hour chosen when heights
+  are shown, else the south-west. With Heights ticked the roofs keep the heights' colours and the shadows stay on the
+  ground; Tilted works without it too.
+- It is drawn on the same canvas as the map (no WebGL was needed): buildings a pixel and a half high or less stay
+  flat. A setting of the map, one undo step; nothing on the map is changed; kept maps are flat until ticked.
+- The top bar's buttons no longer break onto two lines when it is full.
+
+**Checked**: type check; `test/flat-skyline.test.ts` (the light: from the south at noon, the south-west with no hour);
+`npm test` (1,018 pass, 0 fail); build; the test browser at 1,916 × 1,118 (three runs, 0 errors), the city of D419
+with two peaks (4,154 buildings with a height): tilted and seen at five distances; at four in the afternoon; without
+the heights' colours; the film and old looks; flat again; undone. Dragged tilted: 59 frames a second (the whole city,
+where the far pictures show it flat), 53 and 54 at the next two steps (11 and 5 frames longer than 50 ms; one drawing
+28 and 25 ms), 58 and 60 near. Pictures: `docs/research/city-maps/c6c/`.
+
+**Tried and not kept**: heights drawn straight up the picture (only one wall of a square building shows: towers read
+as flat bars).
+**Choices of the app's**: half the height, 22° to the right; without the heights' colours a roof a little lighter than
+its walls. **Not built**: the direction and the steepness as numbers of the user's; a click on a standing building's
+wall or roof (a click still takes what is on the plan there); roofs' shapes on standing buildings; the tilt in the far
+pictures of a great city and in Send to…; the ground's hills (buildings stand as on a flat plan). **Seen and left**:
+the middle distances drag at 53 frames a second with some long frames; a tall building hides what stands behind it.
+
+### D420. City maps, step C6, second part: the side view (12 December 2026)
+
+**Why.** The plan: "the side view along a line you draw (drag a top and the building is that high; on many levels the
+same view is a cut through decks and tunnels)".
+
+**What.**
+- In the Skyline tool, **Side view along a line…**: press on the map where it begins, drag to where it ends. The line
+  stays on the map (A to B, and how far either side it takes in); a strip over the top of the map shows what stands
+  along it from the side: the ground under the line (the sea, if it dips below), every building within 60 m either
+  side (a number of the user's) from the ground where it stands to its top, the farther the paler, the near drawn over
+  the far.
+- In true proportion; heights can be drawn 2, 4 or 10 times taller for a long line. **Other side** looks from the
+  line's other side. With heights shown on the map, the buildings have the same colours here.
+- Pointing at a building says its name and height; a click chooses it (its settings at the right); **its top dragged
+  sets its height** (one step, undone like any; it counts as set by hand from then on). A building of no known height
+  is drawn 4 m high, faint, with a broken edge. A locked building's top does not move.
+- Roads and areas on a level above or below the ground are drawn as slabs at their level: a deck crossed end on, a
+  tunnel along the line under the ground. Buildings on a level stand on it.
+- The view follows the map: layers hidden and the year seen leave things out; it stays open with any tool until
+  closed. Nothing is kept of it in the project.
+- The heights of a skyline now fade out at the edge of a peak's reach (they stopped at a tenth of the peak, which
+  showed as a ring from far): in the test's city nine in ten under 159, 54 and 25 m at the three distances (real: 136,
+  50, 26).
+
+**Checked**: type check; `test/flat-side.test.ts` (1: what is within the band and what is not, the extent along the
+line, base and top, three metres a floor, no height, far to near and turned round, a deck end on and a tunnel 6 m
+down, what is at a place, a filter, a line of no length); `npm test` (1,018 pass, 0 fail); build; the test browser at
+1,916 × 1,118 (two runs, 0 errors), the city of D419 with one peak: a line of 3,200 m dragged across it (554
+buildings; 1,664 within 200 m); heights twice as tall; the other side; a line of 660 m (128 buildings); a building
+pointed at (31 m), clicked (chosen, its settings shown), its top dragged up 60 pixels (101 m; one step "Set the
+height: 101 m", no longer the skyline's), undone (31 m, the skyline's again); the film look; closed. Pictures:
+`docs/research/city-maps/c6b/`.
+
+**Not checked in the app**: decks and tunnels in the strip (the test covers what is worked out); a map with hills
+under the line. **Not built**: the strip's height changed by dragging; the line's ends dragged afterwards (draw
+another); roofs' shapes; more than 6,000 things in one view (the farthest are left out, and it says so). **Seen and
+left**: the heights at the left are the ground's (a building 220 m high on ground at 50 m tops at 270).
+
+### D419. City maps, step C6, first part: Skyline, and heights seen (12 December 2026)
+
+**Why.** The plan's C6 begins with heights: peaks the user places, three numbers of theirs, and the heights seen "by
+colour with shadows at an hour you pick".
+
+**What.**
+- **Skyline** (a tool under Make): a press on the map places a peak; dragged outwards it says how far the heights fall
+  away. Each peak has two numbers (how high, how far), can be dragged, its ring too, or taken away; as many peaks as
+  wanted.
+- Every building inside gets its height from the peaks (the most any of them allows there), its footprint and a draw
+  by lot, with the user's three numbers: how many stay as they are (50 in 100 at first), how much the larger rise
+  above the smaller (60), whether heights typed by hand are kept (they are). The largest building beside a peak stands
+  as high as the peak says.
+- How heights fall away is from the real skylines of D389. In the test's city, round a peak of 200 m, nine buildings
+  in ten stand under 159 m within 150 m (real: 136), under 54 m at 300 to 600 m (50), under 26 m at 1 to 2 km (26);
+  beside the tower 59 in 100 stay under 30 m (real: 56).
+- Tried on the map in each height's colour, with the count (inside, given a height, the tallest, half under, nine in
+  ten under); Keep (Enter), Try another, Cancel (Esc); one undo. No building is made or moved: each gets a height in
+  whole metres, marked as the skyline's, so a later skyline goes over an earlier one (a building that now stays goes
+  back to its kind's height) and a typed height is told from it.
+- **Heights** (a tick at the top, beside Close-up; put on when a skyline is kept, in the same step): buildings
+  coloured by height in ten steps (under 8 m as ever; through orange to dark on light paper, to pale on the dark
+  looks), at every distance; and their shadows at an hour chosen beside it (7 to 17; 13 at first). It changes nothing
+  on the map.
+
+**Checked**: type check; `test/flat-skyline.test.ts` (3: the fall, the colours, the shadow; 40,000 buildings against
+the real numbers, the same again changing nothing, one undo; typed heights kept or not, locked ones left, an earlier
+skyline taken back); `npm test` (1,017 pass, 0 fail); build; the test browser at 1,916 × 1,118 (three runs, the last
+with 0 errors), a city of 28,439 buildings: a peak pressed and dragged to 1,400 m, a second by a click (9,361 inside,
+4,311 given a height, the tallest 220 m, half under 18 m, nine in ten under 45 m); the numbers changed; the ring and
+the peak dragged; Esc; kept with Enter; three hours; heights hidden and shown; four looks; a second skyline over the
+first; undone and done again. Dragged with heights shown: 54 frames a second (the whole city), 56, 58, 60 nearer. In
+Node, 273,428 buildings inside one reach: tried in 0.5 s, kept in 0.6 s. Pictures: `docs/research/city-maps/c6a/`.
+
+**Guesses of the app's**: the sun (a spring day at 45° north); the starting numbers; the fall between the measured
+distances. **Not built**: a brush for heights (the plan names one); the side view and the tilted map (next); a legend
+of the colours; heights in Send to…. Shadows are not drawn in the far pictures of a great city (over 20,000 things in
+view at 5 m a pixel or more); they fall as on flat ground. A fill changed afterwards makes its buildings anew, without
+the skyline's heights. **Seen and left**: with heights shown, dragging at the middle distance ran at 56 frames a
+second (60 without; a drawing 20 ms against 4). (All shadows as one shape: 90 ms, not kept.)
+
+### D418. City maps, step C5, third part: Make real (12 December 2026)
+
+**Why.** The plan: "Make real turns the close-up of a street, a block or a district into ordinary things of
+the map, kept and yours: move a tree, take one out, give them years."
+
+**What.**
+- With a street, an area or many things chosen (Select; Shift and a box; Find's "Choose them"), the panel at
+  the right has **Make its close-up real** (Make their…). One step, undone like any.
+- Every tree and lamp becomes a thing of the map (a symbol **drawn in plan**: a crown or a post, as large as
+  it is on the ground, gone from far out); a street's pavement becomes a paved area under it (the kind Yards
+  and squares); an area's hedge becomes a line of the kind Hedge. Each carries the level and the years of what
+  it stood along. No tree or lamp is put on a road that crosses (the close-up hides those too).
+- The street or area is marked and from then on no longer follows its kind in these (change the kind's trees
+  afterwards and it stays as made); its lane lines stay drawn. A roof is no thing: roofs stay with the kind.
+- The close-up's hedge is now drawn as a Hedge line is (a row of dots), so that made real it looks the same.
+- A symbol's settings have **Drawn as**: its symbol, a tree's crown, a post; so the user's own trees can be
+  set one by one with the Symbols tool as well.
+- At most 20,000 new things at once (each is a row of the map); more is refused with the count, nothing
+  changed. Locked things are left as they are.
+
+**Checked**: type check; `test/flat-real.test.ts` (2: a street of 100 m with a road across gives 18 trees, 2 lamps, a
+pavement of the right width, the years carried, the mark, not twice, one undo; a park's hedge and 16 trees, the level
+carried; version 1 maps, locked things, too many, a map without the close-up refused); `npm test` (1,014 pass, 0
+fail); build; the test browser at 1,916 × 1,118 (three runs, 0 errors): one street made real (264 trees, 40 lamps, 1
+pavement), a tree clicked and dragged away, another deleted, all undone; four things chosen with a box and made real
+(642 trees, 80 lamps, 3 pavements, 1 hedge); the kind's trees changed afterwards, the map the same; dragged near at 60
+frames a second; the film look. Pictures: `docs/research/city-maps/c5c/`.
+
+**The speed with the close-up, at 2 million buildings** (the city of D391 again, 1,916 × 1,118, the close-up
+ticked): made in 15 s; dragged at 61 frames a second (the whole city), 50 and 55 at the two middle steps (7
+and 6 frames longer than 50 ms), 59 to 60 where the close-up comes in (one drawing takes 12 ms at most there;
+3 ms without roofs and pavements); opened again in 4.5 s; 0 errors. **C5 is done** (the map was drawn piece by
+piece since D391).
+
+**Not built**: Make real for a district of more than 20,000 trees at once (do it part by part); roofs and
+lane lines as things. **Seen and left**: a pavement made real loses its kerb line; zooming five steps with
+the wheel, the point under the mouse ended some 12 pixels off (not looked into; it may be the trial's own
+arithmetic).
+
+### D417. City maps, step C5, second part: the close-up of buildings and of land (12 December 2026)
+
+**Why.** The plan's close-up names roofs and hedges beside pavements and trees (D416 did the streets).
+
+**What.**
+- A kind of building has a **Roof** (Buildings → Draw one → Change this kind → Close-up): none, **a ridge
+  along its front**, a ridge along its length, a ridge across it, **hipped**, or **flat with an edge**. Close in,
+  the slopes turned to the north-west are drawn lighter and the others darker, over the building's own colour,
+  with the ridge and hip lines. Change it and every building of the kind follows.
+- "The front" is the first side of the outline: the makers (Fill, Strip) start every house at its street, so
+  a row of houses gets one ridge along the row, as real rows have. On a building drawn by hand it is the side
+  drawn first.
+- A ridge or a hipped roof is worked out for outlines of four corners only; other shapes show none (**not
+  built**: roofs of L-shapes and courtyards). A flat roof's edge is drawn inside any outline.
+- A kind of land has a **Hedge** (m wide, round its edge, inside) and **Trees every** (m, round its edge).
+- The starters: House a ridge along its front, Barn and Church a ridge along their length, Warehouse flat;
+  the others and all land none. These are guesses of what is usual; each is one click to change.
+- **The close-up has a version** (D416's is 1: streets; this is 2: roofs and land's edges too). A map
+  ticked under version 1 keeps showing streets only; ticked off and on it shows all. New maps show all.
+- Drawn only; the map holds what it held (1,410 things before and after every change of kind).
+
+**Checked**: type check; `test/flat-close.test.ts` (4: this part's test covers ridges along the front, the length and
+across, hips, a pyramid, no ridge on six corners, the flat roof's edge on an L-shape either way round, trees round an
+edge, the kinds' starters and changes); `npm test` (1,012 pass, 0 fail); build; the test browser at 1,916 × 1,118 (two
+runs, 0 errors): row houses, houses on lots, courtyard blocks, a park, two warehouses drawn by hand (one of six
+corners); every roof chosen in turn for the kind House; the park kind given a hedge of 1.5 m and trees every 10 m;
+dragged near at 61 frames a second, none long; the tick off and undone; the film and old looks. Pictures:
+`docs/research/city-maps/c5b/`.
+
+**Seen and left**: a courtyard block's corner houses show ridges that do not meet; the older makers
+(Buildings → Along a road, Fill a block) were not looked at for which side they start at.
+
+### D416. City maps, step C5, first part: the close-up of streets; the speed measured again (12 December 2026)
+
+**Why.** The plan's C5: "each kind's close-up", and the speed measured again at 2 million buildings. A city of
+a million houses cannot hold every pavement and tree as a thing; so the kind says what lies along its lines,
+and the map draws it only when one is near.
+
+**What.**
+- A kind of line has a **Close-up** (in its settings, Roads → Change this kind): **Pavement** (m, at either
+  side), **Lanes** (lines marked between them; the middle one solid from four lanes on), **Trees every** (m,
+  at both sides), **Lamps every** (m, one side and the other in turn). Empty or 0: none. Change the number
+  and every line of the kind follows; one's own kinds have them too.
+- It is drawn only, never kept as things: the map holds what it held (301 things before and after). It comes
+  in between 0.8 and 0.4 m a pixel, so far out nothing changes. Pavements join at corners; a road that
+  crosses covers the trees, lamps and lane lines in its way. Paving takes the look's colours (pale on a
+  light map, dark on the film look), the crowns the look's trees.
+- A tick **Close-up** at the top, beside Look (one step, undone like any). **New maps show it; a kept map
+  does not until it is ticked** (kept maps never change by themselves; the map keeps the close-up's version,
+  `CLOSE_VERSION` 1, so a later change to how it is drawn is a new version). Not drawn in Send to….
+- The starters: Main road pavement 4 m and 4 lanes, Road 3 m and 2 lanes, Street 2 m; no trees or lamps
+  (the user's to say). **The pavement widths are guesses**; the lanes are measured: 28 boulevards carry 2.9
+  lanes a mapped line (2.1 to 3.6), 23 main streets 2.0 (1.7 to 3.0), from D415's data.
+- **A fault mended on the way**: after a click on any tick box, Ctrl+Z did nothing (the box kept the
+  keyboard). Undo and the other Ctrl shortcuts now work there.
+
+**The speed measured again** (the city of D391 on today's build, at 1,916 × 1,118): 2,318,336 buildings and
+62,500 streets made in 24 s; dragged at 59 frames a second (the whole city), 47 and 52 at the two middle
+steps (9 and 13 frames longer than 50 ms), 59 to 60 nearer; opened again in 9.9 s with the trial's waits
+(D391: 5.7 s); the project 165 MB. Nothing has grown slower since C1. With the close-up, a small quarter
+near: 61 frames a second, none long.
+
+**Not built yet (C5's other parts)**: the close-up of buildings (roofs) and of land (hedges, rows); **Make
+real** (a street's close-up made into ordinary things; `close: false` on a thing is kept for it); the close-up
+in Send to…; the speed with close-ups in the 2-million city (the trial was a small quarter).
+
+**Checked**: type check; `test/flat-close.test.ts` (3: the kinds' close-ups, own and changed kinds; lane lines,
+places, spots; new and kept maps, the tick one step, nothing added); `npm test` (1,011 pass, 0 fail); build; the test
+browser at 1,916 × 1,118 (three runs, 0 errors): a boulevard, a main street, streets, a road, a path; far and near;
+the Street kind given trees, lamps and a wider pavement; the tick off and undone; three looks. Pictures:
+`docs/research/city-maps/c5a/`. Seen and left: a crown stays within the pavement (true crowns overhang); a dead end's
+pavement goes round its end.
+
+### D415. City maps, step C4, eighth part: the other strips (12 December 2026)
+
+**Why.** The plan's Strip maker lists a quay, a marina, a riverside walk, a boulevard, a main street and a line
+with stops, "measured first where they are not". With them C4 is through.
+
+**What.** Eight more starting strips in the **Strip** maker, and three things it could not do before.
+- **Both sides** (beside Dry side, Left, Right): for a road and what stands along it. Band 1 lies on the line
+  itself (a road along it, or land half at either side), the other bands at both sides of it. Along a road
+  that is there already, band 1 is made Empty.
+- A band **Piers**: land reaching out at the other side of the line (the water), each so long and wide, one
+  every so many metres; in a bay that closes, piers that would meet are left out.
+- A band **Stops**: a platform beside the line, so long and wide, one every so many metres.
+- A new starter kind of line, **Row of trees** (round crowns 6 m across, 8 m apart: the real spacing).
+- The strips: **Quay** (paved quay 24 m, warehouses 26 × 31 m, a road), **Marina** (piers 91 m long, 43 m
+  apart, a paved quay), **Riverside walk** (a walk at the water, trees, a road at 27 m, fronts at 41 m),
+  **Boulevard** (30 m from front to front: main road, a row of trees at either side, fronts 14 m long),
+  **Avenue with a middle walk** (60 m: a walk, four rows of trees, a road at either side), **Main street**
+  (19 m; fronts 8 m long, wall to wall), **Tram line with stops** (every 250 m, platforms 44 × 2.8 m),
+  **Metro line with stations** (every 520 m, platforms 118 × 8 m). Every band is the user's to change.
+
+**Measured first** (`real/strips.py`, `strips.json`; quarter to three-quarter marks of the places' middles).
+- 26 boulevards (Paris, Vienna, Berlin, Barcelona, Madrid, Boston, New York…): 36 to 72 m from front to front
+  (middle 61; nine of them near 30 m); trees 8.1 m apart (6.9 to 9.6) in 4 rows (2.8 to 6.5), at half the
+  way from the middle to the fronts; fronts 14 m long (12 to 16), buildings 31 m deep; a walk in the middle
+  in about a third. The tool is sound: Haussmann 29.8 m (true 30), Champs-Élysées 70.4 (70), Unter den Linden
+  60.8 (60), Park Avenue 42.7 (42.7).
+- 29 main streets (Oxford Street to Totnes and Galena): 18.9 m from front to front (13.5 to 23.2); fronts 8 m
+  long (8 to 10); buildings 25.5 m deep (20 to 32); trees in 6 of 29.
+- 22 city rivers: the first fronts 41 m from the water (21 to 53); a road between on two thirds of the bank,
+  27 m from the water (15 to 34); a walk at the water on nine tenths (3.8 m from it); front buildings 22 m
+  long (15 to 37), 33 m deep.
+- 19 old port quays: fronts 24.5 m from the water (17 to 33); front buildings 26 m long (16 to 32), 31 m deep
+  (25 to 37); a road between water and fronts on 39 %.
+- 15 marinas: main piers 91 m long (87 to 124), 43 m apart (38 to 47); side piers 14 m long.
+- Stops in 8 cities, to the nearest other stop: tram 252 m (232 to 277), metro 518 m (473 to 681), railway
+  917 m (4 cities). Platforms: tram 44 m × 2.8, metro 118 m × 8.3, railway 196 m × 9.5.
+- **Guesses, said so in the app**: the gaps between a quay's warehouses and the road behind them; a marina's
+  quay width and its piers' width (mapped in two marinas: 3.5 and 4.6 m); the trees of the riverside walk.
+  "To the nearest other stop" is shorter than along one line where lines cross.
+
+**Not built, knowingly.** A marina's berths (side piers) and what lies behind it; station buildings and
+symbols at stops (names are never invented); crossings where a strip meets a street (the strip's buildings
+keep off what is there; its roads cross); a strip that follows a road already drawn by clicking it.
+
+**Faults seen and mended.** Piers crossed each other in a bay.
+
+**Checked.** Type check; the strip tests (both sides, land or room first, piers at either side, in a bay,
+stops, every starter strip as wide as it says); `npm test` (1,008 pass, 0 fail; three older tests counted
+nine starter kinds of line: ten now); build. In the test browser at
+1,916 × 1,118 on a 4 × 2.4 km coast: quay, marina and riverside walk along the shore, a boulevard 3.4 km long
+(485 buildings), one side alone and back, a band changed, a main street, an avenue, a tram and a metro line,
+all kept; undo and redo; band 1 Empty; Esc; 0 errors. Pictures: `docs/research/city-maps/c4h/`.
+
+### D414. City maps, step C4, seventh part: the sites (12 December 2026)
+
+**Why.** The plan's C4 row: "the strip templates … and the sites": a park, a square, a sports ground, a school,
+a cemetery, a car park, a market: bounded places of a city that are neither a district nor a strip.
+
+**What.** A maker **Site** under Make (after Strip).
+- Choose one of seven starting points, then **draw its outline** on the map (Enter closes it), or **click a
+  place**: an area of land (it stays as it is and the rest is made on it) or the land closed in by streets.
+- It is tried on the map; nothing is there before **Keep** (Enter). **Try another**, **Cancel** (Esc). What is
+  kept is ordinary land, lines and buildings; one undo takes it all back.
+- Its parts, each with a tick and its numbers and kinds (yours too): the ground; a line round it (wall, hedge,
+  fence); paths (metres a hectare, a round inside the edge, straight in a grid or winding); trees in clumps
+  (share of the ground); pitches (how many at most, their size, with the sizes measured to choose from);
+  buildings (share built on, in how many); a car park's aisles (one every so many metres); stalls in double
+  rows. Change a number and it is "Your own site".
+- Three new starter kinds of land: sports pitch, car park, cemetery.
+
+**Measured first** (`real/sites.py`, `sites.json`: a 3 km square in each of Paris, London, Berlin, Vienna,
+Barcelona, New York, Buenos Aires, Melbourne; quarter to three-quarter marks).
+- 138 parks: 0.7 to 2.3 ha; paths 313 to 625 m a hectare (middle 435); parks over 4 ha 137 to 348 (258); built
+  on 0.3 %; 20 to 66 trees a hectare where single trees are mapped.
+- 12 cemeteries: 1 to 5 ha; paths 281 to 648 (441); one to four buildings of about 100 m².
+- 208 schools: 0.3 to 0.74 ha; built on 17.5 to 49 % (34); one to three buildings, the biggest about
+  1,045 m²; a third have a pitch (7 to 16 % of the ground).
+- 82 car parks: 0.18 to 0.35 ha; 51 with aisles mapped: 405 to 683 m a hectare (594: one every 16.8 m).
+- 77 squares at least 40 m wide: 0.17 to 0.4 ha, about 108 × 49 m; trees on half (middle 9 a hectare).
+- 13 marketplaces: 0.1 to 0.6 ha of open ground. Pitches: tennis 23.8 × 10.9 m (the true court 23.77 × 10.97:
+  the measuring is sound), basketball 23 × 13.4, small football 27.5 × 16, netball 30.3 × 15.2.
+- **Guesses, said so in the app**: a market's stalls (3 m, rows 4 m apart: stalls are not mapped); the share
+  under trees (worked out from tree counts); the sports ground's full football pitch (100 × 64 m, the game's
+  rules). Buenos Aires is thinly mapped.
+
+**Not built, knowingly.** Ponds (water is drawn under land, so a pond in a park would not show); playgrounds
+(2 % of a park); single trees; a site kept in the library or remembered as a fill is; paths joined to the
+streets outside; what already stands inside the outline is not kept off.
+
+**Faults seen and mended.** A narrow car park got one aisle (now as many as the width holds, spread evenly);
+a wall round a site had its corners cut round (it follows the outline now); a number box was cut off.
+**Seen, not mended**: Properties says "That is no longer on the map." after an undo takes the chosen thing.
+
+**Checked.** Type check; three new tests; `npm test` (1,007 pass, 0 fail); build. In the test browser at 1,916 × 1,118: a
+park tried (12 ha, 455 m of path a hectare), another, paths changed, nothing on the map before Keep, kept by
+Enter, undo and redo; all seven kept; an area clicked; a block between streets clicked; Esc; 0 errors.
+Pictures: `docs/research/city-maps/c4g/`.
+
+### D413. City maps, step C4, sixth part: looks of your own (12 December 2026)
+
+**Why.** The plan: "a look says how each kind is drawn and changes nothing on the map… change a colour once and
+the whole city follows; keep looks of your own", and looks are part of the library.
+
+**What.** Beside **Look** at the top: **Colours…**, a panel at the side with the map in view.
+- The app's five looks stay as they are. **Make a look of my own from…** copies the one the map shows under a
+  name of yours; the map is then drawn in it (one step, one undo).
+- **Its colours**, each shown on the map as it is picked: paper, land from low to high, height lines, frame,
+  around the map, how strong the shading is; sea shallow and deep, shore line, depth lines, rivers and lakes,
+  their banks; buildings, their edges, landmarks; road edges; names and symbols and the glow round them. Main
+  roads, other roads, tracks, railways, areas of land, their patterns, trees: each with a tick, off meaning
+  "each kind shows its own colour" (as in Topographic). **As it was** puts one part back. A colour that is
+  see-through stays as see-through as it was.
+- Its name can be changed; **Copy as a new look**; **Delete** (maps drawn in it show the look it was made
+  from). The Look chooser lists the app's looks and yours.
+- A look of yours is in the library (listed there) and goes out and in with a pack. Every map of the project
+  can use it and follows each change to it. Nothing on a map changes; kept maps are drawn as before until a
+  look of yours is chosen for them.
+- A kind that has a colour of its own keeps it in every look, as before.
+
+**Measured.** A night look made from Topographic on a 3 × 2 km town with ground: 27 parts changed, each shown
+within some 100 ms.
+
+**Not built, knowingly.** The city looks the plan names as starters (heights by colour, figure-ground, night):
+the last two can be made with colours now; heights by colour needs a rule, not a colour (with heights, C6).
+Widths, patterns and lettering by look (they are the kinds'). The number of land colours stays that of the
+look it was made from. A colour dragged in the picker makes an undo step at each move (as for kinds).
+
+**Faults seen and mended.** The name box showed the old name after a rename.
+
+**Checked.** Type check; three new tests (made for a map in one step and undone; colours changed, cleaned, put
+back; the app's looks untouched; kept pictures told; another map; a pack; deleted); `npm test` (1,004 pass, 0 fail); build.
+In the test browser at 1,916 × 1,118: made, 27 colours changed, a part back, undo, close in, an app's look
+and mine again, a copy changed and renamed, deleted and undone, the library's list, the project opened again;
+0 errors. Not tried: Send to… and a poster in a look of one's own (they draw through the same painter).
+Pictures: `docs/research/city-maps/c4f/`.
+
+### D412. City maps, step C4, fifth part: names from your lists (12 December 2026)
+
+**Why.** The plan's maker Names: "a list or samples of yours, and what to name → names from them, kept out of
+each other's way", and "name" among what is done to all that Find found. The app writes no names (D387): it
+hands yours out.
+
+**What.** In **Names**, below the name placed by a click: "Names from a list of yours".
+- **A list**: your names typed or pasted, one to a line (a name twice counts once). Kept under a name it is in
+  the library, listed there, and goes out and in with a pack. The panel counts how many of its names are not
+  yet on this map.
+- **Name what is chosen** (one step, one undo): each chosen thing without a name takes a name of the list that
+  no thing on the map carries; no name is given twice. The biggest thing takes the first name (the longest
+  street, the largest park), or the names go **by lot** (undo and name again: another draw). What has a name
+  keeps it unless "Also those with a name"; what is locked stays; texts on the map and pictures are no things
+  to name. A list too short leaves the rest without a name, and the panel says how many beforehand.
+- **More like these when the list runs out** (off at first): new names put together from the parts of yours
+  only. Names of several words are taken apart and joined anew ("Mill Lane", "Church Street" → "Mill Street");
+  the part that repeats is found by counting, at the end or at the front ("Rue…", "Avenue…"). Names of one
+  word give new words from their own runs of letters, of the samples' lengths.
+- **Write the names on the map**: each area, lake and building named gets its name as a text of the kind
+  chosen above, inside its outline. Roads and rivers carry their names along them as before.
+- The panel for many chosen things has "Name them from a list…": it opens Names with them still chosen (so:
+  Find, Choose them, Name them).
+
+**Measured.** A district of 21 streets: a list of 12 named the 12 longest, 9 left; with "more like these" all
+21, none twice (Lantern Lane, Cooper Street, Mill Quay… beside the twelve). Three parks by lot from a list of
+five, their names written on the map.
+
+**Not built, knowingly.** Names shown on the map before they are kept (it is one undo). A named area drawing
+its own name (kept maps would change: a text is placed instead, and does not follow a later change of the
+name). A street in several pieces takes a name for each piece. With symmetry on, the mirrored parts do not
+follow. A list is used as typed even when not kept.
+
+**Checked.** Type check; four new tests (lists kept, written over, in a pack and out; the biggest first, no
+name twice, names on the map skipped, rows and packed things, undo; the named, the locked and texts left; names
+written inside outlines; more like these from the given parts only); `npm test` (1,001 pass, 0 fail); build. In the test
+browser at 1,916 × 1,118: the runs above; the list kept and chosen again; undo and redo; the library's list of
+lists; 0 errors. Pictures: `docs/research/city-maps/c4e/`.
+
+### D411. City maps, step C4, fourth part: Find, and change together (12 December 2026)
+
+**Why.** The plan: "ask by rule and see the count and the places… then do one thing to all that was found… a
+question can be kept and stays up to date. The app asks no such question by itself." It replaces the "check
+the city" a city program would do on its own (D387): the user asks, the app counts.
+
+**What.** A helper **Find**, below Guides.
+- **Rules**, all of which must hold: the sort of thing; its kind; its size (a building's or area's ground, a
+  line's length); how high (its own height, its kind's, three metres a floor); built from a year, before a
+  year; the ground at its middle, how high and how steep (maps with ground); within so many metres of a sort
+  and kind (inside an area or lake counts as near it); inside the outlines chosen at that moment; made by
+  hand, by a fill, by one fill; locked or not; its name. What is on a hidden layer is not found.
+- **The count** follows as rules are typed. **Choose them** makes what was found the things chosen: their
+  outlines on the map, and at the right all that many chosen things can have done: move, turn, size, copy,
+  lock, delete, save as a stamp.
+- **Change them all** (new, for any many chosen): their kind (when all are of one sort), a height for the
+  buildings among them, a year built and gone; each one step, one undo. What is locked stays. Things of a fill
+  changed so count as changed by hand (D407).
+- **Kept questions**: a question kept under a name stays on its map, listed with its count as the map is
+  now (above 400,000 things: counted when clicked). A click asks it again; × lets it go.
+
+**Measured.** A district of 6,426 row houses on ground with a sea: "buildings within 60 m of the railway" 136;
+"within 100 m of another building" (5,974 of 5,997 things) answered in some 140 ms with the typing.
+
+**Not built, knowingly.** "Streets that end at the rail" (ends meeting a kind) and other rules about how
+things join. Rules joined by "or". A stamp placed on each thing found (Repeat's "on the things chosen" does
+it once they are chosen). Naming many at once. The places are shown by choosing them, not before.
+
+**Faults seen and mended.** In the panel for many chosen, two older number boxes ran under their buttons.
+
+**Checked.** Type check; three new tests (every rule but the ground's; changed together, the locked left, a
+fill's things let go; questions kept, written over, let go, checked when read); `npm test` (997 pass, 0 fail);
+build. In the test browser at 1,916 × 1,118: the rules above on a filled district, the ground's two among
+them; chosen, made halls 25 m high built in 1900 (three steps); two questions kept, one followed through a
+delete and its undo; inside a park chosen (452), deleted; kept after the project was opened again; 0 errors.
+Pictures: `docs/research/city-maps/c4d/`.
+
+### D410. City maps, step C4, third part: the old town inside a wall (12 December 2026)
+
+**Why.** The plan: "you draw the wall and click the gates; the app fills the inside", with numbers from the 15
+real walled towns measured for D389 (`real/oldtowns.json`). Any era with the same tools.
+
+**What.** In Fill, a ninth template, **Old town inside a wall**, and three things any recipe may have:
+- **A wall round it**: a line of the kind chosen (the wall kind at first; a hedge, a kind of the user's own)
+  where the outline runs; streets and buildings begin half a street and 1.5 m inside it.
+- **Gates**: a number (as many, each where a street ends at the wall, spread round it; Try another moves
+  them), or **a click on the wall** on the map: a gate there; a click on a gate closes it. A gate is a gap
+  (6.6 m with this template) and a street through it, from 12 m outside to the nearest street inside.
+- **A square in the middle**: the block nearest the middle left open, paved (yards and squares).
+- The template: blocks 63 × 101 m (the towns' middle 63 × 101), bent lanes with a lane inside the wall, 15 %
+  dead ends, fronts 11 m apart (11.4), buildings wall to wall round the blocks, 12 × 15.5 m, unequal 8 (7.7),
+  5 gates (5), a square. All shown in the panel, all the user's to change.
+- The wall, the gate streets and the square belong to the fill: remembered, changed and taken out with it.
+  Gates clicked belong to their place: a new place starts without them, a saved template does not keep them.
+
+**Measured.** A town of 52 hectares (the real ones' middle 53), three tries: 19.6 to 20.0 buildings a hectare
+(real: middle 16.9, half of them 8.9 to 24.5), built on 35 to 36 % (34 to 57 % in most; middle 40), the usual
+footprint 148 to 153 m² (middle 146), the square 4,400 to 7,000 m² (1,700 to 14,500; middle some 3,800).
+By the tool that measured the real places (`made.py`): 39.5 % built on, the big against the small 5.1 (real
+3.9 to 23.6), blocks 69 × 116 m (48 to 87 by 82 to 149), fronts 13 m apart (6 to 22); the other eight
+templates still 0 outside their ranges. Not compared: crossings and dead ends a km²; the towers of a wall.
+
+**Not built, knowingly.** Main streets from gate to gate (a gate's street stops at the first lane). Towers,
+a moat, a second wall. A square of a size asked for (it is one block). "Town wall with gates" as a strip of its
+own (a wall alone: untick Streets and Buildings). The plan's other sites (park, sports ground, cemetery, car
+park, market): not measured.
+
+**Faults seen and mended.** The earlier fill's count called wall lines streets.
+
+**Checked.** Type check; four new tests (a ring moved inwards; the town against the real numbers, the wall on
+the outline less its gates, a street through each gate, nothing built at the wall or on the square; gates by
+click; kept, remembered, taken out, a saved template without the clicks); `npm test` (994 pass, 0 fail); build.
+In the test browser at 1,916 × 1,118: a wall of twelve corners clicked, tried (880 buildings, 5 gates); a gate
+by a click, closed by a click; by number again, 8 gates; the square off and on; kept (916 things), Undo, Redo;
+offered again by a click inside, changed without its wall, undone; 0 errors. Pictures:
+`docs/research/city-maps/c4c/`.
+
+### D409. City maps, step C4, second part: strips along a shore (12 December 2026)
+
+**Why.** A seafront is bands side by side: sand, a walk, a road, the first row of houses. Drawing each along a
+bending shore by hand is slow; the plan gives it to a maker with templates from the measured seafronts (D388).
+
+**What.** A maker **Strip**, after Fill. The user clicks a line (a shore, a bank, a road); the bands lie beside
+it, the first next to it, tried on the map; Keep (Enter), Try another, Cancel (Esc); one Undo. What is made is
+ordinary things: areas, lines, buildings.
+- **A band** is land of a cover, a line of a kind (in the middle of its room), a row of buildings (width,
+  depth, gap, how unequal; fronts towards the line), or room left empty. Each has its kind chooser and its
+  widths; bands are added, taken out, moved nearer the line. Kinds of the user's own are offered like any.
+- **Four templates**, their numbers from the 14 seafronts in `real/numbers.json`: **Beach** (sand 95 m; the
+  twelve beaches' middle 98, 35 to 204); **Coast walk** (no sand; road at 25 m, fronts at 50; Havana 24 and 47,
+  Mumbai 29 and 58); **Beach and coast walk** (sand 90, road 22 m behind it, fronts 56; Nice, Rio, Brighton,
+  Tel Aviv: road 18 to 42, fronts 49 to 76; front row 330 m², theirs 334); **Beach and park** (sand 150, a
+  park with a path, road 86 m behind the sand, fronts 96; Santa Monica, Venice, Miami Beach, Bondi: road 64
+  to 121, fronts 71 to 128; front row 225 m², theirs 223). A changed template is called "your own strip".
+- **The side**: the drier one (probed at 15, 45 and 100 m), or left or right as the user says.
+- **Follow the shore** (on at first, a tick): where the line runs within 80 m of water it is moved onto the
+  water's edge, so the sand begins at the water however roughly the line was clicked. Elsewhere, as drawn.
+- Buildings keep off water and off what is on the map. Locked layers refuse Keep.
+
+**Faults seen and mended.** A line clicked every 300 m left slivers of bare ground between sand and sea, or
+sand in the sea: hence "follow the shore". The road and houses 250 m back copied every turn of the shore, with
+kinks at its bends: a band is now the smoother the further from the line (evened over half its distance).
+
+**Not built, knowingly.** The plan's other strips (quay, marina, river walk, boulevard, main street, town wall,
+a line with stops): not measured yet. Strips saved to the library. A strip is not remembered as a fill is.
+Bands do not stop at what is there (sand runs over a road). Houses are plain boxes of one kind.
+
+**Checked.** Type check; three new tests (widths, order and side on a straight line; a bent shore: nothing
+folds, no house on its neighbour or on the sand; the dry side, the shore followed, one undo); `npm test`
+(990 pass, 0 fail); build. In the test browser at 1,916 × 1,118, a 4 × 2.4 km map with a sea: a shore clicked
+30 m off either way, followed; the four templates tried (150, 0, 126 and 177 buildings on 3.7 km); a width
+changed, a band out, a row added, the other side, Try another; kept by Enter (182 things), one Undo, Redo; a
+second strip inland not moved to water; Esc; 0 errors. Pictures: `docs/research/city-maps/c4b/`.
+
+### D408. City maps, step C4, first part: "like there" (12 December 2026)
+
+**Why.** The plan calls it the heart of the design: point at a place you made by hand, the app measures it,
+and that is a recipe; so the app's filling follows your invention and not its own.
+
+**What.** In Fill, **Like a place on the map…**: the next place given (a block clicked, or an area drawn round
+it) is measured, not filled. Nothing is made; the recipe's numbers in the panel become that place's, each
+shown and the user's to change, to save as a template of their own, and to fill with anywhere.
+- **Measured**: the streets (ways only: no railway, wall or hedge): which two ways they run, how far apart
+  each way (a block's short and long side), their kind, how bent, how many end; the buildings: their kind (the
+  most common), width along their street and depth, how unequal (the biggest tenth against the smallest),
+  how far their fronts stand from the street, how far off square, the gap between them, how many lots are
+  open, whether they share walls, stand round the block or free, and how much ground is built on.
+- **What a place does not show stays as it was** and is said: no streets (buildings free, no streets made);
+  one street only (a block as big as the place).
+- **The numbers are those Fill needs to make the like**, where the two differ: wall to wall the mean width;
+  turned houses a wider house and the gap of those that stand square; free buildings the mean size.
+
+**Measured.** Each of the eight templates filled (1.2 × 0.9 km), measured back over another recipe: blocks
+within 8 %, fronts within 2 m, houses within 16 %, the stand the same (wall to wall: in rows or round the
+block), bent, dead ends, off square, open lots, gaps close; **filled like it, as many buildings (within 15 %)
+and as much ground built on (within 3 points)**. A village as if made by hand (seven wandering lanes, 297
+unequal cottages, some turned, some lots empty; 13.0 a hectare): measured 69 × 262 m blocks, cottages
+12.3 × 7.7 m, fronts 12.5 m apart, 12° off square; filled like it: 15.7 a hectare, the same to the eye close in.
+
+**Faults seen and mended.** Cross streets came out zigzag where the village's are straight (its long lanes
+wander): Fill bends both ways alike, so the straighter way counts; the long lanes' wander is lost. Long
+street parts were in or out of the place whole: now in pieces of 25 m.
+
+**Not built, knowingly.** One kind of building (the most common), not kinds in shares: a recipe has one.
+Heights (C6). The lanes' own wander; closes that curve. A place whose streets run every way is read as a grid
+of its two commonest ways. How odd an example it can follow is not known.
+
+**Checked.** Type check; `npm test` (987 pass, 0 fail; three new; run before the last mend, after which the
+type check and the three were run again); build. In the test browser at 1,916 × 1,118: the village measured by
+an area drawn round it and by one block clicked (nearly the same numbers); the map unchanged by measuring; an
+area filled like it, kept; a click on nothing says so; 0 errors. Pictures: `docs/research/city-maps/c4a/`.
+
+### D407. City maps, step C3, eighth part: a fill remembers how it was made (12 December 2026)
+
+**Why.** The plan: what a maker made "remembers how it was made, so it can be made again with one number
+changed", "round what is locked or drawn". Until now only the fill kept last could be taken back (D403).
+
+**What.**
+- **Every fill kept is remembered**: its area, its recipe, which try. With Fill open, a click inside an
+  earlier fill shows its outline and offers it: **Change it** (Enter), **Take it out**, **Not this** (Esc), or
+  **Fill only the block clicked** (that fill left as it is).
+- **Change it**: the area and the recipe are back in hand, as when it was first tried: change a number, Try
+  another, another template. **Nothing leaves the map before Keep**: the old fill lies under a veil of the
+  paper, the new is tried over it as if the old were not there. Keep: the old goes and the new comes, **one
+  step, one Undo**. Cancel: nothing changed.
+- **What you locked or changed by hand stays**, and the new fill is built round it: a thing of a fill that is
+  reshaped, moved, renamed, given another kind or layer is the user's own from then on; a copy or a stamp of
+  one is too. A locked thing stays where it is. What stays shows through the veil as it is.
+- **Take it out**: all the fill made and is still its own, off the map in one step.
+- Kept with the map (one small row a fill, beside the paint); the things carry the fill's mark in their
+  settings, which costs next to nothing where they are kept by the square kilometre. Maps made before have no
+  remembered fills; nothing of theirs changes.
+
+**Not built, knowingly.** A fill does not refit itself when a road beside it moves (the plan's switch, "off at
+first"): the user changes it. Divide, Layout and Repeat do not remember yet. A later fill laid inside an
+earlier one is found first where they overlap. Streets changed by hand stay, and new streets may cross them,
+as they cross any road drawn in the area.
+
+**Tried and not kept.** Taking the old fill off at "Change it" and putting it back by Undo on Cancel: two
+Undo steps for one change, and a district gone if the tool was left midway. Built first, replaced by the veil.
+
+**Checked.** Type check; `npm test` (984 pass, 0 fail; one new); build. In the test browser at 1,916 × 1,118: row houses and
+houses on lots kept in two blocks; one row house made a hall by hand, one locked; a click in the row houses:
+offered (11 streets, 1,583 buildings still as made); Change it: the map still the same; courtyards tried over
+it (438), kept: the hall and the locked house still there, the courtyards round them; one Undo: as before the
+change; Redo; change, Try another, Esc: nothing changed; only the block clicked; the lots taken out and
+brought back by Undo; the last fill taken back where it had changed an earlier one; the project opened
+again: still remembered; 0 errors. Pictures: `docs/research/city-maps/c3h/`.
+
+### D406. City maps, step C3, seventh part: streets that end; houses in closes (12 December 2026)
+
+**Why.** The eighth of the measured fabrics, "houses on lots, closes" (Santa Clarita, Auckland), needs streets
+that stop short: no recipe could make one.
+
+**What.**
+- **Dead ends**, a number in any recipe (per cent; at 0 a fill is the same to the last point as without
+  the number: a test). Each stretch of a street along the blocks' long sides, between two crossings, is
+  by that chance left shut at one end (which end by lot; never both, never a stretch shorter than three
+  times a front and a house's depth). The street stops a house's depth and more short of the cross street; **a house
+  stands across its end**, facing down it, set back so that it keeps off a bent cross street. The two blocks
+  beside a shut end join round it, so the cross street there has houses all along. Try another draws again.
+- **The eighth template, "Houses on lots, in closes"**: blocks 85 × 238 m, 30 dead ends in a hundred,
+  streets bent 15, houses 14 × 17.5 m on fronts 30 m apart, 12° off square, 11 lots in a hundred left open.
+  Beside the two real places (their range in brackets): 10.1 buildings a hectare (6.6 to 9.5), built on
+  24.6 % (22 to 26.6), the usual house 229 m² (219 to 257), big against small 3.1 (1.8 to 4.5), sharing a
+  wall 0 % (1.2 to 2.9), fronts 32.6 m apart (25 to 35), a block 89 × 252 m (85 × 238), square to the
+  street 81.9 % (68.7 to 79.7). All nine inside by the test's rule; all eight templates: 0 of 72 outside.
+- **A fault mended on the way**: on a very narrow lot a house on its lot could come out a sliver (7 × 33 m).
+  A house much narrower than the recipe's is now no deeper than two and a half times its width.
+
+**Tried and not kept.** 45 dead ends with streets bent 30: blocks merged to 164 × 264 m (outside). 30 with
+bent 30: 94 × 266 (just outside). The sliver limit for every house on a lot: the narrow lanes' ground built on
+fell to 34.6 % (real 38.7 to 40.3); kept for the narrow ones only.
+
+**Not built, knowingly.** Only the streets along the long sides end; a street that stops at the area's edge
+gets no house across; no turning circle, no curved close, no closes branching off closes. The real closes
+curve: these are straight streets that stop.
+
+**Checked.** Type check; `npm test` (983 pass, 0 fail; one new); build. The test beside the real places: 0 outside. In the test
+browser at 1,916 × 1,118: the template tried in a drawn area (20 streets, 818 buildings, 10.8 a hectare),
+"Dead ends" showing 30; row houses with 60 dead ends in a hundred: 22 streets against 11 with none, 1,585
+buildings both; kept; two undos took all back; 0 errors. Pictures: `docs/research/city-maps/c3g/`.
+
+### D405. City maps, step C3, sixth part: a number painted over the map, "how dense" (12 December 2026)
+
+**Why.** The plan: "numbers painted over the map": brush a number in broad strokes, and the recipes read it.
+
+**What.**
+- **Paint how dense**, in Fill's panel: a brush (its per cent, its radius). Drag over the map: there, only so
+  many lots in a hundred of those a recipe would build are built (100: all, as where nothing is painted; 0:
+  none, a place kept clear). The edge of a stroke is soft. The paint shows while Fill is open, darker where
+  less is built; a stroke shows as it will lie while the button is down. Clear the paint; each stroke one undo.
+- **Every fill made afterwards follows it**, any template, any recipe: which lots stay empty is drawn by lot,
+  the same for the same place and try (Try another draws again). What is on the map already stays as it is.
+- It is the map's own: a coarse grid over the whole map (96 cells along its longer side: 21 m on a 2 km map,
+  520 m on one of 50 km), kept with the map, not a thing, not in the library.
+
+**Not built, knowingly.** One painted number, not "any number of your own", and no "how high": heights come
+with the Skyline (C6); which other numbers a user wants painted is the user's to say. Streets do not follow
+the paint (a place painted 0 keeps its streets). Fill by fill, not live: paint over a kept fill changes nothing.
+
+**Checked.** Type check; `npm test` (982 pass, 0 fail; three new); build. In the test browser at 1,916 × 1,118:
+houses on lots in a block, unpainted 512; a stroke of 40 % down its west side and a spot of 0 %: 402, thin in
+the west, the spot empty; a third stroke (20 %) across the next block, row houses over it thinned along it;
+both kept (1,659 buildings); the paint cleared (the map the same), undo brought it back; 0 errors. The ground's
+heights are untouched by paint (a test). Pictures: `docs/research/city-maps/c3f/`.
+
+### D404. City maps, step C3, fifth part: Divide (12 December 2026)
+
+**Why.** The plan's maker Divide: "lots along its streets; or any area cut along lines you draw".
+
+**What.** A tool **Divide** among the makers, with two ways.
+- **Into lots.** Click a block closed in by roads or water, or an area of land. It is cut into lots along its
+  sides: so wide and so deep (at first 12 × 30 m, all round, the inside left whole; where a block is no deeper
+  than two lots the rows meet in its middle); **Back to back** (each row to the middle, however deep); **Short
+  ends too**; **Unequal** (the widths drawn by lot, Try another draws again); which way the rows run. Made:
+  **each lot an area** (of a cover of the user's; an area of the map that is divided gives its lots its own
+  cover and settings, and they take its place), **lines between the lots** (a hedge, a wall: a kind of the
+  user's), or both. Tried on the map as the numbers change; Keep, Try another, Cancel; one undo.
+- **Along a line.** Draw a line across: every area it passes right through, shown and not locked, falls into
+  parts along it, each with its cover and settings; the greatest part keeps the name. A bent line cuts along
+  its bends; a line that passes through twice cuts twice. One undo joins them again.
+- The lots together are the area (each lot is cut to the outline).
+
+**Checked.** Type check; `npm test` (979 pass, 0 fail; five new); build. In the test browser at 1,916 × 1,118:
+a block clicked (167 lots of 355 m² as the tool opens); 20 × 40 m with hedges (101 lots, 100 lines), kept; a
+second block back to back, walls only, the rows turned (36 lots, 35 lines), kept; a field of the map into 14
+unequal fields with hedges, of the field's own cover, the field itself gone; a bent line across a park and the
+wood under it (2 areas into 4, the park's name on its greater part); a line across nothing says so; four undos
+took all back; 0 errors. Pictures: `docs/research/city-maps/c3e/`.
+
+**Not done, known.** Lots follow the block's own frame (one direction), not each of its sides: a block far from
+a rectangle gets lots cut off askew at its slanted sides. Fill's buildings do not stand on Divide's lots (Fill
+lays its own). A lake or a river is not cut. The line cuts every area it crosses, also one lying under another
+(draw it shorter to spare that one). A cut between two parts of the same cover shows only by the cover's edge.
+
+### D403. City maps, step C3, fourth part: templates of your own; a template shown in place (12 December 2026)
+
+**Why.** The plan's "pick, choose, make it yours": keep a recipe as a template of your own, yours first in the
+list, each shown for the very place, a number changed after keeping.
+
+**What.**
+- **Save as my template…** keeps the recipe in the panel, with all its numbers and kinds, under a name of the
+  user's, in the project. Yours stand first in Fill's list, each with a × to delete it (what it filled stays);
+  the same name again writes it over. They are listed in the Library (Fill templates) and go with it in a pack.
+- **Pointing at a template** in the list, with an area chosen, shows on the map what it would make in that very
+  area, with its numbers (streets, buildings, a hectare, built on); the pointer away, the panel's recipe shows
+  again. A click chooses it and keeps the area.
+- **Take the last fill back and change it**: after Keep, while nothing on the map has changed since, one button
+  undoes that fill and puts its area back with the recipe: change a number or the template, then Keep again.
+
+**Not built, knowingly.**
+- "Best fit first": for fabrics no fact of a place was found that says one template fits it better than
+  another (the strips along a shore have such facts: C4). All are listed, yours first; pointing shows each.
+- What Fill made does not remember how it was made (as Repeat, D397): a mark on each of two million buildings
+  costs storage, and without marks a fill's buildings cannot be told from ones drawn. So only the last fill has
+  the button; an older one is deleted and filled again.
+- "Made again round what is locked or drawn" needs nothing new: Fill keeps off all that is on the map (D400).
+
+**Checked.** Type check; `npm test` (974 pass, 0 fail; one new); build. In the test browser at 1,916 × 1,118: a
+recipe of my own tried in a block (515 buildings), saved as "My village", first in the list; pointing at
+courtyards showed 447 buildings there, at slabs 51, the pointer away mine again; kept; taken back (8 things
+again, the area back), houses made wider (395), kept; my template in a second block (515, the step named "Fill
+with My village"); deleted from the list (the map the same), undo brought it back; the project shut and opened
+again: still there; 0 errors. Pictures: `docs/research/city-maps/c3d/`.
+
+### D402. City maps, step C3, third part: buildings free in open ground; slabs and towers (12 December 2026)
+
+**Why.** The plan's templates of buildings that stand free: slabs and towers, sheds, big stores.
+
+**What.**
+- **A fourth way to stand** in Fill: **free, in open ground**. Buildings are placed inside each block by lot,
+  along it or across it, the biggest first, until so much of its ground is built on (**Built on**, per cent) or
+  no more find room; none nearer a street's middle than half the fronts, none nearer another than the gap.
+- **Against another** (per cent): so many stand against another, on in line with it or square to it at its end.
+  **On the street front** (per cent): so many stand with their front on a street's front line.
+- **A seventh template**: slabs and towers in open ground. It passes its test beside five real places: 1.5 a
+  hectare (real 1.1 to 4.3), built on 16.0 % (12.4 to 22.4), usual footprint 684 m² (129 to 1,082), big
+  against small 14.8 (13 to 47), sharing a wall 23 % (1 to 63), square to the street 87 % (41 to 88). The
+  seven together: 0 of 63 values outside the real ranges.
+
+**Tried and not kept: sheds and yards, big stores and car parks, as templates** (two trials). Sheds (one real
+place): 5 of 9 values outside by a little (0.9 a hectare for 1.1; built on 28 % for 32; usual footprint 1,337
+m² for 1,632; big against small 65 for 88; fronts 43 m for 39). Big stores (two real places): 3 outside (0.9 a
+hectare for 0.7 to 0.8; built on 17 % for 25 to 33; big against small 14 for 12.3 to 12.7). The cause: real
+sheds and stores are a few giants among many small ones, and one number for "the big against the small"
+cannot say that; stores also want their car parks drawn. Both can be made with the free stand and the user's
+own numbers (tried in the app: sheds, 1.1 a hectare, built on 33 %).
+
+**Checked.** Type check; `npm test` (973 pass, 0 fail; one new); build. In the test browser at 1,916 × 1,118:
+slabs in a clicked block (51 buildings, built on 16 %); built on 25 % and 60 % against another in a second
+(53, 20 %: no more found room); sheds by own numbers in a third (32, 33 %); the numbers shown follow the way
+of standing; three undos took all back; 0 errors. Pictures: `docs/research/city-maps/c3c/`.
+
+**Not done, known.** Built on stops near 20 to 27 % where the gap is wide (placing by lot is no packer; the
+panel shows what was reached). Closes (streets that end) are not made. The rest of C3 as in D400.
+
+### D401. City maps, step C3, second part: three more templates; bent streets, off square (12 December 2026)
+
+**Why.** The plan's ten fabric templates: three more, and the two numbers they need, which are the user's to
+use in any recipe.
+
+**What.**
+- **Three more templates** in Fill: towers on a grid (big buildings wall to wall, very unequal); old centre
+  (small blocks between narrow bent streets, built up wall to wall, the lots askew); small houses on narrow
+  lanes (close together, each a little off its lane).
+- **Bent** (per cent): streets bent by lot, each crossing moved by up to so much of a third of its block; Try
+  another bends them another way. The blocks follow; a bent street's ends still join the roads round.
+- **Off square** (degrees): each on its lot, the house is turned off its street by lot; wall to wall, the side
+  walls of a block lean alike, as lots laid out askew of their streets.
+- Each on its lot: a bigger house now has a somewhat wider lot and is deeper; one that finds no room is tried
+  twice more, smaller. Wall to wall: none narrower than half the usual width.
+
+**The test beside the real places**: 0 of 54 values outside the real ranges, the six templates together.
+Towers: 9.6 a hectare (real 3.2 to 14.3), built on 53.5 % (37.2 to 55.5), big against small 10.1 (9.5 to 12.2).
+Old centre: 22.6 (15.7 to 26.9), 49.3 % (46.3 to 58.4), 7.9 (7.1 to 11.0), square to the street 79 % (68 to
+81). Lanes: 37.5 (36.6 to 43.1), 36.4 % (38.7 to 40.3), 4.4 (4.2 to 5.2), square to the street 72 % (39 to 87).
+The first three still pass (houses on lots now 18.1 a hectare, 27.6 %, 4.2).
+
+**Checked.** Type check; `npm test` (972 pass, 0 fail; one new, one rewritten for all templates); build. In
+the test browser at 1,916 × 1,118: a block clicked with each new template (262, 682, 1,303 buildings); row
+houses with streets bent 50 % round a lake and a great building; houses on lots off square 10°, bent 40 %, in
+a drawn area; all kept (4,782 buildings, 62 streets), five undos took all back; the first part's run again:
+the same flow, 0 errors. Pictures: `docs/research/city-maps/c3b/`.
+
+**Looked at, and said plainly.** The old centre is the roughest: it passes its numbers, but a real old centre
+has no grid under it, and this is a grid bent. A first look had it as long leaning bars with wide courts
+(numbers passed, the look was wrong): mended by deeper, narrower buildings and one lean a block. Towers read
+as long bars: real ones are cut into more lots.
+
+**Not done, known.** Four templates (closes; slabs and towers in open ground; sheds and yards; big stores
+and car parks): they need buildings standing free inside a block and streets that end. The rest of C3 as in
+D400.
+
+### D400. City maps, step C3, first part: Fill, with three templates (12 December 2026)
+
+**Why.** The plan's step C3. A recipe is numbers and choices among the user's own kinds; a template is a
+recipe that comes with the app, measured in real cities: a starting point, every number shown and changed (D388).
+
+**What.** A tool **Fill** (under Make).
+- **Where**: click inside a block closed in by roads or water (up to some 2 km across) or on an area of land;
+  or draw the area, click by click.
+- **Three templates**: row houses; houses on lots, on a grid; blocks round courtyards. A number changed makes
+  it "your own recipe": streets or not (kind, a block's short and long side, which way the long sides run, a
+  street round the edge); buildings or not (kind; in rows wall to wall, each on its lot, or round a court;
+  fronts apart; width, depth, gap; the big against the small; rows of so many; lots left open; short ends too).
+- **Tried on the map** as the numbers change, with what it comes to; **Try another** (other sizes, other lots
+  left open), **Keep** (Enter), Cancel (Esc). Kept: ordinary streets and buildings, one step, one undo;
+  thousands go into the squares (D391).
+- Streets stop at water and at buildings there already; buildings keep off water, lines and buildings. In a
+  clicked block the fronts stand back from the roads round it and the new streets end on those roads' middles.
+
+**The test beside the real places** (`real/made.ts`, `made.py`): each template fills a square of open land,
+measured by the tool that measured the real samples. 0 of 27 values outside the range of its real places (by
+a tenth; shares by three points). Row houses: 55.8 a hectare (real 30.9 to 60.6), built on 33.9 % (20.1 to
+49.3), usual footprint 59 m² (40 to 70), big against small 2.0 (1.7 to 2.0), sharing a wall 98 % (97.2 to
+99.2), fronts 13 m (12 to 15). Houses on lots: 17.4 (13.5 to 27.7), 25.7 % (23.6 to 30.4), 132 m² (75 to 144),
+3.8 (3.6 to 5.2), fronts 28 (24 to 34). Courtyards: 15.0 (9.1 to 28.1), 38.4 % (29.4 to 59.5), 242 m² (82 to
+484), 2.6 (2.1 to 8.0), 99.7 % (94.1 to 98.8), fronts 20 (13 to 58).
+
+**Checked.** Type check; `npm test` (971 pass, 0 fail; five new); build. In the test browser at 1,916 × 1,118,
+a map of 2 × 1.2 km with four blocks between roads, a lake and a great building: a block clicked with each
+template (1,585, 498, 444 buildings), a number changed, another try; rows round the lake and the building; an
+area drawn, a street round its edge, turned to 30°; all kept (4,792 buildings, 59 streets); five undos took all
+back, five redos brought the same; 0 errors. An ordinary map: 0 pixels differ. Faults found by looking and
+mended: a clicked block's outline collapsed; Keep lay below the panel's bottom; sliver houses; houses on lots
+too unequal in width; gaps at courtyard corners. Pictures: `docs/research/city-maps/c3a/`.
+
+**Not done, known.** Seven of the ten templates; the app offering what fits a place; Save as my template; made
+again round what is locked; numbers painted over the map; Divide (later parts of C3). All is straight and
+square (real places: 85 to 98 % square to the street). Streets do not bridge water. Roads crossing a drawn
+area are kept off, not built along. A square area has no "length": its blocks run north.
+
+### D399. City maps, step C2, sixth part: guides and symmetry; C2 done (12 December 2026)
+
+**Why.** The plan's helpers for "a place that never was": no template, but shapes no real city has made as
+quick as ones every city has. The shape is the user's; the app only keeps the pen on it and repeats the hand.
+
+**What.** A tool **Guides** (below Make).
+- **A guide** is a line (through two places, running on), a circle, a grid (any distance apart, turned any
+  way) or a number of ways round a centre: pressed and dragged on the map, its numbers changed in the list,
+  taken away with ×. Guides are drawn over the map in the app only: never part of it, never in a picture or an
+  export. They can be hidden.
+- **Pens land on them**: a place clicked within 8 pixels of a guide lands on it, first where two guides cross,
+  at a centre or at a line's point. So do the makers' places (Connect, Repeat, Stamp, Layout) and a point
+  dragged with Select. Alt held: free of them.
+- **Symmetry**: on a guide of ways (so many parts, "Mirrored too" for twice as many) or on a line (a mirror).
+  While it is on, what is drawn, placed or made in one part is put in the others too, with every tool; what is
+  changed, moved, turned or deleted in one part is so in the others; one undo each. The line being drawn shows
+  in the other parts as it is drawn. Every tool's panel says that symmetry is on, with **Make separate**:
+  from then on each part is its own. The parts are ordinary things from the first (a mark ties them, dead once
+  made separate), so layers, kinds, exports and kept maps know nothing of symmetry.
+
+**Checked.** Type check; `npm test` (966 pass, 0 fail; six new tests: landing on each guide; a map keeps its
+guides and a kept map has none; put in every part; changed, moved, deleted, a locked part stays; made separate;
+8,000 kept by the square kilometre); build. In the test browser at 1,916 × 1,118, a map of 4 × 3 km: five
+guides drawn, one changed, two taken away; a road clicked 6 pixels off landed on the crossing (0, 600) and on
+the circle, with Alt it did not; with symmetry of eight on, three roads drawn were 24, an area, a building and a
+symbol eight each, a symbol at the centre one; one building moved: all eight moved, undone by one undo; one
+deleted: all eight, undone; made separate: one moved alone; a mirror line: an area drawn appeared mirrored;
+guides hidden; 0 errors. An ordinary map: 0 pixels differ. Pictures: `docs/research/city-maps/c2f/`.
+
+**Not done, known.** A mirrored picture is turned, not flipped. Parts moved together by a box are left as
+moved (no longer tied) unless the move keeps the symmetry. Locking one part locks all. A layout made with
+symmetry on is made in every part too. Roads of different parts meeting at a way are not cut into each other.
+A dead mark stays in a thing's data (two small fields in a data export). Guides are not kept in a pack. Far
+out, houses are drawn as upright blocks (D381): a turned part shows turned only close in.
+
+**C2 is done** (D394 to D399), but Repeat "on everything found", which comes with Find (C4).
+
+### D398. City maps, step C2, fifth part: Connect (12 December 2026)
+
+**Why.** The plan's "Connect": the user says which places a road, a railway or a canal joins and of what kind;
+finding its way over the ground (round the hill, across the river at one place, past the houses) is the labour
+the app takes over. Where it goes stays the user's: the places, their order, the kind, and which way is kept.
+
+**What.** A tool **Connect** (under Make).
+- Click the places in their order (two or more; double click or Enter ends); a way through them is shown at once
+  and follows the pointer. A click on a line starts or ends on it, if the kind joins lines (Alt: just there).
+- The **kind** is any line kind (the user's own too) and its **width**. What the kind says about water decides
+  the water: a kind that bridges or tunnels goes round, or crosses where that is much shorter; a kind that runs
+  on over water (a ferry line) goes straight over.
+- **Shuns slopes** (per cent, where the map has ground): it goes round steeper ground where it can, the more the
+  steeper; 0: straight over the hills. **Keeps off buildings**, with a little room.
+- The panel says the length, the steepest slope on the way and the metres over water. **Another way** shows up
+  to four other ways (then the first again); **Keep** (Enter) lays it as one ordinary line of that kind, bridges
+  drawn by themselves as the kind says; **Cancel** (Esc); one undo.
+- How: the ground is read on a grid over the places (some 50,000 cells), the cheapest way from cell to cell is
+  found, then pulled straight where a straight piece costs no more, and bends too small for a road taken out.
+
+**Checked.** Type check; `npm test` (960 pass, 0 fail; four new tests: straight on open flat ground; water by the
+kind; round buildings; round a hill, and another way); build. In the test browser at 1,916 × 1,118, a hilly
+map of 12 × 8 km with a lake, a river and 24 houses: through three places 14.4 km with one bridge (straight
+over the hills 11.7 km; shunning 3 % 20.9 km); two other ways (16.1, 15.7 km), after five the first again; kept
+as one road that starts where clicked; a kind of the user's own that runs on over water crossed the lake
+(1.7 km over water); a street led past the houses; undo and redo; 0 errors. An ordinary map: 0 pixels differ. Pictures:
+`docs/research/city-maps/c2e/`.
+
+**Tried and mended.** The first way hugged the lake's shore and brushed a house (room beside water and buildings
+added); it turned to and fro every 8 m to climb more gently (bends smaller than a road can make are taken out).
+
+**Not done, known.** The slope is a liking, not a wall: on rough ground the steepest stretch is above what was
+asked (12 % for 6 % here), and the panel says so. Another way on open flat ground is only a line beside the
+first. The line does not cut itself into the lines it crosses, and whether it goes over or under them is its
+kind's place in the drawing order. It does not remember its places (it cannot be found again with one moved).
+
+### D397. City maps, step C2, fourth part: Repeat (12 December 2026)
+
+**Why.** The plan's third move ("draw it, save it, repeat it"): a thing or a stamp placed "as often and as varied
+as you say": trees along an avenue and in a park, houses along a street, lamps, stalls, towers round a square.
+What is repeated is the user's own; the app only does the placing.
+
+**What.** A tool **Repeat** (under Make).
+- **What**: the thing or things chosen with Select when the tool is taken ("What I chose"), and the project's
+  stamps. Several ticked: each placing draws one of them by lot.
+- **Where**: **along a line** (drawn, or one on the map clicked: a line or a river), fitted evenly to its length,
+  on it or to its side, on both sides, turned with it; **in an area** (drawn, or land, a lake or a building
+  clicked) in rows any distance apart and turned any way; **round a ring** (press at the centre, drag the
+  radius), turned to face out; **on what I chose** (a stamp on each of the things chosen).
+- **How varied**: Strays (each one off its place by lot), Turned by lot, Size by lot; **Keeps off water**; **Keeps
+  off what is built** (lines and buildings, by the room the thing needs).
+- As every maker: shown on the map as the numbers change, **Try another** (another draw by lot), **Keep** (Enter),
+  **Cancel** (Esc); nothing is on the map before Keep; one undo takes all back. What it placed is ordinary
+  things, on the level in front; more than 4,000 at once are kept by the square kilometre (D391).
+
+**Checked.** Type check; `npm test` (956 pass, 0 fail; four new tests: along a line, in an area and by lot,
+a ring and things chosen, kept off water and off what is built with 10,000 houses in one step); build. In the
+test browser at 1,916 × 1,118: a tree chosen and repeated along a road on the map on both sides (132), in a park
+on the map in rows (378), then strayed and off its street and houses (358; another draw 356); a house along a
+drawn line, turned with it; 24 houses round a lake, facing out; a stamp on each of 8 houses chosen by a box; undo
+and redo; 6,250 houses tried as dots and kept in 0.55 s; 0 errors. An ordinary map: 0 pixels differ. Pictures:
+`docs/research/city-maps/c2d/`.
+
+**Not done, known.** "On everything found" waits for Find (C4): "on what I chose" stands in. No shares between
+several stamps (each is as likely). Keeping off what is built looks at each one's middle and room, not its
+shape. What Repeat made does not remember how it was made (it cannot be made again with one number changed).
+A row of houses is not fitted to lots or to a street's side: that is Fill (C3). Seen from far out, single
+houses are drawn as upright blocks (D381), so a turned house shows turned only close in.
+
+### D396. City maps, step C2, third part: many things at once, and stamps (12 December 2026)
+
+**Why.** The plan's "Repeat" and "Draw" need a way to take many things in hand: move a quarter, copy it, lock it,
+and keep a group the user made (a square, a housing block, a junction) to place again. The user's own things
+become the tool; nothing is offered that the user did not make.
+
+**What.**
+- **Choosing many** (with Select): **Shift and a drag** draws a box, and everything it touches is chosen (shown,
+  in front, not on a locked layer); **Shift and a click** adds a thing or takes it out. A click without Shift, or
+  Esc, lets them go.
+- **Many in hand**: drag one and all move; at the right: **Turn by** (left, right, about their middle), **Size**
+  (per cent), **Copy** (the copies beside them, chosen, ready to drag), **Lock / Unlock**, **Delete** (also the
+  Delete key), **Save as a stamp**. Each is one step of undo. What is locked stays and stays chosen. Things kept
+  by the square kilometre (D391) go to the squares they now lie in.
+- **A stamp** is things as they lay together, kept in the project under a name (also from one thing's settings).
+  The tool **Stamp** (under Make) lists the stamps; the one held is shown at the pointer, and **each click
+  places it**: **Turned** (the R key turns it by 15°, Shift+R back), **Size**, **Joins the lines it meets** (an
+  end of one of its lines that stops close to a line on the map lands on it; Alt places it free). Placed, it is
+  ordinary things; one undo takes one stamp back.
+- Turned, a picture on the ground and a symbol that was itself turned turn with the rest; **a name and an upright
+  symbol stay upright**. Scaled, sizes in metres grow too (a symbol, letters, a line's width, a river).
+- **The library** lists the stamps and the saved layouts (D394), each with Delete, and **a pack carries them**
+  with the kinds into another project (one of the same name is brought up to date).
+
+**Checked.** Type check; `npm test` (952 pass, 0 fail; five new tests: the things a box touches; many moved,
+turned, scaled, locked with one undo; copies, and 5,000 packed houses moved from square to square and back; a
+stamp kept, placed turned and smaller, its line joined; a pack with a stamp and a layout into another project);
+build. In the test browser at 1,916 × 1,118, a quarter of 4 × 3 km: a box chose 29 things; Shift and a click took
+one out and put it back; a drag moved all by the 500 m, 400 m asked and one undo took them back; a copy moved,
+turned 30° and made 70 %; locked, Delete left them; a stamp saved, placed three times (one landed on a road 8 m
+away, one turned a quarter at half size); the library lists it; 6,000 packed houses chosen by one box in 0.24 s
+and moved together in 0.35 s; 0 errors. An ordinary map: 0 pixels differ on the map. Pictures: `docs/research/city-maps/c2c/`.
+
+**Not done, known.** No lasso (a box only) and no "all of this kind". Moving many does not carry the roads'
+joins beyond them (a road left behind stays where it was). A stamp does not carry kinds into another project
+by itself: the pack does. A stamp of several thousand things is shown at the pointer as its box only. Many
+chosen on one map stay named if another map is opened (the panel then says they are no longer there).
+
+### D395. City maps, step C2, second part: the pens and the lock (12 December 2026)
+
+**Why.** The plan's "By hand": the line pen joins what it meets as its kind says and makes the bridge or tunnel by
+itself; a key draws free of all help; a key picks up a kind; a building of any outline; a lock that every maker
+respects. The user's kinds decide, not the app.
+
+**What.**
+- **A kind of line says two things more** (in its settings): **Over water**: a bridge (as before), a tunnel, or
+  it runs on as it is; **Other lines**: joins them (as before), passes over, or passes under. A tunnel is drawn
+  as dashes under the water, the line itself on dry ground only. A kind that passes over is drawn after the
+  others with its own edges, so it cuts across them as a flyover does; one that passes under is drawn first. The
+  kinds that came with the app are as they were.
+- **The line pen** follows the kind: it lands on the lines it meets only if its kind joins; its box reads
+  "Tunnels under water" for a tunnelling kind. **Alt held: free of all help** (no landing on lines).
+- **The key I** picks up the kind of the thing under the mouse (a line with its width, land, a building, a name,
+  a symbol, water): its tool is taken with that kind.
+- **A building of any outline**: in "Draw one", click its corners (double-click finishes); dragging a rectangle
+  stays.
+- **Lock a thing** (its settings, "Locked"): it is chosen as any other but cannot be moved, reshaped or deleted,
+  by hand or by a maker (a layout laid "in place of the roads there" leaves it whole), until unlocked. Its name
+  and kind can still be set. A layer's lock is as before.
+
+**Checked.** Type check; `npm test` (947 pass, 0 fail; three new tests: the kinds' two settings and their way
+through a pack, the dry stretches and the stretch over water of a line across a lake, the lock by hand and under
+a maker); build. In the test browser at 1,916 × 1,118: a kind "Metro" (tunnel, passes under) and a kind "Flyover"
+(bridge, passes over) made and drawn across a lake and streets; a road's end clicked 4 m from a street lands on
+it, with Alt it stays where clicked; I over the metro takes the Roads tool with that kind and width; a building of
+five corners drawn; a locked road stays under a drag and under Delete; 0 errors. An ordinary map: 0 pixels differ
+on the map. Pictures: `docs/research/city-maps/c2b/`.
+
+**Not done, known.** Passing over and under is the order of drawing: a line passes over every line it crosses,
+not some. A tunnel shows under water only (not through a hill). Locking an area, or many things at once, comes
+with choosing many (next part). "Parts on top of each other" of a building are two buildings with their heights;
+heights are not drawn before C6. Far out (a whole city in view) kept squares draw their lines the plain way.
+
+### D394. City maps, step C2, first part: a layout of main roads for a whole city (12 December 2026)
+
+**Why.** A city of 50 km cannot be drawn road by road (D389). Its main roads come the way the rest does: outline,
+choose, make it yours. The user invents; the layout only saves the drawing (D387).
+
+**What.** A new group **Make** in the tools column, with **Layout**. Click round a part of the map (or "The whole
+map"); the layout chosen is shown in the outline at once and follows every number as it is typed. Six layouts,
+each with its small picture: Grid of main roads; Rings and spokes; Grown along old roads; Along the shore; Mesh of
+motorways; Sectors. Each has the plan's numbers (how far apart, how many, turned, bends, a bypass, a half ring, a
+green middle), and two kinds of line of the user's own choosing (main and wide; "+ New kind…" is there). A click
+or a drag on the map moves the centre; **Try another** draws again by lot; **Keep** (Enter) lays it; Cancel (Esc).
+- **Fitted to the ground**: roads stop at the outline, the sea and lakes, cross rivers (as bridges), and main
+  roads keep off ground steeper than a number (wide roads go anywhere).
+- **Ordinary things**: what is kept is lines (and, for Sectors, areas) like hand-drawn ones: Select bends, moves
+  and deletes them. One Undo takes a whole layout back. It lays no district, centre or name.
+- **Keeps what is there and joins to it**: a road's end that stops close to a road already there lands on it.
+  **Replace roads there** (off unless ticked) takes away the roads inside the outline first, cut at the outline:
+  so a part of a city gets another layout.
+- **Save as my layout…** keeps the layout with its numbers and kinds under a name, in the project.
+- The numbers start from the real cities measured (a main road every 1,600 m, sectors of 1,900 m, a wide road
+  every 5 km) for an outline of 16 km and more; in a smaller outline the distances are smaller in proportion.
+
+**Checked.** Type check; `npm test` (944 pass, 0 fail; six new tests: inside the outline, the same asking gives the
+same roads, the distances asked, not in sea or lake, rivers crossed, fewer main roads on steep ground, one undo,
+joined ends, a part replaced, layouts saved); build. In the test browser at 1,916 × 1,118 on a coast of 24 × 15 km:
+all six tried (17 to 34 roads, 157 to 305 km), the centre moved, numbers changed, kept (0.4 s), a part given
+Sectors in place of the roads there, two undos and a redo, a layout saved under a name, the tools along the top;
+0 errors. An ordinary map: 0 pixels differ on the map. Pictures: `docs/research/city-maps/c2a/`.
+
+**Not done, known.** Roads are not eased over the ground (they keep off steep ground, they do not wind round it).
+A ring or a spoke is moved by its numbers before Keep, by hand after. "Along the shore" follows every water in
+the outline, a short stream too. "The ways out of the city" of Grown are drawn by lot, not clicked. Saved layouts
+are not in packs yet. Whether the layouts read as their forms on rough ground was looked at on one coast only.
+The rest of C2 (pens that join, Connect, stamps, Repeat, guides) is to come.
+
+### D393. City maps, step C1, third part: any height, levels, years; the library and packs (12 December 2026)
+
+**Why.** The design (D387): nothing fixed by the app. A building may be 2 km high, a line may run under the
+ground or in the air, anything may have been built in one year and gone in another; and what the user saved
+should move from one project to the next.
+
+**What.**
+
+- **Height**: a building has a height and floors, a line and an area a height; on the thing or on its kind (the
+  thing's own wins). Any number, below the ground too; nothing checks it. Kept and sent out with the data; the map
+  does not draw it yet (the side view and the tilted map are step C6).
+- **Levels**: in Layers, **+ Level** makes a level of the user's own, with a name and how far it lies above or
+  below the ground. One level is **in front**: drawn in full, chosen with the pointer, and what is drawn goes on
+  it; the others are faint, hidden, or as the one in front. A kind may have a level of its own (a metro line under
+  ground whatever is in front). A level deleted: its things lie on the ground, none is touched.
+- **Years**: every thing has **Built** and **Gone** (years, both optional). The map shows what stands in the
+  timeline's year, in the map's calendar; a map with no years does not change with the timeline. A square of a
+  city notes whether it has years, so two million buildings are not read to find out.
+- **The library** (the Library button under the tools): the project's kinds in one place, "Mine only", deleted
+  kinds brought back; **Save as a pack…** writes the user's kinds and the app's as changed into one file, **Bring
+  in a pack…** adds them to another project (a kind it has already is brought up to date, not doubled; one undo).
+
+A thing's level is kept as `lvl` (a lake's `level` is its water's height). `FlatPainter` has `year`, `seen`,
+`inFront`, `eachLevel`; `flat.ts` has `addLevel`, `changeLevel`, `deleteLevel`, `standsIn`, `hasYears`;
+`flat-kinds.ts` has `levelOf`, `heightOf`, `packOf`, `packFrom`, `importPack`.
+
+**Checked.** In the test browser at 1,916 × 1,118: a height of 2,000 m and 400 floors typed; a level made, lines
+drawn on it (the ground faint behind), the ground in front again, the others hidden, a hidden line not chosen by a
+click; a building built 1900 and gone 1950 at the years 2000, 1920 and 1890; a pack saved and brought into a second
+project; 0 errors. An ordinary map before and after: not one pixel differs on the map. Tests:
+`test/flat-levels.test.ts` (3), packs in `test/flat-kinds.test.ts`. Pictures: `docs/research/city-maps/c1c/`.
+
+**Limits, and not yet.** A thing gone in the timeline's year cannot be chosen until the timeline is moved back
+(it stays chosen while it is being changed). Names show for the level in front only where the others are faint.
+Years are typed one thing at a time: brushed, spread and "working in a year" are step C6, as are ground and sea
+by year. The library holds kinds only: stamps, recipes, looks and lists of names come with their steps.
+
+### D392. City maps, step C1, second part: kinds of your own (12 December 2026)
+
+**Why.** The design's rule (D387): the user invents, the software builds. Until now a line could be one of nine
+kinds, land one of thirteen, a building one of twelve, a name one of seven, all fixed in the program.
+
+**What.** Those lists are now the **starter kinds**; a kind is a named set of settings, nothing more, kept in
+the project (table `flat_kind`, format 12; `src/domain/flat-kinds.ts`). In the tool's panel, under Kind:
+**+ New kind…** (a copy of the chosen kind under a name of yours) and **Change…**, which opens the kind's
+settings right there; the map follows each change at once, and each is one undo step.
+
+| Block | A kind holds |
+|---|---|
+| Lines | name; drawn as a band, dashes, railway, solid line or dots; width; colour; edges; drawn over; shown far out |
+| Land | name; colour; pattern and its colour; spacing; a line round it |
+| Buildings | name; a colour of its own or the look's; stands out |
+| Names | name; size; letters; bold, slanted, capitals, spread; the look's colour or its own |
+
+- **Save as a kind…** on a chosen thing: a new kind with that thing's settings (three actions: draw, set, save).
+- **One thing may differ**: its own settings win. A line now carries a width only when it differs from its kind's;
+  lines and names drawn before, which carried their kind's width or size, follow when the kind changes (those set
+  otherwise stay).
+- **Delete**: the kind leaves the list, its things stay as they are. **Join into…**: its things are the other
+  kind's. Neither rewrites a thing (a city has two million): a deleted kind is marked, a joined one points at the
+  other. A changed starter kind has **As it came**.
+- **Looks**: a colour the user chose is drawn in every look; a kind left with the app's colours is recoloured by
+  the looks as before.
+- `roadClass(id)` and its like look up the kinds in use, set by `useKinds(world)` (the painter, the store).
+
+**Checked.** In the test browser at 1,916 × 1,118: a kind made, changed (its line follows), a starter changed and
+set back, kinds of land, building and name, Save as a kind, Delete (the line stays), Join, two undos, another look,
+the project opened again (kinds kept); 0 errors. An ordinary map made before and after: not one pixel differs on
+the map. Tests: `test/flat-kinds.test.ts` (5). Pictures: `docs/research/city-maps/c1b/`.
+
+**Not yet.** Height and level, years (the next part); how a kind meets others, what the makers do with it, its
+close-up (C2, C3, C5); a kind's name as the layer's name in what is sent out; the map key names buildings as
+"Buildings" and "Landmarks", not by kind. Whether making a kind is short enough is the user's to say.
+
+### D391. City maps, step C1, first part: a city's size (12 December 2026)
+
+**Why.** The plan's first unknown: a flat map of 50 × 50 km with 2 million buildings, drawn smoothly. Measured
+first, a thing a row cannot do it: 200,000 buildings as rows take 162 MB of memory and 48 MB of project text, so
+2 million would take 1.6 GB and a text of 480 MB (the project is read as one text; the engine's limit is 512 MB).
+
+**What.** Things made in great numbers are kept **by the square kilometre** (table `flat_chunk`, format 11,
+`src/domain/flat-chunks.ts`): one row a square, its things packed (centimetres from the square's corner; layers and
+settings listed once) with a summary beside (how many, of which sorts, on which layers). Each is still a thing with
+its own id: chosen, changed, moved, deleted and undone alone, one square written each time. Things drawn by hand
+stay rows; a map without squares is read, kept and drawn exactly as before (pictures of an ordinary map before
+and after: equal pixel for pixel). `addThings(…, { packed: true })` is the door the makers of later steps use;
+nothing in the interface makes a city yet. Drawn three ways (`flat-draw.ts`): **near**, the squares in view join
+the rows through the same routines; **far** (a square under 200 pixels and over 20,000 things in view), kept
+pictures of 256 pixels for 1, 2, 4… squares a side, made in steps of 25 ms so the map never waits, a house a
+speck of its true area; **exact**, for Send to… and exports, always the things themselves, 40 squares at a time.
+Layers' counts, the tools' done marks, picking, houses along a street, snapping, the data export and Send to…
+read the squares too.
+
+**Measured** (the app in the test browser, no graphics card, 1,916 × 1,118; a test pattern of 2,318,336 buildings
+and 62,500 streets on 50 × 50 km, made through the door above in 29 s):
+
+| | |
+|---|---|
+| The project on disk | 165 MB |
+| Opened again: the map on screen; the whole city drawn | 3 s; 2.7 s more |
+| Memory | 300 to 450 MB |
+| Dragging, frames a second: whole city; three steps in; near | 57; 41 to 52; 53 to 61 (pass 30) |
+| One house: renamed and changed; deleted; undone | 4 ms; 3 ms; restored |
+| Send to… at 4,000 pixels, everything | 58 to 65 s |
+
+**Limits.** A wood's trees keep clear of hand-drawn streets and houses only; streets' names of packed streets
+show near in only; a thing moved across its square's edge stays in its square. Not measured: the user's computer;
+filling (C3); a city with many kinds and names. Tried and not kept: all houses far out as one path (2.5 s a
+drawing); far pictures made from the things themselves (7.4 s for the city; from the squares' summaries 2.7 s).
+Houses kept singly are blocks far out as before; only packed ones are specks. Tests: `test/flat-city.test.ts`
+(4); 929 pass. Pictures: `docs/research/city-maps/c1/`.
+
+### D390. City maps, step C0: the building tools to the left (12 December 2026)
+
+**Why.** The user's wish of 11 December ("the building tools are on the left side, not the top"), the first step of
+the city design (D389): the same tools, the same keys, nothing removed.
+
+**What.** In Map Studio, on a flat map, the Tools panel at the left holds a column of the tools (Select, then Build:
+Ground to Sheet), each with its picture and name and a dot where the map has something of it; beside the column the
+chosen tool's choices, one under another (what the second bar along the top held). The look and Send to… are in the
+studios' bar along the top. The two bars along the top are gone there.
+
+- The Tools panel is as wide as the tools need (280 pixels: the column 100, the choices 180) while they are in
+  it; the width kept in a workspace is not changed, so other maps and pages have their narrow strip as before, and
+  kept workspaces need no change. Wide, the panel shows its name and its menu (float, close).
+- With the Tools panel closed or behind another panel, the building tools and their choices are along the top as
+  before D390: they are never out of reach. Floating, the panel holds the column and the choices.
+- History, Looks, and every other kind of map: unchanged. Keys unchanged (B, V). The test names of the steps and
+  of their choices are the same (`build-<step>`, `flat-options`, `flat-look`, `flat-send`).
+- No law changed: maps kept in a project are as they were.
+
+**Measured** (the test browser, 1,916 × 1,118, the first arrangement of panels, a new 20 × 14 km map):
+
+| | before | after | Tools floating |
+|---|---|---|---|
+| The map's room | 1,280 × 812 | 1,044 × 880 | 1,328 × 880 |
+
+68 pixels taller, 236 narrower: **12 % less room for the map** in the first arrangement (the design guessed 25
+pixels of width; the choices beside the column cost the rest). With the Tools panel floating over the map, or the
+Maps panel dragged narrower, the map has more room than before. Told to the user; theirs to weigh.
+
+**Checked**: type check, 925 tests, the build; in the test browser every tool's choices looked at (no name cut,
+nothing beyond the panel), a river and a road drawn, the look changed and Send to… opened from the top, the edge of
+the panel dragged, Reset workspace, the panel closed and floating, History with the same map, an Earth map: no
+errors. Pictures: `docs/research/city-maps/c0/`. Not run: the long suites, a Windows build.
+
+**Not known.** How the column reads with the city steps' further tools (Make, Guides, Find: some 17 rows of 31
+pixels fit 880 of height).
+
+### D389. City maps: the whole city (tools on the left, layouts, any era, heights, close-up detail); a design
+
+**Why.** The user's fuller brief (11 December): "study how modern cities are built and the different layouts of
+them … make it so the building tools are on the left side, not the top … massive and hyper detailed … a lot of
+procedural generation, but it needs to be completely in the users control … from medieval designs to futuristic
+designs … a lot of elevation because of skyscrapers … just a side thing … anything else you reckon is important".
+
+**The design** (`docs/CITY_MAPS_PLAN.md`: new sections; pictures 1, 9, 14 to 20), all inside D387's rule.
+- **The tools on the left**: one column, each tool named (Build: the flat maps' nine; Make: Layout, Fill, Connect,
+  Repeat, Divide, Skyline; Guides, Find); the chosen tool's choices in the panel beside it. Today's two bars along
+  the top take about 70 of 1,118 pixels. Moving them is step C0; nothing in `src/` was touched now.
+- **Layout**, a fourth form of template: the main roads of a whole city or a part, inside the user's outline,
+  fitted to the ground. Six: grid, rings and spokes, grown along old roads, along the shore, mesh of motorways,
+  sectors. It lays no district, centre or name; handles, numbers, another layout on a part, Save as my layout.
+- **Any era**: three old-town templates (inside a wall; wall with gates; market square); guides and symmetry for
+  plans no real city has; no template for the future.
+- **Heights** (kept light): Skyline (peaks: how high, how far it falls away), the side view along a line, the
+  tilted map.
+- **Detail in two depths**: the structure (streets, lots, buildings) is kept when a fill is kept; the close-up
+  (pavements, trees, roofs) is a part of the kind, drawn near in by a versioned routine and kept nowhere; "Make
+  real" turns it into things. A table says who holds each part of the making.
+
+**Measured** (`docs/research/city-maps/real/`, OpenStreetMap; scripts and numbers kept, not the data).
+- 24 cities, 50 km squares: a clear grid in three (72 to 88 % of main roads in two directions; 23 % by chance);
+  whole ring roads in ten, 2.6 to 21 km out; a main road every 0.7 to 1.3 km where dense; 5 to 24 main roads
+  cross a circle 6 km out; motorways every 3 to 17 km; the first airport 3 to 38 km², 5 to 28 km out.
+- 15 walled towns: 2.4 to 220 hectares; a gate each 170 to 1,300 m of wall; streets 3 to 7 m at the narrow end;
+  blocks about 60 × 100 m; 34 to 57 % built on in most.
+- Manhattan below Central Park (21,482 buildings): half under 18 m, nine in ten under 50 m; the tallest tenth
+  holds 72 % of the volume; 600 m to 1 km from a 200 m tower nine in ten are under 38 m.
+- Checked on known sizes: the mile grid (1,600 to 1,640 m), runways within 1 %, Nördlingen's wall and gates, the
+  two tallest towers (541 and 527 m).
+
+**Not known**: whether a layout on rough ground keeps its form; the close-up's first numbers (pavements and trees
+are not measured) and its speed. **Not kept**: a test of unbroken road for every ring (it lost true rings; two
+false rings were left out by hand instead); "the biggest building" of old towns (blocks are mapped as one).
+
+**Steps**: C0 to C6, about twenty sessions (a guess). **For the user**: C0 first; big places (airport, port,
+station) stay hand-drawn unless asked. **Checked**: every picture looked at; the scripts compile; no app code.
+
+### D388. City maps: templates of real city parts, picked for a place; real cities measured (a design)
+
+**Why.** The user, on D387's design (10 December): "Maybe some things will be like defaulty set templates just for
+the procedural generators. But mostly just common things in cities, like actually proper parts of a city … I select
+the area in pen, and there is a assortment of things we can generate it through and one maybe being a coastline walk
+or path or even a beach area. And then after we generate that part we can customize it in other ways. Plus, look
+through actual city layouts in real life and see how buildings are positioned the size disparity and stuff".
+
+**The rule, amended** (`CLAUDE.md`): the app knows how real cities are built; what is new in the user's world is the
+user's. Templates: for the makers only, of common real parts, named by what they are, starting points with open
+numbers; the user's own first; none on the map unless chosen.
+
+**The design** (`docs/CITY_MAPS_PLAN.md`, a new section; pictures 10 to 13).
+- Three forms: fabric (an area: row houses, houses on lots on a grid or in closes, blocks round courtyards, towers
+  on a grid, slabs in open ground, old centre, small houses on lanes, sheds, big stores), strip (along a shore, a
+  river, a road: beach, coast walk, both, beach and park, quay, marina), site (park, square, sports ground).
+- Pick, choose, make it yours: outline a place; the app reads it (size, slope, what it touches) and offers what
+  fits, each drawn for that very place; the chosen one is built inside the outline only; then numbers, Try another,
+  another template on a part, an edge pulled, drawing over it, Save as my template.
+
+**Measured** (`docs/research/city-maps/real/`: scripts and numbers; OpenStreetMap, credited, its data not kept): 31
+neighbourhoods in ten families, 14 seafronts. The tool reads sizes known from books rightly (Manhattan's streets
+18.6 and 30.5 m, its lots 7.7 m; Barcelona's blocks 132 × 136 m).
+- Sizes are unequal by the kind of place: the big footprints against the small 2× in row houses, 2 to 5× in house
+  suburbs, 2 to 8× round courtyards, 7 to 12× in centres, 13 to 47× among slabs, 88× among sheds; the biggest
+  building of a place 7 to 150 times the usual one.
+- Buildings stand square to their street (85 to 100 %; old centres and closes 68 to 81 %); walls are shared by the
+  kind (94 to 99 %, or 1 to 8 %); fronts 12 to 22 m apart in row-house streets, 25 to 35 m in house suburbs; ground
+  built on 46 to 60 % in most centres, 22 to 30 % in house suburbs, 12 to 22 % among slabs.
+- By the sea: sand 35 to 204 m, then 39 to 128 m of walk and road to the first fronts; the first row bigger (11/14).
+
+**A template's test when built**: its result, measured by the same tool, inside its real examples' range, and
+looked at beside them at one scale. **Not known**: whether results pass for real (none is built); quays, marinas,
+riversides, parks, squares, street cross-sections, lots and heights are not measured. **Not kept**: nine places
+half empty on the map or of another kind (the research README); one number for the usual street width.
+
+**Steps**: C3 Fill with the ten fabric templates, C4 shores and sites, like there, find and change (about 3
+sessions each): about thirteen in all, a guess. **For the user**: on a flat map; 50 × 50 km from C1; Blender first;
+which templates first. **Checked**: the pictures; the kept scripts redraw the sheets alike; no app code touched.
+
+### D387. City maps rethought: the user invents, the app builds (a design; a standing wish for all the software)
+
+**Why.** The user, on D383's design (10 December): "I don't want there to be things like "drone ports" or "car-free
+streets" The entire purpose of this thing is to let the user to come up with that sort of stuff on their own, and
+the software just is capable of building it … This is the entire point of the software. The process as frictionless
+and fast and efficient as possible … never getting in the way of their creative freedom. So every aspect should
+coincide with this belief." Said of the software, so it stands in `CLAUDE.md` as a wish for every feature.
+
+**The design now** (`docs/CITY_MAPS_PLAN.md` rewritten; the pictures redrawn, `docs/research/city-maps/`).
+- The app has abilities, not ideas. Three moves: draw it, save it, repeat it.
+- Four building blocks: lines, areas, buildings, marks and names. A kind is a named set of settings and is the
+  user's (name, look, sizes, level, how it meets other kinds, what the makers do with it): made from a drawn thing,
+  by copying, or from nothing. A library in the project (kinds, stamps, recipes, looks, lists of names), shared as
+  packs.
+- Makers, only where and when asked: Fill (an area by a recipe of the user's, or "like there": the app measures a
+  place the user made and shows every number), Connect, Repeat, Divide, Names (from the user's lists), Years. Each:
+  seen while dragging, Try another, ordinary things made, what is locked or hand-made kept.
+- By hand: pens, stamps, lock, Find and change (ask by rule, change all that is found). Any height and level;
+  ground and sea by year; years on everything; a few plain looks and the user's own; exports under the kinds' names.
+- Seven tests for every tool: whose idea; was it asked; can it be anything; is the result the user's; is the user's
+  work safe; does it judge; is it the shortest way.
+
+**Not kept from D383**: the future kit; the catalogue of places and junctions; periods with rules of growth; street
+patterns named after real cities, kinds of district; main roads and centres laid out by the app; the nine levels as
+a fixed order; "Check the city" with suggested fixes; a whole city from one button. **Kept**: filling an area with
+Try another round what is locked, years, looks, exports, the size. **The app still decides**, within the user's
+numbers and overruled by hand: where each thing of a fill lies; a connected line's way; how small things are drawn.
+
+**Measured in the concept** (Chromium here, one thread): the rail yards (0.58 km²) filled in 0.3 to 0.4 s, the whole
+24 × 15 km in about 7 s. **Not known**: 2 million buildings at 30 frames a second; how close "like there" comes to
+the eye (done from real cities' maps by Aliaga and others 2008, Nishida and others 2016: read, not tried); whether
+making a kind is truly three actions; many levels on a flat picture.
+
+**Steps**, on the finished flat maps (whose fixed lists of 9 lines, 13 covers, 12 building classes and 7 kinds of
+name become starter kinds): C1 city-size and kinds of your own (about 3 sessions); C2 draw, connect, repeat; C3
+fill; C4 like there, find and change; C5 3D, map software, time (about 2 each): about eleven, a guess. **For the user
+to choose**: on a flat map, not a sixth studio; 50 × 50 km and 2 million buildings from C1; Blender first; the
+library starts with plain present-day basics, or empty. **Checked**: the ten pictures drawn again and looked at; no
+app code touched.
+
+### D386. Flat maps, step 5: your pictures and the sheet, tried as a user would
+
+**Why.** D380's step 5, the last. Pictures, photo pins, scans and the sheet were built with step 1 (D381); this step
+uses each with the mouse in the test browser at the user's map size (the 3 × 2 km Ashford) and mends what is wrong.
+Pictures: `docs/research/flat-maps/step5/`.
+
+**Tried and working as they were**: a photo on the ground, moved and resized; a photo pin whose properties show
+the photo and its note; the sheet's title, frame, legend, scale bar and north arrow switched on and off.
+
+**Mended**:
+- **Animations stood still** (a GIF or WebP showed its first frame everywhere): they are now read frame by frame
+  and **play in shots and exports**, frame-exact, like videos on the ground (13 frames of a shot all different).
+  The working view shows their first frame, so that dragging the map stays quick.
+- **A turned picture was chosen by the wrong place** (its mirror image); a screen picture filled a quarter of the
+  view whatever its size: it now comes at its own size, over everything, the sheet too.
+- **A scan came in the wrong shape** until it had loaded; now it waits for its own size. **Line up by two points**:
+  click a point on the scan, then where it belongs, twice; the scan is moved, scaled and turned to fit (an undo
+  step). The plan said three points; two fix a scan's place, size and turn, which is all a fair scan needs.
+- **The sheet was cut off**: Whole map, the first view and a poster of the whole map now take in the paper with
+  its title, scale bar and legend; Send to… sends the whole sheet, its where-file giving the paper's corner; the
+  paper, not the dark desk, round a poster.
+
+**Checked**: the browser run of 9 steps passes (above, and the scan's two marks land within a few metres); two new
+tests (the sheet's box, the line-up, the poster of the whole sheet); type check, `npm test` (925), build.
+**Not checked**: the frames in After Effects or Photoshop. **Left for later** (the plan's "later"): Lottie and
+picture sequences, masks, Edit in…, a pin's photo in shots and on a web page, the sheet's grid letters and street
+index, a print PDF.
+
+### D385. Flat maps, step 4: land, roads, buildings, symbols and names, tried as a user would
+
+**Why.** D380's step 4. The tools were built with step 1 (D381); this step uses each one with the mouse in the test
+browser at the user's map size (a 2 × 1.5 km valley town) and mends what is wrong. Pictures:
+`docs/research/flat-maps/step4/`.
+
+**Tried and working as they were**: a wood and a field drawn by clicks, Enter finishing, trees from a seed kept off
+water; a main road by clicks, a double-click finishing it, a **bridge by itself** where it crosses the river, its
+name along it; a street grid dragged out; houses along both sides of a road (280 on 1.6 km, none in the river); a
+church drawn and squared to the road, with its symbol; a windmill and a castle from the picker, the windmill given a
+picture of one's own; the river's name along it; Select, Delete, undo.
+
+**Mended**:
+- **Fill a block with one click** (the plan's "blocks come from the streets around them"): a click inside a block
+  of streets finds the block (closed by roads, rivers and lakes, up to about 600 m across) and fills it at once.
+  Before, the block had to be clicked round point by point; that still works where no streets close it.
+- **Houses touched at a block's corners**: a new house was refused only if its middle fell inside another. Now no
+  two houses come closer than half a metre (a true test of the two outlines), also against buildings already there.
+- **A district's name vanished** when it fell on the town's: names centred on their place now move up or down out
+  of the way, other names also to the four corners, before they are left out.
+- "1 things" under the map's size; the starter symbols' two sets are in **Data sources** with their licence (Maki
+  and Temaki, CC0).
+
+**Checked**: the browser run of 9 steps passes (no two houses touch; the one-click block has houses on all four
+sides; three names close together do not overlap); a new test of the block finder and the spacing; type check,
+`npm test`, build. **Left for later** (the plan's "later"): roads that go round hills by themselves, fields from
+the road network, tunnels, ring roads and squares.
+
+### D384. Flat maps, step 3: Send to… Photoshop, Illustrator and Inkscape, After Effects
+
+**Why.** D380's step 3 (the user's choice 3: Photoshop, After Effects, Illustrator and Inkscape first).
+
+**What.** A **Send to…** button on the build bar opens a window: a target, a size (2,000, 4,000 or 8,000 pixels
+along the longer side), and the layers that will go. Every target gets **the same groups and names as the Layers
+panel**, bottom first: Ground (Paper, Colours by height, Hill shading on Multiply, Contours, Heights), each group's
+layers that have something on them, Districts and owners, names along roads and rivers, the sheet or the map's edge.
+Hidden layers go hidden. The files go into a new folder of the project's exports, with **a where-file** (which plan
+metres each pixel shows, the map, the date, the layers).
+- **Photoshop** (also Affinity Photo, Krita, GIMP): one PSD (`ag-psd`, MIT), a folder for each group, each layer
+  trimmed to what is on it, the whole picture inside for programs that show no layers (PSB past 30,000 pixels).
+- **Illustrator or Inkscape**: an SVG, each group a layer and each layer a sublayer (Inkscape); roads, houses (one
+  shape each), names, contours, symbols as shapes and text by the SVG pen of D115; the ground's colours and shading
+  and the districts as pictures. **make-layers.jsx** turns Illustrator's groups into layers.
+- **After Effects**: a see-through PNG for each layer and **build-composition.jsx**, which imports them and builds a
+  composition in order, Multiply and hidden set.
+
+How: the map's own painter draws one layer at a time (a layer, or a part of the ground or the sheet); names of other
+layers are placed unseen, so each name stands where the whole map has it. The hill shading is sent as the shade
+alone (multiplied over colours lit where the light falls): the two multiplied are the map's picture exactly.
+Files are written in pieces of 32 MB.
+
+**Checked** (test browser, a 6 × 3 km town with a district): 2,000 pixels in 4.6 s (PSD, 12 MB), 3.8 s (SVG), 3.1 s
+(After Effects); 8,000 pixels in 20 s (PSD, 111 MB), 8 s (SVG, 30 MB), 11 s. The PSD read back (folders, blends,
+trims) and its picture; the SVG shown by Chromium beside it; tests. Mended on the way: symbols missing from the SVG
+(their shapes were kept from the screen); houses as merged blocks in drawings. **Not checked**: the files in
+Photoshop, Illustrator, Inkscape and After Effects themselves (none here), so the two scripts are untried.
+**Left for later**: a marker for each shot in After Effects; Premiere, Tiled, PDF and the other targets of D380.
+
+### D383. City maps for modern and future cities, made by the app and by hand: a design (not built; rethought in D387)
+
+**Why.** The user (10 December): "Design a system for making massive city maps … not medieval, it is modern and
+sometimes in the future", with "a few tools" for "procedural generation and also manual tools"; "Don't work on it".
+Design: `docs/CITY_MAPS_PLAN.md`; pictures: `docs/research/city-maps/`. Kept: city maps must slow nothing (D38, D44).
+
+**The idea.**
+- A city is a flat map (D380; steps 1 and 2 built, D381, D382) with the city tools: the same page, layers, looks and
+  Send to…; aimed at up to 50 × 50 km and about 2 million buildings (New York about 1.1 million).
+- Steer, don't place: the user paints a plan (density, age, street pattern, height limit, kind); the app makes nine
+  levels (ground and water, plan, main roads, districts, streets, blocks and lots, buildings, places, names); any
+  level can be changed by hand; later levels are made again round what is locked or hand-made.
+- Tools: plan brushes; street-pattern brushes with real sizes; redo an area with "Try another" (versions kept by
+  seed); grow over time; the road pen (junctions, bridges, tunnels by itself); junction and place stamps; the
+  building pen; height brush; lots; names; lock; check the city (sizes, dead ends, steep streets, flood risk).
+- Years built and gone on everything; a future kit (new land, sea walls, rising seas, maglev, floating quarters,
+  supertall towers, megablocks, car-free streets, drones); nine looks; exports adding glTF, OSM and GeoPackage.
+- Underneath: the flat maps' store (`flat_thing`, `flat_tile`) plus a road network, areas, buildings with floors,
+  height and years, the plan's paints as rasters; each thing knows who made it and its seed; everything made is
+  stored, so a kept city never changes; 1 km tiles, making in the background, WebGL if needed.
+
+**The concept** (scripts in the research folder): Halvern, 24 × 15 km, made from a seed in about 7 s in Chromium
+here (one thread): 155,347 buildings in 2026, 2,203 km of roads, 7,194 blocks; 24,294 buildings in 1920; streets
+traced along direction fields (as Chen and others, 2008); lots as a Voronoi of the buildings; redo an area by a small
+generator inside a lasso, a locked building kept.
+
+**Steps**, after the flat maps' five (being built at the user's wish), taking over their ground, roads, buildings,
+names, looks and Send to…: C1 city-size (2 million buildings; the flat maps were measured with 30,000), the plan,
+main roads (about 3 sessions); C2 districts and streets; C3 lots, buildings, places; C4 names, looks, 3D and GIS; C5
+time and the future (about 2 each): about eleven sessions; a working city maker (C1 to C3) about seven. First
+written as ten steps woven into the flat maps' (seventeen sessions); changed the same day, flat-map steps 1 and 2
+being built. **Not known**: drawing 2 million buildings at 30 frames a second; making time and file size at full
+size; the streets' look across seeds; how Blender, Houdini and Unreal read our files.
+
+**Learned from others** (read, not tried): Parish and Müller 2001 (CityEngine); Chen and others 2008; Weber and
+others 2009 (growth); Lipp and others 2011 (edits kept); Vanegas and others 2012 (lots); ProbableTrain (GPL: ideas).
+
+**For the user to choose** (recommendations first): city tools on a flat map, not a sixth studio; built for
+50 × 50 km and 2 million buildings from the first city step; Blender first for 3D.
+
+### D382. Flat maps, step 2: ground and water (lakes that fill hollows, rivers that find the valley)
+
+**Why.** D380's step 2. The ground's tools were built with step 1 (D381); this step checks them through the
+interface at the user's map size and mends what the looking found.
+
+**What** (all in the build bar's Ground and Water steps): ground made from a recipe (seed, relief) or from a height
+picture (dark low, light high, the heights asked), and sculpted with brushes (raise, lower, smooth, flatten, one undo
+for each stroke); a sea level; contours (every 1 to 500 m, or chosen by the relief), colours by height, hill shading,
+spot heights, each shown or hidden; rivers that run downhill and widen to their mouth, cutting their valley as asked;
+lakes that fill a hollow; lakes drawn by hand.
+
+**Mended, found by looking:**
+- **A lake in a dug hollow was refused** ("no hollow here"): the water rose from the clicked place, and a dimple of
+  the hollow's floor below it counted as a way out. Now the water runs to the hollow's bottom and rises from there,
+  and runs away only at the map's edge or into the sea, so the hollow fills to its lowest rim.
+- **A river from a hillside ran sideways to the map's edge** along the slope: all ground below its source counted
+  alike, and the nearest edge won. Now the whole ground is flooded inwards from the edge and the sea, the lowest
+  first, and each cell's way out is the neighbour the water came from: the river runs down to the valley floor and
+  along it (1.2 km sideways before; 3.7 km down and along now). 90 ms for 4 × 3 km, 170 ms for the largest grid.
+- **A flat hilltop had some forty "260" labels**: now one height for each summit (a lower top within 3 % of the
+  relief of a higher one is the same hill's).
+- **Height pictures came out in steps** (256 grey levels): one gentle smoothing, stretched back to the heights asked.
+- **The options bar grew by 9 px** with the ground's Make options (a margin on the picture button) and covered the
+  top of the map's tabs.
+
+**Checked:** tests (lake from a click off the bottom, the brim, the river to the floor, one height on a mesa); the
+test browser at 1,916 × 1,118 (`docs/research/flat-maps/step2/`: valley, hollow, lake and river, sea and contours,
+height picture, layers).
+
+### D381. Flat maps, step 1: a real flat map (any rectangle, own units, the build bar, layers by kind, metres)
+
+**Why.** D380's step 1; the user (10 December): "automatically do every step … I want this to be complete".
+
+**What.**
+- **Any rectangle** in its own unit: metres and kilometres, miles and feet, yards, or one of the user's own (a name,
+  metres in one). The gallery asks width, height, unit and whether it has ground (blank 6 × 4 km, region 500 × 350,
+  city 20 × 14). The hidden sphere is chosen for the longer side (D44 kept); the size changes later up to that square.
+- **Plan metres** (x east, y north of the middle) are the gnomonic projection times the radius. A flat map's own
+  things (rivers, lakes, land, roads, buildings, symbols, names, pictures) are kept in them in the new table
+  `flat_thing`; its heights in 64-cell tiles (base64 floats) in `flat_tile`: **file format 10**.
+- Settings under `settings.flat` (size, unit, layers, look, ground, sheet). **A flat map made before keeps its square,
+  its plain look and no ground** until the user gives it ground (one button).
+- Map Studio: the **build bar** under the studio bar (the nine steps in making order, a tick where one has
+  something, the look); the **Build** tool (B) shows the step's options. **Layers grouped by kind**, Names on top to
+  Sheet at the bottom (shown, locked, renamed, added, moved within the group, deleted with what is on them, counts);
+  the districts' layers follow under "Districts and owners", which also names the countries' list on flat maps.
+- Drawing: paper, ground, water and land inside the kept base picture; **roads, buildings and symbols a kept picture
+  of their own** that slides while the map is dragged; names and the sheet placed every frame. Names and symbols
+  readable at every zoom (each name kind between a least and a greatest size on the screen).
+- **GeoJSON** of a flat map in plan metres (also the districts and features made before, which were degrees on the
+  hidden sphere), its things included with their layer, group and settings.
+
+**Measured** (headless Chromium, no graphics card, 1,916 × 1,118, 30,000 buildings and 160 streets): dragging 60
+frames a second at every zoom (the pass mark was 30); a whole new picture 48 ms zoomed out, 23, 126 and 17 ms closer
+in. Houses a few pixels across are drawn as blocks: as one stroked path they took **3.7 s** (overlapping shapes).
+
+**Seen in the test browser** (`docs/research/flat-maps/step1/`): the new map, its ground, a river, a town with
+houses along its streets, close in, three looks. Found and mended on the way: a river that wandered round a hollow
+for 33 km (now a priority flood: water fills a hollow to its lowest rim and spills, to the sea or the map's edge);
+names a few pixels high zoomed out and 72 px close in; roads and woods keeping their colours in the blueprint and
+film looks; red houses on the old map; the scale bar's white words on the paper.
+
+**Built ahead for steps 2, 4 and 5** (each checked and recorded in its own step): the ground's brushes and recipes,
+contours, rivers, lakes; land cover, roads, street grids, houses, about 220 symbols, names; pictures and the sheet.
+
+### D380. Flat maps overhauled, a workspace open to other software: a plan (not built yet; the user's choices made)
+
+**Why.** The user (10 December): on flat maps "so far you can't really do anything"; "a full plugin sized thing", not
+limited to the app (much graphic design on them goes on to other software); a clear, quick workflow; "the central
+workspace … without the software being the limitation"; own photos and animations, but not the emphasis; "a
+topographic/birds eye view map". Plan: `docs/FLAT_MAPS_PLAN.md`; pictures: `docs/research/flat-maps/`.
+
+**Seen today** (a City from the gallery, D354): an empty square; Map Studio offers only Select (`terrainSourceOf`
+gives no ground for a flat map); only History draws on it, as countries; features (file format 5) with widths in
+screen pixels, seven symbols, straight names; drawings belong to a country (40 each); pictures never placed freely; no
+map inside another (`parent_space_id` unused); its GeoJSON is degrees on the hidden sphere, wrong in QGIS.
+
+**The idea.**
+- A page of Map Studio for flat maps: a **build bar** in making order (Ground, Water, Land, Roads, Buildings, Symbols,
+  Names, Pictures, Sheet); Layers grouped by kind, whose names every export uses; a Library panel with a shared
+  library folder; looks as styles (Topographic, Old map, Blueprint, Film).
+- The app does the slow part (contours, rivers downhill, trees from a seed, roads round the hills, rows of houses,
+  names along lines); every result stays the user's to change.
+- **Open both ways**: Send to… (PSD, SVG and PDF, passes with an After Effects script, ProRes 4444, a web page, Tiled,
+  GeoPackage in metres, print PDF, palettes); a where-file beside each export; Keep in sync; paint over and bring
+  back; Edit in…; bring in SVG, PSD, GeoJSON, DXF, height pictures, packs (data only).
+- The user's own pictures, videos and animations (on the ground or the screen, photo pins, scans to trace); with the
+  rest: districts and owners, lifespans in the timeline, fires and floods, shots, posters, maps inside maps.
+- Underneath: D44 kept; plan metres are the gnomonic projection times the radius; a new store of map things with a
+  road network and a spatial index; heights in tiles; file format 10.
+
+**Steps**, shortened at the user's wish the same day (were twelve, about nineteen sessions): five, about nine
+sessions. 1 a real flat map (any rectangle, own units, the Map Studio page, layers by kind, "Districts and owners",
+GeoJSON in metres; speed with 30,000 things measured); 2 ground and water; 3 Send to… Photoshop, Illustrator and
+Inkscape, After Effects; 4 land, roads, buildings, symbols, names; 5 the user's pictures, a simple sheet. Later, only
+if asked: more looks, Premiere and Resolve, the round trip, bringing in map things, the full sheet, maps inside maps,
+time and disasters, web, game and GIS exports, ready-made starts. **Not known** (measure first): 30,000 buildings
+drawn smoothly at the user's map size; memory for a large layered PSD; Illustrator's SVG layers; APNG and Lottie
+frames; fonts' embedding licences.
+
+**Learned from others.** Wonderdraft, Inkarnate (stamps; pictures without scale or layers); Dungeondraft (packs);
+Campaign Cartographer (hard to learn); Watabou's towns (a start from a seed); QGIS print layouts; Tiled.
+
+**The user's choices** (10 December, "go with the recommendations"): a page of Map Studio (not a sixth studio or a
+window); landscape first; Photoshop, After Effects, Illustrator and Inkscape first (Premiere and Resolve later);
+invented places only; a starter set of about 200 free symbols; "Districts and owners" on flat maps. Next: step 1.
 
 ### D379. The story line, step 2: a look in every part, things placed on it, crowds gathered, saved as a picture
 
@@ -12616,3 +15329,623 @@ left out of step with what the screen shows.
 ### D13. Backups are restored like versions
 
 Restoring a version or a backup is recorded as a new step, so it can be undone.
+
+### D452. Star maps are built before military movement and terrain, and only the nearby stars (decided by the user, 13 December 2026)
+
+The roadmap puts space maps in Stage 11, after Stages 7 and 8. The user asked to start on star maps now and to limit
+this work to the nearby-stars map: no solar-system maps, Milky Way or other galaxies yet, and no links between maps.
+A star map with territory needs none of the stages it was scheduled after; only travel between worlds does.
+
+### D453. A star map's plane is the kernel's sphere seen through the gnomonic projection
+
+The architecture calls for "a plane version of the same kernel". Instead of a second kernel, a star map uses the
+existing one unchanged: its plane is the tangent plane of the kernel's sphere at longitude 0, latitude 0, at 1,000
+light-years per unit (`src/world-model/star-map.ts`). In the gnomonic projection every straight line on the plane is
+exactly a great-circle arc, so parcel edges are straight lines on the map, and painting, border points, history,
+transitions, labels and export work without any star-map code of their own. The 50 light-year neighbourhood covers
+under 3° of that sphere, so distances and areas measured on the sphere match the plane to about a third of a percent
+(an expanding front is a circle to the same accuracy). Positions are stored to about a millionth of a light-year.
+Territory can be drawn out to about 360 light-years from the Sun. The map space has kind `plane`, unit `ly`, no radius
+and no body. Project files with a star map are format 3 so that older versions refuse them cleanly.
+
+### D454. Stars are reference data; the map looks down on the galactic plane
+
+Like the Earth basemap (D19), the star catalogue is reference data outside the parcel map: it never changes history,
+and each star map chooses whether to show it. Stars keep their true 3D positions (galactic coordinates) and are shown
+where they lie over the galactic plane, seen from the north with the galactic centre at the top and the Sun at the
+centre. Height above or below the plane can be written after each name. Territories are drawn in the plane, as the
+architecture says: a deliberate 2D simplification, so two stars that look adjacent can be far apart in height.
+
+### D455. The HYG catalogue is CC BY-SA 4.0
+
+HYG v4.4 (978 stars within 50 light-years) is licensed Creative Commons Attribution-ShareAlike, not public domain. The
+credit line is in the Data sources dialog and is written into the manifest and compositing guide of every export that
+shows the catalogue. The film's end credits must carry it. The catalogue combines Hipparcos, Yale and Gliese: it has no
+brown dwarfs and misses many faint red dwarfs found since, so the real neighbourhood is fuller than the map.
+
+### D456. Depth on a flat star map: lanes that arc, stalks, and real neighbours (asked for by the user, 13 December 2026)
+
+A flat star map hides depth: two stars that look adjacent can be tens of light-years apart. Three optional aids show it.
+
+- **Lanes that arc with depth.** A lane joins two stars. Between stars at the same height it is a straight line; the
+  further apart in height they are, the taller its arc. The arc is a parabola chosen so that its drawn length equals
+  the real distance at the map's own scale (`laneArc` in `star-map.ts`), so a lane can be read literally: a longer line
+  is a longer journey. Arcs always rise towards the top of the frame. The real distance is written on each lane. Both
+  can be switched off per map (straight lanes, no numbers). A lane is drawn only while both its stars are shown.
+- **Height stalks.** A line from each star to its real height at the map's scale: up and solid for above the plane, down
+  and dashed for below.
+- **Featured stars.** Stars the user picks out are ringed and always named; heights and stalks can be limited to them,
+  which is how depth is shown "only for selected stars" in a way that also exports.
+- **Really nearby (editing aid, never exported).** Clicking a star lists the stars truly within a chosen distance, with
+  how near each only looks on the map, and draws a dashed arc to each.
+
+Lanes and featured stars are stored in the star map's settings, not in its history: they are there on every date.
+Lanes that appear, change or close at a date (trade routes, front lines) belong with line layers in Stage 4/7.
+Lanes export as their own pass ("Star lanes"); stalks and rings are part of the "Stars" pass.
+
+### D457. A star map's stars are rows of the project (star maps overhaul, stage 1; 13 December 2026)
+
+D454 treated the star catalogue as reference data that a map only chose to show. The overhaul needs stars the user owns:
+renamed, ranked, hidden, moved, grouped, invented. So from file format 4 every star of a star map is a row of the
+project (`star`), with groups (`star_group`) and memberships (`star_group_member`); a map's stars are read into one
+cached scene (`starScene`) that the renderer, the export driver and the interface all draw from. Every change to a
+star is a command with its own undo step. Consequences:
+
+- **The real stars are a starting template, exactly as catalogued.** A map made from them copies the 978 HYG stars in
+  as rows: positions to the catalogue's own precision, locked until the user unlocks them, each keeping the name it
+  came with and its catalogue name. The catalogue file is no longer read to draw a map, only to make or upgrade one.
+- **Stars are not dated.** A star is the same on every date; who holds it is history, drawn in Territory mode.
+- **Groups replace "featured stars"** (D456): a star can be in several, and heights and stalks can be limited to one.
+- **Lanes join stars by their ids**, not by catalogue numbers, so they work between invented stars.
+- **A map reaches 5 to 200 light-years** from its centre (50 by default) and cannot be made smaller than its furthest
+  star. A map holds at most 20,000 stars.
+- **Upgrade from format 3.** On opening, after a backup, each star map's catalogue is copied in (hidden-by-setting
+  becomes the same picture), featured stars become a group, and lanes are re-pointed. Star ids are derived from the
+  catalogue number and the map, so upgrading the same file twice gives the same rows. The undo history is closed at
+  the upgrade (steps before it can no longer be undone), because old steps describe settings that no longer exist;
+  versions and backups from before the upgrade still restore, upgraded as they are read. If Map Maker's own catalogue
+  file is missing, the project is refused untouched with a message to reinstall.
+- **Known limit.** Areas are measured on the kernel's sphere (D453): exact near the centre, about 1.5% low 100
+  light-years out and 6% low at 200. Distances between stars come from their own coordinates and are exact.
+
+### D458. Invented stars are the main case (decided by the user, 13 December 2026)
+
+The user's answer to the plan's first question: "There should be an option for real (as a template) but the main
+priority is fake. However the real one should be 100% accurate." So the New star map dialog offers a generated field
+first, then an empty map, then the real stars; making stars by hand and by generator moved from stage 8 of the plan
+into stage 1. The generator (`star-generator.ts`) is seeded: the same choices and field number always give the same
+stars, which is what makes the preview honest (what is shown is what is made) and re-rolling cheap. Its choices are
+count, reach, thickness (flat to thick), clustering (even to clustered), the mix of star types, and naming (invented
+names, catalogue-style numbers, or names for the brighter stars only). Stage 8 becomes the real catalogue out to 100
+light-years, import of the user's own star lists, and re-centring.
+
+### D459. Star maps have their own workspace; planets keep theirs for now
+
+The plan's workspace is built for star maps only: four modes in the top bar (Stars, Territory, Style, Shots), a tool
+rail with one-letter keys, lists on the left, the tool's options above the map, a hint bar under it with the last
+change and Undo, and an inspector on the right. Reasons for the split: Stars mode has tools a planet has no use for,
+the plan asks that planet maps keep their present screen until the star-map work has proved the layout, and keeping
+the two apart meant no planet test had to change. Territory mode on a star map reuses the planet's tools and panels
+unchanged (stage 2 replaces them); Shots is the existing presentation mode. Details worth knowing:
+
+- Stars mode never changes territory, and Style mode changes nothing on the map by pointer, so neither can damage
+  history by a stray drag.
+- "The whole map" fits the map to the panel in hand and stays fitted while the panel changes size, until the user
+  moves the view.
+- Hidden stars are off the finished map and out of every export; while editing they can be shown as ghosts so they
+  can be found and brought back.
+
+### D460. New outlines follow the borders they run along (the refused-stroke fault)
+
+A freehand stroke over existing borders was refused about one time in twelve by the D17 safety check. Cause: each
+point of the new outline snapped on its own to the nearest existing point, so along a finely drawn border the outline
+could weave through the border's points, tie small knots, and enclose a different area from the one drawn. Fix, in the
+kernel: an inserted piece that lies within the snapping distance of an existing border follows that border's own
+points; an existing edge is split where a new point lands on it; knots left by snapping are untied before the area
+check; whether a face is inside the outline is decided by winding number instead of by which side of the edges it
+lies on; and in a stroke that crosses itself, a loop too small to hold anything is skipped instead of refusing the
+whole stroke. D17's check itself is unchanged and still refuses a true figure of eight. `test/strokes.test.ts` paints
+hundreds of random strokes over existing borders on a planet and on a star map and checks each against the area drawn.
+
+### D461. Who holds a star is dated history; the border is never stored
+
+Stage 2 of the star maps overhaul. A star map's territory now starts from facts about stars, kept as history like
+every other change:
+
+- **Four facts about each star, each with its own history**: who holds it, who occupies it, who disputes it, and whose
+  sphere of influence it lies in. They are a new kind of effect (`claim`) inside ordinary events, so they are dated,
+  ordered, undone, recorded, checked by History Health and saved exactly like drawn territory. Giving a star to a new
+  holder, or releasing it, ends any occupation or dispute of it; a sphere of influence stays until it is changed.
+- **Only powers hold stars** (countries and factions), and only on a star map. A locked power can be neither given
+  nor relieved of stars until it is unlocked.
+- **Three ways to record**, chosen where the work is done: *Set up / correct* changes how things stand in the period
+  the map's date falls in and adds nothing to the timeline; *Change on <date>* makes the change happen on the map's
+  date, and the changes of one date are kept together in one event the software makes ("Border changes, <date>");
+  while an event is being recorded, changes go into that event. The plan put the date chip in stage 3; the choice
+  between setting up and a dated change arrived in stage 2 because claiming stars is unusable without it.
+- **The border is worked out, never stored.** For any moment it is computed from who holds what at that moment and
+  the layer's border settings, kept in memory while nothing changes, and thrown away. A project file therefore holds
+  no border shapes for star maps, and an old border can never disagree with the stars.
+- **Project file format 5.** Upgrade from 4 on opening, after a backup: the "neutral zone" kind of entity is added.
+  Nothing else in a format 4 file changes, and its undo history is kept.
+
+### D462. How a border is generated from held stars
+
+The generator (`src/star-borders/generate.ts`) is a pure function working in the map's own space (light-years), so a
+border is identical at every zoom, on every computer and in every export. In outline: every held star spreads
+presence as far as its reach; presences of one power that come near each other join (bridging) and are rounded off
+(roundness); where two powers overlap, each point goes to the power whose star is nearer, counted in reaches and
+strength, so no star is ever swallowed by a larger neighbour; neighbours that keep a gap both step back by half of
+it; areas drawn by hand override all of that; scraps and pockets under each power's tidy size are cleared. The result
+is one grid of ownership with the outlines traced from it, so two neighbours always share exactly the same line.
+
+- **Five numbers shape a border** (reach, roundness, bridging, strength, tidying), set for the whole map, overridden
+  by any power for itself, and reach and strength by any single star. Major stars and capitals reach further (1.2 and
+  1.5 times by default). A lone star gets a circle of exactly its reach.
+- **Eight statuses** come out of the same data: held, occupied (the owner's colour with the occupier's thin stripes),
+  disputed (broad stripes), sphere of influence (a dashed line beyond the border, or round single stars), neutral
+  zone (a strip two neighbours agree to keep, or an area drawn by hand that keeps every border out), alliance (one
+  outline round several powers), sectors (a star group marked as a sector divides its holder's territory), and known
+  space (stars beyond what the powers have charted are dimmed and unnamed).
+- **Three ways to shape a border by hand**: a handle (pulls one power's border out to a place, or pushes borders
+  away), a treaty line (a line borders may not cross, for all powers or some), and an area drawn with the brush
+  (given to a power whatever stars lie in it). Handles, treaty lines and alliances can carry a from and an until
+  date; the shape settings themselves apply on every date.
+- **Where the settings live.** With the layer, under `borders` in its style, changed only through commands (one
+  labelled undo step each) and kept within fixed limits. Who holds which star is not there: that is history (D461).
+- **Speed.** Measured in the development container: about 0.2 to 0.5 seconds to work out a map of 600 stars and 10
+  powers after a change, 0.1 seconds for the coarser pass shown while a slider or handle is dragged, and nothing when
+  only the date moves between two changes. Sized for hundreds of powers, tuned for three to ten.
+- **Known limits.** While borders from stars are on, a change to a hand-drawn area of a power appears at once: the
+  animated change styles for star borders are stage 3. Strength only moves a border inside the overlap of two
+  reaches. A border can round the very end of a treaty line. Areas on the map are read from the generated shapes on
+  the plane, so they do not carry D453's small error.
+
+### D463. Territory mode on a star map is built round claiming
+
+The Territory screen of a star map was rebuilt (planets keep theirs, as D459 says):
+
+- **Tools**: Select (V), Claim stars (C), Border handle (H), Treaty line (T), Area brush (B), Precise area (P), Area
+  points (E), Measure (R). Number keys 1 to 9 choose the power and, from a tool that gives nothing, take up the Claim
+  tool; 0 is nobody. Alt releases. A right-click on a star gives it away or sets its status without changing tool.
+- **Sliders try before they save.** Dragging a slider or a handle redraws the map with a quicker pass and saves one
+  undo step when it is let go; the number beside each slider can be typed.
+- **The strip of tool settings has one fixed height**, so the map never moves when the tool changes. The choice
+  between setting up and a dated change sits at the top of the left-hand list, because it applies to every way of
+  giving a star (the tool, the right-click menu, the star's panel).
+- **The inspector follows the selection**: nothing selected shows the borders of the whole map; a power, its own
+  border, its neighbours (gap, neutral zone) and its history; a star, who holds it and its history; a handle, a
+  treaty line, an alliance or a neutral zone, its own settings.
+- **Exports are unchanged in structure**: generated fills go in the fills pass and border lines in the borders pass,
+  names in labels, and the passes still stack to the full picture.
+
+### D464. Tools that write history make one event from a recipe (star maps overhaul, stage 3; 13 December 2026)
+
+Seven tools write border history on a star map: expansion wave, retreat, war front, cession across a treaty line,
+break-away (split), merger, and change of reach.
+
+- **A tool is a recipe, and a recipe makes a plan.** What the user chooses (power, starting star, arrows, dates,
+  speed…) is a small record; `buildPlan` turns it, with the project as it stands, into a plan: which star goes to whom
+  on which date. Building a plan changes nothing, so the map can show it, and play it, before anything is written.
+- **Accepting writes one event**: one dated change inside it for every distinct date, however many stars. A war of
+  forty stars is one bar on the timeline and one undo step.
+- **The event keeps its recipe**, so the tool can be opened again from the event with the same settings; writing it
+  again replaces that event's star changes and keeps its name, groups and look. The plan for a re-run is worked out
+  as if the event had never happened.
+- **A wave's clock starts at the edge of what the power already holds**, not at the starting star, so the first star
+  falls one stride after the start date. Distances are real distances in space (depth counted); "along lanes" follows
+  the lanes drawn in Stars mode by the shortest way.
+- **A front** takes the stars its arrows pass, in the order the arrows reach them. With "occupied first" a star shows
+  as occupied when the front reaches it and changes owner on the day the war ends.
+- **Reach is dated too.** A change of reach is stored beside star claims (the same kind of change, no new file
+  format); it overrides the power's slider value from that date until another change of reach. No star changes hands.
+- **A new power in a plan** (a break-away or a merger into a new power) is a stand-in until the plan is accepted;
+  then it is an ordinary power.
+- **The power chosen above the map wins.** For the Wave and War front tools the power in the tool's strip is the one
+  that acts; only with none chosen does the tool take whoever holds the star or the ground that was clicked.
+- Project file format stays 5: the additions are optional fields that older projects simply do not have.
+
+### D465. How a border change is shown (star maps overhaul, stage 3)
+
+- **A change arrives on its date.** It is shown over a stretch of time *before* its date and is complete exactly on
+  it. So the date in the history is the date the map shows the new border, and a change made on the map's date is
+  seen at once. The stretch never starts before the change that precedes it; inside an event that takes time (a war,
+  a wave) each star's change runs from the one before it, so the border never stands still between two stars.
+- **Five styles**: Flow (the border slides from the old shape to the new; the default), Bloom (the new territory
+  swells out from the stars that changed hands), Front line (a bright line sweeps across with hatching behind it),
+  Fade (the old colours dissolve into the new), Cut (at once). The map sets the default style, length (one year) and
+  pace; any event may set its own.
+- **Flow is worked out, not stored.** For each power whose shape differs between two dates, the distance-to-border
+  of both shapes is blended and the outline traced again, about half a millisecond a frame once set up. Exports use
+  exactly the same picture as the screen.
+- **Who holds a star does not change until the date.** During the stretch before it, panels, the star count and
+  lookups still give the old holder; only the drawing is on its way.
+- An area drawn by hand on a star map is a moment the border changes too, and is shown the same way. (The older
+  "advancing front" and "fade" settings of a hand-drawn change apply to planet maps.)
+
+### D466. Seeing change while working (star maps overhaul, stage 3)
+
+- Beside a star map's timeline: **Play** (the date runs forward at a chosen number of years a second), **Ghost**
+  (the border of a marked date as a broken outline), **Gains** (space won since the marked date striped green, space
+  lost striped red; with a power selected, only its own) and **Count** (a graph of how many stars each power holds
+  through time). The marked date is a flag on the timeline and can be dragged.
+- With one star selected, a **ribbon** along the top of the timeline shows who held it through time.
+- These are aids for working: none of them appears in a shot or an export.
+- In Territory mode the tools are Select, Claim, Border handle, Treaty line, Wave (W), War front (F), Area brush,
+  Precise area, Area points, Measure. Retreat, break-away, merger and change of reach start from a power's panel;
+  a cession starts from a treaty line's panel.
+
+
+### D467. The look of a star map: one list of settings, four levels (star maps overhaul, stage 4; 14 December 2026)
+
+- **One declared list.** Every setting of a star map's look is one entry in a single list (`src/star-look/fields.ts`:
+  102 settings): its category, its plain label, its kind of control, its limits, and the levels it may be set at.
+  Themes, the checking of stored values, the Style screen and theme files are all driven from that list, so a new
+  setting is added in one place and appears everywhere.
+- **Eight categories now**: Background, Grid and guides, Stars, Star names, Territory, Lanes, Depth, Motion. "Places
+  and regions" and "Legend and titles" join with the things they style (stage 5). Each category opens on its
+  most-used controls; "More" shows the rest.
+- **Four levels, the most specific wins**: the theme; the map's own changes to it; a kind of star (all major stars,
+  all capitals); a group (when a star is in several, the one listed later); one star. For territory: the theme, the
+  map's own changes, one power. Every control shows whether its value is the theme's or set here, and hands it back
+  with one click.
+- **Where it is kept.** In the star map's own settings (`map_space.settings.look`): the chosen theme, the map's
+  changes, and the looks of kinds, groups, stars and powers. A map whose look was never touched stores nothing and is
+  drawn with the default theme. No change of file format (still 5). Deleting a star, a group or a power removes its
+  look in the same undo step.
+- **Every change is one command and one undo step** with a plain label ('Change "Glow" in the look of Vega', 'Use
+  the theme "Old Chart" on …'). Sliders and colours try the value on the map as they move and save once on release.
+- **Copy and paste a look** between stars and between powers. Where a name was nudged by hand is not copied.
+- **The old sliders are gone.** A star-map layer's old "fill strength" and "border width" numbers are no longer read:
+  the look alone decides how territory is drawn. A star map made before this stage is drawn with Deep Field.
+  (Planet-map layers keep their settings and their screen.)
+
+### D468. Themes (star maps overhaul, stage 4)
+
+- **Ten shipped themes**, each a complete set of all 102 settings: Deep Field (the default), Atlas, Holo Table, Old
+  Chart, Command Display, Blueprint, Night Sky, Ember, Plain White and Bare. The plan named six and two plain ones to
+  follow; the user asked for more and better, so the two plain ones were brought forward and Night Sky and Ember
+  added. A test holds every theme complete, valid and different from the others.
+- **Choosing a theme keeps your items.** It replaces the map's own changes to the old theme, and keeps the looks of
+  kinds, groups, single stars and powers. It is one undo step.
+- **The gallery draws your own map.** Each theme's picture is this map on its present date, drawn with the real
+  renderer; nothing is a stock image.
+- **A theme of one's own** is saved from the map as it looks now (the theme, the map's changes and the looks of
+  kinds folded together); the map moves onto it and looks the same. Own themes are kept with the map they were made
+  on and can be used by every star map of the project. Renamed and deleted from the gallery; a theme a map or a shot
+  still uses cannot be deleted. Shipped themes cannot be changed or deleted.
+- **Theme files** (`.mapmaker-theme`, plain text) carry a theme to another project. A file is checked setting by
+  setting when read: settings this version does not know, and values that make no sense, are dropped and filled from
+  Deep Field; a file that is not a theme, or comes from a newer version, is refused with a plain message.
+- **A shot may have its own theme**, chosen in the shot's panel; the map itself is not changed. A shot's theme
+  replaces the map's theme, the map's own changes to it and the map's looks of kinds; the looks of groups, single
+  stars and powers stay.
+- **Colours of powers.** Six suggested palettes; two ("Clear" and "Bright") stay distinct for colour-blind viewers.
+  A warning names any two powers whose colours look alike, measured both for full colour sight and for the three
+  common kinds of colour blindness. A power can also be given a colour for this map only, leaving its own colour
+  everywhere else.
+
+### D469. How the look is drawn (star maps overhaul, stage 4)
+
+- **Background** (`star-backdrop.ts`): a colour running from centre to edge, soft clouds in two colours from a
+  numbered pattern (the same number always gives the same clouds), fine dust, darkened corners, paper grain and scan
+  lines. Clouds and dust are fixed to the map, not the screen, so they travel with the camera.
+- **Grid**: distance rings, a square grid or hexagons, with spokes, an outer edge, distance labels and a compass.
+- **Stars**: size by brightness with a contrast setting, real colours or one colour, a soft glow, light spikes,
+  eight symbols (plain, ring, ring with ticks, double ring, diamond, square, star, cross-hairs).
+- **Star names**: typeface, size, weight, spacing, outline; which names show (every star there is room for, stars
+  with real names, major stars and capitals only); for one star, whether it is named (when there is room, always,
+  never), the side its name sits on and a nudge. Names never overlap: the more important star keeps its name.
+- **Territory**: fill strength, inner and outer glow, patterns (hatching, cross-hatching, dots, broad bands), line
+  styles (solid, dashed, dotted, double, ink, none), tint; each power in its own colour or all in one colour with a
+  second colour for the powers that are marked. **Territory names follow the territory**: the
+  name lies along the long axis of its largest part, curved when the shape bends, sized and spaced to fit, moved
+  aside from major stars and capitals where it can be, and left out when it will not fit.
+- **Five typefaces are shipped** in `data/fonts/` (Inter, Rajdhani, JetBrains Mono, Cormorant Garamond, Cinzel; SIL
+  Open Font Licence, licence texts beside them, listed with the other data sources). They are loaded before the
+  first drawing and before every export, so a picture looks the same on any computer.
+- **Screen and export draw the same**: the export uses the same look, including a shot's own theme, and the
+  background is its own pass.
+- Not in this stage, by decision: dragging a name with the mouse (a side and a nudge by numbers stand in), typefaces
+  of the user's own, saved presets and rules ("stars in group X use the ring") — copy and paste and the kind and
+  group levels cover the same ground for now.
+
+### D470. Routes, places and regions belong to the project (star maps overhaul, stage 5; 14 December 2026)
+
+- **Three new kinds of row, file format 6.** A route (`star_route`) has a name, a kind, a way of travelling, any
+  number of stops (each a star or a point in open space), an opening and a closing date, a speed, an optional
+  traveller with two dates, notes and a visible switch. A place (`star_place`) is a station, battle, fleet,
+  anomaly, marker of the user's own symbol, free text or range ring, at a star or in open space, with dates for
+  appearing and vanishing. A region (`star_region`) is a nebula, hazard, rift or other zone, drawn round points or
+  wrapped round chosen stars with a margin, with dates. Facts only: how each looks is kept in the look (D467).
+- **Lanes become routes.** The two-star lanes kept in a star map's settings since D456 are turned into routes of the
+  kind "Lane" when a format 5 file is opened (backup first). The old "arcs" and "distances" switches become look
+  values ("Arcs that show depth", "Written on it"). Because lanes move out of the settings, the undo history before
+  the upgrade is closed, as at the format 4 upgrade; versions and backups still restore. Files with no lanes keep
+  their undo history.
+- **Three ways to travel**, chosen per route (the user's answer to question 3): from stop to stop (between stars the
+  line can arc to show depth), a free path (a smooth curve through the stops), and jumps (stop to stop with nothing
+  drawn between, like a wormhole or a gate).
+- **Six kinds of route ship** (Lane, Trade lane, Jump route, Patrol line, Frontier road, Journey) and a map can add
+  its own, rename and delete them (not while a route uses one). Only the Route tool's own "+ New kind" also makes the
+  new kind the one the tool lays; making a kind in the Routes list leaves the tool alone.
+- **Dates.** A route, place or region exists from its opening date to its closing date; either may be empty. Waves
+  that travel "only along routes" (D464) use the routes open on the date the wave starts.
+- **Networks** are made in one step: every pair of chosen stars within a distance, each star to its nearest few, or
+  the shortest web that joins them all (a minimum spanning tree). Pairs already joined by a route of the same kind
+  are skipped. The dialog says
+  how many routes it will make before anything is written; the whole network is one undo step.
+- **A journey** is a route with a traveller: between its two dates the traveller moves from the first stop to the
+  last at an even pace along the drawn line. Moving one date past the other carries the other along, keeping the
+  journey's length, rather than refusing.
+- **Deleting a star** takes it out of the routes through it (a route left with fewer than two stops is deleted),
+  removes the places at it, and takes it out of the regions wrapped round it (a region left with no stars is
+  deleted), in the same undo step; their looks go with them.
+- **The title and subtitle** of the title block are facts of the map (its settings), not of the look, so a theme
+  change never loses them.
+
+### D471. The look of routes, places, regions and the map's furniture (star maps overhaul, stage 5)
+
+- **Ten categories now**, as the plan had them: Routes, "Places and regions" and "Legend and titles" join the eight
+  of stage 4. 176 settings in all.
+- **A new level for kinds of route.** The order is: theme, the map's own changes, the theme's look for a kind of
+  route, the map's look for that kind, one route. A theme's look for a kind beats the map's "every route" value, as
+  a kind of star's look does. Places and regions have a map level and a level for one place or region.
+- **Furniture in the corners.** Title block, legend, scale bar, compass and date stamp each choose a corner; pieces
+  that share a corner stack. The title block is drawn only when the map has a title, so maps made before this stage
+  look the same. The legend builds itself from what is on the map on its present date: the powers, the kinds of
+  route that are open and shown, and the kinds of place and region. The compass points to the galactic centre on a
+  map of the real stars and to the top of the map ("Coreward") on an invented one, and turns with the camera. The
+  scale bar keeps a round number of light-years true at every zoom; when it is on, the screen's own scale bar steps
+  aside and the zoom buttons stand above it.
+- **Sector names** on the grid: a letter and number in every square or hexagon, or in every piece between two rings
+  and two spokes.
+- **Place names keep clear.** A place's symbol sits just above its star, so the star stays in sight. Its name takes
+  the first side (right, left, above, below) where it covers no other place's symbol or name; when every side is
+  taken it sits on the right. Unlike star names, a place's name is never left out.
+- **Export passes**, in stacking order: background, regions, (land), fills, borders, routes, stars, places, star
+  names, labels, legend, overlays, then the beauty pass. Regions sit under territory; places and the legend over
+  the stars. The passes stack to exactly the full picture (checked by the star-map interface test).
+
+### D472. Working with routes, places and regions (star maps overhaul, stage 5)
+
+- **Stars mode tools**: Select (V), Add star (A), Move (M), Group brush (G), Route (L), Place (P), Text (T),
+  Region (E), Measure (R). The Route tool lays a route star after star (or through empty places); double-click or
+  Enter finishes, Backspace takes back the last stop, Esc lets it go. Region draws an outline point by point, or
+  wraps chosen stars.
+- **Lists**: Stars, Groups, Routes (search, a kind filter, the kinds of route with Style, Rename and Delete, and
+  "Join stars…" for a network) and Places (places, free text and regions).
+- **Panels** on the right for one route (stops in order, reversing, kind, way of travelling, dates, speed and
+  travel time, traveller), one place (kind, symbol, at a star or loose, size, angle and curve for text, reach for a
+  range ring, dates) and one region (kind, margin, stars it wraps, dates). A star's panel lists the routes through
+  it and the places at it, with "Start a route here" and "Put a place here"; the same are in the right-click menu, and
+  with several stars selected the menu offers "Join these stars with routes…".
+- **Ctrl+K** finds routes, places and regions by name. In Style mode a click on a route, place or region opens its
+  own look. The look of a whole kind is reached from a route's panel ("Style every trade lane"), from the kind
+  chooser in the Routes category, or from "Style" beside a kind in the Routes list.
+- Not in this stage, by decision: dragging stops or region points with the mouse after the route or region is made
+  (the panels reorder and remove stops, and Undo covers mistakes); a traveller that waits at stops; routes that
+  follow the shortest path through a network by themselves.
+
+### D473. The tilt view: a map laid back, with no perspective (star maps overhaul, stage 6; 14 December 2026)
+
+- **What it is.** A star map's camera has a fourth number beside position, zoom and turn: **tilt**, from 0 (seen
+  from straight above, as before) to 75 degrees. A tilted map lies back like a table top; each star stands above or
+  below its place on the map by its real height, at the map's own scale. Planet maps never tilt.
+- **No perspective** (the plan's choice, and the reference essay's). Far things are the same size as near things:
+  a light-year across the screen is the same everywhere, a light-year up the map is shortened by the cosine of the
+  tilt everywhere, and a light-year of height is the sine of the tilt everywhere. Measured distances stay true.
+- **Two ways of drawing.** The renderer draws a star map as two kinds of thing. *What lies on the map* (grid, the
+  table, regions, territory fills and borders, territory names, labels) is drawn exactly as in the top view and
+  laid back by one transformation of the canvas, so every border style, glow and pattern works in the tilt view
+  without being written twice. *What stands upright* (stars, their names, stalks, routes, places, range rings) is
+  placed point by point at its height and drawn at its usual size, facing the viewer. Symbols and lettering are
+  never squashed.
+- **Names and symbols stay upright when the map is turned.** Before this stage a turned star map turned its star
+  names with it. Now a turn (with or without tilt) moves the stars and leaves their names level. With no turn and
+  no tilt nothing changes, and the pictures of earlier stages are the same pixel for pixel.
+- **The background is not laid back.** Clouds, dust and paper turn with the map but stay flat behind it, like a
+  backdrop; grain, darkened corners and scan lines belong to the frame.
+- **The table.** In the tilt view a faint disc with a rim shows the map's own extent, so the eye has a floor to
+  read heights against. Its strength is a setting of the look ("The table"); it is not drawn in the top view.
+- **From the top view to the tilt view without a jump.** The cues of the top view (stalks ending in a small bar,
+  routes that arc with depth) give way to the tilt view's own (stalks from the map up to the star, routes that run
+  straight between stars at their real heights) over the first 12 degrees of tilt.
+- **Stalks.** In the tilt view a stalk joins a star to its place on the map: solid above, broken below, with a
+  small mark on the map where it stands. Which stars have one is the map's "Heights and stalks for" setting, which
+  now offers all stars, major stars and capitals, capitals only, stars with a name of their own, or one group. The
+  stars not chosen can keep a fainter stalk (a setting of the look, off by default). **A crowd is drawn finer:**
+  past sixty stalks, those of ordinary stars are drawn thinner and fainter the more there are (never below a fifth
+  of their strength), so hundreds read as a hatching that shows the shape of the field; major stars and capitals
+  keep their full stalk.
+- **Export quality** (the user's answer to question 5). The tilt view is drawn by the same code on screen and in
+  export, at any size, and every pass (stars, routes, borders and the rest) is drawn tilted the same way, so the
+  passes still stack to exactly the full picture (checked by the star-map interface test).
+
+### D474. The map's layer, the slice for borders and the depth tint (star maps overhaul, stage 6)
+
+- **One layer, two uses.** A star map has a *layer*: the space within a chosen distance above and below a chosen
+  height (by default 10 light-years either side of the map itself). It is a fact of the map, kept with its other
+  settings, and is used two ways, each off by default:
+  - **Slab** ("Stars outside the layer"): shown as ever, dimmed, or left out. Leaving out applies to major stars
+    and capitals too, unlike the brightness limit: the layer is about where a star is, not which star it is.
+  - **Slice** ("Borders count only the stars in the layer"): borders are worked out from the held stars in the
+    layer alone. Nothing about who holds what changes: every held star is still held, still counted for its power
+    and still wears its owner's ring; a star outside the layer simply claims no space on this map. The footprint
+    (every held star counts, whatever its height) stays the default, as D462 had it.
+- **One height for both**, rather than a slab height and a slice height: what the map shows and what its borders
+  count are then always the same piece of space, and one slider moves both.
+- **Why facts and not look.** The layer changes which stars are on the map and where the borders run, so it
+  belongs with the map's facts (like the brightness limit), is undone like them, and a change of theme never moves
+  it. How strongly the tint and the table show is look.
+- **Depth tint** (look, off by default). Stars above the map are drawn larger and brighter, stars below smaller and
+  dimmer; a star on the map is as ever. Two settings: strength, and the height at which the whole effect is
+  reached (25 light-years by default). It works in the top view and in the tilt view.
+- **Six new settings of the look**, all in Depth (182 in all): mark where each stands, stalks of the other stars,
+  tint strength, tint reach, how far the Tilt button lays the map back (55 degrees by default), the table.
+- **In the tilt view the layer is drawn**: when the slab or the slice is on, the outline of the map is drawn at the
+  layer's top and at its bottom (broken), with two posts between, so the piece of space can be seen.
+
+### D475. Working with depth (star maps overhaul, stage 6)
+
+- **Two buttons beside the zoom buttons**: "Tilt view" (lays the map back to the angle set in the look; pressed
+  again, "Top view", lays it flat; a turn is kept until "Straighten") and "Side view". While the map is tilted or turned a small
+  panel holds a Tilt slider, a Turn slider, "Straighten" and the "Stalks" chooser, because the first thing a tilted
+  map of many stars needs is fewer stalks.
+- **By mouse**: dragging with the middle button, or with Alt and the right button, turns and tilts the map; Alt,
+  Shift and the wheel tilts it.
+- **Editing in the tilt view** (as planned): pointing, selecting, box and lasso selection, claiming, moving stars,
+  laying routes, placing places and measuring all work on the stars where they stand. A click picks the star whose
+  drawn position is nearest. **Drawing areas by hand stays in the top view**: the area brush, the precise shape
+  tool and border-point editing say so in a short message and leave a tilted map alone. New stars and places are
+  put on the map's own plane (height 0); a star's height is set in its panel.
+- **The side strip** ("Side view"). A narrow band under the map shows every star in view from the side: straight
+  below its place on the map, at its height, on a scale that ends at a round number of light-years. It is linked to
+  the map both ways: pointing at a star in either rings it in the other, and a click in the strip selects it. The
+  layer shows as a band. It is an aid for the screen only and is never exported.
+- **Shots.** A shot's start and end views carry tilt; a shot between a flat view and a tilted one lays the map back
+  steadily, and a turn with tilt reveals depth through motion. The shot panel has a "Tilt (degrees)" box beside
+  the turn. Multi-key moves and the rest of the shot work are stage 7.
+- Not in this stage, by decision: perspective; dragging the layer's edges on the map or in the strip (the sliders
+  in Style > Depth do it); drawing areas in the tilt view.
+
+### D476. Shots that move: keys, glide, holds and quick moves (star maps overhaul, stage 7; 14 December 2026)
+
+- **Any number of keys.** A shot's camera and its history each have keys: a frame and what it shows there (a view
+  with its position, zoom, turn and tilt; a moment of history). Keys are added at the frame shown, moved by changing
+  what they hold, and taken out; the first and the last always stay. A shot made before this stage has two keys of
+  each, as before, and plays exactly as before.
+- **How it moves from one key to the next**, chosen key by key: *Glide* (the default for every new key),
+  *Ease in/out*, *Even* and *Hold*. Glide runs one smooth curve through all its keys: it starts and ends at rest, carries its
+  speed through a middle key instead of stopping there, and never swings past a key (a monotone cubic, so a
+  camera that climbs from one key to the next never overshoots and comes back, and history never runs backwards).
+  Position, zoom, turn and tilt are each carried this way; a turn can go past a full circle. Next to an Even stretch
+  a glide meets it at its speed. Ease in/out stops at each key, as every shot did before. *Pacing*, above the keys,
+  sets every key's choice at once (it reads *Mixed* when they differ), as the one Pacing choice of earlier shots did.
+- **History at a speed you set.** Each history key's row says how fast history runs after it, in words ("2.5 years a
+  second", "standing still"). *Hold here for 1 s* puts in two keys showing the same moment; the stretch after it
+  plays faster to arrive on time. Speed ramps are a key's date moved, with glide smoothing the change of speed.
+- **Quick moves** set the end of the shot from its start in one click: push in, pull out (twice and half as close),
+  turn left, turn right (a quarter turn), and for star maps lay back (to 55 degrees) and stand up.
+- **A longer or shorter shot keeps its timing**: changing the length moves every key, cue and line of text with it,
+  so each stays at the same place in the shot.
+- **The timeline** shows a track of camera keys, a track of history keys (holds marked) and, for star maps, a track of cues, each
+  cue in the first lane where it overlaps no other; a click on a key or a cue goes to its frame.
+
+### D477. Cues and a look for one shot (star maps overhaul, stage 7)
+
+- **Four kinds of cue**, each with a start, an end and a fade, laid on top of the map without changing it:
+  - **Focus.** A spotlight on chosen powers (their territory, as drawn on that frame) and chosen stars (a lit circle
+    round each, with a smaller one round every star a lit power holds, and its stalk in the tilt view). Everything
+    else fades toward the colour of space and loses its colour, by two amounts, with a soft edge that lies outside
+    what is chosen: a territory is lit right to its border and the light fades beyond it. Several focus cues add up. It is applied after the names and before the legend and the callouts, which stay at full strength.
+  - **Draw routes on.** Before the cue a route is not there; between its start and end it draws itself along its
+    length with a glowing tip; after it the route stays. Its name, arrows and traveller wait until it is whole. A
+    cue with no route ticked draws every route; routes no cue names are drawn as usual.
+  - **Names arrive.** Every star name, chosen star names, or the territory names, faded in on cue. Names keep the
+    places they would have anyway, so nothing jumps as they arrive.
+  - **Callout.** Text pointing at a star, a place or a point of the map, with a leader line that grows from what it
+    points at before the text fades in; in a box or not, in a colour and size of its own, set off by a distance
+    measured in pixels of a 1920-wide frame. Callouts have an export layer of their own.
+  Borders change in the style their own events set (D465), so a border reveal is an event, not a cue.
+- **Why the focus stacks.** Dimming and greying are done the same way on each export layer, and both are linear in
+  the layer's colour and its transparency, so the dimmed layers stacked give exactly the dimmed full picture
+  (checked by the star-map interface test). A focus that turned everything outside a power into one grey sheet
+  would not have had that property.
+- **Tools.** Shots mode has three tools for clicks on the preview: Camera (as before), Focus (a click on a star or on
+  a power's territory lights it in the chosen focus cue, or starts one) and Callout (a click on a star or on open
+  map starts a callout pointing there).
+- **A look for one shot.** Beside its own theme (D468), a shot can change any setting of the look for itself; those
+  settings lie over the map's own look and over the shot's theme. Switches turn every kind of element on or off for
+  the shot: colour of space, nebula, grid, regions, territory fill, border glow, border lines, routes, stalks, star
+  glow, stars, places, star names, territory names, legend and callouts. The map itself is never changed.
+
+### D478. Export layers, mattes and poster stills (star maps overhaul, stage 7)
+
+- **Seventeen layers for a star map**, bottom to top: background, nebula, grid, regions, territory fill, border
+  glow, border lines, routes, stalks, star glow, stars, places, star names, territory names, legend and titles,
+  callouts, and the shot's text; then the beauty pass. Each part of the picture is drawn in exactly one layer, in the
+  same order as in the beauty pass, so the layers stack back to it with Premiere's Normal blend. The glows are layers
+  of their own so they can be set to Screen or Add. Planet maps keep their layers.
+- **The stalks layer** also holds the outlines of the map's layer in the tilt view, which before this stage were
+  drawn with the territory and could stack slightly wrong.
+- **Mattes**, ticked in the export panel: one picture sequence per power, white where it holds ground on each frame
+  and empty elsewhere, moving with the border's own change style. They are named `matte-` and the power's name, and
+  the compositing guide says how to use one in Premiere (Track Matte Key, matte alpha) and Resolve.
+- **Stills.** One picture of the frame shown at poster size: A3, A2, A1 or A0 at a print resolution from 72 to 1,200
+  pixels per inch, 4K, 8K or 16K, or the shot's own size; lying or standing; never more than 30,000 pixels a side.
+  The view is as wide as the shot's; a taller shape shows more above and below. It is drawn in strips of about four
+  million pixels, each with a margin so glows and names cross the joins cleanly, and written to disk strip by strip
+  as a PNG that records its print resolution, its colour space, the moment of history shown and the data credits,
+  with a credits file beside it. So a still is limited by disk space, not memory. Vector export for print is later,
+  as planned.
+
+### D479. The real stars out to 100 light-years, round any star (star maps overhaul, stage 8; 14 December 2026)
+
+- **A second catalogue file**, `data/stars/hyg-100ly.json`: the 4,049 stars of the HYG database (version 4.4) within
+  100 light-years of the Sun, converted by `scripts/fetch-hyg.mjs` exactly as the 50 light-year file was. The stars
+  within 50 light-years are the same 978 stars at the same positions in both files (checked by a test). New maps and
+  "Add the real stars" use the larger file; the smaller one is kept only so that projects from before format 4 open
+  exactly as they were when upgraded.
+- **Any catalogued star at the middle.** A new map of the real stars asks for its centre (any named star or catalogue
+  name, the Sun by default) and its reach (5 to 100 light-years, 50 by default). When the centre is not the Sun and
+  centre plus reach goes past 100 light-years from the Sun, the dialog says on which side the map is incomplete. A
+  star at the centre is ranked major; so is the Sun on every real map, as a landmark.
+- **Each star map has a frame**: where its centre is in real space (light-years from the Sun) and which ways its
+  right, up and height point. A new map's frame is the Sun with the galactic centre at the top, which is where every
+  map before it was, so nothing changes for them. Through the frame, stars added from the catalogue later land
+  exactly where they belong even after the map is re-centred or turned (D481), and the compass and the grid's
+  "galactic centre" label point the right way on a turned map.
+- **Distances in space**: a map of the real stars takes the stars within its reach in space (not only on the flat
+  map), as before.
+
+### D480. Star lists from spreadsheets, and a map's stars saved as one (star maps overhaul, stage 8)
+
+- **What is read**: a CSV file (commas, semicolons or tabs, quoted cells, any line ends, a byte-order mark), an Excel
+  workbook (.xlsx, its first sheet; read inside the app, with no extra package), or cells copied from any
+  spreadsheet and pasted. Older Excel (.xls), Numbers and OpenDocument files are refused with the advice to save as
+  CSV or .xlsx.
+- **What each column holds** is guessed from the headings (118 common names and abbreviations, with units in
+  brackets ignored) and shown under each column of a preview table, where any guess can be changed. A list with no
+  headings is read as name, x, y and height. A role belongs to one column at a time.
+- **Four ways to give positions**: x and y on the map from its centre (with a height); galactic x, y, z from the Sun;
+  right ascension, declination and distance (or parallax), as star catalogues give them; galactic longitude, latitude
+  and distance. The last three go through the map's frame (D479) with the same rotation the bundled catalogue was
+  converted with, so a star typed in from a catalogue lands where the bundled one is (checked to 0.002 light-years
+  for Sirius, Proxima, Vega and Altair). Light-years or parsecs. Angles as plain numbers or in parts ("14h 29m 43s",
+  "14 29 43", "-62° 40′ 46″"); right ascension in parts is always hours, as plain numbers it is hours or degrees.
+- **Everything else a star has**: name, catalogue name, type (a letter, a spectral type or words such as "red
+  dwarf"), spectral type, brightness (absolute magnitude, or apparent magnitude and distance, or luminosity in Suns),
+  rank (words or 0 to 2), shown or hidden (a column headed "Hidden" says yes for hidden), groups (several split by
+  ";" or "|"; a group of that name on the map is used, any other is made), notes and system (stars naming the same
+  system are tied together).
+- **Rows that cannot be read are left out and listed** with the reason. Stars beyond the edge of an existing map
+  either make the map larger (up to 200 light-years) or are left out, as the user chooses; stars whose names are on
+  the map already are left out unless the user says otherwise. Imported stars are the user's own (not locked, not
+  credited to a catalogue). One import is one step of Undo.
+- **Saving a star list** writes every star of the map as CSV, nearest the centre first, with headings the importer
+  reads back without any choices: name, catalogue name, x, y, height, type, spectral type, absolute magnitude, rank,
+  visibility, groups, notes and system. A map saved and read back into a new map gives the same stars, groups and
+  systems (checked by a test). It opens in Excel with its letters right.
+
+### D481. Re-centring and turning a map (star maps overhaul, stage 8)
+
+- **Any star at the centre**, from the map panel ("Centre and direction…"), the right-click menu ("Make this the
+  centre of the map…") or Ctrl+K. The old menu item that only moved the view is now called "Centre the view here".
+- **Three ways to turn the map**: back to the flat of the galaxy with its centre at the top; flat through stars the
+  user selects (the plane through the centre that runs closest to them; the dialog says how far from it the
+  furthest of them lies); or turned and tipped freely (a turn in the plane, and the top and the right side tipped
+  towards or away from the viewer). A tilt of the plane is limited to 80 degrees, past which what is drawn on the
+  map would be squashed flat.
+- **Stars keep their true distances**: each moves by one turn about the new centre, so heights change when the plane
+  is tilted and nothing else does. The map's frame (D479) records the change.
+- **Everything with a place on the map moves with it**: routes' stops in open space, places (those at a star stay
+  at it; text and fleets turn with the map), regions drawn by hand, border handles and treaty lines, areas drawn by
+  hand in the parcel map, the arrows of war fronts and lines of cessions kept with their events, the way fronts
+  sweep and where drawn changes start, the camera of every shot of the map (which keeps showing the same stars,
+  turned with them) and callouts at a point. Claims, groups and looks belong to stars and are untouched. Things
+  drawn on the plane move with the plane: when it is tilted they are laid onto the new plane, so a shape drawn on
+  the map keeps its place among the stars as seen from above.
+- **Stars that would end up beyond the edge** either make the map larger (up to 200 light-years) or are deleted as
+  Delete would delete them (routes mended, claims and looks dropped), as the user chooses. The dialog shows the
+  result from above and edge-on before anything changes. The whole change is one step of Undo.

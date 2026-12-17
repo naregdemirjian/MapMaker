@@ -1,6 +1,9 @@
 // Properties at the right (D200, D202, D209): the thing selected (a country, an event, a layer, a place, a point of the
 // map) in groups that fold; with nothing selected, the map's own (tidy stage, D213: moved here from Panels.tsx).
+import { MapLinkGroup, ThingMaps } from '../components/Links.tsx';
 import { useState, useEffect } from 'react';
+import { flatOf, flatSizeText } from '../../domain/flat.ts';
+import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../components/FlatBuild.tsx';
 import { useStore, store, type DialogName } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
@@ -28,6 +31,7 @@ import { PicturesSection } from '../components/Pictures.tsx';
 import { TypeDot, TypeSelect } from '../components/EventTypes.tsx';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { StarPanel } from '../components/Stars.tsx';
+import { OwnBodiesGroup } from '../components/OwnSystem.tsx';
 import { RiverPanel } from '../components/RiverPanel.tsx';
 import { DisasterPanel } from '../components/Disasters.tsx';
 import { disasterThings } from '../../domain/disaster-things.ts';
@@ -175,7 +179,7 @@ export function Inspector() {
   const sel = s.selection;
   return (
     <div className="properties-panel">
-      {!sel && <MapPanel />}
+      {!sel && !s.flatMany.length && <MapPanel />}
       {sel?.kind === 'entity' && <EntityPanel id={sel.id} />}
       {sel?.kind === 'event' && <EventPanel id={sel.id} />}
       {sel?.kind === 'point' && <PointPanel lon={sel.lon} lat={sel.lat} />}
@@ -186,6 +190,8 @@ export function Inspector() {
       {sel?.kind === 'star' && <StarPanel id={sel.id} />}
       {sel?.kind === 'river' && <RiverPanel id={sel.id} spaceId={sel.spaceId} />}
       {sel?.kind === 'group' && <GroupPanel id={sel.id} />}
+      {s.flatMany.length > 0 && <div className="panel"><FlatManyPanel /></div>}
+      {sel?.kind === 'flat' && <div className="panel"><FlatThingProperties id={sel.id} /></div>}
     </div>
   );
 }
@@ -213,8 +219,9 @@ function MapPanel() {
     <div className="panel" data-testid="map-panel">
       <h3>{sp.name}</h3>
       <PropGroup id="map:map" title="This map">
-        <div className="muted">{isSpaceMap(sp) ? 'A map of space' : sp.kind === 'plane' ? `A flat map, ${(worldSettings(sp) as { widthKm?: number }).widthKm?.toLocaleString() ?? '?'} km wide` : `A globe, radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`}</div>
+        <div className="muted">{isSpaceMap(sp) ? 'A map of space' : sp.kind === 'plane' ? `A flat map, ${flatSizeText(sp)}` : `A globe, radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`}</div>
         {studio ? <>
+          {flatOf(sp) && <FlatMapProperties />}
           <div className="map-setup" data-testid="map-setup"><MapSetup /></div>
           <button className="link" onClick={() => s.set({ dialog: 'show' })} data-testid="map-open-show" title="What the map shows while you work and in presentations and exports">What the map shows…</button>
         </> : <>
@@ -226,6 +233,10 @@ function MapPanel() {
           <button className="link pad-link" onClick={() => s.setPage('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio…</button>
         </>}
       </PropGroup>
+      {/* (D441) What this map is on another map, and the maps of its own places. */}
+      {/* (D451) A solar system of the user's own: what it holds. */}
+      <OwnBodiesGroup />
+      <MapLinkGroup />
       {/* The map's settings in place (D209), folded until opened; each also opens in its own window from the menus. */}
       {!isSpaceMap(sp) && <InlineSettings id="map:show" title="What is shown" dialog="show"><ShowDialog /></InlineSettings>}
       {studio && basemapSourceOf(sp) === 'natural-earth' && <InlineSettings id="map:sea" title="Sea level over time" dialog="sea-level"><SeaLevelDialog /></InlineSettings>}
@@ -242,7 +253,7 @@ export function QuickStart() {
     <div className="panel">
       <h3>Getting started</h3>
       <ol className="steps">
-        <li>Create a country under <b>Countries and factions</b> (+ New).</li>
+        <li>Create a country under <b>{store.world?.get('map_space', store.spaceId)?.kind === 'plane' ? 'Districts and owners' : 'Countries and factions'}</b> (+ New).</li>
         <li>Pick the <b>Territory brush</b>, choose who gets the land, and draw around an area.</li>
         <li>Say what the drawing means: a change from the current date, or a correction.</li>
         <li>Add an <b>event</b>, move the red playhead on the timeline, and draw again: history now changes at that date.</li>
@@ -293,6 +304,8 @@ function EntityPanel({ id }: { id: string }) {
         </label>
       )}
       </PropGroup>
+      {/* (D441) A country's or a city's own maps: a new one, or one that exists linked to it. */}
+      <ThingMaps thing={{ entity: id }} />
       <PropGroup id="entity:notes" title="Notes and pictures">
       <label>Notes<textarea rows={5} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} /></label>
       <PicturesSection holder={{ kind: 'entity', id }} />

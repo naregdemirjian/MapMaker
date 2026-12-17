@@ -9,6 +9,7 @@ import { calendarOfSpace } from '../world-model/world-settings.ts';
 import { fromStore } from '../core-time/index.ts';
 import { World } from '../world-model/world.ts';
 import { seedProject } from '../domain/commands.ts';
+import { projectResources, type ProjectResources } from './resources.ts';
 
 export interface ProjectInfo { id: string; name: string; dir: string; modified: string; ownThumb?: boolean }
 /** A project in Recently deleted (D372): `key` is its folder's name there. */
@@ -62,9 +63,12 @@ export function safeFolderName(name: string): string {
 export class ProjectRegistry {
   readonly root: string;
   private open = new Map<string, ProjectDb>();
+  private readonly resources: ProjectResources;
 
-  constructor(root: string) {
+  /** `dataDir`: where Map Maker's own reference data is (the star catalogue); found automatically if not given. */
+  constructor(root: string, dataDir?: string) {
     this.root = root;
+    this.resources = projectResources(dataDir);
     mkdirSync(root, { recursive: true });
   }
 
@@ -87,7 +91,7 @@ export class ProjectRegistry {
     let id = safeFolderName(name);
     for (let i = 2; existsSync(this.dirOf(id)); i++) id = `${safeFolderName(name)} (${i})`;
     const dir = this.dirOf(id);
-    const db = ProjectDb.open(dir);
+    const db = ProjectDb.open(dir, this.resources);
     const world = new World();
     const seeded = seedProject(world, name.trim() || id, firstWorld);
     db.commit(seeded.label, seeded.diffs, null, true); // the first save also takes the first backup
@@ -100,7 +104,7 @@ export class ProjectRegistry {
     if (!db) {
       const dir = this.dirOf(id);
       if (!existsSync(join(dir, 'project.db'))) throw Object.assign(new Error('That project does not exist.'), { status: 404 });
-      db = ProjectDb.open(dir);
+      db = ProjectDb.open(dir, this.resources);
       // A backup on opening, unless one was taken in the last few minutes.
       if (Date.now() - db.lastBackupAt > 5 * 60_000) {
         try { db.backupNow(); } catch { /* opening must not fail because a backup could not be written */ }

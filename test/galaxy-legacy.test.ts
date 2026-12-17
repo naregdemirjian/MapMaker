@@ -1,6 +1,6 @@
-// Today's galaxies never change (D384, the Galaxy Studio's step 1a). The galaxies made before the studio keep their
+// Today's galaxies never change (D489, the Galaxy Studio's step 1a). The galaxies made before the studio keep their
 // shapes, star systems and names on the code they were made with, kept apart in src/space/legacy/; their look follows
-// the app (decision 1 of the studio's plan, D383), but only with a decision entry: these fingerprints are renewed only
+// the app (decision 1 of the studio's plan, D488), but only with a decision entry: these fingerprints are renewed only
 // with one. Every galaxy below is hashed through what the graphics card is given (the volume's numbers, the arms, the
 // single stars, the clouds), the map's catalogue (ids, names, places), the glow's points, the arms' names and lines,
 // and a small flat picture (the painter used without a graphics card).
@@ -52,7 +52,7 @@ function fingerprints(g: GalaxySettings): Record<string, string> {
   };
 }
 
-test('today\'s galaxies are unchanged: shapes, star systems, names, what the graphics card is given, the flat picture (D384)', () => {
+test('today\'s galaxies are unchanged: shapes, star systems, names, what the graphics card is given, the flat picture (D489)', () => {
   const now = Object.fromEntries(FINGERPRINTED.map(([name, g]) => [name, fingerprints(g)]));
   if (process.env.GALAXY_FINGERPRINTS === 'write') {
     writeFileSync(FILE, JSON.stringify(now, null, 1) + '\n');

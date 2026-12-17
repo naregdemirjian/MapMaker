@@ -15,7 +15,7 @@ import type { StarCatalogue } from './catalogue.ts';
 import type { Vec3 } from './space-view.ts';
 import { galaxyModel, galaxyCatalogue, galaxyDust, armLabels, type GalaxyDust, type GalaxyModel } from './legacy/galaxy-v1.ts';
 
-// (Today's galaxies, D384: made by the frozen code in legacy/, used from here as before.)
+// (Today's galaxies, D489: made by the frozen code in legacy/, used from here as before.)
 export { SUN_FROM_CENTRE_LY, SYSTEM_ID_BASE, placeAt, armPoint, galaxyModel, samplePoint, galaxyDust, armLabels, galaxyCatalogue, type GalaxyArm, type GalaxyModel, type GalaxyDust } from './legacy/galaxy-v1.ts';
 
 /** A galaxy map's settings: the Milky Way, or one of the user's own; how many star systems; and for one's own its shape. */
@@ -26,11 +26,11 @@ export interface GalaxySettings {
   systems: number;
   /** A galaxy of one's own: how many arms, how tightly wound (degrees), its size (light-years) and whether it has a bar. */
   arms: number; pitch: number; radiusLy: number; bar: boolean;
-  /** Its picture painted at full detail and kept, instead of the draft made while working (D193; before D380). */
+  /** Its picture painted at full detail and kept, instead of the draft made while working (D193; before D434). */
   baked?: boolean;
-  /** How it looks in three dimensions (D380). */
+  /** How it looks in three dimensions (D434). */
   appearance?: GalaxyAppearance;
-  /** Its render (D380): the picture the map shows, flat, once made. */
+  /** Its render (D434): the picture the map shows, flat, once made. */
   render?: GalaxyRender;
 }
 export const DEFAULT_GALAXY: GalaxySettings = { kind: 'milkyway', seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };

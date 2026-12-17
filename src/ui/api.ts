@@ -63,6 +63,8 @@ export const Api = {
   projectDetails: (id: string) => call<ProjectDetails>('GET', `${p(id)}/details`),
   revealProject: (id: string) => call<{ ok: boolean }>('POST', `${p(id)}/reveal`),
   showProjectsFolder: () => call<{ ok: boolean }>('POST', '/api/projects-folder'),
+  /** (D440) A project is open: the desktop app's window, small while it showed the projects alone, is made full. */
+  windowFull: () => call<{ ok: boolean }>('POST', '/api/window'),
   deletedProjects: () => call<DeletedProject[]>('GET', '/api/deleted'),
   restoreProject: (key: string) => call<ProjectInfo>('POST', `/api/deleted/${encodeURIComponent(key)}/restore`),
   purgeProject: (key: string) => call<{ ok: boolean }>('DELETE', `/api/deleted/${encodeURIComponent(key)}`),
@@ -123,7 +125,7 @@ export const Api = {
   drafts: (id: string) => call<BorderDraft[]>('GET', `${p(id)}/drafts`),
   saveDrafts: (id: string, drafts: BorderDraft[]) => call<{ ok: boolean }>('PUT', `${p(id)}/drafts`, drafts),
   /** Write data files (GeoJSON, CSV) into a new folder of the project's exports. */
-  exportData: (id: string, name: string, files: Array<{ name: string; text: string }>) => call<{ dir: string; files: string[] }>('POST', `${p(id)}/data-export`, { name, files }),
+  exportData: (id: string, name: string, files: Array<{ name: string; text: string }>, gpkg?: { name: string; layers: unknown[] }) => call<{ dir: string; files: string[]; gpkg?: { layers: Array<{ name: string; things: number }>; index: boolean } }>('POST', `${p(id)}/data-export`, { name, files, ...(gpkg ? { gpkg } : {}) }),
   chooseFolder: (start?: string) => call<{ path: string | null }>('POST', '/api/choose-folder', { start }),
   startExport: (id: string, settings: unknown) => call<{ jobId: string; dir: string }>('POST', `${p(id)}/exports`, settings),
   sendFrame: (id: string, job: string, pass: string, frame: number, w: number, h: number, rgba: Uint8Array) =>
@@ -144,10 +146,25 @@ export const Api = {
   sendVideoBytes: (id: string, job: string, at: number, bytes: Blob) =>
     call<{ bytes: number }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/video?at=${at}`, undefined, bytes),
   finishExport: (id: string, job: string) => call<{ dir: string; manifest: string; guide: string; video?: string; checksums: Record<string, Record<number, string>> }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/finish`),
+  /** (D384) Send to…: a folder begun, a file written into it, the folder done with. */
+  startSend: (id: string, name: string) => call<{ job: string; dir: string }>('POST', `${p(id)}/send`, { name }),
+  sendFile: async (id: string, job: string, file: string, bytes: Uint8Array) => {
+    // (In pieces of 32 MB: a layered picture can be hundreds.)
+    const piece = 32 * 1024 * 1024;
+    let out: { file: string } = { file };
+    for (let at = 0; at === 0 || at < bytes.length; at += piece) out = await call<{ file: string }>('POST', `${p(id)}/send/${encodeURIComponent(job)}?file=${encodeURIComponent(file)}&at=${at}`, undefined, bytes.subarray(at, Math.min(bytes.length, at + piece)));
+    return out;
+  },
+  endSend: (id: string, job: string) => call<{ dir: string }>('DELETE', `${p(id)}/send/${encodeURIComponent(job)}`),
   /** (D360) A poster's file begun (a new one stops one being made), its pieces (RGBA, a band at a time, left to right), finished, or stopped. */
   startPoster: (id: string, settings: unknown) => call<{ jobId: string; file: string }>('POST', `${p(id)}/posters`, settings),
   sendPosterPiece: (id: string, job: string, x: number, y: number, w: number, h: number, rgba: Uint8Array | Blob) =>
     call<{ rows: number }>('POST', `${p(id)}/posters/${encodeURIComponent(job)}/pieces?x=${x}&y=${y}&w=${w}&h=${h}`, undefined, rgba),
   finishPoster: (id: string, job: string) => call<{ file: string; bytes: number; credits: string | null }>('POST', `${p(id)}/posters/${encodeURIComponent(job)}/finish`),
   stopPoster: (id: string, job: string) => call<{ ok: boolean }>('DELETE', `${p(id)}/posters/${encodeURIComponent(job)}`),
+  startStill: (id: string, settings: unknown) => call<{ stillId: string; file: string }>('POST', `${p(id)}/stills`, settings),
+  sendStillRows: (id: string, still: string, y: number, h: number, w: number, rgba: Uint8Array) =>
+    call<{ rows: number }>('POST', `${p(id)}/stills/${encodeURIComponent(still)}/rows?y=${y}&h=${h}&w=${w}`, undefined, rgba),
+  finishStill: (id: string, still: string) => call<{ file: string; bytes: number; width: number; height: number; dpi: number }>('POST', `${p(id)}/stills/${encodeURIComponent(still)}/finish`),
+  cancelStill: (id: string, still: string) => call<{ ok: boolean }>('POST', `${p(id)}/stills/${encodeURIComponent(still)}/cancel`),
 };

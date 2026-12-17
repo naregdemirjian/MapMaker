@@ -1,6 +1,7 @@
 // Every command of the interface in one list (D197): its name, its shortcut, when it can be used, what it
 // does. The menu bar is drawn from it, the keyboard runs it, and the list of shortcuts is read from it, so a
 // command has one home and one description.
+import type { ViewId } from './map-views.ts';
 import { store, type AppStore, type MenuItem, type DialogName } from './store.ts';
 import { STUDIOS, PAGES, PANELS, presents, panelOn } from './shell/studios.ts';
 import { holderOf, VIEWER } from './shell/dock.ts';
@@ -8,6 +9,7 @@ import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
 import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
 import { basemapSourceOf, isSpaceMap } from '../world-model/world-settings.ts';
+import { renameMapAsked, copyMapNow, deleteMapNow } from './link-actions.ts';
 import { add } from '../core-time/index.ts';
 import { calendarNow } from './calendar-now.ts';
 
@@ -49,9 +51,14 @@ const panel = (id: string, name: string): Command => ({
 });
 const PANEL_COMMANDS = PANELS.filter((p) => p.id !== VIEWER).map((p) => panel(p.id, p.title));
 
+/** (D439) The views there are, as the View menu names them. */
+const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Map'], ['terrain', 'Terrain'], ['globe', 'Globe'], ['orbits', 'Orbits'], ['row', 'Side by side'], ['3d', '3D'], ['chart', 'Chart'], ['picture', 'Picture']];
+
 export const COMMANDS: Command[] = [
   // File
-  { id: 'projects', name: 'Projects…', run: (s) => { void s.closeProject(); } },
+  // (D440) The projects as a popup over the open project, which stays open until another is chosen.
+  { id: 'projects', name: 'Projects…', run: (s) => s.showProjects() },
+  { id: 'close-project', name: 'Close project', run: (s) => s.closeProject() },
   { id: 'versions', name: 'Versions and backups…', run: dialog('versions') },
   { id: 'import-borders', name: 'Import borders from files…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('import-borders') },
   { id: 'data-export', name: 'Export data (GeoJSON, CSV)…', run: dialog('data-export') },
@@ -66,6 +73,11 @@ export const COMMANDS: Command[] = [
   { id: 'design', name: 'Design: the looks of what is chosen', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
   { id: 'settings', name: 'Settings: speed of the working view…', run: dialog('settings') },
   // View
+  // (D439) The views of the map open: the same choices as the View button's, only those the map offers.
+  ...VIEW_NAMES.map(([id, name]): Command => ({
+    id: `view-${id}`, name, visible: (s) => s.viewsNow().some((v) => v.id === id), enabled: (s) => s.viewsNow().some((v) => v.id === id && !v.disabled),
+    checked: (s) => s.viewNow() === id, run: (s) => s.chooseView(id),
+  })),
   { id: 'show', name: 'What the map shows…', run: dialog('show') },
   // (D358) The Earth's heights downloaded ahead: sharp at once, and offline.
   { id: 'prepare-heights', name: 'Prepare the Earth\'s heights…', enabled: (s) => earth(s), run: dialog('prepare-heights') },
@@ -74,6 +86,11 @@ export const COMMANDS: Command[] = [
   { id: 'compare', name: 'Compare two dates', enabled: world, checked: (s) => s.compare.on, run: (s) => s.set({ compare: { ...s.compare, on: !s.compare.on, time: s.compare.on ? s.compare.time : defaultCompareTime(s) } }) },
   // Map
   { id: 'new-map', name: 'New map…', run: (s) => s.openGallery() },
+  // (D450, D451) The map open: the same as its right-click menu in the Maps list.
+  { id: 'rename-map', name: 'Rename this map…', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => void renameMapAsked(s.spaceId) },
+  { id: 'copy-map', name: 'Make a copy of this map', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => copyMapNow(s.spaceId) },
+  { id: 'link-map', name: 'Link this map to another…', enabled: (s) => world(s) && s.world!.all('map_space').length > 1, run: (s) => s.askLink({ mode: 'map', spaceId: s.spaceId }) },
+  { id: 'delete-map', name: 'Delete this map', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => deleteMapNow(s.spaceId) },
   { id: 'new-layer', name: 'New layer…', enabled: world, run: dialog('new-layer') },
   { id: 'add-countries', name: 'Add today\'s countries…', enabled: (s) => world(s) && earth(s), run: dialog('add-countries') },
   { id: 'add-cities', name: 'Add today\'s cities…', enabled: (s) => world(s) && earth(s), run: dialog('add-cities') },
@@ -108,10 +125,10 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
-  { id: 'file', name: 'File', items: ['projects', 'versions', '-', 'import-borders', 'data-export', 'export-poster'] },
+  { id: 'file', name: 'File', items: ['projects', 'close-project', 'versions', '-', 'import-borders', 'data-export', 'export-poster'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', '-', 'delete', 'merge', '-', 'design', '-', 'settings'] },
-  { id: 'view', name: 'View', items: ['show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
-  { id: 'map', name: 'Map', items: ['new-map', 'new-layer', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
+  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), '-', 'show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
+  { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'new-layer', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
   { id: 'history', name: 'History', items: ['new-event', 'event-types', 'branches', '-', 'play', 'previous-change', 'next-change', '-', 'health'] },
   { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'save-workspace', 'reset-workspace', 'original-layout'] },
   { id: 'help', name: 'Help', items: ['getting-started', 'shortcuts', 'detail-test'] },

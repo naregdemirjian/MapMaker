@@ -1,5 +1,5 @@
-// Today's galaxies (D384): the code that made every galaxy map before the Galaxy Studio, kept apart and frozen, so that
-// their shapes, star systems and names never change (the studio's plan, D383, section 5). Moved here unchanged from
+// Today's galaxies (D489): the code that made every galaxy map before the Galaxy Studio, kept apart and frozen, so that
+// their shapes, star systems and names never change (the studio's plan, D488, section 5). Moved here unchanged from
 // src/space/galaxy.ts; its random numbers and its names have frozen copies of their own (frozen.ts). Do not change it:
 // test/galaxy-legacy.test.ts fingerprints what it makes, and a change is renewed only with a decision entry.
 //
@@ -193,7 +193,7 @@ export function galaxyDust(m: GalaxyModel, count = 18000, seed = 11): GalaxyDust
 }
 
 /**
- * Where an arm's name is written: on the arm, part way out; with the arm's line on either side of it (D380: an atlas
+ * Where an arm's name is written: on the arm, part way out; with the arm's line on either side of it (D434: an atlas
  * writes the name along the arm).
  */
 export function armLabels(m: GalaxyModel): Array<{ name: string; at: Vec3; path: Vec3[] }> {

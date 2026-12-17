@@ -1,9 +1,9 @@
-// The Galaxy Studio (D384; plan D383, docs/research/galaxy-studio/PLAN.md): a full-screen menu where a galaxy is
+// The Galaxy Studio (D489; plan D488, docs/research/galaxy-studio/PLAN.md): a full-screen menu where a galaxy is
 // designed, as the Planet Studio is for planets. Step 1a: its layout at the user's window size (a header of 48 px; the
 // steps and their dials down the left, 340 px; the galaxy in the middle, drawn in three dimensions and sharpening while
 // it rests, turned by dragging and zoomed by the wheel, with the views above it; what it is down the right, 300 px),
 // opened from the New map page, from a galaxy map and from its properties, holding today's six settings. A step with
-// nothing built yet is hidden (the plan, section 2). Step 1b (D385): its own undo and redo (Ctrl+Z, Ctrl+Y), the map's
+// nothing built yet is hidden (the plan, section 2). Step 1b (D490): its own undo and redo (Ctrl+Z, Ctrl+Y), the map's
 // keys kept out, Escape for the innermost thing, the work kept as a draft on closing (and the note after it), and Use
 // and Apply, never below a kept map's highest held star system. While it is open the map behind it is not drawn (the
 // graphics card draws one galaxy at a time).
@@ -21,7 +21,7 @@ import { emptyUndo, record, undoStep, redoStep, type UndoState } from '../studio
 import { galaxyDifferences, galaxyLabel, leastWhy, applyLine, systemsLine } from '../galaxy-studio-model.ts';
 import { readDraft, writeDraft, dropDraft, targetOf, galaxyCore, galaxyHeld, heldMeanRadius, applyGalaxy, type StudioDraft } from '../studio-drafts.ts';
 
-/** The badge's explanation, as on the New map page (D384). */
+/** The badge's explanation, as on the New map page (D489). */
 export const GALAXY_BETA = 'In beta: the Galaxy Studio is being built, step by step (the plan of 16 December 2026). What it makes works and is kept; more settings, kinds of galaxy and finished pictures come as it grows.';
 
 type StepId = 'shape' | 'arms' | 'map';
@@ -256,7 +256,7 @@ export function GalaxyStudio() {
 
 /**
  * The galaxy in three dimensions, sharpening while it rests: drag to turn, the wheel to zoom. While a dial or the view
- * moves, and until the 3D is cleaner, a quick picture follows at once (D386): without a graphics card the quick picture
+ * moves, and until the 3D is cleaner, a quick picture follows at once (D491): without a graphics card the quick picture
  * drawn from the galaxy's maps, on a card the 3D at low detail; then one cross-fade to the 3D.
  */
 function Picture({ g, camera, onCamera, radius }: { g: GalaxySettings; camera: Camera; onCamera: (c: Camera) => void; radius: number }) {

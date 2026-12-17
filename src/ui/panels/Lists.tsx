@@ -1,11 +1,15 @@
 // The lists (D199), each a panel of its own (S1, D234): maps, layers, countries, people and places, areas, events; each
 // with its "+" button, and a filter where the list is long (tidy stage, D213: moved here from Panels.tsx).
+import { mapTree, linkOf, linkText, LINK_KIND_NAMES } from '../../domain/links.ts';
 import { useState, memo } from 'react';
+import { flatOf, flatSizeText } from '../../domain/flat.ts';
+import { FlatLayers } from '../components/FlatBuild.tsx';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { fromStore, add } from '../../core-time/index.ts';
 import { listedHere } from '../events-here.ts';
-import { basemapSourceOf, worldSettings, isSpaceMap, spaceSettingsOf } from '../../world-model/world-settings.ts';
+import { basemapSourceOf, isSpaceMap, spaceSettingsOf } from '../../world-model/world-settings.ts';
+import { isStarMap } from '../../world-model/star-map.ts';
 import type { MapSpaceRow } from '../../world-model/schema.ts';
 import type { World } from '../../world-model/world.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
@@ -13,6 +17,7 @@ import { eventVisible } from '../components/EventGroups.tsx';
 import { FillSwatch } from '../components/CountryFill.tsx';
 import { lookedEntity } from '../../domain/group-looks.ts';
 import { openMenu, entityMenu, groupMenu, eventMenu } from '../components/ContextMenu.tsx';
+import { mapMenuItems } from '../link-actions.ts';
 import { FeatureRows, featureLayers } from '../components/Features.tsx';
 import { typeColor } from '../../domain/event-types.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
@@ -250,14 +255,17 @@ export function ListPanel({ list }: { list: ListKind }) {
       )}
       <div className="lists">
       {on('maps') && <Section title="Maps" onAdd={() => s.openGallery()} addLabel="Map">
-        {w.all('map_space').sort((a, b) => a.sort_order - b.sort_order).map((sp) => (
-          <div key={sp.id} className={`row ${sp.id === s.spaceId ? 'sel' : ''}`} data-testid={`map-row-${sp.name}`} title="View this map, and show it in Properties" onClick={() => { const before = s.spaceId; s.set({ selection: null, spaceId: sp.id, layerId: w.all('layer').find((l) => l.space_id === sp.id && l.kind === 'partition')?.id ?? '' }); s.mapChanged(before); }}>
-            {sp.name}<span className="muted"> · {mapKindNote(sp)}</span>
+        {/* (D441) Linked maps stand under the map they are on. */}
+        {mapTree(w).map(({ space: sp, depth }) => (
+          <div key={sp.id} className={`row ${sp.id === s.spaceId ? 'sel' : ''}${depth ? ' map-under' : ''}`} style={depth ? { paddingLeft: 10 + 14 * depth } : undefined} data-depth={depth} data-testid={`map-row-${sp.name}`} onContextMenu={(ev) => openMenu(ev, mapMenuItems(sp.id), sp.name)} title={linkOf(w, sp) ? `${sp.name} is ${linkText(w, sp)}. View this map, and show it in Properties` : 'View this map, and show it in Properties'} onClick={() => { const before = s.spaceId; s.set({ selection: null, spaceId: sp.id, layerId: w.all('layer').find((l) => l.space_id === sp.id && l.kind === 'partition')?.id ?? '' }); s.mapChanged(before); s.showMap(); }}>
+            {depth > 0 && <span className="map-under-mark" aria-hidden="true">└ </span>}{sp.name}<span className="muted"> · {linkOf(w, sp) ? LINK_KIND_NAMES[linkOf(w, sp)!.link.kind] : mapKindNote(sp)}</span>
           </div>
         ))}
         <button className="link pad-link" onClick={() => s.set({ dialog: 'data-export' })} data-testid="open-data-export" title="The map at a date as GeoJSON; events, countries, relationships and features as CSV">Export data (GeoJSON, CSV)…</button>
       </Section>}
       {on('layers') && <Section title="Layers" onAdd={() => s.set({ dialog: 'new-layer' })} addLabel="Layer">
+        {currentSpace?.kind === 'plane' && flatOf(currentSpace) && <FlatLayers />}
+        {currentSpace?.kind === 'plane' && layers.length > 0 && <div className="flat-group-head flat-owners-head"><span className="flat-group-name">DISTRICTS AND OWNERS</span></div>}
         {layers.map((l) => {
           const feat = isFeatureKind(l.kind), field = l.kind === 'field';
           const here = field ? s.tool === 'field' && s.fieldLayerId === l.id : feat ? s.tool === 'feature' && s.featureLayerId === l.id : l.id === s.layerId;
@@ -274,7 +282,7 @@ export function ListPanel({ list }: { list: ListKind }) {
           );
         })}
       </Section>}
-      {on('countries') && <Section title="Countries and factions" onAdd={() => setNewEntity({ name: '', type: 'polity' })} addLabel="New">
+      {on('countries') && <Section title={currentSpace?.kind === 'plane' ? 'Districts and owners' : 'Countries and factions'} onAdd={() => setNewEntity({ name: '', type: 'polity' })} addLabel="New">
         {newEntityForm('countries')}
         <EntityRows sig={entitySig} section="countries" filter={filter} />
         <button className="link pad-link" onClick={async () => { const name = await s.askText('New group', 'Name of the group (for example "My nations" or "Europe")', '', 'Create group'); if (name) s.execute((wd) => cmd.createEntityGroup(wd, name, s.chosen('entity'))); }} data-testid="new-entity-group">New group{s.chosen('entity').length > 1 ? ` of the ${s.chosen('entity').length} chosen` : ''}…</button>
@@ -313,11 +321,12 @@ export function ListPanel({ list }: { list: ListKind }) {
 
 /** What kind of map a row of the Maps list is: a globe's radius, a flat map's width, or what a map of space shows. */
 function mapKindNote(sp: MapSpaceRow): string {
-  if (sp.kind === 'plane') return `flat, ${(worldSettings(sp) as { widthKm?: number }).widthKm?.toLocaleString() ?? '?'} km wide`;
+  if (isStarMap(sp)) return 'a star map with borders';
+  if (sp.kind === 'plane') return `flat, ${flatSizeText(sp)}`;
   const space = spaceSettingsOf(sp);
   if (space) {
     if (space.catalogue === 'galaxy') return space.galaxy?.kind === 'invented' ? 'a galaxy of its own' : 'a galaxy';
-    if (space.catalogue === 'solar') return 'the solar system';
+    if (space.catalogue === 'solar') return space.own ? 'a solar system of your own' : 'the solar system';
     return `stars within ${Math.round(space.radiusLy).toLocaleString()} light years`;
   }
   return `radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`;

@@ -8,6 +8,7 @@ import { definitionOf, type PlanetDefinition } from '../planet/model/definition.
 import { cleanStamps, type TerrainStamp } from '../terrain/sculpt.ts';
 import { skyLookOf, type SkyLook } from '../space/sky-look.ts';
 import { solarRowOf, type SolarRow } from '../space/solar.ts';
+import { ownSystemOf, ownRadius, type OwnSystem } from '../space/own-system.ts';
 import { calendarOf, calendarProblems, gregorian, type Calendar, type CalendarDef } from '../core-time/index.ts';
 import { cleanStatistics, type Statistic } from '../presentation/statistics.ts';
 import { cityFilterOf, type CityFilter } from '../domain/places.ts';
@@ -54,6 +55,35 @@ export interface WorldSettings {
   statistics?: Statistic[];
   /** Where the map's one light comes from (D186), degrees (0 from the right, 90 from above): shadows and bevels that take it. */
   light?: number;
+  /** What this map is on the map it is linked to (D441; that map is the row's `parent_space_id`). */
+  link?: MapLink;
+  /** Star maps only (see star-map.ts). Files older than format 14 also hold `catalogue` and `featured` here. */
+  stars?: {
+    radiusLy?: unknown; grid?: boolean; names?: boolean; heights?: boolean; faintest?: number | null;
+    stalks?: boolean; depthFor?: unknown; title?: unknown; subtitle?: unknown; routeTypes?: unknown;
+    slab?: unknown; slabHeight?: unknown; slabReach?: unknown; slice?: unknown; frame?: unknown;
+    /** Files older than format 16 keep lanes here (see star-upgrade.ts). */
+    lanes?: unknown; laneArcs?: boolean; laneDistances?: boolean;
+    catalogue?: unknown; featured?: unknown;
+  };
+}
+
+/**
+ * A link between two maps (D441), made by the user alone: "this map is ⟨a thing⟩ on ⟨another map⟩". Kept on the
+ * closer map. A flat map is a country, a city or an area of a planet map or of a wider flat map; (D442) a planet map
+ * is a body of a solar system, a solar system a star of a star map, a star map a system of a galaxy.
+ */
+export interface MapLink {
+  /** ('part', D450: a place of its own on the wider map, tied to nothing there; `name` says what, if the user wishes.) */
+  kind: 'country' | 'city' | 'area' | 'body' | 'star' | 'system' | 'part';
+  /** The country or city (a thing of the whole project). */
+  entity?: string;
+  /** The area (drawn on a layer of the wider map). */
+  feature?: string;
+  /** The body, star or star system, by its number on the wider map. */
+  body?: number;
+  /** Its name when linked (a space map's bodies and stars are not rows of the project: the name is kept to be read). */
+  name?: string;
 }
 
 /** A map's statistics (D171), cleaned. */
@@ -170,6 +200,8 @@ export function sculptOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kin
  */
 export interface SpaceSettings {
   catalogue: 'nearby' | 'solar' | 'invented' | 'galaxy'; radiusLy: number; scale?: 'true' | 'compressed';
+  /** A solar system of the user's own (D451): only the stars, planets and moons added to it. None: the real one. */
+  own?: OwnSystem;
   /** The solar system where its bodies are (with their orbits), or side by side (D133). */
   layout?: 'orbits' | 'side-by-side';
   /** How the side-by-side solar system is drawn (D192): sizes, spacing, which moons. */
@@ -189,6 +221,8 @@ export function spaceSettingsOf(space: MapSpaceRow | null | undefined): SpaceSet
   if (!space || space.kind !== 'space') return null;
   const o = (worldSettings(space) as { space?: Partial<SpaceSettings> }).space ?? {};
   const look = skyLookOf(o.look);
+  // (A system of one's own, D451: where its bodies are; side by side is the real system's.)
+  if (o.catalogue === 'solar' && o.own && typeof o.own === 'object') { const own = ownSystemOf(o.own); return { catalogue: 'solar', radiusLy: ownRadius(own), scale: o.scale === 'true' ? 'true' : 'compressed', layout: 'orbits', own, look }; }
   if (o.catalogue === 'solar') return { catalogue: 'solar', radiusLy: 50, scale: o.scale === 'true' ? 'true' : 'compressed', layout: o.layout === 'side-by-side' ? 'side-by-side' : 'orbits', row: solarRowOf(o.row), look };
   if (o.catalogue === 'invented') {
     const i = (o.invented ?? {}) as Partial<NonNullable<SpaceSettings['invented']>>;

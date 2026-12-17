@@ -3,10 +3,11 @@
 // behind Electron's internal messaging; nothing else changes.
 import { cpus as cpus_, totalmem } from 'node:os';
 import { createServer, type IncomingMessage, type ServerResponse, type Server } from 'node:http';
-import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, openSync, writeSync, closeSync } from 'node:fs';
 import { join, extname, dirname } from 'node:path';
 import { spawn } from 'node:child_process';
 import { ProjectRegistry } from './projects.ts';
+import { writeGeoPackage, type GpkgLayerIn, type GpkgWritten } from './gpkg.ts';
 import { startJob, writeFrame, writeEncodedFrame, writeEncodedTiff, writeSvgFrame, writeVideoBytes, repeatFrame, finishJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
 import { saveAsset, serveAsset } from './assets.ts';
 import { PosterFile, TileSetFile, type PosterSettings } from '../export/poster-file.ts';
@@ -14,6 +15,7 @@ import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRel
 import { CloseupStore, CLOSE_TILE_LIMIT } from './closeups.ts';
 import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-prepare.ts';
 import { EXAMPLES } from '../examples/index.ts';
+import { startStill, writeStillRows, finishStill, abortStill, type StillJob, type StillSettings } from '../export/still.ts';
 import type { RowDiff } from '../world-model/schema.ts';
 
 export interface ServerOptions {
@@ -32,6 +34,11 @@ export interface ServerOptions {
   closeupDir?: string; closeupCap?: number;
   /** Show the system's folder picker (the desktop app provides Electron's); returns the chosen path or null. */
   chooseFolder?: (start?: string) => Promise<string | null>;
+  /**
+   * (D440) The desktop app's window opens small, with the projects alone in it, and is made full once a project is
+   * open (as in DaVinci Resolve). The browser version has no window of its own to size.
+   */
+  windowFull?: () => void;
 }
 
 /** The system folder picker for the browser version: Windows' own dialog, or zenity on Linux. */
@@ -115,10 +122,12 @@ export const PHOTO_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless/def
 const PHOTO_MAX_LEVEL = 13;
 
 export function createAppServer(opts: ServerOptions): { server: Server; registry: ProjectRegistry } {
-  const registry = new ProjectRegistry(opts.projectsDir);
+  const registry = new ProjectRegistry(opts.projectsDir, join(opts.staticDir, 'data'));
   const jobs = new Map<string, ExportJob>();
   // (D360) Posters being made, one for each project at most: a new one stops the one before.
   const posters = new Map<string, { id: string; file: PosterFile | TileSetFile }>();
+  /** (D384) Sendings under way: the folder of each. */
+  const sends = new Map<string, string>();
   const tileDir = opts.tileCacheDir ?? join(opts.projectsDir, '.terrain-tiles');
   const tileSource = opts.tileSource ?? TERRAIN_TILES;
 
@@ -170,6 +179,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
   };
 
   const closeups = new CloseupStore(opts.closeupDir ?? join(opts.projectsDir, '.planet-closeups'), opts.closeupCap);
+  const stills = new Map<string, StillJob>();
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     // Only this computer may talk to the service (guards against DNS-rebinding web pages).
@@ -279,6 +289,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       return send(res, 201, ex.build(registry, join(opts.staticDir, 'data')));
     }
     // The projects page (D372): the projects folder opened; Recently deleted listed, restored, emptied.
+    if (parts[1] === 'window' && method === 'POST') { opts.windowFull?.(); return send(res, 200, { ok: true }); }
     if (parts[1] === 'projects-folder' && method === 'POST') { openInFileBrowser(registry.root); return send(res, 200, { ok: true }); }
     if (parts[1] === 'deleted') {
       if (parts.length === 2 && method === 'GET') return send(res, 200, registry.deleted());
@@ -399,12 +410,15 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       openInFileBrowser(folder);
       return send(res, 200, { ok: true });
     }
-    // Data export (GeoJSON, CSV): text files written into a new folder of the project's exports.
+    // Data export (GeoJSON, CSV; a flat map as glTF and as an OpenStreetMap file, D425, and as a GeoPackage, D427): files written into a new folder of the project's exports.
     if (action === 'data-export' && method === 'POST') {
-      const body = await json<{ name?: string; files?: Array<{ name: string; text: string }> }>(req);
+      const body = await json<{ name?: string; files?: Array<{ name: string; text: string }>; gpkg?: { name: string; layers: GpkgLayerIn[] } }>(req);
       const files = Array.isArray(body.files) ? body.files : [];
-      if (!files.length) throw new HttpError(400, 'Nothing to export.');
-      for (const f of files) if (typeof f.name !== 'string' || !/^[\w\- .]+\.(geojson|csv|json|txt)$/i.test(f.name) || f.name.startsWith('.') || typeof f.text !== 'string') throw new HttpError(400, `Not a file name Map Maker writes: ${String(f.name).slice(0, 60)}`);
+      // (D427) A flat map's layers, written beside the text files as a GeoPackage (a database: made here, not sent as text).
+      const gpkg = body.gpkg && typeof body.gpkg.name === 'string' && Array.isArray(body.gpkg.layers) ? body.gpkg : null;
+      if (gpkg && (!/^[\w\- .]+\.gpkg$/i.test(gpkg.name) || gpkg.name.startsWith('.'))) throw new HttpError(400, `Not a file name Map Maker writes: ${String(gpkg.name).slice(0, 80)}`);
+      if (!files.length && !gpkg) throw new HttpError(400, 'Nothing to export.');
+      for (const f of files) if (typeof f.name !== 'string' || !/^[\w\- .]+\.(geojson|csv|json|txt|gltf|osm)$/i.test(f.name) || f.name.startsWith('.') || typeof f.text !== 'string') throw new HttpError(400, `Not a file name Map Maker writes: ${String(f.name).slice(0, 60)}`);
       const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
       const base = `${(body.name ?? 'data').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'data'}_${stamp}`;
       const root = join(db.dir, 'exports');
@@ -412,7 +426,40 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       for (let n = 2; existsSync(dir); n++) dir = join(root, `${base}_${n}`);
       mkdirSync(dir, { recursive: true });
       for (const f of files) writeFileSync(join(dir, f.name), f.text, 'utf8');
-      return send(res, 201, { dir, files: files.map((f) => f.name) });
+      let wrote: GpkgWritten | null = null;
+      if (gpkg) { try { wrote = writeGeoPackage(join(dir, gpkg.name), gpkg.layers); } catch (e) { throw new HttpError(400, `The GeoPackage could not be written: ${(e as Error).message}`); } }
+      return send(res, 201, { dir, files: [...files.map((f) => f.name), ...(gpkg ? [gpkg.name] : [])], ...(wrote ? { gpkg: wrote } : {}) });
+    }
+    // (D384) Send to…: a folder of the project's exports, then its files one by one (a layered picture or drawing,
+    // pictures of layers, scripts for other software, the where-file).
+    if (action === 'send') {
+      if (parts.length === 4 && method === 'POST') {
+        const body = await json<{ name?: string }>(req);
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        const base = `${(body.name ?? 'map').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'map'}_${stamp}`;
+        const root = join(db.dir, 'exports');
+        let dir = join(root, base);
+        for (let n = 2; existsSync(dir); n++) dir = join(root, `${base}_${n}`);
+        mkdirSync(dir, { recursive: true });
+        const job = Math.random().toString(36).slice(2, 10);
+        sends.set(`${id}/${job}`, dir);
+        return send(res, 201, { job, dir });
+      }
+      const dir = sends.get(`${id}/${parts[4]}`);
+      if (!dir) throw new HttpError(404, 'This sending is over.');
+      if (parts.length === 5 && method === 'POST') {
+        const name = url.searchParams.get('file') ?? '';
+        if (!/^(layers\/)?[\w\- .]{1,120}\.(psd|psb|svg|jsx|json|png)$/i.test(name) || name.includes('..') || /(^|\/)\./.test(name)) throw new HttpError(400, `Not a file name Map Maker writes: ${name.slice(0, 60)}`);
+        // (In pieces: `at` is where this piece goes; the first piece begins the file.)
+        const at = Math.max(0, Number(url.searchParams.get('at')) || 0);
+        const body = await readBody(req);
+        const file = join(dir, name);
+        mkdirSync(join(file, '..'), { recursive: true });
+        const fd = openSync(file, at === 0 ? 'w' : 'r+');
+        try { writeSync(fd, new Uint8Array(body.buffer, body.byteOffset, body.byteLength), 0, body.byteLength, at); } finally { closeSync(fd); }
+        return send(res, 201, { file });
+      }
+      if (parts.length === 5 && method === 'DELETE') { sends.delete(`${id}/${parts[4]}`); return send(res, 200, { dir }); }
     }
     // An SVG frame of a shot (D115): written into the export folder.
     if (action === 'svg-frame' && method === 'POST') {
@@ -489,6 +536,32 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
         const out = finishJob(job);
         jobs.delete(`${id}/${job.id}`);
         return send(res, 200, { dir: job.dir, ...out, checksums: job.checksums });
+      }
+    }
+    if (action === 'stills') {
+      if (parts.length === 4 && method === 'POST') {
+        const settings = await json<StillSettings>(req);
+        const job = startStill(db.dir, { ...settings, appVersion: opts.appVersion, projectHead: db.journalState().head });
+        stills.set(`${id}/${job.id}`, job);
+        return send(res, 201, { stillId: job.id, file: job.file });
+      }
+      const job = stills.get(`${id}/${parts[4]}`);
+      if (!job) throw new HttpError(404, 'Unknown still');
+      if (parts[5] === 'rows' && method === 'POST') {
+        const y = Number(url.searchParams.get('y')), h = Number(url.searchParams.get('h')), w = Number(url.searchParams.get('w'));
+        const body = await readBody(req);
+        try {
+          return send(res, 200, await writeStillRows(job, y, h, w, new Uint8Array(body.buffer, body.byteOffset, body.byteLength)));
+        } catch (e) { abortStill(job); stills.delete(`${id}/${job.id}`); throw e; }
+      }
+      if (parts[5] === 'finish' && method === 'POST') {
+        stills.delete(`${id}/${job.id}`);
+        return send(res, 200, await finishStill(job));
+      }
+      if (parts[5] === 'cancel' && method === 'POST') {
+        abortStill(job);
+        stills.delete(`${id}/${job.id}`);
+        return send(res, 200, { ok: true });
       }
     }
     throw new HttpError(404, 'Unknown API');

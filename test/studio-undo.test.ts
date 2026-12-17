@@ -1,4 +1,4 @@
-// The studios' own undo, their keys, and the Galaxy Studio's words and limits (D385).
+// The studios' own undo, their keys, and the Galaxy Studio's words and limits (D490).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyUndo, record, undoStep, redoStep, studioKeyOf, UNDO_KEPT, MERGE_MS } from '../src/ui/studio-undo.ts';
@@ -7,7 +7,7 @@ import type { GalaxySettings } from '../src/space/galaxy.ts';
 
 const G: GalaxySettings = { kind: 'invented', seed: 5, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
 
-test('the studio\'s undo: a step for each change, a dial dragged is one step, back where it was is none, redo, 200 kept (D385)', () => {
+test('the studio\'s undo: a step for each change, a dial dragged is one step, back where it was is none, redo, 200 kept (D490)', () => {
   let u = emptyUndo<GalaxySettings>();
   const a = { ...G, pitch: 18 }, b = { ...G, pitch: 24 };
   u = record(u, 'winding', G, a, galaxyLabel, 1000);
@@ -41,7 +41,7 @@ test('the studio\'s undo: a step for each change, a dial dragged is one step, ba
   assert.equal(w.undo.length, UNDO_KEPT);
 });
 
-test('a studio\'s keys: undo and redo outside a field, Escape everywhere, nothing else (D385)', () => {
+test('a studio\'s keys: undo and redo outside a field, Escape everywhere, nothing else (D490)', () => {
   const k = (key: string, o: Partial<{ ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }> = {}) => ({ key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...o });
   assert.equal(studioKeyOf(k('z', { ctrlKey: true }), false), 'undo');
   assert.equal(studioKeyOf(k('Z', { ctrlKey: true, shiftKey: true }), false), 'redo');
@@ -51,7 +51,7 @@ test('a studio\'s keys: undo and redo outside a field, Escape everywhere, nothin
   for (const key of ['Delete', ' ', ',', '.', 'e', '1']) assert.equal(studioKeyOf(k(key, key === 'e' ? { ctrlKey: true } : key === '1' ? { altKey: true } : {}), false), null);
 });
 
-test('the Galaxy Studio\'s words and limits: differences, the least star systems on a kept map and why, Apply\'s line (D385)', () => {
+test('the Galaxy Studio\'s words and limits: differences, the least star systems on a kept map and why, Apply\'s line (D490)', () => {
   assert.deepEqual(galaxyDifferences(G, { ...G, radiusLy: 60000, systems: 1200 }), ['Size: 100,000 light-years → 120,000 light-years', 'Star systems: 600 → 1,200']);
   assert.equal(galaxyLabel(G, G), 'No change');
   // Held: systems 1004 and 1340 (by two holders, one given up later), a lane to 1200; the home system (0) does not count.

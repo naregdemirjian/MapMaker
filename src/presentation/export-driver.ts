@@ -4,22 +4,30 @@
 import { Api } from '../ui/api.ts';
 import type { World } from '../world-model/world.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
-import { MapRenderer, DEFAULT_STYLE, EXPORT_QUALITY, frontsMindLand, type PassName, type MapStyle, type RenderOptions } from '../render-engine/map-renderer.ts';
+import { MapRenderer, DEFAULT_STYLE, EXPORT_QUALITY, STAR_PASSES, frontsMindLand, type PassName, type MapStyle, type RenderOptions } from '../render-engine/map-renderer.ts';
+import { FLAT_PASSES } from '../render-engine/flat-draw.ts';
 import { resolveLook, isPlainLook, mapStyleOf, basemapStyleOf, finishLook, type Look } from './looks.ts';
 import { makeView, viewBounds, partBounds, metresPerPixel, lonLatToScreen, type View } from '../render-engine/camera.ts';
-import { type ShotSettings, type OverlayRect, EVENTS_BOX_ID, timeAt, cameraAt, overlaysAt, drawOverlays, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart } from './sequence.ts';
+import { type ShotSettings, type OverlayRect, EVENTS_BOX_ID, timeAt, cameraAt, overlaysAt, drawOverlays, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart, cuesAt } from './sequence.ts';
 import { planVideo, VideoFileEncoder, UploadSink, type VideoPlan } from './video-encoder.ts';
 import { motionBlurOf, blurMoments, FrameAverage } from './motion-blur.ts';
 import { PHOTO_TEXTURES, RING_TEXTURE } from '../space/planet-photos.ts';
 import { videoBytes } from '../export/video-codecs.ts';
-import type { Instant } from '../core-time/index.ts';
+import { gregorian, type Instant } from '../core-time/index.ts';
+import type { Camera } from '../render-engine/camera.ts';
+import { borderScene } from '../star-borders/scene.ts';
+import { isStarMap, isFlatMap } from '../world-model/star-map.ts';
+import { starScene } from '../world-model/stars.ts';
+import { ensureFonts } from '../render-engine/fonts.ts';
+import { mapLook, findTheme, themeLibrary, type Theme } from '../star-look/look.ts';
 import { encodeTiff, deflateInBrowser } from '../export/tiff.ts';
 import { eventsBoxOf, currentEvents, drawEventsBox } from './events-box.ts';
 import { eventShown, entityStyle } from '../domain/commands.ts';
 import { groupStyle } from '../domain/group-looks.ts';
 import { shotLooksAt } from './shot-looks.ts';
 import { isFeatureKind } from '../render-engine/feature-style.ts';
-import { preloadImages, prepareVideos, imageNow } from '../render-engine/assets.ts';
+import { preloadImages, prepareVideos, preloadAnimations, imageNow } from '../render-engine/assets.ts';
+import { thingsOf } from '../domain/flat.ts';
 import { basemapSourceOf, loadBasemap, loadBasemapDetail, loadDatasetRecords, DEFAULT_BASEMAP_STYLE, type Basemap, type BasemapStyle } from '../render-engine/basemap.ts';
 import { shown, minLakeKm2, terrainLook, seaLevelPoints, planetOf, sculptOf, terrainSourceOf, isSpaceMap, spaceSettingsOf, isPaleoEarth, calendarOfSpace, simOf, statisticsOf } from '../world-model/world-settings.ts';
 import { simTerrain, simCovers, simRunoff, simCoverFrame, quickPlanetCover } from '../ui/planet-engine.ts';
@@ -56,10 +64,14 @@ import { photoNow } from '../terrain/photo-cache.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import { PALETTES } from '../terrain/look.ts';
 
-export interface ExportPassDef { name: string; label: string; blend: string; passes: PassName[]; overlays: boolean; background: boolean; note?: string; /** A layer pass (D124): only this layer is drawn. */ layerId?: string }
+export interface ExportPassDef {
+  name: string; label: string; blend: string; passes: PassName[]; overlays: boolean; background: boolean; note?: string; /** A layer pass (D124): only this layer is drawn. */ layerId?: string
+  /** A matte of this power's territory instead of a layer of the picture (star maps). */
+  matte?: string;
+}
 
 export const PASS_DEFS: ExportPassDef[] = [
-  { name: 'all', label: 'All', blend: 'Normal', passes: ['background', 'terrain', 'graticule', 'land', 'fills', 'borders', 'fields', 'features', 'cities', 'labels', 'characters'], overlays: true, background: true, note: 'everything combined in one image sequence' },
+  { name: 'all', label: 'All', blend: 'Normal', passes: ['background', 'terrain', 'graticule', 'land', 'fills', 'borders', 'fields', 'features', 'cities', 'labels', 'characters', ...FLAT_PASSES], overlays: true, background: true, note: 'everything combined in one image sequence' },
   { name: 'background', label: 'Background', blend: 'Normal', passes: ['background', 'terrain', 'graticule'], overlays: false, background: true, note: 'ocean, terrain colours and grid' },
   { name: 'land', label: 'Land (Natural Earth)', blend: 'Normal', passes: ['land'], overlays: false, background: false, note: 'land, lakes and coastlines (with terrain colours, only the coastlines; relief without colours lies here); empty for worlds without the Earth basemap' },
   { name: 'fills', label: 'Territory fills', blend: 'Normal', passes: ['fills'], overlays: false, background: false, note: 'lower the opacity in Premiere to taste' },
@@ -71,6 +83,34 @@ export const PASS_DEFS: ExportPassDef[] = [
   { name: 'characters', label: 'Characters', blend: 'Normal', passes: ['characters'], overlays: false, background: false, note: 'character markers and names' },
   { name: 'overlays', label: 'Text overlays', blend: 'Normal', passes: [], overlays: true, background: false, note: 'dates and titles' },
 ];
+
+/**
+ * A star map's passes (see star-map-renderer.ts), bottom to top: stacked in this order with Normal blending they
+ * give back "All". (Formerly the star maps' own build's list; its combined pass, "beauty", is called "all" here.)
+ */
+export const STAR_PASS_DEFS: ExportPassDef[] = [
+  { name: 'all', label: 'All', blend: 'Normal', passes: [...STAR_PASSES], overlays: true, background: true, note: 'everything combined in one image sequence' },
+  { name: 'background', label: 'Background', blend: 'Normal', passes: ['background'], overlays: false, background: true, note: 'the colour of space, and the table top in the tilt view' },
+  { name: 'nebula', label: 'Nebula', blend: 'Normal', passes: ['nebula'], overlays: false, background: false, note: 'nebula clouds, dust, paper grain, darkened corners and scan lines, as the look has them' },
+  { name: 'grid', label: 'Grid', blend: 'Normal', passes: ['graticule'], overlays: false, background: false, note: 'rings or squares, with their labels' },
+  { name: 'regions', label: 'Regions', blend: 'Normal', passes: ['regions'], overlays: false, background: false, note: 'nebulae, hazards, rifts and other named areas; empty if the map has none' },
+  { name: 'fills', label: 'Territory fills', blend: 'Normal', passes: ['fills'], overlays: false, background: false, note: 'lower the opacity in Premiere to taste' },
+  { name: 'border-glow', label: 'Border glow', blend: 'Normal', passes: ['borderGlow'], overlays: false, background: false, note: 'the light spilling outward from borders; Screen or Add makes it brighter' },
+  { name: 'borders', label: 'Border lines', blend: 'Normal', passes: ['borders'], overlays: false, background: false },
+  { name: 'routes', label: 'Routes', blend: 'Normal', passes: ['routes'], overlays: false, background: false, note: 'routes with what is written on them and their travellers; empty if the map has no routes' },
+  { name: 'stalks', label: 'Stalks', blend: 'Normal', passes: ['stalks'], overlays: false, background: false, note: 'the lines that show how high each star stands, and the edges of the map’s layer' },
+  { name: 'star-glow', label: 'Star glow', blend: 'Normal', passes: ['starGlow'], overlays: false, background: false, note: 'the glow and light spikes round the stars; Screen or Add makes it brighter' },
+  { name: 'stars', label: 'Stars', blend: 'Normal', passes: ['stars'], overlays: false, background: false, note: 'the stars themselves, their symbols and the rings of who holds them' },
+  { name: 'places', label: 'Places', blend: 'Normal', passes: ['places'], overlays: false, background: false, note: 'stations, battles, fleets, markers, free text and range rings; empty if the map has none' },
+  { name: 'star-names', label: 'Star names', blend: 'Normal', passes: ['starNames'], overlays: false, background: false },
+  { name: 'labels', label: 'Territory names', blend: 'Normal', passes: ['labels'], overlays: false, background: false },
+  { name: 'legend', label: 'Legend and titles', blend: 'Normal', passes: ['legend'], overlays: false, background: false, note: 'title block, legend, scale bar, compass and date stamp, as the look turns them on' },
+  { name: 'callouts', label: 'Callouts', blend: 'Normal', passes: ['callouts'], overlays: false, background: false, note: 'the shot’s callouts; empty if it has none' },
+  { name: 'overlays', label: 'Text overlays', blend: 'Normal', passes: [], overlays: true, background: false, note: 'dates and titles' },
+];
+
+/** The blend of a matte pass: it is not stacked but used to pick out one territory. */
+export const MATTE_BLEND = 'Track matte';
 
 /**
  * Each layer on its own (D124): a pass for every layer the shot shows, in their order, bottom first: a territory
@@ -87,13 +127,14 @@ export function layerPassDefs(world: World, shot: ShotSettings): ExportPassDef[]
 
 /** Every pass a shot can export, in stacking order (bottom first; "All" first, as the list shows it): the kinds, with each layer's own after the land. */
 export function passDefsFor(world: World, shot: ShotSettings): ExportPassDef[] {
+  if (isStarMap(world.get('map_space', shot.spaceId))) return STAR_PASS_DEFS;
   const at = PASS_DEFS.findIndex((d) => d.name === 'land') + 1;
   return [...PASS_DEFS.slice(0, at), ...layerPassDefs(world, shot), ...PASS_DEFS.slice(at)];
 }
 
 /** What a shot exports: its own choice, or everything combined ('all') when it has none. */
 export function exportPassesOf(shot: ShotSettings): string[] {
-  const known = new Set(PASS_DEFS.map((d) => d.name));
+  const known = new Set([...PASS_DEFS, ...STAR_PASS_DEFS].map((d) => d.name));
   // (Layer passes are checked against the map's layers when exporting.)
   const chosen = (shot.exportPasses ?? ['all']).filter((p) => known.has(p) || p.startsWith('layer-'));
   return chosen;
@@ -259,6 +300,77 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
   return { grid: await loadEarthTerrain(), key: EARTH_TERRAIN_KEY, cover: shownLook && PALETTES[look.palette].cover ? await loadEarthCover() : null };
 }
 
+// ---- Star maps (see star-map-renderer.ts): their shots' themes, cues and layers, mattes and stills.
+
+/** The theme a star map's shot is drawn with when it has one of its own (null: the map's own look). */
+export function shotTheme(world: World, shot: ShotSettings): Theme | null {
+  const space = world.get('map_space', shot.spaceId);
+  if (!shot.theme || !isStarMap(space)) return null;
+  const theme = findTheme(shot.theme, mapLook(space), themeLibrary(world));
+  return theme.id === shot.theme ? theme : null;
+}
+
+/**
+ * The layers of a star map's frame that a shot draws, from the ones asked for: the shot's switches leave some
+ * out, and a combined pass or preview with a transparent background has no space or nebula behind it.
+ */
+export function shotPasses(shot: ShotSettings, wanted: readonly PassName[], clearBehind: boolean): Set<PassName> {
+  const hide = new Set(shot.hide ?? []);
+  return new Set(wanted.filter((p) => (p !== 'graticule' || shot.graticule) && (p !== 'labels' || shot.labels) && !hide.has(p) && !(clearBehind && p === 'nebula')));
+}
+
+/**
+ * Everything a frame of a star map's shot is drawn with: its moment of history, its camera, and the options of
+ * the renderer (the shot's layers, its theme, its look and its cues). The preview on screen and every export
+ * use this one function, so what is seen is what is exported.
+ */
+export function shotFrame(world: World, shot: ShotSettings, frame: number, passes: Set<PassName>, transparent: boolean): { t: Instant; camera: Camera; opts: RenderOptions } {
+  return {
+    t: timeAt(shot, frame),
+    camera: cameraAt(shot, frame),
+    opts: { passes, transparent, layerIds: visibleLayers(world, shot), basemap: null, lookTheme: shotTheme(world, shot), lookOver: shot.lookSet ?? null, shot: cuesAt(shot, frame) },
+  };
+}
+
+/** Draw one frame of one pass of a star map's shot with a view (the view may be larger than the canvas: a still is drawn in strips). */
+function drawStarFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, world: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, view: View): void {
+  const all = def.name === 'all';
+  const transparent = all ? shot.transparent : !def.background;
+  const passes = shotPasses(shot, def.passes, all && shot.transparent);
+  const { t, opts } = shotFrame(world, shot, frame, passes, transparent);
+  if (passes.size) renderer.render(ctx, view, world, engine, shot.spaceId, t, def.matte ? { ...opts, matte: def.matte } : opts);
+  if (def.overlays) drawShotOverlays(ctx, view.width, view.height, world, shot, frame, t, view, engine);
+}
+
+/** Whether a shot's star map shows stars that came from the catalogue of real stars (its exports then credit the catalogue). */
+export function showsRealStars(world: World, spaceId: string): boolean {
+  return isStarMap(world.get('map_space', spaceId)) && starScene(world, spaceId).hasReal;
+}
+
+/** The powers that hold territory in a shot (at its start, middle or end), for one matte each. */
+export function mattePowers(world: World, engine: Engine, shot: ShotSettings): Array<{ id: string; name: string }> {
+  const ids = new Set<string>();
+  const star = isStarMap(world.get('map_space', shot.spaceId));
+  for (const layerId of visibleLayers(world, shot)) for (const f of [0, Math.floor((shot.frames - 1) / 2), shot.frames - 1]) {
+    if (world.get('layer', layerId)?.kind !== 'partition') continue;
+    const t = timeAt(shot, f);
+    if (star) { for (const p of borderScene(world, engine, shot.spaceId, layerId, t)?.powers ?? []) if (!p.hidden) ids.add(p.id); }
+    else for (const st of engine.partitionState(shot.spaceId, layerId, t).values()) if (st.value) ids.add(st.value);
+  }
+  return [...ids].map((id) => ({ id, name: world.get('entity', id)?.name ?? id })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** One matte pass per power: white where the power holds territory, nothing elsewhere. */
+export function matteDefs(powers: Array<{ id: string; name: string }>): ExportPassDef[] {
+  const used = new Set<string>();
+  return powers.map((p) => {
+    let name = `matte-${p.name.toLowerCase().replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '') || p.id}`;
+    for (let n = 2; used.has(name); n++) name = `${name}-${n}`;
+    used.add(name);
+    return { name, label: `Matte: ${p.name}`, blend: MATTE_BLEND, passes: ['fills'] as PassName[], overlays: false, background: false, matte: p.id, note: `white where ${p.name} holds territory; use it as a track matte (alpha or luma) to grade that territory alone` };
+  });
+}
+
 /** What a frame close in on the Earth is drawn with: finer heights (D101) and the photographs of the place (D138). */
 export interface CloseUp { heights: DetailGrid | null; photo: PhotoRegion | null }
 
@@ -310,6 +422,7 @@ export function renderFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer
   const world = shotLooksAt(world0, shot, frame);
   const space = world.get('map_space', shot.spaceId);
   if (isSpaceMap(space)) { drawSpaceFrame(ctx, world, engine, shot, frame, def, width, height); return; }
+  if (isStarMap(space)) { ctx.clearRect(0, 0, width, height); drawStarFrame(ctx, renderer, world, engine, shot, frame, def, makeView(cameraAt(shot, frame), width, height)); return; }
   const { view, t, options, ls } = frameSetup(world, shot, frame, def, width, height, basemap, ground, detail, engine, lookPx);
   ctx.clearRect(0, 0, width, height);
   if (options.passes.size) {
@@ -410,11 +523,11 @@ export function overlayKeepOut(world: World, shot: ShotSettings, frame: number, 
   } finally { measuring.restore(); }
 }
 
-/** How many samples a frame of a galaxy in three dimensions takes in an export (D380). */
+/** How many samples a frame of a galaxy in three dimensions takes in an export (D434). */
 const GALAXY_STILL_SAMPLES = 32;
 
 /**
- * What a galaxy map's frames need before the first is drawn (D380): the render's picture where the shot looks at it
+ * What a galaxy map's frames need before the first is drawn (D434): the render's picture where the shot looks at it
  * flat; where the graphics card cannot draw the galaxy in three dimensions, its flat picture made at full detail.
  */
 export async function galaxyFramesReady(galaxy: GalaxySettings | undefined, shot: ShotSettings): Promise<void> {
@@ -437,7 +550,7 @@ export function drawSpaceFrame(ctx: CanvasRenderingContext2D, world: World, engi
   const settings = spaceSettingsOf(world.get('map_space', shot.spaceId));
   const scene = spaceScene(settings, t);
   const look = settings?.look;
-  // A galaxy (D380): its render where the shot looks at it flat, else in three dimensions (its flat picture where the
+  // A galaxy (D434): its render where the shot looks at it flat, else in three dimensions (its flat picture where the
   // graphics card cannot draw that).
   const camera = cameraAt(shot, frame), galaxy = scene.galaxy;
   const render = galaxy ? currentRender(galaxy) : null;
@@ -494,7 +607,7 @@ export function creditIdsFor(world: World, shot: ShotSettings, terrain: Ground |
   const photographed = !!terrain?.cover?.photo && !!exportLook?.photo && exportLook.colours && !!PALETTES[exportLook.palette].cover && shown(world.get('map_space', shot.spaceId), 'export', 'terrain');
   // (And a simulated planet's land with its fine pattern, learned from photographs of the Earth: D352, closer in D369.)
   const grained = !!terrain?.relief?.groundBaseFine && !!exportLook?.colours && !!PALETTES[exportLook.palette].cover && shown(world.get('map_space', shot.spaceId), 'export', 'terrain') && shown(world.get('map_space', shot.spaceId), 'export', 'grain');
-  return new Set([...(basemap || terrain?.cover ? ['natural-earth'] : []), ...(terrain?.key.startsWith(EARTH_TERRAIN_KEY) ? ['terrain-tiles', 'copernicus-dem'] : []), ...(closeUp ? ['terrain-tiles-close'] : []), ...(photographed || grained ? ['s2cloudless'] : []), ...(grained ? ['blue-marble-ng'] : []), ...(nearbyStars ? ['hyg', 'oec'] : []), ...(solarPhotos ? ['solar-system-scope'] : []), ...(isPaleoEarth(world.get('map_space', shot.spaceId)) ? ['paleomap', 'paleomap-plates'] : [])]);
+  return new Set([...(basemap || terrain?.cover ? ['natural-earth'] : []), ...(terrain?.key.startsWith(EARTH_TERRAIN_KEY) ? ['terrain-tiles', 'copernicus-dem'] : []), ...(closeUp ? ['terrain-tiles-close'] : []), ...(photographed || grained ? ['s2cloudless'] : []), ...(grained ? ['blue-marble-ng'] : []), ...(nearbyStars ? ['hyg', 'oec'] : []), ...(showsRealStars(world, shot.spaceId) ? ['hyg'] : []), ...(solarPhotos ? ['solar-system-scope'] : []), ...(isPaleoEarth(world.get('map_space', shot.spaceId)) ? ['paleomap', 'paleomap-plates'] : [])]);
 }
 
 /**
@@ -505,14 +618,20 @@ export async function preloadShot(world: World, shot: ShotSettings, frame: numbe
   const looked = shotLooksAt(world, shot, frame);
   const fills = [...looked.all('entity').map((e) => entityStyle(e).fill), ...looked.all('entity_group').map((g) => groupStyle(g).fill)].filter((f): f is NonNullable<typeof f> => !!f?.asset);
   const iconPictures = looked.all('entity').map((e) => entityStyle(e).icon?.asset);
-  await preloadImages([eventsBoxOf(shot.eventsBox).image, ...fills.filter((f) => f.kind === 'image').map((f) => f.asset), ...iconPictures]);
-  return fills.filter((f) => f.kind === 'video').map((f) => ({ file: f.asset!, play: f }));
+  // A flat map's own pictures, animations, videos and symbols' pictures (D386).
+  const flat = isFlatMap(world.get('map_space', shot.spaceId)) ? thingsOf(world, shot.spaceId).filter((t) => (t.kind === 'picture' || t.kind === 'symbol') && t.props.file).map((t) => String(t.props.file)) : [];
+  const flatVideos = flat.filter((f) => /\.(mp4|webm|mov)$/i.test(f));
+  await preloadImages([eventsBoxOf(shot.eventsBox).image, ...fills.filter((f) => f.kind === 'image').map((f) => f.asset), ...iconPictures, ...flat.filter((f) => !flatVideos.includes(f))]);
+  await preloadAnimations(flat);
+  return [...fills.filter((f) => f.kind === 'video').map((f) => ({ file: f.asset!, play: f })), ...[...new Set(flatVideos)].map((file) => ({ file, play: { play: 'loop' as const } }))];
 }
 
 export interface ExportResult { dir: string; checksums: Record<string, Record<number, string>>; frames: number; seconds: number; file?: string; bytes?: number }
 
 export async function runExport(o: {
   projectId: string; world: World; engine: Engine; shot: ShotSettings; shotName: string; passNames: string[]; scale: number;
+  /** Also one matte per power that holds territory in the shot (image sequences only). */
+  mattes?: boolean;
   frameRange?: [number, number]; onProgress?: (done: number, total: number) => void; isCancelled?: () => boolean;
 }): Promise<ExportResult> {
   const width = Math.max(16, Math.round(o.shot.width * o.scale));
@@ -521,7 +640,8 @@ export async function runExport(o: {
   // (the compositing guide lists them so), the combined picture last.
   const video = isVideoFormat(o.shot.format);
   const known = passDefsFor(o.world, o.shot);
-  const defs = video ? PASS_DEFS.filter((d) => d.name === 'all') : [...known.filter((d) => d.name !== 'all'), ...known.filter((d) => d.name === 'all')].filter((d) => o.passNames.includes(d.name));
+  const defs = video ? known.filter((d) => d.name === 'all') : [...known.filter((d) => d.name !== 'all'), ...known.filter((d) => d.name === 'all')].filter((d) => o.passNames.includes(d.name));
+  if (o.mattes && !video) defs.push(...matteDefs(mattePowers(o.world, o.engine, o.shot)));
   if (!defs.length) throw new Error('Choose at least one thing to export.');
   const [f0, f1] = o.frameRange ?? [0, o.shot.frames - 1];
   const started = performance.now();
@@ -537,12 +657,14 @@ export async function runExport(o: {
   // (A solar system as photographed, D191: its pictures loaded before the first frame, and credited.)
   const solarPhotos = spaceMap && spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.catalogue === 'solar' && !!spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.look?.photo;
   if (solarPhotos) await preloadImages([...Object.values(PHOTO_TEXTURES), RING_TEXTURE]);
-  // (A galaxy, D380: its render's picture loaded, or where the card cannot draw it, its flat picture made, before the first frame.)
+  // (A galaxy, D434: its render's picture loaded, or where the card cannot draw it, its flat picture made, before the first frame.)
   const galaxyDrawn = spaceMap ? spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.galaxy : undefined;
   if (galaxyDrawn && spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.catalogue === 'galaxy') await galaxyFramesReady(galaxyDrawn, o.shot);
   if (nearbyStars) { await loadNearbyStars(); await loadExoplanets(); }
   const basemap = await basemapFor(o.world, o.shot.spaceId);
   const terrain = await terrainFor(o.world, o.shot.spaceId, o.shot);
+  // (A star map's shipped typefaces too: its lettering is then the same in every frame and on every computer.)
+  if (isStarMap(o.world.get('map_space', o.shot.spaceId))) await ensureFonts();
   // Pictures and videos: every picture loaded, and every video sought to its frame before drawing.
   // (Groups' fills too, D237: a group's picture fills its members without one of their own.)
   const videoFills = await preloadShot(o.world, o.shot, f0);
@@ -634,7 +756,7 @@ async function exportVideo(
   const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d', { willReadFrequently: true }) as unknown as CanvasRenderingContext2D;
   const shot: ShotSettings = { ...o.shot, transparent: false };
-  const all = PASS_DEFS.find((d) => d.name === 'all')!;
+  const all = passDefsFor(o.world, o.shot).find((d) => d.name === 'all')!;
   const sink = new UploadSink((at, bytes) => Api.sendVideoBytes(o.projectId, jobId, at, bytes));
   const encoder = new VideoFileEncoder(plan, sink.write);
   const total = p.f1 - p.f0 + 1;
@@ -656,4 +778,60 @@ async function exportVideo(
   }
   const fin = await Api.finishExport(o.projectId, jobId);
   return { dir: fin.dir, checksums: {}, frames: total, seconds: (performance.now() - p.started) / 1000, file: fin.video, bytes: sink.sent };
+}
+
+/** Rows drawn at once for a still: a poster is drawn in strips of about this many pixels, so memory stays small whatever its size. */
+const STRIP_PIXELS = 4_000_000;
+
+export interface StillResult { file: string; bytes: number; width: number; height: number; seconds: number }
+
+/**
+ * A still: one frame of a shot as a single picture of any size, for print or a poster. The camera is
+ * the shot's at that frame; the picture is as wide as the shot's view, and a different shape shows
+ * more or less above and below. It is drawn in strips from the top (each with a margin, so soft edges
+ * meet without a seam) and the data service writes them into one PNG with its print resolution.
+ */
+export async function runStill(o: {
+  projectId: string; world: World; engine: Engine; shot: ShotSettings; shotName: string; frame: number;
+  width: number; height: number; dpi: number; text?: boolean;
+  onProgress?: (done: number, total: number) => void; isCancelled?: () => boolean;
+}): Promise<StillResult> {
+  const { width, height } = o;
+  const started = performance.now();
+  if (!isStarMap(o.world.get('map_space', o.shot.spaceId))) throw new Error('A still is made of a star map\'s shot; for other maps, make a poster.');
+  await ensureFonts();
+  const credits = await creditsFor(o.world, o.shot, null, null);
+  const t = timeAt(o.shot, o.frame);
+  const job = await Api.startStill(o.projectId, { name: o.shotName, width, height, dpi: o.dpi, at: gregorian.format(t, 'minute'), credits });
+  const view = makeView(cameraAt(o.shot, o.frame), width, height);
+  const unit = width / 1920;
+  const soft = Math.max(0, ...(o.shot.cues ?? []).map((c) => (c.kind === 'focus' ? c.soft : 0)));
+  const rowsPer = Math.max(16, Math.min(height, Math.floor(STRIP_PIXELS / width)));
+  const margin = rowsPer >= height ? 0 : Math.ceil((48 + soft) * unit);
+  const canvas = new OffscreenCanvas(width, Math.min(height, rowsPer + 2 * margin));
+  const ctx = canvas.getContext('2d', { willReadFrequently: true }) as unknown as CanvasRenderingContext2D;
+  const renderer = new MapRenderer();
+  const all = STAR_PASS_DEFS.find((d) => d.name === 'all')!;
+  const def: ExportPassDef = { ...all, overlays: o.text !== false };
+  const total = Math.ceil(height / rowsPer);
+  try {
+    for (let y0 = 0, done = 0; y0 < height; y0 += rowsPer) {
+      if (o.isCancelled?.()) throw new Error('Still cancelled.');
+      const rows = Math.min(rowsPer, height - y0);
+      const top = Math.max(0, Math.min(y0 - margin, height - canvas.height));
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(1, 0, 0, 1, 0, -top);
+      drawStarFrame(ctx, renderer, o.world, o.engine, o.shot, o.frame, def, view);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const data = ctx.getImageData(0, y0 - top, width, rows).data;
+      await Api.sendStillRows(o.projectId, job.stillId, y0, rows, width, new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+      o.onProgress?.(++done, total);
+    }
+  } catch (e) {
+    await Api.cancelStill(o.projectId, job.stillId).catch(() => undefined);
+    throw e;
+  }
+  const fin = await Api.finishStill(o.projectId, job.stillId);
+  return { file: fin.file, bytes: fin.bytes, width, height, seconds: (performance.now() - started) / 1000 };
 }

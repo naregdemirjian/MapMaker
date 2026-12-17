@@ -65,7 +65,7 @@ export function SkyLookDialog() {
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const settings = spaceSettingsOf(space);
-  // (A galaxy map has a look of its own, D380; its stars' look only when its places are drawn as stars.)
+  // (A galaxy map has a look of its own, D434; its stars' look only when its places are drawn as stars.)
   const [stars, setStars] = useState(false);
   const close = () => s.set({ dialog: null });
   if (!space || !settings) return null;
@@ -125,7 +125,7 @@ export function SkyLookDialog() {
           <label className="check"><input type="checkbox" checked={look.dropLines} onChange={(e) => set({ dropLines: e.target.checked })} data-testid="sky-dropLines" /> Lines down to the plane</label>
         )}
 
-        {settings.catalogue === 'solar' && <>
+        {settings.catalogue === 'solar' && !settings.own && <>
           <h4>Planets</h4>
           <label className="check" title="The Sun, the planets and the Moon drawn as spheres wrapped in pictures of them, lit from the Sun; Saturn with its rings"><input type="checkbox" checked={look.photo} onChange={(e) => set({ photo: e.target.checked })} data-testid="sky-photo" /> As photographed</label>
           {look.photo && <p className="muted small-note" data-testid="sky-photo-credit">{PHOTO_CREDIT}</p>}

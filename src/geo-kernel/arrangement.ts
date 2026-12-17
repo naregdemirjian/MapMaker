@@ -50,6 +50,8 @@ export function ringSignedArea(r: Vec3[]): number {
 }
 
 export class TopologyError extends Error {}
+/** The shape holds no area at the zoom it was drawn at (nothing is wrong with the map). */
+export class TooSmallError extends TopologyError {}
 /** Raised inside the local face rebuild when it meets something it does not handle (the full rebuild takes over). */
 class NeedFullRebuild extends Error {}
 
@@ -721,7 +723,32 @@ export class Arrangement {
    * Insert several polylines, then rebuild the faces once (much faster than one at a time on a large
    * map). Returns each inserted path, expressed in the segments that exist at the end.
    */
-  insertPaths(lines: Vec3[][], opts: { closed: boolean; snap: number }): PathStep[][] {
+  insertPaths(lines: Vec3[][], opts: { closed: boolean; snap: number; dropTooSmall?: boolean }): PathStep[][] {
+    // (D482, after the star maps' D460) A stroke that crossed itself comes as several loops: with `dropTooSmall`, a
+    // loop too small to hold anything at this zoom is left out instead of refusing the whole stroke. (Then the paths
+    // returned are those of the loops kept, in order.)
+    if (opts.dropTooSmall && opts.closed && lines.length > 1) {
+      const sp = this.savepoint();
+      try {
+        return this.insertPaths(lines, { closed: true, snap: opts.snap });
+      } catch (e) {
+        if (!(e instanceof TooSmallError)) throw e;
+        this.rollbackTo(sp);
+      }
+      const keep = lines.filter((line) => {
+        const one = this.savepoint();
+        try {
+          this.insertPathsOnce([line], true, Math.max(opts.snap, MIN_SNAP));
+          return true;
+        } catch (e) {
+          return !(e instanceof TooSmallError);
+        } finally {
+          this.rollbackTo(one);
+        }
+      });
+      if (keep.length === 0) throw new TooSmallError('The shape is too small to form an area at this zoom level.');
+      return this.insertPaths(keep, { closed: true, snap: opts.snap });
+    }
     // Firm snapping (zoomed far out) can re-route new borders through points far enough away that
     // they cross other borders. Such an attempt is wound back and tried again with a quarter of the
     // snapping, down to the finest; only an outline that cannot be joined cleanly at all is refused.
@@ -757,7 +784,7 @@ export class Arrangement {
           if (ids.length === 0 || ids[ids.length - 1] !== id) ids.push(id);
         }
         if (closed && ids.length > 1 && ids[0] !== ids[ids.length - 1]) ids.push(ids[0]);
-        if (closed && ids.length < 4) throw new TopologyError('The shape is too small to form an area at this zoom level.');
+        if (closed && ids.length < 4) throw new TooSmallError('The shape is too small to form an area at this zoom level.');
         const raw: PathStep[] = [];
         // Endpoints may have been moved into existing segments by later snapping; vertices persist.
         for (let i = 0; i + 1 < ids.length; i++) for (const st of this.insertPiece(ids[i], ids[i + 1], tol, 0, 0, 0)) raw.push(st);
@@ -2157,6 +2184,20 @@ export class Arrangement {
     const row = this.vertices.get(vid)!;
     this.reshaped = true;
     this.putVertex({ ...row, lon, lat }); // also refreshes the incident segments' index boxes
+  }
+
+  /**
+   * Move every vertex at once by a map that keeps straight borders straight and does not turn the map
+   * over (a star map re-centred or turned: see world-model/star-frame.ts). Topology and ids stay the
+   * same. Refuses if rounding the new positions would make two borders cross; the caller's transaction
+   * then changes nothing.
+   */
+  transformVertices(f: (p: Vec3) => Vec3): void {
+    for (const row of [...this.vertices.values()]) {
+      const [lon, lat] = vecToE7(f(this.v(row.id)));
+      if (lon !== row.lon || lat !== row.lat) { this.reshaped = true; this.putVertex({ ...row, lon, lat }); }
+    }
+    if (this.validate().some((p) => p.includes('cross'))) throw new TopologyError('The areas drawn by hand could not be moved without two borders crossing.');
   }
 
   /** Add a vertex in the middle of a segment (no topology change). */

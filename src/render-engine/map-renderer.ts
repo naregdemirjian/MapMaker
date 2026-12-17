@@ -15,7 +15,7 @@ import type { Engine, FaceState, Assignment, CompiledTransition } from '../tempo
 import { globeGL, globeInView } from './globe-gl.ts';
 import { parseJSON, slerpLonLat } from '../temporal-engine/engine.ts';
 import { type Instant, compare, diffMs } from '../core-time/index.ts';
-import { isBaseEvent } from '../world-model/schema.ts';
+import { isBaseEvent, TABLES, TABLE_NAMES } from '../world-model/schema.ts';
 import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, type FrontField, type Rings } from './front-field.ts';
 import { frontSourceOf } from './front-source.ts';
@@ -38,7 +38,7 @@ import { cityShown, placeMetaOf, DEFAULT_CITY_FILTER, type CityFilter } from '..
 import { lookedEntity, groupLookOf } from '../domain/group-looks.ts';
 import { drawingsOf, drawingShows, type Drawing, type LL as DrawLL, type Pt as DrawPt } from '../domain/drawings.ts';
 import { paintDrawings } from './drawings.ts';
-import { cityFilterOfSpace, mapLightOf, statisticsOf } from '../world-model/world-settings.ts';
+import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '../world-model/world-settings.ts';
 import { campaignArrow, smoothLine, lineLength, arrowBodyLength, marksAlong, cutLineBetween, mixColor } from './routes.ts';
 import { shotProgress, eventScreenSeconds, eventTransitionLook, TRANSITION_LOOKS } from '../presentation/sequence.ts';
 import { iconById, iconOfStyle, unitOfStyle, drawIcon, type CharacterIcon, type RouteStyle } from './icons.ts';
@@ -53,15 +53,34 @@ import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, sha
 import { disasterThings } from '../domain/disaster-things.ts';
 import { nuclearRings, dangerZones, faultLength, aftershocks } from '../domain/disasters.ts';
 import { PALETTES, rampAt, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
+import { flatOf, useYear } from '../domain/flat.ts';
+import { FlatPainter, FLAT_PASSES, FLAT_UNDER, FLAT_OVER, flatContentKey, flatMoves, type FlatPass } from './flat-draw.ts';
+import { StarMapRenderer, STAR_PASSES } from './star-map-renderer.ts';
+import { isStarMap } from '../world-model/star-map.ts';
+import type { BorderSettings } from '../star-borders/settings.ts';
+import type { BorderAids } from './star-borders.ts';
+import type { PlanView } from '../star-borders/plan.ts';
+import type { MapLook, Theme } from '../star-look/look.ts';
+import type { LookValues } from '../star-look/fields.ts';
+import type { ShotEffects } from './star-shot.ts';
+export { STAR_PASSES };
 
 type LabelEntity = { name: string; style?: string; color?: string; type_id?: string };
 
 /** How a territory layer is filled (D88): solid, or see-through stripes, crossed stripes or dots in each owner's colour. */
 export type TerritoryFill = 'solid' | 'hatch' | 'cross' | 'dots';
 
-export type PassName = 'background' | 'terrain' | 'graticule' | 'land' | 'fills' | 'borders' | 'fields' | 'features' | 'cities' | 'labels' | 'characters';
-/** Drawing order. The grid lies under the land, so stacked export passes match the full picture. */
-export const ALL_PASSES: PassName[] = ['background', 'terrain', 'graticule', 'land', 'fills', 'borders', 'fields', 'features', 'cities', 'labels', 'characters'];
+export type PassName = 'background' | 'terrain' | 'graticule' | 'land' | 'fills' | 'borders' | 'fields' | 'features' | 'cities' | 'labels' | 'characters' | FlatPass
+  // Star maps' own (see star-map-renderer.ts STAR_PASSES).
+  | 'nebula' | 'regions' | 'borderGlow' | 'routes' | 'stalks' | 'starGlow' | 'stars' | 'places' | 'starNames' | 'legend' | 'callouts';
+/**
+ * Drawing order of every map but a star map with borders. The grid lies under the land, so stacked export passes match
+ * the full picture. (A star map's own passes, in their order, are STAR_PASSES in star-map-renderer.ts.)
+ */
+export const ALL_PASSES: PassName[] = ['background', 'terrain', 'graticule', 'land', 'fills', 'borders', 'fields', 'features', 'cities', 'labels', 'characters', ...FLAT_PASSES];
+/** The passes a map has: a star map's own (in their order), or every other map's. */
+export const passesOf = (space: { kind: string; unit: string | null } | null | undefined): PassName[] =>
+  (space && isStarMap(space) ? STAR_PASSES : ALL_PASSES);
 
 /**
  * The terrain a picture shows (D95): the grid, a name for its content, and how it is drawn (null: not
@@ -237,6 +256,30 @@ export interface RenderOptions {
    * sphere from where they were placed on its flat picture.
    */
   textsApart?: boolean;
+  /** Editing aid on a star map: hidden stars are drawn as ghosts so they can be found and brought back (never part of an export). */
+  showHiddenStars?: boolean;
+  /** Border settings being tried on a star map's layer (a slider being dragged, not yet saved): drawn with a quicker, coarser pass. */
+  borderPreview?: { layerId: string; settings: BorderSettings } | null;
+  /** Editing aids on a star map: handles and treaty lines, and which one is selected (never part of an export). */
+  borderAids?: BorderAids | null;
+  /** A plan being looked at before it is accepted (a wave, a front…): its changes are drawn as if they were recorded. */
+  borderPlan?: PlanView | null;
+  /** Editing aid: the borders of this other date as a faint outline over today's (never part of an export). */
+  borderGhost?: Instant | null;
+  /** Editing aid: space won and lost since this date, tinted (for one power, or for all). Never part of an export. */
+  borderCompare?: { since: Instant; power: string | null } | null;
+  /** Draw borders as they stand on the date, without showing a change that is under way. */
+  borderStill?: boolean;
+  /** Draw a star map with this theme instead of its own (a shot with a theme of its own, a picture in the theme gallery). */
+  lookTheme?: Theme | null;
+  /** A look being tried on a star map (a slider being dragged, not yet saved), drawn instead of the stored one. */
+  lookPreview?: MapLook | null;
+  /** Settings of the look changed for one shot, laid over the map's own. */
+  lookOver?: LookValues | null;
+  /** What a shot's cues ask of this frame of a star map: a spotlight, routes drawing on, names arriving, callouts. */
+  shot?: ShotEffects | null;
+  /** Draw only this power's territory, flat white on nothing: a matte for grading it alone. */
+  matte?: string | null;
 }
 
 /** Where the map's plane lies on the canvas: the transform's linear part, the plane's origin in device pixels and its scale. */
@@ -356,6 +399,9 @@ export interface LabelInfo {
   drawn?: boolean;
   box?: [number, number, number, number];
 }
+
+/** (D445) Names drawn pale on a dark or photographed globe: their colour and their edge. */
+const PALE_TEXT = '#f6f2ea', PALE_HALO = 'rgba(6, 9, 14, 0.78)';
 
 /** Labels keep this share of the frame's width and height clear of its edges. */
 const LABEL_MARGIN = 0.04;
@@ -563,15 +609,45 @@ class BoxGrid {
   }
 }
 
+/** What of a layer's style only its borders read (D484): a change to these leaves the countries' colours as they were. */
+const BORDERS_ONLY = ['borderWidth', 'borders', 'fronts', 'frontColor'] as const;
+
+/** A layer's style less what only its borders read (D484). */
+function styleLessBorders(style: string | null | undefined): string {
+  const s = parseJSON<Record<string, unknown>>(style ?? '', {});
+  for (const k of BORDERS_ONLY) delete s[k];
+  return JSON.stringify(s);
+}
+
+/**
+ * What in a world the countries' colours could be drawn from (D484): every table's changes and the parcel map's, and the
+ * layers less what only their borders read. Equal for two worlds that differ only in their layers' borders' looks.
+ */
+function fillsWorldKey(world: World, arr: Arrangement): string {
+  let s = `${world.serial}|${world.branch}|${world.historyRevision}|${arr.revision}`;
+  for (const t of TABLE_NAMES) if (t !== 'layer' && !TABLES[t].kernel) s += `|${world.tableRevision(t)}`;
+  for (const l of world.rows('layer')) s += `|${JSON.stringify({ ...l, style: styleLessBorders(l.style) })}`;
+  return s;
+}
+
 export class MapRenderer {
   /** How closely prepared geometry follows the true shapes (exports use EXPORT_QUALITY whatever this is). */
   quality: RenderQuality = { ...VIEW_QUALITY };
   private basemapPainter = new BasemapPainter();
+  /** A flat map's own things (D381): its ground, water, land and pictures under the districts, the rest over them. */
+  readonly flatPainter = new FlatPainter();
   private terrainPictures = new TerrainPictures();
   private fieldPictures = new FieldPictures();
   /** The field layers drawn last (D102): how many sources each had in force, and how many rectangles were drawn (for the tests). */
   lastFields: Array<{ layer: string; sources: number; drawn: number }> = [];
   lastLabels: LabelInfo[] = [];
+  /** Star maps are drawn by their own renderer (see star-map-renderer.ts); what it last drew is read through here. */
+  readonly stars = new StarMapRenderer();
+  get lastRoutes() { return this.stars.lastRoutes; }
+  get lastPlaces() { return this.stars.lastPlaces; }
+  get lastRegions() { return this.stars.lastRegions; }
+  get lastStarNames() { return this.stars.lastStarNames; }
+  get lastLook() { return this.stars.lastLook; }
   /** The cities of the last frame as placed (with their dots' sizes), for the globe (D127). */
   private lastCityItems: CityItem[] = [];
   /** The last globe drawn (D127): its flat picture's size, pixels to a radian, whether it went all the way round, and the time it took (ms). */
@@ -1495,6 +1571,57 @@ export class MapRenderer {
     c.setTransform(t);
   }
 
+  /**
+   * The countries' colours of the territory picture as last drawn twice alike (D484), before its borders: the part of a
+   * kept picture drawn (`box`, its pixels) and what they were drawn from and where (`at`). A drag of a layer's border
+   * width drew them afresh at every step (on the Mongols' map a third of each step); now the borders alone are.
+   */
+  private keptFills: { at: string; canvas: OffscreenCanvas; box: DeviceRect } | null = null;
+  /** What the territory picture's colours were drawn from and where, the last time they were drawn (see keptFills). */
+  private fillsLast: string | null = null;
+  /**
+   * Per layer's state (the last four), where its border along the coast is kept (D484): the frame and part of it the mask
+   * was last drawn for (`at`), and the mask itself (`kept`, the target's size) once it was drawn twice alike there (see
+   * coastLine).
+   */
+  private keptWhere = new Map<LayerSnap, { at: string; kept: OffscreenCanvas | null }>();
+
+  /** Keep what a kept picture holds where it is being drawn, its colours just drawn (see keptFills). */
+  private keepFills(c: CanvasRenderingContext2D, at: string): void {
+    const W = c.canvas.width, H = c.canvas.height;
+    let x0 = 0, y0 = 0, x1 = W, y1 = H;
+    if (this.region) {
+      x0 = Infinity; y0 = Infinity; x1 = -Infinity; y1 = -Infinity;
+      for (const [x, y, w, h] of this.region) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + h); }
+      x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W, x1); y1 = Math.min(H, y1);
+    }
+    const w = x1 - x0, h = y1 - y0;
+    if (!(w > 0 && h > 0) || w * h > MapRenderer.KEEP_LIMIT || typeof OffscreenCanvas === 'undefined') { this.keptFills = null; return; }
+    let canvas = this.keptFills?.canvas;
+    if (!canvas || canvas.width < w || canvas.height < h) canvas = new OffscreenCanvas(w, h);
+    const k = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+    k.setTransform(1, 0, 0, 1, 0, 0);
+    k.globalAlpha = 1;
+    k.globalCompositeOperation = 'copy';
+    k.drawImage(c.canvas as CanvasImageSource, x0, y0, w, h, 0, 0, w, h);
+    k.globalCompositeOperation = 'source-over';
+    this.keptFills = { at, canvas, box: [x0, y0, w, h] };
+  }
+
+  /** Lay the colours kept back on a kept picture being drawn again in the same place (see keptFills); false when not kept. */
+  private layFills(c: CanvasRenderingContext2D, at: string): boolean {
+    const kf = this.keptFills;
+    if (!kf || kf.at !== at) return false;
+    const [x, y, w, h] = kf.box;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+    c.drawImage(kf.canvas as CanvasImageSource, 0, 0, w, h, x, y, w, h);
+    c.restore();
+    return true;
+  }
+
   private stamps = 0;
   /** The rectangles around the changes animating, for the view and the changes they were found for (null: too large, or not to be had). */
   private renewRects: { key: string; rects: DeviceRect[] | null } | null = null;
@@ -2000,7 +2127,16 @@ export class MapRenderer {
 
   render(ctx: CanvasRenderingContext2D, view: View, world: World, engine: Engine, spaceId: string, t: Instant, opts: RenderOptions): void {
     if (view.camera.projection === 'globe') { this.renderGlobe(ctx, view, world, engine, spaceId, t, opts); return; }
+    const starSpace = world.get('map_space', spaceId);
+    if (starSpace && isStarMap(starSpace)) {
+      this.stars.render(ctx, view, world, engine, spaceId, t, opts);
+      // (Its names, for whoever reads what was last written: as many of the fields as a star map's names have.)
+      this.lastLabels = this.stars.lastLabels as unknown as LabelInfo[];
+      return;
+    }
     const style = opts.style ?? DEFAULT_STYLE;
+    // (A flat map is seen in the timeline's year: what has a year built or gone stands or not by it, D393.)
+    { const sp0 = world.get('map_space', spaceId); this.flatPainter.year = sp0?.kind === 'plane' ? calendarOfSpace(sp0).toCivil(t).year : null; if (sp0?.kind === 'plane') useYear(this.flatPainter.year); }
     const arr = world.arrangement(spaceId);
     const u = view.unit;
     this.frameUnit = u;
@@ -2055,7 +2191,10 @@ export class MapRenderer {
     // (D338) A planet's own lakes, in the land pass: on the plain land and on the looks coloured by height (the ground
     // seen from space has them in its own colours, D281).
     const lakesShape = !opts.basemap && !!terrain?.lakes && opts.show?.lakes !== false && opts.passes.has('land') && !(terrainColours && !!terrain.cover?.trueLight) ? terrain.lakes : null;
-    const wantsBase = wantsBackground || opts.passes.has('graticule') || wantsLand || wantsTerrain || landByTerrain || planetRivers || drawnRivers || !!lakesShape;
+    // (D381) A flat map's ground, water, land and pictures on the ground: in the base map's picture.
+    const flatHere = view.camera.projection === 'flat' && world.get('map_space', spaceId)?.kind === 'plane';
+    const flatUnder = flatHere && FLAT_UNDER.some((p) => opts.passes.has(p));
+    const wantsBase = wantsBackground || opts.passes.has('graticule') || wantsLand || wantsTerrain || landByTerrain || planetRivers || drawnRivers || !!lakesShape || flatUnder;
     this.lastTerrain = { colours: wantsTerrain, relief: reliefOnLand, overTerritories: !!tLook?.overTerritories && opts.passes.has('fills'), seaLevel, cover: wantsTerrain && !!terrain?.cover && !!PALETTES[tLook!.palette].cover, detail: terrain?.detail?.key ?? '', nest: terrain?.nest?.key ?? '', photo: wantsTerrain && !!tLook?.photo && !!PALETTES[tLook.palette].cover && terrain?.cover?.photo ? terrain.photo?.key ?? 'world' : '' };
     // Where the frame fills the canvas and starts with the base map, the base map's kept picture
     // replaces what the canvas showed in one copy (see layered); otherwise the frame's area is cleared.
@@ -2119,7 +2258,7 @@ export class MapRenderer {
       const gridStep = opts.passes.has('graticule') && view.camera.projection === 'flat' && space?.radius_m ? Math.floor(Math.log10(view.width / view.projection.scale()) * 3) : 0;
       const terrainKey = terrain && (wantsTerrain || landByTerrain || planetRivers || drawnRivers || lakesShape || (wantsLand && (terrainColours || reliefOnLand || shifted))) ? `|t:${terrain.key}|${JSON.stringify(tLook)}|${wantsTerrain ? 'c' : ''}|${landByTerrain ? 'l' : ''}|${planetRivers ? 'r' : ''}${drawnRivers ? 'd' : ''}${lakesShape ? `|pl:${lakeKey}` : ''}|${seaLevel}|${terrain.cover?.key ?? ''}|${terrain.detail?.key ?? ''}${terrain.nest ? `|n:${terrain.nest.key}` : ''}|${terrain.cover?.photo?.key ?? ''}|${terrain.photo?.key ?? ''}` : '';
       const landStyle = opts.basemapStyle ?? DEFAULT_BASEMAP_STYLE;
-      const baseKey = partKey(`${wantsBackground ? style.ocean : ''}|${opts.passes.has('graticule') ? style.graticule : ''}|${wantsLand ? `${opts.basemap!.scales.length}${opts.referenceBorders ? 'r' : ''}|${lakeKey}|${opts.show?.coastline === false ? 'nocoast' : ''}|${opts.show?.rivers === false ? 'norivers' : ''}` : ''}|${landByTerrain || wantsLand ? `${landStyle.land}|${landStyle.coast}|${landStyle.lake}` : ''}|${space?.radius_m ?? 0}${terrainKey}`, `${gridStep}`);
+      const baseKey = partKey(`${wantsBackground ? style.ocean : ''}|${opts.passes.has('graticule') ? style.graticule : ''}|${wantsLand ? `${opts.basemap!.scales.length}${opts.referenceBorders ? 'r' : ''}|${lakeKey}|${opts.show?.coastline === false ? 'nocoast' : ''}|${opts.show?.rivers === false ? 'norivers' : ''}` : ''}|${landByTerrain || wantsLand ? `${landStyle.land}|${landStyle.coast}|${landStyle.lake}` : ''}|${space?.radius_m ?? 0}${terrainKey}${flatUnder ? `|flat:${FLAT_UNDER.filter((p) => opts.passes.has(p)).join(',')}|${flatContentKey(world, spaceId)}|${assetEpoch()}|${this.flatPainter.tilesEpoch}|${this.flatPainter.viewKey(world, spaceId)}${flatMoves(world, spaceId) ? `|${opts.mediaSeconds ?? 0}|${opts.mediaChannel ?? 'live'}` : ''}` : ''}`, `${gridStep}`);
       // (One kept picture per combination of parts: an export draws several passes of each frame.)
       base = { name: `base:${wantsBackground ? 'o' : ''}${wantsTerrain ? 't' : ''}${opts.passes.has('graticule') ? 'g' : ''}${wantsLand ? 'l' : ''}`, key: baseKey, draw: (c) => {
         if (wantsBackground) {
@@ -2127,6 +2266,7 @@ export class MapRenderer {
           const band = this.periodic;
           if (band) c.fillRect(-1e6, band[0], 2e6, band[1] - band[0]); else c.fill(sphere);
         }
+        if (flatUnder) this.flatPainter.under(c, view, world, spaceId, opts.passes, wantsBackground, opts.mediaSeconds ?? 0);
         c.save();
         clipPlanet(c);
         if (wantsTerrain && terrainLand) {
@@ -2144,14 +2284,16 @@ export class MapRenderer {
           c.drawImage(lc.canvas as CanvasImageSource, 0, 0);
           c.restore();
         }
-        if (opts.passes.has('graticule')) {
+        // (D381) A flat map with a look of its own has its grid on its sheet, in plan metres (Build, Sheet).
+        if (opts.passes.has('graticule') && !(flatHere && (flatOf(space)?.look ?? 'plain') !== 'plain')) {
           c.strokeStyle = style.graticule;
           let key = 'graticule', lines: Ring[] | null = null;
           if (view.camera.projection === 'flat' && space?.radius_m) {
             // A flat map: a grid in round kilometres or metres, about eight lines across the view.
             const kmPerRad = space.radius_m / 1000, viewKm = (view.width / view.projection.scale()) * kmPerRad;
-            const raw = viewKm / 8, mag = Math.pow(10, Math.floor(Math.log10(raw)));
-            const stepKm = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw) ?? 10 * mag;
+            // (D381) In the map's own unit.
+            const unitKm = (flatOf(space)?.unit.metres ?? 1000) / 1000, raw = viewKm / 8 / unitKm, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+            const stepKm = ([1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw) ?? 10 * mag) * unitKm;
             const stepDeg = (stepKm / kmPerRad) * (180 / Math.PI), ext = FLAT_EXTENT_DEG * 1.6;
             key = `graticule:${stepDeg}`;
             if (!sheet.cache.has(key)) {
@@ -2225,6 +2367,7 @@ export class MapRenderer {
     const entities = new Map(world.all('entity').map((e0) => { const e = lookedEntity(world, e0), n = engine.nameAt(e.id, t); return [e.id, n ? { ...e, name: n } : e]; }));
     this.mediaSeconds = opts.mediaSeconds ?? 0;
     this.mediaChannel = opts.mediaChannel ?? 'live';
+    this.flatPainter.mediaChannel = this.mediaChannel;
     // Pictures and videos filling territory, by owner.
     const fills = new Map<string, CountryFillLike | null>();
     let anyMedia = false, looksInHistory = false;
@@ -2317,7 +2460,7 @@ export class MapRenderer {
     const prepared: Array<{ ls: LayerStyle; states: Map<number, FaceState>; snap: LayerSnap; tg: { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> }; clip: boolean; wars: Array<[string, string]> }> = [];
     this.lastFronts = [];
     const drawnLooks: Record<string, string[]> = {};
-    let landKey = '', layerSig = '', animated = false;
+    let landKey = '', layerSig = '', animated = false, fillsLand = '';
     for (const layerId of drawsLayers ? opts.layerIds : []) {
       const layer = world.get('layer', layerId);
       if (!layer || layer.space_id !== spaceId || layer.kind !== 'partition') continue;
@@ -2342,6 +2485,7 @@ export class MapRenderer {
       for (const [from, toward] of wars) this.lastFronts.push({ layerId, from, toward });
       prepared.push({ ls, states, snap, tg, clip, wars });
       landKey += `|${snap.key}|${layer.style}|${clip ? 1 : 0}`;
+      fillsLand += `|${snap.key}|${styleLessBorders(layer.style)}|${clip ? 1 : 0}`;
       layerSig += `|${layerId}|${layer.style}|${clip ? 1 : 0}${wars.length ? `|w:${wars.map((w) => w.join('>')).join(',')}` : ''}`;
       if (tg.groups.size) animated = true;
       for (const owner of snap.byOwner.keys()) if (fillOf(owner)) anyMedia = true;
@@ -2406,7 +2550,11 @@ export class MapRenderer {
         if (rects) renew = { rects, moment };
       }
       const reliefKey = (tLook?.overTerritories && wantsFills ? `|r:${terrain!.key}|${JSON.stringify(tLook)}` : '') + (terrainLand && prepared.some((p) => p.clip) ? `|sea:${terrain!.key}|${seaLevel}` : '') + (reliefKeyNeedsDetail(tLook, wantsFills, terrainLand) ? `|d:${terrain?.detail?.key ?? ''}${terrain?.nest ? `|n:${terrain.nest.key}` : ''}` : '');
-      const key = animated && !renew && opts.transitions ? null : partKey(`${animated && !renew ? `${t.day}:${t.ms}|` : ''}${renew ? 'animated|' : ''}${lookSig}|${wantsFills ? 'f' : ''}${wantsBorders ? 'b' : ''}|${world.revision}|${style.border}|${style.borderWidth}|${opts.basemap ? `${opts.basemap.scales.length}|${lakeKey}` : planetLakes ? `|${lakeKey}` : ''}${landKey}${reliefKey}${anyMedia ? `|${assetEpoch()}|${this.mediaSeconds}|${this.mediaChannel}` : ''}${looksInHistory ? `|${t.day}:${t.ms}` : ''}`);
+      const keyOf = (rev: string | number, land: string) => `${animated && !renew ? `${t.day}:${t.ms}|` : ''}${renew ? 'animated|' : ''}${lookSig}|${wantsFills ? 'f' : ''}${wantsBorders ? 'b' : ''}|${rev}|${style.border}|${style.borderWidth}|${opts.basemap ? `${opts.basemap.scales.length}|${lakeKey}` : planetLakes ? `|${lakeKey}` : ''}${land}${reliefKey}${anyMedia ? `|${assetEpoch()}|${this.mediaSeconds}|${this.mediaChannel}` : ''}${looksInHistory ? `|${t.day}:${t.ms}` : ''}`;
+      const key = animated && !renew && opts.transitions ? null : partKey(keyOf(world.revision, landKey));
+      // (D484) What the countries' colours are drawn from: the picture's key with the world less the layers' borders'
+      // looks, at this moment and in this frame (see keptFills).
+      const fillsKey = key && wantsFills ? `${terrName}|${keyOf(fillsWorldKey(world, arr), fillsLand)}|${t.day}:${t.ms}|${opts.mediaSeconds ?? 0}|${frameKey}` : null;
       // The working view, after an edit or a step in time that changed few parcels: only where they lie is drawn again.
       // A change under way looks different at every moment, and different again once it is over: where
       // the picture before showed one, and where this one does, is drawn again along with the parcels
@@ -2472,9 +2620,13 @@ export class MapRenderer {
             return x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0, y1 - y0] : [0, 0, 0, 0];
           },
         });
+        // (D484) Drawn on a kept picture, where only the borders' looks changed since the same part of it was drawn last:
+        // the countries' colours as they were then are laid back (before the planet's edge is clipped: they are cut to it).
+        const fillsAt = fillsKey && c !== ctx ? `${fillsKey}|${c.canvas.width}x${c.canvas.height}|${cm.a},${cm.b},${cm.c},${cm.d},${cm.e},${cm.f}|${JSON.stringify(this.region)}|${this.periodic?.join(',') ?? ''}` : null;
+        const fillsBack = !!fillsAt && this.layFills(c, fillsAt);
         c.save();
         clipPlanet(c);
-        if (wantsFills) for (const { ls, snap, tg, clip } of prepared) {
+        if (wantsFills && !fillsBack) for (const { ls, snap, tg, clip } of prepared) {
           // Each layer is painted fully opaque in a scratch buffer and laid onto the map once at the
           // layer's opacity: neighbouring parcels then never show seams, and fades mix correctly.
           const lc = this.scratch(c);
@@ -2763,6 +2915,10 @@ export class MapRenderer {
             c.restore();
           }
         }
+        // (The same colours drawn again in the same place: kept for the next time, a drag of a border's width say.)
+        if (fillsAt && !fillsBack && fillsAt === this.fillsLast) this.keepFills(c, fillsAt);
+        else if (!fillsBack) this.keptFills = null;
+        this.fillsLast = fillsAt;
         // (The device box of an animated change: lines drawn apart around it are laid on only there.)
         const boxOf = (g: TransitionGroup, pad: number): Box2 => this.deviceBox(this.groupBox(view, arr, g, false), cm, pad, c.canvas.width, c.canvas.height);
         if (wantsBorders) for (const { ls, states, snap, tg, clip, wars } of prepared) {
@@ -2863,6 +3019,13 @@ export class MapRenderer {
     // names are placed, D353, so that an area's or a point's name keeps off them; the names are drawn over.)
     if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, u, clipSphere ? sphere : null);
     else this.lastFeatures = [];
+    // (D381) A flat map's roads, buildings, symbols, names, pictures on the screen and its sheet.
+    if (flatHere) {
+      // (Roads, buildings and symbols kept as a picture that slides while the map is dragged; names placed every frame.)
+      const shapes = (['flat-roads', 'flat-buildings', 'flat-symbols'] as const).filter((p) => opts.passes.has(p));
+      if (shapes.length) this.layered('flat-shapes', ctx, partKey(`flat-shapes|${shapes.join(',')}|${flatContentKey(world, spaceId)}|${assetEpoch()}|${this.flatPainter.tilesEpoch}|${this.flatPainter.viewKey(world, spaceId)}`), at, (c) => this.flatPainter.overShapes(c, view, world, spaceId, opts.passes));
+      if ((['flat-names', 'flat-pictures', 'flat-sheet', 'flat-ground'] as const).some((p) => opts.passes.has(p))) this.flatPainter.overTop(ctx, view, world, spaceId, opts.passes, opts.mediaSeconds ?? 0);
+    }
     this.lastCities = cities.map((c) => ({ entity: c.entity, name: c.name, x: c.x, y: c.y, lon: c.lon, lat: c.lat, moving: false, named: c.drawn, box: c.box, size: c.size, weight: c.weight, dot: c.r }));
     if (opts.passes.has('cities') && !opts.textsApart) this.drawCities(ctx, cities, u);
     if (opts.passes.has('labels') && !opts.textsApart) this.drawLabels(ctx, labels, style, u);
@@ -4360,6 +4523,67 @@ export class MapRenderer {
     this.lastGlobe = { picture: [pw, ph], perRad, round: reuse && last ? last.round : area.round, ms: performance.now() - started, reused: reuse || !upload };
   }
 
+  /**
+   * (D445) Names placed on flat pictures drawn with `textsApart` (each by a renderer of its own: `from`), drawn upright
+   * over a sphere drawn elsewhere (the Globe studio), as renderGlobe draws them over its own. For each source,
+   * `toLonLat` turns a point of its picture into a place (degrees), `k` its sizes into the canvas's, and `keep` may
+   * leave some places to other sources (the first source's names come first: a country or a city named by one is not
+   * named again by the next). `at` gives a place's point on `ctx` and how squarely the ground there faces the viewer
+   * (those turned away fade and go); `unit` is the canvas's scale (1 at 1,920 wide); `pale` draws them light with a dark
+   * edge, for a dark or photographed ground; `on` says whether a point of the canvas shows the sphere (a name that would
+   * reach over its rim onto the sky is moved or left out); `keepOut` boxes (left, top, right, bottom) hold something
+   * else, as buttons over the sphere: names move aside from them or are left out. They are placed again so that none
+   * overlap. Returns how many were drawn.
+   */
+  drawTextsOnSphere(
+    ctx: CanvasRenderingContext2D,
+    sources: Array<{ from: MapRenderer; toLonLat: (x: number, y: number) => [number, number]; k: number; keep?: (lon: number, lat: number) => boolean }>,
+    at: (lon: number, lat: number) => [number, number, number] | null, unit: number,
+    o: { labels: boolean; cities: boolean; pale?: boolean; on?: (x: number, y: number) => boolean; keepOut?: Array<[number, number, number, number]> },
+  ): number {
+    const W = ctx.canvas.width, H = ctx.canvas.height;
+    const near = (p: [number, number, number] | null, least: number): p is [number, number, number] => !!p && p[2] >= least && p[0] > -W && p[0] < 2 * W && p[1] > -H && p[1] < 2 * H;
+    const labels: LabelInfo[] = [], cities: CityItem[] = [];
+    const named = new Set<string>(), cityNamed = new Set<string>();
+    for (const src of sources) {
+      if (o.labels) for (const l of src.from.lastLabels) {
+        if (named.has(l.entityId)) continue;
+        const [lon, lat] = src.toLonLat(l.x, l.y);
+        if (src.keep && !src.keep(lon, lat)) continue;
+        named.add(l.entityId);
+        const p = at(lon, lat);
+        // (Further in from the rim than on the app's own globe: on a globe in space a name centred by the rim
+        // hangs over the sky.)
+        if (!near(p, 0.3)) continue;
+        const fade = Math.min(1, (p[2] - 0.3) / 0.25);
+        let style = o.pale ? { ...l.style, color: PALE_TEXT, haloColor: PALE_HALO, haloWidth: Math.max(l.style.haloWidth, 0.14) } : l.style;
+        if (fade < 1) style = { ...style, opacity: style.opacity * fade };
+        labels.push({ ...l, x: p[0], y: p[1], size: l.size * src.k, drawn: false, box: undefined, style });
+      }
+      if (o.cities) for (const c of src.from.lastCityItems) {
+        if (cityNamed.has(c.entity) || (src.keep && !src.keep(c.lon, c.lat))) continue;
+        cityNamed.add(c.entity);
+        const p = at(c.lon, c.lat);
+        if (!near(p, 0.2)) continue;
+        const fade = Math.min(1, (p[2] - 0.2) / 0.25);
+        cities.push({ ...c, x: p[0], y: p[1], tx: p[0], ty: p[1], r: c.r * src.k, size: c.size * src.k, alpha: c.alpha * fade, drawn: false, box: undefined });
+      }
+    }
+    if (!labels.length && !cities.length) return 0;
+    const on = o.on;
+    this.placeTexts(ctx, labels, cities, [W, H], o.keepOut ?? [], on && ((b) => on(b[0], b[1]) && on(b[2], b[1]) && on(b[0], b[3]) && on(b[2], b[3])));
+    const kept = this.cityStyle;
+    if (o.pale) this.cityStyle = { ...kept, color: PALE_TEXT, haloColor: PALE_HALO, haloWidth: Math.max(kept.haloWidth, 2.5) };
+    try {
+      this.drawCities(ctx, cities, unit);
+      this.drawLabels(ctx, labels, DEFAULT_STYLE, unit);
+    } finally { this.cityStyle = kept; }
+    let n = 0;
+    for (const l of labels) if (l.drawn) n++;
+    for (const c of cities) if (c.drawn) n++;
+    return n;
+  }
+
   private timeMovesKey = '';
   private timeMovesValue = false;
   /** Whether anything of a map changes from moment to moment apart from its changes: conditions, or video fills. */
@@ -4887,28 +5111,90 @@ export class MapRenderer {
    */
   private coastLine(c: CanvasRenderingContext2D, view: View, sheet: Sheet, sp: SheetParcels, arr: Arrangement, snap: LayerSnap, bp: BorderPaths, basemap: Basemap, look: LayerBorders | null, width: number, style: MapStyle, skip: ReadonlySet<string>, less: ((k: CanvasRenderingContext2D) => void) | null = null): void {
     if (this.scratchRoom(c) < (less ? 3 : 2)) return;
-    const line = this.scratch(c), where = this.scratch(c);
-    where.fillStyle = '#000'; where.strokeStyle = '#000'; where.lineJoin = 'round'; where.lineCap = 'round';
-    let any = false;
-    for (const [owner, set] of snap.byOwner) {
-      if (skip.has(owner)) continue;
-      const sh = this.setPath(sp, sheet, arr, set);
-      if (sh) { this.fill(where, sh); any = true; }
+    const line = this.scratch(c);
+    // Where the line is kept: the layer's land and the rim beside it along the coast. (D484) It does not change with the
+    // line's width or look: drawn twice alike in the same place, it is kept (keptWhere), and a drag of the border's width
+    // draws the line alone. On the Greater Armenia example it took a quarter of each step.
+    const m = c.getTransform(), W = c.canvas.width, H = c.canvas.height;
+    const whereAt = `${W}x${H}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${JSON.stringify(this.region)}|${[...skip].sort().join(',')}|${coastRim(view)}|${sheet.id}|${this.place.join(',')}`;
+    const seen = this.keptWhere.get(snap);
+    let whereImage: CanvasImageSource;
+    if (seen?.kept && seen.at === whereAt) whereImage = seen.kept;
+    else {
+      const where = this.scratch(c);
+      where.fillStyle = '#000'; where.strokeStyle = '#000'; where.lineJoin = 'round'; where.lineCap = 'round';
+      let any = false;
+      for (const [owner, set] of snap.byOwner) {
+        if (skip.has(owner)) continue;
+        const sh = this.setPath(sp, sheet, arr, set);
+        if (sh) { this.fill(where, sh); any = true; }
+      }
+      if (!any) return;
+      for (const [owner, p] of bp.openBy) if (!skip.has(owner)) this.strokeOnSheet(where, p, 2 * coastRim(view));
+      whereImage = where.canvas as CanvasImageSource;
+      if (seen?.at === whereAt && W * H <= MapRenderer.KEEP_LIMIT && typeof OffscreenCanvas !== 'undefined') {
+        const kept = seen.kept && seen.kept.width === W && seen.kept.height === H ? seen.kept : new OffscreenCanvas(W, H);
+        const k = kept.getContext('2d') as unknown as CanvasRenderingContext2D;
+        k.setTransform(1, 0, 0, 1, 0, 0);
+        k.globalAlpha = 1;
+        k.globalCompositeOperation = 'copy';
+        k.drawImage(where.canvas as CanvasImageSource, 0, 0, W, H, 0, 0, W, H);
+        k.globalCompositeOperation = 'source-over';
+        seen.kept = kept;
+      } else {
+        // (A few layers' at most: the oldest let go.)
+        this.keptWhere.delete(snap);
+        if (this.keptWhere.size >= 4) this.keptWhere.delete(this.keptWhere.keys().next().value!);
+        this.keptWhere.set(snap, { at: whereAt, kept: null });
+      }
     }
-    if (!any) return;
-    for (const [owner, p] of bp.openBy) if (!skip.has(owner)) this.strokeOnSheet(where, p, 2 * coastRim(view));
     const coast = this.basemapPainter.pathsFor(view, sheet, basemap).coastline;
     const cs = look && !plainBorder(look.coast) ? look.coast : null;
     line.strokeStyle = style.border; line.lineWidth = width; line.lineJoin = 'round'; line.lineCap = 'round';
-    if (cs) this.strokeBorder(line, coast, cs, width, style.border, this.frameUnit); else this.strokeOnSheet(line, coast, width);
-    line.save(); line.setTransform(1, 0, 0, 1, 0, 0); line.globalCompositeOperation = 'destination-in'; line.drawImage(where.canvas as CanvasImageSource, 0, 0); line.restore();
+    // (D484) Only what lies over the layer's land and the rim beside it is kept: the coastline is drawn there alone
+    // (a plain line; one in a style of its own may blur from beyond, and is drawn whole). On the Mongols' map the
+    // layer's land took a tenth of the view, and the line stroked over all of it took a quarter of a redraw.
+    const near = cs ? null : this.nearSets(c, sp, sheet, arr, [...snap.byOwner].filter(([o]) => !skip.has(o)).map(([, set]) => set), coastRim(view) + width / 2 + 2);
+    const region = this.region;
+    if (near) { line.save(); this.clipTo(line, near); setPaintRegion(near); }
+    try {
+      if (cs) this.strokeBorder(line, coast, cs, width, style.border, this.frameUnit); else this.strokeOnSheet(line, coast, width);
+    } finally { if (near) { line.restore(); setPaintRegion(region); } }
+    line.save(); line.setTransform(1, 0, 0, 1, 0, 0); if (near) this.clipTo(line, near); line.globalCompositeOperation = 'destination-in'; line.drawImage(whereImage, 0, 0); line.restore();
     // (Less a picture of where the line is not wanted: where the terrain decides the coast, D227.)
     if (less) {
       const k = this.scratch(c);
       less(k);
       line.save(); line.setTransform(1, 0, 0, 1, 0, 0); line.globalCompositeOperation = 'destination-out'; line.drawImage(k.canvas as CanvasImageSource, 0, 0); line.restore();
     }
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(line.canvas as CanvasImageSource, 0, 0); c.restore();
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); if (near) this.clipTo(c, near); c.drawImage(line.canvas as CanvasImageSource, 0, 0); c.restore();
+  }
+
+  /**
+   * The rectangles of a canvas that some sets of parcels lie in, grown by `pad` view pixels (and within the region
+   * being drawn), as a few rectangles taken together; null when that is not known (a set drawn as one path) or comes
+   * to most of what is drawn anyway (D484).
+   */
+  private nearSets(c: CanvasRenderingContext2D, sp: SheetParcels, sheet: Sheet, arr: Arrangement, sets: FaceSet[], pad: number): DeviceRect[] | null {
+    const m = c.getTransform(), [k, e, f] = this.place, W = c.canvas.width, H = c.canvas.height;
+    const list: number[][] = [];
+    for (const set of sets) {
+      const sh = this.setPath(sp, sheet, arr, set);
+      if (!sh) continue;
+      if (!(sh.path instanceof BlockPath)) return null;
+      for (const b of sh.path.boxes()) {
+        const d = this.deviceBox([k * b[0] + e, k * b[1] + f, k * (b[2] - b[0]), k * (b[3] - b[1])], m, pad, W, H);
+        if (d[2] > 0 && d[3] > 0) this.joinRect(list, [d[0], d[1], d[0] + d[2], d[1] + d[3]], 32);
+      }
+    }
+    const region = this.region ?? [[0, 0, W, H] as DeviceRect];
+    const out: DeviceRect[] = [];
+    for (const q of list) for (const r of region) {
+      const x0 = Math.max(q[0], r[0]), y0 = Math.max(q[1], r[1]), x1 = Math.min(q[2], r[0] + r[2]), y1 = Math.min(q[3], r[1] + r[3]);
+      if (x1 > x0 && y1 > y0) out.push([x0, y0, x1 - x0, y1 - y0]);
+    }
+    const area = (rs: DeviceRect[]) => rs.reduce((a, q) => a + q[2] * q[3], 0);
+    return area(out) <= 0.8 * area(region) ? out : null;
   }
 
   /**
@@ -5883,7 +6169,7 @@ export class MapRenderer {
    * label its centre, then a little above, below or to the side; a city name right of its dot, then
    * left, above or below. One that finds no free place is hidden.
    */
-  private placeTexts(ctx: CanvasRenderingContext2D, labels: LabelInfo[], cities: CityItem[], frame: [number, number] | null = null, keepOut: Array<[number, number, number, number]> = []): void {
+  private placeTexts(ctx: CanvasRenderingContext2D, labels: LabelInfo[], cities: CityItem[], frame: [number, number] | null = null, keepOut: Array<[number, number, number, number]> = [], fits?: (b: [number, number, number, number]) => boolean): void {
     type Box = [number, number, number, number];
     // (Boxes are kept by the squares of the frame they reach into: with hundreds of names, looking
     // through all of them for each place tried took longer than drawing them.)
@@ -5921,7 +6207,7 @@ export class MapRenderer {
           const into = intoFrame(at(dx0, dy0), w, h);
           if (!into) continue;
           const dx = dx0 + into[0], dy = dy0 + into[1], b = at(dx, dy);
-          if (!hits(b, placed) && (!avoidDots || !hits(b, dotGrid))) { found = [dx, dy]; break; }
+          if (!hits(b, placed) && (!avoidDots || !hits(b, dotGrid)) && (!fits || fits(b))) { found = [dx, dy]; break; }
         }
         if (found) break;
       }
@@ -5946,7 +6232,7 @@ export class MapRenderer {
         { tx: c.x - gap * 0.6, ty: c.y - h * 0.8, align: 'right', box: [c.x - gap * 0.6 - w, c.y - h * 1.3, c.x - gap * 0.6, c.y - h * 0.3] },
         { tx: c.x - gap * 0.6, ty: c.y + h * 0.8, align: 'right', box: [c.x - gap * 0.6 - w, c.y + h * 0.3, c.x - gap * 0.6, c.y + h * 1.3] },
       ];
-      const ok = options.find((o) => inFrame(o.box) && !hits(o.box, placed) && !hits(o.box, dotGrid, own));
+      const ok = options.find((o) => inFrame(o.box) && !hits(o.box, placed) && !hits(o.box, dotGrid, own) && (!fits || fits(o.box)));
       c.drawn = !!ok;
       if (!ok) continue;
       c.tx = ok.tx; c.ty = ok.ty; c.align = ok.align; c.box = ok.box;

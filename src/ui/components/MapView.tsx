@@ -1,5 +1,6 @@
 import { ownersInRect, ownersAlong, ownerAtScreen, type MapAt } from '../map-select.ts';
 import { calendarNow } from '../calendar-now.ts';
+import { FlatSideView } from './FlatSide.tsx';
 import { MAIN_BRANCH } from '../../world-model/schema.ts';
 import { branchName } from '../../temporal-engine/branches.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -9,6 +10,9 @@ import {
   makeView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
 } from '../../render-engine/camera.ts';
 import { DEFAULT_STYLE, frontsMindLand, type PassName } from '../../render-engine/map-renderer.ts';
+import { FLAT_PASSES } from '../../render-engine/flat-draw.ts';
+import { flatOf, roundLength, flatFit, radiusOf } from '../../domain/flat.ts';
+import { flatTakes, flatDown, flatMove, flatUp, flatDouble, flatKey, flatThingAt, drawFlatOverlay, setFlatRedraw } from '../flat-tool.ts';
 import type { TerrainNest } from '../../render-engine/terrain-gl.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { finishFeatureDrawing } from './Features.tsx';
@@ -43,7 +47,7 @@ import { photoSoon } from '../../terrain/photo-cache.ts';
 import { seaLevelAt } from '../../terrain/sea-level.ts';
 import { ageOf, glacialSeaAt, paleoLabelAt } from '../../terrain/paleo.ts';
 import { reliefDetailSoon, coverPicture, reliefSeconds, sayMinutes, finerFromKept, lastMaking, sayMaking, RELIEF_CLOSE_M } from '../planet-relief.ts';
-import { closeUpSoon, closeLevelFor, closeUpMaking, closeLevelWords } from '../planet-closeups.ts';
+import { closeUpStack, closeLevelFor, closeUpMaking, closeLevelWords } from '../planet-closeups.ts';
 import { defaultWorkers } from '../planet-engine.ts';
 import { recordTransition } from '../record-length.ts';
 import { loadBasemapDetail, pixelsPerDegree, visibleBounds, DETAIL_PIXELS_PER_DEGREE, type Basemap } from '../../render-engine/basemap.ts';
@@ -383,6 +387,8 @@ export function MapView() {
   const riversDrawn = useRef<RiverShape[]>([]);
   const [hoverVertex, setHoverVertex] = useState<number | null>(null);
   const [, force] = useState(0);
+  // (D381) The Build tool asks for the overlay to be drawn again.
+  useEffect(() => { setFlatRedraw(() => force((n) => n + 1)); }, []);
   const [overOverlay, setOverOverlay] = useState(false);
   const [overSplit, setOverSplit] = useState(false);
   // The region under the pointer with the Regions tool (D78).
@@ -435,6 +441,7 @@ export function MapView() {
   } else { hm.cam = ''; hm.meridian = Number.NaN; }
   const holding = viewCamera !== camera;
   const view: View = makeView(viewCamera, frame.w, frame.h);
+  if (!shot) s.mapSize = [frame.w, frame.h];
   const time = shot ? timeAt(shot, s.shotFrame) : s.time;
 
   // Drawn before the browser paints (a passive effect would show each movement a frame late).
@@ -463,7 +470,11 @@ export function MapView() {
     const passes = new Set<PassName>(['background', 'land', 'fills']);
     // Terrain (D95), the sea level of the moment (D96) and generated planets (D97, whose land and sea
     // are their terrain's): Earth's heights loaded, a planet's made, on first use.
-    const look = terrainLook(space), terrainShown = !!look && on('terrain');
+    // (D439) While working, the View button decides: the Terrain view draws it (with the map's own look, or the first),
+    // the Map view does not. A shot's preview follows what the map keeps for presentation and exports.
+    // (In Presentation with no shot chosen, too: there the View button says what the shots show.)
+    const asKept = !!shot || s.mode === 'present';
+    const look = asKept ? terrainLook(space) : s.workingLook(space), terrainShown = asKept ? !!look && shown(space, 'export', 'terrain') : !!look;
     // (The Earth through geological time, D134: the heights of the moment shown, and the sea of the last glacial cycle.)
     const paleo = isPaleoEarth(space);
     // (A simulated planet, D156: its land and sea through its own history.)
@@ -503,6 +514,8 @@ export function MapView() {
       loadBasemapDetail(basemap).then(() => store.notify(), (e: Error) => store.toast(e.message, 'error'));
     }
     if ((!shot || shot.graticule) && on('graticule')) passes.add('graticule');
+    // (D381) A flat map's own things, group by group.
+    if (space?.kind === 'plane') for (const p of FLAT_PASSES) passes.add(p);
     // The view counts as moving from when it changes until it has rested for a moment: meanwhile the
     // picture may be carried along (see MapRenderer.carry), and it is drawn afresh once it rests.
     const mo = motion.current;
@@ -545,10 +558,14 @@ export function MapView() {
         const shows = viewBounds(view), around = shows && viewBounds(view, 0.5);
         if (shows && around) {
           // (D288) Closer in than the relief's cells: a close-up of the region in view at the level that fits it, made
-          // once the map rests (its relief meanwhile, or a coarser close-up that covers it).
-          const level = closeLevelFor(relief, mpp), region = level !== null ? viewBounds(view, 0.1) : null;
-          const close = level !== null && region ? closeUpSoon(simDef, relief, shows, region, level, () => store.notifyLive(), !moving, coarse, on('grain')) : null;
-          terrain.detail = close ?? reliefDetailSoon(relief, s.reliefKeyOf(simDef), shows, around, () => store.notify(), !moving, 2048, coarse, on('grain'));
+          // once the map rests (its relief meanwhile, or a coarser close-up that covers it). (D433) Drawn nested as the
+          // Earth's terrain is (D357): what was sharp kept over what covers the view, the pictures made with each
+          // close-up of more around it (a level or two coarser) under it, each new one fading in.
+          const level = closeLevelFor(relief, mpp);
+          const st = closeUpStack(simDef, relief, shows, level, (margin) => viewBounds(view, margin), () => store.notifyLive(), !moving, coarse, on('grain'), () => reliefDetailSoon(relief, s.reliefKeyOf(simDef), shows, around, () => store.notify(), !moving, 2048, coarse, on('grain')), started);
+          terrain.detail = st?.grids[0] ?? null;
+          terrain.nest = st && (st.grids.length > 1 || st.settling) ? { under: st.grids.slice(1), fades: st.fades, hard: st.hard, key: `${st.grids.slice(1).map((g) => g.key).join('+')}|${st.fades.map((f) => Math.round(f * 64)).join(',')}|${st.hard ? 'hard' : ''}` } : null;
+          if (st?.settling) fadingIn = true;
           if (moving) waitsForRest = true;
         }
       }
@@ -694,6 +711,8 @@ export function MapView() {
     const riverPts = dr.kind === 'river-point' ? dr.path : chosenRiver()?.path ?? null;
     if (riverPts) drawRiverGuide(ctx, v, riverPts, dr.kind === 'river-point' ? dr.index : -1, null);
     if (s.tool === 'sculpt' && s.riverDraft.length) drawRiverGuide(ctx, v, s.riverDraft, -1, cursor);
+    // (D381) A flat map's line or area being drawn, its brush, the thing chosen.
+    if (!presentation) drawFlatOverlay(ctx, v);
     // With the Disasters tool (D363): a small mark at every disaster that has struck by the date viewed, to choose it by.
     if (s.tool === 'disaster' && !s.disaster.many && !presentation) {
       ctx.save();
@@ -1321,6 +1340,8 @@ export function MapView() {
       if (ll) store.execute((wd) => cmd.addTransitionOrigin(wd, id, [ll[0], ll[1]]));
       return;
     }
+    // (D381) A flat map's Build tool, and Select on a thing chosen on it.
+    if (!presentation && !side && flatTakes() && flatDown(view, p, e)) { force((n) => n + 1); return; }
     // A disaster chosen (D363): its mark under the pointer is picked up, and the disaster moved to where it is let go.
     // (With Select or the Disasters tool: there a click anywhere else places another.)
     if (!presentation && e.button === 0 && (s.tool === 'select' || s.tool === 'disaster') && store.selection?.kind === 'disaster') {
@@ -1526,6 +1547,7 @@ export function MapView() {
   function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const p = local(e);
     const d = drag.current;
+    if (!presentation && !side && flatTakes() && flatMove(view, p)) return;
     if (d.kind === 'swipe') { store.setLive({ compare: { ...store.compare, split: Math.max(0.02, Math.min(0.98, p[0] / frame.w)) } }); return; }
     if (d.kind === 'overlay') {
       store.setLive({ presentOverlay: { id: d.id, dx: (p[0] - d.x) / frame.w, dy: (p[1] - d.y) / frame.h, from: d.from } });
@@ -1642,6 +1664,7 @@ export function MapView() {
     const d = drag.current;
     drag.current = { kind: 'none' };
     const p = local(e);
+    if (!presentation && !side && flatTakes() && flatUp(view, p)) { force((n) => n + 1); return; }
     // Framing the shot: the view dragged to becomes the shot's camera (still for the whole shot).
     if (presentation && d.kind === 'pan') {
       if (d.moved >= 1) { commitShotCamera(); return; }
@@ -1741,6 +1764,11 @@ export function MapView() {
       const [ux, uy] = rotatePoint(d.startX, d.startY, view.width / 2, view.height / 2, -view.rotation);
       const hitFeature = s.tool === 'select' ? store.renderer.featureAt(ux, uy) : null;
       if (hitFeature) { store.set({ selection: { kind: 'feature', id: hitFeature } }); return; }
+      // (D381) A thing of a flat map under the pointer.
+      const hitFlat = s.tool === 'select' && flatTakes() ? flatThingAt(view, [d.startX, d.startY]) : null;
+      // (A click without Shift lets go of many chosen together, D396.)
+      if (store.flatMany.length) store.set({ flatMany: [] });
+      if (hitFlat) { store.set({ selection: { kind: 'flat', id: hitFlat }, multi: null }); return; }
       // (A river drawn on the map, D220: its water under the pointer, a few pixels either side.)
       const hitRiver = s.tool === 'select' ? riverAt(d.startX, d.startY) : null;
       if (hitRiver) { store.set({ selection: { kind: 'river', id: hitRiver, spaceId: store.spaceId } }); return; }
@@ -1975,6 +2003,7 @@ export function MapView() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
+      if (!presentation && flatKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); force((n) => n + 1); return; }
       // (A line shown adjusted by the smart brush: Enter uses it, Esc drops the drawing.)
       if (store.adjust && (e.key === 'Enter' || e.key === 'Escape')) {
         if (tag === 'TEXTAREA') return;
@@ -2021,6 +2050,7 @@ export function MapView() {
 
   function onDoubleClick(e: React.MouseEvent<HTMLCanvasElement>) {
     if (presentation) return;
+    if (!side && flatTakes() && flatDouble()) { force((n) => n + 1); return; }
     if (s.tool === 'sculpt' && store.riverDraft.length >= 2) { finishRiver(); return; }
     // A river chosen (D220): a double-click on the line between two of its points puts a point there (with Select).
     const river = s.tool === 'select' ? chosenRiver() : null;
@@ -2076,6 +2106,7 @@ export function MapView() {
         data-testid="map-canvas"
       />
       {!presentation && <MapHud view={view} />}
+      {!presentation && <FlatSideView />}
       {!presentation && s.adjust && <SmartAdjustPanel />}
       {!presentation && s.compare.on && s.mode === 'world' && <CompareBar />}
       {s.viewSettings.showSpeed && (
@@ -2119,6 +2150,8 @@ function MapHud({ view }: { view: View }) {
   const nice = [1, 2, 5].flatMap((m) => [0.01, 0.1, 1, 10, 100, 1000, 10000].map((e) => m * e)).sort((a, b) => a - b).filter((x) => x <= target).pop() ?? target;
   // The Earth through geological time (D134): the moment's name, and whose maps they are.
   const space = s.world?.get('map_space', s.spaceId);
+  // (D381) A flat map's scale bar in its own unit.
+  const flatUnit = flatOf(space)?.unit, flatScale = flatUnit ? roundLength(target * 1000, flatUnit) : null;
   const paleoNote = isPaleoEarth(space) ? (s.paleo ? `${formatYear(gregorian.toCivil(s.time).year)} · ${paleoLabelAt(s.paleo, ageOf(s.time))}${glacialSeaAt(ageOf(s.time)) <= -1 ? ` · the sea ${Math.round(-glacialSeaAt(ageOf(s.time)))} m lower than today` : ''} · PALEOMAP (Scotese and Wright, 2018)` : 'Loading the Earth through time…') : null;
   // A simulated planet (D156): how long ago, and that it is simulated (or how far its history has got).
   const sim = simOf(space), simSet = sim ? s.simFor(sim) : null;
@@ -2132,11 +2165,12 @@ function MapHud({ view }: { view: View }) {
   const fromKept = !!sim && relief === 'ready' && quality === 'standard' && finerFromKept(sim), highSeconds = reliefSeconds('high', workers, fromKept);
   const highTip = `Works out the planet's relief at about 2.5 km: ${fromKept ? 'each place refined from the relief at about 5 km' : 'first at about 5 km, then each place refined from it'} (the same land, valleys, coasts and lakes, with the finer valleys and ridges the finer cells can hold). ${sayMinutes(highSeconds)} here with its colours, by what this computer has shown; a file of about 45 MB kept with the project; drawn closer in before it gets smooth.`;
   // The Earth as photographed (D138): whose photographs they are.
-  const hudLook = terrainLook(space);
-  const photographed = !!hudLook?.colours && hudLook.photo && !!PALETTES[hudLook.palette].cover && terrainSourceOf(space) === 'earth' && shown(space, s.mode === 'present' ? 'export' : 'working', 'terrain');
+  const hudLook = s.mode === 'present' ? terrainLook(space) : s.workingLook(space);
+  const photographed = !!hudLook?.colours && hudLook.photo && !!PALETTES[hudLook.palette].cover && terrainSourceOf(space) === 'earth' && (s.mode !== 'present' || shown(space, 'export', 'terrain'));
   return (
     <div className="map-hud">
-      <div className="scalebar"><div style={{ width: `${nice / kmPerPx}px` }} /><span>{nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
+      {flatScale ? <div className={`scalebar ${flatOf(space)?.look === 'topographic' || flatOf(space)?.look === 'old' ? 'on-paper' : ''}`} data-testid="scalebar"><div style={{ width: `${flatScale.metres / 1000 / kmPerPx}px` }} /><span>{flatScale.text}</span></div>
+        : <div className="scalebar" data-testid="scalebar"><div style={{ width: `${nice / kmPerPx}px` }} /><span>{nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>}
       <TerrainLoading />
       {paleoNote && <div className="scalebar space-note" data-testid="paleo-note">{paleoNote}</div>}
       {simNote && <div className="scalebar space-note" data-testid="sim-note">{simNote}</div>}
@@ -2151,7 +2185,7 @@ function MapHud({ view }: { view: View }) {
       <div className="hud-buttons">
         <button title="Zoom in" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>
         <button title="Zoom out" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom - 0.5 })}>−</button>
-        <button title="Whole map" onClick={() => s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, rotation: 0 })}>⌂</button>
+        <button title="Whole map" onClick={() => { const f = flatOf(space); s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, ...(f ? flatFit(f, radiusOf(space), s.mapSize[0], s.mapSize[1]) : {}), rotation: 0 }); }}>⌂</button>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-# The 3D's march near the plane (the rules of galaxy-glsl.ts, D380-D382), one ray at a time, against exact sums (D386):
+# The 3D's march near the plane (the rules of galaxy-glsl.ts, D434-D487), one ray at a time, against exact sums (D491):
 # how the step that crosses the plane dims the thin sheet of young stars, the young stars' layer and the old disc.
 # Run: python3 sheet_sim.py (numpy). It found the 3D dims the sheet 2 to 20 % more than the dust truly in front of it.
 import numpy as np

@@ -1,4 +1,4 @@
-// Work kept on closing (D385; the Galaxy Studio plan, D383): each studio's design is written as a draft on every change,
+// Work kept on closing (D490; the Galaxy Studio plan, D488): each studio's design is written as a draft on every change,
 // one for each map of each project (and one for a map not made yet), on this computer and outside the project's
 // journal. × closes a studio asking nothing and losing nothing; reopening goes on where it left off; only Use or Apply
 // changes the project, as one step there. The note after closing offers Apply now and Back to the studio.

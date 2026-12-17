@@ -17,13 +17,15 @@ const popName = (n: number) => (n === 0 ? 'any size' : n >= 1e6 ? `${n / 1e6} mi
 
 /** The filter's controls: share of the country's people, size, capitals and economic centres kept regardless. */
 export function CityFilterControls({ value, onChange, testId = 'city-filter' }: { value: CityFilter; onChange: (f: CityFilter) => void; testId?: string }) {
+  // (Taking effect as it is dragged; the whole drag saved as one step when it is let go, D483.)
   const [share, setShare] = useState<number | null>(null);
   const v = share ?? value.minSharePct;
-  const commit = () => { if (share !== null) { onChange({ ...value, minSharePct: share }); setShare(null); } };
+  const change = (n: number) => { setShare(n); if (n !== value.minSharePct) onChange({ ...value, minSharePct: n }); };
+  const done = () => setShare(null);
   return (
     <div className="city-filter" data-testid={testId}>
       <label className="range-row">Cities with at least <b data-testid={`${testId}-share-text`}>{v > 0 ? `${v.toFixed(v < 1 ? 1 : 0)} %` : 'any share'}</b> of their country's people
-        <input type="range" min={0} max={40} step={0.5} value={v} onChange={(e) => setShare(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid={`${testId}-share`} />
+        <input type="range" min={0} max={40} step={0.5} value={v} onChange={(e) => change(Number(e.target.value))} onPointerUp={done} onKeyUp={done} onBlur={done} data-testid={`${testId}-share`} />
       </label>
       <label>and of <select value={value.minPopulation} onChange={(e) => onChange({ ...value, minPopulation: Number(e.target.value) })} data-testid={`${testId}-population`}>
         {POPULATIONS.map((n) => <option key={n} value={n}>{popName(n)}</option>)}

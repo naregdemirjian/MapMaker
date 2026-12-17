@@ -1,18 +1,21 @@
 // Interface state and the bridge between the interface, the in-memory world and the data service.
 // Commands run locally first (so the map updates immediately), then are saved in order; if saving
 // fails, the local change is reversed and the project reloaded from disk.
+import { useKinds } from '../domain/flat-kinds.ts';
+import { DEFAULT_FLAT_TOOL, type FlatToolState } from './flat-tool-state.ts';
+import { flatOf, flatFit, radiusOf } from '../domain/flat.ts';
 import { loadSmart, saveSmart, type SmartSettings } from './smart-settings.ts';
 import { useSyncExternalStore } from 'react';
 import { Api, ApiError, type JournalState, type ProjectInfo, type BorderDraft } from './api.ts';
 import { flatten, anchorIndices, type Anchor } from './bezier-path.ts';
 import { World } from '../world-model/world.ts';
-import { Engine, parseJSON } from '../temporal-engine/engine.ts';
+import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
 import { defaultShot, type ShotSettings } from '../presentation/sequence.ts';
 import { takeLockedSkipped, updateSequence, createSequence, addDrawingShape, drawingsOfEntity, removeDrawing, type CommandResult } from '../domain/commands.ts';
 import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind, type LL as DrawLL } from '../domain/drawings.ts';
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
-import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, PRESENT_YEAR } from '../core-time/index.ts';
-import { type Camera, defaultCamera, flatCamera, PROJECTIONS } from '../render-engine/camera.ts';
+import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
+import { type Camera, defaultCamera, flatCamera, defaultStarCamera, fitStarCamera, PROJECTIONS } from '../render-engine/camera.ts';
 import { MapRenderer, VIEW_QUALITY } from '../render-engine/map-renderer.ts';
 import { loadViewSettings, saveViewSettings, DETAIL_TOLERANCE, type ViewSettings } from './view-settings.ts';
 import { loadRecordLength, type RecordLength } from './record-length.ts';
@@ -29,8 +32,14 @@ import type { SculptTool, BrushTip } from '../terrain/sculpt.ts';
 import { ROUND_TIP } from '../terrain/sculpt.ts';
 import { DEFAULT_RIVER, type RiverSpec } from '../terrain/river-course.ts';
 import type { Biome } from '../terrain/biomes.ts';
-import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSettingsOf } from '../world-model/world-settings.ts';
+import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSettingsOf, isSpaceMap } from '../world-model/world-settings.ts';
+import type { LinkAsk } from '../domain/links.ts';
+import type { OwnBodyAsk } from '../domain/own-system.ts';
 import { currentRender, type GalaxyRender } from '../space/galaxy-look.ts';
+import { viewsOf, flatViewOf, viewLook, globeScope, storedTerrain, exportTerrain, loadKeptViews, saveKeptViews, type ViewChoice, type ViewId, type FlatView, type KeptView } from './map-views.ts';
+import { setExportTerrain, setSolarLayout, setSkyLook } from '../domain/commands.ts';
+import { DEFAULT_SKY } from '../space/sky-look.ts';
+import type { TerrainLook } from '../terrain/look.ts';
 import { pictureCamera } from '../space/galaxy-picture-view.ts';
 import { simTerrain, simParams, simCover, simCoverFrame, simRunoff, quickPlanetCover, setFoundationProject } from './planet-engine.ts';
 import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief, makeGround, makeLakes, bestLoaded, QUALITIES, GROUND_VERSION, type ReliefQuality } from './planet-relief.ts';
@@ -39,19 +48,31 @@ import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import type { RiverRain } from '../terrain/rivers.ts';
 import { keyOf as contentKey } from '../planet/state/hash.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
-import { MAIN_BRANCH, isBaseEvent, invertDiffs, type MapSpaceRow, type EventRow } from '../world-model/schema.ts';
+import { MAIN_BRANCH, isBaseEvent, invertDiffs, composeDiffs, type MapSpaceRow, type EventRow, type RowDiff } from '../world-model/schema.ts';
 import { DEFAULT_PERIOD, type PeriodSpec } from '../domain/history-view.ts';
 import { setAssetBase } from '../render-engine/assets.ts';
 import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
+import { applyPlan, type ClaimMode } from '../domain/commands.ts';
+import { borderSettings, lookWith, type BorderSettings } from '../star-borders/settings.ts';
+import { buildPlan, parseRecipe, DAYS_PER_YEAR, type Recipe, type PlanView } from '../star-borders/plan.ts';
+import { borderScene, type BorderScene } from '../star-borders/scene.ts';
+import { isStarMap, starMapSettings } from '../world-model/star-map.ts';
+import { starScene, EMPTY_SCENE, type Star, type StarClass, type StarScene } from '../world-model/stars.ts';
+import { ensureFonts } from '../render-engine/fonts.ts';
+import type { MapLook } from '../star-look/look.ts';
+import type { CategoryId, LookValues } from '../star-look/fields.ts';
+import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model/routes.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
 import { type Page, type Studio, type Docks, PAGES, presents, studioOf, defaultDock, homeDock, panelOn, panelInfo, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
 import { openPanel, removePanel, holderOf, type DockLayout, type PanelId } from './shell/dock.ts';
-import { toolOnPage } from './tools.ts';
+import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
 import type { StorySettings } from '../domain/story.ts';
 /** How freehand outlines are cleaned up, at first and when put back (D207). */
 export const DEFAULT_STROKE: StrokeSettings = { smoothness: 1, irregularity: 0, precision: 1.2, seed: 1 };
+/** A gesture with nothing changed for this long has what it changed saved (D483: see AppStore.beginGesture). */
+const GESTURE_IDLE_MS = 4000;
 export type Mode = 'world' | 'present';
 /** The windows that open over everything (tidy stage, D213): one name each, so a misspelt one is caught when built. */
 export type DialogName =
@@ -67,16 +88,22 @@ export type DialogName =
   | 'poster'
   | 'event-types'
   | 'galaxy-studio'
+  | 'flat-send'
+  | 'flat-library'
+  | 'flat-look'
   | 'getting-started'
   | 'give-regions'
   | 'zones'
   | 'health'
   | 'import-borders'
   | 'label-style'
+  | 'link-map'
   | 'merge'
   | 'new-event'
   | 'new-layer'
+  | 'own-body'
   | 'planet-studio'
+  | 'projects'
   | 'sea-level'
   | 'settings'
   | 'shortcuts'
@@ -84,11 +111,26 @@ export type DialogName =
   | 'sky-look'
   | 'solar-row'
   | 'statistics'
-  | 'versions';
+  | 'versions'
+  // Star maps (the star-maps overhaul): adding many stars, a star list read in, a network of routes, re-centring, themes.
+  | 'add-stars'
+  | 'import-stars'
+  | 'network'
+  | 'reframe'
+  | 'themes'
+  | 'new-world';
 /** One line of a right-click menu: an action, a heading, or a divider. */
 export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean } | { heading: string } | 'divider';
 
-export type Tool = 'select' | 'lasso' | 'polygon' | 'pen' | 'vertex' | 'place' | 'erase' | 'feature' | 'split' | 'regions' | 'reach' | 'sculpt' | 'field' | 'disaster' | 'systems' | 'lanes' | 'shape' | 'draw-pen' | 'draw-text' | 'draw-brush';
+export type Tool = 'build' | 'select' | 'lasso' | 'polygon' | 'pen' | 'vertex' | 'place' | 'erase' | 'feature' | 'split' | 'regions' | 'reach' | 'sculpt' | 'field' | 'disaster' | 'systems' | 'lanes' | 'shape' | 'draw-pen' | 'draw-text' | 'draw-brush'
+  // A star map's Territory mode (D452 on): who holds stars, border handles, treaty lines, waves, fronts, measuring.
+  | 'claim' | 'handle' | 'treaty' | 'wave' | 'front' | 'measure';
+/** A history-writing tool being filled in: its recipe, and the event it stands in for when a tool is run again. */
+export interface GenDraft { recipe: Recipe; replaces: string | null }
+/** The working modes of a star map (its fourth mode, Shots, is the presentation mode every world has). */
+export type StarMode = 'stars' | 'territory' | 'style';
+/** The tools of a star map's Stars mode. */
+export type StarTool = 'select' | 'add' | 'move' | 'group' | 'route' | 'place' | 'text' | 'region' | 'measure';
 export type Selection =
   | { kind: 'entity'; id: string }
   | { kind: 'event'; id: string }
@@ -98,6 +140,8 @@ export type Selection =
   /** A disaster as one thing (D363), by its id. */
   | { kind: 'disaster'; id: string }
   | { kind: 'layer'; id: string }
+  /** A thing on a flat map (D381): a road, a building, an area, water, a symbol, a name, a picture. */
+  | { kind: 'flat'; id: string }
   // One change of an event (D210): its animation, length, starting points and border shifts in Properties.
   | { kind: 'change'; id: string }
   /** A star on a space map (D110), by its catalogue id. */
@@ -106,7 +150,24 @@ export type Selection =
   | { kind: 'river'; id: string; spaceId: string }
   /** A group of countries (D237): what it holds in Properties, its looks (over its members') in the Looks panel. */
   | { kind: 'group'; id: string }
+  | { kind: 'stars'; ids: string[] }
+  | { kind: 'starGroup'; id: string }
+  /** Star maps: a route, a place (free text and range rings included) or a region. */
+  | { kind: 'route'; id: string }
+  | { kind: 'place'; id: string }
+  | { kind: 'region'; id: string }
+  /** Star maps, Territory mode: a border handle, a treaty line or an alliance of the layer being worked on. */
+  | { kind: 'handle'; id: string }
+  | { kind: 'treaty'; id: string }
+  | { kind: 'alliance'; id: string }
   | null;
+
+/** What the star list is narrowed to ('any' leaves that question open). */
+export interface StarFilter { text: string; rank: 'any' | 0 | 1 | 2; visibility: 'any' | 0 | 1 | 2; cls: 'any' | StarClass; group: 'any' | 'none' | string; source: 'any' | 'real' | 'gen' | 'own' }
+export const NO_STAR_FILTER: StarFilter = { text: '', rank: 'any', visibility: 'any', cls: 'any', group: 'any', source: 'any' };
+/** One end of a measurement on a star map: a star, or a bare place on the map (light-years). */
+export type MeasureEnd = { starId: string } | { x: number; y: number };
+export interface ContextMenu { x: number; y: number; starId: string | null; at: [number, number] | null }
 
 export type PendingEdit =
   | { kind: 'paint'; spaceId: string; layerId: string; rings: Vec3[][]; value: string | null; sample: [number, number] | null; origin: [number, number]; snap: number; draftId?: string; give?: ReachGive }
@@ -226,6 +287,7 @@ export class AppStore {
   private toolOf: Record<'map' | 'history' | 'looks', Tool> = { map: 'select', history: 'select', looks: 'select' };
   setPage(p: Page) {
     const from = this.pageNow();
+    // (A session opens on the page last worked in on the world: never in Presentation.)
     if (!presents(p)) savePage(p);
     // (In pages that do not draw on the map, the map only chooses and inspects: Select. Each page that draws takes
     // up again the tool last in hand there.)
@@ -268,6 +330,8 @@ export class AppStore {
     const first = this.docks[page].saved ?? defaultDock(page);
     this.setDock(openPanel(this.dockNow(), id, holderOf(first, id) ? first : homeDock(page)));
   }
+  /** (D450) The map in front, where the gallery of new maps stood before it. */
+  showMap() { if (this.panelOpen('gallery')) this.openPanel('viewer'); }
   /** A panel closed (the viewer stays: it can be moved, not closed). */
   closePanel(id: PanelId) { if (panelInfo(id)?.closable !== false) this.setDock(removePanel(this.dockNow(), id)); }
   /** Whether a panel is open in the page worked in. */
@@ -465,9 +529,98 @@ export class AppStore {
   pickCallout: string | null = null;
   /** What each change recorded into an event does: at once, or spreading for how long, and how (D86; kept on this computer). */
   recordLength: RecordLength = loadRecordLength();
+  // ---------------------------------------------------------------- the views of a map (D438, D439)
+  /** The flat view chosen for each map on this computer (Map or Terrain): never in the project, never in undo. */
+  keptViews: Record<string, KeptView> = loadKeptViews();
+  /** The maps seen as a globe (this visit only: a session opens on the flat view, the globe's pictures load when asked). */
+  globeFor = new Set<string>();
+  /** The Globe view has just been chosen (it opens over the place the flat map was looking at). */
+  globeFresh = false;
+  private viewKey(spaceId: string): string { return `${this.projectId ?? ''}|${spaceId}`; }
+  /** A planet map's flat view while working. */
+  flatView(spaceId = this.spaceId): FlatView {
+    const space = this.world?.get('map_space', spaceId), key = this.viewKey(spaceId), kept = this.keptViews[key];
+    // (The map's own setting has changed since, through "What is shown" or undo: it is followed from now on.)
+    if (kept && space && kept.was !== storedTerrain(space)) {
+      const { [key]: _gone, ...rest } = this.keptViews;
+      this.keptViews = rest;
+      saveKeptViews(rest);
+      return flatViewOf(space, undefined);
+    }
+    return flatViewOf(space, kept);
+  }
+  /** A planet map's flat view chosen (kept on this computer). */
+  setFlatView(spaceId: string, view: FlatView): void {
+    const space = this.world?.get('map_space', spaceId);
+    if (!space) return;
+    const key = this.viewKey(spaceId), { [key]: _old, ...rest } = this.keptViews;
+    this.keptViews = { ...rest, [key]: { view, was: storedTerrain(space) } };
+    saveKeptViews(this.keptViews);
+    this.set({});
+  }
+  /** How a map's terrain is drawn while working (null: the Map view, or a map without heights). */
+  workingLook(space: MapSpaceRow | null | undefined): TerrainLook | null { return space && this.flatView(space.id) === 'terrain' ? viewLook(space) : null; }
+  /** Whether the globe stands in the map's place (in the studios, never in Presentation). */
+  globeShown(spaceId = this.spaceId): boolean { return this.mode === 'world' && this.globeFor.has(spaceId) && !!globeScope(this.world?.get('map_space', spaceId)); }
+  /** The view of the map open now. */
+  viewNow(): ViewId {
+    const space = this.world?.get('map_space', this.spaceId);
+    if (!space) return 'map';
+    const presenting = this.mode === 'present';
+    if (!presenting && this.globeShown()) return 'globe';
+    if (space.kind === 'space') {
+      const st = spaceSettingsOf(space);
+      if (st?.catalogue === 'solar') return st.layout === 'side-by-side' ? 'row' : 'orbits';
+      if (st?.catalogue === 'galaxy') return this.galaxyPicture() ? 'picture' : '3d';
+      return st?.look?.chart ? 'chart' : '3d';
+    }
+    if (space.kind !== 'sphere') return 'map';
+    return presenting ? (exportTerrain(space) ? 'terrain' : 'map') : this.flatView();
+  }
+  /** The views the map open offers (the View button's choices), and which is on. */
+  viewsNow(): Array<ViewChoice & { on: boolean }> {
+    const now = this.viewNow();
+    return viewsOf(this.world?.get('map_space', this.spaceId), this.mode === 'present', !!this.galaxyRenderOf(this.spaceId)).map((v) => ({ ...v, on: v.id === now }));
+  }
+  /** A view chosen for the map open. */
+  chooseView(id: ViewId): void {
+    const space = this.world?.get('map_space', this.spaceId);
+    if (!space) return;
+    const presenting = this.mode === 'present';
+    if (id === 'globe') {
+      if (presenting || !globeScope(space)) return;
+      this.globeFor.add(space.id);
+      this.globeFresh = true;
+      // (History stops playing: each of its dates would draw the map for the globe again.)
+      this.set(this.historyPlay.on ? { historyPlay: { ...this.historyPlay, on: false } } : {});
+      return;
+    }
+    const hadGlobe = this.globeFor.delete(space.id);
+    if (space.kind === 'space') {
+      const st = spaceSettingsOf(space);
+      if (id === 'orbits' || id === 'row') {
+        if ((st?.layout === 'side-by-side') !== (id === 'row')) this.execute((w) => setSolarLayout(w, space.id, id === 'row' ? 'side-by-side' : 'orbits'));
+      } else if (st?.catalogue === 'galaxy') {
+        if (id === 'picture' || id === '3d') this.setGalaxyMode(space.id, id);
+      } else if (id === 'chart' || id === '3d') {
+        if (!!st?.look?.chart !== (id === 'chart')) this.execute((w) => setSkyLook(w, space.id, { ...(st?.look ?? DEFAULT_SKY), chart: id === 'chart' }, id === 'chart' ? 'Stars as a flat chart' : 'Stars in three dimensions'));
+      }
+      if (hadGlobe) this.set({});
+      return;
+    }
+    if (id !== 'map' && id !== 'terrain') { if (hadGlobe) this.set({}); return; }
+    if (presenting) {
+      if (exportTerrain(space) !== (id === 'terrain')) this.execute((w) => setExportTerrain(w, space.id, id === 'terrain'));
+      return;
+    }
+    this.setFlatView(space.id, id);
+  }
+  /** The flat view comes back (a drawing tool was taken in hand: drawing is for the flat views). */
+  leaveGlobe(): void { if (this.globeFor.delete(this.spaceId)) this.set({}); }
+
   cameras = new Map<string, Camera>();
   /**
-   * A galaxy map with a render (D380) shows it flat, as a map, or the galaxy in three dimensions to work in: per map,
+   * A galaxy map with a render (D434) shows it flat, as a map, or the galaxy in three dimensions to work in: per map,
    * kept on this computer with the view. Its flat picture has a camera of its own (`<map>#picture`), so that each
    * keeps where it was.
    */
@@ -485,7 +638,7 @@ export class AppStore {
     const r = this.galaxyRenderOf(spaceId);
     return r && (this.galaxyModes.get(spaceId) ?? 'picture') === 'picture' ? r : null;
   }
-  /** A galaxy map seen as its render or in three dimensions (D380). */
+  /** A galaxy map seen as its render or in three dimensions (D434). */
   setGalaxyMode(spaceId: string, mode: 'picture' | '3d', fresh = false): void {
     this.galaxyModes.set(spaceId, mode);
     if (fresh) this.cameras.set(`${spaceId}#picture`, pictureCamera());
@@ -506,13 +659,66 @@ export class AppStore {
   sculpt: { tool: SculptTool; radiusKm: number; strength: number; dated: boolean; biome: Biome; tip: BrushTip; river: RiverSpec } = { tool: 'raise', radiusKm: 300, strength: 500, dated: false, biome: 'forest', tip: ROUND_TIP, river: DEFAULT_RIVER };
   /** A river being drawn with the pen (D220): its points so far, from its source. */
   riverDraft: Array<[number, number]> = [];
+  /** The Build tool of a flat map (D381): its step and each step's options; the points of what is being drawn (plan metres). */
+  flatTool: FlatToolState = DEFAULT_FLAT_TOOL;
+  flatDraft: number[] = [];
+  /** Many things of a flat map chosen at once (D396): Shift and a box, or Shift and a click, with Select. */
+  flatMany: string[] = [];
+  /** Connect (D398) on a flat map: the places the line is to pass, while its way is tried. */
+  flatConnect: { space: string; points: number[] } | null = null;
+  /** Fill (D400) on a flat map: the area being filled while it is tried; `inset`: its outline lies so far inside the middles of the streets round it (a block clicked). */
+  flatFill: { space: string; outline: number[]; inset: number; /** The remembered fill being changed (D407): its things count as not there. */ again?: string } | null = null;
+  /** Strip (D409): the line the bands are tried along. */
+  flatStrip: { space: string; line: number[] } | null = null;
+  /** The place a site is tried in (D414): its outline; `on`: an area of the map that was clicked (it stays as it is). */
+  flatSite: { space: string; outline: number[]; on?: string } | null = null;
+  /** The side view (D420): the line it looks along (x0, y0, x1, y1), how far either side counts (m), heights drawn so many times taller; `drawing`: the line is being dragged. */
+  flatSide: { space: string; line: number[]; band: number; tall: number; drawing?: boolean } | null = null;
+  /** Working in a year (D422): what is drawn on a flat map is built in the year the timeline shows; what is deleted is gone from it. */
+  flatFromYear = false;
+  /** The next drag on the map draws the side view's line. */
+  flatSideDraw = false;
+  /** Skyline (D419): the peaks being tried: where, how high, how far the heights fall away. */
+  flatSkyline: { space: string; peaks: Array<{ x: number; y: number; height: number; reach: number }> } | null = null;
+  /** Years (D423): the outlines being tried, each the town's edge at a date. */
+  flatYears: { space: string; outlines: Array<{ year: number; ring: number[] }> } | null = null;
+  /** Divide (D404): the block or area being cut into lots (`of`: the area of the map it is, if it is one). */
+  flatDivide: { space: string; outline: number[]; of: string | null } | null = null;
+  /** Fill: a remembered fill clicked on (D407), offered to be changed or taken out; `block`: the block or area the click would fill else. */
+  flatFillOld: { space: string; id: string; block: { outline: number[]; inset: number } | null } | null = null;
+  /** Fill: the template pointed at in the list, shown on the map in the area chosen (D403). */
+  flatFillPeek: string | null = null;
+  /** Repeat (D397) on a flat map: the things chosen when the tool was taken (as a stamp, and their places), and where it is being tried. */
+  flatRepeat: { space: string; own: import('../domain/flat-stamps.ts').Stamp | null; at: number[]; place: import('../domain/flat-repeat.ts').RepeatPlace | null } | null = null;
+  /** The Layout maker's place while a layout is tried (D394): the map it is on, the outline drawn and the centre. Null: none yet. */
+  flatLayout: { space: string; outline: number[]; centre: [number, number] } | null = null;
+  /** A picture on a flat map being lined up (D386): the points clicked so far, a point on the picture and where it belongs, twice. */
+  flatLineup: { id: string; pts: number[] } | null = null;
   /** Makes the river being drawn with the pen through its points (set by the map view). */
   finishRiver: () => void = () => {};
+  /** Worlds whose view is still "the whole map": they are re-fitted when the map's panel changes size. */
+  private atHome = new Set<string>();
   pending: PendingEdit | null = null;
   /** The Split tool's line, drawn and waiting for the part that changes hands to be clicked (D76). */
   splitLine: Array<[number, number]> | null = null;
   /** The countries chosen for "Merge into one" (D76). */
   mergeIds: string[] = [];
+  /** (D441) What the link window was opened for. */
+  linkFor: LinkAsk | null = null;
+  askLink(ask: LinkAsk) { this.set({ linkFor: ask, dialog: 'link-map' }); }
+  /** (D451) A star, planet or moon being added to a solar system of the user's own, or changed. */
+  ownBodyFor: OwnBodyAsk | null = null;
+  askBody(ask: OwnBodyAsk) { this.set({ ownBodyFor: ask, dialog: 'own-body' }); }
+  /** View another map of the project (as the map chooser does: a tool of the other kind of map gives way to Select). */
+  openMap(id: string) {
+    const w = this.world;
+    if (!w || !w.get('map_space', id) || id === this.spaceId) return;
+    const layer = w.all('layer').find((l) => l.space_id === id && l.kind === 'partition');
+    const space = isSpaceMap(w.get('map_space', id));
+    const before = this.spaceId;
+    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, ...(space !== SPACE_TOOLS.includes(this.tool) || this.tool === 'select' ? { tool: 'select' as const } : {}) });
+    this.mapChanged(before);
+  }
   /** The Advance and buffer zone tool (D222): what it makes, how far (km), and how much the land slows it (0 to 1). */
   reach: { mode: 'advance' | 'buffer' | 'zones'; km: number; mind: number } = { mode: 'advance', km: 50, mind: 0.6 };
   /** A country's land being divided among its cities (D223), while the dialog for it is open. */
@@ -529,6 +735,10 @@ export class AppStore {
   presentCamera: Camera | null = null;
   /** A text or the current-events box being dragged on the shot preview (fractions of the frame). */
   presentOverlay: { id: string; dx: number; dy: number; from?: { x: number; y: number } } | null = null;
+  /** What a click on the shot preview does: frame the view (camera), light a star or power (focus), or point a callout at something. */
+  shotTool: 'camera' | 'focus' | 'callout' = 'camera';
+  /** The shot's cue being edited. */
+  cueId: string | null = null;
   playing = false;
   /**
    * Playing history in the world-building view: on or off, how fast (years of history a second) and whether it
@@ -540,7 +750,7 @@ export class AppStore {
   studioSpaceId: string | null = null;
   studioName = '';
   /**
-   * The note after a studio is closed with work not used (D385): which studio's draft, and for which map ('new': a map
+   * The note after a studio is closed with work not used (D490): which studio's draft, and for which map ('new': a map
    * not made yet). Shown also on a map whose draft is kept, unless put away this visit (`studioNoteHidden`).
    */
   studioNote: { kind: 'galaxy' | 'planet'; target: string } | null = null;
@@ -589,6 +799,76 @@ export class AppStore {
   /** Earth's land cover (D100), loaded the first time a map shows the satellite look. */
   earthCover: TerrainCover | null = null;
   private coverLoading = false;
+  // ---- star maps: the workspace's own state (never saved in the project)
+  starMode: StarMode = 'stars';
+  starTool: StarTool = 'select';
+  starList: 'stars' | 'groups' | 'routes' | 'places' = 'stars';
+  starFilter: StarFilter = NO_STAR_FILTER;
+  /** Shift+drag with the Select tool selects with a box or a freehand loop. */
+  selectShape: 'box' | 'lasso' = 'box';
+  /** In Stars mode hidden stars are drawn as ghosts, so they can be found and brought back. */
+  showHiddenStars = true;
+  /** Star maps: the narrow side-on view under the map, showing each star's height (screen only). */
+  sideStrip = false;
+  /** The group the Group brush paints stars into. */
+  brushGroupId: string | null = null;
+  /** What the Add star tool makes. */
+  newStar: { cls: StarClass; height: number; naming: 'invented' | 'plain' } = { cls: 'G', height: 0, naming: 'invented' };
+  measure: MeasureEnd[] = [];
+  /** Route tool: the stops clicked so far (stars, or bare places in light-years). */
+  routeDraft: RouteStop[] = [];
+  /** What the Route tool lays: its type, and how it travels ('auto': as its type does). */
+  newRoute: { type: string; path: RoutePath | 'auto' } = { type: 'lane', path: 'auto' };
+  /** What the Place tool puts down. */
+  newPlace: { kind: Exclude<PlaceKind, 'text'>; symbol: string; radius: number } = { kind: 'station', symbol: 'diamond', radius: 5 };
+  /** What the Region tool makes, how (drawn by hand or wrapped round stars), and its points or stars so far. */
+  newRegion: { kind: RegionKind; how: 'draw' | 'wrap'; margin: number } = { kind: 'nebula', how: 'draw', margin: 2.5 };
+  regionDraft: Array<[number, number]> = [];
+  regionStars: string[] = [];
+  /** A selected star shows arcs to the stars really within this many light-years (0: none). Never exported. */
+  starNeighbourRange = 8;
+  palette = false;
+  contextMenu: ContextMenu | null = null;
+  /** Counts up to ask the inspector to put the cursor in the name box (after a star or group is made). */
+  focusName = 0;
+  // ---- star maps, Territory mode
+  /** What the Claim tool sets (who owns, occupies or disputes a star, or whose sphere it is in), whether it skips stars already held, and how wide it sweeps (pixels; 0: one star at a time). */
+  claim: { slot: ClaimSlot; onlyFree: boolean; brush: number } = { slot: 'owner', onlyFree: false, brush: 0 };
+  /** Whether giving stars sets up (or corrects) how things stand, or records a change on the map's date. */
+  claimWhen: 'setup' | 'change' = 'setup';
+  /** What the Border handle tool places. */
+  newHandle: { kind: 'pull' | 'push'; radius: number } = { kind: 'pull', radius: 3 };
+  /** A treaty line being drawn: its points so far (light-years on the map). */
+  treatyDraft: Array<[number, number]> = [];
+  /** Border settings being tried while a slider or a handle is dragged (not yet saved). */
+  borderPreview: { layerId: string; settings: BorderSettings } | null = null;
+  // ---- star maps, Style mode
+  /** A look being tried while a slider is dragged (not yet saved). */
+  lookPreview: MapLook | null = null;
+  /** The category of settings open in Style mode, and whether it shows the settings of all stars or of one rank. */
+  styleCat: CategoryId = 'background';
+  styleKind: 'all' | 'major' | 'capital' = 'all';
+  /** In the Routes category: the settings of every route ('all') or of one kind of route (its id). */
+  styleRouteKind = 'all';
+  /** Whether the seldom-used settings are shown too. */
+  styleMore = false;
+  /** A look copied from a star (or group) or from a power, to paste onto another. */
+  lookClip: { sort: 'star' | 'power' | 'route' | 'place' | 'region'; values: LookValues } | null = null;
+  /** Counts up when the shipped typefaces have loaded (pictures drawn before then are drawn again). */
+  fontsLoaded = 0;
+  // ---- star maps, Territory mode: changing borders
+  /** The tool that writes history being filled in (a wave, a front, a split…): shown on the map before it is accepted. */
+  gen: GenDraft | null = null;
+  /** Another date to compare today with: its borders as a ghost outline, and space won and lost since then. */
+  starCompare: { at: Instant | null; ghost: boolean; gains: boolean } = { at: null, ghost: false, gains: false };
+  /** The timeline shows a graph of how many stars each power holds. */
+  starCount = false;
+  /** The map's date is running forward, at this many years of the story a second. */
+  timePlaying = false;
+  playRate = 5;
+  private playFrame = 0;
+  private playEnd: { until: Instant; back: Instant | null; rate: number } | null = null;
+  private planMemo: { key: string; view: PlanView } | null = null;
   /** Show present-day country borders over the land while drawing (never exported). */
   referenceBorders = false;
   /** Today's states and provinces drawn over the working map as guides (D206). */
@@ -601,6 +881,7 @@ export class AppStore {
   subscribe = (cb: () => void) => { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; };
   /** Everything follows a change: the map at once and every panel. */
   notify() {
+    useKinds(this.world);
     // (A branch viewed that is no longer there, deleted or undone: the main timeline is shown instead.)
     if (this.world && this.branch !== MAIN_BRANCH && !this.world.get('branch', this.branch)) this.useBranch(MAIN_BRANCH);
     clearTimeout(this.catchUp);
@@ -659,6 +940,7 @@ export class AppStore {
     const w = this.world!;
     this.cameras = new Map();
     this.galaxyModes = new Map();
+    this.atHome = new Set();
     this.time = gregorian.fromCivil({ year: 2000 });
     this.eventFilter = null;
     this.collapsed = [];
@@ -669,9 +951,12 @@ export class AppStore {
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
       for (const [k, c] of v.cameras ?? []) {
-        const ok = c && [c.lon, c.lat, c.zoom, c.rotation].every((n) => typeof n === 'number' && Number.isFinite(n)) && (c.projection === 'flat' || PROJECTIONS.some((p) => p.id === c.projection));
-        // (A galaxy's render has a camera of its own, D380: `<map>#picture`.)
-        if (ok && typeof k === 'string' && w.get('map_space', k.endsWith('#picture') ? k.slice(0, -8) : k)) this.cameras.set(k, c);
+        const space = typeof k === 'string' ? w.get('map_space', k.endsWith('#picture') ? k.slice(0, -8) : k) : undefined;
+        // (A star map's camera looks down at its plane, D452 on; a flat map's is in plan; a round map's has a projection.)
+        const ok = c && [c.lon, c.lat, c.zoom, c.rotation].every((n) => typeof n === 'number' && Number.isFinite(n))
+          && (isStarMap(space) ? c.projection === 'starPlane' : c.projection === 'flat' || PROJECTIONS.some((p) => p.id === c.projection));
+        // (A galaxy's render has a camera of its own, D434: `<map>#picture`.)
+        if (ok && space) this.cameras.set(k, c);
       }
       if (Array.isArray(v.galaxyModes)) for (const e of v.galaxyModes) if (Array.isArray(e) && typeof e[0] === 'string' && (e[1] === 'picture' || e[1] === '3d') && w.get('map_space', e[0])) this.galaxyModes.set(e[0], e[1]);
       if (Array.isArray(v.eventFilter)) this.eventFilter = v.eventFilter.filter((g): g is string => typeof g === 'string' && (g === '__ungrouped' || !!w.get('event_group', g)));
@@ -1019,13 +1304,196 @@ export class AppStore {
   get camera(): Camera {
     const key = this.cameraKey(), picture = key !== this.spaceId;
     let c = this.cameras.get(key);
-    // A flat map is always seen in plan; a round map never is (nor a galaxy in three dimensions; its render always is).
-    const flat = picture || this.world?.get('map_space', this.spaceId)?.kind === 'plane';
-    if (c && (c.projection === 'flat') !== flat) c = undefined;
-    if (!c) { c = picture ? pictureCamera() : flat ? flatCamera() : defaultCamera(); this.cameras.set(key, c); }
+    const here = this.world?.get('map_space', this.spaceId);
+    if (!picture && isStarMap(here)) {
+      // A star map (D452 on) looks down at its plane, perhaps tilted; at first, all of it in view.
+      if (c && c.projection !== 'starPlane') c = undefined;
+      if (!c) { c = this.homeCamera(); this.cameras.set(key, c); this.atHome.add(this.spaceId); }
+    } else {
+      // A flat map is always seen in plan; a round map never is (nor a galaxy in three dimensions; its render always is).
+      const flat = picture || this.world?.get('map_space', this.spaceId)?.kind === 'plane';
+      if (c && (c.projection === 'flat') !== flat) c = undefined;
+      if (!c) {
+        // (D381) A flat map of its own rectangle opens with the whole of it in view; (D434) a galaxy's render, as its picture.
+        const sp = flat && !picture ? this.world?.get('map_space', this.spaceId) : null, f = flatOf(sp);
+        c = picture ? pictureCamera() : flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), this.mapSize[0], this.mapSize[1]) : {}) } : defaultCamera();
+        this.cameras.set(key, c);
+      }
+    }
     return c;
   }
-  setCamera(c: Camera) { this.cameras.set(this.cameraKey(), c); this.notifyLive(); }
+  setCamera(c: Camera) { this.cameras.set(this.cameraKey(), c); this.atHome.delete(this.spaceId); this.notifyLive(); }
+  /** The working view's size in pixels when last drawn (a flat map's first view fits its rectangle to it). */
+  mapSize: [number, number] = [1260, 810];
+  /** The view that shows the whole of the current world. */
+  homeCamera(): Camera {
+    const cfg = starMapSettings(this.world?.get('map_space', this.spaceId));
+    if (cfg) return this.mapSize ? fitStarCamera(cfg.radiusLy, this.mapSize[0], this.mapSize[1]) : defaultStarCamera(cfg.radiusLy);
+    return { ...defaultCamera(), projection: this.cameras.get(this.spaceId)?.projection ?? 'equirectangular' };
+  }
+  /** Show the whole of the current world, and keep showing all of it if the map's panel changes size. */
+  goHome() { this.cameras.set(this.spaceId, this.homeCamera()); this.atHome.add(this.spaceId); this.notify(); }
+  /** The map's panel reports its size, so that "the whole map" can mean the whole of this panel. */
+  setMapSize(w: number, h: number) {
+    if (this.mapSize[0] === w && this.mapSize[1] === h) return;
+    this.mapSize = [w, h];
+    if (this.onStarMap && this.atHome.has(this.spaceId)) { this.cameras.set(this.spaceId, this.homeCamera()); this.notify(); }
+  }
+
+  /** Whether the current world is a star map (which has its own workspace). */
+  get onStarMap(): boolean { return isStarMap(this.world?.get('map_space', this.spaceId)); }
+  /** The stars and groups of the current star map (empty on a planet). */
+  get scene(): StarScene { return this.world && this.onStarMap ? starScene(this.world, this.spaceId) : EMPTY_SCENE; }
+  /** The borders worked out for the layer being drawn on, at the map's date (null on a planet, or when they are switched off). */
+  get borders(): BorderScene | null {
+    return this.world && this.engine && this.layerId && this.onStarMap ? borderScene(this.world, this.engine, this.spaceId, this.layerId, this.time) : null;
+  }
+  /** The border settings of the layer being drawn on (as last saved). */
+  get borderSettings(): BorderSettings { return borderSettings(this.world?.get('layer', this.layerId)); }
+  /**
+   * How a change to who holds stars is recorded just now: into the event being recorded, as a change
+   * on the map's date (in an event made for that date), or as the way things stand (a set-up or correction).
+   */
+  claimMode(): ClaimMode {
+    const ev = this.recordEventId ? this.world?.get('event', this.recordEventId) : null;
+    if (ev) return { kind: 'new', eventId: ev.id, at: compare(this.time, fromStore(ev.start_day, ev.start_ms)) > 0 ? this.time : null };
+    return this.claimWhen === 'change' ? { kind: 'auto', t: this.time } : { kind: 'correct', t: this.time };
+  }
+  /** The plan of the tool being filled in, worked out on the map as it stands (null: no tool is open). */
+  get planView(): PlanView | null {
+    if (!this.gen || !this.world || !this.engine || !this.onStarMap) return null;
+    const key = `${this.world.revision}|${this.spaceId}|${JSON.stringify(this.gen)}`;
+    if (this.planMemo?.key !== key) this.planMemo = { key, view: { plan: buildPlan(this.world, this.engine, this.spaceId, this.gen.recipe, this.gen.replaces), replaces: this.gen.replaces } };
+    return this.planMemo.view;
+  }
+  /** Open a history-writing tool with a recipe (the map shows what it would do until it is accepted or cancelled). */
+  startGen(recipe: Recipe, replaces: string | null = null) { this.stopPlay(); this.set({ gen: { recipe, replaces } }); }
+  /** Change part of the open tool's recipe. */
+  patchGen(patch: Partial<Recipe>) { if (this.gen) this.set({ gen: { ...this.gen, recipe: { ...this.gen.recipe, ...patch } as Recipe } }); }
+  cancelGen() { this.stopPlay(); if (this.gen) this.set({ gen: null }); }
+  /** Accept the open tool's plan: it becomes one event, which is then selected. */
+  acceptGen(): string | undefined {
+    const pv = this.planView;
+    if (!pv) return undefined;
+    if (pv.plan.problem) { this.toast(pv.plan.problem, 'error'); return undefined; }
+    this.stopPlay();
+    const r = this.execute((w) => applyPlan(w, this.spaceId, pv.plan, pv.replaces));
+    if (!r) return undefined;
+    const n = pv.plan.order.length;
+    this.set({ gen: null, selection: { kind: 'event', id: r.eventId }, ...(r.powerId ? { paintValue: r.powerId } : {}) });
+    this.fitTimelineTo(pv.plan.start, pv.plan.end);
+    this.toast(pv.replaces ? 'The event was written again.' : n ? `Written as one event: ${n} star${n === 1 ? '' : 's'}.` : 'Written as one event.');
+    return r.eventId;
+  }
+  /** Open the tool that wrote an event again, with the recipe it was made from. */
+  rerun(eventId: string): boolean {
+    const ev = this.world?.get('event', eventId);
+    const recipe = ev ? parseRecipe(ev.fields) : null;
+    const layer = recipe ? this.world!.get('layer', recipe.layerId) : null;
+    if (!ev || !recipe || !layer) return false;
+    if (layer.space_id !== this.spaceId) this.switchSpace(layer.space_id);
+    this.setStarMode('territory');
+    this.set({ layerId: layer.id, time: fromStore(recipe.start[0], recipe.start[1]), tool: recipe.kind === 'wave' || recipe.kind === 'retreat' ? 'wave' : recipe.kind === 'front' ? 'front' : 'select', gen: { recipe, replaces: eventId }, recordEventId: null });
+    return true;
+  }
+  /** Play the open tool's plan on the map: the date runs through it and then comes back. */
+  playPreview() {
+    const pv = this.planView;
+    if (!pv || pv.plan.problem) return;
+    const plan = pv.plan, back = this.time;
+    const lead = plan.end ? 0 : Math.min(lookWith(this.borderSettings.change, plan.look).days, 20 * DAYS_PER_YEAR);
+    const from = addMs(plan.start, -lead * MS_PER_DAY), until = plan.end ?? plan.start;
+    const years = diffMs(from, until) / MS_PER_DAY / DAYS_PER_YEAR;
+    if (!(years > 0)) return;
+    this.time = from;
+    this.startPlay({ until, back, rate: years / (plan.end ? 5 : 2.5) });
+  }
+  /** Start or stop the map's date running forward. */
+  togglePlay(on = !this.timePlaying) { if (on) this.startPlay(null); else this.stopPlay(); }
+  private startPlay(end: { until: Instant; back: Instant | null; rate: number } | null) {
+    this.stopPlay();
+    this.playEnd = end ?? { until: gregorian.fromCivil({ year: Math.floor(this.timeline.end) }), back: null, rate: 0 };
+    if (compare(this.time, this.playEnd.until) >= 0) { this.playEnd = null; return; }
+    this.timePlaying = true;
+    let last = performance.now();
+    const step = (now: number): void => {
+      const end = this.playEnd;
+      if (!this.timePlaying || !end) return;
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      let t = addMs(this.time, (end.rate || this.playRate) * dt * DAYS_PER_YEAR * MS_PER_DAY);
+      if (compare(t, end.until) >= 0) {
+        t = end.until;
+        this.time = t;
+        this.timePlaying = false;
+        this.playEnd = null;
+        this.notify();
+        // A preview rests on its last picture for a moment, then the date goes back to where it was.
+        if (end.back) setTimeout(() => { if (!this.timePlaying && compare(this.time, end.until) === 0) this.setTime(end.back!); }, 900);
+        return;
+      }
+      this.time = t;
+      this.notify();
+      this.playFrame = requestAnimationFrame(step);
+    };
+    this.notify();
+    this.playFrame = requestAnimationFrame(step);
+  }
+  stopPlay() {
+    if (!this.timePlaying) return;
+    cancelAnimationFrame(this.playFrame);
+    const back = this.playEnd?.back ?? null;
+    this.timePlaying = false;
+    this.playEnd = null;
+    if (back) this.time = back;
+    this.notify();
+  }
+  /** Widen the timeline, if need be, to show a span of time. */
+  fitTimelineTo(a: Instant, b: Instant | null) {
+    const year = (t: Instant): number => t.day / 365.2425 + 1970;
+    const lo = year(a), hi = year(b ?? a), pad = Math.max(2, (hi - lo) * 0.1);
+    const { start, end } = this.timeline;
+    // Out of sight, at the very edge, or too small to see: show the span with room on both sides.
+    if (lo - pad < start || hi + pad > end || (hi - lo) < (end - start) * 0.04) {
+      const room = Math.max(10, (hi - lo) * 0.75);
+      this.set({ timeline: { start: lo - room, end: hi + room } });
+    }
+  }
+  /** The selected stars' ids (none unless stars are what is selected). */
+  get starIds(): string[] { return this.selection?.kind === 'stars' ? this.selection.ids : []; }
+
+  /** Look at another world of the project. */
+  switchSpace(id: string) {
+    if (!this.world?.get('map_space', id)) return;
+    const before = this.spaceId;
+    const layer = this.world.all('layer').find((l) => l.space_id === id && l.kind === 'partition');
+    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, pending: null, measure: [], routeDraft: [], regionDraft: [], regionStars: [], contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars', styleRouteKind: 'all', tool: 'select', treatyDraft: [], borderPreview: null, gen: null, timePlaying: false, starCompare: { at: null, ghost: false, gains: false } });
+    this.mapChanged(before);
+  }
+
+  /** Select stars: replacing the selection, adding to it, or flipping each one in or out of it. */
+  selectStars(ids: string[], how: 'replace' | 'add' | 'toggle' = 'replace') {
+    const now = this.starIds;
+    let next: string[];
+    if (how === 'replace') next = [...new Set(ids)];
+    else if (how === 'add') next = [...new Set([...now, ...ids])];
+    else { const flip = new Set(ids); next = [...now.filter((id) => !flip.has(id)), ...ids.filter((id) => !now.includes(id))]; }
+    this.set({ selection: next.length ? { kind: 'stars', ids: next } : null });
+  }
+
+  /** Change mode on a star map, dropping whatever the new mode has no use for. */
+  setStarMode(mode: StarMode) {
+    const k = this.selection?.kind;
+    const things = k === 'route' || k === 'place' || k === 'region';
+    const keep = this.selection && (mode === 'stars' ? k === 'stars' || k === 'starGroup' || things : mode === 'territory' ? k !== 'stars' && k !== 'starGroup' && !things : k === 'stars' || k === 'starGroup' || k === 'entity' || things);
+    this.set({ mode: 'world', starMode: mode, presentCamera: null, playing: false, selection: keep ? this.selection : null, contextMenu: null, treatyDraft: [], measure: [], borderPreview: null, lookPreview: null, gen: mode === 'territory' ? this.gen : null, timePlaying: false });
+  }
+
+  /** Bring a star to the middle of the view (zooming in if the view is far out). */
+  centreOn(star: Pick<Star, 'lon' | 'lat'>, minZoom?: number) {
+    const c = this.camera;
+    this.setCamera({ ...c, lon: star.lon, lat: star.lat, zoom: minZoom === undefined ? c.zoom : Math.max(c.zoom, minZoom) });
+  }
 
   async loadApp() {
     loadBasemap().then((b) => {
@@ -1034,6 +1502,9 @@ export class AppStore {
       // so that the first close look at a coast does not have to wait for them.
       if (this.viewSettings.coast === 'full') setTimeout(() => { loadBasemapDetail(b).then(() => this.notify(), () => undefined); }, 1500);
     }, (e: Error) => this.toast(e.message, 'error'));
+    loadBasemap().then((b) => this.set({ basemap: b }), (e: Error) => this.toast(e.message, 'error'));
+    // The shipped typefaces arrive a moment after the first picture; the map is then drawn again with them.
+    ensureFonts().then(() => { this.fontsLoaded++; this.notify(); });
     const info = await Api.app();
     this.appVersion = info.version;
     this.projectsDir = info.projectsDir;
@@ -1044,6 +1515,8 @@ export class AppStore {
   /** A new project (D235): with no map yet, opened in Map Studio with the gallery of maps in front. */
   async createProject(name: string) {
     const info = await Api.createProject(name, null);
+    // (Made from the projects popup over an open project, D440: that one is closed first, as by Close project.)
+    if (this.projectId) this.closeProject();
     await this.openProject(info.id);
     this.openGallery();
   }
@@ -1140,6 +1613,23 @@ export class AppStore {
     this.openPanel('gallery');
   }
 
+  /**
+   * (D440) A project chosen in the projects popup. Over an open project: the same one, and the popup only closes;
+   * another, and the open one is closed first (its picture taken), exactly as by Close project and opening from the
+   * start.
+   */
+  async switchProject(id: string) {
+    if (this.projectId === id) { this.set({ dialog: null }); return; }
+    if (this.projectId) this.closeProject();
+    await this.openOrRecover(id);
+  }
+  /** (D440) The projects popup over the open project (File › Projects…): its picture is taken afresh for its tile. */
+  showProjects() {
+    try { this.beforeClose?.(); } catch { /* the picture is not worth a fault */ }
+    Api.projects().then((projects) => this.set({ projects }), () => undefined);
+    this.set({ dialog: 'projects' });
+  }
+
   /** Open a project; if its file is damaged, offer to recover it from its newest healthy backup. */
   async openOrRecover(id: string) {
     try {
@@ -1174,6 +1664,8 @@ export class AppStore {
       this.reliefStates.clear();
       this.groundStates.clear();
       setAssetBase(`/api/projects/${encodeURIComponent(id)}/assets/`, () => this.notify());
+      // (D391) A city's pictures from far are made a few at a time: the map is drawn again as they come.
+      this.renderer.flatPainter.onTiles = () => this.notify();
       this.projectDir = data.dir;
       this.journal = data.journal;
       const spaces = this.world.all('map_space').sort((a, b) => a.sort_order - b.sort_order);
@@ -1187,10 +1679,27 @@ export class AppStore {
       this.recordEventId = null;
       this.pending = null;
       this.shotId = null;
+      this.measure = [];
+      this.routeDraft = [];
+      this.regionDraft = [];
+      this.regionStars = [];
+      this.contextMenu = null;
+      this.palette = false;
+      this.brushGroupId = null;
+      this.starFilter = NO_STAR_FILTER;
+      this.tool = 'select';
+      this.paintValue = null;
+      this.treatyDraft = [];
+      this.borderPreview = null;
+      this.gen = null;
+      this.timePlaying = false;
+      this.starCompare = { at: null, ghost: false, gains: false };
       this.halted = false;
       this.offline = null;
       this.fitTimeline();
       try { localStorage.setItem('mapmaker.lastProject', id); } catch { /* storage may be unavailable */ }
+      // (D440) The desktop app's window, small while it showed the projects alone, is made full.
+      Api.windowFull().catch(() => undefined);
     } finally {
       this.busy = null;
       this.notify();
@@ -1318,6 +1827,7 @@ export class AppStore {
   thumbsAt = 0;
 
   closeProject() {
+    this.endGesture(true);
     try { this.beforeClose?.(); } catch { /* the picture is not worth a fault */ }
     this.projectId = null;
     setFoundationProject(null);
@@ -1329,9 +1839,9 @@ export class AppStore {
     this.branch = MAIN_BRANCH;
     this.selection = null;
     this.mode = 'world';
-    // (A studio's draft stays kept with the project it was made in, D385; its note and the studio go.)
+    // (A studio's draft stays kept with the project it was made in, D490; its note and the dialogs go.)
     this.studioNote = null;
-    if (this.dialog === 'galaxy-studio' || this.dialog === 'planet-studio') this.dialog = null;
+    this.dialog = null;
     void this.loadApp();
     this.notify();
   }
@@ -1364,34 +1874,83 @@ export class AppStore {
     // Land of locked countries that the edit left as it was (D87).
     const kept = takeLockedSkipped();
     if (kept.length) this.toast(`Locked, so left as ${kept.length === 1 ? 'it was' : 'they were'}: ${kept.length > 4 ? `${kept.slice(0, 4).join(', ')} and ${kept.length - 4} more` : kept.join(', ')}.`);
+    this.validateSelection();
     this.notify();
     if (r.diffs.length) {
-      const projectId = this.projectId;
-      const world = this.world;
-      this.queue = this.queue.then(async () => {
-        // Once a save has failed, later changes were built on top of it: none of them are sent, and
-        // the project is reloaded from disk (the only trustworthy copy) as soon as that is possible.
-        if (this.halted || this.world !== world) return;
-        try {
-          const res = await Api.commit(projectId, r.label, r.diffs, this.journal.head);
-          this.journal = res.journal;
-        } catch (e) {
-          this.halted = true;
-          if (e instanceof ApiError && e.status === 409) {
-            this.toast(`"${r.label}" was not saved because the project changed on disk. The project has been reloaded.`, 'error');
-            await this.reloadFromDisk();
-          } else {
-            this.offline = `Your last change ("${r.label}") could not be saved: ${(e as Error).message}`;
-          }
-        }
-        this.notify();
-      });
+      const g = this.gesture;
+      if (g && g.world !== this.world) { clearTimeout(g.timer); this.gesture = null; }
+      if (this.gesture) {
+        // (Within a gesture, D483: shown now, saved with the rest of it when it ends.)
+        const held = this.gesture;
+        held.diffs.push(...r.diffs);
+        held.label = r.label;
+        clearTimeout(held.timer);
+        held.timer = setTimeout(() => this.saveGesture(), GESTURE_IDLE_MS);
+      } else this.save(r.label, r.diffs);
     }
     return r.result;
   }
 
-  /** Wait until every pending save has reached the disk. */
-  flush(): Promise<unknown> { return this.queue; }
+  /** Save one step of changes made locally (see execute). */
+  private save(label: string, diffs: RowDiff[]): void {
+    if (!this.projectId) return;
+    const projectId = this.projectId;
+    const world = this.world;
+    this.queue = this.queue.then(async () => {
+      // Once a save has failed, later changes were built on top of it: none of them are sent, and
+      // the project is reloaded from disk (the only trustworthy copy) as soon as that is possible.
+      if (this.halted || this.world !== world) return;
+      try {
+        const res = await Api.commit(projectId, label, diffs, this.journal.head);
+        this.journal = res.journal;
+      } catch (e) {
+        this.halted = true;
+        if (e instanceof ApiError && e.status === 409) {
+          this.toast(`"${label}" was not saved because the project changed on disk. The project has been reloaded.`, 'error');
+          await this.reloadFromDisk();
+        } else {
+          this.offline = `Your last change ("${label}") could not be saved: ${(e as Error).message}`;
+        }
+      }
+      this.notify();
+    });
+  }
+
+  /**
+   * A gesture (D483): a number box or a slider dragged, a box's arrows or an arrow key held on it. What it changes is
+   * shown at once as ever, and saved as one step when it ends: one undo, one write to the disk. `depth` counts the
+   * presses still held (number-scrub.ts begins and ends them); a gesture left with nothing changed for a few seconds
+   * has what it changed so far saved, so that nothing waits long unsaved.
+   */
+  private gesture: { depth: number; diffs: RowDiff[]; label: string; world: World; timer: ReturnType<typeof setTimeout> | undefined } | null = null;
+
+  beginGesture(): void {
+    if (this.gesture) { this.gesture.depth++; return; }
+    if (this.world) this.gesture = { depth: 1, diffs: [], label: '', world: this.world, timer: undefined };
+  }
+
+  /** The end of a press begun with beginGesture (`all`: of every press still held). */
+  endGesture(all = false): void {
+    const g = this.gesture;
+    if (!g) return;
+    if (!all && --g.depth > 0) return;
+    this.saveGesture();
+    this.gesture = null;
+  }
+
+  /** Save what the gesture under way has changed so far, as one step. */
+  private saveGesture(): void {
+    const g = this.gesture;
+    if (!g) return;
+    clearTimeout(g.timer);
+    g.timer = undefined;
+    const diffs = g.diffs.length && g.world === this.world ? composeDiffs(g.diffs) : [];
+    g.diffs = [];
+    if (diffs.length) this.save(g.label, diffs);
+  }
+
+  /** Wait until every pending save has reached the disk (what a gesture under way has changed so far among them, D483). */
+  flush(): Promise<unknown> { this.saveGesture(); return this.queue; }
 
   /** Replace the in-memory project with what is on disk, discarding anything that was not saved. */
   async reloadFromDisk(): Promise<boolean> {
@@ -1409,8 +1968,9 @@ export class AppStore {
     }
   }
 
-  undo() { this.historyStep('undo'); }
-  redo() { this.historyStep('redo'); }
+  // (A gesture under way is saved first: the step undone is the one it makes, D483.)
+  undo() { this.endGesture(true); this.historyStep('undo'); }
+  redo() { this.endGesture(true); this.historyStep('redo'); }
 
   /**
    * How many problems History Health has found, as last counted. Counting compares every change
@@ -1462,7 +2022,8 @@ export class AppStore {
 
   validateSelection() {
     // The map viewed may have gone (its creation undone): the first map left is shown instead.
-    if (this.world && this.spaceId && !this.world.get('map_space', this.spaceId)) {
+    // (D450) Or none was shown (the last map deleted) and one is back.
+    if (this.world && !this.world.get('map_space', this.spaceId) && (this.spaceId || this.world.all('map_space').length)) {
       const first = this.world.all('map_space').sort((a, b) => a.sort_order - b.sort_order)[0];
       this.spaceId = first?.id ?? '';
       this.layerId = first ? this.world.all('layer').find((l) => l.space_id === first.id && l.kind === 'partition')?.id ?? '' : '';
@@ -1472,10 +2033,31 @@ export class AppStore {
       this.layerId = this.world.all('layer').find((l) => l.space_id === this.spaceId && l.kind === 'partition')?.id ?? '';
     }
     const s = this.selection;
-    if (!s || !this.world) return;
+    if (!this.world) return;
+    if (this.brushGroupId && !this.world.get('star_group', this.brushGroupId)) this.brushGroupId = null;
+    this.measure = this.measure.filter((m) => !('starId' in m) || !!this.world!.get('star', m.starId));
+    if (this.routeDraft.some((st) => 'star' in st && !this.world!.get('star', st.star))) this.routeDraft = this.routeDraft.filter((st) => !('star' in st) || !!this.world!.get('star', st.star));
+    if (this.regionStars.some((id) => !this.world!.get('star', id))) this.regionStars = this.regionStars.filter((id) => !!this.world!.get('star', id));
+    if (this.paintValue && !this.world.get('entity', this.paintValue)) this.paintValue = null;
+    if (this.borderPreview && !this.world.get('layer', this.borderPreview.layerId)) this.borderPreview = null;
+    if (this.gen && (!this.world.get('layer', this.gen.recipe.layerId) || (this.gen.replaces && !this.world.get('event', this.gen.replaces)))) this.gen = null;
+    if (!s) return;
+    if (s.kind === 'handle' || s.kind === 'treaty' || s.kind === 'alliance') {
+      const b = this.borderSettings;
+      const list: Array<{ id: string }> = s.kind === 'handle' ? b.handles : s.kind === 'treaty' ? b.lines : b.alliances;
+      if (!list.some((x) => x.id === s.id)) this.selection = null;
+    }
     if (s.kind === 'entity' && !this.world.get('entity', s.id)) this.selection = null;
     if (s.kind === 'event' && !this.world.get('event', s.id)) this.selection = null;
     if (s.kind === 'shot' && !this.world.get('sequence', s.id)) this.selection = null;
+    if (s.kind === 'starGroup' && !this.world.get('star_group', s.id)) this.selection = null;
+    if (s.kind === 'route' && this.world.get('star_route', s.id)?.space_id !== this.spaceId) this.selection = null;
+    if (s.kind === 'place' && this.world.get('star_place', s.id)?.space_id !== this.spaceId) this.selection = null;
+    if (s.kind === 'region' && this.world.get('star_region', s.id)?.space_id !== this.spaceId) this.selection = null;
+    if (s.kind === 'stars') {
+      const ids = s.ids.filter((id) => this.world!.get('star', id)?.space_id === this.spaceId);
+      if (ids.length !== s.ids.length) this.selection = ids.length ? { kind: 'stars', ids } : null;
+    }
     if (this.recordEventId && !this.world.get('event', this.recordEventId)) this.recordEventId = null;
     if (this.shotId && !this.world.get('sequence', this.shotId)) this.shotId = null;
   }
@@ -1487,6 +2069,10 @@ export class AppStore {
 
   /** After the map shown changed: the timeline fitted again when geological time (D134, D156) comes or goes. */
   mapChanged(before: string): void {
+    // (D482) On or off a star map, its working state starts afresh (whichever way the map was changed).
+    if (before !== this.spaceId && (this.onStarMap || isStarMap(this.world?.get('map_space', before)))) {
+      this.set({ measure: [], routeDraft: [], regionDraft: [], regionStars: [], contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars', styleRouteKind: 'all', treatyDraft: [], borderPreview: null, lookPreview: null, gen: null, timePlaying: false, starCompare: { at: null, ghost: false, gains: false } });
+    }
     const was = isGeologicalMap(this.world?.get('map_space', before)), now = isGeologicalMap(this.world?.get('map_space', this.spaceId));
     if (was !== now || (now && before !== this.spaceId)) { this.fitTimeline(); this.notify(); }
   }

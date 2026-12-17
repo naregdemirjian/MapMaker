@@ -216,7 +216,7 @@ export function PlanetStudio() {
   const editingId = s.studioSpaceId;
   const editing = editingId ? simOf(s.world?.get('map_space', editingId)) : null;
   // (A new planet is of the second calculation, D258; a map's own planet stays of the calculation it was made with.)
-  // Work kept on closing (D385): the draft kept from before, if any, goes on where it left off; `base` is the planet as
+  // Work kept on closing (D490): the draft kept from before, if any, goes on where it left off; `base` is the planet as
   // the map has it (or as a new one began), what "not applied" is measured against.
   const target = targetOf(editingId);
   const [start] = useState(() => {
@@ -331,7 +331,7 @@ export function PlanetStudio() {
     for (const e of [...pending.added, ...pending.changed]) out.set(e.id, estimateEdit(e, data as unknown as HistoryData, facts));
     return out;
   }, [run, pending]);
-  // × asks nothing and loses nothing (D385): the work stays as a draft, and a note on the map says so.
+  // × asks nothing and loses nothing (D490): the work stays as a draft, and a note on the map says so.
   const close = () => { abort.current?.abort(); s.set({ dialog: null, studioSpaceId: null, studioNote: unused ? { kind: 'planet', target } : null, studioNoteHidden: s.studioNoteHidden.filter((x) => x !== `planet:${target}`) }); };
   const leave = () => { abort.current?.abort(); s.set({ dialog: null, studioSpaceId: null, studioNote: null }); };
   const patch = (f: (d: PlanetDefinition) => void) => setDef((d) => { const n = structuredClone(d); f(n); n.preset = 'custom'; return withWaterGuess(n); });
@@ -683,10 +683,10 @@ export function PlanetStudio() {
     return () => clearInterval(id);
   }, [playing, run]);
 
-  // Use or Apply (D385: the same as the note's Apply now): the project changed, as one step, and the draft gone.
+  // Use or Apply (D490: the same as the note's Apply now): the project changed, as one step, and the draft gone.
   const use = () => { if (applyPlanet(def, name, editingId)) leave(); };
   // Escape: the innermost thing the studio has open (the explanation's bubble), never the studio. Undo and redo of the
-  // map behind do nothing here (D385).
+  // map behind do nothing here (D490).
   useStudioKeys({ escape: () => { if (card) { setCard(null); return true; } return false; } });
 
   // The settings the land is made from (D258): marked, since changing one makes the land again. (The sea's share is

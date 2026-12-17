@@ -1,5 +1,6 @@
-// The five studios (S1, D234), each its own software: Map Studio, History, Timeline, Looks, Presentation (two pages:
-// Shots and Export). Each page has its own arrangement of docking panels (dock.ts): the one worked in, kept on this
+// The studios (S1, D234), each its own software: Map Studio, History, Timeline, Looks, Presentation (two pages:
+// Shots and Export). (The globe is no studio, D439: it is a view of the map open, chosen with the View button and
+// shown in the Map panel's place.) Each page has its own arrangement of docking panels (dock.ts): the one worked in, kept on this
 // computer, and the one saved with Save workspace, which Reset workspace returns to (else to the page's first).
 // Only data and pure functions here (the panels themselves are drawn by shell/panels.tsx).
 import { stack, split, cleanLayout, VIEWER, type DockLayout, type PanelId } from './dock.ts';
@@ -33,7 +34,7 @@ const SHOTS: Page[] = ['shots', 'export'];
 /** Every panel there is: its name on its tab, the pages it can be opened in, the least it may measure. */
 export interface PanelInfo { id: PanelId; title: string; pages: Page[]; hint: string; minW?: number; minH?: number; closable?: boolean }
 export const PANELS: PanelInfo[] = [
-  { id: VIEWER, title: 'Map', pages: [...WORLD, ...SHOTS], hint: 'The map being viewed (in Presentation, the shot’s preview)', minW: 200, minH: 120, closable: false },
+  { id: VIEWER, title: 'Map', pages: [...WORLD, ...SHOTS], hint: 'The map being viewed, in the view chosen with the View button (in Presentation, the shot’s preview)', minW: 200, minH: 120, closable: false },
   { id: 'tools', title: 'Tools', pages: ['map', 'history', 'looks'], hint: 'The tools to draw on the map with', minW: 40 },
   { id: 'gallery', title: 'New map', pages: ['map'], hint: 'Every kind of map: choose one, set it up, create it', minW: 260 },
   { id: 'maps', title: 'Maps', pages: WORLD, hint: 'The maps of this project' },
@@ -117,8 +118,10 @@ export function cleanDocks(raw: unknown): Docks {
     const v = (r[id] && typeof r[id] === 'object' ? r[id] : {}) as Record<string, unknown>;
     const known = (p: PanelId) => panelOn(p, id);
     const first = defaultDock(id);
-    const saved = v.saved ? cleanLayout(v.saved, known, first) : null;
-    out[id] = { live: cleanLayout(v.live, known, saved ?? first), saved };
+    // (Every page holds its viewer: the map.)
+    const required = [VIEWER];
+    const saved = v.saved ? cleanLayout(v.saved, known, first, required) : null;
+    out[id] = { live: cleanLayout(v.live, known, saved ?? first, required), saved };
   }
   return out;
 }

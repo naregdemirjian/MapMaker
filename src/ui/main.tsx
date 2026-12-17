@@ -22,6 +22,9 @@ import { cameraAt, timeAt, defaultShot, newTextBox } from '../presentation/seque
 import { currentShot, frameRect, shotOverlayRects, shownMapView, shapeNow, SIDE_GAP } from './components/MapView.tsx';
 import { shownSpace } from './components/SpaceView.tsx';
 import * as commands from '../domain/commands.ts';
+import * as flatCmd from '../domain/flat.ts';
+import * as flatGround from '../domain/flat-ground.ts';
+import * as flatThings from '../domain/flat-things.ts';
 import { runExport, renderFrame, terrainFor, detailForFrame, PASS_DEFS } from '../presentation/export-driver.ts';
 import { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf } from '../presentation/poster.ts';
 import { svgFrame } from '../presentation/svg-frame.ts';
@@ -55,20 +58,26 @@ function shown(width: number, height: number) {
   const v = shownMapView();
   return v && !v.preview && v.view.width === width && v.view.height === height ? v.view : makeView(store.camera, width, height);
 }
+import { currentShot as starCurrentShot, frameRect as starFrameRect } from './star/StarMapView.tsx';
+import { territoryAt } from '../star-borders/scene.ts';
+import { starScene } from '../world-model/stars.ts';
+import { starMapSettings } from '../world-model/star-map.ts';
+import { shownStars, starPoint } from '../render-engine/stars.ts';
+import { stripLayout } from './star/side-strip.ts';
 
 // A small read-only window into the live state, used by the automated interface tests.
 // It changes nothing; everything the tests do to the project goes through the interface itself.
 (window as unknown as { __mapmaker: unknown }).__mapmaker = {
   // (Galaxy pictures, D193: for the tests, drawing without the graphics card, and forgetting what was baked.)
   setGalaxyGL, forgetBakedGalaxies,
-  // (The galaxy in three dimensions, D380: for the tests, drawing without it; how it stands; the render being made.)
+  // (The galaxy in three dimensions, D434: for the tests, drawing without it; how it stands; the render being made.)
   setGalaxyVolume,
-  /** The Galaxy Studio's draft for the tests (D386): 'quick', 'low' (the 3D at low detail, as on a graphics card) or null (by the card). */
+  /** The Galaxy Studio's draft for the tests (D491): 'quick', 'low' (the 3D at low detail, as on a graphics card) or null (by the card). */
   setDesignDraft,
   galaxyVolume() { const v = galaxyVolume(); return v ? { ok: v.ok, meter: { ...lastMeter }, drawn: shownSpace()?.volume ?? null, picture: shownSpace()?.picture ?? false } : null; },
   /**
    * A galaxy drawn at once by the graphics card (its `still`, as exports draw it) in a view, `w` by `h`, with the default
-   * look: its pixels (red, green, blue), for the fingerprints of today's galaxies (D384). Null where the card cannot.
+   * look: its pixels (red, green, blue), for the fingerprints of today's galaxies (D489). Null where the card cannot.
    */
   galaxyStill(g: GalaxySettings, camera: Camera, w: number, h: number, samples = 24): number[] | null {
     const v = galaxyVolume();
@@ -80,7 +89,7 @@ function shown(width: number, height: number) {
     for (let i = 0; i < w * h; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
     return rgb;
   },
-  /** The same view as `galaxyStill`, drawn as the Galaxy Studio's quick picture (D386): its pixels (red, green, blue). */
+  /** The same view as `galaxyStill`, drawn as the Galaxy Studio's quick picture (D491): its pixels (red, green, blue). */
   galaxyQuick(g: GalaxySettings, camera: Camera, w: number, h: number): number[] | null {
     const v = galaxyVolume();
     const c = v?.quick(g, DEFAULT_APPEARANCE, makeSpaceView(camera, w, h, galaxyModel(g).radiusLy), 1);
@@ -117,7 +126,7 @@ function shown(width: number, height: number) {
   allLists() {
     for (const page of ['map', 'history', 'timeline', 'looks'] as Page[]) store.setDock({ root: withAllLists(defaultDock(page).root), floats: [] }, page);
   },
-  bench: { takeThumbnail, commands, gregorian, lonLatToVec, runExport, renderFrame, terrainFor, detailForFrame, poster: { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf }, svgFrame, newTextBox, PASS_DEFS, defaultShot, cameraAt, EXPORT_QUALITY, decodeCountries, COUNTRY_GROUP_COLORS, MapRenderer, makeView, Engine, labelStats, chooseScale, heightAt, sculpted, activeSources, compare, planet: planetBench, relief: { quick: setReliefQuick, kept: keptRelief, keysKept: reliefKeysKept, lastDetail: lastReliefDetail, lastCloseUp } },
+  bench: { flat: { ...flatCmd, ...flatGround, ...flatThings, painter: () => store.renderer.flatPainter }, takeThumbnail, commands, gregorian, lonLatToVec, runExport, renderFrame, terrainFor, detailForFrame, poster: { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf }, svgFrame, newTextBox, PASS_DEFS, defaultShot, cameraAt, EXPORT_QUALITY, decodeCountries, COUNTRY_GROUP_COLORS, MapRenderer, makeView, Engine, labelStats, chooseScale, heightAt, sculpted, activeSources, compare, planet: planetBench, relief: { quick: setReliefQuick, kept: keptRelief, keysKept: reliefKeysKept, lastDetail: lastReliefDetail, lastCloseUp } },
   /** A view of the map for a camera and size (for off-screen comparisons in tests). */
   viewOf(camera: Parameters<typeof makeView>[0], width: number, height: number) { return makeView(camera, width, height); },
   /** Who owns the place at (lon, lat) on the date written in `date`, on the layer being drawn on. */
@@ -127,6 +136,24 @@ function shown(width: number, height: number) {
     if (!s.engine || !t) return undefined;
     const id = s.engine.valueAtPoint(s.spaceId, s.layerId, lonLatToVec(lon, lat), t);
     return id ? s.world!.get('entity', id)?.name ?? id : null;
+  },
+  /** On a star map: who holds, occupies and disputes the star of that name on a date, and whose sphere it is in (names). */
+  claimOf(starName: string, date: string) {
+    const s = store;
+    const t = gregorian.parse(date)?.instant;
+    const star = s.world ? starScene(s.world, s.spaceId).stars.find((x) => x.name === starName) : null;
+    if (!s.engine || !t || !star) return undefined;
+    const c = s.engine.claimOf(s.layerId, star.id, t);
+    const name = (id: string | null) => (id ? s.world!.get('entity', id)?.name ?? id : null);
+    return { owner: name(c.owner), occupier: name(c.occupier), rival: name(c.rival), sphere: name(c.sphere) };
+  },
+  /** On a star map: whose generated territory the place (x, y light-years on the map's plane) is in on a date (undefined: borders are off). */
+  territoryAt(x: number, y: number, date: string) {
+    const s = store;
+    const t = gregorian.parse(date)?.instant;
+    if (!s.world || !s.engine || !t) return undefined;
+    const id = territoryAt(s.world, s.engine, s.spaceId, s.layerId, x, y, t);
+    return id ? s.world.get('entity', id)?.name ?? id : id;
   },
   /** The map position under a point of the page, in world-building mode. */
   pageToLonLat(pageX: number, pageY: number) {
@@ -145,6 +172,34 @@ function shown(width: number, height: number) {
   },
   /** The meridian the working map is laid out around while it is being moved, or null (see Camera.meridian). */
   heldMeridian() { return shownMapView()?.view.camera.meridian ?? null; },
+  /** Where a map position is on the page in the preview of the current shot (Shots mode), framed as the shot is. */
+  shotLonLatToPage(lon: number, lat: number) {
+    const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement | null;
+    const shot = starCurrentShot();
+    if (!c || !shot) return null;
+    const r = c.getBoundingClientRect(), f = starFrameRect(shot, r.width, r.height);
+    const p = lonLatToScreen(makeView(store.presentCamera ?? cameraAt(shot, store.shotFrame), f.w, f.h), lon, lat);
+    return p ? [p[0] + f.x + r.left, p[1] + f.y + r.top] : null;
+  },
+  /** Where the star of that name is drawn on the page: its place on the map, or over or under it on a tilted map. */
+  starNameToPage(starName: string) {
+    const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement | null;
+    const star = store.world ? starScene(store.world, store.spaceId).stars.find((x) => x.name === starName) : null;
+    if (!c || !star) return null;
+    const r = c.getBoundingClientRect();
+    const p = starPoint(makeView(store.camera, r.width, r.height), star);
+    return p ? [p[0] + r.left, p[1] + r.top] : null;
+  },
+  /** Where each star is drawn in the side strip under a star map, on the page (empty when the strip is not shown). */
+  sideStripDots() {
+    const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement | null;
+    const strip = document.querySelector('[data-testid=side-strip-canvas]') as HTMLCanvasElement | null;
+    const cfg = starMapSettings(store.world?.get('map_space', store.spaceId));
+    if (!c || !strip || !cfg || !store.world) return [];
+    const r = c.getBoundingClientRect(), sr = strip.getBoundingClientRect();
+    const stars = shownStars(starScene(store.world, store.spaceId), cfg, store.starMode === 'stars' && store.showHiddenStars);
+    return stripLayout(makeView(store.camera, r.width, r.height), sr.width, sr.height, stars, cfg).dots.map((d) => ({ name: d.s.name, x: d.x + sr.left, y: d.y + sr.top }));
+  },
   /** The historical instant shown by a frame of the current shot. */
   shotInstantAt(frame: number) {
     const shot = currentShot();
@@ -213,8 +268,18 @@ function shown(width: number, height: number) {
     const w = Math.max(16, Math.round(shot.width * scale)), h = Math.max(16, Math.round(shot.height * scale));
     return lonLatToScreen(makeView(cameraAt(shot, frame), w, h), lon, lat);
   },
+  /** Where the star of that name is drawn in an exported frame of the current shot, and the tilt of that frame. */
+  exportStarPixel(starName: string, frame: number, scale: number) {
+    const shot = currentShot();
+    const star = store.world ? starScene(store.world, store.spaceId).stars.find((x) => x.name === starName) : null;
+    if (!shot || !star) return null;
+    const w = Math.max(16, Math.round(shot.width * scale)), h = Math.max(16, Math.round(shot.height * scale));
+    const view = makeView(cameraAt(shot, frame), w, h), p = starPoint(view, star);
+    return p ? { x: p[0], y: p[1], tilt: view.tilt } : null;
+  },
 };
 
-installNumberScrub();
+// (A number box or a slider dragged, or stepped with a key held, is saved as one step when let go, D483.)
+installNumberScrub(document, { begin: () => store.beginGesture(), end: () => store.endGesture() });
 watchThumbnails();
 createRoot(document.getElementById('root')!).render(<App />);

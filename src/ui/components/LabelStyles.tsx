@@ -9,14 +9,14 @@ import { groupStyle, labelWithGroup } from '../../domain/group-looks.ts';
 import { Keyed, KeyPart } from './Keyed.tsx';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 
-/** A slider that previews while dragging and saves once, when let go (one undo step). */
+/** A slider that takes effect as it is dragged; the whole drag is saved as one step when it is let go (one undo, D483). */
 export function Slider({ value, min, max, step, onCommit, format, testId, def }: { value: number; min: number; max: number; step: number; onCommit: (v: number) => void; format?: (v: number) => string; testId?: string; def?: number }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
-  const commit = () => { if (v !== value) onCommit(v); };
+  const change = (n: number) => { setV(n); if (n !== value) onCommit(n); };
   return (
     <span className="slider">
-      <input type="range" min={min} max={max} step={step} value={v} onChange={(e) => setV(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid={testId} />
+      <input type="range" min={min} max={max} step={step} value={v} onChange={(e) => change(Number(e.target.value))} data-testid={testId} />
       <span className="slider-value">{format ? format(v) : v}</span>
       {def !== undefined && <ResetButton def={format ? format(def) : def} at={value === def} onReset={() => { setV(def); if (value !== def) onCommit(def); }} testId={testId ? `${testId}-reset` : undefined} />}
     </span>

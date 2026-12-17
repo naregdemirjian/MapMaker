@@ -1,9 +1,9 @@
-// A galaxy drawn in three dimensions by the graphics card (D380). Its face-on maps (young stars, glowing gas, dust,
+// A galaxy drawn in three dimensions by the graphics card (D434). Its face-on maps (young stars, glowing gas, dust,
 // the old disc's grain) are painted once on the card; then each picture of it is made of samples: for every pixel the
 // ray from the camera through the galaxy, its light added up as the dust in front dims and reddens it, and its single
 // stars as points. Each sample is taken a little differently (where in the pixel, where along the ray), and their mean
 // grows smooth: the working view adds a sample a frame while the camera rests, and a render takes many, in tiles, for
-// a picture as large as wanted. Close in, a finer map of the part of the disc in view is painted besides (D381), so
+// a picture as large as wanted. Close in, a finer map of the part of the disc in view is painted besides (D435), so
 // that a close view is as sharp as a far one. Where WebGL2 or float targets are missing there is no volume (the
 // caller draws the galaxy's flat picture instead).
 import type { SpaceView, Vec3 } from './space-view.ts';
@@ -19,10 +19,10 @@ export const DETAIL = {
   work: { map: 2048, steps: 40, samples: 40 },
   render: { map: 4096, steps: 96, samples: 160 },
 } as const;
-/** How long after the last change a view counts as moving (ms): the map's, the Galaxy Studio's at least (D386). */
+/** How long after the last change a view counts as moving (ms): the map's, the Galaxy Studio's at least (D491). */
 const MOVING_MS = 140, DESIGN_MOVING_MS = 300;
 /**
- * The Galaxy Studio's picture (D386): the draft maps' texels across (painted at once when the shape changes, 0.16 s
+ * The Galaxy Studio's picture (D491): the draft maps' texels across (painted at once when the shape changes, 0.16 s
  * without a graphics card); the 3D's pixels while moving on a card; the quick picture's most pixels; the 3D's samples
  * before it takes over from the draft, and how long that cross-fade takes (ms).
  */
@@ -31,13 +31,13 @@ const DRAFT_MAP = 512, LOW_PIXELS = 0.6e6, QUICK_PIXELS = 4.2e6, FADE_AT = 5, FA
 const QUICK_SCALES = [1, 0.75, 0.6, 0.5, 0.4, 0.3], QUICK_BUDGET = 40;
 /** A shot's camera and size, as a key. */
 const shotKey = (s: GalaxyShot): string => `${s.width}x${s.height}|${s.eye.join(',')}|${s.fwd.join(',')}|${s.focal}|${s.rot.join(',')}|${s.ortho.join(',')}`;
-/** What the light gathered depends on of a look: all but its brightness and glow, which act on the picture alone (D386). */
+/** What the light gathered depends on of a look: all but its brightness and glow, which act on the picture alone (D491). */
 export const lightKey = (look: GalaxyAppearance): string => JSON.stringify({ ...look, exposure: 0, glow: 0 });
 
 /** How much of the working view's resolution is used while resting: on cards fast enough for it, and on slower ones. */
 const PACE_LEVELS = [1, 0.72, 0.5, 0.36];
 /**
- * A close map (D381): texels across; how much finer than the whole galaxy's it must be to be worth painting; how much
+ * A close map (D435): texels across; how much finer than the whole galaxy's it must be to be worth painting; how much
  * further than the part in view it reaches while working (so that a little moving keeps it).
  */
 const CLOSE_SIZE = 2048, CLOSE_GAIN = 1.6, CLOSE_ROOM = 1.3;
@@ -90,7 +90,7 @@ export function rayAt(s: GalaxyShot, x: number, y: number): { ro: Vec3; rd: Vec3
 }
 
 /**
- * The part of the disc a shot's tile (x0, y0, w by h px) shows (D381): the square round where its rays cross the disc
+ * The part of the disc a shot's tile (x0, y0, w by h px) shows (D435): the square round where its rays cross the disc
  * (within `zd` of the plane and `rMax` of the middle) and the fewest light-years a pixel spans there. Null when the
  * tile shows none of the disc.
  */
@@ -119,7 +119,7 @@ export function discFootprint(s: GalaxyShot, x0: number, y0: number, w: number, 
 }
 
 /**
- * The close map a shot's tile wants (D381): its square and texel, `room` times the part in view; or null when the
+ * The close map a shot's tile wants (D435): its square and texel, `room` times the part in view; or null when the
  * whole galaxy's map (of texel `whole`) is nearly as fine.
  */
 export function closeWanted(s: GalaxyShot, x0: number, y0: number, w: number, h: number, q: VolumeParams, whole: number, room = 1): { rect: [number, number, number]; texel: number } | null {
@@ -149,7 +149,7 @@ interface Accumulator { sample: Target; acc: [Target, Target]; out: Target | nul
 interface Small { acc: Accumulator; glow: Target; tmp: Target; key: string; exposure: number; metered: number; fence: WebGLSync | null; pbo: WebGLBuffer | null; pending: string; blurred: number; got: number }
 
 /**
- * A face-on map on the card: the whole galaxy's, or a close one of a square of its disc (D381): its texels across, the
+ * A face-on map on the card: the whole galaxy's, or a close one of a square of its disc (D435): its texels across, the
  * square (corner x, y and side, light-years), its texel, and the rows painted so far (then its clouds laid on).
  */
 interface Painted { tex: WebGLTexture; fb: WebGLFramebuffer; size: number; rect: [number, number, number]; texel: number; rows: number; done: boolean }
@@ -164,7 +164,7 @@ interface Prepared {
   stars: WebGLVertexArrayObject; starBuf: WebGLBuffer; starCount: number;
 }
 
-/** What the Galaxy Studio's picture shows (D386). */
+/** What the Galaxy Studio's picture shows (D491). */
 export interface DesignFrame {
   canvas: OffscreenCanvas;
   /** The 3D's samples gathered (0 while moving); whether the picture rests, sharp. */
@@ -187,11 +187,11 @@ function waitFor(gl: WebGL2RenderingContext, fb: WebGLFramebuffer): void {
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, new Float32Array(4));
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
-/** The quick picture's steps along a ray near edge on (D386; the 3D's working view takes 40). */
+/** The quick picture's steps along a ray near edge on (D491; the 3D's working view takes 40). */
 const QUICK_STEPS = 16;
 const thickShares = new WeakMap<VolumeParams, number>();
 /**
- * The thick disc's light within the space the 3D's rays cross (it fades out before the top and bottom, D382), as a
+ * The thick disc's light within the space the 3D's rays cross (it fades out before the top and bottom, D487), as a
  * share of all of it: the quick picture sums its layer through its whole height.
  */
 export function thickShare(q: VolumeParams): number {
@@ -217,7 +217,7 @@ const halton = (i: number, b: number): number => {
 
 export class GalaxyVolume {
   readonly canvas: OffscreenCanvas;
-  /** Whether the card is drawn by the processor (no graphics card): 2b's computer test will time it instead (D386). */
+  /** Whether the card is drawn by the processor (no graphics card): 2b's computer test will time it instead (D491). */
   readonly soft: boolean;
   private gl: WebGL2RenderingContext;
   private prog: Record<'map' | 'cloud' | 'volume' | 'stars' | 'accum' | 'down' | 'blur' | 'display', Prog>;
@@ -226,7 +226,7 @@ export class GalaxyVolume {
   private cloudVao: WebGLVertexArrayObject;
   private cloudBuf: WebGLBuffer;
   private prepared: Prepared | null = null;
-  /** Close maps (D381): the working view's (the one in use, and the next being painted), a render's, a still's. */
+  /** Close maps (D435): the working view's (the one in use, and the next being painted), a render's, a still's. */
   private closes: { work: CloseMap | null; next: CloseMap | null; render: CloseMap | null; still: CloseMap | null } = { work: null, next: null, render: null, still: null };
   private closeIds = 0;
   private aniso: { key: number; most: number } | null;
@@ -242,12 +242,12 @@ export class GalaxyVolume {
     if (!gl) throw new Error('WebGL2 is not available');
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('float targets are not available');
     gl.getExtension('OES_texture_float_linear');
-    // (Maps read at a slant: sharp across the way the ray goes, smooth along it, D381. Not where the card is drawn by
+    // (Maps read at a slant: sharp across the way the ray goes, smooth along it, D435. Not where the card is drawn by
     // the processor, for which it is many times slower.)
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
-    // (Drawn by the processor, D386: the Galaxy Studio shows the quick picture while things move.)
+    // (Drawn by the processor, D491: the Galaxy Studio shows the quick picture while things move.)
     this.soft = /swiftshader|llvmpipe|software/i.test(renderer);
     this.aniso = aniso && !this.soft ? { key: aniso.TEXTURE_MAX_ANISOTROPY_EXT, most: Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) } : null;
     this.gl = gl;
@@ -312,7 +312,7 @@ export class GalaxyVolume {
     const locs = new Map<string, WebGLUniformLocation | null>();
     return { p, u: (n) => { if (!locs.has(n)) locs.set(n, gl.getUniformLocation(p, n)); return locs.get(n)!; } };
   }
-  /** The quick picture's program and the one laying a picture over another (D386), made when first wanted. */
+  /** The quick picture's program and the one laying a picture over another (D491), made when first wanted. */
   private extra: { quick: Prog; copy: Prog } | null = null;
   private extras(): { quick: Prog; copy: Prog } {
     return this.extra ??= { quick: this.program(GLSL.FULLSCREEN_VS, GLSL.QUICK_FS, 'quick'), copy: this.program(GLSL.FULLSCREEN_VS, GLSL.COPY_FS, 'copy') };
@@ -368,7 +368,7 @@ export class GalaxyVolume {
     if (p && (p.key !== key || p.size < size)) {
       // (Another galaxy, or finer maps wanted: the card holds one galaxy's at a time.)
       this.freePrepared(p);
-      // (Close maps are of one galaxy too: D381.)
+      // (Close maps are of one galaxy too: D435.)
       if (p.key !== key) this.freeCloses();
       p = this.prepared = null;
     }
@@ -436,7 +436,7 @@ export class GalaxyVolume {
     }
   }
 
-  /** A close map of a square of a galaxy's disc (D381), to paint. */
+  /** A close map of a square of a galaxy's disc (D435), to paint. */
   private closeMap(p: Prepared, rect: [number, number, number], size: number): CloseMap | null {
     const gl = this.gl;
     const tex = gl.createTexture()!;
@@ -465,7 +465,7 @@ export class GalaxyVolume {
   }
 
   /**
-   * The working view's close map (D381): the one to draw with now (painted), if any. While the view rests, one for what
+   * The working view's close map (D435): the one to draw with now (painted), if any. While the view rests, one for what
    * it shows now is painted a few strips a frame when the one in use does not hold it (fewer rows on a card too slow
    * for the view's size, `level`); then it is used instead.
    */
@@ -489,7 +489,7 @@ export class GalaxyVolume {
     return c.work;
   }
 
-  /** A render's close map for a tile (D381), painted at once (with pauses): null where the whole galaxy's map will do. */
+  /** A render's close map for a tile (D435), painted at once (with pauses): null where the whole galaxy's map will do. */
   private async renderClose(p: Prepared, s: GalaxyShot, x0: number, y0: number, w: number, h: number, pause: () => Promise<void>, check: () => void): Promise<CloseMap | null> {
     const want = closeWanted(s, x0, y0, w, h, p.params, p.texel);
     if (!want) return null;
@@ -611,7 +611,7 @@ export class GalaxyVolume {
     gl.uniform1i(P.u('u_steps'), DETAIL[detail].steps);
     gl.uniform1ui(P.u('u_sample'), i);
     gl.uniform1f(P.u('u_bg'), background ? look.background : 0);
-    // (Single stars in the plane, D381: each class a 4.5 % share of the disc's light, the brightest a star to 400
+    // (Single stars in the plane, D435: each class a 4.5 % share of the disc's light, the brightest a star to 400
     // light-years' cell; the disc's brightness at the Sun's distance.)
     gl.uniform4f(P.u('u_plane'), 0.045, 400 * q.S, Math.exp((-0.43 * q.R) / q.disc[0]), look.stars);
     gl.bindVertexArray(this.empty);
@@ -747,13 +747,13 @@ export class GalaxyVolume {
     const p = this.prepare(g, DETAIL.work.map, 2);
     if (!p) { wk.busy = false; return null; }
     // (The key of what its light shows: any change starts the samples again. Brightness and glow act on the picture
-    // alone, so the light gathered is kept: D386.)
+    // alone, so the light gathered is kept: D491.)
     const full = shotOf(view, k);
     const key = `${p.key}|${p.size}|${shotKey(full)}|${lightKey(look)}|${alpha ? 1 : 0}`;
     const moving = this.pace(key, now);
     const cap = Math.min(1, Math.sqrt(4.2e6 / (full.width * full.height)));
     const shot = scaledShot(full, moving ? cap * 0.5 * Math.min(1, PACE_LEVELS[wk.level] * 1.4) : cap * PACE_LEVELS[wk.level]);
-    // Close in, a close map (D381): a new one starts the samples again.
+    // Close in, a close map (D435): a new one starts the samples again.
     const close = this.workClose(p, full, moving, wk.level);
     const acc = this.workAcc(shot, `${key}|${close?.id ?? 0}`);
     const max = DETAIL.work.samples;
@@ -767,7 +767,7 @@ export class GalaxyVolume {
   }
 
   /**
-   * The working view's pace (D381): whether it is moving (what it shows changed within the last moment, `key` naming
+   * The working view's pace (D435): whether it is moving (what it shows changed within the last moment, `key` naming
    * that) and, on a card too slow for its size (frames far apart three times running while resting), the resting view
    * made with fewer pixels, so that the map still answers at once. Only frames asked for at once count, while the view
    * is still being drawn, however far apart: without a graphics card they are seconds apart. A pause after it was done
@@ -804,7 +804,7 @@ export class GalaxyVolume {
   }
   /**
    * The working view's small copy, a sample more: its glow (blurred again whenever it has more light, or the glow is
-   * turned on: D386), and the exposure it calls for (read back a frame or two later). `key`: what its light shows.
+   * turned on: D491), and the exposure it calls for (read back a frame or two later). `key`: what its light shows.
    */
   private smallStep(p: Prepared, look: GalaxyAppearance, full: GalaxyShot, key: string, more = true): Small {
     const wk = this.work;
@@ -822,7 +822,7 @@ export class GalaxyVolume {
   private smallDone(sm: Small): boolean { return sm.acc.n >= SMALL_SAMPLES && sm.metered >= 8 && !sm.fence; }
 
   /**
-   * The Galaxy Studio's picture (D386; the plan's step 2a), on this object's canvas until the next call, or null while
+   * The Galaxy Studio's picture (D491; the plan's step 2a), on this object's canvas until the next call, or null while
    * nothing can be shown yet. While a dial or the view moves, and until the 3D is cleaner, a draft: without a graphics
    * card the quick picture (`quick`: the face-on maps laid through the camera, the middle and the halo along each ray),
    * on a card the 3D at low detail (`low`: about 0.6 million pixels, scaled up). A new shape is drawn first from draft
@@ -860,7 +860,7 @@ export class GalaxyVolume {
     let dShot = scaledShot(whole, f);
     const maps = big ?? this.prepareDraft(g, draft === 'quick' ? DRAFT_MAP / 2 : DRAFT_MAP);
     if (!maps) { wk.busy = false; return null; }
-    // Close in, a close map (D381), the quick picture's too: painted at rest, a new one starting the 3D again.
+    // Close in, a close map (D435), the quick picture's too: painted at rest, a new one starting the 3D again.
     const close = big ? this.workClose(big, full, moving, wk.level) : null;
     // The draft, drawn again only when what it shows changes (moving, at the size chosen then; at rest, at full size).
     const dKey = `${key}|${maps.size}|${draft === 'quick' ? close?.id ?? 0 : 0}`;
@@ -938,7 +938,7 @@ export class GalaxyVolume {
     wk.busy = !done;
     return { canvas: this.canvas, samples: acc.n, done, draft, shown: fade, full: true, fresh };
   }
-  /** The Galaxy Studio's own parts (D386): its draft maps, its quick picture, its low picture, its cross-fade. */
+  /** The Galaxy Studio's own parts (D491): its draft maps, its quick picture, its low picture, its cross-fade. */
   private studio: {
     draftMaps: Prepared | null;
     quick: QuickParts; quickMs: number;
@@ -971,7 +971,7 @@ export class GalaxyVolume {
   }
 
   /**
-   * A galaxy's draft maps (D386): `size`² (or finer ones made before), no single stars, painted at once; null if the
+   * A galaxy's draft maps (D491): `size`² (or finer ones made before), no single stars, painted at once; null if the
    * card cannot hold them. Without a graphics card it waits for them, so that the quick picture's time is its own.
    */
   private prepareDraft(g: GalaxySettings, size: number): Prepared | null {
@@ -987,7 +987,7 @@ export class GalaxyVolume {
     return d.done ? d : null;
   }
 
-  /** The quick picture's light in a shot (D386), into a target of its size; `background`: the far galaxies behind. */
+  /** The quick picture's light in a shot (D491), into a target of its size; `background`: the far galaxies behind. */
   private drawQuick(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, into: Target, background: boolean, close: Painted | null): void {
     const gl = this.gl, P = this.extras().quick, q = p.params;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.fb);
@@ -1025,7 +1025,7 @@ export class GalaxyVolume {
   }
 
   /**
-   * The quick picture of a view at once (D386: for the tests, beside `still`), with the full maps: on this object's
+   * The quick picture of a view at once (D491: for the tests, beside `still`), with the full maps: on this object's
    * canvas until the next call; null if the card cannot draw it.
    */
   quick(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number): OffscreenCanvas | null {
@@ -1067,7 +1067,7 @@ export class GalaxyVolume {
     gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, light);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     const exposure = meterLight(light);
-    // (Close in, a close map, painted at once: D381.)
+    // (Close in, a close map, painted at once: D435.)
     const close = this.closeAtOnce(p, shot);
     for (let i = 0; i < Math.max(1, samples); i++) this.sample(p, look, shot, a, 0, 0, 'work', !alpha, close);
     if (this.canvas.width !== shot.width || this.canvas.height !== shot.height) { this.canvas.width = shot.width; this.canvas.height = shot.height; }
@@ -1075,7 +1075,7 @@ export class GalaxyVolume {
     return this.canvas;
   }
   private stillParts: { acc: Accumulator | null; small: Small | null } = { acc: null, small: null };
-  /** A still's close map for a shot (D381), painted at once; null where the whole galaxy's map will do. */
+  /** A still's close map for a shot (D435), painted at once; null where the whole galaxy's map will do. */
   private closeAtOnce(p: Prepared, shot: GalaxyShot): CloseMap | null {
     const want = closeWanted(shot, 0, 0, shot.width, shot.height, p.params, p.texel);
     if (!want) return null;
@@ -1130,7 +1130,7 @@ export class GalaxyVolume {
         const x0 = i * T, y0 = j * T, w = Math.min(T, shot.width - x0), h = Math.min(T, shot.height - y0);
         if (!a || a.sample.w !== w || a.sample.h !== h) { this.freeAccumulator(a); a = this.accumulator(w, h, true); }
         a.n = 0;
-        // (Close in, the tile's own close map: D381.)
+        // (Close in, the tile's own close map: D435.)
         const close = await this.renderClose(p, shot, x0, y0, w, h, pause, check);
         for (let sIdx = 0; sIdx < samples; sIdx++) {
           check();
@@ -1178,6 +1178,6 @@ let losses = 0;
 /** Draw galaxies without the volume (for tests of that way). */
 export function setGalaxyVolume(on: boolean): void { off = !on; }
 let draftChoice: 'quick' | 'low' | undefined;
-/** The Galaxy Studio's draft chosen for the tests (D386: the low 3D tried without a graphics card too); else by the card. */
+/** The Galaxy Studio's draft chosen for the tests (D491: the low 3D tried without a graphics card too); else by the card. */
 export function setDesignDraft(d: 'quick' | 'low' | null): void { draftChoice = d ?? undefined; }
 export const designDraft = (): 'quick' | 'low' | undefined => draftChoice;

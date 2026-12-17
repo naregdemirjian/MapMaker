@@ -1,4 +1,4 @@
-// The note after a studio is closed with work not used (D385; the Galaxy Studio plan, D383, section 2): "Your galaxy
+// The note after a studio is closed with work not used (D490; the Galaxy Studio plan, D488, section 2): "Your galaxy
 // changes are kept, not on the map yet · Apply now · Back to the studio". Shown on closing, and again on the map whose
 // draft is kept whenever it is in view, until put away (for this visit: the draft stays, and the studio goes on from it).
 import { useStore, store } from '../store.ts';

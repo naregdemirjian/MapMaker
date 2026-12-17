@@ -1,4 +1,4 @@
-// The keys of a full-window studio (D385; the Galaxy Studio plan, D383, section 5): while the Galaxy Studio or the
+// The keys of a full-window studio (D490; the Galaxy Studio plan, D488, section 5): while the Galaxy Studio or the
 // Planet Studio is open, no key reaches the map behind it. Undo and redo act on the studio (in a field being typed in,
 // on the field); Escape closes the innermost thing (a menu, a bubble, the whole screen), never the studio; Delete,
 // Ctrl+E, Ctrl+D, Space, "," and ".", Alt+1 to Alt+5 and every other shortcut of the map do nothing. (Before, Ctrl+Z

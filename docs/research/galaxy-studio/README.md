@@ -1,6 +1,6 @@
 # The Galaxy Studio: the plan and its pictures (16 December 2026)
 
-The plan is `PLAN.md` (nothing built; the user's choices open). Its decision entry is D383; the review of the
+The plan is `PLAN.md` (nothing built; the user's choices open). Its decision entry is D488; the review of the
 design, finding by finding, is `review-log.md`.
 
 | File | What it shows |
@@ -9,7 +9,7 @@ design, finding by finding, is `review-log.md`.
 | `today-custom-galaxies.jpg` | Six of today's custom galaxies, tilted 55°: two arms wound tight with a bar; two arms open; six arms; one arm; eight arms open with a bar; four arms nearly circular. They look like one kind |
 | `quick-picture-vs-3d.jpg` | The quick picture (the face-on maps laid on the galaxy's plane, 13 to 48 ms) beside the full 3D picture (29 s for 8 samples), both in the test browser without a graphics card |
 | `fault-studio-undo.jpg` | A fault found on the way, in the test browser: Ctrl+Z pressed in the Planet Studio undid the map made before, behind the studio (mended in step 1) |
-| `step-1a/`, `step-1b/`, `step-2a/` | Pictures of each part as built (D384 to D386): 2a's dial dragged before and now, letting go, the quick picture against the 3D from four views, Brightness on the map, the star systems' words |
+| `step-1a/`, `step-1b/`, `step-2a/` | Pictures of each part as built (D489 to D491): 2a's dial dragged before and now, letting go, the quick picture against the 3D from four views, Brightness on the map, the star systems' words |
 | `roadmap.jpg` | The 17 build steps in five phases, what each shows, its sessions, and the four places where your eye decides |
 | `screen-1-start.jpg` | Mock-up: the first visit, the 30 starting points in seven groups, the real twin and About this |
 | `screen-2-shape.jpg` | Mock-up: the Shape step, Bar set by hand (its band, tick, hatched end and tipping mark), what moved with it |

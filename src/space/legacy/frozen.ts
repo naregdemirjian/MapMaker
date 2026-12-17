@@ -1,4 +1,4 @@
-// Frozen copies (D384) of the random numbers and the names that today's galaxies were made with, so that a change to
+// Frozen copies (D489) of the random numbers and the names that today's galaxies were made with, so that a change to
 // the app's own (src/presentation/looks.ts `seeded`, src/space/invented.ts `nameMaker`, shared with other maps) never
 // renames or moves a kept galaxy's star systems. Copied unchanged; do not change them.
 

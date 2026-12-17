@@ -1,11 +1,11 @@
-// The Galaxy Studio (D384 on; plan D383, docs/research/galaxy-studio/PLAN.md). Run after building:
+// The Galaxy Studio (D489 on; plan D488, docs/research/galaxy-studio/PLAN.md). Run after building:
 //   node --disable-warning=ExperimentalWarning e2e/galaxy-studio.e2e.ts
 // First, today's galaxies drawn by the graphics card at three views, against the pictures kept when the studio began
-// (D384: the same within half a level in 255 on average; their numbers are checked in Node, test/galaxy-legacy.test.ts).
+// (D489: the same within half a level in 255 on average; their numbers are checked in Node, test/galaxy-legacy.test.ts).
 // GALAXY_FINGERPRINTS=write keeps new pictures (only with a decision entry saying why). Then the studio, clicked through
-// at the user's window size (1,916 × 1,118) with small pictures of each screen in e2e/output/galaxy-studio; then (D385,
+// at the user's window size (1,916 × 1,118) with small pictures of each screen in e2e/output/galaxy-studio; then (D490,
 // GALAXY_STUDIO_ONLY=keys) its undo, the map's keys kept out of both studios, Escape, the work kept on closing and the
-// note after it, Use and Apply (never below a kept map's highest held star system). Then (D386) GALAXY_STUDIO_ONLY=agree:
+// note after it, Use and Apply (never below a kept map's highest held star system). Then (D491) GALAXY_STUDIO_ONLY=agree:
 // the quick picture against the 3D from four views (the plan's measure: ring means within 3 levels in 255, blue over red
 // within 0.03); GALAXY_STUDIO_ONLY=drag: a dial dragged (the quick picture follows, timed; the 3D takes over after), the
 // 3D at low detail as on a graphics card, and the map's Brightness changed without its light gathered again.
@@ -40,7 +40,7 @@ async function main(): Promise<void> {
   await h.open();
   const { page } = h;
 
-  if (!ONLY || ONLY === 'stills') await h.step('today\'s galaxies drawn by the graphics card as when the studio began: three galaxies, three views (D384)', async () => {
+  if (!ONLY || ONLY === 'stills') await h.step('today\'s galaxies drawn by the graphics card as when the studio began: three galaxies, three views (D489)', async () => {
     mkdirSync(REF, { recursive: true });
     const report: string[] = [];
     for (const [gname, g] of GALAXIES) for (const [vname, cam] of VIEWS) {
@@ -66,7 +66,7 @@ async function main(): Promise<void> {
   const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
   const maps = () => page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').length as number);
 
-  if (!ONLY || ONLY === 'studio') await h.step('the Galaxy Studio from the New map page: Beta ?, its layout at 1,916 × 1,118, today\'s settings, the views, the whole screen; closed, nothing made (D384)', async () => {
+  if (!ONLY || ONLY === 'studio') await h.step('the Galaxy Studio from the New map page: Beta ?, its layout at 1,916 × 1,118, today\'s settings, the views, the whole screen; closed, nothing made (D489)', async () => {
     // (A new project: its first map is chosen on the New map page.)
     await page.getByTestId('project-new').click();
     await page.getByTestId('project-name').fill('Galaxies');
@@ -135,7 +135,7 @@ async function main(): Promise<void> {
     assert.equal(await maps(), before, 'no map made');
   });
 
-  if (!ONLY || ONLY === 'studio') await h.step('the Galaxy Studio from a galaxy map and from its properties: the map\'s own settings, arms, winding and pattern number fixed on a kept map (D384)', async () => {
+  if (!ONLY || ONLY === 'studio') await h.step('the Galaxy Studio from a galaxy map and from its properties: the map\'s own settings, arms, winding and pattern number fixed on a kept map (D489)', async () => {
     await page.getByTestId('new-map-galaxy-arms').fill('3');
     await page.getByTestId('new-map-galaxy-seed').fill('5');
     await page.getByRole('button', { name: 'Make one now' }).click();
@@ -161,7 +161,7 @@ async function main(): Promise<void> {
     // The Milky Way has no Edit the galaxy… (Make a galaxy like this one… comes in step 9).
   });
 
-  if (!ONLY || ONLY === 'keys') await h.step('both studios keep the map\'s keys out; the Galaxy Studio\'s undo, Escape, work kept on closing, the note, Apply never below a held system, Use (D385)', async () => {
+  if (!ONLY || ONLY === 'keys') await h.step('both studios keep the map\'s keys out; the Galaxy Studio\'s undo, Escape, work kept on closing, the note, Apply never below a held system, Use (D490)', async () => {
     const settings = () => page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy; });
     // (Without a graphics card the test browser draws the galaxy on its main thread: clicks wait for a frame.)
     page.setDefaultTimeout(300000);
@@ -314,7 +314,7 @@ async function main(): Promise<void> {
     assert.equal(await page.getByTestId('studio-note').count(), 0);
   });
 
-  if (!ONLY || ONLY === 'agree') await h.step('the quick picture and the 3D agree from four views: ring means within 3 levels in 255, blue over red within 0.03 (D386)', async () => {
+  if (!ONLY || ONLY === 'agree') await h.step('the quick picture and the 3D agree from four views: ring means within 3 levels in 255, blue over red within 0.03 (D491)', async () => {
     // A barred spiral, the studio's four views (from above, tilted, from the side, close in), 626 × 506 (half the
     // studio's picture), the 3D with 24 samples (a minute or so each without a graphics card).
     const g = GALAXIES[1][1] as unknown as GalaxySettings, m = galaxyModel(g);
@@ -362,7 +362,7 @@ async function main(): Promise<void> {
     console.log(lines.join('; '));
   });
 
-  if (!ONLY || ONLY === 'drag') await h.step('a dial dragged: the quick picture follows, then the 3D takes over; the 3D at low detail as on a graphics card; the map\'s brightness keeps the light gathered (D386)', async () => {
+  if (!ONLY || ONLY === 'drag') await h.step('a dial dragged: the quick picture follows, then the 3D takes over; the 3D at low detail as on a graphics card; the map\'s brightness keeps the light gathered (D491)', async () => {
     page.setDefaultTimeout(600000);
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
     await page.getByTestId('project-new').click();

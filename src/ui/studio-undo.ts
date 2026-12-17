@@ -1,4 +1,4 @@
-// A studio's own undo (D385; the Galaxy Studio plan, D383): every change of the design is a step, named, kept with the
+// A studio's own undo (D490; the Galaxy Studio plan, D488): every change of the design is a step, named, kept with the
 // draft, never in the project's journal (only Use or Apply reaches the project, as one step there). Moves of one
 // control in quick succession (a dial dragged) are one step. 200 steps are kept. Its keys: studio-keys.ts.
 

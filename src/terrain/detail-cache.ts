@@ -111,16 +111,16 @@ const keyOf = (need: DetailNeed, maxCells: number, base: Base) => `detail:${need
 const fineFor = (g: DetailGrid, need: DetailNeed, maxCells: number) =>
   g.dLat <= detailCells(need, maxCells).dLat * 1.001 && !(ownTiles(need) && g.z <= 6 && !g.key.startsWith('detail:o'));
 /** The part of a view a grid shows (longitudes on the view's side of the planet); null when none of it. */
-function shownOf(g: DetailGrid, r: Bounds): Bounds | null {
+export function shownOf(g: DetailGrid, r: Bounds): Bounds | null {
   const shift = 360 * Math.round((g.west + (g.width * g.dLon) / 2 - (r.west + r.east) / 2) / 360);
   const west = Math.max(g.west - shift, r.west), east = Math.min(g.west + g.width * g.dLon - shift, r.east);
   const south = Math.max(g.north - g.height * g.dLat, r.south), north = Math.min(g.north, r.north);
   return east > west && north > south ? { west, east, south, north } : null;
 }
 /** How much of a view that is (0 to 1). */
-const share = (p: Bounds | null, r: Bounds) => (p ? ((p.east - p.west) * (p.north - p.south)) / Math.max(1e-12, (r.east - r.west) * (r.north - r.south)) : 0);
+export const share = (p: Bounds | null, r: Bounds) => (p ? ((p.east - p.west) * (p.north - p.south)) / Math.max(1e-12, (r.east - r.west) * (r.north - r.south)) : 0);
 /** Whether a part of a view shows next to nothing outside another (less than a tenth of the view). */
-const within = (p: Bounds, q: Bounds, r: Bounds) => {
+export const within = (p: Bounds, q: Bounds, r: Bounds) => {
   const w = Math.min(p.east, q.east) - Math.max(p.west, q.west), h = Math.min(p.north, q.north) - Math.max(p.south, q.south);
   const both = w > 0 && h > 0 ? w * h : 0;
   return ((p.east - p.west) * (p.north - p.south) - both) / Math.max(1e-12, (r.east - r.west) * (r.north - r.south)) < 0.1;

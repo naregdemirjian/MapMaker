@@ -65,6 +65,70 @@ export function drawImageFit(ctx: CanvasRenderingContext2D | OffscreenCanvasRend
   ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
 }
 
+// ---------------------------------------------------------------- animated pictures
+// A canvas draws only the first frame of an animated GIF or WebP: their frames are decoded once (the browser's
+// ImageDecoder) and the frame for a moment of screen time is drawn, looping (D386). Without a decoder, or for a
+// picture of one frame, the picture is drawn still, as before.
+
+type Frames = { frames: Array<{ bmp: ImageBitmap; until: number }>; total: number } | null;
+const animations = new Map<string, { frames: Frames; ready: boolean; promise: Promise<void> }>();
+/** Whether a file may be an animation (its frames are looked for). */
+export const mayAnimate = (file: string | null | undefined): boolean => !!file && /\.(gif|webp)$/i.test(file);
+
+function animationEntry(file: string) {
+  const url = assetUrl(file);
+  let e = animations.get(url);
+  if (!e) {
+    const rec: { frames: Frames; ready: boolean; promise: Promise<void> } = { frames: null, ready: false, promise: Promise.resolve() };
+    rec.promise = (async () => {
+      try {
+        const Decoder = (globalThis as unknown as { ImageDecoder?: any }).ImageDecoder;
+        if (!Decoder) return;
+        const type = /\.gif$/i.test(url) ? 'image/gif' : 'image/webp';
+        if (!(await Decoder.isTypeSupported(type))) return;
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const dec = new Decoder({ data: await res.arrayBuffer(), type });
+        await dec.tracks.ready;
+        const n = Math.min(Number(dec.tracks.selectedTrack?.frameCount ?? 1), 1000);
+        if (n > 1) {
+          const frames: Array<{ bmp: ImageBitmap; until: number }> = [];
+          let t = 0;
+          for (let i = 0; i < n; i++) {
+            const { image } = await dec.decode({ frameIndex: i });
+            // (Each frame's time in microseconds; one too short to show is taken as a tenth of a second, as browsers do.)
+            const d = Number(image.duration ?? 0) / 1e6;
+            t += d >= 0.02 ? d : 0.1;
+            frames.push({ bmp: await createImageBitmap(image), until: t });
+            image.close();
+          }
+          rec.frames = { frames, total: t };
+        }
+        dec.close();
+      } catch { /* drawn still */ } finally { rec.ready = true; if (rec.frames) { epoch++; onLoaded(); } }
+    })();
+    animations.set(url, rec);
+    e = rec;
+  }
+  return e;
+}
+
+/** The frame of an animated picture for `seconds` of screen time, looping; null while loading or for a still picture. */
+export function animationNow(file: string | null | undefined, seconds: number): ImageBitmap | null {
+  if (!mayAnimate(file)) return null;
+  const e = animationEntry(file!);
+  if (!e.frames) return null;
+  const { frames, total } = e.frames, t = ((seconds % total) + total) % total;
+  for (const f of frames) if (t < f.until) return f.bmp;
+  return frames[frames.length - 1].bmp;
+}
+/** Whether a picture is known to move (an animation with more than one frame). */
+export const isAnimation = (file: string | null | undefined): boolean => mayAnimate(file) && !!animations.get(assetUrl(file!))?.frames;
+/** Decode animations before drawing (exports). */
+export async function preloadAnimations(files: Array<string | null | undefined>): Promise<void> {
+  await Promise.all(files.filter(mayAnimate).map((f) => animationEntry(f!).promise));
+}
+
 // ---------------------------------------------------------------- videos
 // A video fill shows the frame for a moment of screen time. The live preview seeks and redraws
 // when the frame is ready; exports seek every video and wait before drawing each frame.

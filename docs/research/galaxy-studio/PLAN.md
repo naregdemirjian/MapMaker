@@ -568,7 +568,7 @@ Nothing is promised until your computer is timed.
 - Lanes on the arms' inner edges, feathers at about 50°, a web into the middle, dark clouds, bar lanes, nuclear
   spirals.
 - Widths in light-years come from M51 and NGC 1300, with an edge-sharpness measure. The middle's swirl goes.
-- Not kept before: thin threads ("cracked mud", D381) and dust as thin as young stars (an orange line, D380). Placement,
+- Not kept before: thin threads ("cracked mud", D435) and dust as thin as young stars (an orange line, D434). Placement,
   widths and edges are new. Two trials.
 
 **Colours come from star populations**: old, middle-aged, young, newborn. Each carries light in camera bands from a
@@ -585,7 +585,7 @@ table by age (blue to near-infrared, the pink hydrogen line, 1–5 µm for Webb-
 
 **One exposure per design**, metered face on from spread-out light only (not the bright point or single stars), serves
 every view, tile and frame, so elliptical middles do not burn and faint tails stay (a curve metered on mean light once
-burnt the edge-on view, D380). Two trials of light scattered by dust come only if lane edges stay orange, judged beside
+burnt the edge-on view, D434). Two trials of light scattered by dust come only if lane edges stay orange, judged beside
 NGC 891 and NGC 4013. How faint acts after the meter, dimming the galaxy against the sky, the stars in front and the far
 galaxies, so a faint galaxy stays faint.
 
@@ -900,7 +900,7 @@ speed, the star systems; 4–6, the look and big pictures; 7, choosing; 8–14, 
 ### How each step is done
 
 **Every part:** a new session on the branch `claude/epic-hawking-sii9jx`; the fast checks and a look at fixed views,
-before and after; a decision entry (D383 is this plan; parts take D384 on) and `docs/DEVELOPMENT.md` brought up to date;
+before and after; a decision entry (D488 is this plan; parts take D489 on) and `docs/DEVELOPMENT.md` brought up to date;
 commit and push with `[skip ci]`; fingerprints for anything a user could keep.
 
 **Only where section 6 says:** the look kit, the sweep, the workflow step and Windows builds.
@@ -1044,9 +1044,9 @@ and changes, with Help › Credits and a unit test.
 **The routine's files**
 
 - The plan is `docs/research/galaxy-studio/PLAN.md`, with `review-log.md` beside it (the folder's README names both);
-  D383 records it in under 40 lines.
-- `CLAUDE.md` is at 2,295 words (*measured*) and says "The Galaxy Studio: planned, not built (D383, …)"; when step 1
-  starts, that becomes "Galaxy Studio: plan D383 (`docs/research/galaxy-studio/PLAN.md`), step N next".
+  D488 records it in under 40 lines.
+- `CLAUDE.md` is at 2,295 words (*measured*) and says "The Galaxy Studio: planned, not built (D488, …)"; when step 1
+  starts, that becomes "Galaxy Studio: plan D488 (`docs/research/galaxy-studio/PLAN.md`), step N next".
 
 **Struck**: the prototype's "6 ms build" measured nothing (its samplers were unset: `tools/harness.ts:206-233`, not
 `e2e/harness.ts`); its fixed exposure was 12 against the 3D's 13.5 (*measured*).
@@ -1088,8 +1088,8 @@ today's arms), 5 (grain), 5 and 13 (edge on) and 6 (exports).
 
 | Step | Status | Notes |
 |---|---|---|
-| 1a | Done, 16 December (D384) | today's galaxies fingerprinted and their code frozen in `src/space/legacy/` (identical after the move); the studio's layout with today's six settings, opened from the New map page, a custom galaxy map and its properties; "Beta ?" |
-| 1b | Done, 16 December (D385) | the studio's own undo; no key reaches the map behind either studio; Escape; work kept on × in both, with "Where you left off" and the note after closing; Use and Apply, never below a kept map's highest held star system. Step 1 ends: **the studio's layout confirmed by you, 16 December** (pictures in `step-1b/`) |
-| 2a | Done, 16 December (D386) | the quick picture without a graphics card (the face-on maps' layers summed through their height behind the dust, the middle along each ray), the 3D at low detail on a card; one cross-fade to the 3D after 5 samples; brightness and glow keep the light gathered. Measured: quick and 3D within 1.4 levels in 255 from four views, colour within 0.005; a dragged dial answered in 0.11–0.15 s in the test browser. "342 star systems on the map" was the design not yet applied: worded so (pictures in `step-2a/`) |
-| 2b | Next | short slices; the card reset; the computer test (the first touch after rest still waits for the 3D's frame) |
+| 1a | Done, 16 December (D489) | today's galaxies fingerprinted and their code frozen in `src/space/legacy/` (identical after the move); the studio's layout with today's six settings, opened from the New map page, a custom galaxy map and its properties; "Beta ?" |
+| 1b | Done, 16 December (D490) | the studio's own undo; no key reaches the map behind either studio; Escape; work kept on × in both, with "Where you left off" and the note after closing; Use and Apply, never below a kept map's highest held star system. Step 1 ends: **the studio's layout confirmed by you, 16 December** (pictures in `step-1b/`) |
+| 2a | Done, 16 December (D491) | the quick picture without a graphics card (the face-on maps' layers summed through their height behind the dust, the middle along each ray), the 3D at low detail on a card; one cross-fade to the 3D after 5 samples; brightness and glow keep the light gathered. Measured: quick and 3D within 1.4 levels in 255 from four views, colour within 0.005; a dragged dial answered in 0.11–0.15 s in the test browser. "342 star systems on the map" was the design not yet applied: worded so (pictures in `step-2a/`) |
+| 2b | Paused (D492): after the interface overhaul | short slices; the card reset; the computer test (the first touch after rest still waits for the 3D's frame) |
 | 3–17 | Not started | each step gets its own row when it starts |

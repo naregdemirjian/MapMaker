@@ -1,4 +1,4 @@
-// The shaders of a galaxy seen in three dimensions (D380). A galaxy is a volume of light and dust: the graphics card
+// The shaders of a galaxy seen in three dimensions (D434). A galaxy is a volume of light and dust: the graphics card
 // first paints its face-on maps once (where its young stars, glowing gas and dust lie in the plane, from the same
 // arms, bar and bulge its star systems follow), then for every pixel follows the ray from the camera through the
 // galaxy, adding the light of its parts (bulge, bar, thin and thick discs, arms, gas, a faint halo) as the dust in
@@ -96,7 +96,7 @@ float cloudy(uint seed, vec2 p, float len, int oct, bool ridged) {
   return norm > 0.0 ? sum / norm : 0.0;
 }
 /**
- * Detail finer than the whole galaxy's maps hold (D381): octaves from "from" light-years down, each coming in as the
+ * Detail finer than the whole galaxy's maps hold (D435): octaves from "from" light-years down, each coming in as the
  * map gets fine enough for it (so only close maps have it), and nothing on average, so that a close map looks as the
  * whole map does from afar.
  */
@@ -111,7 +111,7 @@ float finer(uint seed, vec2 p, float from) {
   return sum / norm;
 }
 /**
- * Dark clouds finer than the whole map holds (D381): in each octave the soft lumps of a warped noise, multiplied in
+ * Dark clouds finer than the whole map holds (D435): in each octave the soft lumps of a warped noise, multiplied in
  * (mean 1 each), so that the finer ones show inside the clouds and not in the gaps between; less 1, so nothing on
  * average. (Thin threads where the noise crosses nought looked like cracked mud.)
  */
@@ -194,7 +194,7 @@ void main() {
   float blot = cloudy(sDust, vec2(wx + 7000.0 * S, wy - 3000.0 * S), 2400.0, 5, true);
   float threads = pow(max(0.0, dR), 3.0) * 0.6 + pow(max(0.0, dA), 3.0) * 0.35 + pow(max(0.0, blot + 0.05), 4.0) * 0.4;
   // (The dust reaches as far out as the young stars, as in real galaxies: seen edge on, it darkens the plane to its ends
-  // instead of the young stars of the outer disc, before it, shining along it as a bright line: D382.)
+  // instead of the young stars of the outer disc, before it, shining along it as a bright line: D487.)
   float dustEnv = sm(0.02, 0.1, rho) * (1.0 - sm(0.88, 1.15, rho));
   float swirlN = streaks(sDust, cF, sF0, lr * 0.6 + 9.2, 2.2, 2.4, 3, true);
   float barLight = 0.0;
@@ -208,7 +208,7 @@ void main() {
   float tau = dustEnv * (lane * (0.5 + 1.1 * max(0.0, dA) + 0.5 * max(0.0, dR) + 0.5 * max(0.0, blot)) * (1.5 + 1.3 * (1.0 - sm(0.25, 0.6, rho)))
     + threads * (0.3 + 0.8 * min(1.2, armBroad)) + gap * 0.5 * (0.75 - 0.5 * puff)
     + pow(max(0.0, wisps + 0.05), 2.0) * 1.6 * (0.12 + min(1.0, lane) + 0.25 * min(1.0, armBroad))) + swirl;
-  // (Close in, D381: the dust gathered into dark clouds, in places most of it.)
+  // (Close in, D435: the dust gathered into dark clouds, in places most of it.)
   float patchy = sm(0.12, 0.45, cloudy(sClose + 3u, vec2(wx - 5100.0 * S, wy + 2300.0 * S), 900.0, 2, false));
   tau *= max(0.0, 1.0 + (0.1 + 0.5 * patchy) * clumps(sClose, vec2(wx, wy), 90.0) + 0.15 * finer(sClose + 11u, vec2(wx, wy) + vec2(77.0, -41.0) * S, 150.0));
   // Light: young blue-white stars along the arms, in clumps; glowing gas along the arms' inner edges, in ragged patches.
@@ -257,7 +257,7 @@ void main() {
   float d2 = dot(v_d, v_d) / (v_r * v_r * rag * rag);
   if (d2 > 6.5) discard;
   float v = exp(-d2 * 1.1) * v_lum * v_keep, heart = exp(-d2 * 5.0) * v_lum * v_keep;
-  // Inside, as far as the map can hold it (D381): knots and threads, the gas's brighter rims; nothing on average.
+  // Inside, as far as the map can hold it (D435): knots and threads, the gas's brighter rims; nothing on average.
   float knots = 0.0, amp = 1.0, l = v_r * 0.55;
   for (int i = 0; i < 5; i++) {
     if (l < u_px * 2.2) break;
@@ -294,7 +294,7 @@ uniform sampler2D u_map;
 uniform sampler2D u_close;
 uniform highp sampler3D u_noise;
 uniform float u_E, u_R, u_texel;
-uniform vec4 u_closeAt;     // the close map (D381): its corner (x, y) and side (ly), its texel (ly; 0: none)
+uniform vec4 u_closeAt;     // the close map (D435): its corner (x, y) and side (ly), its texel (ly; 0: none)
 uniform vec4 u_h;           // scale heights: old thin disc, young stars, glowing gas, dust
 uniform vec4 u_dust;        // amount, how clumpy, the clumps' size (ly), the share lifted above the plane
 uniform vec3 u_kappa;       // how much dust dims red, green and blue
@@ -400,7 +400,7 @@ uniform float u_detail;     // 1: the finer dust (renders)
 uniform int u_steps;
 uniform uint u_sample;
 uniform float u_bg;         // the far galaxies and stars behind (0: none)
-uniform vec4 u_plane;       // single stars in the plane (D381): each class's share of the light; the brightest class's cell (ly); the disc's brightness at the Sun's distance; how bright (0: none)
+uniform vec4 u_plane;       // single stars in the plane (D435): each class's share of the light; the brightest class's cell (ly); the disc's brightness at the Sun's distance; how bright (0: none)
 out vec4 o;
 ${NOISE}
 float sm(float a, float b, float x) { return smoothstep(a, b, x); }
@@ -413,7 +413,7 @@ vec2 discLight(vec2 xy, float foot) {
   return vec2(old + young, old + young > 0.0 ? young / (old + young) : 0.0);
 }
 /**
- * Classes of single stars in the plane (D381), from the brightest (rare, on a grid of large cells) down, each class a
+ * Classes of single stars in the plane (D435), from the brightest (rare, on a grid of large cells) down, each class a
  * quarter as bright and four times as many: a class comes in as its cells grow from two to seven pixels apart as seen (the
  * fainter stay in the glow, which gives up as much light as they take). A cell has its star as often as the disc
  * there is bright against its brightness at the Sun's distance (and a brighter one where it is brighter still); young
@@ -480,12 +480,12 @@ ${DEEP_SKY}void main() {
     float dtMax = max(inDisc / (0.7 * float(u_steps)), 12.0);
     // (Above and below the disc, steps long enough to cross the rest of the ray in the steps there are: a ray passing
     // just above the disc, seen near edge on, else ended after a few thousand light-years, and the light above the disc
-    // stopped at a hard straight edge: D382.)
+    // stopped at a hard straight edge: D487.)
     float dtOut = max(dtMax, (t1 - t0 - inDisc) / float(u_steps));
     float rz = max(abs(rd.z), 1.0e-5), hz = length(rd.xy);
     float t = t0;
     vec3 cOld;
-    // A thin sheet in the plane (D381): most of the young stars and the glowing gas lie in a sheet thinner than a
+    // A thin sheet in the plane (D435): most of the young stars and the glowing gas lie in a sheet thinner than a
     // pixel, met once where the ray crosses the plane, with the single stars too faint for the points: as sharp seen at
     // a slant as from above. Most of the dust is drawn as it lies where the ray crosses the plane too, though spread up
     // and down as thick as ever (so it dims as much of the old stars' light as before). The rest lies in thick layers:
@@ -525,7 +525,7 @@ ${DEEP_SKY}void main() {
       float sweep = u_bar.x > 0.0 ? 0.45 + 0.55 * sm(u_disc.y * 0.4, u_disc.y * 1.6, r) : 1.0;
       float discS = exp(-r / u_disc.x) * edge * sweep;
       // (The thick disc, the halo and the bulge fade out before the top and bottom of the space the rays cross, else
-      // cut off there in a straight line: D382.)
+      // cut off there in a straight line: D487.)
       float fadeZ = 1.0 - sm(0.55, 1.0, abs(p.z) / u_Zmax);
       float oldD = discS * grain * ((1.0 - u_thick.x) * sech2n(p.z, u_h.x) + u_thick.x * sech2n(p.z, u_thick.y) * fadeZ);
       vec3 e = mix(u_cOld, u_cOldOut, sm(0.15, 0.6, rho)) * oldD * u_gain.z;
@@ -572,7 +572,7 @@ ${DEEP_SKY}void main() {
 }`;
 
 /**
- * The quick picture (D386; the Galaxy Studio's step 2a): the galaxy's light without the 3D's many steps along each ray,
+ * The quick picture (D491; the Galaxy Studio's step 2a): the galaxy's light without the 3D's many steps along each ray,
  * for a computer without a graphics card while a dial or the view moves, and until the 3D is cleaner. A ray crossing
  * the plane at a slant: the face-on maps read once where it crosses; each layer of the disc (old stars thin and thick,
  * young stars, glowing gas) summed through its height, a few points of it, as the dust in front of each point dims it
@@ -636,7 +636,7 @@ vec3 coreAlong(float b) {
 /** The dust's depth in front of a point ζ beyond the plane (as seen), from the dust's two layers (dA thin, dB lifted). */
 vec3 dustBefore(float zeta, vec3 dA, vec3 dB) { return dA * below(zeta, u_h.w) + dB * below(zeta, u_h.w * 3.5); }
 /**
- * How the 3D dims the thin sheet a slanted ray crosses (its rules, D380 to D382): by the dust in front of the step that
+ * How the 3D dims the thin sheet a slanted ray crosses (its rules, D434 to D487): by the dust in front of the step that
  * crosses the plane, and by half that step's dust as found at a point in it. From most places that step begins just
  * above the plane (the steps from where the ray enters fall so), and the sheet is dimmed a few per cent more than by
  * the dust truly in front of it, up to a fifth in thick lanes; the quick picture dims it the same way, to look alike.
