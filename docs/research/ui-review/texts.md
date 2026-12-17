@@ -1,6 +1,6 @@
 # Every text on screen to change (17 December 2026, D485)
 
-2,510 texts of six words or more that the app can show were judged and checked; 832 are kept as they are and are not listed. Each entry: the text now, where it is (file:line, kind), the verdict, and what it becomes (new text; for a ?, the words the ? shows). '…' marks a value the app fills in.
+2,538 texts of six words or more that the app can show were judged and checked; 837 are kept as they are and are not listed. Each entry: the text now, where it is (file:line, kind), the verdict, and what it becomes (new text; for a ?, the words the ? shows). '…' marks a value the app fills in.
 
 ## commands.ts
 
@@ -1151,6 +1151,43 @@
 - `T1321` other string, components/GalaxyLook.tsx:98. **Now:** How the star systems countries and factions hold are shown
   **Shorten:** How countries' and factions' systems are shown  *(Hover; easier to read)*
 
+## components/GalaxyStudio.tsx
+
+- `TG1` hint, components/GalaxyStudio.tsx:25. **Now:** In beta: the Galaxy Studio is being built, step by step (the plan of 16 December 2026). What it makes works and is kept; more settings, kinds of galaxy and finished pictures come as it grows.
+  **Shorten:** In beta: what it makes works and is kept; more comes step by step.  *(A hint of 36 words; the plan's date means nothing to the user.)*
+- `TG2` note, components/GalaxyStudio.tsx:113. **Now:** On a kept map these three stay as they are for now: changing them would cut its realms apart. They open up when star systems follow the galaxy (a later step).
+  **A small ? instead:** Fixed on a kept map, so its realms stay whole. [? They open up when star systems follow the galaxy (a later step).]  *(Said three times on the step.)*
+- `TG3` label under a setting, components/GalaxyStudio.tsx:195. **Now:** Two galaxies in three have a bar, the Milky Way among them.
+  **A small ? instead:** [? Two galaxies in three have a bar, the Milky Way among them.]  *(Read once.)*
+- `TG4` label under a setting, components/GalaxyStudio.tsx:198. **Now:** The Milky Way is about 100,000 light-years across.
+  **A small ? instead:** [? The Milky Way is about 100,000 light-years across.]  *(Read once.)*
+- `TG5` label under a setting, components/GalaxyStudio.tsx:204. **Now:** How far the arms open out as they go round.
+  **A small ? instead:** [? How far the arms open out as they go round.]  *(Read once.)*
+- `TG6` label under a setting, components/GalaxyStudio.tsx:211. **Now:** Where each arm starts and how it wanders: the same number, the same galaxy.
+  **A small ? instead:** [? Where each arm starts and how it wanders: the same number, the same galaxy.]  *(Read once.)*
+- `TG7` label under a setting, components/GalaxyStudio.tsx:216. **Now:** Along the arms and in the disc, to give to countries and factions and join with lanes; each stands for a region of stars.
+  **A small ? instead:** [? Along the arms and in the disc; each stands for a region of stars, to give to powers and join with lanes.]  *(Four lines under one dial.)*
+- `TG8` paragraph, components/GalaxyStudio.tsx:230. **Now:** This computer cannot draw galaxies in three dimensions here (its graphics card, or the browser, does not offer it), so the studio cannot show your galaxy.
+  **Shorten:** This computer can't draw galaxies in 3D here. [? Its graphics card, or the browser, does not offer it.]
+- `TG9` paragraph, components/GalaxyStudio.tsx:231. **Now:** Make one now, on the New map page, makes today's kind of galaxy without it.
+  **Shorten:** You can make one from six numbers instead.  *(Goes with the mended button (galaxystudio-1).)*
+- `TG10` list item, components/GalaxyStudio.tsx:242. **Now:** A spiral with N arms, wound medium (14°), with a bar of old stars across the middle.
+  **Remove (a repeat):** (no text)  *(Repeats the dials and 'What it is'.)*
+- `TG11` list item, components/GalaxyStudio.tsx:244. **Now:** N star systems along the arms and in the disc, to give to countries and factions.
+  **Remove (a repeat):** (no text)  *(Repeats the Star systems dial.)*
+- `TG12` list item, components/GalaxyStudio.tsx:245. **Now:** This map's arms, winding and pattern stay as they are for now, so that its realms stay whole.
+  **Remove (a repeat):** (no text)  *(Said on the Arms step already.)*
+- `TG13` list item, components/GalaxyStudio.tsx:246. **Now:** Drag the picture to turn it, the wheel to zoom; the views above it show it from fixed places.
+  **Remove (a repeat):** (no text)  *(The picture's own hint says it.)*
+- `TG14` list item, components/GalaxyStudio.tsx:247. **Now:** More settings, starting points, kinds of galaxy and finished pictures come in later steps.
+  **Remove (a repeat):** (no text)  *(The Beta ? says it.)*
+- `TG15` paragraph, components/GalaxyStudio.tsx:251. **Now:** Closing keeps your work: it waits here, and on the map, until you use it.
+  **First time only, then a ?:** [? Closing keeps your work until you use it.]  *(Help once.)*
+- `TG16` paragraph, components/GalaxyStudio.tsx:158. **Now:** Makes a new galaxy map, "…", with 600 star systems to give to countries and factions (one step: Undo takes it back).
+  **A small ? instead:** [? A new galaxy map with 600 star systems (one Undo step).]  *(Already the finish button's hint.)*
+- `TG19` paragraph, components/GalaxyStudio.tsx:250. **Now:** The map already has this galaxy: change a setting to apply it.
+  **Shorten:** Nothing new to apply.
+
 ## components/Globe.tsx
 
 - `T1323` property hint, components/Globe.tsx:38. **Now:** The camera goes round the world, one turn in 48 seconds (click again, or move the camera, to stop)
@@ -1475,6 +1512,12 @@
   **Behind "More…":** [? 982 real stars. Drag to turn, scroll to zoom, click a star.]  *('(HYG)' is a database name, jargon here. It is credited elsewhere.)*
 - `T1714` block, components/MapGallery.tsx:218. **Now:** The Earth as it is today (Natural Earth): land, seas, lakes, rivers and coastlines, with today's country borders as a guide to draw over. Its terrain, sea level and calendar are set up here in Map Studio; its history is drawn in History.
   **First time only, then a ?:** Set up its ground in Map Studio; draw its history in History. [? Today's land, seas and rivers, with today's borders as a guide to draw over.]  *('(Natural Earth)' is a source name that reads like a style. 'here' is vague, because the gallery also opens over a star map's screen.)*
+- `TG23` paragraph, components/MapGallery.tsx:195. **Now:** The Galaxy Studio: your galaxy seen in three dimensions while you set it, step by step.
+  **A small ? instead:** [? Your galaxy seen in 3D while you set it, step by step.]  *(The button's hint.)*
+- `TG24` paragraph, components/MapGallery.tsx:196. **Now:** Your galaxy design from before is kept: the studio goes on where you left off.
+  **Shorten:** Your design from before is kept.
+- `TG25` card text, components/MapGallery.tsx:40. **Now:** A galaxy of your own: designed in the Galaxy Studio, or made at once from a few settings
+  **Shorten:** Your own galaxy, designed step by step
 
 ## components/MapView.tsx
 
@@ -2463,6 +2506,13 @@
 
 - `T2828` error message, galaxy-render-job.ts:54. **Now:** This computer’s graphics card cannot draw the galaxy in three dimensions, so it cannot be rendered.
   **Shorten:** This graphics card cannot render the galaxy.  *(Error stays clear in half the words.)*
+
+## galaxy-studio-model.ts
+
+- `TG17` paragraph, galaxy-studio-model.ts:73. **Now:** Applies N changes as one step (Undo takes it back). No star system is held or on a lane yet.
+  **Shorten:** Applies 2 changes (one Undo step).
+- `TG18` note, galaxy-studio-model.ts:62. **Now:** At least N on this map: star system number N (…) is held or on a lane, and fewer would take it off the map. Later, when star systems follow the galaxy, fewer will …
+  **Shorten:** At least 342: star system 342 is held. [? Fewer would take it off the map; later, when star systems follow the galaxy, fewer will be possible.]
 
 ## globe-map.ts
 
@@ -3698,6 +3748,11 @@
 - `T4342` property tip, story-style.ts:166. **Now:** Zoomed out, events too close to name are gathered into one stop; click it to go in
   **Shorten:** Zoomed out, crowded events gather into one stop; click it to zoom in.  *(The switch is 'Gather crowded events' and the colour is 'Gathered stop colour'. Use the same word, not 'merge'.)*
 
+## studio-drafts.ts
+
+- `TG26` message (toast), studio-drafts.ts:116. **Now:** Applied to the map, as one step (Undo takes it back). Its finished picture was of the old shape: Look… makes a new one.
+  **Shorten:** Applied. The finished picture shows the old shape: Render… makes a new one.  *(Names the wrong button (galaxystudio-2).)*
+
 ## tools.ts
 
 - `T4354` property hint, tools.ts:16. **Now:** Make a flat map with the building tools at the left, in any order: its ground, water, land, roads, buildings, symbols, names, pictures and sheet. Middle or right button drags the map; Enter finishes a line or an area, Backspace takes back its last point, Esc gives it up.
@@ -3921,3 +3976,4 @@
 - **The bar above the map (tool options)**: Some tools still write whole sentences there: Disasters (its description plus 'Click the map: … one undo takes it all back'), the star map's Text tool (22 words), Characters & cities, Split. Keep one short next step ('Click the map.', 'Click the first stop.').
 - **Settings › Speed of the working view (also unfolded in Map Studio › Properties)**: An intro paragraph, three preset descriptions and five setting descriptions. In the narrow Properties panel the words stack one per line down the whole panel (extra-mapstudio-detail/006-props-speed.jpg). Show the three presets with a one-line subtitle each, put each setting's description behind a '?', and cut the intro to one line ('Only how the screen draws; exports are always full quality').
 - **Timeline › Story line design panel**: Every section name has a grey subtitle listing what is inside ('Longer events: the box around what happens inside one', 'Layout: where names go, room between lines'). Move them into each header's hover; the 'Find a setting' box can still search them.
+- **Galaxy Studio (whole window)**: About 300 words always on screen around the galaxy: a right column that repeats the dials, a sentence under each dial, the locked dials' reason three times. With the repeats out and the explanations behind small ?, about 60 remain.

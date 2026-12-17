@@ -61,6 +61,31 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D493. The Galaxy Studio added to the interface review and its plan; its Undo, keys and kept work to become the app's (17 December 2026)
+
+**Why.** The galaxy line joined this one (D492). The user: re-analyse only the Galaxy Studio (D488 to D491), add it to
+the review and the plan, and make its own Undo, keys and work kept on closing (D490) part of the shared parts, not a
+separate copy.
+
+**How.** The studio photographed in the test browser at 1,916 × 1,118 and 1,440 × 900 (new galaxy, each step, a kept
+map, Escape, closing and the note, the map made, History), its code read. One reviewer; no separate checker this time.
+
+**Found** (a 26th part, "The Galaxy Studio"; review 2,017 points, 410 faults; PDF 348 pages): 31 points, 5 faults.
+The worst: on a computer without 3D, "Make one now" only closes the studio (read in the code); after Apply the message
+names "Look…" for the finished picture, which "Render…" makes (read in the code); "Design a galaxy…" lies below the
+screen's edge at the user's size (seen); a typed name is not an Undo step; and the amber note after closing comes back
+over the map on every visit (seen). Around the galaxy about 300 words always on screen; about 60 with the repeats out.
+28 texts judged as before.
+
+**Already done** (marked in the review): planets-4 (keys behind the Planet Studio), planets-5 (× threw its work
+away), planets-11 (its settings kept); planets-6 (its own Undo) in part.
+
+**The plan** (`docs/UI_REVIEW_PLAN.md`): stage 1's Undo, keys and keeping work start from the studio's own and become
+the app's one way for every window; the studio then uses them. Its screen joins stage 3f (space maps, planets and the
+Galaxy Studio, 224 points, 7 steps). Stage 2: about 55 worst faults. Still about 80 steps.
+
+**A guess, not checked**: the priorities and sizes; nothing tried on the user's computer.
+
 ### D492. The galaxy line joined with the interface line; the Galaxy Studio paused (17 December 2026)
 
 **Why.** The user is overhauling the whole interface on `claude/new-features` (review D485, plan D486) while the

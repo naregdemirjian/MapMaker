@@ -35584,6 +35584,398 @@
    "tipText": "",
    "reason": "Hover of the key diamond, 20 words to 11",
    "corrected": false
+  },
+  {
+   "id": "TG1",
+   "kind": "hint",
+   "words": 36,
+   "text": "In beta: the Galaxy Studio is being built, step by step (the plan of 16 December 2026). What it makes works and is kept; more settings, kinds of galaxy and finished pictures come as it grows.",
+   "places": [
+    "components/GalaxyStudio.tsx:25"
+   ],
+   "verdict": "shorten",
+   "newText": "In beta: what it makes works and is kept; more comes step by step.",
+   "tipText": "",
+   "reason": "A hint of 36 words; the plan's date means nothing to the user.",
+   "corrected": false
+  },
+  {
+   "id": "TG2",
+   "kind": "note",
+   "words": 31,
+   "text": "On a kept map these three stay as they are for now: changing them would cut its realms apart. They open up when star systems follow the galaxy (a later step).",
+   "places": [
+    "components/GalaxyStudio.tsx:113"
+   ],
+   "verdict": "tip",
+   "newText": "Fixed on a kept map, so its realms stay whole.",
+   "tipText": "They open up when star systems follow the galaxy (a later step).",
+   "reason": "Said three times on the step.",
+   "corrected": false
+  },
+  {
+   "id": "TG3",
+   "kind": "label under a setting",
+   "words": 12,
+   "text": "Two galaxies in three have a bar, the Milky Way among them.",
+   "places": [
+    "components/GalaxyStudio.tsx:195"
+   ],
+   "verdict": "tip",
+   "newText": "",
+   "tipText": "Two galaxies in three have a bar, the Milky Way among them.",
+   "reason": "Read once.",
+   "corrected": false
+  },
+  {
+   "id": "TG4",
+   "kind": "label under a setting",
+   "words": 8,
+   "text": "The Milky Way is about 100,000 light-years across.",
+   "places": [
+    "components/GalaxyStudio.tsx:198"
+   ],
+   "verdict": "tip",
+   "newText": "",
+   "tipText": "The Milky Way is about 100,000 light-years across.",
+   "reason": "Read once.",
+   "corrected": false
+  },
+  {
+   "id": "TG5",
+   "kind": "label under a setting",
+   "words": 10,
+   "text": "How far the arms open out as they go round.",
+   "places": [
+    "components/GalaxyStudio.tsx:204"
+   ],
+   "verdict": "tip",
+   "newText": "",
+   "tipText": "How far the arms open out as they go round.",
+   "reason": "Read once.",
+   "corrected": false
+  },
+  {
+   "id": "TG6",
+   "kind": "label under a setting",
+   "words": 14,
+   "text": "Where each arm starts and how it wanders: the same number, the same galaxy.",
+   "places": [
+    "components/GalaxyStudio.tsx:211"
+   ],
+   "verdict": "tip",
+   "newText": "",
+   "tipText": "Where each arm starts and how it wanders: the same number, the same galaxy.",
+   "reason": "Read once.",
+   "corrected": false
+  },
+  {
+   "id": "TG7",
+   "kind": "label under a setting",
+   "words": 24,
+   "text": "Along the arms and in the disc, to give to countries and factions and join with lanes; each stands for a region of stars.",
+   "places": [
+    "components/GalaxyStudio.tsx:216"
+   ],
+   "verdict": "tip",
+   "newText": "",
+   "tipText": "Along the arms and in the disc; each stands for a region of stars, to give to powers and join with lanes.",
+   "reason": "Four lines under one dial.",
+   "corrected": false
+  },
+  {
+   "id": "TG8",
+   "kind": "paragraph",
+   "words": 26,
+   "text": "This computer cannot draw galaxies in three dimensions here (its graphics card, or the browser, does not offer it), so the studio cannot show your galaxy.",
+   "places": [
+    "components/GalaxyStudio.tsx:230"
+   ],
+   "verdict": "shorten",
+   "newText": "This computer can't draw galaxies in 3D here.",
+   "tipText": "Its graphics card, or the browser, does not offer it.",
+   "reason": "",
+   "corrected": false
+  },
+  {
+   "id": "TG9",
+   "kind": "paragraph",
+   "words": 15,
+   "text": "Make one now, on the New map page, makes today's kind of galaxy without it.",
+   "places": [
+    "components/GalaxyStudio.tsx:231"
+   ],
+   "verdict": "shorten",
+   "newText": "You can make one from six numbers instead.",
+   "tipText": "",
+   "reason": "Goes with the mended button (galaxystudio-1).",
+   "corrected": false
+  },
+  {
+   "id": "TG10",
+   "kind": "list item",
+   "words": 17,
+   "text": "A spiral with N arms, wound medium (14°), with a bar of old stars across the middle.",
+   "places": [
+    "components/GalaxyStudio.tsx:242"
+   ],
+   "verdict": "remove",
+   "newText": "",
+   "tipText": "",
+   "reason": "Repeats the dials and 'What it is'.",
+   "corrected": false
+  },
+  {
+   "id": "TG11",
+   "kind": "list item",
+   "words": 16,
+   "text": "N star systems along the arms and in the disc, to give to countries and factions.",
+   "places": [
+    "components/GalaxyStudio.tsx:244"
+   ],
+   "verdict": "remove",
+   "newText": "",
+   "tipText": "",
+   "reason": "Repeats the Star systems dial.",
+   "corrected": false
+  },
+  {
+   "id": "TG12",
+   "kind": "list item",
+   "words": 18,
+   "text": "This map's arms, winding and pattern stay as they are for now, so that its realms stay whole.",
+   "places": [
+    "components/GalaxyStudio.tsx:245"
+   ],
+   "verdict": "remove",
+   "newText": "",
+   "tipText": "",
+   "reason": "Said on the Arms step already.",
+   "corrected": false
+  },
+  {
+   "id": "TG13",
+   "kind": "list item",
+   "words": 19,
+   "text": "Drag the picture to turn it, the wheel to zoom; the views above it show it from fixed places.",
+   "places": [
+    "components/GalaxyStudio.tsx:246"
+   ],
+   "verdict": "remove",
+   "newText": "",
+   "tipText": "",
+   "reason": "The picture's own hint says it.",
+   "corrected": false
+  },
+  {
+   "id": "TG14",
+   "kind": "list item",
+   "words": 14,
+   "text": "More settings, starting points, kinds of galaxy and finished pictures come in later steps.",
+   "places": [
+    "components/GalaxyStudio.tsx:247"
+   ],
+   "verdict": "remove",
+   "newText": "",
+   "tipText": "",
+   "reason": "The Beta ? says it.",
+   "corrected": false
+  },
+  {
+   "id": "TG15",
+   "kind": "paragraph",
+   "words": 15,
+   "text": "Closing keeps your work: it waits here, and on the map, until you use it.",
+   "places": [
+    "components/GalaxyStudio.tsx:251"
+   ],
+   "verdict": "first-time",
+   "newText": "",
+   "tipText": "Closing keeps your work until you use it.",
+   "reason": "Help once.",
+   "corrected": false
+  },
+  {
+   "id": "TG16",
+   "kind": "paragraph",
+   "words": 22,
+   "text": "Makes a new galaxy map, \"…\", with 600 star systems to give to countries and factions (one step: Undo takes it back).",
+   "places": [
+    "components/GalaxyStudio.tsx:158"
+   ],
+   "verdict": "tip",
+   "newText": "",
+   "tipText": "A new galaxy map with 600 star systems (one Undo step).",
+   "reason": "Already the finish button's hint.",
+   "corrected": false
+  },
+  {
+   "id": "TG17",
+   "kind": "paragraph",
+   "words": 20,
+   "text": "Applies N changes as one step (Undo takes it back). No star system is held or on a lane yet.",
+   "places": [
+    "galaxy-studio-model.ts:73"
+   ],
+   "verdict": "shorten",
+   "newText": "Applies 2 changes (one Undo step).",
+   "tipText": "",
+   "reason": "",
+   "corrected": false
+  },
+  {
+   "id": "TG18",
+   "kind": "note",
+   "words": 35,
+   "text": "At least N on this map: star system number N (…) is held or on a lane, and fewer would take it off the map. Later, when star systems follow the galaxy, fewer will …",
+   "places": [
+    "galaxy-studio-model.ts:62"
+   ],
+   "verdict": "shorten",
+   "newText": "At least 342: star system 342 is held.",
+   "tipText": "Fewer would take it off the map; later, when star systems follow the galaxy, fewer will be possible.",
+   "reason": "",
+   "corrected": false
+  },
+  {
+   "id": "TG19",
+   "kind": "paragraph",
+   "words": 12,
+   "text": "The map already has this galaxy: change a setting to apply it.",
+   "places": [
+    "components/GalaxyStudio.tsx:250"
+   ],
+   "verdict": "shorten",
+   "newText": "Nothing new to apply.",
+   "tipText": "",
+   "reason": "",
+   "corrected": false
+  },
+  {
+   "id": "TG20",
+   "kind": "hint",
+   "words": 15,
+   "text": "Drawn at once while things move; the full picture takes over when it is ready",
+   "places": [
+    "components/GalaxyStudio.tsx:302"
+   ],
+   "verdict": "keep",
+   "newText": "",
+   "tipText": "",
+   "reason": "A hint, read on demand.",
+   "corrected": false
+  },
+  {
+   "id": "TG21",
+   "kind": "hint",
+   "words": 9,
+   "text": "The picture over the whole window (the header stays)",
+   "places": [
+    "components/GalaxyStudio.tsx:226"
+   ],
+   "verdict": "keep",
+   "newText": "",
+   "tipText": "",
+   "reason": "A hint.",
+   "corrected": false
+  },
+  {
+   "id": "TG22",
+   "kind": "hint",
+   "words": 13,
+   "text": "Put this away (your work stays kept: the studio goes on from it)",
+   "places": [
+    "components/StudioNote.tsx:35"
+   ],
+   "verdict": "keep",
+   "newText": "",
+   "tipText": "",
+   "reason": "A hint.",
+   "corrected": false
+  },
+  {
+   "id": "TG23",
+   "kind": "paragraph",
+   "words": 16,
+   "text": "The Galaxy Studio: your galaxy seen in three dimensions while you set it, step by step.",
+   "places": [
+    "components/MapGallery.tsx:195"
+   ],
+   "verdict": "tip",
+   "newText": "",
+   "tipText": "Your galaxy seen in 3D while you set it, step by step.",
+   "reason": "The button's hint.",
+   "corrected": false
+  },
+  {
+   "id": "TG24",
+   "kind": "paragraph",
+   "words": 15,
+   "text": "Your galaxy design from before is kept: the studio goes on where you left off.",
+   "places": [
+    "components/MapGallery.tsx:196"
+   ],
+   "verdict": "shorten",
+   "newText": "Your design from before is kept.",
+   "tipText": "",
+   "reason": "",
+   "corrected": false
+  },
+  {
+   "id": "TG25",
+   "kind": "card text",
+   "words": 18,
+   "text": "A galaxy of your own: designed in the Galaxy Studio, or made at once from a few settings",
+   "places": [
+    "components/MapGallery.tsx:40"
+   ],
+   "verdict": "shorten",
+   "newText": "Your own galaxy, designed step by step",
+   "tipText": "",
+   "reason": "",
+   "corrected": false
+  },
+  {
+   "id": "TG26",
+   "kind": "message (toast)",
+   "words": 24,
+   "text": "Applied to the map, as one step (Undo takes it back). Its finished picture was of the old shape: Look… makes a new one.",
+   "places": [
+    "studio-drafts.ts:116"
+   ],
+   "verdict": "shorten",
+   "newText": "Applied. The finished picture shows the old shape: Render… makes a new one.",
+   "tipText": "",
+   "reason": "Names the wrong button (galaxystudio-2).",
+   "corrected": false
+  },
+  {
+   "id": "TG27",
+   "kind": "message (toast)",
+   "words": 14,
+   "text": "Star systems brought up to N: fewer would take held ones off the map.",
+   "places": [
+    "studio-drafts.ts:105"
+   ],
+   "verdict": "keep",
+   "newText": "",
+   "tipText": "",
+   "reason": "Says what happened and why.",
+   "corrected": false
+  },
+  {
+   "id": "TG28",
+   "kind": "hint",
+   "words": 7,
+   "text": "Open this galaxy in the Galaxy Studio",
+   "places": [
+    "components/SpaceView.tsx:327"
+   ],
+   "verdict": "keep",
+   "newText": "",
+   "tipText": "",
+   "reason": "A hint.",
+   "corrected": false
   }
  ],
  "screens": [
@@ -36270,6 +36662,10 @@
   {
    "where": "Timeline › Story line design panel",
    "note": "Every section name has a grey subtitle listing what is inside ('Longer events: the box around what happens inside one', 'Layout: where names go, room between lines'). Move them into each header's hover; the 'Find a setting' box can still search them."
+  },
+  {
+   "where": "Galaxy Studio (whole window)",
+   "note": "About 300 words always on screen around the galaxy: a right column that repeats the dials, a sentence under each dial, the locked dials' reason three times. With the repeats out and the explanations behind small ?, about 60 remain."
   }
  ]
 }

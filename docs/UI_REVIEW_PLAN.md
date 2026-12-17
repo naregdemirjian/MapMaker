@@ -1,7 +1,7 @@
 # Building the interface review: the plan (D486, 17 December 2026)
 
-A plan, not built. It covers every point of the interface review (D485, `docs/research/ui-review/`): 1,986 points
-and 1,678 texts.
+A plan, not built. It covers every point of the interface review (D485, `docs/research/ui-review/`): 2,017 points
+and 1,701 texts, the Galaxy Studio's 31 points and 28 texts included (added on 17 December, D493).
 
 ## What the user asked (17 December 2026)
 
@@ -24,8 +24,8 @@ and 1,678 texts.
 | Stage | What | Points | Steps | Model, effort |
 |---|---|---|---|---|
 | 0. Prepare | One work list of every point by screen and by shared part. Where two points disagree, choose and record it. A checklist of what is done. One script photographs every screen. | all | 1 | Opus 5.5, high |
-| 1. Shared parts | The ten parts above (top ideas 1, 2, 4, 5, 8, 9, 11, 12, 17, 19, 21, 23, 25) and the eight "across the whole app" parts | about 250 | 10 | Opus 5.5, high. Undo, keys and keeping work: Fable 5.2, high |
-| 2. Worst faults | The 67 faults rated a big gain that stage 1 has not mended (dead buttons, lost work, a city's Fill that finds no block, notes that pile up on the story line) | about 56 | 7 | Opus 5.5, high |
+| 1. Shared parts | The ten parts above (top ideas 1, 2, 4, 5, 8, 9, 11, 12, 17, 19, 21, 23, 25) and the eight "across the whole app" parts. Undo, keys and keeping work start from the Galaxy Studio's own (below). | about 255 | 10 | Opus 5.5, high. Undo, keys and keeping work: Fable 5.2, high |
+| 2. Worst faults | The 68 faults rated a big gain that stage 1 has not mended and that are not done already (dead buttons, lost work, a city's Fill that finds no block, notes that pile up on the story line, the Galaxy Studio's 'Make one now' that only closes) | about 55 | 7 | Opus 5.5, high |
 | 3. Screen by screen | Each screen's points (hidden, moved, changed, added) and then its texts from `texts.md`. Three large big gains go here, in their screens: land for a blank planet, what 'Look…' holds shown in the Looks panel, the city block a click would take outlined. | about 1,600, and the texts | about 50 | Layout: Opus 5.5, medium. Texts: Sonnet 5.5, medium |
 | 4. Big additions | The ten other large points (drag a planet along its orbit, export several shots at once, drag a country's label, a small bar beside the chosen thing…). Each gets a short plan first. | 10 | 10 | Opus 5.5, high |
 | 5. Same words everywhere | The "words" part: one name for each thing on every page. Every screen at laptop size. The checklist closed: every point done, or recorded as not kept and why. | 84 | 3 | Check: Opus 5.5, high. Renames: Sonnet 5.5, medium |
@@ -39,13 +39,30 @@ and 1,678 texts.
 | 3c | Map Studio | 117 | 4 |
 | 3d | Looks | 135 | 4 |
 | 3e | Shots and Export | 109 | 3 |
-| 3f | Space maps and planets | 193 | 6 |
+| 3f | Space maps, planets and the Galaxy Studio | 224 | 7 |
 | 3g | Star maps | 148 | 5 |
 | 3h | Flat maps, city maps, building a city | 161 | 5 |
 | 3i | Views, the globe, Properties | 162 | 5 |
 | 3j | Menus and bars, the start and projects, windows | 304 | 8 |
 
 Within a screen: the big gains first, then the clear gains, then polish.
+
+## The Galaxy Studio's Undo, keys and kept work (D490) become the app's
+
+The Galaxy Studio, built on another line and joined on 17 December (D492), already has three of the shared parts for
+itself: its own Undo (each change a named step, a dragged dial one step, 200 kept), a guard that keeps every key from
+the map behind (the Planet Studio uses it too), and its work kept as a draft on closing, with a note after. Stage 1
+does not build these a second time beside them. It makes them the app's one way, for every window and the map:
+
+- **Undo**: the studio's named steps and its merging of a drag become the app's Undo (with D483's one step per
+  drag); the studio's Undo and Redo move to where the app's are; the Planet Studio gets it too.
+- **Keys**: the studio's guard becomes the rule for every window: keys go to the open window, never behind it.
+- **Keeping work**: its drafts become how every window with typed or drawn work keeps it on × or a click beside it;
+  its note after closing becomes one of the app's messages.
+
+The studio then uses the shared ones, and its stage-3 points (its screen) follow. Three points of the review that its
+step 1b already answered for the Planet Studio are marked done (planets-4, planets-5, planets-11; planets-6 in part).
+The rest of the Galaxy Studio's own plan (steps 2b to 17) waits until the overhaul is done (D492).
 
 ## How each step runs
 
