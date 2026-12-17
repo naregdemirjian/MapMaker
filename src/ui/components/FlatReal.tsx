@@ -10,7 +10,7 @@ export function MakeReal({ things }: { things: readonly Thing[] }) {
   if (!f || !f.close || !things.some((t) => canMakeReal(t, f.close))) return null;
   const go = () => {
     const made = s.execute((w) => makeReal(w, s.spaceId, things.map((t) => t.id)));
-    if (made) s.toast(`Made real: ${realWords(made) || 'nothing to add'}. They are things of the map now: move them, take them out, give them years.`);
+    if (made) s.result(`Made real: ${realWords(made) || 'nothing to add'}. They are things of the map now: move them, take them out, give them years.`);
   };
   return <button className="small" onClick={go} title="Its close-up becomes things of the map, kept and yours: every tree and lamp a thing to move, take out or give years; the pavement an area; a hedge a line. From then on it no longer follows its kind in these. Lane lines and roofs stay drawn. One step, undone like any" data-testid="make-real">Make {things.length === 1 ? 'its' : 'their'} close-up real</button>;
 }

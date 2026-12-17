@@ -148,7 +148,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     try { const r = await Api.renameProject(p.id, name); carryKept(p.id, r.id, 'moved'); await refresh(); setChosen(r.id); } catch (e) { fail(e); }
   };
   const duplicate = async (p: ProjectInfo) => {
-    try { const r = await Api.duplicateProject(p.id); carryKept(p.id, r.id, 'copied'); await refresh(); setChosen(r.id); s.toast(`Made “${r.name}”.`); } catch (e) { fail(e); }
+    try { const r = await Api.duplicateProject(p.id); carryKept(p.id, r.id, 'copied'); await refresh(); setChosen(r.id); s.result(`Made “${r.name}”.`); } catch (e) { fail(e); }
   };
   const askDelete = async (p: ProjectInfo) => {
     setChosen(p.id);
@@ -158,10 +158,10 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   };
   const remove = async (p: ProjectInfo) => {
     setAsking(null);
-    try { await Api.deleteProject(p.id); setChosen(null); await refresh(); s.toast(`“${p.name}” is in Recently deleted for 30 days.`); } catch (e) { fail(e); }
+    try { await Api.deleteProject(p.id); setChosen(null); await refresh(); s.result(`“${p.name}” is in Recently deleted for 30 days.`); } catch (e) { fail(e); }
   };
   const restore = async (d: DeletedProject) => {
-    try { const r = await Api.restoreProject(d.key); await refresh(); s.toast(`“${r.name}” is back among the projects.`); } catch (e) { fail(e); }
+    try { const r = await Api.restoreProject(d.key); await refresh(); s.result(`“${r.name}” is back among the projects.`); } catch (e) { fail(e); }
   };
   const purge = async (d: DeletedProject) => {
     setAsking(null);
@@ -183,7 +183,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   };
   const reveal = (p: ProjectInfo) => { Api.revealProject(p.id).catch(fail); };
   const copyPath = (p: ProjectInfo) => {
-    navigator.clipboard?.writeText(p.dir).then(() => s.toast('The location is copied.'), () => s.toast(p.dir));
+    navigator.clipboard?.writeText(p.dir).then(() => s.result('The location is copied.'), () => s.toast(p.dir));
   };
   const example = async (id: string) => {
     setBuilding(id);
@@ -282,7 +282,9 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
           </div>
           <div className="pp-scroll" onPointerDown={(e) => { if (e.target === e.currentTarget) setChosen(null); }}>
             {view === 'home' && <>
-              {!s.projects.length && <div className="pp-empty">No projects yet. Make one with <b>New project</b>, or build one of the <a onClick={() => setView('examples')}>examples</a>.</div>}
+              {/* (D499, feedback-10) The projects could not be read: said so, with Try again, not "No projects yet". */}
+              {s.appUnreachable && <div className="pp-empty" data-testid="pp-unreachable">The projects cannot be read: Map Maker’s service did not answer. <button className="small" onClick={() => { s.loadApp().catch(() => undefined); }} data-testid="pp-try-again">Try again</button></div>}
+              {!s.projects.length && !s.appUnreachable && <div className="pp-empty">No projects yet. Make one with <b>New project</b>, or build one of the <a onClick={() => setView('examples')}>examples</a>.</div>}
               {s.projects.length > 0 && !projects.length && <div className="pp-empty">No project's name has “{filter}” in it.</div>}
               {/* Few projects, bigger tiles: most people have one or two, and each should stand out. */}
               {/* Each project a card (D374): a strip naming its world and years, its picture, its name and what is in it. */}
@@ -349,7 +351,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             )}
           </div>
           <footer className="pp-foot">
-            <span className="muted pp-where" title={s.projectsDir}>{view === 'home' && current ? current.dir : `Projects are stored in ${s.projectsDir}`}</span>
+            <span className="muted pp-where" title={s.projectsDir}>{view === 'home' && current ? current.dir : s.projectsDir ? `Projects are stored in ${s.projectsDir}` : ''}</span>
             <button onClick={() => setAsking('new')}>New project</button>
             {over && <button onClick={close} data-testid="pp-cancel">Close</button>}
             <button className="pp-open" disabled={view !== 'home' || !current} onClick={() => current && open(current)} data-testid="pp-open">{current && current.id === openId ? 'Go back to it' : 'Open'}</button>
@@ -399,7 +401,7 @@ function NewProject({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const create = async () => {
-    if (!name.trim()) { s.toast('Give the project a name.', 'error'); return; }
+    if (!name.trim()) { s.toast('Give the project a name.', 'refusal'); return; }
     setBusy(true);
     try { await s.createProject(name.trim()); } catch (e) { s.toast((e as Error).message, 'error'); setBusy(false); }
   };

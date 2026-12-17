@@ -508,15 +508,15 @@ export function MapView() {
     const rings: ReturnType<typeof lonLatToVec>[][] = [];
     for (const r of screenRings) {
       const ll = r.map((p) => screenToLonLat(view, p[0], p[1]));
-      if (ll.some((x) => !x)) { store.toast('Part of the shape is outside the map. Draw inside the map area.', 'error'); return; }
+      if (ll.some((x) => !x)) { store.toast('Part of the shape is outside the map. Draw inside the map area.', 'refusal'); return; }
       rings.push((ll as [number, number][]).map(([lo, la]) => lonLatToVec(lo, la)));
     }
-    if (!rings.length) { store.toast('The shape is too small. Zoom in or draw a larger area.', 'error'); return; }
+    if (!rings.length) { store.toast('The shape is too small. Zoom in or draw a larger area.', 'refusal'); return; }
     const origin = screenToLonLat(view, originScreen[0], originScreen[1]) ?? [0, 0];
     const sample = interiorSample(screenRings[0]);
     const sampleLL = sample ? screenToLonLat(view, sample[0], sample[1]) : null;
     const layerId = store.layerId;
-    if (!layerId) { store.toast('This world has no political layer to draw on.', 'error'); return; }
+    if (!layerId) { store.toast('This map has no layer for countries.', 'refusal'); return; }
     if (store.recordEventId) {
       const ev = w.get('event', store.recordEventId);
       if (!ev) return;
@@ -813,7 +813,7 @@ export function MapView() {
     // While stars are being picked for a new power, a click on a star puts it in or takes it out.
     if (s.gen?.recipe.kind === 'split' && star) { const r = s.gen.recipe; store.patchGen({ stars: r.stars.includes(star.id) ? r.stars.filter((id) => id !== star.id) : [...r.stars, star.id] }); return; }
     if (tool === 'treaty') {
-      if (!pl) { store.toast('That is outside the map.', 'error'); return; }
+      if (!pl) { store.toast('That is outside the map.', 'refusal'); return; }
       const last = s.treatyDraft[s.treatyDraft.length - 1];
       // The second click of a double-click lands on the point just placed: it is not another point.
       if (last && Math.hypot(last[0] - pl[0], last[1] - pl[1]) < 4 * lightYearsPerPixel(view)) return;
@@ -821,10 +821,10 @@ export function MapView() {
       return;
     }
     if (tool === 'handle') {
-      if (!pl) { store.toast('That is outside the map.', 'error'); return; }
+      if (!pl) { store.toast('That is outside the map.', 'refusal'); return; }
       const paint = s.paintValue ? s.world!.get('entity', s.paintValue) : null;
       const power = isPower(paint) ? paint!.id : null, kind = s.newHandle.kind;
-      if (kind === 'pull' && !power) { store.toast('Choose the power whose border the handle pulls: above the map, or press its number.', 'error'); return; }
+      if (kind === 'pull' && !power) { store.toast('Choose the power whose border the handle pulls: above the map, or press its number.', 'refusal'); return; }
       const id = store.execute((w) => cmd.addHandle(w, store.layerId, { x: round(pl[0]), y: round(pl[1]), power, kind, radius: s.newHandle.radius }));
       if (id) store.set({ selection: { kind: 'handle', id } });
       return;
@@ -861,7 +861,7 @@ export function MapView() {
     if (t === 'route') {
       // Each click adds a stop: a star, or a bare place. The second click of a double-click repeats the last stop and adds nothing.
       const stop: RouteStop | null = star ? { star: star.id } : pl ? { x: round(pl[0]), y: round(pl[1]) } : null;
-      if (!stop) { store.toast('That is outside the map.', 'error'); return; }
+      if (!stop) { store.toast('That is outside the map.', 'refusal'); return; }
       const last = s.routeDraft[s.routeDraft.length - 1];
       if (last && (('star' in last && 'star' in stop && last.star === stop.star) || ('x' in last && 'x' in stop && Math.hypot(last.x - stop.x, last.y - stop.y) < 4 * lightYearsPerPixel(view)))) return;
       store.set({ routeDraft: [...s.routeDraft, stop] });
@@ -869,7 +869,7 @@ export function MapView() {
     }
     if (t === 'place') {
       if (star) { placeAt({ starId: star.id }); return; }
-      if (!pl) { store.toast('That is outside the map.', 'error'); return; }
+      if (!pl) { store.toast('That is outside the map.', 'refusal'); return; }
       if (s.newPlace.kind === 'range') { store.toast('A range ring is drawn round a star: click one.'); return; }
       placeAt({ x: pl[0], y: pl[1] });
       return;
@@ -877,7 +877,7 @@ export function MapView() {
     if (t === 'text') {
       const th = thingAt(at);
       if (th?.kind === 'place' && s.world!.get('star_place', th.id)?.kind === 'text') { store.set({ selection: th, focusName: store.focusName + 1 }); return; }
-      if (!pl) { store.toast('That is outside the map.', 'error'); return; }
+      if (!pl) { store.toast('That is outside the map.', 'refusal'); return; }
       textAt(pl[0], pl[1]);
       return;
     }
@@ -887,7 +887,7 @@ export function MapView() {
         store.set({ regionStars: s.regionStars.includes(star.id) ? s.regionStars.filter((id) => id !== star.id) : [...s.regionStars, star.id] });
         return;
       }
-      if (!pl) { store.toast('That is outside the map.', 'error'); return; }
+      if (!pl) { store.toast('That is outside the map.', 'refusal'); return; }
       const last = s.regionDraft[s.regionDraft.length - 1];
       if (last && Math.hypot(last[0] - pl[0], last[1] - pl[1]) < 4 * lightYearsPerPixel(view)) return;
       store.set({ regionDraft: [...s.regionDraft, [round(pl[0]), round(pl[1])]] });
@@ -896,7 +896,7 @@ export function MapView() {
     if (t === 'measure') { measureClick(at); return; }
     if (t === 'add' && !star) {
       const pl = planeAt(at);
-      if (!pl) { store.toast('That is outside the map.', 'error'); return; }
+      if (!pl) { store.toast('That is outside the map.', 'refusal'); return; }
       addStarAt(pl[0], pl[1]);
       return;
     }
@@ -981,7 +981,7 @@ export function MapView() {
     if (d.kind === 'claimPaint') {
       force((n) => n + 1);
       const who = s.paintValue ? s.world!.get('entity', s.paintValue) : null;
-      if (who && !isPower(who) && !d.release) { store.toast(`"${who.name}" cannot hold stars. Choose a power above the map, or press its number.`, 'error'); return; }
+      if (who && !isPower(who) && !d.release) { store.toast(`"${who.name}" cannot hold stars. Choose a power above the map, or press its number.`, 'refusal'); return; }
       const value = d.release || !who ? null : who.id;
       const slot = s.claim.slot;
       let ids = [...d.ids];
@@ -1019,10 +1019,10 @@ export function MapView() {
       setCursor(null);
       if (d.moved < 2) { setHoverVertex(d.vid); return; }
       const ll = screenToLonLat(view, p[0], p[1]);
-      if (!ll) { store.toast('That is outside the map.', 'error'); return; }
+      if (!ll) { store.toast('That is outside the map.', 'refusal'); return; }
       const to = lonLatToVec(ll[0], ll[1]);
       const check = store.world!.arrangement(store.spaceId).canMoveVertex(d.vid, to, snapRadians());
-      if (!check.ok) { store.toast(check.reason, 'error'); force((n) => n + 1); return; }
+      if (!check.ok) { store.toast(check.reason, 'refusal'); force((n) => n + 1); return; }
       store.set({ pending: { kind: 'vertex', spaceId: store.spaceId, vertexId: d.vid, to } });
     }
   }

@@ -86,7 +86,7 @@ export function deleteFlat(ids: readonly string[]): boolean {
   let done = false;
   if (year === null) { store.execute((w) => { const r = removeThings(w, [...ids]); done = true; return r; }); return done; }
   const r = store.execute((w) => { const q = goneFrom(w, store.spaceId, ids, year); done = true; return q; });
-  if (done && r && r.gone) store.toast(`Gone from ${year}, not erased: ${r.gone.toLocaleString('en')} thing${r.gone === 1 ? '' : 's'}. In the years before, ${r.gone === 1 ? 'it stands' : 'they stand'} as ever.`, 'info');
+  if (done && r && r.gone) store.result(`Gone from ${year}, not erased: ${r.gone.toLocaleString('en')} thing${r.gone === 1 ? '' : 's'}. In the years before, ${r.gone === 1 ? 'it stands' : 'they stand'} as ever.`);
   return done;
 }
 function addOnLevel(world: World, things: NewThing[], label?: string) { return addThings(world, store.spaceId, onLevel(world, things), label); }
@@ -744,7 +744,7 @@ export function keepLayout(): void {
   const ask = layoutAsk(), replace = store.flatTool.layout.replace;
   const r = store.execute((w) => layOut(w, store.spaceId, place, ask, { replace, onto: (things) => onLevel(w, things) }));
   store.set({ flatLayout: null });
-  if (r) store.toast(`${r.roads.toLocaleString('en')} road${r.roads === 1 ? '' : 's'} laid${r.greens ? ` and ${r.greens} green${r.greens === 1 ? '' : 's'}` : ''}. They are ordinary lines now: choose one with Select to bend or delete it. Undo takes the whole layout back.`, 'info');
+  if (r) store.result(`${r.roads.toLocaleString('en')} road${r.roads === 1 ? '' : 's'} laid${r.greens ? ` and ${r.greens} green${r.greens === 1 ? '' : 's'}` : ''}. They are ordinary lines now: choose one with Select to bend or delete it. Undo takes the whole layout back.`);
   redraw();
 }
 
@@ -779,7 +779,7 @@ export function keepConnect(): void {
   const ids = store.execute((w) => connectOnMap(w, store.spaceId, way, c.cls, { width: c.width, onto: (things) => onLevel(w, things) }));
   if (!ids) return;
   store.set({ flatConnect: null });
-  store.toast('Connected. It is an ordinary line now: choose it with Select to bend or delete it.');
+  store.result('Connected. It is an ordinary line now: choose it with Select to bend or delete it.');
   redraw();
 }
 
@@ -821,7 +821,7 @@ export function fillLike(outline: number[]): void {
   const t = store.flatTool.fill, like = likeThere(w, store.spaceId, outline, t.recipe, (th) => shownThing(here.f, th));
   if (!like.streets && !like.buildings) { store.toast('Nothing to measure there: no streets and no buildings inside. Click a block of a place you made, or draw round it.', 'info'); return; }
   store.set({ flatFill: null, flatFillOld: null, flatFillPeek: null, flatDraft: [], flatTool: { ...store.flatTool, fill: { ...t, like: false, template: 'like', recipe: like.recipe, seed: 1 } } });
-  store.toast(`Measured: ${like.streets.toLocaleString('en')} street${like.streets === 1 ? '' : 's'}, ${like.buildings.toLocaleString('en')} building${like.buildings === 1 ? '' : 's'}. The numbers in the panel are that place's now: change any, then give the place to fill.${like.missing.length ? ` Not found there, so left as it was: ${like.missing.join('; ')}.` : ''}`);
+  store.result(`Measured: ${like.streets.toLocaleString('en')} street${like.streets === 1 ? '' : 's'}, ${like.buildings.toLocaleString('en')} building${like.buildings === 1 ? '' : 's'}. The numbers in the panel are that place's now: change any, then give the place to fill.${like.missing.length ? ` Not found there, so left as it was: ${like.missing.join('; ')}.` : ''}`);
   redraw();
 }
 /** The recipe on the map: the one in the panel, or, while a template in the list is pointed at, that one's (D403). */
@@ -901,7 +901,7 @@ export function keepSkyline(): void {
   });
   if (!n) return;
   store.set({ flatSkyline: null });
-  store.toast(`${made.rises.length.toLocaleString('en')} building${made.rises.length === 1 ? '' : 's'} given a height; the tallest ${made.tallest} m.${here.f.heights ? '' : ' The map shows heights now (the tick "Heights" at the top).'}`);
+  store.result(`${made.rises.length.toLocaleString('en')} building${made.rises.length === 1 ? '' : 's'} given a height; the tallest ${made.tallest} m.${here.f.heights ? '' : ' The map shows heights now (the tick "Heights" at the top).'}`);
   redraw();
 }
 
@@ -938,7 +938,7 @@ export function keepYears(): void {
   if (!n) return;
   store.set({ flatYears: null });
   const now = store.renderer?.flatPainter.year ?? null, hidden = now === null ? 0 : made.gives.filter((g) => g.year > now).length;
-  store.toast(`${n.toLocaleString('en')} thing${n === 1 ? '' : 's'} given a year, ${made.from === made.to ? made.from : `${made.from} to ${made.to}`}. Move the timeline to see the town grow.${hidden ? ` The timeline stands at ${now}: ${hidden.toLocaleString('en')} of them are not built yet.` : ''}`, 'info');
+  store.result(`${n.toLocaleString('en')} thing${n === 1 ? '' : 's'} given a year, ${made.from === made.to ? made.from : `${made.from} to ${made.to}`}. Move the timeline to see the town grow.${hidden ? ` The timeline stands at ${now}: ${hidden.toLocaleString('en')} of them are not built yet.` : ''}`);
   redraw();
 }
 /** A colour for a year between the earliest and the latest of a trial: dark and cool for the old, bright and warm for the new. */
@@ -980,7 +980,7 @@ export function keepSite(): void {
   const ids = store.execute((w) => siteOnMap(w, store.spaceId, made, name, (things) => onLevel(w, things)));
   if (!ids) return;
   store.set({ flatSite: null });
-  store.toast(`Made: ${made.areas.length} area${made.areas.length === 1 ? '' : 's'} of land, ${made.lines.length} line${made.lines.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}. They are ordinary things now: move, change or delete any of them.`);
+  store.result(`Made: ${made.areas.length} area${made.areas.length === 1 ? '' : 's'} of land, ${made.lines.length} line${made.lines.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}. They are ordinary things now: move, change or delete any of them.`);
   redraw();
 }
 
@@ -1030,7 +1030,7 @@ export function keepStrip(): void {
   const ids = store.execute((w) => stripOnMap(w, store.spaceId, made, name, (things) => onLevel(w, things)));
   if (!ids) return;
   store.set({ flatStrip: null });
-  store.toast(`Made: ${made.areas.length} area${made.areas.length === 1 ? '' : 's'} of land, ${made.lines.length} line${made.lines.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}. They are ordinary things now, yours to change; one Undo takes them all back.`);
+  store.result(`Made: ${made.areas.length} area${made.areas.length === 1 ? '' : 's'} of land, ${made.lines.length} line${made.lines.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}. They are ordinary things now, yours to change; one Undo takes them all back.`);
   redraw();
 }
 
@@ -1073,7 +1073,7 @@ export function keepDivide(): void {
   const ids = store.execute((w) => divideOnMap(w, store.spaceId, made, { areas: d.areas, cover: d.cover, lines: d.lines, line: d.line, of: place.of, onto: (things) => onLevel(w, things) }));
   if (!ids) return;
   store.set({ flatDivide: null });
-  store.toast(`Divided: ${d.areas ? `${made.lots.length.toLocaleString('en')} lot${made.lots.length === 1 ? '' : 's'}` : ''}${d.areas && d.lines ? ', ' : ''}${d.lines ? `${made.lines.length.toLocaleString('en')} line${made.lines.length === 1 ? '' : 's'} between them` : ''}. They are ordinary things now; one Undo takes them all back.`);
+  store.result(`Divided: ${d.areas ? `${made.lots.length.toLocaleString('en')} lot${made.lots.length === 1 ? '' : 's'}` : ''}${d.areas && d.lines ? ', ' : ''}${d.lines ? `${made.lines.length.toLocaleString('en')} line${made.lines.length === 1 ? '' : 's'} between them` : ''}. They are ordinary things now; one Undo takes them all back.`);
   redraw();
 }
 /** A line drawn with "along a line": every area it passes through from edge to edge, shown and not locked, is cut. */
@@ -1082,7 +1082,7 @@ function cutAlong(line: number[]): void {
   if (!here) return;
   const locked = new Set(here.f.layers.filter((l) => l.locked).map((l) => l.id));
   const r = store.execute((w) => cutOnMap(w, store.spaceId, line, (t) => shownThing(here.f, t) && !locked.has(t.layer)));
-  if (r) store.toast(`Cut: ${r.cut === 1 ? 'one area' : `${r.cut} areas`} into ${r.parts} parts, each with its cover and settings. One Undo joins them again.`);
+  if (r) store.result(`Cut: ${r.cut === 1 ? 'one area' : `${r.cut} areas`} into ${r.parts} parts, each with its cover and settings. One Undo joins them again.`);
 }
 
 /** The remembered fill clicked on (D407), with what is still its own on the map. */
@@ -1114,7 +1114,7 @@ export function takeOutOldFill(): void {
   const r = store.execute((w) => takeOutFill(w, store.spaceId, o.fill.id, (t) => !fixed.has(t.layer)));
   if (!r) return;
   store.set({ flatFillOld: null });
-  store.toast(`Taken out: ${r.taken.toLocaleString('en')} thing${r.taken === 1 ? '' : 's'}${r.left ? ` (${r.left.toLocaleString('en')} locked stay${r.left === 1 ? 's' : ''})` : ''}. What you changed by hand stays. One Undo brings them back.`);
+  store.result(`Taken out: ${r.taken.toLocaleString('en')} thing${r.taken === 1 ? '' : 's'}${r.left ? ` (${r.left.toLocaleString('en')} locked stay${r.left === 1 ? 's' : ''})` : ''}. What you changed by hand stays. One Undo brings them back.`);
   redraw();
 }
 /** Fill the block clicked, inside the remembered fill, and leave that fill as it is. */
@@ -1176,7 +1176,7 @@ export function keepFill(): void {
   const w = store.world!;
   lastFill = { space: place.space, outline: place.outline, inset: place.inset, ...(again ? { again } : {}), things: w.tableRevision('flat_thing'), chunks: w.tableRevision('flat_chunk') };
   store.set({ flatFill: null });
-  store.toast(`Filled: ${made.streets.length.toLocaleString('en')} street${made.streets.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}. They are ordinary things now, yours to change; one Undo takes them all back.${replaced ? ` What stood there (${replaced.toLocaleString('en')}) is gone from ${year}.` : ''}`);
+  store.result(`Filled: ${made.streets.length.toLocaleString('en')} street${made.streets.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}. They are ordinary things now, yours to change; one Undo takes them all back.${replaced ? ` What stood there (${replaced.toLocaleString('en')}) is gone from ${year}.` : ''}`);
   redraw();
 }
 
@@ -1264,7 +1264,7 @@ export function keepRepeat(): void {
   if (!made) return;
   // (Kept: the place is let go, so that the next line or area starts afresh; the things chosen were used.)
   store.set({ flatRepeat: { ...h, place: null, ...(store.flatTool.repeat.where === 'chosen' ? { at: [] } : {}) } });
-  store.toast(`Placed ${t.list.length.toLocaleString('en')} time${t.list.length === 1 ? '' : 's'}${t.things !== t.list.length ? ` (${t.things.toLocaleString('en')} things)` : ''}. They are ordinary things now; Undo takes them all back.`);
+  store.result(`Placed ${t.list.length.toLocaleString('en')} time${t.list.length === 1 ? '' : 's'}${t.things !== t.list.length ? ` (${t.things.toLocaleString('en')} things)` : ''}. They are ordinary things now; Undo takes them all back.`);
   redraw();
 }
 export function cancelRepeat(): void {

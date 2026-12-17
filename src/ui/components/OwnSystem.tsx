@@ -129,7 +129,7 @@ function BodyForm({ ask, sys, close }: { ask: OwnBodyAsk; sys: OwnSystem; close:
     const made = s.execute((w) => addOwnBody(w, ask.spaceId, given, { map: wantMap, seed: newSeed() }));
     if (!made) return;
     s.set({ selection: { kind: 'star', id: made.id } });
-    if (made.map) s.toast(`“${name.trim()}” has its own map now, made by the planet maker for this orbit and size. Open it from its panel, under Its map.`);
+    if (made.map) { const mapId = made.map; s.result(`“${name.trim()}” has its own map now, made by the planet maker for this orbit and size.`, { label: 'Open its map', run: () => store.openMap(mapId) }); }
     close();
   };
   return (
@@ -180,7 +180,7 @@ export function removeBodyNow(spaceId: string, id: number): void {
   if (!done) return;
   if (s.selection?.kind === 'star' && s.selection.id === id) s.set({ selection: null });
   const moons = done.removed - 1;
-  s.toast(`“${body.name}” is removed${moons ? `, with its ${moons === 1 ? 'moon' : `${moons} moons`}` : ''}.${done.maps ? ` ${done.maps === 1 ? 'Its map stays' : 'Their maps stay'} in the project, linked to the system as a place of its own.` : ''} Undo (Ctrl+Z) brings it back.`);
+  s.result(`“${body.name}” is removed${moons ? `, with its ${moons === 1 ? 'moon' : `${moons} moons`}` : ''}.${done.maps ? ` ${done.maps === 1 ? 'Its map stays' : 'Their maps stay'} in the project, linked to the system as a place of its own.` : ''} Undo (Ctrl+Z) brings it back.`);
 }
 
 /** A body's own map made by the planet maker, and said. */
@@ -188,7 +188,7 @@ export function makeBodyMapNow(spaceId: string, id: number): void {
   const s = store, body = ownSystemOn(s.world?.get('map_space', spaceId))?.bodies.find((b) => b.id === id);
   if (!body) return;
   const map = s.execute((w) => createBodyMap(w, spaceId, id, newSeed()));
-  if (map) s.toast(`“${body.name}” has its own map now, made by the planet maker for its orbit and size. Open it from its panel, under Its map.`);
+  if (map) s.result(`“${body.name}” has its own map now, made by the planet maker for its orbit and size.`, { label: 'Open its map', run: () => s.openMap(map) });
 }
 
 /** The right-click menu on a solar system of the user's own: on a body (its own commands) or on empty space (what can be added). */

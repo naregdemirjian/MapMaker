@@ -313,7 +313,7 @@ function BordersPanel() {
   const powers = powersOf(w);
   const held = s.engine && s.layerId ? [...s.engine.claimState(s.layerId, s.time).stars.values()].filter((c) => c.owner).length : 0;
   const set = (patch: cmd.MapBorderPatch) => s.execute((wd) => cmd.setMapBorders(wd, s.layerId, patch));
-  if (!s.layerId) return <div className="panel"><h3>Borders</h3><div className="muted">This map has no territory layer to work on.</div></div>;
+  if (!s.layerId) return <div className="panel"><h3>Borders</h3><div className="muted">This map has no layer for countries.</div></div>;
   return (
     <div className="panel" data-testid="borders-panel">
       <h3>Borders of {space.name}</h3>
@@ -424,7 +424,7 @@ function PowerPanel({ id }: { id: string }) {
       <div className="buttons" data-testid="power-changes">
         <button onClick={() => startChange('wave', id)} title="It spreads from a star, taking the stars around it nearest first, each on its own date" data-testid="power-wave">Expand…</button>
         <button onClick={() => startChange('retreat', id)} title="It falls back towards a star, letting go of the furthest stars first" data-testid="power-retreat">Fall back…</button>
-        <button onClick={() => { s.set({ paintValue: id, tool: 'front' }); s.toast('Drag an arrow on the map, the way the attack goes.'); }} title="It attacks along arrows you draw: stars fall in the order the front reaches them" data-testid="power-front">Attack…</button>
+        <button onClick={() => { s.set({ paintValue: id, tool: 'front' }); s.toast('Drag an arrow on the map, the way the attack goes.', 'info', undefined, { while: () => store.tool === 'front' && store.paintValue === id }); }} title="It attacks along arrows you draw: stars fall in the order the front reaches them" data-testid="power-front">Attack…</button>
         <button onClick={() => startChange('split', id)} title="Some of its stars become a new power, or join another" data-testid="power-split">Split off stars…</button>
         <button onClick={() => startChange('merge', id)} title="It and another power become one" data-testid="power-merge">Merge with…</button>
         <button onClick={() => startChange('reach', id)} title="Its border swells or shrinks from a date on, with no star changing hands" data-testid="power-reach-change">Change its reach…</button>

@@ -231,8 +231,9 @@ export function ToolOptions() {
     )}
     {rec && (
       <div className="record-banner" data-testid="recording">
-        <span className="rec-text">● Recording into “{rec.name}”</span>
-        <span className="muted-red">Everything you draw is added to this event{compare(s.time, fromStore(rec.start_day, rec.start_ms)) > 0 ? `, as a change on ${fmt(s.time)}` : ''}.</span>
+        {/* (D499, scale-19) The name first, all of it on hover; the explanation gives way. */}
+        <span className="rec-text" title={`Recording into “${rec.name}”`}>● Recording into “{rec.name}”</span>
+        <RecordWords rec={rec} />
         <RecordLengthControls />
         <button onClick={() => s.set({ recordEventId: null })} title={keyWords('Stop recording into this event (Ctrl+Shift+E)')} data-testid="record-stop">Stop <span className="key">{keyWords('Ctrl+Shift+E')}</span></button>
       </div>
@@ -329,4 +330,25 @@ function WrapsCoast() {
       <input type="checkbox" checked={!over} onChange={(e) => s.execute((wd) => cmd.setEntityOverSea(wd, owner.id, !e.target.checked))} data-testid="paint-wraps-coast" /> Wraps round the coast
     </label>
   );
+}
+
+/**
+ * (D499) What recording does here, in the red bar: on Map Studio and Looks their own tools add nothing to an event
+ * (journeys-8); in History, a stroke at a date before the event's start is filed at its start, so that is said with
+ * a way there (journeys-1).
+ */
+function RecordWords({ rec }: { rec: { start_day: number; start_ms: number } }) {
+  const s = useStore();
+  const page = s.pageNow();
+  if (page === 'map' || page === 'looks') return <span className="muted-red" data-testid="record-words">Its changes are drawn in History.</span>;
+  const start = fromStore(rec.start_day, rec.start_ms);
+  const c = compare(s.time, start);
+  if (c < 0) return (
+    <span className="muted-red rec-early" data-testid="record-early" title={`What you draw is filed at the event's start, ${fmt(start)}; the map shows ${fmt(s.time)}`}>
+      Drawn as of {fmt(start)}, the event’s start; the map shows {fmt(s.time)}
+      <button className="small" onClick={() => s.setTime(start)} data-testid="record-go-start">Go there</button>
+    </span>
+  );
+  const words = `Everything you draw is added to this event${c > 0 ? `, as a change on ${fmt(s.time)}` : ''}.`;
+  return <span className="muted-red" title={words} data-testid="record-words">{words}</span>;
 }

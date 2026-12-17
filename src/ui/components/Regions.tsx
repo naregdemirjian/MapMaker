@@ -79,7 +79,7 @@ export function GiveRegionsDialog() {
     const r = s.execute((wd, en) => cmd.addCountries(wd, en, { spaceId: s.spaceId, layerId: s.layerId!, countries, into: to === 'new' ? { name: newName } : to, mode, newEvent, transition }));
     if (r) {
       s.set({ dialog: null, regionPicks: [], selection: r.entities[0] ? { kind: 'entity', id: r.entities[0] } : s.selection });
-      s.toast(`${picks.length === 1 ? first!.name : `${picks.length} regions`} given to ${w.get('entity', r.entities[0])?.name ?? 'their owner'}.`);
+      s.result(`${picks.length === 1 ? first!.name : `${picks.length} regions`} given to ${w.get('entity', r.entities[0])?.name ?? 'their owner'}.`);
     }
   };
   useKeys(confirm, close);

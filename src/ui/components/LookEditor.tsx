@@ -185,7 +185,7 @@ function LookPresets({ current, onUse, useLabel, idPrefix }: { current: CountryL
     try { json = JSON.parse(await file.text()); } catch { s.toast('That file is not a file of looks.', 'error'); return; }
     if (!lookPresetsOf(json).length) { s.toast('There are no looks in that file.', 'error'); return; }
     const n = s.execute((w) => cmd.importLookPresets(w, json));
-    if (n) s.toast(n === 1 ? 'One look added.' : `${n} looks added.`);
+    if (n) s.result(n === 1 ? 'One look added.' : `${n} looks added.`);
   };
   return (
     <div className="look-presets" data-testid={`${idPrefix}-presets`}>

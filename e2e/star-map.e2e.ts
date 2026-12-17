@@ -331,7 +331,7 @@ try {
     // Typing a place outside the map is refused, in words, and nothing changes.
     await page.getByTestId('star-x').fill('70');
     await page.getByTestId('star-x').press('Enter');
-    await page.locator('.toast.error', { hasText: 'outside the map' }).waitFor();
+    await page.locator('.toast.refusal', { hasText: 'outside the map' }).waitFor();
     assert.equal((await star('Lighthouse')).x, moved.x);
     // Delete with the keyboard; Undo brings it back with its name and place.
     await page.keyboard.press('v');
@@ -475,7 +475,7 @@ try {
     await until('s.world.all("star_route").some((r) => r.travel.includes("The Caravan") && r.name === "The Gold Road")');
     await blur();
     // A later departure carries the arrival along rather than being refused.
-    assert.equal(await page.locator('.toast.error', { hasText: 'set off before arriving' }).count(), 0, 'no refusal over the dates');
+    assert.equal(await page.locator('.toast.refusal, .window-complaint', { hasText: 'set off before arriving' }).count(), 0, 'no refusal over the dates');
     assert.match(await page.getByTestId('route-arrive').inputValue(), /2320/);
     await page.keyboard.press('Escape');
     await setDate('2302');
@@ -644,7 +644,7 @@ try {
     await page.mouse.down();
     await page.mouse.move(sirius[0] + 30, sirius[1] + 10, { steps: 5 });
     await page.mouse.up();
-    await page.locator('.toast.error', { hasText: 'locked' }).waitFor();
+    await page.locator('.toast.refusal', { hasText: 'locked' }).waitFor();
     assert.deepEqual(await star('Sirius'), before);
     assert.match(await text('tool-options'), /locked in place/);
     // Renamed for the story; the real name is kept and still finds it.
@@ -1120,7 +1120,7 @@ try {
     await page.getByTestId('style-cat-grid').click();
     await page.getByTestId('star-radius').fill('20');
     await page.getByTestId('star-radius').press('Enter');
-    await page.locator('.toast.error').last().waitFor();
+    await page.locator('.toast.refusal').last().waitFor();
     assert.equal((await settings()).radiusLy, 50);
     await page.getByTestId('star-radius').fill('80');
     await page.getByTestId('star-radius').press('Enter');
@@ -1238,7 +1238,7 @@ try {
     assert.equal((await look())!.theme, own.theme, 'adding a theme does not change the map');
     // A theme in use cannot be deleted; one that is not, can.
     await page.getByTestId(`theme-delete-${own.theme}`).click();
-    await page.locator('.toast.error', { hasText: 'in use by the map "Local space"' }).waitFor();
+    await page.locator('.window-complaint', { hasText: 'in use by the map "Local space"' }).waitFor();
     await page.getByTestId(`theme-delete-${second.id}`).click();
     await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look.themes.length === 1');
     // A file that is not a theme is refused in plain words.

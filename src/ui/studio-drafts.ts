@@ -86,7 +86,7 @@ export function applyGalaxy(work: GalaxySettings, name: string, spaceId: string 
     const after = s.world?.get('map_space', spaceId);
     const lost = hadRender && !!after && !spaceSettingsOf(after)?.galaxy?.render;
     dropDraft('galaxy', spaceId);
-    s.toast(lost ? 'Applied to the map, as one step (Undo takes it back). Its finished picture was of the old shape: Look… makes a new one.' : 'Applied to the map, as one step (Undo takes it back).');
+    s.result(lost ? 'Applied to the map, as one step (Undo takes it back). Its finished picture was of the old shape: Look… makes a new one.' : 'Applied to the map, as one step (Undo takes it back).');
     return true;
   }
   const id = s.execute((w) => cmd.createSpaceMap(w, name.trim() || 'A galaxy', 'galaxy', undefined, g));
@@ -105,7 +105,7 @@ export function applyGalaxy(work: GalaxySettings, name: string, spaceId: string 
 export function applyPlanet(def: PlanetDefinition, name: string, spaceId: string | null): boolean {
   const s = store;
   const problems = definitionProblems(def);
-  if (problems.length) { s.toast(problems[0], 'error'); return false; }
+  if (problems.length) { s.toast(problems[0], 'refusal'); return false; }
   const title = name.trim() || def.name || 'New planet';
   if (spaceId) {
     let ok = false;

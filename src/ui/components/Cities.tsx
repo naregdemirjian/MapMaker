@@ -82,7 +82,7 @@ export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
     setTimeout(() => {
       const r = s.execute((wd) => cmd.addCities(wd, { spaceId: s.spaceId, places: picked, mode: as === 'change' ? { kind: 'change', t: s.time } : { kind: 'correct', t: NEG_INF } }));
       s.set({ busy: null });
-      if (r) { s.toast(`Added ${r.length} ${r.length === 1 ? 'city' : 'cities'}.`); form.done(); onClose(); }
+      if (r) { s.result(`Added ${r.length} ${r.length === 1 ? 'city' : 'cities'}.`); form.done(); onClose(); }
     }, 30);
   };
   useEscapeCloses(close);
@@ -145,7 +145,7 @@ export function CitiesShownSection({ spaceId }: { spaceId: string }) {
     setTimeout(() => {
       const r = s.execute((wd) => cmd.addCities(wd, { spaceId, places: missing, mode: { kind: 'correct', t: NEG_INF } }));
       s.set({ busy: null });
-      if (r) s.toast(`Added ${r.length} ${r.length === 1 ? 'city' : 'cities'}.`);
+      if (r) s.result(`Added ${r.length} ${r.length === 1 ? 'city' : 'cities'}.`);
     }, 30);
   };
   return (

@@ -119,11 +119,11 @@ export function SplitPrompt({ p }: { p: Extract<PendingEdit, { kind: 'split' }> 
     if (!country) { close(); return; }
     const { mode, newEvent } = modeOf(when, s.time, w);
     const line = lineFromMapPoints(p.line);
-    if (!line) { s.toast('Draw a longer line.', 'error'); return; }
+    if (!line) { s.toast('Draw a longer line.', 'refusal'); return; }
     const r = s.execute((wd, en) => cmd.splitTerritory(wd, en, { spaceId: p.spaceId, layerId: p.layerId, line, pick: lonLatToVec(p.pick[0], p.pick[1]), t: s.time, snap: p.snap, to: to === 'new' ? { name: newName } : to, mode, newEvent }));
     if (r) {
       s.set({ pending: null, splitLine: null, selection: { kind: 'entity', id: r.owner }, lastPaintEvent: r.eventId ?? s.lastPaintEvent });
-      s.toast(`Split: the part went to ${w.get('entity', r.owner)?.name ?? 'its new owner'}.`);
+      s.result(`Split: the part went to ${w.get('entity', r.owner)?.name ?? 'its new owner'}.`);
     }
   };
   // (D496) × and Escape put the line and the part clicked aside (a note brings the question back); Cancel drops them.
@@ -164,12 +164,12 @@ export function MergeDialog() {
   const [when, setWhen] = useWhen(`Union of ${names.join(', ')}`);
   const close = () => s.set({ dialog: null });
   const confirm = () => {
-    if (!s.layerId) { s.toast('This map has no political layer.', 'error'); return; }
+    if (!s.layerId) { s.toast('This map has no layer for countries.', 'refusal'); return; }
     const { mode, newEvent } = modeOf(when, s.time, w);
     const r = s.execute((wd, en) => cmd.mergeTerritory(wd, en, { spaceId: s.spaceId, layerId: s.layerId!, ids, into: into === 'new' ? { name: newName } : into, t: s.time, mode, newEvent }));
     if (r) {
       s.set({ dialog: null, selection: { kind: 'entity', id: r.owner }, multi: null });
-      s.toast(`Merged into ${w.get('entity', r.owner)?.name ?? 'one country'}.`);
+      s.result(`Merged into ${w.get('entity', r.owner)?.name ?? 'one country'}.`);
     }
   };
   useKeys(confirm, close);

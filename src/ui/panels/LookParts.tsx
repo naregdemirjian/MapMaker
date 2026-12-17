@@ -110,7 +110,7 @@ async function saveAsEffect(look: CountryLook, of: string) {
   store.openPanel('effects');
   // (Scrolled to, where the folder runs on below the panel's edge.)
   requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(`[data-testid="effect-saved:${pid}"]`)?.scrollIntoView({ block: 'nearest' })));
-  store.toast(`Saved as "${name.trim()}": in the Effects panel, under Saved by you.`);
+  store.result(`Saved as "${name.trim()}", under Saved by you.`, { label: 'Show it', run: () => { if (store.collapsed.includes('fx:saved')) store.toggleCollapsed('fx:saved'); store.openPanel('effects'); requestAnimationFrame(() => document.querySelector(`[data-testid="effect-saved:${pid}"]`)?.scrollIntoView({ block: 'nearest' })); } });
 }
 
 export function LookPartsPanel() {

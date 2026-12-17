@@ -401,12 +401,19 @@ function GalaxyButtons(p: { spaceId: string; picture: boolean; hasRender: boolea
       {p.job.stage !== 'saving' && <button className="small" onClick={() => stopGalaxyRender()} data-testid="galaxy-render-stop" title="Stop the render (nothing is kept)">Stop</button>}
     </div>;
   }
+  // (D499, longwork-29) One render at a time: while another map's runs, this says so, with how far and a way there,
+  // instead of a Render… that would be refused.
+  const other = p.job && p.job.spaceId !== p.spaceId ? p.job : null;
   return <>
+    {other && !p.picture && <div className="galaxy-rendering" data-testid="galaxy-render-elsewhere">
+      <span>A render of “{store.world?.get('map_space', other.spaceId)?.name ?? 'another map'}” is under way: {Math.round(other.progress * 100)}%</span>
+      <button className="small" onClick={() => store.openMap(other.spaceId)} data-testid="galaxy-render-go">Go to it</button>
+    </div>}
     {p.hasRender && <div className="seg galaxy-seen">
       <button className={!p.picture ? 'on' : ''} onClick={() => store.setGalaxyMode(p.spaceId, '3d')} data-testid="galaxy-to-3d" title="The galaxy in three dimensions, to turn round it, choose another view and render it again (the render is kept)">3D view</button>
       <button className={p.picture ? 'on' : ''} onClick={() => store.setGalaxyMode(p.spaceId, 'picture')} data-testid="galaxy-to-picture" title="The render, seen flat as the map">The render</button>
     </div>}
-    {!p.picture && p.canRender && <button className={`galaxy-render-button ${p.open ? 'on' : ''}`} onClick={() => p.setOpen(!p.open)} data-testid="galaxy-render" title="Render this view: the galaxy worked on until it looks like a photograph, kept with the project, and shown as the map">Render…</button>}
+    {!p.picture && p.canRender && !other && <button className={`galaxy-render-button ${p.open ? 'on' : ''}`} onClick={() => p.setOpen(!p.open)} data-testid="galaxy-render" title="Render this view: the galaxy worked on until it looks like a photograph, kept with the project, and shown as the map">Render…</button>}
     {p.open && !p.picture && <div className="galaxy-render-panel" data-testid="galaxy-render-panel">
       <label>Size <select value={scale} onChange={(e) => setScale(Number(e.target.value))} data-testid="galaxy-render-size">
         {RENDER_SIZES.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}

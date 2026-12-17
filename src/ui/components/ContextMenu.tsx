@@ -82,7 +82,8 @@ export function entityMenu(w: World, ids: string[]): MenuItem[] {
   // (D441) One country or city: its own maps, a new map of it, a map linked to it.
   if (ents.length === 1) items.push(...thingMenuItems({ entity: ents[0].id }));
   items.push('divider');
-  items.push({ label: ents.length === 1 ? `Delete “${ents[0].name}”` : `Delete ${ents.length}`, danger: true, testId: 'menu-delete', run: () => deleteEntitiesAsked(ents.map((e) => e.id)) });
+  // (D499, scale-21) The title above already names it: the line says what it does, not the name again.
+  items.push({ label: ents.length === 1 ? `Delete this ${ents[0].type_id === 'settlement' ? 'city' : ents[0].type_id === 'character' ? 'character' : ents[0].type_id === 'polity' || ents[0].type_id === 'faction' ? 'country' : 'one'}` : `Delete ${ents.length}`, danger: true, testId: 'menu-delete', run: () => deleteEntitiesAsked(ents.map((e) => e.id)) });
   return items;
 }
 
@@ -147,7 +148,7 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
   items.push('divider');
   // (A hand-over to Presentation, D245: "Make a shot of these events".)
   items.push({ label: evs.length === 1 ? 'Make a shot of it ↗' : `Make a shot of these ${evs.length} events ↗`, testId: 'menu-shot-of-events', run: () => store.shotOfEvents(evs.map((e) => e.id)) });
-  items.push({ label: evs.length === 1 ? `Delete “${evs[0].name}”` : `Delete ${evs.length} events`, danger: true, testId: 'menu-delete-events', run: () => deleteEventsAsked(evs.map((e) => e.id)) });
+  items.push({ label: evs.length === 1 ? 'Delete this event' : `Delete ${evs.length} events`, danger: true, testId: 'menu-delete-events', run: () => deleteEventsAsked(evs.map((e) => e.id)) });
   return items;
 }
 

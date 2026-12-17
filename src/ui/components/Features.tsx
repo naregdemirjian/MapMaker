@@ -81,7 +81,7 @@ export function FeatureToolOptions() {
 export function finishFeatureDrawing(layerId: string, parts: Array<Array<[number, number]>>): void {
   const s = store;
   const layer = s.world?.get('layer', layerId);
-  if (!layer || !isFeatureKind(layer.kind)) { s.toast('Choose a layer of areas, lines or points first.', 'error'); return; }
+  if (!layer || !isFeatureKind(layer.kind)) { s.toast('Choose a layer of areas, lines or points first.', 'refusal'); return; }
   const reshape = s.reshapeId && s.world?.get('feature', s.reshapeId)?.layer_id === layerId ? s.reshapeId : null;
   // While an event is being recorded, everything drawn goes into it without asking (as for territory).
   const rec = recordedMode();
@@ -136,14 +136,14 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
     else if (choice === 'correct') mode = { kind: 'correct', t: s.time };
     else if (choice === 'change') mode = { kind: 'change', t: s.time };
     else if (target === 'new-event') {
-      if (end && compare(end, s.time) < 0) { s.toast('The event cannot end before it starts.', 'error'); return; }
+      if (end && compare(end, s.time) < 0) { s.toast('The event cannot end before it starts.', 'refusal'); return; }
       const evId = s.execute((wd) => cmd.createEvent(wd, { name: evName.trim() || (feature ? `${feature.name} changes` : `${name} appears`), start: s.time, end }));
       if (!evId) return;
       mode = { kind: 'new', eventId: evId };
       s.set({ lastPaintEvent: evId });
     } else {
       const ev = w.get('event', target);
-      if (!ev) { s.toast('That event no longer exists: choose another.', 'error'); return; }
+      if (!ev) { s.toast('That event no longer exists: choose another.', 'refusal'); return; }
       const start = fromStore(ev.start_day, ev.start_ms);
       mode = { kind: 'new', eventId: target, at: compare(s.time, start) > 0 ? s.time : null };
       s.set({ lastPaintEvent: target });

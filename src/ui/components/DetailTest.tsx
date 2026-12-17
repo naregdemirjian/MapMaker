@@ -28,7 +28,7 @@ export function DetailTestDialog() {
       setError((e as Error).message); setState('failed');
     }
   };
-  const copy = () => { if (result) navigator.clipboard.writeText(result.text).then(() => s.toast('The results are copied.'), () => s.toast('Select the text below and copy it.', 'error')); };
+  const copy = () => { if (result) navigator.clipboard.writeText(result.text).then(() => s.toast('The results are copied.'), () => s.toast('Select the text below and copy it.', 'refusal')); };
   const regions = result ? [...new Set(result.pictures.map((p) => p.region))] : [];
   const zooms = result ? [...new Set(result.pictures.map((p) => p.zoom))] : [];
   useEscapeCloses(() => { if (state !== 'running') close(); });

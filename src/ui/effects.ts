@@ -163,6 +163,6 @@ export function give(item: EffectItem, targets: Target[]): { ok: boolean; messag
 /** Gives an effect to what is chosen, telling what was done (a double-click or Enter in the Effects panel). */
 export function giveToChosen(item: EffectItem): boolean {
   const r = give(item, chosenTargets());
-  store.toast(r.message, r.ok ? 'info' : 'error');
+  store.toast(r.message, r.ok ? 'done' : 'refusal');
   return r.ok;
 }

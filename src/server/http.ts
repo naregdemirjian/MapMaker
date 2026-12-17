@@ -205,7 +205,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       return;
     }
 
-    if (parts[1] === 'app' && method === 'GET') return send(res, 200, { version: opts.appVersion, projectsDir: registry.root, platform: process.platform });
+    if (parts[1] === 'app' && method === 'GET') return send(res, 200, { version: opts.appVersion, projectsDir: registry.root, platform: process.platform, desktop: !!opts.windowFull });
     // The computer's processor and memory, for the test of what it can do (D272); shown to the user only.
     if (parts[1] === 'system' && method === 'GET') {
       const cpus = cpus_();

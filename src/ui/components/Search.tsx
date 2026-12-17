@@ -209,7 +209,7 @@ export function DataExportDialog() {
         if (part) said = `${said} Only the part in view: ${fmtKm(part[2] - part[0])} by ${fmtKm(part[3] - part[1])}.`;
       }
       setNote(said);
-      if (!files.length && !gpkg) { s.toast('Choose something to export.', 'error'); return; }
+      if (!files.length && !gpkg) { s.toast('Choose something to export.', 'refusal'); return; }
       const r = await Api.exportData(s.projectId!, 'data', files, gpkg);
       setDone(r);
     } catch (err) {

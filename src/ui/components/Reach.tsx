@@ -94,7 +94,7 @@ const PROBLEMS: Record<ReachProblem, string> = {
 export function reachAt(view: View, ll: [number, number]): void {
   const s = store, w = s.world, e = s.engine;
   const layer = w?.get('layer', s.layerId);
-  if (!w || !e || !layer || layer.kind !== 'partition' || layer.space_id !== s.spaceId) { s.toast('Choose a layer of territory to work on.', 'error'); return; }
+  if (!w || !e || !layer || layer.kind !== 'partition' || layer.space_id !== s.spaceId) { s.toast('Choose a layer of territory to work on.', 'refusal'); return; }
   const arr = w.arrangement(s.spaceId);
   const of = ownerReader(arr, e.partitionState(s.spaceId, layer.id, s.time));
   const name = (id: string) => e.nameAt(id, s.time) ?? w.get('entity', id)?.name ?? '?';
@@ -105,8 +105,8 @@ export function reachAt(view: View, ll: [number, number]): void {
   const minding = slowAt ? ', minding the land' : '';
   if (mode === 'zones') {
     const C = of(arr.locate(lonLatToVec(ll[0], ll[1])));
-    if (!C) { s.toast('Click the land of the country to divide.', 'error'); return; }
-    if (cmd.isLocked(w, C)) { s.toast(`${name(C)} is locked: unlock it to divide its land.`, 'error'); return; }
+    if (!C) { s.toast('Click the land of the country to divide.', 'refusal'); return; }
+    if (cmd.isLocked(w, C)) { s.toast(`${name(C)} is locked: unlock it to divide its land.`, 'refusal'); return; }
     // Its cities: those standing on its land at the date viewed, the most important first.
     const cities: ZonesDraft['cities'] = [];
     const rank = new Map<string, number>();
@@ -117,23 +117,23 @@ export function reachAt(view: View, ll: [number, number]): void {
       rank.set(ent.id, cityImportance(placeMetaOf(ent.style), cmd.entityStyle(ent).importance) ?? UNRATED_CITY);
     }
     cities.sort((a, b) => rank.get(b.id)! - rank.get(a.id)! || a.name.localeCompare(b.name));
-    if (cities.length < 2) { s.toast(`${name(C)} has ${cities.length ? 'only one city' : 'no cities'} on its land on ${fmt(s.time)}: place two or more (Characters & cities).`, 'error'); return; }
+    if (cities.length < 2) { s.toast(`${name(C)} has ${cities.length ? 'only one city' : 'no cities'} on its land on ${fmt(s.time)}: place two or more (Characters & cities).`, 'refusal'); return; }
     const chosen = cities.slice(0, Math.min(12, MOST_ZONES)).map((c) => c.id);
     s.set({ dialog: 'zones', zonesDraft: withZones({ country: C, cities, chosen, keep: chosen[0], zones: null, clip: landRings(arr, of, new Set([C])) }) });
     return;
   }
   if (mode === 'advance') {
     const A = s.paintValue;
-    if (!A || !w.get('entity', A)) { s.toast('Choose who advances first.', 'error'); return; }
+    if (!A || !w.get('entity', A)) { s.toast('Choose who advances first.', 'refusal'); return; }
     const B = of(arr.locate(lonLatToVec(ll[0], ll[1])));
-    if (!B) { s.toast(`Click the land of the country ${name(A)} advances into.`, 'error'); return; }
-    if (B === A) { s.toast(`That is ${name(A)}'s own land: click the land of a neighbour.`, 'error'); return; }
-    if (cmd.isLocked(w, B)) { s.toast(`${name(B)} is locked: unlock it to take its land.`, 'error'); return; }
+    if (!B) { s.toast(`Click the land of the country ${name(A)} advances into.`, 'refusal'); return; }
+    if (B === A) { s.toast(`That is ${name(A)}'s own land: click the land of a neighbour.`, 'refusal'); return; }
+    if (cmd.isLocked(w, B)) { s.toast(`${name(B)} is locked: unlock it to take its land.`, 'refusal'); return; }
     const line = sharedBorder(arr, of, A, B);
-    if (!line.length) { s.toast(`${name(A)} and ${name(B)} share no border on ${fmt(s.time)}.`, 'error'); return; }
+    if (!line.length) { s.toast(`${name(A)} and ${name(B)} share no border on ${fmt(s.time)}.`, 'refusal'); return; }
     const clip = landRings(arr, of, new Set([B]));
     const r = landWithin(clip, line, km, radiusKm, slowAt);
-    if (!r.polygons.length) { s.toast(PROBLEMS[r.problem ?? 'nothing'], 'error'); return; }
+    if (!r.polygons.length) { s.toast(PROBLEMS[r.problem ?? 'nothing'], 'refusal'); return; }
     s.set({ pending: { kind: 'paint', spaceId: s.spaceId, layerId: layer.id, rings: [], value: A, sample: ll, origin: ll, snap: 0, give: {
       polygons: r.polygons, onlyFrom: [B], clip,
       label: `${name(A)} advances ${km} km into ${name(B)}`,
@@ -143,14 +143,14 @@ export function reachAt(view: View, ll: [number, number]): void {
     return;
   }
   const pair = borderNear(arr, of, ll[0], ll[1], (12 * radiansPerPixel(view) * 180) / Math.PI);
-  if (!pair) { s.toast('Click on or beside a border between two countries.', 'error'); return; }
+  if (!pair) { s.toast('Click on or beside a border between two countries.', 'refusal'); return; }
   const [A, B] = pair;
   const locked = pair.find((o) => cmd.isLocked(w, o));
-  if (locked) { s.toast(`${name(locked)} is locked: unlock it to make a zone on its land.`, 'error'); return; }
+  if (locked) { s.toast(`${name(locked)} is locked: unlock it to make a zone on its land.`, 'refusal'); return; }
   const to = s.paintValue && w.get('entity', s.paintValue) ? s.paintValue : null;
   const clip = landRings(arr, of, new Set(pair));
   const r = landWithin(clip, sharedBorder(arr, of, A, B), km, radiusKm, slowAt);
-  if (!r.polygons.length) { s.toast(PROBLEMS[r.problem ?? 'nothing'], 'error'); return; }
+  if (!r.polygons.length) { s.toast(PROBLEMS[r.problem ?? 'nothing'], 'refusal'); return; }
   s.set({ pending: { kind: 'paint', spaceId: s.spaceId, layerId: layer.id, rings: [], value: to, sample: ll, origin: ll, snap: 0, give: {
     polygons: r.polygons, onlyFrom: [A, B], clip,
     label: `A buffer zone along the border of ${name(A)} and ${name(B)}`,
@@ -183,7 +183,7 @@ export function ZonesDialog() {
     const byId = new Map(d.cities.map((c) => [c.id, c]));
     const zones = d.chosen.map((id, k) => ({ owner: id === d.keep ? d.country : { name: byId.get(id)!.name }, polygons: d.zones![k] }));
     const r = s.execute((wd, en) => cmd.divideLand(wd, en, { spaceId: s.spaceId, layerId: s.layerId!, from: d.country, zones, mode, newEvent, label: `${country.name} divided among its cities` }));
-    if (r) { close(); s.toast(`${country.name} divided among ${d.chosen.length} cities.`); }
+    if (r) { close(); s.result(`${country.name} divided among ${d.chosen.length} cities.`); }
   };
   useKeys(confirm, close);
   const [, force] = useState(0);

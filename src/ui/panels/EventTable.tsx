@@ -63,7 +63,7 @@ export function EventTablePanel() {
     const { events: list, errors } = parseEventsCsv(await file.text(), cal);
     if (list.length) {
       const made = s.execute((wd) => cmd.importEvents(wd, list));
-      if (made) s.toast(`${made.length === 1 ? 'One event' : `${made.length} events`} added from "${file.name}", nothing drawn into ${made.length === 1 ? 'it' : 'them'} yet.`);
+      if (made) s.result(`${made.length === 1 ? 'One event' : `${made.length} events`} added from "${file.name}", nothing drawn into ${made.length === 1 ? 'it' : 'them'} yet.`);
     }
     if (errors.length) s.toast(`${errors.length === 1 ? 'A line' : `${errors.length} lines`} of "${file.name}" could not be read: ${errors.slice(0, 2).join(' ')}${errors.length > 2 ? ' …' : ''}`, 'error');
   };

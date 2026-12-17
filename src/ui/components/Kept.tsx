@@ -100,6 +100,12 @@ export function KeptNote() {
     const t = setTimeout(() => { if (store.keptNote === asked) store.set({ keptNote: null }); }, BRIEF_MS);
     return () => clearTimeout(t);
   }, [asked]);
+  // (D499) The note after closing is kept in the list of the last messages too.
+  useEffect(() => {
+    if (!asked) return;
+    const d = readDraft(asked.kind, asked.target), k = keptKindOf(asked.kind);
+    if (d && k) store.logMessage(k.text(asked.target, d));
+  }, [asked]);
   if (s.dialog || s.pending || !s.world) return null;
   let note = asked && readDraft(asked.kind, asked.target) ? asked : null;
   // (A map since deleted has no work to go back to.)
@@ -114,13 +120,20 @@ export function KeptNote() {
   const { kind, target } = note;
   const draft = readDraft(kind, target)!;
   const hide = () => store.set({ keptNote: null, keptNoteHidden: [...store.keptNoteHidden.filter((x) => x !== `${kind}:${target}`), `${kind}:${target}`] });
+  // (D499) One of the app's messages: its × and one button, the work's own way back; a second choice (throw the work
+  // away, or back to the studio beside Apply now) is a quiet word after it, as both are the user's only way there.
+  const main = k.apply
+    ? <button className="small toast-do" onClick={() => { if (k.apply!.run(target, draft)) store.set({ keptNote: null }); }} data-testid="kept-note-apply">{k.apply.label(target)}</button>
+    : <button className="small toast-do" onClick={() => k.back.run(target, draft)} data-testid="kept-note-back">{k.back.label}</button>;
+  const second = k.apply
+    ? <button className="link toast-link" onClick={() => k.back.run(target, draft)} data-testid="kept-note-back">{k.back.label}</button>
+    : k.drop ? <button className="link toast-link" onClick={() => dropDraft(kind, target)} data-testid="kept-note-drop">{k.drop}</button> : null;
   return (
-    <div className={`kept-note${k.brief ? ' brief' : ''}`} role="status" data-testid="kept-note" data-kind={kind}>
-      <span data-testid="kept-note-text">{k.text(target, draft)}</span>
-      {k.apply && <button className="primary small" onClick={() => { if (k.apply!.run(target, draft)) store.set({ keptNote: null }); }} data-testid="kept-note-apply">{k.apply.label(target)}</button>}
-      <button className={k.apply ? 'small' : 'primary small'} onClick={() => k.back.run(target, draft)} data-testid="kept-note-back">{k.back.label}</button>
-      {k.drop && <button className="small" onClick={() => dropDraft(kind, target)} data-testid="kept-note-drop">{k.drop}</button>}
-      <button className="close" onClick={hide} aria-label="Put this away" title="Put this away (your work stays kept: it is there when you open it again)" data-testid="kept-note-hide">×</button>
+    <div className={`toast kept kept-note${k.brief ? ' brief' : ''}`} role="status" data-testid="kept-note" data-kind={kind}>
+      <div className="toast-body"><span className="toast-text" data-testid="kept-note-text">{k.text(target, draft)}</span></div>
+      {main}
+      {second}
+      <button className="toast-close" onClick={hide} aria-label="Put this away" title="Put this away (your work stays kept: it is there when you open it again)" data-testid="kept-note-hide">×</button>
     </div>
   );
 }

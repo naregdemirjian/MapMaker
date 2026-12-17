@@ -50,13 +50,16 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
     if (!list?.length) return;
     setError('');
     const out: Chosen[] = [...files];
+    // (D499, feedback-43) Each wrong file's own complaint, not only the last one's.
+    const wrong: string[] = [];
     for (const f of [...list]) {
       try {
         const file = readGeoJSON(await f.text());
         const y = yearOfFileName(f.name);
         out.push({ name: f.name, file, t: y === null ? null : gregorian.fromCivil({ year: y }) });
-      } catch (e) { setError(`${f.name}: ${(e as Error).message}`); }
+      } catch (e) { wrong.push(`${f.name}: ${(e as Error).message}`); }
     }
+    setError(wrong.join('\n'));
     out.sort((a, b) => (a.t?.day ?? Infinity) - (b.t?.day ?? Infinity));
     setFiles(out);
     if (!nameKey && out.length) setNameKey(guessNameKey(out[0].file) ?? '');
@@ -77,18 +80,19 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
       if (mine) { store.undo(); await store.flush(); }
       return mine;
     };
-    s.toast(text, 'info', { label: 'Undo this import', run: () => { void back().then((did) => { if (!did) store.toast('The import is no longer the last step: Edit › Undo goes back to it step by step.'); }); } });
-    if (skipped.length) s.toast(`Some shapes could not be joined to the borders around them and were left out, of: ${skipped.slice(0, 12).join(', ')}${skipped.length > 12 ? ` and ${skipped.length - 12} more` : ''}. Try them again with a larger or smaller matching distance.`, 'info', {
+    s.result(text, { label: 'Undo this import', run: () => { void back().then((did) => { if (!did) store.toast('The import is no longer the last step: Edit › Undo goes back to it step by step.'); }); } });
+    // (D499, feedback-25) The shapes left out are listed in a message that stays until closed, not one that goes.
+    if (skipped.length) s.toast(`Some shapes could not be joined to the borders around them and were left out, of: ${skipped.slice(0, 40).join(', ')}${skipped.length > 40 ? ` and ${skipped.length - 40} more` : ''}. Try them again with a larger or smaller matching distance.`, 'info', {
       label: 'Try again…',
       run: () => { void back().then(() => { writeDraft('import-borders', spaceId, { v: 1, work, savedAt: Date.now() }, { memory: true }); store.openMap(spaceId); store.set({ dialog: 'import-borders', keptNote: null }); }); },
-    });
+    }, { stay: true });
   };
 
   // A dataset dating each shape: all of its shapes at once, one undo step.
   const goDated = async () => {
     const layerId = s.layerId!;
     const shapes = (datedShapes ?? []).flatMap((d) => d.shapes);
-    if (!shapes.length) { s.toast('No shape of these files has dates that can be read.', 'error'); return; }
+    if (!shapes.length) { s.toast('No shape of these files has dates that can be read.', 'refusal'); return; }
     setProgress(`Importing ${shapes.length} dated shapes…`);
     await new Promise((r) => setTimeout(r, 30));
     const r = s.execute((wd, en) => cmd.importDatedTerritories(wd, en, { spaceId: s.spaceId, layerId, shapes, earliestAsStart: firstAsStart, matchKm, label: `Import ${files.map((f) => f.name).join(', ')} (dated shapes)` }));
@@ -105,12 +109,14 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
 
   const go = async () => {
     const layerId = s.layerId;
-    if (!layerId) { s.toast('This map has no territory layer to draw on.', 'error'); return; }
-    if (!nameKey) { s.toast('Choose the property that holds the names.', 'error'); return; }
+    if (!layerId) { s.toast('This map has no layer for countries.', 'refusal'); return; }
+    if (!nameKey) { s.toast('Choose the property that holds the names.', 'refusal'); return; }
     if (dated && fromKey) { await goDated(); return; }
     const todo = files.map((f, i) => ({ ...f, t: i === 0 && firstAsStart ? NEG_INF : f.t ?? s.time }));
     let made = 0, countries = 0;
     const skipped: string[] = [];
+    // (D499, longwork-35) Files in which no country was found are not counted as maps imported, and are named.
+    const empty: string[] = [];
     // (D498, longwork-34) Several files are one step of Undo, named for all of them.
     const whole = todo.length > 1 ? `Import ${todo.length} maps of borders (${todo[0].name} to ${todo[todo.length - 1].name})` : undefined;
     s.beginGesture();
@@ -119,7 +125,7 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
       // (Let the message show before the work starts.)
       await new Promise((r) => setTimeout(r, 30));
       const list = countriesOf(f.file, nameKey, colorKey || null).countries;
-      if (!list.length) continue;
+      if (!list.length) { empty.push(f.name); continue; }
       const r = s.execute((wd, en) => cmd.importTerritories(wd, en, {
         spaceId: s.spaceId, layerId, t: f.t, countries: list, replace, matchKm,
         label: `Import ${f.name} (${f.t.day === -Infinity ? 'the starting map' : fmt(f.t)})`,
@@ -130,7 +136,9 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
     }
     s.endGesture(false, whole);
     setProgress(null);
-    void say(`Imported ${todo.length} ${todo.length === 1 ? 'map' : 'maps'}: ${countries} countries, ${made} of them new.${todo.length > 1 ? ' "+ Whole history" in Presentation makes a timelapse of them.' : ''}`, skipped);
+    const maps = todo.length - empty.length;
+    const none = empty.length ? ` No country was found in ${empty.join(', ')}.` : '';
+    void say(`Imported ${maps} ${maps === 1 ? 'map' : 'maps'}: ${countries} countries, ${made} of them new.${maps > 1 ? ' "+ Whole history" in Presentation makes a timelapse of them.' : ''}${none}`, skipped);
     // The timeline shows the whole history imported (widened to the maps' dates, never narrowed).
     const years = todo.filter((f) => f.t.day !== -Infinity).map((f) => f.t.day / 365.2425 + 1970);
     if (years.length) {

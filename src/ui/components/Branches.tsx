@@ -61,7 +61,7 @@ export function BranchesBody({ onDone }: { onDone?: () => void }) {
   const done = () => onDone?.();
   const make = () => {
     const id = s.execute((wd) => cmd.createBranch(wd, { name, from, parent }));
-    if (id) { s.setBranch(id); done(); setName(`Branch ${s.world!.all('branch').length + 1}`); s.toast(`Now viewing the branch "${name.trim()}": what you draw from ${cal.format(from, 'day')} on is its own.`); }
+    if (id) { s.setBranch(id); done(); setName(`Branch ${s.world!.all('branch').length + 1}`); s.result(`Now viewing the branch "${name.trim()}": what you draw from ${cal.format(from, 'day')} on is its own.`); }
   };
   const own = (id: string) => w.all('event').filter((e) => e.branch_id === id && !isBaseEvent(e.id)).length;
   return (

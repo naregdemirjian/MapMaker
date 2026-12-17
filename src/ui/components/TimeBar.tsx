@@ -149,13 +149,16 @@ function TimeStrip() {
   }
   const local = (e: { clientX: number }) => e.clientX - ref.current!.getBoundingClientRect().left;
   const slide = useRef<{ x: number; a: number; b: number } | null>(null);
+  // (D499, session-4) The date before the first click of a double-click: the double-click shows the whole history
+  // and keeps that date, not the one the first click moved to.
+  const before = useRef<{ at: number; time: Instant } | null>(null);
 
   return (
     <canvas ref={ref} className="tb-strip" style={{ height: H }} data-testid="timebar-strip" data-event={ev?.id ?? ''}
       title="The changes near the date: click or drag to move the date there; the wheel zooms, double-click for the whole history"
       // (input-24, D497) Right- and middle-drag slide the strip along the years, as they do on the Timeline.
       onContextMenu={(e) => e.preventDefault()}
-      onPointerDown={(e) => { if (e.button === 1 || e.button === 2) { e.preventDefault(); slide.current = { x: local(e), a: store.timeline.start, b: store.timeline.end }; e.currentTarget.setPointerCapture(e.pointerId); return; } if (e.button !== 0) return; drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); if (store.historyPlay.on) store.set({ historyPlay: { ...store.historyPlay, on: false } }); store.setTime(timeAt(local(e), e), true); }}
+      onPointerDown={(e) => { if (e.button === 1 || e.button === 2) { e.preventDefault(); slide.current = { x: local(e), a: store.timeline.start, b: store.timeline.end }; e.currentTarget.setPointerCapture(e.pointerId); return; } if (e.button !== 0) return; if (!before.current || performance.now() - before.current.at > 500) before.current = { at: performance.now(), time: store.time }; drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); if (store.historyPlay.on) store.set({ historyPlay: { ...store.historyPlay, on: false } }); store.setTime(timeAt(local(e), e), true); }}
       onPointerMove={(e) => {
         const sl = slide.current;
         if (sl) { const d = ((local(e) - sl.x) / Math.max(1, w)) * (sl.b - sl.a); store.set({ timeline: { start: sl.a - d, end: sl.b - d } }); return; }
@@ -164,7 +167,7 @@ function TimeStrip() {
       onPointerUp={() => { drag.current = false; slide.current = null; }}
       onPointerCancel={() => { drag.current = false; slide.current = null; }}
       onPointerLeave={() => setHover(null)}
-      onDoubleClick={() => { store.fitTimeline(); store.notify(); }} />
+      onDoubleClick={() => { const b = before.current; before.current = null; if (b) store.setTime(b.time, true); store.fitTimeline(); store.notify(); }} />
   );
 }
 

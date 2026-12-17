@@ -522,9 +522,10 @@ function ShotExport({ shot, name }: { shot: ShotSettings; name: string }) {
         onProgress: (done, total) => setProgress({ done, total, label }), isCancelled: () => cancel.current,
       });
       setResult(r);
-      s.toast(`Exported ${r.frames} frames to ${r.dir}`);
+      s.result(`${r.frames.toLocaleString('en')} frames saved.`);
     } catch (e) {
-      s.toast((e as Error).message, 'error');
+      // (D499, longwork-7) Cancelling is no failure: said calmly.
+      s.toast((e as Error).message, (e as Error).message === 'Export cancelled.' ? 'info' : 'error');
     }
     setProgress(null);
   };
@@ -576,7 +577,7 @@ function ShotStill({ shot, name }: { shot: ShotSettings; name: string }) {
         onProgress: (done, total) => setProgress({ done, total }), isCancelled: () => cancel.current,
       });
       setResult(r);
-      s.toast(`Wrote a still of ${wPx} x ${hPx} pixels`);
+      s.result(`Picture saved, ${wPx.toLocaleString('en')} × ${hPx.toLocaleString('en')} pixels.`);
     } catch (e) {
       s.toast((e as Error).message, 'error');
     }

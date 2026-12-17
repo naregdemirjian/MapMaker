@@ -1248,7 +1248,7 @@ try {
     const was = await owners();
     await page.getByTestId('health').click();
     await page.getByTestId('tidy-parcels').click();
-    await page.getByTestId('toast-info').filter({ hasText: 'unused border section' }).waitFor();
+    await page.getByTestId('toast-done').filter({ hasText: 'unused border section' }).waitFor();
     const after = await count();
     assert.ok(after.faces < before.faces && after.segments < before.segments, `${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
     assert.deepEqual(after.problems, []);
@@ -2524,7 +2524,7 @@ try {
     await h.drawLasso(blob(at[0], at[1], 60, 45));
     await page.getByTestId('choice-correct').click();
     await page.getByTestId('confirm-edit').click();
-    await page.getByText(`Locked, so left as it was: ${held}.`).waitFor();
+    await page.getByText(`The land of ${held} was left as it was: it is locked.`).waitFor();
     await h.saved();
     assert.equal(await h.ownerAt(P.a, '1450'), held, 'the locked country keeps its land');
     // It is given no land: shown as locked, and not to be chosen, in the brush's list.

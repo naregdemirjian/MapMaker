@@ -95,7 +95,7 @@ export function ReframeDialog() {
     s.goHome();
     if (tilt) s.setCamera({ ...s.camera, tilt });
     close();
-    s.toast(out.removed ? `${out.removed.toLocaleString()} ${out.removed === 1 ? 'star' : 'stars'} beyond the edge ${out.removed === 1 ? 'was' : 'were'} deleted. Undo brings ${out.removed === 1 ? 'it' : 'them'} back.` : out.radiusLy !== radius ? `The map now reaches ${out.radiusLy} light-years.` : 'Done. Undo puts the map back as it was.');
+    s.result(out.removed ? `${out.removed.toLocaleString()} ${out.removed === 1 ? 'star' : 'stars'} beyond the edge ${out.removed === 1 ? 'was' : 'were'} deleted. Undo brings ${out.removed === 1 ? 'it' : 'them'} back.` : out.radiusLy !== radius ? `The map now reaches ${out.radiusLy} light-years.` : 'Done. Undo puts the map back as it was.');
   };
 
   return (

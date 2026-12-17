@@ -19,7 +19,9 @@ export async function makeRegionMap(id: string): Promise<boolean> {
     if (!made) return false;
     store.set({ spaceId: made.spaceId, layerId: made.layerId, selection: null });
     store.setCamera({ ...def.camera });
-    store.toast(`"${def.name}" is ready, with a 4K shot of it in Presentation. Close in, its photographs and heights are downloaded as needed.`);
+    // (D499, feedback-17) The way to the shot is a button in the message.
+    const shotId = made.shotId;
+    store.result(`"${def.name}" is ready, with a 4K shot of it. Close in, its photographs and heights are downloaded as needed.`, shotId ? { label: 'Show the shot', run: () => { store.jumpTo('shots'); store.set({ shotId, shotFrame: 0, presentCamera: null, playing: false }); } } : undefined);
     return true;
   } catch (e) {
     store.toast(`The map could not be made: ${(e as Error).message}`, 'error');

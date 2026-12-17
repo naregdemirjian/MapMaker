@@ -32,7 +32,7 @@ export function NamesFromList({ f, spaceId }: { f: FlatSettings; spaceId: string
     const r = s.execute((wd) => nameThings(wd, spaceId, can.map((t) => t.id), names, { lot: n.lot, more: n.more, again: n.again, show: n.show ? n.nk : undefined, seed: n.seed }));
     if (!r) return;
     set({ seed: n.seed + 1 });
-    s.toast(`Named ${r.named.toLocaleString('en')}${r.shown ? `, ${r.shown.toLocaleString('en')} of the names put on the map` : ''}.${r.left ? ` ${r.left.toLocaleString('en')} ${r.left === 1 ? 'is' : 'are'} left without a name: the list ran out.` : ''}`);
+    s.result(`Named ${r.named.toLocaleString('en')}${r.shown ? `, ${r.shown.toLocaleString('en')} of the names put on the map` : ''}.${r.left ? ` ${r.left.toLocaleString('en')} ${r.left === 1 ? 'is' : 'are'} left without a name: the list ran out.` : ''}`);
   };
   return (
     <div className="layout-options names-list" data-testid="names-from-list">

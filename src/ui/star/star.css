@@ -145,9 +145,10 @@
 .star-screen .progress .bar { flex: 1; min-width: 120px; height: 8px; background: var(--panel2); border-radius: 4px; overflow: hidden; }
 .star-screen .progress .bar div { height: 100%; background: var(--accent); }
 .star-screen .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.star-screen .toasts { position: fixed; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 6px; z-index: 60; max-width: 420px; }
-.star-screen .toast { background: #1f3346; border: 1px solid #2e4a63; padding: 8px 12px; border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
-.star-screen .toast.error { background: #3a1d24; border-color: #6b2b37; }
+.star-screen .toasts { bottom: 14px; }
+.star-screen .toast { border-radius: 6px; }
+.star-screen .toast.done { background: #1f3346; border-color: #2e4a63; }
+.star-screen .messages-list { bottom: 14px; border-radius: 6px; }
 .star-screen .busy { position: fixed; inset: 0; background: rgba(4,8,12,0.5); display: flex; align-items: center; justify-content: center; font-size: 16px; z-index: 70; }
 .star-screen .picker { height: 100%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 30% 20%, #1a2a3a, #0b1117); }
 .star-screen .picker-card { width: 540px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 26px 30px; }

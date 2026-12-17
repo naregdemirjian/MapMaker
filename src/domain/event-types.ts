@@ -31,7 +31,11 @@ export interface EventTypeSettings {
 
 /** Types that are always there: the starting map's (never shown) and the plain "Event" that events of a deleted type become. */
 export const FIXED_TYPES = new Set(['base', 'general']);
-export const TYPE_COLORS = ['#c8553d', '#d9a441', '#3a7d44', '#6a4c93', '#b5446e', '#2f7f8f', '#e07a5f', '#5e60ce', '#9c6644', '#81b29a'];
+/**
+ * The colours given to new types in turn (D499, comfort-5): none to be taken for the chosen yellow or the recording red,
+ * and dark and light ones alternating, so two types differ in lightness as well as in hue. (Types made before keep theirs.)
+ */
+export const TYPE_COLORS = ['#2f7f8f', '#a3c4f3', '#3a7d44', '#c9b6e4', '#6a4c93', '#9fd3c7', '#1d4e89', '#b8c480', '#7a5230', '#8fb8de'];
 
 export function typeSettings(row: EventTypeRow | undefined | null): EventTypeSettings {
   if (!row) return {};

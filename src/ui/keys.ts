@@ -113,7 +113,7 @@ const layers: Layer[] = [];
 /** Every window is found in the page itself, so one that asks for no keys still keeps them from the map. */
 const WINDOWS = '.modal-back, [role="dialog"], .palette-back';
 /** Menus and lists open beside a window: a key from inside one is not "behind" the window. */
-const BESIDE = '[role="menu"], [role="menubar"], .context-menu, .quiet-panel, .date-popover, .toasts, .kept-note';
+const BESIDE = '[role="menu"], [role="menubar"], .context-menu, .quiet-panel, .date-popover, .toasts, .kept-note, .messages-list, .not-saving-bar';
 
 /** The window on top (the highest, and of those the last opened), or null with none open. */
 export function topWindow(): HTMLElement | null {

@@ -118,7 +118,7 @@ export function MapGallery() {
       : kind === 'stars' || kind === 'solar' || kind === 'customsolar' || kind === 'invented'
       ? s.execute((w) => cmd.createSpaceMap(w, name.trim() || (kind === 'solar' ? 'The solar system' : kind === 'customsolar' ? 'A solar system' : kind === 'invented' ? 'Invented stars' : 'Nearby stars'), kind === 'stars' ? 'nearby' : kind === 'customsolar' ? 'solar' : kind, kind === 'invented' ? inv : undefined, undefined, kind === 'customsolar'))
       : kind === 'flat' || kind === 'region' || kind === 'city'
-      ? (() => { const size = newFlatSize(flatForm); if (!size) { s.toast('Give the map a width and a height (and its unit a name and a length).', 'error'); return null; } return s.execute((w) => createFlatPlan(w, { name: name.trim() || (kind === 'region' ? 'New region' : kind === 'city' ? 'New city' : 'New flat map'), ...size, ground: flatForm.ground })); })()
+      ? (() => { const size = newFlatSize(flatForm); if (!size) { s.toast('Give the map a width and a height (and its unit a name and a length).', 'refusal'); return null; } return s.execute((w) => createFlatPlan(w, { name: name.trim() || (kind === 'region' ? 'New region' : kind === 'city' ? 'New city' : 'New flat map'), ...size, ground: flatForm.ground })); })()
       : kind === 'paleo'
       ? s.execute((w) => cmd.createPaleoEarth(w, name.trim() || 'The Earth through time'))
       : kind === 'planet'

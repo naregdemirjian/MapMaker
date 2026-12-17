@@ -551,10 +551,6 @@ function PointPanel({ lon, lat }: { lon: number; lat: number }) {
   );
 }
 
-export function Toasts() {
-  const s = useStore();
-  return <div className="toasts">{s.toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`} data-testid={`toast-${t.kind}`}>{t.text}{t.action && <button className="small toast-do" onClick={() => { t.action!.run(); s.dropToast(t.id); }} data-testid="toast-do">{t.action.label}</button>}</div>)}</div>;
-}
 
 export function formatNegInf(t: Instant) { return compare(t, NEG_INF) === 0 ? 'the beginning' : fmt(t); }
 export { formatYear };

@@ -45,7 +45,7 @@ export function BorderShiftsDialog({ effectId }: { effectId?: string } = {}) {
   const generate = (withSeed = seed) => {
     if (problem || !until) return;
     const done = s.execute((wd, en) => cmd.generateBorderShifts(wd, en, { effectId: ef.id, every: { n: Math.max(1, Math.round(n)), unit }, until, pushBack, roughness, seed: withSeed, snap: 1e-8 }));
-    if (done) { s.toast(`${done.steps} border shifts generated for ${gainer}: play or step through the dates to see them.`); s.setTime(start); }
+    if (done) { s.result(`${done.steps} border shifts generated for ${gainer}: play or step through the dates to see them.`); s.setTime(start); }
   };
   const fmt = (t: Instant) => cal.format(t, 'day');
   const body = (

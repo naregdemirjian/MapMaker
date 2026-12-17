@@ -16,7 +16,8 @@ import { setPageKeys, controlsKey, useEscapeCloses, somethingOpen } from './keys
 import { eventsHere } from './events-here.ts';
 import { chooseAllFlat } from './flat-tool.ts';
 import { countriesOf } from './components/SplitMerge.tsx';
-import { TopBar, Toasts } from './shell/Bars.tsx';
+import { TopBar } from './shell/Bars.tsx';
+import { Messages, BusyCover } from './components/Messages.tsx';
 import { ToolOptions } from './shell/Tools.tsx';
 import { BuildBar, buildToolsLeft } from './components/FlatBuild.tsx';
 import { drawingNow } from './panels/DrawingLooks.tsx';
@@ -35,7 +36,6 @@ import { BorderShiftsDialog } from './components/BorderShifts.tsx';
 import { EditPrompt, NewEventDialog, VersionsDialog, HealthDialog, DataSourcesDialog, OfflineNotice, AskDialog } from './components/Dialogs.tsx';
 import { PlanetStudio } from './components/PlanetStudio.tsx';
 import { GalaxyStudio } from './components/GalaxyStudio.tsx';
-import { KeptNote } from './components/Kept.tsx';
 import { LabelStyleDialog } from './components/LabelStyles.tsx';
 import { AddCountriesDialog } from './components/AddCountries.tsx';
 import { AddCitiesDialog } from './components/Cities.tsx';
@@ -218,7 +218,7 @@ export function App() {
     return () => { window.removeEventListener('keydown', key); window.removeEventListener('mouseup', side); };
   }, []);
 
-  if (!s.world) return <><ProjectsPage /><AskDialog /><ContextMenu /><Toasts />{s.busy && <div className="busy">{s.busy}</div>}</>;
+  if (!s.world) return <><ProjectsPage /><AskDialog /><ContextMenu /><Messages />{s.busy && <BusyCover text={s.busy} />}</>;
   const page = s.pageNow();
   // (D390) On a flat map the building tools and their choices are at the left: no bars for them along the top.
   const left = buildToolsLeft(s);
@@ -243,7 +243,6 @@ export function App() {
       {s.dialog === 'projects' && <ProjectsPage over />}
       {s.dialog === 'planet-studio' && <PlanetStudio />}
       {s.dialog === 'galaxy-studio' && <GalaxyStudio />}
-      <KeptNote />
       {s.dialog === 'new-event' && <NewEventDialog />}
       {s.dialog === 'new-layer' && <NewLayerDialog />}
       {s.dialog === 'data-export' && <DataExportDialog />}
@@ -284,8 +283,8 @@ export function App() {
       {s.dialog === 'themes' && s.onStarMap && <ThemeGallery />}
       {s.dialog === 'new-world' && <NewMapDialog />}
       <OfflineNotice />
-      <Toasts />
-      {s.busy && <div className="busy">{s.busy}</div>}
+      <Messages />
+      {s.busy && <BusyCover text={s.busy} />}
     </div>
   );
 }

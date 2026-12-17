@@ -1,6 +1,7 @@
 // The frame of the interface (D196, D234): the studios bar under the top bar (the five studios, Presentation's two
 // pages, the map viewed, search, undo, saving or resetting the page's layout of panels, and at its right end the
 // View button, D439), and the status bar.
+import { MessagesButton } from '../components/Messages.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { useEscapeCloses, keyWords } from '../keys.ts';
@@ -119,6 +120,7 @@ export function StatusBar() {
           // draws); on a Mac the hints write the Command sign for Ctrl (input-32).
           : tool ? <><b>{tool.name} ({tool.key})</b> · {keyWords(tool.hint)}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null}
       </span>
+      <MessagesButton />
       <button className={`small ${problems ? 'warn' : ''}`} onClick={() => s.set({ dialog: 'health' })} data-testid="health" title="Places where the history contradicts itself, and how to mend them">
         History Health{problems ? ` (${problems})` : ' ✓'}
       </button>

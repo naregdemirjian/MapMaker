@@ -778,7 +778,7 @@ async function saveStoryPicture(svg: SVGSVGElement, kind: 'png' | 'svg', name: s
   }
   const text = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(copy)}`;
   const download = (blob: Blob, file: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
-  if (kind === 'svg') { download(new Blob([text], { type: 'image/svg+xml' }), `${name}.svg`); store.toast(`Saved "${name}.svg"`); return; }
+  if (kind === 'svg') { download(new Blob([text], { type: 'image/svg+xml' }), `${name}.svg`); store.result(`Saved "${name}.svg"`); return; }
   const scale = Math.max(0.25, Math.min(2, 16000 / w, 16000 / h, Math.sqrt(200e6 / (w * h))));
   const img = new Image();
   const url = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
@@ -791,7 +791,7 @@ async function saveStoryPicture(svg: SVGSVGElement, kind: 'png' | 'svg', name: s
   const blob = await new Promise<Blob | null>((done) => c.toBlob(done, 'image/png'));
   if (!blob) throw new Error('The picture is too large to save.');
   download(blob, `${name}.png`);
-  store.toast(`Saved "${name}.png" (${c.width.toLocaleString('en')} × ${c.height.toLocaleString('en')} pixels)`);
+  store.result(`Saved "${name}.png" (${c.width.toLocaleString('en')} × ${c.height.toLocaleString('en')} pixels)`);
 }
 
 /** The story line viewed and its settings, for the design panel. */

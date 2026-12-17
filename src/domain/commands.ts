@@ -3141,13 +3141,15 @@ export function setLocked(world: World, ids: string[], locked: boolean): Command
   });
 }
 
-/** The locked countries whose land edits left out since this was last asked (their names). */
-let lockedLeftOut = new Set<string>();
+/** The locked countries whose land edits left out since this was last asked (their names, by id). */
+let lockedLeftOut = new Map<string, string>();
 export function takeLockedSkipped(): string[] {
-  const out = [...lockedLeftOut];
-  lockedLeftOut = new Set();
+  const out = [...lockedLeftOut.values()];
+  lockedLeftOut = new Map();
   return out;
 }
+/** The same, by id, without taking them (D499: the note names each by the name it has at the date). */
+export function lockedSkippedIds(): string[] { return [...lockedLeftOut.keys()]; }
 
 /** Refuse an edit that would change a locked country. */
 function refuseLocked(world: World, ids: Iterable<string | null | undefined>): void {
@@ -3175,7 +3177,7 @@ function withoutLocked<T extends { leaves: Iterable<number>; value: string | nul
     leaves: [...x.leaves].filter((leaf) => {
       const held = engine.latest(spaceId, layerId, leaf, t)?.value ?? null;
       if (!held || !isLocked(world, held)) return true;
-      lockedLeftOut.add(world.get('entity', held)!.name);
+      lockedLeftOut.set(held, world.get('entity', held)!.name);
       return false;
     }),
   }));

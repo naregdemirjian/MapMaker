@@ -76,14 +76,14 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
       if (nation) parts.set(nation.name, [...(parts.get(nation.name) ?? []), t]);
     }
     if (territories === 'part') list = list.filter((c) => c.nation || c.name === 'Antarctica');
-    if (target === 'into' && !into) { s.toast('Choose the country that gets the land.', 'error'); return; }
+    if (target === 'into' && !into) { s.toast('Choose the country that gets the land.', 'refusal'); return; }
     const countries: cmd.CountryToAdd[] = list.map((c, i) => ({
       name: c.name, polygons: [...c.polygons, ...(parts.get(c.name) ?? []).flatMap((t) => t.polygons)],
       color: colours === 'map' ? COUNTRY_GROUP_COLORS[(c.colorGroup - 1 + COUNTRY_GROUP_COLORS.length) % COUNTRY_GROUP_COLORS.length] : `hsl(${Math.round((i * 137.508) % 360)}, 45%, 52%)`,
       fill: flags && c.flag ? { kind: 'image', asset: `data/flags/${c.flag}.svg`, fit: 'fill' } : undefined,
     }));
     const layerId = s.layerId;
-    if (!layerId) { s.toast('This map has no political layer to draw on.', 'error'); return; }
+    if (!layerId) { s.toast('This map has no layer for countries.', 'refusal'); return; }
     s.set({ busy: `Adding ${list.length} ${list.length === 1 ? 'country' : 'countries'}…` });
     // Let the message show before the work starts.
     setTimeout(() => {
@@ -102,7 +102,7 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
         });
       }
       if (r) {
-        s.toast(into ? `Added the land of ${list.length === 1 ? list[0].name : `${list.length} countries`} to ${into.name}.` : `Added ${list.length} ${list.length === 1 ? 'country' : 'countries'}.`);
+        s.result(into ? `Added the land of ${list.length === 1 ? list[0].name : `${list.length} countries`} to ${into.name}.` : `Added ${list.length} ${list.length === 1 ? 'country' : 'countries'}.`);
         if (r.eventId) s.set({ selection: { kind: 'event', id: r.eventId } });
         form.done();
         onClose();

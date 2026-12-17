@@ -1,6 +1,7 @@
 // The workspace of a star map: modes across the top (in the top bar), the mode's tools down a rail
 // on the left, lists beside them, the tool's options above the map and a hint bar below it, one
 // inspector on the right and time along the bottom. Planets keep their own, older screen.
+import { MessagesButton } from '../components/Messages.tsx';
 import { keyWords } from '../keys.ts';
 import { useEffect, useRef, useState } from 'react';
 import { useStore, store, NO_STAR_FILTER, type StarFilter } from '../store.ts';
@@ -159,6 +160,7 @@ function HintBar() {
     <div className="hintbar" data-testid="hintbar">
       <span className="hint" data-testid="hint">{keyWords(hint)}</span>
       {s.journal.undoLabel && <span className="last" data-testid="last-change">Last change: {s.journal.undoLabel} <button className="small" onClick={() => s.undo()} data-testid="hint-undo">Undo</button></span>}
+      <MessagesButton />
     </div>
   );
 }

@@ -37,7 +37,7 @@ export function FlatLibraryDialog() {
     if (!pack) { s.toast('That file is not a pack.', 'error'); return; }
     if (!pack.kinds.length && !pack.saved?.length) { s.toast('That pack is empty.', 'error'); return; }
     const r = s.execute((w) => importPack(w, pack));
-    if (r) s.toast(`${pack.name}: ${r.added} added${r.changed ? `, ${r.changed} brought up to date` : ''}.`);
+    if (r) s.result(`${pack.name}: ${r.added} added${r.changed ? `, ${r.changed} brought up to date` : ''}.`);
   };
   return (
     <DialogFrame title="Your library" testId="flat-library" onClose={close} wide>

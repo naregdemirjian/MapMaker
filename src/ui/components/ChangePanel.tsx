@@ -179,7 +179,7 @@ export function ChangePanel({ id }: { id: string }) {
             return (
               <span className="change-length" data-testid="change-origins">
                 <span className="muted">Spreads from {n === 1 ? 'one point' : `${n} points at once`}</span>
-                <button className="small" onClick={() => { s.set({ pickOrigin: f.id }); s.toast('Click on the map where it also starts from.'); }} data-testid="add-origin">{s.pickOrigin === f.id ? 'Click the map…' : 'Add a starting point'}</button>
+                <button className="small" onClick={() => { s.set({ pickOrigin: f.id }); s.toast('Click on the map where it also starts from.', 'info', undefined, { while: () => s.pickOrigin === f.id }); }} data-testid="add-origin">{s.pickOrigin === f.id ? 'Click the map…' : 'Add a starting point'}</button>
                 {n > 1 && <button className="small" onClick={() => s.execute((wd) => cmd.clearTransitionOrigins(wd, f.id))} data-testid="clear-origins">Only the first</button>}
               </span>
             );

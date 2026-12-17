@@ -172,7 +172,7 @@ export function ImportStarsDialog() {
     setBusy(true);
     try {
       const ids = s.execute((w) => cmd.importStars(w, s.spaceId, adding, { grow: mode === 'grow' }));
-      if (ids) { s.setStarMode('stars'); s.selectStars(ids); close(); s.toast(`${ids.length.toLocaleString()} ${ids.length === 1 ? 'star was' : 'stars were'} added from the list.`); }
+      if (ids) { s.setStarMode('stars'); s.selectStars(ids); close(); s.result(`${ids.length.toLocaleString()} ${ids.length === 1 ? 'star was' : 'stars were'} added from the list.`); }
     } catch (e) {
       s.toast((e as Error).message, 'error');
     } finally {

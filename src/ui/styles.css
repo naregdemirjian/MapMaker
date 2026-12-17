@@ -389,8 +389,10 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .options-bar .toolbar.sub > .muted { flex: 1 1 14em; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tool-options .toolbar.sub { background: rgba(34,34,34,0.94); }
 .record-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 10px; background: var(--danger-bg); border-bottom: 1px solid var(--danger-line); color: var(--danger-text); }
-.record-banner .rec-text { font-weight: 600; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.record-banner .muted-red { color: #d99aa5; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.record-banner .rec-text { font-weight: 600; flex: 0 0 auto; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-recording { display: inline-flex; align-items: center; gap: 6px; color: var(--danger-text); font-size: 12px; max-width: 320px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.record-banner .rec-early { display: flex; align-items: center; gap: 8px; color: var(--danger-text); }
+.record-banner .muted-red { color: #d99aa5; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .record-banner button { padding: 2px 10px; }
 .toolbar select { max-width: 170px; }
 /* Numbers in a tool's options are short: they keep the row to one line where they can. (As specific
@@ -512,13 +514,48 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
 .progress .bar { flex: 1; min-width: 120px; height: 8px; background: var(--panel2); border-radius: 2px; overflow: hidden; }
 .progress .bar div { height: 100%; background: var(--accent); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-/* (Messages only: the pointer goes through them to the panels under them, D238.) */
-.toasts { position: fixed; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 6px; z-index: 60; max-width: 420px; pointer-events: none; }
-.toast { background: var(--sel); border: 1px solid #474747; padding: 8px 12px; border-radius: 2px; box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
-.toast.error { background: var(--danger-bg); border-color: var(--danger-line); }
+/* (D499) The app's messages: one piece (components/Messages.tsx). The pointer goes through them to the panels under
+   them (D238), but for their ×, their one button and "+2 more". Grey for a hint or a refusal, blue for a result, red for
+   a real failure (it stays until closed). Above the bottom line, so its buttons stay in reach. */
+.toasts { position: fixed; right: 14px; bottom: 32px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 60; max-width: 440px; pointer-events: none; }
+.toasts.no-bar { bottom: 14px; }
+.toast { display: flex; align-items: flex-start; gap: 8px; background: #2d2d2d; border: 1px solid #474747; color: var(--text); padding: 7px 6px 7px 12px; border-radius: 3px; box-shadow: 0 6px 20px rgba(0,0,0,0.4); font-size: 13px; line-height: 1.4; max-width: 440px; box-sizing: border-box; }
+.toast.refusal { border-left: 3px solid #8a8a8a; }
+.toast.done { background: var(--sel); border-color: #2f4f73; }
+.toast.error { background: var(--danger-bg); border-color: var(--danger-line); border-left: 3px solid var(--danger); }
+.toast.kept { background: var(--panel); border-color: var(--accent); white-space: normal; }
+.toast.kept.brief { border-color: var(--hover-line); }
+.toast .toast-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 1px; }
+.toast .toast-count { color: var(--muted); font-size: 12px; }
+.toast-details { display: block; color: var(--muted); font-size: 11px; word-break: break-word; }
 /* (D498) A message with one thing to do about it ("Show" after an Undo elsewhere). */
-.toast .toast-do { pointer-events: auto; margin-left: 10px; padding: 1px 8px; }
-.busy { position: fixed; inset: 0; background: rgba(16,16,16,0.5); display: flex; align-items: center; justify-content: center; font-size: 16px; z-index: 70; }
+.toast .toast-do { pointer-events: auto; flex: none; padding: 1px 8px; }
+.toast .toast-link { pointer-events: auto; flex: none; font-size: 12px; align-self: center; }
+.toast-close { pointer-events: auto; flex: none; border: none; background: none; color: var(--muted); font-size: 17px; line-height: 1; padding: 0 4px; cursor: pointer; }
+.toast-close:hover { color: var(--text); }
+.toast-more, .messages-open.corner { pointer-events: auto; opacity: 0.85; }
+.status-bar .messages-open, .hintbar .messages-open { margin-left: auto; color: var(--muted); }
+.status-bar .messages-open + button { margin-left: 0; }
+.messages-open.on { color: var(--text); }
+.messages-open .messages-missed { color: var(--danger-text); }
+.messages-list { position: fixed; right: 14px; bottom: 32px; z-index: 61; width: 460px; max-height: min(520px, 70vh); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 8px 28px rgba(0,0,0,0.5); padding: 8px 10px 10px; font-size: 12.5px; }
+.messages-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.messages-list ol { list-style: none; margin: 0; padding: 0; }
+.messages-list li { display: flex; gap: 8px; padding: 5px 4px; border-top: 1px solid var(--line2); line-height: 1.4; }
+.messages-list li.error { background: rgba(209, 73, 91, 0.12); }
+.messages-list .messages-when { color: var(--muted); flex: none; width: 58px; white-space: nowrap; }
+.messages-list .messages-mark { flex: none; width: 12px; text-align: center; color: var(--muted); }
+.messages-list li.error .messages-mark { color: var(--danger-text); font-weight: 600; }
+.messages-list li.done .messages-mark { color: var(--accent-text); }
+.window-complaint { display: flex; align-items: flex-start; gap: 8px; justify-content: space-between; margin: 8px 0 0; padding: 6px 6px 6px 10px; border: 1px solid var(--danger-line); border-left: 3px solid var(--danger); background: var(--danger-bg); color: var(--danger-text); border-radius: 3px; font-size: 12.5px; }
+.not-saving-bar { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 62; display: flex; align-items: center; gap: 10px; padding: 4px 6px 4px 12px; background: var(--danger-bg); border: 1px solid var(--danger-line); border-top: none; border-radius: 0 0 4px 4px; font-size: 12.5px; }
+.offline-still { color: var(--danger-text); margin-top: 0; }
+.offline-unsaved ul { margin: 4px 0 8px; padding-left: 18px; max-height: 140px; overflow-y: auto; }
+.messages-list .messages-text { flex: 1; min-width: 0; word-break: break-word; }
+.busy { position: fixed; inset: 0; background: rgba(16,16,16,0.5); display: flex; align-items: center; justify-content: center; font-size: 14px; z-index: 70; }
+.busy-box { display: flex; align-items: center; gap: 12px; padding: 14px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 8px 28px rgba(0,0,0,0.5); max-width: 460px; }
+.busy-spin { flex: none; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent-text); border-radius: 50%; animation: busy-turn 0.9s linear infinite; }
+@keyframes busy-turn { to { transform: rotate(360deg); } }
 
 /* World options under the worlds list; data sources dialog */
 .world-options { padding: 4px 10px 8px; display: flex; flex-direction: column; gap: 6px; }
@@ -529,7 +566,7 @@ button.link:hover { text-decoration: underline; }
 table.kv { border-collapse: collapse; width: 100%; font-size: 13px; }
 table.kv th { text-align: left; font-weight: 500; color: var(--muted); padding: 3px 12px 3px 0; vertical-align: top; white-space: nowrap; }
 table.kv td { padding: 3px 0; overflow-wrap: anywhere; }
-p.error { color: #ff9aa8; }
+p.error { color: #ff9aa8; white-space: pre-line; }
 .layer-option { padding: 2px 10px 6px 34px; font-size: 12px; }
 
 /* Event groups: the timeline's group filter and group checkboxes */
@@ -1503,12 +1540,9 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .gs-resumed-do .link { padding: 0; }
 .gs-right p.gs-finish-line { margin-bottom: 6px; }
 .gs-right p.gs-kept-line { font-size: 11.5px; }
-.kept-note { position: fixed; z-index: 55; left: 50%; top: 92px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); box-shadow: 0 4px 16px rgba(0,0,0,0.35); font-size: 13px; white-space: nowrap; }
 /* (D496) A window that went on from kept work says so, in the studio's own way (D490); a brief note is quiet. */
 .left-off { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 3px; font-size: 12px; line-height: 1.4; background: rgba(90, 140, 220, 0.08); }
 .left-off .link { padding: 0; white-space: nowrap; }
-.kept-note.brief { border-color: var(--hover-line); }
-.kept-note .close { border: none; background: none; font-size: 18px; padding: 0 4px; line-height: 1; }
 .studio-resumed { margin-left: auto; padding: 4px 10px; border: 1px solid var(--accent); border-radius: 3px; font-size: 12px; display: flex; gap: 10px; align-items: center; white-space: nowrap; }
 .studio-resumed .link { padding: 0; }
 /* The whole-screen view: the picture over the window under the header. */

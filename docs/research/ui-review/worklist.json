@@ -21286,8 +21286,8 @@
    "size": "small",
    "where": "History page › drawing while recording into an event, with the date shown before the event's start",
    "text": "While recording, if the date shown is before the event's start (after choosing an earlier change, a search, or moving the date), a stroke is filed at the event's start and disappears from the map with no message. Say so on the red bar ('Drawn as of 8 September 1380, the event's start; the map shows 1300 · Go there'), or move the date to the event's start when drawing begins.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "journeys-2",
@@ -21370,8 +21370,8 @@
    "size": "small",
    "where": "Map Studio and Looks pages › red recording bar above the map",
    "text": "On Map Studio and Looks the red bar says 'Everything you draw is added to this event', but these pages' own tools (terrain, buildings, Looks drawings) never add anything to an event. There, say 'Recording into Battle of Mohi: its changes are drawn in History' and keep Stop.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "journeys-9",
@@ -21382,8 +21382,8 @@
    "size": "small",
    "where": "Timeline page › Timeline toolbar and the event being recorded into",
    "text": "While recording is on, show '● Recording into Battle of Mohi · Stop' in the Timeline's toolbar. Mark the recorded event with a red edge instead of filling it red, so it still turns yellow when chosen. Today the red fill is the only sign, nothing explains it, and it hides that the event is chosen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "journeys-10",
@@ -21598,8 +21598,8 @@
    "size": "small",
    "where": "History page › Time bar › strip of changes (double-click)",
    "text": "A double-click on the strip to see the whole history also moves the date to the spot clicked (1 January 1500 in a story of 1800 to 1870). The map then shows an empty year, and the red date line lies off the strip. Keep the date the user had.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "session-5",
@@ -21766,8 +21766,8 @@
    "size": "small",
    "where": "Presentation › Shots page › '+ Whole history' (city map, own solar system)",
    "text": "With no dated changes, as on a new city map or an own solar system, the button only answers with a red 'There is no history to show yet'. Grey it there, with that reason on hover, so '+ Shot' is the clear choice.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "session-19",
@@ -22486,8 +22486,8 @@
    "size": "small",
    "where": "History page › while recording › the red line above the map",
    "text": "While recording, the red line above the map cuts a long event name ('● Recording into “The long negotiations about…”') and shows nothing on hover, though its explanation takes the rest of the row; give the name that room first, and the whole name on hover, as the Time bar's chooser already does.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "scale-20",
@@ -22510,8 +22510,8 @@
    "size": "small",
    "where": "Right-click menu of an event or a country with a long name",
    "text": "The red line repeats the whole name over two lines ('Delete “The long negotiations about the independence of the colonies”') under a title that already names it; say 'Delete this event'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "scale-22",
@@ -22642,8 +22642,8 @@
    "size": "medium",
    "where": "Messages at the bottom right (every page)",
    "text": "Let a message take a click: a small × to close it and, where useful, one button such as Undo, Show or Open, while the rest of it still lets clicks through to the panels under it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-2",
@@ -22654,8 +22654,8 @@
    "size": "medium",
    "where": "Messages at the bottom right: hints, refusals, results and failures",
    "text": "Give each message a look by what it is: a hint or refusal in calm grey, a result in blue, and a real failure (work not saved, a file not read) in red that stays until it is closed.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-3",
@@ -22678,8 +22678,8 @@
    "size": "small",
    "where": "Window 'Changes are not being saved' (the installed app)",
    "text": "In the installed app, drop 'the black Map Maker window was closed … double-click Start Map Maker' (there is no such window), name what can really stop saving there, such as a full disk or a moved project folder, with the next step, and call the button 'Reload the project' instead of 'Reconnect'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-5",
@@ -22690,8 +22690,8 @@
    "size": "medium",
    "where": "Every page, right after an edit that makes a clash in the history",
    "text": "When an edit makes a new History Health problem, say so at once in a short note by the map, such as 'Clashes with \"Lake lands rebel\" at the same moment · Show', not only by a count in the far corner.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-6",
@@ -22714,8 +22714,8 @@
    "size": "small",
    "where": "Window 'Changes are not being saved', after Reconnect",
    "text": "Keep listing every change that was not saved, also after a Reconnect that fails, and say plainly that it failed ('Still cannot save · tried at 12:44'); today the first line becomes 'Map Maker's background service cannot be reached: Failed to fetch' while the text below still speaks of 'the change above'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-8",
@@ -22726,8 +22726,8 @@
    "size": "small",
    "where": "Red message '… was not saved because the project changed on disk. The project has been reloaded.'",
    "text": "Report a change lost because the project changed on disk in a box that stays and names what was lost, not in a red note for 7 seconds.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-10",
@@ -22738,8 +22738,8 @@
    "size": "small",
    "where": "Projects window at the start, when Map Maker's service cannot be reached",
    "text": "When the projects cannot be read at the start, say so with Try again, instead of 'No projects yet. Make one with New project…' and 'Projects are stored in' with no folder.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-11",
@@ -22750,8 +22750,8 @@
    "size": "medium",
    "where": "Red messages and the 'Changes are not being saved' window, when the service, the disk or the internet fails",
    "text": "Say such failures in plain words with what to do next, and keep the computer's own text, such as 'Failed to fetch', in a small 'Details' line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-12",
@@ -22762,8 +22762,8 @@
    "size": "medium",
    "where": "Messages at the bottom right",
    "text": "Keep the last twenty or so messages in a small list that opens from the bottom line, the red ones marked, so a missed message can be read again.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-13",
@@ -22774,8 +22774,8 @@
    "size": "small",
    "where": "Messages at the bottom right",
    "text": "Let each message stay as long as it takes to read, about 2 seconds plus 1 for every 3 words.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-14",
@@ -22786,8 +22786,8 @@
    "size": "small",
    "where": "Messages at the bottom right › only the four newest shown",
    "text": "Never let newer notes push a red message out of sight: gather quick undos into one note that names them ('Undid 4 steps: Lock \"France\", …'), and show '+2 more' when more are waiting than fit.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-15",
@@ -22798,8 +22798,8 @@
    "size": "medium",
    "where": "Windows and forms with things to fill in: 'What does this drawing mean?', Add today's countries, Import borders from files, Export data, a country's Relations",
    "text": "Show a window's complaint, such as 'The event cannot end before it starts' or 'Choose the property that holds the names', in red beside the box it is about, inside the window.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-16",
@@ -22810,8 +22810,8 @@
    "size": "small",
    "where": "Messages that give the next step: 'Click the map where … is.', 'Draw round the land of ….', 'Copied. Select another and choose Paste look.', 'Press “Top view” …'",
    "text": "Show an instruction for a waiting step in the tool's bar or at the pointer for as long as the app waits, not in a note that goes after 3.5 seconds.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-17",
@@ -22822,8 +22822,8 @@
    "size": "small",
    "where": "Messages that say where a new result is: '… has its own map now … Open it from its panel, under Its map', '… is ready, with a 4K shot of it in Presentation', 'Saved as …: in the Effects panel, under Saved by you'",
    "text": "Put the way to a new result in the message as one button ('Open its map', 'Show the shot', 'Show it') instead of written directions.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-18",
@@ -22834,8 +22834,8 @@
    "size": "small",
    "where": "Undo and Redo › the 'Undid: …' message",
    "text": "When an undo changes something out of sight, on another page or map, say where and offer 'Show', for example 'Undid: Create shot \"9 Two centuries…\" (Presentation)'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-19",
@@ -22918,8 +22918,8 @@
    "size": "small",
    "where": "File › Import borders from files › shapes left out",
    "text": "List the shapes that were left out inside the Import window or in a box that stays, not in a red note of up to twelve names that goes after 7 seconds.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-28",
@@ -22930,8 +22930,8 @@
    "size": "small",
    "where": "Messages at the bottom right",
    "text": "Hold a message while the pointer rests on it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-29",
@@ -22942,8 +22942,8 @@
    "size": "small",
    "where": "Start of the app, when the map's own data cannot be read",
    "text": "Report one failure once: at the start the same map-data failure shows twice, and any message repeated at once should merge into one with a count.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-30",
@@ -22954,8 +22954,8 @@
    "size": "small",
    "where": "Messages that quote a step's name",
    "text": "Quote a name once: a step name with quotes gets quotes again, as in '\"Create event \"The great flood\"\"'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-32",
@@ -22966,8 +22966,8 @@
    "size": "small",
    "where": "History › drawing over a locked country › the note 'Locked, so left as it was: …'",
    "text": "Say plainly whose land was kept and why, by the name the map shows at that date: 'The land of Northern Yuan (Great Khanate) was left as it was: it is locked.'",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-33",
@@ -22990,8 +22990,8 @@
    "size": "small",
    "where": "The cover after a failed save is reloaded",
    "text": "Say 'Reloading the project…' on the cover after a failed save, not 'Opening project…'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-35",
@@ -23002,8 +23002,8 @@
    "size": "small",
    "where": "Window 'Changes are not being saved'",
    "text": "Add a second way out, 'Look first', that closes the window and leaves editing paused, with a line at the top saying 'Not saving · Reload', so text just typed can be copied before the project is reloaded.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-36",
@@ -23074,8 +23074,8 @@
    "size": "small",
    "where": "Presentation › Export (video, frame as SVG) and Star map › Shots (still picture): the message after saving",
    "text": "Keep the message after saving short, plain and alike, such as 'Video saved', 'Frame 3 saved as a picture' or 'Picture saved, 3,840 × 2,160 pixels', and leave the whole folder path to the result box beside it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-43",
@@ -23086,8 +23086,8 @@
    "size": "small",
    "where": "File › Import borders from files › several wrong files chosen",
    "text": "Show each wrong file's own complaint, not only the last file's.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-44",
@@ -23122,8 +23122,8 @@
    "size": "small",
    "where": "Refusals when a map has no layer for countries",
    "text": "Say 'This map has no layer for countries' one way everywhere; today six wordings say it ('no political layer', '… to draw on', '… to split', 'no territory layer to draw on', '… to work on', 'This world has no political layer…').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "feedback-27",
@@ -23146,8 +23146,8 @@
    "size": "medium",
    "where": "Undo's hint and Edit › Undo (every page, shots in Presentation too), the 'Undid' notes, and the warnings when a change is not saved",
    "text": "Name every step in Undo, in the 'Undid' notes and in the 'not saved' warnings by what changed and on what ('Rename Golden Horde', 'Notes of Golden Horde', 'Frame the shot', 'Change screen time'), never 'Edit entity', 'Edit event', 'Change layer' or 'Edit shot'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "longwork-1",
@@ -23230,8 +23230,8 @@
    "size": "small",
    "where": "Presentation › Export page and Star map › Shots (after Cancel)",
    "text": "Cancelling an export shows the red error message 'Export cancelled.', as if something broke; say it calmly in the panel instead.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "longwork-8",
@@ -23482,8 +23482,8 @@
    "size": "small",
    "where": "Another galaxy map's 'Render…' while a render runs",
    "text": "While a render runs, 'Render…' on another galaxy map still opens its panel and then refuses with a red 'A render is already being made.'; say on that map that a render of '<map>' is under way, with its percentage and a way to go to it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "longwork-30",
@@ -23542,8 +23542,8 @@
    "size": "small",
    "where": "File › Import borders from files… › message after importing",
    "text": "'Imported 3 maps' also counts files in which no country was found; say which files gave nothing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "longwork-36",
@@ -23614,8 +23614,8 @@
    "size": "small",
    "where": "The notice 'Changes are not being saved'",
    "text": "Its advice is for the browser version ('the black Map Maker window', 'double-click Start Map Maker'). The desktop app has neither. The cause is given in programmer words ('Failed to fetch'). Say plainly what failed and what to do in this app.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "continuity-4",
@@ -23626,8 +23626,8 @@
    "size": "medium",
    "where": "The notice 'Changes are not being saved' › Reconnect, and the note after it",
    "text": "Its only button, Reconnect, reloads the project and drops the change that failed. Add 'Try again', which sends that change once more and keeps it if it now goes through. If a change is still dropped, name it in the note afterwards; 'Reconnected. The project was reloaded from disk.' says nothing of it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "continuity-5",
@@ -23974,8 +23974,8 @@
    "size": "small",
    "where": "Timeline page › Types tab › the colours given to event types",
    "text": "Choose type colours that cannot be taken for the chosen yellow or the recording red, and that differ in lightness as well as in hue.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words"
   },
   {
    "pid": "comfort-6",

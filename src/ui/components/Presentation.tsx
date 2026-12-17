@@ -56,9 +56,11 @@ export function ShotsPanel() {
   const shots = w.all('sequence').sort((a, b) => a.created_seq - b.created_seq);
   // A timelapse of the whole history (improvement pass): from the first change to the last, at an even pace
   // (a second for every eight years, 10 s to 2 min), the date shown to the year, every change animated.
+  // (D499, session-18) With no dated change it is grey, its reason on hover, so "+ Shot" is the clear choice.
+  const hasHistory = (s.engine?.changeInstants() ?? []).some((t) => Number.isFinite(t.day));
   const wholeHistory = () => {
     const times = (s.engine?.changeInstants() ?? []).filter((t) => Number.isFinite(t.day));
-    if (!times.length) { s.toast('There is no history to show yet: draw or import some changes first.', 'error'); return; }
+    if (!times.length) { s.toast('There is no history to show yet: draw or import some changes first.', 'refusal'); return; }
     const first = times[0], last = times[times.length - 1];
     const span = Math.max(1, last.day - first.day), pad = Math.max(30, Math.round(span * 0.02));
     const start = add(first, -pad), end = add(last, pad);
@@ -91,7 +93,7 @@ export function ShotsPanel() {
   return (
     <div className="shots-panel">
       <section className="section">
-        <div className="section-head"><span>Shots</span><span><button className="small" onClick={wholeHistory} title="A shot of everything that happens: from the first change to the last, at an even pace, the year counting up, every change animated" data-testid="new-shot-history">+ Whole history</button> <button className="small" onClick={create} data-testid="new-shot">+ Shot</button></span></div>
+        <div className="section-head"><span>Shots</span><span><button className="small" onClick={wholeHistory} disabled={!hasHistory} title={hasHistory ? 'A shot of everything that happens: from the first change to the last, at an even pace, the year counting up, every change animated' : 'There is no history to show yet: draw or import some changes first.'} data-testid="new-shot-history">+ Whole history</button> <button className="small" onClick={create} data-testid="new-shot">+ Shot</button></span></div>
         <div className="section-body">
           {shots.map((sh) => (
             <div key={sh.id} className={`row ${s.shotId === sh.id ? 'sel' : ''}`} onClick={() => s.set({ shotId: sh.id, shotFrame: 0, presentCamera: null, spaceId: parseJSON<ShotSettings | null>(sh.settings, null)?.spaceId ?? s.spaceId })}>{sh.name}</div>
@@ -155,9 +157,11 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
         onProgress: (done, total) => setProgress({ done, total, label: scale === 1 ? 'Exporting' : 'Exporting preview' }), isCancelled: () => cancel.current,
       });
       setResult(r);
-      s.toast(r.file ? `Exported a video of ${r.frames} frames to ${r.file}` : `Exported ${r.frames} frames to ${r.dir}`);
+      // (D499, feedback-41) Short and alike; where it went is in the result box beside it.
+      s.result(r.file ? 'Video saved.' : `${r.frames.toLocaleString('en')} frames saved.`);
     } catch (e) {
-      s.toast((e as Error).message, 'error');
+      // (D499, longwork-7) Cancelling is no failure: said calmly.
+      s.toast((e as Error).message, (e as Error).message === 'Export cancelled.' ? 'info' : 'error');
     }
     setProgress(null);
   };
@@ -170,7 +174,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
       const f = await svgFrame({ world: w, engine: s.engineFor(shot.branch), shot, shotName: row.name, frame: s.shotFrame });
       const r = await Api.saveSvgFrame(s.projectId!, row.name, s.shotFrame, shot.exportDir ?? null, f.svg);
       setSvgSaved(r.file);
-      s.toast(`Saved frame ${s.shotFrame + 1} as ${r.file}`);
+      s.result(`Frame ${s.shotFrame + 1} saved as a picture.`);
     } catch (e) {
       s.toast((e as Error).message, 'error');
     }

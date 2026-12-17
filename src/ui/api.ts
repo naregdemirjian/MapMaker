@@ -59,7 +59,8 @@ async function call<T>(method: string, path: string, body?: unknown, raw?: Uint8
 const p = (id: string) => `/api/projects/${encodeURIComponent(id)}`;
 
 export const Api = {
-  app: () => call<{ version: string; projectsDir: string; platform: string }>('GET', '/api/app'),
+  /** `desktop`: the installed app (D499: its notices name what can stop saving there, not the browser version's window). */
+  app: () => call<{ version: string; projectsDir: string; platform: string; desktop?: boolean }>('GET', '/api/app'),
   /** This computer's processor and memory (D272). */
   system: () => call<{ cpu: string; threads: number; memoryGb: number; platform: string; arch: string }>('GET', '/api/system'),
   projects: () => call<ProjectInfo[]>('GET', '/api/projects'),

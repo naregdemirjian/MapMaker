@@ -69,7 +69,7 @@ export function GroupsPanel() {
             <button className="small danger" onClick={() => {
               s.execute((wd) => cmd.deleteEventGroup(wd, g.id));
               if (s.eventFilter) s.set({ eventFilter: s.eventFilter.filter((x) => x !== g.id) });
-              s.toast(`The group "${g.name}" deleted: its events stay (Undo brings it back).`);
+              s.result(`The group "${g.name}" deleted: its events stay (Undo brings it back).`);
             }} title="Delete the group (its events stay)" data-testid={`gp-delete-${g.name}`}>✕</button>
           </span>
         </div>

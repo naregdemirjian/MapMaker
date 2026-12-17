@@ -264,7 +264,7 @@ export function EventChanges({ id }: { id: string }) {
       </div>}
       {(own.days !== undefined || own.style !== undefined || own.ease !== undefined) && <button className="link" onClick={() => set({ style: null, days: null, ease: null })} data-testid="event-change-reset">Follow the map again</button>}
       {recipe && (
-        <div className="buttons"><button onClick={() => { if (!s.rerun(id)) s.toast('The tool that wrote this event cannot be opened again.', 'error'); }} title="Open the tool that wrote this event, with the same settings, to change them and write the event again" data-testid="event-rerun">Run the tool again…</button></div>
+        <div className="buttons"><button onClick={() => { if (!s.rerun(id)) s.toast('The tool that wrote this event cannot be opened again.', 'refusal'); }} title="Open the tool that wrote this event, with the same settings, to change them and write the event again" data-testid="event-rerun">Run the tool again…</button></div>
       )}
       {dated && <>
         <h4>When each star changes</h4>

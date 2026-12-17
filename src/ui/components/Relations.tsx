@@ -28,12 +28,12 @@ export function RelationsSection({ id }: { id: string }) {
   const events = eventsHere();
   const add = () => {
     const c = CHOICES.find((x) => x.key === choice)!;
-    if (!other) { s.toast('Choose who it is with.', 'error'); return; }
+    if (!other) { s.toast('Choose who it is with.', 'refusal'); return; }
     let mode: cmd.EditMode;
     if (when === 'always') mode = { kind: 'correct', t: NEG_INF };
     else if (when === 'event') {
       const ev = w.get('event', eventId);
-      if (!ev) { s.toast('Choose the event.', 'error'); return; }
+      if (!ev) { s.toast('Choose the event.', 'refusal'); return; }
       const start = fromStore(ev.start_day, ev.start_ms);
       mode = { kind: 'new', eventId, at: compare(s.time, start) > 0 ? s.time : null };
     } else mode = { kind: 'change', t: s.time };

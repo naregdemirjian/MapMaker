@@ -242,7 +242,7 @@ function eraseBorders(stroke: Pt[], view: View): void {
   const who = start ? w.get('entity', start)?.name ?? 'the country' : 'nobody';
   const rev = w.revision;
   s.execute((wd, en) => cmd.assignFaces(wd, en, { spaceId: s.spaceId, layerId: s.layerId, leaves: [...take], value: start, mode: placementMode() }));
-  if (w.revision !== rev) s.toast(`Erased: the land across went to ${who}.`);
+  if (w.revision !== rev) s.result(`Erased: the land across went to ${who}.`);
 }
 
 function segSegDist(a: Pt, b: Pt, c: Pt, d: Pt): number {
@@ -1168,15 +1168,15 @@ export function MapView() {
     const rings: ReturnType<typeof lonLatToVec>[][] = [];
     for (const r of screenRings) {
       const ll = r.map((p) => screenToLonLat(view, p[0], p[1]));
-      if (ll.some((x) => !x)) { store.toast('Part of the shape is outside the map. Draw inside the map area.', 'error'); return; }
+      if (ll.some((x) => !x)) { store.toast('Part of the shape is outside the map. Draw inside the map area.', 'refusal'); return; }
       rings.push((ll as [number, number][]).map(([lo, la]) => lonLatToVec(lo, la)));
     }
-    if (!rings.length) { store.toast('The shape is too small. Zoom in or draw a larger area.', 'error'); return; }
+    if (!rings.length) { store.toast('The shape is too small. Zoom in or draw a larger area.', 'refusal'); return; }
     const origin = screenToLonLat(view, originScreen[0], originScreen[1]) ?? [0, 0];
     const sample = interiorSample(screenRings[0]);
     const sampleLL = sample ? screenToLonLat(view, sample[0], sample[1]) : null;
     const layerId = store.layerId;
-    if (!layerId) { store.toast('This map has no political layer to draw on.', 'error'); return; }
+    if (!layerId) { store.toast('This map has no layer for countries.', 'refusal'); return; }
     if (store.recordEventId) {
       const ev = w.get('event', store.recordEventId);
       if (!ev) return;
@@ -1426,7 +1426,7 @@ export function MapView() {
       const ll = screenToLonLat(view, p[0], p[1]);
       if (!ll) return;
       const layer = s.world.get('layer', s.featureLayerId);
-      if (!layer || !isFeatureKind(layer.kind)) { store.toast('Choose or make a layer of areas, lines or points first.', 'error'); return; }
+      if (!layer || !isFeatureKind(layer.kind)) { store.toast('Choose or make a layer of areas, lines or points first.', 'refusal'); return; }
       if (layer.kind === 'point') { finishFeatureDrawing(layer.id, [[ll]]); return; }
       if (s.featureDraw === 'clicks') { setPolygon((poly) => [...poly, ll]); return; }
       drag.current = { kind: 'feature', points: [ll] };
@@ -1439,7 +1439,7 @@ export function MapView() {
       const ll = screenToLonLat(view, p[0], p[1]);
       if (!ll) return;
       const layer = s.world.get('layer', s.fieldLayerId);
-      if (!layer || layer.kind !== 'field' || layer.space_id !== s.spaceId) { store.toast('Choose or make a field layer first (+ Layer, Conditions).', 'error'); return; }
+      if (!layer || layer.kind !== 'field' || layer.space_id !== s.spaceId) { store.toast('Choose or make a field layer first (+ Layer, Conditions).', 'refusal'); return; }
       store.execute((wd) => cmd.addFieldSource(wd, { layerId: layer.id, name: '', at: ll, mode: placementMode(), source: { ...s.fieldSource, form: 2, seed: 1 + Math.floor(Math.random() * 999_983) } }));
       // (D362: each of the shapes of D362, a shape of its own.)
       return;
@@ -1461,7 +1461,7 @@ export function MapView() {
     if (!presentation && e.button === 0 && s.tool === 'place') {
       const ll = screenToLonLat(view, p[0], p[1]);
       if (!ll) return;
-      if (!s.placeValue) { store.toast('Choose the character to place first.', 'error'); return; }
+      if (!s.placeValue) { store.toast('Choose the character to place first.', 'refusal'); return; }
       const who = s.placeValue;
       store.execute((wd) => cmd.placeCharacter(wd, { spaceId: s.spaceId, entity: who, lon: ll[0], lat: ll[1], mode: placementMode() }));
       store.set({ selection: { kind: 'entity', id: who } });
@@ -1844,7 +1844,7 @@ export function MapView() {
       if (d.moved < 4) {
         const line = store.splitLine;
         if (!line) { store.toast('Drag a line right across the country first.'); return; }
-        if (!store.layerId) { store.toast('This map has no political layer to split.', 'error'); return; }
+        if (!store.layerId) { store.toast('This map has no layer for countries.', 'refusal'); return; }
         store.set({ pending: { kind: 'split', spaceId: store.spaceId, layerId: store.layerId, line, pick: d.points[0], snap: snapRadians() } });
         return;
       }
@@ -1867,7 +1867,7 @@ export function MapView() {
         if (screen.length < 4) return;
         const loops = processLasso(screen, store.stroke);
         const parts = loops.map(back).filter((r) => r.length >= 3);
-        if (!parts.length) { store.toast('The shape is too small. Zoom in or draw a larger area.', 'error'); return; }
+        if (!parts.length) { store.toast('The shape is too small. Zoom in or draw a larger area.', 'refusal'); return; }
         startAdjust('feature', parts.map((r) => ({ stroke: r, closed: true })), (lines) => { if (lines) finishFeatureDrawing(layer.id, lines.filter((r) => r.length >= 3)); });
       } else {
         const line = simplify(smooth(dedupe(screen, 1), Math.min(2, store.stroke.smoothness), false), 0.6);
@@ -1897,7 +1897,7 @@ export function MapView() {
       setCursor(null);
       if (Math.max(d.moved, Math.hypot(p[0] - d.x, p[1] - d.y)) < 3) { setHoverVertex(d.vid); return; }
       const ll = screenToLonLat(view, p[0], p[1]);
-      if (!ll) { store.toast('That is outside the map.', 'error'); return; }
+      if (!ll) { store.toast('That is outside the map.', 'refusal'); return; }
       const to = lonLatToVec(ll[0], ll[1]);
       // (A move for all time that would cross a border is refused; a move from a date may still do.)
       const check = store.world!.arrangement(store.spaceId).canMoveVertex(d.vid, to, snapRadians());
@@ -1910,10 +1910,10 @@ export function MapView() {
     const d = store.draft;
     if (!d) return;
     const ring = ringFromMapPoints(d.points);
-    if (!ring) { store.toast('Draw at least three points before finishing the border.', 'error'); return; }
+    if (!ring) { store.toast('Draw at least three points before finishing the border.', 'refusal'); return; }
     const layerId = store.layerId;
-    if (!layerId) { store.toast('This map has no political layer to draw on.', 'error'); return; }
-    if (d.spaceId !== store.spaceId) { store.toast('This draft belongs to another map.', 'error'); return; }
+    if (!layerId) { store.toast('This map has no layer for countries.', 'refusal'); return; }
+    if (d.spaceId !== store.spaceId) { store.toast('This draft belongs to another map.', 'refusal'); return; }
     const c = geoCentroid({ type: 'Polygon', coordinates: [[...d.points, d.points[0]]] }) as [number, number];
     store.set({ pending: { kind: 'paint', spaceId: store.spaceId, layerId, rings: [ring], value: d.owner, sample: Number.isFinite(c[0]) ? c : null, origin: d.points[0], snap: snapRadians(), draftId: d.id } });
   }

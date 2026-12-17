@@ -21,6 +21,7 @@ import { drawsOn } from '../shell/studios.ts';
 import { useEscapeCloses, useAnswerKeys } from '../keys.ts';
 import { keptKind } from '../drafts.ts';
 import { useForm, useField, useInstantField, LeftOff } from './Kept.tsx';
+import { plainFailure } from '../messages.ts';
 
 /**
  * A dialog over the app; `side`: at the right, the map left to be seen (what it asks about is drawn on the map, D222).
@@ -107,13 +108,13 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       // (D496) Refused (a locked country, an event since deleted): the question and the drawing stay, the reason in a message.
       if (choice === 'correct') { if (!s.did((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'change', t: s.time } }))) return; }
       else if (target === 'new-event') {
-        if (end && compare(end, s.time) < 0) { s.toast('The event cannot end before it starts.', 'error'); return; }
+        if (end && compare(end, s.time) < 0) { s.toast('The event cannot end before it starts.', 'refusal'); return; }
         const r = s.execute((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'change', t: s.time }, newEvent: { name: evName, start: s.time, end, type_id: evType }, transition: end ? transition : null }));
         if (!r) return;
         if (r.eventId) s.set({ selection: { kind: 'event', id: r.eventId }, lastPaintEvent: r.eventId });
       } else {
         const ev = w.get('event', target);
-        if (!ev) { s.toast('That event no longer exists: choose another.', 'error'); return; }
+        if (!ev) { s.toast('That event no longer exists: choose another.', 'refusal'); return; }
         const start = fromStore(ev.start_day, ev.start_ms);
         const at = compare(s.time, start) > 0 ? s.time : null;
         if (!s.did((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'new', eventId: target, at }, transition: ev.end_day !== null ? transition : null }))) return;
@@ -127,13 +128,13 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       // From the date being viewed on, without an event (earlier dates stay as they are).
       if (!s.did((wd, en) => cmd.paintTerritory(wd, en, { ...base, mode: { kind: 'change', t: s.time } }))) return;
     } else if (target === 'new-event') {
-      if (end && compare(end, s.time) < 0) { s.toast('The event cannot end before it starts.', 'error'); return; }
+      if (end && compare(end, s.time) < 0) { s.toast('The event cannot end before it starts.', 'refusal'); return; }
       const r = s.execute((wd, en) => cmd.paintWithNewEvent(wd, en, { name: evName, start: s.time, end, type_id: evType }, { ...base, transition: end ? transition : null }));
       if (!r) return;
       s.set({ selection: { kind: 'event', id: r.eventId }, lastPaintEvent: r.eventId });
     } else {
       const ev = w.get('event', target);
-      if (!ev) { s.toast('That event no longer exists: choose another.', 'error'); return; }
+      if (!ev) { s.toast('That event no longer exists: choose another.', 'refusal'); return; }
       const start = fromStore(ev.start_day, ev.start_ms);
       const at = compare(s.time, start) > 0 ? s.time : null;
       if (!s.did((wd, en) => cmd.paintTerritory(wd, en, { ...base, mode: { kind: 'new', eventId: target, at }, transition: ev.end_day !== null ? transition : null }))) return;
@@ -212,11 +213,11 @@ function VertexPrompt({ p }: { p: Extract<PendingEdit, { kind: 'vertex' }> }) {
   const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null;
   const confirm = () => {
     if (choice === 'all') {
-      if (p.blocked) { s.toast(p.blocked, 'error'); return; }
+      if (p.blocked) { s.toast(p.blocked, 'refusal'); return; }
       // (D496) Refused (a locked country beside it): the question and the moved point stay.
       if (!s.did((w, en) => cmd.moveVertex(w, { spaceId: p.spaceId, vertexId: p.vertexId, to: p.to, snap: 1e-9, guard: p.layerId ? { engine: en, layerId: p.layerId, t: s.time } : undefined }))) return;
     } else {
-      if (!p.layerId) { s.toast('This map has no political layer.', 'error'); return; }
+      if (!p.layerId) { s.toast('This map has no layer for countries.', 'refusal'); return; }
       const r = s.execute((w, e) => cmd.moveBorderFrom(w, e, { spaceId: p.spaceId, layerId: p.layerId!, vertexId: p.vertexId, to: p.to, t: s.time, mode: placementMode(), snap: 1e-9 }));
       if (r === undefined) return;
     }
@@ -349,7 +350,7 @@ export function NewEventDialog() {
   const close = () => s.closeKept('new-event', s.spaceId, form.changed);
   const cancel = () => { form.done(); s.set({ dialog: null }); };
   const create = () => {
-    if (!start) { s.toast('Give the event a start date.', 'error'); return; }
+    if (!start) { s.toast('Give the event a start date.', 'refusal'); return; }
     const id = s.execute((wd) => cmd.createEvent(wd, { name, type_id: type, start, end, description: desc, groups }));
     if (id) { form.done(); s.set({ selection: { kind: 'event', id }, time: start, recordEventId: record ? id : s.recordEventId, tool: record && s.tool === 'select' ? 'lasso' : s.tool, dialog: null }); }
   };
@@ -399,13 +400,13 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
       await Api.createVersion(id!, label.trim() || (!other && s.journal.undoLabel ? `After “${s.journal.undoLabel}”` : 'Version'));
     } catch (e) { s.toast(`The version could not be saved: ${why(e)}`, 'error'); return; }
     setLabel('');
-    s.toast('Version saved.');
+    s.result('Version saved.');
     await refresh();
   };
   const backUp = async () => {
     try { await Api.backupNow(id!); } catch (e) { s.toast(`The backup could not be written: ${why(e)}`, 'error'); return; }
     await refresh();
-    s.toast('Backup written.');
+    s.result('Backup written.');
   };
   const showFolder = async () => {
     try { await Api.showFolder(id!, 'project'); } catch (e) { s.toast(`The project's folder could not be shown: ${why(e)}`, 'error'); }
@@ -414,7 +415,7 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
     if (!confirm(`Restore ${what}? The whole project goes back to that moment: every map in it, not only the map in view. This is added as a new step, so you can undo it.`)) return;
     if (other) {
       // (A project that is not open: restored where it is kept; it shows it when it is opened.)
-      try { await call(); s.toast(`Restored ${what} in “${project!.name}”.`); } catch (e) { s.toast(`Could not restore ${what}: ${why(e)}`, 'error'); }
+      try { await call(); s.result(`Restored ${what} in “${project!.name}”.`); } catch (e) { s.toast(`Could not restore ${what}: ${why(e)}`, 'error'); }
       await refresh();
       return;
     }
@@ -424,7 +425,7 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
       s.world!.applyDiffs(r.diffs);
       s.journal = r.journal;
       s.validateSelection();
-      s.toast(`Restored ${what}.`);
+      s.result(`Restored ${what}.`);
     } catch (e) {
       s.toast(`Could not restore ${what}: ${(e as Error).message}`, 'error');
       await s.reloadFromDisk();
@@ -478,7 +479,7 @@ export function HealthDialog() {
           <div className="buttons"><button onClick={() => {
             // (D498, feedback-40) What went is said, with Undo in reach: before, the box just disappeared.
             const n = s.execute((wd) => cmd.purgeDeletedOwners(wd));
-            if (n !== undefined) s.toast(n ? `Taken out of history: ${n === 1 ? 'one change' : `${n} changes`} that named deleted countries or characters. Their land is back with whoever held it before.` : 'Nothing of them was left in history.', 'info', n ? { label: 'Undo', run: () => s.undo() } : undefined);
+            if (n !== undefined) s.result(n ? `Taken out of history: ${n === 1 ? 'one change' : `${n} changes`} that named deleted countries or characters. Their land is back with whoever held it before.` : 'Nothing of them was left in history.', n ? { label: 'Undo', run: () => s.undo() } : undefined);
           }} data-testid="purge-deleted">Remove them from history</button></div>
         </div>
       )}
@@ -502,7 +503,7 @@ export function HealthDialog() {
         <div className="muted">Every border ever drawn stays in the map's parcels, also when the change that drew it was deleted or drawn over. Those that no change tells apart on either side are taken away, so the map stays quick on long projects. History stays exactly as it is, in every branch and every version of an event; undo brings them back.</div>
         <div className="buttons"><button onClick={() => {
           const r = s.execute((wd) => cmd.tidyParcels(wd, s.spaceId));
-          if (r) s.toast(r.borders ? `Took away ${r.borders} unused border section${r.borders === 1 ? '' : 's'}: ${r.parcels} parcel${r.parcels === 1 ? '' : 's'} made whole again. History is unchanged.` : 'Nothing to tidy: every border is one some change tells apart.');
+          if (r) s.result(r.borders ? `Took away ${r.borders} unused border section${r.borders === 1 ? '' : 's'}: ${r.parcels} parcel${r.parcels === 1 ? '' : 's'} made whole again. History is unchanged.` : 'Nothing to tidy: every border is one some change tells apart.');
         }} data-testid="tidy-parcels">Tidy this map</button></div>
       </div>
       <div className="modal-actions"><button onClick={close}>Close</button></div>
@@ -513,25 +514,57 @@ export function HealthDialog() {
 /** Shown when a change could not be saved. Editing stays paused until the project is reloaded from disk. */
 export function OfflineNotice() {
   const s = useStore();
-  const [trying, setTrying] = useState(false);
+  const [trying, setTrying] = useState<'again' | 'reload' | null>(null);
   if (!s.offline) return null;
   // (D496) Found stopped while nothing waited to be saved: nothing is lost.
   const idle = s.offline === SERVICE_STOPPED;
-  const retry = async () => {
-    setTrying(true);
-    const ok = await s.reloadFromDisk();
-    setTrying(false);
-    if (ok) s.toast('Reconnected. The project was reloaded from disk.');
+  // (D499, feedback-35) Put aside to look first: a line at the top says saving is paused, with the way back here.
+  if (s.offlineLooking) return (
+    <div className="not-saving-bar" role="alert" data-testid="not-saving-bar">
+      <span>Not saving: editing is paused.</span>
+      <button className="small" onClick={() => s.set({ offlineLooking: false })} data-testid="not-saving-reload">Reload…</button>
+    </div>
+  );
+  const again = async () => {
+    setTrying('again');
+    const n = s.unsaved.length;
+    const ok = await s.retrySaving();
+    setTrying(null);
+    if (ok) s.result(n ? `Saved: ${n === 1 ? 'the change that waited' : `the ${n} changes that waited`}. Nothing was lost.` : 'Map Maker’s service answers again: nothing was lost.');
   };
+  const reload = async () => {
+    setTrying('reload');
+    const lost = s.unsaved.length;
+    const ok = await s.reloadFromDisk();
+    setTrying(null);
+    if (ok && !lost) s.result('Reconnected. The project was reloaded from disk.');
+  };
+  // (feedback-11) The cause in plain words; the computer's own words in a small Details line.
+  const cause = plainFailure(s.offline);
+  // (feedback-4, continuity-3) What can stop saving where the user is: the installed app has no black window.
+  const why = s.appDesktop
+    ? (idle ? 'It was noticed before a change was lost: what you did up to now is saved. Try again in a moment; if it still does not answer, close Map Maker and open it again.'
+      : 'What can stop saving: a full disk, the project’s folder moved, renamed or on a drive that went away, or another program holding its files. Mend that and Try again: the changes waiting are sent once more. Or reload the project: it is read again from the disk, and the changes listed here are lost.')
+    : (idle ? 'It was noticed before a change was lost: what you did up to now is saved. This usually means the black Map Maker window was closed. Start Map Maker again (double-click “Start Map Maker”), then click Try again.'
+      : 'This usually means the black Map Maker window was closed, or the disk is full. Start Map Maker again (double-click “Start Map Maker”), then Try again: the changes waiting are sent once more. Or reload the project: it is read again from the disk, and the changes listed here are lost.');
+  const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   return (
     <div className="modal-back blocking">
       <div className="modal" role="alertdialog" aria-label="Changes are not being saved" data-testid="offline-notice">
         <div className="modal-head"><h2>{idle ? 'Map Maker’s service has stopped' : 'Changes are not being saved'}</h2></div>
-        <p>{s.offline}</p>
-        {idle
-          ? <p className="muted" data-testid="offline-idle">It was noticed before a change was lost: what you did up to now is saved. This usually means the black Map Maker window was closed. Start Map Maker again (double-click “Start Map Maker”), then click Reconnect.</p>
-          : <p className="muted">This usually means the black Map Maker window was closed. Start Map Maker again (double-click “Start Map Maker”), then click Reconnect. Everything saved before this point is safe; the change above, and anything after it, will need to be redone.</p>}
-        <div className="modal-actions"><button className="primary" disabled={trying} onClick={retry} data-testid="reconnect">{trying ? 'Trying…' : 'Reconnect'}</button></div>
+        {s.offlineTried && <p className="offline-still" data-testid="offline-still">Still cannot save · tried at {clock(s.offlineTried)}</p>}
+        <p data-testid="offline-cause">{cause.text}</p>
+        {cause.details && <p className="toast-details" data-testid="offline-details">Details: {cause.details}</p>}
+        {s.unsaved.length > 0 && <div className="offline-unsaved" data-testid="offline-unsaved">
+          <span className="muted">Not saved yet:</span>
+          <ul>{s.unsaved.map((u, i) => <li key={i}>{u.label}</li>)}</ul>
+        </div>}
+        <p className="muted" data-testid={idle ? 'offline-idle' : 'offline-why'}>{why}</p>
+        <div className="modal-actions">
+          {!idle && <button onClick={() => s.set({ offlineLooking: true })} disabled={!!trying} title="Close this and look: editing stays paused, so text just typed can be copied before the project is reloaded" data-testid="offline-look">Look first</button>}
+          {!idle && <button onClick={reload} disabled={!!trying} title="Read the project again from the disk: the changes not saved are lost" data-testid="reconnect">{trying === 'reload' ? 'Reloading…' : 'Reload the project'}</button>}
+          <button className="primary" disabled={!!trying} onClick={again} title="Send the changes waiting once more; if they go through, nothing is lost" data-testid="offline-again">{trying === 'again' ? 'Trying…' : 'Try again'}</button>
+        </div>
       </div>
     </div>
   );

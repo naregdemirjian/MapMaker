@@ -62,9 +62,9 @@ export function startEffectDrag(item: EffectItem, ev: ReactPointerEvent<HTMLElem
     if (!e || !dragged) return;
     const t = dropTargetAt(e.clientX, e.clientY, item);
     if (!t) return;
-    if (!t.targets.length) { store.toast(t.onMap ? `Let “${item.name}” go over a country.` : `Choose something first: “${item.name}” goes to what is chosen.`, 'error'); return; }
+    if (!t.targets.length) { store.toast(t.onMap ? `Let “${item.name}” go over a country.` : `Choose something first: “${item.name}” goes to what is chosen.`, 'refusal'); return; }
     const r = give(item, t.targets);
-    store.toast(r.message, r.ok ? 'info' : 'error');
+    store.toast(r.message, r.ok ? 'done' : 'refusal');
   };
   const up = (e: PointerEvent) => finish(e);
   const cancel = () => finish(null);

@@ -6,12 +6,13 @@ import { DEFAULT_FLAT_TOOL, type FlatToolState } from './flat-tool-state.ts';
 import { flatOf, flatFit, radiusOf } from '../domain/flat.ts';
 import { loadSmart, saveSmart, type SmartSettings } from './smart-settings.ts';
 import { useSyncExternalStore } from 'react';
+import { WAIT_MOST, addMessage, keepInLog, openWindow, plainFailure, readingMs, groupText, quotedOnce, type Message, type MessageKind, type MessageAction, type MessageOptions } from './messages.ts';
 import { Api, ApiError, type JournalState, type ProjectInfo, type BorderDraft } from './api.ts';
 import { flatten, anchorIndices, type Anchor } from './bezier-path.ts';
 import { World } from '../world-model/world.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
 import { defaultShot, type ShotSettings } from '../presentation/sequence.ts';
-import { takeLockedSkipped, updateSequence, createSequence, addDrawingShape, drawingsOfEntity, removeDrawing, type CommandResult } from '../domain/commands.ts';
+import { takeLockedSkipped, lockedSkippedIds, updateSequence, createSequence, addDrawingShape, drawingsOfEntity, removeDrawing, type CommandResult } from '../domain/commands.ts';
 import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind, type LL as DrawLL } from '../domain/drawings.ts';
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
 import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
@@ -215,8 +216,8 @@ export interface ZonesDraft {
 /** Where a step was made: the map in view and the date then (D498). */
 export interface StepPlace { spaceId: string; time: Instant }
 
-/** `action`: one thing to do about it, a word to click (D498: "Show" after an Undo elsewhere). */
-export interface Toast { id: number; text: string; kind: 'info' | 'error'; action?: { label: string; run: () => void } }
+/** A message (D499, messages.ts): `action` is its one thing to do about it (D498: "Show" after an Undo elsewhere). */
+export type Toast = Message;
 
 /** A line just drawn, shown adjusted by the smart brush before it is used (D148). */
 export interface AdjustState {
@@ -245,6 +246,10 @@ export class AppStore {
   version = 0;
   private listeners = new Set<() => void>();
   appVersion = '';
+  /** (D499) The installed app, not the browser version. */
+  appDesktop = false;
+  /** (D499, feedback-10) The projects could not be read at the start: why (the start says so, with Try again). */
+  appUnreachable: string | null = null;
   projectsDir = '';
   projects: ProjectInfo[] = [];
   projectId: string | null = null;
@@ -501,14 +506,14 @@ export class AppStore {
       r = fn(w, e);
     } catch (err) {
       w.applyDiffs(lay.undo);
-      this.toast((err as Error).message, 'error');
+      this.toast((err as Error).message, 'refusal');
       this.notify();
       return undefined;
     }
     w.applyDiffs(invertDiffs(r.diffs));
     w.applyDiffs(lay.undo);
     let next: { restyle: Restyle; tracks: LookTrack[] };
-    try { next = looksAfter(before, tracks, r.diffs, frame, this.keyEditing); } catch (err) { this.toast((err as Error).message, 'error'); this.notify(); return undefined; }
+    try { next = looksAfter(before, tracks, r.diffs, frame, this.keyEditing); } catch (err) { this.toast((err as Error).message, 'refusal'); this.notify(); return undefined; }
     const keyed = JSON.stringify(next.tracks) !== JSON.stringify(tracks);
     this.execute((wd) => ({ ...updateSequence(wd, sh.id, { settings: { ...sh.settings, restyle: next.restyle, keys: next.tracks.length ? next.tracks : undefined } }), label: `${r.label} (${keyed ? `a key at frame ${frame + 1}` : 'this shot only'})` }));
     return r.result;
@@ -822,7 +827,14 @@ export class AppStore {
   /** The region picker (D78): which regions are offered, and those chosen (indices into them). */
   regionLevel: 'regions' | 'countries' = 'regions';
   regionPicks: number[] = [];
+  /** The messages shown (D499, messages.ts), oldest first. */
   toasts: Toast[] = [];
+  /** The last twenty said, the newest first (the list opened from the bottom line). */
+  messageLog: Toast[] = [];
+  /** That list is open. */
+  messagesOpen = false;
+  /** The newest message the list was open for: a failure after it is marked on the bottom line's button. */
+  messagesSeen = 0;
   busy: string | null = null;
   timeline = { start: 900, end: 2100 };
   shotId: string | null = null;
@@ -864,6 +876,15 @@ export class AppStore {
   eventFilter: string[] | null = null;
   /** Set when a change could not be saved; editing stops until the project is reloaded from disk. */
   offline: string | null = null;
+  /**
+   * (D499, continuity-4) The changes not saved since saving stopped, oldest first: the one that failed and those made
+   * just before editing paused. Try again sends them once more; Reload the project drops them (and says which).
+   */
+  unsaved: Array<{ label: string; diffs: RowDiff[] }> = [];
+  /** When saving was last tried again and still failed (ms), for "Still cannot save · tried at 12:44". */
+  offlineTried: number | null = null;
+  /** The notice was put aside to look first (feedback-35): a line at the top says saving is paused. */
+  offlineLooking = false;
   readonly renderer = new MapRenderer();
   /**
    * Comparing two dates: the map at the date viewed on the left of a line across the map, at
@@ -1095,15 +1116,61 @@ export class AppStore {
     this.notify();
   }
 
-  toast(text: string, kind: Toast['kind'] = 'info', action?: Toast['action']) {
+  /**
+   * Say something (D499): `info` a hint or a step to take (grey), `refusal` what cannot be done as asked (grey),
+   * `done` a result (blue), `error` a real failure (red: said in plain words with the computer's own as details, and
+   * kept until closed). At most one button (`action`). The same said again at once is one message with a count.
+   */
+  toast(text: string, kind: MessageKind = 'info', action?: MessageAction, o: MessageOptions = {}) {
+    let details = o.details;
+    if (kind === 'error' && !details) { const p = plainFailure(text); text = p.text; details = p.details; }
     const id = ++this.toastSeq;
-    this.toasts = [...this.toasts, { id, text, kind, ...(action ? { action } : {}) }];
+    // (feedback-15) A window's complaint ("The event cannot end before it starts") is said inside that window.
+    const win = kind === 'refusal' ? openWindow() : null;
+    const m: Message = {
+      id, text, kind, count: 1, at: Date.now(), stay: o.stay ?? (kind === 'error' || !!win), ms: o.while ? WAIT_MOST : readingMs(text, !!action), ...(win ? { win } : {}), ...(o.while ? { holds: o.while } : {}),
+      ...(action ? { action } : {}), ...(details ? { details } : {}), ...(o.group ? { group: o.group, parts: [o.part ?? text] } : {}),
+    };
+    const lead = o.group === 'undo' ? (parts: string[]) => groupText('Undid', parts) : o.group === 'redo' ? (parts: string[]) => groupText('Redid', parts) : undefined;
+    const r = addMessage(this.toasts, m, lead);
+    this.toasts = r.shown;
+    this.messageLog = keepInLog(this.messageLog, r.now);
+    if (this.messagesOpen) this.messagesSeen = r.now.id;
+    this.sweepToasts();
     this.notify();
-    // (One with something to click stays long enough to reach it, a long one long enough to read first.)
-    setTimeout(() => { this.toasts = this.toasts.filter((t) => t.id !== id); this.notify(); }, kind === 'error' ? 7000 : action ? Math.min(20000, 9000 + Math.max(0, text.length - 120) * 40) : 3500);
   }
-  /** A message put away (its own button was used). */
-  dropToast(id: number) { this.toasts = this.toasts.filter((t) => t.id !== id); this.notify(); }
+  /** Kept in the list of the last messages without being shown (said already in its own way: the kept-work note). */
+  logMessage(text: string, kind: MessageKind = 'info') {
+    const m: Message = { id: ++this.toastSeq, text, kind, count: 1, at: Date.now(), stay: false, ms: 0 };
+    this.messageLog = keepInLog(this.messageLog, m);
+    this.notify();
+  }
+  /** A result (blue): "Version saved.", "Added 3 cities." */
+  result(text: string, action?: MessageAction, o?: MessageOptions) { this.toast(text, 'done', action, o); }
+  /** A message put away (its × or its own button was used). */
+  dropToast(id: number) { this.toasts = this.toasts.filter((t) => t.id !== id); this.sweepToasts(); this.notify(); }
+  /** The pointer rests on the messages: none leaves meanwhile, and each has a moment more after (feedback-28). */
+  holdToasts(on: boolean) {
+    if (this.toastsHeld === on) return;
+    this.toastsHeld = on;
+    if (!on) { const now = Date.now(); this.toasts = this.toasts.map((t) => (t.stay || t.at + t.ms - now > 1500 ? t : { ...t, at: now, ms: 1500 })); }
+    this.sweepToasts();
+  }
+  /** The list of the last messages, opened from the bottom line. */
+  showMessages(open = !this.messagesOpen) { this.set({ messagesOpen: open, messagesSeen: open ? (this.messageLog[0]?.id ?? 0) : this.messagesSeen }); }
+  private toastsHeld = false;
+  private toastTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Takes away the messages whose time is up, and waits for the next. */
+  private sweepToasts() {
+    clearTimeout(this.toastTimer);
+    if (this.toastsHeld) return;
+    const now = Date.now();
+    // (A waiting step's message goes once the app no longer waits for it.)
+    const left = this.toasts.filter((t) => t.stay || (t.at + t.ms > now && (!t.holds || t.holds())));
+    if (left.length !== this.toasts.length) { this.toasts = left; this.notify(); }
+    const next = Math.min(...left.filter((t) => !t.stay).map((t) => (t.holds ? Math.min(now + 400, t.at + t.ms) : t.at + t.ms)));
+    if (Number.isFinite(next)) this.toastTimer = setTimeout(() => this.sweepToasts(), Math.max(50, next - now));
+  }
 
   /** Generated planets' heights by their settings (D97), made on first use. */
   private planets = new Map<string, ElevationGrid | 'making'>();
@@ -1491,14 +1558,14 @@ export class AppStore {
   acceptGen(): string | undefined {
     const pv = this.planView;
     if (!pv) return undefined;
-    if (pv.plan.problem) { this.toast(pv.plan.problem, 'error'); return undefined; }
+    if (pv.plan.problem) { this.toast(pv.plan.problem, 'refusal'); return undefined; }
     this.stopPlay();
     const r = this.execute((w) => applyPlan(w, this.spaceId, pv.plan, pv.replaces));
     if (!r) return undefined;
     const n = pv.plan.order.length;
     this.set({ gen: null, selection: { kind: 'event', id: r.eventId }, ...(r.powerId ? { paintValue: r.powerId } : {}) });
     this.fitTimelineTo(pv.plan.start, pv.plan.end);
-    this.toast(pv.replaces ? 'The event was written again.' : n ? `Written as one event: ${n} star${n === 1 ? '' : 's'}.` : 'Written as one event.');
+    this.result(pv.replaces ? 'The event was written again.' : n ? `Written as one event: ${n} star${n === 1 ? '' : 's'}.` : 'Written as one event.');
     return r.eventId;
   }
   /** Open the tool that wrote an event again, with the recipe it was made from. */
@@ -1618,14 +1685,19 @@ export class AppStore {
       // so that the first close look at a coast does not have to wait for them.
       if (this.viewSettings.coast === 'full') setTimeout(() => { loadBasemapDetail(b).then(() => this.notify(), () => undefined); }, 1500);
     }, (e: Error) => this.toast(e.message, 'error'));
-    loadBasemap().then((b) => this.set({ basemap: b }), (e: Error) => this.toast(e.message, 'error'));
     // The shipped typefaces arrive a moment after the first picture; the map is then drawn again with them.
     ensureFonts().then(() => { this.fontsLoaded++; this.notify(); });
-    const info = await Api.app();
-    this.appVersion = info.version;
-    this.projectsDir = info.projectsDir;
-    this.projects = await Api.projects();
-    this.notify();
+    try {
+      const info = await Api.app();
+      this.appVersion = info.version;
+      this.appDesktop = !!info.desktop;
+      this.projectsDir = info.projectsDir;
+      this.projects = await Api.projects();
+      this.appUnreachable = null;
+    } catch (e) {
+      this.appUnreachable = (e as Error).message;
+      throw e;
+    } finally { this.notify(); }
   }
 
   /** A new project (D235): with no map yet, opened in Map Studio with the gallery of maps in front. */
@@ -1759,7 +1831,7 @@ export class AppStore {
         try {
           const r = await Api.recover(id);
           await this.openProject(id);
-          this.toast(`Recovered from the backup of ${new Date(r.restoredFrom).toLocaleString()}.`);
+          this.result(`Recovered from the backup of ${new Date(r.restoredFrom).toLocaleString()}.`);
         } catch (e2) {
           this.toast(`Could not recover the project: ${(e2 as Error).message}`, 'error');
         }
@@ -1767,8 +1839,8 @@ export class AppStore {
     }
   }
 
-  async openProject(id: string) {
-    this.busy = 'Opening project…';
+  async openProject(id: string, cover = 'Opening project…') {
+    this.busy = cover;
     this.notify();
     try {
       const data = await Api.open(id);
@@ -1955,6 +2027,10 @@ export class AppStore {
     // (What still waits to be written is written after the close, D496; not after a failed save, which nothing follows.)
     if (this.world && !this.halted) this.leftOpen.set(this.world, { journal: this.journal, failed: false });
     if (typeof document !== 'undefined') document.title = 'Map Maker';
+    // (D499) The changes a failed save left are this project's: the next starts with none.
+    this.unsaved = [];
+    this.offlineTried = null;
+    this.offlineLooking = false;
     this.projectId = null;
     setFoundationProject(null);
     this.reliefStates.clear();
@@ -1978,7 +2054,8 @@ export class AppStore {
   async reload() {
     if (this.projectId) {
       const keepSpace = this.spaceId, keepLayer = this.layerId;
-      await this.openProject(this.projectId);
+      // (D499, feedback-34) Said as what it is: the same project read again from the disk.
+      await this.openProject(this.projectId, 'Reloading the project…');
       if (this.world?.get('map_space', keepSpace)) { this.spaceId = keepSpace; this.layerId = keepLayer; }
       this.notify();
     }
@@ -2006,7 +2083,7 @@ export class AppStore {
   /** Run a command locally, then save it. Returns the command's result, or undefined if it failed. */
   execute<T>(fn: (w: World, e: Engine) => CommandResult<T>): T | undefined {
     if (!this.world || !this.engine || !this.projectId) return undefined;
-    if (this.halted) { this.toast('Changes cannot be saved right now, so editing is paused.', 'error'); return undefined; }
+    if (this.halted) { this.toast('Changes cannot be saved right now, so editing is paused.', 'refusal'); return undefined; }
     // An undo or redo on its way changes the map when it arrives: a change made meanwhile would be built on what is about to go.
     if (this.stepping) { this.toast('One moment: the undo is still being applied.'); return undefined; }
     let r: CommandResult<T>;
@@ -2015,16 +2092,23 @@ export class AppStore {
       r = fn(this.world, this.engine);
     } catch (e) {
       takeLockedSkipped();
-      this.toast((e as Error).message, 'error');
+      // (D499) A command that refuses (a locked country, a date out of range) is a refusal, not a failure.
+      this.toast((e as Error).message, 'refusal');
       this.notify();
       return undefined;
     }
     // Land of locked countries that the edit left as it was (D87).
-    const kept = takeLockedSkipped();
-    if (kept.length) this.toast(`Locked, so left as ${kept.length === 1 ? 'it was' : 'they were'}: ${kept.length > 4 ? `${kept.slice(0, 4).join(', ')} and ${kept.length - 4} more` : kept.join(', ')}.`);
+    // (D499, feedback-32) Each by the name the map shows at the date, with its own name beside it when that differs.
+    const keptIds = lockedSkippedIds();
+    const kept = takeLockedSkipped().map((name, i) => { const at = keptIds[i] ? this.engine?.nameAt(keptIds[i], this.time) : null; return at && at !== name ? `${at} (${name})` : name; });
+    if (kept.length) {
+      const who = kept.length > 4 ? `${kept.slice(0, 4).join(', ')} and ${kept.length - 4} more` : kept.length === 1 ? kept[0] : `${kept.slice(0, -1).join(', ')} and ${kept[kept.length - 1]}`;
+      this.toast(`The land of ${who} was left as it was: ${kept.length === 1 ? 'it is' : 'they are'} locked.`);
+    }
     this.validateSelection();
     this.notify();
     if (r.diffs.length) {
+      this.editedAt = Date.now();
       const g = this.gesture;
       if (g && g.world !== this.world) { clearTimeout(g.timer); this.gesture = null; }
       if (this.gesture) {
@@ -2060,11 +2144,13 @@ export class AppStore {
         if (left.failed) return;
         try { left.journal = (await Api.commit(projectId, label, diffs, left.journal.head)).journal; } catch (e) {
           left.failed = true;
-          this.toast(`"${label}" could not be saved as the project was closed: ${(e as Error).message}`, 'error');
+          this.toast(`${quotedOnce(label)} could not be saved as the project was closed: ${(e as Error).message}`, 'error');
         }
         return;
       }
-      if (this.halted || this.world !== world) return;
+      if (this.world !== world) return;
+      // (D499) Made before editing paused: kept with the one that failed, to be sent again by Try again.
+      if (this.halted) { if (this.offline && this.offline !== SERVICE_STOPPED) this.unsaved.push({ label, diffs }); return; }
       try {
         const was = this.journal.undoSeq;
         const res = await Api.commit(projectId, label, diffs, this.journal.head);
@@ -2074,10 +2160,12 @@ export class AppStore {
       } catch (e) {
         this.halted = true;
         if (e instanceof ApiError && e.status === 409) {
-          this.toast(`"${label}" was not saved because the project changed on disk. The project has been reloaded.`, 'error');
+          // (D499, feedback-8) A change lost: said in a message that stays until closed (a failure), naming it.
+          this.toast(`${quotedOnce(label)} was not saved because the project changed on disk: the project has been reloaded, and that change is lost.`, 'error');
           await this.reloadFromDisk();
         } else {
-          this.offline = `Your last change ("${label}") could not be saved: ${(e as Error).message}`;
+          this.unsaved.push({ label, diffs });
+          this.offline = `Your last change (${quotedOnce(label)}) could not be saved: ${(e as Error).message}`;
         }
       }
       this.notify();
@@ -2151,9 +2239,50 @@ export class AppStore {
       await this.reload();
       this.halted = false;
       this.offline = null;
+      this.offlineTried = null;
+      this.offlineLooking = false;
+      // (D499, continuity-4) What was dropped is named, in a message that stays.
+      const lost = this.unsaved.map((u) => quotedOnce(u.label));
+      this.unsaved = [];
+      if (lost.length) this.toast(`The project was reloaded from the disk. Not saved, and gone: ${lost.length > 6 ? `${lost.slice(0, 6).join(', ')} and ${lost.length - 6} more` : lost.join(', ')}.`, 'error');
       return true;
     } catch (e) {
-      this.offline = `Map Maker's background service cannot be reached: ${(e as Error).message}`;
+      // (feedback-7) The changes not saved stay listed; the notice says the try failed, and when.
+      this.offlineTried = Date.now();
+      this.offlineLooking = false;
+      if (!this.unsaved.length) this.offline = `Map Maker's background service cannot be reached: ${(e as Error).message}`;
+      return false;
+    } finally {
+      this.notify();
+    }
+  }
+
+  /**
+   * (D499, continuity-4) Try again: the changes not saved are sent once more, in their order; if they all go through,
+   * nothing is lost and editing goes on. With none waiting (the service was found stopped, an undo failed), the service
+   * is asked whether it answers again, and the project read again only after a failed undo.
+   */
+  async retrySaving(): Promise<boolean> {
+    const id = this.projectId;
+    if (!id) return false;
+    try {
+      await Api.app();
+      while (this.unsaved.length) {
+        const u = this.unsaved[0];
+        this.journal = (await Api.commit(id, u.label, u.diffs, this.journal.head)).journal;
+        this.unsaved.shift();
+      }
+      if (this.offline && this.offline !== SERVICE_STOPPED && /^(Undo|Redo) failed/.test(this.offline)) return await this.reloadFromDisk();
+      this.halted = false;
+      this.offline = null;
+      this.offlineTried = null;
+      this.offlineLooking = false;
+      return true;
+    } catch (e) {
+      this.offlineTried = Date.now();
+      this.offlineLooking = false;
+      // (A commit refused for a project changed on disk cannot be sent again: only reloading mends it.)
+      if (e instanceof ApiError && e.status === 409) this.offline = `${this.offline ?? ''} The project changed on disk meanwhile, so only reloading it can mend this.`.trim();
       return false;
     } finally {
       this.notify();
@@ -2243,17 +2372,28 @@ export class AppStore {
    * with every other, which takes a while on a long history: so the count follows edits a moment
    * later instead of holding each one up (the dialog itself always shows the current list).
    */
-  private problems: { engine: Engine | null; revision: number; count: number; timer: ReturnType<typeof setTimeout> | undefined } = { engine: null, revision: -1, count: 0, timer: undefined };
+  private problems: { engine: Engine | null; revision: number; count: number; timer: ReturnType<typeof setTimeout> | undefined; seen?: Set<string> } = { engine: null, revision: -1, count: 0, timer: undefined };
+  /** When the user's own edit last changed the project (ms): a problem it makes is said at once (feedback-5). */
+  private editedAt = 0;
   problemCount(): number {
     const engine = this.engine, p = this.problems;
     if (!engine) return 0;
     const revision = engine.revision;
-    if (p.engine !== engine) { clearTimeout(p.timer); this.problems = { engine, revision, count: engine.conflicts.length, timer: undefined }; return this.problems.count; }
+    if (p.engine !== engine) { clearTimeout(p.timer); this.problems = { engine, revision, count: engine.conflicts.length, timer: undefined, seen: new Set(engine.conflicts.map((c) => `${c.kind}|${c.effectId}|${c.otherEventId ?? ''}`)) }; return this.problems.count; }
     if (p.revision !== revision) {
       clearTimeout(p.timer);
       p.timer = setTimeout(() => {
         if (this.engine !== engine) return;
         const count = engine.conflicts.length, changed = count !== p.count;
+        // (D499, feedback-5) A problem an edit just made is said at once, by the map, with the way to it.
+        const key = (c: { kind: string; effectId: string; otherEventId?: string }) => `${c.kind}|${c.effectId}|${c.otherEventId ?? ''}`;
+        const before = p.seen ?? new Set(engine.conflicts.map(key));
+        const fresh = Date.now() - this.editedAt < 3000 ? engine.conflicts.filter((c) => !before.has(key(c))) : [];
+        p.seen = new Set(engine.conflicts.map(key));
+        if (fresh.length) {
+          const c = fresh[0], other = c.otherEventId ? this.world?.get('event', c.otherEventId) : undefined;
+          this.toast(other ? `This change clashes with ${quotedOnce(other.name)}: see History Health.` : `This change made a problem in History Health: ${c.message}`, 'info', { label: 'Show', run: () => this.set({ dialog: 'health' }) });
+        }
         p.revision = engine.revision; p.count = count;
         if (changed) this.notify();
       }, 300);
@@ -2288,7 +2428,9 @@ export class AppStore {
         this.journal = res.journal;
         if (res.label) {
           const where = this.whereWords(place);
-          this.toast(`${which === 'undo' ? 'Undid' : 'Redid'}: ${res.label}${where ? ` (${where})` : ''}`, 'info', where && place ? { label: 'Show', run: () => this.showPlace(place) } : undefined);
+          // (D499, feedback-14) Quick undos one after the other are one note that names them: "Undid 4 steps: …".
+          const part = `${res.label}${where ? ` (${where})` : ''}`;
+          this.toast(`${which === 'undo' ? 'Undid' : 'Redid'}: ${part}`, 'info', where && place ? { label: 'Show', run: () => this.showPlace(place) } : undefined, { group: which, part });
         }
       } catch (e) {
         this.halted = true;

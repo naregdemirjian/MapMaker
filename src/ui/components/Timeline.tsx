@@ -418,7 +418,8 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
           const inactive = !!e.variant_group && !e.variant_active;
           const selected = chosenSet.has(e.id);
           ctx.globalAlpha = (inactive ? 0.4 : 1) * (find && !nameMatches(e.name, find) ? 0.25 : 1);
-          const colour = s.recordEventId === e.id ? '#d1495b' : selected ? '#ffd166' : typeColor(world, e.type_id) ?? '#4f7ca8';
+          // (D499, journeys-9) The event recorded into has a red edge, not a red fill: chosen, it still turns yellow.
+          const colour = selected ? '#ffd166' : typeColor(world, e.type_id) ?? '#4f7ca8';
           const planned = !drawn.has(e.id);
           if (planned) {
             ctx.fillStyle = 'rgba(14,14,14,0.7)';
@@ -428,6 +429,10 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
           } else {
             ctx.fillStyle = colour;
             ctx.beginPath(); ctx.roundRect(b.x0, y, b.x1 - b.x0, BAR, 3); ctx.fill();
+          }
+          if (s.recordEventId === e.id) {
+            ctx.save(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#ff5a6e';
+            ctx.beginPath(); ctx.roundRect(b.x0 - 1, y - 1, b.x1 - b.x0 + 2, BAR + 2, 4); ctx.stroke(); ctx.restore();
           }
           // The colours of its other groups, as stripes along the bar's top edge.
           const gs = cmd.groupsOfEvent(world, e.id).filter((g) => g !== t.id);
@@ -447,7 +452,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             ctx.globalAlpha = (ke.variant_group && !ke.variant_active ? 0.4 : 1) * (find && !nameMatches(ke.name, find) ? 0.25 : 1);
             ctx.fillStyle = 'rgba(14,14,14,0.55)';
             ctx.fillRect(k.x0, y + 3, k.x1 - k.x0, BAR - 5);
-            const kColour = s.recordEventId === ke.id ? '#d1495b' : kSel ? '#ffd166' : typeColor(world, ke.type_id) ?? '#7aa0c8';
+            const kColour = kSel ? '#ffd166' : typeColor(world, ke.type_id) ?? '#7aa0c8';
             const kPlanned = !drawn.has(ke.id);
             if (kPlanned) {
               ctx.save(); ctx.setLineDash([3, 2]); ctx.lineWidth = 1; ctx.strokeStyle = kColour;
@@ -457,6 +462,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
               ctx.fillRect(k.x0 + 1, y + 4, Math.max(1, k.x1 - k.x0 - 2), BAR - 7);
               if (!kSel) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(k.x0 + 1, y + 4, Math.max(1, k.x1 - k.x0 - 2), BAR - 7); }
             }
+            if (s.recordEventId === ke.id) { ctx.save(); ctx.lineWidth = 2; ctx.strokeStyle = '#ff5a6e'; ctx.strokeRect(k.x0, y + 3, Math.max(2, k.x1 - k.x0), BAR - 5); ctx.restore(); }
             if (k.label) { ctx.fillStyle = kSel && !kPlanned ? '#1d1603' : '#ffffff'; ctx.fillText(ke.name, k.x0 + 3, y + BAR / 2 + 1); }
           }
           ctx.globalAlpha = 1;
@@ -927,6 +933,8 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line: its look in every part, themes, pictures, notes and lines" data-testid="story-design-open">Design…</button>
           </>;
         })()}
+        {/* (D499, journeys-9) Recording said here too, with Stop: the red edge on the timeline is explained. */}
+        {(() => { const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null; return rec ? <span className="tl-recording" title={`Everything drawn in History is added to “${rec.name}”`} data-testid="timeline-recording">● Recording into “{rec.name}” <button className="small" onClick={() => store.set({ recordEventId: null })} data-testid="timeline-record-stop">Stop</button></span> : null; })()}
         <div className="spacer" />
         <input type="search" className="tl-find" placeholder="Find an event" value={s.timelineFind} onChange={(e) => store.set({ timelineFind: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') store.set({ timelineFind: '' }); }}
           title="Events whose names hold what is typed stand out; the others are dimmed" aria-label="Find an event on the timeline" data-testid="timeline-find" />

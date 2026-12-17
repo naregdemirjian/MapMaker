@@ -71,10 +71,13 @@ export function placeThingOf(closerId: string): void {
   s.leaveGlobe();
   if (l.link.kind === 'city') {
     s.set({ selection: { kind: 'entity', id: thing.entity }, placeValue: thing.entity, tool: 'place' });
-    s.toast(`Click the map where ${thing.name} is.`);
+    // (D499, feedback-16) Said for as long as the app waits for that click.
+    const id = thing.entity;
+    s.toast(`Click the map where ${thing.name} is.`, 'info', undefined, { while: () => store.tool === 'place' && store.placeValue === id });
   } else {
     s.set({ selection: { kind: 'entity', id: thing.entity }, paintValue: thing.entity, tool: 'lasso' });
-    s.toast(`Draw round the land of ${thing.name}.`);
+    const id = thing.entity;
+    s.toast(`Draw round the land of ${thing.name}.`, 'info', undefined, { while: () => store.tool === 'lasso' && store.paintValue === id && !store.pending });
   }
 }
 
@@ -107,7 +110,7 @@ export function copyMapNow(spaceId: string): void {
   if (!id) return;
   s.openMap(id);
   s.showMap();
-  s.toast(`“${s.world!.get('map_space', id)!.name}” is a copy with everything on it; the two change apart from now on.`);
+  s.result(`“${s.world!.get('map_space', id)!.name}” is a copy with everything on it; the two change apart from now on.`);
 }
 
 /**
@@ -123,7 +126,7 @@ export function deleteMapNow(spaceId: string): void {
   if (!s.execute((wd) => deleteMap(wd, spaceId))) return;
   if (open && !next) { s.validateSelection(); s.leaveGlobe(); s.openGallery(); }
   const parts = [had.changes ? `${had.changes.toLocaleString()} change${had.changes === 1 ? '' : 's'} of history` : '', had.things ? `${had.things.toLocaleString()} thing${had.things === 1 ? '' : 's'} drawn` : '', had.shots ? `${had.shots} shot${had.shots === 1 ? '' : 's'}` : ''].filter(Boolean);
-  s.toast(`“${sp.name}” is deleted${parts.length ? `, with its ${parts.join(', ')}` : ''}. Undo (Ctrl+Z) brings it back.`);
+  s.result(`“${sp.name}” is deleted${parts.length ? `, with its ${parts.join(', ')}` : ''}. Undo (Ctrl+Z) brings it back.`);
 }
 
 /** The right-click menu of a map in the Maps list: open, rename, copy; its link; delete. */

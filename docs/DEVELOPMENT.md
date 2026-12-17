@@ -24,6 +24,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   when typing pauses (`src/ui/keep-typed.ts`); a closing window sends waiting saves on (`windowClosing`, `api.ts`).
   Both studios use the shared drafts (`studio-drafts.ts` holds only what is theirs). `store.checkService()` notices a
   stopped service.
+- **Messages (step 1.5, D499)**: `src/ui/messages.ts` (the rules: reading time, plain words for failures, one message
+  for the same said again, quick undos one note, a failure never pushed out, the last twenty) and
+  `src/ui/components/Messages.tsx` (`Messages`, `MessagesButton` on the bottom line, `BusyCover`). Say something with
+  `store.toast(text, kind, action, o)`: `info` grey, `refusal` grey and marked, `done` blue (`store.result`), `error`
+  red and kept until closed; at most one `action`; `o.stay`, `o.while` (a waiting step), `o.group`. A refusal said while
+  a window is open is shown inside it. `KeptNote` is one of the messages. When saving stops: `store.unsaved`,
+  `retrySaving()` (Try again), `reloadFromDisk()` names what was lost; `/api/app` says `desktop`.
 - **The interface reviewed for focus and creative flow (17 December 2026, D485).** `docs/research/ui-review/`: a PDF
   with pictures, and the same as text (`review.md`, `review.json`; the texts in `texts.md`, `texts.json`). 1,986
   points in 25 parts (405 faults), the 25 ideas that matter most, 12 rules for everywhere, and every text of six words
@@ -1145,7 +1152,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   (`src/world-model/view-fields.ts`; the service carries them across every step, `db.ts` `applyRow`, `commitDone`;
   set with `setFlatView`, ticks in the View button, `flat-views.ts`); a space map's layout and chart are kept on this
   computer (`map-views.ts` `KeptSpaceView`, `store.seenSpace`). Where a step was made: `store.placeOf`, `showPlace`.
-  A toast may carry one button (`toast(text, kind, action)`). Several commands as one named step:
+  A message may carry one button (`toast(text, kind, action)`; D499). Several commands as one named step:
   `beginGesture()` … `endGesture(false, label)`.
 - **The Galaxy Studio, step 1 finished, 16 December** (D490, step 1b): its own undo and redo (each change a step in
   words, a dial dragged one step; since D498 the shared list of `undo.ts`, the app's Undo while it is open); while either studio is open no key reaches the map behind (Ctrl+Z in the Planet
@@ -1853,7 +1860,7 @@ Terminology: the interface calls them **maps** (DECISIONS D24); the code and old
 | `src/ui/commands.ts`, `shell/MenuBar.tsx`, `shell/shortcuts.ts` | Commands and the menu bar (D197) | `COMMANDS` (id, name, shortcut, enabled, checked, run), `MENUS` (which command in which menu), `menuItems`, `commandForKey`; the menu bar and the list of shortcuts drawn from them; `matches` (a key press against a written shortcut). A new command is one entry in `COMMANDS` and its id in a menu. |
 | `src/ui/timeline-layout.ts` | The timeline's tracks (D201) | `layoutTrack` (a track's events in lanes: named, bare, or run together into blocks), `layoutTracks` (tracks one under another, folded ones as marks), `barAt`, `snap`. Pure; drawn and driven by `components/Timeline.tsx` (head, track heads, canvas, dragging; several events chosen by Ctrl+click and a box dragged over empty time (D376), moved together, stretched by their span on the ruler, Move everything after: D245). |
 | `src/ui/inputs.tsx` | Inputs shared by every panel (D213) | `fmt` (a date as the map viewed writes it), `DateField` (typed, chosen on a calendar, stepped with the arrow keys; steady while history plays), `yearSizer`, `NumberField` (saved on Enter or leaving it; a button back to its default). |
-| `src/ui/shell/Bars.tsx`, `shell/Tools.tsx` | The bars and the tools (D213, from `Panels.tsx`) | `TopBar` (menu bar, project name), `MapChooser`, `DateBar` (the date viewed with its steps and comparing), `Toasts`; `ToolStrip`, `ToolOptions` and the options of each tool (pen, sculpting, biomes). |
+| `src/ui/shell/Bars.tsx`, `shell/Tools.tsx` | The bars and the tools (D213, from `Panels.tsx`) | `TopBar` (menu bar, project name), `MapChooser`, `DateBar` (the date viewed with its steps and comparing; the messages are `components/Messages.tsx` since D499); `ToolStrip`, `ToolOptions` and the options of each tool (pen, sculpting, biomes). |
 | `src/ui/panels/Lists.tsx`, `panels/Properties.tsx` | The lists and Properties (D213, from `Panels.tsx`) | `ListPanel` (one list as a panel of its own, D234: Maps, Layers, Countries, Places, Areas or Events, its filter in `store.listFilters`, rows kept fast with thousands); `Inspector` (Properties: `MapPanel` with nothing selected, `EntityPanel`, `EventPanel`, `LayerPanel`, `PointPanel`, the change's `ChangePanel`, the star's `StarPanel`), `QuickStart`. |
 | `src/terrain/river-course.ts`, `ui/components/RiverPanel.tsx` | Rivers (D220) | A river's settings (`RiverSpec`); its course through its points or along the valleys, winding, tributaries from where the water gathers, its widths and valley (`applyRiverStamp`); a brush stroke as its points (`simplifyStroke`); the river settings and a chosen river's panel. |
 | `src/terrain/sculpt.ts`, `ui/components/BrushTip.tsx` | Sculpting (D98, D169, D218) | Strokes kept as stamps and replayed; `BrushTip` (fade, roundness, turn, ragged edge, texture) and `strokeMeasure` (a tip swept along a stroke); the mountain range and `carve` (valleys cut by running water); the tip panel in the options bar. |

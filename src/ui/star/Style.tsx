@@ -225,7 +225,7 @@ export function ThemeGallery() {
     try {
       const theme = readThemeFile(await file.text());
       const id = s.execute((w) => cmd.importTheme(w, s.spaceId, theme));
-      if (id) s.toast(`The theme "${findTheme(id, mapLook(store.world!.get('map_space', store.spaceId)), themeLibrary(store.world!)).name}" was added. Click it to use it.`);
+      if (id) s.result(`The theme "${findTheme(id, mapLook(store.world!.get('map_space', store.spaceId)), themeLibrary(store.world!)).name}" was added. Click it to use it.`);
     } catch (e) { s.toast((e as Error).message, 'error'); }
     if (fileRef.current) fileRef.current.value = '';
   };
@@ -277,7 +277,7 @@ function ThemeCard() {
   const save = () => {
     if (!name.trim()) return;
     const id = s.execute((w) => cmd.saveTheme(w, s.spaceId, name));
-    if (id) { setNaming(false); setName(''); s.toast('Saved. The map now uses your theme; every star map of this project can use it too.'); }
+    if (id) { setNaming(false); setName(''); s.result('Saved. The map now uses your theme; every star map of this project can use it too.'); }
   };
   const chips = ['background.colour', 'background.edge', 'grid.colour', 'names.colour', 'stars.markColour', 'lanes.colour'].map((k) => String(saved.set[k] ?? theme.values[k]));
   return (
@@ -549,7 +549,7 @@ function ItemActions({ scopes, sort }: { scopes: LookScope[]; sort: LookSort }) 
   const clip = s.lookClip?.sort === sort ? s.lookClip : null;
   return (
     <div className="buttons">
-      <button disabled={!n} onClick={() => { s.set({ lookClip: { sort, values: { ...own } } }); s.toast('Copied. Select another and choose Paste look.'); }} title="Copy what this one sets for itself" data-testid="look-copy">Copy look</button>
+      <button disabled={!n} onClick={() => { const clip = { sort, values: { ...own } }, rev = s.world?.revision; s.set({ lookClip: clip }); s.toast('Copied. Select another and choose Paste look.', 'info', undefined, { while: () => store.lookClip === clip && store.world?.revision === rev }); }} title="Copy what this one sets for itself" data-testid="look-copy">Copy look</button>
       <button disabled={!clip} onClick={() => clip && s.execute((w) => cmd.pasteLook(w, s.spaceId, clip.values, scopes))} title="Give this the look that was copied" data-testid="look-paste">Paste look</button>
       <button disabled={!scopes.some((sc) => countOwn(saved, sc))} onClick={() => s.execute((w) => cmd.clearLook(w, s.spaceId, scopes))} title="Take away everything set here" data-testid="look-clear">Reset</button>
     </div>

@@ -61,6 +61,47 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D499. Messages: one piece, a × and one button, red only for failures, the last twenty kept (17 December 2026)
+
+**Why.** Step 1.5 of the interface plan (D486; 53 points). Notes came and went at the bottom right with no ×, could
+not be clicked, were red for any refusal and gone in 7 seconds even when work was lost; newer notes pushed older ones
+out; a missed one could not be read again. The kept-work note (D496) and the Undo note (D498) were pieces of their own.
+
+**What.**
+- **One piece** (`src/ui/messages.ts`, `components/Messages.tsx`), on every screen: each message has a × and at most
+  one button; the rest lets clicks through. A hint or refusal is grey (a refusal marked), a result blue, a real
+  failure (not saved, a file not read) red and kept until closed, in plain words with the computer's own as "Details".
+  Shown as long as it takes to read (2 s and 1 for every 3 words); held while the pointer rests on it. The same said
+  twice at once is one with "×2"; quick undos are one note ("Undid 3 steps: …"); four shown, a failure never pushed
+  out, "+2 more". **The last twenty** in a list from "Messages" on the bottom line (marked "1 failed" for one missed).
+- **The kept note is one of them**: its own button, ×, and its second choice ("Throw it away", or "Back to the studio"
+  beside "Apply now") as a quiet word. *Chosen against "one button"*: that second choice is the user's only way there
+  from the map, and nothing may be lost (the rule "never remove a feature" wins).
+- A window's refusal is said inside the window, above its buttons. A waiting step ("Click the map where … is") stays while the app waits; a new result has its button ("Open its map",
+  "Show the shot", "Show it"); after saving, short words ("Video saved.").
+- **When saving stops**: every change not saved listed; **Try again** sends them once more (nothing lost if it goes
+  through); "Reload the project" names what was lost; "Look first" leaves a line at the top; "Still cannot save ·
+  tried at 12:44"; the installed app's own words (`/api/app` says `desktop`). The start says when projects cannot be
+  read, with Try again. A change lost to the disk stays said. The busy cover is a small box with a moving sign.
+- Smaller: an edit that makes a History Health problem says so at once (Show); the locked note names lands by their
+  name at the date; the recording bar says on Map Studio and Looks that changes are drawn in History, warns of a date
+  before the event's start (Go there), and is in the Timeline's bar, the event edged red, not filled; new event types
+  avoid the chosen yellow and recording red; "+ Whole history" greyed with its reason; "Delete this event"; one
+  wording for a map with no country layer; imports name every wrong file and empty file; Export cancelled calm; a
+  render under way elsewhere said; the strip's double-click keeps the date; the Earth's map data read once.
+
+**Checked.** Type check, `npm test` (1,294; seven new), build. Two scratch scripts in the test browser, 40 checks with
+pictures: four kinds, the count, details, three real undos as one note, "+7 more" with the failure kept, hold on hover,
+×, the list of twenty and Escape, a window's complaint, the kept note's three ways, the recording bar's warning and Go
+there, Map Studio's words, the Timeline's line, the saving notice (Try again with the service back), Look first, a
+clash said at once and Show, the start with the service down and Try again, the strip. Tests: Galaxy Studio, star map,
+city maps, workflows: all passed. **Not checked: the desktop app's words** (it cannot be run here).
+
+**Left.** History Health's own mends, signs and words (feedback-6, 19 to 24, 37 to 39: step 3b); the Timeline following
+the thing in hand (journeys-13: 3a); "Saved" only once the story line's and the globe film's file is written (needs the
+service to write them: feedback-27, 3a and 3i); the busy cover's count and work in pieces (feedback-33: step 1.8); no
+internet said once (feedback-45: 3i).
+
 ### D498. One Undo: named steps, a drag one step, views out of Undo (17 December 2026)
 
 **Why.** Step 1.4 of the interface plan (D486; 15 points and the Galaxy Studio's two). Undo was three things: the
