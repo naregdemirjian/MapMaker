@@ -5,13 +5,14 @@ change it when the user changes a wish.
 
 ## Where things stand
 
-- **The work is on the branch `claude/youthful-lovelace-81yw8i`** (14 December 2026): every line folded there (D482):
-  city maps (to D431), the globe, views and links, own solar systems (D432 to D451), star maps with borders (D452 to
-  D481). A pull request to `main` waits for the user. Base work on it, or start yours from it and name it here.
+- **The work is on the branch `claude/youthful-lovelace-81yw8i`** (14 December): every line folded there, to D481
+  (D482). A pull request to `main` waits for the user. Base work on it, or on a branch from it named here.
   **`claude/new-features`** (16 December): D483 on.
+- **The interface review** (D485, `docs/research/ui-review/`): 1,986 points, every text; the user picks what to
+  build. Check a screen there before changing it.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D485.**
+  trying a thing again. **The next number is D486.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -98,7 +99,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 ## The user
 
 - Not a programmer, and reads little. **Short answers in plain words.** The result first; a list or a small table;
-  no jargon, no file names or function names unless asked. A status update is one sentence.
+  no jargon, no file or function names unless asked. A status update is one sentence.
 - For anything that is seen, **send pictures** (before and after, beside the real Earth), not descriptions.
 - Say plainly what was checked and what is a guess. Promise nothing that is not checked. Report faults found, also
   ones not asked about.

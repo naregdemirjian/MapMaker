@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D485. The interface reviewed for focus and creative flow: every workspace, menu and text (17 December 2026)
+
+**Why.** The user (16 December): the Timeline page's small map "has too much UI… It's meant to just almost act like a
+mini preview"; "analyse everything in the software… every workspace, every menu, every small detail… Do not change
+anything yet… write them all down into a PDF"; and of the text: "see which ones to keep, which ones to largely shorten
+and make concise, See where it would be better to just have a question mark icon".
+
+**What** (`docs/research/ui-review/`; nothing in the app changed): `Map-Maker-interface-review.pdf` (339 pages, with
+pictures); `review.md` and `review.json` (every point by part: pid, kind, priority, size, where, why, and for what is
+hidden or moved, where it stays reachable); `texts.md` and `texts.json` (every text to change: now and becomes).
+
+**How.** About 1,000 screens photographed in the test browser (2,560 × 1,440 and 1,440 × 900; every kind of map; six
+examples). 15 parts, each read by two reviewers (the flow of the work; every detail) and an adversarial checker. A
+completeness check found 10 more parts (moving between workspaces, a first project, mouse and keys, big projects,
+messages, long jobs, saving, easy on the eyes, building a city on the map, the story line in use), each with a
+reviewer who tried things out and a checker. Repeats across parts merged (586 points into 224, kept once where the
+user would look, "also found under" the others). The first pages: a writer and a checker. Every text of six words or
+more that the app can show (2,510) judged and checked.
+
+**Found.** 1,986 points in 25 parts: 405 faults (67 rated a big gain), 181 big gains in all. First the user's own
+example (a small map that is only there to look at shows the picture alone, one faint ☰ for its few options), then
+the 25 ideas that matter most and 12 rules for everywhere. Words always on screen: about 23,700 → 9,646.
+
+**Faults that break work** (the PDF's "worst faults" lists all 67): keys act behind an open window (Delete deletes
+the chosen country); a click beside a window throws away what was drawn or typed; on the star map screen '+ Layer' and
+'Create alternative version' do nothing in the desktop app (the browser's typing box); a view chosen on the Timeline's
+small map changes the map on every page and fills Undo; that small map takes History's tools (a drag drew land, a
+click moved a city); Fill, Site and Divide find no block in the Layout's own blocks.
+
+**A guess, not checked**: the priorities and the sizes of the work are judgements; no change was tried; the test
+browser has no graphics card and no internet; nothing was tried on the user's computer. The scratch scripts that
+gathered the results and printed the PDF were not kept. **Next**: the user chooses what to build; each change gets
+its own entry.
+
 ### D484. A border's width dragged: the map drawn again about twice as fast (16 December 2026)
 
 **Why.** The user, with D483: "if you notice that the performance is actually dropping or moving the sliders up and

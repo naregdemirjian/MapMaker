@@ -9,6 +9,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **The interface reviewed for focus and creative flow (17 December 2026, D485).** `docs/research/ui-review/`: a PDF
+  with pictures, and the same as text (`review.md`, `review.json`; the texts in `texts.md`, `texts.json`). 1,986
+  points in 25 parts (405 faults), the 25 ideas that matter most, 12 rules for everywhere, and every text of six words
+  or more judged (keep, shorten, behind a small ?, first time only). Nothing in the app changed; the user chooses what
+  to build. Before changing a screen, search `review.md` for its place or a pid.
 - **Number boxes and sliders as they move (16 December 2026, D483).** Every number box steps at once with its arrows
   and the arrow keys, and is dragged up or down also while being typed in (the star screen's own copy, which waited
   for Enter, is gone); the sliders that waited to be let go follow as they move. A drag or a held key is one step to
