@@ -61,6 +61,27 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D494. Stage 0 of the interface plan: a work list, a checklist, picture scripts, conflicts settled (17 December 2026)
+
+**Why.** About 80 steps over 2,017 points need one place that says which step owns each point and which are done,
+and the same pictures before and after every step.
+
+**What.**
+- `docs/research/ui-review/worklist.py` gives every point one step (`worklist.json`; `CHECKLIST.md` made from it).
+  The ten shared parts of stage 1 take points by their idea and their words; the cross-app parts go to their
+  shared part; the worst faults (P1) to stage 2 in four steps; large P2 and P3 points to stage 4; the words to
+  stage 5; the rest to their screen group, split into steps of about 30, the biggest gains first. A step once given
+  stays. `worklist.py step 1.4` prints a step's points; `done` and `skip` mark them, with a note.
+- `scripts/ui-shots/shoot.mjs` photographs nine standard scenes (the Mongols example on all six pages, our solar
+  system, an own solar system, a galaxy, the Galaxy Studio, a star map, a city, the Planet Studio, the start) at
+  the user's size (1,916 × 1,118) and a laptop's (1,440 × 900); `sheet.py` puts two runs side by side.
+- The baseline photos were taken before any change.
+- Conflicts settled: Escape closes the Galaxy Studio after its inner things (galaxystudio-8, against D490's
+  "never the studio"); the rest as the plan's stage 0 section says.
+
+**Measured.** 2,017 points: stage 1, 227; stage 2, 39; screens 1,648; stage 4, 10; stage 5, 93; 3 done already.
+The first sorting by loose words gave stage 1 251 points, many not its own; tighter words fixed it.
+
 ### D493. The Galaxy Studio added to the interface review and its plan; its Undo, keys and kept work to become the app's (17 December 2026)
 
 **Why.** The galaxy line joined this one (D492). The user: re-analyse only the Galaxy Studio (D488 to D491), add it to

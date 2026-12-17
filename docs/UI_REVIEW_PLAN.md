@@ -64,6 +64,21 @@ The studio then uses the shared ones, and its stage-3 points (its screen) follow
 step 1b already answered for the Planet Studio are marked done (planets-4, planets-5, planets-11; planets-6 in part).
 The rest of the Galaxy Studio's own plan (steps 2b to 17) waits until the overhaul is done (D492).
 
+## Stage 0, done (D494)
+
+- **The work list**: `docs/research/ui-review/worklist.json`, made by `worklist.py`, gives every point its step; the
+  checklist `CHECKLIST.md` shows each step and each point: to do, done, or not kept and why. A helper gets its points
+  with `python3 docs/research/ui-review/worklist.py step 1.4`; after a step, `… done 1.4 <pids>` marks them.
+  Stage 1: 251 points in ten steps; stage 2: 39 (four steps; the other worst faults are in stage 1); stage 3: about
+  1,630 in 52 steps of about 32 (big gains first); stage 4: 10; stage 5: 89.
+- **Pictures**: `scripts/ui-shots/shoot.mjs <folder> [scenes]` photographs the standard scenes (the Mongols on every
+  page, our and an own solar system, a galaxy and the Galaxy Studio, a star map, a city, a new planet, the start) at
+  1,916 × 1,118 and 1,440 × 900; `scripts/ui-shots/sheet.py` sets before and after side by side. The starting set is
+  taken once and reused until a step changes those screens.
+- **Points that disagree** are settled in the step that builds them and written in its entry. Settled now: Escape
+  closes the Galaxy Studio after its inner things (galaxystudio-8), since its work is kept; the review's rule wins over
+  D490's "never the studio".
+
 ## How each step runs
 
 1. I lead and give the step to a helper on the model and effort in the table, with its points from `review.json`, its
