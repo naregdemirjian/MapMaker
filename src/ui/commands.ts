@@ -57,6 +57,18 @@ const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Map'], ['terrain', 'Terrai
 /** The Border pen's drawing on the map viewed has something to take back (D496). */
 export const penHasPoints = (s: AppStore): boolean => !!s.draft && s.draft.spaceId === s.spaceId && s.draft.pieces.length > 0;
 
+/** The date box of the time bar taken in hand, its year selected: typing a year and Enter goes there. */
+function typeTheYear(): void {
+  const box = document.querySelector<HTMLInputElement>('input[data-testid="current-date"]');
+  if (!box) return;
+  box.focus();
+  // (After the box has written the date in full, as it does when it gets the keyboard.)
+  setTimeout(() => {
+    const m = /-?\d+(?!.*\d)/.exec(box.value);
+    if (m) box.setSelectionRange(m.index, m.index + m[0].length); else box.select();
+  }, 0);
+}
+
 export const COMMANDS: Command[] = [
   // File
   // (D440) The projects as a popup over the open project, which stays open until another is chosen.
@@ -103,11 +115,15 @@ export const COMMANDS: Command[] = [
   { id: 'statistics', name: 'Statistics…', enabled: (s) => world(s) && !!space(s) && space(s)!.kind !== 'plane' && !isSpaceMap(space(s)), run: dialog('statistics') },
   // History
   { id: 'new-event', name: 'New event…', shortcut: 'Ctrl+E', enabled: world, run: dialog('new-event') },
+  // (input-22, D497) Stopping a recording has a key of its own (Esc rightly leaves a recording on).
+  { id: 'stop-recording', name: 'Stop recording into the event', shortcut: 'Ctrl+Shift+E', enabled: (s) => world(s) && !!s.recordEventId, run: (s) => s.set({ recordEventId: null }) },
   { id: 'event-types', name: 'Event types…', enabled: world, run: dialog('event-types') },
   { id: 'branches', name: 'Alternative timelines (branches)…', enabled: world, run: dialog('branches') },
   { id: 'play', name: 'Play or pause', shortcut: 'Space', keyedElsewhere: true, run: (s) => {
     if (world(s)) { const p = s.historyPlay; s.set({ historyPlay: { ...p, on: !p.on } }); if (p.on) s.setTime(s.time); } else if (s.shotId) s.set({ playing: !s.playing });
   } },
+  // (session-19, D497) The cursor in the date box's year, ready for a new one: going to another year starts every dated change.
+  { id: 'go-to-date', name: 'Go to a date', shortcut: 'Ctrl+G', enabled: world, run: () => typeTheYear() },
   { id: 'previous-change', name: 'Previous change', shortcut: ',', enabled: world, run: () => stepChange(-1) },
   { id: 'next-change', name: 'Next change', shortcut: '.', enabled: world, run: () => stepChange(1) },
   { id: 'health', name: 'History Health…', run: dialog('health') },
@@ -134,7 +150,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', '-', 'delete', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), '-', 'show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
   { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'new-layer', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
-  { id: 'history', name: 'History', items: ['new-event', 'event-types', 'branches', '-', 'play', 'previous-change', 'next-change', '-', 'health'] },
+  { id: 'history', name: 'History', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'health'] },
   { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'save-workspace', 'reset-workspace', 'original-layout'] },
   { id: 'help', name: 'Help', items: ['getting-started', 'shortcuts', 'detail-test'] },
 ];
@@ -167,9 +183,21 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['← →', 'The day before, the day after'],
   ['Ctrl+← →', 'A week back or on (with Shift a month, with Shift and Alt a year)'],
   ['Ctrl+F', 'Search'],
-  ['Enter', 'Finish the shape or the border being drawn'],
-  ['Esc', 'Cancel what is being drawn'],
-  ['Backspace', 'Border pen: take back the last piece'],
+  ['Ctrl+A', 'Choose everything: the Timeline\'s events, a flat map\'s things, a map\'s countries, a star map\'s stars'],
+  ['Enter', 'Finish the shape or the border being drawn; in a window, press its blue button'],
+  ['Esc', 'Back out one step: stop what plays, give up what is being drawn, let go of what is chosen, take Select in hand; close the window or menu that is open'],
+  ['Backspace', 'Take back the last point of any shape being drawn; with Select, delete what is chosen'],
   ['Wheel', 'Zoom the map or the timeline'],
   ['Double-click the timeline', 'Fit the whole history'],
+  // (input-18) The mouse's and the touchpad's ways, written nowhere else.
+  ['Right- or middle-drag', 'Move the map, also with a drawing tool in hand'],
+  ['Shift+drag', 'Choose with a box (with Select)'],
+  ['Ctrl+click', 'Add to what is chosen, or take out of it'],
+  ['Right-click the map', 'Let go of what is chosen'],
+  ['Alt+wheel', 'Turn a star map (with Shift: lay it back or stand it up)'],
+  ['W A S D, R F', 'Fly the globe (Space runs its clock)'],
+  ['Double-click the globe', 'Fly closer to that place'],
+  ['↑ ↓', 'After a click in a list: the row above, the row below; in an open menu: its entries (Enter picks)'],
+  ['Menu key or Shift+F10', 'The right-click menu of the row chosen in a list'],
+  ['Alt+← and Alt+→', 'Back to the page a jump (↗) came from, and forward again; the mouse\'s Back and Forward buttons too'],
 ];

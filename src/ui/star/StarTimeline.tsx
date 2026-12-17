@@ -298,6 +298,11 @@ export function Timeline() {
 
   function onMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const d = drag.current;
+    // (input-17, D497) The pointer tells what a press will do: a hand over an event's bar (it is chosen), the
+    // left-right arrow at the date marks that are dragged, a closed hand while the years slide, else the plain arrow.
+    const r = e.currentTarget.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    const mark = py < RULER && (Math.abs(px - xOf(toApproxYear(store.time))) < 7 || (!!store.starCompare.at && store.onStarMap && Math.abs(px - xOf(toApproxYear(store.starCompare.at))) < 7));
+    e.currentTarget.style.cursor = d?.kind === 'pan' ? 'grabbing' : d ? 'col-resize' : mark ? 'col-resize' : bars.current.some((b) => px >= b.x0 && px <= b.x1 && py >= b.y && py <= b.y + LANE - 6) ? 'pointer' : 'default';
     if (!d) return;
     const x = localX(e);
     if (d.kind === 'scrub') store.setTime(timeAtX(x));

@@ -3,6 +3,7 @@
 // as an adjustment layer (D237); a layer's fill, look, borders and front lines; an area's, a line's or a point's look;
 // an event's changes as they animate. The one place looks are set: Properties says what a thing is. "Design" (a button
 // in Properties, and Ctrl+D) brings it to the front.
+import { keyWords } from '../keys.ts';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
@@ -25,7 +26,7 @@ import { DrawingLooks, drawingNow } from './DrawingLooks.tsx';
 
 /** In a panel's heading: its looks, in the Looks panel (brought to the front; Ctrl+D). */
 export function DesignButton() {
-  return <button className="small design-button" onClick={() => store.design()} title="How it is drawn: in the Looks panel (Ctrl+D)" data-testid="open-looks">Design…</button>;
+  return <button className="small design-button" onClick={() => store.design()} title={keyWords('How it is drawn: in the Looks panel (Ctrl+D)')} data-testid="open-looks">Design…</button>;
 }
 
 function Hint() {

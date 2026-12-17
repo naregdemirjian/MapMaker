@@ -5,6 +5,7 @@
 // framing it sets the shot's still camera, as on other maps.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLive, store } from '../store.ts';
+import { controlsKey } from '../keys.ts';
 import * as cmd from '../../domain/commands.ts';
 import { makeSpaceView, orbitCamera, panSpaceCamera, dollySpaceCamera, turnChart, homeCamera, cameraToStar, spaceCamera, type SpaceView as View3 } from '../../space/space-view.ts';
 import { SpaceRenderer, type DrawnStar } from '../../space/space-renderer.ts';
@@ -114,6 +115,14 @@ export function SpaceView() {
   const wars = s.world && eng ? warsAmong(s.world, eng, time) : undefined;
   // The Lanes tool: the first star clicked, waiting for the second.
   const [laneFrom, setLaneFrom] = useState<number | null>(null);
+  // (input-23, D497) Escape drops the first star of a lane being drawn, as it gives up any half-made thing. (Before,
+  // only a click on empty space did.) The key is used: what is chosen stays until Escape is pressed again.
+  useEffect(() => {
+    if (laneFrom === null) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !controlsKey(e)) { e.preventDefault(); setLaneFrom(null); } };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [laneFrom]);
 
   useLayoutEffect(() => {
     const c = canvasRef.current;
@@ -297,7 +306,15 @@ export function SpaceView() {
       const most = settings?.catalogue === 'solar' ? 16 : 6;
       const at = local(e);
       // (A galaxy's render zooms about the pointer, as a flat map does.)
-      const next = picture ? zoomPicture(stored, picture, frame.w, frame.h, -e.deltaY / 400, at[0], at[1]) : { ...camera, zoom: Math.max(-1.5, Math.min(most, camera.zoom - e.deltaY / 400)) };
+      let next = picture ? zoomPicture(stored, picture, frame.w, frame.h, -e.deltaY / 400, at[0], at[1]) : { ...camera, zoom: Math.max(-1.5, Math.min(most, camera.zoom - e.deltaY / 400)) };
+      // (input-27, D497) A flat chart zooms about the pointer too, as the maps and the star map do: what is under the
+      // pointer stays under it. (Before, toward the middle of the view, so every zoom needed a drag after it.)
+      if (chart && !picture) {
+        const v = makeSpaceView(camera, frame.w, frame.h, scene.radius, true), k = Math.pow(2, next.zoom - camera.zoom);
+        const rot = (camera.rotation * Math.PI) / 180, cr = Math.cos(rot), sr = Math.sin(rot);
+        const dx = at[0] - frame.w / 2, dy = at[1] - frame.h / 2, x = dx * cr + dy * sr, y = -dx * sr + dy * cr, f = (1 - 1 / k) / v.scale;
+        next = { ...next, target: [v.target[0] + x * f, v.target[1] - y * f, v.target[2]] };
+      }
       if (shot) {
         store.setLive({ presentCamera: next });
         clearTimeout(wheelTimer.current);

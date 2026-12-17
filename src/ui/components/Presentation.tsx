@@ -679,8 +679,17 @@ export function ShotTimeline() {
   }, [s.playing, s.shotId]);
   if (!shot) return <div className="timeline shot-timeline"><ShotClips /><div className="muted pad">No shot selected.</div></div>;
   const t = timeAt(shot, s.shotFrame);
+  // (input-30, D497) The wheel over the shot timeline steps through the chosen shot's frames (with Shift, a second at
+  // a time): scrubbing a film by wheel is quick and precise. (Not over a part of it that scrolls.)
+  const wheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    for (let el = e.target as HTMLElement | null; el && el !== e.currentTarget; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== 'visible') return;
+    const d = e.deltaY || e.deltaX;
+    if (!d) return;
+    const to = Math.max(0, Math.min(shot.frames - 1, s.shotFrame + (d > 0 ? 1 : -1) * (e.shiftKey ? Math.max(1, Math.round(shot.fps)) : 1)));
+    if (to !== s.shotFrame) s.setLive({ shotFrame: to, presentCamera: null, playing: false });
+  };
   return (
-    <div className="timeline shot-timeline">
+    <div className="timeline shot-timeline" onWheel={wheel}>
       <div className="shot-controls">
         <button onClick={() => s.set({ playing: !s.playing })} data-testid="play">{s.playing ? 'Pause' : 'Play'}</button>
         <button onClick={() => s.set({ shotFrame: 0, presentCamera: null, playing: false })}>⏮</button>

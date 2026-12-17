@@ -26,7 +26,7 @@ import { estimateEdit, measureEdits, type Estimate, type Figure, type HistoryDat
 import type { TectonicParams } from '../../planet/tectonics/state.ts';
 import { followCrust, distanceKm } from '../../planet/reconstruct.ts';
 import { LAYERS, PAST_FIELDS, WATER_MOST_KM } from '../../planet/pipeline/stages.ts';
-import { useStudioKeys } from '../studio-keys.ts';
+import { useStudioKeys } from '../keys.ts';
 import { dropDraft, targetOf } from '../drafts.ts';
 import { readStudioDraft, writeStudioDraft, applyPlanet } from '../studio-drafts.ts';
 import { emptyUndo } from '../studio-undo.ts';
@@ -686,9 +686,9 @@ export function PlanetStudio() {
 
   // Use or Apply (D490: the same as the note's Apply now): the project changed, as one step, and the draft gone.
   const use = () => { if (applyPlanet(def, name, editingId)) leave(); };
-  // Escape: the innermost thing the studio has open (the explanation's bubble), never the studio. Undo and redo of the
-  // map behind do nothing here (D490).
-  useStudioKeys({ escape: () => { if (card) { setCard(null); return true; } return false; } });
+  // Escape: the innermost thing the studio has open (the explanation's bubble), then the studio itself, as × does: its
+  // work is kept (D497). Undo and redo of the map behind do nothing here (D490).
+  useStudioKeys({ escape: () => { if (card) { setCard(null); return true; } return false; }, close });
 
   // The settings the land is made from (D258): marked, since changing one makes the land again. (The sea's share is
   // one of them for planets of the first calculation; the amount of water of the second is not.)

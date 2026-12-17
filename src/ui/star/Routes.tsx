@@ -2,6 +2,7 @@
 // on the right, and the dialog that joins many stars with routes at once.
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, store } from '../store.ts';
+import { useEscapeCloses, keyWords } from '../keys.ts';
 import { NumberField, DateField } from './StarPanels.tsx';
 import { TextField, useFocusRequest } from './StarInspector.tsx';
 import { starMapSettings } from '../../world-model/star-map.ts';
@@ -346,7 +347,7 @@ export function RegionPanel({ region }: { region: Region }) {
       {region.stars && <>
         <label title="How far the region reaches beyond its outermost stars">Margin (light-years)<NumberField value={region.margin} min={0.5} max={100} step={0.5} onCommit={(n) => up({ margin: n })} testId="region-panel-margin" /></label>
         <div className="buttons">
-          <button className="small" disabled={!s.starIds.length} onClick={() => up({ stars: [...new Set([...(region.stars ?? []), ...s.starIds])] })} title="Select stars on the map (Ctrl+click), then press this" data-testid="region-add-selected">Add the selected stars</button>
+          <button className="small" disabled={!s.starIds.length} onClick={() => up({ stars: [...new Set([...(region.stars ?? []), ...s.starIds])] })} title={keyWords('Select stars on the map (Ctrl+click), then press this')} data-testid="region-add-selected">Add the selected stars</button>
         </div>
         <div className="list">
           {members.slice(0, 100).map((x) => (
@@ -389,11 +390,7 @@ export function NetworkDialog() {
   const [count, setCount] = useState(2);
   const [type, setType] = useState(types.some((t) => t.id === s.newRoute.type) ? s.newRoute.type : 'lane');
   const close = () => s.set({ dialog: null });
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
-  });
+  useEscapeCloses(close);
   const stars = useMemo(() => (which === 'selected' ? s.starIds.map((id) => scene.byId.get(id)).filter((x): x is Star => !!x) : cfg ? shownStars(scene, cfg) : []), [which, s.starIds, scene, cfg]);
   const rule: NetworkHow = how === 'within' ? { kind: 'within', distance } : how === 'nearest' ? { kind: 'nearest', count } : { kind: 'web' };
   const fresh = useMemo(() => {

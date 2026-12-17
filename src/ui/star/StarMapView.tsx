@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 // (D482) The map follows the view as it moves: the joined store tells only the map (useLive) while it moves.
 import { useLive as useStore, store, type MeasureEnd } from '../store.ts';
+import { controlsKey } from '../keys.ts';
 import {
   makeView, screenToLonLat, lonLatToScreen, standPoint, panCamera, zoomCameraAt, radiansPerPixel, lightYearsPerPixel, tiltOf, MAX_TILT, DESIGN_WIDTH, type View, type Camera,
 } from '../../render-engine/camera.ts';
@@ -1056,10 +1057,9 @@ export function MapView() {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      // While a dialog or the finder is open, the keys belong to it.
-      if (document.querySelector('.modal-back, .palette-back')) return;
+      // (A key typed into a box or used by the control in hand is not the map's. While a dialog or the finder is open
+      // the keys belong to it: the app's shared routing sees to that, D497, and none comes here.)
+      if (controlsKey(e)) return;
       if (e.key === 'Escape') {
         const busy = drag.current.kind !== 'none' || polygon.length > 0 || store.routeDraft.length > 0 || store.regionDraft.length > 0 || store.regionStars.length > 0 || store.measure.length > 0 || !!store.contextMenu || store.treatyDraft.length > 0 || !!store.gen || store.timePlaying;
         if (store.timePlaying) store.stopPlay(); else if (drag.current.kind === 'none' && !polygon.length && !store.treatyDraft.length && !store.contextMenu) store.cancelGen();

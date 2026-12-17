@@ -16,7 +16,7 @@ import { appearanceOf } from '../../space/galaxy-look.ts';
 import { makeSpaceView, orbitCamera, spaceCamera } from '../../space/space-view.ts';
 import type { Camera } from '../../render-engine/camera.ts';
 import { newSeed } from './Dialogs.tsx';
-import { useStudioKeys } from '../studio-keys.ts';
+import { useStudioKeys, keyWords } from '../keys.ts';
 import { emptyUndo, record, undoStep, redoStep, type UndoState } from '../studio-undo.ts';
 import { galaxyDifferences, galaxyLabel, leastWhy, applyLine, systemsLine } from '../galaxy-studio-model.ts';
 import { dropDraft, targetOf } from '../drafts.ts';
@@ -155,7 +155,8 @@ export function GalaxyStudio() {
   const finish = () => { if (applyGalaxy(g, name, spaceId)) store.set({ dialog: null, keptNote: null }); };
   /** Back to the map as it is (or a new galaxy): itself a step, so nothing is lost. */
   const startAgain = () => { change('start', kept ? { ...kept } : newGalaxy()); if (kept) setName(space?.name ?? ''); setResumed(null); };
-  useStudioKeys({ undo: doUndo, redo: doRedo, escape: () => { if (whole) { setWhole(false); return true; } return false; } });
+  // (Escape: the whole screen first, then the studio itself, as × does: its work is kept, D497, galaxystudio-8.)
+  useStudioKeys({ undo: doUndo, redo: doRedo, escape: () => { if (whole) { setWhole(false); return true; } return false; }, close });
   const finishLine = kept ? applyLine(held, kept, g, meanR) + (renamed && !differs.length ? ` Renamed "${name.trim()}".` : '')
     : `Makes a new galaxy map${name.trim() ? `, "${name.trim()}"` : ''}, with ${num(g.systems)} star systems to give to countries and factions (one step: Undo takes it back).`;
   const set = (key: string) => (patch: Partial<GalaxySettings>) => change(key, patch);
@@ -166,8 +167,8 @@ export function GalaxyStudio() {
         <h2>Galaxy Studio</h2>
         <span className="beta" title={GALAXY_BETA} data-testid="gs-beta">Beta <span className="beta-q">?</span></span>
         <input className="gs-name" value={name} placeholder="Its name, e.g. The Far Spiral" onChange={(e) => setName(e.target.value)} data-testid="gs-name" aria-label="Name" />
-        <button className="gs-undo" onClick={doUndo} disabled={!lastStep} title={lastStep ? `Undo: ${lastStep.label} (Ctrl+Z)` : 'Nothing to undo in the studio (Ctrl+Z)'} data-testid="gs-undo">↶ Undo</button>
-        <button className="gs-undo" onClick={doRedo} disabled={!nextStep} title={nextStep ? `Redo: ${nextStep.label} (Ctrl+Y)` : 'Nothing to redo (Ctrl+Y)'} data-testid="gs-redo">↷ Redo</button>
+        <button className="gs-undo" onClick={doUndo} disabled={!lastStep} title={keyWords(lastStep ? `Undo: ${lastStep.label} (Ctrl+Z)` : 'Nothing to undo in the studio (Ctrl+Z)')} data-testid="gs-undo">↶ Undo</button>
+        <button className="gs-undo" onClick={doRedo} disabled={!nextStep} title={keyWords(nextStep ? `Redo: ${nextStep.label} (Ctrl+Y)` : 'Nothing to redo (Ctrl+Y)')} data-testid="gs-redo">↷ Redo</button>
         <span className="gs-head-gap" />
         <button className="primary" onClick={finish} disabled={kept ? changes === 0 : false} title={kept && changes === 0 ? 'The map already has this galaxy' : finishLine} data-testid="gs-finish">{kept ? 'Apply to this map' : 'Use this galaxy for a new map'}</button>
         <button className="close" onClick={close} aria-label="Close" title="Close the studio" data-testid="gs-close">×</button>

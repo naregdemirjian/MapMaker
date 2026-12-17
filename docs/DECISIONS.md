@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D497. Keys go to the open window; after a click they go back to the map (17 December 2026)
+
+**Why.** Step 1.3 of the interface plan (D486; 43 points). The map's shortcuts answered behind every window: Delete
+removed the country chosen behind it without a word, Space played history, Ctrl+E opened another window in its place.
+And a control just clicked kept the keyboard: Space pressed Undo again, the arrows changed a list's pick, not the date.
+Only the studios had a guard (D490): that becomes the app's one routing, with no second copy.
+
+**What.**
+- **One routing** (`src/ui/keys.ts`; `studio-keys.ts` is gone): a key belongs to the innermost thing open (menu,
+  question, window, studio) and never reaches the map behind. Left over in a window: Escape closes it, Enter presses
+  its blue button (not from a box of several lines, a list, a button in hand or a box with keys of its own), Ctrl+Z
+  and Ctrl+Y take back only what was done since it opened; a text box keeps its own undo; Ctrl+A washes nothing blue.
+- **After a click** on a button, tick box, tab or a list's pick the keys are the map's again (reached with Tab: kept).
+- **Escape closes both studios after their inner things, work kept** (galaxystudio-8, against D490's "never the
+  studio"; its test changed). On the page Escape backs out a step a press: stop what plays, give up what is
+  half-drawn, let go of what is chosen, Select in hand. Recording stays on.
+- **Keys**: Backspace deletes as Delete does, but with a drawing tool only takes back points; Delete no longer removes
+  a hidden story-line note; Ctrl+A chooses all events, flat-map things or countries; Space held acts once; Ctrl+G the
+  date box's year; Ctrl+Shift+E stops recording; V N T L the story line's tools; the globe's keys work at once; up and
+  down walk a list after a click on a row, and an open menu; the Menu key opens the chosen row's menu; Alt+← (and
+  "← Back to Timeline" beside the map's name, the mouse's Back button) goes back after a jump marked ↗.
+- **Mouse**: the wheel over a number box scrolls; a flat chart zooms about the pointer; a double-click on the globe
+  flies closer; right-drag slides the time bar's strip; the wheel steps a shot's frames; Escape cancels a bar being
+  dragged and a lane's first star; a double-click on a block of events only zooms; pointers tell what a press does.
+- **Seen**: one light blue ring after Tab; smallest words 11 pixels; cue kinds written on their bars; the Command sign
+  on a Mac; the mouse's ways in the shortcuts list; how to move the map in every drawing tool's help line.
+- **The drawing question opens on "A new change" when the date moved since the last drawing** (session-7; D25's
+  "Correct this period" stays at the same date), the cursor in the new event's name; an event lasting over the date
+  is still offered first. New map's galaxy and star numbers no longer jump when emptied.
+
+**Checked.** Type check, `npm test` (1,279; five new), build. Two scratch scripts in the test browser, 102 checks with
+pictures: 26 windows and both studios opened and 17 map keys pressed in each (nothing behind changed), Escape, menus,
+Enter, a window's own undo, clicks then keys, lists, the way back, the date moved, chart zoom, the globe, a Mac's
+words. Tests: workflows 134 of 134 (its drawing step changed for the new default), the main test 25, star map 20,
+city maps 11, Galaxy Studio 6 of 6. **Not checked** (the installed app cannot be run here): its text boxes'
+right-click menu (Cut, Copy, Paste); the mouse's Back button only by a made-up press.
+**Tried and not kept.** Each window listening for itself: two open both answered. Every clicked button giving the
+keyboard back: a shot's key lost its Delete (marked `data-keys`, it keeps it). **Left.** Pen pressure and two
+fingers (input-33) wait for the user's answer; Back after a followed map link.
+
 ### D496. Closing never loses work: one shared draft piece for every window (17 December 2026)
 
 **Why.** Step 1.2 of the interface plan (D486; 32 points). A click beside a window, Escape or × threw away what was

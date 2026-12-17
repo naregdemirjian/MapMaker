@@ -3,6 +3,7 @@
 // View button, D439), and the status bar.
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
+import { useEscapeCloses, keyWords } from '../keys.ts';
 import { STUDIOS, PAGES, studioOf, hasTools, presents } from './studios.ts';
 import { SearchBox } from '../components/Search.tsx';
 import { MapChooser } from './Bars.tsx';
@@ -18,7 +19,7 @@ export function StudioBar() {
     <nav className="studio-bar" data-testid="studio-bar">
       <div className="studios" role="tablist" aria-label="Studios">
         {STUDIOS.map((st, i) => (
-          <button key={st.id} role="tab" aria-selected={st.id === studio} className={`studio-tab ${st.id === studio ? 'on' : ''}`} title={`${st.hint} (Alt+${i + 1})`}
+          <button key={st.id} role="tab" aria-selected={st.id === studio} className={`studio-tab ${st.id === studio ? 'on' : ''}`} title={keyWords(`${st.hint} (Alt+${i + 1})`)}
             onClick={() => s.setStudio(st.id)} data-testid={`studio-${st.id}`}>{st.name}</button>
         ))}
       </div>
@@ -29,12 +30,14 @@ export function StudioBar() {
           ))}
         </div>
       )}
+      {s.cameFrom && s.world && <button className="small back-jump" onClick={() => s.goBack()} data-testid="back-jump"
+        title={`Back to where you came from, with the same thing chosen (${keyWords('Alt+←')}, or the mouse's Back button)`}>← Back to {PAGES.find((p) => p.id === s.cameFrom!.page)?.name ?? 'the page before'}</button>}
       <MapChooser />
       <div className="spacer" />
       <FlatTop />
       <SearchBox />
-      <button disabled={!s.journal.canUndo} title={s.journal.undoLabel ? `Undo: ${s.journal.undoLabel} (Ctrl+Z)` : 'Nothing to undo'} onClick={() => s.undo()} data-testid="undo">Undo</button>
-      <button disabled={!s.journal.canRedo} title={s.journal.redoLabel ? `Redo: ${s.journal.redoLabel} (Ctrl+Y)` : 'Nothing to redo'} onClick={() => s.redo()} data-testid="redo">Redo</button>
+      <button disabled={!s.journal.canUndo} title={s.journal.undoLabel ? keyWords(`Undo: ${s.journal.undoLabel} (Ctrl+Z)`) : 'Nothing to undo'} onClick={() => s.undo()} data-testid="undo">Undo</button>
+      <button disabled={!s.journal.canRedo} title={s.journal.redoLabel ? keyWords(`Redo: ${s.journal.redoLabel} (Ctrl+Y)`) : 'Nothing to redo'} onClick={() => s.redo()} data-testid="redo">Redo</button>
       <span className="workspace-buttons">
         <button className="small" onClick={() => s.saveWorkspace()} data-testid="save-workspace"
           title={`Keep the layout of ${name}'s panels as it is now: Reset workspace returns to it`}>Keep this panel layout</button>
@@ -57,11 +60,11 @@ function ViewButton() {
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     window.addEventListener('pointerdown', away, true);
-    window.addEventListener('keydown', key);
-    return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', key); };
+    return () => window.removeEventListener('pointerdown', away, true);
   }, [open]);
+  // (While it is open the keys are its own, D497: Escape closes it, and none reaches the map.)
+  useEscapeCloses(() => setOpen(false), open);
   const views = s.viewsNow(), now = views.find((v) => v.on);
   if (!views.length) return null;
   const presenting = s.mode === 'present';
@@ -98,8 +101,10 @@ export function StatusBar() {
       <span className="status-hint" data-testid="status-hint">
         {presents(page) ? 'Drag and scroll the preview to frame the shot; drag the date, the title and the boxes on it to place them.'
           : s.globeShown() ? <><b>Globe view</b> · This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Map or Terrain (or take a tool in hand).</>
-          : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' ? ' Drag an event to move it, its ends to retime it; drag over empty time to choose several (Ctrl+click adds one), then drag one to move them all or the ends of their span on the ruler to stretch them; drag the years or use the middle button to move along; Delete takes out what is chosen; every change is in the strip at the bottom; double-click empty time for a new event; "Draw in History" to draw its changes.' : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
-          : tool ? <><b>{tool.name} ({tool.key})</b> · {tool.hint}</> : null}
+          : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' ? keyWords(' Drag an event to move it, its ends to retime it; drag over empty time to choose several (Ctrl+click adds one), then drag one to move them all or the ends of their span on the ruler to stretch them; drag the years or use the middle button to move along; Delete takes out what is chosen; every change is in the strip at the bottom; double-click empty time for a new event; "Draw in History" to draw its changes.') : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
+          // (input-20) Every drawing tool's help says how to move the map with the tool in hand (not Shift+drag, which
+          // draws); on a Mac the hints write the Command sign for Ctrl (input-32).
+          : tool ? <><b>{tool.name} ({tool.key})</b> · {keyWords(tool.hint)}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null}
       </span>
       <button className={`small ${problems ? 'warn' : ''}`} onClick={() => s.set({ dialog: 'health' })} data-testid="health" title="Places where the history contradicts itself, and how to mend them">
         History Health{problems ? ` (${problems})` : ' ✓'}

@@ -7,6 +7,7 @@
 // project waits 30 days in Recently deleted and can be restored from there.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store, type MenuItem } from '../store.ts';
+import { useWindowKeys, keyWords } from '../keys.ts';
 import { Api, type DeletedProject, type ProjectDetails, type ProjectInfo } from '../api.ts';
 import { openMenu } from './ContextMenu.tsx';
 import { Modal } from './Dialogs.tsx';
@@ -231,14 +232,9 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') { e.preventDefault(); setInfoOn(!infoOn); }
   };
 
-  // (On the whole page, not only the tiles once clicked: a key works after a menu, a rename or a message too.)
-  const keys = useRef(onKey);
-  keys.current = onKey;
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => keys.current(e);
-    window.addEventListener('keydown', on);
-    return () => window.removeEventListener('keydown', on);
-  }, []);
+  // (On the whole page, not only the tiles once clicked: a key works after a menu, a rename or a message too. The keys
+  // are the popup's own, D440, by the app's shared routing, D497: none reaches the project open behind it.)
+  useWindowKeys((e) => { onKey(e); return true; });
 
   const heading = view === 'home' ? 'Recent' : view === 'examples' ? 'Examples' : 'Recently deleted';
   const facts: Array<[string, string]> = details ? [
@@ -277,7 +273,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             <h1>{heading}</h1>
             <label className="pp-filter">Filter<input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={`Filter ${heading.toLowerCase()}`} aria-label="Filter" data-testid="pp-filter" /></label>
             {view === 'home' && (
-              <button className={`pp-icon${infoOn ? ' on' : ''}`} aria-label="Information" aria-pressed={infoOn} title="Information (Ctrl+I)" onClick={() => setInfoOn(!infoOn)} data-testid="pp-info-toggle">
+              <button className={`pp-icon${infoOn ? ' on' : ''}`} aria-label="Information" aria-pressed={infoOn} title={keyWords('Information (Ctrl+I)')} onClick={() => setInfoOn(!infoOn)} data-testid="pp-info-toggle">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
               </button>
             )}

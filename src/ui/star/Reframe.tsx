@@ -1,8 +1,9 @@
 // Re-centring and turning a star map (DECISIONS D481): any star at the middle, and the map's plane laid
 // as it started (the flat of the galaxy), through stars the user picks, or turned and tipped freely.
 // The dialog shows the result from above and edge-on before anything changes.
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore } from '../store.ts';
+import { useEscapeCloses } from '../keys.ts';
 import { starMapSettings, STAR_MAP_MAX_RADIUS_LY } from '../../world-model/star-map.ts';
 import {
   GALACTIC_AXES, IDENTITY, MAX_TILT_DEG, freeTurn, furthestFromPlane, isGalacticOrientation, layFlat, mul, planeNormalThrough, reframeTiltDeg,
@@ -39,11 +40,7 @@ export function ReframeDialog() {
   const [tipRight, setTipRight] = useState('0');
   const [beyond, setBeyond] = useState<'grow' | 'trim'>('grow');
   const close = () => s.set({ dialog: null });
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
-  });
+  useEscapeCloses(close);
   const names = useMemo(() => centreNames(scene.stars), [scene]);
   const centreStar = useMemo(() => {
     if (centre !== 'star') return null;

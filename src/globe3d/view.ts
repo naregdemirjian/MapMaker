@@ -547,7 +547,7 @@ export class GlobeView {
   // ---------------------------------------------------------------- the pointer and the keys
   private listen() {
     const c = this.canvas;
-    const at = (e: PointerEvent | WheelEvent) => { const r = c.getBoundingClientRect(); const k = c.width / Math.max(1, r.width); return [(e.clientX - r.left) * k, (e.clientY - r.top) * k] as const; };
+    const at = (e: MouseEvent) => { const r = c.getBoundingClientRect(); const k = c.width / Math.max(1, r.width); return [(e.clientX - r.left) * k, (e.clientY - r.top) * k] as const; };
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('pointerdown', (e) => {
       if (this.pointer) return;
@@ -582,6 +582,12 @@ export class GlobeView {
     };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
+    // (input-29, D497) A double-click flies closer to the place under the pointer: it comes to the middle, at half the height.
+    c.addEventListener('dblclick', (e) => {
+      if (e.button !== 0 || e.shiftKey) return;
+      const [x, y] = at(e);
+      this.goTo(C.zoom(C.drag(this.view, c.width, c.height, x, y, c.width / 2, c.height / 2), 4, this.topAlt()), false, 700);
+    });
     c.addEventListener('wheel', (e) => {
       e.preventDefault();
       this.anim = null;
@@ -605,6 +611,8 @@ export class GlobeView {
         this.touch();
       } else if (k === ' ') {
         e.preventDefault(); e.stopPropagation();
+        // (Only the first press, D497: a key held a moment too long would switch the clock on and off again and again.)
+        if (e.repeat) return;
         this.set({ speed: this.settings.speed ? 0 : 60 });
         this.reportTime();
         this.o.onSpeedChange?.(this.settings.speed);

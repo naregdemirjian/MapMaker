@@ -1,7 +1,8 @@
 // Star lists from spreadsheets (DECISIONS D480): reading one in, for a new map or the open one, with a
 // preview of what each column was taken to mean; and saving a map's stars as a spreadsheet.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
+import { useEscapeCloses } from '../keys.ts';
 import { starMapSettings, STAR_MAP_MAX_RADIUS_LY, STAR_MAP_MIN_RADIUS_LY } from '../../world-model/star-map.ts';
 import { DEFAULT_FRAME, type StarMapFrame } from '../../world-model/star-frame.ts';
 import {
@@ -155,11 +156,7 @@ export function ImportStarsDialog() {
   const [skipSame, setSkipSame] = useState(true);
   const [busy, setBusy] = useState(false);
   const close = () => s.set({ dialog: null });
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
-  });
+  useEscapeCloses(close);
   const names = useMemo(() => new Set(s.scene.stars.map((x) => x.name.toLowerCase())), [s.scene]);
   if (!cfg || !space) return null;
   const read = reader.result?.stars ?? [];

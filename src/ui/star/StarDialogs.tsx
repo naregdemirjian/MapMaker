@@ -2,6 +2,7 @@
 // stars) and the dialog that adds more stars to a map already made.
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.ts';
+import { useEscapeCloses } from '../keys.ts';
 import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, STAR_MAP_RADIUS_LY } from '../../world-model/star-map.ts';
 import { loadStarFile, seedsFromCatalogue, findCatalogueStar, catalogueDistance, centreName, CATALOGUE_REACH_LY, type StarSeed, type StarFile } from '../../world-model/stars.ts';
 import { GALACTIC_AXES, DEFAULT_FRAME, frameJSON, isDefaultFrame, type StarMapFrame } from '../../world-model/star-frame.ts';
@@ -197,11 +198,7 @@ export function AddStarsDialog() {
   const file = useStarFile(source === 'real');
   const real = useMemo(() => (file && cfg ? seedsFromCatalogue(file, { frame: cfg.frame, radiusLy: cfg.radiusLy, skip: new Set(scene.stars.map((x) => x.source)) }) : null), [file, cfg?.frame, cfg?.radiusLy, scene]);
   const close = () => s.set({ dialog: null });
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
-  });
+  useEscapeCloses(close);
   if (!cfg) return null;
   const centre = scene.centre ? centreName(scene) : 'the centre of the map';
   const realBlocked = !real ? 'Loading the catalogue…' : real.length === 0 ? `Every catalogued star within ${cfg.radiusLy} light-years of ${centre} is on the map already. To take in more, make the map reach further first (Style mode, Grid and size); the catalogue goes ${CATALOGUE_REACH_LY} light-years from the Sun.` : '';

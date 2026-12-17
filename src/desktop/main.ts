@@ -96,6 +96,15 @@ if (!app.requestSingleInstanceLock()) {
     window.once('ready-to-show', () => { window?.show(); });
     // The window only ever shows Map Maker itself; any other address opens in the normal browser.
     window.webContents.setWindowOpenHandler(({ url: target }) => { void shell.openExternal(target); return { action: 'deny' }; });
+    // (input-19, D497) A right-click in a text box: the usual small text menu (the window has none of its own).
+    window.webContents.on('context-menu', (_ev, p) => {
+      if (!p.isEditable || !window || window.isDestroyed()) return;
+      const f = p.editFlags;
+      Menu.buildFromTemplate([
+        { role: 'cut', enabled: f.canCut }, { role: 'copy', enabled: f.canCopy }, { role: 'paste', enabled: f.canPaste },
+        { type: 'separator' }, { role: 'selectAll', enabled: f.canSelectAll },
+      ]).popup({ window });
+    });
     window.webContents.on('will-navigate', (ev, target) => { if (!target.startsWith(url)) { ev.preventDefault(); void shell.openExternal(target); } });
     window.on('closed', () => { window = null; });
     await window.loadURL(url);

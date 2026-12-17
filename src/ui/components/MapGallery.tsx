@@ -2,6 +2,9 @@
 // that open into choices of their own); the one chosen shows its settings, and Create makes it. A panel of Map Studio (from the New map dialog it
 // replaces), in front when a project has no map yet; Map › New map… and the Maps list's "+ Map" open it.
 import { useState } from 'react';
+// (start-47, D497: the number boxes here are the shared one, which waits for Enter or for the box to be left. Before,
+// emptying a box put its smallest value back at once, so 300 typed after it became 2,300.)
+import { NumberField } from '../inputs.tsx';
 import { createFlatPlan } from '../../domain/flat.ts';
 import { NewFlatForm, newFlatSize } from './FlatBuild.tsx';
 import { useStore, store } from '../store.ts';
@@ -197,12 +200,12 @@ export function MapGallery() {
             <h5>Make one now</h5>
           </div>}
           <div className="two">
-            <label>Star systems<input type="number" min={0} max={5000} value={gal.systems} onChange={(e) => setGal({ ...gal, systems: Math.max(0, Math.min(5000, Number(e.target.value) || 0)) })} data-testid="new-map-galaxy-systems" /></label>
+            <label>Star systems<NumberField min={0} max={5000} step={1} value={gal.systems} onCommit={(n) => setGal({ ...gal, systems: Math.round(n) })} testId="new-map-galaxy-systems" /></label>
             {kind === 'galaxy' && <>
-              <label>Arms<input type="number" min={1} max={8} value={gal.arms} onChange={(e) => setGal({ ...gal, arms: Math.max(1, Math.min(8, Number(e.target.value) || 1)) })} data-testid="new-map-galaxy-arms" /></label>
-              <label>Winding (degrees)<input type="number" min={4} max={40} value={gal.pitch} onChange={(e) => setGal({ ...gal, pitch: Math.max(4, Math.min(40, Number(e.target.value) || 4)) })} title="How far the arms open out: small, tightly wound; large, open" /></label>
-              <label>Radius (light-years)<input type="number" min={1000} max={500000} step={1000} value={gal.radiusLy} onChange={(e) => setGal({ ...gal, radiusLy: Math.max(1000, Math.min(500000, Number(e.target.value) || 1000)) })} /></label>
-              <label>Seed<input type="number" min={1} value={gal.seed} onChange={(e) => setGal({ ...gal, seed: Math.max(1, Math.round(Number(e.target.value) || 1)) })} data-testid="new-map-galaxy-seed" /></label>
+              <label>Arms<NumberField min={1} max={8} step={1} value={gal.arms} onCommit={(n) => setGal({ ...gal, arms: Math.round(n) })} testId="new-map-galaxy-arms" /></label>
+              <label>Winding (degrees)<NumberField min={4} max={40} value={gal.pitch} onCommit={(n) => setGal({ ...gal, pitch: n })} title="How far the arms open out: small, tightly wound; large, open" testId="new-map-galaxy-pitch" /></label>
+              <label>Radius (light-years)<NumberField min={1000} max={500000} step={1000} value={gal.radiusLy} onCommit={(n) => setGal({ ...gal, radiusLy: n })} testId="new-map-galaxy-radius" /></label>
+              <label>Seed<NumberField min={1} step={1} value={gal.seed} onCommit={(n) => setGal({ ...gal, seed: Math.round(n) })} testId="new-map-galaxy-seed" /></label>
               <label className="check"><input type="checkbox" checked={gal.bar} onChange={(e) => setGal({ ...gal, bar: e.target.checked })} /> A bar across the middle</label>
             </>}
           </div>
@@ -211,9 +214,9 @@ export function MapGallery() {
             : 'A spiral galaxy made from the seed, with a home system half way out and star systems along its arms to give to countries and factions and join with lanes.'}</p>
         </> : kind === 'invented' ? <>
           <div className="two">
-            <label>Stars<input type="number" min={2} max={3000} value={inv.count} onChange={(e) => setInv({ ...inv, count: Math.max(2, Math.min(3000, Number(e.target.value) || 2)) })} data-testid="new-map-invented-count" /></label>
-            <label>Reaching (light-years)<input type="number" min={5} max={5000} value={inv.radiusLy} onChange={(e) => setInv({ ...inv, radiusLy: Math.max(5, Math.min(5000, Number(e.target.value) || 5)) })} data-testid="new-map-invented-radius" /></label>
-            <label>Seed<input type="number" min={1} value={inv.seed} onChange={(e) => setInv({ ...inv, seed: Math.max(1, Math.round(Number(e.target.value) || 1)) })} data-testid="new-map-invented-seed" /></label>
+            <label>Stars<NumberField min={2} max={3000} step={1} value={inv.count} onCommit={(n) => setInv({ ...inv, count: Math.round(n) })} testId="new-map-invented-count" /></label>
+            <label>Reaching (light-years)<NumberField min={5} max={5000} value={inv.radiusLy} onCommit={(n) => setInv({ ...inv, radiusLy: n })} testId="new-map-invented-radius" /></label>
+            <label>Seed<NumberField min={1} step={1} value={inv.seed} onCommit={(n) => setInv({ ...inv, seed: Math.round(n) })} testId="new-map-invented-seed" /></label>
             <label>Shape<select value={inv.shape} onChange={(e) => setInv({ ...inv, shape: e.target.value as 'sphere' | 'disc' })}><option value="sphere">A sphere round the home star</option><option value="disc">A flat disc</option></select></label>
           </div>
           <p className="muted" data-testid="new-map-invented-note">Stars round a home star, most of them red dwarfs as around the Sun, with names of their own (the faintest numbered). The same seed gives the same stars; held stars and lanes work as on the real map.</p>

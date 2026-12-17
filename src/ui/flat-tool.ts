@@ -3,6 +3,7 @@
 import { useKinds, kindOfThing, meetsOf } from '../domain/flat-kinds.ts';
 import { GROUND_LEVEL } from '../domain/flat.ts';
 import type { World } from '../world-model/world.ts';
+import { controlsKey } from './keys.ts';
 import { store } from './store.ts';
 import type { View } from '../render-engine/camera.ts';
 import { rotatePoint } from '../render-engine/camera.ts';
@@ -10,7 +11,7 @@ import { planXform, symbolPx, paletteOf, heightColour } from '../render-engine/f
 import { skylineOf, skylineOnMap, heightStep, type SkylineMade } from '../domain/flat-skyline.ts';
 import { spreadOf, spreadOnMap, type SpreadMade } from '../domain/flat-spread.ts';
 import { builtIn, goneFrom, stoodIn } from '../domain/flat-years.ts';
-import { flatOf, flatIn, useYear, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
+import { flatOf, flatIn, useYear, thingsOf, thingsIn, packedNear, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
 import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
 import { lotsOf, divideOnMap, cutOnMap, type Divided } from '../domain/flat-divide.ts';
@@ -144,6 +145,17 @@ export function chooseFlat(ids: readonly string[]): void {
   if (u.length <= 1) store.set({ flatMany: [], selection: u.length ? { kind: 'flat', id: u[0] } : store.selection?.kind === 'flat' ? null : store.selection });
   else store.set({ flatMany: u, selection: null, multi: null });
   redraw();
+}
+/** Ctrl+A (D497): everything Select may choose on the flat map viewed (false: no flat map here). */
+export function chooseAllFlat(): boolean {
+  const here = flatHere();
+  if (!here || store.pageNow() !== 'map') return false;
+  const w = store.world!, all: [number, number, number, number] = [-1e12, -1e12, 1e12, 1e12];
+  // (A whole city is millions of things, never all held at once.)
+  const n = packedNear(w, store.spaceId, all) + thingsOf(w, store.spaceId).length;
+  if (n > 20000) { store.toast(`Too many things to choose at once (${n.toLocaleString('en-GB')}): hold Shift and drag a box round a part.`, 'info'); return true; }
+  chooseFlat(thingsInBox(w, store.spaceId, all, choosable()));
+  return true;
 }
 /** What Select may choose: shown, in front, not on a locked layer. */
 function choosable(): (t: Thing) => boolean {
@@ -499,10 +511,11 @@ export function flatDouble(): boolean {
 /** Enter finishes, Backspace takes the last point back, Escape gives up; Delete takes the chosen thing away. */
 export function flatKey(e: KeyboardEvent): boolean {
   if (!flatHere() || store.pageNow() !== 'map') return false;
-  const tag = (e.target as HTMLElement | null)?.tagName;
-  // (A tick box just ticked is not a box being typed in: the map's keys go on working, but for its own space bar.)
-  const ticked = tag === 'INPUT' && (e.target as HTMLInputElement).type === 'checkbox' && e.key !== ' ';
-  if ((tag === 'INPUT' && !ticked) || tag === 'TEXTAREA' || tag === 'SELECT') return false;
+  // (A key typed into a box, or the own key of the control in hand, a tick box's Space: not the map's. keys.ts, D497.)
+  if (controlsKey(e)) return false;
+  // (citybuild-1) Backspace deletes what is chosen only with Select: with a building tool in hand it takes back
+  // points and nothing else, so a press too many does not delete the road just drawn. Delete deletes in every tool.
+  const del = e.key === 'Delete' || (e.key === 'Backspace' && store.tool === 'select');
   if (store.flatLineup && e.key === 'Escape') { store.set({ flatLineup: null }); redraw(); return true; }
   if ((e.key === 'i' || e.key === 'I') && !e.ctrlKey && !e.metaKey && !e.altKey && (store.tool === 'build' || store.tool === 'select') && !store.flatDraft.length) return pickUp();
   if (store.tool === 'build' && store.flatTool.step === 'layout' && layoutPlace() && !store.flatDraft.length) {
@@ -558,14 +571,14 @@ export function flatKey(e: KeyboardEvent): boolean {
   }
   if (store.flatMany.length) {
     if (e.key === 'Escape') { chooseFlat([]); return true; }
-    if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (del) {
       const ids = many().things.map((t) => t.id), locked = many().things.filter((t) => t.props.locked === true).map((t) => t.id);
       // (What is locked stays, and stays chosen.)
       if (deleteFlat(ids)) chooseFlat(locked);
       return true;
     }
   }
-  if ((e.key === 'Delete' || e.key === 'Backspace') && store.selection?.kind === 'flat') {
+  if (del && store.selection?.kind === 'flat') {
     const id = store.selection.id;
     const t = thingById(store.world!, id);
     if (t?.props.locked === true) { store.toast('It is locked: unlock it in its settings to delete it.', 'info'); return true; }

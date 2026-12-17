@@ -232,6 +232,9 @@ export interface AdjustState {
 /** (D496) The notice's words when the service was found stopped before any change was lost. */
 export const SERVICE_STOPPED = 'Map Maker\'s background service has stopped answering.';
 
+/** A page with what was chosen on it (journeys-25): where a jump came from. */
+export interface Stay { page: Page; selection: Selection | null; multi: AppStore['multi'] }
+
 export class AppStore {
   version = 0;
   private listeners = new Set<() => void>();
@@ -298,8 +301,46 @@ export class AppStore {
     if (from === 'map' || from === 'history' || from === 'looks') this.toolOf[from] = this.tool;
     const tool: Tool = (p === 'map' || p === 'history' || p === 'looks') && toolOnPage(this.toolOf[p], p) ? this.toolOf[p] : 'select';
     const shots = presents(p) ? { presentPage: p as 'shots' | 'export' } : {};
-    if (presents(p)) this.set({ page: p, ...shots, tool, ...(this.mode === 'present' ? {} : { mode: 'present' as const, historyPlay: { ...this.historyPlay, on: false } }) });
-    else this.set({ page: p, tool, ...(this.mode === 'world' ? {} : { mode: 'world' as const, presentCamera: null, playing: false }) });
+    // (A page chosen by hand: no way back is offered from it.)
+    const back = { cameFrom: null, wentBack: null };
+    if (presents(p)) this.set({ page: p, ...shots, tool, ...back, ...(this.mode === 'present' ? {} : { mode: 'present' as const, historyPlay: { ...this.historyPlay, on: false } }) });
+    else this.set({ page: p, tool, ...back, ...(this.mode === 'world' ? {} : { mode: 'world' as const, presentCamera: null, playing: false }) });
+  }
+  /**
+   * (journeys-25, D497) Where a jump to another page came from (the buttons marked ↗, Design…, Set up this map…), with
+   * what was chosen there: Back (the button before the map's name, Alt+←, the mouse's Back button) returns to it, and
+   * Forward (Alt+→) to where Back was pressed. A page chosen by hand forgets both.
+   */
+  cameFrom: Stay | null = null;
+  wentBack: Stay | null = null;
+  private stay(): Stay { return { page: this.pageNow(), selection: this.selection, multi: this.multi }; }
+  private stayAt(to: Stay): void {
+    const w = this.world, sel = to.selection;
+    const there = !sel || !w || !(sel.kind === 'entity' || sel.kind === 'event') || !!w.get(sel.kind, sel.id);
+    this.setPage(to.page);
+    this.set({ selection: there ? sel : null, multi: there ? to.multi : null });
+  }
+  /** To another page by a jump: the way back is kept. */
+  jumpTo(p: Page): void {
+    const here = this.stay();
+    this.setPage(p);
+    if (here.page !== this.pageNow()) this.set({ cameFrom: here });
+  }
+  goBack(): boolean {
+    const to = this.cameFrom;
+    if (!to || !this.world) return false;
+    const here = this.stay();
+    this.stayAt(to);
+    this.set({ wentBack: here });
+    return true;
+  }
+  goForward(): boolean {
+    const to = this.wentBack;
+    if (!to || !this.world) return false;
+    const here = this.stay();
+    this.stayAt(to);
+    this.set({ cameFrom: here });
+    return true;
   }
   /** A studio opened: its page (Presentation: the one of its two last used). */
   setStudio(st: Studio) { this.setPage(st === 'present' ? this.presentPage : st); }
@@ -766,6 +807,8 @@ export class AppStore {
   }
   /** The event the last drawing went into, offered first for the next one (several border changes, one event). */
   lastPaintEvent: string | null = null;
+  /** The date viewed when a drawing was last applied (session-7, D497): moved on since, the next drawing is taken for a new change. Not kept. */
+  lastPaintTime: Instant | null = null;
   /** Event groups the timeline shows (null: every event). Remembered per project. */
   eventFilter: string[] | null = null;
   /** Set when a change could not be saved; editing stops until the project is reloaded from disk. */
@@ -1541,7 +1584,7 @@ export class AppStore {
   }
   /** Design (D236): the Looks panel in front, in the page worked in if it holds one, else in the Looks studio. */
   design() {
-    if (!panelOn('looks', this.pageNow())) this.setPage('looks');
+    if (!panelOn('looks', this.pageNow())) this.jumpTo('looks');
     this.openPanel('looks');
   }
   /**
@@ -1577,7 +1620,7 @@ export class AppStore {
    */
   drawInHistory(id: string) {
     if (!this.world?.get('event', id)) return;
-    this.setPage('history');
+    this.jumpTo('history');
     this.set({ selection: { kind: 'event', id }, multi: null });
     this.recordInto(id);
   }
@@ -1613,7 +1656,7 @@ export class AppStore {
     if (this.branch !== MAIN_BRANCH) settings.branch = this.branch;
     const sid = this.execute((wd) => ({ ...createSequence(wd, name, settings), label: evs.length === 1 ? `A shot of "${name}"` : `A shot of ${evs.length} events` }));
     if (!sid) return;
-    this.setPage('shots');
+    this.jumpTo('shots');
     this.set({ shotId: sid, shotFrame: 0, presentCamera: null, playing: false });
   }
 
@@ -1867,6 +1910,9 @@ export class AppStore {
     this.engines = new Map();
     this.branch = MAIN_BRANCH;
     this.selection = null;
+    this.lastPaintTime = null;
+    this.cameFrom = null;
+    this.wentBack = null;
     this.mode = 'world';
     // (A draft stays kept with the project it was made in, D490, D496; its note and the dialogs go.)
     this.keptNote = null;

@@ -109,7 +109,7 @@
 .star-screen .effect-tools .danger { margin: 0; }
 .star-screen .annex select { width: 100%; margin: 3px 0; }
 .star-screen .timeline { height: 100%; background: #10161d; position: relative; }
-.star-screen .timeline canvas { display: block; cursor: col-resize; }
+.star-screen .timeline canvas { display: block; cursor: default; }
 .star-screen .timeline { display: flex; }
 .star-screen .timeline-canvas { flex: 1; min-width: 0; height: 100%; overflow: hidden; }
 .star-screen .time-tools { flex: none; width: 196px; padding: 6px 8px; border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
@@ -419,8 +419,10 @@
 .star-screen .diamond { position: absolute; top: 3px; width: 10px; height: 10px; padding: 0; margin-left: -5px; transform: rotate(45deg); border-radius: 1px; border: 1px solid #0b1117; }
 .star-screen .diamond.camera { background: var(--accent); }
 .star-screen .diamond.history { background: var(--accent2); }
-.star-screen .diamond.history.hold { background: #e07a5f; }
-.star-screen .cue-bar { position: absolute; height: 10px; padding: 0; margin-left: -2px; border: 1px solid #0b1117; border-radius: 3px; opacity: 0.85; }
+/* (comfort-15, D497) A held key has the hold shape of the studios' shot keys, not its colour alone. */
+.star-screen .diamond.history.hold { background: #e07a5f; border-radius: 0 50% 50% 50%; }
+/* (comfort-15, D497) Each cue's kind is written on its bar (a short bar shows its first letter), not told by colour alone. */
+.star-screen .cue-bar { position: absolute; height: 13px; padding: 0 2px; margin-left: -2px; border: 1px solid #0b1117; border-radius: 3px; opacity: 0.85; font-size: 10px; line-height: 11px; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; min-width: 0; }
 .star-screen .cue-bar.sel { outline: 2px solid #fff; opacity: 1; }
 .star-screen .playhead { position: absolute; top: -2px; bottom: -2px; width: 1px; background: #ffffffb0; pointer-events: none; }
 

@@ -1130,9 +1130,17 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   the middle along each ray: within 1.4 levels in 255 of the 3D from four views), on a card the 3D at low detail; a new
   shape from small draft maps; then the 3D, after one cross-fade. Brightness and glow no longer start a 3D view again
   (the map's Look… too). The studio's star systems say when the map has others until applied.
+- **Keys go to the open window (step 1.3, D497)**: `src/ui/keys.ts` is the app's one routing. A guard on the document
+  gives a key to the innermost thing open and stops it there; with nothing open it goes on to the map's listeners
+  (which ask `controlsKey(e)` whether the control in hand uses it). A window asks for keys with `useWindowKeys`,
+  `useEscapeCloses` or `useAnswerKeys`; a studio with `useStudioKeys` (Escape: inner things, then the studio, work
+  kept). The page's part (`setPageKeys` in `App.tsx`): Escape's steps, the globe's keys, a window's own undo. After a
+  click the keyboard is given back (`clicked`, `picked`; a control that must keep it carries `data-keys`, as a shot's
+  key does for Delete). `keyWords` writes a Mac's signs. `store.jumpTo(page)` keeps the way back (`goBack`,
+  `goForward`).
 - **The Galaxy Studio, step 1 finished, 16 December** (D490, step 1b): its own undo and redo (each change a step in
   words, a dial dragged one step); while either studio is open no key reaches the map behind (Ctrl+Z in the Planet
-  Studio had removed a map; Delete removed chosen countries); Escape closes the innermost thing, never the studio;
+  Studio had removed a map; Delete removed chosen countries); Escape closes the innermost thing, never the studio (since D497: then the studio, work kept);
   both studios keep their work as a draft on ×, go on where they left off, and leave a note on the map (Apply now ·
   Back to the studio); Use and Apply, one step each, never below a kept map's highest held star system, saying why.
 - **The Galaxy Studio begun, 16 December** (D489, step 1a): today's galaxies fingerprinted (8 in Node, 9 pictures by

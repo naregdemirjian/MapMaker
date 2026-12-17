@@ -661,10 +661,10 @@ export function ShotTimeline() {
         </div>
         {starMap && <div className="shot-left muted">Cues</div>}
         {starMap && (
-          <div className="shot-track cues" data-testid="track-cues" style={{ height: `${Math.max(3, lanes.count) * 12 + 4}px` }}>
+          <div className="shot-track cues" data-testid="track-cues" style={{ height: `${Math.max(3, lanes.count) * 15 + 4}px` }}>
             {cues.map((c) => (
-              <button key={c.id} className={`cue-bar ${c.kind} ${c.id === s.cueId ? 'sel' : ''}`} style={{ left: pct(c.inFrame), width: `calc(${(100 * Math.max(0, c.outFrame - c.inFrame)) / last}% + 4px)`, top: `${lanes.of.get(c.id)! * 12 + 2}px` }}
-                title={`${CUE_NAMES[c.kind]}, ${secs(c.inFrame, shot.fps)} to ${secs(c.outFrame, shot.fps)}`} onClick={() => go(c.inFrame, c.id)} />
+              <button key={c.id} className={`cue-bar ${c.kind} ${c.id === s.cueId ? 'sel' : ''}`} style={{ left: pct(c.inFrame), width: `calc(${(100 * Math.max(0, c.outFrame - c.inFrame)) / last}% + 4px)`, top: `${lanes.of.get(c.id)! * 15 + 2}px` }}
+                title={`${CUE_NAMES[c.kind]}, ${secs(c.inFrame, shot.fps)} to ${secs(c.outFrame, shot.fps)}`} onClick={() => go(c.inFrame, c.id)}>{CUE_NAMES[c.kind]}</button>
             ))}
             <div className="playhead" style={{ left: pct(s.shotFrame) }} />
           </div>

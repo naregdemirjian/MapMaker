@@ -348,13 +348,15 @@ try {
     await h.screenshot('zoomed-mid-stroke');
   });
 
-  await h.step('Drawing flow: correction preselected, Enter applies, several border changes in one event, right-click deselects', async () => {
+  await h.step('Drawing flow: a new change preselected when the date moved, else a correction, Enter applies, several border changes in one event, right-click deselects', async () => {
     await h.setDate('1970');
     const { cx, cy } = await h.centre();
-    // 1. A correction needs no clicks at all: draw, press Enter.
+    // 1. The date has moved since the last drawing: a new change is offered first (D497); a correction is one click
+    // away, and Enter applies it.
     await h.drawLasso(blob(cx - 260, cy + 180, 30, 25));
     await page.getByTestId('choice-correct').waitFor();
-    assert.match((await page.getByTestId('choice-correct').getAttribute('class')) ?? '', /\bon\b/, 'correct this period is preselected');
+    assert.match((await page.getByTestId('choice-new').getAttribute('class')) ?? '', /\bon\b/, 'the date moved since the last drawing: a new change is preselected');
+    await page.getByTestId('choice-correct').click();
     await page.keyboard.press('Enter');
     await page.getByTestId('choice-correct').waitFor({ state: 'detached' });
     await h.saved();
@@ -362,6 +364,9 @@ try {
     // 2. Two border changes go into one event: the second drawing offers the first one's event.
     const before = await page.evaluate(() => (window as any).__mapmaker.store.world.all('event').length);
     await h.drawLasso(blob(cx - 180, cy + 180, 30, 25));
+    // (At the date of the last drawing a correction is preselected, as always: draw, press Enter.)
+    await page.getByTestId('choice-correct').waitFor();
+    assert.match((await page.getByTestId('choice-correct').getAttribute('class')) ?? '', /\bon\b/, 'correct this period is preselected');
     await page.getByTestId('choice-new').click();
     await page.getByTestId('event-target').selectOption('new-event');
     await page.getByTestId('new-event-name').fill('Zoomland expansion');

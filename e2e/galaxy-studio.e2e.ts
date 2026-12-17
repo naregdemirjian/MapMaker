@@ -184,7 +184,8 @@ async function main(): Promise<void> {
       s.set({ selection: { kind: 'entity', id } });
       return id as string;
     });
-    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return !s.saving && s.journal.head >= 3; }).catch(() => undefined);
+    // (Until the last of them is in the Undo list: on a busy computer it joins late, and looked like a key's doing.)
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return !s.saving && /^Give 2 stars/.test(s.journal.undoLabel ?? ''); }).catch(() => undefined);
     await page.waitForTimeout(1500);
     const maps0 = await maps(), steps0 = await journal();
 
@@ -222,13 +223,22 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-step-shape').click();
     await sharp();
     await h.screenshot('1b-studio-shape-changed');
-    // Escape: the whole screen closes, then nothing: never the studio.
+    // Escape: its inner things first (the whole screen closes, the studio stays), then the studio itself, as × does,
+    // its work kept (D497; before, D490: never the studio).
     await page.getByTestId('gs-whole-screen').click();
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.gs.whole').count(), 0, 'Escape left the whole screen');
+    assert.equal(await page.getByTestId('galaxy-studio').count(), 1, 'the studio still open after the first Escape');
     await page.keyboard.press('Escape');
-    assert.equal(await page.getByTestId('galaxy-studio').count(), 1, 'Escape never closes the studio');
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
+    assert.equal(await page.getByTestId('kept-note-text').textContent(), 'Your galaxy changes are kept, not on the map yet');
     assert.equal(await journal(), steps0, 'the project still untouched');
+    assert.equal((await settings()).bar, true, 'the map unchanged');
+    // Escape again, the studio closed: nothing more goes (the note stays, no window opens).
+    await page.keyboard.press('Escape');
+    assert.equal(await page.getByTestId('kept-note').count(), 1);
+    await page.getByTestId('kept-note-back').click();
+    await page.getByTestId('galaxy-studio').waitFor();
 
     // × keeps the work: the note on the map; the map as it was.
     await page.getByTestId('gs-close').click();
@@ -289,7 +299,8 @@ async function main(): Promise<void> {
     await page.waitForFunction((n) => (window as any).__mapmaker.store.world.all('map_space').length === n + 1, maps1);
     assert.equal((await settings()).arms, 2);
 
-    // The Planet Studio: the same guard (Ctrl+Z no longer removes the map made before), Escape, its work kept on ×.
+    // The Planet Studio: the same guard (Ctrl+Z no longer removes the map made before); Escape closes it as × does,
+    // its work kept (D497).
     await page.evaluate(() => (window as any).__mapmaker.store.openGallery());
     await page.getByTestId('map-gallery').waitFor();
     await page.getByTestId('new-map-newplanet').check();
@@ -298,13 +309,14 @@ async function main(): Promise<void> {
     await page.getByTestId('planet-studio').waitFor();
     const maps2 = await maps(), steps2 = await journal();
     await page.locator('.studio-head h2').click();
-    for (const key of ['Control+z', 'Control+z', 'Delete', 'Control+e', 'Alt+3', ' ', 'Escape']) await page.keyboard.press(key);
+    for (const key of ['Control+z', 'Control+z', 'Delete', 'Control+e', 'Alt+3', ' ']) await page.keyboard.press(key);
     assert.equal(await maps(), maps2, 'Ctrl+Z in the Planet Studio no longer removes a map');
     assert.equal(await journal(), steps2);
-    assert.equal(await page.getByTestId('planet-studio').count(), 1, 'Escape never closes the studio');
+    assert.equal(await page.getByTestId('planet-studio').count(), 1, 'the studio stays open');
     await page.getByTestId('studio-preset-ocean').click();
-    await page.getByTestId('studio-close').click();
+    await page.keyboard.press('Escape');
     await page.getByTestId('planet-studio').waitFor({ state: 'detached' });
+    assert.equal(await maps(), maps2, 'Escape made no map');
     assert.equal(await page.getByTestId('kept-note-text').textContent(), 'Your planet design is kept, not made into a map yet');
     await page.getByTestId('kept-note-back').click();
     await page.getByTestId('planet-studio').waitFor();

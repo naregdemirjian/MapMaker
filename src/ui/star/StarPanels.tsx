@@ -1,3 +1,4 @@
+import { keyWords } from '../keys.ts';
 import { useState, useEffect } from 'react';
 import { settled } from '../keep-typed.ts';
 import { useStore, type Tool, type StarMode } from '../store.ts';
@@ -81,9 +82,9 @@ export function TopBar() {
         </div>
       )}
       <div className="spacer" />
-      {star && s.mode === 'world' && <button title="Find any star, group, power or tool (Ctrl+K)" onClick={() => s.set({ palette: true })} data-testid="open-palette">Find… <span className="kbd">Ctrl K</span></button>}
-      <button disabled={!s.journal.canUndo} title={s.journal.undoLabel ? `Undo: ${s.journal.undoLabel} (Ctrl+Z)` : 'Nothing to undo'} onClick={() => s.undo()} data-testid="undo">Undo</button>
-      <button disabled={!s.journal.canRedo} title={s.journal.redoLabel ? `Redo: ${s.journal.redoLabel} (Ctrl+Y)` : 'Nothing to redo'} onClick={() => s.redo()} data-testid="redo">Redo</button>
+      {star && s.mode === 'world' && <button title={keyWords('Find any star, group, power or tool (Ctrl+K)')} onClick={() => s.set({ palette: true })} data-testid="open-palette">Find… <span className="kbd">Ctrl K</span></button>}
+      <button disabled={!s.journal.canUndo} title={s.journal.undoLabel ? keyWords(`Undo: ${s.journal.undoLabel} (Ctrl+Z)`) : 'Nothing to undo'} onClick={() => s.undo()} data-testid="undo">Undo</button>
+      <button disabled={!s.journal.canRedo} title={s.journal.redoLabel ? keyWords(`Redo: ${s.journal.redoLabel} (Ctrl+Y)`) : 'Nothing to redo'} onClick={() => s.redo()} data-testid="redo">Redo</button>
       <button onClick={() => s.set({ dialog: 'versions' })} title="Save a named version, restore versions and backups">Versions</button>
       <button className={conflicts.length ? 'warn' : ''} onClick={() => s.set({ dialog: 'health' })} data-testid="health">
         History Health{conflicts.length ? ` (${conflicts.length})` : ' ✓'}
@@ -118,7 +119,7 @@ export function ToolBar() {
     <>
     <div className="toolbar">
       {TOOLS.map((t) => (
-        <button key={t.id} className={s.tool === t.id ? 'on' : ''} title={t.hint} onClick={() => s.set({ tool: t.id })} data-testid={`tool-${t.id}`}>{t.name}</button>
+        <button key={t.id} className={s.tool === t.id ? 'on' : ''} title={keyWords(t.hint)} onClick={() => s.set({ tool: t.id })} data-testid={`tool-${t.id}`}>{t.name}</button>
       ))}
       <PaintOptions />
     </div>
@@ -323,7 +324,7 @@ export function QuickStart() {
         <li>Add an <b>event</b>, move the red playhead on the timeline, and draw again: history now changes at that date.</li>
         <li>Drag the playhead to see the map before and after.</li>
       </ol>
-      <p className="muted">Everything is saved as you go. Undo with Ctrl+Z. Use <b>Versions</b> to keep named restore points.</p>
+      <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')} Use <b>Versions</b> to keep named restore points.</p>
     </div>
   );
 }

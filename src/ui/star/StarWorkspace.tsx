@@ -1,6 +1,7 @@
 // The workspace of a star map: modes across the top (in the top bar), the mode's tools down a rail
 // on the left, lists beside them, the tool's options above the map and a hint bar below it, one
 // inspector on the right and time along the bottom. Planets keep their own, older screen.
+import { keyWords } from '../keys.ts';
 import { useEffect, useRef, useState } from 'react';
 import { useStore, store, NO_STAR_FILTER, type StarFilter } from '../store.ts';
 import { TopBar, NumberField } from './StarPanels.tsx';
@@ -68,7 +69,7 @@ function ToolRail() {
   return (
     <nav className="rail" data-testid="tool-rail">
       {tools.map((t) => (
-        <button key={t.id} className={current === t.id ? 'on' : ''} title={`${t.name} (${t.key})\n${t.hint}`}
+        <button key={t.id} className={current === t.id ? 'on' : ''} title={keyWords(`${t.name} (${t.key})\n${t.hint}`)}
           onClick={() => (s.starMode === 'stars' ? s.set({ starTool: t.id as typeof s.starTool, routeDraft: [], regionDraft: [], regionStars: [], measure: [] }) : s.set({ tool: t.id as typeof s.tool, treatyDraft: [], measure: [] }))}
           data-testid={s.starMode === 'stars' ? `star-tool-${t.id}` : `tool-${t.id}`}>
           <span className="icon">{t.icon}</span><span className="name">{t.name}</span><span className="kbd">{t.key}</span>
@@ -156,7 +157,7 @@ function HintBar() {
     : 'Click a star, route, place, region or territory to style that one thing; click empty space for the map’s own settings. Drag to move the map, wheel to zoom.';
   return (
     <div className="hintbar" data-testid="hintbar">
-      <span className="hint" data-testid="hint">{hint}</span>
+      <span className="hint" data-testid="hint">{keyWords(hint)}</span>
       {s.journal.undoLabel && <span className="last" data-testid="last-change">Last change: {s.journal.undoLabel} <button className="small" onClick={() => s.undo()} data-testid="hint-undo">Undo</button></span>}
     </div>
   );
@@ -397,7 +398,7 @@ function StarList() {
         <span data-testid="star-count">{on ? `${list.length.toLocaleString()} of ${scene.stars.length.toLocaleString()}` : `${scene.stars.length.toLocaleString()} ${scene.stars.length === 1 ? 'star' : 'stars'}`}</span>
         {on && <button className="link" onClick={() => s.set({ starFilter: NO_STAR_FILTER })} data-testid="star-filter-clear">Clear</button>}
         <span className="spacer" />
-        <button className="small" disabled={!list.length} title="Select every star in this list (Ctrl+A)" onClick={() => s.selectStars(list.map((x) => x.id))} data-testid="star-select-all">Select all</button>
+        <button className="small" disabled={!list.length} title={keyWords('Select every star in this list (Ctrl+A)')} onClick={() => s.selectStars(list.map((x) => x.id))} data-testid="star-select-all">Select all</button>
       </div>
       <VirtualList items={list} rowHeight={26} keyOf={(x) => x.id} scrollTo={single} testId="star-list" render={(star, i) => (
         <div className={`row star-row ${selected.has(star.id) ? 'sel' : ''} ${star.visibility === 2 ? 'hidden-star' : star.visibility === 1 ? 'dim' : ''}`} onClick={(e) => click(star, i, e)} onDoubleClick={() => s.centreOn(star, 1.5)} title="Click to select; double-click to bring it to the middle of the map" data-testid="star-row">

@@ -248,6 +248,8 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     | { kind: 'box'; x0: number; y0: number; base: string[]; of: 'event' | 'change' }
     | { kind: 'stretch'; side: 'start' | 'end'; x: number; a: number; b: number; to: number; items: Span[]; after: Span[]; moved: boolean };
   const drag = useRef<Drag | null>(null);
+  /** When a click on a block of events last zoomed in (the second click of a double-click then does nothing more). */
+  const blockZoomed = useRef(0);
 
   useEffect(() => {
     const el = wrap.current!;
@@ -606,10 +608,14 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       }
     }
     const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+    // (input-13, D497) The second click of a double-click on a block does no more than the first: before, it chose
+    // the event then under the pointer, moved the date to it and threw the view back out to the whole history.
+    if (performance.now() - blockZoomed.current < 500) return;
     if (hit && hit.bar.ids.length > 1) {
       // A block of events run together: closer in, to see them apart.
       const a = yearAt(hit.bar.x0), b = yearAt(hit.bar.x1), pad = Math.max((b - a) * 0.15, (end - start) * 0.01);
       store.set({ timeline: { start: a - pad, end: b + pad } });
+      blockZoomed.current = performance.now();
       return;
     }
     if (hit) {
@@ -675,9 +681,21 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     return true;
   }
 
+  /** What a press here would hold (input-17, D497): a bar (a hand), one of its ends or of the chosen span's (the resize arrow), or empty time (the plain arrow). */
+  function pointerOver(x: number, y: number): string {
+    if (span && y < RULER && span.b - span.a > 1e-6 && (Math.abs(x - xOf(span.b)) <= 7 || Math.abs(x - xOf(span.a)) <= 7)) return 'ew-resize';
+    const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+    if (!hit) return 'default';
+    if (hit.bar.ids.length > 1) return 'zoom-in';
+    const ev = store.world!.get('event', hit.bar.ids[0]);
+    const ends = !!ev && ev.end_day !== null && hit.bar.x1 - hit.bar.x0 >= 18;
+    return ends && ((Math.abs(x - hit.bar.x1) <= 5 && x <= hit.bar.x1 + 1) || Math.abs(x - hit.bar.x0) <= 5) ? 'ew-resize' : 'grab';
+  }
+
   function onMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const d = drag.current;
-    if (!d) return;
+    if (!d) { const c = pointerOver(localX(e), localY(e)); if (e.currentTarget.style.cursor !== c) e.currentTarget.style.cursor = c; return; }
+    if ((d.kind === 'bar' || d.kind === 'pan') && e.currentTarget.style.cursor !== 'grabbing' && !(d.kind === 'bar' && d.mode !== 'move')) e.currentTarget.style.cursor = 'grabbing';
     const x = localX(e);
     if (d.kind === 'scrub') store.setTime(timeAtX(x, e), true);
     else if (d.kind === 'pan') {
@@ -723,6 +741,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   function onUp(e: React.PointerEvent<HTMLCanvasElement>) {
     const d = drag.current;
     drag.current = null;
+    e.currentTarget.style.cursor = pointerOver(localX(e), localY(e));
     if (d?.kind === 'box') {
       setBox(null);
       const x1 = localX(e), y1 = localY(e);
@@ -817,6 +836,20 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     const longer = (compare(to, from) > 0) === (d.side === 'end');
     store.execute((wd) => cmd.retimeEvents(wd, list, `${longer ? 'Stretch' : 'Shrink'} ${rows.length} events${d.after.length ? `, and move the ${d.after.length === 1 ? 'event' : `${d.after.length} events`} after them` : ''}`));
   }
+
+  // (input-21, D497) Escape while a bar or one of its ends is being dragged puts it back where it was: nothing is
+  // changed until it is let go, so the drag is simply dropped. (Before, the only way back was to let go and undo.)
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      const d = drag.current;
+      if (e.key !== 'Escape' || !d || (d.kind !== 'bar' && d.kind !== 'stretch')) return;
+      e.preventDefault();
+      drag.current = null;
+      setPreview(null);
+    };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []);
 
   useEffect(() => {
     const el = ref.current!;
@@ -940,6 +973,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             onPointerCancel={() => { drag.current = null; setPreview(null); }}
             onDoubleClick={(e) => {
               // Empty time on the tracks: a new event there (D243); the ruler, a bar or the strip below: the whole history.
+              if (performance.now() - blockZoomed.current < 800) return;
               const x = localX(e), y = localY(e);
               const onTracks = y >= RULER && y < h - otherH;
               if (onTracks && !barAt(lay.tracks, x, y - RULER + scrolled)) { store.setTime(timeAtYear(yearAt(x))); store.set({ dialog: 'new-event' }); return; }

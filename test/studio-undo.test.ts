@@ -1,7 +1,8 @@
 // The studios' own undo, their keys, and the Galaxy Studio's words and limits (D490).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyUndo, record, undoStep, redoStep, studioKeyOf, UNDO_KEPT, MERGE_MS } from '../src/ui/studio-undo.ts';
+import { emptyUndo, record, undoStep, redoStep, UNDO_KEPT, MERGE_MS } from '../src/ui/studio-undo.ts';
+import { windowKeyOf as studioKeyOf } from '../src/ui/keys.ts';
 import { galaxyDifferences, galaxyLabel, heldSystems, leastWhy, applyLine } from '../src/ui/galaxy-studio-model.ts';
 import type { GalaxySettings } from '../src/space/galaxy.ts';
 

@@ -12,6 +12,10 @@ import { hasTools } from './shell/studios.ts';
 import { arrowStep } from '../core-time/steps.ts';
 import { calendarNow } from './calendar-now.ts';
 import { useStore, store } from './store.ts';
+import { setPageKeys, controlsKey, useEscapeCloses, somethingOpen } from './keys.ts';
+import { eventsHere } from './events-here.ts';
+import { chooseAllFlat } from './flat-tool.ts';
+import { countriesOf } from './components/SplitMerge.tsx';
 import { TopBar, Toasts } from './shell/Bars.tsx';
 import { ToolOptions } from './shell/Tools.tsx';
 import { BuildBar, buildToolsLeft } from './components/FlatBuild.tsx';
@@ -56,39 +60,110 @@ import { NetworkDialog } from './star/Routes.tsx';
 import { ThemeGallery } from './star/Style.tsx';
 import { NewMapDialog } from './components/MapGallery.tsx';
 
+/** Help › Getting started, as a window (Escape closes it, as every window, D497). */
+function GettingStarted() {
+  const close = () => store.set({ dialog: null });
+  useEscapeCloses(close);
+  return <div className="modal-back" onClick={close}><div className="modal" role="dialog" aria-label="Getting started" data-testid="getting-started-dialog" onClick={(e) => e.stopPropagation()}><QuickStart /><div className="modal-actions"><button onClick={close}>Close</button></div></div></div>;
+}
+
+/** The story line's tools by their letters (as written on their buttons). */
+const STORY_KEYS: Record<string, 'select' | 'note' | 'text' | 'link'> = { v: 'select', n: 'note', t: 'text', l: 'link' };
+
+/** The keys the globe flies with (W A S D, R F, the arrows) and its clock's Space. */
+const GLOBE_KEYS = new Set(['w', 'a', 's', 'd', 'r', 'f', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ']);
+
+/** Ctrl+A (input-14): everything of the page chosen: the Timeline's events, a flat map's things, a map's countries. */
+function chooseAll(): void {
+  const page = store.pageNow();
+  if (page === 'timeline') {
+    const ids = eventsHere().map((e) => e.id);
+    if (ids.length) store.set({ multi: { kind: 'event', ids }, selection: { kind: 'event', id: ids[ids.length - 1] }, storyItem: null });
+    return;
+  }
+  if (chooseAllFlat()) return;
+  const ids = countriesOf(store.world!).map((e) => e.id);
+  if (ids.length) store.set({ multi: { kind: 'entity', ids }, selection: { kind: 'entity', id: ids[ids.length - 1] } });
+}
+
 export function App() {
   const s = useStore();
   useEffect(() => {
     s.loadApp().catch((e: Error) => s.toast(`Cannot reach the Map Maker service: ${e.message}`, 'error'));
+    // The app's say in the shared routing of keys (keys.ts, D497), which decides whose each key is: with a window, a
+    // studio or a menu open no key comes to the listeners here at all.
+    setPageKeys({
+      // (input-28) The globe's flying keys and its Space work as soon as the Globe view is shown, not only after a
+      // click on it: the globe is given the keyboard and the key.
+      first: (e) => {
+        if (!store.world || store.onStarMap || !store.globeShown() || e.ctrlKey || e.metaKey || e.altKey) return false;
+        if (!GLOBE_KEYS.has(e.key.toLowerCase())) return false;
+        const c = document.querySelector<HTMLCanvasElement>('.map-main .globe-panel canvas, .globe-panel canvas');
+        if (!c || e.target === c) return false;
+        c.focus({ preventScroll: true });
+        c.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code, shiftKey: e.shiftKey, repeat: e.repeat }));
+        return true;
+      },
+      // Escape backs out one step a press (input-10): what plays stops; then what is half-drawn is given up (the map's
+      // own listeners); then what is chosen is let go; last, Select is in hand. Recording stays on, and so does the
+      // Border pen's kept draft. (The star map's screen has its own such ladder.)
+      stop: () => {
+        if (!store.world || store.onStarMap) return false;
+        if (store.mode === 'world' && store.historyPlay.on) { store.set({ historyPlay: { ...store.historyPlay, on: false } }); store.setTime(store.time); return true; }
+        if (store.mode !== 'world' && store.playing) { store.set({ playing: false }); return true; }
+        return false;
+      },
+      letGo: () => {
+        if (!store.world || store.onStarMap || store.globeShown()) return;
+        if (store.selection || store.multi) { store.set({ selection: null, multi: null }); return; }
+        if (store.mode === 'world' && hasTools(store.pageNow()) && store.tool !== 'select') store.set({ tool: 'select' });
+      },
+      // (A window's Ctrl+Z takes back only what was done since it opened, never something on the map behind it.)
+      undoMark: () => store.journal.head,
+      undo: () => store.undo(),
+      redo: () => store.redo(),
+    });
     const key = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      // A tick box just clicked keeps the keyboard, and has no use for Ctrl+Z itself: undo and the like still work there.
-      const tick = tag === 'INPUT' && (e.target as HTMLInputElement).type === 'checkbox' && (e.ctrlKey || e.metaKey);
-      if ((tag === 'INPUT' && !tick) || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      // (D440) The projects popup over the open project has the keys to itself: its Delete is a project's, not the
-      // chosen country's behind it.
-      if (store.dialog === 'projects') return;
+      // A key typed into a box, or the own key of the control that has the keyboard (a list's arrows), is no shortcut.
+      // (A tick box or a slider just used has no use for Ctrl+Z, Delete or a tool's letter: those still work there.)
+      if (controlsKey(e)) return;
+      const mod = e.ctrlKey || e.metaKey;
       // (D482) A star map's screen has the keys of its own map view; only undo and redo are shared.
       if (store.onStarMap) {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); store.undo(); }
-        if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); store.redo(); }
+        if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); store.undo(); }
+        if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); store.redo(); }
+        // (Ctrl+A never turns the whole window's words blue; in the Stars mode it chooses every star, StarMapView.)
+        if (mod && !e.altKey && e.key.toLowerCase() === 'a') e.preventDefault();
         return;
       }
       // The commands' shortcuts (with the border pen, undo and redo act on the draft being drawn only, never on the project).
-      if (!store.pending && !(e.target as HTMLElement)?.isContentEditable) {
+      if (!store.pending) {
         const c = commandForKey(e);
         if (c) { e.preventDefault(); c.run(store); return; }
         // (D496) With the Border pen in hand Ctrl+Z only takes back points of its own drawing (the user's rule): with
         // none to take back it says so, and where the map's own Undo is, instead of seeming broken.
-        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && store.tool === 'pen' && store.mode === 'world' && !penHasPoints(store)) {
+        if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && store.tool === 'pen' && store.mode === 'world' && !penHasPoints(store)) {
           e.preventDefault();
           store.toast('No border points to take back. Undo at the top undoes changes to the map.');
           return;
         }
+        // (input-14) Ctrl+A chooses everything of the page: the events on the Timeline, the things of a flat map, the
+        // countries of any other map. (Before, it turned the words of the whole window blue.)
+        if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
+          e.preventDefault();
+          if (store.world && store.mode === 'world') chooseAll();
+          return;
+        }
         // A plain letter takes its tool in hand (while nothing is being drawn or asked, in a page that draws on the map).
         const page = store.pageNow();
+        // (input-26, D497) The story line's four tools have letters too: V Choose, N Note, T Words, L Line.
+        if (page === 'timeline' && store.timelineView === 'story' && store.world && !mod && !e.altKey && STORY_KEYS[e.key.toLowerCase()]) {
+          e.preventDefault();
+          store.set({ storyTool: STORY_KEYS[e.key.toLowerCase()] });
+          return;
+        }
         // (Not in the Globe view, D439: the letters there fly the camera, and drawing is for the flat views.)
-        if (!store.globeShown() && (page === 'map' || page === 'history' || page === 'looks') && store.world && !store.dialog && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) {
+        if (!store.globeShown() && (page === 'map' || page === 'history' || page === 'looks') && store.world && !mod && !e.altKey && e.key.length === 1) {
           const t = toolForKey(e.key, store.world, store.spaceId, page);
           if (t) { e.preventDefault(); store.set({ tool: t.id }); return; }
         }
@@ -97,13 +172,17 @@ export function App() {
       if ((e.target as HTMLElement)?.closest?.('.globe-panel')) return;
       // Space: history plays or pauses (world-building), or the shot (presentation). (Not under the Globe view, D439:
       // each of history's dates would draw the map for the globe again; Space on the globe runs its own clock.)
-      if (e.key === ' ' && !store.globeShown() && !e.ctrlKey && !e.metaKey && !e.altKey && !store.pending && !(e.target as HTMLElement)?.isContentEditable && tag !== 'BUTTON') {
+      if (e.key === ' ' && !store.globeShown() && !mod && !e.altKey && !store.pending) {
         e.preventDefault();
+        // (input-9: only the first press; a key held a moment too long would switch it on and off again and again.)
+        if (e.repeat) return;
         if (store.mode === 'world') { const p = store.historyPlay; store.set({ historyPlay: { ...p, on: !p.on } }); if (p.on) store.setTime(store.time); }
         else if (store.shotId) store.set({ playing: !store.playing });
       }
+      // (journeys-25, D497) Alt+← goes back after a jump to another page, Alt+→ forward again (when there is such a way).
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.altKey && !mod && !e.shiftKey && (e.key === 'ArrowLeft' ? store.goBack() : store.goForward())) { e.preventDefault(); return; }
       // Left and right arrows step the date viewed: a day; Ctrl, a week; Ctrl+Shift, a month; Ctrl+Shift+Alt, a year.
-      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && store.mode === 'world' && !store.pending && !store.dialog && !(e.target as HTMLElement)?.isContentEditable) {
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && store.mode === 'world' && !store.pending) {
         const t = store.time;
         if (Number.isFinite(t.day)) {
           e.preventDefault();
@@ -111,20 +190,32 @@ export function App() {
           store.setTime(arrowStep(t, e.key === 'ArrowRight' ? 1 : -1, e, calendarNow()));
         }
       }
-      // Delete: everything chosen in the lists (the Border points tool uses Delete for points).
-      if (e.key === 'Delete' && store.tool !== 'vertex' && store.mode !== 'present' && !store.pending) {
+      // Delete: everything chosen in the lists (the Border points tool uses Delete for points). Backspace too
+      // (input-11: a Mac laptop's delete key sends it), but for a drawing tool in hand, where it only takes back points.
+      const page = store.pageNow();
+      const backspace = e.key === 'Backspace' && !mod && !e.altKey && (store.tool === 'select' || !hasTools(page)) && (page !== 'timeline' || store.storyTool === 'select');
+      if ((e.key === 'Delete' || backspace) && store.tool !== 'vertex' && store.mode !== 'present' && !store.pending) {
         // (In the Looks studio, a drawing chosen of the country designed is what goes, D251.)
-        const dn = store.pageNow() === 'looks' ? drawingNow() : null;
+        const dn = page === 'looks' ? drawingNow() : null;
         if (dn) { e.preventDefault(); store.removeDrawing(dn.owner, dn.drawing.id); return; }
-        // (On the story line, D379: the thing placed that is chosen.)
-        if (store.timelineView === 'story' && store.storyItem && !store.storyItem.startsWith('line:')) { e.preventDefault(); removeItems([store.storyItem]); return; }
-        // (No question asked, D376: undo brings it back.)
+        // (On the story line, D379: the thing placed that is chosen. Only while the story line is what is seen and
+        // nothing was chosen since, D497: before, Delete on another page, or after choosing an event in the Table,
+        // removed the note chosen earlier, out of sight, and left what was chosen.)
         const ents = store.chosen('entity'), evs = store.chosen('event'), chs = store.chosen('change');
+        const story = page === 'timeline' && store.timelineView === 'story' && !store.selection && !store.multi;
+        if (story && store.storyItem && !store.storyItem.startsWith('line:')) { e.preventDefault(); removeItems([store.storyItem]); return; }
+        // (No question asked, D376: undo brings it back.)
         if (ents.length) { e.preventDefault(); deleteEntitiesAsked(ents, false); } else if (evs.length) { e.preventDefault(); deleteEventsAsked(evs, false); } else if (chs.length) { e.preventDefault(); deleteChanges(chs); }
       }
     };
+    // (input-34, D497) The mouse's Back and Forward side buttons: back after a jump to another page, and forward again.
+    const side = (e: MouseEvent) => {
+      if ((e.button !== 3 && e.button !== 4) || somethingOpen()) return;
+      if (e.button === 3 ? store.goBack() : store.goForward()) e.preventDefault();
+    };
     window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    window.addEventListener('mouseup', side);
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener('mouseup', side); };
   }, []);
 
   if (!s.world) return <><ProjectsPage /><AskDialog /><ContextMenu /><Toasts />{s.busy && <div className="busy">{s.busy}</div>}</>;
@@ -179,7 +270,7 @@ export function App() {
       {s.dialog === 'detail-test' && <DetailTestDialog />}
       {s.dialog === 'prepare-heights' && <PrepareHeightsDialog />}
       {s.dialog === 'poster' && <PosterDialog />}
-      {s.dialog === 'getting-started' && <div className="modal-back" onClick={() => s.set({ dialog: null })}><div className="modal" role="dialog" aria-label="Getting started" data-testid="getting-started-dialog" onClick={(e) => e.stopPropagation()}><QuickStart /><div className="modal-actions"><button onClick={() => s.set({ dialog: null })}>Close</button></div></div></div>}
+      {s.dialog === 'getting-started' && <GettingStarted />}
       {s.dialog === 'link-map' && <LinkDialog />}
       {s.dialog === 'own-body' && <OwnBodyDialog />}
       {s.dialog === 'label-style' && <LabelStyleDialog onClose={() => s.set({ dialog: null })} />}

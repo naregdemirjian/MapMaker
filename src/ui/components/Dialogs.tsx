@@ -18,7 +18,7 @@ import { defaultEnd, typeSettings, type Spread } from '../../domain/event-types.
 import { PLANET_PRESETS, planetParamsOf, type PlanetParams, type PlanetPreset } from '../../terrain/planet.ts';
 import { planetPreview } from '../../terrain/planet-preview.ts';
 import { drawsOn } from '../shell/studios.ts';
-import { useEscapeCloses } from '../shell/DialogFrame.tsx';
+import { useEscapeCloses, useAnswerKeys } from '../keys.ts';
 import { keptKind } from '../drafts.ts';
 import { useForm, useField, useInstantField, LeftOff } from './Kept.tsx';
 
@@ -50,14 +50,18 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   const s = useStore();
   const w = s.world!, e = s.engine!;
   const who = p.value ? w.get('entity', p.value)?.name ?? 'someone' : 'nobody';
-  // A correction is the most common meaning, so it is chosen; Enter applies.
-  const [choice, setChoice] = useState<'new' | 'correct'>('correct');
+  // A correction is the most common meaning, so it is chosen; Enter applies. (session-7, D497) But with the date moved
+  // on since the last drawing, a new change is meant: that is chosen, with a new event (or the one starting that day).
+  const moved = !!s.lastPaintTime && compare(s.lastPaintTime, s.time) !== 0;
+  const [choice, setChoice] = useState<'new' | 'correct'>(moved ? 'new' : 'correct');
   // A new change goes into an existing event when there is an obvious one: the event the last drawing
   // went into, the selected event, or an event starting at the date being viewed.
   const [target, setTarget] = useState<string>(() => {
     const ok = (id: string | null | undefined) => { const e = id ? w.get('event', id) : undefined; return !!e && listedHere(e); };
-    if (ok(s.lastPaintEvent)) return s.lastPaintEvent!;
-    if (s.selection?.kind === 'event' && ok(s.selection.id)) return s.selection.id;
+    // (With the date moved on, only an event that lasts over the date viewed: a war's borders drawn year by year.)
+    const lasts = (id: string) => { const x = w.get('event', id)!; return x.end_day !== null && compare(fromStore(x.start_day, x.start_ms), s.time) <= 0 && compare(s.time, fromStore(x.end_day, x.end_ms ?? 0)) <= 0; };
+    if (ok(s.lastPaintEvent) && (!moved || lasts(s.lastPaintEvent!))) return s.lastPaintEvent!;
+    if (s.selection?.kind === 'event' && ok(s.selection.id) && (!moved || lasts(s.selection.id))) return s.selection.id;
     const now = w.all('event').find((x) => listedHere(x) && compare(fromStore(x.start_day, x.start_ms), s.time) === 0);
     return now?.id ?? 'new-event';
   });
@@ -115,6 +119,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
         if (!s.did((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'new', eventId: target, at }, transition: ev.end_day !== null ? transition : null }))) return;
         s.set({ lastPaintEvent: target });
       }
+      s.set({ lastPaintTime: s.time });
       close();
       return;
     }
@@ -136,22 +141,16 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     }
     // A border-pen draft is done once it has been applied (and only then: a refused Apply keeps it, D496).
     if (p.draftId && !s.offline) s.discardDraft(p.draftId);
+    s.set({ lastPaintTime: s.time });
     close();
   };
-  useEffect(() => {
-    const key = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') { ev.preventDefault(); aside(); return; }
-      // Enter or Space applies (Space only while not typing in a field).
-      const tag = (ev.target as HTMLElement)?.tagName;
-      const space = ev.key === ' ' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT';
-      if (!space && (ev.key !== 'Enter' || ev.shiftKey)) return;
-      if (tag === 'TEXTAREA' || tag === 'SELECT') return;
-      ev.preventDefault();
-      confirm();
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  });
+  // Enter or Space applies, Escape puts the drawing aside (the app's shared keys, D497).
+  useAnswerKeys(confirm, aside);
+  // (session-8, D497) A new event offered: the cursor is in its name with the suggested name selected, so typing
+  // replaces it and Enter applies. (Before, the name had to be clicked and cleared first.)
+  const nameBox = useRef<HTMLInputElement>(null);
+  const naming = choice === 'new' && target === 'new-event';
+  useEffect(() => { if (naming) { nameBox.current?.focus(); nameBox.current?.select(); } }, [naming]);
   return (
     <Modal title={p.give ? 'What does this change mean?' : 'What does this drawing mean?'} onClose={aside} side={!!p.give} stay testId="paint-prompt">
       {p.give
@@ -177,7 +176,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
                 : `Added to “${ev.name}” at its start.`}</div>;
             })()}
             {target === 'new-event' && <>
-              <label>Event name<input value={evName} onChange={(ev) => setEvName(ev.target.value)} data-testid="new-event-name" /></label>
+              <label>Event name<input ref={nameBox} value={evName} onChange={(ev) => setEvName(ev.target.value)} data-testid="new-event-name" /></label>
               <label>Type<span className="row-inline"><TypeDot typeId={evType} /><TypeSelect value={evType} onChange={(t) => { setEvType(t); typeChanged('new-event', t); }} testId="new-event-type" /></span></label>
               <label>Ends (optional, for animated changes)<DateField value={end} allowEmpty suggest={s.time} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="new-event-end" /></label>
             </>}

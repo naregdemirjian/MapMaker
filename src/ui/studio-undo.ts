@@ -1,6 +1,6 @@
 // A studio's own undo (D490; the Galaxy Studio plan, D488): every change of the design is a step, named, kept with the
 // draft, never in the project's journal (only Use or Apply reaches the project, as one step there). Moves of one
-// control in quick succession (a dial dragged) are one step. 200 steps are kept. Its keys: studio-keys.ts.
+// control in quick succession (a dial dragged) are one step. 200 steps are kept. Its keys: keys.ts (the app's shared routing, D497).
 
 export interface UndoEntry<T> {
   /** What changed, in words ("Winding: 14° → 24°"). */
@@ -49,14 +49,4 @@ export function redoStep<T>(st: UndoState<T>): { state: UndoState<T>; value: T; 
   if (!e) return null;
   // (at 0: a move after a redo is a step of its own.)
   return { state: { undo: [...st.undo, { ...e, at: 0 }], redo: st.redo.slice(0, -1) }, value: e.after, entry: e };
-}
-
-/** What a key does in a studio (exported for the tests): 'undo', 'redo', 'escape', or null (nothing, kept from the map). */
-export function studioKeyOf(e: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }, inField: boolean): 'undo' | 'redo' | 'escape' | null {
-  if (e.key === 'Escape') return 'escape';
-  if (inField) return null;
-  const mod = (e.ctrlKey || e.metaKey) && !e.altKey, k = e.key.toLowerCase();
-  if (mod && k === 'z') return e.shiftKey ? 'redo' : 'undo';
-  if (mod && !e.shiftKey && k === 'y') return 'redo';
-  return null;
 }

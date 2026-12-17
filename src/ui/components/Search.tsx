@@ -1,4 +1,5 @@
 // The search box (top bar) and the data export dialog (Stage 4).
+import { keyWords } from '../keys.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
@@ -132,7 +133,7 @@ export function SearchBox() {
   };
   return (
     <div className="search" ref={box}>
-      <input value={q} placeholder="Search… (Ctrl+F)" onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} data-testid="search"
+      <input value={q} placeholder={keyWords('Search… (Ctrl+F)')} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} data-testid="search"
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i) => Math.min(results.length - 1, i + 1)); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }

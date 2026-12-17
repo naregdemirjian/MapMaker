@@ -6,6 +6,11 @@
   --on-accent: #ffffff; --input-bg: #1a1a1a; --hover-bg: #333333; --hover-line: #555555; --muted2: #9c9c9c; --text2: #dcdcdc; --line2: #383838; --panel3: #282828; --sel: #24384f; --sel2: #1f2e40; --danger-text: #ffb3bd; --danger-line: #6b2b37; --danger-bg: #3a1d24; --canvas-bg: #191919;
 }
 * { box-sizing: border-box; }
+/* The keyboard's mark (comfort-6, D497): one clear light blue ring round the control the keys act on, the same on every
+   screen, drawn just inside the control's edge so tab strips, panel edges and the window's edge cannot cut it off.
+   Shown after the Tab key (and in a box being typed in), never on a button just clicked. */
+:focus-visible { outline: 2px solid #7cc7ff; outline-offset: -2px; }
+input[type=checkbox]:focus-visible, input[type=radio]:focus-visible, input[type=range]:focus-visible { outline-offset: 1px; }
 html, body, #root { height: 100%; margin: 0; overflow: hidden; }
 button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 2px; padding: 5px 10px; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--hover-line); background: var(--hover-bg); }
@@ -46,6 +51,8 @@ a { color: var(--accent-text); cursor: pointer; }
 .topbar .brand { font-size: 13px; margin-right: 2px; }
 .topbar .project-name { font-size: 12px; }
 .map-chooser { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; }
+/* (journeys-25, D497) The way back after a jump to another page. */
+.studio-bar button.back-jump { margin-left: 10px; white-space: nowrap; border-color: var(--accent); }
 .map-chooser select { height: 24px; padding: 1px 6px; max-width: 200px; }
 /* (D441) Links between maps: the crumb beside the map's name, and what Properties say of them. */
 .map-crumb { height: 24px; padding: 0 8px; border: none; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
@@ -91,7 +98,8 @@ a { color: var(--accent-text); cursor: pointer; }
 .tb-rec-dot { font-size: 10px; color: var(--muted); }
 .tb-record.on .tb-rec-dot { color: #ff5d6c; }
 .tb-rec-label { white-space: nowrap; }
-.tb-strip { display: block; width: 100%; flex: none; cursor: col-resize; touch-action: none; }
+/* (input-17, D497) A plain arrow: a click or a drag here moves the date; nothing on the strip is stretched. */
+.tb-strip { display: block; width: 100%; flex: none; cursor: default; touch-action: none; }
 .tl-body { flex: 1; min-height: 0; display: flex; }
 .tl-heads { flex: none; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); font-size: 12px; }
 .tl-heads-ruler { flex: none; display: flex; align-items: center; padding: 0 8px; color: var(--muted); font-size: 11px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
@@ -101,9 +109,9 @@ a { color: var(--accent-text); cursor: pointer; }
 .tl-track-head .swatch { margin-top: 2px; flex: none; }
 .tl-track-head .tl-track-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-track-head.dragging { z-index: 2; background: var(--panel2); box-shadow: 0 2px 8px rgba(0,0,0,0.5); cursor: grabbing; }
-.tl-track-head.folded { padding-top: 0; font-size: 9.5px; line-height: 11px; align-items: center; color: var(--muted); }
+.tl-track-head.folded { padding-top: 0; font-size: 11px; line-height: 12px; align-items: center; color: var(--muted); }
 .tl-track-head.folded .swatch { width: 7px; height: 7px; margin-top: 0; }
-.tl-other-head { flex: none; display: flex; align-items: flex-start; gap: 5px; padding: 0 6px; border: none; border-top: 1px solid var(--line); border-radius: 0; background: var(--panel2); color: var(--muted); font-size: 9.5px; line-height: 11px; text-align: left; overflow: hidden; }
+.tl-other-head { flex: none; display: flex; align-items: flex-start; gap: 5px; padding: 0 6px; border: none; border-top: 1px solid var(--line); border-radius: 0; background: var(--panel2); color: var(--muted); font-size: 11px; line-height: 12px; text-align: left; overflow: hidden; }
 .tl-other-head[aria-expanded=true] { font-size: 11px; line-height: 20px; }
 .tl-other-names { display: flex; flex-direction: column; }
 .tl-canvas { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
@@ -268,7 +276,9 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .effects-folder-head { display: flex; align-items: center; gap: 4px; padding: 4px 8px; cursor: pointer; user-select: none; font-size: 12px; }
 .effects-folder-head:hover { background: rgba(255, 255, 255, 0.04); }
 .effect-item { display: flex; align-items: center; gap: 7px; padding: 3px 8px 3px 24px; cursor: grab; user-select: none; font-size: 12.5px; touch-action: none; }
-.effect-item:hover, .effect-item:focus { background: rgba(94, 242, 255, 0.08); outline: none; }
+.effect-item:hover, .effect-item:focus { background: rgba(94, 242, 255, 0.08); }
+/* (comfort-16: an effect reached with Tab shows the ring, as everything does; one clicked shows none.) */
+.effect-item:focus:not(:focus-visible) { outline: none; }
 .effect-item:active { cursor: grabbing; }
 .effect-item .fx-sign { width: 18px; text-align: center; color: #8dafdb; font-size: 11px; }
 .effect-item.fx-saved .fx-sign { color: #ffd166; }
@@ -438,7 +448,9 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 button.link.back { display: block; margin-bottom: 6px; }
 .annex select { width: 100%; margin: 3px 0; }
 .timeline { height: 100%; background: var(--canvas-bg); position: relative; }
-.timeline canvas { display: block; cursor: col-resize; }
+/* (input-17, D497: the pointer tells what a drag will do, set as it moves: a hand over a bar, the resize arrow at its ends, the plain arrow on empty time.) */
+.timeline canvas { display: block; cursor: default; }
+.shot-timeline canvas { cursor: col-resize; }
 .shot-timeline { display: flex; flex-direction: column; justify-content: center; }
 .shot-timeline:has(.shot-keys) { justify-content: flex-start; overflow-y: auto; }
 /* A shot's keyed settings as tracks (D240): a name, then its keys as diamonds along the shot's frames. */
@@ -788,12 +800,12 @@ table.et .et-shots { text-align: right; }
 .date-popover-title select { flex: 1; min-width: 0; }
 .date-popover-title input { width: 52px; min-width: 0; box-sizing: border-box; }
 .date-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-.date-weekday { font-size: 10px; text-align: center; color: var(--muted, var(--muted2)); padding: 2px 0; }
+.date-weekday { font-size: 11px; text-align: center; color: var(--muted, var(--muted2)); padding: 2px 0; }
 .date-day { padding: 4px 0; font-size: 12px; border: 1px solid transparent; background: transparent; border-radius: 2px; cursor: pointer; }
 .date-day:hover { background: rgba(255,255,255,0.08); }
 .date-day.focus { border-color: rgba(255,209,102,0.6); }
 .date-day.on { background: #4f7ca8; color: #fff; }
-.date-popover-hint { font-size: 10px; margin-top: 6px; }
+.date-popover-hint { font-size: 11px; margin-top: 6px; }
 /* What is shown (D84) */
 .show-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
 .show-table th { font-size: 11px; font-weight: normal; color: var(--muted, var(--muted2)); text-transform: uppercase; letter-spacing: 0.04em; text-align: center; padding: 2px 4px; }

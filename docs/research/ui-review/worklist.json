@@ -1702,8 +1702,8 @@
    "size": "small",
    "where": "Any page while the Timeline is on 'Story line' › Delete key",
    "text": "If a note or line was chosen on the story line earlier, choosing an event in the Table or a country on History and pressing Delete removes that hidden note or line, and the event or country stays.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "storyline-4",
@@ -12682,8 +12682,8 @@
    "size": "small",
    "where": "Map Studio › map, any building tool, with a thing chosen (Backspace and Delete keys)",
    "text": "In a building tool, let Backspace only take back points and never delete the chosen thing: a road stays chosen after it is drawn, so a Backspace meant for the houses just added, or one press too many while taking back points, deletes the road without a word.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "citybuild-2",
@@ -14398,8 +14398,8 @@
    "size": "small",
    "where": "Galaxy Studio › Escape",
    "text": "Let Escape close the studio after the inner things (a menu, the whole screen), as every other window will: closing loses nothing here, the work stays as a draft.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): Escape closes both studios after their inner things, the work kept"
   },
   {
    "pid": "galaxystudio-9",
@@ -16654,8 +16654,8 @@
    "size": "small",
    "where": "Top bar › Undo, the tick boxes and the map list, then the keyboard",
    "text": "After a click on a control in the top bar the keys stay on it: Space presses Undo again (a second undo) or unticks the box just ticked (Heights on a city), and after picking a map in the list Ctrl+Z and Space do nothing and the arrow keys switch maps. Give the keys back to the map after such a click.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "shell-7",
@@ -18202,8 +18202,8 @@
    "size": "small",
    "where": "Map Studio › New map › Galaxies › Custom galaxy; Star map › Custom star map › number boxes",
    "text": "Emptying a number box puts its smallest value back at once, so what is typed next is added after it. Arms 3 became 8, Winding 20 became 40, Radius 80,000 became 500,000, and 300 stars becomes 2,300. Stars, Reaching and Seed do the same.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "start-48",
@@ -18778,8 +18778,8 @@
    "size": "small",
    "where": "Every window (New event, Move this border point?, Add today's countries, Statistics…)",
    "text": "Enter does nothing in most windows: in New event a name typed and Enter pressed leaves the window open and makes no event. Let Enter press the blue main button everywhere (outside a box of several lines), as it already does in the drawing question and the naming windows.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "dialogs-11",
@@ -20218,8 +20218,8 @@
    "size": "medium",
    "where": "Every window (seen with Event types, Settings, Versions and backups, Statistics) › keys while it is open",
    "text": "While a window is open, give it the keys, as the Projects popup already does: today Delete deletes the chosen country or event behind it without a word, Space starts or stops history playing, and menu keys such as Ctrl+E open another window in its place and throw away what was typed.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "dialogs-62",
@@ -21550,8 +21550,8 @@
    "size": "medium",
    "where": "After a page jump marked ↗ (Draw in History ↗, Design… on Map Studio, Make a shot ↗, Set up this map in Map Studio…, Open Timeline ↗)",
    "text": "After such a jump, show a small '← Back to Timeline' (naming the page left) at the start of the bar above the map, with a key such as Alt+←, that returns to that page with the same thing chosen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "session-1",
@@ -21634,8 +21634,8 @@
    "size": "small",
    "where": "History page › 'What does this drawing mean?' (drawing a change at a date)",
    "text": "When the date has moved since the last drawing, open the box on 'A new change' with a new event, instead of on 'Correct this period'. A dated change then takes about 6 actions (year, Enter, draw, name, Enter) instead of about 11, all on one page.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "session-8",
@@ -21646,8 +21646,8 @@
    "size": "small",
    "where": "History page › 'What does this drawing mean?' › A new event › Event name",
    "text": "When a new event is offered, put the cursor in its name with the suggested name selected, so typing replaces it and Enter applies. Now the name must be clicked and cleared first.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "session-9",
@@ -21778,8 +21778,8 @@
    "size": "small",
    "where": "History page › Time bar › date box",
    "text": "Add a key that puts the cursor in the date box's year, ready to type a new one, since going to another year starts every dated change.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "session-20",
@@ -21898,8 +21898,8 @@
    "size": "small",
    "where": "Properties and Looks › every number box (for example a layer's Opacity)",
    "text": "After a click in a number box, turning the wheel to scroll the panel changes the number instead (three notches took Opacity from 50 to 35, restyling the map and leaving three undo steps); let the wheel always scroll the panel.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-3",
@@ -21946,8 +21946,8 @@
    "size": "small",
    "where": "History page › Time bar › the 'Not recording into an event' list; Timeline page › the speed list (1 day/s) and the Story line's Lines and Spacing lists",
    "text": "After a pick in one of these lists the keys stay on it. The left and right arrows, meant for the date, change the pick instead: two presses moved the recording to another event, and the date with it. Space and Ctrl+Z also do nothing. Give the keys back to the map or the timeline after a pick.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-7",
@@ -21982,8 +21982,8 @@
    "size": "small",
    "where": "Every page › Space (play and pause), and the globe's clock",
    "text": "Holding Space a moment too long switches history on and off again and again as the key repeats; act only on the first press.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-10",
@@ -21994,8 +21994,8 @@
    "size": "small",
    "where": "History, Map Studio, Looks and Timeline pages; Presentation › Shots page › the Esc key",
    "text": "Let Esc back out one step per press, as on the star map. First it stops history or a shot that is playing, then it gives up what is half-drawn, then it lets go of what is chosen (a country, event, river or disaster), and last it puts Select back in hand. Recording stays on, and the Border pen's kept draft stays.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-11",
@@ -22006,8 +22006,8 @@
    "size": "small",
    "where": "History, Looks and Timeline pages › Backspace with something chosen",
    "text": "Backspace does not delete a chosen country, event, change, disaster, drawing or story line note (only Delete does), yet it deletes rivers, flat-map things and stars. Let Backspace delete what Delete deletes, except while a drawing tool is in hand, where it only takes back points.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-12",
@@ -22018,8 +22018,8 @@
    "size": "small",
    "where": "Timeline page › Outline (the arrow keys)",
    "text": "In the Outline, the right and left arrows open and fold an event and at the same time move the date viewed by a day; while the Outline has the keys, let the arrows act on it alone.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-13",
@@ -22030,8 +22030,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab › a block of run-together events ('19 events')",
    "text": "A double-click on a block of events zooms in, then chooses the event that lies under the pointer, moves the date to it, and throws the view back out to the whole history. Let a double-click there only zoom in, as a single click does.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-14",
@@ -22042,8 +22042,8 @@
    "size": "small",
    "where": "Every page › Ctrl+A (outside a text box)",
    "text": "Ctrl+A turns the words of the whole window blue; let it choose all events on the Timeline, all things on a flat map and all countries on the map, as it chooses all stars on the star map.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-15",
@@ -22078,8 +22078,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab; History page › Time bar › strip of changes; Star map › timeline",
    "text": "The pointer is a left-right resize arrow everywhere on the Timeline (over bars, their ends, the ruler and empty time); show a hand over a bar, the resize arrow only at its ends, and the plain arrow on empty time.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-18",
@@ -22090,8 +22090,8 @@
    "size": "small",
    "where": "Help › Keyboard shortcuts",
    "text": "Add the mouse and touchpad ways to the list: right- or middle-drag moves, Shift+drag chooses with a box, Ctrl+click adds, a right-click lets go, Alt+wheel turns a star map, W A S D R F fly the globe, and Backspace takes back the last point of any shape.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-19",
@@ -22102,8 +22102,8 @@
    "size": "small",
    "where": "Every text box (names, notes, captions, Search) in the installed app",
    "text": "A right-click in a text box shows no Cut, Copy and Paste menu in the installed app; add the usual small text menu.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): the text menu is built for the installed app; not seen running (the installed app cannot be run in the test place)"
   },
   {
    "pid": "input-21",
@@ -22114,8 +22114,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab › dragging an event's bar or one of its ends",
    "text": "Let Esc, pressed while a bar or its end is being dragged, put it back where it was; now the only way back is to let go and undo.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-22",
@@ -22126,8 +22126,8 @@
    "size": "small",
    "where": "History page › recording into an event (the red bar)",
    "text": "Stopping a recording has no key (Ctrl+E only starts a new event to record into); give Stop a key and write it on the red bar's Stop button. Esc rightly leaves a recording on.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-23",
@@ -22138,8 +22138,8 @@
    "size": "small",
    "where": "Solar systems and 3D star maps › Lanes tool (after the first star)",
    "text": "Let Esc drop the first star of a lane being drawn; now only a click on empty space does.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-24",
@@ -22150,8 +22150,8 @@
    "size": "small",
    "where": "History page › Time bar › strip of changes",
    "text": "Right- and middle-drag do nothing on the strip, though they move along the years on the Timeline; let them slide the strip too.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-25",
@@ -22174,8 +22174,8 @@
    "size": "small",
    "where": "Timeline page › Story line › its tools (Choose, Note, Words, Line)",
    "text": "Give the story line's four tools letters, as the map's tools have; on the Timeline page letters do nothing now.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-27",
@@ -22186,8 +22186,8 @@
    "size": "small",
    "where": "Solar systems and 3D star maps › Chart (flat) view",
    "text": "On a flat chart the wheel zooms toward the middle of the view, not toward the pointer as on the maps and the star map; zoom about the pointer there.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-28",
@@ -22198,8 +22198,8 @@
    "size": "small",
    "where": "Globe view › W A S D, R F and Space",
    "text": "The globe's flying keys and Space work only after a click on the globe; let them work as soon as the Globe view is shown, unless a box is being typed in.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-29",
@@ -22210,8 +22210,8 @@
    "size": "small",
    "where": "Globe view",
    "text": "Let a double-click on the globe fly closer to that place, as in globe and map apps; now it does nothing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-30",
@@ -22222,8 +22222,8 @@
    "size": "small",
    "where": "Presentation › Shots page › Shot timeline",
    "text": "The wheel does nothing over the Shot timeline; let it step through the chosen shot's frames (with Shift, a second at a time).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-31",
@@ -22234,8 +22234,8 @@
    "size": "small",
    "where": "History, Map Studio and Looks › the map while it is being moved",
    "text": "While the map is being moved the hand stays open, and with a drawing tool the pointer stays a cross; show a closed hand while moving.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-32",
@@ -22246,8 +22246,8 @@
    "size": "small",
    "where": "Menus, hints and Help › Keyboard shortcuts, on a Mac",
    "text": "On a Mac, write the Command sign instead of Ctrl in menus, hints and the shortcuts list. There Ctrl+click is a right-click, so following 'Ctrl+click adds' on the Timeline adds the event and opens its menu as well.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-33",
@@ -22270,8 +22270,8 @@
    "size": "small",
    "where": "Every page › the mouse's Back and Forward side buttons",
    "text": "Once there is a way back after a jump or a followed link, let the mouse's Back side button do it, and Forward return.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "input-20",
@@ -22282,8 +22282,8 @@
    "size": "small",
    "where": "History, Map Studio and Looks › the help line in the bottom bar, with a drawing tool in hand (the Terrain tool included)",
    "text": "In every drawing tool's help line, the Terrain tool's included, say how to move the map while that tool is in hand: drag with the right or middle button, as only the flat maps' Build help says now (not Shift+drag, which draws while a tool is in hand).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "scale-1",
@@ -23986,8 +23986,8 @@
    "size": "small",
    "where": "Every screen › the keyboard focus (after the Tab key)",
    "text": "After the Tab key, draw one clear 2-pixel light blue ring around the control the keys act on. Make it the same on every screen and draw it just inside the control's edge, so tab strips, panel edges and the window's edge cannot cut it off.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "comfort-7",
@@ -23998,8 +23998,8 @@
    "size": "medium",
    "where": "History page › Countries, Places, Areas and Events lists; Map Studio › Maps and Layers lists",
    "text": "After a click on a row, let the up and down arrow keys move the choice through the list, as they already do in the Timeline's Outline.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "comfort-8",
@@ -24034,8 +24034,8 @@
    "size": "small",
    "where": "Timelines › folded tracks and the folded 'All changes, branches' row; Time bar › date box › its calendar (day names, key hint)",
    "text": "Make the smallest words 11 pixels: the names of folded tracks and of the folded 'All changes, branches' row (now 9.5), and the date calendar's day names and key hint (now 10).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "comfort-11",
@@ -24094,8 +24094,8 @@
    "size": "small",
    "where": "Star map › Shots › shot timeline › the Cues row and the History row's keys",
    "text": "Write each cue's kind on its bar (Focus, Draw, Names, Callout, or the first letter where the bar is short). Give held keys on the History row the hold shape that the studios' shot keys already use.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "comfort-16",
@@ -24106,8 +24106,8 @@
    "size": "small",
    "where": "History page › Effects tab › each effect",
    "text": "An effect reached with Tab is marked only by a faint tint, though Enter then gives it to what is chosen; show the same ring as everywhere else.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "comfort-17",
@@ -24118,8 +24118,8 @@
    "size": "small",
    "where": "Panel tabs (reached with the Tab key)",
    "text": "Space on a panel tab reached with Tab brings that panel forward and also starts history playing; after Tab let Space only open the tab, and after a mouse click let it keep playing history.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "comfort-18",
@@ -24130,8 +24130,8 @@
    "size": "medium",
    "where": "Right-click menus (countries, events, maps, groups, the timeline)",
    "text": "Let the Menu key or Shift+F10 open the right-click menu of what is chosen, with the arrow keys and Enter to pick in it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts"
   },
   {
    "pid": "comfort-19",

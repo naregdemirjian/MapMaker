@@ -4,6 +4,7 @@
 // The buttons that remake a map (other stars, another galaxy, a render, the Galaxy Studio) are Map Studio's alone, and
 // the Timeline's small map only moves and zooms, whatever tool is in hand. One piece, for every kind of map.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEscapeCloses } from '../keys.ts';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store.ts';
 import { drawsOn, type Page } from '../shell/studios.ts';
@@ -45,11 +46,11 @@ export function QuietMenu({ children, title = 'This map’s own choices: how it 
       const t = e.target as Node;
       if (!button.current?.contains(t) && !panel.current?.contains(t)) setOpen(false);
     };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     window.addEventListener('pointerdown', away, true);
-    window.addEventListener('keydown', key);
-    return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', key); };
+    return () => window.removeEventListener('pointerdown', away, true);
   }, [open]);
+  // (While it is open the keys are its own, D497: Escape closes it, and none reaches the map.)
+  useEscapeCloses(() => setOpen(false), open);
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => {

@@ -6,6 +6,7 @@ import { branchName } from '../../temporal-engine/branches.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FrameMeter } from '../frame-meter.ts';
 import { useLive, store } from '../store.ts';
+import { controlsKey } from '../keys.ts';
 import {
   makeView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
 } from '../../render-engine/camera.ts';
@@ -2018,8 +2019,15 @@ export function MapView() {
         store.adjustFinish(e.key === 'Enter' ? (store.adjust.result ? 'adjusted' : 'drawn') : 'cancel');
         return;
       }
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.key === 'Escape') { setPolygon([]); shape.current = []; shapeShown = []; setCursor(null); drag.current = { kind: 'none' }; if (store.splitLine && !store.pending) store.set({ splitLine: null }); if (store.tool === 'regions' && !store.dialog && store.regionPicks.length) store.set({ regionPicks: [] }); if (store.pickOrigin) store.set({ pickOrigin: null }); force((n) => n + 1); }
+      // (A key typed into a box, or the own key of the control in hand: not the map's. keys.ts, D497.)
+      if (controlsKey(e)) return;
+      if (e.key === 'Escape') {
+        // (Something half-drawn given up uses the key, D497: Escape backs out one step a press, and only a press that
+        // gives nothing up here lets go of what is chosen, then puts Select in hand, App.tsx.)
+        const busy = polygon.length > 0 || shape.current.length > 0 || drag.current.kind !== 'none' || (!!store.splitLine && !store.pending) || (store.tool === 'regions' && store.regionPicks.length > 0) || !!store.pickOrigin || (store.riverDraft.length > 0 && store.tool === 'sculpt');
+        if (busy) e.preventDefault();
+        setPolygon([]); shape.current = []; shapeShown = []; setCursor(null); drag.current = { kind: 'none' }; if (store.splitLine && !store.pending) store.set({ splitLine: null }); if (store.tool === 'regions' && !store.dialog && store.regionPicks.length) store.set({ regionPicks: [] }); if (store.pickOrigin) store.set({ pickOrigin: null }); force((n) => n + 1);
+      }
       if (e.key === 'Enter' && store.tool === 'regions' && !store.dialog && store.regionPicks.length) store.set({ dialog: 'give-regions' });
       if (e.key === 'Enter' && (polygon.length || (store.tool === 'polygon' && shape.current.length))) finishPolygon();
       if (e.key === 'Enter' && store.tool === 'draw-pen' && shape.current.length && !presentation) finishDrawPath(false);
@@ -2031,13 +2039,14 @@ export function MapView() {
         if (e.key === 'Escape') { store.set({ riverDraft: [] }); return; }
         if (e.key === 'Backspace') { e.preventDefault(); store.set({ riverDraft: store.riverDraft.slice(0, -1) }); return; }
       }
-      // The river chosen (D220): Delete takes it away (one step, which can be undone).
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !presentation && store.selection?.kind === 'river' && (store.tool === 'select' || store.tool === 'sculpt')) {
+      // The river chosen (D220): Delete takes it away (one step, which can be undone). (Backspace too, with Select: with
+      // a drawing tool in hand it only takes back points, D497, so one press too many deletes nothing.)
+      if ((e.key === 'Delete' || (e.key === 'Backspace' && store.tool === 'select')) && !presentation && store.selection?.kind === 'river' && (store.tool === 'select' || store.tool === 'sculpt')) {
         const r = chosenRiver();
         if (r) { e.preventDefault(); store.execute((wd) => cmd.removeTerrainStamp(wd, store.spaceId, r.id)); store.set({ selection: null }); return; }
       }
       // The disaster chosen (D363): Delete takes it away (one step, which can be undone).
-      if (e.key === 'Delete' && !presentation && store.selection?.kind === 'disaster' && (store.tool === 'select' || store.tool === 'disaster')) {
+      if ((e.key === 'Delete' || (e.key === 'Backspace' && store.tool === 'select')) && !presentation && store.selection?.kind === 'disaster' && (store.tool === 'select' || store.tool === 'disaster')) {
         const id = store.selection.id;
         if (disasterThings(store.world!).get(id)) { e.preventDefault(); store.execute((wd) => cmd.removeDisaster(wd, id)); store.set({ selection: null }); return; }
       }
@@ -2098,16 +2107,17 @@ export function MapView() {
     }
   }
 
-  const cursorStyle = drag.current.kind === 'swipe' || (overSplit && s.compare.on && !presentation) ? 'ew-resize' : presentation || lookOnly ? (drag.current.kind === 'overlay' || overOverlay ? 'move' : 'grab') : s.tool === 'select' ? 'grab' : s.tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default') : bzHover === 'piece' ? 'copy' : bzHover === 'close' ? 'pointer' : bzHover ? 'move' : 'crosshair';
+  // (input-31, D497: a closed hand while the map is being moved, with any tool: the drag moves the map and draws nothing.)
+  const cursorStyle = drag.current.kind === 'pan' ? 'grabbing' : drag.current.kind === 'swipe' || (overSplit && s.compare.on && !presentation) ? 'ew-resize' : presentation || lookOnly ? (drag.current.kind === 'overlay' || overOverlay ? 'move' : 'grab') : s.tool === 'select' ? 'grab' : s.tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default') : bzHover === 'piece' ? 'copy' : bzHover === 'close' ? 'pointer' : bzHover ? 'move' : 'crosshair';
   return (
     <div className="map-wrap" ref={wrapRef}>
       <canvas
         ref={canvasRef}
         className="map-canvas"
         style={{ width: size.w, height: size.h, cursor: cursorStyle }}
-        onPointerDown={onPointerDown}
+        onPointerDown={(e) => { onPointerDown(e); if (drag.current.kind === 'pan') force((n) => n + 1); }}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
+        onPointerUp={(e) => { const moving = drag.current.kind === 'pan'; onPointerUp(e); if (moving) force((n) => n + 1); }}
         onDoubleClick={onDoubleClick}
         onContextMenu={(e) => e.preventDefault()}
         data-testid="map-canvas"

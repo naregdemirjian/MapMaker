@@ -2,7 +2,8 @@
 // line is drawn and its part clicked, the "Merge into one" dialog, and the choice of when a change
 // holds that both share (from the date viewed, as a correction, or in an event).
 import { SmartBrushControls } from './SmartBrush.tsx';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useAnswerKeys } from '../keys.ts';
 import { useStore, type PendingEdit } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, compare, fromStore } from '../../core-time/index.ts';
@@ -68,23 +69,8 @@ export function WhenChooser({ when, setWhen }: { when: When; setWhen: (w: When) 
   </>;
 }
 
-/** Enter or Space applies, Escape closes (not while typing in a text box or choosing in a list). */
-export function useKeys(confirm: () => void, close: () => void) {
-  useEffect(() => {
-    const key = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') { ev.preventDefault(); close(); return; }
-      // Enter or Space applies (Space only while not typing in a field).
-      const tag = (ev.target as HTMLElement)?.tagName;
-      const space = ev.key === ' ' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT';
-      if (!space && (ev.key !== 'Enter' || ev.shiftKey)) return;
-      if (tag === 'TEXTAREA' || tag === 'SELECT') return;
-      ev.preventDefault();
-      confirm();
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  });
-}
+/** Enter or Space applies, Escape closes (not while typing in a text box or choosing in a list): the app's shared keys (D497). */
+export const useKeys = useAnswerKeys;
 
 /** A dialog over the app; `side`: at the right, the map left to be seen (what it asks about is drawn on the map). */
 export function Frame({ title, testId, onClose, children, side, stay }: { title: string; testId: string; onClose: () => void; children: React.ReactNode; side?: boolean; stay?: boolean }) {

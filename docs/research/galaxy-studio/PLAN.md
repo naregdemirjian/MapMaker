@@ -110,7 +110,7 @@ The pictures put today's custom galaxies beside 19 real kinds and four Hubble sp
 - **Closing.** Only × closes the studio, asking nothing and losing nothing: your work stays as a draft, a note on the
   map says "Your galaxy changes are kept, not on the map yet · Apply now · Back to the studio", and reopening offers
   "Where you left off (3 changes not applied)", naming what changed on the map meanwhile.
-- **Keys.** Escape closes the innermost thing (a menu, a bubble, the whole screen), never the studio. Undo, redo and
+- **Keys.** Escape closes the innermost thing (a menu, a bubble, the whole screen), then the studio itself with its work kept (D497; before, never the studio). Undo, redo and
   Delete act on the studio, never on the map behind. The Planet Studio gets the same guard, and keeps its draft too.
 - **Changing the project.** Only **Use this galaxy for a new map** or **Apply to this map** does that, as one undo step.
   Before Apply a line says what follows ("12 realms hold 340 star systems: they move with the galaxy, about 4,900

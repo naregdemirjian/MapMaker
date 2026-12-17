@@ -148,14 +148,21 @@ function TimeStrip() {
     return ((end - start) / Math.max(1, w)) * 365.2425 > 1 ? instant(Math.round(t.day + t.ms / MS_PER_DAY)) : t;
   }
   const local = (e: { clientX: number }) => e.clientX - ref.current!.getBoundingClientRect().left;
+  const slide = useRef<{ x: number; a: number; b: number } | null>(null);
 
   return (
     <canvas ref={ref} className="tb-strip" style={{ height: H }} data-testid="timebar-strip" data-event={ev?.id ?? ''}
       title="The changes near the date: click or drag to move the date there; the wheel zooms, double-click for the whole history"
-      onPointerDown={(e) => { if (e.button !== 0) return; drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); if (store.historyPlay.on) store.set({ historyPlay: { ...store.historyPlay, on: false } }); store.setTime(timeAt(local(e), e), true); }}
-      onPointerMove={(e) => { if (drag.current) store.setTime(timeAt(local(e), e), true); else setHover(local(e)); }}
-      onPointerUp={() => { drag.current = false; }}
-      onPointerCancel={() => { drag.current = false; }}
+      // (input-24, D497) Right- and middle-drag slide the strip along the years, as they do on the Timeline.
+      onContextMenu={(e) => e.preventDefault()}
+      onPointerDown={(e) => { if (e.button === 1 || e.button === 2) { e.preventDefault(); slide.current = { x: local(e), a: store.timeline.start, b: store.timeline.end }; e.currentTarget.setPointerCapture(e.pointerId); return; } if (e.button !== 0) return; drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); if (store.historyPlay.on) store.set({ historyPlay: { ...store.historyPlay, on: false } }); store.setTime(timeAt(local(e), e), true); }}
+      onPointerMove={(e) => {
+        const sl = slide.current;
+        if (sl) { const d = ((local(e) - sl.x) / Math.max(1, w)) * (sl.b - sl.a); store.set({ timeline: { start: sl.a - d, end: sl.b - d } }); return; }
+        if (drag.current) store.setTime(timeAt(local(e), e), true); else setHover(local(e));
+      }}
+      onPointerUp={() => { drag.current = false; slide.current = null; }}
+      onPointerCancel={() => { drag.current = false; slide.current = null; }}
       onPointerLeave={() => setHover(null)}
       onDoubleClick={() => { store.fitTimeline(); store.notify(); }} />
   );
@@ -172,7 +179,7 @@ export function TimeBar() {
         <DateBar />
         <HistoryPlayControls />
         <span className="spacer" />
-        <button className="small" onClick={() => s.setPage('timeline')} title="Events in order, their groups and types, the table: the Timeline studio" data-testid="open-timeline">Open Timeline ↗</button>
+        <button className="small" onClick={() => s.jumpTo('timeline')} title="Events in order, their groups and types, the table: the Timeline studio" data-testid="open-timeline">Open Timeline ↗</button>
       </div>
       <TimeStrip />
     </div>

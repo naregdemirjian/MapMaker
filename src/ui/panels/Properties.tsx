@@ -1,5 +1,6 @@
 // Properties at the right (D200, D202, D209): the thing selected (a country, an event, a layer, a place, a point of the
 // map) in groups that fold; with nothing selected, the map's own (tidy stage, D213: moved here from Panels.tsx).
+import { keyWords } from '../keys.ts';
 import { MapLinkGroup, ThingMaps } from '../components/Links.tsx';
 import { settled } from '../keep-typed.ts';
 import { useState, useEffect } from 'react';
@@ -231,7 +232,7 @@ function MapPanel() {
               <input type="checkbox" data-testid="reference-borders-toggle" checked={s.referenceBorders} onChange={(e) => s.set({ referenceBorders: e.target.checked })} /> Present-day borders (guide)
             </label>
           )}
-          <button className="link pad-link" onClick={() => s.setPage('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio…</button>
+          <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio…</button>
         </>}
       </PropGroup>
       {/* (D441) What this map is on another map, and the maps of its own places. */}
@@ -260,7 +261,7 @@ export function QuickStart() {
         <li>Add an <b>event</b>, move the red playhead on the timeline, and draw again: history now changes at that date.</li>
         <li>Drag the playhead to see the map before and after.</li>
       </ol>
-      <p className="muted">Everything is saved as you go. Undo with Ctrl+Z. Use <b>Versions</b> to keep named restore points.</p>
+      <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')} Use <b>Versions</b> to keep named restore points.</p>
     </div>
   );
 }

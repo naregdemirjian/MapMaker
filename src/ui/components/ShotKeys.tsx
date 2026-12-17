@@ -72,7 +72,7 @@ export function ShotKeys() {
                       setDrag(null);
                     }}
                     onPointerCancel={() => setDrag(null)}
-                    onKeyDown={(e) => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); remove(k.frame); } }}
+                    data-keys="" onKeyDown={(e) => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); remove(k.frame); } }}
                     onContextMenu={(e) => openMenu(e, [
                       { heading: 'On to the next key' },
                       ...KEY_EASES.map(([ease, label]) => ({ label, checked: k.ease === ease, run: () => store.setShotKeys(easedKey(tracks, id, k.frame, ease), `${name}: ${label.toLowerCase()} from frame ${k.frame + 1}`), testId: `key-ease-${ease}` })),

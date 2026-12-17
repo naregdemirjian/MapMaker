@@ -194,7 +194,7 @@ status. Last updated: 18 November 2026 (Stage 4; see DEVELOPMENT.md).
 | No refusal of outlines that cross or fold back | Tested | `geometry-worlds` (bow tie, twist) | Every area the line goes around is painted |
 | Draw a border over a long time, let go, come back later | Tested | `stroke`, `e2e/workflows` 'Border pen' (closes and reopens the app mid-draft) | Drafts kept in the project folder |
 | Crash 'reading left_face' when adding to a country | Fixed | `geometry-worlds` regression test | |
-| After drawing, 'correct this period' preselected; Enter applies | Tested | `e2e/workflows` 'Drawing flow' | |
+| After drawing, 'correct this period' preselected; Enter applies | Tested | `e2e/workflows` 'Drawing flow' | Since D497: 'a new change' when the date has moved since the last drawing |
 | Right-click deselects | Tested | `e2e/workflows` 'Drawing flow' | |
 | Several border changes in one event | Tested | `e2e/workflows` 'Drawing flow' | The last event used (or the selected one) is offered |
 | Current events box in presentations, fully customisable, own graphic | Tested | `events-box`, `e2e/workflows` 'Current events box' | |

@@ -189,6 +189,10 @@ export function installNumberScrub(doc: Document = document, gestures: Gestures 
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && keyBox) keyDone();
     if (SLIDER_KEYS.has(e.key) && open.has('slider-key')) setTimeout(() => end('slider-key'), 0);
   }, true);
+  // (input-2, D497) The wheel always scrolls the panel: over a number box clicked in before, it changed the number
+  // instead (three notches took an opacity from 50 to 35, restyling the map and leaving three undo steps). The box
+  // gives up the keyboard as the wheel turns, so the browser scrolls and steps nothing.
+  doc.addEventListener('wheel', (e) => { if (isBox(e.target) && doc.activeElement === e.target) e.target.blur(); }, { capture: true, passive: true });
   doc.addEventListener('focusout', (e) => {
     if (e.target === keyBox) keyDone();
     if (isSlider(e.target)) end('slider-key');

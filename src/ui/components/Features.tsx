@@ -19,7 +19,7 @@ import { FieldTypeChoice } from './Fields.tsx';
 import { FIELD_TYPES, type FieldType } from '../../domain/fields.ts';
 import { PicturesSection } from './Pictures.tsx';
 import { Keyed } from './Keyed.tsx';
-import { useEscapeCloses } from '../shell/DialogFrame.tsx';
+import { useEscapeCloses, useAnswerKeys } from '../keys.ts';
 
 const KIND_NAME: Record<FeatureKind, { one: string; many: string; example: string }> = {
   area: { one: 'area', many: 'Areas', example: 'claims, influence zones, occupied zones' },
@@ -159,20 +159,8 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
     }
     close();
   };
-  useEffect(() => {
-    const key = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') { ev.preventDefault(); aside(); return; }
-      // Enter or Space applies (Space only while not typing in a field).
-      const tag = (ev.target as HTMLElement)?.tagName;
-      const space = ev.key === ' ' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT';
-      if (!space && (ev.key !== 'Enter' || ev.shiftKey)) return;
-      if (tag === 'TEXTAREA' || tag === 'SELECT') return;
-      ev.preventDefault();
-      confirm();
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  });
+  // Enter or Space applies, Escape puts the drawing aside (the app's shared keys, D497).
+  useAnswerKeys(confirm, aside);
   const what = KIND_NAME[kind].one;
   return (
     <div className="modal-back">

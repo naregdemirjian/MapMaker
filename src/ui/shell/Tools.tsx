@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { FlatToolOptions, BuildTools, buildToolsLeft } from '../components/FlatBuild.tsx';
 import { useStore, DEFAULT_STROKE, type Tool } from '../store.ts';
+import { keyWords } from '../keys.ts';
 import * as cmd from '../../domain/commands.ts';
 import { SCULPT_TOOLS, tipped } from '../../terrain/sculpt.ts';
 import { BrushTipControl } from '../components/BrushTip.tsx';
@@ -42,8 +43,8 @@ function PenControls() {
       {d ? <>
         <input className="draft-name" value={d.name} onChange={(e) => s.renameDraft(d.id, e.target.value)} title="Name of this draft" data-testid="draft-name" />
         <span className="muted">{d.points.length} points</span>
-        <button className="small" disabled={!d.pieces.length} onClick={() => s.penUndoPiece()} title="Ctrl+Z or Backspace (with the pen, undo only touches the draft)" data-testid="draft-undo">{d.curve?.length ? 'Take back last point' : 'Take back last piece'}</button>
-        <button className="small" onClick={() => s.penRedoPiece()} title="Ctrl+Y" data-testid="draft-redo">Put back</button>
+        <button className="small" disabled={!d.pieces.length} onClick={() => s.penUndoPiece()} title={keyWords('Ctrl+Z or Backspace (with the pen, undo only touches the draft)')} data-testid="draft-undo">{d.curve?.length ? 'Take back last point' : 'Take back last piece'}</button>
+        <button className="small" onClick={() => s.penRedoPiece()} title={keyWords('Ctrl+Y')} data-testid="draft-redo">Put back</button>
         <button className="small primary" disabled={d.points.length < 3} onClick={() => s.finishDraft()} data-testid="draft-finish">Finish <span className="key">Enter</span></button>
         <button className="small danger" onClick={() => { if (confirm(`Discard "${d.name}"?`)) s.discardDraft(d.id); }} data-testid="draft-discard">Discard</button>
         <button className="small" onClick={() => s.newDraft()} title="Keep this draft and start another">New draft</button>
@@ -233,7 +234,7 @@ export function ToolOptions() {
         <span className="rec-text">● Recording into “{rec.name}”</span>
         <span className="muted-red">Everything you draw is added to this event{compare(s.time, fromStore(rec.start_day, rec.start_ms)) > 0 ? `, as a change on ${fmt(s.time)}` : ''}.</span>
         <RecordLengthControls />
-        <button onClick={() => s.set({ recordEventId: null })}>Stop</button>
+        <button onClick={() => s.set({ recordEventId: null })} title={keyWords('Stop recording into this event (Ctrl+Shift+E)')} data-testid="record-stop">Stop <span className="key">{keyWords('Ctrl+Shift+E')}</span></button>
       </div>
     )}
     </div></div>

@@ -172,7 +172,8 @@ export function StoryLine() {
     window.addEventListener('mapmaker:story-show', show);
     const save = (e: Event) => setExporting((e as CustomEvent<'png' | 'svg'>).detail);
     window.addEventListener('mapmaker:story-export', save);
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && (store.storyTool !== 'select' || store.storyItem)) store.set({ storyTool: 'select', storyItem: null }); };
+    // (Escape used, D497: only a press that gives nothing up here lets go of an event chosen, App.tsx.)
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && (store.storyTool !== 'select' || store.storyItem)) { e.preventDefault(); store.set({ storyTool: 'select', storyItem: null }); } };
     window.addEventListener('keydown', esc);
     return () => { ro.disconnect(); window.removeEventListener('mapmaker:story-home', home); window.removeEventListener('mapmaker:story-show', show); window.removeEventListener('mapmaker:story-export', save); window.removeEventListener('keydown', esc); };
   }, []);
@@ -693,7 +694,7 @@ export function StoryLine() {
     </>
   );
 
-  const tools: Array<[typeof tool, string, string]> = [['select', ICONS.select, 'Choose and move (Esc)'], ['note', ICONS.note, 'A note: click where it goes'], ['text', ICONS.text, 'Words: click where they go'], ['link', ICONS.link, 'A line: drag from an event, a picture or a note to another (or anywhere)']];
+  const tools: Array<[typeof tool, string, string]> = [['select', ICONS.select, 'Choose and move (V, or Esc)'], ['note', ICONS.note, 'A note (N): click where it goes'], ['text', ICONS.text, 'Words (T): click where they go'], ['link', ICONS.link, 'A line (L): drag from an event, a picture or a note to another (or anywhere)']];
   const hasRefs = items.some((i) => i.kind === 'picture' && i.reference);
   const centre = () => pointAt({ x: size.w / 2 - 130, y: size.h / 2 - 90 });
 

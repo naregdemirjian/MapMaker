@@ -179,7 +179,8 @@ export function Palette() {
         <input autoFocus value={text} placeholder="Find a star, group, route, place, power, tool or command…" data-testid="palette-input"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') { e.preventDefault(); close(); }
+            // (Ctrl+K, which opened the finder, shuts it too: while it is open the keys are its own, D497.)
+            if (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); close(); }
             if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i) => Math.min(found.length - 1, i + 1)); }
             if (e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }
             if (e.key === 'Enter') { e.preventDefault(); run(found[at]); }
