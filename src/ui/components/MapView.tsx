@@ -59,6 +59,7 @@ import { aloneWorld, keptBy } from '../stage.ts';
 import { boxShape, brushPath, screenPath, traceSegs, drawingAt, withoutRepeats, textBox, hitsShape, type LL as DrawLL, type Pt as DrawPt, type DrawAnchor, type TextShape } from '../../domain/drawings.ts';
 import { drawingNow } from '../panels/DrawingLooks.tsx';
 import { CompareBar } from './CompareBar.tsx';
+import { QuietMenu, QuietViews, mapCalm } from './QuietMenu.tsx';
 import type { AdjustState } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { flatten, hitTest, splitPiece, moveAnchor, moveHandle, mirror, type Anchor, type Hit } from '../bezier-path.ts';
@@ -407,6 +408,9 @@ export function MapView() {
   }
   const presentation = s.mode === 'present';
   const shot = presentation ? currentShot() : null;
+  // (D495) On the Timeline the map is a quiet preview: the picture alone, its choices behind one faint ☰, and clicks and
+  // drags only move and zoom it, whatever tool is in hand.
+  const calm = mapCalm(s.pageNow(), false, s.onStarMap), quiet = !presentation && calm.quiet, lookOnly = !presentation && calm.lookOnly;
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -1308,7 +1312,7 @@ export function MapView() {
 
   function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     if (!s.world) return;
-    if (store.adjust && !presentation && e.button === 0) {
+    if (store.adjust && !presentation && !lookOnly && e.button === 0) {
       const q = local(e);
       drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: q[0], startY: q[1], pin: true };
       return;
@@ -1340,6 +1344,9 @@ export function MapView() {
       if (ll) store.execute((wd) => cmd.addTransitionOrigin(wd, id, [ll[0], ll[1]]));
       return;
     }
+    // (D495) The Timeline's small map: a drag moves it and a click chooses what is there; drawing and placing stay in
+    // History, whatever tool is in hand.
+    if (lookOnly) { drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: p[0], startY: p[1] }; return; }
     // (D381) A flat map's Build tool, and Select on a thing chosen on it.
     if (!presentation && !side && flatTakes() && flatDown(view, p, e)) { force((n) => n + 1); return; }
     // A disaster chosen (D363): its mark under the pointer is picked up, and the disaster moved to where it is let go.
@@ -2049,7 +2056,7 @@ export function MapView() {
   });
 
   function onDoubleClick(e: React.MouseEvent<HTMLCanvasElement>) {
-    if (presentation) return;
+    if (presentation || lookOnly) return;
     if (!side && flatTakes() && flatDouble()) { force((n) => n + 1); return; }
     if (s.tool === 'sculpt' && store.riverDraft.length >= 2) { finishRiver(); return; }
     // A river chosen (D220): a double-click on the line between two of its points puts a point there (with Select).
@@ -2091,7 +2098,7 @@ export function MapView() {
     }
   }
 
-  const cursorStyle = drag.current.kind === 'swipe' || (overSplit && s.compare.on && !presentation) ? 'ew-resize' : presentation ? (drag.current.kind === 'overlay' || overOverlay ? 'move' : 'grab') : s.tool === 'select' ? 'grab' : s.tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default') : bzHover === 'piece' ? 'copy' : bzHover === 'close' ? 'pointer' : bzHover ? 'move' : 'crosshair';
+  const cursorStyle = drag.current.kind === 'swipe' || (overSplit && s.compare.on && !presentation) ? 'ew-resize' : presentation || lookOnly ? (drag.current.kind === 'overlay' || overOverlay ? 'move' : 'grab') : s.tool === 'select' ? 'grab' : s.tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default') : bzHover === 'piece' ? 'copy' : bzHover === 'close' ? 'pointer' : bzHover ? 'move' : 'crosshair';
   return (
     <div className="map-wrap" ref={wrapRef}>
       <canvas
@@ -2105,10 +2112,10 @@ export function MapView() {
         onContextMenu={(e) => e.preventDefault()}
         data-testid="map-canvas"
       />
-      {!presentation && <MapHud view={view} />}
-      {!presentation && <FlatSideView />}
-      {!presentation && s.adjust && <SmartAdjustPanel />}
-      {!presentation && s.compare.on && s.mode === 'world' && <CompareBar />}
+      {!presentation && <MapHud view={view} quiet={quiet} />}
+      {!presentation && !quiet && <FlatSideView />}
+      {!presentation && !quiet && s.adjust && <SmartAdjustPanel />}
+      {!presentation && !quiet && s.compare.on && s.mode === 'world' && <CompareBar />}
       {s.viewSettings.showSpeed && (
         <div className="draw-speed" title="How long the map took to draw (the working view only), and how many frames a second the screen is getting: 60 on most screens when everything keeps up; a long wait is a hitch" data-testid="draw-speed">
           <span ref={speedRef} />
@@ -2142,7 +2149,7 @@ function TerrainLoading() {
   </>;
 }
 
-function MapHud({ view }: { view: View }) {
+function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
   const s = useLive();
   const radius = s.world?.get('map_space', s.spaceId)?.radius_m ?? 6371000;
   const kmPerPx = (radius / 1000) * radiansPerPixel(view);
@@ -2167,6 +2174,23 @@ function MapHud({ view }: { view: View }) {
   // The Earth as photographed (D138): whose photographs they are.
   const hudLook = s.mode === 'present' ? terrainLook(space) : s.workingLook(space);
   const photographed = !!hudLook?.colours && hudLook.photo && !!PALETTES[hudLook.palette].cover && terrainSourceOf(space) === 'earth' && (s.mode !== 'present' || shown(space, 'export', 'terrain'));
+  const zoom = <div className="hud-buttons">
+    <button title="Zoom in" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>
+    <button title="Zoom out" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom - 0.5 })}>−</button>
+    <button title="Whole map" onClick={() => { const f = flatOf(space); s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, ...(f ? flatFit(f, radiusOf(space), s.mapSize[0], s.mapSize[1]) : {}), rotation: 0 }); }}>⌂</button>
+  </div>;
+  // (D495) A quiet map: its notes, its views and its zoom behind the ☰; comparing two dates is set there too. The land
+  // in detail is offered where the map is worked on, not here.
+  if (quiet) return (
+    <QuietMenu>
+      {paleoNote && <div className="space-note" data-testid="paleo-note">{paleoNote}</div>}
+      {simNote && <div className="space-note" data-testid="sim-note">{simNote}</div>}
+      {photographed && <div className="space-note photo-credit" data-testid="photo-credit">{PHOTO_CREDIT}</div>}
+      <QuietViews />
+      {zoom}
+      {s.compare.on && s.mode === 'world' && <CompareBar />}
+    </QuietMenu>
+  );
   return (
     <div className="map-hud">
       {flatScale ? <div className={`scalebar ${flatOf(space)?.look === 'topographic' || flatOf(space)?.look === 'old' ? 'on-paper' : ''}`} data-testid="scalebar"><div style={{ width: `${flatScale.metres / 1000 / kmPerPx}px` }} /><span>{flatScale.text}</span></div>
@@ -2182,11 +2206,7 @@ function MapHud({ view }: { view: View }) {
         {relief === 'none' && !making && <>Make the land in detail: <button className="link" onClick={() => s.makeReliefFor(sim!, 'standard')} title={`Works out the planet's relief at about 5 km in the background: its rivers cutting valleys and filling plains over the uplift its plates make today, its coasts, shelves and volcanoes. ${sayMinutes(reliefSeconds('standard', workers))} here, a file of about 20 MB kept with the project.`} data-testid="relief-make">Standard (about 5 km, {sayMinutes(reliefSeconds('standard', workers))})</button> · <button className="link" onClick={() => s.makeReliefFor(sim!, 'high')} title={highTip} data-testid="relief-make-high">High (about 2.5 km, {sayMinutes(highSeconds)})</button></>}
       </div>}
       {photographed && <div className="scalebar space-note photo-credit" data-testid="photo-credit" title="The satellite look's photographs (Creative Commons Attribution 4.0): credit them where you publish pictures of them. See Data sources and credits.">{PHOTO_CREDIT}</div>}
-      <div className="hud-buttons">
-        <button title="Zoom in" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>
-        <button title="Zoom out" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom - 0.5 })}>−</button>
-        <button title="Whole map" onClick={() => { const f = flatOf(space); s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, ...(f ? flatFit(f, radiusOf(space), s.mapSize[0], s.mapSize[1]) : {}), rotation: 0 }); }}>⌂</button>
-      </div>
+      {zoom}
     </div>
   );
 }

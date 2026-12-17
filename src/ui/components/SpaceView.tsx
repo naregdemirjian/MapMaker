@@ -28,6 +28,7 @@ import { holdingsAt, lanesFor, warsAmong } from '../../space/realms.ts';
 import { DEFAULT_SKY } from '../../space/sky-look.ts';
 import { OwnBar, ownMenuItems } from './OwnSystem.tsx';
 import { openMenu } from './ContextMenu.tsx';
+import { QuietMenu, mapCalm } from './QuietMenu.tsx';
 import type { OverlayRect } from '../../presentation/sequence.ts';
 import type { Camera } from '../../render-engine/camera.ts';
 
@@ -76,6 +77,11 @@ export function SpaceView() {
   // (The scene depends on the moment shown: the planets move; it is worked out below, once the time is known.)
   const shot = s.mode === 'present' ? currentShot() : null;
   const presentation = !!shot;
+  // (D495) How calm the map is on this page: the picture alone behind one faint ☰ (the Timeline; History, Looks, and
+  // Presentation with no shot chosen), the buttons that remake it in Map Studio alone. In Map Studio too, the ways to
+  // see it (find, the scale, side by side, chart, look) wait behind the ☰.
+  const calm = mapCalm(s.pageNow(), true);
+  const quiet = !presentation && calm.quiet, lookOnly = !presentation && calm.lookOnly;
   const frame = shot ? frameRect(shot, size.w, size.h) : { x: 0, y: 0, w: size.w, h: size.h };
   const stored: Camera = shot ? (s.presentCamera ?? cameraAt(shot, s.shotFrame)) : s.camera;
   const time = shot ? timeAt(shot, s.shotFrame) : s.time;
@@ -192,7 +198,8 @@ export function SpaceView() {
       if (hit) { drag.current = { kind: 'overlay', id: hit.id, x: p[0], y: p[1], from: { x: hit.x / frame.w, y: hit.y / frame.h } }; return; }
     }
     // The Star systems tool: Ctrl and a drag draws a box around the stars to give.
-    if (!presentation && e.button === 0 && store.tool === 'systems' && (e.ctrlKey || e.metaKey)) { drag.current = { kind: 'box', x: p[0], y: p[1], cx: p[0], cy: p[1] }; return; }
+    // ((D495) Not on the Timeline's small map: there clicks and drags only move and zoom, whatever tool is in hand.)
+    if (!presentation && !lookOnly && e.button === 0 && store.tool === 'systems' && (e.ctrlKey || e.metaKey)) { drag.current = { kind: 'box', x: p[0], y: p[1], cx: p[0], cy: p[1] }; return; }
     // (On a chart, D131, a drag moves the chart and a right-drag turns it; in three dimensions, a drag turns the view
     // round, a drag with the right button (or Shift, D215) moves it sideways, and a drag with the middle button
     // (D231) moves the camera forward, up, or back, down, through the stars.)
@@ -257,12 +264,12 @@ export function SpaceView() {
     const hit = renderer.current.starAt(p[0], p[1]);
     const star = hit === null ? null : primaryOf(hit);
     // (D451) A right click on a solar system of the user's own: what can be done with the body there, or added.
-    if (e.button === 2 && scene.own && space) { if (star !== null) store.set({ selection: { kind: 'star', id: star } }); openMenu({ clientX: e.clientX, clientY: e.clientY, preventDefault: () => undefined }, ownMenuItems(space.id, star), star !== null ? cat?.byId.get(star)?.name : space.name); return; }
+    if (e.button === 2 && scene.own && space && !lookOnly) { if (star !== null) store.set({ selection: { kind: 'star', id: star } }); openMenu({ clientX: e.clientX, clientY: e.clientY, preventDefault: () => undefined }, ownMenuItems(space.id, star), star !== null ? cat?.byId.get(star)?.name : space.name); return; }
     if (e.button === 2) { store.set({ selection: null }); return; }
-    if (store.tool === 'systems' && star !== null) { giveStars([star]); store.set({ selection: { kind: 'star', id: star } }); return; }
+    if (!lookOnly && store.tool === 'systems' && star !== null) { giveStars([star]); store.set({ selection: { kind: 'star', id: star } }); return; }
     // The Lanes tool (D112): a star, then another: a lane between them from the date viewed (or in the
     // event being recorded, where it grows from the first to the second over the event).
-    if (store.tool === 'lanes') {
+    if (!lookOnly && store.tool === 'lanes') {
       if (star === null || star === laneFrom) { setLaneFrom(null); return; }
       if (laneFrom === null) { setLaneFrom(star); store.set({ selection: { kind: 'star', id: star } }); return; }
       const mode = placementMode(), a = cat?.byId.get(laneFrom)?.name ?? 'a star', b = cat?.byId.get(star)?.name ?? 'a star';
@@ -301,12 +308,45 @@ export function SpaceView() {
     return () => el.removeEventListener('wheel', wheel);
   });
 
+  const note = settings?.catalogue === 'galaxy' && settings.galaxy && cat ? galaxyNote(settings.galaxy, cat, scene.rings?.[0]?.label ?? '') : settings?.catalogue === 'invented' && cat ? `${cat.stars.length} invented stars within ${cat.radiusLy} light-years · seed ${settings.invented?.seed}` : scene.own ? `${cat?.stars.length ? `${countWords(cat.stars)} on ${fmt(time)}` : 'Nothing in it yet'} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}` : scene.unit === 'au' ? (scene.row ? `The Sun, the planets and their large moons side by side on ${fmt(time)}` : `The Sun and the planets on ${fmt(time)} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}`) : cat ? `${cat.stars.length} stars within ${cat.radiusLy} light-years${scene.planets ? ` · ${scene.planets.size} with known planets (dotted rings)` : ''} · rings every 10 ly` : 'Loading the stars…';
+  const noteLine = <div className="scalebar space-note" data-testid="space-note">{note}</div>;
+  const zoom = <div className="hud-buttons">
+    <button title="Zoom in" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, frame.w, frame.h, 0.5) : { ...camera, zoom: camera.zoom + 0.5 })}>+</button>
+    <button title="Zoom out" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, frame.w, frame.h, -0.5) : { ...camera, zoom: camera.zoom - 0.5 })}>−</button>
+    <button title="Back to the start: the whole map in view, level, round its middle" onClick={() => store.setCamera(picture ? pictureCamera() : homeCamera(stored, chart))} data-testid="space-home">⌂</button>
+  </div>;
+  const remake = calm.remakes && space ? <>
+    {settings?.catalogue === 'galaxy' && settings.galaxy && <button className="small space-scale" onClick={() => store.execute((w) => cmd.setGalaxy(w, space.id, { ...settings.galaxy!, seed: settings.galaxy!.seed + 1 }))} data-testid="galaxy-again" title={settings.galaxy.kind === 'milkyway' ? 'Star systems elsewhere along the arms, from the next seed (held systems and lanes keep their numbers)' : 'Another galaxy from the next seed (held systems and lanes keep their numbers)'}>{settings.galaxy.kind === 'milkyway' ? 'Other star systems' : 'Another galaxy'} (seed {settings.galaxy.seed + 1})</button>}
+    {settings?.catalogue === 'invented' && settings.invented && <button className="small space-scale" onClick={() => store.execute((w) => cmd.setInventedStars(w, space.id, { ...settings.invented!, seed: settings.invented!.seed + 1 }))} data-testid="invented-again" title="Other stars from the next seed (held stars and lanes keep their numbers)">Other stars (seed {settings.invented.seed + 1})</button>}
+    {galaxy?.kind === 'invented' && <div className="hud-buttons space-look-buttons"><button onClick={() => store.set({ dialog: 'galaxy-studio', studioSpaceId: space.id })} data-testid="galaxy-edit" title="Open this galaxy in the Galaxy Studio">Edit the galaxy…</button></div>}
+  </> : null;
+  // (The ways to see the map: none of them changes what it holds.)
+  const ways = space ? <>
+    {scene.unit === 'au' && !scene.row && <button className="small space-scale" onClick={() => store.execute((w) => cmd.setSolarScale(w, space.id, settings?.scale === 'true' ? 'compressed' : 'true'))} data-testid="solar-scale" title="True to scale, the inner planets crowd round the Sun; compressed, every orbit has room">{settings?.scale === 'true' ? 'Compress the distances' : 'Distances true to scale'}</button>}
+    {scene.unit === 'au' && scene.row && <button className="small space-scale" onClick={() => store.set({ dialog: 'solar-row' })} data-testid="solar-row-open" title="Sizes true to each other or alike, spacing true to the distances or even, and which moons">Sizes and moons…</button>}
+    {scene.unit === 'au' && !scene.own && <button className={`small space-scale ${scene.row ? 'on' : ''}`} onClick={() => store.execute((w) => cmd.setSolarLayout(w, space.id, scene.row ? 'orbits' : 'side-by-side'))} data-testid="solar-layout" title={scene.row ? 'Back to the planets where they are, going round the Sun' : 'Side by side: the Sun and the planets in a row, their moons below them, who holds each over it (for the politics and the story rather than the orbits)'}>{scene.row ? 'Orbits' : 'Side by side'}</button>}
+    <div className="hud-buttons space-look-buttons">
+      {!scene.row && (!galaxy || chart) && !picture && <button className={chart ? 'on' : ''} onClick={() => store.execute((w) => cmd.setSkyLook(w, space.id, { ...(look ?? DEFAULT_SKY), chart: !chart }, chart ? 'Stars in three dimensions' : 'Stars as a flat chart'))} data-testid="space-chart" title={chart ? 'Back to the stars in three dimensions' : 'A flat chart: the map seen straight down on the plane, like a map of the stars (drag to move it, right-drag to turn it)'}>Chart</button>}
+      <button onClick={() => store.set({ dialog: 'sky-look' })} data-testid="space-look" title={galaxy ? 'How the galaxy looks: its light, dust and gas as photographed; the map\'s lines, symbols and names; realms' : 'How the stars look: colours, shapes, glows, the sky, lines and names, realms'}>Look…</button>
+    </div>
+  </> : null;
+  const finder = cat ? <StarFinder cat={cat} solar={scene.unit === 'au'} onPick={(st) => { store.set({ selection: { kind: 'star', id: st.id } }); store.setCamera(centredOn([st.x, st.y, st.z], true)); }} /> : null;
+
   return (
     <div className="map-wrap" ref={wrapRef}>
       <canvas ref={canvasRef} className="map-canvas" style={{ width: size.w, height: size.h, cursor: "grab" }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onDoubleClick={onDoubleClick} onContextMenu={(e) => e.preventDefault()} data-testid="map-canvas" data-space="stars" />
-      {!presentation && cat && <StarFinder cat={cat} solar={scene.unit === 'au'} onPick={(st) => { store.set({ selection: { kind: 'star', id: st.id } }); store.setCamera(centredOn([st.x, st.y, st.z], true)); }} />}
-      {!presentation && scene.own && space && <OwnBar spaceId={space.id} />}
-      {!presentation && galaxy && space && <div className="galaxy-bar" onPointerDown={(e) => e.stopPropagation()}>
+      {!presentation && <QuietMenu>
+        {quiet && noteLine}
+        {finder}
+        <div className="quiet-row">{ways}</div>
+        {quiet && galaxy && render && !rendering && <div className="seg galaxy-seen">
+          <button className={!picture ? 'on' : ''} onClick={() => space && store.setGalaxyMode(space.id, '3d')} data-testid="galaxy-to-3d" title="The galaxy in three dimensions, to turn round it (the render is kept)">3D view</button>
+          <button className={picture ? 'on' : ''} onClick={() => space && store.setGalaxyMode(space.id, 'picture')} data-testid="galaxy-to-picture" title="The render, seen flat as the map">The render</button>
+        </div>}
+        {quiet && zoom}
+      </QuietMenu>}
+      {!presentation && calm.adds && scene.own && space && <OwnBar spaceId={space.id} />}
+      {!quiet && calm.remakes && galaxy && space && <div className="galaxy-bar" onPointerDown={(e) => e.stopPropagation()}>
         <GalaxyButtons spaceId={space.id} picture={!!picture} hasRender={!!render} rendering={rendering} job={job} canRender={!!galaxyVolume()} open={renderPanel} setOpen={setRenderPanel}
             start={(scale, samples) => {
               setRenderPanel(false);
@@ -314,24 +354,11 @@ export function SpaceView() {
                 .catch((e: Error) => store.toast(e.message, 'error'));
             }} viewSize={[Math.round(frame.w * (window.devicePixelRatio || 1)), Math.round(frame.h * (window.devicePixelRatio || 1))]} />
       </div>}
-      {!presentation && (
+      {!presentation && !quiet && (
         <div className="map-hud">
-          <div className="scalebar space-note" data-testid="space-note">{settings?.catalogue === 'galaxy' && settings.galaxy && cat ? galaxyNote(settings.galaxy, cat, scene.rings?.[0]?.label ?? '') : settings?.catalogue === 'invented' && cat ? `${cat.stars.length} invented stars within ${cat.radiusLy} light-years · seed ${settings.invented?.seed}` : scene.own ? `${cat?.stars.length ? `${countWords(cat.stars)} on ${fmt(time)}` : 'Nothing in it yet'} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}` : scene.unit === 'au' ? (scene.row ? `The Sun, the planets and their large moons side by side on ${fmt(time)}` : `The Sun and the planets on ${fmt(time)} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}`) : cat ? `${cat.stars.length} stars within ${cat.radiusLy} light-years${scene.planets ? ` · ${scene.planets.size} with known planets (dotted rings)` : ''} · rings every 10 ly` : 'Loading the stars…'}</div>
-          {settings?.catalogue === 'galaxy' && settings.galaxy && space && <button className="small space-scale" onClick={() => store.execute((w) => cmd.setGalaxy(w, space.id, { ...settings.galaxy!, seed: settings.galaxy!.seed + 1 }))} data-testid="galaxy-again" title={settings.galaxy.kind === 'milkyway' ? 'Star systems elsewhere along the arms, from the next seed (held systems and lanes keep their numbers)' : 'Another galaxy from the next seed (held systems and lanes keep their numbers)'}>{settings.galaxy.kind === 'milkyway' ? 'Other star systems' : 'Another galaxy'} (seed {settings.galaxy.seed + 1})</button>}
-          {settings?.catalogue === 'invented' && settings.invented && space && <button className="small space-scale" onClick={() => store.execute((w) => cmd.setInventedStars(w, space.id, { ...settings.invented!, seed: settings.invented!.seed + 1 }))} data-testid="invented-again" title="Other stars from the next seed (held stars and lanes keep their numbers)">Other stars (seed {settings.invented.seed + 1})</button>}
-          {scene.unit === 'au' && space && !scene.row && <button className="small space-scale" onClick={() => store.execute((w) => cmd.setSolarScale(w, space.id, settings?.scale === 'true' ? 'compressed' : 'true'))} data-testid="solar-scale" title="True to scale, the inner planets crowd round the Sun; compressed, every orbit has room">{settings?.scale === 'true' ? 'Compress the distances' : 'Distances true to scale'}</button>}
-          {scene.unit === 'au' && space && scene.row && <button className="small space-scale" onClick={() => store.set({ dialog: 'solar-row' })} data-testid="solar-row-open" title="Sizes true to each other or alike, spacing true to the distances or even, and which moons">Sizes and moons…</button>}
-          {scene.unit === 'au' && space && !scene.own && <button className={`small space-scale ${scene.row ? 'on' : ''}`} onClick={() => store.execute((w) => cmd.setSolarLayout(w, space.id, scene.row ? 'orbits' : 'side-by-side'))} data-testid="solar-layout" title={scene.row ? 'Back to the planets where they are, going round the Sun' : 'Side by side: the Sun and the planets in a row, their moons below them, who holds each over it (for the politics and the story rather than the orbits)'}>{scene.row ? 'Orbits' : 'Side by side'}</button>}
-          {space && <div className="hud-buttons space-look-buttons">
-            {!scene.row && (!galaxy || chart) && !picture && <button className={chart ? 'on' : ''} onClick={() => store.execute((w) => cmd.setSkyLook(w, space.id, { ...(look ?? DEFAULT_SKY), chart: !chart }, chart ? 'Stars in three dimensions' : 'Stars as a flat chart'))} data-testid="space-chart" title={chart ? 'Back to the stars in three dimensions' : 'A flat chart: the map seen straight down on the plane, like a map of the stars (drag to move it, right-drag to turn it)'}>Chart</button>}
-            {galaxy?.kind === 'invented' && <button onClick={() => store.set({ dialog: 'galaxy-studio', studioSpaceId: space.id })} data-testid="galaxy-edit" title="Open this galaxy in the Galaxy Studio">Edit the galaxy…</button>}
-            <button onClick={() => store.set({ dialog: 'sky-look' })} data-testid="space-look" title={galaxy ? 'How the galaxy looks: its light, dust and gas as photographed; the map\'s lines, symbols and names; realms' : 'How the stars look: colours, shapes, glows, the sky, lines and names, realms'}>Look…</button>
-          </div>}
-          <div className="hud-buttons">
-            <button title="Zoom in" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, frame.w, frame.h, 0.5) : { ...camera, zoom: camera.zoom + 0.5 })}>+</button>
-            <button title="Zoom out" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, frame.w, frame.h, -0.5) : { ...camera, zoom: camera.zoom - 0.5 })}>−</button>
-            <button title="Back to the start: the whole map in view, level, round its middle" onClick={() => store.setCamera(picture ? pictureCamera() : homeCamera(stored, chart))} data-testid="space-home">⌂</button>
-          </div>
+          {noteLine}
+          {remake}
+          {zoom}
         </div>
       )}
     </div>

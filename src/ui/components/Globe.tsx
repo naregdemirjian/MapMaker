@@ -11,6 +11,7 @@ import type { PathKind } from '../../globe3d/paths.ts';
 import type { Reach } from '../../globe3d/far.ts';
 import { globeReach } from '../../domain/links.ts';
 import { ResetButton } from '../shell/Reset.tsx';
+import { QuietMenu, QuietViews, mapCalm } from './QuietMenu.tsx';
 
 const FRAME_MS = 1000 / 60;
 
@@ -87,11 +88,9 @@ export function GlobePanel() {
   const sunlit = solar || !lampLit(g.settings.mapLook);
   const far = g.far && g.settings.world !== 'invented';
   const out = OUT[g.reach === 'moon' ? 'galaxy' : g.reach];
-  return (
-    <div className="globe-view" data-testid="globe-view">
-      <div className="globe-main">
-        <div className="globe-panel" data-testid="globe-panel" data-ready={g.ready ? 'yes' : 'no'} data-kind={st?.kind ?? 'none'} data-drawn={st?.drawn ?? 0} data-world={g.settings.world}>
-          <div className="globe-box" ref={box} />
+  // (D495) On the Timeline the globe is a quiet preview: what is over it, and its clock, wait behind one faint ☰.
+  const quiet = mapCalm(s.pageNow(), false, s.onStarMap).quiet;
+  const hud = <>
           <div className="globe-hud globe-top-left">
             <div className="globe-presets" role="group" aria-label="What is shown">
               {solar
@@ -131,6 +130,13 @@ export function GlobePanel() {
             </div>
             {st && g.ready && <div className="globe-where" data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world)}</div>}
           </div>
+  </>;
+  return (
+    <div className="globe-view" data-testid="globe-view">
+      <div className="globe-main">
+        <div className="globe-panel" data-testid="globe-panel" data-ready={g.ready ? 'yes' : 'no'} data-kind={st?.kind ?? 'none'} data-drawn={st?.drawn ?? 0} data-world={g.settings.world}>
+          <div className="globe-box" ref={box} />
+          {quiet ? <QuietMenu title="The globe's own choices: what is shown, the camera, its look, pictures and films, its clock"><QuietViews />{hud}<GlobeTimePanel /></QuietMenu> : hud}
           {g.meter && st && g.ready && <Meter st={st} />}
           {g.progress && !g.error && (
             <div className="globe-loading" data-testid="globe-loading">
@@ -157,7 +163,7 @@ export function GlobePanel() {
           </aside>
         )}
       </div>
-      <GlobeTimePanel />
+      {!quiet && <GlobeTimePanel />}
     </div>
   );
 }

@@ -421,11 +421,11 @@ async function main(): Promise<void> {
     // The map: its Brightness changed while its 3D gathers light; the light gathered is kept.
     await page.getByTestId('gs-finish').click();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
-    await page.getByTestId('space-look').waitFor();
+    await page.getByTestId('space-look').waitFor({ state: 'attached' }); // (behind the map's ☰ in Map Studio, D495)
     const drawn = () => page.evaluate(() => (window as any).__mapmaker.galaxyVolume()?.drawn as { samples: number } | null);
     await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 8, undefined, { polling: 500 });
     const before = (await drawn())!.samples;
-    await page.getByTestId('space-look').click();
+    await (await h.quiet('space-look')).click();
     await page.getByTestId('galaxy-look-dialog').waitFor();
     await page.getByTestId('galaxy-look-exposure').focus();
     for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowRight');

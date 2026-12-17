@@ -1,5 +1,5 @@
 // Shared helpers for the interface tests: the local service, test steps, map/page conversions, PNG reading.
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import { chromium, type Browser, type BrowserContext, type Locator, type Page } from 'playwright';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -175,6 +175,18 @@ export class Harness {
     const studio = p === 'shots' || p === 'export' ? 'present' : p;
     await this.page.getByTestId(`studio-${studio}`).click();
     if (studio === 'present') await this.page.getByTestId(`present-page-${p}`).click();
+  }
+
+  /**
+   * A control of a quiet map (D495): where the map shows only its picture, its own choices wait behind a faint ☰ in
+   * its corner, opened here first when the control is hidden there. The control, to click or fill.
+   */
+  async quiet(testId: string): Promise<Locator> {
+    const it = this.page.getByTestId(testId).first();
+    if (await it.isVisible()) return it;
+    const menu = this.page.getByTestId('quiet-menu').first();
+    if (await menu.count() && !(await this.page.getByTestId('quiet-panel').first().isVisible())) await menu.click();
+    return it;
   }
 
   /**

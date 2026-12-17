@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D495. Quiet maps: a preview shows only the picture, its choices behind one faint ☰ (17 December 2026)
+
+**Why.** Step 1.1 of the interface plan (D486; ten points: timeline-1, shell-1, planets-2, history-12, mapstudio-86,
+looks-15, present-5, history-13, words-60, journeys-3). The user's own wish: the Timeline's small map is a reference
+picture, yet its buttons covered most of it, overlapped and cut its caption, and some remade the map with one stray
+click ("Other stars", "Another galaxy", "Render…"). Maps of space carried the same clutter on History, Looks and
+Presentation. And the small map took History's tools: a drag with "Draw territory" drew land; a click with "Place on
+the map" moved Karakorum to Italy.
+
+**What.** One shared piece, `src/ui/components/QuietMenu.tsx`, for every kind of map:
+- `mapCalm(page, space)` says how calm a map is on a page: **quiet** (the Timeline, every map; a map of space on
+  History, Looks, and Presentation with no shot chosen), **remakes** (Map Studio alone), **adds** (the bodies of an own
+  solar system: Map Studio and History), **look only** (the Timeline). A star map's own screen keeps its look (D482).
+- `QuietMenu`: a faint ☰ in the map's top-left corner (40 % see-through, clear under the pointer) opening a small
+  panel over the page (so a 290-pixel map does not cut it), closed by a click elsewhere or Escape. What it holds stays
+  mounted while hidden, so a name half typed in Find is kept. `QuietViews`: the View button's choices in it.
+- Earth, planet, flat and city maps on the Timeline: the ☰ holds the moment's note, the views (Map, Terrain, Globe),
+  + − ⌂, and Compare's bar when comparing; no scale bar, no offers to make the land in detail (still in Map Studio and
+  History). The globe there: its presets, camera, Look and Pictures and its clock behind the ☰.
+- Maps of space: when quiet, the ☰ holds the note, Find, the scale, Sizes and moons, Side by side, 3D or the render,
+  Chart, Look… and + − ⌂. In Map Studio the ☰ holds only the ways to see it (mapstudio-86); the note, zoom, the
+  remaking buttons (Other stars, Another galaxy, Render…, Edit the galaxy…) and + Star / + Planet / + Moon stay in view.
+- The Timeline's small map only moves and zooms whatever tool is in hand; a click chooses what is there, as Select.
+
+**Checked.** Type check, `npm test` (1,268), build. Pictures of the Mongols, the solar system, an own system and a
+galaxy before and after (sheet in the step's notes); a scratch script opened the ☰ on every page and used it: zoom,
+views, Find (Jupiter chosen), the scale changed and undone, Look… opened; on History and the Timeline no remaking
+buttons, in Map Studio all three; with Place and Lasso in hand, a click and a drag on the Timeline's map changed
+nothing; the globe on the Timeline, its presets and clock behind the ☰. The tests open the ☰ first (`h.quiet`) and remake
+galaxies and invented stars in Map Studio, checking History has no such button: workflows 131 of 131 steps, the
+Galaxy Studio's 6 of 6, the star maps' (their own screen unchanged).
+
+**Left.** "Follow the chosen event" and "Open in History" in the ☰ (planets-2) are new features, left for the
+Timeline's screen step; moving the remaking buttons into Properties › This map (words-60's example) for step 3.
+
 ### D494. Stage 0 of the interface plan: a work list, a checklist, picture scripts, conflicts settled (17 December 2026)
 
 **Why.** About 80 steps over 2,017 points need one place that says which step owns each point and which are done,

@@ -2,11 +2,11 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**3 done, 0 not kept, 2014 to do** of 2017.
+**13 done, 0 not kept, 2004 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
-| 1.1 | Quiet maps: a preview shows only the picture, one faint ☰ | 10 | 0 |
+| 1.1 | Quiet maps: a preview shows only the picture, one faint ☰ | 10 | 10 |
 | 1.2 | Never drop work: a click beside, Esc, × keep it; drafts | 32 | 1 |
 | 1.3 | Keys go to the open window; after a click keys go back to the map | 43 | 1 |
 | 1.4 | One Undo: named steps, a drag one step, views out of Undo | 15 | 0 |
@@ -75,16 +75,16 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 1.1. Quiet maps: a preview shows only the picture, one faint ☰
 
-- [ ] `history-12` P1 hide: The History map carries 'Find a planet or moon…', 'Compress the distances' / 'Distances true to scale', 'Sizes…
-- [ ] `history-13` P1 move: Take the buttons that remake the stars ('Other stars', 'Other star systems', 'Another galaxy') and 'Render…' o…
-- [ ] `journeys-3` P1 fault: The Timeline's small map accepts History's tools. After 'Draw territory for…', a drag draws land and opens 'Wh…
-- [ ] `looks-15` P1 hide: Hide 'Find a planet or moon…', the caption line, 'Compress the distances', 'Side by side', 'Chart' and 'Look…'…
-- [ ] `planets-2` P1 hide: On the Timeline page, make the small map a bare picture (no zoom buttons, scale bar, caption, clock or globe b…
-- [ ] `present-5` P1 hide: With no shot chosen, hide a space map's working tools in the preview (Find a star…, Render…, Other star system…
-- [ ] `shell-1` P1 hide: Show the Timeline page's small map as a quiet picture of the date: take off its find box, caption and scale, t…
-- [ ] `timeline-1` P1 hide: Make the small map a quiet preview: the map at the date viewed and nothing else. No buttons, captions, find bo…
-- [ ] `mapstudio-86` P2 hide: Fold the controls drawn on maps of space ('Find a planet or moon…', 'Compress the distances', 'Side by side', …
-- [ ] `words-60` P2 move: This button sits among the view buttons on every page, and one click replaces every star of the map; move it t…
+- [x] `history-12` P1 hide: The History map carries 'Find a planet or moon…', 'Compress the distances' / 'Distances true to scale', 'Sizes… — Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms
+- [x] `history-13` P1 move: Take the buttons that remake the stars ('Other stars', 'Other star systems', 'Another galaxy') and 'Render…' o… — Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms
+- [x] `journeys-3` P1 fault: The Timeline's small map accepts History's tools. After 'Draw territory for…', a drag draws land and opens 'Wh… — Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms
+- [x] `looks-15` P1 hide: Hide 'Find a planet or moon…', the caption line, 'Compress the distances', 'Side by side', 'Chart' and 'Look…'… — Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms
+- [x] `planets-2` P1 hide: On the Timeline page, make the small map a bare picture (no zoom buttons, scale bar, caption, clock or globe b… — Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms
+- [x] `present-5` P1 hide: With no shot chosen, hide a space map's working tools in the preview (Find a star…, Render…, Other star system… — Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms
+- [x] `shell-1` P1 hide: Show the Timeline page's small map as a quiet picture of the date: take off its find box, caption and scale, t… — Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms
+- [x] `timeline-1` P1 hide: Make the small map a quiet preview: the map at the date viewed and nothing else. No buttons, captions, find bo… — Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms
+- [x] `mapstudio-86` P2 hide: Fold the controls drawn on maps of space ('Find a planet or moon…', 'Compress the distances', 'Side by side', … — Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms
+- [x] `words-60` P2 move: This button sits among the view buttons on every page, and one click replaces every star of the map; move it t… — Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms
 
 ## 1.2. Never drop work: a click beside, Esc, × keep it; drafts
 

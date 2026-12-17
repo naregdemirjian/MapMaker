@@ -13,6 +13,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   about 80 steps, a model and an effort for each. Stage 0 done (D494): the work list
   `docs/research/ui-review/worklist.py`, its `CHECKLIST.md`, photographs by `scripts/ui-shots/`. The Galaxy Studio added to both (D493): its Undo,
   keys and kept work become the shared ones.
+- **Quiet maps (step 1.1, D495)**: `src/ui/components/QuietMenu.tsx` (`mapCalm`, `QuietMenu`, `QuietViews`). The
+  Timeline's small map (every kind, the globe too) and maps of space on History, Looks and Presentation with no shot
+  show the picture alone, their choices behind one faint ☰; remaking a map of space is Map Studio's; the Timeline's
+  map only moves and zooms. Tests reach a hidden control with `h.quiet(testId)` (`e2e/harness.ts`).
 - **The interface reviewed for focus and creative flow (17 December 2026, D485).** `docs/research/ui-review/`: a PDF
   with pictures, and the same as text (`review.md`, `review.json`; the texts in `texts.md`, `texts.json`). 1,986
   points in 25 parts (405 faults), the 25 ideas that matter most, 12 rules for everywhere, and every text of six words

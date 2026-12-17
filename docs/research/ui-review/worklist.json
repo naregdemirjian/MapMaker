@@ -10,8 +10,8 @@
    "size": "medium",
    "where": "Timeline page › Map panel (every kind of map)",
    "text": "Make the small map a quiet preview: the map at the date viewed and nothing else. No buttons, captions, find box, scale bar or offers drawn over it, on any kind of map (the Earth, planets, cities, solar systems, star maps, galaxies).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms"
   },
   {
    "pid": "timeline-4",
@@ -1330,8 +1330,8 @@
    "size": "medium",
    "where": "Timeline page › Map panel (the small map at the top left), every kind of map",
    "text": "Show the Timeline page's small map as a quiet picture of the date: take off its find box, caption and scale, the zoom buttons (+ − ⌂), the making buttons (+ Star, + Planet, + Moon, Render…, 'Other stars', 'Another galaxy') and the 'This solar system is empty' card, the view buttons (Chart, Side by side or Orbits, 'Compress the distances' or 'Distances true to scale', 'Sizes and moons…'), Look… and the notes about making the land in detail, and put the preview's own few choices behind one tiny, half see-through ☰ in its top-left corner.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms"
   },
   {
    "pid": "dialogs-5",
@@ -1414,8 +1414,8 @@
    "size": "medium",
    "where": "Timeline page › Map panel (the small map), every kind of map",
    "text": "On the Timeline page, make the small map a bare picture (no zoom buttons, scale bar, caption, clock or globe buttons on it) and put the preview's few choices in one tiny, nearly see-through ☰ in its top-left corner that shows clearly only under the pointer: the view (Map, Terrain, Globe; Orbits, Side by side; 3D, Chart), Whole map, Follow the chosen event, Zoom in, Zoom out and Open in History here, none of which changes the map itself; keep it the only menu there (the ≡ on the Map tab, which now offers only 'Float Map' and two greyed-out Close lines, could hold these choices instead).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms"
   },
   {
    "pid": "shell-3",
@@ -2638,8 +2638,8 @@
    "size": "medium",
    "where": "History page › map of our solar system or an own solar system",
    "text": "The History map carries 'Find a planet or moon…', 'Compress the distances' / 'Distances true to scale', 'Sizes and moons…', 'Side by side', 'Chart', 'Look…' and a caption line: the same viewing buttons the user found distracting in the Timeline's small map. In History fold them behind one small, nearly transparent ☰ in a corner.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms"
   },
   {
    "pid": "history-16",
@@ -4594,8 +4594,8 @@
    "size": "medium",
    "where": "Map Studio › the map (solar systems, star maps)",
    "text": "Fold the controls drawn on maps of space ('Find a planet or moon…', 'Compress the distances', 'Side by side', 'Chart', 'Look…') into one small, faint ☰ in a corner. 'Side by side' repeats a choice of the View button on solar systems, 'Chart' one on star maps, and 'Look…' repeats 'How the stars look…' in Properties.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms"
   },
   {
    "pid": "mapstudio-88",
@@ -5530,8 +5530,8 @@
    "size": "medium",
    "where": "Solar system › Looks page › Map",
    "text": "Hide 'Find a planet or moon…', the caption line, 'Compress the distances', 'Side by side', 'Chart' and 'Look…' on the Looks page's map behind a tiny, faint ☰ in a corner.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms"
   },
   {
    "pid": "looks-16",
@@ -8230,8 +8230,8 @@
    "size": "small",
    "where": "Presentation › Shots and Export pages › preview (a solar system, star or galaxy map, no shot chosen)",
    "text": "With no shot chosen, hide a space map's working tools in the preview (Find a star…, Render…, Other star systems, Compress the distances, Side by side, Chart, Look…, the zoom buttons, the note line), as Earth maps already do: show the plain picture with an 'Add a shot' prompt, or fold the tools into a small faint ☰ in a corner.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms"
   },
   {
    "pid": "present-29",
@@ -11218,8 +11218,8 @@
    "size": "small",
    "where": "Map on History, the Timeline's small map and Presentation's Shots preview (Milky Way, galaxies, invented stars) › 'Other stars', 'Other star systems', 'Another galaxy', 'Render…'; the Timeline's small galaxy map › '3D view | The render'",
    "text": "Take the buttons that remake the stars ('Other stars', 'Other star systems', 'Another galaxy') and 'Render…' off the map on History, the Timeline's small map and Presentation's Shots preview, and keep them only in Map Studio (for example in Properties › This map); take the '3D view | The render' switch off the Timeline's small galaxy map too, and fold the History map's other buttons behind its corner ☰.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms"
   },
   {
    "pid": "flatcity-2",
@@ -20566,8 +20566,8 @@
    "size": "small",
    "where": "Space maps › Another galaxy / Other stars button",
    "text": "This button sits among the view buttons on every page, and one click replaces every star of the map; move it to Map Studio, beside the map's settings.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms"
   },
   {
    "pid": "words-61",
@@ -21310,8 +21310,8 @@
    "size": "small",
    "where": "Timeline page › Map (small map) with a History tool in hand",
    "text": "The Timeline's small map accepts History's tools. After 'Draw territory for…', a drag draws land and opens 'What does this drawing mean?'. After 'Place on the map…', one click moved Karakorum from Mongolia to Italy with no message. Let this small map only move and zoom, whatever tool is in hand; drawing and placing stay in History.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Quiet maps (D495): QuietMenu.tsx, the picture alone with its choices behind one faint ☰; remaking is Map Studio's; the Timeline's map only moves and zooms"
   },
   {
    "pid": "journeys-4",

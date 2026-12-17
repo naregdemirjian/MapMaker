@@ -4446,7 +4446,7 @@ try {
     await page.getByTestId('star-panel').waitFor();
     assert.equal(await page.getByTestId('star-name').textContent(), 'Proxima Centauri');
     assert.match((await page.getByTestId('star-planets').textContent()) ?? '', /Proxima Centauri b · round its star in 11\.2 days/);
-    await page.getByTestId('space-home').click();
+    await (await h.quiet('space-home')).click();
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
     // A click on a star: its panel.
     const acen = await hook<[number, number]>('starToPage', 71456);
@@ -4476,7 +4476,7 @@ try {
     await page.waitForTimeout(200);
     const centred = await hook<[number, number]>('starToPage', (await page.evaluate(() => (window as any).__mapmaker.store.selection.id)) as number);
     assert.ok(Math.hypot(centred[0] - middle[0], centred[1] - middle[1]) < 1, 'the chosen star in the middle');
-    await page.getByTestId('space-home').click();
+    await (await h.quiet('space-home')).click();
     // Star systems held over time (D111): Alpha Centauri given to a new country from 2150, with the tool.
     await h.newCountry('Terran Union');
     const terra = await page.evaluate(() => (window as any).__mapmaker.store.world.all('entity').find((e: any) => e.name === 'Terran Union').id as string);
@@ -4619,11 +4619,11 @@ try {
     assert.ok(cam3.target!.every((v, i) => Math.abs(v - from[i]) < 1e-6), 'back');
     // ⌂: back to the start, level, the whole map in view.
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, lon: 33, lat: -12, zoom: 2.5 }); });
-    await page.getByTestId('space-home').click();
+    await (await h.quiet('space-home')).click();
     const home = await st<{ lon: number; lat: number; zoom: number; rotation: number; target?: number[] }>('s.camera');
     assert.deepEqual([home.lon, home.lat, home.zoom, home.rotation, home.target ?? null], [-60, 28, 0, 0, null]);
     // A star found by its name: chosen, in the middle of the view, close enough to see its neighbours.
-    await page.getByTestId('space-find').fill('sirius');
+    await (await h.quiet('space-find')).fill('sirius');
     const first = page.getByTestId('space-find-result').first();
     assert.match((await first.textContent()) ?? '', /^Sirius/);
     await first.click();
@@ -4688,7 +4688,7 @@ try {
     await h.screenshot('solar-true-scale-close');
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: 0 }); });
     await page.waitForTimeout(300);
-    await page.getByTestId('solar-scale').click();
+    await (await h.quiet('solar-scale')).click();
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.scale === 'compressed'; });
     await page.waitForTimeout(200);
     const marsCompressed = await hook<[number, number]>('starToPage', 4);
@@ -4710,7 +4710,7 @@ try {
     await h.screenshot('jupiter-moons');
     // Side by side (D133): the Sun at the left, the planets in a row at even steps, the Moon below the Earth.
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: null }); s.setCamera({ ...s.camera, zoom: 0, rotation: 0, target: undefined }); });
-    await page.getByTestId('solar-layout').click();
+    await (await h.quiet('solar-layout')).click();
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.layout === 'side-by-side'; });
     await page.waitForTimeout(1500);
     assert.equal(await page.getByTestId('solar-scale').count(), 0, 'no choice of scale side by side');
@@ -4725,7 +4725,7 @@ try {
     assert.ok((await hook<number>('starRadius', 0)) > (await hook<number>('starRadius', 5)) * 6, 'the Sun far larger than Jupiter');
     await h.screenshot('solar-poster');
     // As drawn to read well (D133): the Sun at the left, the planets in a row at even steps, the Moon below the Earth.
-    await page.getByTestId('solar-row-open').click();
+    await (await h.quiet('solar-row-open')).click();
     await page.getByTestId('solar-row-sizes').selectOption('styled');
     await page.getByTestId('solar-row-moons').selectOption('all');
     await page.locator('[data-testid=solar-row-dialog] .modal-actions button').click();
@@ -4751,7 +4751,7 @@ try {
     await page.waitForFunction(() => { const n = (window as any).__mapmaker.spaceNames() as string[]; return n.includes('MARTIAN REPUBLIC') && n.includes('since 2030'); });
     await h.screenshot('solar-side-by-side');
     // Side by side as chosen (D192): sizes and distances true to each other, only the Moon and Titan.
-    await page.getByTestId('solar-row-open').click();
+    await (await h.quiet('solar-row-open')).click();
     await page.getByTestId('solar-row-sizes').selectOption('true');
     await page.getByTestId('solar-row-spacing').selectOption('true');
     await page.getByTestId('solar-row-moons').selectOption('chosen');
@@ -4769,7 +4769,7 @@ try {
     // Sun to Pluto across the screen, the sizes kept) and for the sizes (as large as they can be without touching).
     const body = async (id: number) => ({ x: (await hook<[number, number]>('starToPage', id))[0], r: (await hook<number>('starRadius', id)) ?? 0 });
     const jupiter0 = (await body(5)).r;
-    await page.getByTestId('solar-row-open').click();
+    await (await h.quiet('solar-row-open')).click();
     await page.getByTestId('solar-row-size').fill(String(Math.round(Math.log10(2) * 100)));
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return Math.abs(JSON.parse(s.world.get('map_space', s.spaceId).settings).space.row.scale - 2) < 0.01; });
     await page.waitForTimeout(200);
@@ -4788,7 +4788,7 @@ try {
     await h.screenshot('solar-row-fitted');
     await page.locator('[data-testid=solar-row-dialog] .modal-actions button').click();
     // The planets as photographed (D191): chosen in the look, credited.
-    await page.getByTestId('space-look').click();
+    await (await h.quiet('space-look')).click();
     await page.getByTestId('sky-photo').check();
     await page.getByTestId('sky-photo-credit').waitFor();
     assert.match((await page.getByTestId('sky-photo-credit').textContent()) ?? '', /Solar System Scope.*CC BY 4\.0/);
@@ -4797,7 +4797,7 @@ try {
     await page.waitForTimeout(1500);
     await h.screenshot('solar-photographic');
     // The looks by kind (D217): basic, charts, photographic; through a telescope, the Sun a blazing point of light.
-    await page.getByTestId('space-look').click();
+    await (await h.quiet('space-look')).click();
     for (const k of ['basic', 'chart', 'photo']) await page.getByTestId(`sky-kind-${k}`).waitFor();
     assert.equal(await page.getByTestId('sky-kind-photo').getByTestId('sky-preset-photo-telescope').count(), 1);
     assert.equal(await page.getByTestId('sky-kind-chart').getByTestId('sky-preset-chart-antique').count(), 1);
@@ -4811,9 +4811,9 @@ try {
     assert.ok(sunStar > 0 && sunStar < sunDisc * 0.6, `the Sun a point of light (${sunStar.toFixed(1)} against ${sunDisc.toFixed(1)})`);
     await h.screenshot('solar-telescope');
     // Back to the orbits.
-    await page.getByTestId('solar-layout').click();
+    await (await h.quiet('solar-layout')).click();
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.layout === 'orbits'; });
-    await page.getByTestId('solar-scale').waitFor();
+    await (await h.quiet('solar-scale')).waitFor();
     // Undone; back to Earth.
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
@@ -4842,13 +4842,20 @@ try {
     await page.getByTestId('star-panel').waitFor();
     assert.equal(await page.getByTestId('star-name').textContent(), name);
     await h.screenshot('invented-stars');
-    // Other stars from the next seed.
+    // (D495) No button on History's map makes the stars again: that is Map Studio's.
+    assert.equal(await page.getByTestId('invented-again').count(), 0, 'no remaking on History');
+    // Other stars from the next seed, in Map Studio (the whole map in view first, as it was at first).
+    await page.getByTestId('studio-map').click();
+    await (await h.quiet('space-home')).click();
+    await page.waitForTimeout(200);
+    const before = (await page.evaluate(() => (window as any).__mapmaker.starToPage(1))) as [number, number];
+    assert.ok(first, 'the first star drawn on History');
     await page.getByTestId('invented-again').click();
     await page.waitForFunction(() => /seed 6/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''));
-    await page.getByTestId('space-home').click();
+    await (await h.quiet('space-home')).click();
     await page.waitForTimeout(200);
     const other = (await page.evaluate(() => (window as any).__mapmaker.starToPage(1))) as [number, number];
-    assert.ok(Math.hypot(other[0] - first[0], other[1] - first[1]) > 2, 'other stars');
+    assert.ok(Math.hypot(other[0] - before[0], other[1] - before[1]) > 2, 'other stars');
     // Undone; back to Earth.
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
@@ -4898,6 +4905,11 @@ try {
         return { middle: at(mx + 10, my + 10), bulge: at(mx + (sx - mx) * 0.2, my + (sy - my) * 0.2), sky: at(r.right - 14, r.top + 60) };
       }, [m[0], m[1], s[0], s[1]]);
     };
+    // (D495) Rendered, seen flat or in three dimensions, in Map Studio: on History the map shows only its picture, its
+    // choices behind the ☰, and nothing there renders it again.
+    assert.equal(await page.getByTestId('galaxy-render').count(), 0, 'no Render… on History');
+    await page.getByTestId('studio-map').click();
+    await rested();
     const working = await colours();
     assert.ok(working.middle[0] > 200 && working.bulge[0] > working.bulge[2] * 1.1 && working.sky[0] + working.sky[1] + working.sky[2] < 60, `a bright middle, yellow round it, dark sky (${JSON.stringify(working)})`);
     await h.screenshot('milky-way');
@@ -4916,12 +4928,12 @@ try {
     for (const part of ['middle', 'bulge'] as const) for (let c = 0; c < 3; c++) assert.ok(Math.abs(rendered[part][c] - working[part][c]) < 60, `rendered, the same galaxy at ${part} (${JSON.stringify(rendered)} against ${JSON.stringify(working)})`);
     await h.screenshot('milky-way-render');
     // Back to three dimensions, and to the render again.
-    await page.getByTestId('galaxy-to-3d').click();
+    await (await h.quiet('galaxy-to-3d')).click();
     await page.waitForFunction(() => !(window as any).__mapmaker.galaxyVolume()?.picture, undefined, slow);
-    await page.getByTestId('galaxy-to-picture').click();
+    await (await h.quiet('galaxy-to-picture')).click();
     await page.waitForFunction(() => (window as any).__mapmaker.galaxyVolume()?.picture, undefined, slow);
     // Its own look: the atlas's symbols explained; the lines as rings; the galaxy dustier, which the render does not show until rendered again; undone.
-    await page.getByTestId('space-look').click();
+    await (await h.quiet('space-look')).click();
     await page.getByTestId('galaxy-look-dialog').waitFor();
     await page.getByTestId('galaxy-legend').waitFor();
     await page.getByTestId('galaxy-look-galaxyGrid').selectOption('rings');
@@ -4935,7 +4947,7 @@ try {
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return (JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look?.galaxyGrid ?? 'atlas') === 'atlas'; }, undefined, slow);
     await page.getByTestId('galaxy-look-close').click();
     // Without the graphics card's galaxy in three dimensions: its flat picture (D193), painted in workers.
-    await page.getByTestId('galaxy-to-3d').click();
+    await (await h.quiet('galaxy-to-3d')).click();
     await page.evaluate(() => { const m = (window as any).__mapmaker; m.setGalaxyVolume(false); m.store.setCamera({ ...m.store.camera, zoom: m.store.camera.zoom + 0.0001 }); });
     await page.waitForFunction(() => (window as any).__mapmaker.galaxyPicture()?.size === 1024, undefined, slow);
     await page.waitForTimeout(250);
@@ -4945,6 +4957,9 @@ try {
     // (The galaxy in three dimensions set up again: its first frames as slow, so it too is left to rest first.)
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.waitForFunction(() => !!(window as any).__mapmaker.galaxyVolume()?.drawn?.done, undefined, { timeout: 600000, polling: 1000 });
+    // (Drawn on in History again.)
+    await page.getByTestId('studio-history').click();
+    await rested();
     // A place found by search: its kind and distances.
     await page.getByTestId('search').fill('orion nebula');
     await page.getByTestId('search-result').filter({ hasText: 'Orion Nebula' }).first().click();
@@ -4954,7 +4969,7 @@ try {
     // Star systems given to a country with the Star systems tool and a box. (The view at the nebula left to rest first,
     // and the whole map's view again after ⌂.)
     await rested();
-    await page.getByTestId('space-home').click({ timeout: 300000 });
+    await (await h.quiet('space-home')).click({ timeout: 300000 });
     await rested();
     const empire = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return s.execute((w: any) => (window as any).__mapmaker.bench.commands.createEntity(w, { type_id: 'polity', name: 'Galactic Empire', color: '#c0392b' })); });
     await page.getByTestId('tool-systems').click({ timeout: 300000 });
@@ -4998,7 +5013,7 @@ try {
     await page.getByTestId('new-map-galaxy-seed').fill('3');
     // (Today's kind of galaxy, made at once: the Galaxy Studio is the other way, D489.)
     await page.getByRole('button', { name: 'Make one now' }).click();
-    await page.getByTestId('studio-history').click({ timeout: 300000 }); // (made in Map Studio, D235; drawn on in History; its first frames as slow)
+    // (Made in Map Studio, D235, and made again there from the next seed: its button is Map Studio's alone, D495.)
     await page.waitForFunction(() => /A galaxy of your own · 600 star systems/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''), undefined, slow);
     await rested();
     await page.getByTestId('galaxy-again').click({ timeout: 300000 });
@@ -5039,7 +5054,7 @@ try {
     });
     // As a flat chart (D131), with the button on the map: the Sun in the middle, Alpha Centauri (3.1 light-years
     // toward the galactic centre, 3.0 the other way along the plane) to the right and as far down.
-    await page.getByTestId('space-chart').click();
+    await (await h.quiet('space-chart')).click();
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look?.chart === true; });
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: 1, rotation: 0, target: undefined }); });
     await page.waitForTimeout(200);
@@ -5098,7 +5113,7 @@ try {
     assert.ok(Math.abs(rot - 90) < 2, `turned a quarter of the way round (${rot})`);
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, rotation: 0, target: undefined }); });
     // How the stars look: the presets, each shown as a small picture of stars.
-    await page.getByTestId('space-look').click();
+    await (await h.quiet('space-look')).click();
     await page.getByTestId('sky-look-dialog').waitFor();
     assert.ok((await page.locator('[data-testid^=sky-preset-]').count()) >= 15);
     const patch = (at: [number, number], r: number) => page.evaluate(([x, y, r]) => {

@@ -1592,3 +1592,22 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .sea-year button { padding: 0 6px; }
 .ground-year { display: flex; align-items: center; gap: 5px; justify-content: space-between; font-size: 12px; }
 .ground-year button { padding: 0 6px; }
+/* (D495) A quiet map: the picture alone, and its own choices behind one faint ☰ in its top-left corner, shown clearly
+   only under the pointer; what it holds opens over the page, so a small map does not cut it off. */
+.quiet-menu { position: absolute; top: 8px; left: 8px; z-index: 6; }
+.quiet-toggle { width: 24px; height: 22px; padding: 0; font-size: 14px; line-height: 20px; color: #ddd; background: rgba(20,20,20,0.35); border-color: rgba(255,255,255,0.12); opacity: 0.4; transition: opacity 0.15s; }
+.map-wrap:hover .quiet-toggle, .globe-panel:hover .quiet-toggle { opacity: 0.7; }
+.quiet-toggle:hover, .quiet-toggle:focus-visible, .quiet-toggle.on { opacity: 1; background: rgba(20,20,20,0.85); }
+.quiet-menu ~ .galaxy-bar { left: 40px; }
+.quiet-panel { position: fixed; z-index: 65; min-width: 230px; max-width: 420px; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 8px 9px; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; box-shadow: 0 12px 32px rgba(0,0,0,0.55); font-size: 12px; }
+.quiet-panel[hidden] { display: none; }
+.quiet-panel .space-note { white-space: normal; background: none; padding: 0; color: var(--text2); text-shadow: none; }
+.quiet-panel .space-find { position: static; width: 100%; }
+.quiet-panel .quiet-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.quiet-panel .quiet-row:empty { display: none; }
+.quiet-panel .hud-buttons { flex-direction: row; }
+.quiet-panel .hud-buttons button { width: 30px; }
+.quiet-panel .space-look-buttons button { width: auto; padding: 3px 9px; }
+.quiet-panel .compare-bar { position: static; transform: none; flex-wrap: wrap; white-space: normal; }
+.quiet-panel .globe-hud { position: static; max-width: none; text-shadow: none; align-items: flex-start; }
+.quiet-panel .globe-time { width: 100%; }
