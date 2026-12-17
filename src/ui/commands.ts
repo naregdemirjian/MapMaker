@@ -12,6 +12,8 @@ import { basemapSourceOf, isSpaceMap } from '../world-model/world-settings.ts';
 import { renameMapAsked, copyMapNow, deleteMapNow } from './link-actions.ts';
 import { add } from '../core-time/index.ts';
 import { calendarNow } from './calendar-now.ts';
+import { flatTakeBack } from './flat-tool.ts';
+import { FLAT_TICKS, flatNow, setFlatTick } from './flat-views.ts';
 
 export interface Command {
   id: string;
@@ -57,6 +59,19 @@ const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Map'], ['terrain', 'Terrai
 /** The Border pen's drawing on the map viewed has something to take back (D496). */
 export const penHasPoints = (s: AppStore): boolean => !!s.draft && s.draft.spaceId === s.spaceId && s.draft.pieces.length > 0;
 
+const inStudio = (s: AppStore) => !!s.undoNow().place;
+const penInHand = (s: AppStore) => s.tool === 'pen' && world(s);
+/**
+ * What is being drawn has a point to take back, or a maker's try is shown (D498, citybuild-2): Undo takes that back
+ * first, as the Border pen's does, not a kept change elsewhere while the line stays on the map. `doIt` false: only asks.
+ */
+function drawingBack(s: AppStore, doIt: boolean): boolean {
+  if (!world(s) || !s.world || s.pending) return false;
+  if (s.tool === 'sculpt' && s.riverDraft.length) { if (doIt) s.set({ riverDraft: s.riverDraft.slice(0, -1) }); return true; }
+  if (flatTakeBack(doIt)) return true;
+  return !!s.drawingBack?.(doIt);
+}
+
 /** The date box of the time bar taken in hand, its year selected: typing a year and Enter goes there. */
 function typeTheYear(): void {
   const box = document.querySelector<HTMLInputElement>('input[data-testid="current-date"]');
@@ -80,10 +95,14 @@ export const COMMANDS: Command[] = [
   // (D360) The map as seen now, printed on a chosen paper at any size.
   { id: 'export-poster', name: 'Export a poster…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('poster') },
   // Edit
-  // (With the Border pen in hand, undo takes back points of its drawing only, the user's rule: with none to take back
-  // it is greyed, D496, and Ctrl+Z says where the map's own Undo is, App.tsx.)
-  { id: 'undo', name: 'Undo', shortcut: 'Ctrl+Z', enabled: (s) => (s.tool === 'pen' && world(s) ? penHasPoints(s) : s.journal.canUndo), run: (s) => { if (s.tool === 'pen' && world(s)) s.penUndoPiece(); else void s.undo(); } },
-  { id: 'redo', name: 'Redo', shortcut: 'Ctrl+Y', enabled: (s) => s.journal.canRedo || (s.tool === 'pen' && world(s)), run: (s) => { if (s.tool === 'pen' && world(s)) s.penRedoPiece(); else void s.redo(); } },
+  // The app's one Undo (D498): in a studio its own steps; while something is drawn, its last point (or the try shown);
+  // else the project's last step. (With the Border pen in hand, undo takes back points of its drawing only, the user's
+  // rule: with none to take back it is greyed, D496, and Ctrl+Z says where the map's own Undo is, App.tsx.)
+  { id: 'undo', name: 'Undo', shortcut: 'Ctrl+Z', enabled: (s) => (inStudio(s) ? s.undoNow().canUndo : penInHand(s) ? penHasPoints(s) : drawingBack(s, false) || s.undoNow().canUndo),
+    run: (s) => { if (inStudio(s)) s.undo(); else if (penInHand(s)) s.penUndoPiece(); else if (!drawingBack(s, true)) s.undo(); } },
+  { id: 'redo', name: 'Redo', shortcut: 'Ctrl+Y', enabled: (s) => s.undoNow().canRedo || (!inStudio(s) && penInHand(s)), run: (s) => { if (!inStudio(s) && penInHand(s)) s.penRedoPiece(); else s.redo(); } },
+  // (continuity-14, D498) Right after a mistake Undo cannot mend: the versions and backups, found where Undo is.
+  { id: 'versions-back', name: 'Go back to an earlier version…', run: dialog('versions') },
   { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0),
     run: (s) => { const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); } },
   { id: 'merge', name: 'Merge the countries chosen into one…', enabled: (s) => world(s) && politicalChosen(s).length >= 2, run: (s) => s.set({ dialog: 'merge', mergeIds: politicalChosen(s) }) },
@@ -94,6 +113,11 @@ export const COMMANDS: Command[] = [
   ...VIEW_NAMES.map(([id, name]): Command => ({
     id: `view-${id}`, name, visible: (s) => s.viewsNow().some((v) => v.id === id), enabled: (s) => s.viewsNow().some((v) => v.id === id && !v.disabled),
     checked: (s) => s.viewNow() === id, run: (s) => s.chooseView(id),
+  })),
+  // (D498, flatcity-5) A flat or city map's ticks: the close-up, the heights, the tilt. Ways to see it, no steps of Undo.
+  ...FLAT_TICKS.map((t): Command => ({
+    id: `flat-${t.id}`, name: t.name, visible: (s) => !!flatNow(s), checked: (s) => { const here = flatNow(s); return !!here && t.on(here.f); },
+    run: (s) => { const here = flatNow(s); if (here) setFlatTick(t.id, !t.on(here.f), s); },
   })),
   { id: 'show', name: 'What the map shows…', run: dialog('show') },
   // (D358) The Earth's heights downloaded ahead: sharp at once, and offline.
@@ -147,8 +171,8 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
   { id: 'file', name: 'File', items: ['projects', 'close-project', 'versions', '-', 'import-borders', 'data-export', 'export-poster'] },
-  { id: 'edit', name: 'Edit', items: ['undo', 'redo', '-', 'delete', 'merge', '-', 'design', '-', 'settings'] },
-  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), '-', 'show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
+  { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'merge', '-', 'design', '-', 'settings'] },
+  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), ...FLAT_TICKS.map((t) => `flat-${t.id}`), '-', 'show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
   { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'new-layer', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
   { id: 'history', name: 'History', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'health'] },
   { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'save-workspace', 'reset-workspace', 'original-layout'] },

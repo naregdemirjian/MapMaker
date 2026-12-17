@@ -508,6 +508,35 @@ export function flatDouble(): boolean {
   return true;
 }
 
+/**
+ * Undo while something is being drawn or tried (D498, citybuild-2): the last point of the line being drawn is taken
+ * back, or the try shown on the map (a maker's outcome not kept yet), as Escape takes it; never a kept change elsewhere
+ * while the line or the try stays on the map. `doIt` false: only whether there is such a thing. False with none: Undo
+ * then takes back the last kept change, as ever.
+ */
+export function flatTakeBack(doIt = true): boolean {
+  if (!flatHere() || store.pageNow() !== 'map' || store.mode !== 'world' || store.tool !== 'build') return false;
+  if (store.flatDraft.length) {
+    if (doIt) { store.set({ flatDraft: store.flatDraft.slice(0, -2) }); redraw(); }
+    return true;
+  }
+  const st = store.flatTool.step;
+  const drop: (() => void) | null = st === 'layout' && layoutPlace() ? () => store.set({ flatLayout: null })
+    : st === 'connect' && connectPlace() ? () => store.set({ flatConnect: null })
+    : st === 'fill' && fillPlace() ? () => cancelFill()
+    : st === 'fill' && fillOld() ? () => store.set({ flatFillOld: null })
+    : st === 'site' && sitePlace() ? () => store.set({ flatSite: null })
+    : st === 'years' && yearsPlace() ? () => store.set({ flatYears: null })
+    : st === 'skyline' && skylinePlace() ? () => store.set({ flatSkyline: null })
+    : st === 'strip' && stripPlace() ? () => store.set({ flatStrip: null })
+    : st === 'divide' && dividePlace() ? () => store.set({ flatDivide: null })
+    : st === 'repeat' && repeatPlaceNow() ? () => cancelRepeat()
+    : null;
+  if (!drop) return false;
+  if (doIt) { drop(); redraw(); }
+  return true;
+}
+
 /** Enter finishes, Backspace takes the last point back, Escape gives up; Delete takes the chosen thing away. */
 export function flatKey(e: KeyboardEvent): boolean {
   if (!flatHere() || store.pageNow() !== 'map') return false;

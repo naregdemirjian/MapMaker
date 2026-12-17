@@ -83,7 +83,7 @@ export function SearchBox() {
   const box = useRef<HTMLDivElement | null>(null);
   const found = useMemo(() => (q.trim() && s.world ? search(s.world, s.engine, q) : []), [q, s.world?.revision]);
   // On a map of space, its stars or planets too (D110, D113), after what the project holds.
-  const settings = spaceSettingsOf(s.world?.get('map_space', s.spaceId));
+  const settings = s.seenSpace(s.world?.get('map_space', s.spaceId));
   const stars = useMemo(() => {
     if (!settings || !q.trim()) return [];
     const scene = spaceScene(settings, s.time);

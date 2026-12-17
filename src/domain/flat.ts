@@ -372,6 +372,17 @@ export function setFlat(world: World, spaceId: string, patch: Partial<Omit<FlatS
   return run(world, label, (tx) => { tx.update('map_space', { ...sp, settings: JSON.stringify({ ...worldSettings(sp), flat: next }) }); });
 }
 
+/**
+ * How a flat map is seen (D498): its close-up, heights (and their hour) or tilt set, and nothing else of its settings
+ * touched or tidied, so that the change is of the view alone: kept with the map, no step of Undo (view-fields.ts).
+ */
+export function setFlatView(world: World, spaceId: string, patch: Partial<Pick<FlatSettings, 'close' | 'heights' | 'hour' | 'tilt'>>, label = 'Change how the map is seen'): CommandResult<void> {
+  const sp = world.get('map_space', spaceId);
+  if (!sp || !flatOf(sp)) throw new Error('That is not a flat map.');
+  const st = worldSettings(sp) as { flat?: object };
+  return run(world, label, (tx) => { tx.update('map_space', { ...sp, settings: JSON.stringify({ ...st, flat: { ...(st.flat ?? {}), ...patch } }) }); });
+}
+
 /** A new thing to put on a flat map. */
 export interface NewThing { kind: FlatKind; layer?: string; name?: string; props?: Record<string, unknown>; geom: number[] }
 const round2 = (v: number) => Math.round(v * 100) / 100;

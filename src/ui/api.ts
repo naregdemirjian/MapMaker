@@ -2,7 +2,7 @@
 import type { RowDiff } from '../world-model/schema.ts';
 import type { Snapshot } from '../world-model/world.ts';
 
-export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null }
+export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null; undoSeq?: number | null; redoSeq?: number | null }
 export interface ProjectInfo { id: string; name: string; dir: string; modified: string; ownThumb?: boolean }
 export interface DeletedProject { key: string; name: string; deleted: string; dir: string }
 export interface ProjectDetails {
@@ -96,7 +96,7 @@ export const Api = {
   restoreVersion: (id: string, vid: number) => call<{ diffs: RowDiff[]; journal: JournalState }>('POST', `${p(id)}/versions/${vid}/restore`),
   backups: (id: string) => call<BackupInfo[]>('GET', `${p(id)}/backups`),
   backupNow: (id: string) => call<BackupInfo>('POST', `${p(id)}/backups`),
-  restoreBackup: (id: string, name: string) => call<{ diffs: RowDiff[]; journal: JournalState }>('POST', `${p(id)}/backups/restore?name=${encodeURIComponent(name)}`),
+  restoreBackup: (id: string, name: string, when = '') => call<{ diffs: RowDiff[]; journal: JournalState }>('POST', `${p(id)}/backups/restore?name=${encodeURIComponent(name)}&when=${encodeURIComponent(when)}`),
   showFolder: (id: string, which: 'project' | 'exports', dir?: string) => call<{ ok: boolean }>('POST', `${p(id)}/show-folder?which=${which}${dir ? `&dir=${encodeURIComponent(dir)}` : ''}`),
   /** Add a file (picture or video) to the project; returns its asset name. */
   uploadAsset: async (id: string, file: File): Promise<{ file: string; url: string; type: string }> => {

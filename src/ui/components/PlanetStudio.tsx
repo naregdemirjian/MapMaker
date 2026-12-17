@@ -29,7 +29,8 @@ import { LAYERS, PAST_FIELDS, WATER_MOST_KM } from '../../planet/pipeline/stages
 import { useStudioKeys } from '../keys.ts';
 import { dropDraft, targetOf } from '../drafts.ts';
 import { readStudioDraft, writeStudioDraft, applyPlanet } from '../studio-drafts.ts';
-import { emptyUndo } from '../studio-undo.ts';
+import { emptyUndo, record, sealed, type UndoState } from '../undo.ts';
+import { UndoButtons, useUndoScope } from './UndoButtons.tsx';
 
 type StepId = 'star' | 'planet' | 'interior' | 'air' | 'life' | 'history' | 'explore' | 'edit';
 const STEPS: Array<[StepId, string]> = [['star', '1 Star and orbit'], ['planet', '2 Planet'], ['interior', '3 Interior and plates'], ['air', '4 Air and water'], ['life', '5 Life and biomes'], ['history', '6 History'], ['explore', '7 Explore and use'], ['edit', '8 Edit']];
@@ -212,6 +213,22 @@ function OrbitDiagram({ def, x }: { def: PlanetDefinition; x: Derived }) {
   );
 }
 
+/** What the studio's Undo steps through (D498): the planet's settings and its name. */
+interface PlanetDesign { def: PlanetDefinition; name: string }
+const settingsOf = (a: PlanetDefinition, b: PlanetDefinition) => settingsChanged(a, b);
+/** A step's name, in words: the kind chosen, or the settings changed ("Distance: 1 AU → 1.2 AU"). */
+export function planetStepLabel(a: PlanetDesign, b: PlanetDesign): string {
+  const parts: string[] = [];
+  if (b.def.preset !== a.def.preset && b.def.preset !== 'custom') parts.push(`Kind: ${PRESETS[b.def.preset as PresetId]?.name ?? b.def.preset}`);
+  else {
+    const ch = settingsOf(a.def, b.def);
+    for (const c of ch.slice(0, 2)) parts.push(c.before || c.after ? `${c.name}: ${c.before || 'none'} → ${c.after || 'none'}` : c.name);
+    if (ch.length > 2) parts.push(`${ch.length - 2} more`);
+  }
+  if (a.name.trim() !== b.name.trim()) parts.push(b.name.trim() ? `Name: “${b.name.trim()}”` : 'Name: none');
+  return parts.join('; ') || 'No change';
+}
+
 export function PlanetStudio() {
   const s = useStore();
   const editingId = s.studioSpaceId;
@@ -223,9 +240,12 @@ export function PlanetStudio() {
   const [start] = useState(() => {
     const d = readStudioDraft<PlanetDefinition>('planet', target);
     const fresh = editing ?? newDefinition('earthlike', newSeed());
-    if (!d) return { def: fresh, base: fresh, name: editing?.name ?? s.studioName ?? '', leftOff: null as null | { count: number; meanwhile: number } };
+    if (!d) return { def: fresh, base: fresh, name: editing?.name ?? s.studioName ?? '', steps: emptyUndo<PlanetDesign>(), leftOff: null as null | { count: number; meanwhile: number } };
     const base = editing ?? d.base;
-    return { def: d.work, base, name: d.name, leftOff: { count: settingsChanged(base, d.work).length, meanwhile: editing ? settingsChanged(d.base, editing).length : 0 } };
+    // (Its steps are kept with the draft, D498; a draft kept before then has none.)
+    const kept = d.undo as unknown as UndoState<PlanetDesign> | undefined, whole = (e: { before: unknown; after: unknown }) => !!e.before && typeof e.before === 'object' && 'def' in e.before && !!e.after && typeof e.after === 'object' && 'def' in e.after;
+    const steps = kept && Array.isArray(kept.undo) && Array.isArray(kept.redo) && [...kept.undo, ...kept.redo].every(whole) ? kept : emptyUndo<PlanetDesign>();
+    return { def: d.work, base, name: d.name, steps, leftOff: { count: settingsChanged(base, d.work).length, meanwhile: editing ? settingsChanged(d.base, editing).length : 0 } };
   });
   const [def, setDef] = useState<PlanetDefinition>(start.def);
   const [base, setBase] = useState<PlanetDefinition>(start.base);
@@ -233,11 +253,34 @@ export function PlanetStudio() {
   const second = def.engine === 2;
   const [name, setName] = useState(start.name);
   const unused = JSON.stringify(def) !== JSON.stringify(base) || (!!editing && !!name.trim() && name.trim() !== editing.name);
+  // The studio's own Undo (D498, planets-6): every change of a setting, a ready-made kind chosen (which replaces
+  // every hand-set value at once) and the name are steps, named, a dragged slider one step. Each change of the design
+  // is noted here as it happens, whichever control made it; while the studio is open they are the app's Undo.
+  const [steps, setSteps] = useState<UndoState<PlanetDesign>>(start.steps);
+  const noted = useRef<PlanetDesign>({ def: start.def, name: start.name });
+  /** A change of the design that is not the person's own (a step taken back; the climate kept with the history) is no step. */
+  const quiet = useRef(false);
+  useEffect(() => {
+    const was = noted.current, now = { def, name };
+    noted.current = now;
+    if (quiet.current) { quiet.current = false; return; }
+    if (was.def === def && was.name === name) return;
+    // (Moves of the same settings in quick succession are one step: a slider dragged. The name: one for a stay in its box.)
+    const typed = was.def === def;
+    const key = typed ? 'name' : settingsOf(was.def, def).map((c) => c.name).join('|') || 'settings';
+    setSteps((u) => record(u, key, was, now, planetStepLabel, Date.now(), typed));
+  }, [def, name]);
+  useUndoScope<PlanetDesign>('the studio', steps, (r) => {
+    quiet.current = true;
+    setSteps(r.state);
+    setDef(r.value.def);
+    setName(r.value.name);
+  });
   // The draft, written on every change; none while nothing is unused.
   useEffect(() => {
     if (!unused) { dropDraft('planet', target); return; }
-    writeStudioDraft('planet', target, { v: 1, base, work: def, name, undo: emptyUndo<PlanetDefinition>(), savedAt: Date.now() });
-  }, [def, name, base, unused]);
+    writeStudioDraft('planet', target, { v: 1, base, work: def, name, undo: steps as unknown as UndoState<PlanetDefinition>, savedAt: Date.now() });
+  }, [def, name, base, unused, steps]);
   const [step, setStep] = useState<StepId>('star');
   const [focus, setFocus] = useState('');
   const [more, setMore] = useState(false);
@@ -351,6 +394,8 @@ export function PlanetStudio() {
     // (A history of the second calculation reads no climate, D258: nothing to keep.)
     const d0: PlanetDefinition = from.engine === 2 || from.history.climate ? from : { ...from, history: { ...from.history, climate: climateSnapshot(from) } };
     if (JSON.stringify(d0) !== JSON.stringify(def)) {
+      // (No step of Undo: not a change of the person's.)
+      quiet.current = true;
       setDef(d0);
       // (The climate kept with the history is not a change of the person's: what is measured against follows it.)
       if (JSON.stringify(def) === JSON.stringify(base)) setBase(d0);
@@ -687,8 +732,8 @@ export function PlanetStudio() {
   // Use or Apply (D490: the same as the note's Apply now): the project changed, as one step, and the draft gone.
   const use = () => { if (applyPlanet(def, name, editingId)) leave(); };
   // Escape: the innermost thing the studio has open (the explanation's bubble), then the studio itself, as × does: its
-  // work is kept (D497). Undo and redo of the map behind do nothing here (D490).
-  useStudioKeys({ escape: () => { if (card) { setCard(null); return true; } return false; }, close });
+  // work is kept (D497). Undo and redo are the studio's own steps (D498), never the map's behind (D490).
+  useStudioKeys({ undo: () => s.undo(), redo: () => s.redo(), escape: () => { if (card) { setCard(null); return true; } return false; }, close });
 
   // The settings the land is made from (D258): marked, since changing one makes the land again. (The sea's share is
   // one of them for planets of the first calculation; the amount of water of the second is not.)
@@ -731,6 +776,8 @@ export function PlanetStudio() {
           <button className="link" onClick={() => { setDef(base); if (editing) setName(editing.name); setLeftOff(null); }} data-testid="studio-start-again">{editing ? 'Start from the map as it is' : 'Start a new planet'}</button>
           <button className="link" onClick={() => setLeftOff(null)} aria-label="Put this away" data-testid="studio-resumed-hide">×</button>
         </div>}
+        {/* (D498) The app's own Undo and Redo, acting on the studio's steps while it is open. */}
+        <span className="studio-undo"><UndoButtons ids={['studio-undo', 'studio-redo']} className="small" arrows /></span>
         <button className="close" onClick={close} aria-label="Close" data-testid="studio-close">×</button>
       </header>
       <nav className="studio-steps">
@@ -871,7 +918,7 @@ export function PlanetStudio() {
               ? <p className="muted" data-testid="studio-past-note">At an earlier moment, the sea, the climate, the water and the life are that moment's own (D258): the planet's water over the land as it stood then, and the same air and sunlight worked out over that land and sea. The crust's age, thickness and making are today's.</p>
               : ['temperature', 'precipitation', 'biome', 'satellite'].includes(layer) && <p className="muted" data-testid="studio-past-note">At an earlier moment, the temperature, rain and biomes are that moment's own (D167): the same climate worked out over its own land and sea, starting from the climate the history had then (no lakes or wetlands, which need today's water). The other climate, water and life layers are today's.</p>}
             {['water', 'rivers', 'runoff', 'iceThickness'].includes(layer) && <p className="muted">Today's water (D159): what the rain leaves after evaporation runs off; hollows fill until they spill or their lakes evaporate all they get (salt lakes); rivers by how much water they carry; ice sheets grown in today's climate.</p>}
-            <label className="studio-slider"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Aster Prime" data-testid="studio-name" /></label>
+            <label className="studio-slider"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setSteps(sealed)} placeholder="e.g. Aster Prime" data-testid="studio-name" /></label>
             <button className="primary" onClick={use} disabled={problems.length > 0} data-testid="studio-use">{editingId ? 'Apply to this map' : 'Use this planet for a new map'}</button>
             <p className="muted">The map's land and sea follow the planet's simulated history on its timeline: today at the present, earlier dates further back.</p>
             {/* (D269) What is worked out for the planet at every point is kept with the project. */}

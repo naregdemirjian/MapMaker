@@ -1,10 +1,13 @@
 // The views of a map (D438, D439): the ways one map can be seen, chosen with the View button. A view changes nothing
 // of the map: a planet map's Map, Terrain and Globe are kept on this computer, map by map, out of the undo history
-// and the project. (The space maps' Orbits or Side by side and 3D or Chart are kept with the map, as before: the
-// button calls the same switch.) Only data and pure functions here; the store holds the choices (store.ts).
+// and the project. So are a map of space's Orbits or Side by side and 3D or Chart (D498; before, they were saved into
+// the map and the Undo list, and a switch in the Timeline's small map changed the map's shots): what the map itself
+// keeps is what its shots and exports show (set in Presentation, or in Look…), and the first view here.
+// Only data and pure functions here; the store holds the choices (store.ts).
 import type { MapSpaceRow } from '../world-model/schema.ts';
-import { terrainSourceOf, terrainLook, shown, spaceSettingsOf } from '../world-model/world-settings.ts';
+import { terrainSourceOf, terrainLook, shown, spaceSettingsOf, type SpaceSettings } from '../world-model/world-settings.ts';
 import { DEFAULT_TERRAIN_LOOK, terrainLookOf, type TerrainLook } from '../terrain/look.ts';
+import { DEFAULT_SKY } from '../space/sky-look.ts';
 
 export type ViewId = 'map' | 'terrain' | 'globe' | 'orbits' | 'row' | '3d' | 'chart' | 'picture';
 /** The flat views of a planet map. */
@@ -102,6 +105,40 @@ export function viewsOf(space: MapSpaceRow | null | undefined, presenting: boole
   return out;
 }
 
+// ---------------------------------------------------------------- a map of space's views (D498)
+export type SpaceLayout = 'orbits' | 'row';
+/**
+ * The views of a map of space chosen on this computer: a solar system's layout (Orbits or Side by side) and whether
+ * the map is seen as a flat chart. Each with what the map itself kept then (when the map's own changes, through
+ * Presentation, Look… or undo, it is followed again).
+ */
+export interface KeptSpaceView { layout?: { view: SpaceLayout; was: SpaceLayout }; chart?: { view: boolean; was: boolean } }
+
+/** The layout a solar system keeps itself (what its shots show): null for a map without the choice. */
+export function storedLayout(st: SpaceSettings | null | undefined): SpaceLayout | null {
+  return st && st.catalogue === 'solar' && !st.own ? (st.layout === 'side-by-side' ? 'row' : 'orbits') : null;
+}
+/** Whether the map itself is kept as a flat chart. */
+export const storedChart = (st: SpaceSettings | null | undefined): boolean => !!st?.look?.chart;
+
+/** What was chosen here that still holds: each part only while the map's own is what it was then. */
+export function keptSpaceView(st: SpaceSettings | null | undefined, kept: KeptSpaceView | undefined): KeptSpaceView {
+  const out: KeptSpaceView = {};
+  if (!st || !kept) return out;
+  if (kept.layout && kept.layout.was === storedLayout(st) && kept.layout.view !== kept.layout.was) out.layout = kept.layout;
+  if (kept.chart && kept.chart.was === storedChart(st) && kept.chart.view !== kept.chart.was) out.chart = kept.chart;
+  return out;
+}
+
+/** A map of space's settings as seen while working: the map's own, but for the layout and the chart chosen here. */
+export function spaceSettingsSeen(st: SpaceSettings, kept: KeptSpaceView | undefined): SpaceSettings {
+  const k = keptSpaceView(st, kept);
+  let out = st;
+  if (k.layout) out = { ...out, layout: k.layout.view === 'row' ? 'side-by-side' : 'orbits' };
+  if (k.chart) out = { ...out, look: { ...(out.look ?? DEFAULT_SKY), chart: k.chart.view } };
+  return out;
+}
+
 // ---------------------------------------------------------------- kept on this computer
 const KEY = 'mapmaker.mapViews', MOST = 300;
 
@@ -121,4 +158,24 @@ export function loadKeptViews(): Record<string, KeptView> {
 }
 export function saveKeptViews(v: Record<string, KeptView>): void {
   try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* storage may be unavailable */ }
+}
+
+const SPACE_KEY = 'mapmaker.spaceViews';
+export function cleanKeptSpaceViews(raw: unknown): Record<string, KeptSpaceView> {
+  const out: Record<string, KeptSpaceView> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  const layout = (v: unknown) => v === 'orbits' || v === 'row';
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>).slice(-MOST)) {
+    const k = v as KeptSpaceView | null, one: KeptSpaceView = {};
+    if (k?.layout && layout(k.layout.view) && layout(k.layout.was)) one.layout = { view: k.layout.view, was: k.layout.was };
+    if (k?.chart && typeof k.chart.view === 'boolean' && typeof k.chart.was === 'boolean') one.chart = { view: k.chart.view, was: k.chart.was };
+    if (one.layout || one.chart) out[id] = one;
+  }
+  return out;
+}
+export function loadKeptSpaceViews(): Record<string, KeptSpaceView> {
+  try { return cleanKeptSpaceViews(JSON.parse(localStorage.getItem(SPACE_KEY) ?? 'null')); } catch { return {}; }
+}
+export function saveKeptSpaceViews(v: Record<string, KeptSpaceView>): void {
+  try { localStorage.setItem(SPACE_KEY, JSON.stringify(v)); } catch { /* storage may be unavailable */ }
 }

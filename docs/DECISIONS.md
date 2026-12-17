@@ -61,6 +61,45 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D498. One Undo: named steps, a drag one step, views out of Undo (17 December 2026)
+
+**Why.** Step 1.4 of the interface plan (D486; 15 points and the Galaxy Studio's two). Undo was three things: the
+project's steps, a list of the Galaxy Studio's own (D490), and none in the Planet Studio. Ways of seeing a map (a city
+map's Heights, a solar system side by side, a star chart) were steps and changes to the project, though their menu
+said "nothing of it changes". Steps were called "Edit entity"; a title typed made a step a letter.
+
+**What.**
+- **One Undo** (`src/ui/undo.ts`, was `studio-undo.ts`; `UndoButtons.tsx`): the same two buttons, Edit menu and keys
+  everywhere, by `store.undo()`, `redo()`, `undoNow()`. Hovering says "Undo: Rename to "Great Horde" (Ctrl+Z)".
+- **The studios keep a list of their own while open**, because a design is a draft outside the project until Use or
+  Apply. It is the same code, and is the app's Undo while the studio is open (`useUndoScope`). The Planet Studio has
+  Undo now (settings, ready-made kinds, name); a name typed is one step in both.
+- **How a map is seen is no step.** A flat or city map's Close-up, Heights (with its hour) and Tilted are ticks in
+  the View button (a mark "+2" for Heights and Tilted; also in the View menu). They stay kept with the map, written
+  apart from the steps (`world-model/view-fields.ts`: the service carries them across every step, Undo, Redo and
+  restore). A space map's Orbits or Side by side, 3D or Chart are kept on this computer, as Map and Terrain are; in
+  Presentation, and in Look… › Seen as, they are the map's own (its shots), a step as before.
+- **Where a step is** (this visit's steps): made on another map or date, the hover and the note after say so, with Show.
+- **Drawing**: Ctrl+Z takes back the last point, or the try shown, on a city map and of the precise shape.
+- **Names**: "Rename to …", "Change the colour of …", and the like for events, shots and layers.
+- Typed numbers on a flat map take effect on Enter; a shot's title and a thing's name are one step a stay; an import
+  of several files is one step, with "Undo this import" and "Try again…" (the files still chosen); an example opens
+  with nothing to undo; "Go back to an earlier version…" under Redo; "Versions and backups…" in a project's ⋯ menu,
+  also for a project not open; a restored backup's step has the time as the list wrote it; "Remove them from history"
+  says what went, with Undo; a city map's top bar fits at 1,440 (the two layout buttons give way; Window has them).
+- **The fault noted in D496 was real**: an Undo waiting when its project closed was applied to the next project
+  opened. It now ends with its project.
+
+**Checked.** Type check, `npm test` (1,287; eight new), build. A scratch script in the test browser, 75 checks with
+pictures: a border point dragged, a look's slider dragged, a country renamed, then the map zoomed and moved: three
+named steps, three Undos, the zoom never touched; where a step is, and Show; both studios; a city map at 1,440; a
+road's last point; a solar system side by side; a shot's title; a backup restored; two files imported and undone
+at once; a project closed with Undos waiting. Not tried there: "Try again…" (no shape was left out). Tests: workflows 134 of 134, the main test 25, star map 20, city maps 11, Galaxy Studio 6.
+**Tried and not kept.** View ticks as steps the list skips: the service compares whole rows, so undoing an older step
+of the same map failed. **Left.** A change made while an undo is applied is still refused (feedback-44): commands
+answer at once and their callers act on the answer; it needs Undo applied on this side first. Steps of earlier visits
+say no place. In projects kept before, a view tick is still a step in the list: undoing it changes nothing.
+
 ### D497. Keys go to the open window; after a click they go back to the map (17 December 2026)
 
 **Why.** Step 1.3 of the interface plan (D486; 43 points). The map's shortcuts answered behind every window: Delete

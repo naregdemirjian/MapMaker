@@ -32,11 +32,11 @@ import type { SculptTool, BrushTip } from '../terrain/sculpt.ts';
 import { ROUND_TIP } from '../terrain/sculpt.ts';
 import { DEFAULT_RIVER, type RiverSpec } from '../terrain/river-course.ts';
 import type { Biome } from '../terrain/biomes.ts';
-import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSettingsOf, isSpaceMap } from '../world-model/world-settings.ts';
+import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSettingsOf, isSpaceMap, type SpaceSettings } from '../world-model/world-settings.ts';
 import type { LinkAsk } from '../domain/links.ts';
 import type { OwnBodyAsk } from '../domain/own-system.ts';
 import { currentRender, type GalaxyRender } from '../space/galaxy-look.ts';
-import { viewsOf, flatViewOf, viewLook, globeScope, storedTerrain, exportTerrain, loadKeptViews, saveKeptViews, type ViewChoice, type ViewId, type FlatView, type KeptView } from './map-views.ts';
+import { viewsOf, flatViewOf, viewLook, globeScope, storedTerrain, exportTerrain, loadKeptViews, saveKeptViews, storedLayout, storedChart, keptSpaceView, spaceSettingsSeen, loadKeptSpaceViews, saveKeptSpaceViews, type ViewChoice, type ViewId, type FlatView, type KeptView, type SpaceLayout, type KeptSpaceView } from './map-views.ts';
 import { setExportTerrain, setSolarLayout, setSkyLook } from '../domain/commands.ts';
 import { DEFAULT_SKY } from '../space/sky-look.ts';
 import type { TerrainLook } from '../terrain/look.ts';
@@ -70,6 +70,8 @@ import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
 import type { StorySettings } from '../domain/story.ts';
 import { draftsUse, writeDraft, dropDraft, keptKind } from './drafts.ts';
+import type { UndoScope, UndoNow } from './undo.ts';
+import { calendarNow } from './calendar-now.ts';
 /** How freehand outlines are cleaned up, at first and when put back (D207). */
 export const DEFAULT_STROKE: StrokeSettings = { smoothness: 1, irregularity: 0, precision: 1.2, seed: 1 };
 /** A gesture with nothing changed for this long has what it changed saved (D483: see AppStore.beginGesture). */
@@ -210,7 +212,11 @@ export interface ZonesDraft {
   clip: Array<Array<[number, number]>>;
 }
 
-export interface Toast { id: number; text: string; kind: 'info' | 'error' }
+/** Where a step was made: the map in view and the date then (D498). */
+export interface StepPlace { spaceId: string; time: Instant }
+
+/** `action`: one thing to do about it, a word to click (D498: "Show" after an Undo elsewhere). */
+export interface Toast { id: number; text: string; kind: 'info' | 'error'; action?: { label: string; run: () => void } }
 
 /** A line just drawn, shown adjusted by the smart brush before it is used (D148). */
 export interface AdjustState {
@@ -603,6 +609,46 @@ export class AppStore {
     saveKeptViews(this.keptViews);
     this.set({});
   }
+  /**
+   * (D498) A map of space's views chosen on this computer (Orbits or Side by side; seen as a flat chart or not): never
+   * in the project, never in undo. What the map itself keeps is what its shots show.
+   */
+  keptSpaceViews: Record<string, KeptSpaceView> = loadKeptSpaceViews();
+  private keepSpaceView(spaceId: string, patch: KeptSpaceView): void {
+    const st = spaceSettingsOf(this.world?.get('map_space', spaceId));
+    if (!st) return;
+    const key = this.viewKey(spaceId), { [key]: old, ...rest } = this.keptSpaceViews;
+    // (What still holds of what was chosen before, and the new choice; a choice of the map's own view is none.)
+    const next = keptSpaceView(st, { ...keptSpaceView(st, old), ...patch });
+    this.keptSpaceViews = next.layout || next.chart ? { ...rest, [key]: next } : rest;
+    saveKeptSpaceViews(this.keptSpaceViews);
+    this.set({});
+  }
+  /** A solar system seen as Orbits or Side by side (kept on this computer). */
+  setSpaceLayout(spaceId: string, view: SpaceLayout): void {
+    const was = storedLayout(spaceSettingsOf(this.world?.get('map_space', spaceId)));
+    if (was) this.keepSpaceView(spaceId, { layout: { view, was } });
+  }
+  /** A map of space seen as a flat chart or in three dimensions (kept on this computer). */
+  setSpaceChart(spaceId: string, view: boolean): void {
+    this.keepSpaceView(spaceId, { chart: { view, was: storedChart(spaceSettingsOf(this.world?.get('map_space', spaceId))) } });
+  }
+  /** The chart or 3D chosen here is let go: the map's own is seen (Look… sets the map's own, for its shots too). */
+  forgetSpaceChart(spaceId: string): void {
+    const key = this.viewKey(spaceId), old = this.keptSpaceViews[key];
+    if (!old?.chart) return;
+    const { [key]: _gone, ...rest } = this.keptSpaceViews;
+    this.keptSpaceViews = old.layout ? { ...rest, [key]: { layout: old.layout } } : rest;
+    saveKeptSpaceViews(this.keptSpaceViews);
+  }
+  /**
+   * A map of space's settings as it is seen now: while working, with the views chosen on this computer; in
+   * Presentation, the map's own (what the shots show).
+   */
+  seenSpace(space: MapSpaceRow | null | undefined): SpaceSettings | null {
+    const st = spaceSettingsOf(space);
+    return st && space && this.mode !== 'present' ? spaceSettingsSeen(st, this.keptSpaceViews[this.viewKey(space.id)]) : st;
+  }
   /** How a map's terrain is drawn while working (null: the Map view, or a map without heights). */
   workingLook(space: MapSpaceRow | null | undefined): TerrainLook | null { return space && this.flatView(space.id) === 'terrain' ? viewLook(space) : null; }
   /** Whether the globe stands in the map's place (in the studios, never in Presentation). */
@@ -615,9 +661,11 @@ export class AppStore {
     if (!presenting && this.globeShown()) return 'globe';
     if (space.kind === 'space') {
       const st = spaceSettingsOf(space);
-      if (st?.catalogue === 'solar') return st.layout === 'side-by-side' ? 'row' : 'orbits';
       if (st?.catalogue === 'galaxy') return this.galaxyPicture() ? 'picture' : '3d';
-      return st?.look?.chart ? 'chart' : '3d';
+      // (D498) While working, the view chosen on this computer; in Presentation, the map's own.
+      const seen = this.seenSpace(space);
+      if (seen?.catalogue === 'solar') return seen.layout === 'side-by-side' ? 'row' : 'orbits';
+      return seen?.look?.chart ? 'chart' : '3d';
     }
     if (space.kind !== 'sphere') return 'map';
     return presenting ? (exportTerrain(space) ? 'terrain' : 'map') : this.flatView();
@@ -643,12 +691,15 @@ export class AppStore {
     const hadGlobe = this.globeFor.delete(space.id);
     if (space.kind === 'space') {
       const st = spaceSettingsOf(space);
-      if (id === 'orbits' || id === 'row') {
-        if ((st?.layout === 'side-by-side') !== (id === 'row')) this.execute((w) => setSolarLayout(w, space.id, id === 'row' ? 'side-by-side' : 'orbits'));
-      } else if (st?.catalogue === 'galaxy') {
-        if (id === 'picture' || id === '3d') this.setGalaxyMode(space.id, id);
+      // (D498) A view of a map of space is kept on this computer and is no step of Undo; only in Presentation, where
+      // it is what the shots show, is it the map's own (a step there, as a planet map's Map or Terrain is).
+      if (st?.catalogue === 'galaxy' && (id === 'picture' || id === '3d')) this.setGalaxyMode(space.id, id);
+      else if (id === 'orbits' || id === 'row') {
+        if (!presenting) this.setSpaceLayout(space.id, id);
+        else if ((st?.layout === 'side-by-side') !== (id === 'row')) this.execute((w) => setSolarLayout(w, space.id, id === 'row' ? 'side-by-side' : 'orbits'));
       } else if (id === 'chart' || id === '3d') {
-        if (!!st?.look?.chart !== (id === 'chart')) this.execute((w) => setSkyLook(w, space.id, { ...(st?.look ?? DEFAULT_SKY), chart: id === 'chart' }, id === 'chart' ? 'Stars as a flat chart' : 'Stars in three dimensions'));
+        if (!presenting) this.setSpaceChart(space.id, id === 'chart');
+        else if (!!st?.look?.chart !== (id === 'chart')) this.execute((w) => setSkyLook(w, space.id, { ...(st?.look ?? DEFAULT_SKY), chart: id === 'chart' }, id === 'chart' ? 'Stars as a flat chart' : 'Stars in three dimensions'));
       }
       if (hadGlobe) this.set({});
       return;
@@ -1044,12 +1095,15 @@ export class AppStore {
     this.notify();
   }
 
-  toast(text: string, kind: Toast['kind'] = 'info') {
+  toast(text: string, kind: Toast['kind'] = 'info', action?: Toast['action']) {
     const id = ++this.toastSeq;
-    this.toasts = [...this.toasts, { id, text, kind }];
+    this.toasts = [...this.toasts, { id, text, kind, ...(action ? { action } : {}) }];
     this.notify();
-    setTimeout(() => { this.toasts = this.toasts.filter((t) => t.id !== id); this.notify(); }, kind === 'error' ? 7000 : 3500);
+    // (One with something to click stays long enough to reach it, a long one long enough to read first.)
+    setTimeout(() => { this.toasts = this.toasts.filter((t) => t.id !== id); this.notify(); }, kind === 'error' ? 7000 : action ? Math.min(20000, 9000 + Math.max(0, text.length - 120) * 40) : 3500);
   }
+  /** A message put away (its own button was used). */
+  dropToast(id: number) { this.toasts = this.toasts.filter((t) => t.id !== id); this.notify(); }
 
   /** Generated planets' heights by their settings (D97), made on first use. */
   private planets = new Map<string, ElevationGrid | 'making'>();
@@ -1985,11 +2039,17 @@ export class AppStore {
     return r.result;
   }
 
-  /** Save one step of changes made locally (see execute). */
+  /**
+   * Save one step of changes made locally (see execute). (D498) How a map is seen is no step of Undo: what a command
+   * changes of a flat map's Close-up, Heights or Tilted is kept with the map by the service, apart from the step it
+   * makes of the rest (world-model/view-fields.ts); a change of that alone is no step at all.
+   */
   private save(label: string, diffs: RowDiff[]): void {
     if (!this.projectId) return;
     const projectId = this.projectId;
     const world = this.world;
+    // (D498, journeys-4) Where the step was made: the map in view and the date, said by Undo when it is elsewhere.
+    const place: StepPlace = { spaceId: this.spaceId, time: this.time };
     this.queue = this.queue.then(async () => {
       // Once a save has failed, later changes were built on top of it: none of them are sent, and
       // the project is reloaded from disk (the only trustworthy copy) as soon as that is possible.
@@ -2006,8 +2066,11 @@ export class AppStore {
       }
       if (this.halted || this.world !== world) return;
       try {
+        const was = this.journal.undoSeq;
         const res = await Api.commit(projectId, label, diffs, this.journal.head);
         this.journal = res.journal;
+        // (A change of view alone made no step: the step before keeps its place.)
+        if (res.journal.undoSeq && res.journal.undoSeq !== was) this.notePlace(projectId, res.journal.undoSeq, place);
       } catch (e) {
         this.halted = true;
         if (e instanceof ApiError && e.status === 409) {
@@ -2035,10 +2098,12 @@ export class AppStore {
   }
 
   /** The end of a press begun with beginGesture (`all`: of every press still held). */
-  endGesture(all = false): void {
+  endGesture(all = false, label?: string): void {
     const g = this.gesture;
     if (!g) return;
     if (!all && --g.depth > 0) return;
+    // (D498: several commands made one step can be named for the whole, as an import of several files is.)
+    if (label && g.diffs.length) g.label = label;
     this.saveGesture();
     this.gesture = null;
   }
@@ -2095,9 +2160,83 @@ export class AppStore {
     }
   }
 
-  // (A gesture under way is saved first: the step undone is the one it makes, D483.)
-  undo() { this.endGesture(true); this.historyStep('undo'); }
-  redo() { this.endGesture(true); this.historyStep('redo'); }
+  // ---------------------------------------------------------------- the app's one Undo (D498; undo.ts)
+  /**
+   * The map's own drawing in hand (a shape's points, MapView): takes its last point back and says true, or false with
+   * none (`doIt` false: only says). Undo asks it before taking back a kept change (commands.ts).
+   */
+  drawingBack: ((doIt: boolean) => boolean) | null = null;
+  /** What is open over the map with steps of its own (a studio), the innermost last: Undo and Redo are its own meanwhile. */
+  private undoScopes: UndoScope[] = [];
+  /** A studio opens (its steps become the app's Undo) until what is given back is called. */
+  openUndoScope(scope: UndoScope): () => void {
+    this.undoScopes.push(scope);
+    this.notify();
+    return () => { const i = this.undoScopes.indexOf(scope); if (i >= 0) this.undoScopes.splice(i, 1); this.notify(); };
+  }
+  /** What Undo and Redo would do now: the top buttons, the Edit menu and the keys all ask here. */
+  undoNow(): UndoNow {
+    const sc = this.undoScopes[this.undoScopes.length - 1];
+    if (sc) return { canUndo: !!sc.undoLabel, canRedo: !!sc.redoLabel, undoLabel: sc.undoLabel, redoLabel: sc.redoLabel, undoWhere: '', redoWhere: '', place: sc.place };
+    const j = this.journal;
+    return { canUndo: j.canUndo, canRedo: j.canRedo, undoLabel: j.undoLabel, redoLabel: j.redoLabel, undoWhere: this.whereWords(this.placeOf(j.undoSeq)), redoWhere: this.whereWords(this.placeOf(j.redoSeq)), place: null };
+  }
+  /**
+   * The app's Undo: in a studio, the last step of its design; else the project's last step. (A gesture under way is
+   * saved first: the step undone is the one it makes, D483.)
+   */
+  undo() {
+    const sc = this.undoScopes[this.undoScopes.length - 1];
+    if (sc) { sc.undo(); return; }
+    this.endGesture(true);
+    this.historyStep('undo');
+  }
+  redo() {
+    const sc = this.undoScopes[this.undoScopes.length - 1];
+    if (sc) { sc.redo(); return; }
+    this.endGesture(true);
+    this.historyStep('redo');
+  }
+
+  /**
+   * Where each step of this visit was made (journeys-4): the map in view and the date then, by the step's number. Kept
+   * for the visit (and a reload of the window); of an older step only its name is known.
+   */
+  private places = new Map<number, StepPlace>();
+  private placesOf = '';
+  private notePlace(projectId: string, seq: number, place: StepPlace): void {
+    if (this.placesOf !== projectId) this.loadPlaces(projectId);
+    this.places.set(seq, place);
+    if (this.places.size > 400) for (const k of [...this.places.keys()].slice(0, this.places.size - 300)) this.places.delete(k);
+    try { sessionStorage.setItem(`mapmaker.steps.${projectId}`, JSON.stringify([...this.places].map(([n, p]) => [n, p.spaceId, toJSONValue(p.time)]))); } catch { /* storage may be unavailable */ }
+  }
+  private loadPlaces(projectId: string): void {
+    this.places = new Map();
+    this.placesOf = projectId;
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(`mapmaker.steps.${projectId}`) ?? '[]') as Array<[number, string, unknown]>;
+      for (const [n, spaceId, t] of raw) this.places.set(n, { spaceId, time: fromJSONValue(t as Parameters<typeof fromJSONValue>[0]) });
+    } catch { /* none kept */ }
+  }
+  private placeOf(seq: number | null | undefined): StepPlace | null {
+    if (!seq || !this.projectId) return null;
+    if (this.placesOf !== this.projectId) this.loadPlaces(this.projectId);
+    return this.places.get(seq) ?? null;
+  }
+  /** Where a step is, in words, when that is not what is in view now: "on Earth copy", "at 12 March 1241", both, or ''. */
+  private whereWords(p: StepPlace | null): string {
+    if (!p || !this.world) return '';
+    const sp = this.world.get('map_space', p.spaceId), parts: string[] = [];
+    if (sp && p.spaceId !== this.spaceId) parts.push(`on ${sp.name}`);
+    if (p.time.day !== this.time.day) { try { parts.push(`at ${calendarNow().format(p.time, 'day')}`); } catch { /* a date the calendar cannot write */ } }
+    return parts.join(', ');
+  }
+  /** The map and the date a step was made at come into view. */
+  private showPlace(p: StepPlace): void {
+    if (!this.world) return;
+    if (this.world.get('map_space', p.spaceId) && p.spaceId !== this.spaceId) this.switchSpace(p.spaceId);
+    if (p.time.day !== this.time.day) this.setTime(p.time);
+  }
 
   /**
    * How many problems History Health has found, as last counted. Counting compares every change
@@ -2127,15 +2266,30 @@ export class AppStore {
 
   private historyStep(which: 'undo' | 'redo') {
     if (!this.projectId || this.halted) return;
-    const id = this.projectId;
+    const id = this.projectId, world = this.world;
     this.stepping++;
     this.queue = this.queue.then(async () => {
       if (this.halted) { this.stepping--; return; }
+      // (D498) The project was closed, or another opened, before this step's turn came: it is not taken (before, it
+      // was taken in the closed project unseen, and what it gave back was laid over the project open now).
+      if (this.world !== world || this.projectId !== id) { this.stepping--; return; }
+      // Where the step was made, read before it goes: said after, with a way there, when it is not in view.
+      const place = this.placeOf(which === 'undo' ? this.journal.undoSeq : this.journal.redoSeq);
       try {
         const res = which === 'undo' ? await Api.undo(id) : await Api.redo(id);
+        if (this.world !== world || this.projectId !== id) {
+          // (Closed while the answer was on its way: the step is taken in its file; what is open now is left alone.)
+          const left = world ? this.leftOpen.get(world) : undefined;
+          if (left) left.journal = res.journal;
+          this.stepping--;
+          return;
+        }
         if (res.diffs.length && this.world) this.world.applyDiffs(res.diffs);
         this.journal = res.journal;
-        if (res.label) this.toast(`${which === 'undo' ? 'Undid' : 'Redid'}: ${res.label}`);
+        if (res.label) {
+          const where = this.whereWords(place);
+          this.toast(`${which === 'undo' ? 'Undid' : 'Redid'}: ${res.label}${where ? ` (${where})` : ''}`, 'info', where && place ? { label: 'Show', run: () => this.showPlace(place) } : undefined);
+        }
       } catch (e) {
         this.halted = true;
         this.offline = `${which === 'undo' ? 'Undo' : 'Redo'} failed: ${(e as Error).message}`;

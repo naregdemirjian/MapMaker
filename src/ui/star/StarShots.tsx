@@ -389,7 +389,7 @@ function TextOverlays({ shot, id }: { shot: ShotSettings; id: string }) {
         const text = e.target.value;
         const rest = shot.overlays.filter((o) => o.id !== 'title');
         update({ overlays: text ? [...rest, { id: 'title', kind: 'text', text, x: 0.5, y: 0.1, size: 56, color: '#f4efe6', background: null, align: 'center', inFrame: 0, outFrame: shot.frames - 1, fade: Math.round(shot.fps / 2), datePrecision: 'day' }] : rest });
-      }} /></label>
+      }} data-testid="shot-title" data-keep="" /></label>
     </Fold>
   );
 }

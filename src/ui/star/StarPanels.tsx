@@ -15,6 +15,7 @@ import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { stepChange } from './StarTimeline.tsx';
 import { GroupChecks, eventVisible } from '../components/EventGroups.tsx';
 import { NumberField } from '../inputs.tsx';
+import { UndoButtons } from '../components/UndoButtons.tsx';
 
 export const fmt = (t: Instant, precision: 'year' | 'day' | 'minute' = 'day') => gregorian.format(t, precision);
 
@@ -83,8 +84,7 @@ export function TopBar() {
       )}
       <div className="spacer" />
       {star && s.mode === 'world' && <button title={keyWords('Find any star, group, power or tool (Ctrl+K)')} onClick={() => s.set({ palette: true })} data-testid="open-palette">Find… <span className="kbd">Ctrl K</span></button>}
-      <button disabled={!s.journal.canUndo} title={s.journal.undoLabel ? keyWords(`Undo: ${s.journal.undoLabel} (Ctrl+Z)`) : 'Nothing to undo'} onClick={() => s.undo()} data-testid="undo">Undo</button>
-      <button disabled={!s.journal.canRedo} title={s.journal.redoLabel ? keyWords(`Redo: ${s.journal.redoLabel} (Ctrl+Y)`) : 'Nothing to redo'} onClick={() => s.redo()} data-testid="redo">Redo</button>
+      <UndoButtons />
       <button onClick={() => s.set({ dialog: 'versions' })} title="Save a named version, restore versions and backups">Versions</button>
       <button className={conflicts.length ? 'warn' : ''} onClick={() => s.set({ dialog: 'health' })} data-testid="health">
         History Health{conflicts.length ? ` (${conflicts.length})` : ' ✓'}
@@ -553,7 +553,7 @@ function PointPanel({ lon, lat }: { lon: number; lat: number }) {
 
 export function Toasts() {
   const s = useStore();
-  return <div className="toasts">{s.toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`} data-testid={`toast-${t.kind}`}>{t.text}</div>)}</div>;
+  return <div className="toasts">{s.toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`} data-testid={`toast-${t.kind}`}>{t.text}{t.action && <button className="small toast-do" onClick={() => { t.action!.run(); s.dropToast(t.id); }} data-testid="toast-do">{t.action.label}</button>}</div>)}</div>;
 }
 
 export function formatNegInf(t: Instant) { return compare(t, NEG_INF) === 0 ? 'the beginning' : fmt(t); }

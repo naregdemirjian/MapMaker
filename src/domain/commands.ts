@@ -1506,7 +1506,10 @@ export function createLayer(world: World, spaceId: string, name: string, kind: L
 }
 
 export function updateLayer(world: World, id: string, patch: Partial<{ name: string; visible: number; style: string; sort_order: number }>): CommandResult {
-  return run(world, 'Change layer', (tx) => tx.patch('layer', id, patch));
+  const was = world.get('layer', id), named = `"${was?.name ?? ''}"`;
+  const label = patch.name !== undefined && patch.name !== was?.name ? `Rename the layer to "${patch.name}"`
+    : Object.keys(patch).length === 1 && patch.visible !== undefined ? `${patch.visible ? 'Show' : 'Hide'} the layer ${named}` : `Change the layer ${named}`;
+  return run(world, label, (tx) => tx.patch('layer', id, patch));
 }
 
 /** Whether a layer's territory ends at the coast (on worlds that show Earth's geography). */
@@ -2019,7 +2022,14 @@ export function insertEntity(tx: Tx, e: { type_id: string; name: string; color?:
 }
 
 export function updateEntity(world: World, id: string, patch: Partial<Pick<EntityRow, 'name' | 'color' | 'notes' | 'type_id'>>): CommandResult {
-  return run(world, 'Edit entity', (tx) => tx.patch('entity', id, patch));
+  // (D498: a step says what it did and to what, for Undo's words.)
+  const e = world.get('entity', id), keys = Object.keys(patch), named = `"${e?.name ?? ''}"`;
+  const label = patch.name !== undefined && patch.name !== e?.name ? `Rename to "${patch.name}"`
+    : keys.length === 1 && keys[0] === 'color' ? `Change the colour of ${named}`
+    : keys.length === 1 && keys[0] === 'notes' ? `Change the notes of ${named}`
+    : keys.length === 1 && keys[0] === 'type_id' ? `Change what ${named} is`
+    : `Change ${named}`;
+  return run(world, label, (tx) => tx.patch('entity', id, patch));
 }
 
 export function deleteEntity(world: World, id: string): CommandResult {
@@ -2129,7 +2139,8 @@ export function createEvent(world: World, e: EventInput & { groups?: string[] })
 
 export function updateEvent(world: World, id: string, patch: Partial<EventInput> & { variant_group?: string | null; variant_active?: number }): CommandResult {
   if (isBaseEvent(id) && (patch.start || patch.end)) throw new Error('The starting map has no date.');
-  return run(world, 'Edit event', (tx) => {
+  const was = world.get('event', id);
+  return run(world, patch.name !== undefined && patch.name !== was?.name ? `Rename the event to "${patch.name}"` : `Change the event "${was?.name ?? ''}"`, (tx) => {
     const ev = world.get('event', id);
     if (!ev) throw new Error('Unknown event');
     const next: EventRow = { ...ev };
@@ -5570,7 +5581,8 @@ export function createSequence(world: World, name: string, settings: unknown): C
 }
 
 export function updateSequence(world: World, id: string, patch: { name?: string; settings?: unknown }): CommandResult {
-  return run(world, 'Edit shot', (tx) => tx.patch('sequence', id, {
+  const was = world.get('sequence', id);
+  return run(world, patch.name !== undefined && patch.name !== was?.name ? `Rename the shot to "${patch.name}"` : `Change the shot "${was?.name ?? ''}"`, (tx) => tx.patch('sequence', id, {
     ...(patch.name !== undefined ? { name: patch.name } : {}),
     ...(patch.settings !== undefined ? { settings: JSON.stringify(patch.settings) } : {}),
   }));

@@ -9,6 +9,8 @@ import { SearchBox } from '../components/Search.tsx';
 import { MapChooser } from './Bars.tsx';
 import { TOOLS } from '../tools.ts';
 import { FlatTop } from '../components/FlatBuild.tsx';
+import { UndoButtons } from '../components/UndoButtons.tsx';
+import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour } from '../flat-views.ts';
 
 /** The studios, and what belongs to every one of them: the map viewed, search, undo and redo, the page's layout. */
 export function StudioBar() {
@@ -16,7 +18,7 @@ export function StudioBar() {
   const page = s.pageNow(), studio = studioOf(page), name = PAGES.find((p) => p.id === page)!.name;
   const saved = !!s.docks[page].saved;
   return (
-    <nav className="studio-bar" data-testid="studio-bar">
+    <nav className={`studio-bar${flatNow(s) ? ' has-flat' : ''}`} data-testid="studio-bar">
       <div className="studios" role="tablist" aria-label="Studios">
         {STUDIOS.map((st, i) => (
           <button key={st.id} role="tab" aria-selected={st.id === studio} className={`studio-tab ${st.id === studio ? 'on' : ''}`} title={keyWords(`${st.hint} (Alt+${i + 1})`)}
@@ -36,8 +38,7 @@ export function StudioBar() {
       <div className="spacer" />
       <FlatTop />
       <SearchBox />
-      <button disabled={!s.journal.canUndo} title={s.journal.undoLabel ? keyWords(`Undo: ${s.journal.undoLabel} (Ctrl+Z)`) : 'Nothing to undo'} onClick={() => s.undo()} data-testid="undo">Undo</button>
-      <button disabled={!s.journal.canRedo} title={s.journal.redoLabel ? keyWords(`Redo: ${s.journal.redoLabel} (Ctrl+Y)`) : 'Nothing to redo'} onClick={() => s.redo()} data-testid="redo">Redo</button>
+      <UndoButtons />
       <span className="workspace-buttons">
         <button className="small" onClick={() => s.saveWorkspace()} data-testid="save-workspace"
           title={`Keep the layout of ${name}'s panels as it is now: Reset workspace returns to it`}>Keep this panel layout</button>
@@ -68,11 +69,14 @@ function ViewButton() {
   const views = s.viewsNow(), now = views.find((v) => v.on);
   if (!views.length) return null;
   const presenting = s.mode === 'present';
+  // (D498, flatcity-5) A flat or city map's ticks, under Map: the close-up, the heights and the tilt. A mark on the
+  // button while Heights or Tilted is on (the close-up is on from the start: it is named in the hover, not counted).
+  const flat = flatNow(s), ticks = flat ? flatTicksOn(flat.f) : [], marked = flat ? Number(flat.f.heights) + Number(flat.f.tilt) : 0;
   return (
     <div className="view-box" ref={box}>
       <button className={`view-button ${open ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="view-button" data-view={now?.id ?? ''}
-        title={presenting ? 'How the shots show this map (kept with the map)' : 'The ways to see this map. Choosing one changes nothing of the map.'}>
-        <span className={`view-icon view-icon-${now?.id ?? 'map'}`} />View: <b>{now?.name ?? 'Map'}</b><span className="view-caret">▾</span>
+        title={(presenting ? 'How the shots show this map (kept with the map)' : 'The ways to see this map. Choosing one changes nothing of the map.') + (ticks.length ? ` Shown now: ${ticks.join(', ')}.` : '')}>
+        <span className={`view-icon view-icon-${now?.id ?? 'map'}`} />View: <b>{now?.name ?? 'Map'}</b>{marked > 0 && <span className="view-mark" data-testid="view-mark">+{marked}</span>}<span className="view-caret">▾</span>
       </button>
       {open && (
         <div className="view-menu" role="menu" aria-label="Views of this map" data-testid="view-menu">
@@ -83,7 +87,16 @@ function ViewButton() {
               <span className="view-text"><b>{v.name}</b><small>{v.disabled ?? v.hint}</small></span>
             </button>
           ))}
-          <div className="view-note">{presenting ? 'What the shots and exports show of this map.' : 'Only how you see the map: nothing of it changes.'}</div>
+          {flat && <div className="view-ticks" data-testid="view-ticks">
+            {FLAT_TICKS.map((t) => (
+              <label key={t.id} className="view-tick" title={t.hint}>
+                <input type="checkbox" checked={t.on(flat.f)} onChange={(e) => setFlatTick(t.id, e.target.checked)} data-testid={`flat-${t.id}`} />
+                <span className="view-text"><b>{t.name}</b><small>{t.hint}</small></span>
+                {t.id === 'heights' && flat.f.heights && <span className="view-hour" title="The hour of the day the shadows are drawn at (a spring day; a guess of the app's to pick shadows by)">at <select value={flat.f.hour} onChange={(e) => setShadowHour(Number(e.target.value))} data-testid="flat-hour">{SHADOW_HOURS.map((h) => <option key={h} value={h}>{h}:00</option>)}</select></span>}
+              </label>
+            ))}
+          </div>}
+          <div className="view-note">{flat ? 'Only how you see the map: nothing on it changes, and none of these is a step of Undo. The ticks are kept with the map; its pictures and exports show the same.' : presenting ? 'What the shots and exports show of this map.' : 'Only how you see the map: nothing of it changes.'}</div>
         </div>
       )}
     </div>

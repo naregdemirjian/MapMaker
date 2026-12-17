@@ -55,7 +55,7 @@ export function openThingOf(closerId: string): void {
     // the search box (D215).
     s.leaveGlobe();
     s.set({ selection: { kind: 'star', id: thing.body }, mode: 'world', tool: 'select' });
-    const st = spaceScene(spaceSettingsOf(l.on), s.time).cat?.byId.get(thing.body);
+    const st = spaceScene(s.seenSpace(l.on), s.time).cat?.byId.get(thing.body);
     if (st) s.setCamera(cameraToStar(s.camera, [st.x, st.y, st.z]));
   }
 }

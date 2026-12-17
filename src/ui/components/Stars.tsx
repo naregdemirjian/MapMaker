@@ -14,7 +14,7 @@ import { OwnBodyFacts } from './OwnSystem.tsx';
 
 export function StarPanel({ id }: { id: number }) {
   const s = useStore();
-  const scene = spaceScene(spaceSettingsOf(s.world?.get('map_space', s.spaceId)), s.time, () => s.notify());
+  const scene = spaceScene(s.seenSpace(s.world?.get('map_space', s.spaceId)), s.time, () => s.notify());
   const cat = scene.cat, solar = scene.unit === 'au', galaxy = !!scene.middle;
   const st = cat?.byId.get(id);
   const body = solar ? BODIES.find((b) => b.id === id) : undefined;

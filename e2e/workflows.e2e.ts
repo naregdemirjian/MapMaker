@@ -4715,8 +4715,12 @@ try {
     await h.screenshot('jupiter-moons');
     // Side by side (D133): the Sun at the left, the planets in a row at even steps, the Moon below the Earth.
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: null }); s.setCamera({ ...s.camera, zoom: 0, rotation: 0, target: undefined }); });
+    // (D498, space-22: a way to see the map, kept on this computer: the map itself is not touched, and it is no step of Undo.)
+    const stepBeforeRow = await page.evaluate(() => (window as any).__mapmaker.store.journal.undoLabel as string | null);
     await (await h.quiet('solar-layout')).click();
-    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.layout === 'side-by-side'; });
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store, m = s.world.get('map_space', s.spaceId); return s.seenSpace(m).layout === 'side-by-side' && JSON.parse(m.settings).space.layout !== 'side-by-side'; });
+    await h.saved();
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.journal.undoLabel as string | null), stepBeforeRow, 'Side by side is no step of Undo');
     await page.waitForTimeout(1500);
     assert.equal(await page.getByTestId('solar-scale').count(), 0, 'no choice of scale side by side');
     // As a poster at first (D208): the Sun's edge at the left, the planets in a row, the dwarf planets below.
@@ -4817,7 +4821,7 @@ try {
     await h.screenshot('solar-telescope');
     // Back to the orbits.
     await (await h.quiet('solar-layout')).click();
-    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.layout === 'orbits'; });
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return s.seenSpace(s.world.get('map_space', s.spaceId)).layout !== 'side-by-side'; });
     await (await h.quiet('solar-scale')).waitFor();
     // Undone; back to Earth.
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
@@ -5059,8 +5063,9 @@ try {
     });
     // As a flat chart (D131), with the button on the map: the Sun in the middle, Alpha Centauri (3.1 light-years
     // toward the galactic centre, 3.0 the other way along the plane) to the right and as far down.
+    // (D498, space-22: the chart is a way to see the map, kept on this computer; the map itself stays as it was.)
     await (await h.quiet('space-chart')).click();
-    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look?.chart === true; });
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store, m = s.world.get('map_space', s.spaceId); return s.seenSpace(m).look?.chart === true && !JSON.parse(m.settings).space.look?.chart; });
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: 1, rotation: 0, target: undefined }); });
     await page.waitForTimeout(200);
     const middle = await hook<[number, number]>('spaceMiddle'), sun = await hook<[number, number]>('starToPage', 0), acen = await hook<[number, number]>('starToPage', 71456);
@@ -5131,7 +5136,7 @@ try {
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look?.preset === 'neon'; });
     let l = await look();
     assert.equal(l.colours, 'vivid');
-    assert.equal(l.chart, true, 'a look\'s preset keeps the map a chart');
+    assert.equal(await page.evaluate(() => { const s = (window as any).__mapmaker.store; return s.seenSpace(s.world.get('map_space', s.spaceId)).look.chart as boolean; }), true, 'a look\'s preset keeps it seen as a chart');
     assert.match((await page.getByTestId('undo').getAttribute('title')) ?? '', /Stars: Neon/);
     await page.waitForTimeout(150);
     const after = await patch(sun, 30);

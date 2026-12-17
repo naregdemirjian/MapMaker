@@ -286,7 +286,10 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (parts.length === 2 && method === 'GET') return send(res, 200, EXAMPLES.map(({ id, name, about }) => ({ id, name, about })));
       const ex = EXAMPLES.find((e) => e.id === parts[2]);
       if (!ex || method !== 'POST') throw new HttpError(404, 'There is no such example.');
-      return send(res, 201, ex.build(registry, join(opts.staticDir, 'data')));
+      // (D498) It opens with nothing to undo, as a new project does.
+      const built = ex.build(registry, join(opts.staticDir, 'data'));
+      registry.get(built.id).settleHistory();
+      return send(res, 201, built);
     }
     // The projects page (D372): the projects folder opened; Recently deleted listed, restored, emptied.
     if (parts[1] === 'window' && method === 'POST') { opts.windowFull?.(); return send(res, 200, { ok: true }); }
@@ -398,7 +401,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (parts[5] === 'restore' && method === 'POST') return send(res, 200, db.restoreVersion(Number(parts[4])));
     }
     if (action === 'backups') {
-      if (parts[4] === 'restore' && method === 'POST') return send(res, 200, db.restoreBackup(url.searchParams.get('name') ?? ''));
+      if (parts[4] === 'restore' && method === 'POST') return send(res, 200, db.restoreBackup(url.searchParams.get('name') ?? '', url.searchParams.get('when') ?? ''));
       if (method === 'GET') return send(res, 200, db.backups());
       if (method === 'POST') return send(res, 201, db.backupNow());
     }

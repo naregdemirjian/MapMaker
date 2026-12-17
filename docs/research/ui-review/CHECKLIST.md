@@ -2,14 +2,14 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**76 done, 0 not kept, 1941 to do** of 2017.
+**92 done, 0 not kept, 1925 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
 | 1.1 | Quiet maps: a preview shows only the picture, one faint ☰ | 10 | 10 |
-| 1.2 | Never drop work: a click beside, Esc, × keep it; drafts | 32 | 21 |
+| 1.2 | Never drop work: a click beside, Esc, × keep it; drafts | 32 | 22 |
 | 1.3 | Keys go to the open window; after a click keys go back to the map | 43 | 42 |
-| 1.4 | One Undo: named steps, a drag one step, views out of Undo | 15 | 0 |
+| 1.4 | One Undo: named steps, a drag one step, views out of Undo | 15 | 14 |
 | 1.5 | Messages: × and one button, red only for failures, the last twenty kept | 53 | 0 |
 | 1.6 | The small ? and first-day help that folds | 6 | 0 |
 | 1.7 | Room for the work: one key hides the panels; columns fold | 9 | 0 |
@@ -40,7 +40,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 3e.1 | Shots and Export | 37 | 0 |
 | 3e.2 | Shots and Export | 36 | 0 |
 | 3e.3 | Shots and Export | 36 | 0 |
-| 3f.1 | Space maps, planets and the Galaxy Studio | 31 | 1 |
+| 3f.1 | Space maps, planets and the Galaxy Studio | 31 | 2 |
 | 3f.2 | Space maps, planets and the Galaxy Studio | 31 | 0 |
 | 3f.3 | Space maps, planets and the Galaxy Studio | 31 | 2 |
 | 3f.4 | Space maps, planets and the Galaxy Studio | 31 | 0 |
@@ -92,7 +92,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `dialogs-2` P1 fault: A click on the darkened map beside the question closes it and throws away the area just drawn (or the point ju… — Done in D496: a click beside does nothing; × and Escape put the drawing aside (Bring it back); only Cancel drops it; a refused Apply keeps the question, the drawing and the pen's draft.
 - [x] `dialogs-4` P1 fault: A click beside the window, Esc, the × or (in Statistics and Calendar) Close shuts it and throws away everythin… — Done in D496: ×, Escape, a click beside (and Close) keep the work as a draft, asking nothing; a note offers Back to it and Throw it away; Cancel throws away. The Calendar and Statistics keep it across tabs and folding.
 - [x] `feedback-3` P1 fault: When Apply is refused (here because the country is locked), the question closes and the drawing is gone, and t… — Done in D496: a click beside does nothing; × and Escape put the drawing aside (Bring it back); only Cancel drops it; a refused Apply keeps the question, the drawing and the pen's draft.
-- [ ] `galaxystudio-6` P1 change: Make the studio's own Undo (named steps, a dragged dial is one step, 200 kept), its key guard (no key reaches …
+- [x] `galaxystudio-6` P1 change: Make the studio's own Undo (named steps, a dragged dial is one step, 200 kept), its key guard (no key reaches … — D498: one Undo (named steps, studios share it, views are no steps)
 - [x] `history-5` P1 fault: A click anywhere outside the box throws the drawing away without a word. Let an outside click leave the box op… — Done in D496: a click beside does nothing; × and Escape put the drawing aside (Bring it back); only Cancel drops it; a refused Apply keeps the question, the drawing and the pen's draft.
 - [x] `mapstudio-8` P1 fault: Ask before throwing away an unsaved calendar. 'Close', Escape, a click outside the window, and folding the Cal… — Done in D496: ×, Escape, a click beside (and Close) keep the work as a draft, asking nothing; a note offers Back to it and Throw it away; Cancel throws away. The Calendar and Statistics keep it across tabs and folding.
 - [x] `planets-5` P1 fault: The × closes the studio at once and throws away every change, without asking. — Done in D490: × keeps the work as a draft, asking nothing; a note offers Apply now and Back to the studio.
@@ -169,21 +169,21 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 1.4. One Undo: named steps, a drag one step, views out of Undo
 
-- [ ] `citybuild-2` P1 fault: Make Ctrl+Z take back the last point while drawing, and the try while one is shown, as the History page's bord…
-- [ ] `flatcity-5` P1 move: Move Close-up, Heights (with its hour) and Tilted from the top bar of a flat or city map into the View button'…
-- [ ] `journeys-4` P1 change: When the step Undo will take back is on another map or at another date, say where, both before and after. Put …
-- [ ] `planets-6` P1 add: Give the studio its own Undo and Redo (Ctrl+Z, Ctrl+Y) for its settings and its ready-made kinds.
-- [ ] `properties-14` P1 fault: These boxes change the map at every key. Typing 35000 makes the map 3 m, then 35 m, then 350 m wide, and a nam…
-- [ ] `shell-7` P1 fault: On a city map 1440 points wide the top bar runs off the screen: Undo is cut at the edge, and Redo and the View…
-- [ ] `space-22` P1 fault: On space maps, keep the choice of Orbits or Side by side, and of 3D or Chart, on this computer (as Map and Ter…
-- [ ] `starmap-10` P1 fault: Typing a shot's title makes one undo step for every letter, each called “Edit shot”, so Undo takes the title a…
-- [ ] `views-6` P1 fault: Choosing how to see a space map or a city plan becomes an undo step and a change to the project: after View › …
-- [ ] `continuity-14` P3 add: Versions and backups is only in the File menu (and on the star screen's top bar). Add 'Go back to an earlier v…
-- [ ] `continuity-17` P3 change: Undo is lit at once ('Undo: Create shot "9 Two centuries in two minutes…"'), so pressing Ctrl+Z out of habit s…
-- [ ] `continuity-24` P3 fault: The list and the question give the backup's time by the computer's clock (4:52 AM in California), but Undo cal…
-- [ ] `feedback-40` P3 add: After 'Remove them from history', say what was removed, with Undo.
+- [x] `citybuild-2` P1 fault: Make Ctrl+Z take back the last point while drawing, and the try while one is shown, as the History page's bord… — D498: one Undo (named steps, studios share it, views are no steps)
+- [x] `flatcity-5` P1 move: Move Close-up, Heights (with its hour) and Tilted from the top bar of a flat or city map into the View button'… — D498: one Undo (named steps, studios share it, views are no steps)
+- [x] `journeys-4` P1 change: When the step Undo will take back is on another map or at another date, say where, both before and after. Put … — D498: one Undo (named steps, studios share it, views are no steps)
+- [x] `planets-6` P1 add: Give the studio its own Undo and Redo (Ctrl+Z, Ctrl+Y) for its settings and its ready-made kinds. — D498: one Undo (named steps, studios share it, views are no steps)
+- [x] `properties-14` P1 fault: These boxes change the map at every key. Typing 35000 makes the map 3 m, then 35 m, then 350 m wide, and a nam… — D498: one Undo (named steps, studios share it, views are no steps)
+- [x] `shell-7` P1 fault: On a city map 1440 points wide the top bar runs off the screen: Undo is cut at the edge, and Redo and the View… — D498: one Undo (named steps, studios share it, views are no steps)
+- [x] `space-22` P1 fault: On space maps, keep the choice of Orbits or Side by side, and of 3D or Chart, on this computer (as Map and Ter… — D498: one Undo (named steps, studios share it, views are no steps)
+- [x] `starmap-10` P1 fault: Typing a shot's title makes one undo step for every letter, each called “Edit shot”, so Undo takes the title a… — D498: one Undo (named steps, studios share it, views are no steps)
+- [x] `views-6` P1 fault: Choosing how to see a space map or a city plan becomes an undo step and a change to the project: after View › … — D498: one Undo (named steps, studios share it, views are no steps)
+- [x] `continuity-14` P3 add: Versions and backups is only in the File menu (and on the star screen's top bar). Add 'Go back to an earlier v… — D498: one Undo (named steps, studios share it, views are no steps)
+- [x] `continuity-17` P3 change: Undo is lit at once ('Undo: Create shot "9 Two centuries in two minutes…"'), so pressing Ctrl+Z out of habit s… — D498: one Undo (named steps, studios share it, views are no steps)
+- [x] `continuity-24` P3 fault: The list and the question give the backup's time by the computer's clock (4:52 AM in California), but Undo cal… — D498: one Undo (named steps, studios share it, views are no steps)
+- [x] `feedback-40` P3 add: After 'Remove them from history', say what was removed, with Undo. — D498: one Undo (named steps, studios share it, views are no steps)
 - [ ] `feedback-44` P3 change: Keep a change made while an undo is still being applied and apply it right after, instead of dropping it with …
-- [ ] `longwork-34` P3 change: After importing several files, offer 'Undo this import' for all of them at once and 'Try again with another ma…
+- [x] `longwork-34` P3 change: After importing several files, offer 'Undo this import' for all of them at once and 'Try again with another ma… — D498: one Undo (named steps, studios share it, views are no steps)
 
 ## 1.5. Messages: × and one button, red only for failures, the last twenty kept
 
@@ -1154,7 +1154,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [ ] `galaxystudio-27` P2 change: Fold today's six boxes under 'Make one from six numbers ▸', with 'Design a galaxy…' as the one main button: tw…
 - [ ] `galaxystudio-28` P2 hide: Take 'Another galaxy (seed …)' off the map: one click replaces the galaxy without the studio's Undo or draft. …
 - [ ] `galaxystudio-3` P2 fault: At the user's window size (1,916 × 1,118) the 'Design a galaxy…' button lies below the bottom edge once Custom…
-- [ ] `galaxystudio-4` P2 fault: A typed name is not a step of the studio's Undo: Ctrl+Z outside the box never brings back a name. Make the nam…
+- [x] `galaxystudio-4` P2 fault: A typed name is not a step of the studio's Undo: Ctrl+Z outside the box never brings back a name. Make the nam… — D498: one Undo (named steps, studios share it, views are no steps)
 - [ ] `galaxystudio-7` P2 move: Put the studio's Undo and Redo where the app's are (top right) and in the same look, and let Edit › Undo in th…
 - [x] `planets-11` P2 add: When the studio is closed without making a map, keep its settings for this visit and open it again on them, wi… — Done in D490: the settings are kept (on this computer, also after closing the app), with "Start from the map as it is".
 - [ ] `planets-12` P2 fault: The globe is meant to open over the place the flat map was showing, but it sometimes opens wherever the Sun is…

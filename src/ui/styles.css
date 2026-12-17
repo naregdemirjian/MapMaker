@@ -208,6 +208,10 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 /* (D482) In a narrow window (a laptop's half screen) the View button stays in reach at the right end: Save and Reset
    workspace, also in the Window menu, give way. */
 @media (max-width: 1320px) { .studio-bar .workspace-buttons { display: none; } }
+/* (D498, shell-7) A flat or city map's bar holds more (its look, its colours, its year): at a laptop's width the two
+   layout buttons give way sooner (they are in the Window menu too) and the tabs stand closer, so Undo, Redo and View stay in reach. */
+@media (max-width: 1720px) { .studio-bar.has-flat .workspace-buttons { display: none; } }
+@media (max-width: 1500px) { .studio-bar.has-flat .studios .studio-tab { padding: 0 9px; } }
 @media (max-width: 1120px) { .studios .studio-tab { padding: 0 9px; } .studio-bar .search { min-width: 70px; } }
 /* (D439) The View button, at the right end of the studios bar, and its few choices. */
 .view-box { position: relative; flex: none; margin-left: 8px; }
@@ -229,6 +233,14 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .view-choice .view-icon { width: 40px; height: 28px; }
 .view-text { display: flex; flex-direction: column; min-width: 0; white-space: normal; }
 .view-text small { color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.35; }
+/* (D498) A flat or city map's ticks under Map (Close-up, Heights, Tilted), and the mark on the button while any is on. */
+.view-ticks { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+.view-tick { display: flex; align-items: flex-start; gap: 10px; padding: 6px 8px; border-radius: 2px; cursor: pointer; }
+.view-tick:hover { background: var(--panel2); }
+.view-tick input[type="checkbox"] { margin-top: 3px; flex: none; }
+.view-hour { margin-left: auto; flex: none; white-space: nowrap; color: var(--muted); }
+.view-hour select { margin-left: 4px; }
+.view-mark { font-size: 11px; padding: 0 5px; border-radius: 8px; background: var(--accent); color: #fff; }
 .view-note { color: var(--muted); font-size: 11.5px; padding: 6px 8px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
 /* The docking panels (D234): groups of tabbed panels in rows and columns, edges between them dragged to resize,
    floating windows over them. */
@@ -504,6 +516,8 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
 .toasts { position: fixed; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 6px; z-index: 60; max-width: 420px; pointer-events: none; }
 .toast { background: var(--sel); border: 1px solid #474747; padding: 8px 12px; border-radius: 2px; box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
 .toast.error { background: var(--danger-bg); border-color: var(--danger-line); }
+/* (D498) A message with one thing to do about it ("Show" after an Undo elsewhere). */
+.toast .toast-do { pointer-events: auto; margin-left: 10px; padding: 1px 8px; }
 .busy { position: fixed; inset: 0; background: rgba(16,16,16,0.5); display: flex; align-items: center; justify-content: center; font-size: 16px; z-index: 70; }
 
 /* World options under the worlds list; data sources dialog */
@@ -921,6 +935,9 @@ p.small { font-size: 11.5px; }
 .studio-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .studio-head h2 { margin: 0; font-size: 15px; white-space: nowrap; }
 .studio-head .close { margin-left: auto; border: none; background: none; font-size: 22px; }
+/* (D498) The app's Undo and Redo in the studio's head, at the right as in the bar at the top. */
+.studio-undo { margin-left: auto; display: flex; gap: 6px; flex: none; }
+.studio-head .studio-undo + .close { margin-left: 0; }
 .studio-presets { display: flex; flex-wrap: wrap; gap: 4px; }
 .studio-steps { border-right: 1px solid var(--line); background: var(--panel); padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .studio-steps > button { text-align: left; }

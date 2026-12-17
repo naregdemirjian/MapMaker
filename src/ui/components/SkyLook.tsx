@@ -71,6 +71,8 @@ export function SkyLookDialog() {
   if (!space || !settings) return null;
   if (settings.catalogue === 'galaxy' && !stars) return <GalaxyLookDialog onStars={() => setStars(true)} />;
   const look = settings.look ?? DEFAULT_SKY;
+  // (D498) How it is looked at here (the View button), which may differ from the map's own: both ways' choices are offered then.
+  const seenChart = !!s.seenSpace(space)?.look?.chart;
   const save = (next: SkyLook, label?: string) => s.execute((w) => cmd.setSkyLook(w, space.id, next, label));
   const set = (patch: Partial<SkyLook>) => save({ ...look, ...patch });
   // (A preset of a look keeps the map flat or not as it is; a chart's preset makes it a chart.)
@@ -112,16 +114,19 @@ export function SkyLookDialog() {
 
         <h4>Seen as</h4>
         <div className="seg sky-seen">
-          <button className={!look.chart ? 'on' : ''} onClick={() => set({ chart: false })} data-testid="sky-3d" title="Stars in their places in space, the view turning round them">In three dimensions</button>
-          <button className={look.chart ? 'on' : ''} onClick={() => set({ chart: true })} data-testid="sky-chart" title="A flat map seen straight down on the plane: drag to move it, right-drag to turn it">As a flat chart</button>
+          {/* (D498) Here it is the map's own (its shots and exports too); View › Chart is only how you see it. What was chosen there is let go. */}
+          <button className={!look.chart ? 'on' : ''} onClick={() => { s.forgetSpaceChart(space.id); set({ chart: false }); s.notify(); }} data-testid="sky-3d" title="Stars in their places in space, the view turning round them (for this map's shots and exports too)">In three dimensions</button>
+          <button className={look.chart ? 'on' : ''} onClick={() => { s.forgetSpaceChart(space.id); set({ chart: true }); s.notify(); }} data-testid="sky-chart" title="A flat map seen straight down on the plane: drag to move it, right-drag to turn it (for this map's shots and exports too)">As a flat chart</button>
         </div>
-        {look.chart ? <>
+        {seenChart !== !!look.chart && <p className="muted small-note" data-testid="sky-seen-note">You are looking at it {seenChart ? 'as a flat chart' : 'in three dimensions'} (the View button): that is only how you see it. The choice here is the map's own, for its shots and exports too.</p>}
+        {(look.chart || seenChart) && <>
           {choice('Grid', 'chartGrid', GRIDS, 'The chart\'s lines: rings round the middle, squares or numbered hexes')}
           {look.chartGrid !== 'rings' && look.chartGrid !== 'none' && (
             <label className="sky-row" title="Light-years between the lines (0: as the rings, every 10 light-years on a map of nearby stars)">Every (light-years)<NumberField value={look.chartSpacing} def={DEFAULT_SKY.chartSpacing} min={0} max={1e6} step={1} onCommit={(v) => set({ chartSpacing: v })} testId="sky-chartSpacing" /></label>
           )}
           {choice('Heights above the plane', 'heights', [['numbers', 'As numbers (light-years)'], ['symbols', 'As marks (filled: above)'], ['none', 'Not shown']], 'How far above or below the plane each star stands, beside it')}
-        </> : (
+        </>}
+        {(!look.chart || !seenChart) && (
           <label className="check"><input type="checkbox" checked={look.dropLines} onChange={(e) => set({ dropLines: e.target.checked })} data-testid="sky-dropLines" /> Lines down to the plane</label>
         )}
 

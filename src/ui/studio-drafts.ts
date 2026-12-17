@@ -12,7 +12,7 @@ import { definitionProblems, type PlanetDefinition } from '../planet/model/defin
 import { gregorian, PRESENT_YEAR } from '../core-time/index.ts';
 import { VIEWER } from './shell/dock.ts';
 import { heldSystems, type HeldSystems } from './galaxy-studio-model.ts';
-import type { UndoState } from './studio-undo.ts';
+import type { UndoState } from './undo.ts';
 import { readDraft, writeDraft, dropDraft, keptKind, type Draft } from './drafts.ts';
 
 export type StudioKind = 'galaxy' | 'planet';

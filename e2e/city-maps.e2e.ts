@@ -311,26 +311,40 @@ try {
     assert.equal((await counts()).building, afterSite.building, 'no building made');
     // The map shows heights by itself now; the tick hides and shows them.
     assert.equal((await flatNow()).heights, true, 'the heights are seen once there are some');
-    assert.ok(await page.getByTestId('flat-heights').isChecked());
+    // (D498: the ticks are in the View button's list, and none of them is a step of Undo.)
+    const viewTick = async (id: string, on?: boolean) => {
+      await page.getByTestId('view-button').click();
+      const tick = page.getByTestId(`flat-${id}`);
+      if (on !== undefined) await tick.setChecked(on);
+      const is = await tick.isChecked();
+      await page.keyboard.press('Escape');
+      await page.getByTestId('view-menu').waitFor({ state: 'detached' });
+      return is;
+    };
+    assert.ok(await viewTick('heights'));
+    assert.match((await page.getByTestId('view-mark').textContent()) ?? '', /^\+\d$/, 'the button says ticks are on');
+    const stepBefore = await undoSays();
     await page.getByTestId('tool-select').click();
     await mouseOff();
     await keepPicture('heights');
     assert.ok(await differing('plain', 'heights') > 100, 'buildings with heights are drawn raised, with shadows');
-    await page.getByTestId('flat-heights').uncheck();
+    await viewTick('heights', false);
     assert.equal((await flatNow()).heights, false);
     await until('the plain map again', async () => { await keepPicture('now'); return differing('plain', 'now'); }, (n) => n < 20);
-    await page.getByTestId('flat-heights').check();
+    await viewTick('heights', true);
     assert.equal((await flatNow()).heights, true);
     await until('the heights again', async () => { await keepPicture('now'); return differing('heights', 'now'); }, (n) => n < 20);
     await h.screenshot('heights');
     // Tilted, and flat again.
-    await page.getByTestId('flat-tilt').check();
+    await viewTick('tilt', true);
     assert.equal((await flatNow()).tilt, true);
     await until('the map drawn tilted', async () => { await keepPicture('tilted'); return differing('heights', 'tilted'); }, (n) => n > 100);
     await h.screenshot('tilted');
-    await page.getByTestId('flat-tilt').uncheck();
+    await viewTick('tilt', false);
     assert.equal((await flatNow()).tilt, false);
     await until('the map flat again', async () => { await keepPicture('now'); return differing('heights', 'now'); }, (n) => n < 20);
+    await h.saved();
+    assert.equal(await undoSays(), stepBefore, 'four ticks, and Undo still takes back the step before them');
   });
 
   await step('Years: a building built in 1850 does not stand in 1840 and stands in 1860; "Work in" gives the year', async () => {

@@ -2,7 +2,8 @@
 // (Map or Terrain) is kept on this computer without touching the map.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { viewsOf, flatViewOf, viewLook, globeScope, globeProblem, storedTerrain, exportTerrain, cleanKeptViews } from '../src/ui/map-views.ts';
+import { viewsOf, flatViewOf, viewLook, globeScope, globeProblem, storedTerrain, exportTerrain, cleanKeptViews, storedLayout, storedChart, keptSpaceView, spaceSettingsSeen, cleanKeptSpaceViews } from '../src/ui/map-views.ts';
+import type { SpaceSettings } from '../src/world-model/world-settings.ts';
 import { World } from '../src/world-model/world.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { createFlatPlan } from '../src/domain/flat.ts';
@@ -81,4 +82,27 @@ test('in Presentation the choice is kept with the map: its exports\' terrain, th
 test('choices kept on this computer are read back checked', () => {
   assert.deepEqual(cleanKeptViews({ a: { view: 'terrain', was: false }, b: { view: 'globe', was: true }, c: 3, d: { view: 'map', was: 'x' } }), { a: { view: 'terrain', was: false } });
   assert.deepEqual(cleanKeptViews(null), {});
+});
+
+test('a map of space seen another way here: kept beside the map, dropped when the map\'s own changes (D498, space-22)', () => {
+  const solar = { catalogue: 'solar', layout: 'orbits' } as unknown as SpaceSettings;
+  assert.equal(storedLayout(solar), 'orbits');
+  assert.equal(storedLayout({ ...solar, layout: 'side-by-side' } as SpaceSettings), 'row');
+  assert.equal(storedLayout({ catalogue: 'galaxy' } as unknown as SpaceSettings), null);
+  assert.equal(storedChart(solar), false);
+  // Side by side chosen here: seen so, and the map itself is not touched.
+  const kept = { layout: { view: 'row' as const, was: 'orbits' as const }, chart: { view: true, was: false } };
+  const seen = spaceSettingsSeen(solar, kept);
+  assert.equal(seen.layout, 'side-by-side');
+  assert.equal(seen.look?.chart, true);
+  assert.equal(solar.layout, 'orbits');
+  assert.equal(spaceSettingsSeen(solar, undefined), solar);
+  // The map's own changed since (by Presentation, or an Undo): what was chosen here no longer holds.
+  const moved = { ...solar, layout: 'side-by-side' } as SpaceSettings;
+  assert.deepEqual(keptSpaceView(moved, kept), { chart: kept.chart });
+  // The same as the map's own is nothing kept.
+  assert.deepEqual(keptSpaceView(solar, { layout: { view: 'orbits', was: 'orbits' } }), {});
+  // What this computer kept is read with care.
+  assert.deepEqual(cleanKeptSpaceViews({ a: kept, b: { layout: { view: 'up', was: 'orbits' } }, c: 5, d: { chart: { view: 'yes', was: false } } }), { a: kept });
+  assert.deepEqual(cleanKeptSpaceViews('x'), {});
 });

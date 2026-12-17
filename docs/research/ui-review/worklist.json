@@ -8398,8 +8398,8 @@
    "size": "small",
    "where": "Star map › Shots › right panel › Text › Title",
    "text": "Typing a shot's title makes one undo step for every letter, each called “Edit shot”, so Undo takes the title away one letter at a time.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "starmap-11",
@@ -12598,8 +12598,8 @@
    "size": "medium",
    "where": "Map Studio › top bar of a flat or city map (Close-up, Heights, Tilted) and the View button",
    "text": "Move Close-up, Heights (with its hour) and Tilted from the top bar of a flat or city map into the View button's menu, as ticks under 'Map' (today its only choice there), with a mark on the button while any of them is on.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "flatcity-91",
@@ -12694,8 +12694,8 @@
    "size": "medium",
    "where": "Map Studio › Undo (Ctrl+Z) while a line is being drawn or a maker's try is on the map",
    "text": "Make Ctrl+Z take back the last point while drawing, and the try while one is shown, as the History page's border pen already does; today it takes back an earlier kept change elsewhere and leaves the line or the try on the map.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "citybuild-3",
@@ -13198,8 +13198,8 @@
    "size": "medium",
    "where": "Planet Studio (top row of kinds and every step)",
    "text": "Give the studio its own Undo and Redo (Ctrl+Z, Ctrl+Y) for its settings and its ready-made kinds.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "planets-7",
@@ -14350,8 +14350,8 @@
    "size": "small",
    "where": "Galaxy Studio › Name box",
    "text": "A typed name is not a step of the studio's Undo: Ctrl+Z outside the box never brings back a name. Make the name one step, as the shared Undo will (a typed name one step, not one per letter).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "galaxystudio-5",
@@ -14374,8 +14374,8 @@
    "size": "medium",
    "where": "Galaxy Studio and Planet Studio › Undo, keys, keeping work (D490)",
    "text": "Make the studio's own Undo (named steps, a dragged dial is one step, 200 kept), its key guard (no key reaches the map behind) and its kept drafts the app's one way for every window, not a copy of their own: the Planet Studio, every dialog and the map then share them, and the studio uses the shared ones.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "galaxystudio-7",
@@ -14686,8 +14686,8 @@
    "size": "medium",
    "where": "View button, and the map's own view buttons (maps of space, city plans)",
    "text": "Choosing how to see a space map or a city plan becomes an undo step and a change to the project: after View › Chart, Undo says 'Undo: Stars as a flat chart'; after Side by side, 'Undo: The solar system side by side'; after ticking Heights, 'Undo: Show the heights'. Yet the menu says 'nothing of it changes' and the ticks 'Nothing on the map is changed'. Keep these out of undo, as Map, Terrain, Globe and a galaxy's Picture already are (they may still be remembered with the map).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "views-10",
@@ -15442,8 +15442,8 @@
    "size": "medium",
    "where": "View button (top right) and the space map's own view switches (Orbits / Side by side, 3D / Chart)",
    "text": "On space maps, keep the choice of Orbits or Side by side, and of 3D or Chart, on this computer (as Map and Terrain are on planet maps) instead of saving it into the map and the Undo list.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "space-26",
@@ -15670,8 +15670,8 @@
    "size": "small",
    "where": "Map Studio › Properties, a city or flat map › Width and Height; a thing chosen › Name, Width, source and mouth, spacing, Seed",
    "text": "These boxes change the map at every key. Typing 35000 makes the map 3 m, then 35 m, then 350 m wide, and a name is saved letter by letter, each key its own undo step. Let a typed value take effect on Enter or on leaving the box, as other boxes do (dragging and the arrow keys can stay instant).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "properties-16",
@@ -16666,8 +16666,8 @@
    "size": "medium",
    "where": "Top bar on a city map at laptop size",
    "text": "On a city map 1440 points wide the top bar runs off the screen: Undo is cut at the edge, and Redo and the View button cannot be reached.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "shell-8",
@@ -21322,8 +21322,8 @@
    "size": "medium",
    "where": "Top bar › Undo button (its hover) and Ctrl+Z, when the step is on another map or at another date",
    "text": "When the step Undo will take back is on another map or at another date, say where, both before and after. Put it in the Undo button's hover ('Undo: Give territory to Mongol Empire, Earth copy, 1241') and in the note afterwards, with 'Show' to go there. Today both name only the change, the note goes after 3 seconds, and nothing on screen moves.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "journeys-5",
@@ -23062,8 +23062,8 @@
    "size": "small",
    "where": "History Health › 'Remove them from history' (deleted countries still in history)",
    "text": "After 'Remove them from history', say what was removed, with Undo.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "feedback-41",
@@ -23530,8 +23530,8 @@
    "size": "medium",
    "where": "File › Import borders from files… (several files, some shapes left out)",
    "text": "After importing several files, offer 'Undo this import' for all of them at once and 'Try again with another matching distance' with the same files still chosen; now each file is its own Undo step and the files must be chosen again.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "longwork-35",
@@ -23710,8 +23710,8 @@
    "size": "medium",
    "where": "Edit menu, under Undo and Redo; Projects window › a project's ⋯ menu",
    "text": "Versions and backups is only in the File menu (and on the star screen's top bar). Add 'Go back to an earlier version…' under Undo and Redo. Add 'Versions and backups…' to a project's ⋯ menu in the Projects window, where Information counts them but leads nowhere.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "continuity-15",
@@ -23746,8 +23746,8 @@
    "size": "small",
    "where": "A freshly built example › Undo",
    "text": "Undo is lit at once ('Undo: Create shot \"9 Two centuries in two minutes…\"'), so pressing Ctrl+Z out of habit starts taking the example apart. Open it with nothing to undo, as a new project opens.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "continuity-18",
@@ -23830,8 +23830,8 @@
    "size": "small",
    "where": "File › Versions and backups › Restore a backup, then Undo",
    "text": "The list and the question give the backup's time by the computer's clock (4:52 AM in California), but Undo calls the step 'Restore backup of 2026-12-16 12:52', in world time. They seem to be two different backups.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D498: one Undo (named steps, studios share it, views are no steps)"
   },
   {
    "pid": "continuity-25",

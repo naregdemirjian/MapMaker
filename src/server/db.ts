@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { TABLES, TABLE_NAMES, SCHEMA_VERSION, STAR_BUILD_FORMAT_OFFSET, type RowDiff, type TableName, type AnyRow, type MapSpaceRow, type EntityTypeRow, invertDiffs, withDefaults } from '../world-model/schema.ts';
 import type { Snapshot } from '../world-model/world.ts';
+import { carryView, sameButView, splitView } from '../world-model/view-fields.ts';
 import { upgradeStarMapsTo4, upgradeSnapshotTo4, typeRowsFor5, upgradeRoutesTo6, upgradeSnapshotTo6 } from '../world-model/star-upgrade.ts';
 import { projectResources, type ProjectResources } from './resources.ts';
 
@@ -39,7 +40,8 @@ export function listBackups(dir: string): BackupInfo[] {
   }).sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null }
+/** `undoSeq`, `redoSeq`: the number of the step Undo or Redo would act on (the app keeps where each was made, D498). */
+export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null; undoSeq?: number | null; redoSeq?: number | null }
 export interface VersionInfo { id: number; label: string; kind: string; created_at: string; journal_seq: number }
 export interface BackupInfo { file: string; created_at: string; bytes: number }
 
@@ -261,7 +263,13 @@ export class ProjectDb {
 
   // ---------------------------------------------------------------- applying diffs
 
-  private applyRow(d: RowDiff): void {
+  /**
+   * One row changed. `view` (D498): how a map is seen (view-fields.ts) is no part of a step: a step is taken onto the
+   * row whatever its view is now, and leaves that view as it is; only a change marked `view` sets it. What was
+   * written is given back (a step undone gives it to the app).
+   */
+  private applyRow(d0: RowDiff, view = false): RowDiff {
+    let d = d0;
     const def = TABLES[d.table];
     const cols = Object.keys(def.columns);
     const key = def.key;
@@ -273,10 +281,20 @@ export class ProjectDb {
     if (d.before) {
       const cur = this.stmt(`SELECT * FROM ${d.table} WHERE ${key} = ?`).get(keyOf(d.before)) as Record<string, unknown> | undefined;
       if (!cur) throw new ConflictError(`${d.table} ${keyOf(d.before)} is missing from the project`);
-      const before = withDefaults(d.table, d.before) as unknown as Record<string, unknown>;
+      if (d.table === 'map_space' && !view && typeof cur.settings === 'string') {
+        const now = cur.settings, carry = <R extends AnyRow>(r: R): R => {
+          const st = (r as unknown as { settings?: unknown }).settings;
+          if (typeof st !== 'string') return r;
+          // (The very text the row has, where they say the same: rows are compared letter by letter below.)
+          const carried = carryView(now, st), next = sameButView(carried, now) ? now : carried;
+          return next === st ? r : { ...r, settings: next };
+        };
+        d = { ...d, before: carry(d.before), after: d.after ? carry(d.after) : d.after } as RowDiff;
+      }
+      const before = withDefaults(d.table, d.before!) as unknown as Record<string, unknown>;
       for (const c of cols) {
         const a = cur[c] ?? null, b = before[c] ?? null;
-        if (a !== b) throw new ConflictError(`${d.table} ${keyOf(d.before)} changed unexpectedly (${c})`);
+        if (a !== b) throw new ConflictError(`${d.table} ${keyOf(d.before!)} changed unexpectedly (${c})`);
       }
     }
     if (d.before && !d.after) {
@@ -287,18 +305,27 @@ export class ProjectDb {
       if (keyOf(d.before) !== keyOf(d.after)) throw new ConflictError('A change tried to alter a row id');
       this.stmt(`UPDATE ${d.table} SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE ${key} = ?`).run(...vals(d.after), keyOf(d.after));
     }
+    return d;
   }
 
-  /** Apply diffs atomically: all of them, or none. */
-  private applyAtomically(diffs: RowDiff[], journal: () => void): void {
+  /**
+   * Apply diffs atomically: all of them, or none. Gives back what was written (see applyRow). `views` (as long as
+   * `diffs`): which of them only change how a map is seen; those are written in their turn, and `journal` is told
+   * only the others, the step.
+   */
+  private applyAtomically(diffs: RowDiff[], journal: (done: RowDiff[]) => void, views?: boolean[]): RowDiff[] {
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      for (const d of diffs) {
+      const all: RowDiff[] = [], step: RowDiff[] = [];
+      diffs.forEach((d, i) => {
         if (!(d.table in TABLES)) throw new ConflictError(`Unknown table ${d.table}`);
-        this.applyRow(d);
-      }
-      journal();
+        const done = this.applyRow(d, !!views?.[i]);
+        all.push(done);
+        if (!views?.[i]) step.push(done);
+      });
+      journal(step);
       this.db.exec('COMMIT');
+      return all;
     } catch (e) {
       this.db.exec('ROLLBACK');
       throw e;
@@ -307,19 +334,39 @@ export class ProjectDb {
 
   journalState(): JournalState {
     const head = (this.db.prepare("SELECT MAX(seq) AS m FROM journal WHERE state IN ('done', 'fixed')").get() as { m: number | null }).m ?? 0;
-    const undo = this.db.prepare("SELECT label FROM journal WHERE state = 'done' ORDER BY seq DESC LIMIT 1").get() as { label: string } | undefined;
-    const redo = this.db.prepare("SELECT label FROM journal WHERE state = 'undone' ORDER BY seq ASC LIMIT 1").get() as { label: string } | undefined;
-    return { head, canUndo: !!undo, canRedo: !!redo, undoLabel: undo?.label ?? null, redoLabel: redo?.label ?? null };
+    const undo = this.db.prepare("SELECT seq, label FROM journal WHERE state = 'done' ORDER BY seq DESC LIMIT 1").get() as { seq: number; label: string } | undefined;
+    const redo = this.db.prepare("SELECT seq, label FROM journal WHERE state = 'undone' ORDER BY seq ASC LIMIT 1").get() as { seq: number; label: string } | undefined;
+    return { head, canUndo: !!undo, canRedo: !!redo, undoLabel: undo?.label ?? null, redoLabel: redo?.label ?? null, undoSeq: undo?.seq ?? null, redoSeq: redo?.seq ?? null };
   }
 
-  /** Save one command's changes. `baseHead` guards against saving on top of a different state. */
+  /**
+   * Save one command's changes. `baseHead` guards against saving on top of a different state. (D498) What the changes
+   * set of how a map is seen (view-fields.ts) is written, but is no part of the step: Undo and Redo leave it alone.
+   * Changes of that alone make no step at all, and leave what Redo can bring back.
+   */
   commit(label: string, diffs: RowDiff[], baseHead: number | null, fixed = false): JournalState {
+    return this.commitDone(label, diffs, baseHead, fixed).journal;
+  }
+
+  /** As commit, giving back what was written too. */
+  private commitDone(label: string, diffs: RowDiff[], baseHead: number | null, fixed = false): { diffs: RowDiff[]; journal: JournalState } {
     if (baseHead !== null && baseHead !== this.journalState().head) throw new ConflictError('The project changed since this edit was started. Reloading.');
-    this.applyAtomically(diffs, () => {
+    const parts = splitView(diffs);
+    const done = this.applyAtomically(parts.map((p) => p.diff), (written) => {
+      if (!written.length) return;
       this.db.prepare("DELETE FROM journal WHERE state = 'undone'").run();
-      this.db.prepare('INSERT INTO journal (label, created_at, diffs, state) VALUES (?, ?, ?, ?)').run(label, new Date().toISOString(), packDiffs(diffs), fixed ? 'fixed' : 'done');
-    });
+      this.db.prepare('INSERT INTO journal (label, created_at, diffs, state) VALUES (?, ?, ?, ?)').run(label, new Date().toISOString(), packDiffs(written), fixed ? 'fixed' : 'done');
+    }, parts.map((p) => p.view));
     this.maybeBackup();
+    return { diffs: done, journal: this.journalState() };
+  }
+
+  /**
+   * (D498) A project just built (an example) opens with nothing to undo, as a new project does: the steps that built it
+   * are its beginning, not a history to take apart with Ctrl+Z.
+   */
+  settleHistory(): JournalState {
+    this.db.exec("DELETE FROM journal WHERE state = 'undone'; UPDATE journal SET state = 'fixed' WHERE state = 'done';");
     return this.journalState();
   }
 
@@ -327,16 +374,16 @@ export class ProjectDb {
     const e = this.db.prepare("SELECT seq, label, diffs FROM journal WHERE state = 'done' ORDER BY seq DESC LIMIT 1").get() as { seq: number; label: string; diffs: string } | undefined;
     if (!e) return null;
     const inverse = invertDiffs(unpackDiffs(e.diffs));
-    this.applyAtomically(inverse, () => this.db.prepare("UPDATE journal SET state = 'undone' WHERE seq = ?").run(e.seq));
-    return { diffs: inverse, label: e.label, journal: this.journalState() };
+    const done = this.applyAtomically(inverse, () => this.db.prepare("UPDATE journal SET state = 'undone' WHERE seq = ?").run(e.seq));
+    return { diffs: done, label: e.label, journal: this.journalState() };
   }
 
   redo(): { diffs: RowDiff[]; label: string; journal: JournalState } | null {
     const e = this.db.prepare("SELECT seq, label, diffs FROM journal WHERE state = 'undone' ORDER BY seq ASC LIMIT 1").get() as { seq: number; label: string; diffs: string } | undefined;
     if (!e) return null;
     const forward = unpackDiffs(e.diffs);
-    this.applyAtomically(forward, () => this.db.prepare("UPDATE journal SET state = 'done' WHERE seq = ?").run(e.seq));
-    return { diffs: forward, label: e.label, journal: this.journalState() };
+    const done = this.applyAtomically(forward, () => this.db.prepare("UPDATE journal SET state = 'done' WHERE seq = ?").run(e.seq));
+    return { diffs: done, label: e.label, journal: this.journalState() };
   }
 
   history(limit = 200): Array<{ seq: number; label: string; created_at: string; state: string }> {
@@ -379,17 +426,19 @@ export class ProjectDb {
     const target = this.versionSnapshot(id);
     const diffs = diffSnapshots(this.snapshot(), target);
     const label = `Restore version "${(this.db.prepare('SELECT label FROM version WHERE id = ?').get(id) as { label: string }).label}"`;
-    const journal = this.commit(label, diffs, null);
-    return { diffs, journal };
+    return this.commitDone(label, diffs, null);
   }
 
   /** Bring the project back to an automatic backup, as a new step that can itself be undone. */
-  restoreBackup(name: string): { diffs: RowDiff[]; journal: JournalState } {
+  restoreBackup(name: string, when = ''): { diffs: RowDiff[]; journal: JournalState } {
     const file = join(this.backupDir(), name);
     if (!/^backup-[\w.\-]+\.db$/.test(name) || !existsSync(file)) throw Object.assign(new Error('That backup no longer exists.'), { status: 404 });
     const diffs = diffSnapshots(this.snapshot(), this.readOlder(file));
-    const journal = this.commit(`Restore backup of ${statSync(file).mtime.toISOString().slice(0, 16).replace('T', ' ')}`, diffs, null);
-    return { diffs, journal };
+    // (D498) The step is named with the time as the list of backups wrote it (`when`, by the computer's clock; before:
+    // in world time, so that it seemed another backup).
+    const m = statSync(file).mtime, two = (n: number) => String(n).padStart(2, '0');
+    const said = when.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 60) || `${m.getFullYear()}-${two(m.getMonth() + 1)}-${two(m.getDate())} ${two(m.getHours())}:${two(m.getMinutes())}`;
+    return this.commitDone(`Restore the backup from ${said}`, diffs, null);
   }
 
   backupDir(): string { return join(this.dir, 'backups'); }

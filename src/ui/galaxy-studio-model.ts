@@ -31,6 +31,19 @@ export const systemsLine = (design: number, onMap?: number): string =>
 /** A step's name for the studio's undo: the differences, or "No change". */
 export const galaxyLabel = (a: GalaxySettings, b: GalaxySettings): string => galaxyDifferences(a, b).join('; ') || 'No change';
 
+/** What the studio's Undo steps through (D498): the galaxy's settings and its name (a typed name is a step too). */
+export interface GalaxyDesign { g: GalaxySettings; name: string }
+/** A step's name: the settings that differ, and the name when it does. */
+export const designLabel = (a: GalaxyDesign, b: GalaxyDesign): string =>
+  [...galaxyDifferences(a.g, b.g), ...(a.name.trim() !== b.name.trim() ? [b.name.trim() ? `Name: “${b.name.trim()}”` : 'Name: none'] : [])].join('; ') || 'No change';
+/** A kept draft's steps: those kept before the name was a step are settings alone, and get the name as it is. */
+export function designSteps<U extends { undo: Array<{ before: unknown; after: unknown }>; redo: Array<{ before: unknown; after: unknown }> }>(u: U | undefined, name: string): U | undefined {
+  if (!u || !Array.isArray(u.undo) || !Array.isArray(u.redo)) return undefined;
+  const whole = (v: unknown): GalaxyDesign => (v && typeof v === 'object' && 'g' in v ? v as GalaxyDesign : { g: v as GalaxySettings, name });
+  const each = <E extends { before: unknown; after: unknown }>(e: E): E => ({ ...e, before: whole(e.before), after: whole(e.after) });
+  return { ...u, undo: u.undo.map(each), redo: u.redo.map(each) };
+}
+
 /** What a kept galaxy map's star systems are to the project: the numbers ever held or joined by a lane. */
 export interface HeldSystems {
   /** Star systems (of the galaxy's, ids from SYSTEM_ID_BASE) held at some time or touched by a lane. */

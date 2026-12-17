@@ -2061,7 +2061,14 @@ export function MapView() {
       }
     };
     window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    // (D498) Undo takes back the last point of the precise shape being drawn, as Backspace does (the map worked on only).
+    const back = presentation || lookOnly || side ? null : (doIt: boolean) => {
+      if (!(store.tool === 'polygon' || store.tool === 'draw-pen') || !shape.current.length) return false;
+      if (doIt) { shape.current = shape.current.slice(0, -1); shapeShown = shape.current; force((n) => n + 1); }
+      return true;
+    };
+    if (back) store.drawingBack = back;
+    return () => { window.removeEventListener('keydown', key); if (back && store.drawingBack === back) store.drawingBack = null; };
   });
 
   function onDoubleClick(e: React.MouseEvent<HTMLCanvasElement>) {

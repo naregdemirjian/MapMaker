@@ -9,7 +9,7 @@ import { readGeoJSON, guessNameKey, countriesOf, yearOfFileName, guessDateKeys, 
 import { gregorian, NEG_INF, type Instant } from '../../core-time/index.ts';
 import { DateField, fmt } from '../inputs.tsx';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
-import { keptKind } from '../drafts.ts';
+import { keptKind, writeDraft } from '../drafts.ts';
 import { useForm, useField, LeftOff } from './Kept.tsx';
 
 interface Chosen { name: string; file: ImportedFile; t: Instant | null }
@@ -64,6 +64,26 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
     if (!fromKey && out.length) { const d = guessDateKeys(out[0].file); if (d.from) { setFromKey(d.from); setToKey(d.to ?? ''); setDated(true); } }
   };
 
+  // (D498, longwork-34) What an import says when it is done: with "Undo this import" for the whole of it (one step, however
+  // many files), and, if shapes were left out, "Try again": the import taken back and this window again with the same
+  // files still chosen, for another matching distance. Both take back only while the import is still the last step.
+  const say = async (text: string, skipped: string[]) => {
+    const spaceId = s.spaceId, work = form.work;
+    await store.flush();
+    const step = store.journal.undoSeq, label = store.journal.undoLabel;
+    const back = async () => {
+      await store.flush();
+      const mine = !!step && store.journal.undoSeq === step && store.journal.undoLabel === label && store.undoNow().place === null;
+      if (mine) { store.undo(); await store.flush(); }
+      return mine;
+    };
+    s.toast(text, 'info', { label: 'Undo this import', run: () => { void back().then((did) => { if (!did) store.toast('The import is no longer the last step: Edit › Undo goes back to it step by step.'); }); } });
+    if (skipped.length) s.toast(`Some shapes could not be joined to the borders around them and were left out, of: ${skipped.slice(0, 12).join(', ')}${skipped.length > 12 ? ` and ${skipped.length - 12} more` : ''}. Try them again with a larger or smaller matching distance.`, 'info', {
+      label: 'Try again…',
+      run: () => { void back().then(() => { writeDraft('import-borders', spaceId, { v: 1, work, savedAt: Date.now() }, { memory: true }); store.openMap(spaceId); store.set({ dialog: 'import-borders', keptNote: null }); }); },
+    });
+  };
+
   // A dataset dating each shape: all of its shapes at once, one undo step.
   const goDated = async () => {
     const layerId = s.layerId!;
@@ -74,8 +94,7 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
     const r = s.execute((wd, en) => cmd.importDatedTerritories(wd, en, { spaceId: s.spaceId, layerId, shapes, earliestAsStart: firstAsStart, matchKm, label: `Import ${files.map((f) => f.name).join(', ')} (dated shapes)` }));
     setProgress(null);
     if (!r) return;
-    s.toast(`Imported ${shapes.length} dated shapes: ${r.entities.length} countries (${r.created} new), ${r.dates} ${r.dates === 1 ? 'date' : 'dates'} of change. "+ Whole history" in Presentation makes a timelapse of it.`);
-    if (r.skipped.length) s.toast(`Some shapes could not be joined to the borders around them and were left out, of: ${r.skipped.slice(0, 12).join(', ')}${r.skipped.length > 12 ? ` and ${r.skipped.length - 12} more` : ''}. Try them again with a larger or smaller matching distance.`, 'error');
+    void say(`Imported ${shapes.length} dated shapes: ${r.entities.length} countries (${r.created} new), ${r.dates} ${r.dates === 1 ? 'date' : 'dates'} of change. "+ Whole history" in Presentation makes a timelapse of it.`, r.skipped);
     if (r.from && r.to) {
       const lo = r.from.day / 365.2425 + 1970, hi = r.to.day / 365.2425 + 1970, pad = Math.max(5, (hi - lo) * 0.1);
       s.set({ timeline: { start: Math.min(s.timeline.start, lo - pad), end: Math.max(s.timeline.end, hi + pad) } });
@@ -92,6 +111,9 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
     const todo = files.map((f, i) => ({ ...f, t: i === 0 && firstAsStart ? NEG_INF : f.t ?? s.time }));
     let made = 0, countries = 0;
     const skipped: string[] = [];
+    // (D498, longwork-34) Several files are one step of Undo, named for all of them.
+    const whole = todo.length > 1 ? `Import ${todo.length} maps of borders (${todo[0].name} to ${todo[todo.length - 1].name})` : undefined;
+    s.beginGesture();
     for (const [i, f] of todo.entries()) {
       setProgress(`Importing ${f.name} (${i + 1} of ${todo.length})…`);
       // (Let the message show before the work starts.)
@@ -102,14 +124,13 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
         spaceId: s.spaceId, layerId, t: f.t, countries: list, replace, matchKm,
         label: `Import ${f.name} (${f.t.day === -Infinity ? 'the starting map' : fmt(f.t)})`,
       }));
-      if (!r) { setProgress(null); return; }
+      if (!r) { s.endGesture(false, whole); setProgress(null); return; }
       made += r.created; countries += list.length;
       for (const n of r.skipped) if (!skipped.includes(n)) skipped.push(n);
     }
+    s.endGesture(false, whole);
     setProgress(null);
-    s.toast(`Imported ${todo.length} ${todo.length === 1 ? 'map' : 'maps'}: ${countries} countries, ${made} of them new.${todo.length > 1 ? ' "+ Whole history" in Presentation makes a timelapse of them.' : ''}`);
-    // (Shapes that could not be joined to the borders around them, by country.)
-    if (skipped.length) s.toast(`Some shapes could not be joined to the borders around them and were left out, of: ${skipped.slice(0, 12).join(', ')}${skipped.length > 12 ? ` and ${skipped.length - 12} more` : ''}. Try them again with a larger or smaller matching distance.`, 'error');
+    void say(`Imported ${todo.length} ${todo.length === 1 ? 'map' : 'maps'}: ${countries} countries, ${made} of them new.${todo.length > 1 ? ' "+ Whole history" in Presentation makes a timelapse of them.' : ''}`, skipped);
     // The timeline shows the whole history imported (widened to the maps' dates, never narrowed).
     const years = todo.filter((f) => f.t.day !== -Infinity).map((f) => f.t.day / 365.2425 + 1970);
     if (years.length) {

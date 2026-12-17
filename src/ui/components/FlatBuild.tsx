@@ -29,6 +29,7 @@ import { ConnectOptions } from './FlatConnect.tsx';
 import { FillOptions } from './FlatFill.tsx';
 import { GuideOptions, SymmetryNote } from './FlatGuides.tsx';
 import { enterRepeat, deleteFlat } from '../flat-tool.ts';
+import { NumberField } from '../inputs.tsx';
 import { calendarOfSpace } from '../../world-model/world-settings.ts';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
@@ -195,6 +196,10 @@ function WorkYear() {
   );
 }
 
+/**
+ * (D498, flatcity-5) Close-up, Heights (with its hour) and Tilted are ways to see the map: they are in the View
+ * button's menu now, on every page (shell/Shell.tsx, flat-views.ts), not here.
+ */
 export function FlatTop() {
   const s = useStore();
   const here = useFlat();
@@ -203,10 +208,6 @@ export function FlatTop() {
   return (
     <span className="flat-top">
       <LookChooser spaceId={spaceId} />
-      <label className="check inline" title="The close-up: the pavements, lane lines, trees and lamps each kind of line says it has, drawn when you come near (from about 1 m to a pixel). They follow the kinds: change a kind and every line of it shows it. Nothing is added to the map"><input type="checkbox" checked={f.close > 0} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { close: e.target.checked ? CLOSE_VERSION : 0 }, e.target.checked ? 'Show the close-up' : 'Hide the close-up'))} data-testid="flat-close" /> Close-up</label>
-      <label className="check inline" title="Heights: every building coloured by how high it stands (the low ones as ever), with its shadow. Nothing on the map is changed"><input type="checkbox" checked={f.heights} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { heights: e.target.checked }, e.target.checked ? 'Show the heights' : 'Hide the heights'))} data-testid="flat-heights" /> Heights</label>
-      {f.heights && <label className="inline" title="The hour of the day the shadows are drawn at (a spring day; a guess of the app's to pick shadows by)">at<select value={f.hour} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { hour: Number(e.target.value) }, 'Change the hour of the shadows'))} data-testid="flat-hour">{[7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map((h) => <option key={h} value={h}>{h}:00</option>)}</select></label>}
-      <label className="check inline" title="The map tilted: every building whose height is known stands up from the plan, as far up the picture as it is high; the plan under it stays true. Nothing on the map is changed"><input type="checkbox" checked={f.tilt} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { tilt: e.target.checked }, e.target.checked ? 'Tilt the map' : 'The map flat again'))} data-testid="flat-tilt" /> Tilted</label>
       <WorkYear />
       <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names" data-testid="flat-send">Send to…</button>
     </span>
@@ -533,8 +534,8 @@ export function FlatMapProperties() {
   return (
     <div className="flat-map-props" data-testid="flat-map-props">
       <div className="two">
-        <label>Width<input type="number" min={1} value={Math.round(f.width / u.metres * 100) / 100} onChange={(e) => { const v = Number(e.target.value) * u.metres; if (v > 0) s.execute((w) => setFlat(w, spaceId, { width: v }, 'Change the width')); }} data-testid="flat-width" /></label>
-        <label>Height<input type="number" min={1} value={Math.round(f.height / u.metres * 100) / 100} onChange={(e) => { const v = Number(e.target.value) * u.metres; if (v > 0) s.execute((w) => setFlat(w, spaceId, { height: v }, 'Change the height')); }} data-testid="flat-height" /></label>
+        <label>Width<NumberField min={1} value={Math.round(f.width / u.metres * 100) / 100} onCommit={(n) => { const v = n * u.metres; if (v > 0) s.execute((w) => setFlat(w, spaceId, { width: v }, 'Change the width')); }} testId="flat-width" /></label>
+        <label>Height<NumberField min={1} value={Math.round(f.height / u.metres * 100) / 100} onCommit={(n) => { const v = n * u.metres; if (v > 0) s.execute((w) => setFlat(w, spaceId, { height: v }, 'Change the height')); }} testId="flat-height" /></label>
       </div>
       <label>Measured in<select value={u.id} onChange={(e) => { if (e.target.value === 'own') { setOwn({ name: '', metres: '' }); return; } s.execute((w) => setFlat(w, spaceId, { unit: UNITS.find((x) => x.id === e.target.value)! }, 'Change the unit')); }} data-testid="flat-unit">
         {UNITS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
@@ -580,23 +581,23 @@ export function FlatThingProperties({ id }: { id: string }) {
     <div className="flat-thing" data-testid="flat-thing">
       <h3>{t.name || what} <span className="muted">· {what}{size ? ` · ${size}` : ''}</span></h3>
       {f.symmetry && typeof t.props.twin === 'string' && t.props.twin.startsWith(`${f.symmetry.run}:`) && <p className="muted" data-testid="flat-thing-parts">One part of a symmetry: what you change here changes in the other parts too.</p>}
-      <label>Name<input value={t.name} onChange={(e) => s.execute((w) => updateThing(w, t.id, { name: e.target.value }, 'Rename'))} data-testid="flat-thing-name" placeholder={t.kind === 'road' || t.kind === 'river' ? 'shown along it' : ''} /></label>
+      <label>Name<input value={t.name} onChange={(e) => s.execute((w) => updateThing(w, t.id, { name: e.target.value }, 'Rename'))} data-testid="flat-thing-name" data-keep="" placeholder={t.kind === 'road' || t.kind === 'river' ? 'shown along it' : ''} /></label>
       {layers.length > 1 && <label>Layer<select value={t.layer} onChange={(e) => s.execute((w) => updateThing(w, t.id, { layer: e.target.value }, 'Move to another layer'))}>{layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
       {t.kind === 'road' && <>
         <label>Kind<select value={roadClass(t.props.cls).id} onChange={(e) => up({ cls: e.target.value, width: undefined }, 'Change the road')} data-testid="flat-road-class">{kindOptions(s.world!, 'road', t.props.cls)}</select></label>
-        <label>Width (m)<input type="number" min={0.5} step={0.5} value={Number(t.props.width ?? roadClass(t.props.cls).width)} onChange={(e) => up({ width: num(e.target.value, 0.5, 500, 8) }, 'Change the width')} data-testid="flat-road-width" /></label>
+        <label>Width (m)<NumberField min={0.5} step={0.5} value={Number(t.props.width ?? roadClass(t.props.cls).width)} onCommit={(n) => up({ width: num(String(n), 0.5, 500, 8) }, 'Change the width')} testId="flat-road-width" /></label>
         {overWater(roadClass(t.props.cls)) !== 'none' && <label className="check"><input type="checkbox" checked={t.props.bridges !== false} onChange={(e) => up({ bridges: e.target.checked }, 'Bridges')} /> {overWater(roadClass(t.props.cls)) === 'tunnel' ? 'Tunnels under water' : 'Bridges over water'}</label>}
         <label className="check"><input type="checkbox" checked={!!t.props.straight} onChange={(e) => up({ straight: e.target.checked }, 'Straight')} /> Straight</label>
         <label className="check"><input type="checkbox" checked={t.props.label !== false} onChange={(e) => up({ label: e.target.checked }, 'Name along it')} /> Its name along it</label>
       </>}
       {t.kind === 'river' && <div className="two">
-        <label>At its source (m)<input type="number" min={0.5} value={Number(t.props.source ?? 2)} onChange={(e) => up({ source: num(e.target.value, 0.5, 20000, 2) }, 'Change the river')} /></label>
-        <label>At its mouth (m)<input type="number" min={0.5} value={Number(t.props.mouth ?? 12)} onChange={(e) => up({ mouth: num(e.target.value, 0.5, 20000, 12) }, 'Change the river')} data-testid="flat-river-mouth" /></label>
+        <label>At its source (m)<NumberField min={0.5} value={Number(t.props.source ?? 2)} onCommit={(n) => up({ source: num(String(n), 0.5, 20000, 2) }, 'Change the river')} /></label>
+        <label>At its mouth (m)<NumberField min={0.5} value={Number(t.props.mouth ?? 12)} onCommit={(n) => up({ mouth: num(String(n), 0.5, 20000, 12) }, 'Change the river')} testId="flat-river-mouth" /></label>
       </div>}
       {t.kind === 'area' && <>
         <label>Kind<select value={coverOf(t.props.cover).id} onChange={(e) => up({ cover: e.target.value }, 'Change the land')} data-testid="flat-area-cover">{kindOptions(s.world!, 'area', t.props.cover)}</select></label>
-        <label>Spacing of its trees or pattern (m)<input type="number" min={1} value={Number(t.props.spacing ?? coverOf(t.props.cover).spacing)} onChange={(e) => up({ spacing: num(e.target.value, 1, 10000, 10) }, 'Change the spacing')} /></label>
-        <label>Seed<input type="number" min={1} value={Number(t.props.seed ?? 1)} onChange={(e) => up({ seed: Math.max(1, Math.round(Number(e.target.value) || 1)) }, 'Change the seed')} /></label>
+        <label>Spacing of its trees or pattern (m)<NumberField min={1} value={Number(t.props.spacing ?? coverOf(t.props.cover).spacing)} onCommit={(n) => up({ spacing: num(String(n), 1, 10000, 10) }, 'Change the spacing')} /></label>
+        <label>Seed<NumberField min={1} value={Number(t.props.seed ?? 1)} onCommit={(n) => up({ seed: Math.max(1, Math.round(n || 1)) }, 'Change the seed')} /></label>
       </>}
       {t.kind === 'building' && <>
         <label>Kind<select value={buildingClass(t.props.cls).id} onChange={(e) => up({ cls: e.target.value }, 'Change the building')}>{kindOptions(s.world!, 'building', t.props.cls)}</select></label>
@@ -605,31 +606,31 @@ export function FlatThingProperties({ id }: { id: string }) {
       {t.kind === 'symbol' && <>
         <label>Symbol</label><SymbolPicker value={String(t.props.sym ?? 'marker')} onChange={(sym) => up({ sym }, 'Change the symbol')} />
         <label title="A symbol keeps a readable size at every distance. A crown or a post is drawn from above, as large as it is on the ground, and is gone from far out">Drawn as<select value={t.props.plan === 'crown' || t.props.plan === 'post' ? String(t.props.plan) : ''} onChange={(e) => up({ plan: e.target.value || undefined }, 'Change how it is drawn')} data-testid="flat-symbol-plan"><option value="">Its symbol</option><option value="crown">A tree's crown, true to size</option><option value="post">A post, true to size</option></select></label>
-        <label>Size on the ground (m)<input type="number" min={0.1} step="any" value={Number(t.props.size ?? 30)} onChange={(e) => up({ size: num(e.target.value, 0.1, 1e6, 30) }, 'Change the size')} data-testid="flat-symbol-size" /></label>
-        <label>Turned (°)<input type="number" value={Number(t.props.rot ?? 0)} onChange={(e) => up({ rot: num(e.target.value, -360, 360, 0) }, 'Turn the symbol')} /></label>
+        <label>Size on the ground (m)<NumberField min={0.1} value={Number(t.props.size ?? 30)} onCommit={(n) => up({ size: num(String(n), 0.1, 1e6, 30) }, 'Change the size')} testId="flat-symbol-size" /></label>
+        <label>Turned (°)<NumberField value={Number(t.props.rot ?? 0)} onCommit={(n) => up({ rot: num(String(n), -360, 360, 0) }, 'Turn the symbol')} /></label>
         <label>Colour<input type="color" value={String(t.props.colour ?? '#2b2620')} onChange={(e) => up({ colour: e.target.value }, 'Change the colour')} /></label>
         <OwnPicture value={t.props.file ? String(t.props.file) : ''} onChange={(file) => up({ file: file || undefined }, file ? 'Give the symbol a picture of your own' : 'Back to the drawn symbol')} />
       </>}
       {t.kind === 'name' && <>
         <label>Kind<select value={nameKind(t.props.nk).id} onChange={(e) => up({ nk: e.target.value }, 'Change the name')}>{kindOptions(s.world!, 'name', t.props.nk)}</select></label>
-        <label>Size on the ground (m)<input type="number" min={0.5} value={Number(t.props.size ?? nameKind(t.props.nk).size)} onChange={(e) => up({ size: num(e.target.value, 0.5, 1e6, 30) }, 'Change the size')} data-testid="flat-name-size" /></label>
-        <label>Turned (°)<input type="number" value={Number(t.props.rot ?? 0)} onChange={(e) => up({ rot: num(e.target.value, -360, 360, 0) }, 'Turn the name')} /></label>
+        <label>Size on the ground (m)<NumberField min={0.5} value={Number(t.props.size ?? nameKind(t.props.nk).size)} onCommit={(n) => up({ size: num(String(n), 0.5, 1e6, 30) }, 'Change the size')} testId="flat-name-size" /></label>
+        <label>Turned (°)<NumberField value={Number(t.props.rot ?? 0)} onCommit={(n) => up({ rot: num(String(n), -360, 360, 0) }, 'Turn the name')} /></label>
         <label className="check"><input type="checkbox" checked={!!t.props.fixed} onChange={(e) => up({ fixed: e.target.checked }, e.target.checked ? 'Keep it where it is' : 'Let it move out of the way')} /> Stays where put</label>
       </>}
       {t.kind === 'picture' && <>
         {t.props.file ? <Thumb file={String(t.props.file)} big /> : null}
         {!t.props.pin && <>
           {t.props.on !== 'screen' ? <div className="two">
-            <label>Width (m)<input type="number" min={0.1} value={Math.round(Number(t.props.w ?? 100) * 10) / 10} onChange={(e) => { const w = num(e.target.value, 0.1, 1e7, 100), k = w / Number(t.props.w ?? 100); up({ w, h: Number(t.props.h ?? 100) * k }, 'Resize the picture'); }} data-testid="flat-picture-width" /></label>
-            <label>Turned (°)<input type="number" value={Number(t.props.rot ?? 0)} onChange={(e) => up({ rot: num(e.target.value, -360, 360, 0) }, 'Turn the picture')} /></label>
-          </div> : <label>Width (share of the frame)<input type="number" min={0.02} max={1} step={0.01} value={Number(t.props.w ?? 0.25)} onChange={(e) => up({ w: num(e.target.value, 0.02, 1, 0.25) }, 'Resize the picture')} /></label>}
+            <label>Width (m)<NumberField min={0.1} value={Math.round(Number(t.props.w ?? 100) * 10) / 10} onCommit={(n) => { const w = num(String(n), 0.1, 1e7, 100), k = w / Number(t.props.w ?? 100); up({ w, h: Number(t.props.h ?? 100) * k }, 'Resize the picture'); }} testId="flat-picture-width" /></label>
+            <label>Turned (°)<NumberField value={Number(t.props.rot ?? 0)} onCommit={(n) => up({ rot: num(String(n), -360, 360, 0) }, 'Turn the picture')} /></label>
+          </div> : <label>Width (share of the frame)<NumberField min={0.02} max={1} step={0.01} value={Number(t.props.w ?? 0.25)} onCommit={(n) => up({ w: num(String(n), 0.02, 1, 0.25) }, 'Resize the picture')} /></label>}
           <label>Opacity<input type="range" min={0} max={1} step={0.05} value={Number(t.props.opacity ?? 1)} onChange={(e) => up({ opacity: Number(e.target.value) }, 'Change the opacity')} data-testid="flat-picture-opacity" /></label>
           {t.props.on !== 'screen' && <>
             <button className="small" onClick={() => s.set({ flatLineup: s.flatLineup?.id === t.id ? null : { id: t.id, pts: [] } })} data-testid="flat-picture-lineup" title="Move, scale and turn it so that two of its points fall where they belong">{s.flatLineup?.id === t.id ? 'Stop lining up' : 'Line up by two points'}</button>
             {s.flatLineup?.id === t.id && <div className="muted small-hint" data-testid="flat-lineup-hint">{['Click a point on the picture (a crossroads, a church)…', '…then where it belongs on the map.', 'Now a second point on the picture, far from the first…', '…and where that belongs.'][Math.min(3, s.flatLineup.pts.length / 2)]} Esc gives up.</div>}
           </>}
         </>}
-        {t.props.pin ? <label>Note<textarea value={String(t.props.note ?? '')} onChange={(e) => up({ note: e.target.value }, 'Change the note')} /></label> : null}
+        {t.props.pin ? <label>Note<textarea value={String(t.props.note ?? '')} onChange={(e) => up({ note: e.target.value }, 'Change the note')} data-keep="" /></label> : null}
       </>}
       <ThingStanding thing={t} />
       <MakeReal things={[t]} />

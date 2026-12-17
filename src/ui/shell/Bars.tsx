@@ -67,5 +67,5 @@ export function TopBar() {
 export function Toasts() {
   const s = useStore();
   // (The four newest: many steps undone at once leave a short pile, not a column over the panels.)
-  return <div className="toasts">{s.toasts.slice(-4).map((t) => <div key={t.id} className={`toast ${t.kind}`} data-testid={`toast-${t.kind}`}>{t.text}</div>)}</div>;
+  return <div className="toasts">{s.toasts.slice(-4).map((t) => <div key={t.id} className={`toast ${t.kind}`} data-testid={`toast-${t.kind}`}>{t.text}{t.action && <button className="small toast-do" onClick={() => { t.action!.run(); s.dropToast(t.id); }} data-testid="toast-do">{t.action.label}</button>}</div>)}</div>;
 }

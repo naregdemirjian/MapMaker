@@ -10,7 +10,7 @@ import { useStore, store, type MenuItem } from '../store.ts';
 import { useWindowKeys, keyWords } from '../keys.ts';
 import { Api, type DeletedProject, type ProjectDetails, type ProjectInfo } from '../api.ts';
 import { openMenu } from './ContextMenu.tsx';
-import { Modal } from './Dialogs.tsx';
+import { Modal, VersionsDialog } from './Dialogs.tsx';
 import { carryKept } from '../drafts.ts';
 
 type View = 'home' | 'examples' | 'deleted';
@@ -96,7 +96,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   const [infoOn, setInfoOn] = useState(() => { try { return localStorage.getItem('mapmaker.projectInfo') === '1'; } catch { return false; } });
   const [details, setDetails] = useState<ProjectDetails | null>(null);
   const [deleted, setDeleted] = useState<DeletedProject[]>([]);
-  const [asking, setAsking] = useState<'new' | { del: ProjectInfo; backups: number } | { purge: DeletedProject } | null>(null);
+  const [asking, setAsking] = useState<'new' | { del: ProjectInfo; backups: number } | { purge: DeletedProject } | { versions: ProjectInfo } | null>(null);
   const [examples, setExamples] = useState<Array<{ id: string; name: string; about: string }>>([]);
   const [building, setBuilding] = useState('');
   const grid = useRef<HTMLDivElement>(null);
@@ -205,6 +205,8 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     { label: 'Copy file location', run: () => copyPath(p), testId: 'pm-copy' },
     'divider',
     { label: 'Information', shortcut: 'Ctrl+I', checked: infoOn, run: () => setInfoOn(!infoOn), testId: 'pm-info' },
+    // (D498, continuity-14) Information counts them; here they are, also of a project that is not open.
+    { label: 'Versions and backups…', run: () => setAsking({ versions: p }), testId: 'pm-versions' },
     'divider',
     { label: 'Delete…', shortcut: 'Del', danger: true, disabled: p.id === openId, run: () => void askDelete(p), testId: 'pm-delete' },
   ];
@@ -379,6 +381,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
           <div className="modal-actions"><button onClick={() => setAsking(null)}>Cancel</button><button className="pp-danger" autoFocus onClick={() => void remove(asking.del)} data-testid="pp-delete-ok">Delete</button></div>
         </Modal>
       )}
+      {asking && typeof asking === 'object' && 'versions' in asking && <VersionsDialog project={asking.versions} onClose={() => setAsking(null)} />}
       {asking && typeof asking === 'object' && 'purge' in asking && (
         <Modal title="Delete for good" onClose={() => setAsking(null)}>
           <p><b>Delete “{asking.purge.name}” for good?</b></p>

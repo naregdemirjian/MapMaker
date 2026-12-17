@@ -368,44 +368,56 @@ export function NewEventDialog() {
   );
 }
 
-export function VersionsDialog() {
+/**
+ * Versions and backups: of the project open, or (D498, continuity-14: from a project's ⋯ menu in the Projects window) of
+ * another one, which is not opened for it: its versions and backups are read, made and restored where it is kept.
+ */
+export function VersionsDialog({ project, onClose }: { project?: { id: string; name: string }; onClose?: () => void } = {}) {
   const s = useStore();
+  const id = project?.id ?? s.projectId;
+  const other = !!project && project.id !== s.projectId;
   const [versions, setVersions] = useState<VersionInfo[]>([]);
   const [backups, setBackups] = useState<BackupInfo[]>([]);
   const [label, setLabel] = useState('');
-  const close = () => s.set({ dialog: null });
+  const close = onClose ?? (() => s.set({ dialog: null }));
   // (D496) What could not be read or written is said, not passed over in silence.
   const [unread, setUnread] = useState<string | null>(null);
   const why = (e: unknown) => (e as Error).message || 'Map Maker\'s service did not answer';
   const refresh = async () => {
-    if (!s.projectId) return;
-    try {
-      setVersions(await Api.versions(s.projectId));
-      setBackups(await Api.backups(s.projectId));
-      setUnread(null);
-    } catch (e) { setUnread(why(e)); }
+    if (!id) return;
+    // (Each list by itself: a project whose versions cannot be read may still have its backups.)
+    let bad: string | null = null;
+    try { setVersions(await Api.versions(id)); } catch (e) { bad = why(e); }
+    try { setBackups(await Api.backups(id)); } catch (e) { bad = why(e); }
+    setUnread(bad);
   };
   useEffect(() => { void refresh(); }, []);
   const save = async () => {
     try {
-      await s.flush();
+      if (!other) await s.flush();
       // (Unnamed: after the last change made before it; the time stands beside it in the list.)
-      await Api.createVersion(s.projectId!, label.trim() || (s.journal.undoLabel ? `After “${s.journal.undoLabel}”` : 'Version'));
+      await Api.createVersion(id!, label.trim() || (!other && s.journal.undoLabel ? `After “${s.journal.undoLabel}”` : 'Version'));
     } catch (e) { s.toast(`The version could not be saved: ${why(e)}`, 'error'); return; }
     setLabel('');
     s.toast('Version saved.');
     await refresh();
   };
   const backUp = async () => {
-    try { await Api.backupNow(s.projectId!); } catch (e) { s.toast(`The backup could not be written: ${why(e)}`, 'error'); return; }
+    try { await Api.backupNow(id!); } catch (e) { s.toast(`The backup could not be written: ${why(e)}`, 'error'); return; }
     await refresh();
     s.toast('Backup written.');
   };
   const showFolder = async () => {
-    try { await Api.showFolder(s.projectId!, 'project'); } catch (e) { s.toast(`The project's folder could not be shown: ${why(e)}`, 'error'); }
+    try { await Api.showFolder(id!, 'project'); } catch (e) { s.toast(`The project's folder could not be shown: ${why(e)}`, 'error'); }
   };
   const applyRestore = async (what: string, call: () => Promise<{ diffs: Parameters<NonNullable<typeof s.world>['applyDiffs']>[0]; journal: typeof s.journal }>) => {
     if (!confirm(`Restore ${what}? The whole project goes back to that moment: every map in it, not only the map in view. This is added as a new step, so you can undo it.`)) return;
+    if (other) {
+      // (A project that is not open: restored where it is kept; it shows it when it is opened.)
+      try { await call(); s.toast(`Restored ${what} in “${project!.name}”.`); } catch (e) { s.toast(`Could not restore ${what}: ${why(e)}`, 'error'); }
+      await refresh();
+      return;
+    }
     await s.flush();
     try {
       const r = await call();
@@ -420,10 +432,11 @@ export function VersionsDialog() {
     s.notify();
     await refresh();
   };
-  const restore = (v: VersionInfo) => applyRestore(`"${v.label}"`, () => Api.restoreVersion(s.projectId!, v.id));
-  const restoreBackup = (b: BackupInfo) => applyRestore(`the backup from ${new Date(b.created_at).toLocaleString()}`, () => Api.restoreBackup(s.projectId!, b.file.split(/[\\/]/).pop()!));
+  const restore = (v: VersionInfo) => applyRestore(`"${v.label}"`, () => Api.restoreVersion(id!, v.id));
+  // (D498, continuity-24) The step is named with the time as written here, by this computer's clock: one backup, one time.
+  const restoreBackup = (b: BackupInfo) => { const when = new Date(b.created_at).toLocaleString(); return applyRestore(`the backup from ${when}`, () => Api.restoreBackup(id!, b.file.split(/[\\/]/).pop()!, when)); };
   return (
-    <Modal title="Versions and backups" onClose={close} wide>
+    <Modal title={other ? `Versions and backups of “${project!.name}”` : 'Versions and backups'} onClose={close} wide testId="versions">
       <p className="muted">Everything is saved automatically as you work. A version is a named restore point you can return to at any time.</p>
       <div className="row-form">
         <input value={label} placeholder="Version name, e.g. Before rewriting the war" onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
@@ -462,7 +475,11 @@ export function HealthDialog() {
         <div className="conflict broken">
           <div><b>Countries or characters that were deleted are still in history.</b></div>
           <div className="muted">Their land is shown as nobody's. Removing them gives it back to whoever held it before.</div>
-          <div className="buttons"><button onClick={() => s.execute((wd) => cmd.purgeDeletedOwners(wd))} data-testid="purge-deleted">Remove them from history</button></div>
+          <div className="buttons"><button onClick={() => {
+            // (D498, feedback-40) What went is said, with Undo in reach: before, the box just disappeared.
+            const n = s.execute((wd) => cmd.purgeDeletedOwners(wd));
+            if (n !== undefined) s.toast(n ? `Taken out of history: ${n === 1 ? 'one change' : `${n} changes`} that named deleted countries or characters. Their land is back with whoever held it before.` : 'Nothing of them was left in history.', 'info', n ? { label: 'Undo', run: () => s.undo() } : undefined);
+          }} data-testid="purge-deleted">Remove them from history</button></div>
         </div>
       )}
       {conflicts.map((c, i) => (
