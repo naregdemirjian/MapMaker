@@ -1,9 +1,11 @@
 // A map's calendar (Stage 13, D149): the Gregorian, or one of its own, started from a template and changed in every
 // part: its months, its leap years, the day its year 1 began, the hours of its day, its week and its eras. Only
 // how dates are written, typed and chosen changes; the moments stored stay as they are.
-import { DialogFrame } from '../shell/DialogFrame.tsx';
-import { useState } from 'react';
-import { useStore } from '../store.ts';
+import { DialogFrame, InlineDialog } from '../shell/DialogFrame.tsx';
+import { useContext, useRef } from 'react';
+import { useStore, store } from '../store.ts';
+import { keptKind } from '../drafts.ts';
+import { useDraft, LeftOff } from './Kept.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { calendarDefOf } from '../../world-model/world-settings.ts';
 import { gregorian, instant, calendarOf, calendarProblems, CALENDAR_TEMPLATES, type CalendarDef } from '../../core-time/index.ts';
@@ -15,12 +17,16 @@ const copy = (d: CalendarDef): CalendarDef => JSON.parse(JSON.stringify(d)) as C
  * The map's calendar, worked on as a draft and then used (D149): in its dialog (`onDone` closes it), or in the
  * Timeline studio's Calendar panel (D246), where it stays open.
  */
-function CalendarBody({ onDone }: { onDone?: () => void }) {
+function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => void; onClose?: { current: (() => void) | null } }) {
   const s = useStore();
   const space = s.world!.get('map_space', s.spaceId)!;
   const own = calendarDefOf(space);
-  const [draft, setDraft] = useState<CalendarDef | null>(own ? copy(own) : null);
-  const changed = JSON.stringify(draft) !== JSON.stringify(own ?? null);
+  // (D496) The calendar being worked on is kept as it is changed, one for each map: closing the window, folding its
+  // group in Properties or going to another tab loses nothing; it is there again when this is opened.
+  const kept = useDraft<{ cal: CalendarDef | null }>('calendar', space.id, { cal: own ? copy(own) : null });
+  const draft = kept.work.cal, changed = kept.changed;
+  const setDraft = (cal: CalendarDef | null) => kept.set({ cal });
+  const inline = useContext(InlineDialog);
   const problems = draft ? calendarProblems(draft) : [];
   const cal = draft && !problems.length ? calendarOf(draft) : null;
   const set = (patch: Partial<CalendarDef>) => setDraft(draft ? { ...draft, ...patch } : null);
@@ -34,8 +40,13 @@ function CalendarBody({ onDone }: { onDone?: () => void }) {
   };
   const num = (v: number | undefined) => (v === undefined ? '' : String(v));
   const optInt = (text: string) => (text.trim() === '' ? undefined : Math.round(Number(text)));
+  /** The window closed (Close, ×, Escape, a click beside it): work not used stays kept, and a note says so. */
+  const close = () => s.closeKept('calendar', space.id, changed);
+  const use = (cal: CalendarDef | null) => { if (s.did((wd) => cmd.setMapCalendar(wd, space.id, cal))) { kept.set({ cal }); kept.done(); if (onDone) s.set({ dialog: null }); } };
+  onClose.current = close;
   return (
     <>
+        <LeftOff draft={kept} text="Where you left off: your changes to the calendar from before, not used on the map yet." again="Discard them" testId="calendar-left-off" />
         <p className="muted">Dates on this map are written, typed and chosen in its calendar: on the timeline, in every date field, in shots and exports. Nothing stored changes, only how the moments are written.</p>
         <label>Start from
           <select value="" onChange={(e) => e.target.value && start(e.target.value)} data-testid="calendar-template">
@@ -115,22 +126,33 @@ function CalendarBody({ onDone }: { onDone?: () => void }) {
             )}
           </div>
         )}
+        {changed && <p className="muted small-note" data-testid="calendar-not-used">Changed, not used yet: the map keeps its calendar until you press {draft ? '“Use this calendar”' : '“Use the Gregorian calendar”'}. Your changes stay here meanwhile.</p>}
         <div className="modal-actions">
-          {onDone && <button onClick={onDone}>Close</button>}
-          {!onDone && changed && <button onClick={() => setDraft(own ? copy(own) : null)} data-testid="calendar-discard">Discard changes</button>}
-          {own && <button onClick={() => { s.execute((wd) => cmd.setMapCalendar(wd, space.id, null)); onDone?.(); }} data-testid="calendar-use-gregorian">Use the Gregorian calendar</button>}
-          {draft && <button className="primary" disabled={problems.length > 0 || (!onDone && !changed)} onClick={() => { s.execute((wd) => cmd.setMapCalendar(wd, space.id, draft)); onDone?.(); }} data-testid="calendar-use">Use this calendar</button>}
+          {onDone && !inline && <button onClick={close} data-testid="calendar-close">Close</button>}
+          {changed && <button onClick={kept.startAgain} data-testid="calendar-discard">Discard changes</button>}
+          {own && <button onClick={() => use(null)} data-testid="calendar-use-gregorian">Use the Gregorian calendar</button>}
+          {draft && <button className="primary" disabled={problems.length > 0 || !changed} onClick={() => use(draft)} data-testid="calendar-use">Use this calendar</button>}
         </div>
     </>
   );
 }
 
+// (D496) A calendar changed and not used: kept for its map; the note after closing opens the window again.
+keptKind('calendar', {
+  text: () => 'Your calendar changes are kept, not used yet',
+  back: { label: 'Back to them', run: (target) => { store.openMap(target); store.set({ dialog: 'calendar', keptNote: null }); } },
+  drop: 'Throw them away',
+  brief: true,
+});
+
 export function CalendarDialog() {
   const s = useStore();
   const space = s.world!.get('map_space', s.spaceId)!;
+  // (×, Escape and a click beside close as the body's Close does: with the work kept.)
+  const close = useRef<(() => void) | null>(null);
   return (
-    <DialogFrame label="Calendar" title={<>Calendar of “{space.name}”</>} testId="calendar-dialog" wide className="calendar-dialog" onClose={() => s.set({ dialog: null })}>
-      <CalendarBody onDone={() => s.set({ dialog: null })} />
+    <DialogFrame label="Calendar" title={<>Calendar of “{space.name}”</>} testId="calendar-dialog" wide className="calendar-dialog" onClose={() => (close.current ?? (() => s.set({ dialog: null })))()}>
+      <CalendarBody onDone={() => s.set({ dialog: null })} onClose={close} />
     </DialogFrame>
   );
 }
@@ -141,11 +163,12 @@ export function CalendarPanel() {
   const space = s.world?.get('map_space', s.spaceId);
   if (!space) return <div className="panel muted">No map.</div>;
   const own = calendarDefOf(space);
-  // (Started afresh for another map, or when the calendar used changes: used here, elsewhere, or undone.)
+  // (Started afresh for another map. When the calendar used changes (used here, elsewhere, or undone), what is shown
+  // follows it unless it is being changed: work not used is kept, D496.)
   return (
     <div className="panel calendar-panel" data-testid="calendar-panel">
       <div className="calendar-panel-title">Calendar of “{space.name}”: <b>{own?.name ?? 'Gregorian'}</b></div>
-      <CalendarBody key={`${space.id}|${JSON.stringify(own ?? null)}`} />
+      <CalendarBody key={space.id} />
     </div>
   );
 }

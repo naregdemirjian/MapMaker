@@ -54,6 +54,9 @@ const PANEL_COMMANDS = PANELS.filter((p) => p.id !== VIEWER).map((p) => panel(p.
 /** (D439) The views there are, as the View menu names them. */
 const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Map'], ['terrain', 'Terrain'], ['globe', 'Globe'], ['orbits', 'Orbits'], ['row', 'Side by side'], ['3d', '3D'], ['chart', 'Chart'], ['picture', 'Picture']];
 
+/** The Border pen's drawing on the map viewed has something to take back (D496). */
+export const penHasPoints = (s: AppStore): boolean => !!s.draft && s.draft.spaceId === s.spaceId && s.draft.pieces.length > 0;
+
 export const COMMANDS: Command[] = [
   // File
   // (D440) The projects as a popup over the open project, which stays open until another is chosen.
@@ -65,7 +68,9 @@ export const COMMANDS: Command[] = [
   // (D360) The map as seen now, printed on a chosen paper at any size.
   { id: 'export-poster', name: 'Export a poster…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('poster') },
   // Edit
-  { id: 'undo', name: 'Undo', shortcut: 'Ctrl+Z', enabled: (s) => s.journal.canUndo || (s.tool === 'pen' && world(s)), run: (s) => { if (s.tool === 'pen' && world(s)) s.penUndoPiece(); else void s.undo(); } },
+  // (With the Border pen in hand, undo takes back points of its drawing only, the user's rule: with none to take back
+  // it is greyed, D496, and Ctrl+Z says where the map's own Undo is, App.tsx.)
+  { id: 'undo', name: 'Undo', shortcut: 'Ctrl+Z', enabled: (s) => (s.tool === 'pen' && world(s) ? penHasPoints(s) : s.journal.canUndo), run: (s) => { if (s.tool === 'pen' && world(s)) s.penUndoPiece(); else void s.undo(); } },
   { id: 'redo', name: 'Redo', shortcut: 'Ctrl+Y', enabled: (s) => s.journal.canRedo || (s.tool === 'pen' && world(s)), run: (s) => { if (s.tool === 'pen' && world(s)) s.penRedoPiece(); else void s.redo(); } },
   { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0),
     run: (s) => { const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); } },
@@ -110,7 +115,7 @@ export const COMMANDS: Command[] = [
   ...STUDIOS.map((st, i): Command => ({ id: `studio-${st.id}`, name: st.name, shortcut: `Alt+${i + 1}`, checked: (s) => s.studioNow() === st.id, run: (s) => s.setStudio(st.id) })),
   ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: `Presentation: ${p.name}`, checked: (s) => s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
   ...PANEL_COMMANDS,
-  { id: 'save-workspace', name: 'Save workspace', run: (s) => s.saveWorkspace() },
+  { id: 'save-workspace', name: 'Keep this panel layout', run: (s) => s.saveWorkspace() },
   { id: 'reset-workspace', name: 'Reset workspace', run: (s) => s.resetWorkspace() },
   { id: 'original-layout', name: 'Original layout', run: (s) => s.resetWorkspace(true) },
   // Help

@@ -87,9 +87,10 @@ export function useKeys(confirm: () => void, close: () => void) {
 }
 
 /** A dialog over the app; `side`: at the right, the map left to be seen (what it asks about is drawn on the map). */
-export function Frame({ title, testId, onClose, children, side }: { title: string; testId: string; onClose: () => void; children: React.ReactNode; side?: boolean }) {
+export function Frame({ title, testId, onClose, children, side, stay }: { title: string; testId: string; onClose: () => void; children: React.ReactNode; side?: boolean; stay?: boolean }) {
+  // (`stay`, D496: a click beside a question about something just drawn does nothing.)
   return (
-    <div className={`modal-back${side ? ' side' : ''}`} onPointerDown={(ev) => ev.target === ev.currentTarget && onClose()}>
+    <div className={`modal-back${side ? ' side' : ''}`} onPointerDown={(ev) => ev.target === ev.currentTarget && !stay && onClose()}>
       <div className="modal" role="dialog" aria-label={title} data-testid={testId}>
         <div className="modal-head"><h2>{title}</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
         {children}
@@ -139,10 +140,12 @@ export function SplitPrompt({ p }: { p: Extract<PendingEdit, { kind: 'split' }> 
       s.toast(`Split: the part went to ${w.get('entity', r.owner)?.name ?? 'its new owner'}.`);
     }
   };
-  useKeys(confirm, close);
+  // (D496) × and Escape put the line and the part clicked aside (a note brings the question back); Cancel drops them.
+  const aside = () => (country ? s.putAside() : close());
+  useKeys(confirm, aside);
   if (!country) return <Frame title="Split a country" testId="split-prompt" onClose={close}><p className="muted">Nobody holds the place you clicked on {fmt(s.time)}. Click the part of a country that changes hands.</p><div className="modal-actions"><button onClick={close}>Close</button></div></Frame>;
   return (
-    <Frame title={`Split ${name}`} testId="split-prompt" onClose={close}>
+    <Frame title={`Split ${name}`} testId="split-prompt" onClose={aside} stay>
       <p className="muted">The line becomes a border. The part you clicked goes to:</p>
       <label>
         <select value={to} onChange={(ev) => setTo(ev.target.value)} data-testid="split-to">

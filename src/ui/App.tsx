@@ -21,7 +21,7 @@ import { ShortcutsDialog } from './shell/MenuBar.tsx';
 import { DetailTestDialog } from './components/DetailTest.tsx';
 import { PrepareHeightsDialog } from './components/PrepareHeights.tsx';
 import { PosterDialog } from './components/PosterDialog.tsx';
-import { commandForKey } from './commands.ts';
+import { commandForKey, penHasPoints } from './commands.ts';
 import { toolForKey } from './tools.ts';
 import { ShowDialog } from './components/ShowDialog.tsx';
 import { SeaLevelDialog } from './components/SeaLevelDialog.tsx';
@@ -31,7 +31,7 @@ import { BorderShiftsDialog } from './components/BorderShifts.tsx';
 import { EditPrompt, NewEventDialog, VersionsDialog, HealthDialog, DataSourcesDialog, OfflineNotice, AskDialog } from './components/Dialogs.tsx';
 import { PlanetStudio } from './components/PlanetStudio.tsx';
 import { GalaxyStudio } from './components/GalaxyStudio.tsx';
-import { StudioNote } from './components/StudioNote.tsx';
+import { KeptNote } from './components/Kept.tsx';
 import { LabelStyleDialog } from './components/LabelStyles.tsx';
 import { AddCountriesDialog } from './components/AddCountries.tsx';
 import { AddCitiesDialog } from './components/Cities.tsx';
@@ -78,6 +78,13 @@ export function App() {
       if (!store.pending && !(e.target as HTMLElement)?.isContentEditable) {
         const c = commandForKey(e);
         if (c) { e.preventDefault(); c.run(store); return; }
+        // (D496) With the Border pen in hand Ctrl+Z only takes back points of its own drawing (the user's rule): with
+        // none to take back it says so, and where the map's own Undo is, instead of seeming broken.
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && store.tool === 'pen' && store.mode === 'world' && !penHasPoints(store)) {
+          e.preventDefault();
+          store.toast('No border points to take back. Undo at the top undoes changes to the map.');
+          return;
+        }
         // A plain letter takes its tool in hand (while nothing is being drawn or asked, in a page that draws on the map).
         const page = store.pageNow();
         // (Not in the Globe view, D439: the letters there fly the camera, and drawing is for the flat views.)
@@ -145,7 +152,7 @@ export function App() {
       {s.dialog === 'projects' && <ProjectsPage over />}
       {s.dialog === 'planet-studio' && <PlanetStudio />}
       {s.dialog === 'galaxy-studio' && <GalaxyStudio />}
-      <StudioNote />
+      <KeptNote />
       {s.dialog === 'new-event' && <NewEventDialog />}
       {s.dialog === 'new-layer' && <NewLayerDialog />}
       {s.dialog === 'data-export' && <DataExportDialog />}

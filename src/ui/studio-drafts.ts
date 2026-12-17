@@ -1,10 +1,11 @@
-// Work kept on closing (D490; the Galaxy Studio plan, D488): each studio's design is written as a draft on every change,
-// one for each map of each project (and one for a map not made yet), on this computer and outside the project's
-// journal. × closes a studio asking nothing and losing nothing; reopening goes on where it left off; only Use or Apply
-// changes the project, as one step there. The note after closing offers Apply now and Back to the studio.
+// The studios' work kept on closing (D490; the Galaxy Studio plan, D488): each studio's design is written as a draft on
+// every change, one for each map of each project (and one for a map not made yet). × closes a studio asking nothing and
+// losing nothing; reopening goes on where it left off; only Use or Apply changes the project, as one step there. The
+// keeping itself is the app's one way for every window (drafts.ts, D496): here is only what a studio's draft holds
+// more (the design as it began, its name, its undo), its Use and Apply, and its note's words.
 import { store } from './store.ts';
 import * as cmd from '../domain/commands.ts';
-import { spaceSettingsOf } from '../world-model/world-settings.ts';
+import { spaceSettingsOf, simOf } from '../world-model/world-settings.ts';
 import { galaxyCatalogue, type GalaxySettings } from '../space/galaxy.ts';
 import { spaceCamera } from '../space/space-view.ts';
 import { definitionProblems, type PlanetDefinition } from '../planet/model/definition.ts';
@@ -12,55 +13,27 @@ import { gregorian, PRESENT_YEAR } from '../core-time/index.ts';
 import { VIEWER } from './shell/dock.ts';
 import { heldSystems, type HeldSystems } from './galaxy-studio-model.ts';
 import type { UndoState } from './studio-undo.ts';
+import { readDraft, writeDraft, dropDraft, keptKind, type Draft } from './drafts.ts';
 
 export type StudioKind = 'galaxy' | 'planet';
 /** A studio's draft: the design as it began (`base`: the map's, or the start of a new one), as it is, its name, its undo. */
-export interface StudioDraft<T> {
-  v: 1;
+export interface StudioDraft<T> extends Draft<T> {
   base: T;
-  work: T;
   name: string;
   undo: UndoState<T>;
   step?: string;
-  savedAt: number;
 }
 
-const PREFIX = 'mapmaker.studio.';
-const keyOf = (project: string, kind: StudioKind, target: string) => `${PREFIX}${project}.${kind}.${target}`;
-/** (Read once a key, then kept in memory: the note asks on every redraw.) */
-const cache = new Map<string, StudioDraft<unknown> | null>();
+export const readStudioDraft = <T>(kind: StudioKind, target: string): StudioDraft<T> | null => readDraft<StudioDraft<T>>(kind, target);
+/** (Too big for this computer's store, a planet's long undo: kept without its oldest steps.) */
+export const writeStudioDraft = <T>(kind: StudioKind, target: string, d: StudioDraft<T>): void =>
+  writeDraft(kind, target, d, { slim: (x) => ({ ...x, undo: { undo: x.undo.undo.slice(-20), redo: [] } }) });
 
-export function readDraft<T>(kind: StudioKind, target: string, project = store.projectId): StudioDraft<T> | null {
-  if (!project) return null;
-  const k = keyOf(project, kind, target);
-  if (!cache.has(k)) {
-    let d: StudioDraft<unknown> | null = null;
-    try { const v = JSON.parse(localStorage.getItem(k) ?? 'null'); if (v && v.v === 1 && v.work) d = v; } catch { /* not kept */ }
-    cache.set(k, d);
-  }
-  return cache.get(k) as StudioDraft<T> | null;
+/** The studio whose draft a map in view may hold: a galaxy of the user's own, a planet of the planet maker. */
+export function studioKindOf(spaceId: string | null | undefined): StudioKind | null {
+  const sp = spaceId ? store.world?.get('map_space', spaceId) : null;
+  return sp && spaceSettingsOf(sp)?.galaxy?.kind === 'invented' ? 'galaxy' : sp && simOf(sp) ? 'planet' : null;
 }
-
-export function writeDraft<T>(kind: StudioKind, target: string, d: StudioDraft<T>, project = store.projectId): void {
-  if (!project) return;
-  const k = keyOf(project, kind, target);
-  cache.set(k, d as StudioDraft<unknown>);
-  try { localStorage.setItem(k, JSON.stringify(d)); } catch {
-    // (Too big for this computer's store, a planet's long undo: kept without its oldest steps.)
-    try { localStorage.setItem(k, JSON.stringify({ ...d, undo: { undo: d.undo.undo.slice(-20), redo: [] } })); } catch { /* kept this visit only */ }
-  }
-}
-
-export function dropDraft(kind: StudioKind, target: string, project = store.projectId): void {
-  if (!project) return;
-  const k = keyOf(project, kind, target);
-  cache.set(k, null);
-  try { localStorage.removeItem(k); } catch { /* storage may be unavailable */ }
-  if (store.studioNote?.kind === kind && store.studioNote.target === target) store.set({ studioNote: null });
-}
-
-/** A map's target in the drafts: its id, or 'new'. */
-export const targetOf = (spaceId: string | null | undefined): string => spaceId ?? 'new';
 
 // ---------- The galaxy ----------
 
@@ -150,4 +123,18 @@ export function applyPlanet(def: PlanetDefinition, name: string, spaceId: string
   s.openPanel(VIEWER);
   dropDraft('planet', 'new');
   return true;
+}
+
+// ---------- Their notes after closing (components/Kept.tsx) ----------
+
+for (const kind of ['galaxy', 'planet'] as const) {
+  const fresh = (target: string) => target === 'new';
+  keptKind(kind, {
+    text: (target) => (fresh(target) ? `Your ${kind} design is kept, not made into a map yet` : `Your ${kind} changes are kept, not on the map yet`),
+    back: { label: 'Back to the studio', run: (target, d) => store.set({ dialog: kind === 'galaxy' ? 'galaxy-studio' : 'planet-studio', studioSpaceId: fresh(target) ? null : target, studioName: (d as StudioDraft<unknown>).name, keptNote: null }) },
+    apply: {
+      label: (target) => (fresh(target) ? 'Use it for a new map' : 'Apply now'),
+      run: (target, d) => (kind === 'galaxy' ? applyGalaxy(d.work as GalaxySettings, (d as StudioDraft<unknown>).name, fresh(target) ? null : target) : applyPlanet(d.work as PlanetDefinition, (d as StudioDraft<unknown>).name, fresh(target) ? null : target)),
+    },
+  });
 }

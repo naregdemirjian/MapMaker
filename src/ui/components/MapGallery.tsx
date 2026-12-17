@@ -13,7 +13,7 @@ import { PlanetChooser, newSeed, Modal } from './Dialogs.tsx';
 import { NewStarMapForm } from '../star/StarDialogs.tsx';
 import { VIEWER } from '../shell/dock.ts';
 import { GALAXY_BETA } from './GalaxyStudio.tsx';
-import { readDraft } from '../studio-drafts.ts';
+import { readDraft } from '../drafts.ts';
 
 export type MapKind = 'earth' | 'round' | 'paleo' | 'planet' | 'sim' | 'flat' | 'region' | 'city' | 'starworld' | 'stars' | 'solar' | 'customsolar' | 'invented' | 'milkyway' | 'galaxy';
 /** A card of the gallery: a kind of map, or (`group`) a family of them whose cards open beneath it (D354). */

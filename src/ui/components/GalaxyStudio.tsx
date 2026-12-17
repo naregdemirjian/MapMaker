@@ -19,7 +19,8 @@ import { newSeed } from './Dialogs.tsx';
 import { useStudioKeys } from '../studio-keys.ts';
 import { emptyUndo, record, undoStep, redoStep, type UndoState } from '../studio-undo.ts';
 import { galaxyDifferences, galaxyLabel, leastWhy, applyLine, systemsLine } from '../galaxy-studio-model.ts';
-import { readDraft, writeDraft, dropDraft, targetOf, galaxyCore, galaxyHeld, heldMeanRadius, applyGalaxy, type StudioDraft } from '../studio-drafts.ts';
+import { dropDraft, targetOf } from '../drafts.ts';
+import { readStudioDraft, writeStudioDraft, galaxyCore, galaxyHeld, heldMeanRadius, applyGalaxy, type StudioDraft } from '../studio-drafts.ts';
 
 /** The badge's explanation, as on the New map page (D489). */
 export const GALAXY_BETA = 'In beta: the Galaxy Studio is being built, step by step (the plan of 16 December 2026). What it makes works and is kept; more settings, kinds of galaxy and finished pictures come as it grows.';
@@ -88,7 +89,7 @@ export function GalaxyStudio() {
   // arms, winding and pattern number are always the map's (fixed until step 3), and the star systems never below its
   // highest held one.
   const [start] = useState(() => {
-    const d = readDraft<GalaxySettings>('galaxy', target);
+    const d = readStudioDraft<GalaxySettings>('galaxy', target);
     const fresh = kept ? { ...kept } : newGalaxy();
     if (!d) return { g: fresh, base: fresh, name: space?.name ?? s.studioName ?? '', undo: emptyUndo<GalaxySettings>(), step: 'shape' as StepId, resumed: null as null | { count: number; meanwhile: string[] } };
     let g = galaxyCore(d.work);
@@ -120,7 +121,8 @@ export function GalaxyStudio() {
   const differs = galaxyDifferences(kept ?? start.base, g);
   const renamed = !!kept && !!name.trim() && name.trim() !== space?.name;
   const changes = differs.length + (renamed ? 1 : 0);
-  const unused = kept ? changes > 0 : differs.length > 0 || undo.undo.length > 0;
+  // (Only what differs from the start is work to keep: steps taken back, or a dial moved and moved back, are not; D496.)
+  const unused = kept ? changes > 0 : differs.length > 0 || name.trim() !== (s.studioName ?? '').trim();
 
   /** A change of the design by one control: a step of the studio's undo. */
   const change = (key: string, patch: Partial<GalaxySettings>) => {
@@ -144,13 +146,13 @@ export function GalaxyStudio() {
   useEffect(() => {
     if (!unused) { dropDraft('galaxy', target); return; }
     const d: StudioDraft<GalaxySettings> = { v: 1, base: kept ?? start.base, work: g, name, undo, step, savedAt: Date.now() };
-    writeDraft('galaxy', target, d);
+    writeStudioDraft('galaxy', target, d);
   }, [g, name, undo, step, unused]);
 
   const choose = (v: ViewId) => { setView(v); setCamera(viewCamera(v, model.home)); };
   // × asks nothing and loses nothing: the work stays as a draft, and a note says so.
-  const close = () => store.set({ dialog: null, studioNote: unused ? { kind: 'galaxy', target } : null, studioNoteHidden: store.studioNoteHidden.filter((x) => x !== `galaxy:${target}`) });
-  const finish = () => { if (applyGalaxy(g, name, spaceId)) store.set({ dialog: null, studioNote: null }); };
+  const close = () => store.closeKept('galaxy', target, unused);
+  const finish = () => { if (applyGalaxy(g, name, spaceId)) store.set({ dialog: null, keptNote: null }); };
   /** Back to the map as it is (or a new galaxy): itself a step, so nothing is lost. */
   const startAgain = () => { change('start', kept ? { ...kept } : newGalaxy()); if (kept) setName(space?.name ?? ''); setResumed(null); };
   useStudioKeys({ undo: doUndo, redo: doRedo, escape: () => { if (whole) { setWhole(false); return true; } return false; } });

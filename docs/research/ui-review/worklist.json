@@ -190,8 +190,8 @@
    "size": "medium",
    "where": "Timeline page › Calendar and Statistics tabs",
    "text": "Changes in the Calendar and Statistics tabs wait for 'Use this calendar' or 'Save' far below, and only the tab in front is kept, so switching to another tab first throws them away without a word. Apply each change at once (Undo takes it back), or at least keep unsaved changes when the tab is switched.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: ×, Escape, a click beside (and Close) keep the work as a draft, asking nothing; a note offers Back to it and Throw it away; Cancel throws away. The Calendar and Statistics keep it across tabs and folding."
   },
   {
    "pid": "timeline-27",
@@ -2566,8 +2566,8 @@
    "size": "small",
    "where": "History page › 'What does this drawing mean?' and 'A new line on …' boxes",
    "text": "A click anywhere outside the box throws the drawing away without a word. Let an outside click leave the box open, or at least say 'Drawing thrown away · Undo'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: a click beside does nothing; × and Escape put the drawing aside (Bring it back); only Cancel drops it; a refused Apply keeps the question, the drawing and the pen's draft."
   },
   {
    "pid": "history-6",
@@ -4006,8 +4006,8 @@
    "size": "small",
    "where": "Map Studio › Calendar (window, and the Calendar group in Properties)",
    "text": "Ask before throwing away an unsaved calendar. 'Close', Escape, a click outside the window, and folding the Calendar group in Properties all drop every month and era typed since the last 'Use this calendar'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: ×, Escape, a click beside (and Close) keep the work as a draft, asking nothing; a note offers Back to it and Throw it away; Cancel throws away. The Calendar and Statistics keep it across tabs and folding."
   },
   {
    "pid": "mapstudio-10",
@@ -14362,8 +14362,8 @@
    "size": "small",
    "where": "Galaxy Studio › Close (×) after Undo back to the start",
    "text": "Undoing every change and then closing still leaves a note 'Your galaxy design is kept' for a new galaxy (a step taken back is still counted as work). Count only what differs from the start.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: no note when the work was undone back to the start."
   },
   {
    "pid": "galaxystudio-6",
@@ -18706,8 +18706,8 @@
    "size": "small",
    "where": "History › Territory brush › 'What does this drawing mean?'; Border points tool › 'Move this border point?'",
    "text": "A click on the darkened map beside the question closes it and throws away the area just drawn (or the point just moved) without a word. Let a click beside do nothing; only Cancel or Esc should drop the drawing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: a click beside does nothing; × and Escape put the drawing aside (Bring it back); only Cancel drops it; a refused Apply keeps the question, the drawing and the pen's draft."
   },
   {
    "pid": "dialogs-4",
@@ -18718,8 +18718,8 @@
    "size": "small",
    "where": "Windows with things to type or choose: New event, Add today's countries, Add today's cities, Import borders from files, Statistics, Calendar, Link this map",
    "text": "A click beside the window, Esc, the × or (in Statistics and Calendar) Close shuts it and throws away everything typed or ticked without a word. When something was changed, ask 'Keep the changes?' first; close at once only when nothing was changed.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: ×, Escape, a click beside (and Close) keep the work as a draft, asking nothing; a note offers Back to it and Throw it away; Cancel throws away. The Calendar and Statistics keep it across tabs and folding."
   },
   {
    "pid": "dialogs-6",
@@ -21502,8 +21502,8 @@
    "size": "small",
    "where": "History page › Ctrl+Z and Edit › Undo with the Border pen in hand and no draft",
    "text": "With the Border pen in hand, Ctrl+Z and Edit › Undo only take back points of the pen's own drawing (the user's rule). With no drawing started they do nothing, yet Edit › Undo still looks available. In that case grey out Edit › Undo, and on Ctrl+Z say briefly: 'No border points to take back. Undo at the top undoes changes to the map.'",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: a dot on the pen's button and a line in its hint when a border draft waits; with the pen and no drawing, Edit › Undo is grey and Ctrl+Z says why."
   },
   {
    "pid": "journeys-22",
@@ -22666,8 +22666,8 @@
    "size": "small",
    "where": "History › Territory brush or Border pen › 'What does this drawing mean?' › Apply, when it is refused",
    "text": "When Apply is refused (here because the country is locked), the question closes and the drawing is gone, and the Border pen's draft is deleted for good; keep the question and the draft until the change is really made.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: a click beside does nothing; × and Escape put the drawing aside (Bring it back); only Cancel drops it; a refused Apply keeps the question, the drawing and the pen's draft."
   },
   {
    "pid": "feedback-4",
@@ -23014,8 +23014,8 @@
    "size": "small",
    "where": "Working while Map Maker's service has stopped (browser version)",
    "text": "Notice soon when Map Maker's service stops and say so then, before the next change is made and lost.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: the service is looked for every 20 seconds and on coming back to the window; its stopping is said before a change is lost."
   },
   {
    "pid": "feedback-37",
@@ -23590,8 +23590,8 @@
    "size": "medium",
    "where": "Boxes you type into: Properties (a country's or event's Name, Notes and Description; a layer's or group's name), the event Table and Outline, a shot's name and texts, names and notes on the star screen, and any number typed into a box",
    "text": "What is typed is kept only once the box is left. Closing or reloading the window straight after typing throws it away without a word (tested with a country's notes and with a typed number). Keep it each time typing pauses, as one step to undo, and keep the box being typed in when the window closes.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: names, notes and number boxes are kept when typing pauses (one Undo step for a stay) and when the window closes or is loaded again. Checked in the browser; in the desktop app not checked."
   },
   {
    "pid": "continuity-2",
@@ -23638,8 +23638,8 @@
    "size": "medium",
    "where": "Projects window › Rename and Duplicate; the same project opened on another computer",
    "text": "Where the work was left (map, date, place on the map, view, folded groups, alternative timeline) is kept on this computer under the project's name. A renamed project or a copy opens as if new (19 December 1999, the whole world, Terrain), and on another computer the project opens at its start. Keep it in the project's folder, beside its small picture and outside its history, or at least carry it over on Rename and Duplicate.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496 as the point's 'at least': carried over on Rename (with the drafts) and on Duplicate. Still kept on this computer, not in the project's folder."
   },
   {
    "pid": "continuity-6",
@@ -23674,8 +23674,8 @@
    "size": "small",
    "where": "File › Close project; opening another project from the Projects window",
    "text": "Closing the project does not wait for changes that are still being written; any change still waiting is dropped. Small changes are written in a fraction of a second, so at a normal pace nothing was lost in the test. The risk is a change made just after a large one that takes long to write. Wait until the writing has finished before closing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: changes still waiting are written as the project closes (asking nothing), a failure said."
   },
   {
    "pid": "continuity-10",
@@ -23722,8 +23722,8 @@
    "size": "small",
    "where": "History and Timeline pages, after the project is opened again",
    "text": "Bring back the country or event that was chosen when the window or project was closed. Now nothing is chosen and Properties shows the map.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: the country or event chosen and Tracks or Story line come back when the project opens."
   },
   {
    "pid": "continuity-16",
@@ -23734,8 +23734,8 @@
    "size": "small",
    "where": "Timeline page › Tracks / Story line, after a reload",
    "text": "Remember whether the Timeline showed Tracks or the Story line. After a reload it is always back on Tracks.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: the country or event chosen and Tracks or Story line come back when the project opens."
   },
   {
    "pid": "continuity-17",
@@ -23770,8 +23770,8 @@
    "size": "small",
    "where": "Desktop app window › its name in the taskbar and window switcher",
    "text": "The window is always called 'Map Maker'; add the open project's name.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: the window and tab carry the project's name. Checked in the browser; the desktop window follows the page's title (not run here)."
   },
   {
    "pid": "continuity-20",
@@ -23794,8 +23794,8 @@
    "size": "small",
    "where": "Border pen, after the project is opened again",
    "text": "An unfinished border draft is kept, but it shows only once the Border pen is picked up. Say 'A border draft is waiting' when the project opens, or on the pen's button.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496: a dot on the pen's button and a line in its hint when a border draft waits; with the pen and no drawing, Edit › Undo is grey and Ctrl+Z says why."
   },
   {
    "pid": "continuity-22",
@@ -23806,8 +23806,8 @@
    "size": "small",
    "where": "File › Versions and backups › Automatic backups (its note)",
    "text": "The note's '…and whenever a project is opened' is not true. A backup is taken only at the first opening after Map Maker starts, and only if the last one is over five minutes old (one backup after seven openings in the test). Say it as it is.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496 (words)."
   },
   {
    "pid": "continuity-23",
@@ -23818,8 +23818,8 @@
    "size": "small",
    "where": "File › Versions and backups › a version saved without a name",
    "text": "Its row shows the same time twice ('Version of 12/16/2026, 12:44:41 PM · 12/16/2026, 12:44:41 PM'). Show the time once, and name an unnamed version after the last change made before it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496 (words)."
   },
   {
    "pid": "continuity-24",
@@ -23842,8 +23842,8 @@
    "size": "small",
    "where": "File › Versions and backups › Restore (the question)",
    "text": "Say that Restore takes the whole project back to that moment, every map in it, not only the map in view.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496 (words)."
   },
   {
    "pid": "continuity-26",
@@ -23854,8 +23854,8 @@
    "size": "small",
    "where": "Top bar › Save workspace (and Window › Save workspace)",
    "text": "The only 'Save' button in sight keeps only the arrangement of the panels, not the work. Call it 'Keep this panel layout' wherever it ends up.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496 (words)."
   },
   {
    "pid": "continuity-27",
@@ -23902,8 +23902,8 @@
    "size": "small",
    "where": "File › Versions and backups (Save version, Back up now, Show project folder, the lists of versions and backups); the hourly backups",
    "text": "When a version or backup cannot be saved, or the project's files cannot be reached (a full disk, a locked folder, the service stopped), say so plainly: today Save version, Back up now and Show project folder seem to do nothing with the name still in its box, the lists say 'No named versions yet.' and 'No backups yet.' though a backup is on disk, and the hourly backups fail without a word.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in D496 for the window: Save version, Back up now, Show project folder and the lists say what failed. The hourly backup's silent failure is the service's (left with continuity-2)."
   },
   {
    "pid": "continuity-9",

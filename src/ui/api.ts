@@ -34,11 +34,21 @@ export class ApiError extends Error {
   constructor(status: number, message: string, code?: string) { super(message); this.status = status; this.code = code; }
 }
 
+/**
+ * (D496) The window is closing or being loaded again: what is sent from now on is sent in a way that outlives the
+ * window, so the change typed last still reaches the disk. (Only small messages can be sent so: a step of changes of
+ * up to some tens of thousands of characters, which a typed name or note is.)
+ */
+let closing = false;
+export function windowClosing(): void { closing = true; }
+
 async function call<T>(method: string, path: string, body?: unknown, raw?: Uint8Array | Blob): Promise<T> {
+  const text0 = !raw && body !== undefined ? JSON.stringify(body) : undefined;
   const res = await fetch(path, {
     method,
+    ...(closing && method !== 'GET' && text0 !== undefined && text0.length < 60000 ? { keepalive: true } : {}),
     headers: raw ? { 'content-type': 'application/octet-stream' } : body !== undefined ? { 'content-type': 'application/json' } : {},
-    body: raw ? (raw as unknown as BodyInit) : body !== undefined ? JSON.stringify(body) : undefined,
+    body: raw ? (raw as unknown as BodyInit) : text0,
   });
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;

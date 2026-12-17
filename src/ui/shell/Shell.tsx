@@ -37,7 +37,7 @@ export function StudioBar() {
       <button disabled={!s.journal.canRedo} title={s.journal.redoLabel ? `Redo: ${s.journal.redoLabel} (Ctrl+Y)` : 'Nothing to redo'} onClick={() => s.redo()} data-testid="redo">Redo</button>
       <span className="workspace-buttons">
         <button className="small" onClick={() => s.saveWorkspace()} data-testid="save-workspace"
-          title={`Keep the layout of ${name}'s panels as it is now: Reset workspace returns to it`}>Save workspace</button>
+          title={`Keep the layout of ${name}'s panels as it is now: Reset workspace returns to it`}>Keep this panel layout</button>
         <button className="small" onClick={() => s.resetWorkspace()} data-testid="reset-workspace"
           title={saved ? `Put ${name}'s panels back as they were saved (Window › Original layout: as they were at first)` : `Put ${name}'s panels back as they were at first`}>Reset workspace</button>
       </span>

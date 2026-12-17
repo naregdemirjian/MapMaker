@@ -233,20 +233,20 @@ async function main(): Promise<void> {
     // × keeps the work: the note on the map; the map as it was.
     await page.getByTestId('gs-close').click();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
-    assert.equal(await page.getByTestId('studio-note-text').textContent(), 'Your galaxy changes are kept, not on the map yet');
+    assert.equal(await page.getByTestId('kept-note-text').textContent(), 'Your galaxy changes are kept, not on the map yet');
     assert.equal((await settings()).bar, true, 'the map unchanged');
     await page.waitForTimeout(20000);
     await h.screenshot('1b-note-after-closing');
     // Back to the studio: where it left off, its undo with it.
-    await page.getByTestId('studio-note-back').click();
+    await page.getByTestId('kept-note-back').click();
     await page.getByTestId('galaxy-studio').waitFor();
     assert.match((await page.getByTestId('gs-resumed').textContent())!, /Where you left off \(3 changes not applied\)/);
     assert.equal(await page.getByTestId('gs-value-bar').textContent(), 'none');
     assert.equal(await page.getByTestId('gs-undo').isDisabled(), false, 'the undo kept with the draft');
     await page.getByTestId('gs-close').click();
     // Apply now, from the note: one step on the map, which Ctrl+Z takes back (the studio closed, the map's keys work again).
-    await page.getByTestId('studio-note-apply').click();
-    await page.getByTestId('studio-note').waitFor({ state: 'detached' });
+    await page.getByTestId('kept-note-apply').click();
+    await page.getByTestId('kept-note').waitFor({ state: 'detached' });
     const applied = await settings();
     assert.equal(applied.bar, false);
     assert.equal(applied.systems, 342);
@@ -270,7 +270,7 @@ async function main(): Promise<void> {
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     assert.equal((await settings()).bar, true);
     assert.equal(await page.evaluate(() => { const s = (window as any).__mapmaker.store; return s.world.get('map_space', s.spaceId).name; }), 'The Aurin Spiral');
-    assert.equal(await page.getByTestId('studio-note').count(), 0);
+    assert.equal(await page.getByTestId('kept-note').count(), 0);
 
     // A new galaxy: × keeps its design; the New map page says so; Use it for a new map makes one.
     await page.evaluate(() => (window as any).__mapmaker.store.openGallery());
@@ -282,10 +282,10 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-step-arms').click();
     await page.getByTestId('gs-control-arms').fill('2');
     await page.getByTestId('gs-close').click();
-    assert.equal(await page.getByTestId('studio-note-text').textContent(), 'Your galaxy design is kept, not made into a map yet');
+    assert.equal(await page.getByTestId('kept-note-text').textContent(), 'Your galaxy design is kept, not made into a map yet');
     await page.getByTestId('new-map-galaxy-kept').waitFor();
     const maps1 = await maps();
-    await page.getByTestId('studio-note-apply').click();
+    await page.getByTestId('kept-note-apply').click();
     await page.waitForFunction((n) => (window as any).__mapmaker.store.world.all('map_space').length === n + 1, maps1);
     assert.equal((await settings()).arms, 2);
 
@@ -305,13 +305,13 @@ async function main(): Promise<void> {
     await page.getByTestId('studio-preset-ocean').click();
     await page.getByTestId('studio-close').click();
     await page.getByTestId('planet-studio').waitFor({ state: 'detached' });
-    assert.equal(await page.getByTestId('studio-note-text').textContent(), 'Your planet design is kept, not made into a map yet');
-    await page.getByTestId('studio-note-back').click();
+    assert.equal(await page.getByTestId('kept-note-text').textContent(), 'Your planet design is kept, not made into a map yet');
+    await page.getByTestId('kept-note-back').click();
     await page.getByTestId('planet-studio').waitFor();
     await page.getByTestId('studio-resumed').waitFor();
     await page.getByTestId('studio-close').click();
-    await page.getByTestId('studio-note-hide').click();
-    assert.equal(await page.getByTestId('studio-note').count(), 0);
+    await page.getByTestId('kept-note-hide').click();
+    assert.equal(await page.getByTestId('kept-note').count(), 0);
   });
 
   if (!ONLY || ONLY === 'agree') await h.step('the quick picture and the 3D agree from four views: ring means within 3 levels in 255, blue over red within 0.03 (D491)', async () => {

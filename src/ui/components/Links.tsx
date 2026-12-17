@@ -4,6 +4,8 @@ import { isStarMap } from '../../world-model/star-map.ts';
 import { useMemo, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Modal } from './Dialogs.tsx';
+import { keptKind } from '../drafts.ts';
+import { useForm, useField, LeftOff } from './Kept.tsx';
 import { PropGroup } from '../shell/Group.tsx';
 import { createFlatPlan, flatSizeText } from '../../domain/flat.ts';
 import { linkMap, linkMapToNew, unlinkMap, linkOf, linkThing, linkText, linkKindsFor, linkProblem, linkTo, linkJoin, thingName, spaceKind, mapsOfThing, mapsOn, kindOfThing, mapSort, globeReach, widerReach, LINK_KIND_NAMES, MAP_SORT_NAMES, type LinkThing, type LinkKind, type MapSort } from '../../domain/links.ts';
@@ -141,19 +143,33 @@ function thingsOf(kind: LinkKind, on: MapSpaceRow, onLoad: () => void): Array<{ 
 
 const KIND_WORDS: Record<LinkKind, string> = { city: 'city', country: 'country', area: 'area', body: 'planet or moon', star: 'star', system: 'star system', part: 'place' };
 
-function LinkFromMap({ spaceId, close }: { spaceId: string; close: () => void }) {
+// (D496) A link chosen and not made: kept for its map; the note after closing opens the window again.
+keptKind('link-map', {
+  text: () => 'Your link is kept, not made yet',
+  back: { label: 'Back to it', run: (target) => store.askLink({ mode: 'map', spaceId: target }) },
+  drop: 'Throw it away',
+  brief: true,
+});
+
+function LinkFromMap({ spaceId, close: shut }: { spaceId: string; close: () => void }) {
   const s = useStore(), w = s.world!;
   const sp = w.get('map_space', spaceId);
   const now = sp ? linkOf(w, sp) : null, nowThing = now ? linkThing(w, now.link) : null;
   const wider = useMemo(() => (sp ? w.all('map_space').filter((o) => o.id !== sp.id && linkKindsFor(sp, o).length > 0 && !linkProblem(w, sp, o.id, { kind: 'area' })?.includes('linked under')).sort((a, b) => (mapSort(a) === 'planet' ? 0 : 1) - (mapSort(b) === 'planet' ? 0 : 1) || a.sort_order - b.sort_order) : []), [spaceId]);
-  const [onId, setOnId] = useState(now?.on.id ?? wider[0]?.id ?? '');
-  const [kindAsked, setKind] = useState<LinkKind>(now?.link.kind ?? 'city');
+  // (D496) What is chosen and typed is kept as it is typed, for this map: ×, Escape and a click beside close the window
+  // and lose nothing; only Cancel throws it away.
+  const form = useForm('link-map', spaceId);
+  const [onId, setOnId] = useField(form, 'on', now?.on.id ?? wider[0]?.id ?? '', (id) => wider.some((o) => o.id === id));
+  const [kindAsked, setKind] = useField<LinkKind>(form, 'kind', now?.link.kind ?? 'city');
   // (Null: nothing typed yet, the likeliest name stands there.)
-  const [typed, setName] = useState<string | null>(nowThing?.name ?? null);
+  const [typed, setName] = useField<string | null>(form, 'name', nowThing?.name ?? null);
   // (D451) On a solar system of the user's own: one that is there, or a new planet or moon added with the link.
-  const [whichAsked, setWhich] = useState<string | null>(null);
-  const [newName, setNewName] = useState<string | null>(null);
-  const [newOrbit, setNewOrbit] = useState<OrbitForm | null>(null);
+  const [whichAsked, setWhich] = useField<string | null>(form, 'which', null);
+  const [newName, setNewName] = useField<string | null>(form, 'newName', null);
+  const [newOrbit, setNewOrbit] = useField<OrbitForm | null>(form, 'newOrbit', null);
+  const close = () => s.closeKept('link-map', spaceId, form.changed, { linkFor: null });
+  const cancel = () => { form.done(); shut(); };
+  const made = cancel;
   if (!sp) return null;
   const on = w.get('map_space', onId);
   const kinds = on ? linkKindsFor(sp, on) : [];
@@ -186,7 +202,7 @@ function LinkFromMap({ spaceId, close }: { spaceId: string; close: () => void })
     if (ownSys) {
       const there = things.find((t) => t.id === which);
       const ok = fresh ? s.execute((wd) => linkMapAsNewBody(wd, { spaceId: sp.id, on: on.id, body: freshBody })) : there ? s.execute((wd) => linkMap(wd, { spaceId: sp.id, on: on.id, link: { kind, body: Number(there.id), name: there.name } })) : undefined;
-      if (ok) close();
+      if (ok) made();
       return;
     }
     const done = part ? s.execute((wd) => linkMap(wd, { spaceId: sp.id, on: on.id, link: { kind: 'part', name } }))
@@ -194,11 +210,12 @@ function LinkFromMap({ spaceId, close }: { spaceId: string; close: () => void })
       ? s.execute((wd) => linkMap(wd, { spaceId: sp.id, on: on.id, link: space ? { kind, body: Number(found.id), name: found.name } : kind === 'area' ? { kind, feature: found.id } : { kind, entity: found.id } }))
       : !space && kind !== 'area' ? s.execute((wd) => linkMapToNew(wd, { spaceId: sp.id, on: on.id, kind: kind as 'city' | 'country', name })) : undefined;
     if (!done) return;
-    close();
+    made();
   };
   return (
     <Modal title="Link this map" onClose={close}>
       <div className="link-form" data-testid="link-dialog">
+        <LeftOff draft={form} />
         <p className="link-sentence"><b>{sp.name}</b> is…</p>
         <label>What it is
           <select value={kind} onChange={(e) => { setKind(e.target.value as LinkKind); setName(null); }} disabled={kinds.length < 2} data-testid="link-kind">
@@ -237,7 +254,7 @@ function LinkFromMap({ spaceId, close }: { spaceId: string; close: () => void })
             : kind === 'area' ? `No area called “${name.trim()}” is drawn on ${on?.name}. Draw it there first (a layer of areas), then link it here.`
             : `“${name.trim()}” is new: it is added to your ${list} list, and you can place it on ${on?.name} when you wish.`}
         </p>
-        <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" disabled={!can} onClick={go} data-testid="link-ok">Link</button></div>
+        <div className="modal-actions"><button onClick={cancel} data-testid="link-cancel">Cancel</button><button className="primary" disabled={!can} onClick={go} data-testid="link-ok">Link</button></div>
       </div>
     </Modal>
   );

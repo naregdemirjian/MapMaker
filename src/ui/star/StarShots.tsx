@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { settled } from '../keep-typed.ts';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
@@ -116,7 +117,7 @@ export function ShotEditor() {
     <aside className="right" data-testid="shot-editor">
       <div className="panel shot-panel">
         <h3>Shot</h3>
-        <label>Name<input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== row.name && s.execute((wd) => cmd.updateSequence(wd, row.id, { name: name.trim() }))} /></label>
+        <label>Name<input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => settled(name) && name.trim() && name !== row.name && s.execute((wd) => cmd.updateSequence(wd, row.id, { name: name.trim() }))} data-keep="" /></label>
         <div className="two">
           <label>Seconds<NumberField min={0.1} max={3600} step={0.5} value={Number(seconds.toFixed(3))} onCommit={(n) => setFrames(shot.fps, n)} testId="shot-seconds" /></label>
           <label>Frame rate<select value={shot.fps} onChange={(e) => setFrames(Number(e.target.value), seconds)}>{FRAME_RATES.map((f) => <option key={f} value={f}>{f} fps</option>)}</select></label>
@@ -345,7 +346,7 @@ function CalloutFields({ cue, set }: { cue: CalloutCue; set: (p: Partial<Callout
   const named = s.scene.stars.filter((x) => x.name && !x.numbered).sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name));
   return (
     <>
-      <label>Text<textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text !== cue.text && set({ text })} data-testid="callout-text" /></label>
+      <label>Text<textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text !== cue.text && set({ text })} data-testid="callout-text" data-keep="" /></label>
       <label title="With the Callout tool, click a star or a place on the preview to point a new callout at it">Points at<select value={anchorValue} onChange={(e) => {
         const v = e.target.value;
         if (v === 'point') return;

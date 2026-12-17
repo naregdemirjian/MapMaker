@@ -1,8 +1,10 @@
 // A map's statistics (D171): numbers kept over time, each known at dates and worked out between them, shown in a
 // shot's text boxes and title by name in braces ("{GDP}"), counting as history plays.
-import { DialogFrame } from '../shell/DialogFrame.tsx';
-import { useState } from 'react';
-import { useStore } from '../store.ts';
+import { DialogFrame, InlineDialog } from '../shell/DialogFrame.tsx';
+import { useContext, useRef, useState } from 'react';
+import { useStore, store } from '../store.ts';
+import { keptKind } from '../drafts.ts';
+import { useDraft, LeftOff } from './Kept.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { statisticsOf } from '../../world-model/world-settings.ts';
 import { fromJSONValue, toJSONValue } from '../../core-time/index.ts';
@@ -16,28 +18,41 @@ function AmountField({ value, onCommit, testId }: { value: number; onCommit: (n:
     title='A number, or with a word: "72 billion", "1.2 trillion", "300k"' data-testid={testId} className={text !== null && parseAmount(text) === null ? 'bad' : ''} />;
 }
 
+// (D496) Statistics changed and not saved: kept for their map; the note after closing opens the window again.
+keptKind('statistics', {
+  text: () => 'Your statistics changes are kept, not saved yet',
+  back: { label: 'Back to them', run: (target) => { store.openMap(target); store.set({ dialog: 'statistics', keptNote: null }); } },
+  drop: 'Throw them away',
+  brief: true,
+});
+
 export function StatisticsDialog() {
   const s = useStore();
   const space = s.world!.get('map_space', s.spaceId)!;
-  const close = () => s.set({ dialog: null });
+  // (×, Escape and a click beside close with the work kept, as told by the body.)
+  const close = useRef<(() => void) | null>(null);
   return (
-    <DialogFrame label="Statistics" title={<>Statistics of “{space.name}”</>} testId="statistics-dialog" wide onClose={close}>
-      <StatisticsBody onDone={close} />
+    <DialogFrame label="Statistics" title={<>Statistics of “{space.name}”</>} testId="statistics-dialog" wide onClose={() => (close.current ?? (() => s.set({ dialog: null })))()}>
+      <StatisticsBody onDone={() => s.set({ dialog: null })} onClose={close} />
     </DialogFrame>
   );
 }
 
 /** The statistics of the map viewed, edited and saved together: in the dialog (`onDone`), or the Statistics panel (D241). */
-export function StatisticsBody({ onDone }: { onDone?: () => void }) {
+export function StatisticsBody({ onDone, onClose = { current: null } }: { onDone?: () => void; onClose?: { current: (() => void) | null } }) {
   const s = useStore();
   const space = s.world!.get('map_space', s.spaceId)!;
   const stored = statisticsOf(space);
-  const [draft, setDraft] = useState<Statistic[]>(() => stored);
+  // (D496) The statistics being worked on are kept as they are changed, one set for each map: closing the window,
+  // folding its group in Properties or going to another tab loses nothing. (What is saved, or undone, shows again
+  // unless it is being edited.)
+  const kept = useDraft<{ stats: Statistic[] }>('statistics', space.id, { stats: stored });
+  const draft = kept.work.stats, changed = kept.changed;
+  const setDraft = (stats: Statistic[]) => kept.set({ stats });
+  const inline = useContext(InlineDialog);
   const [error, setError] = useState('');
-  // (In a panel: what is saved, or undone, shows again unless it is being edited.)
-  const [base, setBase] = useState(JSON.stringify(stored));
-  if (!onDone && JSON.stringify(stored) !== base && JSON.stringify(draft) === base) { setBase(JSON.stringify(stored)); setDraft(stored); }
-  const changed = JSON.stringify(draft) !== JSON.stringify(stored);
+  const close = () => s.closeKept('statistics', space.id, changed);
+  onClose.current = close;
   const put = (i: number, patch: Partial<Statistic>) => setDraft(draft.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const save = () => {
     const names = draft.map((x) => x.name.trim().toLowerCase());
@@ -46,13 +61,14 @@ export function StatisticsBody({ onDone }: { onDone?: () => void }) {
     const twice = names.find((n, i) => names.indexOf(n) !== i);
     if (twice) { setError(`Two statistics are called "${twice}".`); return; }
     setError('');
-    s.execute((wd) => cmd.setMapStatistics(wd, space.id, draft));
-    setBase(JSON.stringify(draft));
+    if (!s.did((wd) => cmd.setMapStatistics(wd, space.id, draft))) return;
+    kept.done();
     onDone?.();
   };
   const now = () => toJSONValue(s.time) as [number, number];
   return (
     <>
+        <LeftOff draft={kept} text="Where you left off: your changes to the statistics from before, not saved yet." again="Discard them" testId="statistics-left-off" />
         <p className="muted">Numbers kept over time: an economy, an army, the dead of a war. Give each its values at dates; between them it is worked out. In a shot's text box or title, write its name in braces, such as {'{GDP}'}, and it counts as history plays.</p>
         {draft.map((st, i) => (
           <div key={i} className="stat-editor" data-testid={`statistic-${i}`}>
@@ -78,8 +94,9 @@ export function StatisticsBody({ onDone }: { onDone?: () => void }) {
         <button onClick={() => setDraft([...draft, { name: `Statistic ${draft.length + 1}`, format: 'number', ease: 'linear', keys: [{ at: now(), value: 0 }] }])} data-testid="statistic-add">+ Statistic</button>
         {error && <p className="error">{error}</p>}
         <div className={onDone ? 'modal-actions' : 'buttons'}>
-          {onDone ? <button onClick={onDone}>Cancel</button> : <button onClick={() => setDraft(stored)} disabled={!changed}>Undo the changes</button>}
-          <button className="primary" onClick={save} disabled={!onDone && !changed} data-testid="statistics-save">Save</button>
+          {onDone && !inline && <button onClick={close} data-testid="statistics-close">Close</button>}
+          {(changed || !onDone || inline) && <button onClick={kept.startAgain} disabled={!changed} data-testid="statistics-discard">Discard changes</button>}
+          <button className="primary" onClick={save} disabled={!changed} data-testid="statistics-save">Save</button>
         </div>
     </>
   );

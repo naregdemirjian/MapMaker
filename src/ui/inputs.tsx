@@ -6,6 +6,7 @@ import { type Instant, type Calendar, gregorian, formatYear, DEEP_BEFORE_YEAR, f
 import { calendarNow } from './calendar-now.ts';
 import { CalendarPopover, stepDate } from './components/DatePicker.tsx';
 import { ResetButton } from './shell/Reset.tsx';
+import { typingPaused } from './keep-typed.ts';
 
 /** A date as the map being viewed writes it (its own calendar, D149, or the Gregorian). */
 export const fmt = (t: Instant, precision: 'year' | 'day' | 'minute' = 'day') => calendarNow().format(t, precision);
@@ -125,7 +126,13 @@ export function NumberField({ value, onCommit, min, max, step, testId, title, de
     const ne = e.nativeEvent as Event & { inputType?: string };
     if (!ne.inputType) commit(t);
   };
-  const input = <input type="number" value={text} min={min} max={max} step={step} title={title} onChange={change} onBlur={() => commit()} onKeyDown={(e) => e.key === 'Enter' && commit()} data-testid={testId} />;
+  // (D496) As typing pauses, a number that stands as typed (a number, within the limits) is kept at once, the text left
+  // as it is; anything else waits until the box is left, as before.
+  const pause = () => {
+    const n = Number(text);
+    if (String(n) === text.trim() && n >= (min ?? -Infinity) && n <= (max ?? Infinity) && n !== value) onCommit(n);
+  };
+  const input = <input type="number" value={text} min={min} max={max} step={step} title={title} onChange={change} onBlur={() => (typingPaused() ? pause() : commit())} onKeyDown={(e) => e.key === 'Enter' && commit()} data-testid={testId} data-keep="" />;
   // (With a default: a button beside it puts it back, D207.)
   if (def === undefined) return input;
   return <span className="with-reset">{input}<ResetButton def={def} at={value === def} onReset={() => { setText(String(def)); if (value !== def) onCommit(def); }} testId={testId ? `${testId}-reset` : undefined} /></span>;

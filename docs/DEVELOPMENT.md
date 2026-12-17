@@ -17,6 +17,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Timeline's small map (every kind, the globe too) and maps of space on History, Looks and Presentation with no shot
   show the picture alone, their choices behind one faint ☰; remaking a map of space is Map Studio's; the Timeline's
   map only moves and zooms. Tests reach a hidden control with `h.quiet(testId)` (`e2e/harness.ts`).
+- **Closing never loses work (step 1.2, D496)**: `src/ui/drafts.ts` (drafts by project, window and map; kept kinds
+  and their note's words) and `src/ui/components/Kept.tsx` (`useDraft`, `useForm`, `useField`, `LeftOff`, `KeptNote`).
+  A window with typed work closes with `store.closeKept(kind, target, changed)`; its own button calls `form.done()`;
+  Cancel throws away. A drawing's question is put aside with `store.putAside()`. Boxes marked `data-keep` are kept
+  when typing pauses (`src/ui/keep-typed.ts`); a closing window sends waiting saves on (`windowClosing`, `api.ts`).
+  Both studios use the shared drafts (`studio-drafts.ts` holds only what is theirs). `store.checkService()` notices a
+  stopped service.
 - **The interface reviewed for focus and creative flow (17 December 2026, D485).** `docs/research/ui-review/`: a PDF
   with pictures, and the same as text (`review.md`, `review.json`; the texts in `texts.md`, `texts.json`). 1,986
   points in 25 parts (405 faults), the 25 ideas that matter most, 12 rules for everywhere, and every text of six words

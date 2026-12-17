@@ -69,6 +69,7 @@ import { openPanel, removePanel, holderOf, type DockLayout, type PanelId } from 
 import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
 import type { StorySettings } from '../domain/story.ts';
+import { draftsUse, writeDraft, dropDraft, keptKind } from './drafts.ts';
 /** How freehand outlines are cleaned up, at first and when put back (D207). */
 export const DEFAULT_STROKE: StrokeSettings = { smoothness: 1, irregularity: 0, precision: 1.2, seed: 1 };
 /** A gesture with nothing changed for this long has what it changed saved (D483: see AppStore.beginGesture). */
@@ -228,6 +229,9 @@ export interface AdjustState {
   missing: string[];
 }
 
+/** (D496) The notice's words when the service was found stopped before any change was lost. */
+export const SERVICE_STOPPED = 'Map Maker\'s background service has stopped answering.';
+
 export class AppStore {
   version = 0;
   private listeners = new Set<() => void>();
@@ -312,7 +316,7 @@ export class AppStore {
     const p = this.pageNow();
     this.docks = { ...this.docks, [p]: { ...this.docks[p], saved: this.docks[p].live } };
     saveDocks(this.docks);
-    this.toast(`The layout of ${PAGES.find((x) => x.id === p)!.name} is saved: Reset workspace returns to it.`);
+    this.toast(`The layout of ${PAGES.find((x) => x.id === p)!.name} is kept: Reset workspace returns to it.`);
     this.set({});
   }
   /** Reset workspace: back to the arrangement saved (or, with `original` or none saved, to the page's first). */
@@ -750,11 +754,16 @@ export class AppStore {
   studioSpaceId: string | null = null;
   studioName = '';
   /**
-   * The note after a studio is closed with work not used (D490): which studio's draft, and for which map ('new': a map
-   * not made yet). Shown also on a map whose draft is kept, unless put away this visit (`studioNoteHidden`).
+   * The note after a window is closed with work not used (D496, from the studios' D490): which kind of draft (drafts.ts),
+   * and for which thing (a map's id; 'new': a map not made yet). A studio's shows also on a map whose draft is kept,
+   * unless put away this visit (`keptNoteHidden`).
    */
-  studioNote: { kind: 'galaxy' | 'planet'; target: string } | null = null;
-  studioNoteHidden: string[] = [];
+  keptNote: { kind: string; target: string } | null = null;
+  keptNoteHidden: string[] = [];
+  /** A window closed with work not used: the note that says it is kept (none when nothing was changed). */
+  closeKept(kind: string, target: string, kept: boolean, patch: Partial<AppStore> = {}): void {
+    this.set({ dialog: null, ...patch, keptNote: kept ? { kind, target } : this.keptNote?.kind === kind && this.keptNote.target === target ? null : this.keptNote, keptNoteHidden: this.keptNoteHidden.filter((x) => x !== `${kind}:${target}`) });
+  }
   /** The event the last drawing went into, offered first for the next one (several border changes, one event). */
   lastPaintEvent: string | null = null;
   /** Event groups the timeline shows (null: every event). Remembered per project. */
@@ -931,22 +940,26 @@ export class AppStore {
     this.viewTimer = setTimeout(() => {
       if (this.projectId !== id) return;
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, collapsed: this.collapsed, branch: this.branch }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.timelineView }));
       } catch { /* storage may be unavailable */ }
     }, 500);
   }
 
+  /** (D496) What was chosen when the project was last left: chosen again as it opens. */
+  private chosenBefore: Selection | null = null;
   private restoreView(id: string) {
     const w = this.world!;
     this.cameras = new Map();
     this.galaxyModes = new Map();
     this.atHome = new Set();
+    this.chosenBefore = null;
+    this.timelineView = 'tracks';
     this.time = gregorian.fromCivil({ year: 2000 });
     this.eventFilter = null;
     this.collapsed = [];
     this.multi = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; collapsed?: unknown; branch?: unknown } | null;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown } | null;
       if (!v) return;
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
@@ -962,9 +975,15 @@ export class AppStore {
       if (Array.isArray(v.eventFilter)) this.eventFilter = v.eventFilter.filter((g): g is string => typeof g === 'string' && (g === '__ungrouped' || !!w.get('event_group', g)));
       if (v.time) this.time = fromJSONValue(v.time as Parameters<typeof fromJSONValue>[0]);
       if (Array.isArray(v.collapsed)) this.collapsed = v.collapsed.filter((k): k is string => typeof k === 'string');
+      // (D496) The country or event that was chosen, and the Timeline as Tracks or Story line, come back too.
+      if (v.timelineView === 'tracks' || v.timelineView === 'story') this.timelineView = v.timelineView;
+      const c = v.chosen;
+      if (c && typeof c.id === 'string' && (c.kind === 'entity' || c.kind === 'event') && w.get(c.kind, c.id)) this.chosenBefore = { kind: c.kind, id: c.id };
     } catch { /* a damaged view record is ignored */ }
   }
   set(patch: Partial<AppStore>) {
+    // (D496) A new drawing asked about: the note of one put aside before goes.
+    if (patch.pending && this.keptNote?.kind === 'drawing' && !('keptNote' in patch)) patch = { ...patch, keptNote: null };
     // Selecting one thing (on the map, from a panel) ends a choice of several, unless it is part of it.
     if ('selection' in patch && !('multi' in patch)) patch = { ...patch, multi: null };
     // (Something else chosen: a drawing of the country chosen before is no longer what is designed, D251.)
@@ -1632,6 +1651,8 @@ export class AppStore {
 
   /** Open a project; if its file is damaged, offer to recover it from its newest healthy backup. */
   async openOrRecover(id: string) {
+    // (D496) What a project just closed still has to write is written first: it may be this one, opened again.
+    try { await this.queue; } catch { /* a failed save has said so itself */ }
     try {
       await this.openProject(id);
     } catch (e) {
@@ -1675,7 +1696,7 @@ export class AppStore {
       this.draftId = null;
       Api.drafts(id).then((d) => { if (this.projectId === id) this.set({ drafts: d, draftId: d.find((x) => x.spaceId === this.spaceId)?.id ?? null }); }, () => undefined);
       this.layerId = this.world.all('layer').find((l) => l.space_id === this.spaceId && l.kind === 'partition')?.id ?? '';
-      this.selection = null;
+      this.selection = this.chosenBefore;
       this.recordEventId = null;
       this.pending = null;
       this.shotId = null;
@@ -1698,6 +1719,8 @@ export class AppStore {
       this.offline = null;
       this.fitTimeline();
       try { localStorage.setItem('mapmaker.lastProject', id); } catch { /* storage may be unavailable */ }
+      // (D496) The window and the tab carry the open project's name.
+      Api.projects().then((list) => { const n = list.find((x) => x.id === id)?.name; if (n && this.projectId === id && typeof document !== 'undefined') document.title = `${n} · Map Maker`; }, () => undefined);
       // (D440) The desktop app's window, small while it showed the projects alone, is made full.
       Api.windowFull().catch(() => undefined);
     } finally {
@@ -1826,9 +1849,15 @@ export class AppStore {
   /** When a project's small picture was last kept (the projects page fetches them anew). */
   thumbsAt = 0;
 
+  /** Projects closed with changes still waiting to be written (D496): the journal each had, for those writes. */
+  private leftOpen = new WeakMap<World, { journal: JournalState; failed: boolean }>();
+
   closeProject() {
     this.endGesture(true);
     try { this.beforeClose?.(); } catch { /* the picture is not worth a fault */ }
+    // (What still waits to be written is written after the close, D496; not after a failed save, which nothing follows.)
+    if (this.world && !this.halted) this.leftOpen.set(this.world, { journal: this.journal, failed: false });
+    if (typeof document !== 'undefined') document.title = 'Map Maker';
     this.projectId = null;
     setFoundationProject(null);
     this.reliefStates.clear();
@@ -1839,8 +1868,8 @@ export class AppStore {
     this.branch = MAIN_BRANCH;
     this.selection = null;
     this.mode = 'world';
-    // (A studio's draft stays kept with the project it was made in, D490; its note and the dialogs go.)
-    this.studioNote = null;
+    // (A draft stays kept with the project it was made in, D490, D496; its note and the dialogs go.)
+    this.keptNote = null;
     this.dialog = null;
     void this.loadApp();
     this.notify();
@@ -1853,6 +1882,25 @@ export class AppStore {
       if (this.world?.get('map_space', keepSpace)) { this.spaceId = keepSpace; this.layerId = keepLayer; }
       this.notify();
     }
+  }
+
+  /** As execute, for a command that gives nothing back: true when the project took the change, false when it was refused. */
+  did(fn: (w: World, e: Engine) => CommandResult<unknown>): boolean {
+    let ok = false;
+    this.execute((w, e) => { const r = fn(w, e); ok = true; return r; });
+    return ok;
+  }
+
+  /**
+   * A drawing's question closed by × or Escape (D496): the drawing is put aside, not thrown away, and a note offers to
+   * bring it back (until the next drawing; for this visit). Only the question's Cancel drops it.
+   */
+  putAside(): void {
+    const p = this.pending;
+    if (!p) return;
+    const target = this.spaceId;
+    writeDraft('drawing', target, { v: 1, work: p, savedAt: Date.now() }, { memory: true });
+    this.set({ pending: null, keptNote: { kind: 'drawing', target } });
   }
 
   /** Run a command locally, then save it. Returns the command's result, or undefined if it failed. */
@@ -1899,6 +1947,17 @@ export class AppStore {
     this.queue = this.queue.then(async () => {
       // Once a save has failed, later changes were built on top of it: none of them are sent, and
       // the project is reloaded from disk (the only trustworthy copy) as soon as that is possible.
+      // (D496) A project closed while changes were still waiting: they are written all the same, in their order, against
+      // the journal it had (before, closing dropped them without a word).
+      const left = world && this.world !== world ? this.leftOpen.get(world) : undefined;
+      if (left) {
+        if (left.failed) return;
+        try { left.journal = (await Api.commit(projectId, label, diffs, left.journal.head)).journal; } catch (e) {
+          left.failed = true;
+          this.toast(`"${label}" could not be saved as the project was closed: ${(e as Error).message}`, 'error');
+        }
+        return;
+      }
       if (this.halted || this.world !== world) return;
       try {
         const res = await Api.commit(projectId, label, diffs, this.journal.head);
@@ -1951,6 +2010,28 @@ export class AppStore {
 
   /** Wait until every pending save has reached the disk (what a gesture under way has changed so far among them, D483). */
   flush(): Promise<unknown> { this.saveGesture(); return this.queue; }
+
+  private checking = false;
+  /**
+   * (D496) Looked for now and then while a project is open (main.tsx), so the service's stopping is said soon, before
+   * the next change is made and lost. Only no answer at all counts, twice in a row; a busy service answers late.
+   */
+  async checkService(): Promise<void> {
+    if (!this.projectId || this.offline || this.halted || this.checking) return;
+    const id = this.projectId;
+    this.checking = true;
+    try {
+      for (let i = 0; i < 2; i++) {
+        try { await Api.app(); return; } catch (e) {
+          if (e instanceof ApiError) return;
+          if (i === 0) await new Promise((r) => setTimeout(r, 3000));
+        }
+      }
+      if (this.projectId !== id || this.offline || this.halted) return;
+      this.offline = SERVICE_STOPPED;
+      this.notify();
+    } finally { this.checking = false; }
+  }
 
   /** Replace the in-memory project with what is on disk, discarding anything that was not saved. */
   async reloadFromDisk(): Promise<boolean> {
@@ -2101,6 +2182,14 @@ export class AppStore {
 }
 
 export const store = new AppStore();
+// (D496) A drawing put aside: its note brings its question back.
+keptKind('drawing', {
+  text: (_t, d) => ((d.work as PendingEdit).kind === 'vertex' ? 'The moved border point was put aside' : (d.work as PendingEdit).kind === 'split' ? 'The split was put aside' : 'The drawing was put aside'),
+  back: { label: 'Bring it back', run: (target, d) => { const p = d.work as PendingEdit; dropDraft('drawing', target); store.set({ pending: p, keptNote: null }); } },
+  brief: true,
+});
+// (D496) Work kept on closing is the open project's own; a draft that goes takes its note with it.
+draftsUse({ project: () => store.projectId, dropped: (kind, target) => { if (store.keptNote?.kind === kind && store.keptNote.target === target) store.set({ keptNote: null }); } });
 export type Store = AppStore;
 
 export function useStore(): AppStore {

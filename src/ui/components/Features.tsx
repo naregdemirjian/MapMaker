@@ -2,6 +2,7 @@
 // asked once something is drawn, the panel of a chosen feature, the list of features, and the dialog
 // that makes a layer of any kind.
 import { ThingMaps } from './Links.tsx';
+import { settled } from '../keep-typed.ts';
 import { RangeReset } from '../shell/Reset.tsx';
 import { SmartBrushControls } from './SmartBrush.tsx';
 import { useEffect, useState } from 'react';
@@ -127,6 +128,8 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
   let inForce: (typeof steps)[number] | null = null;
   for (const st of steps) if (compare(st.t, s.time) <= 0) inForce = st;
   const close = () => { s.set({ pending: null }); };
+  // (D496) × and Escape put the drawing aside (a note brings it back); a click beside does nothing; Cancel drops it.
+  const aside = () => s.putAside();
   const confirm = () => {
     let mode: cmd.EditMode;
     if (choice === 'always') mode = { kind: 'correct', t: NEG_INF };
@@ -139,23 +142,26 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
       mode = { kind: 'new', eventId: evId };
       s.set({ lastPaintEvent: evId });
     } else {
-      const ev = w.get('event', target)!;
+      const ev = w.get('event', target);
+      if (!ev) { s.toast('That event no longer exists: choose another.', 'error'); return; }
       const start = fromStore(ev.start_day, ev.start_ms);
       mode = { kind: 'new', eventId: target, at: compare(s.time, start) > 0 ? s.time : null };
       s.set({ lastPaintEvent: target });
     }
+    // (D496) Refused: the question and the drawing stay, the reason in a message.
     if (feature) {
-      s.execute((wd, en) => cmd.reshapeFeature(wd, en, { feature: feature.id, parts: p.parts, mode, anim: mode.kind === 'new' && anim ? anim : null }));
+      if (!s.did((wd, en) => cmd.reshapeFeature(wd, en, { feature: feature.id, parts: p.parts, mode, anim: mode.kind === 'new' && anim ? anim : null }))) return;
       s.set({ selection: { kind: 'feature', id: feature.id }, reshapeId: null });
     } else {
       const id = s.execute((wd) => cmd.createFeature(wd, { layerId: p.layerId, name, entity: owner || undefined, parts: p.parts, mode, anim: mode.kind === 'new' && anim ? anim : null }));
-      if (id) s.set({ selection: { kind: 'feature', id } });
+      if (!id) return;
+      s.set({ selection: { kind: 'feature', id } });
     }
     close();
   };
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') { ev.preventDefault(); close(); return; }
+      if (ev.key === 'Escape') { ev.preventDefault(); aside(); return; }
       // Enter or Space applies (Space only while not typing in a field).
       const tag = (ev.target as HTMLElement)?.tagName;
       const space = ev.key === ' ' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT';
@@ -169,9 +175,9 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
   });
   const what = KIND_NAME[kind].one;
   return (
-    <div className="modal-back" onPointerDown={(ev) => ev.target === ev.currentTarget && close()}>
+    <div className="modal-back">
       <div className="modal" role="dialog" aria-label="feature" data-testid="feature-prompt">
-        <div className="modal-head"><h2>{feature ? `A new shape for “${feature.name}”` : `A new ${what} on “${layer?.name ?? ''}”`}</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>{feature ? `A new shape for “${feature.name}”` : `A new ${what} on “${layer?.name ?? ''}”`}</h2><button className="close" onClick={aside} aria-label="Close">×</button></div>
         {!feature && <>
           <label>Name<input autoFocus value={name} onChange={(ev) => setName(ev.target.value)} data-testid="feature-name" /></label>
           <label>Belongs to (optional; its colour follows)
@@ -349,7 +355,7 @@ export function FeaturePanel({ id }: { id: string }) {
     <div className="panel" data-testid="feature-panel">
       <h3><span className="swatch big" style={{ background: color }} /> {f.name}<DesignButton /></h3>
       <div className="muted">{KIND_NAME[kind].one[0].toUpperCase() + KIND_NAME[kind].one.slice(1)} on “{layer.name}” · {now ? `shown on ${fmt(s.time)}` : `not there on ${fmt(s.time)}`}</div>
-      <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => name.trim() && name !== f.name && s.execute((wd) => cmd.updateFeature(wd, id, { name }))} data-testid="feature-panel-name" /></label>
+      <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== f.name && s.execute((wd) => cmd.updateFeature(wd, id, { name }))} data-testid="feature-panel-name" data-keep="" /></label>
       <label>Belongs to
         <select value={f.entity_id} onChange={(ev) => s.execute((wd) => cmd.updateFeature(wd, id, { entity_id: ev.target.value }))} data-testid="feature-panel-owner">
           <option value="">Nobody in particular</option>
@@ -389,7 +395,7 @@ export function FeaturePanel({ id }: { id: string }) {
         <button onClick={() => s.set({ tool: 'feature', featureLayerId: f.layer_id, reshapeId: id })} data-testid="feature-reshape">Draw a new shape…</button>
         {now && <button onClick={() => s.execute((wd, en) => cmd.endFeature(wd, en, { feature: id, mode: { kind: 'change', t: s.time } }))} data-testid="feature-end" title="It no longer exists from the date viewed (until given a new shape)">Ends on {fmt(s.time)}</button>}
       </div>
-      <label>Notes<textarea rows={4} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== f.notes && s.execute((wd) => cmd.updateFeature(wd, id, { notes }))} /></label>
+      <label>Notes<textarea rows={4} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== f.notes && s.execute((wd) => cmd.updateFeature(wd, id, { notes }))} data-keep="" /></label>
       <PicturesSection holder={{ kind: 'feature', id }} />
       <button className="danger" onClick={() => { if (confirm(`Delete "${f.name}" and all its shapes?`)) { s.execute((wd) => cmd.deleteFeatures(wd, [id])); s.set({ selection: null }); } }} data-testid="feature-delete">Delete</button>
       {/* (D441) An area's own maps: a new one, or one that exists linked to it. */}

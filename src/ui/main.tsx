@@ -12,6 +12,8 @@ import { lastMeter } from '../space/galaxy-content.ts';
 import { spaceSettingsOf as galaxySettingsOf } from '../world-model/world-settings.ts';
 import { App } from './App.tsx';
 import { installNumberScrub } from './number-scrub.ts';
+import { installKeepTyped } from './keep-typed.ts';
+import { windowClosing } from './api.ts';
 import { store } from './store.ts';
 import { watchThumbnails, takeThumbnail } from './thumbnail.ts';
 import { gregorian, compare } from '../core-time/index.ts';
@@ -281,5 +283,10 @@ import { stripLayout } from './star/side-strip.ts';
 
 // (A number box or a slider dragged, or stepped with a key held, is saved as one step when let go, D483.)
 installNumberScrub(document, { begin: () => store.beginGesture(), end: () => store.endGesture() });
+// (D496) What is typed is kept as typing pauses (one stay in a box one step to undo) and when the window closes.
+installKeepTyped(document, window, { begin: () => store.beginGesture(), end: () => store.endGesture(), closing: () => { windowClosing(); store.endGesture(true); void store.flush(); } });
+// (D496) The service is looked for every 20 seconds, and as the window is come back to: its stopping is said soon.
+setInterval(() => { if (document.visibilityState === 'visible') void store.checkService(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void store.checkService(); });
 watchThumbnails();
 createRoot(document.getElementById('root')!).render(<App />);

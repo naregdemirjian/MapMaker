@@ -155,7 +155,9 @@ a { color: var(--accent-text); cursor: pointer; }
 .tool-strip .tool svg { pointer-events: none; }
 /* Stacked tools (D205): a mark at the corner; the others slide out beside it. */
 .tool-stack { position: relative; display: block; }
-.tool-strip .tool.stacked { position: relative; }
+.tool-strip .tool.stacked, .tool-strip .tool.waiting { position: relative; }
+/* (D496) A border draft is waiting for the Border pen. */
+.tool-strip .tool .tool-waiting { position: absolute; right: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent2); pointer-events: none; }
 .tool-strip .tool.stacked::after { content: ''; position: absolute; right: 2px; bottom: 2px; border: 3px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: 0.75; }
 .tool-flyout { position: fixed; z-index: 1000; min-width: 200px; background: var(--panel3); border: 1px solid rgba(255,255,255,0.14); border-radius: 2px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); padding: 3px; animation: tool-flyout-in 0.12s ease-out; }
 @keyframes tool-flyout-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
@@ -1472,8 +1474,12 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .gs-resumed-do .link { padding: 0; }
 .gs-right p.gs-finish-line { margin-bottom: 6px; }
 .gs-right p.gs-kept-line { font-size: 11.5px; }
-.studio-note { position: fixed; z-index: 55; left: 50%; top: 92px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); box-shadow: 0 4px 16px rgba(0,0,0,0.35); font-size: 13px; white-space: nowrap; }
-.studio-note .close { border: none; background: none; font-size: 18px; padding: 0 4px; line-height: 1; }
+.kept-note { position: fixed; z-index: 55; left: 50%; top: 92px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); box-shadow: 0 4px 16px rgba(0,0,0,0.35); font-size: 13px; white-space: nowrap; }
+/* (D496) A window that went on from kept work says so, in the studio's own way (D490); a brief note is quiet. */
+.left-off { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 3px; font-size: 12px; line-height: 1.4; background: rgba(90, 140, 220, 0.08); }
+.left-off .link { padding: 0; white-space: nowrap; }
+.kept-note.brief { border-color: var(--hover-line); }
+.kept-note .close { border: none; background: none; font-size: 18px; padding: 0 4px; line-height: 1; }
 .studio-resumed { margin-left: auto; padding: 4px 10px; border: 1px solid var(--accent); border-radius: 3px; font-size: 12px; display: flex; gap: 10px; align-items: center; white-space: nowrap; }
 .studio-resumed .link { padding: 0; }
 /* The whole-screen view: the picture over the window under the header. */

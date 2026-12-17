@@ -162,7 +162,7 @@ export function RegionOptions() {
 function Notes({ value, onCommit, testId }: { value: string; onCommit: (v: string) => void; testId: string }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
-  return <label>Notes<textarea rows={3} value={text} placeholder="Anything worth remembering." onChange={(e) => setText(e.target.value)} onBlur={() => text !== value && onCommit(text)} data-testid={testId} /></label>;
+  return <label>Notes<textarea rows={3} value={text} placeholder="Anything worth remembering." onChange={(e) => setText(e.target.value)} onBlur={() => text !== value && onCommit(text)} data-testid={testId} data-keep="" /></label>;
 }
 
 /** Open to Style mode with this one thing selected. */

@@ -9,11 +9,22 @@ import { fmt } from '../inputs.tsx';
 import { CityFilterControls, loadPlaces } from './Cities.tsx';
 import { pickPlaces, type CityFilter } from '../../domain/places.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
+import { keptKind } from '../drafts.ts';
+import { useForm, useField, LeftOff } from './Kept.tsx';
+import { store } from '../store.ts';
 
 let loading: Promise<CountryShape[]> | null = null;
 export const loadCountries = () => (loading ??= fetch('data/natural-earth/countries-50m.json').then(async (r) => decodeCountries(await r.json() as CountriesFile)));
 
 const CONTINENTS = ['Africa', 'Asia', 'Europe', 'North America', 'South America', 'Oceania', 'Antarctica', 'Seven seas (open ocean)'];
+
+// (D496) Countries ticked and not added: kept for their map; the note after closing opens the window again.
+keptKind('add-countries', {
+  text: () => "Your choice of today's countries is kept, not added yet",
+  back: { label: 'Back to it', run: (target) => { store.openMap(target); store.set({ dialog: 'add-countries', keptNote: null }); } },
+  drop: 'Throw it away',
+  brief: true,
+});
 
 export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
   const s = useStore();
@@ -23,24 +34,31 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('');
   // Territories (Greenland, Puerto Rico, Hong Kong…): countries of their own (with their own flags),
   // part of the nation they belong to (their land given to it, when it is added too), or left out.
-  const [territories, setTerritories] = useState<'own' | 'part' | 'none'>('own');
-  const [chosen, setChosen] = useState<Set<string>>(new Set());
-  const [colours, setColours] = useState<'map' | 'distinct'>('map');
-  const [flags, setFlags] = useState(false);
-  const [as, setAs] = useState<'start' | 'event' | 'change'>('start');
-  const [eventName, setEventName] = useState('');
+  // (D496) What is ticked and chosen is kept as it is chosen: ×, Escape and a click beside close the window and lose
+  // nothing; only Cancel throws it away.
+  const form = useForm('add-countries', s.spaceId);
+  const [territories, setTerritories] = useField<'own' | 'part' | 'none'>(form, 'territories', 'own');
+  const [chosenList, setChosenList] = useField<string[]>(form, 'chosen', []);
+  const chosen = useMemo(() => new Set(chosenList), [chosenList]);
+  const setChosen = (next: Set<string> | ((cur: Set<string>) => Set<string>)) => setChosenList((cur) => [...(typeof next === 'function' ? next(new Set(cur)) : next)]);
+  const [colours, setColours] = useField<'map' | 'distinct'>(form, 'colours', 'map');
+  const [flags, setFlags] = useField(form, 'flags', false);
+  const [as, setAs] = useField<'start' | 'event' | 'change'>(form, 'as', 'start');
+  const [eventName, setEventName] = useField(form, 'eventName', '');
   // Who gets the land: each chosen country becomes a country of its own, or all of it goes to one
   // of the project's countries (to add Greece's borders to a country of your own, say).
-  const [target, setTarget] = useState<'own' | 'into'>('own');
+  const [target, setTarget] = useField<'own' | 'into'>(form, 'target', 'own');
   const owners = w.all('entity').filter((e) => e.type_id === 'polity' || e.type_id === 'faction').sort((a, b) => a.name.localeCompare(b.name));
-  const [intoId, setIntoId] = useState<string>(() => {
+  const [intoId, setIntoId] = useField<string>(form, 'intoId', () => {
     const sel = s.selection;
     return sel?.kind === 'entity' && owners.some((e) => e.id === sel.id) ? sel.id : owners[0]?.id ?? '';
-  });
+  }, (id) => owners.some((e) => e.id === id));
   const into = target === 'into' ? owners.find((e) => e.id === intoId) ?? null : null;
   // Their cities too (D173), chosen as a map would show them.
-  const [withCities, setWithCities] = useState(false);
-  const [cityFilter, setCityFilter] = useState<CityFilter>({ minSharePct: 5, capitals: 'national', economic: 2, minPopulation: 0, only: null });
+  const [withCities, setWithCities] = useField(form, 'withCities', false);
+  const [cityFilter, setCityFilter] = useField<CityFilter>(form, 'cityFilter', { minSharePct: 5, capitals: 'national', economic: 2, minPopulation: 0, only: null });
+  const close = () => s.closeKept('add-countries', s.spaceId, form.changed);
+  const cancel = () => { form.done(); onClose(); };
   useEffect(() => { loadCountries().then(setAll, (e: Error) => setError(e.message)); }, []);
   // (As part of their nation, territories are not listed: they come with it. Antarctica belongs to nobody.)
   const pool = useMemo(() => (all ?? []).filter((c) => c.nation || territories === 'own' || (territories === 'part' && c.name === 'Antarctica')), [all, territories]);
@@ -86,16 +104,18 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
       if (r) {
         s.toast(into ? `Added the land of ${list.length === 1 ? list[0].name : `${list.length} countries`} to ${into.name}.` : `Added ${list.length} ${list.length === 1 ? 'country' : 'countries'}.`);
         if (r.eventId) s.set({ selection: { kind: 'event', id: r.eventId } });
+        form.done();
         onClose();
       }
     }, 30);
   };
 
-  useEscapeCloses(onClose);
+  useEscapeCloses(close);
   return (
-    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal wide" role="dialog" aria-label="Add today's countries" data-testid="add-countries">
-        <div className="modal-head"><h2>Add today's countries</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Add today's countries</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <LeftOff draft={form} />
         <p className="muted">Present-day countries and their borders (Natural Earth, 1:50m). Choose some or all; you can change them like any other country afterwards.</p>
         {error && <p className="error">{error}</p>}
         {!all && !error && <p className="muted">Loading…</p>}
@@ -154,7 +174,7 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
           {as === 'event' && <label>Event name<input value={eventName} onChange={(e) => setEventName(e.target.value)} placeholder={into ? `${chosen.size === 1 ? [...chosen][0] : 'Land'} joins ${into.name}` : 'Present-day borders'} /></label>}
         </>}
         <div className="modal-actions">
-          <button onClick={onClose}>Cancel</button>
+          <button onClick={cancel} data-testid="add-countries-cancel">Cancel</button>
           <button className="primary" disabled={!chosen.size} onClick={add} data-testid="add-countries-go">{into ? `Add to ${into.name}` : `Add ${chosen.size} ${chosen.size === 1 ? 'country' : 'countries'}`}</button>
         </div>
       </div>

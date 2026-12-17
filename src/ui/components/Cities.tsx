@@ -1,13 +1,15 @@
 // Today's cities and capitals (D173): adding them (on their own, or with today's countries) and choosing which a
 // map shows: by their share of their country's people, their size, capitals, economic centres, or a list.
 import { useEffect, useMemo, useState } from 'react';
-import { useStore } from '../store.ts';
+import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { decodePlaces, pickPlaces, placeMetaOf, cityFilterOf, ECONOMIC_LEVELS, type CityFilter, type TodayPlace, type PlacesFile } from '../../domain/places.ts';
 import { cityFilterOfSpace, basemapSourceOf } from '../../world-model/world-settings.ts';
 import { NEG_INF } from '../../core-time/index.ts';
 import { fmt } from '../inputs.tsx';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
+import { keptKind } from '../drafts.ts';
+import { useForm, useField, LeftOff } from './Kept.tsx';
 
 let loading: Promise<TodayPlace[]> | null = null;
 export const loadPlaces = () => (loading ??= fetch('data/natural-earth/places-10m.json').then(async (r) => decodePlaces(await r.json() as PlacesFile)));
@@ -43,16 +45,31 @@ export function CityFilterControls({ value, onChange, testId = 'city-filter' }: 
   );
 }
 
+// (D496) Cities chosen and not added: kept for their map; the note after closing opens the window again.
+keptKind('add-cities', {
+  text: () => "Your choice of today's cities is kept, not added yet",
+  back: { label: 'Back to it', run: (target) => { store.openMap(target); store.set({ dialog: 'add-cities', keptNote: null }); } },
+  drop: 'Throw it away',
+  brief: true,
+});
+
 /** "Add today's cities": choose countries and which of their cities, then when they are on the map. */
 export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
   const s = useStore();
   const [all, setAll] = useState<TodayPlace[] | null>(null);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState<CityFilter>({ minSharePct: 5, capitals: 'national', economic: 2, minPopulation: 0, only: null });
-  const [scope, setScope] = useState<'all' | 'map' | 'chosen'>('map');
+  // (D496) What is chosen is kept as it is chosen: ×, Escape and a click beside close the window and lose nothing;
+  // only Cancel throws it away.
+  const form = useForm('add-cities', s.spaceId);
+  const [filter, setFilter] = useField<CityFilter>(form, 'filter', { minSharePct: 5, capitals: 'national', economic: 2, minPopulation: 0, only: null });
+  const [scope, setScope] = useField<'all' | 'map' | 'chosen'>(form, 'scope', 'map');
   const [q, setQ] = useState('');
-  const [chosen, setChosen] = useState<Set<string>>(new Set());
-  const [as, setAs] = useState<'start' | 'change'>('start');
+  const [chosenList, setChosenList] = useField<string[]>(form, 'chosen', []);
+  const chosen = useMemo(() => new Set(chosenList), [chosenList]);
+  const setChosen = (next: (cur: Set<string>) => Set<string>) => setChosenList((cur) => [...next(new Set(cur))]);
+  const [as, setAs] = useField<'start' | 'change'>(form, 'as', 'start');
+  const close = () => s.closeKept('add-cities', s.spaceId, form.changed);
+  const cancel = () => { form.done(); onClose(); };
   useEffect(() => { loadPlaces().then(setAll, (e: Error) => setError(e.message)); }, []);
   const w = s.world!;
   const countries = useMemo(() => [...new Set((all ?? []).map((p) => p.country))].sort(), [all]);
@@ -65,14 +82,15 @@ export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
     setTimeout(() => {
       const r = s.execute((wd) => cmd.addCities(wd, { spaceId: s.spaceId, places: picked, mode: as === 'change' ? { kind: 'change', t: s.time } : { kind: 'correct', t: NEG_INF } }));
       s.set({ busy: null });
-      if (r) { s.toast(`Added ${r.length} ${r.length === 1 ? 'city' : 'cities'}.`); onClose(); }
+      if (r) { s.toast(`Added ${r.length} ${r.length === 1 ? 'city' : 'cities'}.`); form.done(); onClose(); }
     }, 30);
   };
-  useEscapeCloses(onClose);
+  useEscapeCloses(close);
   return (
-    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal wide" role="dialog" aria-label="Add today's cities" data-testid="add-cities">
-        <div className="modal-head"><h2>Add today's cities</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Add today's cities</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <LeftOff draft={form} />
         <p className="muted">Present-day cities and capitals (Natural Earth, 7,289 places), as cities you can change like any other. Which the map shows can be narrowed later in "What is shown".</p>
         {error && <p className="error">{error}</p>}
         {!all && !error && <p className="muted">Loading…</p>}
@@ -97,7 +115,7 @@ export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
           <label className="check"><input type="radio" checked={as === 'change'} onChange={() => setAs('change')} data-testid="cities-as-change" /> From {fmt(s.time)} on</label>
         </>}
         <div className="modal-actions">
-          <button onClick={onClose}>Cancel</button>
+          <button onClick={cancel} data-testid="add-cities-cancel">Cancel</button>
           <button className="primary" disabled={!picked.length} onClick={add} data-testid="add-cities-go">Add {picked.length.toLocaleString()} {picked.length === 1 ? 'city' : 'cities'}</button>
         </div>
       </div>

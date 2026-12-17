@@ -10,6 +10,7 @@ import { useStore, store, type MenuItem } from '../store.ts';
 import { Api, type DeletedProject, type ProjectDetails, type ProjectInfo } from '../api.ts';
 import { openMenu } from './ContextMenu.tsx';
 import { Modal } from './Dialogs.tsx';
+import { carryKept } from '../drafts.ts';
 
 type View = 'home' | 'examples' | 'deleted';
 
@@ -143,10 +144,10 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     setRenaming(null);
     const name = newName.trim();
     if (!keep || !name || name === p.name) return;
-    try { const r = await Api.renameProject(p.id, name); await refresh(); setChosen(r.id); } catch (e) { fail(e); }
+    try { const r = await Api.renameProject(p.id, name); carryKept(p.id, r.id, 'moved'); await refresh(); setChosen(r.id); } catch (e) { fail(e); }
   };
   const duplicate = async (p: ProjectInfo) => {
-    try { const r = await Api.duplicateProject(p.id); await refresh(); setChosen(r.id); s.toast(`Made “${r.name}”.`); } catch (e) { fail(e); }
+    try { const r = await Api.duplicateProject(p.id); carryKept(p.id, r.id, 'copied'); await refresh(); setChosen(r.id); s.toast(`Made “${r.name}”.`); } catch (e) { fail(e); }
   };
   const askDelete = async (p: ProjectInfo) => {
     setChosen(p.id);

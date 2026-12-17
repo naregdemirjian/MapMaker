@@ -61,6 +61,50 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D496. Closing never loses work: one shared draft piece for every window (17 December 2026)
+
+**Why.** Step 1.2 of the interface plan (D486; 32 points). A click beside a window, Escape or × threw away what was
+typed or ticked in it without a word; a stray click beside "What does this drawing mean?" lost the border just drawn;
+text was kept only once its box was left. The Galaxy Studio already kept its work (D490): that becomes the app's one
+way, not a second copy beside it.
+
+**What.**
+- **The shared piece**: `src/ui/drafts.ts` (a draft for each window of each map of each project, on this computer,
+  read again after a restart; big work such as import files only for the visit) and `src/ui/components/Kept.tsx`
+  (`useDraft`, `useForm`, `useField`, the line "Where you left off · Start afresh", the note `KeptNote`). Both studios
+  use it; `StudioNote.tsx` is gone; the studios' old drafts are still read.
+- **Windows with things to type or choose** (New event, Add today's countries and cities, Import borders, Calendar,
+  Statistics, Link this map): ×, Escape and a click beside close and keep the work, asking nothing; a short note says
+  "Your … is kept · Back to it · Throw it away"; opened again it is all there. **Cancel throws it away**; the window's
+  own button (Create, Add, Use, Save) uses it. Calendar and Statistics keep it across tabs and folding.
+- **Questions about a drawing** (territory, border point, feature, split): a click beside does nothing; × and Escape
+  put it aside ("The drawing was put aside · Bring it back"); only Cancel drops it. A refused Apply (a locked country)
+  keeps the question, the drawing and the border pen's draft.
+- **Typed text** (names, notes, numbers) is kept when typing pauses (0.9 s), the cursor staying in the box, one Undo
+  step for a stay; as the window closes or loads again, the box in hand is kept and waiting saves are sent on.
+- Closing a project writes the changes still waiting (before: dropped). What was chosen and Tracks or Story line come
+  back when a project opens; a renamed project keeps where it was left and its drafts; a copy opens where the first was.
+- Small ones: a dot on the pen's button when a border draft waits; with the pen and no drawing, Edit › Undo is grey
+  and Ctrl+Z says why; the window carries the project's name; a stopped service is noticed within half a minute, before
+  a change is lost; Versions and backups says what failed, names an unnamed version after the last change, and its
+  words are true; "Save workspace" is "Keep this panel layout"; galaxystudio-5 (a note after undoing to the start).
+
+**Checked.** Type check, `npm test` (1,274; six new), build. A scratch script in the test browser, 81 checks with
+pictures: every window typed into, closed by Escape, a click beside and ×, opened again and after a reload, Start
+afresh, Cancel, Throw it away, its own button; the drawing question (beside, Escape, Bring it back, a locked country);
+notes and a number kept at a pause and through a reload straight after typing; the pen's dot and Ctrl+Z; a change
+made as the project closed; the service stopped. The tests: the Galaxy Studio's keys and kept work, the
+main test (25 of 25 steps), workflows (134 of 134). **Not checked: the desktop app** (it cannot be run here); there
+the last typed text relies on the service outliving the window by a moment.
+
+**Tried and not kept.** Asking "Keep the changes?" on closing (the review's words): a question in the way each time.
+Cancel keeping too: then only "Start afresh" could empty a form.
+
+**Left.** The ask before closing during long jobs (continuity-7, step 1.8); the first backup's timing, damaged
+projects' words, two windows, a picture on closing, a copy elsewhere (continuity-2, 9, 10, 27, 28, 29: the service's
+side); the desktop window's place, Mac menus, its address (continuity-18, 20, 11). Rename boxes that end their edit on
+leaving are kept on window close only. New layer and the star maps' windows can take `useForm` in their own steps.
+
 ### D495. Quiet maps: a preview shows only the picture, its choices behind one faint ☰ (17 December 2026)
 
 **Why.** Step 1.1 of the interface plan (D486; ten points: timeline-1, shell-1, planets-2, history-12, mapstudio-86,

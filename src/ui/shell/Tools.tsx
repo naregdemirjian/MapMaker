@@ -83,11 +83,14 @@ export function ToolStrip() {
   );
 }
 
-function ToolButton({ t, stacked, onPointerDown }: { t: ToolInfo; stacked?: boolean; onPointerDown?: (e: React.PointerEvent) => void }) {
+function ToolButton({ t, stacked, onPointerDown, holdsPen }: { t: ToolInfo; stacked?: boolean; onPointerDown?: (e: React.PointerEvent) => void; holdsPen?: boolean }) {
   const s = useStore();
+  // (D496) An unfinished border draft is kept between visits, but showed only once the Border pen was picked up: a
+  // small dot on the pen's button (or on the stack that holds it) says one is waiting.
+  const waiting = (t.id === 'pen' || holdsPen) && s.tool !== 'pen' ? s.drafts.filter((d) => d.points.length > 0).length : 0;
   return (
-    <button className={`tool ${s.tool === t.id ? 'on' : ''} ${stacked ? 'stacked' : ''}`} title={`${t.name} (${t.key})${stacked ? ' · hold or rest the pointer on it for the others' : ''}\n${t.hint}`} aria-label={t.name} aria-pressed={s.tool === t.id}
-      onClick={() => { s.leaveGlobe(); s.set({ tool: t.id }); }} onPointerDown={onPointerDown} data-testid={`tool-${t.id}`}><ToolIcon id={t.id} /></button>
+    <button className={`tool ${s.tool === t.id ? 'on' : ''} ${stacked ? 'stacked' : ''} ${waiting ? 'waiting' : ''}`} title={`${t.name} (${t.key})${stacked ? ' · hold or rest the pointer on it for the others' : ''}\n${t.hint}${waiting ? `\n${waiting === 1 ? 'A border draft is waiting' : `${waiting} border drafts are waiting`}: the Border pen carries on with ${waiting === 1 ? 'it' : 'them'}.` : ''}`} aria-label={t.name} aria-pressed={s.tool === t.id}
+      onClick={() => { s.leaveGlobe(); s.set({ tool: t.id }); }} onPointerDown={onPointerDown} data-testid={`tool-${t.id}`}><ToolIcon id={t.id} />{waiting > 0 && <span className="tool-waiting" data-testid="draft-waiting" />}</button>
   );
 }
 
@@ -111,7 +114,7 @@ function ToolStack({ stack, tools }: { stack: string; tools: ToolInfo[] }) {
   return (
     <span className="tool-stack" ref={slot} data-testid={`tool-stack-${stack}`}
       onPointerEnter={() => later(350, show)} onPointerLeave={() => later(200, () => setOpen(null))}>
-      <ToolButton t={face} stacked onPointerDown={() => later(300, show)} />
+      <ToolButton t={face} stacked onPointerDown={() => later(300, show)} holdsPen={tools.some((t) => t.id === 'pen')} />
       {open && (
         <div className="tool-flyout" role="menu" aria-label="Tools stacked here" style={{ left: open.left, top: open.top }} data-testid={`tool-flyout-${stack}`}
           onPointerEnter={() => { if (timer.current) clearTimeout(timer.current); }}>

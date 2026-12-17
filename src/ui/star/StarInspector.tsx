@@ -1,6 +1,7 @@
 // The inspector of a star map's Stars mode: everything about whatever is selected: one
 // star, many stars at once, or a group; with nothing selected, the map itself.
 import { useEffect, useRef, useState } from 'react';
+import { settled } from '../keep-typed.ts';
 import { useStore } from '../store.ts';
 import { NumberField } from './StarPanels.tsx';
 import { starMapSettings } from '../../world-model/star-map.ts';
@@ -53,7 +54,7 @@ export function TextField({ value, onCommit, testId, focusKey, placeholder, allo
   useEffect(() => setText(value), [value]);
   useEffect(() => { if (focusKey) { ref.current?.focus(); ref.current?.select(); } }, [focusKey]);
   const commit = () => { const t = text.trim(); if (!t && !allowEmpty) { setText(value); return; } if (t !== value) onCommit(t); };
-  return <input ref={ref} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') { commit(); (e.target as HTMLInputElement).blur(); } if (e.key === 'Escape') { setText(value); (e.target as HTMLInputElement).blur(); } }} data-testid={testId} />;
+  return <input ref={ref} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={() => settled(text) && commit()} onKeyDown={(e) => { if (e.key === 'Enter') { commit(); (e.target as HTMLInputElement).blur(); } if (e.key === 'Escape') { setText(value); (e.target as HTMLInputElement).blur(); } }} data-testid={testId} data-keep="" />;
 }
 
 let focusHandled = 0;
@@ -157,7 +158,7 @@ function StarPanel({ star }: { star: Star }) {
       {s.starNeighbourRange > 0 && !near.length && <div className="muted">No other star is that near.</div>}
       {near.length > 40 && <div className="muted">…and {near.length - 40} more.</div>}
       {near.length > 0 && <button className="link" onClick={() => growSelection(s.starNeighbourRange)} data-testid="star-select-near">Select these {near.length} too</button>}
-      <label>Notes<textarea rows={4} value={notes} placeholder="Anything worth remembering. Shown on the star's hover card." onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== star.notes && up({ notes })} data-testid="star-notes" /></label>
+      <label>Notes<textarea rows={4} value={notes} placeholder="Anything worth remembering. Shown on the star's hover card." onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== star.notes && up({ notes })} data-testid="star-notes" data-keep="" /></label>
       <button className="danger" onClick={() => s.execute((w) => cmd.deleteStars(w, [star.id]))} data-testid="star-delete">Delete this star</button>
     </div>
   );

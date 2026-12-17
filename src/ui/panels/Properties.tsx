@@ -1,6 +1,7 @@
 // Properties at the right (D200, D202, D209): the thing selected (a country, an event, a layer, a place, a point of the
 // map) in groups that fold; with nothing selected, the map's own (tidy stage, D213: moved here from Panels.tsx).
 import { MapLinkGroup, ThingMaps } from '../components/Links.tsx';
+import { settled } from '../keep-typed.ts';
 import { useState, useEffect } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../components/FlatBuild.tsx';
@@ -108,7 +109,7 @@ function LayerPanel({ id }: { id: string }) {
       <h3>{layer.name}{(layer.kind === 'partition' || isFeatureKind(layer.kind)) && <DesignButton />}</h3>
       <PropGroup id="layer:layer" title="Layer">
         <div className="muted">{field ? 'Conditions (radiation, fire, floods, heatmaps)' : feat ? (layer.kind === 'area' ? 'Areas' : layer.kind === 'line' ? 'Lines' : 'Points') : layer.kind === 'partition' ? 'Territory: each place held by one country at a time' : 'Territory'}</div>
-        <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => name.trim() && name !== layer.name && s.execute((wd) => cmd.updateLayer(wd, id, { name: name.trim() }))} data-testid="layer-name" /></label>
+        <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== layer.name && s.execute((wd) => cmd.updateLayer(wd, id, { name: name.trim() }))} data-testid="layer-name" data-keep="" /></label>
         <label className="check"><input type="checkbox" checked={!!layer.visible} onChange={(ev) => s.execute((wd) => cmd.updateLayer(wd, id, { visible: ev.target.checked ? 1 : 0 }))} data-testid="layer-visible" /> Shown on the map</label>
       </PropGroup>
       {layers.length > 0 && currentSpace && terrainSourceOf(currentSpace) && <PropGroup id="layer:coast" title="Coast">
@@ -153,7 +154,7 @@ function GroupPanel({ id }: { id: string }) {
     <div className="panel" data-testid="group-panel">
       <h3><span className="swatch big" style={{ background: g.color }} /> {g.name}<DesignButton /></h3>
       <PropGroup id="group:identity" title="Group">
-        <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => name.trim() && name.trim() !== g.name && s.execute((wd) => cmd.renameEntityGroup(wd, id, name.trim()))} data-testid="group-name" /></label>
+        <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name.trim() !== g.name && s.execute((wd) => cmd.renameEntityGroup(wd, id, name.trim()))} data-testid="group-name" data-keep="" /></label>
         {political.length > 0 && (
           <label className="check" title="While locked, drawing over its countries leaves their land out, and they cannot be split, merged or annexed">
             <input type="checkbox" checked={political.every((m) => cmd.isLocked(w, m))} onChange={(ev) => s.execute((wd) => cmd.setLocked(wd, political, ev.target.checked))} data-testid="group-locked" /> Locked: the land and borders of its countries stay as they are
@@ -296,7 +297,7 @@ function EntityPanel({ id }: { id: string }) {
     <div className="panel" data-testid="entity-panel">
       <h3><span className="swatch big" style={{ background: e.color }} /> {e.name}<DesignButton /></h3>
       <PropGroup id="entity:identity" title={political ? 'Country' : e.type_id === 'character' ? 'Character' : e.type_id === 'settlement' ? 'City' : 'Identity'}>
-      <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => name.trim() && name !== e.name && s.execute((wd) => cmd.updateEntity(wd, id, { name: name.trim() }))} /></label>
+      <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEntity(wd, id, { name: name.trim() }))} data-testid="entity-name" data-keep="" /></label>
       <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { type_id: ev.target.value }))}>{w.all('entity_type').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       {(e.type_id === 'polity' || e.type_id === 'faction') && (
         <label className="check" title="While locked, drawing over it leaves its land out, it is given no land, and it cannot be split, merged or annexed, nor its border points moved">
@@ -307,7 +308,7 @@ function EntityPanel({ id }: { id: string }) {
       {/* (D441) A country's or a city's own maps: a new one, or one that exists linked to it. */}
       <ThingMaps thing={{ entity: id }} />
       <PropGroup id="entity:notes" title="Notes and pictures">
-      <label>Notes<textarea rows={5} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} /></label>
+      <label>Notes<textarea rows={5} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} data-testid="entity-notes" data-keep="" /></label>
       <PicturesSection holder={{ kind: 'entity', id }} />
       </PropGroup>
       {e.type_id !== 'character' && e.type_id !== 'settlement' && <PropGroup id="entity:territory" title="Territory">
@@ -393,7 +394,7 @@ function EventPanel({ id }: { id: string }) {
       ))}
       {!base && <>
         <PropGroup id="event:event" title="Event">
-        <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} /></label>
+        <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} data-testid="event-panel-name" data-keep="" /></label>
         <label>Type<span className="row-inline"><TypeDot typeId={e.type_id} /><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: t }))} testId="event-panel-type" /><button className="small" onClick={() => s.panelOrDialog('types', 'event-types')} title="Make, change and delete event types">Types…</button></span></label>
         <label>Starts<DateField value={start} onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
         <label>Ends<DateField value={end} allowEmpty suggest={start} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>
@@ -429,7 +430,7 @@ function EventPanel({ id }: { id: string }) {
         })()}
         </PropGroup>
         <PropGroup id="event:description" title="Description and pictures">
-        <label>Description<textarea rows={4} value={desc} onChange={(ev) => setDesc(ev.target.value)} onBlur={() => desc !== e.description && s.execute((wd) => cmd.updateEvent(wd, id, { description: desc }))} /></label>
+        <label>Description<textarea rows={4} value={desc} onChange={(ev) => setDesc(ev.target.value)} onBlur={() => desc !== e.description && s.execute((wd) => cmd.updateEvent(wd, id, { description: desc }))} data-testid="event-panel-desc" data-keep="" /></label>
         <PicturesSection holder={{ kind: 'event', id }} />
         </PropGroup>
         <PropGroup id="event:groups" title="Groups">

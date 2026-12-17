@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useStore, store, type PendingEdit } from '../store.ts';
+import { useStore, store, SERVICE_STOPPED, type PendingEdit } from '../store.ts';
 import { Api, type VersionInfo, type BackupInfo } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, compare, fromStore } from '../../core-time/index.ts';
@@ -19,13 +19,19 @@ import { PLANET_PRESETS, planetParamsOf, type PlanetParams, type PlanetPreset } 
 import { planetPreview } from '../../terrain/planet-preview.ts';
 import { drawsOn } from '../shell/studios.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
+import { keptKind } from '../drafts.ts';
+import { useForm, useField, useInstantField, LeftOff } from './Kept.tsx';
 
-/** A dialog over the app; `side`: at the right, the map left to be seen (what it asks about is drawn on the map, D222). */
-export function Modal({ title, children, onClose, wide, side }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean; side?: boolean }) {
+/**
+ * A dialog over the app; `side`: at the right, the map left to be seen (what it asks about is drawn on the map, D222).
+ * `stay`: a click beside it does nothing (D496: a question about something just drawn, which a reach for the map must
+ * not throw away); otherwise a click beside closes it as × does.
+ */
+export function Modal({ title, children, onClose, wide, side, stay, testId }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean; side?: boolean; stay?: boolean; testId?: string }) {
   useEscapeCloses(onClose);
   return (
-    <div className={`modal-back${side ? ' side' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>
+    <div className={`modal-back${side ? ' side' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && !stay && onClose()}>
+      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-label={title} data-testid={testId}>
         <div className="modal-head"><h2>{title}</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
         {children}
       </div>
@@ -82,6 +88,8 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     }
   }
   const close = () => s.set({ pending: null });
+  // (D496) × and Escape put the drawing aside (a note brings it back); a click beside does nothing; Cancel drops it.
+  const aside = () => s.putAside();
   const confirm = () => {
     const transition: TransitionSpec | null = style === 'instant' ? null
       : style === 'border' ? { style: 'border', easing: 'smooth' }
@@ -92,16 +100,19 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     const g = p.give;
     if (g) {
       const give = { spaceId: p.spaceId, layerId: p.layerId, polygons: g.polygons, value: p.value, onlyFrom: g.onlyFrom, label: g.label };
-      if (choice === 'correct') s.execute((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'change', t: s.time } }));
+      // (D496) Refused (a locked country, an event since deleted): the question and the drawing stay, the reason in a message.
+      if (choice === 'correct') { if (!s.did((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'change', t: s.time } }))) return; }
       else if (target === 'new-event') {
         if (end && compare(end, s.time) < 0) { s.toast('The event cannot end before it starts.', 'error'); return; }
         const r = s.execute((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'change', t: s.time }, newEvent: { name: evName, start: s.time, end, type_id: evType }, transition: end ? transition : null }));
-        if (r?.eventId) s.set({ selection: { kind: 'event', id: r.eventId }, lastPaintEvent: r.eventId });
+        if (!r) return;
+        if (r.eventId) s.set({ selection: { kind: 'event', id: r.eventId }, lastPaintEvent: r.eventId });
       } else {
-        const ev = w.get('event', target)!;
+        const ev = w.get('event', target);
+        if (!ev) { s.toast('That event no longer exists: choose another.', 'error'); return; }
         const start = fromStore(ev.start_day, ev.start_ms);
         const at = compare(s.time, start) > 0 ? s.time : null;
-        s.execute((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'new', eventId: target, at }, transition: ev.end_day !== null ? transition : null }));
+        if (!s.did((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'new', eventId: target, at }, transition: ev.end_day !== null ? transition : null }))) return;
         s.set({ lastPaintEvent: target });
       }
       close();
@@ -109,25 +120,27 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     }
     if (choice === 'correct') {
       // From the date being viewed on, without an event (earlier dates stay as they are).
-      s.execute((wd, en) => cmd.paintTerritory(wd, en, { ...base, mode: { kind: 'change', t: s.time } }));
+      if (!s.did((wd, en) => cmd.paintTerritory(wd, en, { ...base, mode: { kind: 'change', t: s.time } }))) return;
     } else if (target === 'new-event') {
       if (end && compare(end, s.time) < 0) { s.toast('The event cannot end before it starts.', 'error'); return; }
       const r = s.execute((wd, en) => cmd.paintWithNewEvent(wd, en, { name: evName, start: s.time, end, type_id: evType }, { ...base, transition: end ? transition : null }));
-      if (r) s.set({ selection: { kind: 'event', id: r.eventId }, lastPaintEvent: r.eventId });
+      if (!r) return;
+      s.set({ selection: { kind: 'event', id: r.eventId }, lastPaintEvent: r.eventId });
     } else {
-      const ev = w.get('event', target)!;
+      const ev = w.get('event', target);
+      if (!ev) { s.toast('That event no longer exists: choose another.', 'error'); return; }
       const start = fromStore(ev.start_day, ev.start_ms);
       const at = compare(s.time, start) > 0 ? s.time : null;
-      s.execute((wd, en) => cmd.paintTerritory(wd, en, { ...base, mode: { kind: 'new', eventId: target, at }, transition: ev.end_day !== null ? transition : null }));
+      if (!s.did((wd, en) => cmd.paintTerritory(wd, en, { ...base, mode: { kind: 'new', eventId: target, at }, transition: ev.end_day !== null ? transition : null }))) return;
       s.set({ lastPaintEvent: target });
     }
-    // A border-pen draft is done once it has been applied.
+    // A border-pen draft is done once it has been applied (and only then: a refused Apply keeps it, D496).
     if (p.draftId && !s.offline) s.discardDraft(p.draftId);
     close();
   };
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') { ev.preventDefault(); close(); return; }
+      if (ev.key === 'Escape') { ev.preventDefault(); aside(); return; }
       // Enter or Space applies (Space only while not typing in a field).
       const tag = (ev.target as HTMLElement)?.tagName;
       const space = ev.key === ' ' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT';
@@ -140,7 +153,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     return () => window.removeEventListener('keydown', key);
   });
   return (
-    <Modal title={p.give ? 'What does this change mean?' : 'What does this drawing mean?'} onClose={close} side={!!p.give}>
+    <Modal title={p.give ? 'What does this change mean?' : 'What does this drawing mean?'} onClose={aside} side={!!p.give} stay testId="paint-prompt">
       {p.give
         ? <p className="muted" data-testid="reach-what">{p.give.what} Looking at <b>{fmt(s.time, 'minute')}</b>.</p>
         : <p className="muted">You drew an area for <b>{who}</b> while looking at <b>{fmt(s.time, 'minute')}</b>.</p>}
@@ -187,7 +200,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
         <div className="muted" data-testid="correct-explained">Changes the map from {fmt(s.time)} on, without making an event; earlier dates stay as they are. {lasts}</div>
       </div>
       <div className="muted small-note">Correcting a border's shape for all time is done by dragging its points with the Border points tool.</div>
-      <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" onClick={confirm} data-testid="confirm-edit">Apply <span className="key">Enter</span> <span className="key">Space</span></button></div>
+      <div className="modal-actions"><button onClick={close} data-testid="cancel-edit">Cancel</button><button className="primary" onClick={confirm} data-testid="confirm-edit">Apply <span className="key">Enter</span> <span className="key">Space</span></button></div>
     </Modal>
   );
 }
@@ -201,7 +214,8 @@ function VertexPrompt({ p }: { p: Extract<PendingEdit, { kind: 'vertex' }> }) {
   const confirm = () => {
     if (choice === 'all') {
       if (p.blocked) { s.toast(p.blocked, 'error'); return; }
-      s.execute((w, en) => cmd.moveVertex(w, { spaceId: p.spaceId, vertexId: p.vertexId, to: p.to, snap: 1e-9, guard: p.layerId ? { engine: en, layerId: p.layerId, t: s.time } : undefined }));
+      // (D496) Refused (a locked country beside it): the question and the moved point stay.
+      if (!s.did((w, en) => cmd.moveVertex(w, { spaceId: p.spaceId, vertexId: p.vertexId, to: p.to, snap: 1e-9, guard: p.layerId ? { engine: en, layerId: p.layerId, t: s.time } : undefined }))) return;
     } else {
       if (!p.layerId) { s.toast('This map has no political layer.', 'error'); return; }
       const r = s.execute((w, e) => cmd.moveBorderFrom(w, e, { spaceId: p.spaceId, layerId: p.layerId!, vertexId: p.vertexId, to: p.to, t: s.time, mode: placementMode(), snap: 1e-9 }));
@@ -210,7 +224,7 @@ function VertexPrompt({ p }: { p: Extract<PendingEdit, { kind: 'vertex' }> }) {
     close();
   };
   return (
-    <Modal title="Move this border point?" onClose={close}>
+    <Modal title="Move this border point?" onClose={() => s.putAside()} stay testId="vertex-prompt">
       <div className={`choice ${choice === 'all' ? 'on' : ''} ${p.blocked ? 'disabled' : ''}`} onClick={() => setChoice('all')} data-testid="vertex-choice-all">
         <b>Correct the border's shape for all time</b>
         <div className="muted">{p.blocked ? `Not possible here: ${p.blocked}` : 'Every date where this border exists shows the new position. Nothing else about history changes.'}</div>
@@ -306,37 +320,51 @@ export function DataSourcesDialog() {
   );
 }
 
+// (D496) A new event typed and not made: kept for its map; the note after closing opens it again.
+keptKind('new-event', {
+  text: () => 'Your new event is kept, not made yet',
+  back: { label: 'Back to it', run: (target) => { store.openMap(target); store.set({ dialog: 'new-event', keptNote: null }); } },
+  drop: 'Throw it away',
+  brief: true,
+});
+
 export function NewEventDialog() {
   const s = useStore();
   const w = s.world!;
-  const [name, setName] = useState('');
-  const [type, setType] = useState('general');
-  const [start, setStart] = useState<Instant | null>(s.time);
-  const [end, setEnd] = useState<Instant | null>(null);
+  // (D496) What is typed is kept as it is typed: ×, Escape and a click beside close the window and lose nothing; only
+  // Cancel throws it away. The boxes left alone follow the date viewed on the day the window is opened again.
+  const form = useForm('new-event', s.spaceId);
+  const [name, setName] = useField(form, 'name', '');
+  const [type, setType] = useField(form, 'type', 'general', (t) => !!w.get('event_type', t));
+  const [start, setStart] = useInstantField(form, 'start', () => s.time);
+  const [end, setEnd] = useInstantField(form, 'end', null);
   // Until an end is typed in, it follows the type's usual length (D75).
-  const [endTyped, setEndTyped] = useState(false);
+  const [endTyped, setEndTyped] = useField(form, 'endTyped', false);
   const follow = (t: string, st: Instant | null) => { if (!endTyped) setEnd(st ? defaultEnd(w, t, st) : null); };
-  const [desc, setDesc] = useState('');
+  const [desc, setDesc] = useField(form, 'desc', '');
   // (Recorded into as it is made where there is drawing; in the Timeline studio it is planned first, D243.)
-  const [record, setRecord] = useState(() => drawsOn(s.pageNow()));
+  const [record, setRecord] = useField(form, 'record', () => drawsOn(s.pageNow()));
   // A new event joins the groups the timeline is showing, so it does not disappear from view.
-  const [groups, setGroups] = useState<string[]>(() => (s.eventFilter ?? []).filter((g) => g !== cmd.UNGROUPED));
-  const close = () => s.set({ dialog: null });
+  const [groupsKept, setGroups] = useField<string[]>(form, 'groups', () => (s.eventFilter ?? []).filter((g) => g !== cmd.UNGROUPED));
+  const groups = groupsKept.filter((g) => !!w.get('event_group', g));
+  const close = () => s.closeKept('new-event', s.spaceId, form.changed);
+  const cancel = () => { form.done(); s.set({ dialog: null }); };
   const create = () => {
     if (!start) { s.toast('Give the event a start date.', 'error'); return; }
     const id = s.execute((wd) => cmd.createEvent(wd, { name, type_id: type, start, end, description: desc, groups }));
-    if (id) { s.set({ selection: { kind: 'event', id }, time: start, recordEventId: record ? id : s.recordEventId, tool: record && s.tool === 'select' ? 'lasso' : s.tool }); close(); }
+    if (id) { form.done(); s.set({ selection: { kind: 'event', id }, time: start, recordEventId: record ? id : s.recordEventId, tool: record && s.tool === 'select' ? 'lasso' : s.tool, dialog: null }); }
   };
   return (
-    <Modal title="New event" onClose={close}>
+    <Modal title="New event" onClose={close} testId="new-event-dialog">
+      <LeftOff draft={form} />
       <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Fall of the Northern March" data-testid="event-name" /></label>
       <label>Type<span className="row-inline"><TypeDot typeId={type} /><TypeSelect value={type} onChange={(t) => { setType(t); follow(t, start); }} testId="event-type" /></span></label>
       <label>Starts<DateField value={start} onChange={(t) => { setStart(t); follow(type, t); }} testId="event-start" /></label>
       <label>Ends (optional)<DateField value={end} allowEmpty suggest={start} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="event-end" /></label>
-      <label>Description<textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
+      <label>Description<textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="event-desc" /></label>
       {w.all('event_group').length > 0 && <><h4>Groups</h4><GroupChecks value={groups} onChange={setGroups} /></>}
       <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event</label>
-      <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" onClick={create} data-testid="event-create">Create event</button></div>
+      <div className="modal-actions"><button onClick={cancel} data-testid="event-cancel">Cancel</button><button className="primary" onClick={create} data-testid="event-create">Create event</button></div>
     </Modal>
   );
 }
@@ -347,21 +375,38 @@ export function VersionsDialog() {
   const [backups, setBackups] = useState<BackupInfo[]>([]);
   const [label, setLabel] = useState('');
   const close = () => s.set({ dialog: null });
+  // (D496) What could not be read or written is said, not passed over in silence.
+  const [unread, setUnread] = useState<string | null>(null);
+  const why = (e: unknown) => (e as Error).message || 'Map Maker\'s service did not answer';
   const refresh = async () => {
     if (!s.projectId) return;
-    setVersions(await Api.versions(s.projectId));
-    setBackups(await Api.backups(s.projectId));
+    try {
+      setVersions(await Api.versions(s.projectId));
+      setBackups(await Api.backups(s.projectId));
+      setUnread(null);
+    } catch (e) { setUnread(why(e)); }
   };
   useEffect(() => { void refresh(); }, []);
   const save = async () => {
-    await s.flush();
-    await Api.createVersion(s.projectId!, label.trim() || `Version of ${new Date().toLocaleString()}`);
+    try {
+      await s.flush();
+      // (Unnamed: after the last change made before it; the time stands beside it in the list.)
+      await Api.createVersion(s.projectId!, label.trim() || (s.journal.undoLabel ? `After “${s.journal.undoLabel}”` : 'Version'));
+    } catch (e) { s.toast(`The version could not be saved: ${why(e)}`, 'error'); return; }
     setLabel('');
     s.toast('Version saved.');
     await refresh();
   };
+  const backUp = async () => {
+    try { await Api.backupNow(s.projectId!); } catch (e) { s.toast(`The backup could not be written: ${why(e)}`, 'error'); return; }
+    await refresh();
+    s.toast('Backup written.');
+  };
+  const showFolder = async () => {
+    try { await Api.showFolder(s.projectId!, 'project'); } catch (e) { s.toast(`The project's folder could not be shown: ${why(e)}`, 'error'); }
+  };
   const applyRestore = async (what: string, call: () => Promise<{ diffs: Parameters<NonNullable<typeof s.world>['applyDiffs']>[0]; journal: typeof s.journal }>) => {
-    if (!confirm(`Restore ${what}? This is added as a new step, so you can undo it.`)) return;
+    if (!confirm(`Restore ${what}? The whole project goes back to that moment: every map in it, not only the map in view. This is added as a new step, so you can undo it.`)) return;
     await s.flush();
     try {
       const r = await call();
@@ -386,13 +431,13 @@ export function VersionsDialog() {
         <button className="primary" onClick={save}>Save version</button>
       </div>
       <h4>Versions</h4>
-      <div className="list">{versions.map((v) => <div key={v.id} className="row"><span>{v.label}</span><span className="muted"> · {new Date(v.created_at).toLocaleString()}</span><button className="small" onClick={() => restore(v)}>Restore</button></div>)}{!versions.length && <div className="muted">No named versions yet.</div>}</div>
+      <div className="list">{versions.map((v) => <div key={v.id} className="row"><span>{v.label}</span>{!v.label.startsWith('Version of ') && <span className="muted"> · {new Date(v.created_at).toLocaleString()}</span>}<button className="small" onClick={() => restore(v)}>Restore</button></div>)}{!versions.length && !unread && <div className="muted">No named versions yet.</div>}{unread && <div className="muted" data-testid="versions-unread">The versions could not be read: {unread}</div>}</div>
       <h4>Automatic backups</h4>
-      <p className="muted">Taken automatically every hour while you work and whenever a project is opened. The newest 24 are kept, then one a day for 30 days and one a week for a year.</p>
-      <div className="list">{backups.map((b) => <div key={b.file} className="row"><span>{new Date(b.created_at).toLocaleString()}</span><span className="muted"> · {(b.bytes / 1024).toFixed(0)} KB</span><button className="small" onClick={() => restoreBackup(b)}>Restore</button></div>)}{!backups.length && <div className="muted">No backups yet.</div>}</div>
+      <p className="muted">Taken automatically every hour while you work, and when the project is first opened after Map Maker starts (unless one was taken in the last five minutes). The newest 24 are kept, then one a day for 30 days and one a week for a year.</p>
+      <div className="list">{backups.map((b) => <div key={b.file} className="row"><span>{new Date(b.created_at).toLocaleString()}</span><span className="muted"> · {(b.bytes / 1024).toFixed(0)} KB</span><button className="small" onClick={() => restoreBackup(b)}>Restore</button></div>)}{!backups.length && !unread && <div className="muted">No backups yet.</div>}{unread && <div className="muted">The backups could not be read: {unread}</div>}</div>
       <div className="modal-actions">
-        <button onClick={async () => { await Api.backupNow(s.projectId!); await refresh(); s.toast('Backup written.'); }}>Back up now</button>
-        <button onClick={() => Api.showFolder(s.projectId!, 'project')}>Show project folder</button>
+        <button onClick={backUp}>Back up now</button>
+        <button onClick={showFolder}>Show project folder</button>
         <button onClick={close}>Close</button>
       </div>
     </Modal>
@@ -454,6 +499,8 @@ export function OfflineNotice() {
   const s = useStore();
   const [trying, setTrying] = useState(false);
   if (!s.offline) return null;
+  // (D496) Found stopped while nothing waited to be saved: nothing is lost.
+  const idle = s.offline === SERVICE_STOPPED;
   const retry = async () => {
     setTrying(true);
     const ok = await s.reloadFromDisk();
@@ -463,9 +510,11 @@ export function OfflineNotice() {
   return (
     <div className="modal-back blocking">
       <div className="modal" role="alertdialog" aria-label="Changes are not being saved" data-testid="offline-notice">
-        <div className="modal-head"><h2>Changes are not being saved</h2></div>
+        <div className="modal-head"><h2>{idle ? 'Map Maker’s service has stopped' : 'Changes are not being saved'}</h2></div>
         <p>{s.offline}</p>
-        <p className="muted">This usually means the black Map Maker window was closed. Start Map Maker again (double-click “Start Map Maker”), then click Reconnect. Everything saved before this point is safe; the change above, and anything after it, will need to be redone.</p>
+        {idle
+          ? <p className="muted" data-testid="offline-idle">It was noticed before a change was lost: what you did up to now is saved. This usually means the black Map Maker window was closed. Start Map Maker again (double-click “Start Map Maker”), then click Reconnect.</p>
+          : <p className="muted">This usually means the black Map Maker window was closed. Start Map Maker again (double-click “Start Map Maker”), then click Reconnect. Everything saved before this point is safe; the change above, and anything after it, will need to be redone.</p>}
         <div className="modal-actions"><button className="primary" disabled={trying} onClick={retry} data-testid="reconnect">{trying ? 'Trying…' : 'Reconnect'}</button></div>
       </div>
     </div>

@@ -58,7 +58,8 @@ does not build these a second time beside them. It makes them the app's one way,
   drag); the studio's Undo and Redo move to where the app's are; the Planet Studio gets it too.
 - **Keys**: the studio's guard becomes the rule for every window: keys go to the open window, never behind it.
 - **Keeping work**: its drafts become how every window with typed or drawn work keeps it on × or a click beside it;
-  its note after closing becomes one of the app's messages.
+  its note after closing becomes one of the app's messages. **Done (step 1.2, D496)**: `src/ui/drafts.ts`,
+  `src/ui/components/Kept.tsx`; the note is `KeptNote`, for step 1.5 to fold into the messages.
 
 The studio then uses the shared ones, and its stage-3 points (its screen) follow. Three points of the review that its
 step 1b already answered for the Planet Studio are marked done (planets-4, planets-5, planets-11; planets-6 in part).

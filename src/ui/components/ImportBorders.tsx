@@ -3,31 +3,46 @@
 // Countries go on from one map to the next by name; land a map does not show becomes nobody's at its date.
 // Or (D123) a dataset that dates each of its shapes (from and to properties, as CShapes does): the history at once.
 import { useState } from 'react';
-import { useStore } from '../store.ts';
+import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { readGeoJSON, guessNameKey, countriesOf, yearOfFileName, guessDateKeys, datedShapesOf, type ImportedFile } from '../../domain/geojson-import.ts';
 import { gregorian, NEG_INF, type Instant } from '../../core-time/index.ts';
 import { DateField, fmt } from '../inputs.tsx';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
+import { keptKind } from '../drafts.ts';
+import { useForm, useField, LeftOff } from './Kept.tsx';
 
 interface Chosen { name: string; file: ImportedFile; t: Instant | null }
 
+// (D496) Files read and not imported: kept for this visit; the note after closing opens the window again.
+keptKind('import-borders', {
+  text: () => 'Your files to import are kept for now, not imported yet',
+  back: { label: 'Back to them', run: (target) => { store.openMap(target); store.set({ dialog: 'import-borders', keptNote: null }); } },
+  drop: 'Throw them away',
+  brief: true,
+});
+
 export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
   const s = useStore();
-  const [files, setFiles] = useState<Chosen[]>([]);
+  // (D496) The files read and what is chosen for them are kept for this visit (files are too large for this computer's
+  // store): ×, Escape and a click beside close the window and lose nothing; only Cancel throws them away.
+  const form = useForm('import-borders', s.spaceId, { memory: true });
+  const [files, setFiles] = useField<Chosen[]>(form, 'files', []);
   const [error, setError] = useState('');
-  const [nameKey, setNameKey] = useState<string>('');
-  const [colorKey, setColorKey] = useState<string>('');
-  const [firstAsStart, setFirstAsStart] = useState(true);
-  const [replace, setReplace] = useState(true);
+  const [nameKey, setNameKey] = useField<string>(form, 'nameKey', '');
+  const [colorKey, setColorKey] = useField<string>(form, 'colorKey', '');
+  const [firstAsStart, setFirstAsStart] = useField(form, 'firstAsStart', true);
+  const [replace, setReplace] = useField(form, 'replace', true);
   // Borders within this distance of borders already on the map are taken as the same border (two datasets
   // draw a border a few kilometres apart; following the one there leaves no slivers between them).
-  const [matchKm, setMatchKm] = useState(5);
+  const [matchKm, setMatchKm] = useField(form, 'matchKm', 5);
   const [progress, setProgress] = useState<string | null>(null);
   // Each shape's own dates (D123): the properties holding them, and whether to use them.
-  const [fromKey, setFromKey] = useState('');
-  const [toKey, setToKey] = useState('');
-  const [dated, setDated] = useState(false);
+  const [fromKey, setFromKey] = useField(form, 'fromKey', '');
+  const [toKey, setToKey] = useField(form, 'toKey', '');
+  const [dated, setDated] = useField(form, 'dated', false);
+  const close = () => s.closeKept('import-borders', s.spaceId, form.changed);
+  const cancel = () => { form.done(); onClose(); };
   const keys = [...new Set(files.flatMap((f) => f.file.keys))].sort();
   const datedShapes = dated && nameKey && fromKey ? files.map((f) => datedShapesOf(f.file, nameKey, fromKey, toKey || null, colorKey || null)) : null;
 
@@ -65,6 +80,7 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
       const lo = r.from.day / 365.2425 + 1970, hi = r.to.day / 365.2425 + 1970, pad = Math.max(5, (hi - lo) * 0.1);
       s.set({ timeline: { start: Math.min(s.timeline.start, lo - pad), end: Math.max(s.timeline.end, hi + pad) } });
     }
+    form.done();
     onClose();
   };
 
@@ -100,14 +116,16 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
       const lo = Math.min(...years), hi = Math.max(...years), pad = Math.max(5, (hi - lo) * 0.1);
       s.set({ timeline: { start: Math.min(s.timeline.start, lo - pad), end: Math.max(s.timeline.end, hi + pad) } });
     }
+    form.done();
     onClose();
   };
 
-  useEscapeCloses(() => { if (!progress) onClose(); });
+  useEscapeCloses(() => { if (!progress) close(); });
   return (
-    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && !progress && onClose()}>
+    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && !progress && close()}>
       <div className="modal wide" role="dialog" aria-label="Import borders from files" data-testid="import-borders">
-        <div className="modal-head"><h2>Import borders from files</h2><button className="close" onClick={onClose} aria-label="Close" disabled={!!progress}>×</button></div>
+        <div className="modal-head"><h2>Import borders from files</h2><button className="close" onClick={close} aria-label="Close" disabled={!!progress}>×</button></div>
+        <LeftOff draft={form} />
         <p className="muted">GeoJSON maps of borders (a FeatureCollection of polygons in longitude and latitude), one for each date: historical border datasets, or maps made in a GIS. Each map's countries get their land from its date; a country goes on from one map to the next by its name, and land a map does not show becomes nobody's at its date, so the maps play as the history between them.</p>
         <label className="file-button">Choose files…<input type="file" accept=".geojson,.json,application/geo+json,application/json" multiple onChange={(e) => { void read(e.target.files); e.target.value = ''; }} data-testid="import-borders-files" /></label>
         {error && <p className="error" data-testid="import-borders-error">{error}</p>}
@@ -149,7 +167,7 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
         </>}
         {progress && <p className="muted" data-testid="import-borders-progress">{progress}</p>}
         <div className="modal-actions">
-          <button onClick={onClose} disabled={!!progress}>Cancel</button>
+          <button onClick={cancel} disabled={!!progress} data-testid="import-borders-cancel">Cancel</button>
           <button className="primary" disabled={!files.length || !nameKey || !!progress || (dated && !fromKey)} onClick={() => void go()} data-testid="import-borders-go">{dated ? 'Import the dated shapes' : `Import ${files.length || ''} ${files.length === 1 ? 'map' : 'maps'}`}</button>
         </div>
       </div>

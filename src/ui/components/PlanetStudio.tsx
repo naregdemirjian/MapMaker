@@ -27,7 +27,8 @@ import type { TectonicParams } from '../../planet/tectonics/state.ts';
 import { followCrust, distanceKm } from '../../planet/reconstruct.ts';
 import { LAYERS, PAST_FIELDS, WATER_MOST_KM } from '../../planet/pipeline/stages.ts';
 import { useStudioKeys } from '../studio-keys.ts';
-import { readDraft, writeDraft, dropDraft, targetOf, applyPlanet } from '../studio-drafts.ts';
+import { dropDraft, targetOf } from '../drafts.ts';
+import { readStudioDraft, writeStudioDraft, applyPlanet } from '../studio-drafts.ts';
 import { emptyUndo } from '../studio-undo.ts';
 
 type StepId = 'star' | 'planet' | 'interior' | 'air' | 'life' | 'history' | 'explore' | 'edit';
@@ -220,7 +221,7 @@ export function PlanetStudio() {
   // the map has it (or as a new one began), what "not applied" is measured against.
   const target = targetOf(editingId);
   const [start] = useState(() => {
-    const d = readDraft<PlanetDefinition>('planet', target);
+    const d = readStudioDraft<PlanetDefinition>('planet', target);
     const fresh = editing ?? newDefinition('earthlike', newSeed());
     if (!d) return { def: fresh, base: fresh, name: editing?.name ?? s.studioName ?? '', leftOff: null as null | { count: number; meanwhile: number } };
     const base = editing ?? d.base;
@@ -235,7 +236,7 @@ export function PlanetStudio() {
   // The draft, written on every change; none while nothing is unused.
   useEffect(() => {
     if (!unused) { dropDraft('planet', target); return; }
-    writeDraft('planet', target, { v: 1, base, work: def, name, undo: emptyUndo<PlanetDefinition>(), savedAt: Date.now() });
+    writeStudioDraft('planet', target, { v: 1, base, work: def, name, undo: emptyUndo<PlanetDefinition>(), savedAt: Date.now() });
   }, [def, name, base, unused]);
   const [step, setStep] = useState<StepId>('star');
   const [focus, setFocus] = useState('');
@@ -332,8 +333,8 @@ export function PlanetStudio() {
     return out;
   }, [run, pending]);
   // × asks nothing and loses nothing (D490): the work stays as a draft, and a note on the map says so.
-  const close = () => { abort.current?.abort(); s.set({ dialog: null, studioSpaceId: null, studioNote: unused ? { kind: 'planet', target } : null, studioNoteHidden: s.studioNoteHidden.filter((x) => x !== `planet:${target}`) }); };
-  const leave = () => { abort.current?.abort(); s.set({ dialog: null, studioSpaceId: null, studioNote: null }); };
+  const close = () => { abort.current?.abort(); s.closeKept('planet', target, unused, { studioSpaceId: null }); };
+  const leave = () => { abort.current?.abort(); s.set({ dialog: null, studioSpaceId: null, keptNote: null }); };
   const patch = (f: (d: PlanetDefinition) => void) => setDef((d) => { const n = structuredClone(d); f(n); n.preset = 'custom'; return withWaterGuess(n); });
   const choosePreset = (id: PresetId) => { setDef(second ? newDefinition(id, def.seed) : definitionFromPreset(id, def.seed)); setFocus(`preset:${id}`); };
 

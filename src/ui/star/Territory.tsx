@@ -466,7 +466,7 @@ function PowerPanel({ id }: { id: string }) {
       </>}
       <h4>History</h4>
       <EventRows events={historyOf(w, id)} />
-      <label>Notes<textarea rows={4} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} /></label>
+      <label>Notes<textarea rows={4} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} data-keep="" /></label>
       <button className="danger" onClick={() => { if (confirm(`Delete ${e.name}? Its stars are released from that moment on, and events that refer to it will be flagged in History Health.`)) { s.execute((wd) => cmd.deleteEntity(wd, id)); s.set({ selection: null }); } }} data-testid="power-delete">Delete</button>
     </div>
   );

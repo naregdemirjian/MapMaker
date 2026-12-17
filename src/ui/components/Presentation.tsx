@@ -1,4 +1,5 @@
 import { GraphicStyleEditor } from './GraphicStyleEditor.tsx';
+import { settled } from '../keep-typed.ts';
 import { RangeReset } from '../shell/Reset.tsx';
 import { ANIMS_IN, ANIMS_OUT, ANIM_NAMES } from '../../presentation/graphic-style.ts';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -211,7 +212,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
       <div className="panel shot-panel">
         <GroupsShown.Provider value={only === 'export' ? EXPORT_GROUPS : SHOT_TABS.find((t) => t.id === tab)?.groups ?? null}>
         <Group title="Shot">
-          <label>Name<input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== row.name && s.execute((wd) => cmd.updateSequence(wd, row.id, { name: name.trim() }))} /></label>
+          <label>Name<input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => settled(name) && name.trim() && name !== row.name && s.execute((wd) => cmd.updateSequence(wd, row.id, { name: name.trim() }))} data-testid="shot-name" data-keep="" /></label>
           {(w.all('branch').length > 0 || (shot.branch && shot.branch !== MAIN_BRANCH)) && (
             <label title="Which history the shot shows: the main timeline or one of its branches (D150)">Timeline
               <select value={shot.branch && w.get('branch', shot.branch) ? shot.branch : MAIN_BRANCH} onChange={(e) => update({ branch: e.target.value === MAIN_BRANCH ? undefined : e.target.value })} data-testid="shot-branch">
@@ -529,7 +530,7 @@ function TextBoxEditor({ o, shot, update, camera }: { o: Overlay; shot: ShotSett
   return (
     <details className="text-box-editor" open data-testid="text-box">
       <summary>{b.anchor ? 'Callout' : 'Text'}: {o.text.split('\n')[0].slice(0, 40) || '(empty)'}</summary>
-      <label>Text<textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text !== o.text && set({ text })} data-testid="text-box-text" /></label>
+      <label>Text<textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text !== o.text && set({ text })} data-testid="text-box-text" data-keep="" /></label>
       <p className="muted">Write {'{date}'} for the date shown, and a statistic's name in braces (such as {'{GDP}'}, from the map's Statistics) for its value then. Drag the box on the preview to place it.</p>
       <div className="two">
         <label>Font<select value={b.font} onChange={(e) => set({}, { font: e.target.value })}>{fonts.map((f) => <option key={f} value={f}>{f}</option>)}</select></label>
