@@ -340,3 +340,12 @@ test('a fill remembered: changed afterwards round what was locked or changed by 
   assert.deepEqual(takeOutFill(w2, id2, fb.id).result, { taken: big.streets.length + big.buildings.length - 1, left: 0 });
   assert.equal(thingCount(w2, id2), 1);
 });
+
+test('(D507, flatcity-3) a block of the Layout\'s main grid, 1,600 m: missed within 1,000 m, found within 2,400 m', () => {
+  const { w, id } = project();
+  addThings(w, id, [[-800, -800, 800, -800], [800, -800, 800, 800], [800, 800, -800, 800], [-800, 800, -800, -800]].map((g) => ({ kind: 'road' as const, props: { cls: 'road', straight: true }, geom: g })));
+  // (A block may fill two fifths of the box looked in at most: 2,000 m across held blocks up to some 1.2 km.)
+  assert.equal(blockAt(w, id, 300, -200, 1000), null);
+  const found = blockAt(w, id, 300, -200, 2400);
+  assert.ok(found && areaOf(found) > 2.3e6, `found ${found ? Math.round(areaOf(found)) : 'nothing'} m²`);
+});

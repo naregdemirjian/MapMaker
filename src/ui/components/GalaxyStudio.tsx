@@ -233,8 +233,9 @@ export function GalaxyStudio() {
         {vol ? <Picture g={g} camera={camera} onCamera={(c) => { setView(null); setCamera(c); }} radius={model.radiusLy} />
           : <div className="gs-nogl" data-testid="gs-no-3d">
             <p><b>This computer cannot draw galaxies in three dimensions here</b> (its graphics card, or the browser, does not offer it), so the studio cannot show your galaxy.</p>
-            <p>Make one now, on the New map page, makes today's kind of galaxy without it.</p>
-            <button className="primary" onClick={close} data-testid="gs-make-now">Make one now</button>
+            {/* (D507, galaxystudio-1) The button only closes the studio: it says so. */}
+            <p>On the New map page, “Make one now” makes today's kind of galaxy without it.</p>
+            <button className="primary" onClick={close} data-testid="gs-make-now">Back to the New map page</button>
           </div>}
       </main>
 

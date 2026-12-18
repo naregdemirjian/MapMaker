@@ -110,7 +110,8 @@ function BodyForm({ ask, sys, close }: { ask: OwnBodyAsk; sys: OwnSystem; close:
   const stars = sys.bodies.filter((b) => b.kind === 'star' && b.id !== was?.id), planets = sys.bodies.filter((b) => b.kind === 'planet');
   // (A new star where there is one already is offered a place away from the middle; a new moon, the planet asked for.)
   const start: OwnBody = was ?? { ...bodyFrom(sys, { kind, name: '', ...(ask.around !== undefined ? { around: ask.around } : {}) }), id: -1 };
-  const [name, setName] = useState(was?.name ?? `New ${word}`);
+  // (D507, space-35) A new body's first name is one no other body has.
+  const [name, setName] = useState(() => was?.name ?? (() => { const taken = new Set(sys.bodies.map((b) => b.name)); let n = 1, x = `New ${word}`; while (taken.has(x)) x = `New ${word} ${++n}`; return x; })());
   const [around, setAround] = useState(start.around || (kind === 'moon' ? planets[0]?.id ?? 0 : 0));
   const [orbit, setOrbit] = useState(() => orbitForm(kind, start.orbit));
   const [radius, setRadius] = useState(show(start.radiusKm, 7));

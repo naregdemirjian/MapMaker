@@ -17,7 +17,7 @@ import { StarContextMenu } from './StarMenus.tsx';
 import { ClaimContextMenu, finishTreatyLine } from './Territory.tsx';
 import { isPower } from '../../star-borders/settings.ts';
 import { insideRings, type Ring } from '../../star-borders/grid.ts';
-import { powersOf } from './StarPanels.tsx';
+import { powerKeys } from './StarPanels.tsx';
 import type { PassName } from '../../render-engine/map-renderer.ts';
 import { DEFAULT_STAR_STYLE as DEFAULT_STYLE, STAR_PASSES as ALL_PASSES } from '../../render-engine/star-map-renderer.ts';
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, type Pt, dedupe } from '../../render-engine/stroke.ts';
@@ -31,7 +31,7 @@ import { parseJSON } from '../../temporal-engine/engine.ts';
 import { compare, fromStore } from '../../core-time/index.ts';
 import { basemapSourceOf } from '../../world-model/world-settings.ts';
 import * as cmd from '../../domain/commands.ts';
-import type { RouteStop } from '../../world-model/routes.ts';
+import { routeScene, type RouteStop } from '../../world-model/routes.ts';
 import { scaleBarReach } from '../../render-engine/star-routes.ts';
 import { wheelPixels, turnBy, touchpadOn } from '../gestures.ts';
 
@@ -858,6 +858,14 @@ export function MapView() {
     const star = starAt(at);
     const t = s.starTool;
     const pl = planeAt(at);
+    // (D507, starmap-9) A wrapped region taking stars: the star clicked goes in, or out (never the last one), whatever tool is in hand.
+    const taking = s.regionAdding && s.selection?.kind === 'region' && s.selection.id === s.regionAdding ? routeScene(s.world!, s.spaceId).regionById.get(s.regionAdding) : null;
+    if (star && taking?.stars) {
+      const now = taking.stars;
+      const next = now.includes(star.id) ? now.filter((id) => id !== star.id) : [...now, star.id];
+      if (next.length) store.execute((w) => cmd.updateRegion(w, taking.id, { stars: next }));
+      return;
+    }
     const round = (v: number) => Math.round(v * 1000) / 1000;
     if (t === 'route') {
       // Each click adds a stop: a star, or a bare place. The second click of a double-click repeats the last stop and adds nothing.
@@ -1068,11 +1076,11 @@ export function MapView() {
       // the keys belong to it: the app's shared routing sees to that, D497, and none comes here.)
       if (controlsKey(e)) return;
       if (e.key === 'Escape') {
-        const busy = drag.current.kind !== 'none' || polygon.length > 0 || store.routeDraft.length > 0 || store.regionDraft.length > 0 || store.regionStars.length > 0 || store.measure.length > 0 || !!store.contextMenu || store.treatyDraft.length > 0 || !!store.gen || store.timePlaying;
+        const busy = drag.current.kind !== 'none' || polygon.length > 0 || store.routeDraft.length > 0 || store.regionDraft.length > 0 || store.regionStars.length > 0 || store.measure.length > 0 || !!store.contextMenu || store.treatyDraft.length > 0 || !!store.gen || store.timePlaying || !!store.regionAdding;
         if (store.timePlaying) store.stopPlay(); else if (drag.current.kind === 'none' && !polygon.length && !store.treatyDraft.length && !store.contextMenu) store.cancelGen();
         setPolygon([]); setCursor(null); drag.current = { kind: 'none' };
         // Escape first abandons whatever is half done; pressed again, it clears the selection.
-        if (busy) store.set({ routeDraft: [], regionDraft: [], regionStars: [], measure: [], contextMenu: null, treatyDraft: [], borderPreview: null });
+        if (busy) store.set({ routeDraft: [], regionDraft: [], regionStars: [], regionAdding: null, measure: [], contextMenu: null, treatyDraft: [], borderPreview: null });
         else if (starsMode && store.selection) store.set({ selection: null });
         else if (territoryMode && store.selection) store.set({ selection: null });
         force((n) => n + 1);
@@ -1086,7 +1094,7 @@ export function MapView() {
           if (t) store.set({ tool: t.id, treatyDraft: [], measure: [] });
           // A number chooses the power (0: nobody) and, from a tool that gives nothing, picks up the Claim tool.
           if (/^[0-9]$/.test(e.key)) {
-            const o = e.key === '0' ? null : powersOf(store.world!)[Number(e.key) - 1];
+            const o = e.key === '0' ? null : powerKeys(store.world!)[Number(e.key) - 1];
             const gives = store.tool === 'claim' || store.tool === 'handle' || store.tool === 'lasso' || store.tool === 'polygon' || store.tool === 'wave' || store.tool === 'front';
             if (o || e.key === '0') store.set({ paintValue: o ? o.id : null, tool: gives ? store.tool : 'claim', treatyDraft: [], measure: [] });
           }

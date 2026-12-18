@@ -61,6 +61,29 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D507. The worst faults of the star map, own solar systems and city maps (17 December 2026)
+
+**Why.** Step 2.3 of the interface plan (D486; 11 points). On the star map the time tools stood under the ruler,
+"Put a place here" did nothing, a region could not take more stars, number keys chose powers by an order nobody saw,
+the hover card's distance read as on the map, and two prompts were the browser's own. A second planet landed on the
+first; a fill missed large city blocks; small shapes were all handles; Galaxy Studio's way back was unclear.
+
+**What.**
+- **Star map** (starmap-2, -5, -9, -11, -12, -73): the time tools stand beside the ruler; "Put a place here" puts one
+  on the star; a region's panel has "Add stars by clicking them…": clicks add or take stars (never the last), Esc or
+  "Done" ends it; the powers list shows each power's number key (the first nine by when made); the hover card and
+  the point panel say "… light-years from X in space"; + Layer and the alternative version ask in the app's box.
+- **Own solar system** (space-35): a new planet or moon round the same centre goes outside the last, at another
+  angle, and gets a name of its own ("New planet 2").
+- **City maps** (flatcity-3, citybuild-3): a fill, a site or a divide searches out to 2.4 km for a block (blocks up
+  to some 1.6 km wide were missed); a closed shape under 30 pixels across shows no corner handles, so a click moves
+  it. flatcity-9 was done by D498 (the bar at 1,440 pixels: nothing past its edge).
+- **Galaxy Studio** (galaxystudio-1): its button reads "Back to the New map page".
+
+**Checked.** Type check; `npm test` (two tests added: the second planet outside the first; a 1.6 km block found; one changed: "in space"; 1,315 pass);
+build; a scratch browser run: time tools beside the ruler, a place put on a star, a region from 3 to 4 stars with its
+panel open, Esc ends adding, the hover card's words, the city bar at 1,440 pixels.
+
 ### D506. The worst faults of Map Studio's Properties and the Presentation preview (17 December 2026)
 
 **Why.** Step 2.2 of the interface plan (D486; 10 points). Four settings opened in Properties ran past its edge or

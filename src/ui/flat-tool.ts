@@ -207,6 +207,17 @@ function guideFrom(a: Pt, b: Pt, mpp: number): Guide | null {
 /** Whether this map and tool take the pointer (a flat map, in Map Studio, with the Build tool or Select). */
 export function flatTakes(): boolean { return !!flatHere() && (store.tool === 'build' || store.tool === 'select') && store.pageNow() === 'map'; }
 
+/**
+ * (D507, citybuild-3) Whether a chosen shape shows its corner handles: a line always; a closed shape (a house, an area,
+ * a lake) only while it is larger on screen than its handles would cover, so a drag on a small house moves it.
+ */
+function cornersShown(t: { kind: string; geom: number[] }, mpp: number): boolean {
+  if (t.kind !== 'area' && t.kind !== 'building' && t.kind !== 'lake') return true;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < t.geom.length; i += 2) { x0 = Math.min(x0, t.geom[i]); x1 = Math.max(x1, t.geom[i]); y0 = Math.min(y0, t.geom[i + 1]); y1 = Math.max(y1, t.geom[i + 1]); }
+  return Math.min(x1 - x0, y1 - y0) / mpp >= 30;
+}
+
 /** A press on the map. True: the Build tool (or Select on a chosen thing) took it. */
 export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean; shiftKey: boolean }): boolean {
   const here = flatHere();
@@ -230,7 +241,7 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
     if (!t) return false;
     // (A locked thing, D395, is chosen as any other but stays where it is: the drag moves the map.)
     if (t.props.locked === true) return false;
-    if (t.kind !== 'symbol' && t.kind !== 'name' && t.kind !== 'picture' && t.geom.length >= 4) {
+    if (t.kind !== 'symbol' && t.kind !== 'name' && t.kind !== 'picture' && t.geom.length >= 4 && cornersShown(t, mpp)) {
       for (let i = 0; i < t.geom.length; i += 2) if (Math.hypot(t.geom[i] - q[0], t.geom[i + 1] - q[1]) <= 6 * mpp) {
         if (e.altKey && t.geom.length > (t.kind === 'road' || t.kind === 'river' ? 4 : 6)) { store.execute((w) => updateThing(w, t.id, { geom: [...t.geom.slice(0, i), ...t.geom.slice(i + 2)] }, 'Take a point away')); return true; }
         drag = { kind: 'point', id: t.id, index: i / 2, to: q }; return true;
@@ -794,7 +805,7 @@ const noGates = () => (store.flatTool.fill.recipe.gateAt ? { flatTool: { ...stor
 function fillPick(view: View, p: Pt, q: Pt): void {
   const w = store.world!, id = flatThingAt(view, p), t = id ? thingById(w, id) : null;
   let place: { outline: number[]; inset: number } | null = null;
-  for (const reach of [320, 1000]) {
+  for (const reach of BLOCK_REACHES) {
     const ring = blockAt(w, store.spaceId, q[0], q[1], reach);
     if (!ring) continue;
     const cell = Math.max(0.5, reach / 400);
@@ -955,11 +966,18 @@ export function siteTried(): SiteMade | null {
   if (sited?.key !== key) sited = { key, made: siteIn(place.outline, place.on ? { ...t.r, ground: '' } : t.r, t.seed) };
   return sited.made;
 }
+/**
+ * (D507, flatcity-3) How far round a click a block is looked for, nearer first. The search box must be well over twice
+ * the block (a block may fill at most two fifths of it): the last reach finds the Layout's own blocks (main roads
+ * every 1,600 m) clicked anywhere inside, which the 1,000 m reach missed past about 1.2 km.
+ */
+const BLOCK_REACHES = [320, 1000, 2400];
+
 /** A click takes an area of the map, or the block between streets there, as the place. */
 function sitePick(view: View, p: Pt, q: Pt): void {
   const w = store.world!, id = flatThingAt(view, p), t = id ? thingById(w, id) : null;
   if (t && t.kind === 'area' && t.geom.length >= 6) { store.set({ flatSite: { space: store.spaceId, outline: t.geom.slice(), on: t.id } }); redraw(); return; }
-  for (const reach of [320, 1000]) {
+  for (const reach of BLOCK_REACHES) {
     const ring = blockAt(w, store.spaceId, q[0], q[1], reach);
     if (!ring) continue;
     const cell = Math.max(0.5, reach / 400), inner = insetRing(plainRing(ring, Math.max(1.2, cell)), 6);
@@ -1042,7 +1060,7 @@ export function dividePlace() { const p = store.flatDivide; return p && p.space 
 function dividePick(view: View, p: Pt, q: Pt): void {
   const w = store.world!, id = flatThingAt(view, p), t = id ? thingById(w, id) : null;
   let place: { outline: number[]; of: string | null } | null = null;
-  for (const reach of [320, 1000]) {
+  for (const reach of BLOCK_REACHES) {
     const ring = blockAt(w, store.spaceId, q[0], q[1], reach);
     if (!ring) continue;
     place = { outline: plainRing(ring, Math.max(1.2, reach / 400)), of: null };
@@ -1817,7 +1835,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       const locked = t.props.locked === true;
       line(g, t.kind === 'area' || t.kind === 'building' || t.kind === 'lake', locked ? '#e8a020' : '#1a73e8', 2, locked ? [7, 4] : []);
       const pd = drag;
-      if (!locked) handles(g, pd.kind === 'point' ? pd.index : -1);
+      if (!locked && cornersShown(t, metresPerPx(view))) handles(g, pd.kind === 'point' ? pd.index : -1);
     }
   }
   ctx.restore();

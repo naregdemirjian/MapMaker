@@ -57,6 +57,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 2.2 (D506): settings opened in Properties read `useContext(InlineDialog)` for their narrow form (CSS under
   `.inline-dialog`); a hidden terrain's look is `terrainHidden`; `toolIfHere(tool, page, now)` decides whether a
   click puts a tool in hand; `overlaysAt(…, full)` draws texts fully while paused on the Shots page.
+  Step 2.3 (D507): `store.regionAdding` lets star clicks add or take a region's stars; `powerKeys(w)` gives the
+  powers their number keys; `BLOCK_REACHES` in `flat-tool.ts` widens a fill's search; `cornersShown` hides a small
+  shape's corner handles; an own system's next planet goes outside the last (`bodyFrom`).
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,

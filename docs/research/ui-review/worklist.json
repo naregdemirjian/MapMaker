@@ -8302,8 +8302,8 @@
    "size": "small",
    "where": "Star map › timeline (bottom band)",
    "text": "The timeline's buttons (Play, speed, Ghost, ± Gains, Count) stack in a block above the ruler instead of in a column beside it, so an empty strip runs across the top and the changes get only half the height; with Count on, or 'Compared with …' shown, the event bars drop out of sight.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D507"
   },
   {
    "pid": "starmap-3",
@@ -8338,8 +8338,8 @@
    "size": "small",
    "where": "Star map › Stars › star panel › Put a place here",
    "text": "The star panel's 'Put a place here' only picks the Place tool, while the same words in the right-click menu put the place down at once.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D507"
   },
   {
    "pid": "starmap-6",
@@ -8386,8 +8386,8 @@
    "size": "small",
    "where": "Star map › Stars mode › right panel of a region › Add the selected stars",
    "text": "The button “Add the selected stars” can never be pressed, because choosing stars on the map closes the region and the button stays grey.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D507"
   },
   {
    "pid": "starmap-10",
@@ -8410,8 +8410,8 @@
    "size": "small",
    "where": "Star map › Territory mode › left list › Powers (keys 1 to 9)",
    "text": "The keys 1 to 9 follow the powers' names in A to Z order, so making a new power can renumber the old ones (Vaernish Crown was 1, then became 2 once Free Worlds was made).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D507"
   },
   {
    "pid": "starmap-12",
@@ -8422,8 +8422,8 @@
    "size": "small",
    "where": "Star map › Territory mode › right panel of a star",
    "text": "The panel says a star is 3.16 light-years from the centre while its hover card says 7.9; one is measured on the flat map and one in space, and neither says which.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D507"
   },
   {
    "pid": "starmap-13",
@@ -10054,8 +10054,8 @@
    "size": "small",
    "where": "Star map screen › Territory › Layers › '+ Layer', and an event's panel › 'Create alternative version'",
    "text": "On the star map's '+ Layer' and an event's 'Create alternative version', ask for the name in the app's own name box inside the panel, as the main screen already does (or make the layer at once with its name ready to type). Today they use the browser's typing box, which the desktop app does not have, so in the app both clicks do nothing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D507"
   },
   {
    "pid": "space-4",
@@ -10282,8 +10282,8 @@
    "size": "small",
    "where": "Map Studio › '+ Planet' (own solar system)",
    "text": "A second planet added with the suggested values lands exactly on the first: same orbit, same spot, same name, so one dot shows the name twice. Suggest the next free orbit further out.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D507"
   },
   {
    "pid": "space-36",
@@ -11242,8 +11242,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Layout, then Fill (also Site and Divide)",
    "text": "After the Layout's own grid (main roads every 1,600 m), clicking inside one of its blocks with Fill says “No block here”, and Site and Divide do nothing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D507"
   },
   {
    "pid": "flatcity-4",
@@ -12586,8 +12586,8 @@
    "size": "medium",
    "where": "Map Studio › top bar with a flat or city map, at laptop width (1,440 × 900)",
    "text": "Make the top bar fit when a flat or city map is open: at a laptop's 1,440 the map's own controls (on a city: Look, Colours…, Close-up, Heights and its hour, Tilted, Work in 2000, Send to…) cut Search and Undo and push Redo, Save workspace, Reset workspace and the View button off the right edge; at the user's 1,916 the search box is still cut, and the View button probably too (estimated, not seen).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D507"
   },
   {
    "pid": "flatcity-5",
@@ -12706,8 +12706,8 @@
    "size": "small",
    "where": "Map Studio › map, with Select, a small building chosen (whole city in view)",
    "text": "On a small chosen house the four corner handles cover the whole house, so every drag pulls a corner into a sliver instead of moving it; hide the corner handles while the thing is smaller than they are, and let a drag anywhere inside move it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D507"
   },
   {
    "pid": "citybuild-4",
@@ -14314,8 +14314,8 @@
    "size": "small",
    "where": "Galaxy Studio › the box shown when the computer cannot draw in 3D › Make one now",
    "text": "The button 'Make one now' only closes the studio: no galaxy is made. Make it make today's kind of galaxy from the settings, or call it 'Back to the New map page'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D507"
   },
   {
    "pid": "galaxystudio-2",

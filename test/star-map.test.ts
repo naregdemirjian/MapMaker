@@ -128,7 +128,7 @@ test('a map started from the real stars holds them exactly as catalogued: the Su
   assert.equal(s.star('61 Cyg B').system, s.star('61 Cyg A').system);
   // Stars known only by a catalogue number are marked, so their names are written small and late.
   assert.ok(scene.stars.some((x) => x.numbered) && !s.star('Vega').numbered && !sun.numbered);
-  assert.equal(distanceFromCentreText(scene, s.star('Vega')), `${s.star('Vega').distance.toFixed(1)} ly from the Sun`);
+  assert.equal(distanceFromCentreText(scene, s.star('Vega')), `${s.star('Vega').distance.toFixed(1)} ly from the Sun in space`);
   assert.equal(distanceFromCentreText(scene, sun), 'at the centre of the map');
 });
 

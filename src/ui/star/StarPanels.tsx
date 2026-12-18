@@ -112,6 +112,10 @@ export const TOOLS: Array<{ id: Tool; name: string; hint: string; key: string; i
 export function powersOf(w: World) {
   return w.all('entity').filter((e) => e.type_id === 'polity' || e.type_id === 'faction').sort((a, b) => a.name.localeCompare(b.name));
 }
+/** (D507, starmap-11) The powers the keys 1 to 9 choose: the first nine made, so a new power never renumbers them. */
+export function powerKeys(w: World): Array<ReturnType<typeof powersOf>[number]> {
+  return powersOf(w).sort((a, b) => a.created_seq - b.created_seq).slice(0, 9);
+}
 
 export function ToolBar() {
   const s = useStore();
@@ -260,8 +264,9 @@ export function LayersSection() {
   const layers = w.all('layer').filter((l) => l.space_id === s.spaceId).sort((a, b) => a.sort_order - b.sort_order);
   const currentSpace = w.get('map_space', s.spaceId);
   const starCfg = starMapSettings(currentSpace);
+  // (D507, starmap-73) The app's own name box: the desktop app has no browser prompt().
   return (
-    <Section title="Layers" onAdd={() => { const name = prompt('Name of the new layer (for example "Religion" or "Military control")'); if (name?.trim()) { const id = s.execute((wd) => cmd.createLayer(wd, s.spaceId, name.trim())); if (id) s.set({ layerId: id }); } }} addLabel="Layer">
+    <Section title="Layers" onAdd={async () => { const name = await s.askText('New layer', 'Name of the new layer (for example "Religion" or "Military control")', '', 'Make it'); if (name?.trim()) { const id = s.execute((wd) => cmd.createLayer(wd, s.spaceId, name.trim())); if (id) s.set({ layerId: id }); } }} addLabel="Layer">
         {layers.map((l) => (
           <div key={l.id} className={`row ${l.id === s.layerId ? 'sel' : ''}`}>
             <input type="checkbox" checked={!!l.visible} title="Show or hide" onChange={(e) => s.execute((wd) => cmd.updateLayer(wd, l.id, { visible: e.target.checked ? 1 : 0 }))} />
@@ -492,7 +497,7 @@ export function EventPanel({ id, extra }: { id: string; extra?: React.ReactNode 
             {v.variant_active ? <span className="muted"> · active</span> : <button className="small" onClick={() => s.execute((wd) => cmd.activateVariant(wd, v.id))}>Use this version</button>}
           </div>
         ))}
-        <button onClick={() => { const n = prompt('Name of the alternative version', `${e.name} (alternative)`); if (n?.trim()) { const nid = s.execute((wd) => cmd.createVariant(wd, id, n.trim())); if (nid) s.set({ selection: { kind: 'event', id: nid } }); } }}>Create alternative version</button>
+        <button onClick={async () => { const n = await s.askText('Alternative version', 'Name of the alternative version', `${e.name} (alternative)`, 'Create'); if (n?.trim()) { const nid = s.execute((wd) => cmd.createVariant(wd, id, n.trim())); if (nid) s.set({ selection: { kind: 'event', id: nid } }); } }}>Create alternative version</button>
         <button className="danger" onClick={() => { if (confirm(`Delete the event "${e.name}" and its changes?`)) { s.execute((wd) => cmd.deleteEvent(wd, id)); s.set({ selection: null, recordEventId: s.recordEventId === id ? null : s.recordEventId }); } }}>Delete event</button>
       </>}
     </div>
@@ -532,7 +537,7 @@ function PointPanel({ lon, lat }: { lon: number; lat: number }) {
     <div className="panel" data-testid="point-panel">
       <h3>Place</h3>
       {starCfg ? <>
-        <div className="muted">{Math.hypot(px, py).toFixed(2)} light-years from {scene.centre ? scene.centre.name : 'the centre of the map'} on the map</div>
+        <div className="muted">{Math.hypot(px, py).toFixed(2)} light-years from {scene.centre ? scene.centre.name : 'the centre of the map'} on the map{star && away < 0.05 && Math.abs(star.distance - Math.hypot(px, py)) >= 0.05 ? `; ${star.distance.toFixed(1)} in space` : ''}</div>
         {star && (
           <div className="stat column" data-testid="point-star">
             <div>{away < 0.05 ? 'Star: ' : 'Nearest star: '}<b>{star.name}</b>{star.designation && <span className="muted"> ({star.designation})</span>}</div>

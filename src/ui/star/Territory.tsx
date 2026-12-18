@@ -4,7 +4,7 @@
 // worked out from them (star-borders/), so there is very little to draw.
 import { useEffect, useRef, useState } from 'react';
 import { useStore, store, type Tool } from '../store.ts';
-import { Section, LayersSection, EventsSection, EntityPanel, EventPanel, DateField, NumberField, BrushSettings, RecordBanner, powersOf, fmt } from './StarPanels.tsx';
+import { Section, LayersSection, EventsSection, EntityPanel, EventPanel, DateField, NumberField, BrushSettings, RecordBanner, powersOf, powerKeys, fmt } from './StarPanels.tsx';
 import { TextField, useFocusRequest } from './StarInspector.tsx';
 import { starMapSettings, lonLatToPlane } from '../../world-model/star-map.ts';
 import { nearestStar, starDistance, STAR_RANKS, type Star } from '../../world-model/stars.ts';
@@ -27,6 +27,7 @@ export function TerritoryLists() {
   const w = s.world!;
   const [adding, setAdding] = useState<null | { name: string; type: string }>(null);
   const powers = powersOf(w), zones = zonesOf(w);
+  const keyOf = new Map(powerKeys(w).map((e, i) => [e.id, i + 1]));
   const b = s.borderSettings;
   const others = w.all('entity').filter((e) => !isPower(e) && !isZone(e) && e.type_id !== 'body').sort((x, y) => x.name.localeCompare(y.name));
   const held = new Map<string, number>();
@@ -53,7 +54,7 @@ export function TerritoryLists() {
       <WhenChoice />
       <Section title="Powers" onAdd={() => setAdding({ name: '', type: 'polity' })} addLabel="Power" addTestId="new-power">
         {form([['polity', 'Country or territory'], ['faction', 'Faction or organisation']])}
-        {powers.map((e, i) => {
+        {powers.map((e) => {
           const pb = b.powers[e.id];
           return (
             <div key={e.id} className={`row nowrap ${selected('entity', e.id) ? 'sel' : ''} ${s.paintValue === e.id ? 'painting' : ''} ${pb?.hidden ? 'dim' : ''}`}
@@ -64,7 +65,7 @@ export function TerritoryLists() {
               <span className="grow ellipsis">{e.name}</span>
               {pb?.locked && <span className="tag" title="Locked: what it holds cannot be changed until it is unlocked in its panel">locked</span>}
               <span className="muted" title={`Stars held on ${fmt(s.time)}`} data-testid="power-stars">{held.get(e.id) ?? 0} ★</span>
-              {i < 9 && <span className="kbd" title={`Press ${i + 1} to claim stars for ${e.name}`}>{i + 1}</span>}
+              {keyOf.has(e.id) && <span className="kbd" title={`Press ${keyOf.get(e.id)} to claim stars for ${e.name}`}>{keyOf.get(e.id)}</span>}
             </div>
           );
         })}

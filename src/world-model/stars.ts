@@ -158,7 +158,8 @@ export function centreName(scene: Pick<StarScene, 'centre'>): string {
 /** "4.2 ly from the Sun", or from the centre of the map when no star sits there. */
 export function distanceFromCentreText(scene: Pick<StarScene, 'centre'>, s: Star): string {
   if (scene.centre && scene.centre.id === s.id) return 'at the centre of the map';
-  return `${s.distance.toFixed(1)} ly from ${centreName(scene)}`;
+  // (D507, starmap-12) In space: the map is flat, and a distance on it is said to be on the map.
+  return `${s.distance.toFixed(1)} ly from ${centreName(scene)} in space`;
 }
 
 // ---------------------------------------------------------------- new stars

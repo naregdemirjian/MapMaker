@@ -63,6 +63,11 @@ test('a star, a planet and a moon by the usual: a Sun in the middle, the Earth\'
   assert.deepEqual(scene.cat!.stars.map((x) => [x.name, x.kind, x.around ?? 0]), [['Sol', 'star', 0], ['Terra', 'planet', 0], ['Luna', 'moon', planet]]);
   assert.deepEqual(scene.orbits!.map((o) => [o.id, !!o.small]), [[planet, false], [moon, true]]);
   assert.ok(scene.radius > 1.2 && scene.radius < 1.4);
+  // (D507, space-35) A second planet and moon by the usual: the next orbit out, a third of the way round, not on top.
+  const p2 = addOwnBody(w, sys, { kind: 'planet', name: 'Terra' }).result.id, m2 = addOwnBody(w, sys, { kind: 'moon', name: 'Luna', around: planet }).result.id;
+  const s2 = system(w, sys), b2 = s2.bodies.find((x) => x.id === p2)!, mm = s2.bodies.find((x) => x.id === m2)!;
+  assert.ok(b2.orbit.au > 1.5 && b2.orbit.au < 1.6 && Math.abs(b2.orbit.start - by.get(planet)!.orbit.start) > 100, `second planet at ${b2.orbit.au} au`);
+  assert.ok(mm.orbit.au > by.get(moon)!.orbit.au * 1.5, 'second moon further out');
 });
 
 test('an orbit of one\'s own; a heavier star shortens the year; a body changed and renamed', () => {

@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**227 done, 0 not kept, 1790 to do** of 2017.
+**238 done, 0 not kept, 1779 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -18,7 +18,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 1.10 | One rule for hands: pinch, Space-drag, right-drag | 8 | 7 |
 | 2.1 | The worst faults | 12 | 12 |
 | 2.2 | The worst faults | 10 | 10 |
-| 2.3 | The worst faults | 11 | 0 |
+| 2.3 | The worst faults | 11 | 11 |
 | 2.4 | The worst faults | 6 | 0 |
 | 3a.1 | Timeline and story line | 33 | 0 |
 | 3a.2 | Timeline and story line | 33 | 0 |
@@ -360,17 +360,17 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 2.3. The worst faults
 
-- [ ] `citybuild-3` P1 fault: On a small chosen house the four corner handles cover the whole house, so every drag pulls a corner into a sli…
-- [ ] `flatcity-3` P1 fault: After the Layout's own grid (main roads every 1,600 m), clicking inside one of its blocks with Fill says “No b…
-- [ ] `flatcity-9` P1 fault: Make the top bar fit when a flat or city map is open: at a laptop's 1,440 the map's own controls (on a city: L…
-- [ ] `galaxystudio-1` P1 fault: The button 'Make one now' only closes the studio: no galaxy is made. Make it make today's kind of galaxy from …
-- [ ] `space-35` P1 fault: A second planet added with the suggested values lands exactly on the first: same orbit, same spot, same name, …
-- [ ] `starmap-11` P1 fault: The keys 1 to 9 follow the powers' names in A to Z order, so making a new power can renumber the old ones (Vae…
-- [ ] `starmap-12` P1 fault: The panel says a star is 3.16 light-years from the centre while its hover card says 7.9; one is measured on th…
-- [ ] `starmap-2` P1 fault: The timeline's buttons (Play, speed, Ghost, ± Gains, Count) stack in a block above the ruler instead of in a c…
-- [ ] `starmap-5` P1 fault: The star panel's 'Put a place here' only picks the Place tool, while the same words in the right-click menu pu…
-- [ ] `starmap-73` P1 fault: On the star map's '+ Layer' and an event's 'Create alternative version', ask for the name in the app's own nam…
-- [ ] `starmap-9` P1 fault: The button “Add the selected stars” can never be pressed, because choosing stars on the map closes the region …
+- [x] `citybuild-3` P1 fault: On a small chosen house the four corner handles cover the whole house, so every drag pulls a corner into a sli… — D507
+- [x] `flatcity-3` P1 fault: After the Layout's own grid (main roads every 1,600 m), clicking inside one of its blocks with Fill says “No b… — D507
+- [x] `flatcity-9` P1 fault: Make the top bar fit when a flat or city map is open: at a laptop's 1,440 the map's own controls (on a city: L… — D507
+- [x] `galaxystudio-1` P1 fault: The button 'Make one now' only closes the studio: no galaxy is made. Make it make today's kind of galaxy from … — D507
+- [x] `space-35` P1 fault: A second planet added with the suggested values lands exactly on the first: same orbit, same spot, same name, … — D507
+- [x] `starmap-11` P1 fault: The keys 1 to 9 follow the powers' names in A to Z order, so making a new power can renumber the old ones (Vae… — D507
+- [x] `starmap-12` P1 fault: The panel says a star is 3.16 light-years from the centre while its hover card says 7.9; one is measured on th… — D507
+- [x] `starmap-2` P1 fault: The timeline's buttons (Play, speed, Ghost, ± Gains, Count) stack in a block above the ruler instead of in a c… — D507
+- [x] `starmap-5` P1 fault: The star panel's 'Put a place here' only picks the Place tool, while the same words in the right-click menu pu… — D507
+- [x] `starmap-73` P1 fault: On the star map's '+ Layer' and an event's 'Create alternative version', ask for the name in the app's own nam… — D507
+- [x] `starmap-9` P1 fault: The button “Add the selected stars” can never be pressed, because choosing stars on the map closes the region … — D507
 
 ## 2.4. The worst faults
 

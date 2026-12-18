@@ -347,8 +347,11 @@ export function RegionPanel({ region }: { region: Region }) {
       {region.stars && <>
         <label title="How far the region reaches beyond its outermost stars">Margin (light-years)<NumberField value={region.margin} min={0.5} max={100} step={0.5} onCommit={(n) => up({ margin: n })} testId="region-panel-margin" /></label>
         <div className="buttons">
-          <button className="small" disabled={!s.starIds.length} onClick={() => up({ stars: [...new Set([...(region.stars ?? []), ...s.starIds])] })} title={keyWords('Select stars on the map (Ctrl+click), then press this')} data-testid="region-add-selected">Add the selected stars</button>
+          {/* (D507, starmap-9) Choosing stars on the map let go of the region, so "Add the selected stars" could never be
+              pressed: now the region takes stars while this is on, each click on a star adding it or taking it out. */}
+          <button className={`small ${s.regionAdding === region.id ? 'on' : ''}`} onClick={() => s.set({ regionAdding: s.regionAdding === region.id ? null : region.id })} title="While on, click stars on the map: each is added to the region, or taken out if it is in it. Esc or a click here again ends it." data-testid="region-add-selected">{s.regionAdding === region.id ? 'Done adding stars' : 'Add stars by clicking them…'}</button>
         </div>
+        {s.regionAdding === region.id && <p className="muted" data-testid="region-adding-hint">Click stars on the map to add them to the region or take them out.</p>}
         <div className="list">
           {members.slice(0, 100).map((x) => (
             <div key={x.id} className="row" data-testid="region-member">{x.name}

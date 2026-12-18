@@ -972,6 +972,8 @@ export class AppStore {
   newRegion: { kind: RegionKind; how: 'draw' | 'wrap'; margin: number } = { kind: 'nebula', how: 'draw', margin: 2.5 };
   regionDraft: Array<[number, number]> = [];
   regionStars: string[] = [];
+  /** (D507, starmap-9) A wrapped region taking stars: a click on a star adds it to the region, or takes it out. */
+  regionAdding: string | null = null;
   /** A selected star shows arcs to the stars really within this many light-years (0: none). Never exported. */
   starNeighbourRange = 8;
   palette = false;
@@ -1134,6 +1136,8 @@ export class AppStore {
     if (compare(this.time, first) < 0 || compare(this.time, hi) > 0) this.time = first;
   }
   set(patch: Partial<AppStore>) {
+    // (D507) Another thing chosen: the region stops taking stars.
+    if (this.regionAdding && 'selection' in patch && !(patch.selection?.kind === 'region' && patch.selection.id === this.regionAdding) && !('regionAdding' in patch)) patch = { ...patch, regionAdding: null };
     // (D506, present-3) A callout's place is chosen by the next click on its own shot only, not later elsewhere.
     if (this.pickCallout && ('shotId' in patch || 'page' in patch || 'mode' in patch) && !('pickCallout' in patch)) patch = { ...patch, pickCallout: null };
     // (D496) A new drawing asked about: the note of one put aside before goes.

@@ -110,7 +110,8 @@
 .star-screen .annex select { width: 100%; margin: 3px 0; }
 .star-screen .timeline { height: 100%; background: #10161d; position: relative; }
 .star-screen .timeline canvas { display: block; cursor: default; }
-.star-screen .timeline { display: flex; }
+/* (D507, starmap-2) A row: the buttons in a column beside the ruler (the app's .timeline is a column). */
+.star-screen .timeline { display: flex; flex-direction: row; }
 .star-screen .timeline-canvas { flex: 1; min-width: 0; height: 100%; overflow: hidden; }
 .star-screen .time-tools { flex: none; width: 196px; padding: 6px 8px; border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
 .star-screen .time-tools .line { display: flex; gap: 4px; }

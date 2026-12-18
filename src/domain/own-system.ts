@@ -31,11 +31,17 @@ export const OWN_KIND_NAMES: Record<OwnKind, string> = { star: 'star', planet: '
 
 /** A new body whole, with the usual where nothing was given (its number not yet its own). */
 export function bodyFrom(sys: OwnSystem, b: NewBody): OwnBody {
-  const usual = b.kind === 'moon' ? MOON_ORBIT : b.kind === 'star' ? (sys.bodies.some((x) => x.kind === 'star') ? { ...MIDDLE, au: 20 } : MIDDLE) : EARTH_ORBIT;
   const cls = b.kind === 'star' ? starClassOf(b.star) : null;
   // (A moon goes round the planet named, or the only one; a planet round the middle unless a star is named.)
   const planets = sys.bodies.filter((x) => x.kind === 'planet');
   const around = b.kind === 'moon' ? b.around ?? (planets.length === 1 ? planets[0].id : 0) : b.kind === 'planet' ? b.around ?? 0 : 0;
+  // (D507, space-35) A planet or moon where one goes round the same already: the next orbit further out (half as far
+  // again as the furthest), a third of the way round, so it is never on top of the other.
+  const first = b.kind === 'moon' ? MOON_ORBIT : EARTH_ORBIT;
+  const siblings = b.kind === 'star' ? [] : sys.bodies.filter((x) => x.kind === b.kind && x.around === around);
+  const out = siblings.reduce((m, x) => Math.max(m, x.orbit.au * (1 + x.orbit.e)), 0);
+  const next = siblings.length ? { ...first, au: Math.min(b.kind === 'moon' ? OWN_LIMITS.moonKm[1] / AU_KM : OWN_LIMITS.au[1], Number((Math.max(first.au, out * 1.5)).toPrecision(3))), start: (first.start + 120 * siblings.length) % 360 } : first;
+  const usual = b.kind === 'star' ? (sys.bodies.some((x) => x.kind === 'star') ? { ...MIDDLE, au: 20 } : MIDDLE) : next;
   return {
     id: 0, kind: b.kind, name: b.name.trim().slice(0, 120), around, orbit: { ...usual, ...b.orbit },
     radiusKm: cls ? cls.radiusKm : b.radiusKm ?? (b.kind === 'moon' ? MOON_RADIUS : EARTH_RADIUS), color: cls ? cls.color : b.color ?? (b.kind === 'moon' ? MOON_COLOUR : PLANET_COLOUR), ...(cls ? { star: cls.id } : {}),

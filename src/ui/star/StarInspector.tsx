@@ -10,7 +10,7 @@ import { isGalacticOrientation } from '../../world-model/star-frame.ts';
 import { saveStarList } from './ImportStars.tsx';
 import { STAR_CLASSES, STAR_CLASS_NAMES, STAR_CLASS_SHORT, STAR_RANKS, STAR_VISIBILITY, neighboursOf, starDistance, distanceFromCentreText, centreName, type Star, type StarGroup } from '../../world-model/stars.ts';
 import { STAR_COLOURS } from '../../render-engine/stars.ts';
-import { growSelection, newGroup } from './tools.ts';
+import { growSelection, newGroup, placeAt } from './tools.ts';
 import { standingOf } from './territory.ts';
 import * as cmd from '../../domain/commands.ts';
 import { RoutePanel, PlacePanel, RegionPanel, useThings, useRouteTypes, placeTitle, PLACE_ICONS } from './Routes.tsx';
@@ -138,7 +138,7 @@ function StarPanel({ star }: { star: Star }) {
       </>}
       <div className="buttons">
         <button className="small" onClick={() => s.set({ starTool: 'route', routeDraft: [{ star: star.id }], selection: null })} title="Pick the Route tool with this star as the first stop" data-testid="star-start-route">Start a route here</button>
-        <button className="small" onClick={() => s.set({ starTool: 'place' })} title="Pick the Place tool, then click this star" data-testid="star-add-place">Put a place here</button>
+        <button className="small" onClick={() => { s.set({ starTool: 'place', measure: [], routeDraft: [] }); placeAt({ starId: star.id }); }} title="A place at this star, at once (as in its right-click menu); the Place tool stays in hand for more" data-testid="star-add-place">Put a place here</button>
       </div>
       <h4>Really nearby</h4>
       <label title="The map is flat, so stars that look close can be far apart in depth. This lists the stars truly within this distance, and draws a dashed arc to each (never exported). + Lane joins it with a plain two-star route.">Within (light-years)
