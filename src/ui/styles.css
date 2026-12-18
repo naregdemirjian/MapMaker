@@ -1862,3 +1862,42 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .build-col .build-step.idle:not(.on) { opacity: 0.5; }
 .status-bar .last { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
 .pp-icon[data-testid="pp-info-toggle"] { width: auto; gap: 5px; padding: 0 8px; font-size: 12px; }
+/* (flatcity-35, D525) A name typed right on the map where it was clicked. */
+.flat-type-here { position: fixed; z-index: 60; width: 220px; padding: 4px 7px; font-size: 13px; border: 1px solid var(--accent, #1a73e8); border-radius: 3px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
+/* (flatcity-72) A chosen thing's ☰ of rarer actions, in its settings: at the right of its own row. */
+.flat-thing .corner-menu { position: relative; align-self: flex-end; }
+.height-picture { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 4px; }
+.height-picture img { max-width: 100%; max-height: 110px; object-fit: contain; image-rendering: pixelated; background: #000; }
+.range-value { min-width: 3.2em; text-align: right; color: var(--text2); font-variant-numeric: tabular-nums; }
+.when-to-use { font-style: italic; }
+/* (flatcity-54, -126) Rare tools under More, each with its pin; the line that says what a tool's dot means. */
+.build-pinrow { display: flex; align-items: center; gap: 2px; }
+.build-pinrow .build-step { flex: 1; }
+.build-pinrow > .build-name { flex: 1; padding: 4px 8px; font-size: 12px; }
+.build-pin { opacity: 0.35; font-size: 11px; padding: 0 3px; }
+.build-pin.on, .build-pin:hover { opacity: 1; }
+.build-legend { display: flex; align-items: center; gap: 6px; font-size: 10.5px; margin: 8px 0 4px 8px; }
+.build-legend .build-dot { position: static; display: inline-block; }
+/* (flatcity-56) The Library beside the tools. */
+.flat-library-side { position: relative; }
+.flat-library-side .library-close { position: absolute; top: 4px; right: 6px; font-size: 15px; }
+.flat-library-side .flat-library .library-blocks { display: block; max-height: none; }
+.flat-library-side .flat-library .library-block { margin-bottom: 10px; }
+.flat-library-side .flat-library .library-name { white-space: normal; text-align: left; }
+.flat-library-side .modal-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+/* (flatcity-39) Strip's and Site's templates: a compact grid of small pictures, as Layout's and Fill's. */
+.template-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.template-grid .layout-item { flex-direction: column; align-items: flex-start; gap: 2px; font-size: 11.5px; line-height: 1.2; padding: 3px; }
+.layout-item svg.template-pic { stroke: none; opacity: 1; border-radius: 2px; }
+/* (flatcity-70) A strip's band folded to one line. */
+.strip-band.shut { padding-top: 2px; padding-bottom: 2px; }
+.strip-band-open { text-align: left; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (flatcity-63) A kind's settings in a small window beside the tools. */
+.kind-window { position: fixed; z-index: 55; width: 320px; max-height: min(78vh, 640px); overflow: auto; padding: 8px 10px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 6px 22px rgba(0,0,0,0.45); }
+.kind-window-head { display: flex; align-items: baseline; gap: 4px; margin-bottom: 6px; }
+.kind-window-head .muted { flex: 1; font-size: 11px; }
+/* (flatcity-128) A unit after its box, as in the tools. */
+.with-unit { display: flex; align-items: center; gap: 4px; }
+.with-unit input { flex: 1; min-width: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.kind-editor > label > .with-unit { flex: 1 1 0; min-width: 0; margin-left: auto; }

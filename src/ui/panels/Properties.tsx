@@ -339,7 +339,7 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
         <li><b>Fill</b> a block between streets with streets and buildings, from a recipe.</li>
         <li><b>Names</b> for places, districts, water and heights.</li>
         <li><b>Sheet</b>: frame, title, legend, scale bar and north arrow.</li>
-        <li><b>Send to…</b> (along the top) for Photoshop, Illustrator, Inkscape or After Effects.</li>
+        <li><b>File › Send to…</b> (or the Sheet panel) for Photoshop, Illustrator, Inkscape or After Effects.</li>
       </ol>
       <p className="muted">The building tools are at the left, in any order. Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')}</p>
     </div>

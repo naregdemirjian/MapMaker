@@ -19,7 +19,7 @@ const BENDS: LayoutField = { key: 'bends', label: 'Bends', unit: '%', min: 0, ma
 export const LAYOUTS: LayoutKind[] = [
   { id: 'grid', name: 'Grid of main roads', hint: 'A main road every so far, both ways; some wider; a few roads cut across.', cities: 'Chicago, Phoenix, Toronto', centre: true, fields: [
     { key: 'apart', label: 'Roads every', unit: 'm', min: 20, max: 50000, hint: 'How far apart the main roads are (Chicago and Phoenix: 1,600 m; Toronto: 2,000 m)' }, TURN,
-    { key: 'wideEvery', label: 'Wide: every', min: 0, max: 20, hint: 'Every so many roads one is of the wide kind (0: none)' },
+    { key: 'wideEvery', label: 'One road in so many wide', min: 0, max: 20, hint: 'Every so many roads one is of the wide kind (0: none)' },
     { key: 'across', label: 'Roads across', min: 0, max: 6, hint: 'Roads that cut across the grid from the centre' }, BENDS] },
   { id: 'rings', name: 'Rings and spokes', hint: 'Roads out of a centre, and rings round it; the outer ring wide.', cities: 'Moscow, Paris, Beijing, Houston', centre: true, fields: [
     { key: 'spokes', label: 'Roads out', min: 3, max: 24, hint: 'How many roads leave the centre' },

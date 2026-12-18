@@ -3,7 +3,8 @@
 // nothing is on the map until Keep.
 import { useStore } from '../store.ts';
 import { SITE_TEMPLATES, PITCH_SIZES, type SiteRecipe } from '../../domain/flat-site.ts';
-import { sitePlace, siteTried, keepSite } from '../flat-tool.ts';
+import { sitePlace, siteTried, keepSite, peekTemplate } from '../flat-tool.ts';
+import { coverOf, roadClass } from '../../domain/flat-things.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
 import { MakerFoot } from './MakerFoot.tsx';
@@ -37,9 +38,11 @@ export function SiteOptions() {
   }
   return (
     <div className="layout-options strip-options" data-testid="site-options">
-      <div className="layout-list" data-testid="site-templates">
+      {/* (flatcity-39) The templates as a grid of small pictures; (citybuild-24) shown on the map while the pointer rests on one. */}
+      <div className="layout-list template-grid" data-testid="site-templates" onMouseLeave={() => peekTemplate('site', null)}>
         {SITE_TEMPLATES.map((x) => (
-          <button key={x.id} className={`layout-item ${t.template === x.id && asIs ? 'on' : ''}`} title={x.hint} onClick={() => set({ template: x.id, r: { ...x.recipe }, seed: 1 })} data-testid={`site-template-${x.id}`}>
+          <button key={x.id} className={`layout-item ${t.template === x.id && asIs ? 'on' : ''}`} title={x.hint} onMouseEnter={() => { if (place) peekTemplate('site', x.recipe); }} onClick={() => { peekTemplate('site', null); set({ template: x.id, r: { ...x.recipe }, seed: 1 }); }} data-testid={`site-template-${x.id}`}>
+            <SitePicture r={x.recipe} />
             <span>{x.name}</span>
           </button>
         ))}
@@ -49,8 +52,9 @@ export function SiteOptions() {
       {place?.on && <span className="muted" data-testid="site-on-area">The area you clicked stays as it is; the rest is made on it.</span>}
       {!place ? <>
         <span className="seg" data-testid="site-way">
-          <button className={`small ${!t.pick ? 'on' : ''}`} onClick={() => set({ pick: false })} data-testid="site-draw">Draw the outline</button>
+          {/* (flatcity-116) In the same order and words as Fill's and Buildings': a click first, then by hand. */}
           <button className={`small ${t.pick ? 'on' : ''}`} onClick={() => set({ pick: true })} data-testid="site-pick" title="An area of land you made, or the land closed in by streets">Click a place</button>
+          <button className={`small ${!t.pick ? 'on' : ''}`} onClick={() => set({ pick: false })} data-testid="site-draw">Draw round it</button>
         </span>
         <span className="muted" data-testid="site-hint">{n ? `${n} point${n === 1 ? '' : 's'} · Enter or double-click closes it, Backspace takes one back, Esc gives up`
           : t.pick ? 'Click an area of land on the map, or land closed in by streets.' : 'Click round the place; double-click the last point.'}</span>
@@ -96,5 +100,20 @@ export function SiteOptions() {
         </>)}
       </div>
     </div>
+  );
+}
+
+/** (flatcity-39) A site template in a small picture: its ground, edge, paths, trees, pitches and buildings. */
+function SitePicture({ r }: { r: SiteRecipe }) {
+  const ground = r.ground ? coverOf(r.ground).fill : '#f4f0e4';
+  return (
+    <svg className="template-pic" viewBox="0 0 60 26" width={60} height={26} aria-hidden="true">
+      <rect x={1} y={1} width={58} height={24} fill={ground} stroke={r.edge ? roadClass(r.edge).fill : '#bbb'} strokeWidth={r.edge ? 1.6 : 0.5} />
+      {r.ring && r.paths > 0 && <rect x={5} y={5} width={50} height={16} fill="none" stroke="#a08868" strokeWidth={0.9} />}
+      {r.paths > 0 && (r.straight ? <path d="M5 13h50M30 5v16" stroke="#a08868" strokeWidth={0.9} /> : <path d="M5 18C20 4 38 24 55 8" fill="none" stroke="#a08868" strokeWidth={0.9} />)}
+      {r.trees > 0 && [[12, 9], [16, 11], [44, 17], [48, 15], [40, 8]].map(([x, y]) => <circle key={`${x}`} cx={x} cy={y} r={2.2} fill="#6f9f58" />)}
+      {r.pitches > 0 && <rect x={22} y={8} width={16} height={10} fill={coverOf(r.pitchCover).fill} stroke="#fff" strokeWidth={0.6} />}
+      {r.built > 0 && [[8, 4], [46, 4], [8, 18]].slice(0, Math.max(1, Math.min(3, r.buildings))).map(([x, y]) => <rect key={`${x}${y}`} x={x} y={y} width={7} height={5} fill="#9a8470" />)}
+    </svg>
   );
 }

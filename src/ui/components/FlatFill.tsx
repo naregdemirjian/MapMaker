@@ -62,7 +62,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
       {t.like && <span className="muted" data-testid="fill-like-hint">{t.pick ? 'Click a block of the place to measure' : 'Click round the place to measure; double-click the last point'}. Its numbers become the recipe; nothing is made.</span>}
       <span className="seg" data-testid="fill-where">
         <button className={`small ${t.pick ? 'on' : ''}`} onClick={() => { s.set({ flatDraft: [] }); set({ pick: true }); }} data-testid="fill-pick" title="Click inside a block closed in by roads or water, or on an area of land: it is filled">Click a block</button>
-        <button className={`small ${t.pick ? '' : 'on'}`} onClick={() => set({ pick: false })} data-testid="fill-draw" title="Click round the area to fill; double-click the last point">Draw the area</button>
+        <button className={`small ${t.pick ? '' : 'on'}`} onClick={() => set({ pick: false })} data-testid="fill-draw" title="Click round the area to fill; double-click the last point">Draw round it</button>
       </span>
       {t.paint && <>
         <label className="inline" title="So many lots in a hundred are built where you paint (100: as the recipe says; 0: none)">Built <input type="number" min={0} max={100} step={5} value={t.dense} onChange={(e) => set({ dense: num(e.target.value, 0, 100, t.dense) })} data-testid="fill-dense" /> %</label>
@@ -97,7 +97,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
         {more && <>
         <label className="check inline" title="The blocks' long sides run along the area's own length"><input type="checkbox" checked={r.turn === null} onChange={(e) => rec({ turn: e.target.checked ? null : place ? lengthOf(place.outline) : 0 })} data-testid="fill-turn-auto" /> Along the area's length</label>
         {r.turn !== null && <label className="inline" title="Which way the blocks' long sides run: degrees clockwise from north">Long sides run <input type="number" min={0} max={180} value={r.turn} onChange={(e) => rec({ turn: num(e.target.value, 0, 180, 0) })} data-testid="fill-turn" /> °</label>}
-        {number('bent', 'Bent', 0, 100, '%', 'Streets bent by lot: each crossing is moved by up to so much of a third of its block (0: straight). Try another bends them another way')}
+        {number('bent', 'Bends', 0, 100, '%', 'Streets bent by lot: each crossing is moved by up to so much of a third of its block (0: straight). Try another bends them another way')}
         {number('closes', 'Dead ends', 0, 100, '%', 'Closes: so many stretches in a hundred of the streets along the blocks\' long sides stop short of the street they would meet (0: every street runs through). A house stands across the end where houses stand on the short ends too')}
         <label className="check inline" title="A street along the area's outline too: for an area in open land (a block between streets has them already)"><input type="checkbox" checked={r.edge} onChange={(e) => rec({ edge: e.target.checked })} data-testid="fill-edge" /> A street round the edge</label>
         </>}
@@ -121,7 +121,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
         {r.stand === 'free' && number('cover', 'Built on', 1, 90, '%', 'So much of each block\'s ground is built on: buildings are placed until it is reached, or no more find room')}
         {number('depth', 'Deep', 2, 400, 'm', 'A building\'s usual depth, from its front to its back', 0.5)}
         {(r.stand === 'lot' || r.stand === 'free') && number('gap', 'Gap', 0.5, 200, 'm', r.stand === 'free' ? 'The least gap between one building and the next' : 'The usual gap between one house and the next', 0.5)}
-        {number('unequal', 'Big against small', 1, 30, '×', 'How unequal the buildings are: the footprints of the biggest tenth against those of the smallest tenth (1: all alike)', 0.1)}
+        {number('unequal', 'Unequal', 1, 30, 'times as big', 'How unequal the buildings are: the footprints of the biggest tenth against those of the smallest tenth (1: all alike)', 0.1)}
         {r.stand === 'row' && number('row', 'Rows of', 0, 200, 'houses', 'A row is so many houses, then a narrow way through (0: rows unbroken)')}
         {r.stand === 'free' && number('joined', 'Against another', 0, 100, '%', 'So many buildings in a hundred stand against another: on in line with it, or square to it at its end')}
         {r.stand === 'free' && number('onFront', 'On the street front', 0, 100, '%', 'So many buildings in a hundred stand with their front on a street\'s front line; the rest stand inside the block')}

@@ -249,4 +249,7 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['Enter, Backspace, Esc', 'Flat and city maps, while drawing: finish, take back the last point, give up; with a maker: keep its try, or drop it'],
   ['Ctrl+C, Ctrl+V', 'Flat and city maps: copy what is chosen, and put copies beside it'],
   ['← → ↑ ↓ (something chosen)', 'Flat and city maps: nudge what is chosen a pixel (with Shift, ten)'],
+  ['1 to 9', 'Flat and city maps: the tools by hand, Ground to Sheet'],
+  ['Ctrl (held, in a drawing tool)', 'Flat and city maps: choose and move things as with Select; the tool stays in hand'],
+  ['Click again on the same spot', 'Flat and city maps, with Select: the next thing under the pointer (the house, its lot, the land)'],
 ];

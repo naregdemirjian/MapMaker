@@ -9,7 +9,7 @@ import { type Instant, compare, fromStore } from '../../core-time/index.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { DateField, fmt } from '../inputs.tsx';
 import { spaceSettingsOf, calendarOfSpace } from '../../world-model/world-settings.ts';
-import { flatOf, radiusOf } from '../../domain/flat.ts';
+import { flatOf, radiusOf, thingsOf, lonLatOfPlan, type Thing } from '../../domain/flat.ts';
 import { planXform, viewBox } from '../../render-engine/flat-draw.ts';
 import { shownMapView } from './MapView.tsx';
 import { flatGltf, UNKNOWN_HEIGHT } from '../../domain/flat-3d.ts';
@@ -107,13 +107,21 @@ export function SearchBox() {
     }
     return out;
   }, [q, s.spaceId, settings?.catalogue, s.time.day]);
+  // On a flat map, its named streets, parks and buildings too (flatcity-20): choosing one brings the view there.
+  const space = s.world?.get('map_space', s.spaceId);
+  const named = useMemo(() => {
+    if (!s.world || !q.trim() || !flatOf(space)) return [];
+    const want = fold(q.trim());
+    return thingsOf(s.world, s.spaceId).filter((t) => t.name && fold(t.name).includes(want)).slice(0, 12);
+  }, [q, s.spaceId, s.world?.revision]);
+  
   // (starmap-47) Tools and commands by name too, as the star map's Find does: after the map's own things.
   const commands = useMemo(() => {
     const want = fold(q.trim()).split(/\s+/).filter(Boolean);
     if (!want.length) return [];
     return COMMANDS.filter((c) => (!c.visible || c.visible(store)) && canRun(c) && want.every((wd) => fold(c.name).includes(wd))).slice(0, 6).map((c) => ({ cmd: c }));
   }, [q, s.mode, s.spaceId]);
-  const results: Array<{ r: SearchResult } | { star: Star; title?: string; what: string; context: string } | { cmd: Command }> = [...found.map((r) => ({ r })), ...stars, ...commands];
+  const results: Array<{ r: SearchResult } | { thing: Thing } | { star: Star; title?: string; what: string; context: string } | { cmd: Command }> = [...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...stars, ...commands];
   useEffect(() => setAt(0), [q]);
   useEffect(() => {
     const away = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
@@ -131,7 +139,13 @@ export function SearchBox() {
   const pick = (item: (typeof results)[number]) => {
     if ('r' in item) goToResult(item.r);
     else if ('cmd' in item) { setOpen(false); setQ(''); (document.activeElement as HTMLElement | null)?.blur(); item.cmd.run(store); return; }
-    else {
+    else if ('thing' in item) {
+      const g = item.thing.geom;
+      let x = 0, y = 0, n = 0;
+      for (let i = 0; i + 1 < g.length; i += 2) { x += g[i]; y += g[i + 1]; n++; }
+      s.set({ selection: { kind: 'flat', id: item.thing.id }, mode: 'world' });
+      if (n) { const [lon, lat] = lonLatOfPlan(x / n, y / n, radiusOf(space)); s.setCamera({ ...s.camera, lon, lat }); }
+    } else {
       // A star or planet: chosen, and the view brought to it (D215).
       const st = item.star;
       s.set({ selection: { kind: 'star', id: st.id }, mode: 'world', tool: 'select' });
@@ -151,10 +165,10 @@ export function SearchBox() {
       {open && q.trim() && (
         <div className="search-results" data-testid="search-results">
           {results.map((item, i) => {
-            const key = 'r' in item ? `${item.r.kind}:${item.r.id}` : 'cmd' in item ? `cmd:${item.cmd.id}` : `star:${item.star.id}:${item.title ?? ''}`;
-            const title = 'r' in item ? item.r.title : 'cmd' in item ? item.cmd.name.replace(/…$/, '') : item.title ?? item.star.name;
-            const what = 'r' in item ? item.r.what : 'cmd' in item ? `Command${item.cmd.shortcut ? ` (${keyWords(item.cmd.shortcut)})` : ''}` : item.what;
-            const context = 'r' in item ? item.r.context : 'cmd' in item ? '' : item.context;
+            const key = 'r' in item ? `${item.r.kind}:${item.r.id}` : 'thing' in item ? `thing:${item.thing.id}` : 'cmd' in item ? `cmd:${item.cmd.id}` : `star:${item.star.id}:${item.title ?? ''}`;
+            const title = 'r' in item ? item.r.title : 'thing' in item ? item.thing.name : 'cmd' in item ? item.cmd.name.replace(/…$/, '') : item.title ?? item.star.name;
+            const what = 'r' in item ? item.r.what : 'thing' in item ? `On this map (${item.thing.kind})` : 'cmd' in item ? `Command${item.cmd.shortcut ? ` (${keyWords(item.cmd.shortcut)})` : ''}` : item.what;
+            const context = 'r' in item ? item.r.context : 'thing' in item ? '' : 'cmd' in item ? '' : item.context;
             return (
               <div key={key} className={`search-result ${i === at ? 'on' : ''}`} onPointerDown={(e) => { e.preventDefault(); pick(item); }} onPointerMove={() => i !== at && setAt(i)} data-testid="search-result">
                 <div><b>{title}</b> <span className="muted">· {what}</span></div>

@@ -11386,8 +11386,8 @@
    "size": "medium",
    "where": "Map Studio › top bar › Search… (Ctrl+F)",
    "text": "The search box cannot find the streets, parks and buildings named on a city map; it should find them and bring the view there.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-21",
@@ -11422,8 +11422,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Library (Your library)",
    "text": "Make each library entry usable: a click on a kind, stamp, layout or Fill template takes its tool with it ready ('Draw with it').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-24",
@@ -11434,8 +11434,8 @@
    "size": "medium",
    "where": "Map Studio › Tools (all building tools)",
    "text": "Give each building tool a key (for example 1 to 9 for the Build steps) and show it in the tool's tooltip.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "flatcity-25",
@@ -11518,8 +11518,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Buildings › Fill a block, and Make › Fill",
    "text": "Buildings' 'Fill a block' and the Fill maker both fill a block with houses, with different numbers (Buildings: fronts 9 m, 11 m deep; Fill's row houses: 5.2 m wide, 12 m deep) and nearly the same name. Call the Buildings one 'Houses round a block' and let it start from Fill's chosen template.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-32",
@@ -11566,8 +11566,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Names › Name",
    "text": "Let a name be typed right on the map where you click, instead of a question window for each name.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "flatcity-36",
@@ -11578,8 +11578,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Names › Name what is chosen",
    "text": "Let the things to name be clicked or boxed inside the Names tool, instead of 'choose with Select or Find, then come back here'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "flatcity-37",
@@ -11614,8 +11614,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Strip and Site (templates)",
    "text": "Show Strip's twelve and Site's seven templates as a compact grid of small pictures, like Layout and Fill.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-40",
@@ -11626,8 +11626,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Find",
    "text": "Show only 'What' and a '+ Add a rule' button, and add the other rows (high, built, ground, steeper, within, made, locked, name) as they are asked for.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-41",
@@ -11662,8 +11662,8 @@
    "size": "medium",
    "where": "Properties › several chosen › Turn by, Size",
    "text": "Let chosen things be turned and resized by dragging handles on the map; today you type degrees or a per cent and press a button.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "flatcity-44",
@@ -11758,8 +11758,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Pictures, Guides",
    "text": "Fold rarely used tools such as Pictures and Guides behind a small 'More' at the foot of the tool list, with a pin to put a tool back in the list.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-55",
@@ -11782,8 +11782,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Library",
    "text": "Open the Library as a side panel next to the tools rather than a window over the map.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-57",
@@ -11818,8 +11818,8 @@
    "size": "medium",
    "where": "Map Studio › map, with a building tool",
    "text": "Let a held key (such as Ctrl) choose and move things without leaving the drawing tool.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "flatcity-61",
@@ -11830,8 +11830,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Layout",
    "text": "Show a layout on the map while the mouse rests on it in the list, as Fill does once a place is chosen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-62",
@@ -11842,8 +11842,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Roads › Street grid, Layout, Fill",
    "text": "Roads › Street grid, Layout › Grid of main roads and Fill's streets all make grids; say in one line under each when to use it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-63",
@@ -11854,8 +11854,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › any Kind list › Change…",
    "text": "Open a kind's settings beside the tools (a small window or Properties), not inside the narrow tool panel, where up to 15 fields push the tool's own settings down and get cut off.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-64",
@@ -11866,8 +11866,8 @@
    "size": "small",
    "where": "Map Studio › Tools › every Kind list (+ New kind…, Change…)",
    "text": "Put '+ New kind…' and 'Change…' as the last entries of the Kind list instead of a row of links under every list.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-65",
@@ -11878,8 +11878,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Symbols",
    "text": "Symbols starts on a Christian cross named 'Religious christian', with size '0 m'. Start with a plain pin or the last symbol used, name symbols in plain words ('Church'), show 'Auto' for the automatic size, and keep a row of recently used symbols at the top of the picker.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-66",
@@ -11902,8 +11902,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Ground › Height picture…",
    "text": "After choosing a height picture, ask the black and white heights in one small form showing the picture, not two question windows in a row.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-69",
@@ -11926,8 +11926,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Strip (bands)",
    "text": "Fold each band of a strip to one line (number, kind, width) that opens on a click.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-71",
@@ -11938,8 +11938,8 @@
    "size": "small",
    "where": "Properties › chosen thing › Built (year), Gone (year)",
    "text": "Fold 'Built' and 'Gone' under a small 'Years' heading until the map uses time.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-72",
@@ -11950,8 +11950,8 @@
    "size": "small",
    "where": "Properties › chosen thing (lower buttons)",
    "text": "Put the rarer actions of a chosen thing ('Make its close-up real', 'Save as a kind', its level) behind a small ☰, keeping Lock, Delete and 'Save as a stamp…' in view.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-73",
@@ -12046,8 +12046,8 @@
    "size": "small",
    "where": "Map Studio › map › zoom buttons (+, −, ⌂), small flat world",
    "text": "On a small flat world (6 × 4 km) the zoom '+' button overlaps the sheet's bottom-left corner.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "flatcity-82",
@@ -12154,8 +12154,8 @@
    "size": "medium",
    "where": "Messages after a click on the map (for example Fill's “No block here…”)",
    "text": "Show the message near the pointer or in the tool's own panel, not in the bottom right corner over the timeline.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "flatcity-95",
@@ -12190,8 +12190,8 @@
    "size": "small",
    "where": "Library (Your library)",
    "text": "Road kinds are listed under “LINES” though the tool is called Roads, and the app's own kinds come first while “Mine only” is off.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-98",
@@ -12370,8 +12370,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Pictures",
    "text": "Show a number on the Opacity slider, use plain words for Blend (now Photoshop's Multiply, Screen…), and give a picture's width on screen in per cent (now a share from 0.02 to 1).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-114",
@@ -12394,8 +12394,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Layout and Fill (templates)",
    "text": "Own layouts show as plain text links while the app's have pictures. “Save as my layout…” is at the bottom while Fill's “Save as my template…” is at the top, and “Wide: every 4” is unclear.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-116",
@@ -12406,8 +12406,8 @@
    "size": "small",
    "where": "Map Studio › Tools › makers (Layout, Connect, Fill, Divide, Site)",
    "text": "The same ideas have different names: “Try another” and “Another way”, “Steepest %” and “Shuns slopes %”, “Unequal ×” and “Big against small ×”, “Bent %” and “Bends %”. Fill's “Click a block | Draw the area” is also Site's “Draw the outline | Click a place”, in the other order.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-117",
@@ -12478,8 +12478,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Years, Divide, and a kind's settings",
    "text": "“Lines” stands for roads, rivers and walls: “What gets a year: Lines”, “Lines between the lots”, “Other lines”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-123",
@@ -12526,8 +12526,8 @@
    "size": "small",
    "where": "Map Studio › Tools panel (the list)",
    "text": "Library looks like a tool but opens a window. The small dot beside Ground or Roads (meaning the map has some) is explained only on hover.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-127",
@@ -12550,8 +12550,8 @@
    "size": "small",
    "where": "Map Studio › Tools › a kind's settings (Change…)",
    "text": "“Drawn as Band”, “Drawn over 5”, “Stands out” and “Other lines” are unclear. Units are written “(m)” here but “m” after the box in the tools.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-130",
@@ -12634,8 +12634,8 @@
    "size": "small",
    "where": "Map Studio › top bar › Send to… (city and flat maps)",
    "text": "Move 'Send to…' (Photoshop, Illustrator, Inkscape, After Effects) from the top bar of city and flat maps into the File menu, beside Export data and Export a poster, and add it to Presentation › Export and as a button at the foot of the Sheet panel.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "flatcity-17",
@@ -12718,8 +12718,8 @@
    "size": "medium",
    "where": "Map Studio › map, with Select; Tools › Buildings › Along a road; Tools › Repeat › Along a line › One on the map",
    "text": "Light up what a click would take before the click: with Select, the outline of the thing under the pointer (the house, the street or the lot); with Along a road and Repeat's 'One on the map', the road or line under the pointer.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-5",
@@ -12730,8 +12730,8 @@
    "size": "large",
    "where": "Map Studio › Tools › Fill, Site and Divide ('Click a block', 'Click a place', 'Into lots'), and Buildings › Fill a block",
    "text": "While the pointer rests on the map, outline the block a click would take; where there is none, mark why right there (the gap in the streets it leaks through, or that it is more than 2 km across), with 'Draw round it' at hand.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-6",
@@ -12754,8 +12754,8 @@
    "size": "medium",
    "where": "Map Studio › map, after making something (Street grid, Draw one, Along a road, Fill a block, Keep in every maker)",
    "text": "After anything is made, let go of the earlier choice and choose what was made when it is one thing, as a drawn road or a placed name already is; today a street grid, a house drawn by dragging, houses along a road, a filled block or a maker's Keep leave the earlier thing chosen, its outline and corners still drawn in every tool though only Select can use them.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-8",
@@ -12778,8 +12778,8 @@
    "size": "medium",
    "where": "Map Studio › Tools (the Build and Make buttons)",
    "text": "A click on the tool already in hand should change nothing, and a maker's try should wait while another tool is used, for when you come back; today any click on a tool, the same one included, drops the try, the half-drawn line and the many chosen without a word.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-10",
@@ -12802,8 +12802,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Roads › Draw ('Joins roads it meets'), and Connect",
    "text": "Show a small ring where the next point will land on a nearby road before the click, and none while Alt is held.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-12",
@@ -12814,8 +12814,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Roads › Draw (the line being drawn) and Connect (the way tried)",
    "text": "Draw the road being drawn, and Connect's tried way, at the chosen kind's true width and colour (a 12 m yellow main road), a little see-through until it is finished, not as a thin blue or orange line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-13",
@@ -12826,8 +12826,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Roads › Street grid",
    "text": "While the rectangle is dragged, show the streets it will make and how many, not only a dashed box.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-14",
@@ -12850,8 +12850,8 @@
    "size": "medium",
    "where": "Map Studio › map while drawing, holding a stamp, or with something chosen",
    "text": "Show the few keys that work at that moment in a small, faint line beside the pointer, only while they apply (Enter finishes · Backspace takes back · Esc drops · Alt free · R turns · I picks up the kind).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-16",
@@ -12886,8 +12886,8 @@
    "size": "medium",
    "where": "Map Studio › map, with Select, a road, area or building chosen",
    "text": "Let a point be added to a chosen line or outline, by a double-click on its edge or small handles at the middle of each side; today points can only be dragged or taken away.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-19",
@@ -12898,8 +12898,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Strip",
    "text": "Let a click on a road give the strip its line, with band 1 left Empty by itself, so the strip builds along a street that is already there; today the line must be clicked point by point beside the road (its points do not land on it) and band 1 set to Empty by hand.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-20",
@@ -12910,8 +12910,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Names",
    "text": "With Names in hand, let a click on a road or river give it the name typed, so the name runs along it; today the click places a separate straight label on top, and a street can be named only with Select and its settings.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-21",
@@ -12934,8 +12934,8 @@
    "size": "small",
    "where": "Map Studio › map, with Select, Alt+click on a corner of a chosen building",
    "text": "While Alt is held over a corner of a chosen thing, show the shape it will have without that corner; today Alt+click on a corner of a house turns it into a triangle with no warning.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-23",
@@ -12946,8 +12946,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Buildings › Along a road",
    "text": "In Along a road, let a press beside the road and a drag along it lay houses on that side and that stretch only; today one click lines both sides of the whole road (some 200 houses). Strip can build one side of a stretch, but only along a line clicked by hand.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-24",
@@ -12958,8 +12958,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Site and Strip (the lists of templates)",
    "text": "Show a template on the map while the pointer rests on it in Site's and Strip's lists, as Fill already does once a place is chosen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.7"
   },
   {
    "pid": "citybuild-25",
@@ -13042,8 +13042,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Repeat › Along a line › One on the map (a road clicked)",
    "text": "When the line picked is a road, start with the copies beside it on both sides and 'Keeps off what is built' ticked; today a row of houses lands on the road itself and on the houses already there.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-32",
@@ -13114,8 +13114,8 @@
    "size": "small",
    "where": "Map Studio › map, with Select (things lying on top of each other)",
    "text": "Let a second click on the same spot choose the next thing under the pointer (the house, then its lot, then the land), since the order is fixed and a lot under houses is hard to reach.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-38",
@@ -13126,8 +13126,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Names › Names from a list ('Name the … things chosen')",
    "text": "Show the names from a list on the map as a try with Keep, Try another and Cancel before they are written, as the makers do; today they are written at once and 'By lot' needs Undo to draw again.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.6"
   },
   {
    "pid": "citybuild-39",

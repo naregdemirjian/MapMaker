@@ -482,6 +482,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           <h4>One frame for print or a drawing program</h4>
           <div className="buttons">
             <button onClick={saveSvg} disabled={svgBusy} data-testid="export-svg" title="Territories, borders, areas, lines, cities, names and texts as shapes and text you can edit; the sea, land, terrain and conditions as pictures">{svgBusy ? 'Saving…' : `Save frame ${s.shotFrame + 1} as SVG`}</button>
+            {s.world?.get('map_space', s.spaceId)?.kind === 'plane' && <button onClick={() => s.set({ dialog: 'flat-send' })} data-testid="export-flat-send" title="Photoshop, Illustrator, Inkscape, After Effects: the flat map's layers, by the same groups and names">Send to…</button>}
           </div>
           {svgSaved && <div className="ok-box" data-testid="svg-result">Saved <span className="path">{svgSaved}</span></div>}
         </Group>

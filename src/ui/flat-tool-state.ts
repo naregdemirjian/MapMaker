@@ -54,7 +54,7 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   land: { cover: 'wood' },
   roads: { mode: 'road', cls: 'road', width: 8, straight: false, join: true, bridges: true, spacing: 70, angle: 0 },
   buildings: { mode: 'along', cls: 'house', frontage: 9, depth: 11, gap: 3 },
-  symbols: { sym: 'religious-christian', size: 0 },
+  symbols: { sym: 'marker', size: 0 },
   names: { nk: 'town', text: '', list: '', lot: false, again: false, more: false, show: false, seed: 1 },
   pictures: { mode: 'ground', file: '', opacity: 1, blend: 'source-over' },
   stamp: { id: '', turn: 0, scale: 100, join: true },
