@@ -2032,3 +2032,6 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .studio-status-rest { display: none; }
 .studio-land { padding: 0 2px; background: none; font-size: 9px; line-height: 12px; vertical-align: 1px; }
 .studio-readouts dd { overflow-wrap: anywhere; }
+/* (D545, stage 3f.6) The map's own way, folded in the stars' look (space-21); Sizes and moons' amounts on their label's line (space-80). */
+.sky-seen-more > summary { cursor: pointer; color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
+.range-row .range-head { display: flex; justify-content: space-between; gap: 8px; }

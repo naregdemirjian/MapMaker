@@ -143,6 +143,12 @@ export function ToolOptions() {
   const owners = outlinerLists(s).political;
   const rec = s.recordEventId ? w.get('event', s.recordEventId) : null;
   const found = TOOLS.find((t) => t.id === s.tool), solar = solarMap(w, s.spaceId);
+  // (space-54, D545) A new country or faction made from the tool's list, and given at once.
+  const newOwner = () => { void s.askText('New country or faction', 'Its name', '', 'Make it').then((name) => {
+    if (!name?.trim()) return;
+    const id = s.execute((wd) => cmd.createEntity(wd, { type_id: 'polity', name: name.trim() }));
+    if (id) s.set({ paintValue: id });
+  }); };
   const tool = found && toolSaid(found, solar);
   // (Words of explanation cut short to one line: the whole of them on hovering.)
   const bar = useRef<HTMLDivElement>(null);
@@ -165,9 +171,10 @@ export function ToolOptions() {
       {s.tool === 'systems' && isSpaceMap(w.get('map_space', s.spaceId)) && (
         <div className="toolbar sub" data-testid="systems-options">
           <label className="inline">Give to
-            <select value={s.paintValue ?? ''} onChange={(e) => s.set({ paintValue: e.target.value || null })} data-testid="systems-owner">
-              <option value="">Nobody (no longer held)</option>
+            <select value={s.paintValue ?? ''} onChange={(e) => (e.target.value === '__new' ? newOwner() : s.set({ paintValue: e.target.value || null }))} data-testid="systems-owner">
+              <option value="" title="No longer held">Nobody</option>
               {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              <option value="__new">New country or faction…</option>
             </select>
           </label>
           <span className="muted" data-testid="systems-hint">{solar ? 'Click a planet' : 'Click a star'}, or hold Ctrl and drag a box around several: {s.paintValue ? `held by ${w.get('entity', s.paintValue)?.name ?? '?'}` : 'held by nobody'} from {rec ? `"${rec.name}"` : fmt(s.time)}.</span>
@@ -176,9 +183,10 @@ export function ToolOptions() {
       {s.tool === 'lanes' && isSpaceMap(w.get('map_space', s.spaceId)) && (
         <div className="toolbar sub" data-testid="lanes-options">
           <label className="inline">Belonging to
-            <select value={s.paintValue ?? ''} onChange={(e) => s.set({ paintValue: e.target.value || null })} data-testid="lanes-owner">
+            <select value={s.paintValue ?? ''} onChange={(e) => (e.target.value === '__new' ? newOwner() : s.set({ paintValue: e.target.value || null }))} data-testid="lanes-owner">
               <option value="">Nobody in particular</option>
               {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              <option value="__new">New country or faction…</option>
             </select>
           </label>
           <span className="muted" data-testid="lanes-hint">{solar ? 'Click a planet' : 'Click a star'}, then another: a lane between them from {rec ? `"${rec.name}"${rec.end_day !== null ? ', growing from the first star to the second over the event' : ''}` : fmt(s.time)}.</span>

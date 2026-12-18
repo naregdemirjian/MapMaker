@@ -61,6 +61,33 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D545. Space maps and planets, step 3f.6: the looks' drawers and the tools' lists say what they do (18 December 2026)
+
+**Why.** The stars' look drawer offered a third copy of 3D or chart, "Back to…" before any change, "Chart:" on ten
+names, light-years on a solar system; Sizes and moons was titled otherwise and had two "Fit screen"; the tools'
+owner list was cut and could not make a new power.
+
+**What.**
+- How the stars look: on a solar system "How the solar system looks" with au for its chart (space-56 title, 60); the
+  map's own way (3D or chart, for shots and exports) folded, open when it differs from the View (21); "Back to…"
+  only after a change (63); the Charts group's names without "Chart:", and "These also show the map as a flat chart"
+  (62, 64); "The Sun as a star (photographed)" apart from "Telescope" (61); the tint's colour once it tints (68); the
+  realms' paragraph in the heading's hint, its hint plain (69, 70).
+- Sizes and moons: one name, "Fit the sizes" and "Fit the spacing", short choices with details in hints, amounts in
+  % on the label's line (space-77 to 80).
+- Star systems and Lanes: "Nobody", and "New country or faction…" at the list's end, made and given at once
+  (space-53, 54). Render sizes "Twice the screen" (32).
+- Done earlier in this stage: 9, 12, 17, 30, 31, 81, 86, 88, 98 (D540).
+
+**Checked.** Type check, build; the test browser: the drawer's title on a solar system, no "Back to" at first, the
+owner list (one picture).
+
+**Left.** space-58 (look pictures drawn as a solar system: new drawings), 66 (the reset ring alone under its slider
+in Sizes and moons: the shared reset control), 87 (the bottom row's heights: the row is gone from solar systems since
+D540, left for galaxies), 104 (an own body's colour in the Looks panel), 107 (a note atop Places on space maps) and
+115 (no tool rail on space maps in Map Studio): the last three are the Looks, lists and rail, shared with the
+History stage meanwhile.
+
 ### D544. Space maps and planets, step 3f.5: the studio's and the looks' words, one form each (18 December 2026)
 
 **Why.** The Planet Studio said things twice (set by hand, edits waiting, new land), in jargon (First month, Events,

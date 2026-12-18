@@ -5160,6 +5160,8 @@ try {
     await page.getByTestId('sky-twinkle').focus();
     await page.keyboard.press('End');
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look.twinkle === 1; });
+    // (D545, space-21: the map's own way is folded in the drawer.)
+    await page.getByTestId('sky-seen').evaluate((d) => { (d as HTMLDetailsElement).open = true; });
     await page.getByTestId('sky-3d').click();
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look.chart === false; });
     await h.screenshot('stars-look-dialog');
