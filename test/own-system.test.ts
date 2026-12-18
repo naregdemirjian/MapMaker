@@ -36,7 +36,7 @@ test('a solar system of one\'s own starts with nothing in it, and is a solar sys
   // (The real solar system has no bodies of its own to add to, and is not changed.)
   const real = cmd.createSpaceMap(w, 'Sol', 'solar').result;
   assert.equal(ownSystemOn(w.get('map_space', real)), null);
-  assert.throws(() => addOwnBody(w, real, { kind: 'planet', name: 'X' }), /of your own/);
+  assert.throws(() => addOwnBody(w, real, { kind: 'planet', name: 'X' }), /custom solar system/);
   assert.equal(spaceScene(spaceSettingsOf(w.get('map_space', real)), T).cat!.stars.length, 24);
 });
 
