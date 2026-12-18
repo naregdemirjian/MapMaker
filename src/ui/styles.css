@@ -2020,3 +2020,19 @@ input[type=color] { outline: 1px solid rgba(255, 255, 255, 0.28); outline-offset
 .swatch { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
 .drop-while-dragging { display: none; }
 body.effect-dragging .drop-while-dragging { display: block; }
+/* looks-35: the foot of a country's look in one column, its buttons in line. */
+.country-look > .inline, .country-look > button, .country-look > .look-presets { display: flex; margin: 6px 0 0; }
+.country-look > .inline { align-items: center; gap: 8px; white-space: nowrap; }
+.look-more > summary { cursor: pointer; margin: 4px 0; }
+/* looks-127: a layer's fields from the same left edge as a country's. */
+.looks-panel .layer-option { margin-left: 0; padding-left: 0; }
+/* looks-128: an area's, line's or point's look in an even grid of name above control. */
+.looks-panel .look-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; align-items: end; }
+.looks-panel .look-grid > label.inline { display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin: 0; }
+.looks-panel .look-grid > label.inline > select, .looks-panel .look-grid > label.inline > input:not([type=checkbox]) { width: 100%; }
+/* looks-142: messages kept clear of the status line. */
+.toasts { bottom: 36px; }
+.look-chips { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; }
+.look-chips .swatch { width: 10px; height: 10px; }
+.modal-back[style] > .modal.flat-look { max-height: var(--modal-max, 90vh); overflow-y: auto; }
+button.part-eye, button.part-eye.on, button.part-eye:hover { background: none; border: none; box-shadow: none; }

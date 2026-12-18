@@ -2267,6 +2267,7 @@ try {
     writeFileSync(video, Buffer.from(b64, 'base64'));
     await page.getByTestId('studio-history').click();
     await page.locator('.list-panel .row', { hasText: A }).click();
+    await page.getByTestId('fill-picture-open').click();  // (D536: a flag, a picture or a video behind one button)
     await page.getByTestId('fill-upload-video').setInputFiles(video);
     await page.getByTestId('fill-play').waitFor();
     await page.getByTestId('fill-play').selectOption('once');

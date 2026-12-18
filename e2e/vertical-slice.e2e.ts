@@ -767,6 +767,7 @@ try {
     await page.getByTestId('label-shown').uncheck(); // the label would cover the point measured
     await page.waitForTimeout(150);
     const before = await canvasPixel(P.westA);
+    await page.getByTestId('fill-picture-open').click();  // (D536: a flag, a picture or a video behind one button)
     await page.getByTestId('choose-flag').click();
     await page.getByTestId('flag-search').fill('France');
     await page.getByTestId('flag-fr').click();

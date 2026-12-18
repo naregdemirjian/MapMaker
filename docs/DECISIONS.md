@@ -61,6 +61,36 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D536. The Looks screen, step 3d.4: fewer squares and signs, one word for strength, city looks' leftovers (17 December 2026)
+
+**Why.** The review's last Looks points (D485) were small: buttons of signs only, three words for how strongly a
+thing shows, elevation always open, three fill buttons, a cramped foot, and two leftovers of city maps.
+
+**What.**
+- A look: Elevation and the fill's strength folded under "More", what elevation does said there (looks-66, -67);
+  "Strength of the fill (%)" beside the other strengths (looks-68); an effect's Copy and Remove in words
+  (looks-114); its changes over time in plain words: "Beat while the film plays", "How far", "One beat every
+  (seconds)", "Kind of beat", "How it speeds up" (looks-116); the foot in one column (looks-35).
+- Fill: a flag, a picture or a video behind one "Fill with a picture…" button (looks-64).
+- Fields from one left edge, an area's or line's controls in an even grid (looks-127, -128); messages kept clear of
+  the status line (looks-142); the parts' eyes without a button's fill.
+- Landed in 3d.1 and 3d.2: buttons shown only once usable (looks-80); one colour square at a country's head
+  (looks-117, -118); no repeated "Looks" heading (looks-121); "How its changes appear" for an event (looks-126); the
+  Label style window's preview a country of the project and resets named for what they reset (dialogs-94, -146);
+  "Not in this shot" on the Shots page (scale-28); Looks over Effects on the Shots page (looks-137); a drawing's part
+  named once (looks-132); sliders for the layer's strength (looks-69, in part).
+- City maps: the chosen look's colours as chips beside its name (flatcity-86; a picture per name in the list is not
+  possible in the computer's own list); the look's colours window kept within the map's height, never over the
+  timeline (flatcity-99).
+
+**Checked.** Type check; `npm test` 1,317 pass; build; the test browser on Looks and History (three effects, a press on
+the label opening Label, Fill with a picture). The vertical slice e2e stops at its fourth step, "Create a country",
+the same on the commit before this work: History's Countries panel is too short for the new country's form.
+
+**Left.** The label's font, size and colour outside Own look (looks-98); a size for the round marker (looks-124:
+the renderer); the status line's long tool help only at first (looks-96: with D500's help counts); the solar
+system's buttons and crowded names (looks-140, -141: the space map's own pass).
+
 ### D535. The Looks screen, step 3d.3: the map answers, Parts says what is set, the words match (17 December 2026)
 
 **Why.** The review (D485) found Parts saying fixed phrases and colour codes, a person's marker named four ways, a

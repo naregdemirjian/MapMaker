@@ -84,6 +84,8 @@ function FillEditor({ fill, swatch, save, setShown, group }: { fill: cmd.Country
   const s = useStore();
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
+  // (D536, looks-64) A flag, a picture or a video behind one button while the fill is the colour.
+  const [choosing, setChoosing] = useState(false);
   const kind = fill?.kind ?? 'color';
   const upload = async (file: File | undefined, k: 'image' | 'video') => {
     if (!file) return;
@@ -106,11 +108,11 @@ function FillEditor({ fill, swatch, save, setShown, group }: { fill: cmd.Country
           <input type="checkbox" checked={!fill.off} onChange={(ev) => setShown(ev.target.checked)} data-testid="fill-shown" /> Show the {kind === 'video' ? 'video' : 'picture'} (off: {group ? 'their colours' : 'its colour'}, the {kind === 'video' ? 'video' : 'picture'} is kept)
         </label>
       )}
-      <div className="buttons">
+      {kind === 'color' && !choosing ? <div className="buttons"><button className="small" onClick={() => setChoosing(true)} data-testid="fill-picture-open">Fill with a picture…</button></div> : <div className="buttons">
         <button className="small" onClick={() => setPicking(true)} data-testid="choose-flag">Choose a flag…</button>
         <label className="file-button small">Picture of your own…<input type="file" accept="image/*" onChange={(ev) => upload(ev.target.files?.[0], 'image')} data-testid="fill-upload-picture" /></label>
         <label className="file-button small">Video…<input type="file" accept="video/*" onChange={(ev) => upload(ev.target.files?.[0], 'video')} data-testid="fill-upload-video" /></label>
-      </div>
+      </div>}
       {busy && <p className="muted">Adding the file to the project…</p>}
       {fill && (fill.kind === 'image' || fill.kind === 'video') && <>
         <label>How it covers the territory<select value={fill.fit === 'cover' && fill.asset?.startsWith('data/flags/') ? 'fill' : fill.fit ?? 'fill'} onChange={(ev) => save({ ...fill, fit: ev.target.value as cmd.CountryFill['fit'] })} data-testid="fill-fit">

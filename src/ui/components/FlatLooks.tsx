@@ -52,7 +52,8 @@ export function FlatLookDialog() {
     );
   };
   return (
-    <div className="modal-back see-through">
+    // (D536, flatcity-99) Kept within the map's own height, so it never covers the timeline below the map.
+    <div className="modal-back see-through" style={viewerBox()}>
       <div className="modal flat-look" role="dialog" aria-label="The look's colours" data-testid="flat-look-dialog">
         <div className="modal-head"><h2>The look's colours</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
         {!mine && <>
@@ -108,6 +109,21 @@ export function LookChooser({ spaceId }: { spaceId: string }) {
           <option value="__colours" data-testid="flat-look-colours">Change its colours…</option>
         </select>
       </label>
+      {/* (D536, flatcity-86) The chosen look's colours beside its name: paper, land, water, buildings, ink. */}
+      <LookChips pal={paletteOf(w, f)} />
     </>
   );
+}
+
+/** A look's main colours as small chips (D536, flatcity-86). */
+function LookChips({ pal }: { pal: ReturnType<typeof paletteOf> }) {
+  const cs = [pal.paper, pal.land[Math.floor(pal.land.length / 2)] ?? pal.paper, pal.water, pal.building, pal.ink];
+  return <span className="look-chips" data-testid="flat-look-chips" title="The look's colours: paper, land, water, buildings, ink">{cs.map((c, i) => <span key={i} className="swatch" style={{ background: c }} />)}</span>;
+}
+
+/** The window placed over the map alone (D536, flatcity-99): from the map's top to its bottom, scrolling within. */
+function viewerBox(): React.CSSProperties | undefined {
+  const r = document.querySelector('[data-testid=map-canvas]')?.getBoundingClientRect();
+  if (!r || r.height < 200) return undefined;
+  return { top: r.top, bottom: window.innerHeight - r.bottom, height: 'auto', ['--modal-max' as string]: `${Math.round(r.height - 24)}px` };
 }

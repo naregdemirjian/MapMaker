@@ -47,22 +47,22 @@ function EffectMotion({ e, onChange, idPrefix }: { e: Effect; onChange: (patch: 
           <label>To<NumberField step={1} value={shown(m.field, m.to)} onCommit={(n) => setMotion(i, { to: stored(m.field, n) })} testId={`${idPrefix}-motion-to`} /></label>
           <label>On<DateField value={{ day: m.start[0], ms: m.start[1] }} onChange={(t) => t && setMotion(i, { start: [t.day, t.ms] })} /></label>
           <label>until<DateField value={{ day: m.end[0], ms: m.end[1] }} onChange={(t) => t && setMotion(i, { end: [t.day, t.ms] })} /></label>
-          <label>Pace<select value={m.ease} onChange={(ev) => setMotion(i, { ease: ev.target.value as Ease })}>{EASES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+          <label>How it speeds up<select value={m.ease} onChange={(ev) => setMotion(i, { ease: ev.target.value as Ease })}>{EASES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
           <button className="small danger" onClick={() => onChange({ motions: motions.filter((_, k) => k !== i) })} title="Remove this change">✕</button>
         </div>
       ))}
       {pulses.map((q, i) => (
         <div key={`p${i}`} className="effect-fields motion" data-testid={`${idPrefix}-pulse`}>
           <label>Setting{fieldSelect(q.field, (k) => setPulse(i, { field: k }))}</label>
-          <label title="How far it moves either side of its value">By<NumberField min={0} step={1} value={shown(q.field, q.amount)} onCommit={(n) => setPulse(i, { amount: stored(q.field, n) })} testId={`${idPrefix}-pulse-amount`} /></label>
-          <label title="Seconds on screen for one beat">Every (s)<NumberField min={0.05} max={120} step={0.05} value={q.period} onCommit={(n) => setPulse(i, { period: n })} /></label>
-          <label>As<select value={q.kind} onChange={(ev) => setPulse(i, { kind: ev.target.value as Pulse['kind'] })}><option value="sine">A pulse (even)</option><option value="wiggle">A flicker (uneven)</option></select></label>
+          <label title="How far it moves either side of its value">How far<NumberField min={0} step={1} value={shown(q.field, q.amount)} onCommit={(n) => setPulse(i, { amount: stored(q.field, n) })} testId={`${idPrefix}-pulse-amount`} /></label>
+          <label title="Seconds on screen for one beat">One beat every (seconds)<NumberField min={0.05} max={120} step={0.05} value={q.period} onCommit={(n) => setPulse(i, { period: n })} /></label>
+          <label>Kind of beat<select value={q.kind} onChange={(ev) => setPulse(i, { kind: ev.target.value as Pulse['kind'] })}><option value="sine">A pulse (even)</option><option value="wiggle">A flicker (uneven)</option></select></label>
           <button className="small danger" onClick={() => onChange({ pulses: pulses.filter((_, k) => k !== i) })} title="Remove this pulse">✕</button>
         </div>
       ))}
       <div className="buttons">
         <button className="small" onClick={() => { const [k] = fields[0]; onChange({ motions: [...motions, { field: k, from: val(k), to: val(k), start: [s.time.day, s.time.ms], end: [s.time.day + 3653, s.time.ms], ease: 'smooth' }] }); }} data-testid={`${idPrefix}-add-motion`} title="From one value to another between two dates of history">Change through history</button>
-        <button className="small" onClick={() => { const [k, , p] = fields[0]; onChange({ pulses: [...pulses, { field: k, amount: p ? 0.25 : Math.max(1, Math.abs(val(k)) / 2), period: 1, kind: 'sine' }] }); }} data-testid={`${idPrefix}-add-pulse`} title="Moving as time on screen passes, as a heartbeat or a flicker">Pulse on screen</button>
+        <button className="small" onClick={() => { const [k, , p] = fields[0]; onChange({ pulses: [...pulses, { field: k, amount: p ? 0.25 : Math.max(1, Math.abs(val(k)) / 2), period: 1, kind: 'sine' }] }); }} data-testid={`${idPrefix}-add-pulse`} title="Moving as time on screen passes, as a heartbeat or a flicker">Beat while the film plays</button>
       </div>
     </details>
   );
@@ -103,14 +103,19 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath }: { valu
   const nth = (i: number) => value.effects.slice(0, i).filter((x) => x.kind === value.effects[i].kind).length;
   const editor = (
     <div className="look-editor" data-testid={`${idPrefix}-look`}>
+      {/* (D536, looks-66, -67, -68) Elevation and the fill's strength folded under More, what elevation does said beside it. */}
+      <details className="look-more" open={value.elevation !== 0 || value.opacity !== 1}>
+        <summary>More: elevation, strength of the fill</summary>
       <div className="two">
         <label title="Higher countries are drawn over lower ones and cast their shadows on them; countries of the same elevation never shade each other">Elevation
           <Keyed path={['elevation']} value={value.elevation} label="Elevation" testId={`${idPrefix}-elevation`}><NumberField min={-100} max={100} step={1} value={value.elevation} def={0} onCommit={(n) => set({ elevation: Math.round(n) })} testId={`${idPrefix}-elevation`} /></Keyed>
         </label>
-        <label title="How strongly the fill shows; its effects keep their own strength">Fill (%)
-          <Keyed path={['opacity']} value={value.opacity} label="Fill (%)" testId={`${idPrefix}-fill-opacity`}><NumberField min={0} max={100} step={5} value={Math.round(value.opacity * 100)} def={100} onCommit={(n) => set({ opacity: n / 100 })} testId={`${idPrefix}-fill-opacity`} /></Keyed>
+        <label title="How strongly the fill shows; its effects keep their own strength">Strength of the fill (%)
+          <Keyed path={['opacity']} value={value.opacity} label="Strength of the fill (%)" testId={`${idPrefix}-fill-opacity`}><NumberField min={0} max={100} step={5} value={Math.round(value.opacity * 100)} def={100} onCommit={(n) => set({ opacity: n / 100 })} testId={`${idPrefix}-fill-opacity`} /></Keyed>
         </label>
       </div>
+        <p className="muted small-text">Higher countries are drawn over lower ones and cast their shadows on them.</p>
+      </details>
       {blend && (
         <label title="How the layer's colours are laid on the map under them: Multiply lets the relief show through, Screen lightens, Colour keeps the map's light and shade">Blend
           <select value={(value as LayerLook).blend ?? 'normal'} onChange={(e) => set({ blend: e.target.value as BlendMode })} data-testid={`${idPrefix}-blend`}>
@@ -132,8 +137,8 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath }: { valu
               <span className="buttons">
                 <button className="small" disabled={i === value.effects.length - 1} onClick={() => move(i, 1)} title="Bring forward (drawn over the effect above it)">↑</button>
                 <button className="small" disabled={i === 0} onClick={() => move(i, -1)} title="Send back (drawn under the effect below it)">↓</button>
-                <button className="small" onClick={() => set({ effects: [...value.effects.slice(0, i + 1), { ...e }, ...value.effects.slice(i + 1)] })} title="Another like it">⧉</button>
-                <button className="small danger" onClick={() => set({ effects: value.effects.filter((_, k) => k !== i) })} title="Remove this effect" data-testid={`${idPrefix}-effect-remove`}>✕</button>
+                <button className="small" onClick={() => set({ effects: [...value.effects.slice(0, i + 1), { ...e }, ...value.effects.slice(i + 1)] })} title="Another like it">Copy</button>
+                <button className="small danger" onClick={() => set({ effects: value.effects.filter((_, k) => k !== i) })} title="Remove this effect" data-testid={`${idPrefix}-effect-remove`}>Remove</button>
               </span>
             </div>
             {e.on && isOpen(i) && (
