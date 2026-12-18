@@ -2,9 +2,9 @@
 // drawn as the map would draw them, a look made up by chance, and every part of the look to change: the
 // stars, the sky, the lines and names, whether the map is seen in three dimensions or as a flat chart,
 // and how realms are drawn. Docked at the side, so the map changes in view as the look does.
+import { useEscapeCloses } from '../keys.ts';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
-import { useEscapeCloses } from '../keys.ts';
 import * as cmd from '../../domain/commands.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { SKY_PRESETS, SKY_KINDS, DEFAULT_SKY, presetLook, randomLook, skyLookOf, type SkyLook, type StarColours, type StarShape, type ChartGrid, type NameFont, type RealmStyle } from '../../space/sky-look.ts';
@@ -201,7 +201,8 @@ export function SkyLookDialog({ inPanel }: { inPanel?: boolean } = {}) {
           {look.realms === 'borders' && slider('Border', 'realmBorder', 0, 8, 0.1, pct)}
           {look.realms === 'borders' && slider('Glow along the edges', 'realmGlow', 0, 2, 0.05, pct)}
         </>}
-        {!inPanel && <div className="modal-actions"><button className="primary" onClick={close} data-testid="sky-close">Close</button></div>}
+        {look.realms === 'borders' && <p className="muted small">Each held star reaches out round it; where realms meet, the border runs between their stars, and where two at war meet it is drawn as a front. A star changing hands is won over gradually in shots.</p>}
+        {!inPanel && <div className="modal-actions"><button onClick={close} data-testid="sky-close">Done</button></div>}
       </div>
     </div>
   );

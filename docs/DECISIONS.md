@@ -142,6 +142,171 @@ pasted from a spreadsheet fills the values (with dates, when a line has one), 'b
 
 **Checked.** As D560; in the test browser three values pasted into Statistics read 1,600,000, 2,500,000 and 300,000.
 
+### D556. Menus and windows, step 3j.5: the smaller windows in order (18 December 2026)
+
+**Why.** Step 3j.5 of the interface plan (D486): the remaining windows' layout.
+**What.**
+- **Folded**: Import borders' colours, dated shapes and matching distance under More, open when used (dialogs-79);
+  Names and labels' pixel limits under More (dialogs-95).
+- **Said on screen**, a few words under each, not only on hover: Borders within, Export data's ticks, the cities'
+  settings, an era's "quiet" (dialogs-128); "the Territory brush is taken up" beside Record what I draw next
+  (dialogs-101); "kept" where the plain Event type has no Delete (dialogs-158); a new layer's box shows the name it
+  gets ("e.g. Territory", dialogs-89).
+- **The drawing's question**: the day without the time (dialogs-115); what both choices share said once under them
+  (dialogs-114); the window grows downward from a fixed top, so Apply no longer jumps (dialogs-167).
+- **Event types**: an empty length reads "at once", its unit greyed (dialogs-103); Copy and Delete level (dialogs-156).
+- **Help**: the detailed-map test apart, as "Troubleshooting: …" (dialogs-111), a usual width until there are
+  pictures, a Close before it starts (dialogs-112), and "closing does not stop the test" said while it runs
+  (dialogs-113: the × already let it go on, as its hover said); Getting started in the usual frame (dialogs-105).
+- **Small looks**: the cities' and characters' sizes as sliders (dialogs-150); the reset arrows plainer (dialogs-151);
+  colour squares apart from their words (dialogs-149); group colours as dots beside tick boxes (dialogs-154); the
+  gallery's icons level with the names, cards wider (dialogs-141); "Which city" without a ▼ (dialogs-169); a new
+  event starts on the day, not at the minute playing stopped (dialogs-155); Splits off on in line (dialogs-104).
+**Measured.** Type check clean; build; a scratch run (Getting started's ×, the test's width 600, Names and labels,
+New layer's "e.g. Territory", Event types' "kept"): no page errors; `npm test` 1,316 pass, 0 fail.
+**Not done.** dialogs-124 (one look for headings in windows) waits for the look pass: it touches every window.
+dialogs-170 was done in D553 (the greyed line says "Make a second map first").
+
+### D555. Menus and windows, step 3j.4: projects and versions, the poster window, settings folded (18 December 2026)
+
+**Why.** Step 3j.4 of the interface plan (D486): the start's projects, versions and the windows' buttons.
+**What.**
+- **Projects**: the open project can be renamed (closed, renamed, opened again; start-27); one click on a tile's Open
+  under the pointer opens it (start-22); the name in the top bar opens Projects (start-43); no folder paths in the
+  footer or the Delete window (dialogs-67; the folder still on hover); "Places" counts cities and things on layers,
+  not countries (start-31); the ⓘ only once there are projects (start-16).
+- **Versions** (dialogs-73, -75): moments as the app writes them ("Today, 10:32", "16 December 2026, 10:47"); a
+  version renamed (double-click or Rename) or deleted (asked in a note: its saved copy goes for good), the actions
+  shown on hover.
+- **Poster** (dialogs-59, -81, -82, -129 to -133): widths with commas, "Print resolution", the limit whole, sizes and
+  bytes under Details; the star map's shots alike. Settings' screen "Sharpness" is "Screen pixels drawn".
+- **Settings** (dialogs-60, -83, -84): the five detailed choices under Fine-tune (open while one's own choices are
+  used); "Using: …" said only then; the help one short line each.
+- **Buttons** (dialogs-63): "Done", not blue, where changes apply as made (What is shown, Sea level, the sky's and the
+  galaxy's look, Settings, Label style, Your library, theme gallery); Data sources a plain Close. Export data and Send
+  to keep their Close beside the action (the texts pass).
+- Event types' Copy and Delete, the calendar's month and era × , show on hover (dialogs-102, -117); Getting started
+  names its places as links that go there (dialogs-106); map names in curly quotes (dialogs-125).
+**Measured.** Type check clean; build; a scratch run in the test browser (Settings fold, a version saved, renamed,
+deleted, Getting started's Territory brush link, Event types' hidden actions): no page errors; `npm test` 1,316 pass, 0 fail.
+**Not done.** start-4, start-5: examples (the user's wish).
+
+### D554. Menus and windows, step 3j.3: the bars quieter, keys for the projects, a gallery that makes at once (18 December 2026)
+
+**Why.** Step 3j.3 of the interface plan (D486; 33 points).
+**What.**
+- **Top bar**: "Keep this panel layout" and "Reset workspace" behind one small ▦ button (and the Window menu)
+  (flatcity-19); putting panels back says so, with Undo (shell-17); in the Window menu "Back to my kept layout" and
+  "Back to the first layout (forgets the kept one)" (present-114), and the panels called "Timeline panel", "Looks
+  panel", "Time bar" apart from the studios (shell-72). The ⑂ shows only once there is a second timeline, as
+  "⑂ Branches", never on Map Studio; the first branch from History › Branches… (dialogs-34). Under Undo a ▾ lists the
+  last steps by name, to go back several at once (shell-37; the names as made in this visit: the saved history keeps
+  only the next one's name). Search finds the map's tools too, under "Tools" (shell-34); a point or line found is
+  closed in on (journeys-14, partly: countries and events are not yet framed, the engine has no outline of a
+  territory to frame).
+- **Status line** (shell-13, -49, flatcity-49): one line, cut with … and whole on hover (on the Timeline page the
+  how-to only); a quiet "Saved" after each change is written; Ctrl+S (File › Save now) says "All saved."; History
+  Health named only with something to mend ("History Health (3)"), else a small ✓, nothing before any history.
+- **Keys** (start-42): File › New project… (Ctrl+Alt+N), Projects… (Ctrl+O), Map › New map… (Ctrl+Alt+M).
+- **Timeline page**: the small map half its column (shell-10); never a globe there, its ☰ offers Map and Terrain
+  (shell-9); at a laptop's size its right column narrower (shell-12, through D553's first layouts).
+- **Tool options row**: not in the Globe view (looks-48, partly: the row still takes its height, not laid over the map).
+- **New map gallery**: Enter in the Name box or on a card, or a double-click on a card, makes the map
+  (mapstudio-79); Earth, Moon, Mars… fill in the name only if it is empty or theirs, and another kind clears theirs
+  (mapstudio-77); each card one line until chosen, its own icon (region, city, a flat star map, a 3D one, own solar
+  system, own galaxy) (start-49); each kind's note one sentence, the rest under More… (start-70); the Blank map card
+  says it is plain sea whose ground cannot be shaped (start-73); the star map cards say which are flat with borders
+  and which 3D (start-61); no Cancel in the star map with borders' form (start-63); "Another" beside the Seed of a
+  custom galaxy and star map (start-59, partly: no preview); a generated planet's kind first under its label, then
+  its radius, then a picture a third larger (planets-68). Project names wrap onto two lines on their tiles (dialogs-69).
+**Not done, and why.** start-81 (a new Earth opening in History): kept in Map Studio in its Terrain view (D552,
+mapstudio-20), where its terrain, sea level and calendar are set; the note after it offers "Go to History". start-62
+(the star map with borders' four ways as cards): the form shows one way at a time already; left for a later pass.
+start-3, start-11: examples (the user's wish). start-13, start-48, mapstudio-78: done in D552.
+**Checked.** Type check; `npm test` (1,316 pass; the Timeline page's first layout in `studios.test.ts` brought up to date); build; a scratch run at 1,440 × 900: the gallery's planet form, Enter making the
+Earth, the ▦ menu and its note with Undo, no ⑂ with one timeline, Ctrl+S, the Undo list of three steps, search
+finding the Border pen under Tools, File › New project…, the Timeline page's half-column map (pictures).
+
+### D553. Menus and windows, step 3j.2: one row of bars, panels that fold, fill the window and come back, notes instead of grey questions (18 December 2026)
+
+**Why.** Step 3j.2 of the interface plan (D486; 34 points, and views-58, -59, -88, history-62 sent here).
+**What.**
+- **Bars** (shell-19): at 1,880 points wide or more (the user's 1,916) the studios' bar sits in the menu bar's row: one
+  row, not two. Narrower, as before. (shell-39) Where no time bar or timeline shows the date (the Looks page), a small
+  date chip in the bar shows and changes it. (shell-46) A city map's Look and its colours moved from the bar to
+  Properties › This map.
+- **Panels** (shell-20 to -25, -30, history-62, views-88): a group of a column folds down to its tabs (▾ beside its ≡,
+  or the ≡ menu); a double-click on a tab fills the window with that panel, again (or "Show the other panels") puts it
+  back; a floating panel's ≡ has "Put … back" (and a double-click on its title row); Esc calls off a tab being dragged;
+  closing or moving a panel leaves a note with Undo ("… closed. The Window menu brings it back too."); tabs that do not
+  fit wrap onto a second row; a panel alone in its group (the map, the time bar, Properties) shows its row only under
+  the pointer, laid over its corner; a tab's × only on hover. (shell-26) History's Looks is folded while nothing is
+  chosen (opened by hand, by choosing something, or Window › Looks). (shell-29) Below 1,600 points wide the pages'
+  first layouts have narrower side columns: History's map at 1,440 is 914 points (63 %), was about 800.
+- **Menus** (shell-33, flatcity-46): a greyed line says why under it ("Make a second map first", "Only on the Earth's
+  maps", "Not on space maps"). The lines that never work on a flat, city or space map stay, greyed and explained: the
+  menus keep their shape (D499); hiding them is left to the user. (dialogs-18) Map › Statistics…, History › Event
+  types… and Branches… bring the Timeline page's panel forward there, the window elsewhere. (dialogs-46, -50) Names
+  match: "What is shown…", "Export data…", "Names and labels…" (the window too), "Branches (alternative timelines)…".
+- **Search** (shell-35, -36): results under small headings by kind (Countries, Cities, Events, On the layer Battles,
+  Commands…), the best match's kind first, the best match first within each (kept for Enter; not alphabetical);
+  after a result moves the date, map or view, a note offers Back.
+- **Questions** (dialogs-47, -56): the browser's grey boxes are gone from twelve places. Deleting (countries, events,
+  branches, types, relationships, shots, features) is done at once with a note and Undo; a draft discarded has "Bring it
+  back"; Restore of the open project is done with Undo, of another project asked in a note. The out-of-date warning
+  of Properties' Delete is now the list's. Left: the question about a damaged project at opening (before the app).
+- **Windows**: New event's description under More, its groups one line "In: … ▾" (dialogs-32); Calendar's Start from
+  shows what it started from and asks (a note) before replacing typed work (dialogs-42); a small line of each statistic
+  beside its values (dialogs-31); Names and labels: the cities' three sizes together with how they combine (they
+  multiply), the same words and units for countries and cities (outline, % of the letter size) (dialogs-29, -147); the
+  star screen's Information sign drawn as a letter (dialogs-51); the sky samples' names wrap, and the map's finder moves
+  out from under a side window (views-58, -59).
+**Not done.** dialogs-44 (a picture before Restore): drawing a stored version off-screen has no cheap way; left for a
+later step. The top bar's ⑂ keeps its sign (dialogs-46's last part); Settings keeps its title.
+**Checked.** Type check; `npm test`; build; a scratch browser run at 1,916 × 1,118 and 1,440 × 900: one row, Looks
+folded, the map's row on hover, a greyed line's reason, double-click across and back, close and Undo, Esc during a
+drag (layout unchanged), New event's folds, search headings, the Looks page's date chip, the map 914 wide at 1,440.
+
+### D552. Menus and windows, step 3j.1: a first start with two choices, the first map in Terrain, windows that move and keep their buttons (18 December 2026)
+
+**Why.** Step 3j.1 of the interface plan (D486; 33 points, and mapstudio-20 sent here by 3i). The first start was one
+line in an empty box; a new project took a window and then a gallery whose Create button sat below the window's edge;
+a new Earth opened without its heights; windows about looks covered the map they set; tall windows hid their buttons;
+none could be moved; questions after drawing came again for every stroke and every border point.
+**What.**
+- **The start** (start-1, -2, -12): the first start shows two big choices (Start a new project, Open an example); a
+  project is chosen when the window opens (the last worked on, or the open one) with a big "Carry on with …" (Enter).
+  New project's name is optional: left empty, the project is named after its first map (`store.autoNamed`; the
+  gallery's optional "Project name" box; `renameOpenProject` closes, renames and opens it again before the map is
+  made, so its Undo is whole). The window was kept for its one box (Enter goes on): a typed name, and the tests, use it.
+- **The gallery** (start-44, -45): until the first map exists, Map Studio is the gallery alone (no lists, Timeline,
+  tool strip, workspace buttons, hints or History Health); the chosen kind's settings and Create stand beside the cards,
+  always in view (under them, fixed at the foot, where the panel is narrow). After a map is made a note names its next
+  step with one button (start-77): History, Link it…, Ground or Layout.
+- **Terrain first** (mapstudio-20): a new planet map with heights opens in its Terrain view (the view only). Four e2e
+  files that draw on a new Earth choose Map first.
+- **Windows** (dialogs-11, -13, -16): the title row and the buttons stay while the middle scrolls; Esc closes five
+  more; every window moves by its title row and opens again where it was left (`window-drag.ts`, by its name).
+  What is shown, Sea level, Label style, Prepare the heights, Export a poster and History health open at the side
+  with the map clear and usable (dialogs-8, -20, -35: Show event keeps the list open). What is shown has three parts
+  with links at its top, and View › Terrain look… opens it at the terrain (dialogs-9).
+- **Drawing questions** (dialogs-6, -7): after a drawing answered with an event, "Keep drawing into it without
+  asking" (recording); a border point is asked about once per tool, and while recording moves from the date viewed.
+- **Poster** (dialogs-17, -21, -22): choices kept, a larger sheet picture, the window closes while drawing goes on.
+  Import borders takes dropped files and closes while importing (dialogs-45, -22); a main button that cannot be pressed
+  is grey and says what is missing (dialogs-48). Add today's countries and cities and Export data keep their last
+  choices (dialogs-17). Settings' choices fit (dialogs-23). History health: plain words, Upkeep only with something to
+  tidy (`hasUnreferenced`) (dialogs-55, -36). Export data's dates in plain words (dialogs-52); plain words in seven
+  windows (dialogs-15). Keyboard shortcuts: grouped, searchable, a letter says where it works, both Redo keys on one
+  row, both double-clicks (dialogs-39, -40, -162). The Timeline's Properties with nothing chosen: one line (shell-4).
+- shell-2 was already built (D495, D518: the small map's ☰ holds its views, zoom, whole map and Follow).
+**Not done.** start-9, start-10 (examples: the user's wish). dialogs-20's outline of the sheet on the map: the sheet
+always holds the whole view and more, so the map moved beside the window and the larger picture show it instead.
+dialogs-43: the smart brush still stops twice; with "Keep drawing into it" the second stop goes.
+**Checked.** Type check; `npm test` (pass); build; a scratch browser run at 1,440 × 900: the welcome, Enter in New
+project, the gallery alone with Create in view, the project renamed "Earth" in its Terrain view, the Timeline's quiet
+Properties, `?` and the shortcuts' search, the poster at the side dragged and opened again where left (pictures).
+
 ### D551. Views and links, step 3i.5: the View button plain, keyed and explained; a link named one way, with a way back (18 December 2026)
 
 **Why**: the review's 31 points on the View button, the globe's menus and links between maps (D485, `UI_REVIEW_PLAN.md` 3i.5).

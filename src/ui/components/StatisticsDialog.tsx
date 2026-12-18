@@ -68,6 +68,26 @@ function pasteInto(keys: Statistic['keys'], from: number, rows: { at?: [number, 
   return out.sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]);
 }
 
+/**
+ * (dialogs-31, D553) A small line of a statistic over time beside its values: the shape of the story at a glance, a wrong
+ * value standing out. Its values joined by straight lines (the easing between them is the shot's, not drawn here).
+ */
+function Spark({ keys }: { keys: Statistic['keys'] }) {
+  if (keys.length < 2) return null;
+  const W = 120, H = 40, P = 3;
+  const xs = keys.map((k) => k.at[0] + k.at[1] / 864e5), ys = keys.map((k) => k.value);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const px = (x: number) => P + (x1 > x0 ? (x - x0) / (x1 - x0) : 0.5) * (W - 2 * P);
+  const py = (y: number) => H - P - (y1 > y0 ? (y - y0) / (y1 - y0) : 0.5) * (H - 2 * P);
+  const pts = keys.map((_, i) => `${px(xs[i]).toFixed(1)},${py(ys[i]).toFixed(1)}`).join(' ');
+  return (
+    <svg className="stat-spark" width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-label="Its values over time" data-testid="statistic-spark">
+      <polyline points={pts} fill="none" stroke="var(--accent)" strokeWidth="1.5" />
+      {keys.map((_, i) => <circle key={i} cx={px(xs[i])} cy={py(ys[i])} r="2" fill="var(--accent-text, #8ab4f8)" />)}
+    </svg>
+  );
+}
+
 export function StatisticsDialog() {
   const s = useStore();
   const space = s.world!.get('map_space', s.spaceId)!;
@@ -122,6 +142,7 @@ export function StatisticsBody({ onDone, onClose = { current: null } }: { onDone
               {/* (D520, dialogs-30) Said what it removes, beside the name; each value has a small × of its own. */}
               <button className="link stat-remove" onClick={() => setDraft(draft.filter((_, j) => j !== i))} data-testid={`statistic-remove-${i}`}>Remove this statistic</button>
             </div>
+            <div className="stat-keys-row">
             <table className="stat-keys"><tbody>
               {st.keys.map((k, j) => (
                 <tr key={`${k.at[0]}:${k.at[1]}:${j}`}>
@@ -132,6 +153,8 @@ export function StatisticsBody({ onDone, onClose = { current: null } }: { onDone
                 </tr>
               ))}
             </tbody></table>
+            <Spark keys={st.keys} />
+            </div>
             <button className="small" onClick={() => put(i, { keys: [...st.keys, { at: now(), value: st.keys.length ? st.keys[st.keys.length - 1].value : 0 }].sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]) })} data-testid={`statistic-add-value-${i}`}>+ Value at the date viewed</button>
           </div>
         ))}

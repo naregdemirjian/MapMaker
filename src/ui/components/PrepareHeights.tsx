@@ -32,9 +32,9 @@ const kmText = (km: number) => { const p = 10 ** Math.max(0, Math.floor(Math.log
 export function heightsEndWords(job: PrepareJob): { text: string; ok: boolean } {
   const got = job.bytes > 0 ? `${sizeText(job.bytes)} downloaded` : 'nothing new downloaded';
   if (job.stopped) return { text: `Stopped (${got}, kept).`, ok: true };
-  if (job.failed > 0 && job.bytes === 0) return { text: `Nothing was downloaded: ${job.failed >= job.total ? `none of the ${job.total.toLocaleString()} pieces could be had` : `${job.failed.toLocaleString()} of the ${job.total.toLocaleString()} pieces could not be had`} (no internet?). The heights are not ready for use offline.`, ok: false };
-  if (job.failed > 0) return { text: `Not all here: ${job.failed.toLocaleString()} of ${job.total.toLocaleString()} pieces could not be had (offline?), ${got}.`, ok: false };
-  return { text: `Done: all ${job.total.toLocaleString()} pieces here (${got}).`, ok: true };
+  if (job.failed > 0 && job.bytes === 0) return { text: `Nothing was downloaded: ${job.failed >= job.total ? `none of the ${job.total.toLocaleString()} parts could be downloaded` : `${job.failed.toLocaleString()} of the ${job.total.toLocaleString()} parts could not be downloaded`} (no internet?). The heights are not ready for use offline.`, ok: false };
+  if (job.failed > 0) return { text: `Not all here: ${job.failed.toLocaleString()} of ${job.total.toLocaleString()} parts could not be downloaded (no internet?), ${got}.`, ok: false };
+  return { text: `Done: all ${job.total.toLocaleString()} parts downloaded (${got}).`, ok: true };
 }
 
 /** The request that started a preparing, to start it again ("Try again"). */
@@ -68,7 +68,7 @@ export function watchHeights(): void {
       }
       handle.update(j.phase === 'overview'
         ? { share: j.made / Math.max(1, j.toMake), step: 'Making the overview' }
-        : { share: j.done / Math.max(1, j.total), step: `${j.done.toLocaleString()} of ${j.total.toLocaleString()} pieces (${sizeText(j.bytes)})` });
+        : { share: j.done / Math.max(1, j.total), step: `${j.done.toLocaleString()} of ${j.total.toLocaleString()} parts (${sizeText(j.bytes)})` });
     } else if (handle && j && j.started === started) {
       const h = handle, end = heightsEndWords(j);
       handle = null;
@@ -139,7 +139,7 @@ export function PrepareHeightsDialog() {
           <JobBar share={job.phase === 'overview' ? job.made / Math.max(1, job.toMake) : job.done / Math.max(1, job.total)}
             words={job.phase === 'overview' ? `Making the overview… ${Math.floor((100 * job.made) / Math.max(1, job.toMake))}%` : `${job.done.toLocaleString()} of ${job.total.toLocaleString()} downloads (${sizeText(job.bytes)})`}
             onStop={() => void stopPreparing()} stopTitle="Stop (what is in is kept)" stopTestId="prepare-stop" />
-          {job.failed > 0 && <p className="muted">{job.failed.toLocaleString()} could not be had so far (offline?).</p>}
+          {job.failed > 0 && <p className="muted">{job.failed.toLocaleString()} could not be downloaded so far (no internet?).</p>}
         </section>
       )}
       {!(running && job?.kind === 'world') && <section>

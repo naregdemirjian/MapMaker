@@ -1,9 +1,9 @@
 // How a galaxy map looks (D434): the galaxy as photographed (its brightness, dust, young stars, glowing gas, bulge,
 // single stars, far galaxies and glow), and the map drawn over it as an atlas of the galaxy: its lines, its places'
 // symbols, its star systems and names, and its realms. Docked at the side, so the map changes in view as the look does.
+import { useEscapeCloses } from '../keys.ts';
 import { useLayoutEffect, useRef } from 'react';
 import { useStore } from '../store.ts';
-import { useEscapeCloses } from '../keys.ts';
 import * as cmd from '../../domain/commands.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { DEFAULT_SKY, NAME_FONTS, type SkyLook, type NameFont, type RealmStyle } from '../../space/sky-look.ts';
@@ -49,8 +49,8 @@ export function GalaxyLookDialog({ onStars, inPanel }: { onStars: () => void; in
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const settings = spaceSettingsOf(space);
-  // (space-75, D542) Escape closes it, as the app's other windows.
-  useEscapeCloses(() => s.set({ dialog: null }));
+  // (space-75, D542; dialogs-13, D552) Escape closes it, as the app's other windows.
+  useEscapeCloses(() => s.set({ dialog: null }), !inPanel);
   if (!space || !settings?.galaxy) return null;
   const g = settings.galaxy;
   const look = settings.look ?? DEFAULT_SKY;
@@ -104,7 +104,7 @@ export function GalaxyLookDialog({ onStars, inPanel }: { onStars: () => void; in
           {look.realms === 'borders' && slider('Border', 'realmBorder', 0, 8, 0.1, (v) => (v ? v.toFixed(1) : 'none'))}
           {look.realms === 'borders' && slider('Glow along the edges', 'realmGlow', 0, 2, 0.05, (v) => (v ? v.toFixed(2) : 'none'))}
         </>}
-        {!inPanel && <div className="modal-actions"><button className="primary" onClick={close} data-testid="galaxy-look-close">Close</button></div>}
+        {!inPanel && <div className="modal-actions"><button onClick={close} data-testid="galaxy-look-close">Done</button></div>}
       </div>
     </div>
   );

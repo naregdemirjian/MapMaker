@@ -86,6 +86,7 @@ import * as cmd from '../../domain/commands.ts';
 import { flatten, hitTest, splitPiece, moveAnchor, moveHandle, mirror, type Anchor, type Hit } from '../bezier-path.ts';
 import { wheelPixels, touchpadOn, spaceHeld, spaceUsed } from '../gestures.ts';
 import { openMenu, entityMenu } from './ContextMenu.tsx';
+import { vertexAnswered } from './Dialogs.tsx';
 
 type Drag =
   | { kind: 'none' }
@@ -2141,7 +2142,10 @@ export function MapView() {
       const to = lonLatToVec(ll[0], ll[1]);
       // (A move for all time that would cross a border is refused; a move from a date may still do.)
       const check = store.world!.arrangement(store.spaceId).canMoveVertex(d.vid, to, snapRadians());
-      store.set({ pending: { kind: 'vertex', spaceId: store.spaceId, vertexId: d.vid, to, layerId: store.layerId, blocked: check.ok ? null : check.reason } });
+      const pend = { kind: 'vertex' as const, spaceId: store.spaceId, vertexId: d.vid, to, layerId: store.layerId, blocked: check.ok ? null : check.reason };
+      // (dialogs-7, D552) Asked once per tool; while recording, from the date viewed without asking.
+      if (vertexAnswered(pend)) return;
+      store.set({ pending: pend });
     }
   }
 

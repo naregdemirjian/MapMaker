@@ -37,6 +37,8 @@ try {
     // (A new project has no map yet: its first is chosen in Map Studio's gallery, D235. Drawn on in History.)
     await page.getByTestId('new-map-earth').check();
     await page.getByTestId('new-map-create').click();
+    // (mapstudio-20, D552) A new Earth opens in its Terrain view; these steps were written for the Map view.
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; if (s.viewNow() === 'terrain') s.chooseView('map'); return s.viewNow() === 'map'; });
     await page.getByTestId('studio-history').click();
     await page.getByTestId('map-canvas').waitFor();
     // These countries are drawn over the Atlantic: keep their territory over the sea
@@ -1140,8 +1142,9 @@ try {
     const W: LL = [2.5, 45], E: LL = [7.5, 42.5];
     await h.setDate('1 June 1940');
     assert.equal(await page.getByTestId('branch-select').count(), 0, 'no list of timelines while there is only the main one');
-    // A branch from the date viewed.
-    await page.getByTestId('open-branches').click();
+    // A branch from the date viewed (D553, dialogs-34: from the History menu while there is only the main timeline).
+    assert.equal(await page.getByTestId('open-branches').count(), 0, 'no ⑂ while there is only the main timeline');
+    await page.getByTestId('menu-history').click(); await page.getByTestId('command-branches').click();
     await page.getByTestId('branches-dialog').waitFor();
     assert.equal(await page.getByTestId('new-branch-date').inputValue(), '1 June 1940');
     await page.getByTestId('new-branch-name').fill('Ostland endures');
@@ -1620,8 +1623,9 @@ try {
     await page.mouse.down();
     await page.mouse.move(vp[0], vp[1] - 30, { steps: 8 });
     await page.mouse.up();
-    await page.getByTestId('vertex-choice-dated').click();
-    await page.getByTestId('confirm-vertex').click();
+    // (dialogs-7, D552) While an event is recorded into, the point moves from the date viewed without asking.
+    await page.waitForTimeout(300);
+    if (await page.getByTestId('vertex-prompt').count()) { await page.getByTestId('vertex-choice-dated').click(); await page.getByTestId('confirm-vertex').click(); }
     await h.saved();
     const sliver = await h.toLL([vp[0], vp[1] - 12]);
     assert.equal(await h.ownerAt(sliver, '1961'), 'Splitland', 'from 1960 the border runs through the new place');
@@ -2463,6 +2467,7 @@ try {
     await page.waitForFunction((n) => (window as any).__mapmaker.store.renderer.lastLabels.length === n, still.labels, { timeout: 3000 });
     // One setting changed by hand; then back to how it was.
     await page.getByTestId('menu-edit').click(); await page.getByTestId('command-settings').click();
+    await page.getByTestId('settings-fine').locator('summary').click(); // (D555: the detailed choices under Fine-tune)
     await page.getByTestId('setting-names').selectOption('hold');
     assert.match(await page.getByTestId('preset-current').innerText(), /your own choices/);
     await page.getByTestId('preset-balanced').click();
@@ -2759,7 +2764,7 @@ try {
     await page.getByTestId('prepare-area').click();
     await page.getByTestId('prepare-last').waitFor({ timeout: 30000 });
     // (D502, longwork-17) Nothing came: said plainly, with Try again under the button that started it.
-    assert.match(await page.getByTestId('prepare-last').innerText(), /^Nothing was downloaded: (none of the [\d,]+ pieces could be had|[\d,]+ of the [\d,]+ pieces could not be had) \(no internet\?\)/);
+    assert.match(await page.getByTestId('prepare-last').innerText(), /^Nothing was downloaded: (none of the [\d,]+ parts could be downloaded|[\d,]+ of the [\d,]+ parts could not be downloaded) \(no internet\?\)/);
     await page.getByTestId('prepare-again').waitFor();
     await h.screenshot('prepare-dialog');
     await dialog.getByRole('button', { name: 'Close' }).last().click();
@@ -6648,7 +6653,7 @@ try {
     for (const s of spread) assert.ok(s > 40, `a picture with something in it (${s})`);
     await h.screenshot('detail-test');
     // Nothing kept: the project has the maps it had.
-    await page.getByTestId('detail-test-dialog').getByRole('button', { name: 'Close' }).click();
+    await page.getByTestId('detail-test-dialog').getByRole('button', { name: 'Close' }).first().click(); // (D556: a Close at the bottom too before the test starts)
     await page.getByTestId('detail-test-dialog').waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').length), maps);
     await page.evaluate(() => { delete (window as any).__mapmakerDetailQuick; });
@@ -7046,7 +7051,7 @@ try {
     // Timeline: the timeline in the middle, all its height; a small map over the studio's own panels, Groups in front
     // (D241); no tools to draw with (the map only chooses).
     await page.getByTestId('studio-timeline').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     assert.equal(await store('s.pageNow()'), 'timeline');
     assert.equal(Math.round((await box('[data-testid="dock-stack-viewer"]')).height), 260, 'the small map taller, nearer the shape of the map (D518)');
     assert.ok((await box('[data-testid="dock-stack-timeline-event-table-event-outline"]')).height > 2 * (await box('[data-testid="dock-stack-viewer"]')).height, 'the timeline (with the table, D242) takes the room');
@@ -7056,7 +7061,7 @@ try {
     await page.getByTestId('groups-panel').waitFor();
     // Map Studio: the maps in front; the map's own settings in Properties.
     await page.getByTestId('studio-map').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.locator('[data-testid^="map-row-"].sel').click();
     await page.getByTestId('map-setup').waitFor();
     assert.equal(await page.locator('.list-panel [data-testid="open-calendar"]').count(), 0);
@@ -7157,10 +7162,10 @@ try {
     assert.equal(Math.round((await box('[data-testid="dock-stack-properties"]')).width), 370, 'Properties 60 wider');
     assert.equal(Math.round((await box('.dock-stack.viewer-stack')).width), Math.round(edge.width) - 60);
     // Save workspace keeps the page's layout; Reset workspace returns to it; Original layout to the first one.
-    await page.getByTestId('save-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('save-workspace').click();
     await page.getByTestId('dock-close-timebar').click();
     assert.equal(await page.locator('.timebar').count(), 0);
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.locator('.timebar').waitFor();
     assert.equal(Math.round((await box('[data-testid="dock-stack-properties"]')).width), 370, 'as saved');
     // Kept on this computer: the layout worked in and the one saved, page by page.
@@ -7533,7 +7538,7 @@ try {
     assert.deepEqual(await lookKinds(A), []);
     // The Looks studio has it from the first (under the Looks panel, D248).
     await page.getByTestId('studio-looks').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.getByTestId('effects-panel').waitFor();
     await page.getByTestId('studio-history').click();
     // (Every list open at once again for the steps after this one.)
@@ -7750,7 +7755,7 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: null }));
     // The Timeline studio: its own panels under a small map.
     await page.getByTestId('studio-timeline').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.getByTestId('groups-panel').waitFor();
     // A group made, renamed, hidden from the timeline and shown again, then deleted (its events stay).
     await page.getByTestId('gp-new-name').fill('Campaigns');
@@ -7820,7 +7825,7 @@ try {
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     const before = await steps();
     await page.getByTestId('studio-timeline').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.getByTestId('dock-tab-event-table').click();
     await page.getByTestId('event-table').waitFor();
     const evOf = (name: string) => store(`(() => { const e = s.world.all('event').find((x) => x.name === ${JSON.stringify(name)}); return e ? { start: e.start_day, end: e.end_day, id: e.id } : null; })()`) as Promise<{ start: number; end: number | null; id: string } | null>;
@@ -7881,7 +7886,7 @@ try {
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     const before = await steps();
     await page.getByTestId('studio-timeline').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.getByTestId('timeline').waitFor();
     // A double-click on empty time, under the tracks: a new event there, planned (nothing recorded into it here).
     const tb = (await page.getByTestId('timeline').boundingBox())!;
@@ -8039,7 +8044,7 @@ try {
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     const before = await steps();
     await page.getByTestId('studio-timeline').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.getByTestId('timeline').waitFor();
     // Three raids a year long, three years apart, in a group of their own, after all the history there is (so that
     // moving everything after the first moves only them); the timeline showing 2495 to 2515.
@@ -8161,7 +8166,7 @@ try {
     const before = await steps();
     const keep = await page.evaluate(() => (window as any).__mapmaker.store.time);
     await page.getByTestId('studio-timeline').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await h.setDate('1 January 1100');
     // A tab among the studio's own panels (D501: opened from a date box's calendar, its tab closed at first).
     await page.getByTestId('menu-window').click();
@@ -8220,7 +8225,7 @@ try {
     });
     await h.saved();
     await page.getByTestId('studio-timeline').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.getByTestId('dock-tab-event-outline').click();
     const ol = page.getByTestId('outline');
     await ol.waitFor();
@@ -8284,7 +8289,7 @@ try {
     await page.getByTestId('studio-history').click();
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     await page.getByTestId('studio-looks').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     // As drawn: the parts at the left (before the lists), the stage, the Looks panel over the Effects panel; no timeline.
     const parts = page.getByTestId('parts-panel');
     await parts.waitFor();
@@ -8328,7 +8333,7 @@ try {
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     await h.setDate('1650');
     await page.getByTestId('studio-looks').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.getByTestId('stage-bar').waitFor();
     // Nothing chosen: nothing to show alone or to frame.
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, stageAlone: false }));
@@ -8388,7 +8393,7 @@ try {
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     const before = await steps();
     await page.getByTestId('studio-looks').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     const idOf = (name: string) => store(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(name)}).id`) as Promise<string>;
     const idA = await idOf(A), idB = await idOf(B);
     const looks = () => store(`[${JSON.stringify(idA)}, ${JSON.stringify(idB)}].map((id) => JSON.parse(s.world.get('entity', id).style || '{}').look ?? null)`);
@@ -8442,7 +8447,7 @@ try {
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     await h.setDate('1650');
     await page.getByTestId('studio-looks').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     const before = await steps();
     // The Looks studio's own tools: Select and Shapes, not History's.
     await page.getByTestId('tool-shape').waitFor();
@@ -8571,7 +8576,7 @@ try {
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     await h.setDate('1650');
     await page.getByTestId('studio-looks').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.evaluate(([a, b]) => (window as any).__mapmaker.store.setCamera({ lon: (a[0] + b[0]) / 2, lat: (a[1] + b[1]) / 2, zoom: 1.5, rotation: 0, projection: 'equirectangular' }), [P.a, P.b]);
     const idA = await store(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(A)}).id`) as string;
     await page.evaluate((id) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id }, multi: null }), idA);
@@ -8660,7 +8665,7 @@ try {
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     await h.setDate('1650');
     await page.getByTestId('studio-looks').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.evaluate(([a, b]) => (window as any).__mapmaker.store.setCamera({ lon: (a[0] + b[0]) / 2, lat: (a[1] + b[1]) / 2, zoom: 1.5, rotation: 0, projection: 'equirectangular' }), [P.a, P.b]);
     const idA = await store(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(A)}).id`) as string;
     await page.evaluate((id) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id }, multi: null }), idA);
@@ -8751,7 +8756,7 @@ try {
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     await h.setDate('1650');
     await page.getByTestId('studio-looks').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.evaluate(([a, b]) => (window as any).__mapmaker.store.setCamera({ lon: (a[0] + b[0]) / 2, lat: (a[1] + b[1]) / 2, zoom: 1.5, rotation: 0, projection: 'equirectangular' }), [P.a, P.b]);
     const idA = await store(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(A)}).id`) as string;
     await page.evaluate((id) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id }, multi: null }), idA);
@@ -8830,7 +8835,7 @@ try {
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     await h.setDate('1650');
     await page.getByTestId('studio-looks').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.evaluate(([a, b]) => (window as any).__mapmaker.store.setCamera({ lon: (a[0] + b[0]) / 2, lat: (a[1] + b[1]) / 2, zoom: 1.5, rotation: 0, projection: 'equirectangular' }), [P.a, P.b]);
     const idA = await store(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(A)}).id`) as string;
     await page.evaluate((id) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id }, multi: null }), idA);
@@ -8907,7 +8912,7 @@ try {
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     await h.setDate('1650');
     await page.getByTestId('studio-looks').click();
-    await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.evaluate(([a, b]) => (window as any).__mapmaker.store.setCamera({ lon: (a[0] + b[0]) / 2, lat: (a[1] + b[1]) / 2, zoom: 1.5, rotation: 0, projection: 'equirectangular' }), [P.a, P.b]);
     const idA = await store(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(A)}).id`) as string;
     await page.evaluate((id) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id }, multi: null }), idA);
@@ -9036,9 +9041,10 @@ try {
     await page.getByTestId('menu-help').click();
     await page.getByTestId('command-shortcuts').click();
     const list = (await page.getByTestId('shortcuts-dialog').textContent())!;
-    for (const k of ['Ctrl+Z', 'Alt+3', 'Space', 'Studio: Map Studio', 'New event']) assert.ok(list.includes(k), k);
+    // (D552) Grouped by what they are for; a studio named once ("Map Studio"), a tool with where it works.
+    for (const k of ['Ctrl+Z', 'Alt+3', 'Space', 'Map Studio', 'New event']) assert.ok(list.includes(k), k);
     await h.screenshot('shortcuts');
-    await page.getByTestId('shortcuts-dialog').getByRole('button', { name: 'Close' }).click();
+    await page.getByTestId('shortcuts-dialog').getByRole('button', { name: 'Close' }).last().click();
   });
 
   await h.step('The tool strip down the left edge, a key for each tool, and the options bar that keeps its height (D198, D234)', async () => {
@@ -9127,8 +9133,8 @@ try {
     // The list of shortcuts names the tools' keys.
     await page.getByTestId('menu-help').click();
     await page.getByTestId('command-shortcuts').click();
-    assert.ok((await page.getByTestId('shortcuts-dialog').textContent())!.includes('Tool: Border pen'));
-    await page.getByTestId('shortcuts-dialog').getByRole('button', { name: 'Close' }).click();
+    assert.ok((await page.getByTestId('shortcuts-dialog').textContent())!.includes('Border pen (History)'));
+    await page.getByTestId('shortcuts-dialog').getByRole('button', { name: 'Close' }).last().click();
   });
 
   await h.step('The lists, each a panel of its own: tabs of one group at first, one at a time; each with its own filter by name (D199, D234)', async () => {
@@ -10285,9 +10291,9 @@ try {
     await page.getByTestId('menu-file').click();
     await page.getByRole('menuitem', { name: 'Open or start a project…' }).click();
     await tile.waitFor();
-    // The open project's folder is in use: not renamed or deleted from here.
+    // The open project's folder is in use: not deleted from here (renamed it is, D555).
     await tile.click({ button: 'right' });
-    assert.equal(await page.getByTestId('pm-rename').isDisabled(), true);
+    assert.equal(await page.getByTestId('pm-rename').isDisabled(), false, 'renamed too: closed and opened again (D555)');
     assert.equal(await page.getByTestId('pm-delete').isDisabled(), true);
     await page.keyboard.press('Escape');
     // The picture: the working view, kept in the project's folder (fetched again once taken).

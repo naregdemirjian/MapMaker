@@ -529,7 +529,7 @@ export function NewLayerDialog() {
           </div>
         ))}
         {kind === 'field' && <FieldTypeChoice value={fieldType} onChange={setFieldType} />}
-        <label>Name<input autoFocus value={name} placeholder={kind === 'partition' ? 'for example "Military control"' : kind === 'field' ? `for example "${FIELD_TYPES[fieldType].name}"` : `for example "${kind === 'area' ? 'Claims' : kind === 'line' ? 'Front lines' : 'Battles'}"`} onChange={(ev) => setName(ev.target.value)} onKeyDown={(ev) => ev.key === 'Enter' && create()} data-testid="new-layer-name" /></label>
+        <label>Name<input autoFocus value={name} placeholder={`e.g. ${kind === 'partition' ? 'Territory' : kind === 'field' ? FIELD_TYPES[fieldType].name : KIND_NAME[kind].many}`} onChange={(ev) => setName(ev.target.value)} onKeyDown={(ev) => ev.key === 'Enter' && create()} data-testid="new-layer-name" /></label>
         <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" onClick={create} data-testid="create-layer">Create layer</button></div>
       </div>
     </div>

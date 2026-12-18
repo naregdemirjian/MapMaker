@@ -49,10 +49,14 @@ export function LabelStyleEditor({ value, onChange, idPrefix }: { value: LabelSt
       </div>
       <label title="The outline round the letters, as a share of the letters' size">Outline width<Keyed path={['haloWidth']} value={value.haloWidth} label="Outline width" testId={`${idPrefix}-halo-width`}><Slider value={value.haloWidth} def={DEFAULT_LABEL_STYLE.haloWidth} min={0} max={0.5} step={0.01} onCommit={(v) => onChange({ haloWidth: v })} format={(v) => (v === 0 ? 'none' : `${Math.round(v * 100)}%`)} /></Keyed></label>
       <label>Size<Keyed path={['sizeScale']} value={value.sizeScale} label="Size" testId={`${idPrefix}-size`}><Slider value={value.sizeScale} def={DEFAULT_LABEL_STYLE.sizeScale} min={0.2} max={4} step={0.05} onCommit={(v) => onChange({ sizeScale: v })} format={(v) => `${Math.round(v * 100)}%`} testId={`${idPrefix}-size`} /></Keyed></label>
+      {/* (dialogs-95, D556) The pixel limits under More. */}
+      <details className="more-fold" data-testid={`${idPrefix}-more`}><summary>More</summary>
       <div className="two">
  <label title="The smallest a name is drawn, in pixels of a 1920-wide frame">Smallest size<Keyed path={['minSize']} value={value.minSize} label="Smallest size" testId={`${idPrefix}-min-size`}><input type="number" min={2} max={400} value={value.minSize} onChange={(e) => Number(e.target.value) > 0 && onChange({ minSize: Number(e.target.value) })} /></Keyed></label>
         <label title="The largest a name is drawn, in pixels of a 1920-wide frame">Largest size<Keyed path={['maxSize']} value={value.maxSize} label="Largest size" testId={`${idPrefix}-max-size`}><input type="number" min={2} max={400} value={value.maxSize} onChange={(e) => Number(e.target.value) > 0 && onChange({ maxSize: Number(e.target.value) })} /></Keyed></label>
       </div>
+      </details>
+      <p className="muted">Sizes are as on a full-HD picture; larger and smaller pictures scale them alike.</p>
     </div>
   );
 }
@@ -124,15 +128,16 @@ export function AllCitiesSection() {
 export function LabelStyleDialog({ onClose }: { onClose: () => void }) {
   useEscapeCloses(onClose);
   return (
-    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-label="Label style" data-testid="label-style-dialog">
-        <div className="modal-head"><h2>Label style (all countries)</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
+    // (dialogs-8, D552) At the right, the map left clear: the labels are judged on it while they are set.
+    <div className="modal-back see-through">
+      <div className="modal" role="dialog" aria-label="Names and labels" data-testid="label-style-dialog">
+        <div className="modal-head"><h2>Names and labels</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
         <HelpNote id="label-style"><p className="muted">The look of every country label. A country can have its own look: select it and open “Label”.</p></HelpNote>
         <AllLabelsSection />
         <h4>Cities</h4>
         <AllCitiesSection />
         <div className="modal-actions">
-          <button className="primary" onClick={onClose}>Done</button>
+          <button onClick={onClose}>Done</button>
         </div>
       </div>
     </div>
@@ -198,7 +203,7 @@ function LabelEditor({ own, fromGroup, groupName, name, save, group, background 
 }
 
 /** How cities are drawn (D219): their dots, their names, how much their importance shows, fewer when zoomed out. */
-export function CityStyleEditor() {
+export function CityStyleEditor({ all }: { all?: React.ReactNode } = {}) {
   const s = useStore();
   const cs = cmd.cityStyle(s.world!);
   const set = (patch: Partial<CityStyle>) => s.execute((wd) => cmd.setCityStyle(wd, patch));
@@ -206,6 +211,8 @@ export function CityStyleEditor() {
   const fonts = LABEL_FONTS.includes(cs.font) ? LABEL_FONTS : [cs.font, ...LABEL_FONTS];
   return (
     <div className="label-editor city-style" data-testid="city-style">
+      {all}
+      {all && <p className="muted small-text">The dot size and the name size are shares of the size of all cities: at 200 % and a name size of 50 %, names are as at first.</p>}
       <label className="check"><input type="checkbox" checked={cs.dots} onChange={(e) => set({ dots: e.target.checked })} data-testid="city-dots" /> A dot at each city</label>
       {cs.dots && <>
         <label>Dot<select value={cs.dotStyle} onChange={(e) => set({ dotStyle: e.target.value as CityStyle['dotStyle'] })} data-testid="city-dot-style">
@@ -221,8 +228,8 @@ export function CityStyleEditor() {
         {fonts.map((f) => <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>)}
       </select></label>
       <div className="two">
-        <label>Names<input type="color" value={cs.color} onChange={(e) => set({ color: e.target.value })} data-testid="city-color" /></label>
-        <label>Their edge<input type="color" value={cs.haloColor} onChange={(e) => set({ haloColor: e.target.value })} data-testid="city-halo-color" /></label>
+        <label>Colour<input type="color" value={cs.color} onChange={(e) => set({ color: e.target.value })} data-testid="city-color" /></label>
+        <label>Outline colour<input type="color" value={cs.haloColor} onChange={(e) => set({ haloColor: e.target.value })} data-testid="city-halo-color" /></label>
       </div>
       <label>Edge width<Slider value={cs.haloWidth} min={0} max={10} step={0.5} def={3} format={(v) => (v ? `${v} px` : 'none')} onCommit={(v) => set({ haloWidth: v })} testId="city-halo-width" /></label>
       <label title="How much larger and bolder bigger and more important cities are drawn (0: all alike)">Bigger cities larger<Slider value={cs.byImportance} min={0} max={1.5} step={0.05} def={1} format={pct} onCommit={(v) => set({ byImportance: v })} testId="city-importance" /></label>

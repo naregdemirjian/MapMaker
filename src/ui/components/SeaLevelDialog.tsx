@@ -70,7 +70,7 @@ export function SeaLevelDialog() {
           <button onClick={iceAge} data-testid="sea-ice-age" title="About 130 m lower 21,000 years ago, near today's from about 4000 BCE (a usual reconstruction, rounded). Replaces the dates set; Undo brings them back.">The end of the last ice age</button>
           {points.length > 0 && <button onClick={clear} data-testid="sea-clear" title="Undo brings them back">Remove all dates (sea as today)</button>}
         </div>
-        {!narrow && <div className="modal-actions close-only"><button className="primary" onClick={close}>Close</button></div>}
+        {!narrow && <div className="modal-actions close-only"><button onClick={close}>Done</button></div>}
     </DialogFrame>
   );
 }

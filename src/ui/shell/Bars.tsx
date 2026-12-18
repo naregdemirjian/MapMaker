@@ -13,9 +13,22 @@ import { MenuBar } from './MenuBar.tsx';
 import { command } from '../commands.ts';
 import { MapCrumb } from '../components/Links.tsx';
 import { DateField, yearSizer } from '../inputs.tsx';
+import { useEffect, useState } from 'react';
+import { StudioBar } from './Shell.tsx';
+
+/**
+ * (shell-19, D553) On a wide window (1,880 points or more: the user's 1,916) the studios' bar goes up into the empty
+ * middle of the menu bar's row, so the two top rows become one; narrower, it keeps its row.
+ */
+export const ONE_ROW_W = 1880;
+export function useOneRow(): boolean {
+  const [w, setW] = useState(() => window.innerWidth);
+  useEffect(() => { const f = () => setW(window.innerWidth); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
+  return w >= ONE_ROW_W;
+}
 
 /** The date being viewed (follows the timeline as it is scrubbed). */
-function CurrentDate() {
+export function CurrentDate() {
   const s = useLive();
   // (planets-24) A planet's deep time (a simulated planet, the Earth through time) says 'Today' at its present, as its
   // map does, and how long ago before it, never '1 January 2000'.
@@ -86,13 +99,14 @@ export function MapChooser() {
 /** The bar along the top (D203): the name and the menus, thin, as in a video editor. */
 export function TopBar() {
   const s = useStore();
+  const one = useOneRow() && !s.bare;
   return (
-    <header className="topbar">
+    <header className={`topbar${one ? ' one-row' : ''}`}>
       {/* (shell-83) No 'Map Maker' word: the project's name is at the right. */}
       <MenuBar />
-      <div className="spacer" />
-      {/* (shell-84, history-113) The whole name, using the bar's room (all of it on hover where cut); a click opens the projects. */}
-      <button className="project-name" title={`${s.projectId}: open or start a project`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
+      {one ? <StudioBar /> : <div className="spacer" />}
+      {/* (shell-84, history-113; start-43, D555) The project open, its whole name (on hover where cut): a click opens the projects. */}
+      <button className="project-name" title={`${s.projectId}: the projects (Ctrl+O)`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
     </header>
   );
 }

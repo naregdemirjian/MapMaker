@@ -20,7 +20,7 @@ import { setPageKeys, controlsKey, useEscapeCloses, somethingOpen } from './keys
 import { eventsHere } from './events-here.ts';
 import { chooseAllFlat, flatEditKey } from './flat-tool.ts';
 import { countriesOf } from './components/SplitMerge.tsx';
-import { TopBar } from './shell/Bars.tsx';
+import { TopBar, useOneRow } from './shell/Bars.tsx';
 import { Messages, BusyCover } from './components/Messages.tsx';
 import { ToolOptions } from './shell/Tools.tsx';
 import { BuildBar, buildToolsLeft } from './components/FlatBuild.tsx';
@@ -67,13 +67,14 @@ import { ReframeDialog } from './star/Reframe.tsx';
 import { NetworkDialog } from './star/Routes.tsx';
 import { ThemeGallery } from './star/Style.tsx';
 import { NewMapDialog } from './components/MapGallery.tsx';
+import { DialogFrame } from './shell/DialogFrame.tsx';
 import { spaceDown, spaceHeld, spaceUp } from './gestures.ts';
 
 /** Help › Getting started, as a window (Escape closes it, as every window, D497). */
 function GettingStarted() {
   const close = () => store.set({ dialog: null });
-  useEscapeCloses(close);
-  return <div className="modal-back" onClick={close}><div className="modal" role="dialog" aria-label="Getting started" data-testid="getting-started-dialog" onClick={(e) => e.stopPropagation()}><QuickStart /><div className="modal-actions"><button onClick={close}>Close</button></div></div></div>;
+  // (dialogs-105, D556) The usual frame: a × at the top right, the title in the head; Close at the bottom too.
+  return <DialogFrame title="Getting started" testId="getting-started-dialog" className="getting-started" onClose={close}><QuickStart /><div className="modal-actions"><button onClick={close}>Close</button></div></DialogFrame>;
 }
 
 /** The story line's tools by their letters (as written on their buttons). */
@@ -194,6 +195,8 @@ export function App() {
         if (mod && !e.altKey && e.key.toLowerCase() === 'a') e.preventDefault();
         // (D501) The map alone, and back: the same key as on every other map.
         if (!mod && !e.altKey && e.key === '\\') { e.preventDefault(); store.toggleBare(); }
+        // (dialogs-110, D552) The keyboard shortcuts, here too.
+        if (!mod && !e.altKey && e.key === '?') { e.preventDefault(); store.set({ dialog: 'shortcuts' }); }
         starKeys(e, mod);
         return;
       }
@@ -340,6 +343,7 @@ export function App() {
     return () => { window.removeEventListener('keydown', key); window.removeEventListener('keyup', keyUp); window.removeEventListener('mouseup', side); };
   }, []);
 
+  const oneRow = useOneRow();
   if (!s.world) return <><ProjectsPage /><AskDialog /><ContextMenu /><Messages />{s.busy && <BusyCover text={s.busy} />}</>;
   const page = s.pageNow();
   // (D390) On a flat map the building tools and their choices are at the left: no bars for them along the top.
@@ -354,11 +358,12 @@ export function App() {
       {star ? (s.mode === 'world' ? <StarWorkspace /> : <StarShotsScreen />) : <>
         <TopBar />
         {/* (D501) The map alone: the menu bar stays, the studios' bar, the tools' bars and the status line go. */}
-        {!s.bare && <StudioBar />}
+        {!s.bare && !oneRow && <StudioBar />}
         {!s.bare && page === 'map' && !left && <BuildBar />}
         {/* (D198) The options bar keeps its row whichever tool is in hand, Select too: the map never moves when the tool
-            changes (flatcity-108 hid it with Select, and the map jumped by its height at each change of tool). */}
-        {!s.bare && hasTools(page) && (!left || s.recordEventId) && <ToolOptions />}
+            changes (flatcity-108 hid it with Select, and the map jumped by its height at each change of tool).
+            (looks-48, D553) Not in the Globe view, where tools do not draw. */}
+        {!s.bare && hasTools(page) && !s.globeShown() && (!left || s.recordEventId) && <ToolOptions />}
         <DockArea />
         {!s.bare && <StatusBar />}
         <HistoryPlayer />

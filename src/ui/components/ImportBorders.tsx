@@ -105,7 +105,7 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
       s.set({ timeline: { start: Math.min(s.timeline.start, lo - pad), end: Math.max(s.timeline.end, hi + pad) } });
     }
     form.done();
-    onClose();
+    if (store.dialog === 'import-borders') onClose();
   };
 
   const go = async () => {
@@ -147,17 +147,24 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
       s.set({ timeline: { start: Math.min(s.timeline.start, lo - pad), end: Math.max(s.timeline.end, hi + pad) } });
     }
     form.done();
-    onClose();
+    if (store.dialog === 'import-borders') onClose();
   };
 
-  useEscapeCloses(() => { if (!progress) close(); });
+  // (dialogs-22, D552) The window closes while the files are imported: the import goes on and says when it is done.
+  useEscapeCloses(() => close());
+  // (dialogs-45) Files dropped on the window are read as if chosen.
+  const [over, setOver] = useState(false);
+  // (dialogs-48, dialogs-78) The main button says what it does, or what is missing.
+  const goWords = !files.length ? 'Choose files first' : !nameKey ? 'Choose where the names are' : dated && !fromKey ? 'Choose where the dates are' : dated ? 'Import the dated shapes' : `Import ${files.length} ${files.length === 1 ? 'file' : 'files'}`;
   return (
-    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && !progress && close()}>
-      <div className="modal wide" role="dialog" aria-label="Import borders from files" data-testid="import-borders">
-        <div className="modal-head"><h2>Import borders from files</h2><button className="close" onClick={close} aria-label="Close" disabled={!!progress}>×</button></div>
+    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+      <div className={`modal wide${over ? ' drop-over' : ''}`} role="dialog" aria-label="Import borders from files" data-testid="import-borders"
+        onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }} onDragLeave={(e) => { if (e.currentTarget === e.target) setOver(false); }}
+        onDrop={(e) => { e.preventDefault(); setOver(false); void read(e.dataTransfer.files); }}>
+        <div className="modal-head"><h2>Import borders from files</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
         <LeftOff draft={form} />
-        <HelpNote id="import-borders"><p className="muted">GeoJSON maps of borders (a FeatureCollection of polygons in longitude and latitude), one for each date: historical border datasets, or maps made in a GIS. Each map's countries get their land from its date; a country goes on from one map to the next by its name, and land a map does not show becomes nobody's at its date, so the maps play as the history between them.</p></HelpNote>
-        <label className="file-button">Choose files…<input type="file" accept=".geojson,.json,application/geo+json,application/json" multiple onChange={(e) => { void read(e.target.files); e.target.value = ''; }} data-testid="import-borders-files" /></label>
+        <HelpNote id="import-borders"><p className="muted">Map files of borders (GeoJSON files: country shapes on longitude and latitude), one for each date: historical border collections, or maps made in other map-making programs. Each map's countries get their land from its date; a country goes on from one map to the next by its name, and land a map does not show becomes nobody's at its date, so the maps play as the history between them.</p></HelpNote>
+        <label className="file-button" title="Or drop the files on this window">Choose files… <span className="muted">or drop them here</span><input type="file" accept=".geojson,.json,application/geo+json,application/json" multiple onChange={(e) => { void read(e.target.files); e.target.value = ''; }} data-testid="import-borders-files" /></label>
         {error && <p className="error" data-testid="import-borders-error">{error}</p>}
         {files.length > 0 && <>
           <table className="facts import-files" data-testid="import-borders-list"><tbody>
@@ -172,6 +179,10 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
             <label>Names from<select value={nameKey} onChange={(e) => setNameKey(e.target.value)} data-testid="import-borders-name">
               <option value="">(choose)</option>{keys.map((k) => <option key={k} value={k}>{k}</option>)}
             </select></label>
+          </div>
+          {/* (dialogs-79, D556) The rarer choices under More: colours from the file, dated shapes, the distance borders are matched within. */}
+          <details className="more-fold" open={dated || !!colorKey || matchKm !== 5 || undefined} data-testid="import-borders-more"><summary>More</summary>
+          <div className="two">
             <label>Colours from<select value={colorKey} onChange={(e) => setColorKey(e.target.value)} title="A property holding colours (#c0392b); otherwise each new country gets a colour of its own">
               <option value="">(colours of their own)</option>{keys.map((k) => <option key={k} value={k}>{k}</option>)}
             </select></label>
@@ -193,12 +204,14 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
           <label className="check"><input type="checkbox" checked={firstAsStart} onChange={(e) => setFirstAsStart(e.target.checked)} data-testid="import-borders-first-start" /> {dated ? 'The earliest shapes are the starting map (their countries exist from the beginning)' : 'The first map is the starting map (the countries exist from the beginning)'}</label>
           {!dated && <label className="check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} data-testid="import-borders-replace" /> Land a map does not show becomes nobody's at its date</label>}
           <label title="Two maps rarely draw a border along exactly the same line. A border this close to one already on the map is taken as the same border and follows it, so no slivers of land are left between the two. 0 keeps every line as the file draws it.">Borders within<input type="number" min={0} max={50} step={0.5} value={matchKm} onChange={(e) => setMatchKm(Math.max(0, Math.min(50, Number(e.target.value) || 0)))} data-testid="import-borders-match" style={{ width: '5em', margin: '0 0.4em' }} />km of one already on the map are the same border</label>
+          <p className="muted small-note">Two maps rarely draw a border on the same line: one this close follows the one already there, leaving no slivers (0: every line as drawn).</p>
+          </details>
           <p className="muted">{dated ? 'On the political layer of this map, one undo step for all of it: each shape is its country\'s land from its first date to its last, and land no shape of the time covers is nobody\'s.' : `On the political layer of this map, one undo step for each file. Files without a date take the date viewed (${fmt(s.time)}).`}</p>
         </>}
         {progress && <p className="muted" data-testid="import-borders-progress">{progress}</p>}
         <div className="modal-actions">
           <button onClick={cancel} disabled={!!progress} data-testid="import-borders-cancel">Cancel</button>
-          <button className="primary" disabled={!files.length || !nameKey || !!progress || (dated && !fromKey)} onClick={() => void go()} data-testid="import-borders-go">{dated ? 'Import the dated shapes' : `Import ${files.length || ''} ${files.length === 1 ? 'map' : 'maps'}`}</button>
+          <button className="primary" disabled={!files.length || !nameKey || !!progress || (dated && !fromKey)} onClick={() => void go()} data-testid="import-borders-go">{goWords}</button>
         </div>
       </div>
     </div>

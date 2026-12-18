@@ -116,7 +116,7 @@ function RealChoices({ file, centre, setCentre, reach, setReach }: { file: StarF
 }
 
 /** The star-map half of the New world dialog. */
-export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string) => void; onCancel: () => void }) {
+export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string) => void; onCancel?: () => void }) {
   const s = useStore();
   const [name, setName] = useState('');
   const [source, setSource] = useState<StarSource>('generated');
@@ -179,7 +179,8 @@ export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string)
         </div>
       ))}
       <div className="modal-actions">
-        <button onClick={onCancel}>Cancel</button>
+        {/* (start-63, D553) No Cancel in the gallery: another card is one click away. */}
+        {onCancel && <button onClick={onCancel}>Cancel</button>}
         {/* (start-66) From a spreadsheet: only once stars are read from it. */}
         <button className="primary" disabled={busy || (source === 'list' && !reader.result?.stars.length)} title={source === 'list' && !reader.result?.stars.length ? 'Open a spreadsheet or paste its cells first' : undefined} onClick={() => void create()} data-testid="create-world">Create star map</button>
       </div>

@@ -3,6 +3,7 @@
 // all of it, how much the other side pushes back and how ragged the front is; "Another version" tries the
 // next pattern of chance. Made again or taken away at any time; one step to undo. Shown in its own window, or
 // (D210) in place, in the Border shifts group of a change selected.
+import { useEscapeCloses } from '../keys.ts';
 import { RangeReset } from '../shell/Reset.tsx';
 import { InlineDialog } from '../shell/DialogFrame.tsx';
 import { useContext, useState } from 'react';
@@ -36,6 +37,8 @@ export function BorderShiftsDialog({ effectId }: { effectId?: string } = {}) {
   const [roughness, setRoughness] = useState(made?.roughness ?? 0.35);
   const [seed, setSeed] = useState(made?.seed ?? 1);
   const close = () => s.set({ dialog: null, shiftsFor: null });
+  // (dialogs-13, D552) Esc closes it, as it does every other window.
+  useEscapeCloses(close);
   if (!ef || !ev || !start) return null;
   const set = parseJSON<Resolution>(ef.resolution, { set: [] }).set[0];
   const gainer = set?.[1] ? w.get('entity', set[1])?.name ?? 'someone' : 'nobody';

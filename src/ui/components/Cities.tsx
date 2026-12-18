@@ -1,5 +1,6 @@
 // Today's cities and capitals (D173): adding them (on their own, or with today's countries) and choosing which a
 // map shows: by their share of their country's people, their size, capitals, economic centres, or a list.
+import { lastChoices, keepChoices } from './AddCountries.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
@@ -61,14 +62,17 @@ export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
   // (D496) What is chosen is kept as it is chosen: ×, Escape and a click beside close the window and lose nothing;
   // only Cancel throws it away.
   const form = useForm('add-cities', s.spaceId);
-  const [filter, setFilter] = useField<CityFilter>(form, 'filter', () => s.citiesStart ?? { minSharePct: 5, capitals: 'national', economic: 2, minPopulation: 0, only: null });
+  // (dialogs-17, D552) The last choices made here are offered again; (D531) opened from What is shown, with its rules.
+  const last = useMemo(() => lastChoices<{ filter: CityFilter; scope: 'all' | 'map' | 'chosen'; as: 'start' | 'change' | 'event' }>('add-cities'), []);
+  const [filter, setFilter] = useField<CityFilter>(form, 'filter', () => s.citiesStart ?? last.filter ?? { minSharePct: 5, capitals: 'national', economic: 2, minPopulation: 0, only: null });
   useEffect(() => { if (s.citiesStart) s.set({ citiesStart: null }); }, []);
-  const [scope, setScope] = useField<'all' | 'map' | 'chosen'>(form, 'scope', 'map');
+  const [scope, setScope] = useField<'all' | 'map' | 'chosen'>(form, 'scope', last.scope ?? 'map');
   const [q, setQ] = useState('');
   const [chosenList, setChosenList] = useField<string[]>(form, 'chosen', []);
   const chosen = useMemo(() => new Set(chosenList), [chosenList]);
   const setChosen = (next: (cur: Set<string>) => Set<string>) => setChosenList((cur) => [...next(new Set(cur))]);
-  const [as, setAs] = useField<'start' | 'change'>(form, 'as', 'start');
+  const [as, setAs] = useField<'start' | 'change' | 'event'>(form, 'as', last.as ?? 'start');
+  const [eventName, setEventName] = useState('');
   const close = () => s.closeKept('add-cities', s.spaceId, form.changed);
   const cancel = () => { form.done(); onClose(); };
   useEffect(() => { loadPlaces().then(setAll, (e: Error) => setError(e.message)); }, []);
@@ -82,10 +86,15 @@ export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
   const add = () => {
     if (!picked.length) return;
     s.set({ busy: `Adding ${picked.length} cities…` });
+    keepChoices('add-cities', { filter, scope, as });
     setTimeout(() => {
-      const r = s.execute((wd) => cmd.addCities(wd, { spaceId: s.spaceId, places: picked, mode: as === 'change' ? { kind: 'change', t: s.time } : { kind: 'correct', t: NEG_INF } }));
+      // (dialogs-144, D552) As a new event too, as the countries can be: the event and its cities one step.
+      s.beginGesture();
+      const ev = as === 'event' ? s.execute((wd) => cmd.createEvent(wd, { name: eventName.trim() || 'Present-day cities', start: s.time })) : null;
+      const r = as === 'event' && !ev ? undefined : s.execute((wd) => cmd.addCities(wd, { spaceId: s.spaceId, places: picked, mode: ev ? { kind: 'new', eventId: ev } : as === 'change' ? { kind: 'change', t: s.time } : { kind: 'correct', t: NEG_INF } }));
+      s.endGesture(false, as === 'event' ? `Add ${picked.length} cities as a new event` : undefined);
       s.set({ busy: null });
-      if (r) { s.result(`Added ${r.length} ${r.length === 1 ? 'city' : 'cities'}.`); form.done(); onClose(); }
+      if (r) { s.result(`Added ${r.length} ${r.length === 1 ? 'city' : 'cities'}.`); if (ev) s.set({ selection: { kind: 'event', id: ev } }); form.done(); onClose(); }
     }, 30);
   };
   useEscapeCloses(close);
@@ -101,7 +110,7 @@ export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
           <h4>Of which countries</h4>
           <label className="check"><input type="radio" checked={scope === 'map'} onChange={() => setScope('map')} data-testid="cities-scope-map" /> The countries on this map with today's names ({countries.filter((c) => onMap.has(c)).length})</label>
           <label className="check"><input type="radio" checked={scope === 'all'} onChange={() => setScope('all')} data-testid="cities-scope-all" /> Every country</label>
-          <label className="check"><input type="radio" checked={scope === 'chosen'} onChange={() => setScope('chosen')} data-testid="cities-scope-chosen" /> These countries:</label>
+          <label className="check"><input type="radio" checked={scope === 'chosen'} onChange={() => setScope('chosen')} data-testid="cities-scope-chosen" /> The countries I choose{scope === 'chosen' && chosen.size ? ` (${chosen.size})` : ''}</label>
           {scope === 'chosen' && <>
             <input placeholder="Search, e.g. Armenia" value={q} onChange={(e) => setQ(e.target.value)} data-testid="cities-country-search" />
             <div className="country-list short">
@@ -110,16 +119,18 @@ export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           </>}
-          <h4>Which cities</h4>
+          <h4>Which cities to add</h4>
           <CityFilterControls value={filter} onChange={setFilter} testId="add-cities-filter" />
           <p data-testid="cities-count"><b>{picked.length.toLocaleString()}</b> cities{picked.length ? `: ${picked.slice(0, 8).map((p) => p.name).join(', ')}${picked.length > 8 ? '…' : ''}` : ''}</p>
           <h4>When</h4>
-          <label className="check"><input type="radio" checked={as === 'start'} onChange={() => setAs('start')} /> Part of the starting map (there from the beginning)</label>
-          <label className="check"><input type="radio" checked={as === 'change'} onChange={() => setAs('change')} data-testid="cities-as-change" /> From {fmt(s.time)} on</label>
+          <label className="check"><input type="radio" checked={as === 'start'} onChange={() => setAs('start')} /> Part of the starting map (they exist from the beginning)</label>
+          <label className="check"><input type="radio" checked={as === 'change'} onChange={() => setAs('change')} data-testid="cities-as-change" /> From {fmt(s.time)} on, without an event</label>
+          <label className="check"><input type="radio" checked={as === 'event'} onChange={() => setAs('event')} data-testid="cities-as-event" /> A change on {fmt(s.time)}, as a new event</label>
+          {as === 'event' && <label>Event name<input value={eventName} onChange={(e) => setEventName(e.target.value)} placeholder="Present-day cities" data-testid="cities-event-name" /></label>}
         </>}
         <div className="modal-actions">
           <button onClick={cancel} data-testid="add-cities-cancel">Cancel</button>
-          <button className="primary" disabled={!picked.length} onClick={add} data-testid="add-cities-go">Add {picked.length.toLocaleString()} {picked.length === 1 ? 'city' : 'cities'}</button>
+          <button className="primary" disabled={!picked.length} onClick={add} data-testid="add-cities-go">{picked.length ? `Add ${picked.length.toLocaleString()} ${picked.length === 1 ? 'city' : 'cities'}` : 'No cities chosen yet'}</button>
         </div>
       </div>
     </div>
@@ -148,7 +159,7 @@ export function CitiesShownSection({ spaceId }: { spaceId: string }) {
   const openAdd = (rules: CityFilter | null) => s.set({ dialog: 'add-cities', dialogBack: s.dialog === 'show' ? 'show' : null, citiesRules: rules });
   return (
     <section className="cities-shown" data-testid="cities-shown">
-      <h3>Cities shown</h3>
+      <h3>Which cities to show</h3>
       <label className="check"><input type="radio" checked={!f.only} onChange={() => save({ ...f, only: null })} data-testid="cities-shown-filter" /> As the rules below say{fromToday < cities.length ? ' (cities of your own always show)' : ''}</label>
       <label className="check"><input type="radio" checked={!!f.only} onChange={() => save({ ...f, only: f.only ?? [] })} data-testid="cities-shown-only" /> Only the cities I choose</label>
       {!f.only && <CityFilterControls value={f} onChange={save} testId="show-cities-filter" />}

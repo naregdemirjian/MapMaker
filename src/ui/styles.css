@@ -18,6 +18,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 button.on:hover:not(:disabled), button.primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); filter: brightness(1.1); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+/* (dialogs-48, D552) A main button that cannot be pressed yet is plainly grey, not a dim blue that looks clickable. */
+button.primary:disabled { background: var(--panel2); border-color: var(--line); color: var(--muted); opacity: 1; }
 button.danger { color: var(--danger-text); border-color: #5a2a33; margin-top: 10px; }
 button.warn { border-color: var(--accent2); color: var(--accent2); }
 button.small { padding: 2px 7px; font-size: 12px; }
@@ -167,6 +169,8 @@ a { color: var(--accent-text); cursor: pointer; }
 .reset-default:hover:not(:disabled) { opacity: 1; }
 .reset-default:hover:not(:disabled) { color: var(--accent2); background: var(--panel2); border: none; }
 .reset-default:disabled { opacity: 0.3; }
+.reset-default:disabled { opacity: 0.45; } /* (dialogs-151, D556) seen, if quiet, at its default too */
+.reset-default:not(:disabled) { color: var(--text); }
 /* The tool strip and the tool's options (D198). */
 .tool-strip { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; background: var(--panel); overflow-y: auto; scrollbar-width: none; }
 .tool-slot { display: contents; }
@@ -347,6 +351,8 @@ button.undo-icon { font-size: 15px; line-height: 1; padding: 2px 7px; min-width:
 .map-gallery-head p { margin: 0 0 10px; }
 .map-gallery-section h4 { margin: 12px 0 6px; font-size: 11px; letter-spacing: 0.01em; color: var(--muted); }
 .map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+.map-gallery-section h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 .map-card { position: relative; display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto 1fr; column-gap: 8px; row-gap: 2px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel2); cursor: pointer; min-height: 66px; }
 .map-gallery-section h4 { margin: 12px 0 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: normal; }
 .map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
@@ -357,6 +363,7 @@ button.undo-icon { font-size: 15px; line-height: 1; padding: 2px 7px; min-width:
 .map-card input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 /* (start-50) The picture at the top, beside the first line of the text. */
 .map-card-icon { grid-row: 1 / 5; align-self: start; color: var(--accent2, var(--accent)); }
+.map-card-icon { grid-row: 1 / 3; align-self: start; margin-top: 1px; /* (dialogs-141, D556) level with the name */ color: var(--accent2, var(--accent)); }
 .map-card-name { font-weight: 600; font-size: 13px; }
 .map-card-blurb { font-size: 11.5px; color: var(--muted); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .map-card { min-height: 52px; }
@@ -367,6 +374,17 @@ button.undo-icon { font-size: 15px; line-height: 1; padding: 2px 7px; min-width:
 .map-subgroup h5 { margin: 4px 0 6px; font-size: 12px; font-weight: 600; color: var(--text); }
 .map-gallery-form { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 2px; background: var(--bg); max-width: 640px; }
 .map-gallery-form h4 { margin: 0 0 8px; font-size: 14px; text-transform: none; letter-spacing: normal; color: var(--text); }
+/* (start-45, mapstudio-78, dialogs-27, D552) The chosen kind's settings beside the cards, always in view; under them,
+   fixed at the panel's foot, where the panel is narrow. (start-48) The cards fill the width. */
+.map-gallery { container-type: inline-size; }
+.map-gallery-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 20px; align-items: start; }
+.map-gallery-form { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 2px; background: var(--bg); position: sticky; top: 8px; max-height: calc(100vh - 150px); overflow-y: auto; }
+@container (max-width: 760px) {
+  .map-gallery-grid { grid-template-columns: minmax(0, 1fr); }
+  .map-gallery-form { top: auto; bottom: 0; max-height: 55vh; box-shadow: 0 -8px 20px rgba(0,0,0,0.45); }
+}
+.map-gallery-project { display: block; max-width: 360px; margin: 0 0 6px; }
+.map-gallery-form h4 { margin: 0 0 8px; font-size: 14px; }
 .map-gallery-form label { display: block; margin-bottom: 8px; }
 .map-gallery-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
 /* Options of the tool that need a second line lie over the top of what is below the bar: the groups along the top
@@ -545,6 +563,14 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
 .modal { width: 470px; max-height: 88vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 16px 18px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
 .modal.wide { width: 640px; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+/* (dialogs-11, D552) A tall window keeps its title row and its buttons in place; only the middle scrolls. (dialogs-16)
+   The title row moves the window. */
+.modal > .modal-head { user-select: none; position: sticky; top: -16px; z-index: 3; margin: -16px -18px 8px; padding: 12px 18px 8px; background: var(--panel); cursor: move; }
+.modal > .modal-head button, .modal > .modal-head h2 * { cursor: default; }
+.modal > .modal-actions { position: sticky; bottom: -16px; z-index: 3; margin: 16px -18px -16px; padding: 10px 18px 14px; background: var(--panel); border-top: 1px solid var(--line); }
+.inline-dialog .show-parts { display: none; }
+.show-parts { display: flex; gap: 14px; margin: -2px 0 6px; font-size: 12px; }
+.show-parts + h3 { margin: 4px 0 4px; font-size: 13px; }
 .modal-head .close { border: none; background: none; font-size: 20px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 /* (dialogs-58) Prepare the Earth's heights: each part's button under it, the two alike; Close alone at the foot. */
@@ -722,7 +748,7 @@ label.file-button.small { padding: 3px 8px; font-size: 12px; }
 .preset.on { background: var(--panel2); color: var(--text); font-weight: normal; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .setting { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-top: 1px solid var(--line); }
 .setting-text { flex: 1; min-width: 0; }
-.setting select { width: 250px; flex: none; }
+.setting select { width: 330px; max-width: 55%; flex: none; } /* (dialogs-23, D552) the longest choice fits */
 .setting-check { padding: 10px 0 0; border-top: 1px solid var(--line); }
 .draw-speed { position: absolute; right: 10px; top: 8px; padding: 2px 7px; border-radius: 2px; background: rgba(20,20,20,0.7); color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .draw-speed span { display: block; text-align: right; }
@@ -914,8 +940,9 @@ table.et .et-type select { padding: 1px 4px; font-size: 12px; max-width: 140px; 
 table.et .et-shots { text-align: right; }
 .type-color { display: flex; align-items: center; gap: 2px; }
 .type-length { display: flex; gap: 4px; }
-.type-length input { width: 56px; }
+.type-length input { width: 66px; }
 .type-length select { flex: 1; min-width: 0; }
+.type-actions { align-items: center; } .type-actions > button { margin: 0; vertical-align: middle; } /* (dialogs-156, D556) Copy and Delete on one line */
 .type-actions { display: flex; gap: 4px; }
 .choice.disabled { opacity: 0.55; }
 
@@ -997,12 +1024,12 @@ input.count { width: 56px; padding: 2px 4px; }
 
 /* How the stars look (D130): docked at the side, the map in view and still usable behind it. */
 .modal-back.see-through { background: transparent; pointer-events: none; justify-content: flex-end; align-items: stretch; }
-.modal-back.see-through > .modal { pointer-events: auto; margin: 80px 12px 34px; max-height: calc(100vh - 114px); }
+.modal-back.see-through > .modal { pointer-events: auto; margin: 96px 12px 34px; max-height: calc(100vh - 130px); }
 .modal.sky-look { width: 392px; }
 .sky-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .sky-preset { padding: 0; display: flex; flex-direction: column; align-items: stretch; overflow: hidden; background: var(--panel2); }
 .sky-preset canvas { display: block; width: 100% !important; height: 64px; }
-.sky-preset span { font-size: 11px; padding: 3px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sky-preset span { font-size: 11px; padding: 3px 4px; white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }
 .sky-preset.on { outline: 2px solid var(--accent2); outline-offset: 1px; background: var(--panel2); color: var(--text); font-weight: 400; }
 .sky-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .sky-seen { display: flex; margin-bottom: 6px; }
@@ -1046,7 +1073,7 @@ p.small { font-size: 11.5px; }
 .branch-line { display: flex; align-items: center; gap: 6px; }
 .branch-line .row-tools { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; }
 .branch-editor { margin: 6px 0 4px 22px; display: flex; flex-direction: column; gap: 4px; max-width: 420px; }
-.branch-new { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: end; }
+.branch-new { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: start; } .branch-new > label { display: flex; flex-direction: column; gap: 2px; margin: 0; } /* (dialogs-104, D556) the three labels on one line */
 .compare-branch { max-width: 170px; }
 .compare-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 6px; white-space: nowrap;
   background: rgba(26,26,26,0.92); border: 1px solid var(--line, var(--line2)); border-radius: 2px; padding: 5px 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
@@ -1263,7 +1290,8 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .studio-marks-text { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
 
 /* The test of this computer for detailed planet maps (D272). */
-.modal.detail-test { width: min(1240px, 94vw); }
+.modal.detail-test { width: min(600px, 94vw); } /* (dialogs-112, D556) a usual width until there are pictures */
+.modal.detail-test.has-result { width: min(1240px, 94vw); }
 .modal.detail-test .progress { height: 8px; border-radius: 2px; background: var(--panel2); overflow: hidden; margin: 12px 0 4px; }
 .modal.detail-test .progress > div { height: 100%; background: var(--accent, #4887d9); transition: width 0.3s; }
 .detail-test-grid { display: grid; gap: 8px 10px; margin: 12px 0; }
@@ -1348,6 +1376,15 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 button.pp-danger { background: #b3394a; border-color: #b3394a; color: #fff; font-weight: 600; }
 button.pp-danger:hover:not(:disabled) { background: #c4485a; border-color: #c4485a; }
 /* The project as a card (D374): a strip naming its world and years, the picture, the name and what is in it. */
+/* (start-1, start-2, D552) The first start's two big choices; the chosen project's "Carry on" button. */
+.pp-welcome { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 22px; padding: 18px 0 24px; }
+.pp-big { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 22px 20px; min-height: 150px; text-align: left; background: #262626; border: 1px solid #3a3a3a; border-radius: 3px; cursor: pointer; }
+.pp-big:hover { border-color: var(--accent); }
+.pp-big b { font-size: 16px; color: #f2f2f2; }
+.pp-big small { font-size: 12.5px; color: #a8a8a8; line-height: 1.4; }
+.pp-big-icon { font-size: 30px; line-height: 32px; color: var(--accent-text, var(--accent)); }
+.pp-carry-row { margin: 0 0 18px; }
+.pp-carry { height: 34px; padding: 0 22px; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 22px; }
 /* (dialogs-68, start-24) One or two projects: two across, larger. */
 .pp-grid.few { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 820px; }
@@ -2408,3 +2445,102 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 /* (start-54) A map card's Beta badge on a line of its own, its note opened by a click. */
 .map-card .beta { justify-self: start; margin-left: 0; white-space: nowrap; cursor: pointer; }
 .map-card-beta-note { grid-column: 2; font-size: 12px; color: var(--muted); }
+/* (dialogs-20, dialogs-21, D552) The poster's window at the side, its sheet's picture larger. */
+.modal.poster-dialog { width: min(760px, 62vw); }
+.poster-preview-side { flex: 0 1 390px; min-width: 200px; text-align: center; }
+.modal-actions .spacer { flex: 1; }
+/* (dialogs-39, D552) The keyboard shortcuts by group, with a search box. */
+.shortcuts-find { width: 100%; margin: 0 0 6px; }
+.shortcuts-group { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+
+.modal.drop-over { outline: 2px dashed var(--accent); outline-offset: -6px; }
+/* (dialogs-49, dialogs-53, D552) Add today's countries: its filters wrap; its list takes the room left, so the window
+   itself needs no second scroll bar. A fold of rarer settings. */
+.country-filters { flex-wrap: wrap; }
+.country-filters select { max-width: 100%; }
+.modal.add-countries { display: flex; flex-direction: column; }
+.modal.add-countries > * { flex: none; }
+.modal.add-countries > .country-list { flex: 1 1 auto; min-height: 140px; max-height: none; }
+.more-fold { margin: 8px 0; }
+.more-fold > summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+/* (start-44, D552) Before the first map: the gallery alone, across the window, without a tab row. */
+.dock-area.first-map .dock-root > .dock-stack { flex: 1; }
+.dock-area.first-map .dock-tabs { display: none; }
+
+/* (D553, step 3j.2) Panels: tabs wrap onto a second row rather than being cut (shell-25, views-88); a group folds down
+   to its tabs (shell-20); a panel alone in its group shows its row only under the pointer (shell-30, history-62); a
+   tab's × shows on hover or in front; one panel across the window (shell-21). */
+.dock-tabs { height: auto; min-height: 24px; }
+.dock-tab-strip { flex-wrap: wrap; overflow: hidden; }
+.dock-tab { height: 24px; }
+.dock-tabs.lone .dock-tab-strip { flex-wrap: nowrap; }
+.dock-tab:not(:hover):not(:focus-within) .dock-tab-close { opacity: 0; }
+.dock-shut-button { flex: none; border: none; background: none; color: var(--muted); padding: 0 5px; border-radius: 0; font-size: 11px; }
+.dock-shut-button:hover:not(:disabled) { color: var(--text); background: var(--panel2); border: none; }
+.dock-stack.shut { flex: none; }
+.dock-stack.shut > .dock-tabs { border-bottom: none; }
+.dock-stack.single { position: relative; }
+.dock-stack.single > .dock-tabs { position: absolute; top: 0; right: 0; z-index: 40; max-width: 60%; border: 1px solid var(--line); border-top: none; border-right: none; border-radius: 0 0 0 3px; opacity: 0; transition: opacity 0.12s; }
+.dock-stack.single:hover > .dock-tabs, .dock-stack.single > .dock-tabs:focus-within, body.dock-dragging .dock-stack.single > .dock-tabs { opacity: 1; }
+.dock-stack.single > .dock-tabs .dock-tab-close { opacity: 1; }
+.dock-area.big-panel .dock-root > .dock-stack { flex: 1; }
+/* (dialogs-51, D553) The Information button's sign as a letter in a ring: drawn alike on every screen (the star screen's
+   drew an empty circle). */
+.pp-i { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border: 1.6px solid currentColor; border-radius: 50%; font: italic 600 10.5px/1 Georgia, serif; box-sizing: border-box; }
+/* (shell-33, D553) A greyed menu line says why under its name. */
+.context-menu button .menu-why { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; white-space: normal; max-width: 300px; }
+.search-group { padding: 5px 10px 2px; font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--line); }
+.search-group:first-child { border-top: none; }
+/* (shell-19, D553) One row on a wide window: the studios' bar inside the menu bar's row. */
+.topbar.one-row { height: 34px; }
+.topbar.one-row .studio-bar { flex: 1; height: 100%; border-bottom: none; background: none; padding: 0 0 0 14px; }
+.date-chip { display: inline-flex; align-items: center; margin-left: 6px; } .date-chip input { height: 22px; font-size: 12px; }
+.stat-keys-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; } .stat-spark { flex: none; margin-top: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; }
+/* (views-59, D553) A side window open at the right: the map's own finder moves out from under it. */
+body:has(.modal-back.see-through) .space-find { right: 420px; }
+.dock-area.big-panel .bare-back { top: auto; bottom: 10px; z-index: 45; }
+/* (start-49, D553) A card's text one short line; all of it on the card chosen (and on hover, its title). */
+.map-card:not(.on) .map-card-blurb { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* (start-70) A kind's note: one line, the rest under More…. */
+.kind-note > p { margin: 6px 0 0; }
+.kind-note .more-fold { margin: 2px 0 6px; }
+/* (dialogs-69, D553) Project names and their line wrap onto two lines on their tiles rather than being cut. */
+.pp-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.pp-meta { white-space: normal; }
+/* (flatcity-19, flatcity-49, D553) */
+.studio-bar button.layout-button { padding: 2px 8px; font-size: 14px; line-height: 1; }
+.status-bar .health-ok { color: var(--muted); padding: 1px 7px; }
+.status-bar .saved-mark { font-size: 12px; margin: 0 6px; }
+.undo-list { padding-left: 4px !important; padding-right: 4px !important; margin-left: -4px; }
+/* (planets-68, D553) The kind of planet first; the picture large beside the sliders where there is room. */
+.planet-type-label { font-size: 12px; color: var(--muted); }
+.planet-body { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.planet-body .planet-preview { flex: 1 1 360px; width: auto; max-width: 100%; height: auto; aspect-ratio: 2 / 1; align-self: flex-start; }
+.planet-sliders { flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.map-card { grid-template-columns: 34px minmax(0, 1fr); }
+/* (start-43, D555) The project's name in the top bar: plain, a button opening the projects. */
+.topbar button.project-name { font-size: 12.5px; color: var(--text); background: none; border: 1px solid transparent; padding: 1px 8px; max-width: 320px; }
+.topbar button.project-name:hover { border-color: var(--line); background: var(--panel2); }
+/* (start-22, D555) The tile under the pointer shows Open. */
+.pp-tile { position: relative; }
+.pp-tile-open { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; transition: opacity 0.1s; background: var(--accent); border-color: var(--accent); color: #fff; padding: 5px 16px; }
+.pp-tile:hover .pp-tile-open, .pp-tile-open:focus-visible { opacity: 1; pointer-events: auto; }
+
+/* (dialogs-102, -117, -75; D555) A row's own small actions show when the row is pointed at (opacity: still clickable by keys). */
+.type-row:not(.head) .type-actions, .calendar-months tr .cal-remove, .calendar-era .cal-remove, .version-row .row-hover-actions { opacity: 0; transition: opacity .12s; }
+.type-row:hover .type-actions, .type-row:focus-within .type-actions, .calendar-months tr:hover .cal-remove, .calendar-months tr:focus-within .cal-remove,
+.calendar-era:hover .cal-remove, .calendar-era:focus-within .cal-remove, .version-row:hover .row-hover-actions, .version-row:focus-within .row-hover-actions { opacity: 1; }
+.calendar-era .cal-remove { padding: 0 4px; min-width: 20px; color: var(--muted); }
+.version-row .row-hover-actions { display: inline-flex; gap: 6px; margin-left: auto; margin-right: 6px; }
+.step-go { padding: 0; font-weight: 600; }
+.check-why { display: block; font-size: 11.5px; } label.check .check-why { margin-left: 22px; } /* (dialogs-128, D556) what a setting does, on screen */
+label.check:has(> .check-why) { flex-wrap: wrap; } label.check .check-why { flex-basis: calc(100% - 22px); }
+/* (dialogs-149, D556) Colour squares apart from their words. */
+[data-testid="label-style-dialog"] input[type="color"] { margin-left: 8px; }
+/* (dialogs-167, D556) The drawing's question grows downward from a fixed top, so Apply does not jump as a choice opens more. */
+.modal-back:not(.side):has(> [data-testid="paint-prompt"]) { align-items: flex-start; padding-top: 14vh; }
+.getting-started .panel > h3 { display: none; } .getting-started .panel { padding: 0; background: none; border: none; }
+/* (dialogs-169, D556) A box to type a name in, with suggestions: no ▼ that makes it look like a list to choose from. */
+input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
+/* (dialogs-154, D556) A group's colour as a dot, unlike the tick box beside it. */
+.group-checks .swatch { width: 9px; height: 9px; border-radius: 50%; border: none; }

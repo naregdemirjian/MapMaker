@@ -4,7 +4,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { store, useStore } from '../store.ts';
 import { keyWords } from '../keys.ts';
+import { openMenu } from './ContextMenu.tsx';
 import { undoStep, redoStep, undoWords, type UndoState, type UndoEntry } from '../undo.ts';
+
+/** (shell-49, D553) A quiet "Saved" in the status line for a moment once each change has been written. */
+export function SavedMark() {
+  const s = useStore();
+  const [on, setOn] = useState(false);
+  const head = useRef(s.journal.head);
+  useEffect(() => {
+    if (s.journal.head === head.current) return;
+    head.current = s.journal.head;
+    let live = true, t: ReturnType<typeof setTimeout> | undefined;
+    void s.flush().then(() => { if (!live || s.savingStopped) return; setOn(true); t = setTimeout(() => setOn(false), 2500); });
+    return () => { live = false; if (t) clearTimeout(t); setOn(false); };
+  }, [s.journal.head]);
+  return on ? <span className="saved-mark muted" data-testid="saved-mark" title="Everything is saved as you work (Ctrl+S says so)">Saved</span> : null;
+}
 
 /** (starmap-21, -93) "Last change: … Undo" for a few seconds after a change, in the star map's bar and the studios'. */
 export function LastChange() {
@@ -22,16 +38,38 @@ export function LastChange() {
   return <span className="last" data-testid="last-change">Last change: {s.journal.undoLabel} <button className="small" onClick={() => s.undo()} data-testid="hint-undo">Undo</button></span>;
 }
 
+/**
+ * (shell-37, D553) The last steps by name, newest first, as they were made here (the saved history keeps only the
+ * step to undo next by name): kept as the project's journal moves, by project.
+ */
+let stepsOf = { project: '', head: 0, labels: [] as string[] };
+function recentSteps(): string[] {
+  const s = store, j = s.journal;
+  if (stepsOf.project !== (s.projectId ?? '')) stepsOf = { project: s.projectId ?? '', head: j.head, labels: j.undoLabel ? [j.undoLabel] : [] };
+  else if (j.head !== stepsOf.head) {
+    const labels = j.head > stepsOf.head ? [...stepsOf.labels, ...(j.undoLabel ? [j.undoLabel] : [])] : stepsOf.labels.slice(0, Math.max(0, stepsOf.labels.length - (stepsOf.head - j.head)));
+    if (j.undoLabel && labels[labels.length - 1] !== j.undoLabel) labels.splice(labels.length ? labels.length - 1 : 0, 1, j.undoLabel);
+    if (!j.undoLabel) labels.length = 0;
+    stepsOf = { project: stepsOf.project, head: j.head, labels: labels.slice(-20) };
+  }
+  return [...stepsOf.labels].reverse();
+}
+
 export function UndoButtons({ ids = ['undo', 'redo'], className, arrows = false, icons = false }: { ids?: [string, string]; className?: string; arrows?: boolean; icons?: boolean }) {
   const s = useStore();
   const now = s.undoNow();
-  // (shell-96) In the bars: small arrows alone, the step named on hover.
+  const main = ids[0] === 'undo';
+  const steps = main && !s.inUndoScope ? recentSteps() : [];
+  const list = (e: React.MouseEvent) => openMenu(e, steps.slice(0, 12).map((label, i) => ({ label: i ? `${label} (and the ${i === 1 ? 'step' : `${i} steps`} after it)` : label, run: () => { for (let k = 0; k <= i; k++) s.undo(); }, testId: `undo-list-${i}` })), 'Undo back to');
+  // (shell-96) In the bars: small arrows alone, the step named on hover; (shell-37, D553) the last steps in a list.
   if (icons) return <>
     <button className={`undo-icon ${className ?? ''}`} disabled={!now.canUndo} title={keyWords(undoWords(now, 'undo'))} aria-label="Undo" onClick={() => s.undo()} data-testid={ids[0]}>↶</button>
+    {main && steps.length > 1 && <button className={`undo-icon ${className ?? ''} undo-list`} onClick={list} title="The last steps: undo several at once" aria-label="The last steps" data-testid="undo-list">▾</button>}
     <button className={`undo-icon ${className ?? ''}`} disabled={!now.canRedo} title={keyWords(undoWords(now, 'redo'))} aria-label="Redo" onClick={() => s.redo()} data-testid={ids[1]}>↷</button>
   </>;
   return <>
     <button className={className} disabled={!now.canUndo} title={keyWords(undoWords(now, 'undo'))} onClick={() => s.undo()} data-testid={ids[0]}>{arrows ? '↶ ' : ''}Undo</button>
+    {main && steps.length > 1 && <button className={`${className ?? ''} undo-list`} onClick={list} title="The last steps: undo several at once" aria-label="The last steps" data-testid="undo-list">▾</button>}
     <button className={className} disabled={!now.canRedo} title={keyWords(undoWords(now, 'redo'))} onClick={() => s.redo()} data-testid={ids[1]}>{arrows ? '↷ ' : ''}Redo</button>
   </>;
 }

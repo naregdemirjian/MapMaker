@@ -28,9 +28,11 @@ export function BranchSwitcher() {
           {tree.map((b) => <option key={b.id} value={b.id}>{indent(b.depth)}{branchName(w, b.id)}</option>)}
         </select>
       )}
-      {/* (D535, looks-84) Not on the Looks page, which designs looks, not history: the timeline chooser stays when there are branches. */}
-      {s.pageNow() !== 'looks' && <button className="icon-button" onClick={() => s.panelOrDialog('branches', 'branches')} data-testid="open-branches" aria-label="Branches"
-        title="Branches: an alternative history that splits off at the date viewed, shares everything before it and has its own events after it">⑂</button>}
+      {/* (dialogs-34, D553) Only once there is a second timeline, with its word; the first branch is made from History ›
+          Branches… or the Timeline page's Branches. Never on Map Studio, the page of the ground, (D535, looks-84) nor
+          on the Looks page, which designs looks, not history. */}
+      {tree.length > 1 && s.pageNow() !== 'map' && s.pageNow() !== 'looks' && <button className="small" onClick={() => s.panelOrDialog('branches', 'branches')} data-testid="open-branches" aria-label="Branches"
+        title="Branches: an alternative history that splits off at the date viewed, shares everything before it and has its own events after it">⑂ Branches</button>}
     </span>
   );
 }
@@ -90,8 +92,10 @@ export function BranchesBody({ onDone }: { onDone?: () => void }) {
                     {r && <button className="small danger" onClick={() => {
                       const below = branchAndBelow(w, b.id).size - 1;
                       const events = w.all('event').filter((e) => branchAndBelow(w, b.id).has(e.branch_id) && !isBaseEvent(e.id)).length;
-                      if (!confirm(`Delete the branch "${r.name}"${below ? ` and the ${below} branch${below === 1 ? '' : 'es'} that split from it` : ''}, with ${events} event${events === 1 ? '' : 's'} of ${below ? 'their' : 'its'} own? What it shares with ${branchName(w, r.parent_id)} stays. Undo brings it back.`)) return;
-                      s.execute((wd) => cmd.deleteBranch(wd, b.id));
+                      // (dialogs-47, D553) Done at once and said in a note with Undo, not the browser's grey question.
+                      const parent = branchName(w, r.parent_id);
+                      if (s.execute((wd) => cmd.deleteBranch(wd, b.id)) === undefined) return;
+                      s.result(`Deleted the branch "${r.name}"${below ? ` and the ${below} branch${below === 1 ? '' : 'es'} that split from it` : ''}, with ${events} event${events === 1 ? '' : 's'} of ${below ? 'their' : 'its'} own. What it shared with ${parent} stays.`, { label: 'Undo', run: () => s.undo() });
                     }} data-testid={`branch-delete-${r.name}`}>Delete</button>}
                   </span>
                 </div>

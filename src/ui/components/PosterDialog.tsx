@@ -15,7 +15,7 @@ import { PAPERS, PRINT_DPI, PIXEL_SIZES, clampDpi, dpiForAcross, mostDpi, LEAST_
 import { posterBytesGuess } from '../../export/poster-size.ts';
 import { estimatePreparing } from '../../terrain/prepared.ts';
 import { HelpNote } from './Help.tsx';
-import { startJob, guessSeconds, learnPace, timeWords, stopJob, type JobHandle } from '../jobs.ts';
+import { startJob, guessSeconds, learnPace, timeWords, stopJob, jobFor, type JobHandle } from '../jobs.ts';
 import { JobBar } from './Jobs.tsx';
 
 const mmText = (mm: number) => `${Math.round(mm).toLocaleString()} mm`;
@@ -23,6 +23,8 @@ const timeText = (s: number) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : s 
 const groundText = (m: number) => (m >= 1000 ? `${(m / 1000).toLocaleString(undefined, { maximumFractionDigits: m >= 10000 ? 0 : 1 })} km` : m >= 10 ? `${Math.round(m)} m` : `${m.toFixed(1)} m`);
 /** (D375) Past this, a PNG is more than most programs open. */
 const PNG_OPENS = 500e6;
+/** (dialogs-21, D552) The sheet's small picture: as large as the window's free side allows. */
+const PREVIEW_W = 380;
 
 // (D527, present-42) The last choices, kept on this computer: the dialog starts from them.
 const POSTER_CHOICES = 'mapmaker.posterChoices';
@@ -70,7 +72,9 @@ export function PosterDialog() {
   const name = space?.name || 'Map';
   const [wMm, hMm] = sheetMm(paper, landscape);
   const running = !!progress;
-  const close = () => { if (!running) s.set({ dialog: null }); };
+  // (dialogs-22, D552) The window closes while the poster is drawn: the drawing goes on in the status bar (D502).
+  const close = () => s.set({ dialog: null });
+  const elsewhere = !running && !!jobFor('poster');
 
   // The plan and the small picture, again whenever a choice changes (the camera and the date as they are now).
   const key = [paperId, landscape, dpi, pixels, format, s.spaceId, JSON.stringify(s.camera), JSON.stringify(s.time), s.branch].join('|');
@@ -83,7 +87,7 @@ export function PosterDialog() {
         const p = await posterPlan(s.world!, req);
         if (gone) return;
         setPlan(p);
-        if (preview.current) await drawPosterPreview(preview.current, s.world!, s.engine!, p, 400);
+        if (preview.current) await drawPosterPreview(preview.current, s.world!, s.engine!, p, PREVIEW_W);
         // What the Earth's heights for the sheet would take to download (zooms finer than our own overview).
         setHeights(null);
         if (p.heightsZoom !== null && p.heightsZoom >= 7 && p.bounds) {
@@ -126,13 +130,15 @@ export function PosterDialog() {
   const folderOf = (file: string) => file.replace(/[\\/][^\\/]*$/, '');
   const ready = !!plan && plan.request.paper.id === paperId && plan.width === w && plan.height === h && plan.request.format === format;
   const typeWidth = (text: string) => { setWidthText(text); const n = Number(text.replace(/[^\d]/g, '')); if (n > 0) setPixelsAsked(n); };
-  const chooseMp = (mp: number) => { const wd = widthFor(mp, screen); setPixelsAsked(wd); setWidthText(String(wd)); };
+  const chooseMp = (mp: number) => { const wd = widthFor(mp, screen); setPixelsAsked(wd); setWidthText(wd.toLocaleString('en')); };
   const mpNow = PIXEL_SIZES.find((mp) => widthFor(mp, screen) === pixels) ?? '';
   // Time left: the pieces still to draw at the pace so far (after a few, so the pace is known).
   const left = progress && progress.done >= 2 ? ((performance.now() - progress.started) / 1000 / progress.done) * (progress.total - progress.done) : null;
 
   return (
-    <DialogFrame title="Export a poster" testId="poster-dialog" onClose={close} wide>
+    // (dialogs-20, D552) At the side, the map left clear: it can be moved and zoomed with the window open, and the
+    // sheet's picture follows it.
+    <DialogFrame title="Export a poster" testId="poster-dialog" onClose={close} wide side className="poster-dialog">
       <HelpNote id="poster"><p className="muted">The map as you see it now, at the date shown: the picture alone, nothing added to it. All of what you see is in it; a sheet of another shape shows more around it. Drawn in pieces, so even the largest sizes work.</p></HelpNote>
       <div className="poster-body" style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
         <div style={{ flex: 1, minWidth: 260 }}>
@@ -144,11 +150,12 @@ export function PosterDialog() {
             <label className="range-row">Pixels
               <select value={mpNow} disabled={running} onChange={(e) => e.target.value && chooseMp(Number(e.target.value))} data-testid="poster-mp">
                 {mpNow === '' && <option value="">Your own size</option>}
-                {PIXEL_SIZES.map((mp) => <option key={mp} value={mp}>{mp.toLocaleString()} million{mp >= 1000 ? ` (${(mp / 1000).toLocaleString()} thousand million)` : ''}</option>)}
+                {PIXEL_SIZES.map((mp) => <option key={mp} value={mp}>{mp.toLocaleString('en')} million</option>)}
               </select>
             </label>
             <label className="range-row">Across
-              <input value={widthText} disabled={running} inputMode="numeric" onChange={(e) => typeWidth(e.target.value)} onBlur={() => setWidthText(String(pixels))} style={{ width: 110 }} data-testid="poster-width" /> pixels; down: as the screen's shape
+              {/* (dialogs-131) The words beside the box, on its line, as in paper mode. */}
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input value={widthText} disabled={running} inputMode="numeric" onChange={(e) => typeWidth(e.target.value)} onBlur={() => setWidthText(pixels === null ? '' : pixels.toLocaleString('en'))} style={{ width: 110 }} data-testid="poster-width" /> pixels; down: as the screen's shape</span>
             </label>
             <label className="range-row">File
               <select value={pixelFormat} disabled={running} onChange={(e) => setPixelFormat(e.target.value as PosterFormat)} data-testid="poster-format">
@@ -166,7 +173,7 @@ export function PosterDialog() {
               <label className="check"><input type="radio" name="poster-turn" checked={!landscape} disabled={running} onChange={() => setLandscape(false)} data-testid="poster-upright" /> Upright</label>
               <label className="check"><input type="radio" name="poster-turn" checked={landscape} disabled={running} onChange={() => setLandscape(true)} data-testid="poster-across" /> Lying across</label>
             </div>
-            <div className="range-row">Sharpness
+            <div className="range-row">Print resolution
               <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <input value={dpiText ?? dpiShown(dpi)} disabled={running} inputMode="decimal" style={{ width: 80 }} data-testid="poster-dpi"
                   onChange={(e) => { setDpiText(e.target.value); const n = Number(e.target.value.replace(',', '.')); if (n > 0) setDpi(n); }} onBlur={() => setDpiText(null)} /> dots an inch
@@ -174,10 +181,10 @@ export function PosterDialog() {
               </span>
             </div>
             <label className="range-row">Or pixels across
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input value={acrossText ?? String(w)} disabled={running} inputMode="numeric" style={{ width: 110 }} data-testid="poster-paper-width"
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input value={acrossText ?? w.toLocaleString('en')} disabled={running} inputMode="numeric" style={{ width: 110 }} data-testid="poster-paper-width"
                 onChange={(e) => { setAcrossText(e.target.value); const n = Number(e.target.value.replace(/[^\d]/g, '')); if (n > 0) setDpi(dpiForAcross(n, paper, landscape)); }} onBlur={() => setAcrossText(null)} /> pixels; down: the paper's shape</span>
             </label>
-            <p className="muted" style={{ fontSize: '0.85em' }}>300 dots an inch for prints looked at closely, 150 for large ones seen from further; from {LEAST_DPI} to {mostDpi(paper, landscape).toLocaleString()} on this paper.</p>
+            <p className="muted" style={{ fontSize: '0.85em' }}>300 dots an inch for prints looked at closely, 150 for large ones seen from further; from {LEAST_DPI} to {Math.floor(mostDpi(paper, landscape)).toLocaleString('en')} on this paper.</p>
             <label className="range-row">File
               <select value={paperFormat} disabled={running} onChange={(e) => setPaperFormat(e.target.value as PosterFormat)} data-testid="poster-format">
                 <option value="pdf">PDF, exactly the paper's size (for printing)</option>
@@ -185,15 +192,18 @@ export function PosterDialog() {
               </select>
             </label>
           </>)}
+          {/* (dialogs-59, D555) The technical numbers under Details. */}
+          <details className="more-fold poster-details" data-testid="poster-details"><summary>Details: {w.toLocaleString('en')} × {h.toLocaleString('en')} pixels</summary>
           <p className="muted" data-testid="poster-size">{w.toLocaleString()} × {h.toLocaleString()} pixels ({Math.round((w * h) / 1e6).toLocaleString()} million){byPixels ? '' : `, ${mmText(wMm)} × ${mmText(hMm)} at ${Number(dpiShown(dpi)).toLocaleString()} dots an inch`}.</p>
           {plan?.metresPerPixel && ready && <p className="muted" data-testid="poster-ground">A pixel shows about {groundText(plan.metresPerPixel)} of ground (at the middle).</p>}
           <p className="muted" data-testid="poster-bytes">The {format === 'tiles' ? 'folder' : 'file'}: up to about {sizeText(posterBytesGuess(w, h, format))}.</p>
+          </details>
           {format === 'png' && w * h > PNG_OPENS && <p className="muted" data-testid="poster-png-note">Few programs can open a PNG this large. The zoomable picture opens in any web browser.</p>}
           {heights && heights.bytes > 0 && <p className="muted" data-testid="poster-heights">The Earth's heights for this picture: about {sizeText(heights.bytes)} to download first ({heights.tiles.toLocaleString()} pieces{heights.kept ? `, ${heights.kept.toLocaleString()} already here` : ''}).</p>}
         </div>
-        <div style={{ flex: '1 1 300px', minWidth: 262, textAlign: 'center' }}>
-          {/* (present-117) The preview fills the right column. */}
-          <canvas ref={preview} width={400} height={280} style={{ width: '100%', maxWidth: 400, border: '1px solid rgba(128,128,128,0.4)', opacity: ready ? 1 : 0.5 }} data-testid="poster-preview" />
+        <div className="poster-preview-side">
+          <canvas ref={preview} width={PREVIEW_W} height={Math.round(PREVIEW_W * 0.7)} style={{ maxWidth: '100%', border: '1px solid rgba(128,128,128,0.4)', opacity: ready ? 1 : 0.5 }} data-testid="poster-preview" />
+          <p className="muted small-note">Move and zoom the map beside this window: the sheet shows what you see.</p>
         </div>
       </div>
       {/* (longwork-15) In the whole poster's words, not its pieces'. */}
@@ -201,11 +211,12 @@ export function PosterDialog() {
         <JobBar share={progress.done / Math.max(1, progress.total)} testId="poster-progress" stopTestId="poster-stop" onStop={() => void stopJob(jobId.current)} stopTitle="Stop (nothing is kept)"
           words={progress.done === 0 ? 'Starting…' : `About ${Math.floor((100 * progress.done) / Math.max(1, progress.total))} % drawn${left !== null ? `, about ${timeText(left)} left` : ''}`} />
       ) : (
-        <div className="modal-actions">{(() => { const g = guessSeconds('poster', (w * h) / 1e6); return g ? <span className="muted" data-testid="poster-guess">It takes {timeWords(g)} here.</span> : null; })()}<button onClick={close}>Close</button><button className="primary" disabled={!ready || !s.projectId} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
+        <div className="modal-actions">{(() => { const g = guessSeconds('poster', (w * h) / 1e6); return g ? <span className="muted" data-testid="poster-guess">It takes {timeWords(g)} here.</span> : null; })()}<span className="spacer" /><button onClick={close} data-testid="poster-close">Close</button><button className="primary" disabled={!ready || !s.projectId || elsewhere} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
       )}
       {result && (
         <div className="ok-box" data-testid="poster-result">{/\.html$/.test(result.file) ? <>Saved the zoomable picture ({sizeText(result.bytes)}) in {timeText(result.seconds)}. Open this page in a web browser to see it:</> : <>Saved the poster ({sizeText(result.bytes)}) in {timeText(result.seconds)}.</>}<br />
-          <span className="path" data-testid="poster-file">{result.file}</span>
+          {/* (dialogs-82, D555) The path not written out: Show in folder opens the place. */}
+          <span className="path" hidden data-testid="poster-file">{result.file}</span>
           {result.credits && <><br /><span className="muted">The data's credits are in a text file beside it.</span></>}<br />
           <button onClick={() => void Api.showFolder(s.projectId!, 'exports', folderOf(result.file))}>Show in folder</button>
           {/* (longwork-16) The result looked at: the poster, or the zoomable picture's page, in the computer's own program. */}
@@ -213,6 +224,8 @@ export function PosterDialog() {
       )}
       {error && <p className="error" data-testid="poster-error">{error}</p>}
       {/* (dialogs-19) Close sits beside Export poster; while it is drawn, the bar's Stop is there instead. */}
+      {running && <p className="muted small-note" data-testid="poster-runs-on">You can close this window: the poster goes on being drawn, its progress at the right of the status bar.</p>}
+      {elsewhere && <p className="muted small-note">A poster is being drawn (see the status bar): another can be made when it is done.</p>}
     </DialogFrame>
   );
 }

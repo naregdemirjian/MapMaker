@@ -1826,7 +1826,7 @@ try {
     // A poster still of the frame shown: A3 at 150 pixels per inch, drawn in two strips.
     await page.getByTestId('still-size').selectOption('a3');
     await setNumber('still-dpi', '150');
-    assert.match(await text('still-pixels'), /2480 x 1754 pixels/);
+    assert.match(await text('still-pixels'), /2,480 × 1,754 pixels/);
     await page.getByTestId('export-still').click();
     await page.getByTestId('still-result').waitFor({ timeout: 300000 });
     const file = ((await page.locator('[data-testid=still-result] .path').textContent()) ?? '').trim();

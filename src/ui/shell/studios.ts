@@ -3,7 +3,7 @@
 // shown in the Map panel's place.) Each page has its own arrangement of docking panels (dock.ts): the one worked in, kept on this
 // computer, and the one saved with Save workspace, which Reset workspace returns to (else to the page's first).
 // Only data and pure functions here (the panels themselves are drawn by shell/panels.tsx).
-import { stack, split, cleanLayout, sameShape, VIEWER, type DockLayout, type PanelId } from './dock.ts';
+import { stack, split, cleanLayout, sameShape, VIEWER, type DockLayout, type DockNode, type PanelId } from './dock.ts';
 
 export type Studio = 'map' | 'history' | 'timeline' | 'looks' | 'present';
 export type Page = 'map' | 'history' | 'timeline' | 'looks' | 'shots' | 'export';
@@ -96,8 +96,23 @@ export const DOCK_KEYS: DockKey[] = [...PAGES.map((p) => p.id), 'map-flat'];
 /** The page an arrangement is of. */
 export const pageOfKey = (k: DockKey): Page => (k === 'map-flat' ? 'map' : k);
 
-/** Each page's first arrangement: what Reset workspace returns to until another is saved. */
+/**
+ * Each page's first arrangement: what Reset workspace returns to until another is saved. (shell-29, D553) On a window
+ * narrower than 1,600 points (a laptop's 1,440) the side columns start narrower, so the map keeps about two thirds of
+ * the width; their least widths still hold, and a column dragged wider keeps its width.
+ */
 export function defaultDock(page: DockKey): DockLayout {
+  const l = firstDock(page);
+  const w = typeof window === 'undefined' ? 0 : window.innerWidth;
+  if (!w || w >= 1600) return l;
+  const k = Math.max(0.75, (w / 1600) ** 2);
+  const narrow = (n: DockNode, across: boolean): DockNode => {
+    const size = across && n.size > 60 ? Math.round(n.size * k) : n.size;
+    return n.kind === 'stack' ? { ...n, size } : { ...n, size, children: n.children.map((c) => narrow(c, n.dir === 'row')) };
+  };
+  return { ...l, root: narrow(l.root, false) };
+}
+function firstDock(page: DockKey): DockLayout {
   const lists = (front: PanelId, panels: PanelId[], width: number) => stack(panels, width, front);
   switch (page) {
     case 'map-flat':
@@ -153,8 +168,9 @@ function looksDock(): DockLayout {
 
 function timelineDock(own: PanelId[]): DockLayout {
   // (D518, timeline-28) Properties has the whole right column, Looks and Story line design one tab away beside it;
-  // (timeline-95) the small map taller, nearer the Earth's shape, over the Groups tab.
-  return { root: split('row', [split('col', [stack([VIEWER], 260), stack(own, 0, 'groups')], 290), stack(['timeline', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };
+  // (timeline-95) the small map taller, nearer the Earth's shape, over the Groups tab; (shell-10, D553) a share of the
+  // column's height (half), not a fixed strip, and the column a little wider.
+  return { root: split('row', [split('col', [stack([VIEWER], 0), stack(own, 0, 'groups')], 320), stack(['timeline', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };
 }
 /** The Timeline page's arrangement before D518: Properties over Looks and Story line design. */
 function timelineDockD501(own: PanelId[]): DockLayout {

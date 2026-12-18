@@ -254,7 +254,7 @@ export function FlatTop() {
   const { f, spaceId } = here;
   return (
     <span className="flat-top">
-      <LookChooser spaceId={spaceId} />
+      {/* (shell-46, D553) The Look and its colours are in Properties › This map (and the Looks page), not every minute's bar. */}
       <WorkYear />
     </span>
   );
@@ -635,6 +635,7 @@ export function FlatMapProperties() {
   );
   return (
     <div className="flat-map-props" data-testid="flat-map-props">
+      <LookChooser spaceId={spaceId} />
       <label>Measured in<select value={u.id} onChange={(e) => { if (e.target.value === 'own') { setOwn({ name: '', metres: '' }); return; } s.execute((w) => setFlat(w, spaceId, { unit: UNITS.find((x) => x.id === e.target.value)! }, 'Change the unit')); }} data-testid="flat-unit">
         {UNITS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         <option value="own">{u.id === 'own' ? `${u.name} (${formatLength(u.metres, UNITS[0])})` : 'A unit of my own…'}</option>

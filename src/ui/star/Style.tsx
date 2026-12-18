@@ -260,7 +260,7 @@ export function ThemeGallery() {
         <div className="modal-actions">
           <input ref={fileRef} type="file" accept={`.${THEME_FILE_EXTENSION},.json`} style={{ display: 'none' }} onChange={(e) => addFile(e.target.files?.[0])} data-testid="theme-file-input" />
           <button onClick={() => fileRef.current?.click()} data-testid="theme-add-file">Add a theme from a file…</button>
-          <button className="primary" onClick={close} data-testid="theme-gallery-done">Done</button>
+          <button onClick={close} data-testid="theme-gallery-done">Done</button>
         </div>
       </div>
     </div>

@@ -2,7 +2,7 @@
 // part: its months, its leap years, the day its year 1 began, the hours of its day, its week and its eras. Only
 // how dates are written, typed and chosen changes; the moments stored stay as they are.
 import { DialogFrame, InlineDialog } from '../shell/DialogFrame.tsx';
-import { useContext, useRef } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { keptKind } from '../drafts.ts';
 import { useDraft, LeftOff } from './Kept.tsx';
@@ -37,9 +37,17 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
   const era = (i: number, patch: Partial<CalendarDef['eras'][number]>) => draft && set({ eras: draft.eras.map((e, j) => (j === i ? { ...e, ...patch } : e)) });
   const leap = draft?.leap;
   const start = (id: string) => {
+    setFrom(id);
     if (id === 'gregorian') { setDraft(null); return; }
     const t = CALENDAR_TEMPLATES.find((x) => x.id === id);
     if (t) setDraft({ ...copy(t.def), id: `cal_${Date.now().toString(36)}` });
+  };
+  // (dialogs-42, D553) What it started from stays in view; a choice over typed work asks first (a note with its button).
+  const [from, setFrom] = useState('');
+  const pickStart = (id: string) => {
+    if (!changed) { start(id); return; }
+    const name = id === 'gregorian' ? 'the Gregorian calendar' : CALENDAR_TEMPLATES.find((x) => x.id === id)?.def.name ?? id;
+    s.toast(`Start again from ${name}? The months, leap rules and eras typed here so far are replaced.`, 'info', { label: 'Start again', run: () => start(id) });
   };
   const num = (v: number | undefined) => (v === undefined ? '' : String(v));
   const optInt = (text: string) => (text.trim() === '' ? undefined : Math.round(Number(text)));
@@ -52,8 +60,8 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
         <LeftOff draft={kept} text="Where you left off: your changes to the calendar from before, not used on the map yet." again="Discard them" testId="calendar-left-off" />
         {/* (D530, mapstudio-35, -110) The explanation behind a ?; "Start from a known calendar" says what the choice gives. */}
         <label>Start from a known calendar<Help label="About the calendar">Dates on this map are written, typed and chosen in its calendar: on the timeline, in every date field, in shots and exports. Nothing stored changes, only how the moments are written. A known calendar chosen here gives the map a calendar of its own made from it, to change as you like.</Help>
-          <select value="" onChange={(e) => e.target.value && start(e.target.value)} data-testid="calendar-template">
-            <option value="">Choose…</option>
+          <select value={from} onChange={(e) => e.target.value && pickStart(e.target.value)} data-testid="calendar-template">
+            <option value="">{draft ? 'Choose another…' : 'Choose…'}</option>
             <option value="gregorian">The Gregorian calendar (the usual)</option>
             {CALENDAR_TEMPLATES.map((t) => <option key={t.id} value={t.id} title={t.note}>{t.def.name}</option>)}
           </select>
@@ -71,7 +79,7 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
                     <td><input value={m.short ?? ''} placeholder={m.name.slice(0, 3)} onChange={(e) => month(i, { short: e.target.value || undefined })} className="short" /></td>
                     <td><NumberField value={m.days} min={0} max={1000} step={1} onCommit={(n) => month(i, { days: Math.round(n) })} testId={`calendar-days-${i}`} /></td>
                     <td><NumberField value={m.leapDays ?? 0} min={0} max={100} step={1} onCommit={(n) => month(i, { leapDays: Math.round(n) || undefined })} testId={`calendar-leap-${i}`} /></td>
-                    <td><button className="small cal-remove" disabled={draft.months.length < 2} onClick={() => set({ months: draft.months.filter((_, j) => j !== i) })} title={`Remove ${m.name}`} aria-label={`Remove ${m.name}`}>{narrow ? '×' : 'Remove'}</button></td>
+                    <td><button className="small cal-remove" disabled={draft.months.length < 2} onClick={() => set({ months: draft.months.filter((_, j) => j !== i) })} title={`Remove ${m.name}`} aria-label={`Remove ${m.name}`}>×</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -117,7 +125,7 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
                 <input className="short" value={e.abbr} placeholder="Abbr." onChange={(ev) => era(i, { abbr: ev.target.value })} data-testid={`calendar-era-abbr-${i}`} />
                 <span>from year</span><input className="short" value={String(e.start)} onChange={(ev) => era(i, { start: Math.round(Number(ev.target.value)) || 0 })} data-testid={`calendar-era-start-${i}`} />
                 <label className="check" title="Its years written without the abbreviation (as 1203 for 1203 CE)"><input type="checkbox" checked={!!e.quiet} onChange={(ev) => era(i, { quiet: ev.target.checked || undefined })} /> Leave out {e.abbr.trim() || 'its short name'} after the year</label>
-                <button className="link" onClick={() => set({ eras: draft.eras.filter((_, j) => j !== i) })}>Remove</button>
+                <button className="small cal-remove" onClick={() => set({ eras: draft.eras.filter((_, j) => j !== i) })} title={`Remove ${e.name}`} aria-label={`Remove ${e.name}`}>×</button>
               </div>
             ))}
             <button className="small" onClick={() => set({ eras: [...draft.eras, { name: 'A new era', abbr: 'NE', start: (draft.eras[draft.eras.length - 1]?.start ?? 0) + 100 }] })} data-testid="calendar-add-era">Add an era</button>

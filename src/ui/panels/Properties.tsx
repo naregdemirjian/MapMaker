@@ -518,6 +518,11 @@ function StartGroup() {
  * its building tools, so its first steps are those; the country steps are History's. In the Properties panel it is
  * first-day help: in full on the first visit, then one line with its ? (`folds`); Help › Getting started shows it all.
  */
+/** (dialogs-106, D555) A step's place named as a link that goes there (closing Help › Getting started if open). */
+function Go({ to, children }: { to: () => void; children: React.ReactNode }) {
+  return <button className="link step-go" onClick={() => { if (store.dialog === 'getting-started') store.set({ dialog: null }); to(); }}>{children}</button>;
+}
+
 export function QuickStart({ folds = false }: { folds?: boolean }) {
   const sp = store.world?.get('map_space', store.spaceId);
   const flat = !!flatOf(sp);
@@ -573,7 +578,7 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
     <div className="panel">
       <h3>Getting started</h3>
       <ol className="steps">
-        <li>Create a power under <b>Countries and factions</b> (+ New).</li>
+        <li>Create a power under <Go to={() => store.openPanel('countries')}>Countries and factions</Go> (+ New).</li>
         <li>Pick the <b>Star systems</b> tool (S), choose the power, and click stars to give them to it ({keyWords('Ctrl and a drag for a box of them')}).</li>
         <li>Pick <b>Lanes</b> (N) and click a star, then another: a lane between them.</li>
         <li>Add an <b>event</b>, drag the red line in the Time bar at the bottom to a date, and give stars again: the realms now change at that date.</li>

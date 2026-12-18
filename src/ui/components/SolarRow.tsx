@@ -75,7 +75,7 @@ export function SolarRowDialog() {
             ))}
           </div>
         )}
-        <div className="modal-actions"><button className="primary" onClick={close}>Done</button></div>
+        <div className="modal-actions"><button onClick={close}>Done</button></div>
       </div>
     </div>
   );
