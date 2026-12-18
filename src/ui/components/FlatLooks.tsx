@@ -93,6 +93,8 @@ export function LookChooser({ spaceId }: { spaceId: string }) {
   if (!w || !f) return null;
   const mine = myLooks(w), now = myLook(w, f.own);
   const choose = (v: string) => {
+    // (flatcity-16) The list ends with the look's colours: Look and Colours… are one control.
+    if (v === '__colours') { s.set({ dialog: 'flat-look' }); return; }
     if (v.startsWith('my:')) { const l = mine.find((x) => x.id === v.slice(3)); if (l) s.execute((wd) => setFlat(wd, spaceId, { look: l.base, own: l.id }, 'Change the look')); }
     else s.execute((wd) => setFlat(wd, spaceId, { look: v as FlatLookId, own: '' }, 'Change the look'));
   };
@@ -102,9 +104,10 @@ export function LookChooser({ spaceId }: { spaceId: string }) {
         <select value={now ? `my:${now.id}` : f.look} onChange={(e) => choose(e.target.value)} data-testid="flat-look">
           {APP_LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           {mine.length > 0 && <optgroup label="Yours">{mine.map((l) => <option key={l.id} value={`my:${l.id}`}>{l.name}</option>)}</optgroup>}
+          <option disabled>──────────</option>
+          <option value="__colours" data-testid="flat-look-colours">Change its colours…</option>
         </select>
       </label>
-      <button className="small" onClick={() => s.set({ dialog: s.dialog === 'flat-look' ? null : 'flat-look' })} title="The colours of this look; make a look of your own and change them" data-testid="flat-look-colours">Colours…</button>
     </>
   );
 }

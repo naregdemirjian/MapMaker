@@ -61,6 +61,175 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D517. Building a city, step 3h.5: makers dim until they have something, plainer labels, a band moves down (18 December 2026)
+
+**Why.** Step 3h.5 of the interface plan (D486), 29 points: tools that opened only to explain, labels with units
+inside them or one word for three things, keys written like typos.
+
+**What.**
+- **Tools**: Stamp is dim until a stamp exists, Repeat until something is chosen or a stamp exists (they still open;
+  the tooltip says what to do first). Years is last of the makers. The bar along the top (Tools panel closed) says
+  "By hand" and "Made for you" too.
+- **Water**: "Fill a hollow" for Lake (beside "Draw a lake"); "Width at source", "At mouth", "Valley depth".
+- **Strip**: bands "Ground", "Road or line", "Open space"; "Band width" for Room; "Away from water" for Dry side;
+  a band moves down (↓) as well as up.
+- **Skyline**: units after the boxes ("High [150] m"); the middle box headed "The buildings around"; "Larger ones
+  rise higher".
+- **Words**: "Hedges or walls between the lots" (Divide), "Roads, rivers and walls" (Years); the help of Roads
+  "Hold Alt to draw free of all help; press I to pick up the kind"; every Kind list's tooltip tells the I key;
+  Symbols "about 220, free to use".
+- **Send to…** remembers the last program and size (kept on this computer).
+- **Menus**: where some items have a tick, all keep its room, so their words line up (View › What the map shows…).
+
+**Checked.** Type check; build; the scratch script (Stamp dim on a new city, the tools' order, a band moved down,
+the Skyline panel in one picture); `city-maps.e2e.ts` (copy, port 4821); `npm test`.
+
+**Left.** Ctrl held to choose inside a drawing tool (flatcity-60, medium); Pictures and Guides behind a More with
+pins (-54: a pin is a new idea, wants the user's eye); the three grid makers' one-line "when to use" (-62); + New
+kind and Change… inside the Kind list (-64: tests and keys use them as links); Symbols' first symbol and names
+(-65); bands folded to one line (-70); Built and Gone under Years (-71) and a ☰ for a thing's rarer actions (-72);
+the gallery's three flat cards (-78, medium); the zoom + over a small sheet (-81); a picture in Send to… (-83,
+medium); looks shown on hover (-86, medium); Getting started cut off (-103); Pictures' slider words (-113); the
+makers' names made alike (-116); a kind's settings words (-122 partly, -128).
+
+### D516. Building a city, step 3h.4: plainer words in the tools, a calmer Layers list, rarer settings folded (18 December 2026)
+
+**Why.** Step 3h.4 of the interface plan (D486), 31 points: words that said two things with one name ("Make",
+"Fronts", "Seed"), drop-downs without labels, a Layers list full of buttons, settings touched once above the map's
+own facts.
+
+**What.**
+- **Tools**: the groups are "By hand" and "Made for you" (Build and Make meant the same); Guides and Find under
+  "Aids" (3h.2).
+- **Ground**: "Whole land | Brushes"; labels Land, Brush, Its way (Water); "Variant" for Seed, and "Another one"
+  makes another land at once (as Try another in the makers); Relief starts from the map's size (60 m on a city,
+  some hundreds on a region) until typed; "Make the ground".
+- **Words**: Fill "Blocks: short side", "Long side", "Front to front, across the street" (Buildings: "House width":
+  one word was two measures); Divide "Lots … m deep"; Site "Paths: m a hectare"; Guides "Spokes"; Find "Ground
+  height", "m of something" until a sort is chosen; Fill's "Copy the numbers of a place you made…"; a new city's
+  Names start on District, not Town or city. Send to…: "Also opens in" lists only programs not in the name.
+- **Layers**: a row's ✎, lock, ↑ ↓ and delete show while the pointer is on it; ✎ and a double-click rename (its
+  tooltip says so); delete at once, with Undo in its message (no browser question). Headings line up.
+- **Properties on a flat map**: What is shown, Calendar and Speed under one folded "More" at the foot; the "What the
+  map shows…" link gone there (the fold and View › What the map shows… keep it); "This map is…" set off from the
+  sentence above. Many chosen: Delete set apart below Copy and Lock.
+
+**Checked.** Type check; build; the scratch script (Another one makes ground with Undo; More folded, opened shows
+Speed); `city-maps.e2e.ts` (copy, port 4821): 11 of 11. Two pictures; the Variant number had no room beside the
+button, so the button went under it.
+
+**Left.** The Library as a side panel (flatcity-56, medium) and a layout shown on hover (-61, medium): for a later
+step; the height picture's two questions as one form (-68); the Library's "Lines" and order (-97); the colours
+window covering the timeline (-99: not looked at); own layouts without pictures (-115); Library and the green dot
+explained (-126).
+
+### D515. Building a city, step 3h.3: one Look control, Send to… in File, the street grid's own kind (17 December 2026)
+
+**Why.** Step 3h.3 of the interface plan (D486), 31 points, most of them small: things that happened without a
+word, a street grid drawn in the last road kind, a region offering city makers first, two controls for one look.
+
+**What.**
+- **Look**: one list, ending with "Change its colours…" (the Colours… button folded into it).
+- **Send to…** also in File and at the foot of the Sheet tool (the top bar keeps it). The Sheet's title, subtitle
+  ("Under it" before) and ticks are dimmed while the sheet is off.
+- **Roads**: Street grid has its own Kind, Street at first; switching Draw and Street grid drops a half-drawn
+  road's points; a click without a drag ("Drag a rectangle") and a road of one point ("A road needs two points or
+  more") say why nothing was made.
+- **A thing chosen**: "Repeat this…" takes the Repeat tool with it ready. Esc during a drag puts it back. After
+  "Save as a stamp…" the message has a "Place it" button. I, picking up a kind of another tool, says "Now Buildings ›
+  Draw one: House".
+- **Makers**: Skyline's first ring is at most a third of the map's longer side; Repeat with nothing to repeat starts
+  no line; Divide counts lines between lots only when they will be made; "times as big" for "×"; a strip band's
+  width is the same figure in its header and its box; Fill's numbers keep their units ("buildings a hectare").
+- **A region of 50 km or more** shows the city-sized makers (Layout, Fill, Strip, Site, Skyline, Divide, Years)
+  under "More makers", kept open once opened.
+- **History**: "+ Place" on a flat map; the Areas list says, on a flat map, that it is apart from the map's own
+  roads, land and buildings. The strip under the page tabs is not shown for Select alone.
+- **Help › Keyboard shortcuts** lists the city's own keys (I, R, Alt, Alt+click, Enter, Backspace, Esc, Ctrl+C,
+  Ctrl+V, the arrows).
+
+**Checked.** Type check; build; the scratch script (the Look list's last entry opens the colours, Repeat this, the
+grid's kind Street, a 500 km region with the makers folded and opened); `city-maps.e2e.ts` (copy, port 4821). One
+picture.
+
+**Left.** The Timeline page's small map (flatcity-10: it is a quiet map since D495; not looked at), Search finding a
+city's streets (-20), handles to turn and size on the map (-43), messages by the pointer (-93), Alt over a corner
+(citybuild-22), Along a road by a drag (-23), templates shown on hover in Site and Strip (-24), Repeat beside a road
+(-31), the next thing under the pointer on a second click (-37), names from a list as a try (-38), Send to… in
+Presentation › Export (-18's third place).
+
+### D514. Building a city, step 3h.2: the status line per tool, copy and paste, a drag moves a thing at once (17 December 2026)
+
+**Why.** Step 3h.2 of the interface plan (D486), 30 points: the bottom line said the same for every building tool,
+things could not be copied one by one or nudged, the first drag on a thing moved the map, Ground repeated four
+switches of Layers, and the Tools column hid its last tools with no scroll bar.
+
+**What.**
+- **The status line** names the building tool in hand and its own how-to ("Roads · Click its points; double-click to
+  finish"; `STEP_HOW` in `flat-tool-state.ts`).
+- **Choose by rule** (was Find) stands under Select; Guides has a heading of its own ("Aids"). The bar along the top
+  (Tools panel closed) has Select and Library; the Library is also in the Map menu.
+- **Select**: a press on any thing chooses it and a drag moves it at once (a corner of the thing chosen comes first;
+  empty ground or the right button still moves the map). Ctrl+C and Ctrl+V copy what is chosen, beside it, chosen;
+  one thing has a Copy button. The arrows nudge what is chosen a pixel (Shift: ten); the date's arrows are as before
+  with nothing chosen. (The keys are heard by the app's own listener, `flatEditKey`: in the map's they never came.)
+- **Fill**: "Save as my template…", "Like a place on the map…" and "Paint how dense" behind a ☰ at the panel's
+  corner (`CornerMenu`). **Names**: "Names from a list" folds to one line "Many names from a list…" (open by itself
+  with several things chosen). **Roads**: "Width of the next road". **Layout**: "Its roads drawn as", "Its wide
+  roads as". **Buildings**: the Kind list for Along a road and Fill a block too.
+- **Ground**: its four ticks gone (Layers › Ground has them, by those names); "Sea level", and a small "+ Sea level
+  from a year…". **View**: "Building heights", "shadows at 13:00".
+- **Layout of the panel**: rows of choice buttons two to a row; labels wrap instead of being cut; the Tools column
+  scrolls with a thin bar at laptop size. **An empty flat map** says "Start with Ground at the left, or lay out the
+  streets with Layout or Roads." until something is made.
+- Already done before: Close-up, Heights and Tilted are no step of Undo (D498); Space held moves the map (D504).
+
+**Checked.** Type check; build; the scratch script (the status line, the order of the column, the Fill ☰, the names
+fold, a road clicked, nudged, copied and pasted, Delete); `city-maps.e2e.ts` (copy on port 4821). One picture.
+
+**Left.** One Copies tool for Stamp and Repeat (flatcity-21), the library's entries as tools (-23), "Houses round a
+block" from Fill's template (-31), typing names on the map and choosing inside Names (-35, -36), Strip's and Site's
+templates as pictures (-39), Find's rows added one by one (-40), the side view from more places (-41), a kind's
+settings beside the tools (-63), the kept roads' look seen whole (-89, the painter), "Work in 2000" moved and
+renamed (-17: the city test reads its words; for the texts pass).
+
+### D513. Building a city, step 3h.1: the makers' buttons in one place, less standing help, a map's size in its unit (17 December 2026)
+
+**Why.** Step 3h.1 of the interface plan (D486): the worst of 31 points on flat and city maps. Keep, Try another and
+Cancel sat mid-panel in some makers and at the foot in others, and scrolled away while tuning; help stood on every
+panel; a click with Select on empty ground opened the Earth's place card in degrees; a city's width took a number it
+then refused and left it in the box (the known fault).
+
+**What.**
+- **The makers' foot** (`components/MakerFoot.tsx`): Keep (Enter), ◀ (the try before), Try another, Cancel (Esc) in
+  one bar held at the foot of the panel in all nine makers (Layout, Fill, Connect, Divide, Site, Strip, Skyline, Years,
+  Repeat). The ◀ steps the lot back one, so a liked try is never lost. Test ids as before.
+- **Fill**: the template's few numbers (blocks, street kind, building kind, how they stand, width) show; the other
+  numbers fold under "More numbers", kept open or shut on this computer.
+- **Standing help to one line with its ?** (D500's `HelpNote`, folded from the start): Select, Find, Guides and
+  symmetry, Layout, Strip's both sides, Site, Years, Skyline, Layers. Levels without one shows only "+ Level"; its
+  sentence is in its tooltip.
+- **A new city opens on Layout**; a flat map **reopens on the tool last used on it** (kept on this computer), with its
+  settings while the app stays open. A click on the tool in hand changes nothing (its try, line and choice stay).
+- **This map**: "Measured in" first, then Width and Height with their unit beside them (2 km, not 2000) and at most
+  as large as the map can be: a larger number becomes the largest, no refusal. The size once; one line for the
+  ground's cells and the number of things.
+- **Select**: Esc lets go of one chosen thing too; a click on empty ground of a flat map lets go and shows the map
+  (History still shows who holds a place); a move pointer over the chosen thing, a cross over its corners; one thing
+  chosen has Turn by and Size, as many have.
+- **Buildings › Fill a block**: "Click a block" or "Draw round it"; a click that finds no block says so and starts
+  no outline. **Layers**: the Sheet's tick is its real switch, and the Sheet is listed first, as it is drawn on top.
+
+**Checked.** Type check; tests; build; `e2e/city-maps.e2e.ts` 11 of 11 (run on a copy with port 4821: the file's
+own port 4399 may clash with other runs); a scratch script (new city on Layout, the width clamped with no refusal,
+the foot with ◀ after a second try, Fill's fold, "no block" with no outline, Turn by for one road, Esc). One picture.
+
+**Left.** The try waiting while another tool is used (citybuild-9's second half: the tries are kept per tool and
+drawn by step; it needs each maker's try kept apart). Lighting what a click would take (citybuild-4, -5), drawing at
+true width (-12), the street grid's streets while dragging (-13), keys by the pointer (-15), adding points (-18), a
+strip on a road (-19), names along a road (-20), choosing what was made (-7), the slim year bar (flatcity-4), keys
+for the tools (-24), Layers as a tab (-14), colours shown at once (-8, -12), units in every tool (-92), the city's
+own words (-76): each is a piece of work of its own, for a later round of this stage.
 ### D508. The worst faults of Properties, Getting started and the Select tool's line (17 December 2026)
 
 **Why.** Step 2.4 of the interface plan (D486; 6 points). With several chosen Properties showed the last one alone,

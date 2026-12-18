@@ -19,14 +19,12 @@ export async function saveAsStamp(ids: readonly string[], suggest = ''): Promise
   const name = await s.askText('Save as a stamp', 'Its name (these things as they lie together, kept in this project to place again)', suggest, 'Save');
   if (!name?.trim()) return;
   const id = s.execute((w) => saveStamp(w, name, stampOf(w, ids)));
-  if (id) { s.set({ flatTool: { ...s.flatTool, stamp: { ...s.flatTool.stamp, id } } }); s.result(`Kept as the stamp ${name.trim()}: place it with the Stamp tool, at the left.`); }
+  if (id) { s.set({ flatTool: { ...s.flatTool, stamp: { ...s.flatTool.stamp, id } } }); s.result(`Kept as the stamp ${name.trim()}: place it with the Stamp tool, at the left.`, { label: 'Place it', run: () => store.set({ tool: 'build', flatTool: { ...store.flatTool, step: 'stamp', stamp: { ...store.flatTool.stamp, id } }, flatDraft: [] }) }); }
 }
 
 /** The panel for many things chosen together. */
 export function FlatManyProperties({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   const s = useStore();
-  const [turn, setTurn] = useState(15);
-  const [size, setSize] = useState(150);
   const things = flatManyThings();
   if (!things.length) return <div className="muted pad">Those are no longer on the map.</div>;
   const ids = things.map((t) => t.id);
@@ -34,8 +32,6 @@ export function FlatManyProperties({ f, spaceId }: { f: FlatSettings; spaceId: s
   for (const t of things) counts.set(t.kind, (counts.get(t.kind) ?? 0) + 1);
   const locked = things.filter((t) => t.props.locked === true).length, free = things.length - locked;
   const box = boxOfThings(s.world!, ids);
-  const about: [number, number] = box ? [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] : [0, 0];
-  const change = (xf: { turn?: number; scale?: number }, label: string) => { const now = s.execute((w) => transformThings(w, spaceId, ids, { ...xf, about }, label)); if (now) chooseFlat(now); };
   const copy = () => {
     // (Beside the old, a tenth of their size away, and chosen: a drag takes the copies where they belong.)
     const d = box ? Math.max(10, Math.min(box[2] - box[0], box[3] - box[1]) * 0.1) : 10;
@@ -44,17 +40,9 @@ export function FlatManyProperties({ f, spaceId }: { f: FlatSettings; spaceId: s
   };
   return (
     <div className="flat-thing flat-many" data-testid="flat-many">
-      <h3><span data-testid="flat-many-count">{things.length.toLocaleString('en')}</span> things chosen</h3>
+      <h3><span><span data-testid="flat-many-count">{things.length.toLocaleString('en')}</span> things chosen</span></h3>
       <div className="muted" data-testid="flat-many-kinds">{[...counts].map(([k, n]) => `${n.toLocaleString('en')} ${WORDS[k][n === 1 ? 0 : 1]}`).join(', ')}{box ? ` · ${formatLength(box[2] - box[0], f.unit)} × ${formatLength(box[3] - box[1], f.unit)}` : ''}{locked ? ` · ${locked.toLocaleString('en')} locked` : ''}</div>
-      <div className="many-row">
-        <label className="inline">Turn by <input type="number" min={1} max={359} value={turn} style={{ width: 66, flex: 'none' }} onChange={(e) => setTurn(num(e.target.value, 1, 359, 15))} data-testid="many-turn" /> °</label>
-        <button className="small" disabled={!free} onClick={() => change({ turn: -turn }, 'Turn them')} title="Turn them to the left, about their middle" data-testid="many-turn-left">↺</button>
-        <button className="small" disabled={!free} onClick={() => change({ turn }, 'Turn them')} title="Turn them to the right, about their middle" data-testid="many-turn-right">↻</button>
-      </div>
-      <div className="many-row">
-        <label className="inline">Size <input type="number" min={1} max={10000} value={size} style={{ width: 66, flex: 'none' }} onChange={(e) => setSize(num(e.target.value, 1, 10000, 100))} data-testid="many-size" /> %</label>
-        <button className="small" disabled={!free || size === 100} onClick={() => change({ scale: size / 100 }, 'Resize them')} title="Make them that much larger or smaller, about their middle" data-testid="many-resize">Resize</button>
-      </div>
+      <TurnSize ids={ids} free={free > 0} onDone={chooseFlat} />
       <div className="many-buttons">
         <button className="small" onClick={copy} title="Copies beside them, chosen: drag them where they belong" data-testid="many-copy">Copy</button>
         {free > 0 && <button className="small" onClick={() => s.execute((w) => lockThings(w, ids, true))} title="Locked: they cannot be moved, reshaped or deleted, by hand or by a maker, until unlocked" data-testid="many-lock">Lock</button>}
@@ -98,4 +86,32 @@ export function StampOptions({ f }: { f: FlatSettings }) {
       {mine.length > 0 && !held && <span className="muted">Choose a stamp, then click on the map.</span>}
     </div>
   );
+}
+
+/**
+ * Turn by and Size (D396), for many things chosen and (citybuild-17) for one: about their middle; what is locked stays.
+ * `onDone` gets the things as they are after (the same ids).
+ */
+export function TurnSize({ ids, free, onDone }: { ids: readonly string[]; free: boolean; onDone: (ids: string[]) => void }) {
+  const s = useStore();
+  const [turn, setTurn] = useState(15);
+  const [size, setSize] = useState(150);
+  const one = ids.length === 1;
+  const change = (xf: { turn?: number; scale?: number }, label: string) => {
+    const box = boxOfThings(s.world!, ids);
+    const about: [number, number] = box ? [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] : [0, 0];
+    const now = s.execute((w) => transformThings(w, s.spaceId, ids, { ...xf, about }, label));
+    if (now) onDone(now);
+  };
+  return <>
+    <div className="many-row">
+      <label className="inline">Turn by <input type="number" min={1} max={359} value={turn} style={{ width: 66, flex: 'none' }} onChange={(e) => setTurn(num(e.target.value, 1, 359, 15))} data-testid="many-turn" /> °</label>
+      <button className="small" disabled={!free} onClick={() => change({ turn: -turn }, one ? 'Turn it' : 'Turn them')} title={`Turn ${one ? 'it' : 'them'} to the left, about ${one ? 'its' : 'their'} middle`} data-testid="many-turn-left">↺ Left</button>
+      <button className="small" disabled={!free} onClick={() => change({ turn }, one ? 'Turn it' : 'Turn them')} title={`Turn ${one ? 'it' : 'them'} to the right, about ${one ? 'its' : 'their'} middle`} data-testid="many-turn-right">↻ Right</button>
+    </div>
+    <div className="many-row">
+      <label className="inline">Size <input type="number" min={1} max={10000} value={size} style={{ width: 66, flex: 'none' }} onChange={(e) => setSize(num(e.target.value, 1, 10000, 100))} data-testid="many-size" /> %</label>
+      <button className="small" disabled={!free || size === 100} onClick={() => change({ scale: size / 100 }, one ? 'Resize it' : 'Resize them')} title={`Make ${one ? 'it' : 'them'} that much larger or smaller, about ${one ? 'its' : 'their'} middle`} data-testid="many-resize">Resize</button>
+    </div>
+  </>;
 }

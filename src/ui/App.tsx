@@ -14,7 +14,7 @@ import { calendarNow } from './calendar-now.ts';
 import { useStore, store } from './store.ts';
 import { setPageKeys, controlsKey, useEscapeCloses, somethingOpen } from './keys.ts';
 import { eventsHere } from './events-here.ts';
-import { chooseAllFlat } from './flat-tool.ts';
+import { chooseAllFlat, flatEditKey } from './flat-tool.ts';
 import { countriesOf } from './components/SplitMerge.tsx';
 import { TopBar } from './shell/Bars.tsx';
 import { Messages, BusyCover } from './components/Messages.tsx';
@@ -140,6 +140,8 @@ export function App() {
         if (!mod && !e.altKey && e.key === '\\') { e.preventDefault(); store.toggleBare(); }
         return;
       }
+      // (flatcity-25, -28) A flat map's copy, paste and nudge keys, before the commands' and the date's.
+      if (!store.pending && store.mode === 'world' && flatEditKey(e)) { e.preventDefault(); return; }
       // The commands' shortcuts (with the border pen, undo and redo act on the draft being drawn only, never on the project).
       if (!store.pending) {
         const c = commandForKey(e);
@@ -245,7 +247,8 @@ export function App() {
         {/* (D501) The map alone: the menu bar stays, the studios' bar, the tools' bars and the status line go. */}
         {!s.bare && <StudioBar />}
         {!s.bare && page === 'map' && !left && <BuildBar />}
-        {!s.bare && hasTools(page) && (!left || s.recordEventId) && <ToolOptions />}
+        {/* (flatcity-108) Not a strip holding only the word Select: it shows when the tool in hand has options. */}
+        {!s.bare && hasTools(page) && (!left || s.recordEventId) && (s.tool !== 'select' || !!s.recordEventId) && <ToolOptions />}
         <DockArea />
         {!s.bare && <StatusBar />}
         <HistoryPlayer />

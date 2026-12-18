@@ -12,6 +12,8 @@ import { STUDIOS, PAGES, studioOf, hasTools, presents } from './studios.ts';
 import { SearchBox } from '../components/Search.tsx';
 import { MapChooser } from './Bars.tsx';
 import { TOOLS, selectHint } from '../tools.ts';
+import { STEP_HOW } from '../flat-tool-state.ts';
+import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, flatOf } from '../../domain/flat.ts';
 import { FlatTop } from '../components/FlatBuild.tsx';
 import { UndoButtons } from '../components/UndoButtons.tsx';
 import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour } from '../flat-views.ts';
@@ -96,7 +98,7 @@ function ViewButton() {
               <label key={t.id} className="view-tick" title={t.hint}>
                 <input type="checkbox" checked={t.on(flat.f)} onChange={(e) => setFlatTick(t.id, e.target.checked)} data-testid={`flat-${t.id}`} />
                 <span className="view-text"><b>{t.name}</b><small>{t.hint}</small></span>
-                {t.id === 'heights' && flat.f.heights && <span className="view-hour" title="The hour of the day the shadows are drawn at (a spring day; a guess of the app's to pick shadows by)">at <select value={flat.f.hour} onChange={(e) => setShadowHour(Number(e.target.value))} data-testid="flat-hour">{SHADOW_HOURS.map((h) => <option key={h} value={h}>{h}:00</option>)}</select></span>}
+                {t.id === 'heights' && flat.f.heights && <span className="view-hour" title="The hour of the day the shadows are drawn at (a spring day; a guess of the app's to pick shadows by)">shadows at <select value={flat.f.hour} onChange={(e) => setShadowHour(Number(e.target.value))} data-testid="flat-hour">{SHADOW_HOURS.map((h) => <option key={h} value={h}>{h}:00</option>)}</select></span>}
               </label>
             ))}
           </div>}
@@ -121,6 +123,8 @@ export function StatusBar() {
           : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' ? keyWords(' Drag an event to move it, its ends to retime it; drag over empty time to choose several (Ctrl+click adds one), then drag one to move them all or the ends of their span on the ruler to stretch them; drag the years or use the middle button to move along; Delete takes out what is chosen; every change is in the strip at the bottom; double-click empty time for a new event; "Draw in History" to draw its changes.') : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
           // (input-20) Every drawing tool's help says how to move the map with the tool in hand (not Shift+drag, which
           // draws); on a Mac the hints write the Command sign for Ctrl (input-32).
+          // (flatcity-13) A building tool of a flat map: its own name and how-to.
+          : tool?.id === 'build' && flatOf(s.world?.get('map_space', s.spaceId)) ? <><b>{[...BUILD_STEPS, ...MAKE_STEPS, ...HELP_STEPS].find((x) => x.id === s.flatTool.step)?.name ?? tool.name}</b> · {keyWords(STEP_HOW[s.flatTool.step] ?? tool.hint)}. To move the map: drag with the right or middle button.</>
           : tool ? <><b>{tool.name} ({tool.key})</b> · {keyWords(tool.id === 'select' ? selectHint(s.world, s.spaceId, page) : tool.hint)}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
   // (The framing hint stays: present-12.)
   const named = presents(page) ? null : s.globeShown() ? <b>Globe view</b> : !hasTools(page) ? <b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;

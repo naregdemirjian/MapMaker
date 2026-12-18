@@ -3,6 +3,7 @@
 import { useStore } from '../store.ts';
 import { flatOf, setFlat, addLevel, changeLevel, deleteLevel, updateThing, GROUND_LEVEL, type FlatSettings, type Thing } from '../../domain/flat.ts';
 import { kindOfThing, levelOf } from '../../domain/flat-kinds.ts';
+import { HelpNote } from './Help.tsx';
 
 /** A number typed, or nothing (an empty box means "not set"). */
 const typed = (v: string): number | undefined => { const n = Number(v); return v.trim() !== '' && Number.isFinite(n) ? n : undefined; };
@@ -17,13 +18,13 @@ export function LevelsSection({ f, spaceId }: { f: FlatSettings; spaceId: string
   const front = (id: string) => s.execute((w) => setFlat(w, spaceId, { front: id }, 'Bring a level to the front'));
   return (
     <div className="flat-levels" data-testid="flat-levels">
-      <div className="flat-group-head"><span className="flat-group-name">LEVELS</span><button className="small link" onClick={() => void add()} title="A level of your own: under ground, in the air, on the water, anything" data-testid="level-new">+ Level</button></div>
-      {f.levels.length === 0 ? <div className="muted small-hint">Everything lies on the ground. Add a level for what lies under it or over it.</div> : <>
+      <div className="flat-group-head"><span className="flat-group-name">LEVELS</span><button className="small link" onClick={() => void add()} title="A level of your own: under ground, in the air, on the water, anything. Everything lies on the ground until a level is added, for what lies under it or over it" data-testid="level-new">+ Level</button></div>
+      {f.levels.length === 0 ? null : <>
         {[...f.levels].sort((a, b) => b.z - a.z).filter((l) => l.z >= 0).map((l) => <LevelRow key={l.id} f={f} spaceId={spaceId} id={l.id} />)}
         <label className="flat-level-row" data-testid="level-ground"><input type="radio" name="flat-level-front" checked={f.front === GROUND_LEVEL} onChange={() => front(GROUND_LEVEL)} /> <span className="flat-layer-name">Ground</span></label>
         {[...f.levels].sort((a, b) => b.z - a.z).filter((l) => l.z < 0).map((l) => <LevelRow key={l.id} f={f} spaceId={spaceId} id={l.id} />)}
         <label className="inline">The other levels<select value={f.others} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { others: e.target.value as FlatSettings['others'] }, 'Show the other levels'))} data-testid="level-others"><option value="faint">faint</option><option value="hidden">hidden</option><option value="full">as the one in front</option></select></label>
-        <div className="muted small-hint">What you draw goes on the level in front; a kind can have a level of its own.</div>
+        <HelpNote id="tool-levels" times={0}>What you draw goes on the level in front; a kind can have a level of its own.</HelpNote>
       </>}
     </div>
   );

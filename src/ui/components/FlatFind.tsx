@@ -9,6 +9,7 @@ import { fillsOf } from '../../domain/flat-fill.ts';
 import { changeThings } from '../../domain/flat-stamps.ts';
 import { FIND_WHAT, hasKinds, findThings, ruleCount, keptQuestions, keepQuestion, dropQuestion, type Question } from '../../domain/flat-find.ts';
 import { chooseFlat, flatManyThings } from '../flat-tool.ts';
+import { HelpNote } from './Help.tsx';
 
 const BLOCK: Record<string, KindBlock> = { building: 'building', road: 'road', area: 'area' };
 const closed = (k: string) => k === 'building' || k === 'area' || k === 'lake';
@@ -37,18 +38,18 @@ export function FindOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }
   const unit = what.size === 'length' ? 'm' : 'm²';
   return (
     <div className="layout-options find-options" data-testid="find-options">
-      <span className="muted">Ask by rule; every rule you give must hold. What is found can be chosen, and then moved, changed, locked, copied or deleted together.</span>
+      <HelpNote id="tool-find" times={0}>Ask by rule; every rule you give must hold. What is found can be chosen, and then moved, changed, locked, copied or deleted together.</HelpNote>
       <label className="inline">What<select value={q.what} onChange={(e) => set({ what: e.target.value as Question['what'], kind: undefined })} data-testid="find-what">{FIND_WHAT.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
       {hasKinds(q.what) && <label className="inline">Kind<select value={q.kind ?? ''} onChange={(e) => set({ kind: e.target.value || undefined })} data-testid="find-kind"><option value="">any</option>{kinds.listed(BLOCK[q.what], q.kind ?? '').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
       {what.size && <div className="find-row" title={what.size === 'length' ? 'Its length' : 'The ground it covers'}><span>Size</span>{number('sizeMin', 'At least so big', 0)}<span>to</span>{number('sizeMax', 'At most so big', 0)}<span>{unit}</span></div>}
       {(q.what === 'building' || q.what === 'any') && <div className="find-row" title="How high a building stands: its own height, its kind's, or three metres a floor"><span>High</span>{number('highMin', 'At least so high', 0)}<span>to</span>{number('highMax', 'At most so high', 0)}<span>m</span></div>}
       <div className="find-row" title="The year it was built (things without a year are not found by this rule)"><span>Built</span>{number('builtFrom', 'In this year or after')}<span>to before</span>{number('builtBefore', 'Before this year')}</div>
       {f.ground && <>
-        <div className="find-row" title="The height of the ground at its middle"><span>Ground</span>{number('groundMin', 'At least so high')}<span>to</span>{number('groundMax', 'At most so high')}<span>m</span></div>
+        <div className="find-row" title="The height of the ground at its middle"><span>Ground height</span>{number('groundMin', 'At least so high')}<span>to</span>{number('groundMax', 'At most so high')}<span>m</span></div>
         <div className="find-row" title="The slope of the ground at its middle: metres up in a hundred along"><span>Steeper than</span>{number('steeper', 'Per cent', 0)}<span>%</span></div>
       </>}
       <div className="find-row" title="Within so many metres of a thing of the sort (and kind) chosen"><span>Within</span>
-        <input type="number" min={0} value={q.near?.within ?? ''} placeholder="any" onChange={(e) => set({ near: e.target.value === '' ? undefined : { what: q.near?.what ?? 'road', kind: q.near?.kind, within: Math.max(0, Number(e.target.value) || 0) } })} data-testid="find-near-within" /><span>m of</span></div>
+        <input type="number" min={0} value={q.near?.within ?? ''} placeholder="any" onChange={(e) => set({ near: e.target.value === '' ? undefined : { what: q.near?.what ?? 'road', kind: q.near?.kind, within: Math.max(0, Number(e.target.value) || 0) } })} data-testid="find-near-within" /><span>{q.near ? 'm of' : 'm of something'}</span></div>
       {q.near && <div className="find-row">
         <select value={q.near.what} onChange={(e) => set({ near: { what: e.target.value as FlatKind, within: q.near!.within } })} data-testid="find-near-what">{FIND_WHAT.filter((x) => x.id !== 'any').map((x) => <option key={x.id} value={x.id}>{x.name.toLowerCase()}</option>)}</select>
         {hasKinds(q.near.what) && <select value={q.near.kind ?? ''} onChange={(e) => set({ near: { ...q.near!, kind: e.target.value || undefined } })} data-testid="find-near-kind"><option value="">of any kind</option>{kinds.listed(BLOCK[q.near.what], q.near.kind ?? '').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}

@@ -1813,3 +1813,50 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .inline-dialog .stat-keys input, .inline-dialog .stat-keys .date-field, .inline-dialog .sea-keys input, .inline-dialog .sea-keys .date-field { width: 100%; min-width: 0; }
 /* (D506, present-3) A note on the preview while a place is being chosen. */
 .pick-note { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 3px; background: rgba(20, 20, 20, 0.88); color: #fff; font-size: 12.5px; pointer-events: none; box-shadow: 0 1px 6px rgba(0,0,0,0.5); }
+
+/* (D513) Flat maps, city maps and building a city: stage 3h of the interface plan. */
+.flat-map-props .with-unit { display: flex; align-items: center; gap: 4px; }
+.flat-map-props .with-unit input { min-width: 0; flex: 1; }
+.nowrap { white-space: nowrap; }
+/* (flatcity-6) A maker's Keep, Try another and Cancel: at the foot of its panel, held in view while tuning. */
+.maker-foot { order: 99; position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 5px; padding: 7px 0 4px; margin-top: 2px; background: var(--panel); border-top: 1px solid var(--line); }
+.maker-foot > button { flex: 1 1 auto; }
+.maker-foot .maker-tries { display: flex; gap: 2px; flex: 1 1 auto; }
+.maker-foot .maker-tries button:last-child { flex: 1 1 auto; }
+.maker-foot .maker-back { flex: none; padding: 0 6px; }
+.maker-foot kbd { font: inherit; font-size: 10px; opacity: .65; margin-left: 3px; }
+.flat-options:not(.side) .maker-foot { position: static; border: 0; padding: 0; background: none; }
+/* (flatcity-30) A tool's rarer actions behind a ☰ at its panel's corner. */
+.flat-options.side { position: relative; }
+.flat-options.side .corner-menu { position: absolute; top: 6px; right: 8px; width: auto; z-index: 3; }
+.corner-menu > button { font-size: 14px; padding: 0 4px; }
+.corner-menu-list { position: absolute; right: 0; top: 22px; width: 200px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+/* (flatcity-87) The tool column scrolls with a thin bar at laptop size; (flatcity-22) a long name takes two lines. */
+.build-col { scrollbar-width: thin; }
+.build-col .build-step .build-name { white-space: normal; line-height: 1.1; }
+/* (flatcity-80) Rows of choice buttons break evenly: two to a row in the narrow panel. */
+.flat-options.side .seg > button { flex: 1 1 40%; }
+/* (flatcity-48) Words and boxes are not cut at the panel's right edge: a label's words wrap. */
+.flat-options.side label.inline { white-space: normal; flex-wrap: wrap; }
+.flat-options.side label.inline > select { min-width: 120px; }
+.flat-options.side .sea-add { flex: none; align-self: flex-start; }
+/* (flatcity-96) The line on an empty flat map. */
+.empty-sheet-line { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 5px 12px; border-radius: 4px; background: rgba(20,20,20,.72); color: var(--text); font-size: 12.5px; pointer-events: none; white-space: nowrap; }
+/* (flatcity-114) The sheet's parts, dimmed while it is off. */
+.sheet-parts { display: flex; flex-direction: column; gap: 7px; }
+.sheet-parts.off { opacity: .5; }
+/* (flatcity-45) "More makers" on a large region. */
+.build-col .build-more { color: var(--muted); }
+/* (flatcity-74) A layer row's buttons show while the pointer is on the row (a locked layer's lock stays in view). */
+.flat-layer-row .row-hover { visibility: hidden; }
+.flat-layer-row:hover .row-hover, .flat-layer-row:focus-within .row-hover, .flat-layer-row .row-hover.on { visibility: visible; }
+/* (flatcity-102) The Districts and owners heading lines up with Layers and Levels. */
+.flat-owners-head { padding-left: 6px; }
+/* (flatcity-130) Delete set apart from Copy and Lock. */
+.many-buttons .danger, .flat-thing > .danger { margin-top: 8px; }
+/* (flatcity-69) "Variant" and its number on one line, "Another one" under them: side by side the number had no room. */
+.flat-options.side > label.seed { flex: 1 1 100%; }
+.flat-options.side > button.seed-again { flex: 1 1 100%; }
+.flat-options.side label.inline.sky-num > span.unit { flex: none; }
+/* (flatcity-53) A maker with nothing to work on yet: dim, still opens. */
+.build-col .build-step.idle:not(.on) { opacity: 0.5; }

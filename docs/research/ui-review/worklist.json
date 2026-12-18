@@ -11266,8 +11266,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › every maker (Keep, Try another, Cancel)",
    "text": "Put Keep, Try another and Cancel in one fixed place that stays in view in every maker (a bar at the foot of the panel, or beside the try on the map), with Enter and Esc written on them. Today they sit mid-panel in Fill, Divide, Site and Strip, above the numbers one tunes, and at the bottom in Layout, Connect, Skyline, Years and Repeat.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "flatcity-7",
@@ -11278,8 +11278,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Fill",
    "text": "Show the template pictures and the few numbers that matter most; fold the Streets and Buildings numbers (about 20 boxes and ticks, which the template already sets) under 'More numbers'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "flatcity-8",
@@ -11338,8 +11338,8 @@
    "size": "small",
    "where": "Map Studio › bottom bar, with a building tool",
    "text": "The bottom bar shows the same long 'Build (B) · Make a flat map with the building tools…' for every tool. Show the chosen tool's name and its own one-line how-to (for Roads: 'Click its points; double-click to finish').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-14",
@@ -11362,8 +11362,8 @@
    "size": "small",
    "where": "Map Studio › top bar (Close-up, Heights, the hour, Tilted)",
    "text": "Do not count ticking Close-up, Heights, the hour or Tilted as an edit; today Undo takes back the tick instead of the last thing drawn.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-16",
@@ -11374,8 +11374,8 @@
    "size": "small",
    "where": "Map Studio › top bar › Look and Colours…",
    "text": "Join Look and Colours… into one 'Look' button whose list ends with 'Change its colours…'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "flatcity-20",
@@ -11410,8 +11410,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Find",
    "text": "Rename the Find tool 'Choose by rule' and put it next to Select; it chooses things, it does not build them.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-23",
@@ -11446,8 +11446,8 @@
    "size": "small",
    "where": "Map Studio › map (Space and arrow keys)",
    "text": "On a flat map let Space with a drag move the map and the arrow keys nudge what is chosen; today Space plays history and the arrows step the date, which the timeline's ◀ ▶ buttons would still do.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-26",
@@ -11458,8 +11458,8 @@
    "size": "small",
    "where": "Map Studio › Tools (reopening a map)",
    "text": "Remember the last tool and its settings for each map, so a city reopens where the user left off.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "flatcity-27",
@@ -11470,8 +11470,8 @@
    "size": "small",
    "where": "Map Studio › Tools (a new city)",
    "text": "Open a new city on Layout (or Roads) rather than on Ground with 'Rolling hills' and 'Make it'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "flatcity-28",
@@ -11482,8 +11482,8 @@
    "size": "small",
    "where": "Map Studio › map and Properties › chosen thing (copying)",
    "text": "Add Copy and Paste keys (Ctrl+C, Ctrl+V) for things on a flat map, and a Copy button for a single chosen thing; today only several chosen at once can be copied, and Edit has no Copy or Paste. Ctrl+D already opens Design, so a Duplicate key needs another letter.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-29",
@@ -11494,8 +11494,8 @@
    "size": "small",
    "where": "Map Studio › map, with Select",
    "text": "Let a press-and-drag on any thing move it at once; today the first drag moves the whole map unless the thing was chosen before.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-30",
@@ -11506,8 +11506,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Fill",
    "text": "Move 'Save as my template…', 'Like a place on the map…' and 'Paint how dense' into a small ☰ at the panel's corner.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-31",
@@ -11530,8 +11530,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Buildings (Along a road, Fill a block)",
    "text": "Add the Kind list to 'Along a road' and 'Fill a block'; today a kind of building can be chosen only in 'Draw one'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-33",
@@ -11542,8 +11542,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Roads › Change… (the kind's settings)",
    "text": "With a road kind's settings open, its 'Width (m)' sits right above the tool's own 'Width … m'. Call them 'Width of this kind' and 'Width of the next road', or hide the tool's box while the kind is open.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-34",
@@ -11554,8 +11554,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Names",
    "text": "Fold 'Names from a list of yours' (a 7-line box, a list name, three ticks and a greyed button) behind one 'Many names from a list…' line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-35",
@@ -11590,8 +11590,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Ground (Contours, Colours, Shading, Heights) and Layers › Ground",
    "text": "Ground repeats four switches of Layers › Ground under other names (Contours, Colours, Shading, Heights against Contours, Colours by height, Hill shading, Spot heights), right under a 'Contours' spacing list. Take the four ticks out of Ground, keep the spacing list there, and use the Layers names.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-38",
@@ -11602,8 +11602,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Ground › Sea and 'Sea from 2000 on…'",
    "text": "Ground shows a full-width 'Sea from 2000 on…' button even before any ground exists, and while working in a year it sits right under a box labelled 'Sea from 2000', which reads the same but does something else. Label the box 'Sea level' and make the button a small '+ Sea level from a year…' beside it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-39",
@@ -11674,8 +11674,8 @@
    "size": "small",
    "where": "Properties › chosen thing",
    "text": "Add 'Repeat this…' beside 'Save as a stamp…', taking the Repeat tool with the thing ready.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "flatcity-45",
@@ -11686,8 +11686,8 @@
    "size": "medium",
    "where": "Region map › Tools",
    "text": "On a large region (500 × 350 km) show Ground, Water, Land, Roads and Names first, and fold the city-sized makers (Layout, Fill, Strip, Site, Skyline, Divide, Years) under 'More makers'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "flatcity-47",
@@ -11698,8 +11698,8 @@
    "size": "medium",
    "where": "Map Studio › Tools (most tool panels) and Layers",
    "text": "Cut each tool's always-on help to one line, with a '?' that opens the rest: Select's two paragraphs, Site's 11-line note on real parks (its figures can go to the tooltip), Guides' paragraph on symmetry, the notes in Layout, Strip, Years, Connect, Skyline and Find, and the sentences under Layers and Levels.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "flatcity-48",
@@ -11710,8 +11710,8 @@
    "size": "small",
    "where": "Map Studio › Tools (the options column) and a kind's settings (Change…)",
    "text": "Words and boxes are cut off at the right edge: 'Finds its way downh…', 'asked when you…', 'Yards and squa…', 'A bridg…', 'Joins th…', 'A ridge along…', and the '% of the ground' and 'Lamps every' boxes.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-50",
@@ -11722,8 +11722,8 @@
    "size": "small",
    "where": "Map Studio › Properties (What is shown, Calendar, Speed of the working view)",
    "text": "On flat maps put 'What is shown', 'Calendar' and 'Speed of the working view' under one 'More' at the foot of Properties.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-52",
@@ -11734,8 +11734,8 @@
    "size": "small",
    "where": "Map Studio › top bar › Heights, Tools › Ground › Heights, the side view",
    "text": "'Heights' means three things: buildings coloured by height (top bar), spot heights (Ground) and the height stretch (side view), and the hour box reads 'Heights at 13:00' though it sets the shadows. Say 'Building heights', 'Spot heights' and 'Shadows at 13:00'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-53",
@@ -11746,8 +11746,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Stamp, Repeat (nothing yet)",
    "text": "Dim Stamp until a stamp exists and Repeat until something is chosen, with a one-line tip on hover, instead of opening a panel that only explains (Repeat's under a lone 'WHAT').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.5"
   },
   {
    "pid": "flatcity-54",
@@ -11770,8 +11770,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Years",
    "text": "Put Years at the end of the Make list, apart from the street makers, since it gives things years rather than building them.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.5"
   },
   {
    "pid": "flatcity-56",
@@ -11794,8 +11794,8 @@
    "size": "small",
    "where": "Map Studio › Tools (headings BUILD and MAKE)",
    "text": "'Build' and 'Make' mean the same in plain speech; name the groups by what differs, such as 'By hand' and 'Made for you'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-59",
@@ -11806,8 +11806,8 @@
    "size": "small",
    "where": "Map Studio › Tools › every Kind list",
    "text": "The I key (take the kind under the mouse) is told only in the small help of Roads and Connect; say it in the tooltip of every Kind list too. (R and Shift+R are already in the Stamp's 'Turned' tooltip.)",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.5"
   },
   {
    "pid": "flatcity-60",
@@ -11890,8 +11890,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Water",
    "text": "Say in the labels what 'Source', 'Mouth' and 'Cuts' measure: the river's width where it starts and ends, and how deep it cuts its valley.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.5"
   },
   {
    "pid": "flatcity-68",
@@ -11914,8 +11914,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Ground › Seed ⟳",
    "text": "The ⟳ beside Seed only picks a new number, and 'Make it' must follow. Let it make another land at once, like 'Try another' in the makers, and call it 'Another one'; say 'Variant' for Seed.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-70",
@@ -11962,8 +11962,8 @@
    "size": "small",
    "where": "Map Studio › Layers › Levels",
    "text": "Fold Levels to one '+ Level' line, without its sentence, until a level exists.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "flatcity-74",
@@ -11974,8 +11974,8 @@
    "size": "small",
    "where": "Map Studio › Layers › each layer row (lock, up, down, delete)",
    "text": "Show a row's lock, up, down and delete only while the mouse is on the row, and say in its tooltip that a double-click renames.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-75",
@@ -11986,8 +11986,8 @@
    "size": "small",
    "where": "Map Studio › Layers",
    "text": "Make Layers' actions alike: delete a layer at once with Undo to bring it back, not with the browser's question box; one way to add (today a '+ Layer' button, a '+ Level' link and a tiny '+' per group); a visible way to rename besides double-click; and call the group 'Pictures', like the tool.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-77",
@@ -11998,8 +11998,8 @@
    "size": "small",
    "where": "History page › Places (city)",
    "text": "On a city map, Places offers '+ City' under 'Cities and others' ('Cities are points on the map…'); call it '+ Place' there.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "flatcity-78",
@@ -12022,8 +12022,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Ground › Relief (region)",
    "text": "Relief starts at 60 m on every flat map, whether a 20 km city or a 500 km region. Start it from the map's size (some hundreds of metres on a region). The contour spacing is already 'Auto' and follows the ground once made.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-80",
@@ -12034,8 +12034,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Water, Buildings, Pictures, Strip, Site, Fill, Guides (rows of choice buttons)",
    "text": "Rows of choice buttons break unevenly in the narrow panel: 'Draw a lake', 'Along a road', 'Both' and 'Ways round a centre' each stand alone on a row, and Pictures' four modes take three rows.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-81",
@@ -12058,8 +12058,8 @@
    "size": "small",
    "where": "Send to… window",
    "text": "Remember the last program sent to and the size chosen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.5"
   },
   {
    "pid": "flatcity-83",
@@ -12094,8 +12094,8 @@
    "size": "small",
    "where": "Map Studio › Tools panel, at laptop size",
    "text": "Divide is cut in half, and Guides, Find and Library are hidden below the edge with no scroll bar showing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-88",
@@ -12106,8 +12106,8 @@
    "size": "small",
    "where": "Map Studio › Layers › Sheet row",
    "text": "The Sheet's tick is on while the row says “off”. The real switch is “Show the sheet” in the Sheet tool.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "flatcity-89",
@@ -12130,8 +12130,8 @@
    "size": "small",
    "where": "Map Studio › building tools along the top (Tools panel closed)",
    "text": "That bar has no Select and no Library. The Library is in no menu, so it cannot be opened until the Tools panel is back.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-92",
@@ -12166,8 +12166,8 @@
    "size": "small",
    "where": "History page › Areas, lines and points (city)",
    "text": "On a city, this list and its tool are a second, separate way to draw areas and lines, and the city's own roads, land and buildings never appear in it. Say so in its empty text.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "flatcity-96",
@@ -12178,8 +12178,8 @@
    "size": "small",
    "where": "Map Studio › map (a new, empty city)",
    "text": "Show one plain line on the empty sheet, such as “Start with Ground at the left, or lay out streets”, until something is made.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-97",
@@ -12202,8 +12202,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Layout (Grid of main roads)",
    "text": "The two road choosers read “Main: Road” and “Wide: Main road”. So the main roads are of the kind called Road, and the wide ones of the kind called Main road.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-99",
@@ -12226,8 +12226,8 @@
    "size": "small",
    "where": "View menu (city)",
    "text": "“What the map shows…” is not indented like “Compare two dates”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.5"
   },
   {
    "pid": "flatcity-101",
@@ -12238,8 +12238,8 @@
    "size": "small",
    "where": "Map Studio › Layers",
    "text": "Sheet is listed at the bottom of Layers, though it is drawn on top of everything.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "flatcity-102",
@@ -12250,8 +12250,8 @@
    "size": "small",
    "where": "Map Studio › Layers › Districts and owners",
    "text": "The “DISTRICTS AND OWNERS” heading is indented further than “LAYERS” and “LEVELS”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-103",
@@ -12274,8 +12274,8 @@
    "size": "small",
    "where": "Map Studio › Properties › This map",
    "text": "The info line wraps so that “things” stands alone on a second line, and the greyed “This map is…” link is glued under the paragraph above it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-105",
@@ -12286,8 +12286,8 @@
    "size": "small",
    "where": "Map Studio › Properties › This map",
    "text": "The size is given twice, as “A flat map, 20 × 14 km” and as “20 km × 14 km · ground in cells of 20 m”. Drop it from the second line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "flatcity-106",
@@ -12298,8 +12298,8 @@
    "size": "small",
    "where": "Map Studio › Properties",
    "text": "The “What the map shows…” link opens the same settings as the “What is shown” fold a few lines below.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-108",
@@ -12310,8 +12310,8 @@
    "size": "small",
    "where": "History and Looks pages › the strip under the page tabs",
    "text": "A full-width strip holds only the word “Select”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "flatcity-109",
@@ -12322,8 +12322,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Ground, Water, Fill (drop-downs)",
    "text": "Some drop-downs have no label: the ground's shape (“Rolling hills”), the brush (“Raise”), the river's way (“Finds its way downhill”) and Fill's building rows (“In rows, wall to wall”).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-110",
@@ -12334,8 +12334,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Water",
    "text": "“Lake” and “Draw a lake” sit side by side without saying that the first fills a hollow and the second is drawn by hand.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.5"
   },
   {
    "pid": "flatcity-111",
@@ -12346,8 +12346,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Symbols › the symbol button's hint",
    "text": "The hint says “about 220 free ones: Maki and Temaki, CC0”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.5"
   },
   {
    "pid": "flatcity-112",
@@ -12358,8 +12358,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Names",
    "text": "On a city, the first kind of name offered is “Town or city”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-113",
@@ -12382,8 +12382,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Sheet",
    "text": "Title, “Under it” and the five ticks look active while “Show the sheet” is off. Dim them until the sheet is on, and say “Subtitle” for “Under it”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "flatcity-115",
@@ -12418,8 +12418,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Fill, Divide, Site (labels)",
    "text": "Some labels read badly: a lone “by” (Blocks … by …), a lone “and” (Lots … and …), and “m a hectare” for paths.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-118",
@@ -12430,8 +12430,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Fill › Like a place on the map…",
    "text": "“Like a place on the map…” does not say that it measures a place you made and copies its numbers.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-119",
@@ -12442,8 +12442,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Strip (bands)",
    "text": "Bands are called “Land”, “Line” and “Empty”, a road band's width is “Room”, and the side choice says “Dry side”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.5"
   },
   {
    "pid": "flatcity-120",
@@ -12454,8 +12454,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Strip (bands)",
    "text": "Bands can only move up (↑). Add a down arrow.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.5"
   },
   {
    "pid": "flatcity-121",
@@ -12466,8 +12466,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Skyline",
    "text": "Units sit inside the labels (“High m”, “Falls away over m”, “Stay as they are %”), and the middle box has no heading while the others do.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.5"
   },
   {
    "pid": "flatcity-122",
@@ -12490,8 +12490,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Guides",
    "text": "“Ways round a centre”, “Ways 8” and “Pens land on them” are unclear.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-124",
@@ -12502,8 +12502,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Find",
    "text": "“Within any m of” ends with nothing until a number is typed, and “Ground … to … m” means the height of the ground.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-125",
@@ -12514,8 +12514,8 @@
    "size": "small",
    "where": "Map Studio › Tools panel (the list)",
    "text": "Guides and Find sit under an empty gap where the other groups have a heading (Build, Make). Give that group a heading of its own.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.2"
   },
   {
    "pid": "flatcity-126",
@@ -12538,8 +12538,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Roads, Connect (the help line)",
    "text": "Keys are written as “Alt: free of all help. I: pick up the kind…”, which looks like a typo when “I:” ends a line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.5"
   },
   {
    "pid": "flatcity-128",
@@ -12562,8 +12562,8 @@
    "size": "small",
    "where": "Map Studio › Properties (many things chosen)",
    "text": "Delete sits in one row with Copy and Lock. Turning also uses bare ↺ ↻ while resizing has a word button.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-132",
@@ -12574,8 +12574,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Buildings and Fill (Fronts)",
    "text": "'Fronts' means a house's width in Buildings ('How wide each house's front is') but, in Fill, the distance from the houses on one side of a street to those on the other ('Fronts … m apart'). Say 'House width' in Buildings and 'Front to front, across the street' in Fill.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-9",
@@ -12610,8 +12610,8 @@
    "size": "small",
    "where": "Map Studio › Properties › This map (city, region and flat maps) › Width, Height",
    "text": "Put the unit on the Width and Height boxes of a city, region or flat map and show them in the unit the map was made in (20 km, not a bare 20000; a region shows 500000 by 350000), with 'Measured in' before them, and give the size once instead of three times, the ground's detail and the number of things in one short line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "dialogs-123",
@@ -12622,8 +12622,8 @@
    "size": "small",
    "where": "Map Studio › Send to… window (city and flat maps)",
    "text": "In the Send to… window, stop each choice's 'Also' line from repeating its own name ('Photoshop' under Photoshop, 'Illustrator, Inkscape' under Illustrator or Inkscape, only 'After Effects' under After Effects): write, for example, 'Also opens in: Affinity Photo, Krita, GIMP' and drop the line where nothing else is left; call 'Send to Photoshop' 'Save for Photoshop', since it only saves files; and put plain words for trade words such as 'where-file', 'Multiply' and 'composition'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "flatcity-18",
@@ -12670,8 +12670,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Ground (flat and city maps): the 'Make | Brushes' switch and the 'Make it' button, under the 'MAKE' heading",
    "text": "Give each 'Make' in the building tools its own word: rename Ground's 'Make | Brushes' switch (for example 'Whole land | Brushes' or 'By itself | By hand') and its 'Make it' button (for example 'Make the ground'), so 'Make' names only the list.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.4"
   },
   {
    "pid": "citybuild-1",
@@ -12742,8 +12742,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Buildings › Fill a block",
    "text": "Give Fill a block the two choices Fill already has, 'Click a block' and 'Draw round it', so a click that misses a block says 'No block here' by the pointer instead of quietly starting an outline, after which a click inside a real block only adds a corner.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "citybuild-7",
@@ -12766,8 +12766,8 @@
    "size": "small",
    "where": "Map Studio › map, with Select, one thing chosen (Esc key; right-click)",
    "text": "Let Esc let go of one chosen thing, as it already does for many (and a right-click let go of many, as it does of one); today a road chosen earlier stays chosen through Esc, the next Shift box adds it to what it takes, and it moves with them.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "citybuild-9",
@@ -12790,8 +12790,8 @@
    "size": "small",
    "where": "Map Studio › map, with Select (over a chosen thing and its corners)",
    "text": "With Select the pointer is always the map-moving hand, even over a chosen thing or its corners; show a move pointer where a drag would move the thing, and a small cross where it would pull a corner.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "citybuild-11",
@@ -12838,8 +12838,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Fill, Site, Strip, Divide, Layout ('Try another')",
    "text": "Add a way back to the previous try beside 'Try another', which only goes forward, so a liked try is never lost.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "citybuild-15",
@@ -12862,8 +12862,8 @@
    "size": "small",
    "where": "Map Studio › map and Properties, after a click with Select on empty ground of a city",
    "text": "On a city map, let a click on empty ground with Select simply let go of what is chosen and show the map's own settings; today it opens the Earth's place card ('Place · -2.3941°, 3.4957° · On 1 January 2000: nobody · No later change recorded'), in degrees that mean nothing on a city, and leaves a yellow ring that stays on the map while other tools are used.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "citybuild-17",
@@ -12874,8 +12874,8 @@
    "size": "small",
    "where": "Properties › one house, road or area chosen",
    "text": "Give one chosen house, road or area 'Turn by' and 'Size', as several chosen things have; today a single house can only be reshaped corner by corner.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.1"
   },
   {
    "pid": "citybuild-18",
@@ -12922,8 +12922,8 @@
    "size": "small",
    "where": "Map Studio › map, with Select, dragging a chosen thing",
    "text": "Let Esc during a drag put the thing back where it was; today the move is kept when the mouse is let go.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "citybuild-22",
@@ -12970,8 +12970,8 @@
    "size": "small",
    "where": "Map Studio › key I (pick up the kind under the pointer)",
    "text": "When I picks up a kind that belongs to another tool, say that the tool changed ('Now Buildings › Draw one: House') and leave no ring on the old tool's button.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "citybuild-26",
@@ -12982,8 +12982,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Roads › Street grid",
    "text": "Give Street grid its own Kind, starting on Street; today it uses the kind set for drawing, so a grid made after a main road comes out all main roads, and by default as Roads, not Streets.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "citybuild-27",
@@ -12994,8 +12994,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Roads (switching Draw and Street grid)",
    "text": "Switching between Draw and Street grid keeps a half-drawn road's points on the map, so a later click in Draw carries on from a forgotten point; drop them, or finish them, when the mode changes.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "citybuild-28",
@@ -13006,8 +13006,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Roads › Street grid (a click) and Roads › Draw (one point, then Enter)",
    "text": "Say why nothing happened when Street grid gets a click without a drag, or a road gets one point and Enter ('Drag a rectangle', 'A road needs two points').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "citybuild-29",
@@ -13018,8 +13018,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Skyline ('Falls away over')",
    "text": "Start 'Falls away over' from the map's size: on a 2 × 1.2 km city the 1,500 m ring runs mostly beyond the map's edges, partly off the screen where it cannot be grabbed, and half the buildings get a height at the first click.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "citybuild-30",
@@ -13030,8 +13030,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Repeat (nothing to repeat yet)",
    "text": "With nothing to repeat, a click on the map still starts a line (a blue point appears); ignore the click and point at the panel's advice instead.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "citybuild-31",
@@ -13054,8 +13054,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Divide › Into lots (the line of numbers)",
    "text": "The line says '21 lots · usually 376 m² · 20 lines between' while 'Lines between the lots' is unticked and no line is made; give the lines only when they will be made.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "citybuild-33",
@@ -13066,8 +13066,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Strip (a Buildings band) and Divide ('Unequal')",
    "text": "The '×' after 'Unequal' (meaning 'times') is the same sign as the band's delete '×' just above it; write 'times as big' instead.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "citybuild-34",
@@ -13078,8 +13078,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Strip (a band's header)",
    "text": "A band's header rounds its width ('2. Empty 5 m') while its box below says 4.5 m; show the same figure in both.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "citybuild-35",
@@ -13090,8 +13090,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Fill (the line of numbers under 'Paint how dense')",
    "text": "The numbers break between a figure and its unit ('built on 38' with '%' alone below, or '25 %' alone), and '77.9 a hectare' does not say of what; keep each figure with its unit and write 'buildings a hectare'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "citybuild-36",
@@ -13102,8 +13102,8 @@
    "size": "small",
    "where": "Properties › several things chosen (the heading)",
    "text": "The heading shows a wide gap between the number and the words: '2  things chosen', '1,921  things chosen'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "citybuild-37",
@@ -13138,8 +13138,8 @@
    "size": "small",
    "where": "Properties › 'Save as a stamp…' (the message after saving)",
    "text": "Put a 'Place it' button in the message 'Kept as the stamp Row: place it with the Stamp tool, at the left', taking the Stamp tool with the stamp held.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "citybuild-40",
@@ -13150,8 +13150,8 @@
    "size": "small",
    "where": "Help › Keyboard shortcuts",
    "text": "List the city map's own keys there too: I picks up the kind under the pointer, R and Shift+R turn the stamp held, Alt draws free of all help, Alt+click takes a corner away, and Enter, Backspace and Esc while drawing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3h.3"
   },
   {
    "pid": "planets-3",

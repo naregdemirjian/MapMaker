@@ -8,6 +8,8 @@ import { LAYOUTS, layoutKind, myLayouts, saveLayout, deleteLayout, type LayoutId
 import { layoutTried, layoutAsk, keepLayout, layoutWholeMap } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
+import { MakerFoot } from './MakerFoot.tsx';
+import { HelpNote } from './Help.tsx';
 
 // A small picture of each layout (48 by 32, in lines; the wide roads heavier).
 const PICTURES: Record<LayoutId, string> = {
@@ -49,13 +51,13 @@ export function LayoutOptions({ f }: { f: FlatSettings }) {
           </span>
         ))}
       </div>
-      <span className="muted" data-testid="layout-cities">{kind.hint} As in {kind.cities}.</span>
+      <HelpNote id="tool-layout" times={0}><span data-testid="layout-cities">{kind.hint} As in {kind.cities}.</span></HelpNote>
       {!place ? <>
         <span className="muted" data-testid="layout-hint">{n ? `${n} point${n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up` : 'Click round the part of the map to lay out; double-click to finish.'}</span>
         <button className="small" onClick={layoutWholeMap} data-testid="layout-whole">The whole map</button>
       </> : <>
-        <KindChooser block="road" value={t.main} onChoose={(k) => set({ main: k.id })} testId="layout-main" label="Main" tag="-main" />
-        <KindChooser block="road" value={t.wide} onChoose={(k) => set({ wide: k.id })} testId="layout-wide" label="Wide" tag="-wide" />
+        <KindChooser block="road" value={t.main} onChoose={(k) => set({ main: k.id })} testId="layout-main" label="Its roads drawn as" tag="-main" />
+        <KindChooser block="road" value={t.wide} onChoose={(k) => set({ wide: k.id })} testId="layout-wide" label="Its wide roads as" tag="-wide" />
         {t.id === 'sectors' && <KindChooser block="area" value={t.cover} onChoose={(k) => set({ cover: k.id })} testId="layout-cover" label="Greens" />}
         {kind.fields.map((fd) => fd.check
           ? <label key={fd.key} className="check inline" title={fd.hint}><input type="checkbox" checked={!!N[fd.key]} onChange={(e) => setNumber(fd.key, e.target.checked ? 1 : 0)} data-testid={`layout-n-${fd.key}`} /> {fd.label}</label>
@@ -66,11 +68,7 @@ export function LayoutOptions({ f }: { f: FlatSettings }) {
           ? `${tried.made.roads.length.toLocaleString('en')} road${tried.made.roads.length === 1 ? '' : 's'}, ${formatLength(tried.km * 1000, f.unit)}${tried.made.greens.length ? `, ${tried.made.greens.length} greens` : ''}`
           : tried?.made.note || 'Nothing fits in that outline: draw it larger, or make the distances smaller.'}</span>
         {kind.centre && <span className="muted">Click or drag on the map to move the centre.</span>}
-        <button className="small primary" onClick={keepLayout} data-testid="layout-keep" title="Lay these roads on the map (Enter). One Undo takes the whole layout back.">Keep</button>
-        <div className="layout-buttons">
-          <button className="small" onClick={() => set({ seed: t.seed + 1 })} disabled={!lot} data-testid="layout-another" title={lot ? 'Another draw by lot: the same layout and numbers, bent and joined another way' : 'This layout, with these numbers, has nothing drawn by lot'}>Try another</button>
-          <button className="small" onClick={() => s.set({ flatLayout: null })} data-testid="layout-cancel" title="Give this outline up (Esc); nothing is laid">Cancel</button>
-        </div>
+        <MakerFoot id="layout" onKeep={keepLayout} keepTitle="Lay these roads on the map (Enter). One Undo takes the whole layout back." onAnother={() => set({ seed: t.seed + 1 })} anotherOff={!lot} anotherTitle={lot ? 'Another draw by lot: the same layout and numbers, bent and joined another way' : 'This layout, with these numbers, has nothing drawn by lot'} onBack={t.seed > 1 ? () => set({ seed: t.seed - 1 }) : null} onCancel={() => s.set({ flatLayout: null })} cancelTitle="Give this outline up (Esc); nothing is laid" />
         <button className="small link" onClick={() => void save()} data-testid="layout-save" title="Keep this layout with its numbers and kinds under a name of yours, in this project">Save as my layout…</button>
       </>}
     </div>

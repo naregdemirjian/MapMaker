@@ -11,11 +11,11 @@ import { FILL_TEMPLATES, type Recipe } from '../domain/flat-fill.ts';
 
 export interface FlatToolState {
   step: BuildStep;
-  ground: { mode: 'brush' | 'make'; brush: GroundBrush; radius: number; strength: number; recipe: GroundRecipe; seed: number; relief: number };
+  ground: { mode: 'brush' | 'make'; brush: GroundBrush; radius: number; strength: number; recipe: GroundRecipe; seed: number; relief: number; /** (flatcity-79) Typed by the user: else it follows the map's size. */ reliefSet?: boolean };
   water: { mode: 'river' | 'stream' | 'lake' | 'draw-lake'; follow: 'downhill' | 'line'; source: number; mouth: number; carve: number; rise: number };
   land: { cover: string };
-  roads: { mode: 'road' | 'grid'; cls: string; width: number; straight: boolean; join: boolean; bridges: boolean; spacing: number; angle: number };
-  buildings: { mode: 'draw' | 'block' | 'along'; cls: string; frontage: number; depth: number; gap: number };
+  roads: { mode: 'road' | 'grid'; cls: string; width: number; straight: boolean; join: boolean; bridges: boolean; spacing: number; angle: number; /** (citybuild-26) The street grid's own kind (Street at first). */ gridCls?: string };
+  buildings: { mode: 'draw' | 'block' | 'along'; cls: string; frontage: number; depth: number; gap: number; /** (citybuild-6) Fill a block: a block clicked, or drawn round by hand. */ pick?: boolean };
   symbols: { sym: string; size: number };
   /** Names: the kind and text of a name placed by a click; and naming from a list (D412): the list, and how. */
   names: { nk: string; text: string; list: string; lot: boolean; again: boolean; more: boolean; show: boolean; seed: number };
@@ -69,4 +69,34 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   divide: { way: 'lots', wide: 12, deep: 30, back: false, unequal: 1.5, ends: true, turn: null, areas: true, cover: 'yard', lines: false, line: 'hedge', seed: 1 },
   guides: { draw: 'ways', n: 8 },
   layout: { id: 'grid', numbers: layoutNumbersFor(16000), main: 'road', wide: 'main', cover: 'park', steep: 12, seed: 1, replace: false, fitted: 0 },
+};
+
+/** (flatcity-26) The tool last taken on each flat map, kept on this computer: a map reopens on it. */
+const STEP_KEY = (spaceId: string) => `mapmaker.flatStep.${spaceId}`;
+export function rememberStep(spaceId: string, step: BuildStep): void { try { localStorage.setItem(STEP_KEY(spaceId), step); } catch { /* (no storage: not kept) */ } }
+export function rememberedStep(spaceId: string): BuildStep | null { try { return (localStorage.getItem(STEP_KEY(spaceId)) as BuildStep | null) || null; } catch { return null; } }
+
+/** (flatcity-13) Each building tool's own one-line how-to, for the status line. */
+export const STEP_HOW: Record<BuildStep, string> = {
+  ground: 'Choose a kind of land and make it, or switch to Brushes and drag over the map',
+  water: 'Click where a river rises: it runs downhill. Or click its points; double-click to finish',
+  land: 'Click round the area; double-click to finish',
+  roads: 'Click its points; double-click to finish. hold Alt to draw free of all help; I picks up the kind under the pointer',
+  buildings: 'Click a road, click inside a block, or drag out a building',
+  symbols: 'Click to place the symbol',
+  names: 'Click to place the name; a road or river with a name carries it along it',
+  pictures: 'Choose a picture, then click to place it',
+  sheet: 'Tick "Show the sheet", then give it a title and what it shows',
+  layout: 'Click round the part of the map to lay out; double-click the last point',
+  fill: 'Click inside a block, or click round an area; then Keep',
+  strip: 'Click along the line the strip follows; double-click the last point',
+  site: 'Click a place, or click round its outline; then Keep',
+  skyline: 'Click where the city peaks and drag outwards as far as the heights fall away',
+  years: 'Click round where the town\'s edge lay at a date; Enter closes it',
+  connect: 'Click two places or more; double-click the last: the line finds its way',
+  stamp: 'Click to place the stamp held; R turns it',
+  repeat: 'Choose what to repeat, then click along a line or round an area',
+  divide: 'Click a block or an area to cut into lots',
+  guides: 'Drag on the map to draw a guide',
+  find: 'Choose what to find; what answers is counted, then chosen',
 };

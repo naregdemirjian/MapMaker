@@ -6,6 +6,8 @@ import { SITE_TEMPLATES, PITCH_SIZES, type SiteRecipe } from '../../domain/flat-
 import { sitePlace, siteTried, keepSite } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
+import { MakerFoot } from './MakerFoot.tsx';
+import { HelpNote } from './Help.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
@@ -42,7 +44,7 @@ export function SiteOptions() {
           </button>
         ))}
       </div>
-      <span className="muted" data-testid="site-from">{asIs && tpl ? tpl.hint + '.' : tpl ? `Your own site (begun from ${tpl.name}).` : 'Your own site.'}</span>
+      <HelpNote id="tool-site" times={0}><span data-testid="site-from">{asIs && tpl ? tpl.hint + '.' : tpl ? `Your own site (begun from ${tpl.name}).` : 'Your own site.'}</span></HelpNote>
       {made && <span className="muted" data-testid="site-made">{what.join(' · ')}</span>}
       {place?.on && <span className="muted" data-testid="site-on-area">The area you clicked stays as it is; the rest is made on it.</span>}
       {!place ? <>
@@ -53,18 +55,14 @@ export function SiteOptions() {
         <span className="muted" data-testid="site-hint">{n ? `${n} point${n === 1 ? '' : 's'} · Enter or double-click closes it, Backspace takes one back, Esc gives up`
           : t.pick ? 'Click an area of land on the map, or land closed in by streets.' : 'Click round the place; double-click the last point.'}</span>
       </> : <>
-        <button className="small primary" onClick={keepSite} disabled={!made || (!made.areas.length && !made.lines.length && !made.buildings.length)} data-testid="site-keep" title="Put it on the map (Enter). One Undo takes it back.">Keep</button>
-        <div className="layout-buttons">
-          <button className="small" onClick={() => set({ seed: t.seed + 1 })} data-testid="site-another" title="The same numbers, the paths and trees drawn by lot again">Try another</button>
-          <button className="small" onClick={() => s.set({ flatSite: null })} data-testid="site-cancel" title="Give this place up (Esc); nothing is made">Cancel</button>
-        </div>
+        <MakerFoot id="site" onKeep={keepSite} keepOff={!made || (!made.areas.length && !made.lines.length && !made.buildings.length)} keepTitle="Put it on the map (Enter). One Undo takes it back." onAnother={() => set({ seed: t.seed + 1 })} anotherTitle="The same numbers, the paths and trees drawn by lot again" onBack={t.seed > 1 ? () => set({ seed: t.seed - 1 }) : null} onCancel={() => s.set({ flatSite: null })} cancelTitle="Give this place up (Esc); nothing is made" />
       </>}
       <div className="strip-bands" data-testid="site-parts">
         {part('Ground', !!r.ground, (v) => rec({ ground: v ? tpl?.recipe.ground || 'park' : '' }), 'ground', 'The land of the whole place', <KindChooser block="area" value={r.ground} onChoose={(c) => rec({ ground: c.id })} testId="site-ground" tag="ground" />)}
         {part('A line round it', !!r.edge, (v) => rec({ edge: v ? 'hedge' : '' }), 'edge', 'A wall, a hedge or a fence along the outline', <KindChooser block="road" value={r.edge} onChoose={(c) => rec({ edge: c.id })} testId="site-edge" tag="edge" />)}
         {part('Paths', r.paths > 0 || r.ring, (v) => rec(v ? { paths: 450, ring: true } : { paths: 0, ring: false }), 'paths', 'Paths inside the place', <>
           <KindChooser block="road" value={r.path} onChoose={(c) => rec({ path: c.id })} testId="site-path" tag="paths" />
-          {number('paths', 'm a hectare', 0, 3000, 'How many metres of path for each hectare of the place (real parks: 310 to 630 in small ones, 140 to 350 above 4 ha)', 10)}
+          {number('paths', 'Paths: m a hectare', 0, 3000, 'How many metres of path for each hectare of the place (real parks: 310 to 630 in small ones, 140 to 350 above 4 ha)', 10)}
           <label className="check" title="A path all the way round, just inside the edge"><input type="checkbox" checked={r.ring} onChange={(e) => rec({ ring: e.target.checked })} data-testid="site-ring" /> One round</label>
           <label className="check" title="Straight paths in a grid (a cemetery); off: winding from side to side (a park)"><input type="checkbox" checked={r.straight} onChange={(e) => rec({ straight: e.target.checked })} data-testid="site-straight" /> Straight, in a grid</label>
         </>)}

@@ -7,6 +7,7 @@ import { myStamps, stampById } from '../../domain/flat-stamps.ts';
 import { REPEAT_WHERE, type RepeatWhere } from '../../domain/flat-repeat.ts';
 import { repeatHeld, repeatPlaceNow, repeatTried, keepRepeat, cancelRepeat, spacingFor } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
+import { MakerFoot } from './MakerFoot.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
@@ -84,11 +85,7 @@ export function RepeatOptions({ f }: { f: FlatSettings }) {
           <span className="muted" data-testid="repeat-placed">{tried && tried.list.length
             ? `${tried.list.length.toLocaleString('en')} placed${tried.things !== tried.list.length ? `, ${tried.things.toLocaleString('en')} things` : ''}${tried.cut ? ' (no more at once: make the distance larger, or repeat in parts)' : ''}`
             : 'Nothing is placed there: make the distance smaller, or let it stand on water or on what is built.'}</span>
-          <button className="small primary" onClick={keepRepeat} data-testid="repeat-keep" title="Put these on the map (Enter). One Undo takes them all back.">Keep</button>
-          <div className="layout-buttons">
-            <button className="small" onClick={() => set({ seed: t.seed + 1 })} disabled={!lot} data-testid="repeat-another" title={lot ? 'Another draw by lot, with the same numbers' : 'Nothing here is drawn by lot: give it a number under Strays, Turned by lot or Size by lot, or tick several stamps'}>Try another</button>
-            <button className="small" onClick={cancelRepeat} data-testid="repeat-cancel" title="Give this place up (Esc); nothing is placed">Cancel</button>
-          </div>
+          <MakerFoot id="repeat" onKeep={keepRepeat} keepTitle="Put these on the map (Enter). One Undo takes them all back." onAnother={() => set({ seed: t.seed + 1 })} anotherOff={!lot} anotherTitle={lot ? 'Another draw by lot, with the same numbers' : 'Nothing here is drawn by lot: give it a number under Strays, Turned by lot or Size by lot, or tick several stamps'} onBack={t.seed > 1 ? () => set({ seed: t.seed - 1 }) : null} onCancel={cancelRepeat} cancelTitle="Give this place up (Esc); nothing is placed" />
         </>}
       </>}
       {f.levels.length > 0 && whats > 0 && <span className="muted small">They go on the level in front.</span>}

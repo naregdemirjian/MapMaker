@@ -2,7 +2,7 @@
 // Commands run locally first (so the map updates immediately), then are saved in order; if saving
 // fails, the local change is reversed and the project reloaded from disk.
 import { useKinds } from '../domain/flat-kinds.ts';
-import { DEFAULT_FLAT_TOOL, type FlatToolState } from './flat-tool-state.ts';
+import { DEFAULT_FLAT_TOOL, rememberedStep, type FlatToolState } from './flat-tool-state.ts';
 import { flatOf, flatFit, radiusOf } from '../domain/flat.ts';
 import { loadSmart, saveSmart, type SmartSettings } from './smart-settings.ts';
 import { useSyncExternalStore } from 'react';
@@ -2629,7 +2629,17 @@ export class AppStore {
   setTime(t: Instant, live = false) { this.time = t; if (live) { this.timeDraggedAt = performance.now(); this.notifyLive(); } else this.notify(); }
 
   /** After the map shown changed: the timeline fitted again when geological time (D134, D156) comes or goes. */
+  /** (flatcity-26) Each flat map's tool and its settings, as left on it this visit. */
+  private flatTools = new Map<string, FlatToolState>();
   mapChanged(before: string): void {
+    // (flatcity-26) A flat map opens on the tool last used on it, with its settings (this visit), or its tool (kept).
+    if (before !== this.spaceId) {
+      if (flatOf(this.world?.get('map_space', before))) this.flatTools.set(before, this.flatTool);
+      if (flatOf(this.world?.get('map_space', this.spaceId))) {
+        const kept = this.flatTools.get(this.spaceId), step = kept?.step ?? rememberedStep(this.spaceId);
+        if (kept || step) this.set({ flatTool: kept ?? { ...this.flatTool, step: step! }, flatDraft: [] });
+      }
+    }
     // (D482) On or off a star map, its working state starts afresh (whichever way the map was changed).
     if (before !== this.spaceId && (this.onStarMap || isStarMap(this.world?.get('map_space', before)))) {
       this.set({ measure: [], routeDraft: [], regionDraft: [], regionStars: [], contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars', styleRouteKind: 'all', treatyDraft: [], borderPreview: null, lookPreview: null, gen: null, timePlaying: false, starCompare: { at: null, ghost: false, gains: false } });

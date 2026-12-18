@@ -1,7 +1,7 @@
 // The Build tool of a flat map (D381) on the map: what a press, a drag, a click, a double-click and the keys do in each
 // step of the build bar, choosing and moving things with Select, and what is shown while drawing.
 import { useKinds, kindOfThing, meetsOf } from '../domain/flat-kinds.ts';
-import { GROUND_LEVEL } from '../domain/flat.ts';
+import { GROUND_LEVEL, BUILD_STEPS, MAKE_STEPS, HELP_STEPS } from '../domain/flat.ts';
 import type { World } from '../world-model/world.ts';
 import { controlsKey } from './keys.ts';
 import { store } from './store.ts';
@@ -24,7 +24,7 @@ import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, 
 import { Tx } from '../world-model/world.ts';
 import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
 import { layoutNumbersFor } from './flat-tool-state.ts';
-import { thingsInBox, thingsByIds, transformThings, stampById, stampThings, placeStamp, stampOf, type Stamp } from '../domain/flat-stamps.ts';
+import { thingsInBox, thingsByIds, transformThings, copyThings, boxOfThings, stampById, stampThings, placeStamp, stampOf, type Stamp } from '../domain/flat-stamps.ts';
 import { repeatPlacements, repeatGround, repeatThings, repeatOnMap, stampRoom, stampSides, type Placement, type RepeatPlace, type RepeatAsk } from '../domain/flat-repeat.ts';
 import { KIND_GROUP, type FlatKind } from '../domain/flat.ts';
 import { connectGround, connectWay, connectBox, connectOnMap, type ConnectWay } from '../domain/flat-connect.ts';
@@ -237,7 +237,14 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       if (hit && many().set.has(hit)) { drag = { kind: 'move-many', from: q, to: q, moved: 0 }; return true; }
       return false;
     }
-    const t = chosen();
+    let t = chosen();
+    // (flatcity-29) A press on a thing not chosen chooses it, and a drag moves it at once; a corner of the thing
+    // already chosen comes first.
+    const onCorner = !!t && t.props.locked !== true && t.kind !== 'symbol' && t.kind !== 'name' && t.kind !== 'picture' && t.geom.some((_, i) => i % 2 === 0 && Math.hypot(t!.geom[i] - q![0], t!.geom[i + 1] - q![1]) <= 6 * mpp);
+    if (!onCorner) {
+      const hit = flatThingAt(view, p), ht = hit && hit !== t?.id ? thingById(store.world!, hit) : null;
+      if (ht) { store.set({ selection: { kind: 'flat', id: ht.id }, multi: null }); t = ht; }
+    }
     if (!t) return false;
     // (A locked thing, D395, is chosen as any other but stays where it is: the drag moves the map.)
     if (t.props.locked === true) return false;
@@ -281,8 +288,9 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
     case 'buildings':
       if (tool.buildings.mode === 'draw') { drag = { kind: 'box', from: q, to: q }; return true; }
       if (tool.buildings.mode === 'along') { housesAlongNear(q, mpp); return true; }
-      // A click inside a block of streets fills it at once (D385); elsewhere the block is clicked round.
-      if (!store.flatDraft.length && fillBlockAt(q)) return true;
+      // A click inside a block of streets fills it at once (D385); (citybuild-6) or, with "Draw round it", the block
+      // is clicked round. A click that finds no block says so, and starts no outline.
+      if (tool.buildings.pick !== false) { if (!fillBlockAt(q)) store.toast('No block here: click inside streets that close all round, or choose "Draw round it".', 'info'); return true; }
       addDraftPoint(q);
       return true;
     case 'stamp': {
@@ -329,7 +337,8 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
         if (d <= 9 * mpp) { drag = { kind: 'peak', index: k }; return true; }
         if (Math.abs(d - peaks[k].reach) <= 6 * mpp) { drag = { kind: 'reach', index: k }; return true; }
       }
-      peaks.push({ x: q[0], y: q[1], height: tool.skyline.height, reach: tool.skyline.reach });
+      // (citybuild-29) The ring starts within the map: at most a third of its longer side.
+      peaks.push({ x: q[0], y: q[1], height: tool.skyline.height, reach: Math.min(tool.skyline.reach, Math.max(50, Math.round(Math.max(here.f.width, here.f.height) / 3 / 50) * 50)) });
       store.set({ flatSkyline: { space: store.spaceId, peaks } });
       drag = { kind: 'reach', index: peaks.length - 1 };
       redraw();
@@ -362,6 +371,8 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
     case 'repeat': {
       const r = tool.repeat;
       if (r.where === 'chosen') return true;
+      // (citybuild-30) Nothing to repeat yet: the click starts nothing; the panel says what to do.
+      if (!repeatStamps().length) { store.toast('Nothing to repeat yet: see the Repeat panel at the left.', 'info'); return true; }
       // A ring: the press is its centre, the drag its radius.
       if (r.where === 'ring') { setRepeatPlace({ centre: q }); drag = { kind: 'radius', from: q }; redraw(); return true; }
       // A line or an area on the map, clicked; or drawn, click by click.
@@ -383,6 +394,20 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
     case 'pictures': void placePicture(view, p, q); return true;
     default: return true;
   }
+}
+
+/** (citybuild-10) With Select: 'move' over a thing a drag would move, 'crosshair' over a corner a drag would pull. */
+export function flatHoverCursor(view: View, p: Pt): string | null {
+  const q = toPlan(view, p);
+  if (!q || !flatHere()) return null;
+  const mpp = metresPerPx(view);
+  if (store.flatMany.length) { const hit = flatThingAt(view, p); return hit && many().set.has(hit) ? 'move' : null; }
+  const t = chosen();
+  if (!t || t.props.locked === true) return null;
+  if (t.kind !== 'symbol' && t.kind !== 'name' && t.kind !== 'picture' && t.geom.length >= 4) {
+    for (let i = 0; i < t.geom.length; i += 2) if (Math.hypot(t.geom[i] - q[0], t.geom[i + 1] - q[1]) <= 6 * mpp) return 'crosshair';
+  }
+  return flatThingAt(view, p) === t.id ? 'move' : null;
 }
 
 export function flatMove(view: View, p: Pt): boolean {
@@ -481,10 +506,13 @@ export function flatUp(view: View, p: Pt): boolean {
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < metresPerPx(view) * 4) {
       // (No drag: in "Draw one" the click is a corner of a building of any outline, D395.)
       if (tool.step === 'buildings' && tool.buildings.mode === 'draw') addDraftPoint(a);
+      // (citybuild-28) A click without a drag makes no street grid: it says so.
+      else if (tool.step === 'roads') store.toast('Drag a rectangle: the street grid fills it.', 'info');
       redraw(); return true;
     }
     if (tool.step === 'roads') {
-      const r = tool.roads, roads = streetGrid(a, b, r.spacing, r.angle, r.cls).map((t) => ({ ...t, props: { ...t.props, ...(r.width !== roadClass(r.cls).width ? { width: r.width } : {}), bridges: r.bridges } }));
+      // (citybuild-26) The grid has a kind of its own (Street at first), its width the kind's.
+      const r = tool.roads, gk = r.gridCls ?? 'street', roads = streetGrid(a, b, r.spacing, r.angle, gk).map((t) => ({ ...t, props: { ...t.props, bridges: r.bridges } }));
       store.execute((w) => addOnLevel(w, roads, `Add a grid of ${roads.length} streets`));
     } else {
       // A building squared to the street nearest it (or to the map), its corners where the drag began and ended.
@@ -549,6 +577,41 @@ export function flatTakeBack(doIt = true): boolean {
 }
 
 /** Enter finishes, Backspace takes the last point back, Escape gives up; Delete takes the chosen thing away. */
+/**
+ * (flatcity-28, flatcity-25) The editing keys of a flat map in Map Studio, heard by the app's own key listener (before
+ * the date's arrows): Ctrl+C keeps what is chosen, Ctrl+V puts copies of it beside it, chosen (each paste a step
+ * further); the arrows nudge what is chosen by a pixel of the screen, with Shift by ten.
+ */
+export function flatEditKey(e: KeyboardEvent): boolean {
+  if (!flatHere() || store.pageNow() !== 'map' || controlsKey(e)) return false;
+  // (flatcity-28) Ctrl+C keeps what is chosen; Ctrl+V puts copies of it beside it, chosen (each paste a step further).
+  // (flatcity-25) The arrow keys nudge what is chosen by a pixel of the screen, with Shift by ten.
+  const ids = store.flatMany.length ? [...store.flatMany] : store.selection?.kind === 'flat' ? [store.selection.id] : [];
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'c' || e.key === 'C') && ids.length) { copied = { space: store.spaceId, ids, n: 0 }; store.toast(`${ids.length === 1 ? 'One thing' : `${ids.length.toLocaleString('en')} things`} copied: Ctrl+V puts ${ids.length === 1 ? 'a copy' : 'copies'} beside ${ids.length === 1 ? 'it' : 'them'}.`, 'info'); return true; }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'v' || e.key === 'V') && copied && copied.space === store.spaceId) { pasteCopied(); return true; }
+  if (ids.length && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.startsWith('Arrow')) {
+    const step = (pointer ? metresPerPx(pointer.view) : 1) * (e.shiftKey ? 10 : 1);
+    const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, dy = e.key === 'ArrowDown' ? -step : e.key === 'ArrowUp' ? step : 0;
+    if (dx || dy) { store.execute((w) => transformThings(w, store.spaceId, ids, { dx, dy }, ids.length === 1 ? 'Nudge it' : 'Nudge them')); redraw(); return true; }
+  }
+  return false;
+}
+
+/** (flatcity-28) What Ctrl+C kept, and how many times it was pasted. */
+let copied: { space: string; ids: string[]; n: number } | null = null;
+/** Copies of what was copied, beside it (a tenth of its size away, further at each paste), chosen. */
+export function pasteCopied(ids?: string[]): void {
+  const c = ids ? { space: store.spaceId, ids, n: 0 } : copied;
+  if (!c || c.space !== store.spaceId) return;
+  const live = c.ids.filter((id) => thingById(store.world!, id));
+  if (!live.length) { store.toast('What was copied is no longer on the map.', 'info'); return; }
+  const box = boxOfThings(store.world!, live), d = (box ? Math.max(10, Math.min(box[2] - box[0], box[3] - box[1]) * 0.1) : 10) * (c.n + 1);
+  const made = store.execute((w) => copyThings(w, store.spaceId, live, d, -d));
+  if (!ids && copied) copied = { ...copied, n: copied.n + 1 };
+  if (made) { if (made.length === 1) store.set({ selection: { kind: 'flat', id: made[0] }, flatMany: [] }); else chooseFlat(made); }
+  redraw();
+}
+
 export function flatKey(e: KeyboardEvent): boolean {
   if (!flatHere() || store.pageNow() !== 'map') return false;
   // (A key typed into a box, or the own key of the control in hand, a tick box's Space: not the map's. keys.ts, D497.)
@@ -557,6 +620,8 @@ export function flatKey(e: KeyboardEvent): boolean {
   // points and nothing else, so a press too many does not delete the road just drawn. Delete deletes in every tool.
   const del = e.key === 'Delete' || (e.key === 'Backspace' && store.tool === 'select');
   if (store.flatLineup && e.key === 'Escape') { store.set({ flatLineup: null }); redraw(); return true; }
+  // (citybuild-21) Esc during a drag of Select puts the thing back where it was: the drag is dropped, nothing moves.
+  if (e.key === 'Escape' && (drag.kind === 'move' || drag.kind === 'move-many' || drag.kind === 'point')) { drag = { kind: 'none' }; redraw(); return true; }
   if ((e.key === 'i' || e.key === 'I') && !e.ctrlKey && !e.metaKey && !e.altKey && (store.tool === 'build' || store.tool === 'select') && !store.flatDraft.length) return pickUp();
   if (store.tool === 'build' && store.flatTool.step === 'layout' && layoutPlace() && !store.flatDraft.length) {
     if (e.key === 'Enter') { keepLayout(); return true; }
@@ -618,6 +683,8 @@ export function flatKey(e: KeyboardEvent): boolean {
       return true;
     }
   }
+  // (citybuild-8) Esc lets go of one thing chosen, as of many.
+  if (e.key === 'Escape' && store.selection?.kind === 'flat') { store.set({ selection: null }); redraw(); return true; }
   if (del && store.selection?.kind === 'flat') {
     const id = store.selection.id;
     const t = thingById(store.world!, id);
@@ -649,7 +716,8 @@ function finishDraft(): void {
   let label = '';
   switch (tool.step) {
     case 'roads':
-      if (n < 2) return;
+      // (citybuild-28) One point and Enter: it says why nothing was made.
+      if (n < 2) { store.toast('A road needs two points or more.', 'info'); return; }
       things.push({ kind: 'road', props: { cls: tool.roads.cls, ...(tool.roads.width !== roadClass(tool.roads.cls).width ? { width: tool.roads.width } : {}), straight: tool.roads.straight, bridges: tool.roads.bridges }, geom: g });
       label = `Add a ${roadClass(tool.roads.cls).name.toLowerCase()}`;
       break;
@@ -702,8 +770,13 @@ function pickUp(): boolean {
   else if (t.kind === 'river') { next = { ...ft, step: 'water', water: { ...ft.water, mode: 'river', source: Number(t.props.source ?? ft.water.source), mouth: Number(t.props.mouth ?? ft.water.mouth) } }; name = 'a river as that one'; }
   else if (t.kind === 'lake') { next = { ...ft, step: 'water', water: { ...ft.water, mode: 'draw-lake' } }; name = 'a lake'; }
   if (!next) return true;
+  const was = store.tool === 'build' ? ft.step : null;
   store.set({ tool: 'build', flatTool: next, flatDraft: [], flatLayout: null });
-  store.toast(`Picked up: ${name}. What you draw next is of it.`, 'info');
+  (document.activeElement as HTMLElement | null)?.blur?.();
+  // (citybuild-25) Say which tool is in hand now, when it is another.
+  const stepName = (st: string) => [...BUILD_STEPS, ...MAKE_STEPS, ...HELP_STEPS].find((x) => x.id === st)?.name ?? st;
+  const mode = next.step === 'buildings' ? ' › Draw one' : next.step === 'roads' ? ' › Draw' : '';
+  store.toast(was !== next.step ? `Now ${stepName(next.step)}${mode}: ${name}. What you draw next is of it.` : `Picked up: ${name}. What you draw next is of it.`, 'info');
   redraw();
   return true;
 }
@@ -1333,7 +1406,7 @@ function fillBlockAt(q: Pt): boolean {
   const b = store.flatTool.buildings;
   const made = fillBlock(store.world!, store.spaceId, ring, { frontage: b.frontage, depth: b.depth, gap: b.gap, seed: seedOf(ring.join(',')) });
   if (!made.length) { store.toast('No house fits in that block: make the houses smaller.', 'info'); return true; }
-  store.execute((w) => addOnLevel(w, made, `Fill a block with ${made.length} houses`));
+  store.execute((w) => addOnLevel(w, ofKind(made), `Fill a block with ${made.length} houses`));
   return true;
 }
 
@@ -1349,6 +1422,8 @@ function lineUpClick(q: Pt): void {
   redraw();
 }
 
+/** (flatcity-32) The houses made along a road or round a block are of the kind chosen in Buildings. */
+const ofKind = (made: NewThing[]): NewThing[] => { const cls = store.flatTool.buildings.cls; return cls === 'house' ? made : made.map((t) => (t.kind === 'building' ? { ...t, props: { ...t.props, cls } } : t)); };
 function housesAlongNear(q: Pt, mpp: number): void {
   const near = Math.max(30, 20 * mpp);
   const road = thingsIn(store.world!, store.spaceId, [q[0] - near, q[1] - near, q[0] + near, q[1] + near]).filter((t) => t.kind === 'road').map((t) => ({ t, d: nearestOnLine(smoothRoad(t), q[0], q[1]).d })).sort((a, b) => a.d - b.d)[0];
@@ -1356,7 +1431,7 @@ function housesAlongNear(q: Pt, mpp: number): void {
   const b = store.flatTool.buildings, k = roadClass(road.t.props.cls);
   const made = housesAlong(store.world!, store.spaceId, smoothRoad(road.t), { roadWidth: Number(road.t.props.width ?? k.width), frontage: b.frontage, depth: b.depth, gap: b.gap, setback: 1.5, sides: 'both', seed: seedOf(road.t.id) + store.world!.tableRevision('flat_thing'), skipId: road.t.id });
   if (!made.length) { store.toast('No room for houses along that road.', 'info'); return; }
-  store.execute((w) => addOnLevel(w, made, `Build ${made.length} houses along ${road.t.name || 'the road'}`));
+  store.execute((w) => addOnLevel(w, ofKind(made), `Build ${made.length} houses along ${road.t.name || 'the road'}`));
 }
 
 function placeSymbol(q: Pt): void {
