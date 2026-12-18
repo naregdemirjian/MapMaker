@@ -1338,7 +1338,7 @@ export function HistoryPlayControls() {
   };
   return (
     <>
-      <button className={p.on ? 'on small' : 'small'} onClick={toggle} title={p.on ? 'Pause (Space)' : 'Play history from the date viewed (Space)'} data-testid="history-play">{p.on ? '⏸ Pause' : '⏵ Play'}</button>
+      <button className={p.on ? 'on small' : 'small'} onClick={toggle} title={p.on ? 'Pause (Space)' : 'Play history from the date viewed (Space)'} data-testid="history-play">{/* (D551, views-30) Under the globe's own clock, said apart. */}{p.on ? '⏸ Pause' : s.globeShown() ? '⏵ Play history' : '⏵ Play'}</button>
       <select value={p.yearsPerSecond} onChange={(e) => s.set({ historyPlay: { ...p, yearsPerSecond: Number(e.target.value) }, speedChosen: true })} title="How fast history plays (years of history a second)" data-testid="history-speed">
         {(() => {
           // (D524, history-65) The speeds that suit this story first (three either side of the fitting one); the rest below.

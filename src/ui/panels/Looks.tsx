@@ -119,7 +119,7 @@ function GroupLooks({ id }: { id: string }) {
     <KeyThing table="entity_group" id={id}>
     <div className="panel" data-testid="looks-group">
       <h3><span className="swatch big" style={{ background: g.color }} /> {g.name}</h3>
-      <p className="muted">Laid over the looks of the {members.length === 1 ? 'one' : members.length} in it, as an adjustment layer: its effects are added to each one's own, and where one has a setting of its own, that wins. Choose one of them to change it alone.</p>
+      <p className="muted" title="Laid over each member's own looks, as an adjustment layer: where a member has a setting of its own, that wins. Choose one of them to change it alone.">These looks are added to each member's own.</p>
       <PropGroup id="group:fill" title={political ? 'Colour and fill' : 'Colour'}>
         <label>Colour<Keyed path={['color']} value={g.color} label="Colour" testId="group-color"><input type="color" value={g.color} onChange={(ev) => s.executeLooks((wd) => cmd.setEntityGroupColor(wd, id, ev.target.value))} data-testid="group-color" /></Keyed></label>
         <label className="check" title="Those given a colour of their own (in their Looks) keep it">

@@ -204,9 +204,39 @@ function FoldedStrip({ node, side }: { node: DockNode; side: 'left' | 'right' })
   );
 }
 
+/**
+ * (D547, properties-1 and -2) Properties over Looks, each taking what is left: shared by what each holds. With nothing to
+ * design (nothing chosen, a change or a place) Looks shrinks to its tab, and Properties has the room; with something,
+ * Properties three parts to Looks' two. In a laptop's window (under 1,000 pixels high) the two are as two tabs of one
+ * column: the one not in use shrinks to its tab, and a click on it opens it. Sizes set by hand are kept as they are.
+ */
+const TAB_H = 28;
+function pairOf(node: DockSplit): [number, number] | null {
+  if (node.dir !== 'col' || node.children.length !== 2) return null;
+  const [a, b] = node.children;
+  if (a.kind !== 'stack' || b.kind !== 'stack' || a.size > 0 || b.size > 0) return null;
+  return a.active === 'properties' && b.active === 'looks' ? [0, 1] : null;
+}
+const designable = (sel: ReturnType<typeof useStore>['selection']) => !!sel && sel.kind !== 'change' && sel.kind !== 'point';
+function useWindowHeight(): number {
+  const [h, setH] = useState(window.innerHeight);
+  useEffect(() => { const on = () => setH(window.innerHeight); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []);
+  return h;
+}
+
 function NodeView({ node, page, top }: { node: DockNode; page: Page; top: Set<string> }) {
-  const wide = buildToolsLeft(useStore());
+  const st = useStore();
+  const wide = buildToolsLeft(st);
+  const height = useWindowHeight();
+  const [want, setWant] = useState<'properties' | 'looks' | null>(null);
+  const sel = st.selection, selKey = sel ? `${sel.kind}:${'id' in sel ? sel.id : ''}` : '';
+  useEffect(() => { setWant(null); }, [selKey]);
   if (node.kind === 'stack') return <StackView s={node} page={page} top={top.has(node.id)} />;
+  const pair = pairOf(node);
+  const compact = height < 1000, hasLooks = designable(sel) || page === 'looks';
+  // Which of the two shrinks to its tab, if either.
+  const shrunk = !pair ? -1 : compact ? (want === 'looks' ? 0 : 1) : !hasLooks && want !== 'looks' ? 1 : -1;
+  const share = pair && shrunk < 0 && hasLooks ? [3, 2] : [1, 1];
   const row = node.dir === 'row';
   // (D390) The Tools panel is as wide as a flat map's building tools need: the column, and the choices beside it.
   const least = (c: DockNode) => Math.max(leastOf(c, row ? 'w' : 'h'), row && wide && c.kind === 'stack' && c.active === 'tools' ? BUILD_TOOLS_W : 0);
@@ -220,8 +250,13 @@ function NodeView({ node, page, top }: { node: DockNode; page: Page; top: Set<st
           {i > 0 && <Edge node={node} index={i - 1} />}
           {isFolded(c)
             ? <div className="dock-cell folded" data-least={FOLDED_W} style={{ flex: `0 0 ${FOLDED_W}px`, minWidth: FOLDED_W }}><FoldedStrip node={c} side={viewer >= 0 && viewer < i ? 'right' : 'left'} /></div>
+            : pair && shrunk === i
+              ? <div className="dock-cell shrunk" data-least={TAB_H} style={{ flex: `0 0 ${TAB_H}px`, minHeight: TAB_H, overflow: 'hidden' }} data-testid={`dock-shrunk-${c.kind === 'stack' ? c.active : ''}`}
+                onPointerDownCapture={() => setWant(i === 1 ? 'looks' : 'properties')} title="Click to open it">
+                <NodeView node={c} page={page} top={top} />
+              </div>
             : <div className="dock-cell" data-least={least(c)}
-              style={{ flex: c.size > 0 ? `0 0 ${Math.max(c.size, least(c))}px` : '1 1 0px', [row ? 'minWidth' : 'minHeight']: least(c) }}>
+              style={{ flex: c.size > 0 ? `0 0 ${Math.max(c.size, least(c))}px` : `${pair ? share[i] : 1} 1 0px`, [row ? 'minWidth' : 'minHeight']: least(c) }}>
               <NodeView node={c} page={page} top={top} />
             </div>}
         </Fragment>

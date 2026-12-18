@@ -239,7 +239,7 @@ export function CountryLookSection({ id }: { id: string }) {
   const targets = chosen.includes(id) ? chosen : [id];
   return (
     <details className="country-look" open={!!own}>
-      <summary>{own ? 'Look (its own)' : 'Look (as its layer)'}</summary>
+      <summary>{own ? 'Its own look — change…' : 'Same look as its layer — change…'}</summary>
       <LookEditor value={own ?? EMPTY} onChange={(next) => s.executeLooks((w) => cmd.setCountryLook(w, id, next))} idPrefix="country" keyPath={own ? ['style', 'look'] : undefined} />
       {own?.effects.some((x) => 'light' in x && x.light === 'map') && <MapLightField idPrefix="country" />}
       {own && <button className="small" onClick={() => s.executeLooks((w) => cmd.setCountryLook(w, id, null))} data-testid="country-look-reset">Look like its layer again</button>}

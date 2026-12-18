@@ -64,7 +64,7 @@ export interface GlobeUi {
 
 const KEY = 'mapmaker.globe';
 
-function kept(): { settings: unknown; view: unknown; meter: unknown; looks: unknown } {
+function kept(): { settings: unknown; view: unknown; meter: unknown; frameMeter?: unknown; looks: unknown } {
   try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? {}; } catch { return { settings: null, view: null, meter: null, looks: null }; }
 }
 
@@ -72,7 +72,8 @@ const first = kept();
 let state: GlobeUi = {
   settings: cleanSettings(first.settings, Date.now()),
   stats: null, progress: null, error: null, ready: false,
-  meter: first.meter !== false,
+  // (D548, planets-13) Off at first; ticked in Pictures and films › Drawing (the tick kept before D548 counted as the old default).
+  meter: first.frameMeter === true,
   speed: { running: false, rows: [] },
   saving: false,
   map: { problem: null, drawing: false, date: '' },
@@ -105,7 +106,7 @@ function save(): void {
   saveTimer = window.setTimeout(() => {
     // (The time is not kept: each visit starts at the moment it is opened.)
     const { time: _t, speed: _s, ...settings } = state.settings;
-    try { localStorage.setItem(KEY, JSON.stringify({ settings, view: keptView, meter: state.meter, looks: state.looks })); } catch { /* storage may be unavailable */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ settings, view: keptView, frameMeter: state.meter, looks: state.looks })); } catch { /* storage may be unavailable */ }
   }, 300);
 }
 

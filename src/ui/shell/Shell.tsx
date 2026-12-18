@@ -17,6 +17,7 @@ import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, flatOf } from '../../domain/flat.t
 import { FlatTop } from '../components/FlatBuild.tsx';
 import { UndoButtons, LastChange } from '../components/UndoButtons.tsx';
 import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour } from '../flat-views.ts';
+import { globeScope } from '../map-views.ts';
 
 /** The studios, and what belongs to every one of them: the map viewed, search, undo and redo, the page's layout. */
 export function StudioBar() {
@@ -73,42 +74,78 @@ function ViewButton() {
   // (While it is open the keys are its own, D497: Escape closes it, and none reaches the map.)
   useEscapeCloses(() => setOpen(false), open);
   const views = s.viewsNow(), now = views.find((v) => v.on);
+  const menu = useRef<HTMLDivElement>(null);
+  // (D551, views-47) How many times the menu was opened on this computer (its footer is shown the first few).
+  const [opened] = useState(openedTimes);
+  const seen = () => { try { localStorage.setItem(FOOTER_KEY, String(openedTimes() + 1)); } catch { /* storage may be unavailable */ } };
+  // (D551, views-45) Opened: the keyboard is in it, on the view that is on.
+  useEffect(() => { if (open) (menu.current?.querySelector<HTMLElement>('.view-choice.on') ?? menu.current?.querySelector<HTMLElement>('.view-choice:not(:disabled)'))?.focus(); }, [open]);
   // (D518, space-3) On the Timeline page the button steered only the small map: its ☰ offers the views there.
   if (!views.length || (s.mode === 'world' && s.pageNow() === 'timeline')) return null;
   const presenting = s.mode === 'present';
   // (D498, flatcity-5) A flat or city map's ticks, under Map: the close-up, the heights and the tilt. A mark on the
   // button while Heights or Tilted is on (the close-up is on from the start: it is named in the hover, not counted).
   const flat = flatNow(s), ticks = flat ? flatTicksOn(flat.f) : [], marked = flat ? Number(flat.f.heights) + Number(flat.f.tilt) : 0;
+  // (D551, views-44; shell-31) One view and nothing to tick: a plain label in the same place, no ▾ and no menu.
+  const lone = views.length < 2 && !flat;
+  // (D551, views-17) In Presentation it says what the shots show.
+  const label = presenting ? 'Shots show:' : 'View:';
+  if (lone) return (
+    <div className="view-box">
+      <span className="view-button lone" data-testid="view-button" data-view={now?.id ?? ''} title={presenting ? 'What the shots and exports show of this map (saved with the map)' : 'The one way to see this map'}>
+        <span className={`view-icon view-icon-${now?.id ?? 'map'}`} />{label} <b>{now?.name ?? 'Map'}</b>
+      </span>
+    </div>
+  );
   return (
     <div className="view-box" ref={box}>
-      <button className={`view-button ${open ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="view-button" data-view={now?.id ?? ''}
-        title={(presenting ? 'How the shots show this map (kept with the map)' : 'The ways to see this map. Choosing one changes nothing of the map.') + (ticks.length ? ` Shown now: ${ticks.join(', ')}.` : '')}>
-        <span className={`view-icon view-icon-${now?.id ?? 'map'}`} />View: <b>{now?.name ?? 'Map'}</b>{marked > 0 && <span className="view-mark" data-testid="view-mark">+{marked}</span>}<span className="view-caret">▾</span>
+      <button className={`view-button ${open ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => { if (!open) seen(); setOpen(!open); }} data-testid="view-button" data-view={now?.id ?? ''}
+        onKeyDown={(e) => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) { e.preventDefault(); seen(); setOpen(true); } }}
+        title={(presenting ? 'How the shots show this map (saved with the map)' : 'The ways to see this map. Choosing one changes nothing of the map.') + (ticks.length ? ` Shown now: ${ticks.join(', ')}.` : '')}>
+        <span className={`view-icon view-icon-${now?.id ?? 'map'}`} />{label} <b>{now?.name ?? 'Map'}</b>{marked > 0 && <span className="view-mark" data-testid="view-mark">+{marked}</span>}<span className="view-caret">▾</span>
       </button>
       {open && (
-        <div className="view-menu" role="menu" aria-label="Views of this map" data-testid="view-menu">
-          {views.map((v) => (
+        <div className="view-menu" role="menu" aria-label="Views of this map" data-testid="view-menu" ref={menu}
+          onKeyDown={(e) => {
+            // (D551, views-45) The arrows move through the choices; Enter takes the one with the focus.
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+            e.preventDefault();
+            const items = [...(menu.current?.querySelectorAll<HTMLElement>('.view-choice:not(:disabled), .view-tick input') ?? [])];
+            const i = items.indexOf(document.activeElement as HTMLElement);
+            items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+          }}>
+          {views.map((v, i) => (
             <button key={v.id} role="menuitemradio" aria-checked={v.on} className={`view-choice ${v.on ? 'on' : ''}`} disabled={!!v.disabled}
-              onClick={() => { s.chooseView(v.id); setOpen(false); }} data-testid={`view-${v.id}`}>
+              onClick={() => { s.chooseView(v.id); setOpen(false); }} data-testid={`view-${v.id}`} title={v.disabled ? undefined : v.hint}>
               <span className={`view-icon view-icon-${v.id}`} />
-              <span className="view-text"><b>{v.name}</b><small>{v.disabled ?? v.hint}</small></span>
+              {/* (D551, views-46) The grey line only for a choice that cannot be taken: the hint is on hover. */}
+              <span className="view-text"><b>{v.name}</b>{v.disabled && <small>{v.disabled}</small>}</span>
+              {/* (D548, shell-32) Its key. */}
+              {!presenting && i < 9 && <kbd className="view-key">{i + 1}</kbd>}
             </button>
           ))}
           {flat && <div className="view-ticks" data-testid="view-ticks">
             {FLAT_TICKS.map((t) => (
               <label key={t.id} className="view-tick" title={t.hint}>
                 <input type="checkbox" checked={t.on(flat.f)} onChange={(e) => setFlatTick(t.id, e.target.checked)} data-testid={`flat-${t.id}`} />
-                <span className="view-text"><b>{t.name}</b><small>{t.hint}</small></span>
+                <span className="view-text"><b>{t.name}</b></span>
                 {t.id === 'heights' && flat.f.heights && <span className="view-hour" title="The hour of the day the shadows are drawn at (a spring day; a guess of the app's to pick shadows by)">shadows at <select value={flat.f.hour} onChange={(e) => setShadowHour(Number(e.target.value))} data-testid="flat-hour">{SHADOW_HOURS.map((h) => <option key={h} value={h}>{h}:00</option>)}</select></span>}
               </label>
             ))}
           </div>}
-          <div className="view-note">{flat ? 'Only how you see the map: nothing on it changes, and none of these is a step of Undo. The ticks are kept with the map; its pictures and exports show the same.' : presenting ? 'What the shots and exports show of this map.' : 'Only how you see the map: nothing of it changes.'}</div>
+          {/* (D551, views-42) In Presentation the globe is not missing without a word. */}
+          {presenting && s.world?.get('map_space', s.spaceId) && globeScope(s.world.get('map_space', s.spaceId)) && <div className="view-note" data-testid="view-globe-films">Films of the globe are made in the Globe view, under Pictures and films.</div>}
+          {/* (D551, views-47) The footer only the first few times: the button's hover says the same. */}
+          {(presenting || opened < FOOTER_TIMES) && <div className="view-note">{flat ? 'Only how you see the map: nothing on it changes, and none of these is a step of Undo. The ticks are saved with the map; its pictures and exports show the same.' : presenting ? 'What the shots and exports show of this map.' : 'Only how you see the map: nothing of it changes.'}</div>}
+          {!presenting && <div className="view-note view-keys">Keys: 1, 2, 3… for each; ` for the next.</div>}
         </div>
       )}
     </div>
   );
 }
+
+const FOOTER_KEY = 'mapmaker.viewMenuOpened', FOOTER_TIMES = 3;
+function openedTimes(): number { try { return Number(localStorage.getItem(FOOTER_KEY)) || 0; } catch { return 0; } }
 
 /** Along the bottom: what the tool in hand does (or the page, where there are no tools), and the state of the history. */
 export function StatusBar() {
@@ -116,19 +153,23 @@ export function StatusBar() {
   const problems = s.problemCount();
   const page = s.pageNow();
   const tool = TOOLS.find((t) => t.id === s.tool);
+  const globeHere = s.globeShown() && page !== 'timeline';
+  const solarGlobe = globeHere && globeScope(s.world?.get('map_space', s.spaceId)) === 'solar';
   // (D500, shell-42) With help texts off the line names the page or the tool in hand only; its hint waits behind a ?.
   const quiet = !useHelp().on;
   const hint = (
         presents(page) ? 'Drag and scroll the preview to frame the shot; drag the date, the title and the boxes on it to place them.'
-          : s.globeShown() ? <><b>Globe view</b> · This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Map or Terrain (or take a tool in hand).</>
-          : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' && s.timelineView === 'story' ? keyWords(storyHint(s.storyTool)) : page === 'timeline' ? keyWords(' Double-click empty time for a new event; drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.') : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
+          // (D548, timeline-97) The globe's help only where the globe is the page's map: on the Timeline its own help; on a
+          // solar system its own views.
+          : globeHere ? <><b>Globe view</b> · {solarGlobe ? 'A planet of this solar system as a globe in space. Drag to turn it, right-drag to look around, scroll to come closer; Space runs its clock. To see the whole system again, choose View › Orbits or Side by side.' : 'This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Map or Terrain (or take a tool in hand).'}</>
+          : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' && s.timelineView === 'story' ? keyWords(storyHint(s.storyTool)) : page === 'timeline' ? <span title={keyWords('Double-click empty time for a new event; drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.')}>{keyWords(' Double-click empty time for an event; drag one to move it, its ends to retime it; F zooms to it, Home shows all.')}</span> : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
           // (input-20) Every drawing tool's help says how to move the map with the tool in hand (not Shift+drag, which
           // draws); on a Mac the hints write the Command sign for Ctrl (input-32).
           // (flatcity-13) A building tool of a flat map: its own name and how-to.
           : tool?.id === 'build' && flatOf(s.world?.get('map_space', s.spaceId)) ? <><b>{[...BUILD_STEPS, ...MAKE_STEPS, ...HELP_STEPS].find((x) => x.id === s.flatTool.step)?.name ?? tool.name}</b> · {keyWords(STEP_HOW[s.flatTool.step] ?? tool.hint)}. To move the map: drag with the right or middle button.</>
           : tool ? <><b>{tool.name} ({tool.key})</b> · {keyWords(tool.id === 'select' ? selectHint(s.world, s.spaceId, page) : tool.hint)}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
   // (The framing hint stays: present-12.)
-  const named = presents(page) ? null : s.globeShown() ? <b>Globe view</b> : !hasTools(page) ? <b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
+  const named = presents(page) ? null : globeHere ? <b>Globe view</b> : !hasTools(page) ? <b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
   return (
     <div className="status-bar" data-testid="status-bar">
       <span className="status-hint" data-testid="status-hint">
