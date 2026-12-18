@@ -61,6 +61,22 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D538. History page, step 3b.2: answers kept, deletes with Undo, plain words (17 December 2026)
+
+**Why**: stage 3b.2 (37 points): the drawing box asked every time; deletes asked to confirm; words of the engine.
+**What**: the drawing boxes (territory, border points, areas and lines, split) sit at the side, say "From X on" /
+"As if always so" / "In an event", remember the last answer, and offer "Use this answer until I change the date"
+(`answers.ts`), which answers them by itself. Deleting a country, event, layer item or relationship, and a draft,
+happens at once with a note and Undo. Properties: a country's Territory first, "Holds land from X to Y · go there",
+Getting started a line once a country exists; Looks in History short (colour, the rest folded). The lines tool
+offers "+ New layer" and a line kind. Words: Regions "States"/"Countries", Advance "Advance"/"Buffer zone"/"Zones of
+control", "Slowed by mountains and seas", "conditions layer", the cities' source on hover. Regions only on maps of
+the Earth (not invented planets, the ancient Earth, flat or city maps). "Another shape" only once one is placed.
+**Checked**: as D537 (same commit of code).
+**Left for later** (no time in this step, each small): history-18, 30 (the hint strip and tool names on hover),
+history-33 (Give to's first owner), 68 (Disaster's last kind), 70, 71, 75 (folds into the layer's menu and Drafts ▾),
+78 (a note on planets with no land), 105, dialogs-54.
+
 ### D537. History page, step 3b.1: the Time bar, the lists, a column fewer (17 December 2026)
 
 **Why**: the review's History points (stage 3b.1, 37 points): the Time bar said little, the lists took room, the
