@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**705 done, 1 not kept, 1311 to do** of 2017.
+**704 done, 2 not kept, 1311 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -1620,7 +1620,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `citybuild-38` P3 change: Show the names from a list on the map as a try with Keep, Try another and Cancel before they are written, as t… — Done in step 3h.6
 - [x] `citybuild-39` P3 add: Put a 'Place it' button in the message 'Kept as the stamp Row: place it with the Stamp tool, at the left', tak… — Done in step 3h.3
 - [x] `citybuild-40` P3 add: List the city map's own keys there too: I picks up the kind under the pointer, R and Shift+R turn the stamp he… — Done in step 3h.3
-- [x] `flatcity-108` P3 hide: A full-width strip holds only the word “Select”. — Done in step 3h.3
+- [-] `flatcity-108` P3 hide: A full-width strip holds only the word “Select”. — Taken back (D515's note, 18 December): the map moved at every change of tool, against D198
 - [x] `flatcity-77` P3 words: On a city map, Places offers '+ City' under 'Cities and others' ('Cities are points on the map…'); call it '+ … — Done in step 3h.3
 - [x] `flatcity-95` P3 words: On a city, this list and its tool are a second, separate way to draw areas and lines, and the city's own roads… — Done in step 3h.3
 

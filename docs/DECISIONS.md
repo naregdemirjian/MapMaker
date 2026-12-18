@@ -450,6 +450,10 @@ word, a street grid drawn in the last road kind, a region offering city makers f
 grid's kind Street, a 500 km region with the makers folded and opened); `city-maps.e2e.ts` (copy, port 4821). One
 picture.
 
+**Taken back after the merge of stage 3a (18 December).** Hiding the strip with Select (flatcity-108) moved the
+map by the strip's height at every change of tool, against D198 (the row keeps one height so the map never moves);
+the workflows test found it in five places. The strip shows again with Select; flatcity-108 is marked not kept.
+
 **Left.** The Timeline page's small map (flatcity-10: it is a quiet map since D495; not looked at), Search finding a
 city's streets (-20), handles to turn and size on the map (-43), messages by the pointer (-93), Alt over a corner
 (citybuild-22), Along a road by a drag (-23), templates shown on hover in Site and Strip (-24), Repeat beside a road

@@ -301,8 +301,9 @@ export function App() {
         {/* (D501) The map alone: the menu bar stays, the studios' bar, the tools' bars and the status line go. */}
         {!s.bare && <StudioBar />}
         {!s.bare && page === 'map' && !left && <BuildBar />}
-        {/* (flatcity-108) Not a strip holding only the word Select: it shows when the tool in hand has options. */}
-        {!s.bare && hasTools(page) && (!left || s.recordEventId) && (s.tool !== 'select' || !!s.recordEventId) && <ToolOptions />}
+        {/* (D198) The options bar keeps its row whichever tool is in hand, Select too: the map never moves when the tool
+            changes (flatcity-108 hid it with Select, and the map jumped by its height at each change of tool). */}
+        {!s.bare && hasTools(page) && (!left || s.recordEventId) && <ToolOptions />}
         <DockArea />
         {!s.bare && <StatusBar />}
         <HistoryPlayer />
