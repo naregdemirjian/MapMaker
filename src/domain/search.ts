@@ -48,7 +48,9 @@ export function search(world: World, engine: Engine | null, text: string, limit 
   const out: SearchResult[] = [];
   const add = (r: Omit<SearchResult, 'score'>, score: number) => { if (score > 0) out.push({ ...r, score }); };
   for (const e of world.all('entity')) {
-    const what = TYPE_NAMES[e.type_id] ?? 'Entity';
+    // (shell-90) A map's own world says which map it is the ground of, not 'Planet or moon'.
+    const own = e.type_id === 'body' ? world.all('map_space').find((m) => m.body_id === e.id) : undefined;
+    const what = own ? (own.kind === 'space' ? 'Map of space' : own.kind === 'plane' ? 'Flat map' : 'Map of a planet') : TYPE_NAMES[e.type_id] ?? 'Entity';
     let score = nameScore(e.name, q) * 10, context = '';
     if (!score && engine) {
       // Any name it went by (Constantinople, Byzantium).
@@ -60,7 +62,8 @@ export function search(world: World, engine: Engine | null, text: string, limit 
   const layerName = new Map(world.all('layer').map((l) => [l.id, l]));
   for (const f of world.all('feature')) {
     const l = layerName.get(f.layer_id);
-    const what = `${l?.kind === 'area' ? 'Area' : l?.kind === 'line' ? 'Line' : l?.kind === 'field' ? 'Source' : 'Point'} on ${l?.name ?? 'a layer'}`;
+    // (shell-90) In plain words: 'A point in “Battles and sieges”'.
+    const what = `${l?.kind === 'area' ? 'An area' : l?.kind === 'line' ? 'A line' : l?.kind === 'field' ? 'A source' : 'A point'} in “${l?.name ?? 'a layer'}”`;
     let score = nameScore(f.name, q) * 10, context = '';
     if (!score) { const s = snippet(f.notes, q); if (s) { score = 2; context = s; } }
     add({ kind: 'feature', id: f.id, title: f.name, what, context }, score);

@@ -2,18 +2,44 @@
 import { useStore, store } from '../store.ts';
 import { TOOLS } from '../tools.ts';
 import { MENUS, COMMANDS, OTHER_SHORTCUTS, menuItems } from '../commands.ts';
-import { useEscapeCloses, keyWords } from '../keys.ts';
+import { useEscapeCloses, keyWords, menuBar } from '../keys.ts';
+
+/** Open a menu of the bar under its name. */
+function open(id: string, el: HTMLElement) {
+  const r = el.getBoundingClientRect();
+  store.set({ menu: { x: r.left, y: r.bottom + 2, items: menuItems(id), bar: id } });
+}
+/** (shell-81) A menu of the bar opened from the keyboard: Alt and its letter, or the arrows beside an open one. */
+export function openBarMenu(id: string): boolean {
+  const el = document.querySelector<HTMLElement>(`[data-testid="menu-${id}"]`);
+  if (!el) return false;
+  open(id, el);
+  // (Its first line in hand, so the arrows and Enter go on from there.)
+  setTimeout(() => document.querySelector<HTMLElement>('.context-menu button:not(:disabled)')?.focus(), 0);
+  return true;
+}
+/** (shell-81) The letter of each menu with Alt: the first of its name not taken by one before it. */
+// (Worked out when first asked: the menus' module may not have run yet when this one loads.)
+let keys: Record<string, string> | null = null;
+export function menuKeys(): Record<string, string> {
+  if (keys) return keys;
+  const out: Record<string, string> = {}, taken = new Set<string>();
+  for (const m of MENUS) { const k = [...m.name.toLowerCase()].find((c) => /[a-z]/.test(c) && !taken.has(c))!; taken.add(k); out[m.id] = k; }
+  return (keys = out);
+}
+menuBar.step = (dir) => {
+  const at = MENUS.findIndex((m) => m.id === store.menu?.bar);
+  if (at < 0) return false;
+  return openBarMenu(MENUS[(at + dir + MENUS.length) % MENUS.length].id);
+};
 
 export function MenuBar() {
   const s = useStore();
-  const open = (id: string, el: HTMLElement) => {
-    const r = el.getBoundingClientRect();
-    store.set({ menu: { x: r.left, y: r.bottom + 2, items: menuItems(id), bar: id } });
-  };
   return (
     <div className="menubar-menus" role="menubar">
       {MENUS.map((m) => (
         <button key={m.id} role="menuitem" aria-haspopup="menu" aria-expanded={s.menu?.bar === m.id} className={`menubar-menu ${s.menu?.bar === m.id ? 'open' : ''}`} data-testid={`menu-${m.id}`}
+          title={keyWords(`Alt+${menuKeys()[m.id].toUpperCase()}`)}
           onClick={(e) => { if (s.menu?.bar === m.id) store.set({ menu: null }); else open(m.id, e.currentTarget); }}
           // (With a menu open, the others open as the pointer passes over them.)
           onPointerEnter={(e) => { if (s.menu?.bar && s.menu.bar !== m.id) open(m.id, e.currentTarget); }}>{m.name}</button>

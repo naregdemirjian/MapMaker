@@ -34,8 +34,8 @@ export function ContextMenu() {
       {m.title && <div className="menu-title">{m.title}</div>}
       {m.items.map((it, i) => it === 'divider' ? <hr key={i} />
         : 'heading' in it ? <div key={i} className="menu-heading">{it.heading}</div>
-        : <button key={i} role="menuitem" className={it.danger ? 'danger' : ''} disabled={it.disabled} data-testid={it.testId} onClick={() => { store.set({ menu: null }); it.run(); }}>
-            {(ticks || it.checked !== undefined) && <span className="menu-check">{it.checked ? '✓' : ''}</span>}{it.label}{it.shortcut && <span className="menu-key">{keyWords(it.shortcut)}</span>}
+        : <button key={i} role="menuitem" className={`${it.danger ? 'danger' : ''}${it.indent ? ' indent' : ''}`} disabled={it.disabled} data-testid={it.testId} onClick={() => { store.set({ menu: null }); it.run(); }}>
+            {(ticks || it.checked !== undefined) && <span className="menu-check">{it.checked ? '✓' : ''}</span>}{it.label}{it.note && <span className="menu-key menu-note">{it.note}</span>}{it.shortcut && <span className={`menu-key${it.note ? ' after' : ''}`}>{keyWords(it.shortcut)}</span>}
           </button>)}
     </div>
   );
