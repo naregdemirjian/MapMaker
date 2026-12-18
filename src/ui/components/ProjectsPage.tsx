@@ -5,6 +5,7 @@
 // pictures (as in DaVinci Resolve's project manager), a few words beside them, and more on a right click (as in
 // After Effects): open, rename, duplicate, show in its folder, copy its location, information, delete. A deleted
 // project waits 30 days in Recently deleted and can be restored from there.
+import { Help } from './Help.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { useWindowKeys, keyWords } from '../keys.ts';
@@ -364,7 +365,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             </>}
             {view === 'examples' && (
               <div className="pp-rows">
-                <p className="muted pp-note">Finished projects made from an outline, to explore and change: each is built anew in your projects folder (it takes a few seconds).</p>
+                <p className="muted pp-note"><Help text="Finished projects to explore and change; Build and open makes your own copy." /></p>
                 {examples.filter((x) => match(x.name)).map((x) => (
                   <div key={x.id} className="pp-row example-row">
                     <div><b>{x.name}</b><div className="muted">{x.about}</div></div>
@@ -376,7 +377,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             {view === 'deleted' && (
               <div className="pp-rows">
                 <p className="muted pp-note">Deleted projects are kept here for 30 days, then removed for good.</p>
-                {!deleted.length && <div className="pp-empty">Nothing was deleted in the last 30 days.</div>}
+                {!deleted.length && <div className="pp-empty">Nothing here.</div>}
                 {deleted.filter((d) => match(d.name)).map((d) => (
                   <div key={d.key} className="pp-row" data-testid={`deleted-${d.key}`}>
                     <div><b>{d.name}</b><div className="muted">Deleted {when(d.deleted).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())} · removed for good in {daysLeft(d.deleted)} {daysLeft(d.deleted) === 1 ? 'day' : 'days'}</div></div>
@@ -400,7 +401,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
         {infoOn && view === 'home' && (
           <aside className="pp-info" aria-label="Information" data-testid="pp-info">
             <div className="pp-info-head">Information</div>
-            {!current && <div className="muted">Choose a project to see what is in it.</div>}
+            {!current && <div className="muted">Choose a project.</div>}
             {current && <>
               <div className="pp-info-name">{current.name}</div>
               <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>

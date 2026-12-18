@@ -1,5 +1,6 @@
 // Event groups in the interface (DECISIONS D8): the timeline's group filter (where groups are also
 // created, renamed, recoloured and deleted) and the group checkboxes of an event.
+import { Help } from './Help.tsx';
 import { useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { useOverPanels } from '../over-panels.ts';
@@ -75,10 +76,10 @@ export function GroupFilter() {
             </label>
           </div>
           <div className="group-new">
-            <input placeholder="New group, e.g. a country, a war or a region" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="new-group-name" />
+            <input placeholder="New group, e.g. a war" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="new-group-name" />
             <button className="small" onClick={create} data-testid="new-group-create">Add</button>
           </div>
-          <p className="muted">The filter only changes which events are listed; the map always shows the full history.</p>
+          <Help text="Only filters the timeline; the map always shows all history." />
       </GroupPopover>}
     </div>
   );

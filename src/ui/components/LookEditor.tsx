@@ -107,7 +107,7 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath }: { valu
       <details className="look-more" open={value.elevation !== 0 || value.opacity !== 1}>
         <summary>More: elevation, strength of the fill</summary>
       <div className="two">
-        <label title="Higher countries are drawn over lower ones and cast their shadows on them; countries of the same elevation never shade each other">Elevation
+        <label title="Higher countries sit over lower ones and cast shadows on them.">Elevation
           <Keyed path={['elevation']} value={value.elevation} label="Elevation" testId={`${idPrefix}-elevation`}><NumberField min={-100} max={100} step={1} value={value.elevation} def={0} onCommit={(n) => set({ elevation: Math.round(n) })} testId={`${idPrefix}-elevation`} /></Keyed>
         </label>
         <label title="How strongly the fill shows; its effects keep their own strength">Strength of the fill (%)
@@ -117,7 +117,7 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath }: { valu
         <p className="muted small-text">Higher countries are drawn over lower ones and cast their shadows on them.</p>
       </details>
       {blend && (
-        <label title="How the layer's colours are laid on the map under them: Multiply lets the relief show through, Screen lightens, Colour keeps the map's light and shade">Blend
+        <label title="How colours mix with the map: Multiply shows relief, Screen lightens, Colour keeps shading.">Blend
           <select value={(value as LayerLook).blend ?? 'normal'} onChange={(e) => set({ blend: e.target.value as BlendMode })} data-testid={`${idPrefix}-blend`}>
             {BLEND_MODES.map((b) => <option key={b} value={b}>{BLEND_NAMES[b]}</option>)}
           </select>
@@ -163,7 +163,7 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath }: { valu
               </KeyPart>
             )}
             {e.on && isOpen(i) && e.kind === 'extrude' && (
-              <label className="slab-stat" title={'A statistic of this map: the slab is as tall as its share of the highest value. "{country}" stands for each country\'s name ("Population of {country}"), so one look raises every country by its own'}>Height from a statistic
+              <label className="slab-stat" title={'In proportion to the highest value. Write “Population of {country}” for each country\'s own.'}>Height from a statistic
                 <input list={`${idPrefix}-stats`} value={e.stat ?? ''} placeholder="(none: the height above)" onChange={(ev) => setEffect(i, { stat: ev.target.value || undefined } as Partial<Effect>)} data-testid={`${idPrefix}-extrude-stat`} />
                 <datalist id={`${idPrefix}-stats`}>{statNames.map((n) => <option key={n} value={n} />)}</datalist>
               </label>
@@ -192,7 +192,7 @@ function LookPresets({ current, onUse, useLabel, idPrefix }: { current: CountryL
   const presets = cmd.lookPresets(s.world!);
   const save = async () => {
     if (!current) return;
-    const name = await s.askText('Save this look', 'Name of the look (for example "Raised, gold edge")', '', 'Save');
+    const name = await s.askText('Save this look', 'Name (e.g. Raised, gold edge)', '', 'Save');
     if (name) s.execute((w) => cmd.saveLookPreset(w, name, current));
   };
   return (
@@ -258,7 +258,7 @@ function MapLightField({ idPrefix }: { idPrefix: string }) {
   const space = s.world?.get('map_space', s.spaceId);
   if (!space) return null;
   return (
-    <label className="inline" title="Shadows, inner shadows and bevels set to the map's light fall away from it, all at once">The map's light from (°)
+    <label className="inline" title="Turns every shadow and bevel set to the map's light at once.">The map's light from (°)
       <NumberField min={-360} max={360} step={5} value={mapLightOf(space)} onCommit={(n) => s.execute((w) => cmd.setMapLight(w, space.id, n))} testId={`${idPrefix}-map-light`} />
     </label>
   );

@@ -99,7 +99,7 @@ export function entityMenu(w: World, ids: string[]): MenuItem[] {
     if (off > 0) items.push({ label: 'Show their pictures again', run: () => store.execute((wd) => cmd.setFillsShown(wd, pids, true)), testId: 'menu-pictures-on' });
     // Locking (D87): their land and borders stay as they are until unlocked.
     const locked = political.filter((e) => cmd.isLocked(w, e.id)).length;
-    if (locked < political.length) items.push({ label: 'Lock (land and borders stay as they are)', run: () => store.execute((wd) => cmd.setLocked(wd, pids, true)), testId: 'menu-lock' });
+    if (locked < political.length) items.push({ label: 'Lock land and borders', run: () => store.execute((wd) => cmd.setLocked(wd, pids, true)), testId: 'menu-lock' });
     if (locked > 0) items.push({ label: 'Unlock', run: () => store.execute((wd) => cmd.setLocked(wd, pids, false)), testId: 'menu-unlock' });
     const others = w.all('entity').filter((e) => (e.type_id === 'polity' || e.type_id === 'faction') && !pids.includes(e.id) && !cmd.isLocked(w, e.id)).map((e) => e.id);
     if (others.length) items.push({ label: `Lock all the others (${others.length})`, run: () => store.execute((wd) => cmd.setLocked(wd, others, true)), testId: 'menu-lock-others' });
@@ -109,7 +109,7 @@ export function entityMenu(w: World, ids: string[]): MenuItem[] {
   const groups = w.all('entity_group').sort((a, b) => a.sort_order - b.sort_order);
   items.push({ heading: 'Group' });
   items.push({ label: `New group from ${ents.length === 1 ? 'this' : `these ${ents.length}`}…`, testId: 'menu-new-group', run: async () => {
-    const name = await store.askText('New group', 'Name of the group (for example "My nations" or "Europe")', '', 'Create group');
+    const name = await store.askText('New group', 'Name (e.g. Europe)', '', 'Create group');
     if (name) store.execute((wd) => cmd.createEntityGroup(wd, name, ents.map((e) => e.id)));
   } });
   for (const g of groups) if (ents.some((e) => e.group_id !== g.id)) items.push({ label: `Move to “${g.name}”`, run: () => store.execute((wd) => cmd.setEntitiesGroup(wd, ents.map((e) => e.id), g.id)), testId: `menu-move-${g.name}` });
@@ -170,7 +170,7 @@ export function groupMenu(w: World, groupId: string, memberIds: string[]): MenuI
     const name = await store.askText('Rename group', 'New name of the group', g.name, 'Rename');
     if (name && name !== g.name) store.execute((wd) => cmd.renameEntityGroup(wd, groupId, name));
   } });
-  items.push({ label: 'Delete the group (keep what is in it)', testId: 'menu-delete-group', run: () => store.execute((wd) => cmd.deleteEntityGroup(wd, groupId)) });
+  items.push({ label: 'Delete group only', testId: 'menu-delete-group', run: () => store.execute((wd) => cmd.deleteEntityGroup(wd, groupId)) });
   if (memberIds.length) items.push({ label: `Delete the group and the ${memberIds.length} in it`, danger: true, testId: 'menu-delete-group-all', run: () => {
     deleteEntitiesAsked(memberIds);
     if (!w.all('entity').some((e) => e.group_id === groupId)) store.execute((wd) => cmd.deleteEntityGroup(wd, groupId));

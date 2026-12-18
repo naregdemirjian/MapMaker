@@ -1,4 +1,5 @@
 // How a country's territory is filled: its colour, a picture (a flag or your own), or a video.
+import { Help } from './Help.tsx';
 import { RangeReset } from '../shell/Reset.tsx';
 import { useEffect, useState } from 'react';
 import { useStore, store } from '../store.ts';
@@ -100,7 +101,7 @@ function FillEditor({ fill, swatch, save, setShown, group }: { fill: cmd.Country
     <div className="country-fill" data-testid="country-fill">
       <h4>Fill</h4>
       <div className="fill-now">
-        <FillSwatch entity={swatch} /> {group ? 'Its members filled with' : 'Filled with'} {kind === 'color' ? (group ? 'their colours (or fills of their own)' : 'its colour') : kind === 'image' ? (fill?.asset?.startsWith('data/flags/') ? 'a flag' : 'a picture') : 'a video'}
+        <FillSwatch entity={swatch} /> {group ? 'Its members filled with' : 'Filled with'} {kind === 'color' ? (group ? 'their colours' : 'its colour') : kind === 'image' ? (fill?.asset?.startsWith('data/flags/') ? 'a flag' : 'a picture') : 'a video'}
         {kind !== 'color' && <button className="small" onClick={() => save(null)} data-testid="fill-color">{group ? 'Their colours' : 'Use the colour'}</button>}
       </div>
       {kind !== 'color' && fill?.asset && (
@@ -138,9 +139,9 @@ function FillEditor({ fill, swatch, save, setShown, group }: { fill: cmd.Country
             <label>Speed<input type="number" min={0.05} max={20} step={0.05} value={fill.speed ?? 1} onChange={(ev) => Number(ev.target.value) > 0 && save({ ...fill, speed: Number(ev.target.value) })} /></label>
             <label>Start at (s)<input type="number" min={0} step={0.1} value={fill.start ?? 0} onChange={(ev) => Number(ev.target.value) >= 0 && save({ ...fill, start: Number(ev.target.value) })} /></label>
           </div>
-          <p className="muted">The video plays in Presentation and in exports, from the start of each shot. While drawing, its first frame is shown.</p>
+          <Help text="Plays in Presentation and exports from each shot's start; while drawing, its first frame shows." />
         </>}
-        <p className="muted">{group ? 'A member with a fill of its own keeps it. Where' : 'Where'} a picture cannot be shown yet, the country's colour is used.</p>
+        <p className="muted">Where a picture cannot be shown yet, the country's colour is used.{group && <Help text="A member with a fill of its own keeps it." />}</p>
       </>}
       {picking && <FlagPicker current={fill?.asset} onClose={() => setPicking(false)} onPick={(code) => { save({ ...(fill?.kind === 'image' ? fill : {}), kind: 'image', asset: `data/flags/${code}.svg`, fit: fill?.kind === 'image' ? fill.fit ?? 'fill' : 'fill' }); }} />}
     </div>

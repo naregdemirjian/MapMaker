@@ -25,12 +25,12 @@ export function RiverSettings({ value, onChange, idPrefix }: { value: RiverSpec;
   return (
     <span className="inline river-settings">
       {/* (mapstudio-124) "Width ×1": the × before the number, not after the reset arrow where it looks like a close button. */}
-      <label className="inline" title="How wide its water is drawn at its mouth (×1: as usual); narrower upstream and in its tributaries">Width ×
+      <label className="inline" title="Width at its mouth (×1: usual); narrower upstream.">Width ×
         <NumberField min={0.2} max={6} step={0.1} def={1} value={value.width} onCommit={(v) => onChange({ width: v })} testId={`${idPrefix}-width`} />
       </label>
-      <CommitRange label="Winding" value={value.meander} onCommit={(v) => onChange({ meander: v })} testId={`${idPrefix}-meander`} title="How much it winds, at every scale: most on flat ground, least in the mountains (0: smoothly through its points)" />
+      <CommitRange label="Winding" value={value.meander} onCommit={(v) => onChange({ meander: v })} testId={`${idPrefix}-meander`} title="How much it winds, most on flat ground (0: smooth through its points)." />
       <CommitRange label="Tributaries" value={value.tributaries} onCommit={(v) => onChange({ tributaries: v })} testId={`${idPrefix}-tributaries`} title="How many tributaries the heights around it give it, where their water gathers (0: none)" />
-      <label className="check inline" title="Between its points it keeps to the valleys and runs downhill, as water would; otherwise it runs smoothly from point to point">
+      <label className="check inline" title="Keeps to valleys and runs downhill between its points; off: smooth point to point.">
         <input type="checkbox" checked={value.follow} onChange={(e) => onChange({ follow: e.target.checked })} data-testid={`${idPrefix}-follow`} /> Follows the valleys
       </label>
     </span>

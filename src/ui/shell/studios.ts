@@ -9,9 +9,9 @@ export type Studio = 'map' | 'history' | 'timeline' | 'looks' | 'present';
 export type Page = 'map' | 'history' | 'timeline' | 'looks' | 'shots' | 'export';
 
 export const STUDIOS: Array<{ id: Studio; name: string; hint: string; pages: Page[] }> = [
-  { id: 'map', name: 'Map Studio', hint: 'The ground: the maps of this project and how each is set up', pages: ['map'] },
+  { id: 'map', name: 'Map Studio', hint: 'Make maps; set up their ground', pages: ['map'] },
   { id: 'history', name: 'History', hint: 'Who holds what, when: countries and their borders, places, areas, conditions and disasters', pages: ['history'] },
-  { id: 'timeline', name: 'Timeline', hint: 'Events in order: when they happen, their groups and types, alternative timelines', pages: ['timeline'] },
+  { id: 'timeline', name: 'Timeline', hint: 'Events in order; groups, types, branches', pages: ['timeline'] },
   { id: 'looks', name: 'Looks', hint: 'How each thing is drawn, designed in depth', pages: ['looks'] },
   { id: 'present', name: 'Presentation', hint: 'Shots, then the export', pages: ['shots', 'export'] },
 ];
@@ -38,7 +38,7 @@ export function closableOn(id: PanelId, page: string): boolean { return panelInf
 
 export interface PanelInfo { id: PanelId; title: string; pages: Page[]; hint: string; minW?: number; minH?: number; closable?: boolean }
 export const PANELS: PanelInfo[] = [
-  { id: VIEWER, title: 'Map', pages: [...WORLD, ...SHOTS], hint: 'The map being viewed, in the view chosen with the View button (in Presentation, the shot’s preview)', minW: 200, minH: 120, closable: false },
+  { id: VIEWER, title: 'Map', pages: [...WORLD, ...SHOTS], hint: 'The map, as set by the View button', minW: 200, minH: 120, closable: false },
   { id: 'tools', title: 'Tools', pages: ['map', 'history', 'looks'], hint: 'The tools to draw on the map with', minW: 40 },
   { id: 'gallery', title: 'New map', pages: ['map'], hint: 'Every kind of map: choose one, set it up, create it', minW: 260 },
   { id: 'maps', title: 'Maps', pages: WORLD, hint: 'The maps of this project' },
@@ -48,23 +48,23 @@ export const PANELS: PanelInfo[] = [
   { id: 'areas', title: 'Areas', pages: WORLD, hint: 'Areas, lines and points drawn on feature layers' },
   { id: 'events', title: 'Events', pages: WORLD, hint: 'The events of the timeline being viewed' },
   { id: 'properties', title: 'Properties', pages: WORLD, hint: 'What is selected (with nothing selected, the map)' },
-  { id: 'looks', title: 'Looks', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'How the thing chosen is drawn: its colour, fill, borders, label, marker (Design, Ctrl+D); in Shots, everywhere or this shot only', minW: 200 },
+  { id: 'looks', title: 'Looks', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'How the chosen thing is drawn: colour, borders, label (Ctrl+D)', minW: 200 },
   { id: 'effects', title: 'Effects', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'Every effect, in folders: drag one onto a country on the map (in Shots, the preview), into the Looks panel or onto a row of the lists; double-click gives it to what is chosen', minW: 170 },
   { id: 'timeline', title: 'Timeline', pages: WORLD, hint: 'The date viewed, playing history, and the events on their tracks' },
   // (History's compact time bar, D244: the full timeline is the Timeline studio's, and opened here from the Window menu.)
   // (D530, mapstudio-1, shell-27) Map Studio has the same slim line of time: the ground needs only the date.
-  { id: 'timebar', title: 'Time', pages: ['map', 'history'], hint: 'One line of time: the event drawn into, the date viewed and the changes near it, playing history; Open Timeline for the events themselves', minH: 84 },
+  { id: 'timebar', title: 'Time', pages: ['map', 'history'], hint: 'The date viewed, the event drawn into, playing history', minH: 84 },
   // (The Timeline studio's own, D241.)
-  { id: 'groups', title: 'Groups', pages: ['timeline'], hint: 'The groups of events: each a track of the timeline, shown or not, its colour, name and place', minW: 200 },
-  { id: 'types', title: 'Types', pages: ['timeline'], hint: 'Event types: their colours, how territory drawn into their events spreads, how long a new one lasts', minW: 200 },
-  { id: 'branches', title: 'Branches', pages: ['timeline'], hint: 'Alternative timelines: the one viewed, a new one from the date viewed, each changed or deleted', minW: 200 },
-  { id: 'statistics', title: 'Statistics', pages: ['timeline'], hint: 'Numbers kept over time on the map viewed, shown counting in shots as {name}', minW: 200 },
-  { id: 'calendar', title: 'Calendar', pages: ['timeline'], hint: 'The calendar the map viewed is dated in: the Gregorian, or one of its own (its months, leap years, eras, week and day)', minW: 240 },
-  { id: 'event-outline', title: 'Outline', pages: ['timeline'], hint: 'The events as an outline, chapter by chapter: each under the longer one that holds it; folded, opened and gone through with the arrow keys', minW: 280 },
-  { id: 'story-design', title: 'Story line design', pages: WORLD, hint: 'The story line: its look in every part (themes, lines, stops, names, cards, collapsing, background), the event or line chosen, and the pictures, notes, words and lines placed on it', minW: 260 },
-  { id: 'event-table', title: 'Table', pages: ['timeline'], hint: 'The events as a table: dates, names, types and groups changed in place; drawn or still to draw; a list read or written as a CSV file', minW: 320 },
+  { id: 'groups', title: 'Groups', pages: ['timeline'], hint: 'Event groups, each a timeline track: show, colour, name', minW: 200 },
+  { id: 'types', title: 'Types', pages: ['timeline'], hint: 'Event types: colours, how territory spreads, default length', minW: 200 },
+  { id: 'branches', title: 'Branches', pages: ['timeline'], hint: 'Alternative timelines: view, branch off, edit, delete', minW: 200 },
+  { id: 'statistics', title: 'Statistics', pages: ['timeline'], hint: 'Numbers over time, shown counting in shots', minW: 200 },
+  { id: 'calendar', title: 'Calendar', pages: ['timeline'], hint: 'This map\'s calendar: the Gregorian, or your own months and eras', minW: 240 },
+  { id: 'event-outline', title: 'Outline', pages: ['timeline'], hint: 'Events as an outline, each inside the longer one holding it', minW: 280 },
+  { id: 'story-design', title: 'Story line design', pages: WORLD, hint: 'The story line\'s look, and what is placed on it', minW: 260 },
+  { id: 'event-table', title: 'Table', pages: ['timeline'], hint: 'Events as a table: edit in place; import or export a list', minW: 320 },
   // (The Looks studio's own, D248.)
-  { id: 'parts', title: 'Parts', pages: ['looks'], hint: 'The thing designed and its parts, top to bottom as they are drawn; a part chosen brings its settings forward in the Looks panel', minW: 200 },
+  { id: 'parts', title: 'Parts', pages: ['looks'], hint: 'The thing\'s parts as drawn; choose one to edit it in Looks', minW: 200 },
   { id: 'shots', title: 'Shots', pages: SHOTS, hint: 'The shots of this project' },
   // (shell-115) Names that cannot be mixed up: the list of shots, one shot's settings, the shots as clips.
   { id: 'shot', title: 'Shot settings', pages: ['shots'], hint: 'The settings of the shot chosen' },

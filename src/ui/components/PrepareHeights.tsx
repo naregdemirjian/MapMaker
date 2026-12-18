@@ -114,7 +114,7 @@ export function PrepareHeightsDialog() {
   // Each choice: every zoom from 7 to this one.
   const options = (est?.zooms ?? []).map((e, i, all) => {
     const upTo = all.slice(0, i + 1), bytes = upTo.reduce((n, z) => n + z.bytes, 0), tiles = upTo.reduce((n, z) => n + z.tiles, 0), kept = upTo.reduce((n, z) => n + z.kept, 0);
-    const why = bytes > MOST_BYTES ? 'too large: zoom in to a smaller area' : free !== null && bytes > free - SPARE_BYTES ? 'not enough free space' : '';
+    const why = bytes > MOST_BYTES ? 'too large: zoom in' : free !== null && bytes > free - SPARE_BYTES ? 'not enough free space' : '';
     return { z: e.z, bytes, tiles, kept, why };
   });
   const chosen = zmax ?? [...options].reverse().find((o) => !o.why && o.bytes <= 1.5e9)?.z ?? options.find((o) => !o.why)?.z ?? null;

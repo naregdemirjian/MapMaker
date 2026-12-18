@@ -103,7 +103,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   const events = (() => { const l = eventsHere(), i = l.findIndex((x) => x.id === s.lastPaintEvent); return i > 0 ? [l[i], ...l.slice(0, i), ...l.slice(i + 1)] : l; })();
 
   let periodTo: string | null = null;
-  let lasts = 'Nothing later changes this area yet, so the change lasts until you record a later one.';
+  let lasts = 'Lasts until a later change.';
   if (p.sample) {
     const face = w.arrangement(p.spaceId).locate(lonLatToVec(p.sample[0], p.sample[1]));
     const next = e.nextChange(p.spaceId, p.layerId, [face], s.time);
@@ -251,7 +251,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       </label>
       <div className="muted small-note">Recording into an event (in the Time bar) puts what you draw into it without this question.</div>
       {/* (D538, history-130) Behind a ?, not said every time; (dialogs-168) Apply shows Enter alone. */}
-      <div className="modal-actions"><Help label="Correcting for all time">Correcting a border's shape for all time is done by dragging its points with the Border points tool.</Help><span className="spacer" /><button onClick={close} data-testid="cancel-edit">Cancel</button><button className="primary" onClick={confirm} data-testid="confirm-edit">Apply <span className="key">Enter</span></button></div>
+      <div className="modal-actions"><Help label="Correcting for all time">To reshape a border for all time, drag its points with the Border points tool.</Help><span className="spacer" /><button onClick={close} data-testid="cancel-edit">Cancel</button><button className="primary" onClick={confirm} data-testid="confirm-edit">Apply <span className="key">Enter</span></button></div>
     </Modal>
   );
 }
@@ -315,11 +315,11 @@ function VertexPrompt({ p }: { p: Extract<PendingEdit, { kind: 'vertex' }> }) {
     <Modal title="Move this border point?" onClose={() => s.putAside()} side stay testId="vertex-prompt">
       <div className={`choice ${choice === 'all' ? 'on' : ''} ${p.blocked ? 'disabled' : ''}`} onClick={() => setChoice('all')} data-testid="vertex-choice-all">
         <b>Correct the border's shape for all time</b>
-        <div className="muted">{p.blocked ? `Not possible here: ${p.blocked}` : 'Every date where this border exists shows the new position. Nothing else about history changes.'}</div>
+        <div className="muted">{p.blocked ? `Not possible here: ${p.blocked}` : 'Nothing else in history changes.'}</div>
       </div>
       <div className={`choice ${choice === 'dated' ? 'on' : ''}`} onClick={() => setChoice('dated')} data-testid="vertex-choice-dated">
         <b>Move it from {fmt(s.time)} on{rec ? `, in “${rec.name}”` : ''}</b>
-        <div className="muted">Before then the border runs as it did; from then on through the new place, and the land between changes hands. For a point on a border between two countries.</div>
+        <div className="muted">The land between changes hands. Only for a border between two countries.</div>
       </div>
       <label className="check keep-answer" title="The next points moved at this date go the same way, without this question"><input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); if (!e.target.checked) stopKeeping('vertex'); }} data-testid="vertex-keep-answer" /> Use this answer until I change the date</label>
       <div className="modal-actions">
@@ -396,7 +396,7 @@ export function DataSourcesDialog() {
   const close = () => s.set({ dialog: null });
   return (
     <Modal title="Data sources" onClose={close} wide>
-      <p className="muted">Real-world data that Map Maker ships with. Each export lists the credit lines for the data it shows in its manifest and compositing guide.</p>
+      <p className="muted">Real-world data in Map Maker; each export credits what it shows.</p>
       {error && <p className="error">{error}</p>}
       {!records && !error && <p className="muted">Loading…</p>}
       {records?.map((d) => (
@@ -591,7 +591,7 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
   const restoreBackup = (b: BackupInfo) => { const when = stamp(b.created_at); return applyRestore(`the backup from ${when}`, () => Api.restoreBackup(id!, b.file.split(/[\\/]/).pop()!, when)); };
   return (
     <Modal title={other ? `Versions and backups of “${project!.name}”` : 'Versions and backups'} onClose={close} wide testId="versions">
-      <p className="muted">Everything is saved automatically as you work. A version is a named restore point you can return to at any time.</p>
+      <p className="muted">Saved as you work; versions are named restore points.</p>
       <div className="row-form">
         <input value={label} placeholder="Version name, e.g. Before rewriting the war" onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
         <button className="primary" onClick={save}>Save version</button>
@@ -632,12 +632,12 @@ export function HealthDialog() {
   const tidy = (() => { try { return w.arrangement(s.spaceId).hasUnreferenced(w.referencedFaces(s.spaceId)); } catch { return false; } })();
   return (
     <Modal title="History health" onClose={close} wide side testId="health-dialog">
-      <HelpNote id="health"><p className="muted">Problems in the history are listed here and never fixed silently. You decide what happens.</p></HelpNote>
-      {conflicts.length === 0 && <div className="ok-box">No problems found. History is consistent.</div>}
+      <Help text="Problems are listed here, never fixed silently: you decide." />
+      {conflicts.length === 0 && <div className="ok-box">No problems found.</div>}
       {conflicts.some((c) => c.kind === 'broken' && /no longer exists/.test(c.message)) && (
         <div className="conflict broken">
           <div><b>Countries or characters that were deleted are still in history.</b></div>
-          <div className="muted">Their land is shown as nobody's. Removing them gives it back to whoever held it before.</div>
+          <Help text="Their land, now shown as nobody's, goes back to whoever held it before." />
           <div className="buttons"><button onClick={() => {
             // (D498, feedback-40) What went is said, with Undo in reach: before, the box just disappeared.
             const n = s.execute((wd) => cmd.purgeDeletedOwners(wd));
@@ -662,10 +662,10 @@ export function HealthDialog() {
       {tidy && <><h3>Upkeep</h3>
       <div className="conflict upkeep" data-testid="tidy-section">
         <div><b>Tidy unused borders</b>{(() => { const space = w.get('map_space', s.spaceId); return space ? <> · {space.name}</> : null; })()}</div>
-        <HelpNote id="health-parcels"><div className="muted">Every border ever drawn stays in the map's parcels, also when the change that drew it was deleted or drawn over. Those that no change tells apart on either side are taken away, so the map stays quick on long projects. History stays exactly as it is, in every branch and every version of an event; undo brings them back.</div></HelpNote>
+        <div className="muted">Keeps long projects quick. History is unchanged.<Help text="Only borders that no change uses are removed; every branch and event version stays." /></div>
         <div className="buttons"><button onClick={() => {
           const r = s.execute((wd) => cmd.tidyParcels(wd, s.spaceId));
-          if (r) s.result(r.borders ? `Took away ${r.borders} unused border section${r.borders === 1 ? '' : 's'}: ${r.parcels} parcel${r.parcels === 1 ? '' : 's'} made whole again. History is unchanged.` : 'Nothing to tidy: every border is one some change tells apart.');
+          if (r) s.result(r.borders ? `Took away ${r.borders} unused border section${r.borders === 1 ? '' : 's'}: ${r.parcels} parcel${r.parcels === 1 ? '' : 's'} made whole again. History is unchanged.` : 'Nothing to tidy.');
         }} data-testid="tidy-parcels">Tidy this map</button></div>
       </div></>}
       <div className="modal-actions"><button onClick={close}>Close</button></div>
@@ -699,7 +699,7 @@ export function OfflineNotice() {
     const lost = s.unsaved.length;
     const ok = await s.reloadFromDisk();
     setTrying(null);
-    if (ok && !lost) s.result('Reconnected. The project was reloaded from disk.');
+    if (ok && !lost) s.result('Reconnected; project reloaded.');
   };
   // (feedback-11) The cause in plain words; the computer's own words in a small Details line.
   const cause = plainFailure(s.offline);

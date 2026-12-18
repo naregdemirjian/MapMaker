@@ -8,7 +8,7 @@ import { resolveLabelStyle, labelFont, labelText, LABEL_FONTS, DEFAULT_LABEL_STY
 import { groupStyle, labelWithGroup } from '../../domain/group-looks.ts';
 import { Keyed, KeyPart } from './Keyed.tsx';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
-import { HelpNote } from './Help.tsx';
+import { Help, HelpNote } from './Help.tsx';
 
 /** A slider that takes effect as it is dragged; the whole drag is saved as one step when it is let go (one undo, D483). */
 export function Slider({ value, min, max, step, onCommit, format, testId, def }: { value: number; min: number; max: number; step: number; onCommit: (v: number) => void; format?: (v: number) => string; testId?: string; def?: number }) {
@@ -132,7 +132,7 @@ export function LabelStyleDialog({ onClose }: { onClose: () => void }) {
     <div className="modal-back see-through">
       <div className="modal" role="dialog" aria-label="Names and labels" data-testid="label-style-dialog">
         <div className="modal-head"><h2>Names and labels</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
-        <HelpNote id="label-style"><p className="muted">The look of every country label. A country can have its own look: select it and open “Label”.</p></HelpNote>
+        <Help text="One country's own look: select it, then open Label in Looks." />
         <AllLabelsSection />
         <h4>Cities</h4>
         <AllCitiesSection />
@@ -181,9 +181,9 @@ function LabelEditor({ own, fromGroup, groupName, name, save, group, background 
   return (
     <div className="country-label" data-testid={group ? 'group-label' : 'country-label'}>
       {/* (D534, looks-104) The look of all labels at hand, beside the heading: on the Looks page as a thing to design. */}
-      <h4 className="with-link">{group ? 'Labels of its members' : 'Label'}<button className="small link" onClick={() => (s.pageNow() === 'looks' ? s.set({ selection: null, multi: null, designAll: 'labels' }) : s.set({ dialog: 'label-style' }))} data-testid="label-all-link">Edit the look of all labels…</button></h4>
+      <h4 className="with-link">{group ? 'Labels of its members' : 'Label'}<button className="small link" onClick={() => (s.pageNow() === 'looks' ? s.set({ selection: null, multi: null, designAll: 'labels' }) : s.set({ dialog: 'label-style' }))} data-testid="label-all-link">Label style for all countries…</button></h4>
       <label className="check"><input type="checkbox" checked={!merged.hidden} onChange={(ev) => save({ ...own, hidden: ev.target.checked ? (fromGroup?.hidden ? false : undefined) : true })} data-testid="label-shown" /> {group ? 'Show their labels' : 'Show the label'}</label>
-      {fromGroup?.hidden && !group && <p className="muted small-text">The group "{groupName}" hides its members' labels; this one {merged.hidden ? 'too' : 'is shown, by its own setting'}.</p>}
+      {fromGroup?.hidden && !group && <p className="muted small-text">The group "{groupName}" hides its members' labels; this one {merged.hidden ? 'too' : 'is shown anyway'}.</p>}
       {!merged.hidden && <>
         {/* (D534, looks-25, -54) Enter takes the text; the preview follows the typing; what the text does said once. */}
         {!group && <label>Label text<input value={text} placeholder={name} onChange={(ev) => setText(ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }} onBlur={() => text !== (own.text ?? '') && save({ ...own, text: text || undefined })} data-testid="label-text" /></label>}
@@ -194,7 +194,7 @@ function LabelEditor({ own, fromGroup, groupName, name, save, group, background 
           <summary>{group ? (lookKeys.length ? `Their look (${lookKeys.length} setting${lookKeys.length === 1 ? '' : 's'} differ from all labels)` : 'Same look as all labels — change…') : lookKeys.length ? `Own look (${lookKeys.length} setting${lookKeys.length === 1 ? '' : 's'} differ from all labels)` : 'Same look as all labels — change…'}</summary>
           <KeyPart path={['style', 'label']} label="Label" make><LabelStyleEditor value={effective} onChange={(patch) => save({ ...own, ...patch })} idPrefix={group ? 'group-label' : 'country-label'} /></KeyPart>
           <div className="buttons">
-            <button className="small" disabled={!lookKeys.length} onClick={() => save({ hidden: own.hidden, text: own.text })} data-testid="label-reset">{group ? 'The look of all labels' : 'Use the look of all labels'}</button>
+            <button className="small" disabled={!lookKeys.length} onClick={() => save({ hidden: own.hidden, text: own.text })} data-testid="label-reset">{group ? 'The look of all labels' : 'Reset look'}</button>
           </div>
         </details>
       </>}
@@ -233,9 +233,9 @@ export function CityStyleEditor({ all }: { all?: React.ReactNode } = {}) {
       </div>
       <label>Edge width<Slider value={cs.haloWidth} min={0} max={10} step={0.5} def={3} format={(v) => (v ? `${v} px` : 'none')} onCommit={(v) => set({ haloWidth: v })} testId="city-halo-width" /></label>
       <label title="How much larger and bolder bigger and more important cities are drawn (0: all alike)">Bigger cities larger<Slider value={cs.byImportance} min={0} max={1.5} step={0.05} def={1} format={pct} onCommit={(v) => set({ byImportance: v })} testId="city-importance" /></label>
-      <label className="check" title="Zoomed out, only the most important cities show (capitals and the largest first); more appear as you close in"><input type="checkbox" checked={cs.fade} onChange={(e) => set({ fade: e.target.checked })} data-testid="city-fade" /> Fewer cities when zoomed out</label>
+      <label className="check" title="Zoomed out, only the most important cities show; more appear as you zoom in."><input type="checkbox" checked={cs.fade} onChange={(e) => set({ fade: e.target.checked })} data-testid="city-fade" /> Fewer cities when zoomed out</label>
       {cs.fade && <label title="How many cities show at a scale, as a share of the usual (200 %: about as many again)">How many<Slider value={cs.density} min={0.2} max={5} step={0.1} def={1} format={pct} onCommit={(v) => set({ density: v })} testId="city-density" /></label>}
-      <label className="check" title="Dots and names growing as you close in (as before), instead of keeping their size on screen"><input type="checkbox" checked={cs.growWithZoom} onChange={(e) => set({ growWithZoom: e.target.checked })} data-testid="city-grow" /> Grow as the map is closed in on</label>
+      <label className="check" title="Dots and names grow as you zoom in, instead of keeping their screen size."><input type="checkbox" checked={cs.growWithZoom} onChange={(e) => set({ growWithZoom: e.target.checked })} data-testid="city-grow" /> Grow when zooming in</label>
       <button className="small" onClick={() => set(DEFAULT_CITY_STYLE)} title="The cities' dots and names as maps online draw them" data-testid="city-style-reset">Reset cities</button>
     </div>
   );

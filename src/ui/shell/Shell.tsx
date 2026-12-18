@@ -164,7 +164,7 @@ function ViewButton() {
           {/* (D551, views-42) In Presentation the globe is not missing without a word. */}
           {presenting && s.world?.get('map_space', s.spaceId) && globeScope(s.world.get('map_space', s.spaceId)) && <div className="view-note" data-testid="view-globe-films">Films of the globe are made in the Globe view, under Pictures and films.</div>}
           {/* (D551, views-47) The footer only the first few times: the button's hover says the same. */}
-          {(presenting || opened < FOOTER_TIMES) && <div className="view-note">{flat ? 'Only how you see the map: nothing on it changes, and none of these is a step of Undo. The ticks are saved with the map; its pictures and exports show the same.' : presenting ? 'What the shots and exports show of this map. For a globe, choose Globe as the Projection in the shot\'s Camera.' : 'Only how you see the map: nothing of it changes.'}</div>}
+          {(presenting || (flat && opened < FOOTER_TIMES)) && <div className="view-note">{flat ? 'Only how you see the map: nothing on it changes, and none of these is a step of Undo. The ticks are saved with the map; its pictures and exports show the same.' : 'Used for shots and exports. For a globe, choose Globe as the Projection in the shot\'s Camera.'}</div>}
           {!presenting && <div className="view-note view-keys">Keys: 1, 2, 3… for each; ` for the next.</div>}
         </div>
       )}
@@ -194,7 +194,7 @@ export function StatusBar() {
   const quiet = !useHelp().on;
   const hint = (
         // (present-70, D529) With no shot chosen, how to choose one; the framing hint steps aside after a few visits.
-        presents(page) ? (!s.shotId ? 'Choose a shot on the left, or make one with + Shot.' : framingVisits() > 5 ? <><b>Presentation</b> · {page === 'shots' ? 'Shots' : 'Export'}</> : 'Drag and scroll the preview to frame the shot; drag the date, the title and the boxes on it to place them.')
+        presents(page) ? (!s.shotId ? 'Choose a shot on the left, or make one with + Shot.' : framingVisits() > 5 ? <><b>Presentation</b> · {page === 'shots' ? 'Shots' : 'Export'}</> : <>Drag to frame; drag the title, date and boxes to place them.<Help text="Drag and scroll to frame the shot; drag the title, date and boxes to place." /></>)
           // (D548, timeline-97) The globe's help only where the globe is the page's map: on the Timeline its own help; on a
           // solar system its own views.
           : globeHere ? <><b>Globe view</b> · {solarGlobe ? 'A planet of this solar system as a globe in space. Drag to turn it, right-drag to look around, scroll to come closer; Space runs its clock. To see the whole system again, choose View › Orbits or Side by side.' : 'This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Map or Terrain (or take a tool in hand).'}</>
@@ -212,7 +212,7 @@ export function StatusBar() {
     <div className="status-bar" data-testid="status-bar">
       {/* (shell-13, D553) One line, cut with … where it does not fit; the whole of it on hover. */}
       <span className="status-hint" data-testid="status-hint" onPointerEnter={(e) => { const el = e.currentTarget; el.title = el.scrollWidth > el.clientWidth ? el.textContent ?? '' : ''; }}>
-        {first ? 'Choose the first map of this project.' : quiet && named ? <>{named}<Help label="What it does">{hint}</Help></> : hint}
+        {first ? 'Choose your first map.' : quiet && named ? <>{named}<Help label="What it does">{hint}</Help></> : hint}
       </span>
       <LastChange />
       <SavedMark />

@@ -26,7 +26,7 @@ export interface CalendarDef {
   /** The days of its week (none: no weeks), and which of them its first day is. */
   weekdays?: string[];
   firstWeekday?: number;
-  /** The week begins again with each month (a ten-day décade, four weeks to a month), instead of running on. */
+  /** Weeks restart each month (a ten-day décade, four weeks to a month), instead of running on. */
   weeksByMonth?: boolean;
   /** Eras, earliest first; years before the first are counted back from it, written with `before`. */
   eras: CalendarEra[];

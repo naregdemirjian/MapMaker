@@ -104,13 +104,13 @@ export function DisasterPanel({ id }: { id: string }) {
         </div>
       </PropGroup>
       <PropGroup id="disaster:look" title="Wind and ground">
-        <label className="inline" title="Where it lies: over land and sea, on land only (it stops at the coast), or at sea only. Smoke, ash, dust and fallout in the air go over both.">Over
+        <label className="inline" title="Land only: it stops at the coast. Smoke, ash, dust and fallout in the air go over both.">Over
           <select value={look.ground} onChange={(e) => update({ ground: e.target.value as DisasterLook['ground'] })} data-testid="disaster-sel-ground">
             <option value="all">land and sea</option><option value="land">land only</option><option value="sea">sea only</option>
           </select>
         </label>
         {windy && (
-          <label className="inline" title="No wind: its smoke, ash or fallout spreads round it as a cloud. Steady: carried one way. Changing: a natural drift that wavers and bends.">Wind
+          <label className="inline" title="None: smoke and fallout spread round it. Steady: one way. Changing: wavers and bends.">Wind
             <select value={look.wind} onChange={(e) => update({ wind: e.target.value as DisasterLook['wind'] })} data-testid="disaster-sel-wind-kind">
               <option value="none">none</option><option value="steady">steady</option><option value="changing">changing</option>
             </select>

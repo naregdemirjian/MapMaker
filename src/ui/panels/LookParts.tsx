@@ -94,7 +94,7 @@ export function partsOf(w: World, sel: ReturnType<typeof useStore>['selection'])
     const f = w.get('feature', sel.id);
     if (!f) return null;
     const fs = parseJSON<{ color?: string; dash?: string; width?: number }>(f.style, {});
-    return { name: f.name || 'An area, a line or a point', kind: 'Drawn on a layer', parts: [{ id: 'look', name: 'Look', group: 'feature:look', chip: fs.color, holds: `${fs.dash && fs.dash !== 'solid' ? fs.dash : 'solid'} line${fs.width ? `, ${fs.width} px` : ''}` }] };
+    return { name: f.name || 'Unnamed', kind: 'Drawn on a layer', parts: [{ id: 'look', name: 'Look', group: 'feature:look', chip: fs.color, holds: `${fs.dash && fs.dash !== 'solid' ? fs.dash : 'solid'} line${fs.width ? `, ${fs.width} px` : ''}` }] };
   }
   if (sel?.kind === 'event') {
     const ev = w.get('event', sel.id);

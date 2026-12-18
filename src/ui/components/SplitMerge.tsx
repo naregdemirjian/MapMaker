@@ -1,6 +1,7 @@
 // Splitting a country along a line and merging countries (Stage 2, D76): the question after a split
 // line is drawn and its part clicked, the "Merge into one" dialog, and the choice of when a change
 // holds that both share (from the date viewed, as a correction, or in an event).
+import { Help } from './Help.tsx';
 import { SmartBrushControls } from './SmartBrush.tsx';
 import { useState } from 'react';
 import { lastAnswer, rememberAnswer } from '../answers.ts';
@@ -140,7 +141,7 @@ export function SplitPrompt({ p }: { p: Extract<PendingEdit, { kind: 'split' }> 
   if (!country) return <Frame title="Split a country" testId="split-prompt" onClose={close}><p className="muted">Nobody holds the place you clicked on {fmt(s.time)}. Click the part of a country that changes hands.</p><div className="modal-actions"><button onClick={close}>Close</button></div></Frame>;
   return (
     <Frame title={`Split ${name}`} testId="split-prompt" onClose={aside} stay>
-      <p className="muted">The line becomes a border. The part you clicked goes to:</p>
+      <p className="muted">The part you clicked goes to:</p>
       <label>
         <select value={to} onChange={(ev) => setTo(ev.target.value)} data-testid="split-to">
           <option value="new">A new country…</option>
@@ -191,7 +192,7 @@ export function MergeDialog() {
         </select>
       </label>
       {into === 'new' && <label>Name of the new country<input autoFocus value={newName} onChange={(ev) => setNewName(ev.target.value)} data-testid="merge-new-name" /></label>}
-      <p className="muted small-note">The others keep their names and history; from then on they hold no land on this map.</p>
+      <Help text="The others keep their names and history, but no land from then on." />
       <h4>When</h4>
       <WhenChooser when={when} setWhen={setWhen} />
       <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" onClick={confirm} data-testid="confirm-merge">Merge <span className="key">Enter</span></button></div>
@@ -206,7 +207,7 @@ export function SplitToolOptions() {
     <div className="toolbar sub" data-testid="split-options">
       {s.splitLine
         ? <><span className="muted">Now click the part that changes hands.</span><button className="small" onClick={() => s.set({ splitLine: null })} data-testid="split-again">Draw the line again <span className="key">Esc</span></button></>
-        : <span className="muted tool-hint">Drag a line right across a country (from outside it to outside it, or from border to border).</span>}
+        : <span className="muted tool-hint">Drag a line right across a country.</span>}
       <SmartBrushControls />
     </div>
   );

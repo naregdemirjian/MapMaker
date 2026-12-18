@@ -44,7 +44,6 @@ function NoMap() {
   return (
     <div className="viewer-empty" data-testid="viewer-empty">
       <h3>This project has no map yet</h3>
-      <p className="muted">{studio ? 'Choose its first in the gallery: the Earth, the Earth through time, a planet of your own, a plan of a city, the stars, a galaxy…' : 'Maps are made and set up in Map Studio, then drawn on here.'}</p>
       <button className="primary" onClick={() => s.openGallery()} data-testid="viewer-empty-gallery">{studio ? 'Open the gallery' : 'Choose a map in Map Studio'}</button>
     </div>
   );

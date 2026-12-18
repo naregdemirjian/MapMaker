@@ -71,13 +71,13 @@ export function BrushTipControl({ tip, onChange }: { tip: BrushTip; onChange: (t
           <div className="tip-edit">
             <TipPicture tip={tip} size={96} testId="sculpt-tip-picture" />
             <div className="tip-sliders">
-              {slider('Fades over', 1 - tip.hardness, 0.05, 1, 0.05, 1, pct(1 - tip.hardness), (v) => set({ hardness: Math.round((1 - v) * 100) / 100 }), 'sculpt-tip-fade', 'How much of the way from its edge to its middle the brush fades over (100%: it fades from its middle; little: a hard edge)')}
-              {slider('Round', tip.roundness, 0.1, 1, 0.05, 1, pct(tip.roundness), (v) => set({ roundness: v }), 'sculpt-tip-roundness', 'Its short side against its long one (100%: round; less: an oval, flatter and flatter)')}
+              {slider('Fades over', 1 - tip.hardness, 0.05, 1, 0.05, 1, pct(1 - tip.hardness), (v) => set({ hardness: Math.round((1 - v) * 100) / 100 }), 'sculpt-tip-fade', 'How soft the edge is: 100% fades from the middle; low: a hard edge')}
+              {slider('Round', tip.roundness, 0.1, 1, 0.05, 1, pct(tip.roundness), (v) => set({ roundness: v }), 'sculpt-tip-roundness', '100%: round; less: an ever flatter oval')}
               {tip.roundness < 1 && <>
                 {slider('Turned', tip.angle, -90, 90, 5, 0, `${tip.angle}°`, (v) => set({ angle: v }), 'sculpt-tip-angle', 'How its long side is turned: from east, or from the stroke\'s own direction')}
                 <label className="check"><input type="checkbox" checked={tip.follow} onChange={(e) => set({ follow: e.target.checked })} data-testid="sculpt-tip-follow" /> Turns with the stroke</label>
               </>}
-              {slider('Ragged edge', tip.ragged, 0, 1, 0.05, 0, pct(tip.ragged), (v) => set({ ragged: v }), 'sculpt-tip-ragged', 'How ragged its outline is: in and out by up to half its size, in lumps')}
+              {slider('Ragged edge', tip.ragged, 0, 1, 0.05, 0, pct(tip.ragged), (v) => set({ ragged: v }), 'sculpt-tip-ragged', 'A lumpy outline, in and out by up to half its size')}
               {slider('Texture', tip.texture, 0, 1, 0.05, 0, pct(tip.texture), (v) => set({ texture: v }), 'sculpt-tip-texture', 'Grain inside it: specks of strength and weakness')}
               {!same(tip, ROUND_TIP) && <button className="link" onClick={() => onChange(ROUND_TIP)} data-testid="sculpt-tip-reset">Back to soft round</button>}
             </div>

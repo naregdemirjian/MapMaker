@@ -327,7 +327,7 @@ try {
     await drawLasso(blob(cx - 120, cy, 110, 80));
     await page.getByTestId('choice-new').waitFor();
     // (D539) How long the change lasts is said once, under the correction.
-    assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /Nothing later changes this area yet/);
+    assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /Lasts until a later change/);
     assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /No event is made; earlier dates stay as they are/);
     assert.match((await page.getByTestId('correct-words').textContent()) ?? '', /900/);
     await screenshot('what-does-this-drawing-mean');

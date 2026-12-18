@@ -80,7 +80,7 @@ export function testRegions(mesh: ReturnType<typeof meshAt>, heights: ArrayLike<
   const at = (name: string, c: number) => ({ name, lon: mesh.lon[c] * deg, lat: mesh.lat[c] * deg });
   const out = [];
   if (wet >= 0) out.push(at('Rainy mountains', wet));
-  if (mouth >= 0) out.push(at('A coast where a great river reaches the sea', mouth));
+  if (mouth >= 0) out.push(at('A river mouth', mouth));
   if (dry >= 0) out.push(at('A warm desert', dry));
   return out;
 }
@@ -108,7 +108,7 @@ export async function runDetailTest(opts: TestOptions = {}): Promise<DetailTestR
     const base = await p.product('raster', def, { ...params, width: SIM_WIDTH, height: SIM_HEIGHT, layer: 'elevation', shore: true }, { signal: opts.signal });
     const foundation = since(t0);
     // A fast setting: the tilt, on the same land.
-    step('Changing a fast setting (the tilt)', 0.12);
+    step('Changing the tilt', 0.12);
     const tilted: PlanetDefinition = { ...def, body: { ...def.body, tiltDeg: 30 } };
     t0 = performance.now();
     await p.product('cover', tilted, { ...params, width: SIM_WIDTH, height: SIM_HEIGHT, ice: true }, { signal: opts.signal });

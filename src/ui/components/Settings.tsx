@@ -72,13 +72,13 @@ export function SettingsDialog() {
         <details className="more-fold" open={!preset} data-testid="settings-fine"><summary>Fine-tune</summary>
         {land && <Choice label="While the map moves" testId="setting-moving" value={v.whileMoving} onChange={(whileMoving) => set({ whileMoving })}
           about="Faster on large projects"
-          options={[{ value: 'carry', name: 'Move the picture along, sharpen when it stops' }, { value: 'redraw', name: 'Draw everything again each time' }]} />}
-        {land && <Choice label="Country names while the map moves" testId="setting-names" value={v.names} onChange={(names) => set({ names })}
+          options={[{ value: 'carry', name: 'Move picture, sharpen after' }, { value: 'redraw', name: 'Draw everything again each time' }]} />}
+        {land && <Choice label="Names while moving" testId="setting-names" value={v.names} onChange={(names) => set({ names })}
           about="Placing names takes time"
-          options={[{ value: 'hold', name: 'Stay where they are on the map' }, { value: 'place', name: 'Placed again for every movement' }, { value: 'hide', name: 'Hidden until the map stops' }]} />}
+          options={[{ value: 'hold', name: 'Stay put' }, { value: 'place', name: 'Placed again for every movement' }, { value: 'hide', name: 'Hidden until the map stops' }]} />}
         <Choice label="Screen pixels drawn" testId="setting-resolution" value={v.resolution} onChange={(resolution) => set({ resolution })}
           about="Fewer: faster on very sharp screens"
-          options={[{ value: 1, name: 'Full (as sharp as the screen)' }, { value: 0.75, name: 'Three quarters' }, { value: 0.5, name: 'Half' }]} />
+          options={[{ value: 1, name: 'Full' }, { value: 0.75, name: 'Three quarters' }, { value: 0.5, name: 'Half' }]} />
         {land && <Choice label="Outlines" testId="setting-detail" value={v.detail} onChange={(detail) => set({ detail })}
           about="How closely lines follow their shape"
           options={[{ value: 'fine', name: 'Finest' }, { value: 'normal', name: 'Normal' }, { value: 'coarse', name: 'Simpler' }]} />}

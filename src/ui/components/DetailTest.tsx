@@ -111,7 +111,7 @@ export function DetailTestDialog() {
               {row('A fast setting changed', say(result.fastSetting), before && say(before.fastSetting))}
               {row('Whole planet, coarsest detail', say(result.level0), before && say(before.level0))}
               {row('Whole planet at about 5 km', <>{say(result.wholePlanet.seconds)}, estimated from the tiles ({Math.round(result.wholePlanet.diskMb)} MB on disk)</>, before && say(before.wholePlanet.seconds), 'detail-test-whole')}
-              {row('A close-up filling the screen at about 150 m', <>{say(result.closeUp.seconds)} the first time, estimated</>, before && say(before.closeUp.seconds), 'detail-test-close')}
+              {row('Close-up, about 150 m', <>{say(result.closeUp.seconds)} the first time, estimated</>, before && say(before.closeUp.seconds), 'detail-test-close')}
             </tbody></table>
             {result.pictures.length > 0 && <div className="detail-test-grid" style={{ gridTemplateColumns: `repeat(${zooms.length}, 1fr)` }} data-testid="detail-test-pictures">
               {zooms.map((z) => <div key={z} className="detail-test-zoom">{z}</div>)}
@@ -122,8 +122,7 @@ export function DetailTestDialog() {
                 </figure>
               )))}
             </div>}
-            <p className="muted">To send the results, copy them and paste them into your message.</p>
-            <textarea readOnly value={result.text} rows={8} data-testid="detail-test-text" />
+                        <textarea readOnly value={result.text} rows={8} data-testid="detail-test-text" />
             <div className="modal-actions">
               <button onClick={() => void startTest()} disabled={t.state === 'running'} data-testid="detail-test-rerun">Run it again</button>
               <button className="primary" onClick={copy} data-testid="detail-test-copy">Copy the results</button>

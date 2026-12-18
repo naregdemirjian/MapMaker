@@ -1,5 +1,6 @@
 // Today's cities and capitals (D173): adding them (on their own, or with today's countries) and choosing which a
 // map shows: by their share of their country's people, their size, capitals, economic centres, or a list.
+import { Help } from './Help.tsx';
 import { lastChoices, keepChoices } from './AddCountries.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, store } from '../store.ts';
@@ -103,7 +104,7 @@ export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
       <div className="modal wide" role="dialog" aria-label="Add today's cities" data-testid="add-cities">
         <div className="modal-head"><h2>Add today's cities</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
         <LeftOff draft={form} />
-        <p className="muted">Present-day cities and capitals (Natural Earth, 7,289 places), as cities you can change like any other. Which the map shows can be narrowed later in "What is shown".</p>
+        <p className="muted"><Help text={'7,289 present-day cities (Natural Earth), editable like yours; narrow later in What is shown.'} /></p>
         {error && <p className="error">{error}</p>}
         {!all && !error && <p className="muted">Loading…</p>}
         {all && <>
@@ -123,7 +124,7 @@ export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
           <CityFilterControls value={filter} onChange={setFilter} testId="add-cities-filter" />
           <p data-testid="cities-count"><b>{picked.length.toLocaleString()}</b> cities{picked.length ? `: ${picked.slice(0, 8).map((p) => p.name).join(', ')}${picked.length > 8 ? '…' : ''}` : ''}</p>
           <h4>When</h4>
-          <label className="check"><input type="radio" checked={as === 'start'} onChange={() => setAs('start')} /> Part of the starting map (they exist from the beginning)</label>
+          <label className="check"><input type="radio" checked={as === 'start'} onChange={() => setAs('start')} /> From the beginning</label>
           <label className="check"><input type="radio" checked={as === 'change'} onChange={() => setAs('change')} data-testid="cities-as-change" /> From {fmt(s.time)} on, without an event</label>
           <label className="check"><input type="radio" checked={as === 'event'} onChange={() => setAs('event')} data-testid="cities-as-event" /> A change on {fmt(s.time)}, as a new event</label>
           {as === 'event' && <label>Event name<input value={eventName} onChange={(e) => setEventName(e.target.value)} placeholder="Present-day cities" data-testid="cities-event-name" /></label>}
@@ -160,7 +161,7 @@ export function CitiesShownSection({ spaceId }: { spaceId: string }) {
   return (
     <section className="cities-shown" data-testid="cities-shown">
       <h3>Which cities to show</h3>
-      <label className="check"><input type="radio" checked={!f.only} onChange={() => save({ ...f, only: null })} data-testid="cities-shown-filter" /> As the rules below say{fromToday < cities.length ? ' (cities of your own always show)' : ''}</label>
+      <label className="check"><input type="radio" checked={!f.only} onChange={() => save({ ...f, only: null })} data-testid="cities-shown-filter" /> As the rules below say{fromToday < cities.length && <Help text="Cities you made yourself always show." />}</label>
       <label className="check"><input type="radio" checked={!!f.only} onChange={() => save({ ...f, only: f.only ?? [] })} data-testid="cities-shown-only" /> Only the cities I choose</label>
       {!f.only && <CityFilterControls value={f} onChange={save} testId="show-cities-filter" />}
       {earth && !cities.length && <p className="muted" data-testid="cities-shown-none">There are no cities on this map yet: the rules choose among the cities added. <button className="link" onClick={() => openAdd(null)} data-testid="cities-shown-open-add">Add today's cities…</button></p>}

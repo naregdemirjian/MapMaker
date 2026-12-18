@@ -382,12 +382,12 @@ export function SpaceView() {
   </> : null;
   // (space-34) An empty system of one's own shows only its card: nothing to find, scale or chart yet.
   const empty = !!scene.own && !cat?.stars.length;
-  const lookButton = space ? <button className="small" onClick={() => { if (store.pageNow() === 'looks') { store.set({ selection: null, multi: null, designAll: 'map' }); store.openPanel('looks'); } else store.set({ dialog: 'sky-look' }); }} data-testid="space-look" title={galaxy ? 'How the galaxy looks: its light, dust and gas as photographed; the map\'s lines, symbols and names; realms' : scene.unit === 'au' ? 'How the solar system looks: colours, glows, the sky, lines and names, realms' : 'How the stars look: colours, shapes, glows, the sky, lines and names, realms'}>Look…</button> : null;
+  const lookButton = space ? <button className="small" onClick={() => { if (store.pageNow() === 'looks') { store.set({ selection: null, multi: null, designAll: 'map' }); store.openPanel('looks'); } else store.set({ dialog: 'sky-look' }); }} data-testid="space-look" title={galaxy ? 'How the galaxy looks: light, dust, gas, lines, names, realms.' : scene.unit === 'au' ? 'How the solar system looks: colours, glows, the sky, lines and names, realms' : 'How the stars look: colours, shapes, glows, the sky, lines and names, realms'}>Look…</button> : null;
   // (The ways to see the map: none of them changes what it holds, D498, and none is a step of Undo. (space-19) The
   // views (Orbits, Side by side, 3D, Chart) are the View button's, and in a quiet map's ☰; on the map itself none.)
   const ways = space && !empty ? <>
     {scene.unit === 'au' && !scene.row && <SolarScale spaceId={space.id} scale={settings?.scale === 'true' ? 'true' : 'compressed'} />}
-    {scene.unit === 'au' && scene.row && <button className="small space-scale" onClick={() => store.set({ dialog: 'solar-row' })} data-testid="solar-row-open" title="Sizes true to each other or alike, spacing true to the distances or even, and which moons">Sizes and moons…</button>}
+    {scene.unit === 'au' && scene.row && <button className="small space-scale" onClick={() => store.set({ dialog: 'solar-row' })} data-testid="solar-row-open" title="The row's sizes, spacing and moons.">Sizes and moons…</button>}
     {quiet && <QuietViews />}
     {/* (A solar system's chart is no view of the View button: offered here, and in the View menu.) */}
     {scene.unit === 'au' && !scene.row && <button className={`small ${chart ? 'on' : ''}`} onClick={() => (s.mode === 'present' ? store.execute((w) => cmd.setSkyLook(w, space.id, { ...(look ?? DEFAULT_SKY), chart: !chart }, chart ? 'Stars in three dimensions' : 'Stars as a flat chart')) : store.setSpaceChart(space.id, !chart))} data-testid="space-chart" title={chart ? 'Back to the system in three dimensions' : 'A flat chart: the system seen straight down on its plane (drag to move it, right-drag to turn it)'}>Chart</button>}
@@ -403,7 +403,7 @@ export function SpaceView() {
         {quiet && finder}
         <div className="quiet-row">{ways}</div>
         {quiet && galaxy && render && !rendering && <div className="seg galaxy-seen">
-          <button className={!picture ? 'on' : ''} onClick={() => space && store.setGalaxyMode(space.id, '3d')} data-testid="galaxy-to-3d" title="The galaxy in three dimensions, to turn round it (the render is kept); the View button does the same">3D</button>
+          <button className={!picture ? 'on' : ''} onClick={() => space && store.setGalaxyMode(space.id, '3d')} data-testid="galaxy-to-3d" title="The galaxy in 3D, to turn around (the render is kept); the View button does the same">3D</button>
           <button className={picture ? 'on' : ''} onClick={() => space && store.setGalaxyMode(space.id, 'picture')} data-testid="galaxy-to-picture" title="The render, seen flat as the map">Picture</button>
         </div>}
         {quiet && zoom}
@@ -483,10 +483,10 @@ function GalaxyButtons(p: { spaceId: string; picture: boolean; hasRender: boolea
       <button className="small" onClick={() => store.openMap(other.spaceId)} data-testid="galaxy-render-go">Go to it</button>
     </div>}
     {p.hasRender && <div className="seg galaxy-seen">
-      <button className={!p.picture ? 'on' : ''} onClick={() => store.setGalaxyMode(p.spaceId, '3d')} data-testid="galaxy-to-3d" title="The galaxy in three dimensions, to turn round it, choose another view and render it again (the render is kept); the View button does the same">3D</button>
+      <button className={!p.picture ? 'on' : ''} onClick={() => store.setGalaxyMode(p.spaceId, '3d')} data-testid="galaxy-to-3d" title="Turn the galaxy in 3D to frame a new render; this one is kept. The View button does the same">3D</button>
       <button className={p.picture ? 'on' : ''} onClick={() => store.setGalaxyMode(p.spaceId, 'picture')} data-testid="galaxy-to-picture" title="The render, seen flat as the map">Picture</button>
     </div>}
-    {!p.picture && p.canRender && !other && <button className={`galaxy-render-button ${p.open ? 'on' : ''}`} onClick={() => p.setOpen(!p.open)} data-testid="galaxy-render" title="Render this view: the galaxy worked on until it looks like a photograph, kept with the project, and shown as the map">Render…</button>}
+    {!p.picture && p.canRender && !other && <button className={`galaxy-render-button ${p.open ? 'on' : ''}`} onClick={() => p.setOpen(!p.open)} data-testid="galaxy-render" title="Make a photo-like picture of this view, kept with the project.">Render…</button>}
     {p.open && !p.picture && <div className="galaxy-render-panel" data-testid="galaxy-render-panel">
       <label>Size <select value={scale} onChange={(e) => setScale(Number(e.target.value))} data-testid="galaxy-render-size">
         {RENDER_SIZES.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
@@ -494,7 +494,7 @@ function GalaxyButtons(p: { spaceId: string; picture: boolean; hasRender: boolea
       <label>Quality <select value={samples} onChange={(e) => setSamples(Number(e.target.value))} data-testid="galaxy-render-quality">
         {RENDER_QUALITIES.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
       </select></label>
-      <div className="muted">{W.toLocaleString('en-GB')} × {H.toLocaleString('en-GB')} pixels, from this view{p.hasRender ? '; it takes the place of the render there is (undo brings it back)' : ''}.{(() => { const g = guessSeconds('render', renderUnits(W, H, samples)); return g ? ` It takes ${timeWords(g)} here.` : ''; })()}</div>
+      <div className="muted">{W.toLocaleString('en-GB')} × {H.toLocaleString('en-GB')} pixels, from this view{p.hasRender ? '; replaces the current render (undo restores it)' : ''}.{(() => { const g = guessSeconds('render', renderUnits(W, H, samples)); return g ? ` It takes ${timeWords(g)} here.` : ''; })()}</div>
       <div className="row-buttons">
         <button className="primary small" onClick={() => p.start(scale, samples)} data-testid="galaxy-render-start">Render</button>
         <button className="small" onClick={() => p.setOpen(false)}>Cancel</button>

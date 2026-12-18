@@ -114,7 +114,7 @@ export function CountryBordersSection({ id }: { id: string }) {
       })}
       {/* (D534, looks-14) A line all round the country: a stroke of its own look, set among its effects. */}
       <OwnOutline id={id} />
-      <label className="inline" title="A border of its own between this country and another, on the layer being drawn on: a ceasefire line, an empire's frontier">With
+      <label className="inline" title="A special border with one country: a ceasefire line, a frontier">With
         <select value={other} onChange={(e) => setOther(e.target.value)} data-testid="pair-border-other">
           <option value="">Choose a country…</option>
           {nearOnes.length > 0 && <optgroup label="Its neighbours">{nearOnes.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</optgroup>}

@@ -10,7 +10,7 @@ import { sortedGroups } from '../components/EventGroups.tsx';
 import { EventTypesBody } from '../components/EventTypes.tsx';
 import { BranchesBody } from '../components/Branches.tsx';
 import { StatisticsBody } from '../components/StatisticsDialog.tsx';
-import { HelpNote } from '../components/Help.tsx';
+import { Help } from '../components/Help.tsx';
 
 /** The groups of events (D8, D201): which the timeline shows, their colours, names and order; a new one. */
 export function GroupsPanel() {
@@ -48,7 +48,7 @@ export function GroupsPanel() {
   return (
     <div className="panel groups-panel" data-testid="groups-panel">
       <div className="gp-head">
-        <HelpNote id="timeline-groups-head" times={1}><span className="muted">Each group a track of the timeline</span></HelpNote>
+        <Help text="Each group is one track of the timeline: a war, a dynasty, a region" />
         <span className="row-tools">
           <button className="small" onClick={() => s.set({ eventFilter: null })} disabled={!s.eventFilter} title="Every group shown">All</button>
           <button className="small" onClick={() => s.set({ eventFilter: [] })} title="No group shown">None</button>
@@ -64,8 +64,8 @@ export function GroupsPanel() {
             : <span className="gp-name" onDoubleClick={() => setRenaming(g.id)} title="Double-click to rename">{g.name}</span>}
           <span className="muted gp-count" title="Its events">{counts.get(g.id) ?? 0}</span>
           <span className="row-tools">
-            <button className="small" disabled={i === 0} onClick={() => move(i, -1)} title="Its track higher on the timeline">↑</button>
-            <button className="small" disabled={i === groups.length - 1} onClick={() => move(i, 1)} title="Its track lower on the timeline">↓</button>
+            <button className="small" disabled={i === 0} onClick={() => move(i, -1)} title="Move track up">↑</button>
+            <button className="small" disabled={i === groups.length - 1} onClick={() => move(i, 1)} title="Move track down">↓</button>
             <button className="small" onClick={() => setRenaming(g.id)} title="Rename" data-testid={`gp-rename-${g.name}`}>✎</button>
             <button className="small danger" onClick={() => {
               s.execute((wd) => cmd.deleteEventGroup(wd, g.id));
@@ -82,10 +82,10 @@ export function GroupsPanel() {
         <span className="muted gp-count">{loose}</span>
       </div>
       <div className="group-new">
-        <input placeholder="New group: a war, a dynasty, a region" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="gp-new-name" />
+        <input placeholder="New group name" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="gp-new-name" />
         <button className="small" onClick={create} disabled={!newName.trim()} data-testid="gp-new-create">+ Group</button>
       </div>
-      <HelpNote id="timeline-groups" times={1}><p className="muted small-text">A group hidden leaves the timeline and the lists; the map always shows the whole history.</p></HelpNote>
+      <Help text="A hidden group leaves the timeline and the lists; the map always shows every group's changes." />
     </div>
   );
 }

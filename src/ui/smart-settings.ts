@@ -34,15 +34,15 @@ export function saveSmart(s: SmartSettings): void {
 
 /** The features a smart brush can draw a line to, as named in the options, and which brush each belongs to. */
 export const SMART_FEATURES: Array<{ key: keyof SmartWeights; name: string; hint: string; brush: 'both' | 'geography' | 'strategic'; needs: 'rivers' | 'coasts' | 'today' | 'heights' | 'any' }> = [
-  { key: 'rivers', name: 'Rivers', hint: 'Rivers and canals: the line takes their course (the strategic brush: along the far bank, the river kept on your side)', brush: 'both', needs: 'rivers' },
+  { key: 'rivers', name: 'Rivers', hint: 'Follows rivers and canals (Strategic: along the far bank)', brush: 'both', needs: 'rivers' },
   { key: 'coasts', name: 'Coasts and lakes', hint: 'Coastlines and lake shores', brush: 'both', needs: 'coasts' },
   { key: 'ridges', name: 'Ridges', hint: 'Mountain crests, from the heights', brush: 'both', needs: 'heights' },
   { key: 'valleys', name: 'Valleys', hint: 'Valley floors, from the heights', brush: 'geography', needs: 'heights' },
   { key: 'borders', name: 'Borders on the map', hint: 'The borders of this map as they are at the date viewed', brush: 'both', needs: 'any' },
   { key: 'today', name: "Today's borders", hint: "Today's country borders (Natural Earth)", brush: 'both', needs: 'today' },
-  { key: 'lines', name: 'Lines on your layers', hint: 'Roads, railways, canals and other lines drawn on the map\'s layers, as they are at the date viewed', brush: 'both', needs: 'any' },
+  { key: 'lines', name: 'Lines on your layers', hint: 'Roads, railways and other lines on your layers', brush: 'both', needs: 'any' },
   { key: 'rough', name: 'Rough ground', hint: 'Steep, broken ground draws the line into it (a buffer)', brush: 'strategic', needs: 'heights' },
   { key: 'towns', name: 'Towns onto your side', hint: 'Cities near the line are pulled inside your side', brush: 'strategic', needs: 'any' },
-  { key: 'points', name: 'Your points onto your side', hint: 'Objectives and installations placed on the map\'s layers of points are pulled inside your side', brush: 'strategic', needs: 'any' },
-  { key: 'passes', name: 'Passes onto your side', hint: 'Mountain passes within reach (found from the heights) are pulled inside your side', brush: 'strategic', needs: 'heights' },
+  { key: 'points', name: 'Your points onto your side', hint: 'Your placed points (objectives, installations) are pulled onto your side', brush: 'strategic', needs: 'any' },
+  { key: 'passes', name: 'Passes onto your side', hint: 'Nearby mountain passes are pulled onto your side', brush: 'strategic', needs: 'heights' },
 ];

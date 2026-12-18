@@ -304,7 +304,7 @@ export function updateTerrainStamp(world: World, spaceId: string, id: string, pa
   const old = all.find((st) => st.id === id);
   if (!old) throw new Error('That stroke is no longer on the map.');
   const path = patch.path ? patch.path.filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[1]) <= 90).map(([lon, lat]) => [Math.round(lon * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5] as [number, number]) : old.path;
-  if (old.tool === 'river' && path.length < 2) throw new Error('A river needs two points at least: its source and its mouth.');
+  if (old.tool === 'river' && path.length < 2) throw new Error('A river needs two points.');
   const [next] = cleanStamps([{ ...old, ...patch, path, rev: (old.rev ?? 0) + 1 }]);
   if (!next) throw new Error('Those are not settings for this stroke.');
   return run(world, old.tool === 'river' ? 'Change a river' : 'Change a stroke of the terrain', (tx) => {

@@ -365,16 +365,16 @@ export function DataExportDialog() {
         <div className="modal-head"><h2>Export data</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
         {/* (shell-109) The files named, with what they hold. */}
         <p className="muted">Files other programs open: the map as GeoJSON (for QGIS, ArcGIS and other map programs), and the events, countries and relationships as tables (CSV, for spreadsheets). The project itself stays the authoritative copy.</p>
-        {box('map', `The map “${space?.name ?? ''}” on the date below (GeoJSON)`, 'Territories joined owner by owner, areas, lines and points, cities and characters, as they are at that date')}
+        {box('map', `The map “${space?.name ?? ''}” on the date below (GeoJSON)`, 'Territories by owner, areas, lines, points, cities and characters at that date.')}
         <label className="indent">Date<DateField value={t} onChange={(v) => v && setT(v)} testId="data-date" /></label>
         {box('events', 'Events (CSV)', 'Name, type, start, end, groups, alternatives, description')}
         {box('entities', 'Countries, factions, characters and cities (CSV)', 'With their other names over time and notes')}
         {box('relations', 'Relationships (CSV)', 'One row for each period a relationship holds')}
         {box('features', 'Areas, lines and points over time (CSV)', 'One row for each dated shape or ending; the shapes themselves are in the GeoJSON')}
-        {flat && box('gltf', 'This flat map in 3D (glTF), as it stands in the date\'s year', 'For Blender, Houdini, Unreal and Unity: buildings raised to their heights on the ground and their levels, lines as wide as they are, areas, water, the ground and the sea; each kind a mesh under its own name, in metres')}
-        {flat && box('osm', 'This flat map as an OpenStreetMap file (.osm), as it stands in the date\'s year', 'For the city importers of 3D tools (Blender\'s Blosm, Houdini\'s Labs): buildings with their heights and floors, roads, areas, water and names, each with its kind\'s name; the map lies at latitude 0, longitude 0, true to size')}
-        {flat && box('gpkg', 'This flat map as a GeoPackage (.gpkg) for QGIS, as it stands in the date\'s year', 'One file that QGIS and other GIS tools open as layers: each kind a layer under its own name (Buildings: Hall, Lines: Street, Areas: Park…) with its things\' numbers as columns (height, floors, width, level, years built and gone); lakes, rivers, names, symbols and the ground\'s contours; in metres, with a spatial index')}
-        {flat && (which.gltf || which.osm || which.gpkg) && box('part', 'Only the part of the map in view', 'For a great city, which is too much for one file: zoom the map in to the part you need, then export; things that reach into the view are written whole')}
+        {flat && box('gltf', '3D model (glTF)', 'The map in the date\'s year, for Blender, Houdini, Unreal and Unity; in metres.')}
+        {flat && box('osm', 'This flat map as an OpenStreetMap file (.osm), as it stands in the date\'s year', 'The map in the date\'s year, for Blender\'s Blosm and Houdini\'s Labs; true to size.')}
+        {flat && box('gpkg', 'GeoPackage for QGIS (.gpkg)', 'The map in the date\'s year as QGIS layers, one per kind, heights as columns.')}
+        {flat && (which.gltf || which.osm || which.gpkg) && box('part', 'Only the part of the map in view', 'For a big city: zoom in to the part you need, then export.')}
         {done && <div className="ok-box" data-testid="data-export-result">Wrote {done.files.length} file{done.files.length === 1 ? '' : 's'}.{note && <><br /><span data-testid="data-export-note">{note}</span></>}<br /><span className="path">{done.dir}</span><br /><button onClick={() => Api.showFolder(s.projectId!, 'exports', done.dir)}>Show folder</button></div>}
         {/* (dialogs-52, dialogs-80, D552) How the files write dates, in plain words, above the buttons. */}
         <p className="muted small-note" data-testid="data-export-dates">The files write dates the usual way, year-month-day: {fmt(t)} is written {isoDate(t)}{/^-|^0000/.test(isoDate(t)) ? ' (years before Christ count back from 0, which is 1 BCE)' : ''}.</p>
