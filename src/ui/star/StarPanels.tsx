@@ -73,7 +73,7 @@ export function TopBar() {
   return (
     <header className="topbar">
       <div className="brand">Map Maker</div>
-      <div className="project-name" title={s.projectDir}>{s.projectId}</div>
+      <button className="project-name" title={`${s.projectId}: open or start a project`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
       {star ? (
         // A star map has four modes; each shows only the tools for that kind of work.
         <div className="seg modes" data-testid="star-modes">
@@ -104,7 +104,7 @@ export function TopBar() {
       )}
       <div className="spacer" />
       {star && <button title={keyWords('Find any star, group, power, tool or command (Ctrl+F or Ctrl+K)')} onClick={() => s.set({ palette: true })} data-testid="open-palette">{keyWords('Search… (Ctrl+F)')}</button>}
-      <UndoButtons />
+      <UndoButtons icons />
       {/* (starmap-18) History Health comes into the bar by itself, with its count, when something needs fixing. */}
       {conflicts.length > 0 && <button className="warn" onClick={() => s.set({ dialog: 'health' })} data-testid="health-bar">History Health ({conflicts.length})</button>}
       {/* (dialogs-121, starmap-18, -19) Versions, History Health, Projects, Settings, the keys and Getting started in a ☰ at

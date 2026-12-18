@@ -4,6 +4,8 @@ import { useStore, useLive } from '../store.ts';
 import { compare } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { isSpaceMap } from '../../world-model/world-settings.ts';
+import { isStarMap } from '../../world-model/star-map.ts';
+import type { MapSpaceRow as MapSpace } from '../../world-model/schema.ts';
 import { stepChange } from '../components/Timeline.tsx';
 import { BranchSwitcher } from '../components/Branches.tsx';
 import { MenuBar } from './MenuBar.tsx';
@@ -33,6 +35,14 @@ export function DateBar() {
   );
 }
 
+/** (shell-97) A small sign of a map's kind, with its words on hover. */
+export function mapSign(sp: Pick<MapSpace, 'kind' | 'unit'>): { sign: string; words: string } {
+  if (sp.kind === 'space') return { sign: '☉', words: 'A map of space' };
+  if (isStarMap(sp)) return { sign: '✦', words: 'A star map' };
+  if (sp.kind === 'plane') return { sign: '▭', words: 'A flat map' };
+  return { sign: '◍', words: 'A map of a planet' };
+}
+
 /** Which map is viewed, and which timeline of it (in the studios bar, D203, D234). */
 export function MapChooser() {
   const s = useStore();
@@ -41,11 +51,18 @@ export function MapChooser() {
   const switchSpace = (id: string) => s.openMap(id);
   // (No map yet, D235: nothing to choose; the first is made in Map Studio.)
   if (!spaces.length) return null;
+  const here = spaces.find((sp) => sp.id === s.spaceId);
+  const sign = here && mapSign(here);
   return (
     <span className="map-chooser">
-      <select value={s.spaceId} onChange={(e) => switchSpace(e.target.value)} title="Which map you are looking at" data-testid="map-select">
-        {spaces.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
-      </select>
+      {sign && <span className="map-sign" title={sign.words} data-testid="map-sign">{sign.sign}</span>}
+      {/* (shell-98) One map: its name alone, no list of one; (shell-97) '+ New map…' at the foot of the list. */}
+      {spaces.length === 1 ? <span className="map-only" title="The project's one map; File › New map… adds another" data-testid="map-only">{spaces[0].name}</span>
+        : <select value={s.spaceId} onChange={(e) => (e.target.value === '+new' ? s.openGallery() : switchSpace(e.target.value))} title="Which map you are looking at" data-testid="map-select">
+          {spaces.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
+          <option disabled>──────────</option>
+          <option value="+new">+ New map…</option>
+        </select>}
       <MapCrumb />
       {s.mode === 'world' && <BranchSwitcher />}
     </span>
@@ -57,10 +74,11 @@ export function TopBar() {
   const s = useStore();
   return (
     <header className="topbar">
-      <div className="brand">Map Maker</div>
+      {/* (shell-83) No 'Map Maker' word: the project's name is at the right. */}
       <MenuBar />
       <div className="spacer" />
-      <div className="project-name" title={s.projectDir}>{s.projectId}</div>
+      {/* (shell-84, history-113) The whole name, using the bar's room (all of it on hover where cut); a click opens the projects. */}
+      <button className="project-name" title={`${s.projectId}: open or start a project`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
     </header>
   );
 }
