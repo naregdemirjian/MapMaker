@@ -61,6 +61,21 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D539. History page, step 3b.3: right clicks, notes after a stroke, the Time bar's marks (17 December 2026)
+
+**Why**: stage 3b.3 (37 points): what the map can do was hidden in tools; a stroke changed things silently.
+**What**: a right click on the map in History offers what is under the pointer (draw its land, rename, colour,
+show) and "Put a city here…", "Start an event here…"; with the place tool and nothing chosen, a new city or person
+there. Ctrl+Shift+click with the brushes picks up the owner under the pointer. After a stroke a note "Given to X
+from date" with Undo; a new event is no longer chosen away from the drawing. The events' menu: "Record into this
+event" first. The Time bar's ticks softer, the date's line plain; the steady date only while playing. Characters'
+places in words ("in Country"). Planned events in History: "press Record into this event, then draw on the map".
+Annexation in plain words ("One takes all the other holds", the rest on hover).
+**Checked**: as D537.
+**Left for later**: history-59 (Guides toggle), 62, 63, 67 (tab strips and zoom buttons: shared with Map Studio,
+3c), 86 (parcels → km²), 96 (recent owners first), 97 (a Border pen icon), 107, 108, 110 (the rest of the panels),
+114, 115, 132 (brush folds and a flow speed slider).
+
 ### D538. History page, step 3b.2: answers kept, deletes with Undo, plain words (17 December 2026)
 
 **Why**: stage 3b.2 (37 points): the drawing box asked every time; deletes asked to confirm; words of the engine.
