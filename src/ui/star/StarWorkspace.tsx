@@ -11,7 +11,7 @@ import { useStore, store, NO_STAR_FILTER, type StarFilter } from '../store.ts';
 import { TopBar, NumberField } from './StarPanels.tsx';
 import { MapView } from './StarMapView.tsx';
 import { Timeline } from './StarTimeline.tsx';
-import { ShotsPanel, ShotEditor, ShotTimeline } from './StarShots.tsx';
+import { ShotsPanel, ShotEditor, ShotTimeline, ShotToolBar } from './StarShots.tsx';
 import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY } from '../../world-model/star-map.ts';
 import { STAR_CLASSES, STAR_CLASS_SHORT, STAR_RANKS, STAR_VISIBILITY, starDistance, type Star, type StarClass } from '../../world-model/stars.ts';
 import { STAR_COLOURS, shownStars } from '../../render-engine/stars.ts';
@@ -62,7 +62,7 @@ export function StarShotsScreen() {
     <>
       <TopBar />
       {s.starFold.left ? <FoldStrip side="left" names="Shots" /> : <ShotsPanel />}
-      <main className="center"><MapView /><BareBack /></main>
+      <main className="center"><ShotToolBar /><MapView /><BareBack /></main>
       {s.starFold.right ? <FoldStrip side="right" names="Shot" /> : <ShotEditor />}
       <FoldEdge side="left" />
       <FoldEdge side="right" />
@@ -77,8 +77,33 @@ export const starFoldClass = (f: { left: boolean; right: boolean }): string => `
 /** (D501, starmap-1) The small button on a side panel's edge: it folds the panel to a thin strip. */
 function FoldEdge({ side }: { side: 'left' | 'right' }) {
   const s = useStore();
-  if (s.starFold[side]) return null;
-  return <button className={`star-fold-edge ${side}`} onClick={() => s.setStarFold(side, true)} title="Fold this panel to a thin strip; a click on the strip opens it again" aria-label={`Fold the ${side} panel`} data-testid={`star-fold-${side}`}>{side === 'left' ? '‹' : '›'}</button>;
+  if (s.starFold[side]) return side === 'left' ? <Grip side="bottom" /> : null;
+  return <><Grip side={side} />{side === 'left' && <Grip side="bottom" />}<button className={`star-fold-edge ${side}`} onClick={() => s.setStarFold(side, true)} title="Fold this panel to a thin strip; a click on the strip opens it again" aria-label={`Fold the ${side} panel`} data-testid={`star-fold-${side}`}>{side === 'left' ? '‹' : '›'}</button></>;
+}
+
+/** (starmap-1) A side column's edge, or the timeline's top edge, dragged to make it wider or narrower (kept between
+ *  visits); a double click gives the width it had at first. */
+function Grip({ side }: { side: 'left' | 'right' | 'bottom' }) {
+  const s = useStore();
+  const key = side === 'bottom' ? 'bh' : side === 'right' ? 'rw' : s.mode === 'world' && s.starMode === 'style' ? 'slw' : 'lw';
+  const [lo, hi] = side === 'bottom' ? [60, 420] : side === 'right' ? [220, 640] : [180, 620];
+  const down = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const app = (e.currentTarget as HTMLElement).parentElement!, cs = getComputedStyle(app);
+    const px = (v: string) => v.split(' ').map((x) => parseFloat(x));
+    const cols = px(cs.gridTemplateColumns), rows = px(cs.gridTemplateRows);
+    const start = side === 'bottom' ? rows[rows.length - 1] : side === 'right' ? cols[cols.length - 1] : cols[cols.length - 3];
+    const x0 = e.clientX, y0 = e.clientY;
+    const move = (m: PointerEvent) => {
+      const d = side === 'bottom' ? y0 - m.clientY : side === 'right' ? x0 - m.clientX : m.clientX - x0;
+      store.setStarSize(key, Math.max(lo, Math.min(hi, start + d)));
+    };
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.dispatchEvent(new Event('resize')); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  };
+  return <div className={side === 'bottom' ? 'row-grip' : `col-grip ${side}`} onPointerDown={down} onDoubleClick={() => store.setStarSize(key, undefined)}
+    title={side === 'bottom' ? 'Drag to make the timeline taller or lower; double-click for its first height' : 'Drag to make this column wider or narrower; double-click for its first width'} data-testid={`star-grip-${side}`} />;
 }
 
 /** A side panel folded: a thin strip, opened again with a click. */
@@ -192,12 +217,22 @@ function HintBar() {
     : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).hint
     : 'Click a star, route, place, region or territory to style that one thing; click empty space for the map’s own settings. Drag to move the map, wheel to zoom.';
   const quiet = !useHelp().on;
+  // (starmap-21) The last change is named for a few seconds after it is made, so the tool's hint is not cut short.
+  const [lastShown, setLastShown] = useState(false);
+  const head = useRef(s.journal.head);
+  useEffect(() => {
+    if (s.journal.head === head.current) return;
+    head.current = s.journal.head;
+    setLastShown(true);
+    const t = setTimeout(() => setLastShown(false), 6000);
+    return () => clearTimeout(t);
+  }, [s.journal.head]);
   const name = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.name : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).name : 'Style';
   return (
     <div className="hintbar" data-testid="hintbar">
       {/* (D500) With help texts off, the tool's name and its hint behind a ?. */}
       <span className="hint" data-testid="hint">{quiet ? <><b>{name}</b><Help label="What it does">{keyWords(hint)}</Help></> : keyWords(hint)}</span>
-      {s.journal.undoLabel && <span className="last" data-testid="last-change">Last change: {s.journal.undoLabel} <button className="small" onClick={() => s.undo()} data-testid="hint-undo">Undo</button></span>}
+      {s.journal.undoLabel && lastShown && <span className="last" data-testid="last-change">Last change: {s.journal.undoLabel} <button className="small" onClick={() => s.undo()} data-testid="hint-undo">Undo</button></span>}
       <JobsPlace />
       <MessagesButton />
     </div>
@@ -400,6 +435,16 @@ function PlaceList() {
   );
 }
 
+/** (starmap-28) A right-click on a star in the list opens the map's quick menu for it, at the map's edge beside the row. */
+function starRowMenu(e: React.MouseEvent, star: Star): void {
+  e.preventDefault();
+  const wrap = document.querySelector('.star-screen .map-wrap');
+  if (!wrap) return;
+  const r = wrap.getBoundingClientRect();
+  if (!store.starIds.includes(star.id)) store.selectStars([star.id]);
+  store.set({ contextMenu: { x: Math.max(4, e.clientX - r.left), y: Math.max(4, Math.min(r.height - 40, e.clientY - r.top)), starId: star.id, at: [star.x, star.y] } });
+}
+
 function StarList() {
   const s = useStore();
   const scene = s.scene;
@@ -442,7 +487,7 @@ function StarList() {
         <button className="small" disabled={!list.length} title={keyWords('Select every star in this list (Ctrl+A)')} onClick={() => s.selectStars(list.map((x) => x.id))} data-testid="star-select-all">Select all</button>
       </div>
       <VirtualList items={list} rowHeight={26} keyOf={(x) => x.id} scrollTo={single} testId="star-list" render={(star, i) => (
-        <div className={`row star-row ${selected.has(star.id) ? 'sel' : ''} ${star.visibility === 2 ? 'hidden-star' : star.visibility === 1 ? 'dim' : ''}`} onClick={(e) => click(star, i, e)} onDoubleClick={() => s.centreOn(star, 1.5)} title="Click to select; double-click to bring it to the middle of the map" data-testid="star-row">
+        <div className={`row star-row ${selected.has(star.id) ? 'sel' : ''} ${star.visibility === 2 ? 'hidden-star' : star.visibility === 1 ? 'dim' : ''}`} onClick={(e) => click(star, i, e)} onDoubleClick={() => s.centreOn(star, 1.5)} onContextMenu={(e) => starRowMenu(e, star)} title="Click to select; double-click to bring it to the middle of the map; right-click for its quick menu" data-testid="star-row">
           <span className="dot" style={{ background: STAR_COLOURS[star.cls] }} />
           <span className="grow name">{star.name}</span>
           {star.rank > 0 && <span className="mark" title={STAR_RANKS[star.rank]}>{star.rank === 2 ? '★' : '◆'}</span>}

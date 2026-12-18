@@ -944,6 +944,17 @@ export class AppStore {
     try { localStorage.setItem('mapmaker.starFold', JSON.stringify(v)); } catch { /* storage may be unavailable */ }
     this.set({ starFold: v });
   }
+  /** (starmap-1, starmap-16) The widths of a star map's side panels and the height of its timeline, dragged by their edges, on this computer. */
+  starSizes: { lw?: number; slw?: number; rw?: number; bh?: number } = (() => { try { const v = JSON.parse(localStorage.getItem('mapmaker.starSizes') ?? '{}'); return typeof v === 'object' && v ? v : {}; } catch { return {}; } })();
+  setStarSize(key: 'lw' | 'slw' | 'rw' | 'bh', px: number | undefined) {
+    const v = { ...this.starSizes, [key]: px === undefined ? undefined : Math.round(px) };
+    try { localStorage.setItem('mapmaker.starSizes', JSON.stringify(v)); } catch { /* storage may be unavailable */ }
+    this.set({ starSizes: v });
+  }
+  /** (starmap-32) The pairs of stars the Join stars window would join, drawn faintly on the map while it is open. */
+  networkPreview: Array<[string, string]> | null = null;
+  /** (starmap-15) The timeline unfolded by hand in Stars or Style (else a slim strip there). */
+  starTimelineOpen = false;
   starTool: StarTool = 'select';
   starList: 'stars' | 'groups' | 'routes' | 'places' = 'stars';
   starFilter: StarFilter = NO_STAR_FILTER;
@@ -2613,6 +2624,8 @@ export class AppStore {
   mapChanged(before: string): void {
     // (D482) On or off a star map, its working state starts afresh (whichever way the map was changed).
     if (before !== this.spaceId && (this.onStarMap || isStarMap(this.world?.get('map_space', before)))) {
+      // (starmap-3) A star map opened: its timeline fits its story (or its date, with no changes yet).
+      if (this.onStarMap) this.fitTimeline();
       this.set({ measure: [], routeDraft: [], regionDraft: [], regionStars: [], contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars', styleRouteKind: 'all', treatyDraft: [], borderPreview: null, lookPreview: null, gen: null, timePlaying: false, starCompare: { at: null, ghost: false, gains: false } });
     }
     const was = isGeologicalMap(this.world?.get('map_space', before)), now = isGeologicalMap(this.world?.get('map_space', this.spaceId));
@@ -2634,7 +2647,8 @@ export class AppStore {
       const b = e.end_day !== null ? (e.end_day / 365.2425) + 1970 : a;
       return [a, b];
     });
-    if (ys.length === 0) { this.timeline = { start: 900, end: 2100 }; return; }
+    // (starmap-3) With no changes yet a star map's timeline is centred on the map's date.
+    if (ys.length === 0) { const y = this.time.day / 365.2425 + 1970; this.timeline = this.onStarMap && Number.isFinite(y) ? { start: y - 50, end: y + 50 } : { start: 900, end: 2100 }; return; }
     let lo = Infinity, hi = -Infinity;
     for (const y of ys) { if (y < lo) lo = y; if (y > hi) hi = y; }
     const pad = Math.max(5, (hi - lo) * 0.15);

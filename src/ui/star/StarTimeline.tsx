@@ -110,6 +110,36 @@ export function Timeline() {
     return () => ro.disconnect();
   }, []);
 
+  // (starmap-3) The timeline keeps the story in sight by itself: when the date moves out of the part shown it slides
+  // along, and a change made outside it widens it to take the change in.
+  const dateYear = toApproxYear(s.time);
+  useEffect(() => {
+    if (!store.onStarMap || !Number.isFinite(dateYear)) return;
+    const { start: a, end: b } = store.timeline;
+    if (dateYear < a || dateYear > b) { const half = (b - a) / 2; store.set({ timeline: { start: dateYear - half, end: dateYear + half } }); }
+  }, [dateYear]);
+  const known = useRef<Set<string> | null>(null);
+  const eventIds = s.world ? s.world.all('event').map((e) => e.id) : [];
+  useEffect(() => {
+    const w = store.world;
+    if (!w) return;
+    const now = new Set(eventIds);
+    const before = known.current;
+    known.current = now;
+    if (!before || !store.onStarMap) return;
+    let lo = Infinity, hi = -Infinity;
+    for (const id of now) {
+      if (before.has(id) || id === BASE_EVENT_ID) continue;
+      const e = w.get('event', id);
+      if (!e) continue;
+      const a = toApproxYear(fromStore(e.start_day, e.start_ms)), b = e.end_day !== null ? toApproxYear(fromStore(e.end_day, e.end_ms ?? 0)) : a;
+      lo = Math.min(lo, a); hi = Math.max(hi, b);
+    }
+    if (!Number.isFinite(lo)) return;
+    const { start: a, end: b } = store.timeline, pad = (b - a) * 0.05;
+    if (lo < a + pad || hi > b - pad) store.set({ timeline: { start: Math.min(a, lo - pad * 2), end: Math.max(b, hi + pad * 2) } });
+  }, [eventIds.join('|')]);
+
   const { start, end } = s.timeline;
   const xOf = (y: number) => ((y - start) / (end - start)) * w;
   const yearAt = (x: number) => start + (x / w) * (end - start);

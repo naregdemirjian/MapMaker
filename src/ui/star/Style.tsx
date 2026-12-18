@@ -386,9 +386,8 @@ function CategoryHead({ cat }: { cat: CategoryId }) {
   if (cat === 'grid') return (
     <div className="look-group">
       <label className="check" title="The grid: rings of equal distance from the centre, or squares or hexagons"><input type="checkbox" data-testid="star-grid-toggle" checked={cfg.grid} onChange={(e) => opt({ grid: e.target.checked })} /> Show the grid</label>
-      <label title={`How far the map reaches from its centre, from ${STAR_MAP_MIN_RADIUS_LY} to ${STAR_MAP_MAX_RADIUS_LY} light-years. It cannot be smaller than its furthest star.`}>The map reaches (light-years)
-        <NumberField value={cfg.radiusLy} min={STAR_MAP_MIN_RADIUS_LY} max={STAR_MAP_MAX_RADIUS_LY} step={5} onCommit={(n) => opt({ radiusLy: n })} testId="star-radius" />
-      </label>
+      {/* (starmap-58) How far the map reaches is the map's own size, not a look: it is set in Stars, beside the map's other facts. */}
+      <button className="link" onClick={() => { s.setStarMode('stars'); s.set({ selection: null }); }} data-testid="style-radius-link" title="How far the map reaches is set with the map's facts, in Stars">The map reaches {cfg.radiusLy} light-years: change it in Stars ›</button>
     </div>
   );
   if (cat === 'stars') return (

@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D509. The star map's screen, first part: fewer steps, nothing in the way (17 December 2026)
+
+**Why.** Step 3g.1 of the interface plan (D486; 33 points), with two leftovers: the star map's columns could not be
+narrowed (starmap-1), and a still being drawn showed no time left (D502).
+
+**What.**
+- The timeline fits the story by itself: on opening (no changes yet: the map's date, ±50 years), when the date
+  leaves the part shown, and when a change is made outside it.
+- Keys as in the studios: Space plays (in Shots, the shot), ← → step the date, `,` `.` the changes, Alt+1–4 the
+  tabs, Home the whole map, Ctrl+F Find.
+- A region's points are dragged, and its middle moves it; the hover card hides while a brush or claim tool is used.
+- + Power and + Zone make the thing at once, its name ready to type; a new star, place or region is named in a
+  small box beside it on the map. "Last change … Undo" shows for 6 s. A row of the star list has the map's menu.
+- A route takes a stop in its middle from the menu (where it adds least length). Join stars draws its new lanes
+  faintly while open. Notes up; Type, Brightness, Position under "More".
+- Territory: Powers, Events, then the rarer sections; empty sections show heading, + and a ?; one layer is folded
+  into a ☰; with no power yet, "Make a power to begin" and "+ New power" in the claim list and menu. "Set up /
+  Change on this date" is one small switch beside the date, and changing on a date gives the map a yellow edge and
+  label. The power's border and beyond, and the event's precedence, annexation and versions, are folded.
+- Deleting a power, zone, event or shot is at once, with "Deleted … Undo". Recording from Select picks Claim.
+  The wave and the front have one name each: "Expand (wave)", "Attack (war front)". A primary button that cannot
+  be pressed is grey.
+- Shots: a new shot covers the first to the last change; frame rate and size are in the Export fold; middle keys
+  and cue bars are dragged along the timeline; Camera/Focus/Callout sit above the preview; Turn and Tilt above the
+  store buttons, with "not stored yet"; each fold's help behind its ?; the empty list points to Territory.
+- How far the map reaches is in Stars › the map's panel (Style's grid keeps a link). The top bar keeps "Map Maker"
+  on one line; Versions and History Health are in a ☰ showing the problems' number.
+- The studios' Search also finds commands by name. The columns and the timeline are dragged by their edges (kept;
+  a double-click gives the first size). A still says its time left.
+
+**Checked.** Type check, `npm test` (1,314 pass), build; `e2e/star-map.e2e.ts` brought up to date (see D512).
+
+**Not done here.** Dragging a route's line onto a star (starmap-29's second half): the menu covers it.
+
 ### D505. The worst faults of the Timeline, the story line and History (17 December 2026)
 
 **Why.** Step 2.1 of the interface plan (D486; 12 points). A project opened six centuries after its story; a click

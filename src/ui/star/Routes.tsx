@@ -393,12 +393,16 @@ export function NetworkDialog() {
   useEscapeCloses(close);
   const stars = useMemo(() => (which === 'selected' ? s.starIds.map((id) => scene.byId.get(id)).filter((x): x is Star => !!x) : cfg ? shownStars(scene, cfg) : []), [which, s.starIds, scene, cfg]);
   const rule: NetworkHow = how === 'within' ? { kind: 'within', distance } : how === 'nearest' ? { kind: 'nearest', count } : { kind: 'web' };
-  const fresh = useMemo(() => {
-    if (stars.length < 2) return 0;
+  const freshPairs = useMemo(() => {
+    if (stars.length < 2) return [];
     const have = new Set(things.routes.filter((r) => r.type === type && r.stops.length === 2 && 'star' in r.stops[0] && 'star' in r.stops[1])
       .map((r) => pairOf((r.stops[0] as { star: string }).star, (r.stops[1] as { star: string }).star)));
-    return networkPairs(stars, rule).filter((p) => !have.has(pairOf(p.a.id, p.b.id))).length;
+    return networkPairs(stars, rule).filter((p) => !have.has(pairOf(p.a.id, p.b.id)));
   }, [stars, how, distance, count, type, things]);
+  const fresh = freshPairs.length;
+  // (starmap-32) The new lanes drawn faintly on the map while the window is open.
+  useEffect(() => { store.set({ networkPreview: freshPairs.map((p) => [p.a.id, p.b.id] as [string, string]) }); }, [freshPairs]);
+  useEffect(() => () => { store.set({ networkPreview: null }); }, []);
   if (!cfg) return null;
   const typeName = routeTypeName(types, type).toLowerCase();
   const make = () => {

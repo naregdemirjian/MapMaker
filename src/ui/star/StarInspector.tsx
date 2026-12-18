@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { settled } from '../keep-typed.ts';
 import { useStore } from '../store.ts';
 import { NumberField } from './StarPanels.tsx';
-import { starMapSettings } from '../../world-model/star-map.ts';
+import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY } from '../../world-model/star-map.ts';
 import { isGalacticOrientation } from '../../world-model/star-frame.ts';
 import { saveStarList } from './ImportStars.tsx';
 import { STAR_CLASSES, STAR_CLASS_NAMES, STAR_CLASS_SHORT, STAR_RANKS, STAR_VISIBILITY, neighboursOf, starDistance, distanceFromCentreText, centreName, type Star, type StarGroup } from '../../world-model/stars.ts';
@@ -94,6 +94,8 @@ function StarPanel({ star }: { star: Star }) {
       <Choice options={STAR_RANKS} value={star.rank} onPick={(rank) => up({ rank })} testId="star-rank" />
       <label title="Shown: drawn and named. Dimmed: a small, unnamed background dot. Hidden: not on the map at all.">Show as</label>
       <Choice options={STAR_VISIBILITY} value={star.visibility} onPick={(visibility) => up({ visibility })} testId="star-vis" />
+      {/* (starmap-30) Notes near the top, under the name and rank. */}
+      <label>Notes<textarea rows={4} value={notes} placeholder="Anything worth remembering. Shown on the star's hover card." onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== star.notes && up({ notes })} data-testid="star-notes" data-keep="" /></label>
       <div className="stat column" data-testid="star-facts">
         <div>{distanceFromCentreText(scene, star).replace(/ ly /, ' light-years ')}</div>
         <div>{st.owner ? <>Held by <span className="swatch" style={{ background: st.owner.color }} /> <b>{st.owner.name}</b></> : st.inside ? <>Not claimed; inside the territory of <span className="swatch" style={{ background: st.inside.color }} /> <b>{st.inside.name}</b></> : <>Held by <b>nobody</b></>} on the map's date</div>
@@ -105,7 +107,9 @@ function StarPanel({ star }: { star: Star }) {
         ))}
         <button className="link" onClick={() => newGroup([star.id])} data-testid="star-new-group">+ New group with this star</button>
       </div>
-      <h4>The star itself</h4>
+      {/* (starmap-30) Type, brightness and position, seldom changed, under More. */}
+      <details className="more-fold" data-testid="star-more">
+      <summary>More: type, brightness, position</summary>
       <div className="two">
         <label>Type<select value={star.cls} onChange={(e) => up({ cls: e.target.value })} title={STAR_CLASS_NAMES[star.cls]} data-testid="star-type">{STAR_CLASSES.map((c) => <option key={c} value={c}>{STAR_CLASS_SHORT[c]}</option>)}</select></label>
         <label title="Absolute magnitude: how bright the star really is. Lower is brighter; the Sun is 4.8. It sets the size of the star on the map.">Brightness<NumberField value={Math.round(star.absMag * 100) / 100} step={0.5} min={-10} max={25} onCommit={(n) => up({ abs_mag: n })} testId="star-brightness" /></label>
@@ -119,6 +123,7 @@ function StarPanel({ star }: { star: Star }) {
       <label className="check" title="A locked star cannot be dragged or given a new place. The real stars start locked, so an accurate map stays accurate.">
         <input type="checkbox" checked={star.locked} onChange={(e) => up({ locked: e.target.checked })} data-testid="star-locked" /> Locked in place{star.source.startsWith('hyg:') ? ' (a real star, at its measured position)' : ''}
       </label>
+      </details>
       {through.length > 0 && <>
         <h4>Routes through {star.name}</h4>
         {through.slice(0, 40).map((r) => (
@@ -153,7 +158,6 @@ function StarPanel({ star }: { star: Star }) {
       {s.starNeighbourRange > 0 && !near.length && <div className="muted">No other star is that near.</div>}
       {near.length > 40 && <div className="muted">…and {near.length - 40} more.</div>}
       {near.length > 0 && <button className="link" onClick={() => growSelection(s.starNeighbourRange)} data-testid="star-select-near">Select these {near.length} too</button>}
-      <label>Notes<textarea rows={4} value={notes} placeholder="Anything worth remembering. Shown on the star's hover card." onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== star.notes && up({ notes })} data-testid="star-notes" data-keep="" /></label>
       <button className="danger" onClick={() => s.execute((w) => cmd.deleteStars(w, [star.id]))} data-testid="star-delete">Delete this star</button>
     </div>
   );
@@ -268,6 +272,9 @@ function MapPanel() {
         <button onClick={() => s.set({ dialog: 'reframe' })} title="Put another star at the centre, or turn and tilt the map's plane" data-testid="reframe">Centre and direction…</button>
         <button onClick={() => saveStarList(s.world!, s.spaceId, space.name)} title="Every star of this map as a spreadsheet (CSV), in the form the importer reads" data-testid="export-stars">Save the star list</button>
       </div>
+      <label title={`How far the map reaches from its centre, from ${STAR_MAP_MIN_RADIUS_LY} to ${STAR_MAP_MAX_RADIUS_LY} light-years. It cannot be smaller than its furthest star.`}>The map reaches (light-years)
+        <NumberField value={cfg.radiusLy} min={STAR_MAP_MIN_RADIUS_LY} max={STAR_MAP_MAX_RADIUS_LY} step={5} onCommit={(n) => s.execute((w) => cmd.setStarMapOptions(w, space.id, { radiusLy: n }))} testId="star-radius" />
+      </label>
       <h4>Title</h4>
       <label title="Written in the title block on the map (its look is set in Style mode, Legend and titles). Empty: no title block.">Title on the map<TextField value={cfg.title} allowEmpty placeholder={`e.g. ${space.name}`} onCommit={(title) => s.execute((w) => cmd.setStarMapOptions(w, space.id, { title }, 'Change the title on the map'))} testId="map-title" /></label>
       <label title="A second line under the title: a date, a place, a subject">Subtitle<TextField value={cfg.subtitle} allowEmpty placeholder="e.g. The Inner Marches, 2240" onCommit={(subtitle) => s.execute((w) => cmd.setStarMapOptions(w, space.id, { subtitle }, 'Change the subtitle on the map'))} testId="map-subtitle" /></label>

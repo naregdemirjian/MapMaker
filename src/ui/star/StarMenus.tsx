@@ -36,6 +36,22 @@ export function StarContextMenu() {
   const act = (fn: () => void) => () => { fn(); close(); };
   const toStars = () => { if (s.starMode !== 'stars') s.setStarMode('stars'); };
   const stars = ids.map((id) => scene.byId.get(id)).filter((x): x is Star => !!x);
+  // (starmap-29) With a finished route chosen, a star is put in as a stop in the middle of it (where it adds least).
+  const routeSel = s.selection?.kind === 'route' ? routeScene(s.world!, s.spaceId).routeById.get(s.selection.id) : undefined;
+  const addStop = star && routeSel && routeSel.stops.length >= 2 && !routeSel.stops.some((st) => 'star' in st && st.star === star.id) ? {
+    name: routeTitle(routeSel, scene.byId),
+    run: () => {
+      const pts = routeSel.stops.map((st) => ('star' in st ? scene.byId.get(st.star) ?? { x: 0, y: 0 } : st));
+      let best = 1, cost = Infinity;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const c = Math.hypot(star.x - a.x, star.y - a.y) + Math.hypot(star.x - b.x, star.y - b.y) - Math.hypot(b.x - a.x, b.y - a.y);
+        if (c < cost) { cost = c; best = i; }
+      }
+      const stops = [...routeSel.stops.slice(0, best), { star: star.id }, ...routeSel.stops.slice(best)];
+      s.execute((w) => cmd.updateRoute(w, routeSel.id, { stops }));
+    },
+  } : null;
   const all = <K extends 'rank' | 'visibility'>(k: K, v: number) => stars.length > 0 && stars.every((x) => x[k] === v);
   return (
     <div className="ctx-menu" ref={ref} style={{ left: m.x, top: m.y }} data-testid="star-menu" onContextMenu={(e) => e.preventDefault()}>
@@ -62,6 +78,7 @@ export function StarContextMenu() {
         <div className="ctx-sep" />
         {!many && <button onClick={act(() => { toStars(); s.set({ starTool: 'route', routeDraft: [{ star: star.id }], measure: [] }); })} data-testid="menu-route">Start a route here</button>}
         {!many && <button onClick={act(() => { toStars(); s.set({ starTool: 'place', measure: [], routeDraft: [] }); placeAt({ starId: star.id }); })} data-testid="menu-place">Put a place here</button>}
+        {!many && addStop && <button onClick={act(addStop.run)} title="The star goes in where it lengthens the route least" data-testid="menu-route-stop">Add as a stop of “{addStop.name}”</button>}
         {!many && <button onClick={act(() => { toStars(); s.set({ starTool: 'measure', measure: [{ starId: star.id }], routeDraft: [] }); })}>Measure from here</button>}
         {many && <button onClick={act(() => { toStars(); s.set({ dialog: 'network' }); })} data-testid="menu-network">Join these stars with routes…</button>}
         {many && <button onClick={act(() => { toStars(); wrapRegion(ids); })} data-testid="menu-wrap">Make a region round these stars</button>}

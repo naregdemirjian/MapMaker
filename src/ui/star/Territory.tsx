@@ -4,7 +4,7 @@
 // worked out from them (star-borders/), so there is very little to draw.
 import { useEffect, useRef, useState } from 'react';
 import { useStore, store, type Tool } from '../store.ts';
-import { Section, LayersSection, EventsSection, EntityPanel, EventPanel, DateField, NumberField, BrushSettings, RecordBanner, powersOf, fmt } from './StarPanels.tsx';
+import { Section, LayersSection, EventsSection, EntityPanel, EventPanel, DateField, NumberField, BrushSettings, RecordBanner, powersOf, fmt, deleteNow } from './StarPanels.tsx';
 import { TextField, useFocusRequest } from './StarInspector.tsx';
 import { starMapSettings, lonLatToPlane } from '../../world-model/star-map.ts';
 import { nearestStar, starDistance, STAR_RANKS, type Star } from '../../world-model/stars.ts';
@@ -17,6 +17,7 @@ import { starReach } from '../../star-borders/scene.ts';
 import { TERRITORY_TOOLS, SLOT_WORDS, zonesOf, claimOf, giveStars, newEntity, previewBorders, neighboursOf, handleName, tidyNumber, holderAt, startChange, startCession } from './territory.ts';
 import { GenPanel, MapChangeLook, EventChanges } from './Changes.tsx';
 import * as cmd from '../../domain/commands.ts';
+import { Help } from '../components/Help.tsx';
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
@@ -25,21 +26,12 @@ const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 export function TerritoryLists() {
   const s = useStore();
   const w = s.world!;
-  const [adding, setAdding] = useState<null | { name: string; type: string }>(null);
   const powers = powersOf(w), zones = zonesOf(w);
   const b = s.borderSettings;
   const others = w.all('entity').filter((e) => !isPower(e) && !isZone(e) && e.type_id !== 'body').sort((x, y) => x.name.localeCompare(y.name));
   const held = new Map<string, number>();
   if (s.engine && s.layerId) for (const c of s.engine.claimState(s.layerId, s.time).stars.values()) if (c.owner) held.set(c.owner, (held.get(c.owner) ?? 0) + 1);
-  const create = () => { if (adding && newEntity(adding.name, adding.type)) setAdding(null); };
-  const form = (types: Array<[string, string]>) => adding && types.some(([id]) => id === adding.type) && (
-    <div className="new-entity">
-      <input autoFocus placeholder="Name" value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') create(); if (e.key === 'Escape') setAdding(null); }} data-testid="new-entity-name" />
-      {types.length > 1 && <select value={adding.type} onChange={(e) => setAdding({ ...adding, type: e.target.value })}>{types.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
-      <button onClick={create} data-testid="new-entity-create">Create</button>
-      <button onClick={() => setAdding(null)}>Cancel</button>
-    </div>
-  );
+  const layers = w.all('layer').filter((l) => l.space_id === s.spaceId);
   const selected = (kind: string, id: string) => s.selection?.kind === kind && (s.selection as { id: string }).id === id;
   const newAlliance = () => {
     const taken = new Set(b.alliances.map((a) => a.name.toLowerCase()));
@@ -50,9 +42,14 @@ export function TerritoryLists() {
   };
   return (
     <aside className="left" data-testid="territory-lists">
-      <WhenChoice />
-      <Section title="Powers" onAdd={() => setAdding({ name: '', type: 'polity' })} addLabel="Power" addTestId="new-power">
-        {form([['polity', 'Country or territory'], ['faction', 'Faction or organisation']])}
+      {/* (starmap-36) With one layer, Layers is folded into a small ☰ at the top; a second layer brings the section back. */}
+      {layers.length <= 1 && (
+        <details className="list-menu" data-testid="territory-list-menu">
+          <summary title="Layers: more than one drawing of who holds what (religion, trade…)">☰</summary>
+          <div className="popover"><LayersSection /></div>
+        </details>
+      )}
+      <Section title="Powers" onAdd={() => newPowerNow('polity')} addLabel="Power" addTestId="new-power">
         {powers.map((e, i) => {
           const pb = b.powers[e.id];
           return (
@@ -68,26 +65,25 @@ export function TerritoryLists() {
             </div>
           );
         })}
-        {!powers.length && !adding && <div className="muted pad">No powers yet. A power is anyone who can hold stars: a country, an empire, a company, a rebel fleet. Press + Power, then give it stars with the Claim tool (C).</div>}
+        {!powers.length && <div className="muted pad">No powers yet. A power is anyone who can hold stars: a country, an empire, a company, a rebel fleet. Press + Power, then give it stars with the Claim tool (C).</div>}
       </Section>
-      <Section title="Neutral zones" onAdd={() => setAdding({ name: '', type: 'zone' })} addLabel="Zone" addTestId="new-zone">
-        {form([['zone', 'Neutral zone']])}
+      {/* (starmap-35) Events right under Powers; the rarer sections below. */}
+      <EventsSection />
+      <Section title="Neutral zones" onAdd={() => newPowerNow('zone')} addLabel="Zone" addTestId="new-zone" help="An area nobody may hold: borders stop at its edge. Press + Zone, then draw it with the Area brush (B).">
         {zones.map((e) => (
           <div key={e.id} className={`row nowrap ${selected('entity', e.id) ? 'sel' : ''} ${s.paintValue === e.id ? 'painting' : ''}`} onClick={() => s.set({ selection: { kind: 'entity', id: e.id }, paintValue: e.id })} data-testid="zone-row">
             <span className="swatch" style={{ background: e.color }} /><span className="grow ellipsis">{e.name}</span>
           </div>
         ))}
-        {!zones.length && !(adding?.type === 'zone') && <div className="muted pad">An area nobody may hold: borders stop at its edge. Press + Zone, then draw it with the Area brush (B).</div>}
       </Section>
-      <Section title="Alliances" onAdd={newAlliance} addLabel="Alliance" addTestId="new-alliance">
+      <Section title="Alliances" onAdd={newAlliance} addLabel="Alliance" addTestId="new-alliance" help="Several powers shown as one bloc, with one outline round all of them.">
         {b.alliances.map((a) => (
           <div key={a.id} className={`row nowrap ${selected('alliance', a.id) ? 'sel' : ''} ${inForce(a, s.time) ? '' : 'dim'}`} onClick={() => s.set({ selection: { kind: 'alliance', id: a.id } })} data-testid="alliance-row">
             <span className="swatch" style={{ background: a.color }} /><span className="grow ellipsis">{a.name}</span><span className="muted">{a.members.length}</span>
           </div>
         ))}
-        {!b.alliances.length && <div className="muted pad">Several powers shown as one bloc, with one outline round all of them.</div>}
       </Section>
-      <Section title="Treaty lines and handles" onAdd={() => s.set({ tool: 'treaty', treatyDraft: [] })} addLabel="Line">
+      <Section title="Treaty lines and handles" onAdd={() => s.set({ tool: 'treaty', treatyDraft: [] })} addLabel="Line" help="A treaty line (T) is a line borders may not cross. A handle (H) pulls a border out into empty space, or pushes it back.">
         {b.lines.map((l) => (
           <div key={l.id} className={`row nowrap ${selected('treaty', l.id) ? 'sel' : ''} ${inForce(l, s.time) ? '' : 'dim'}`} onClick={() => s.set({ selection: { kind: 'treaty', id: l.id } })} data-testid="treaty-row">
             <span className="glyph">╱</span><span className="grow ellipsis">{l.name}</span>
@@ -98,9 +94,8 @@ export function TerritoryLists() {
             <span className="glyph">◈</span><span className="grow ellipsis">{handleName(w, h)}</span>
           </div>
         ))}
-        {!b.lines.length && !b.handles.length && <div className="muted pad">A treaty line (T) is a line borders may not cross. A handle (H) pulls a border out into empty space, or pushes it back.</div>}
       </Section>
-      <LayersSection />
+      {layers.length > 1 && <LayersSection />}
       {others.length > 0 && (
         <Section title="Characters, cities and others">
           {others.map((e) => (
@@ -108,9 +103,21 @@ export function TerritoryLists() {
           ))}
         </Section>
       )}
-      <EventsSection />
     </aside>
   );
+}
+
+/** (starmap-8, -33) A new power or neutral zone at once, chosen, with its name ready to type (its kind is changed later in its panel). */
+export function newPowerNow(type: 'polity' | 'zone'): string | undefined {
+  const w = store.world;
+  if (!w) return undefined;
+  const base = type === 'zone' ? 'Neutral zone' : 'New power';
+  const taken = new Set(w.all('entity').map((e) => e.name.toLowerCase()));
+  let name = base;
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} ${n}`;
+  const id = newEntity(name, type);
+  if (id) store.set({ focusName: store.focusName + 1 });
+  return id;
 }
 
 // ------------------------------------------------------------------ the options above the map
@@ -121,40 +128,37 @@ function PowerSelect({ value, onChange, none, zones, testId, disabled }: { value
   const powers = powersOf(s.world!);
   const zoneList = zones ? zonesOf(s.world!) : [];
   return (
-    <select value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value || null)} data-testid={testId}>
+    <select value={value ?? ''} disabled={disabled} onChange={(e) => (e.target.value === NEW_ONE ? newPowerNow('polity') : onChange(e.target.value || null))} data-testid={testId}>
       {none !== undefined && <option value="">{none}</option>}
       {none === undefined && !value && <option value="">Choose a power…</option>}
       {powers.map((o, i) => <option key={o.id} value={o.id}>{i < 9 ? `${i + 1}  ` : ''}{o.name}</option>)}
+      {!powers.length && <option value={NEW_ONE}>+ New power</option>}
       {zoneList.length > 0 && <optgroup label="Neutral zones">{zoneList.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</optgroup>}
     </select>
   );
 }
+
+/** (starmap-33) The choice in a list of powers that makes a new one. */
+const NEW_ONE = '__new_power__';
 
 const SWEEPS: Array<[number, string]> = [[0, 'One star'], [22, 'Narrow sweep'], [45, 'Wide sweep'], [90, 'Widest sweep']];
 
 /**
  * Whether giving and taking stars now sets the map up (or corrects it), or is a change on the map's
  * date. It applies to every way of giving a star: the Claim tool, the right-click menu, a star's panel.
+ * (starmap-34) A small two-way switch beside the date in the top bar, its notes on hover, yellow while changes are made.
  */
-function WhenChoice() {
+export function WhenSwitch() {
   const s = useStore();
   const ev = s.recordEventId ? s.world!.get('event', s.recordEventId) : null;
+  if (ev) return <span className="chip when-rec" data-testid="claim-when" title="Every star given or taken goes into the event being recorded">● Into <b>{ev.name}</b></span>;
   return (
-    <section className="section" data-testid="claim-when">
-      <div className="section-head"><span>Giving and taking stars</span></div>
-      {ev ? <div className="muted pad">Goes into the event being recorded: <b>{ev.name}</b>.</div> : (
-        <div className="when-choice">
-          <button className={s.claimWhen === 'setup' ? 'on' : ''} onClick={() => s.set({ claimWhen: 'setup' })} data-testid="when-setup"
-            title="What you do now is how things stand: from the beginning, or from whenever the present state began. Nothing is added to the timeline. Use it to set the map up, and to put right a mistake.">
-            <b>Set up / correct</b><span>how things stand; nothing new on the timeline</span>
-          </button>
-          <button className={s.claimWhen === 'change' ? 'on change' : ''} onClick={() => s.set({ claimWhen: 'change' })} data-testid="when-change"
-            title={`What you do now happens on ${fmt(s.time)}: before that date the map stays as it was. The changes of one date are kept together on the timeline as "Border changes, ${fmt(s.time)}".`}>
-            <b>Change on {fmt(s.time)}</b><span>before that date the map stays as it was</span>
-          </button>
-        </div>
-      )}
-    </section>
+    <span className={`seg when-switch${s.claimWhen === 'change' ? ' changing' : ''}`} data-testid="claim-when">
+      <button className={s.claimWhen === 'setup' ? 'on' : ''} onClick={() => s.set({ claimWhen: 'setup' })} data-testid="when-setup"
+        title="Set up / correct: what you do now is how things stand, from the beginning or from whenever the present state began. Nothing is added to the timeline. Use it to set the map up, and to put right a mistake.">Set up</button>
+      <button className={s.claimWhen === 'change' ? 'on change' : ''} onClick={() => s.set({ claimWhen: 'change' })} data-testid="when-change"
+        title={`Change on ${fmt(s.time)}: what you do now happens on that date; before it the map stays as it was. The changes of one date are kept together on the timeline as "Border changes, ${fmt(s.time)}".`}>Change on this date</button>
+    </span>
   );
 }
 
@@ -314,9 +318,18 @@ function BordersPanel() {
   const held = s.engine && s.layerId ? [...s.engine.claimState(s.layerId, s.time).stars.values()].filter((c) => c.owner).length : 0;
   const set = (patch: cmd.MapBorderPatch) => s.execute((wd) => cmd.setMapBorders(wd, s.layerId, patch));
   if (!s.layerId) return <div className="panel"><h3>Borders</h3><div className="muted">This map has no layer for countries.</div></div>;
-  return (
-    <div className="panel" data-testid="borders-panel">
-      <h3>Borders of {space.name}</h3>
+  const steps = (
+    <ol className="steps">
+      <li>Make the <b>powers</b> in the list on the left.</li>
+      <li>Pick <b>Claim stars</b> <span className="kbd">C</span>, press a power's number, and click or sweep across its stars. The border draws itself.</li>
+      <li>Shape it with the sliders: here for every power, or in a power's own panel.</li>
+      <li>To make history, move the date, choose <b>Change on this date</b> beside the date at the top, and claim again.</li>
+      <li>Or let a tool write it: <b>Wave</b> <span className="kbd">W</span>, <b>War front</b> <span className="kbd">F</span>, or the buttons in a power's panel.</li>
+    </ol>
+  );
+  // (starmap-27) Until a power exists: a short start, the settings folded away (they unfold with the first power).
+  const settings = (
+    <>
       <label className="check" title="On: every power's border is worked out from the stars it holds, and follows them as they change hands. Off: only areas drawn by hand are shown, as on a planet.">
         <input type="checkbox" checked={b.on} onChange={(e) => set({ on: e.target.checked })} data-testid="borders-on" /> Work borders out from the stars each power holds
       </label>
@@ -351,15 +364,19 @@ function BordersPanel() {
         <h4>How changes of border look</h4>
         <MapChangeLook />
         <div className="muted small-note">Any event can have its own: select it on the timeline.</div>
-        <h4>How to work</h4>
-        <ol className="steps">
-          <li>Make the <b>powers</b> in the list on the left.</li>
-          <li>Pick <b>Claim stars</b> <span className="kbd">C</span>, press a power's number, and click or sweep across its stars. The border draws itself.</li>
-          <li>Shape it with the sliders: here for every power, or in a power's own panel.</li>
-          <li>To make history, move the date, choose <b>Change on…</b> at the top of the list on the left, and claim again.</li>
-          <li>Or let a tool write it: <b>Wave</b> <span className="kbd">W</span>, <b>War front</b> <span className="kbd">F</span>, or the buttons in a power's panel.</li>
-        </ol>
       </> : <p className="muted">Only areas drawn by hand are shown, as on a planet. Stars keep whoever holds them, so the borders return as they were when this is switched back on.</p>}
+    </>
+  );
+  return (
+    <div className="panel" data-testid="borders-panel">
+      {/* (starmap-24) Once the map has a power, the steps are behind a small ? beside the heading. */}
+      <h3>Borders of {space.name}{powers.length > 0 && <Help label="How to work">{steps}</Help>}</h3>
+      {powers.length ? settings : <>
+        <p data-testid="borders-begin">Make a power to begin.</p>
+        <div className="buttons"><button className="primary" onClick={() => newPowerNow('polity')} data-testid="borders-new-power">+ Power</button></div>
+        {steps}
+        <details className="more-fold" data-testid="borders-settings-fold"><summary>Border settings</summary>{settings}</details>
+      </>}
     </div>
   );
 }
@@ -422,26 +439,29 @@ function PowerPanel({ id }: { id: string }) {
       </div>
       <h4>Change it over time</h4>
       <div className="buttons" data-testid="power-changes">
-        <button onClick={() => startChange('wave', id)} title="It spreads from a star, taking the stars around it nearest first, each on its own date" data-testid="power-wave">Expand…</button>
+        <button onClick={() => startChange('wave', id)} title="It spreads from a star, taking the stars around it nearest first, each on its own date" data-testid="power-wave">Expand (wave)…</button>
         <button onClick={() => startChange('retreat', id)} title="It falls back towards a star, letting go of the furthest stars first" data-testid="power-retreat">Fall back…</button>
-        <button onClick={() => { s.set({ paintValue: id, tool: 'front' }); s.toast('Drag an arrow on the map, the way the attack goes.', 'info', undefined, { while: () => store.tool === 'front' && store.paintValue === id }); }} title="It attacks along arrows you draw: stars fall in the order the front reaches them" data-testid="power-front">Attack…</button>
+        <button onClick={() => { s.set({ paintValue: id, tool: 'front' }); s.toast('Drag an arrow on the map, the way the attack goes.', 'info', undefined, { while: () => store.tool === 'front' && store.paintValue === id }); }} title="It attacks along arrows you draw: stars fall in the order the front reaches them" data-testid="power-front">Attack (war front)…</button>
         <button onClick={() => startChange('split', id)} title="Some of its stars become a new power, or join another" data-testid="power-split">Split off stars…</button>
         <button onClick={() => startChange('merge', id)} title="It and another power become one" data-testid="power-merge">Merge with…</button>
         <button onClick={() => startChange('reach', id)} title="Its border swells or shrinks from a date on, with no star changing hands" data-testid="power-reach-change">Change its reach…</button>
       </div>
       {b.on && <>
-        <h4>Its border</h4>
+        {/* (starmap-37) The border's five sliders and what lies beyond it, each under a heading that opens with a click. */}
+        <details className="more-fold" data-testid="power-border-fold"><summary>Its border</summary>
         {SHAPE_SLIDES.map((d) => (
           <Slide key={d.key} label={d.label} title={d.title} value={shape[d.key]} min={LIMITS[d.key][0]} max={LIMITS[d.key][1]} sliderMax={d.sliderMax} step={d.step} unit={d.unit}
             own={d.key === 'strength' ? undefined : pb[d.key] !== undefined} onTry={(v) => tryIt(d.key, v)} onSave={(v) => set({ [d.key]: v })} onReset={() => set({ [d.key]: null })} testId={`power-${d.key}`} />
         ))}
-        <h4>Beyond its border</h4>
+        </details>
+        <details className="more-fold" data-testid="power-beyond-fold"><summary>Beyond its border</summary>
         <Slide label="Sphere of influence" title="Soft control this far beyond its border, drawn as a dashed line in its colour. 0: none. Single stars are put in its sphere with the Claim tool." value={pb.sphere ?? 0} min={0} max={LIMITS.sphere[1]} sliderMax={15} step={0.1} unit="ly"
           onTry={(v) => tryIt('sphere', v)} onSave={(v) => set({ sphere: v })} testId="power-sphere" />
         <Slide label="Known space" title="How far beyond its stars it has charted. Used when the map shows the edge of known space (set with nothing selected)." value={pb.known ?? 0} min={0} max={LIMITS.known[1]} sliderMax={60} step={0.5} unit="ly"
           onTry={(v) => tryIt('known', v)} onSave={(v) => set({ known: v })} testId="power-known" />
         <label className="check" title="Its territory is not drawn. It keeps its stars, and they still hold their ground against its neighbours."><input type="checkbox" checked={!!pb.hidden} onChange={(ev) => set({ hidden: ev.target.checked })} data-testid="power-hidden" /> Hide its territory</label>
         <label className="check" title="Nothing can be taken from it or given to it until it is unlocked."><input type="checkbox" checked={!!pb.locked} onChange={(ev) => set({ locked: ev.target.checked })} data-testid="power-locked" /> Locked: what it holds cannot be changed</label>
+        </details>
         <h4>Neighbours</h4>
         {neighbours.map((nid) => {
           const n = w.get('entity', nid);
@@ -467,7 +487,7 @@ function PowerPanel({ id }: { id: string }) {
       <h4>History</h4>
       <EventRows events={historyOf(w, id)} />
       <label>Notes<textarea rows={4} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} data-keep="" /></label>
-      <button className="danger" onClick={() => { if (confirm(`Delete ${e.name}? Its stars are released from that moment on, and events that refer to it will be flagged in History Health.`)) { s.execute((wd) => cmd.deleteEntity(wd, id)); s.set({ selection: null }); } }} data-testid="power-delete">Delete</button>
+      <button className="danger" onClick={() => deleteNow(e.name, (wd) => cmd.deleteEntity(wd, id))} title="Its stars are released from that moment on; events that refer to it are flagged in History Health. Undo brings it back." data-testid="power-delete">Delete</button>
     </div>
   );
 }
@@ -491,7 +511,7 @@ function ZonePanel({ id }: { id: string }) {
       <p className="muted">A neutral zone is an area nobody may hold: a demilitarised strip, a quarantine, a nebula. Draw it like any area; to remove part of it, draw over that part for “Nobody”. A neutral strip <i>between two powers</i> needs no drawing: open either power and tick “Neutral zone” beside its neighbour.</p>
       <h4>History</h4>
       <EventRows events={historyOf(w, id)} />
-      <button className="danger" onClick={() => { if (confirm(`Delete ${e.name}?`)) { s.execute((wd) => cmd.deleteEntity(wd, id)); s.set({ selection: null }); } }}>Delete</button>
+      <button className="danger" onClick={() => deleteNow(e.name, (wd) => cmd.deleteEntity(wd, id))} data-testid="zone-delete">Delete</button>
     </div>
   );
 }
@@ -741,7 +761,7 @@ export function ClaimContextMenu() {
           </button>
         ))}
       </div>
-      {!powers.length && <div className="muted pad">No powers yet: press + Power in the list on the left.</div>}
+      {!powers.length && <button onClick={act(() => newPowerNow('polity'))} data-testid="menu-new-power"><span className="tick">+</span> New power</button>}
       {c.owner && <button onClick={act(() => giveStars([star.id], null))} data-testid="menu-release"><span className="tick" /> Nobody (release it)</button>}
       {powers.length > 0 && <>
         <div className="ctx-sep" />

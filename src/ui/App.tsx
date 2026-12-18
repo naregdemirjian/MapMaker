@@ -12,6 +12,7 @@ import { hasTools } from './shell/studios.ts';
 import { arrowStep } from '../core-time/steps.ts';
 import { calendarNow } from './calendar-now.ts';
 import { useStore, store } from './store.ts';
+import { stepChange as stepStarChange } from './star/StarTimeline.tsx';
 import { setPageKeys, controlsKey, useEscapeCloses, somethingOpen } from './keys.ts';
 import { eventsHere } from './events-here.ts';
 import { chooseAllFlat } from './flat-tool.ts';
@@ -88,6 +89,49 @@ function chooseAll(): void {
   if (ids.length) store.set({ multi: { kind: 'entity', ids }, selection: { kind: 'entity', id: ids[ids.length - 1] } });
 }
 
+/**
+ * (starmap-4, -20, -70, -99) The star screen's keys, as in the studios: Space plays and stops the history (in Shots, the
+ * shot); the left and right arrows step the date; ',' and '.' go to the previous and next change; Alt+1 to Alt+4 the
+ * four tabs; Home the whole map; Ctrl+F (as Ctrl+K) opens Find.
+ */
+function starKeys(e: KeyboardEvent, mod: boolean): void {
+  if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); store.set({ palette: !store.palette }); return; }
+  if (mod) return;
+  if (e.altKey && !e.shiftKey && /^Digit[1-4]$/.test(e.code)) {
+    e.preventDefault();
+    const n = Number(e.code.slice(5));
+    if (n === 4) store.set({ mode: 'present', contextMenu: null }); else store.setStarMode((['stars', 'territory', 'style'] as const)[n - 1]);
+    return;
+  }
+  if (e.altKey) return;
+  if (e.key === ' ' && !e.shiftKey) {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (store.mode === 'world') store.togglePlay(); else if (store.shotId) store.set({ playing: !store.playing });
+    return;
+  }
+  if (e.key === 'Home') { e.preventDefault(); store.goHome(); return; }
+  if (store.mode !== 'world') return;
+  if (e.key === ',' || e.key === '.') { e.preventDefault(); stepStarChange(e.key === '.' ? 1 : -1); return; }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const t = store.time;
+    if (!Number.isFinite(t.day)) return;
+    e.preventDefault();
+    if (store.timePlaying) store.stopPlay();
+    store.setTime(arrowStep(t, e.key === 'ArrowRight' ? 1 : -1, e, calendarNow()));
+  }
+}
+
+/** (starmap-1) The widths a star map's columns were dragged to, and the timeline's height (a folded panel keeps its strip). */
+function starSizeVars(s: typeof store): React.CSSProperties | undefined {
+  const z = s.starSizes, v: Record<string, string> = {};
+  const lw = s.mode === 'world' && s.starMode === 'style' ? z.slw : z.lw;
+  if (lw && !s.starFold.left) v['--lw'] = `${lw}px`;
+  if (z.rw && !s.starFold.right) v['--rw'] = `${z.rw}px`;
+  if (z.bh) v['--bh'] = `${z.bh}px`;
+  return v as React.CSSProperties;
+}
+
 export function App() {
   const s = useStore();
   useEffect(() => {
@@ -138,6 +182,7 @@ export function App() {
         if (mod && !e.altKey && e.key.toLowerCase() === 'a') e.preventDefault();
         // (D501) The map alone, and back: the same key as on every other map.
         if (!mod && !e.altKey && e.key === '\\') { e.preventDefault(); store.toggleBare(); }
+        starKeys(e, mod);
         return;
       }
       // The commands' shortcuts (with the border pen, undo and redo act on the draft being drawn only, never on the project).
@@ -239,7 +284,7 @@ export function App() {
   // and Shots along the top; every other map has the studios.
   const star = s.onStarMap;
   return (
-    <div className={`${star ? (s.mode === 'world' ? `app star-screen star-ws star-${s.starMode}` : 'app star-screen mode-present') : `app mode-${s.mode} page-${page}`}${s.bare ? ' bare' : ''}${star ? starFoldClass(s.starFold) : ''}`}>
+    <div className={`${star ? (s.mode === 'world' ? `app star-screen star-ws star-${s.starMode}` : 'app star-screen mode-present') : `app mode-${s.mode} page-${page}`}${s.bare ? ' bare' : ''}${star ? starFoldClass(s.starFold) : ''}`} style={star && !s.bare ? starSizeVars(s) : undefined}>
       {star ? (s.mode === 'world' ? <StarWorkspace /> : <StarShotsScreen />) : <>
         <TopBar />
         {/* (D501) The map alone: the menu bar stays, the studios' bar, the tools' bars and the status line go. */}

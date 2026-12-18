@@ -40,11 +40,14 @@ const blur = () => h.page.evaluate(() => (document.activeElement as HTMLElement 
 const setNumber = async (testId: string, value: string) => { const f = h.page.getByTestId(testId); await f.fill(value); await f.press('Enter'); await blur(); };
 const setDate = async (date: string) => { await h.setDate(date); await blur(); };
 const newPower = async (name: string) => {
+  // (D509) + Power makes the power at once, its name ready to type.
   await h.page.getByTestId('new-power').click();
-  await h.page.getByTestId('new-entity-name').fill(name);
-  await h.page.getByTestId('new-entity-create').click();
   await h.page.getByTestId('entity-panel').waitFor();
+  await h.page.getByTestId('power-name').fill(name);
+  await h.page.getByTestId('power-name').press('Enter');
 };
+/** Open the folds under "More" (D509) of the panel shown. */
+const openFolds = () => h.page.evaluate(() => document.querySelectorAll('details.more-fold').forEach((d) => ((d as HTMLDetailsElement).open = true)));
 
 /** Brightest colour channel of the map canvas at a page position. */
 async function canvasLight(p: Pt): Promise<number> {
@@ -327,6 +330,7 @@ try {
     await until(`Math.abs(s.scene.stars.find((x) => x.name === "Lighthouse").x - ${made.x}) > 1`);
     const moved = await star('Lighthouse'), p2 = await h.toPage([moved.lon, moved.lat]);
     assert.ok(Math.hypot(p2[0] - (p[0] + 30), p2[1] - (p[1] - 20)) < 1.5, 'the star went where it was dropped');
+    await openFolds();
     assert.equal(Number(await page.getByTestId('star-x').inputValue()), Math.round(moved.x * 1000) / 1000);
     // Typing a place outside the map is refused, in words, and nothing changes.
     await page.getByTestId('star-x').fill('70');
@@ -815,8 +819,8 @@ try {
     assert.match((await page.getByTestId('treaty-row').textContent()) ?? '', /Armistice line/);
     // A neutral zone drawn inside the Union: nobody's ground, whatever stars are near.
     await page.getByTestId('new-zone').click();
-    await page.getByTestId('new-entity-name').fill('Quarantine');
-    await page.getByTestId('new-entity-create').click();
+    await page.getByTestId('zone-name').fill('Quarantine');
+    await page.getByTestId('zone-name').press('Enter');
     await page.getByTestId('zone-panel').waitFor();
     assert.equal(await read('s.tool'), 'lasso');
     const sunAt = await h.toPage(at(0, 0));
@@ -901,6 +905,7 @@ try {
     await h.screenshot('territory-2380');
     // The League's sphere of influence, and an alliance of the two.
     await page.getByTestId('entity-row').filter({ hasText: LEAGUE }).click();
+    await openFolds();
     await setNumber('power-sphere-number', '8');
     await until('Object.values(s.borderSettings.powers).some((p) => p.sphere === 8)');
     await page.getByTestId('new-alliance').click();
@@ -1118,6 +1123,7 @@ try {
     await h.screenshot('bright-stars-with-heights');
     // The map cannot be made smaller than its furthest star; it can be made larger.
     await page.getByTestId('style-cat-grid').click();
+    await page.getByTestId('style-radius-link').click();
     await page.getByTestId('star-radius').fill('20');
     await page.getByTestId('star-radius').press('Enter');
     await page.locator('.toast.refusal').last().waitFor();
@@ -1130,6 +1136,7 @@ try {
     assert.equal(await bright(), all, 'undo brings every star and name back, exactly as it was');
     assert.equal((await settings()).radiusLy, 50);
     assert.equal((await claim('Vega', '2400'))?.owner, UNION, 'the territory was not undone');
+    await page.getByTestId('mode-style').click();
     // A setting of the look: changed for this map, marked as changed, and handed back to the theme.
     await page.getByTestId('style-cat-territory').click();
     assert.equal(await page.getByTestId('look-territory.fill-reset').count(), 0, 'a value that comes from the theme has nothing to hand back');
