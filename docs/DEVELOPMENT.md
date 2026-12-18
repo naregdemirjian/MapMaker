@@ -76,6 +76,23 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 3h.5 (D517): makers `.idle` (Stamp, Repeat); Send to… choice in local storage; menus keep the tick room.
   Step 3h.6 (D525): `flat-tool.ts` `hoverNow` (lit before a click), `tell` (messages by the pointer), `takeStep` and `STEP_KEYS`, `selectDown` (Ctrl, side middles, turn and size handles, `flatThingsAt`), `chooseMade`.
   Step 3h.7 (D526): the building panels: template pictures and peeks, folds (Find's rules, Years, rare tools, Strip's bands), the kind window, the Library at the side, Search finds a flat map's names.
+- **Timeline (stage 3a)**: step 3a.1 (D518): the preview's camera is `${spaceId}#preview` (`store.cameraKey`);
+  `event-places.ts` (`eventsBox`, `cameraOn`, `boxInView`) frames events; `store.frameEvents`, `openInHistory`,
+  `timelineLit`, `chooseShot`; `PreviewChoices`/`usePreviewFollow` in `QuietMenu.tsx`; an event's `apart` flag
+  (`cmd.setEventApart`); `layoutTracks(…, room)`; `useKeptScroll` (`kept-scroll.ts`).
+  Step 3a.2 (D519): `store.timelineViews` (per page), `storySteps` (per story line), `widenTimeline`/`autoTimeline`,
+  `placeFromStart`; the story line's `nudge`/`copyPaste` keys, `startLink`, `StoryItemPanel` in Properties; `EventLook.apart`.
+  Step 3a.3 (D520): the Timeline's `found`/`foundAt`, `headsW` (kept in `mapmaker.timeline.heads`), `chooseInBox`
+  returns how many it caught; `BUILTIN_TYPE_COLORS`; `EntityEvents` in Properties; DateField's placeholder wins
+  over `suggest` when the field may be empty.
+  Step 3a.4 (D521): `store.zoomTimelineTo`, `historyYears`; the player runs to `historyYears().end`; `groupItems`
+  (ContextMenu) for ticked groups; `endAfter` (event-types) and `LastsField`; an event has a TLEvent per shown group.
+  Step 3a.5 (D522): `store.shotOfWholeHistory` (Presentation and the History menu); `orderItem`, `duplicateItem`,
+  `lockItem` (story-state) for the item menu and the Edit menu; a picture item keeps its file's `name`.
+  Step 3a.6 (D523): `.sl-item.locked:not(.chosen)` lets clicks through; words resize by the `resize` drag (`h` holds
+  the size); Ctrl+F on the Timeline page is caught in `Search.tsx`; the small map (`lookOnly`) draws no city names.
+  Step 3a.7 (D524): `closableOn(id, page)` (studios.ts); the view record's `zoom` ({space, start, end}) restored
+  after `fitTimeline` on opening; the Table's Shots column in localStorage `mapmaker.table.shots`.
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,

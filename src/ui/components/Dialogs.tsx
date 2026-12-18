@@ -62,7 +62,10 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     const ok = (id: string | null | undefined) => { const e = id ? w.get('event', id) : undefined; return !!e && listedHere(e); };
     // (With the date moved on, only an event that lasts over the date viewed: a war's borders drawn year by year.)
     const lasts = (id: string) => { const x = w.get('event', id)!; return x.end_day !== null && compare(fromStore(x.start_day, x.start_ms), s.time) <= 0 && compare(s.time, fromStore(x.end_day, x.end_ms ?? 0)) <= 0; };
-    if (ok(s.lastPaintEvent) && (!moved || lasts(s.lastPaintEvent!))) return s.lastPaintEvent!;
+    // (D519, session-6) The event drawn into last only for a drawing at its own dates (else 'A new event…', with it
+    // next in the list): years later, for another country, it was offered still.
+    const atItsDates = (id: string) => { const x = w.get('event', id)!; return compare(fromStore(x.start_day, x.start_ms), s.time) === 0 || lasts(id); };
+    if (ok(s.lastPaintEvent) && atItsDates(s.lastPaintEvent!)) return s.lastPaintEvent!;
     if (s.selection?.kind === 'event' && ok(s.selection.id) && (!moved || lasts(s.selection.id))) return s.selection.id;
     const now = w.all('event').find((x) => listedHere(x) && compare(fromStore(x.start_day, x.start_ms), s.time) === 0);
     return now?.id ?? 'new-event';
@@ -80,7 +83,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     if (!styleChosen) setStyle(typeSettings(w.get('event_type', id)).spread ?? 'instant');
     if (tgt === 'new-event' && !endTyped) setEnd(defaultEnd(w, ty, s.time));
   };
-  const events = eventsHere();
+  const events = (() => { const l = eventsHere(), i = l.findIndex((x) => x.id === s.lastPaintEvent); return i > 0 ? [l[i], ...l.slice(0, i), ...l.slice(i + 1)] : l; })();
 
   let periodTo = 'the end of time';
   let lasts = 'Nothing later changes this area yet, so the change lasts until you record a later one.';
@@ -166,7 +169,15 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
             <label>Event
               <select value={target} onChange={(ev) => { setTarget(ev.target.value); typeChanged(ev.target.value, evType); }} data-testid="event-target">
                 <option value="new-event">A new event…</option>
-                {events.map((x) => <option key={x.id} value={x.id}>{fmt(fromStore(x.start_day, x.start_ms))} · {x.name}</option>)}
+                {(() => {
+                  // (D522, scale-31) With many events, those around the date viewed come first; then all in date order.
+                  const opt = (x: (typeof events)[number]) => <option key={x.id} value={x.id}>{fmt(fromStore(x.start_day, x.start_ms))} · {x.name}</option>;
+                  if (events.length <= 12) return events.map(opt);
+                  const head = events[0].id === s.lastPaintEvent ? [events[0]] : [];
+                  const near = events.filter((x) => !head.includes(x)).map((x) => ({ x, d: Math.abs(x.start_day - s.time.day) })).sort((a, b) => a.d - b.d).slice(0, 8).map((o) => o.x).sort((a, b) => a.start_day - b.start_day);
+                  const rest = events.filter((x) => !head.includes(x) && !near.includes(x));
+                  return <>{head.map(opt)}<optgroup label="Around the date viewed">{near.map(opt)}</optgroup><optgroup label="All the others">{rest.map(opt)}</optgroup></>;
+                })()}
               </select>
             </label>
             {target !== 'new-event' && (() => {
@@ -174,13 +185,13 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
               if (!ev) return null;
               const later = compare(s.time, fromStore(ev.start_day, ev.start_ms)) > 0;
               return <div className="muted small-note" data-testid="same-event-note">{later
-                ? `Added to “${ev.name}” on ${fmt(s.time)}: in shots, the current events box shows it again then, as if it happened anew.`
+                ? `This adds a change on ${fmt(s.time)} to “${ev.name}”, begun in ${fmt(fromStore(ev.start_day, ev.start_ms), 'year')}; in shots its name shows again then.`
                 : `Added to “${ev.name}” at its start.`}</div>;
             })()}
             {target === 'new-event' && <>
               <label>Event name<input ref={nameBox} value={evName} onChange={(ev) => setEvName(ev.target.value)} data-testid="new-event-name" /></label>
               <label>Type<span className="row-inline"><TypeDot typeId={evType} /><TypeSelect value={evType} onChange={(t) => { setEvType(t); typeChanged('new-event', t); }} testId="new-event-type" /></span></label>
-              <label>Ends (optional, for animated changes)<DateField value={end} allowEmpty suggest={s.time} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="new-event-end" /></label>
+              <label>Ends (optional, for animated changes)<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={s.time} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="new-event-end" /></label>
             </>}
             {(target !== 'new-event' ? w.get('event', target)?.end_day !== null : !!end) && (
               <label>How it spreads
@@ -336,7 +347,8 @@ export function NewEventDialog() {
   // Cancel throws it away. The boxes left alone follow the date viewed on the day the window is opened again.
   const form = useForm('new-event', s.spaceId);
   const [name, setName] = useField(form, 'name', '');
-  const [type, setType] = useField(form, 'type', 'general', (t) => !!w.get('event_type', t));
+  // (D518, timeline-39) The type used last.
+  const [type, setType] = useField(form, 'type', w.get('event_type', s.lastEventType) ? s.lastEventType : 'general', (t) => !!w.get('event_type', t));
   const [start, setStart] = useInstantField(form, 'start', () => s.time);
   const [end, setEnd] = useInstantField(form, 'end', null);
   // Until an end is typed in, it follows the type's usual length (D75).
@@ -353,10 +365,16 @@ export function NewEventDialog() {
   const groups = groupsKept.filter((g) => !!w.get('event_group', g));
   const close = () => s.closeKept('new-event', s.spaceId, form.changed);
   const cancel = () => { form.done(); s.set({ dialog: null }); };
-  const create = () => {
+  const create = (draw = false) => {
     if (!start) { s.toast('Give the event a start date.', 'refusal'); return; }
     const id = s.execute((wd) => cmd.createEvent(wd, { name, type_id: type, start, end, description: desc, groups }));
-    if (id) { form.done(); s.set({ selection: { kind: 'event', id }, time: start, recordEventId: record ? id : s.recordEventId, tool: record && s.tool === 'select' ? 'lasso' : s.tool, dialog: null }); }
+    if (!id) return;
+    form.done();
+    s.lastEventType = type;
+    // (D518, journeys-6, journeys-20) Drawing into it is History's: from another page it opens History with the
+    // Territory brush in hand, never a drawing tool left on a page that does not show it.
+    if ((draw || record) && s.pageNow() !== 'history') { s.set({ dialog: null, time: start }); s.drawInHistory(id); return; }
+    s.set({ selection: { kind: 'event', id }, time: start, recordEventId: record ? id : s.recordEventId, tool: record && s.tool === 'select' ? 'lasso' : s.tool, dialog: null });
   };
   return (
     <Modal title="New event" onClose={close} testId="new-event-dialog">
@@ -364,11 +382,14 @@ export function NewEventDialog() {
       <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Fall of the Northern March" data-testid="event-name" /></label>
       <label>Type<span className="row-inline"><TypeDot typeId={type} /><TypeSelect value={type} onChange={(t) => { setType(t); follow(t, start); }} testId="event-type" /></span></label>
       <label>Starts<DateField value={start} onChange={(t) => { setStart(t); follow(type, t); }} testId="event-start" /></label>
-      <label>Ends (optional)<DateField value={end} allowEmpty suggest={start} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="event-end" /></label>
+      <label>Ends (optional)<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="event-end" /></label>
       <label>Description<textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="event-desc" /></label>
       {w.all('event_group').length > 0 && <><h4>Groups</h4><GroupChecks value={groups} onChange={setGroups} /></>}
-      <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event</label>
-      <div className="modal-actions"><button onClick={cancel} data-testid="event-cancel">Cancel</button><button className="primary" onClick={create} data-testid="event-create">Create event</button></div>
+      {/* (D523, timeline-98) Nothing is drawn on the Timeline page: "Create and draw in History ↗" does it there. */}
+      {s.pageNow() !== 'timeline' && <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event</label>}
+      <div className="modal-actions"><button onClick={cancel} data-testid="event-cancel">Cancel</button>
+        {s.pageNow() === 'timeline' && <button onClick={() => create(true)} title="Make the event, then draw its changes in History (its Territory brush in hand)" data-testid="event-create-draw">Create and draw in History ↗</button>}
+        <button className="primary" onClick={() => create()} data-testid="event-create">Create event</button></div>
     </Modal>
   );
 }

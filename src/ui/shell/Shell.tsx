@@ -73,7 +73,8 @@ function ViewButton() {
   // (While it is open the keys are its own, D497: Escape closes it, and none reaches the map.)
   useEscapeCloses(() => setOpen(false), open);
   const views = s.viewsNow(), now = views.find((v) => v.on);
-  if (!views.length) return null;
+  // (D518, space-3) On the Timeline page the button steered only the small map: its ☰ offers the views there.
+  if (!views.length || (s.mode === 'world' && s.pageNow() === 'timeline')) return null;
   const presenting = s.mode === 'present';
   // (D498, flatcity-5) A flat or city map's ticks, under Map: the close-up, the heights and the tilt. A mark on the
   // button while Heights or Tilted is on (the close-up is on from the start: it is named in the hover, not counted).
@@ -120,7 +121,7 @@ export function StatusBar() {
   const hint = (
         presents(page) ? 'Drag and scroll the preview to frame the shot; drag the date, the title and the boxes on it to place them.'
           : s.globeShown() ? <><b>Globe view</b> · This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Map or Terrain (or take a tool in hand).</>
-          : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' ? keyWords(' Drag an event to move it, its ends to retime it; drag over empty time to choose several (Ctrl+click adds one), then drag one to move them all or the ends of their span on the ruler to stretch them; drag the years or use the middle button to move along; Delete takes out what is chosen; every change is in the strip at the bottom; double-click empty time for a new event; "Draw in History" to draw its changes.') : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
+          : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' && s.timelineView === 'story' ? keyWords(storyHint(s.storyTool)) : page === 'timeline' ? keyWords(' Double-click empty time for a new event; drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.') : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
           // (input-20) Every drawing tool's help says how to move the map with the tool in hand (not Shift+drag, which
           // draws); on a Mac the hints write the Command sign for Ctrl (input-32).
           // (flatcity-13) A building tool of a flat map: its own name and how-to.
@@ -142,4 +143,12 @@ export function StatusBar() {
       </button>
     </div>
   );
+}
+
+/** (D519, storyline-13) The story line's own moves, or the tip of its tool in hand. */
+function storyHint(tool: string): string {
+  if (tool === 'note') return ' Note: click on the story line where it goes, then type its words (Esc: put the tool down).';
+  if (tool === 'text') return ' Words: click on the story line where they go, then type them (Esc: put the tool down).';
+  if (tool === 'link') return ' Line: drag from an event, a picture or a note to another, or anywhere; Shift keeps the tool (Esc: put it down).';
+  return ' Story line: click an event to choose it, double-click a note or words to type in them; the wheel zooms, Shift+wheel or a right-drag moves along, Ctrl+wheel moves up and down; the arrows nudge the thing placed that is chosen; Delete takes it out.';
 }

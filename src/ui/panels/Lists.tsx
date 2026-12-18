@@ -1,10 +1,11 @@
 // The lists (D199), each a panel of its own (S1, D234): maps, layers, countries, people and places, areas, events; each
 // with its "+" button, and a filter where the list is long (tidy stage, D213: moved here from Panels.tsx).
 import { mapTree, linkOf, linkText, LINK_KIND_NAMES } from '../../domain/links.ts';
-import { useState, memo } from 'react';
+import { useState, useRef, memo } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatLayers } from '../components/FlatBuild.tsx';
 import { useStore, store } from '../store.ts';
+import { useKeptScroll } from '../kept-scroll.ts';
 import { toolIfHere } from '../tools.ts';
 import * as cmd from '../../domain/commands.ts';
 import { fromStore, add } from '../../core-time/index.ts';
@@ -28,7 +29,7 @@ import { fmt } from '../inputs.tsx';
 function Section({ title, onAdd, addLabel, children }: { title: string; onAdd?: () => void; addLabel?: string; children: React.ReactNode }) {
   return (
     <section className="section">
-      <div className="section-head"><span>{title}</span>{onAdd && <button className="small" onClick={onAdd} title={addLabel}>+ {addLabel ?? 'New'}</button>}</div>
+      <div className="section-head list-head"><span>{title}</span>{onAdd && <button className="small" onClick={onAdd} title={addLabel}>+ {addLabel ?? 'New'}</button>}</div>
       <div className="section-body">{children}</div>
     </section>
   );
@@ -149,10 +150,16 @@ const EntityRows = memo(function EntityRows({ section, filter }: { sig: string; 
   const s = store, w = s.world!;
   // (With a filter the list is flat: the things whose names answer it, cities in countries among them, without the groups.)
   const lists = outlinerLists(s);
-  const flat = (): OutlinerItem[] => (section === 'countries' ? lists.political : section === 'characters' ? lists.characters : lists.others).filter((e) => nameMatches(e.name, filter)).map((e) => ({ kind: 'entity', e, depth: 0, cities: 0 }));
+  // (D518, scale-1) Every name a country, city or person has had answers the filter, as in the Search box.
+  const named = (e: { id: string; name: string }) => nameMatches(e.name, filter) || (store.engine?.namesOf(e.id) ?? []).some((n) => nameMatches(n.name, filter));
+  const flat = (): OutlinerItem[] => (section === 'countries' ? lists.political : section === 'characters' ? lists.characters : lists.others).filter(named).map((e) => ({ kind: 'entity', e, depth: 0, cities: 0 }));
   const items = filter.trim() ? flat() : lists.items[section];
   const order = items.filter((it): it is Extract<OutlinerItem, { kind: 'entity' }> => it.kind === 'entity').map((it) => it.e.id);
   const chosen = new Set(s.chosen('entity'));
+  // (D519, scale-7) Countries holding no land on the date viewed are dimmed (as areas not there); (scale-3) one called
+  // otherwise at that date has that name after its own, in grey.
+  const land = section === 'countries' && s.engine && s.layerId && w.get('layer', s.layerId)?.kind === 'partition' ? new Set([...s.engine.partitionState(s.spaceId, s.layerId, s.time).values()].map((f) => f.value)) : null;
+  if (filter.trim() && !items.length) return <div className="muted list-none" data-testid="list-nothing">Nothing called “{filter.trim()}”.</div>;
   return <>{items.map((it) => {
     if (it.kind === 'group') {
       const folded = s.collapsed.includes(`grp:${it.g.id}`);
@@ -169,7 +176,7 @@ const EntityRows = memo(function EntityRows({ section, filter }: { sig: string; 
     const e = it.e;
     const open = s.collapsed.includes(`open:${e.id}`);
     return (
-      <div key={e.id} className={`row ${chosen.has(e.id) ? 'sel' : ''}`} style={{ paddingLeft: 8 + it.depth * 14 }} data-testid={`entity-row-${e.name}`} data-drop={`entity:${e.id}`}
+      <div key={e.id} className={`row ${chosen.has(e.id) ? 'sel' : ''}${land && !land.has(e.id) ? ' no-land' : ''}`} style={{ paddingLeft: 8 + it.depth * 14 }} data-testid={`entity-row-${e.name}`} data-drop={`entity:${e.id}`}
         onClick={(ev) => s.pick('entity', e.id, ev, order)}
         onContextMenu={(ev) => {
           const cur = s.chosen('entity');
@@ -178,7 +185,7 @@ const EntityRows = memo(function EntityRows({ section, filter }: { sig: string; 
           openMenu(ev, entityMenu(s.world!, ids), ids.length === 1 ? e.name : `${ids.length} chosen`);
         }}>
         {it.cities > 0 && <span className="twisty" title={open ? 'Hide its cities' : 'Show its cities'} onClick={(ev) => { ev.stopPropagation(); s.toggleCollapsed(`open:${e.id}`); }} data-testid={`cities-of-${e.name}`}>{open ? '▾' : '▸'}</span>}
-        <FillSwatch entity={lookedEntity(w, e)} /><span className="row-name">{e.name}{it.cities > 0 && <span className="muted"> · {it.cities} {it.cities === 1 ? 'city' : 'cities'}</span>}</span>
+        <FillSwatch entity={lookedEntity(w, e)} /><span className="row-name">{e.name}{(() => { const at = s.engine?.nameAt(e.id, s.time); return at && at !== e.name ? <span className="muted" data-testid="name-at-date"> · {at}</span> : null; })()}{it.cities > 0 && <span className="muted"> · {it.cities} {it.cities === 1 ? 'city' : 'cities'}</span>}</span>
         {cmd.isLocked(w, e.id) && <LockMark testId={`locked-${e.name}`} />}
       </div>
     );
@@ -218,7 +225,7 @@ export function ListPanel({ list }: { list: ListKind }) {
   const lists = outlinerLists(s);
   const { political, characters, others, looseOthers } = lists;
   // Long lists are drawn again only when what they show changes (see EntityRows and EventRows).
-  const entitySig = `${lists.sig}|${s.chosen('entity').join(',')}|${s.selection?.kind === 'group' ? s.selection.id : ''}`;
+  const entitySig = `${lists.sig}|${s.time.day}|${s.engine?.revision ?? 0}|${s.chosen('entity').join(',')}|${s.selection?.kind === 'group' ? s.selection.id : ''}`;
   const eventSig = [w.serial, w.tableRevision('event'), w.tableRevision('event_type'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), w.tableRevision('branch'), s.branch, (s.eventFilter ?? ['*']).join(','), s.chosen('event').join(',')].join('|');
   const events = sortedEvents(w);
   const hiddenEvents = s.eventFilter ? events.reduce((n, e) => n + (eventVisible(w, e.id) ? 0 : 1), 0) : 0;
@@ -236,30 +243,39 @@ export function ListPanel({ list }: { list: ListKind }) {
   const newEntityForm = (section: 'countries' | 'characters' | 'cities') => newEntity && sectionOf(newEntity.type) === section && (
     <div className="new-entity">
       <input autoFocus placeholder="Name" value={newEntity.name} onChange={(e) => setNewEntity({ ...newEntity, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && createEntity()} data-testid={section === 'characters' ? 'new-character-name' : section === 'cities' ? 'new-city-name' : 'new-entity-name'} />
-      {section === 'countries' && <select value={newEntity.type} onChange={(e) => setNewEntity({ ...newEntity, type: e.target.value })}>
+      {/* (D522, session-27) Labelled as Properties labels the same choice. */}
+      {section === 'countries' && <label className="new-entity-type">Type <select value={newEntity.type} onChange={(e) => setNewEntity({ ...newEntity, type: e.target.value })} data-testid="new-entity-type">
         {types.filter((t) => t.id !== 'body' && t.id !== 'character' && t.id !== 'settlement').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-      </select>}
+      </select></label>}
       <button onClick={createEntity} data-testid={section === 'characters' ? 'new-character-create' : section === 'cities' ? 'new-city-create' : 'new-entity-create'}>Create</button>
       <button onClick={() => setNewEntity(null)}>Cancel</button>
     </div>
   );
   const filter = s.listFilters[list] ?? '';
+  // (D518, journeys-15) Back from another page, where it was scrolled.
+  const listBox = useRef<HTMLDivElement>(null);
+  useKeptScroll(`list:${s.pageNow()}:${list}`, listBox);
   const on = (...kinds: ListKind[]) => kinds.includes(list);
   const filtered = list === 'countries' || list === 'places' || list === 'events';
   const setFilter = (v: string) => s.set({ listFilters: { ...s.listFilters, [list]: v } });
   return (
-    <div className="list-panel" data-list={list}>
+    <div className="list-panel" data-list={list} ref={listBox}>
       {filtered && (
         <div className="list-filter">
           <input type="search" placeholder="Filter by name" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFilter(''); }} data-testid={`list-filter-${list}`} aria-label="Filter the list by name" />
         </div>
       )}
+      {/* (D519, scale-9) Events hidden by the group filter said under the filter box, not after the last event. */}
+      {on('events') && hiddenEvents > 0 && (
+        <div className="muted pad" data-testid="events-hidden">{hiddenEvents} hidden by the group filter · <button className="link" onClick={() => s.set({ eventFilter: null })}>show all</button></div>
+      )}
       <div className="lists">
       {on('maps') && <Section title="Maps" onAdd={() => s.openGallery()} addLabel="Map">
         {/* (D441) Linked maps stand under the map they are on. */}
         {mapTree(w).map(({ space: sp, depth }) => (
-          <div key={sp.id} className={`row ${sp.id === s.spaceId ? 'sel' : ''}${depth ? ' map-under' : ''}`} style={depth ? { paddingLeft: 10 + 14 * depth } : undefined} data-depth={depth} data-testid={`map-row-${sp.name}`} onContextMenu={(ev) => openMenu(ev, mapMenuItems(sp.id), sp.name)} title={linkOf(w, sp) ? `${sp.name} is ${linkText(w, sp)}. View this map, and show it in Properties` : 'View this map, and show it in Properties'} onClick={() => { const before = s.spaceId; s.set({ selection: null, spaceId: sp.id, layerId: w.all('layer').find((l) => l.space_id === sp.id && l.kind === 'partition')?.id ?? '' }); s.mapChanged(before); s.showMap(); }}>
-            {depth > 0 && <span className="map-under-mark" aria-hidden="true">└ </span>}{sp.name}<span className="muted"> · {linkOf(w, sp) ? LINK_KIND_NAMES[linkOf(w, sp)!.link.kind] : mapKindNote(sp)}</span>
+          <div key={sp.id} className={`row ${sp.id === s.spaceId ? 'sel' : ''}${depth ? ' map-under' : ''}`} style={depth ? { paddingLeft: 10 + 14 * depth } : undefined} data-depth={depth} data-testid={`map-row-${sp.name}`} onContextMenu={(ev) => openMenu(ev, mapMenuItems(sp.id), sp.name)} title={linkOf(w, sp) ? `${sp.name} is ${linkText(w, sp)}. View this map, and show it in Properties` : `${sp.name}: view this map, and show it in Properties`} onClick={() => { const before = s.spaceId; s.set({ selection: null, spaceId: sp.id, layerId: w.all('layer').find((l) => l.space_id === sp.id && l.kind === 'partition')?.id ?? '' }); s.mapChanged(before); s.showMap(); }}>
+            {/* (D521, scale-18) A long name ends in '…', whole in the tip. */}
+            <span className="map-row-text">{depth > 0 && <span className="map-under-mark" aria-hidden="true">└ </span>}{sp.name}<span className="muted"> · {linkOf(w, sp) ? LINK_KIND_NAMES[linkOf(w, sp)!.link.kind] : mapKindNote(sp)}</span></span>
           </div>
         ))}
         <button className="link pad-link" onClick={() => s.set({ dialog: 'data-export' })} data-testid="open-data-export" title="The map at a date as GeoJSON; events, countries, relationships and features as CSV">Export data (GeoJSON, CSV)…</button>
@@ -312,9 +328,6 @@ export function ListPanel({ list }: { list: ListKind }) {
         <EventRows sig={eventSig} filter={filter} />
         {!events.length && <div className="muted pad">No events yet.</div>}
         <button className="link pad-link" onClick={() => s.panelOrDialog('types', 'event-types')} data-testid="open-event-types">Event types…</button>
-        {hiddenEvents > 0 && (
-          <div className="muted pad" data-testid="events-hidden">{hiddenEvents} hidden by the group filter · <button className="link" onClick={() => s.set({ eventFilter: null })}>show all</button></div>
-        )}
       </Section>}
       </div>
     </div>

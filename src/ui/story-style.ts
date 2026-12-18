@@ -97,11 +97,11 @@ export type Field =
 export const STYLE_SECTIONS: Array<{ id: keyof StoryStyle; name: string; hint: string; fields: Field[] }> = [
   { id: 'lines', name: 'Lines', hint: 'thickness, bends, colour', fields: [
     { key: 'width', label: 'Thickness', type: 'range', min: 1, max: 24, step: 0.5, unit: 'px' },
-    { key: 'strandWidth', label: 'Thickness where it splits', type: 'range', min: 1, max: 24, step: 0.5, unit: 'px' },
+    { key: 'strandWidth', label: 'Thickness of side lines', type: 'range', min: 1, max: 24, step: 0.5, unit: 'px' },
     { key: 'bend', label: 'Bends', type: 'choice', options: [['smooth', 'Smooth curve'], ['metro', 'Metro (45°)'], ['step', 'Step (90°)'], ['straight', 'Straight']] },
     { key: 'curve', label: 'How round', type: 'range', min: 0, max: 1, step: 0.05, when: (s) => s.lines.bend === 'smooth', tip: 'From a straight slant to a full S' },
     { key: 'corner', label: 'Corner roundness', type: 'range', min: 0, max: 60, step: 1, unit: 'px', when: (s) => s.lines.bend === 'metro' || s.lines.bend === 'step' },
-    { key: 'cap', label: 'Ends of the line', type: 'choice', options: [['round', 'Round'], ['butt', 'Flat'], ['square', 'Square']] },
+    { key: 'cap', label: 'Shape of the tips', type: 'choice', options: [['round', 'Round'], ['butt', 'Flat'], ['square', 'Square']] },
     { key: 'ends', label: 'Mark at the end', type: 'choice', options: [['none', 'None'], ['arrow', 'Arrow'], ['dot', 'Dot']] },
     { key: 'dash', label: 'Pattern', type: 'choice', options: [['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted']] },
     { key: 'colorBy', label: 'Colour from', type: 'choice', options: [['group', 'Each group'], ['one', 'One colour']] },
@@ -131,8 +131,8 @@ export const STYLE_SECTIONS: Array<{ id: keyof StoryStyle; name: string; hint: s
     { key: 'dateSize', label: 'Date size', type: 'range', min: 7, max: 28, step: 0.5, unit: 'px', when: (s) => s.names.dates },
     { key: 'dateColor', label: 'Date colour', type: 'color', when: (s) => s.names.dates },
     { key: 'stem', label: 'Distance from the line', type: 'range', min: 0, max: 120, step: 1, unit: 'px' },
-    { key: 'stemShow', label: 'Show the stem', type: 'toggle' },
-    { key: 'stemColor', label: 'Stem colour', type: 'color', when: (s) => s.names.stemShow },
+    { key: 'stemShow', label: 'Tick to the name', type: 'toggle' },
+    { key: 'stemColor', label: 'Tick colour', type: 'color', when: (s) => s.names.stemShow },
   ] },
   { id: 'cards', name: 'Cards', hint: 'picture and description under a name', fields: [
     { key: 'show', label: 'Show cards for', type: 'choice', options: [['off', 'No event'], ['pictures', 'Events with pictures'], ['all', 'Every event with a picture or description']], tip: 'An event\'s pictures and description are added in its Properties; one event can also be set on its own' },
@@ -147,7 +147,7 @@ export const STYLE_SECTIONS: Array<{ id: keyof StoryStyle; name: string; hint: s
   { id: 'grounds', name: 'Longer events', hint: 'the box around what happens inside one', fields: [
     { key: 'show', label: 'Show the box', type: 'toggle' },
     { key: 'fill', label: 'Fill', type: 'color', when: (s) => s.grounds.show },
-    { key: 'opacity', label: 'Fill strength', type: 'range', min: 0, max: 0.5, step: 0.01, when: (s) => s.grounds.show },
+    { key: 'opacity', label: 'Fill opacity', type: 'range', min: 0, max: 0.5, step: 0.01, when: (s) => s.grounds.show },
     { key: 'border', label: 'Border', type: 'color', when: (s) => s.grounds.show },
     { key: 'borderWidth', label: 'Border thickness', type: 'range', min: 0, max: 6, step: 0.5, unit: 'px', when: (s) => s.grounds.show },
     { key: 'radius', label: 'Corner roundness', type: 'range', min: 0, max: 40, step: 1, unit: 'px', when: (s) => s.grounds.show },
@@ -158,12 +158,12 @@ export const STYLE_SECTIONS: Array<{ id: keyof StoryStyle; name: string; hint: s
   { id: 'layout', name: 'Layout', hint: 'where names go, room between lines', fields: [
     { key: 'place', label: 'Names', type: 'choice', options: [['alternate', 'Above and below in turn'], ['above', 'All above'], ['below', 'All below']] },
     { key: 'bendLength', label: 'Length of a bend', type: 'range', min: 8, max: 200, step: 1, unit: 'px' },
-    { key: 'laneGap', label: 'Room between strands', type: 'range', min: 0, max: 120, step: 1, unit: 'px' },
+    { key: 'laneGap', label: 'Room between side lines', type: 'range', min: 0, max: 120, step: 1, unit: 'px' },
     { key: 'lineGap', label: 'Room between lines', type: 'range', min: 0, max: 200, step: 1, unit: 'px' },
     { key: 'lineNames', label: 'Name each line', type: 'toggle' },
   ] },
-  { id: 'collapse', name: 'Collapsing', hint: 'many events, zoomed out', fields: [
-    { key: 'on', label: 'Gather crowded events', type: 'toggle', tip: 'Zoomed out, events too close to name are gathered into one stop; click it to go in' },
+  { id: 'collapse', name: 'Gathering', hint: 'many events, zoomed out', fields: [
+    { key: 'on', label: 'Gather crowded events', type: 'toggle', tip: 'Zoomed out, events too close to name are gathered into one stop; click it to go closer in' },
     { key: 'room', label: 'Room each name needs', type: 'range', min: 40, max: 400, step: 5, unit: 'px', when: (s) => s.collapse.on },
     { key: 'fill', label: 'Gathered stop colour', type: 'color', when: (s) => s.collapse.on },
     { key: 'text', label: 'Its text colour', type: 'color', when: (s) => s.collapse.on },
@@ -172,7 +172,7 @@ export const STYLE_SECTIONS: Array<{ id: keyof StoryStyle; name: string; hint: s
     { key: 'background', label: 'Colour', type: 'color' },
     { key: 'picture', label: 'Picture behind', type: 'picture' },
     { key: 'pictureFit', label: 'Picture fills', type: 'choice', options: [['cover', 'Covering'], ['tile', 'Tiled'], ['stretch', 'Stretched']], when: (s) => !!s.canvas.picture },
-    { key: 'pictureOpacity', label: 'Picture strength', type: 'range', min: 0, max: 1, step: 0.05, when: (s) => !!s.canvas.picture },
+    { key: 'pictureOpacity', label: 'Picture opacity', type: 'range', min: 0, max: 1, step: 0.05, when: (s) => !!s.canvas.picture },
     { key: 'playhead', label: 'Show the date viewed', type: 'toggle' },
     { key: 'gaps', label: 'Mark quiet gaps', type: 'toggle' },
   ] },

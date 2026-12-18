@@ -35,7 +35,9 @@ export function GroupFilter() {
     const id = s.execute((wd) => cmd.createEventGroup(wd, newName));
     if (id) { setNewName(''); if (s.eventFilter) s.set({ eventFilter: [...s.eventFilter, id] }); }
   };
-  const summary = !s.eventFilter ? 'All events' : `${s.eventFilter.length} of ${all.length} groups`;
+  // (D524, timeline-102) Groups counted without "Other events" (not a group); it is named when it is the one hidden.
+  const real = all.filter((g) => g !== cmd.UNGROUPED), shownReal = (s.eventFilter ?? []).filter((g) => g !== cmd.UNGROUPED).length;
+  const summary = !s.eventFilter ? 'All events' : shownReal === real.length ? 'all groups, not Other events' : `${shownReal} of ${real.length} groups${s.eventFilter.includes(cmd.UNGROUPED) ? ' and Other events' : ''}`;
   // (starmap-79) Until there are groups, a small "Groups ▾".
   const label = groups.length || s.eventFilter ? `Groups: ${summary} ▾` : 'Groups ▾';
   return (
@@ -59,16 +61,17 @@ export function GroupFilter() {
               <input type="color" value={g.color} title="Colour" onChange={(e) => s.execute((wd) => cmd.updateEventGroup(wd, g.id, { color: e.target.value }))} />
               <button className="small" title="Rename" onClick={async () => { const n = await s.askText('Rename group', 'New name of the group', g.name, 'Rename'); if (n && n !== g.name) s.execute((wd) => cmd.updateEventGroup(wd, g.id, { name: n })); }}>Rename</button>
               <button className="small danger" title="Delete the group (its events stay)" onClick={() => {
-                if (!confirm(`Delete the group "${g.name}"? Its events stay; they only leave the group.`)) return;
+                // (D520, timeline-53) As the Groups tab's ✕: at once, with a note that Undo brings it back.
                 s.execute((wd) => cmd.deleteEventGroup(wd, g.id));
                 if (s.eventFilter) s.set({ eventFilter: s.eventFilter.filter((x) => x !== g.id) });
+                s.result(`The group "${g.name}" deleted: its events stay (Undo brings it back).`);
               }}>Delete</button>
             </div>
           ))}
           <div className="group-row">
             <label className="check">
               <input type="checkbox" checked={chosen.has(cmd.UNGROUPED)} onChange={(e) => toggle(cmd.UNGROUPED, e.target.checked)} data-testid="group-show-ungrouped" />
-              <span className="swatch" style={{ background: '#4f7ca8' }} />Not in a group
+              <span className="swatch" style={{ background: '#4f7ca8' }} />Other events (in no group)
             </label>
           </div>
           <div className="group-new">

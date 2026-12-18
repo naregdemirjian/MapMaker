@@ -6,7 +6,8 @@ import { settled } from '../keep-typed.ts';
 import { useState, useEffect, useRef } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../components/FlatBuild.tsx';
-import { useStore, store, type DialogName, type MenuItem } from '../store.ts';
+import { useStore, store, type DialogName, type MenuItem, type AppStore } from '../store.ts';
+import { storyNow } from '../story-state.ts';
 import { entityMenu, eventMenu, deleteChanges } from '../components/ContextMenu.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
@@ -52,6 +53,8 @@ import { SettingsDialog } from '../components/Settings.tsx';
 import { branchName } from '../../temporal-engine/branches.ts';
 import { fmt, DateField, NumberField } from '../inputs.tsx';
 import { eventFacts } from '../../domain/event-table.ts';
+import { listedHere } from '../events-here.ts';
+import { endAfter } from '../../domain/event-types.ts';
 
 /**
  * The setting-up of the map being viewed: its geography, terrain and lakes, sea level, calendar, statistics,
@@ -188,7 +191,7 @@ export function Inspector() {
   return (
     <div className="properties-panel" ref={box}>
       <ManyChosen />
-      {!sel && !s.flatMany.length && <MapPanel />}
+      {!sel && !s.flatMany.length && (storyItemHere(s) ? <StoryItemPanel /> : <MapPanel />)}
       {sel?.kind === 'entity' && <EntityPanel id={sel.id} />}
       {sel?.kind === 'event' && <EventPanel id={sel.id} />}
       {sel?.kind === 'point' && <PointPanel lon={sel.lon} lat={sel.lat} />}
@@ -201,6 +204,23 @@ export function Inspector() {
       {sel?.kind === 'group' && <GroupPanel id={sel.id} />}
       {s.flatMany.length > 0 && <div className="panel"><FlatManyPanel /></div>}
       {sel?.kind === 'flat' && <div className="panel"><FlatThingProperties id={sel.id} /></div>}
+    </div>
+  );
+}
+
+/** (D519, storyline-18) A thing placed on the story line is what is chosen (the story line seen, nothing else chosen). */
+const storyItemHere = (s: AppStore) => s.pageNow() === 'timeline' && s.timelineView === 'story' && !!s.storyItem && !s.storyItem.startsWith('line:') && !!s.world && storyNow(s.world).items.some((i) => i.id === s.storyItem);
+function StoryItemPanel() {
+  const s = useStore();
+  const it = storyNow(s.world!).items.find((i) => i.id === s.storyItem);
+  if (!it) return null;
+  const kind = it.kind === 'picture' ? (it.reference ? 'Reference picture' : 'Picture') : it.kind === 'note' ? 'Note' : it.kind === 'text' ? 'Words' : 'Line';
+  const words = it.kind === 'note' ? it.title || it.text : it.kind === 'text' ? it.text : it.kind === 'link' ? it.label : it.caption;
+  return (
+    <div className="panel" data-testid="story-item-panel">
+      <h2>{kind}{words ? `: ${words.split('\n')[0].slice(0, 60)}` : ''}</h2>
+      <p className="muted">On the story line. Its settings are in Story line design.</p>
+      <button className="small" onClick={() => { store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); }} data-testid="story-item-settings">Its settings…</button>
     </div>
   );
 }
@@ -289,7 +309,8 @@ function MapPanel() {
         {!isSpaceMap(sp) && <InlineSettings id="map:show" title="What is shown" dialog="show"><ShowDialog /></InlineSettings>}
         {studio && basemapSourceOf(sp) === 'natural-earth' && <InlineSettings id="map:sea" title="Sea level over time" dialog="sea-level"><SeaLevelDialog /></InlineSettings>}
         {studio && !isSpaceMap(sp) && <InlineSettings id="map:calendar" title="Calendar" dialog="calendar"><CalendarDialog /></InlineSettings>}
-        {!isSpaceMap(sp) && sp.kind !== 'plane' && <InlineSettings id="map:statistics" title="Statistics" dialog="statistics"><StatisticsDialog /></InlineSettings>}
+        {/* (D520, properties-21) Not on the Timeline page: its Statistics tab beside Groups shows the same. */}
+        {!isSpaceMap(sp) && sp.kind !== 'plane' && s.pageNow() !== 'timeline' && <InlineSettings id="map:statistics" title="Statistics" dialog="statistics"><StatisticsDialog /></InlineSettings>}
         <InlineSettings id="map:speed" title="Speed of the working view" dialog="settings"><SettingsDialog /></InlineSettings>
       </>}
       <PropGroup id="map:start" title="Getting started"><QuickStart folds /></PropGroup>
@@ -371,7 +392,38 @@ function OverSeaOption({ id }: { id: string }) {
   );
 }
 
+/** (D521, timeline-86) 'Lasts [n] [days / months / years]': the end set from the start. */
+function LastsField({ start, onEnd }: { start: Instant; onEnd: (t: Instant) => void }) {
+  const [n, setN] = useState('');
+  const [unit, setUnit] = useState<'day' | 'month' | 'year'>('year');
+  const apply = (v: string, u = unit) => { const k = Number(v); if (k > 0 && Number.isFinite(k)) onEnd(endAfter(start, { n: Math.round(k), unit: u })); };
+  return (
+    <label className="lasts-field">Or lasts
+      <span className="row-inline">
+        <input type="number" min={1} value={n} placeholder="—" onChange={(e) => setN(e.target.value)} onBlur={() => apply(n)} onKeyDown={(e) => { if (e.key === 'Enter') apply(n); }} data-testid="event-lasts-n" />
+        <select value={unit} onChange={(e) => { const u = e.target.value as 'day' | 'month' | 'year'; setUnit(u); if (n) apply(n, u); }} data-testid="event-lasts-unit">
+          <option value="day">days</option><option value="month">months</option><option value="year">years</option>
+        </select>
+      </span>
+    </label>
+  );
+}
+
+/** (D520, timeline-82) The events a country, city or person takes part in, in order of time; a click chooses one. */
+function EntityEvents({ id }: { id: string }) {
+  const s = useStore(), w = s.world!;
+  const facts = eventFacts(w);
+  const evs = w.all('event').filter((ev) => !isBaseEvent(ev.id) && listedHere(ev) && facts.get(ev.id)?.involves.includes(id)).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
+  if (!evs.length) return <div className="muted">None yet.</div>;
+  return <>{evs.map((ev) => (
+    <div key={ev.id} className="row" onClick={() => s.set({ selection: { kind: 'event', id: ev.id }, multi: null, time: fromStore(ev.start_day, ev.start_ms) })} data-testid={`entity-event-${ev.name}`}>
+      <span className="date">{fmt(fromStore(ev.start_day, ev.start_ms))}</span> {ev.name}
+    </div>
+  ))}</>;
+}
+
 function EntityPanel({ id }: { id: string }) {
+  const onTimeline = useStore().pageNow() === 'timeline';
   const s = useStore();
   const w = s.world!;
   const e = w.get('entity', id);
@@ -392,7 +444,7 @@ function EntityPanel({ id }: { id: string }) {
   const political = e.type_id === 'polity' || e.type_id === 'faction';
   return (
     <div className="panel" data-testid="entity-panel">
-      <h3><span className="swatch big" style={{ background: e.color }} /> {e.name}<DesignButton /></h3>
+      <h3><span className="swatch big" style={{ background: e.color }} /> {e.name}{(() => { const at = s.engine?.nameAt(id, s.time); return at && at !== e.name ? <span className="muted" title="Its name on the date viewed" data-testid="entity-name-at"> · {at}</span> : null; })()}<DesignButton /></h3>
       <PropGroup id="entity:identity" title={political ? 'Country' : e.type_id === 'character' ? 'Character' : e.type_id === 'settlement' ? 'City' : 'Identity'}>
       <label>Name<input ref={nameBox} value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEntity(wd, id, { name: name.trim() }))} data-testid="entity-name" data-keep="" /></label>
       <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { type_id: ev.target.value }))}>{w.all('entity_type').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
@@ -408,7 +460,9 @@ function EntityPanel({ id }: { id: string }) {
       <label>Notes<textarea rows={5} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} data-testid="entity-notes" data-keep="" /></label>
       <PicturesSection holder={{ kind: 'entity', id }} />
       </PropGroup>
-      {e.type_id !== 'character' && e.type_id !== 'settlement' && <PropGroup id="entity:territory" title="Territory">
+      {/* (D520, timeline-82) On the Timeline page: first the events it takes part in; its map parts folded. */}
+      {onTimeline && <PropGroup id="entity:events" title="Its events"><EntityEvents id={id} /></PropGroup>}
+      {e.type_id !== 'character' && e.type_id !== 'settlement' && <PropGroup id={onTimeline ? 'entity:territory-folded' : 'entity:territory'} title="Territory" folded={onTimeline}>
       {e.type_id !== 'character' && e.type_id !== 'settlement' && <div className="stat">On {fmt(s.time)}: {parcels ? `${Math.round(areaSr * (radius / 1000) ** 2).toLocaleString()} km²` : 'no territory'} </div>}
       {(e.type_id === 'polity' || e.type_id === 'faction') && <button onClick={() => s.takeTool({ paintValue: id, tool: 'lasso' })} title={s.pageNow() === 'history' ? undefined : 'History, with the Territory brush in hand'} data-testid="draw-territory-for">Draw territory for {e.name}{s.pageNow() === 'history' ? '' : ' ↗'}</button>}
       {e.type_id !== 'character' && e.type_id !== 'settlement' && <h4>Territorial changes</h4>}
@@ -421,7 +475,7 @@ function EntityPanel({ id }: { id: string }) {
       {political && <CountryHistorySection id={id} />}
       {political && <OverSeaOption id={id} />}
       </PropGroup>}
-      {(e.type_id === 'character' || e.type_id === 'settlement') && <PropGroup id="entity:onmap" title="On the map"><CharacterSection id={id} /></PropGroup>}
+      {(e.type_id === 'character' || e.type_id === 'settlement') && <PropGroup id={onTimeline ? 'entity:onmap-folded' : 'entity:onmap'} title="On the map" folded={onTimeline}><CharacterSection id={id} /></PropGroup>}
       {e.type_id !== 'body' && <PropGroup id="entity:relations" title="Relationships"><RelationsSection id={id} /></PropGroup>}
       {e.type_id !== 'body' && <PropGroup id="entity:names" title="Names over time"><NamesSection id={id} /></PropGroup>}
       <button className="danger" onClick={() => { if (confirm(`Delete ${e.name}? Events that refer to it will be flagged in History Health.`)) { s.execute((wd) => cmd.deleteEntity(wd, id)); s.set({ selection: null }); } }}>Delete</button>
@@ -475,72 +529,13 @@ function EventPanel({ id }: { id: string }) {
   const end = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : null;
   const variants = e.variant_group ? w.all('event').filter((x) => x.variant_group === e.variant_group) : [];
   const owners = w.all('entity').filter((x) => x.type_id === 'polity' || x.type_id === 'faction');
-  return (
-    <div className="panel" data-testid="event-panel">
-      <h3>{base ? 'Starting map and changes without an event' : e.name}{!base && <DesignButton />}</h3>
-      {w.all('branch').length > 0 && (() => {
-        // Which timeline it belongs to (D150): the one viewed, or the history it shares.
-        const owner = e.branch_id || MAIN_BRANCH, row = w.get('branch', owner);
-        return (
-          <div className="muted" data-testid="event-branch">
-            <span className="swatch" style={{ background: row ? row.color : '#9aa7b4' }} /> {owner === s.branch ? `In ${branchName(w, owner)}` : `Shared with ${branchName(w, owner)}: changing it changes every timeline that shares it`}
-          </div>
-        );
-      })()}
-      {/* Its disasters (D363), each one thing: chosen from here. */}
-      {!base && [...disasterThings(w).values()].filter((th) => th.eventId === id).slice(0, 40).map((th) => (
-        <div key={th.id} className="row" onClick={() => s.set({ selection: { kind: 'disaster', id: th.id }, multi: null })} title="This disaster's size, wind, stages and what of it is shown" data-testid="event-disaster">
-          <span className="muted">Disaster</span> {th.name} ›
-        </div>
-      ))}
-      {!base && <>
-        <PropGroup id="event:event" title="Event">
-        <label>Name<input ref={nameBox} value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} data-testid="event-panel-name" data-keep="" /></label>
-        <label>Type<span className="row-inline"><TypeDot typeId={e.type_id} /><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: t }))} testId="event-panel-type" /><button className="small" onClick={() => s.panelOrDialog('types', 'event-types')} title="Make, change and delete event types">Types…</button></span></label>
-        <label>Starts<DateField value={start} onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
-        <label>Ends<DateField value={end} allowEmpty suggest={start} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>
-        <label title="When two events change the same place at the same instant, the higher precedence wins">Precedence<NumberField value={e.precedence} def={0} step={1} onCommit={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { precedence: Math.round(n) }))} /></label>
-        {/* Planned (D243): nothing drawn into it yet, as the table and the timeline's dashed bar say. */}
-        {!eventFacts(s.world!).has(id) && <p className="muted small-text" data-testid="event-planned">Planned: nothing is drawn into it yet. Draw its changes in History.</p>}
-        <div className="buttons">
-          {s.recordEventId === id
-            // (D502, journeys-10) The way back to drawing stays beside Stop on a page with no drawing tools.
-            ? <><button onClick={() => s.set({ recordEventId: null })}>Stop recording</button>{s.pageNow() !== 'history' && <button className="primary" onClick={() => s.drawInHistory(id)} title="History, with every territory you draw going into this event" data-testid="draw-in-history">Draw in History ↗</button>}</>
-            // (D508, properties-10) Its tools are History's: in Map Studio too the button opens History.
-            : s.pageNow() === 'history'
-              ? <button onClick={() => s.set({ recordEventId: id, time: compare(s.time, start) < 0 ? start : s.time, tool: s.tool === 'select' ? 'lasso' : s.tool })} title="Every territory you draw goes into this event, without asking" data-testid="record-event">Record into this event</button>
-              : <button className="primary" onClick={() => s.drawInHistory(id)} title="History, with every territory you draw going into this event" data-testid="draw-in-history">Draw in History ↗</button>}
-          <button onClick={() => s.shotOfEvent(id)} title="A shot of its time, of the map as you see it, in Presentation" data-testid="make-shot">Make a shot ↗</button>
-          <button onClick={() => s.setTime(start)}>Go to start</button>
-          {end && <button onClick={() => s.setTime(end)}>Go to end</button>}
-        </div>
-        </PropGroup>
-        <PropGroup id="event:presentations" title="In presentations">
-        {(() => {
-          // In presentations (D92): following the clock, or taking its own time on screen.
-          const own = eventScreenSeconds(e.presentation);
-          return (
-            <label title="In a presentation, its changes can take a set time on screen from the moment they happen, however fast the clock runs (a one-day battle in a shot of centuries, say)">In presentations
-              <span className="row-inline">
-                <select value={own ? 'own' : 'clock'} onChange={(ev) => s.execute((wd) => cmd.setEventScreenSeconds(wd, id, ev.target.value === 'own' ? 2 : null))} data-testid="event-screen">
-                  <option value="clock">Follows the clock</option>
-                  <option value="own">Takes its own time on screen</option>
-                </select>
-                {own && <><NumberField value={own} min={0.1} max={600} step={0.5} onCommit={(n) => s.execute((wd) => cmd.setEventScreenSeconds(wd, id, n))} testId="event-screen-seconds" title="Screen seconds" /> s</>}
-              </span>
-            </label>
-          );
-        })()}
-        </PropGroup>
-        <PropGroup id="event:description" title="Description and pictures">
-        <label>Description<textarea rows={4} value={desc} onChange={(ev) => setDesc(ev.target.value)} onBlur={() => desc !== e.description && s.execute((wd) => cmd.updateEvent(wd, id, { description: desc }))} data-testid="event-panel-desc" data-keep="" /></label>
-        <PicturesSection holder={{ kind: 'event', id }} />
-        </PropGroup>
-        <PropGroup id="event:groups" title="Groups">
-        <GroupChecks eventId={id} />
-        </PropGroup>
-      </>}
-      <PropGroup id="event:changes" title="Changes">
+  // (D518, journeys-11) While it is recorded into, its changes come just under its name and dates.
+  const recording = !base && s.recordEventId === id;
+  const presentFolded = s.pageNow() === 'history' || s.pageNow() === 'timeline';
+  const makeShot = <button onClick={() => s.shotOfEvent(id)} title="A shot of its time, of the map as you see it, in Presentation" data-testid="make-shot">Make a shot ↗</button>;
+  // (D518, timeline-87) On the Timeline page its map work is folded, one click away.
+  const changesGroup = (
+      <PropGroup id={s.pageNow() === 'timeline' ? 'event:changes-tl' : 'event:changes'} title="Changes" folded={s.pageNow() === 'timeline'}>
       {/* Each change chosen here (D210) shows in Properties with its animation, length, starting points and border shifts. */}
       {effects.map((f) => {
         const span = base ? null : changeSpanText(f, e), style = parseJSON<TransitionSpec | null>(f.transition, null)?.style;
@@ -569,7 +564,9 @@ function EventPanel({ id }: { id: string }) {
           </div>
         );
       })}
-      {!effects.length && <div className="muted">No changes yet. Use “Record into this event” and draw on the map.</div>}
+      {/* (D521, properties-71) The button that is there named; on a page that says 'Planned' above, nothing more. */}
+      {!effects.length && s.pageNow() === 'history' && <div className="muted">No changes yet. Use “Record into this event” and draw on the map.</div>}
+      {!effects.length && s.pageNow() !== 'history' && <div className="muted">No changes yet.</div>}
       {!base && owners.length > 0 && <RenameInEvent eventId={id} owners={owners} />}
       {!base && owners.length >= 2 && (
         <div className="annex">
@@ -580,6 +577,91 @@ function EventPanel({ id }: { id: string }) {
         </div>
       )}
       </PropGroup>
+  );
+  return (
+    <div className="panel" data-testid="event-panel">
+      <h3>{base ? 'Starting map and changes without an event' : e.name}{!base && <DesignButton />}</h3>
+      {w.all('branch').length > 0 && (() => {
+        // Which timeline it belongs to (D150): the one viewed, or the history it shares.
+        const owner = e.branch_id || MAIN_BRANCH, row = w.get('branch', owner);
+        return (
+          <div className="muted" data-testid="event-branch">
+            <span className="swatch" style={{ background: row ? row.color : '#9aa7b4' }} /> {owner === s.branch ? `In ${branchName(w, owner)}` : `Shared with ${branchName(w, owner)}: changing it changes every timeline that shares it`}
+          </div>
+        );
+      })()}
+      {/* Its disasters (D363), each one thing: chosen from here. */}
+      {!base && [...disasterThings(w).values()].filter((th) => th.eventId === id).slice(0, 40).map((th) => (
+        <div key={th.id} className="row" onClick={() => s.set({ selection: { kind: 'disaster', id: th.id }, multi: null })} title="This disaster's size, wind, stages and what of it is shown" data-testid="event-disaster">
+          <span className="muted">Disaster</span> {th.name} ›
+        </div>
+      ))}
+      {!base && <>
+        <PropGroup id="event:event" title="Event">
+        <label>Name<input ref={nameBox} value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))}
+          onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur(); } }} data-testid="event-panel-name" data-keep="" /></label>
+        <label>Type<span className="row-inline"><TypeDot typeId={e.type_id} /><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: t }))} testId="event-panel-type" /><button className="small" onClick={() => s.panelOrDialog('types', 'event-types')} title="Make, change and delete event types">Types…</button></span></label>
+        <label>Starts<DateField value={start} onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
+        <label>Ends<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>
+        {/* (D521, timeline-86) Or how long it lasts: its end set from its start. */}
+        <LastsField start={start} onEnd={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} />
+        {/* (D518, timeline-27) In the order the timeline uses them: name, type, dates, groups; the rest after. */}
+        {w.all('event_group').length > 0 && <div className="event-groups-here"><span className="field-label">Groups</span><GroupChecks eventId={id} /></div>}
+        <label title="When two events change the same place at the same instant, the higher precedence wins">Precedence<NumberField value={e.precedence} def={0} step={1} onCommit={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { precedence: Math.round(n) }))} /></label>
+        {/* Planned (D243): nothing drawn into it yet, as the table and the timeline's dashed bar say. */}
+        {!eventFacts(s.world!).has(id) && <p className="muted small-text" data-testid="event-planned">Planned: nothing is drawn into it yet. Draw its changes in History.</p>}
+        <div className="buttons">
+          {s.recordEventId === id
+            // (D502, journeys-10) The way back to drawing stays beside Stop on a page with no drawing tools.
+            ? <><button onClick={() => s.set({ recordEventId: null })}>Stop recording</button>{s.pageNow() !== 'history' && <button className="primary" onClick={() => s.drawInHistory(id)} title="History, with every territory you draw going into this event" data-testid="draw-in-history">Draw in History ↗</button>}</>
+            // (D508, properties-10) Its tools are History's: in Map Studio too the button opens History.
+            : s.pageNow() === 'history'
+              ? <button onClick={() => s.set({ recordEventId: id, time: compare(s.time, start) < 0 ? start : s.time, tool: s.tool === 'select' ? 'lasso' : s.tool })} title="Every territory you draw goes into this event, without asking" data-testid="record-event">Record into this event</button>
+              : <button className="primary" onClick={() => s.drawInHistory(id)} title="History, with every territory you draw going into this event" data-testid="draw-in-history">Draw in History ↗</button>}
+          {!presentFolded && makeShot}
+          {/* (D524, timeline-123) On the Timeline page a click on the bar goes to its start already. */}
+          {s.pageNow() !== 'timeline' && <button onClick={() => s.setTime(start)}>Go to start</button>}
+          {end && <button onClick={() => s.setTime(end)}>Go to end</button>}
+        </div>
+        {/* (D518, journeys-7) Another event is being recorded into: said, so strokes are not thought to go into this one. */}
+        {s.recordEventId && s.recordEventId !== id && w.get('event', s.recordEventId) && <p className="note-warn small-text" data-testid="event-recording-other">Now recording into {w.get('event', s.recordEventId)!.name}. {s.pageNow() === 'history' ? 'Record into this event switches to this one.' : 'Draw in History ↗ switches to this one.'}</p>}
+        </PropGroup>
+        <PropGroup id="event:description" title="Description and pictures">
+        <label>Description<textarea rows={4} value={desc} onChange={(ev) => setDesc(ev.target.value)} onBlur={() => desc !== e.description && s.execute((wd) => cmd.updateEvent(wd, id, { description: desc }))} data-testid="event-panel-desc" data-keep="" /></label>
+        <PicturesSection holder={{ kind: 'event', id }} />
+        </PropGroup>
+        {recording && changesGroup}
+        {/* (D520, history-84) On History and the Timeline, folded, with Make a shot inside. */}
+        <PropGroup id={presentFolded ? 'event:presentations-folded' : 'event:presentations'} title="In presentations" folded={presentFolded}>
+        {presentFolded && <div className="buttons">{makeShot}</div>}
+        {(() => {
+          // In presentations (D92): following the clock, or taking its own time on screen.
+          const own = eventScreenSeconds(e.presentation);
+          return (
+            <label title="In a presentation, its changes can take a set time on screen from the moment they happen, however fast the clock runs (a one-day battle in a shot of centuries, say)">{/* (D523, properties-102) The heading says it. */}
+              <span className="row-inline" aria-label="In presentations">
+                <select value={own ? 'own' : 'clock'} onChange={(ev) => s.execute((wd) => cmd.setEventScreenSeconds(wd, id, ev.target.value === 'own' ? 2 : null))} data-testid="event-screen">
+                  <option value="clock">Follows the clock</option>
+                  <option value="own">Takes its own time on screen</option>
+                </select>
+                {own && <><NumberField value={own} min={0.1} max={600} step={0.5} onCommit={(n) => s.execute((wd) => cmd.setEventScreenSeconds(wd, id, n))} testId="event-screen-seconds" title="Screen seconds" /> s</>}
+              </span>
+            </label>
+          );
+        })()}
+        {/* (D518, timeline-28) On the Timeline page, Looks is a tab away: the event's one look setting is here. */}
+        {s.pageNow() === 'timeline' && <label title="How its changes look when they animate, here and in every shot: as the shot's look, or a look of their own">Look of its changes
+          <select value={eventTransitionLook(e.presentation) ?? ''} onChange={(ev) => s.execute((wd) => cmd.setEventLook(wd, id, ev.target.value || null))} data-testid="event-look-here">
+            <option value="">As the shot's look</option>
+            {TRANSITION_LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        </label>}
+        </PropGroup>
+        {!w.all('event_group').length && <PropGroup id="event:groups" title="Groups">
+        <GroupChecks eventId={id} />
+        </PropGroup>}
+      </>}
+      {!recording && changesGroup}
       {!base && <>
         <PropGroup id="event:versions" title="Alternative versions">
         {variants.map((v) => (

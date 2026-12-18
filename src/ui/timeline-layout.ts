@@ -9,6 +9,8 @@ export interface TLEvent {
   id: string; x0: number; x1: number; labelW: number; track: string;
   /** Where it really starts and ends (x1 is widened for bars too short to see); a point event: both the same. */
   span?: [number, number];
+  /** (D518, scale-2) Never drawn inside a longer event that only holds it by its dates. */
+  apart?: boolean;
 }
 export interface TLBar {
   /** The event, or the events run together (a block). */
@@ -39,7 +41,7 @@ export function nest(events: TLEvent[]): { top: TLEvent[]; kids: Map<string, TLE
   const top: TLEvent[] = [], kids = new Map<string, TLEvent[]>();
   for (const e of longest) {
     const [a0, a1] = spanOf(e);
-    const holder = top.find((c) => { const [c0, c1] = spanOf(c); return c1 - c0 >= NEST_MIN && c1 - c0 > a1 - a0 && c0 <= a0 && a1 <= c1; });
+    const holder = e.apart ? undefined : top.find((c) => { const [c0, c1] = spanOf(c); return c1 - c0 >= NEST_MIN && c1 - c0 > a1 - a0 && c0 <= a0 && a1 <= c1; });
     if (holder) { const l = kids.get(holder.id); if (l) l.push(e); else kids.set(holder.id, [e]); } else top.push(e);
   }
   for (const l of kids.values()) l.sort((a, b) => a.x0 - b.x0);
@@ -94,38 +96,70 @@ function layoutTop(events: TLEvent[], kids: Map<string, TLEvent[]>, maxLanes: nu
     });
     return bare;
   }
-  // Run together: events that touch or nearly touch become one block.
-  const blocks: Array<{ ids: string[]; x0: number; x1: number }> = [];
+  // (D518, scale-5) Its lanes kept: only an event that finds no lane free joins the bar ending first, which becomes a
+  // block saying how many it holds (before, the whole track ran together on one low lane).
+  const lanes: Array<Array<{ ids: string[]; x0: number; x1: number }>> = [];
   for (const e of evs) {
-    const last = blocks[blocks.length - 1];
-    if (last && e.x0 <= last.x1 + 6) { last.ids.push(e.id); last.x1 = Math.max(last.x1, e.x1); } else blocks.push({ ids: [e.id], x0: e.x0, x1: e.x1 });
+    let lane = lanes.findIndex((l) => l[l.length - 1].x1 < e.x0 - 4);
+    if (lane === -1 && lanes.length < maxLanes) { lanes.push([]); lane = lanes.length - 1; }
+    if (lane >= 0) { lanes[lane].push({ ids: [e.id], x0: e.x0, x1: e.x1 }); continue; }
+    let best = 0;
+    for (let i = 1; i < lanes.length; i++) if (lanes[i][lanes[i].length - 1].x1 < lanes[best][lanes[best].length - 1].x1) best = i;
+    const last = lanes[best][lanes[best].length - 1];
+    last.ids.push(e.id); last.x1 = Math.max(last.x1, e.x1);
   }
-  return { bars: blocks.map((b) => ({ ids: b.ids, x0: b.x0, x1: b.x1, lane: 0, label: false, hit1: b.x1 })), lanes: 1 };
+  const bars: TLBar[] = [];
+  lanes.forEach((l, lane) => { for (const b of l) bars.push({ ids: b.ids, x0: b.x0, x1: b.x1, lane, label: false, hit1: b.x1 }); });
+  // (A bar alone where the next of its lane leaves room is named.)
+  const width = new Map(evs.map((e) => [e.id, e.labelW]));
+  lanes.forEach((l, lane) => l.forEach((b, i) => {
+    if (b.ids.length > 1) return;
+    const bar = bars.find((x) => x.lane === lane && x.ids[0] === b.ids[0])!;
+    const room = (l[i + 1]?.x0 ?? Infinity) - 4, want = b.x1 + (width.get(b.ids[0]) ?? 0) + 8;
+    if (want <= room) { bar.label = true; bar.hit1 = want; }
+  }));
+  return { bars, lanes: lanes.length };
 }
 
+/** Whether a track's events had to be run together into blocks somewhere. */
+const crowded = (bars: TLBar[]) => bars.some((b) => b.ids.length > 1);
+
 /** The tracks one under another from `top`: where each lies and what it holds. Returns them and the height of them all. */
-export function layoutTracks(events: TLEvent[], tracks: Array<{ id: string; folded: boolean }>, top = 0): { tracks: TLTrack[]; height: number } {
+export function layoutTracks(events: TLEvent[], tracks: Array<{ id: string; folded: boolean }>, top = 0, room = 0): { tracks: TLTrack[]; height: number } {
   const by = new Map<string, TLEvent[]>();
   for (const e of events) { const l = by.get(e.track); if (l) l.push(e); else by.set(e.track, [e]); }
+  const laid = tracks.map((t) => (t.folded ? null : layoutTrack(by.get(t.id) ?? [])));
+  // (D518, scale-5) The room left under the tracks goes, lane by lane, to the crowded ones, so fewer events run together.
+  let spare = Math.floor((room - laid.reduce((h, l, i) => h + (l ? Math.max(1, l.lanes) * LANE + TRACK_PAD : tracks[i] ? FOLDED : 0), 0)) / LANE);
+  const busy = laid.map((l, i) => (l && crowded(l.bars) ? i : -1)).filter((i) => i >= 0);
+  if (spare > 0 && busy.length) {
+    const each = Math.floor(spare / busy.length);
+    for (const i of busy) {
+      if (each < 1) break;
+      const more = layoutTrack(by.get(tracks[i].id) ?? [], MAX_LANES + each);
+      spare -= more.lanes - laid[i]!.lanes;
+      laid[i] = more;
+    }
+  }
   const out: TLTrack[] = [];
   let y = top;
-  for (const t of tracks) {
+  tracks.forEach((t, i) => {
     const evs = by.get(t.id) ?? [];
-    if (t.folded) {
+    const l = laid[i];
+    if (!l) {
       out.push({ id: t.id, y, height: FOLDED, folded: true, bars: [], marks: evs.map((e) => e.x0).sort((a, b) => a - b), count: evs.length });
       y += FOLDED;
-      continue;
+      return;
     }
-    const { bars, lanes } = layoutTrack(evs);
-    const height = Math.max(1, lanes) * LANE + TRACK_PAD;
-    out.push({ id: t.id, y, height, folded: false, bars, marks: [], count: evs.length });
+    const height = Math.max(1, l.lanes) * LANE + TRACK_PAD;
+    out.push({ id: t.id, y, height, folded: false, bars: l.bars, marks: [], count: evs.length });
     y += height;
-  }
+  });
   return { tracks: out, height: y - top };
 }
 
 /** The bar at a place, if any. */
-export function barAt(tracks: TLTrack[], x: number, y: number): { track: TLTrack; bar: TLBar } | null {
+export function barAt(tracks: TLTrack[], x: number, y: number): { track: TLTrack; bar: TLBar; holder?: TLBar } | null {
   for (const t of tracks) {
     if (t.folded || y < t.y || y >= t.y + t.height) continue;
     for (const b of t.bars) {
@@ -133,7 +167,7 @@ export function barAt(tracks: TLTrack[], x: number, y: number): { track: TLTrack
       if (!(y >= by && y <= by + BAR && x >= b.x0 && x <= b.hit1)) continue;
       // (One inside it first: the last drawn, on top.)
       const kid = b.kids && [...b.kids].reverse().find((k) => x >= k.x0 - 1 && x <= k.x1 + 1);
-      return { track: t, bar: kid ?? b };
+      return kid ? { track: t, bar: kid, holder: b } : { track: t, bar: b };
     }
   }
   return null;

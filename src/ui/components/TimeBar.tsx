@@ -193,18 +193,23 @@ function TimeStrip() {
 
 export function TimeBar() {
   const s = useStore();
+  // (D518, journeys-16) With the full Timeline open above it, the bar keeps only its recording list and + Event: the
+  // date, Play, speed and Compare are the Timeline's (it comes back whole when that panel is closed).
+  const full = s.pageNow() === 'history' && s.panelOpen('timeline');
   return (
     <div className="timebar" data-testid="timebar">
       <div className="tb-row">
         <RecordChooser />
         <button className="small" onClick={() => s.set({ dialog: 'new-event' })} title="A new event at the date viewed (recorded into, to draw its changes)" data-testid="timebar-new-event">+ Event</button>
+        {!full && <>
         <span className="vsep" />
         <DateBar />
         <HistoryPlayControls />
         <span className="spacer" />
         <button className="small" onClick={() => s.jumpTo('timeline')} title="Events in order, their groups and types, the table: the Timeline studio" data-testid="open-timeline">Open Timeline ↗</button>
+        </>}
       </div>
-      <TimeStrip />
+      {!full && <TimeStrip />}
     </div>
   );
 }

@@ -72,7 +72,9 @@ export function goToResult(r: SearchResult): void {
   const l = w.get('layer', r.id);
   if (!l) return;
   if (l.space_id !== s.spaceId) s.set({ spaceId: l.space_id });
-  if (isFeatureKind(l.kind)) s.set({ featureLayerId: l.id, tool: 'feature', mode: 'world' });
+  // (D518, journeys-6) The tool to draw on it is taken only where History's tools are: elsewhere the layer is chosen
+  // and the tool in hand stays, so the next click on the map does not draw.
+  if (isFeatureKind(l.kind)) s.set({ featureLayerId: l.id, mode: 'world', ...(s.pageNow() === 'history' ? { tool: 'feature' as const } : {}) });
   else s.set({ layerId: l.id, mode: 'world' });
 }
 
@@ -131,7 +133,13 @@ export function SearchBox() {
   // Ctrl+F (or Ctrl+K) goes to the search box.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'k')) { e.preventDefault(); box.current?.querySelector('input')?.focus(); setOpen(true); }
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'k')) {
+        e.preventDefault();
+        // (D523, shell-50) On the Timeline page Ctrl+F goes to the timeline's own Find (Ctrl+K still to this box).
+        const own = e.key.toLowerCase() === 'f' ? document.querySelector<HTMLInputElement>('[data-testid="timeline-find"]') : null;
+        if (own && store.pageNow() === 'timeline') { own.focus(); own.select(); return; }
+        box.current?.querySelector('input')?.focus(); setOpen(true);
+      }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);

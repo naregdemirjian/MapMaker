@@ -90,7 +90,7 @@ export function EventTypesBody({ compact }: { compact?: boolean }) {
       </div>
       <div className="group-new">
         <input placeholder="New type, e.g. Siege, Coronation, Plague" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="new-type-name" />
-        <button className="small" onClick={create} data-testid="new-type-create">Add</button>
+        <button className="small" onClick={create} disabled={!newName.trim()} data-testid="new-type-create">+ Type</button>
       </div>
     </>
   );

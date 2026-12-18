@@ -79,7 +79,8 @@ export function StatisticsBody({ onDone, onClose = { current: null } }: { onDone
               <label>Name<input value={st.name} onChange={(e) => put(i, { name: e.target.value })} data-testid={`statistic-name-${i}`} /></label>
               <label>Written as<select value={st.format} onChange={(e) => put(i, { format: e.target.value as Statistic['format'] })}>{STAT_FORMATS.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
               <label>Between dates<select value={st.ease} onChange={(e) => put(i, { ease: e.target.value as Statistic['ease'] })}>{STAT_EASES.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
-              <button className="link" onClick={() => setDraft(draft.filter((_, j) => j !== i))}>Remove</button>
+              {/* (D520, dialogs-30) Said what it removes, beside the name; each value has a small × of its own. */}
+              <button className="link" onClick={() => setDraft(draft.filter((_, j) => j !== i))} data-testid={`statistic-remove-${i}`}>Remove this statistic</button>
             </div>
             <table className="stat-keys"><tbody>
               {st.keys.map((k, j) => (
@@ -87,7 +88,7 @@ export function StatisticsBody({ onDone, onClose = { current: null } }: { onDone
                   <td><DateField value={fromJSONValue(k.at)} onChange={(t) => t && put(i, { keys: st.keys.map((x, m) => (m === j ? { ...x, at: toJSONValue(t) as [number, number] } : x)).sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]) })} /></td>
                   <td><AmountField value={k.value} onCommit={(n) => put(i, { keys: st.keys.map((x, m) => (m === j ? { ...x, value: n } : x)) })} testId={`statistic-${i}-value-${j}`} /></td>
                   <td className="muted">{formatStatistic(k.value, st.format, st.decimals)}</td>
-                  <td><button className="link" onClick={() => put(i, { keys: st.keys.filter((_, m) => m !== j) })} title="Remove this value" aria-label="Remove this value">{narrow ? '×' : 'Remove'}</button></td>
+                  <td><button className="link" onClick={() => put(i, { keys: st.keys.filter((_, m) => m !== j) })} title="Remove this value" aria-label="Remove this value">×</button></td>
                 </tr>
               ))}
             </tbody></table>

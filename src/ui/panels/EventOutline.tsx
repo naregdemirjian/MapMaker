@@ -42,10 +42,10 @@ export function EventOutlinePanel() {
   }
   const day = (d: number, ms: number) => d + ms / MS_PER_DAY;
   const key = [w.serial, w.tableRevision('event'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), s.branch, s.eventFilter?.join(',') ?? '*'].join('|');
-  const chapters = useMemo(() => [...groups.map((g) => ({ id: g.id, name: g.name, color: g.color })), { id: '', name: 'Not in a group', color: '#4f7ca8' }]
+  const chapters = useMemo(() => [...groups.map((g) => ({ id: g.id, name: g.name, color: g.color })), { id: '', name: 'Other events', color: '#4f7ca8' }]
     .map((c) => {
       const mine = events.filter((e) => (first.get(e.id) ?? '') === c.id);
-      return { ...c, count: mine.length, roots: outline(mine.map((e) => ({ id: e.id, name: e.name, start: day(e.start_day, e.start_ms), end: e.end_day !== null ? day(e.end_day, e.end_ms ?? 0) : null }))) };
+      return { ...c, count: mine.length, roots: outline(mine.map((e) => ({ id: e.id, name: e.name, start: day(e.start_day, e.start_ms), end: e.end_day !== null ? day(e.end_day, e.end_ms ?? 0) : null, apart: cmd.eventApart(e.presentation) }))) };
     })
     .filter((c) => c.count),
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -123,7 +123,7 @@ export function EventOutlinePanel() {
             })}
           </Fragment>
         ))}
-        {!rows.length && <p className="muted pad">{find ? 'No event of that name here.' : 'No events yet. Add one, or a list of them in the Table, to plan the story.'}</p>}
+        {!rows.length && <p className="muted pad">{find ? 'No event of that name here.' : 'No events yet: “+ Event” or a double-click on the timeline makes one.'}</p>}
       </div>
     </div>
   );

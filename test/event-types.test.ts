@@ -44,7 +44,7 @@ test('making, copying and changing types; names unique; the built-in ones kept f
   types.updateEventType(w, 'war', { color: '#aa0000', length: { n: 4, unit: 'year' } });
   assert.equal(types.typeColor(w, 'war'), '#aa0000');
   types.updateEventType(w, 'war', { color: null });
-  assert.equal(types.typeColor(w, 'war'), undefined);
+  assert.equal(types.typeColor(w, 'war'), types.BUILTIN_TYPE_COLORS.war); // (D520) back to its own ready-made colour
   assert.throws(() => types.updateEventType(w, copy, { name: 'Siege' }), /already a type/);
   // The order offered: built-in first (the starting map's type never), then the user's by name.
   const names = types.eventTypes(w).map((x) => x.name);
