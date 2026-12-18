@@ -1835,3 +1835,6 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (flatcity-69) "Variant" and its number on one line, "Another one" under them: side by side the number had no room. */
 .flat-options.side > label.seed { flex: 1 1 100%; }
 .flat-options.side > button.seed-again { flex: 1 1 100%; }
+.flat-options.side label.inline.sky-num > span.unit { flex: none; }
+/* (flatcity-53) A maker with nothing to work on yet: dim, still opens. */
+.build-col .build-step.idle:not(.on) { opacity: 0.5; }

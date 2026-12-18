@@ -26,6 +26,8 @@ export function ContextMenu() {
   useEscapeCloses(() => store.set({ menu: null }), !!m);
   if (!m) return null;
   // Kept inside the window.
+  // (flatcity-100) Where some items have a tick, all keep its room, so their words line up.
+  const ticks = m.items.some((it) => it !== 'divider' && !('heading' in it) && it.checked !== undefined);
   const x = Math.min(m.x, window.innerWidth - 260), y = Math.min(m.y, window.innerHeight - 30 - m.items.length * 28);
   return (
     <div className="context-menu" style={{ left: x, top: Math.max(4, y) }} role="menu" data-testid="context-menu" onContextMenu={(e) => e.preventDefault()}>
@@ -33,7 +35,7 @@ export function ContextMenu() {
       {m.items.map((it, i) => it === 'divider' ? <hr key={i} />
         : 'heading' in it ? <div key={i} className="menu-heading">{it.heading}</div>
         : <button key={i} role="menuitem" className={it.danger ? 'danger' : ''} disabled={it.disabled} data-testid={it.testId} onClick={() => { store.set({ menu: null }); it.run(); }}>
-            {it.checked !== undefined && <span className="menu-check">{it.checked ? '✓' : ''}</span>}{it.label}{it.shortcut && <span className="menu-key">{keyWords(it.shortcut)}</span>}
+            {(ticks || it.checked !== undefined) && <span className="menu-check">{it.checked ? '✓' : ''}</span>}{it.label}{it.shortcut && <span className="menu-key">{keyWords(it.shortcut)}</span>}
           </button>)}
     </div>
   );

@@ -61,6 +61,37 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D517. Building a city, step 3h.5: makers dim until they have something, plainer labels, a band moves down (18 December 2026)
+
+**Why.** Step 3h.5 of the interface plan (D486), 29 points: tools that opened only to explain, labels with units
+inside them or one word for three things, keys written like typos.
+
+**What.**
+- **Tools**: Stamp is dim until a stamp exists, Repeat until something is chosen or a stamp exists (they still open;
+  the tooltip says what to do first). Years is last of the makers. The bar along the top (Tools panel closed) says
+  "By hand" and "Made for you" too.
+- **Water**: "Fill a hollow" for Lake (beside "Draw a lake"); "Width at source", "At mouth", "Valley depth".
+- **Strip**: bands "Ground", "Road or line", "Open space"; "Band width" for Room; "Away from water" for Dry side;
+  a band moves down (↓) as well as up.
+- **Skyline**: units after the boxes ("High [150] m"); the middle box headed "The buildings around"; "Larger ones
+  rise higher".
+- **Words**: "Hedges or walls between the lots" (Divide), "Roads, rivers and walls" (Years); the help of Roads
+  "Hold Alt to draw free of all help; press I to pick up the kind"; every Kind list's tooltip tells the I key;
+  Symbols "about 220, free to use".
+- **Send to…** remembers the last program and size (kept on this computer).
+- **Menus**: where some items have a tick, all keep its room, so their words line up (View › What the map shows…).
+
+**Checked.** Type check; build; the scratch script (Stamp dim on a new city, the tools' order, a band moved down,
+the Skyline panel in one picture); `city-maps.e2e.ts` (copy, port 4821); `npm test`.
+
+**Left.** Ctrl held to choose inside a drawing tool (flatcity-60, medium); Pictures and Guides behind a More with
+pins (-54: a pin is a new idea, wants the user's eye); the three grid makers' one-line "when to use" (-62); + New
+kind and Change… inside the Kind list (-64: tests and keys use them as links); Symbols' first symbol and names
+(-65); bands folded to one line (-70); Built and Gone under Years (-71) and a ☰ for a thing's rarer actions (-72);
+the gallery's three flat cards (-78, medium); the zoom + over a small sheet (-81); a picture in Send to… (-83,
+medium); looks shown on hover (-86, medium); Getting started cut off (-103); Pictures' slider words (-113); the
+makers' names made alike (-116); a kind's settings words (-122 partly, -128).
+
 ### D516. Building a city, step 3h.4: plainer words in the tools, a calmer Layers list, rarer settings folded (18 December 2026)
 
 **Why.** Step 3h.4 of the interface plan (D486), 31 points: words that said two things with one name ("Make",

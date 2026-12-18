@@ -45,7 +45,7 @@ export function StripOptions({ f: _f }: { f: FlatSettings }) {
         <MakerFoot id="strip" onKeep={keepStrip} keepOff={!made || (!made.areas.length && !made.lines.length && !made.buildings.length)} keepTitle="Put these bands on the map (Enter). One Undo takes them back." onAnother={() => set({ seed: t.seed + 1 })} anotherTitle="The same bands, the buildings' sizes drawn by lot again" onBack={t.seed > 1 ? () => set({ seed: t.seed - 1 }) : null} onCancel={() => s.set({ flatStrip: null })} cancelTitle="Give this line up (Esc); nothing is made" />
       </>}
       <span className="seg" data-testid="strip-side" title="Which side of the line the bands lie on, seen the way the line was drawn. At first: the drier side (away from the water)">
-        <button className={`small ${t.side === 0 ? 'on' : ''}`} onClick={() => set({ side: 0 })} data-testid="strip-side-dry">Dry side</button>
+        <button className={`small ${t.side === 0 ? 'on' : ''}`} onClick={() => set({ side: 0 })} data-testid="strip-side-dry">Away from water</button>
         <button className={`small ${t.side === 1 ? 'on' : ''}`} onClick={() => set({ side: 1 })} data-testid="strip-side-left">Left</button>
         <button className={`small ${t.side === -1 ? 'on' : ''}`} onClick={() => set({ side: -1 })} data-testid="strip-side-right">Right</button>
         <button className={`small ${both ? 'on' : ''}`} onClick={() => set({ side: 2 })} data-testid="strip-side-both" title="At both sides of the line, for a road and what stands along it: the first band lies on the line itself (a road along it, or land half at either side), the others at either side of it">Both</button>
@@ -60,10 +60,12 @@ export function StripOptions({ f: _f }: { f: FlatSettings }) {
             <div className="strip-band-head">
               <b>{k + 1}. {BAND_NAMES[b.what]}</b><span className="muted nowrap">{(b.what === 'piers' ? b.length : bandRoom(b)).toLocaleString('en', { maximumFractionDigits: 1 })} m</span>
               <button className="small link" disabled={k === 0} onClick={() => set({ bands: t.bands.map((x, i) => (i === k - 1 ? t.bands[k] : i === k ? t.bands[k - 1] : x)) })} title="Nearer the line" data-testid={`strip-${k}-up`}>↑</button>
+              {/* (flatcity-120) And down, away from the line. */}
+              <button className="small link" disabled={k === t.bands.length - 1} onClick={() => set({ bands: t.bands.map((x, i) => (i === k + 1 ? t.bands[k] : i === k ? t.bands[k + 1] : x)) })} title="Farther from the line" data-testid={`strip-${k}-down`}>↓</button>
               <button className="small link" onClick={() => set({ bands: t.bands.filter((_, i) => i !== k) })} title="Take this band out" data-testid={`strip-${k}-out`}>×</button>
             </div>
             {b.what === 'land' && <><KindChooser block="area" value={b.cover} onChoose={(c) => band(k, { cover: c.id })} testId={`strip-${k}-cover`} tag={`band ${k + 1}`} />{width(k, 'width', 'Wide', 1, 5000, 'm', 'How wide this band is, across the strip')}</>}
-            {b.what === 'line' && <><KindChooser block="road" value={b.cls} onChoose={(c) => band(k, { cls: c.id })} testId={`strip-${k}-cls`} tag={`band ${k + 1}`} />{width(k, 'width', 'Room', 1, 5000, 'm', 'The room this line is given, across the strip: it runs in the middle of it')}</>}
+            {b.what === 'line' && <><KindChooser block="road" value={b.cls} onChoose={(c) => band(k, { cls: c.id })} testId={`strip-${k}-cls`} tag={`band ${k + 1}`} />{width(k, 'width', 'Band width', 1, 5000, 'm', 'The room this line is given, across the strip: it runs in the middle of it')}</>}
             {b.what === 'row' && <>
               <KindChooser block="building" value={b.kind} onChoose={(c) => band(k, { kind: c.id })} testId={`strip-${k}-kind`} tag={`band ${k + 1}`} />
               {width(k, 'width', 'Wide', 2, 400, 'm', 'A building\'s usual width along the strip', 0.5)}

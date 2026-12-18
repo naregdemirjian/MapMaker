@@ -81,7 +81,7 @@ export const STEP_HOW: Record<BuildStep, string> = {
   ground: 'Choose a kind of land and make it, or switch to Brushes and drag over the map',
   water: 'Click where a river rises: it runs downhill. Or click its points; double-click to finish',
   land: 'Click round the area; double-click to finish',
-  roads: 'Click its points; double-click to finish. Alt: free of all help; I picks up the kind under the pointer',
+  roads: 'Click its points; double-click to finish. hold Alt to draw free of all help; I picks up the kind under the pointer',
   buildings: 'Click a road, click inside a block, or drag out a building',
   symbols: 'Click to place the symbol',
   names: 'Click to place the name; a road or river with a name carries it along it',

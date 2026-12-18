@@ -15,8 +15,11 @@ const held = new Map<string, { to: SendTarget; across: number }>();
 export function FlatSendDialog() {
   const s = useStore();
   const sp = s.world?.get('map_space', s.spaceId), f = flatOf(sp);
-  const [target, setTarget] = useState<SendTarget>('photoshop');
-  const [across, setAcross] = useState<number>(4000);
+  // (flatcity-82) The last program and size chosen are remembered.
+  const [target, setTargetNow] = useState<SendTarget>(() => (localStorage.getItem('mapmaker.send.target') as SendTarget | null) ?? 'photoshop');
+  const [across, setAcrossNow] = useState<number>(() => Number(localStorage.getItem('mapmaker.send.across')) || 4000);
+  const setTarget = (v: SendTarget) => { localStorage.setItem('mapmaker.send.target', v); setTargetNow(v); };
+  const setAcross = (v: number) => { localStorage.setItem('mapmaker.send.across', String(v)); setAcrossNow(v); };
   // (D502) A long job: in the status bar (closing this window does not stop it), with a bar and Stop (longwork-37);
   // what is being sent is held until it is done (longwork-36); its end said in the status bar when elsewhere.
   useJobs();

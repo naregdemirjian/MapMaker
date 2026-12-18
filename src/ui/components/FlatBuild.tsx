@@ -25,6 +25,7 @@ import { SiteOptions } from './FlatSite.tsx';
 import { SkylineOptions } from './FlatSkyline.tsx';
 import { YearsOptions } from './FlatYears.tsx';
 import { StampOptions, FlatManyProperties, saveAsStamp, TurnSize } from './FlatStamps.tsx';
+import { myStamps } from '../../domain/flat-stamps.ts';
 import { RepeatOptions } from './FlatRepeat.tsx';
 import { ConnectOptions } from './FlatConnect.tsx';
 import { FillOptions } from './FlatFill.tsx';
@@ -149,8 +150,12 @@ export function BuildTools() {
         {[...MAKE_STEPS.filter((st) => !region || !CITY_MAKERS.has(st.id)), ...(region ? [null] : []), ...(region && (moreMakers || CITY_MAKERS.has(s.flatTool.step)) ? MAKE_STEPS.filter((st) => CITY_MAKERS.has(st.id)) : [])].map((st) => {
           if (!st) return <button key="more" className="build-step build-more" aria-expanded={moreMakers} onClick={() => setMoreMakers(!moreMakers)} title="The makers sized for a city: Layout, Fill, Strip, Site, Skyline, Divide, Years" data-testid="build-more-makers"><span className="build-name">{moreMakers ? '▾' : '▸'} More makers</span></button>;
           const on = s.tool === 'build' && s.flatTool.step === st.id;
+          // (flatcity-53) Stamp is dim until a stamp exists, Repeat until something is chosen or a stamp exists (still open on a click).
+          const stamps = s.world ? myStamps(s.world).length > 0 : false;
+          const idle = (st.id === 'stamp' && !stamps) ? 'Save things you chose as a stamp first (Properties › Save as a stamp…)'
+            : (st.id === 'repeat' && !stamps && s.selection?.kind !== 'flat' && !s.flatMany.length) ? 'Choose something first, or save a stamp' : '';
           return (
-            <button key={st.id} className={`build-step ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name}\n${st.hint}`} data-testid={`build-${st.id}`}>
+            <button key={st.id} className={`build-step ${on ? 'on' : ''} ${idle ? 'idle' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name}\n${idle || st.hint}`} data-testid={`build-${st.id}`}>
               <Icon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>
             </button>
           );
@@ -187,7 +192,7 @@ export function BuildBar() {
     <div className="build-bar" data-testid="build-bar">
       {/* (flatcity-90) Select and the Library here too, while the Tools panel is closed. */}
       <button className={`build-step ${s.tool === 'select' ? 'on' : ''}`} onClick={() => s.set({ tool: 'select' })} title="Select (V)" data-testid="tool-select">Select</button>
-      <span className="build-title">Build</span>
+      <span className="build-title">By hand</span>
       {BUILD_STEPS.map((st, i) => {
         const on = s.tool === 'build' && s.flatTool.step === st.id, done = stepDone(st.id, f, spaceId);
         return (
@@ -196,7 +201,7 @@ export function BuildBar() {
           </button>
         );
       })}
-      <span className="build-title build-title-make">Make</span>
+      <span className="build-title build-title-make">Made for you</span>
       {[...MAKE_STEPS, ...HELP_STEPS].map((st) => {
         const on = s.tool === 'build' && s.flatTool.step === st.id;
         return <button key={st.id} className={`build-step ${on ? 'on' : ''}`} onClick={() => go(st.id)} title={st.hint} data-testid={`build-${st.id}`}>{st.name}</button>;
@@ -269,12 +274,12 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
       {t.step === 'guides' && <GuideOptions f={f} spaceId={spaceId} />}
       {t.step !== 'guides' && <SymmetryNote f={f} />}
       {t.step === 'water' && <>
-        <span className="seg">{([['river', 'River'], ['stream', 'Stream'], ['lake', 'Lake'], ['draw-lake', 'Draw a lake']] as const).map(([id, name]) => <button key={id} className={`small ${t.water.mode === id ? 'on' : ''}`} onClick={() => { set('water', { mode: id }); s.set({ flatDraft: [] }); }} data-testid={`water-${id}`}>{name}</button>)}</span>
+        <span className="seg">{([['river', 'River'], ['stream', 'Stream'], ['lake', 'Fill a hollow'], ['draw-lake', 'Draw a lake']] as const).map(([id, name]) => <button key={id} className={`small ${t.water.mode === id ? 'on' : ''}`} onClick={() => { set('water', { mode: id }); s.set({ flatDraft: [] }); }} data-testid={`water-${id}`}>{name}</button>)}</span>
         {(t.water.mode === 'river' || t.water.mode === 'stream') && <>
           <label className="inline">Its way <select value={t.water.follow} onChange={(e) => set('water', { follow: e.target.value as 'downhill' | 'line' })} data-testid="water-follow"><option value="downhill">Finds its way downhill</option><option value="line">Follows my line</option></select></label>
-          {t.water.mode === 'river' && <><label className="inline" title="How wide it is at its source">Source <input type="number" min={0.5} max={5000} value={t.water.source} onChange={(e) => set('water', { source: num(e.target.value, 0.5, 5000, 2) })} /> m</label>
-          <label className="inline" title="How wide it is at its mouth (it widens on the way)">Mouth <input type="number" min={0.5} max={20000} value={t.water.mouth} onChange={(e) => set('water', { mouth: num(e.target.value, 0.5, 20000, 20) })} data-testid="water-mouth" /> m</label></>}
-          <label className="inline" title="How deep it cuts its valley into the ground (0: not at all)">Cuts <input type="number" min={0} max={500} value={t.water.carve} onChange={(e) => set('water', { carve: num(e.target.value, 0, 500, 0) })} data-testid="water-carve" /> m</label>
+          {t.water.mode === 'river' && <><label className="inline" title="How wide it is at its source">Width at source <input type="number" min={0.5} max={5000} value={t.water.source} onChange={(e) => set('water', { source: num(e.target.value, 0.5, 5000, 2) })} /> m</label>
+          <label className="inline" title="How wide it is at its mouth (it widens on the way)">At mouth <input type="number" min={0.5} max={20000} value={t.water.mouth} onChange={(e) => set('water', { mouth: num(e.target.value, 0.5, 20000, 20) })} data-testid="water-mouth" /> m</label></>}
+          <label className="inline" title="How deep it cuts its valley into the ground (0: not at all)">Valley depth <input type="number" min={0} max={500} value={t.water.carve} onChange={(e) => set('water', { carve: num(e.target.value, 0, 500, 0) })} data-testid="water-carve" /> m</label>
           <span className="muted">{t.water.follow === 'downhill' ? 'Click where it rises: it runs downhill to the sea or the edge.' : 'Click its points from source to mouth.'}</span>
         </>}
         {t.water.mode === 'lake' && <><label className="inline" title="How far the water rises above the place clicked">Rises <input type="number" min={0.1} max={1000} step={0.5} value={t.water.rise} onChange={(e) => set('water', { rise: num(e.target.value, 0.1, 1000, 3) })} data-testid="water-rise" /> m</label><span className="muted">Click in a hollow: the water fills it to that level.</span></>}
@@ -302,7 +307,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
             : <span className="muted" data-testid="road-meets">Passes {meetsOf(roadClass(t.roads.cls))} the lines it meets (its kind says so).</span>}
           {overWater(roadClass(t.roads.cls)) !== 'none' && <label className="check inline" title="Made by itself where the line crosses water, as its kind says"><input type="checkbox" checked={t.roads.bridges} onChange={(e) => set('roads', { bridges: e.target.checked })} data-testid="road-bridges" /> {overWater(roadClass(t.roads.cls)) === 'tunnel' ? 'Tunnels under water' : 'Bridges over water'}</label>}
           <label className="check inline"><input type="checkbox" checked={t.roads.straight} onChange={(e) => set('roads', { straight: e.target.checked })} /> Straight</label>
-          {drafting || <span className="muted">Click its points; double-click to finish. Alt: free of all help. I: pick up the kind under the mouse.</span>}
+          {drafting || <span className="muted">Click its points; double-click to finish. Hold Alt to draw free of all help; press I to pick up the kind under the mouse.</span>}
         </>}
       </>}
       {t.step === 'buildings' && <>
@@ -433,7 +438,7 @@ function SymbolPicker({ value, onChange }: { value: string; onChange: (id: strin
   const groups = symbolGroups().map((g) => ({ ...g, ids: g.ids.filter((id) => !find || symbolName(id).toLowerCase().includes(find.toLowerCase())) })).filter((g) => g.ids.length);
   return (
     <span className="symbol-picker">
-      <button className="small" onClick={() => setOpen(!open)} data-testid="symbol-pick" title="Choose a symbol (about 220 free ones: Maki and Temaki, CC0)">
+      <button className="small" onClick={() => setOpen(!open)} data-testid="symbol-pick" title="Choose a symbol (about 220, free to use)">
         <img src={`data:image/svg+xml;utf8,${encodeURIComponent(symbolSvg(value, '#ddd'))}`} width={14} height={14} alt="" /> {symbolName(value)} ▾
       </button>
       {open && (

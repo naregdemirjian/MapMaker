@@ -40,7 +40,7 @@ export function KindChooser<B extends KindBlock>({ block, value, onChoose, testI
   };
   return (
     <div className="kind-chooser" data-testid={`kinds-${block}${tag}`}>
-      <label className="inline">{label}<select value={now.id} onChange={(e) => onChoose(kinds.get(block, e.target.value))} data-testid={testId}>{kinds.listed(block, value).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <label className="inline" title={`The kind of ${one} to draw. Tip: I over the map takes the kind under the mouse`}>{label}<select value={now.id} onChange={(e) => onChoose(kinds.get(block, e.target.value))} data-testid={testId}>{kinds.listed(block, value).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <div className="kind-buttons">
         <button className="small link" onClick={() => void make()} title={`A kind of ${one} of your own: a copy of ${now.name} to change as you like`} data-testid={`kind-new-${block}${tag}`}>+ New kind…</button>
         <button className={`small link ${open ? 'on' : ''}`} onClick={() => setOpen(!open)} title={`The settings of ${now.name}: change them and everything of this kind follows`} data-testid={`kind-change-${block}${tag}`}>{open ? 'Done' : 'Change…'}</button>

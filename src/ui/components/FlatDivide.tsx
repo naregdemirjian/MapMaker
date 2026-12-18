@@ -45,7 +45,7 @@ export function DivideOptions({ f: _f }: { f: FlatSettings }) {
         <label className="check inline" title="Each lot an area of its own"><input type="checkbox" checked={t.areas} onChange={(e) => set({ areas: e.target.checked })} data-testid="divide-areas" /> Each lot an area</label>
         {t.areas && (of ? <span className="muted" data-testid="divide-of">The lots keep the cover and settings of {of.name || `the ${coverOf(of.props.cover).name.toLowerCase()} clicked`}, which they take the place of.</span>
           : <KindChooser block="area" value={t.cover} onChoose={(k) => set({ cover: k.id })} testId="divide-cover" />)}
-        <label className="check inline" title="A line along every edge between two lots: a hedge, a wall, a path"><input type="checkbox" checked={t.lines} onChange={(e) => set({ lines: e.target.checked })} data-testid="divide-lines" /> Lines between the lots</label>
+        <label className="check inline" title="A line along every edge between two lots: a hedge, a wall, a path"><input type="checkbox" checked={t.lines} onChange={(e) => set({ lines: e.target.checked })} data-testid="divide-lines" /> Hedges or walls between the lots</label>
         {t.lines && <KindChooser block="road" value={t.line} onChoose={(k) => set({ line: k.id })} testId="divide-line" />}
       </>}
     </div>

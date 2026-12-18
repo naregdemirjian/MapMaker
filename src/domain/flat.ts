@@ -98,17 +98,18 @@ export const BUILD_STEPS: Array<{ id: BuildStep; name: string; hint: string }> =
 ];
 
 /** The makers (D394 on): tools that lay many things at once from a few choices; what they make is ordinary things. */
+/** (flatcity-55) Years last: it gives things years rather than making them. */
 export const MAKE_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
   { id: 'layout', name: 'Layout', hint: 'The main roads of a whole city, or of a part of one, in one of six ways real cities are laid out; then yours to change' },
   { id: 'fill', name: 'Fill', hint: 'An area, or a block between streets, filled with streets and buildings from a recipe: a template measured in real cities to start from, every number yours to change' },
   { id: 'strip', name: 'Strip', hint: 'Bands side by side along a line you draw, a shore, a bank, a road: sand, a walk, a road, a row of buildings; templates measured on real seafronts to start from, every band yours to change' },
   { id: 'site', name: 'Site', hint: 'One bounded place inside an outline you give: a park, a square, a sports ground, a school, a cemetery, a car park, a market; templates measured on real cities to start from, every number yours to change' },
   { id: 'skyline', name: 'Skyline', hint: 'Heights for the buildings you have: click where the city peaks, say how high it stands there and how far the heights fall away; each building inside gets its height from the peaks, its footprint and a draw by lot' },
-  { id: 'years', name: 'Years', hint: 'Years for what stands on the map: draw where the town\'s edge lay at dates of your own; everything inside gets the year it was built, spread between the outlines. Then the timeline shows the town grow; nothing is made or moved' },
   { id: 'connect', name: 'Connect', hint: 'Click two places or more: a line of the kind you choose finds its way between them, round hills, over water as its kind says, off buildings' },
   { id: 'stamp', name: 'Stamp', hint: 'Things you chose and saved together, placed again with one click: turned, at any size, their lines joined to what they meet' },
   { id: 'repeat', name: 'Repeat', hint: 'A stamp, or the things you chose, placed again and again: along a line, in an area, round a ring, on the things chosen; as often and as varied as you say' },
   { id: 'divide', name: 'Divide', hint: 'A block or an area cut into lots along its streets, as areas, as lines between them, or both; or any area cut in two along a line you draw' },
+  { id: 'years', name: 'Years', hint: 'Years for what stands on the map: draw where the town\'s edge lay at dates of your own; everything inside gets the year it was built, spread between the outlines. Then the timeline shows the town grow; nothing is made or moved' },
 ];
 
 /** The helpers below the makers (D399): they put nothing on the map themselves. */

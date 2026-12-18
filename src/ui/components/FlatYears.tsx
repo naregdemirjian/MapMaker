@@ -41,7 +41,7 @@ export function YearsOptions() {
       <div className="strip-band">
         <b>What gets a year</b>
         <label className="check"><input type="checkbox" checked={t.buildings} onChange={(e) => set({ buildings: e.target.checked })} data-testid="years-buildings" /> Buildings</label>
-        <label className="check" title="Roads, streets, walls and every other line: a line is there from the date its first part is"><input type="checkbox" checked={t.lines} onChange={(e) => set({ lines: e.target.checked })} data-testid="years-lines" /> Lines</label>
+        <label className="check" title="Roads, streets, walls and every other line: a line is there from the date its first part is"><input type="checkbox" checked={t.lines} onChange={(e) => set({ lines: e.target.checked })} data-testid="years-lines" /> Roads, rivers and walls</label>
         <label className="check" title="Parks, squares and other areas that lie wholly inside the outlines: an area is there from the date its last corner is. One that reaches outside is left alone"><input type="checkbox" checked={t.areas} onChange={(e) => set({ areas: e.target.checked })} data-testid="years-areas" /> Areas wholly inside</label>
         <label className="check" title="A thing whose year you typed yourself, or made while working in a year, keeps it"><input type="checkbox" checked={t.keepHand} onChange={(e) => set({ keepHand: e.target.checked })} data-testid="years-keep-hand" /> Keep years set by hand</label>
       </div>

@@ -27,7 +27,7 @@ export type Band =
 export interface StripTemplate { id: string; name: string; hint: string; bands: Band[]; both?: boolean }
 /** The room a band takes across the strip, metres (piers take none: they lie at the other side). */
 export const bandRoom = (b: Band) => Math.max(0, b.what === 'row' ? b.depth : b.what === 'piers' ? 0 : b.width);
-export const BAND_NAMES: Record<Band['what'], string> = { land: 'Land', line: 'Line', row: 'Buildings', gap: 'Empty', piers: 'Piers', stops: 'Stops' };
+export const BAND_NAMES: Record<Band['what'], string> = { land: 'Ground', line: 'Road or line', row: 'Buildings', gap: 'Open space', piers: 'Piers', stops: 'Stops' };
 /** The whole width of a strip: at both sides, the first band lies on the line and the others twice. */
 export function stripRoom(bands: readonly Band[], both = false): number {
   const all = bands.reduce((s, b) => s + bandRoom(b), 0);
