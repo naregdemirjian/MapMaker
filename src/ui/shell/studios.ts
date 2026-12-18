@@ -3,7 +3,7 @@
 // shown in the Map panel's place.) Each page has its own arrangement of docking panels (dock.ts): the one worked in, kept on this
 // computer, and the one saved with Save workspace, which Reset workspace returns to (else to the page's first).
 // Only data and pure functions here (the panels themselves are drawn by shell/panels.tsx).
-import { stack, split, cleanLayout, sameShape, VIEWER, type DockLayout, type PanelId } from './dock.ts';
+import { stack, split, cleanLayout, sameShape, VIEWER, type DockLayout, type DockNode, type PanelId } from './dock.ts';
 
 export type Studio = 'map' | 'history' | 'timeline' | 'looks' | 'present';
 export type Page = 'map' | 'history' | 'timeline' | 'looks' | 'shots' | 'export';
@@ -73,8 +73,23 @@ export const panelInfo = (id: PanelId): PanelInfo | undefined => PANELS.find((p)
 /** Whether a panel can be opened in a page. */
 export const panelOn = (id: PanelId, page: Page): boolean => !!panelInfo(id)?.pages.includes(page);
 
-/** Each page's first arrangement: what Reset workspace returns to until another is saved. */
+/**
+ * Each page's first arrangement: what Reset workspace returns to until another is saved. (shell-29, D553) On a window
+ * narrower than 1,600 points (a laptop's 1,440) the side columns start narrower, so the map keeps about two thirds of
+ * the width; their least widths still hold, and a column dragged wider keeps its width.
+ */
 export function defaultDock(page: Page): DockLayout {
+  const l = firstDock(page);
+  const w = typeof window === 'undefined' ? 0 : window.innerWidth;
+  if (!w || w >= 1600) return l;
+  const k = Math.max(0.75, (w / 1600) ** 2);
+  const narrow = (n: DockNode, across: boolean): DockNode => {
+    const size = across && n.size > 60 ? Math.round(n.size * k) : n.size;
+    return n.kind === 'stack' ? { ...n, size } : { ...n, size, children: n.children.map((c) => narrow(c, n.dir === 'row')) };
+  };
+  return { ...l, root: narrow(l.root, false) };
+}
+function firstDock(page: Page): DockLayout {
   const lists = (front: PanelId, panels: PanelId[], width: number) => stack(panels, width, front);
   switch (page) {
     case 'map':

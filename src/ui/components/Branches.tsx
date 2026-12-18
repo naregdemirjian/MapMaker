@@ -89,8 +89,10 @@ export function BranchesBody({ onDone }: { onDone?: () => void }) {
                     {r && <button className="small danger" onClick={() => {
                       const below = branchAndBelow(w, b.id).size - 1;
                       const events = w.all('event').filter((e) => branchAndBelow(w, b.id).has(e.branch_id) && !isBaseEvent(e.id)).length;
-                      if (!confirm(`Delete the branch "${r.name}"${below ? ` and the ${below} branch${below === 1 ? '' : 'es'} that split from it` : ''}, with ${events} event${events === 1 ? '' : 's'} of ${below ? 'their' : 'its'} own? What it shares with ${branchName(w, r.parent_id)} stays. Undo brings it back.`)) return;
-                      s.execute((wd) => cmd.deleteBranch(wd, b.id));
+                      // (dialogs-47, D553) Done at once and said in a note with Undo, not the browser's grey question.
+                      const parent = branchName(w, r.parent_id);
+                      if (s.execute((wd) => cmd.deleteBranch(wd, b.id)) === undefined) return;
+                      s.result(`Deleted the branch "${r.name}"${below ? ` and the ${below} branch${below === 1 ? '' : 'es'} that split from it` : ''}, with ${events} event${events === 1 ? '' : 's'} of ${below ? 'their' : 'its'} own. What it shared with ${parent} stays.`, { label: 'Undo', run: () => s.undo() });
                     }} data-testid={`branch-delete-${r.name}`}>Delete</button>}
                   </span>
                 </div>

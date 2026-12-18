@@ -18,7 +18,7 @@ import { setPageKeys, controlsKey, useEscapeCloses, somethingOpen } from './keys
 import { eventsHere } from './events-here.ts';
 import { chooseAllFlat, flatEditKey } from './flat-tool.ts';
 import { countriesOf } from './components/SplitMerge.tsx';
-import { TopBar } from './shell/Bars.tsx';
+import { TopBar, useOneRow } from './shell/Bars.tsx';
 import { Messages, BusyCover } from './components/Messages.tsx';
 import { ToolOptions } from './shell/Tools.tsx';
 import { BuildBar, buildToolsLeft } from './components/FlatBuild.tsx';
@@ -288,6 +288,7 @@ export function App() {
     return () => { window.removeEventListener('keydown', key); window.removeEventListener('keyup', keyUp); window.removeEventListener('mouseup', side); };
   }, []);
 
+  const oneRow = useOneRow();
   if (!s.world) return <><ProjectsPage /><AskDialog /><ContextMenu /><Messages />{s.busy && <BusyCover text={s.busy} />}</>;
   const page = s.pageNow();
   // (D390) On a flat map the building tools and their choices are at the left: no bars for them along the top.
@@ -301,7 +302,7 @@ export function App() {
       {star ? (s.mode === 'world' ? <StarWorkspace /> : <StarShotsScreen />) : <>
         <TopBar />
         {/* (D501) The map alone: the menu bar stays, the studios' bar, the tools' bars and the status line go. */}
-        {!s.bare && <StudioBar />}
+        {!s.bare && !oneRow && <StudioBar />}
         {!s.bare && page === 'map' && !left && <BuildBar />}
         {/* (flatcity-108) Not a strip holding only the word Select: it shows when the tool in hand has options. */}
         {!s.bare && hasTools(page) && (!left || s.recordEventId) && (s.tool !== 'select' || !!s.recordEventId) && <ToolOptions />}

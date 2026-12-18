@@ -1,7 +1,7 @@
 // The search box (top bar) and the data export dialog (Stage 4).
 import { lastChoices, keepChoices } from './AddCountries.tsx';
 import { keyWords } from '../keys.ts';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { search, fold, type SearchResult } from '../../domain/search.ts';
@@ -124,7 +124,16 @@ export function SearchBox() {
     if (!want.length) return [];
     return COMMANDS.filter((c) => (!c.visible || c.visible(store)) && canRun(c) && want.every((wd) => fold(c.name).includes(wd))).slice(0, 6).map((c) => ({ cmd: c }));
   }, [q, s.mode, s.spaceId]);
-  const results: Array<{ r: SearchResult } | { thing: Thing } | { star: Star; title?: string; what: string; context: string } | { cmd: Command }> = [...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...stars, ...commands];
+  const mixed: Array<{ r: SearchResult } | { thing: Thing } | { star: Star; title?: string; what: string; context: string } | { cmd: Command }> = [...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...stars, ...commands];
+  // (shell-35, D553) Under a small heading by kind (countries, cities, points on layers, events…), the kind of the best
+  // match first; within a kind, the best match first. A city and a battle point of one name are under their own headings.
+  const groupOf = (item: (typeof mixed)[number]): string => 'thing' in item ? 'On this map' : 'cmd' in item ? 'Commands' : 'star' in item ? 'In the sky'
+    : item.r.kind === 'event' ? 'Events' : item.r.kind === 'layer' ? 'Layers' : item.r.kind === 'relation' ? 'Relationships'
+    : item.r.kind === 'feature' ? (item.r.what.replace(/^\w+ on /, 'On ').replace(/^On (.*)$/, 'On the layer $1'))
+    : /^city|capital|town/i.test(item.r.what) ? 'Cities' : /^character/i.test(item.r.what) ? 'Characters' : /^countr|faction|state/i.test(item.r.what) ? 'Countries' : item.r.what;
+  const order: string[] = [];
+  for (const it of mixed) { const g = groupOf(it); if (!order.includes(g)) order.push(g); }
+  const results = order.flatMap((g) => mixed.filter((it) => groupOf(it) === g));
   useEffect(() => setAt(0), [q]);
   useEffect(() => {
     const away = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
@@ -146,6 +155,17 @@ export function SearchBox() {
     return () => window.removeEventListener('keydown', key);
   }, []);
   const pick = (item: (typeof results)[number]) => {
+    // (shell-36, D553) Where you were, for a Back in the note when the result has moved the date, the map or the view.
+    const was = { time: s.time, camera: s.camera, spaceId: s.spaceId, layerId: s.layerId, selection: s.selection };
+    if (!('cmd' in item)) setTimeout(() => {
+      if (store.time.day === was.time.day && store.time.ms === was.time.ms && store.spaceId === was.spaceId && store.camera.lon === was.camera.lon && store.camera.lat === was.camera.lat && store.camera.zoom === was.camera.zoom) return;
+      store.toast('Brought to what was found.', 'info', { label: 'Back', run: () => {
+        if (store.world?.get('map_space', was.spaceId)) store.set({ spaceId: was.spaceId, layerId: was.layerId });
+        store.set({ selection: was.selection });
+        store.setTime(was.time);
+        store.setCamera(was.camera);
+      } });
+    }, 0);
     if ('r' in item) goToResult(item.r);
     else if ('cmd' in item) { setOpen(false); setQ(''); (document.activeElement as HTMLElement | null)?.blur(); item.cmd.run(store); return; }
     else if ('thing' in item) {
@@ -174,15 +194,16 @@ export function SearchBox() {
       {open && q.trim() && (
         <div className="search-results" data-testid="search-results">
           {results.map((item, i) => {
+            const head = i === 0 || groupOf(results[i - 1]) !== groupOf(item) ? groupOf(item) : null;
             const key = 'r' in item ? `${item.r.kind}:${item.r.id}` : 'thing' in item ? `thing:${item.thing.id}` : 'cmd' in item ? `cmd:${item.cmd.id}` : `star:${item.star.id}:${item.title ?? ''}`;
             const title = 'r' in item ? item.r.title : 'thing' in item ? item.thing.name : 'cmd' in item ? item.cmd.name.replace(/…$/, '') : item.title ?? item.star.name;
             const what = 'r' in item ? item.r.what : 'thing' in item ? `On this map (${item.thing.kind})` : 'cmd' in item ? `Command${item.cmd.shortcut ? ` (${keyWords(item.cmd.shortcut)})` : ''}` : item.what;
             const context = 'r' in item ? item.r.context : 'thing' in item ? '' : 'cmd' in item ? '' : item.context;
             return (
-              <div key={key} className={`search-result ${i === at ? 'on' : ''}`} onPointerDown={(e) => { e.preventDefault(); pick(item); }} onPointerMove={() => i !== at && setAt(i)} data-testid="search-result">
+              <Fragment key={key}>{head && <div className="search-group">{head}</div>}<div className={`search-result ${i === at ? 'on' : ''}`} onPointerDown={(e) => { e.preventDefault(); pick(item); }} onPointerMove={() => i !== at && setAt(i)} data-testid="search-result">
                 <div><b>{title}</b> <span className="muted">· {what}</span></div>
                 {context && <div className="muted small-note">{context}</div>}
-              </div>
+              </div></Fragment>
             );
           })}
           {!results.length && <div className="muted pad">Nothing found.</div>}

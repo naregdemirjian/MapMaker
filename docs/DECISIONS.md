@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D553. Menus and windows, step 3j.2: one row of bars, panels that fold, fill the window and come back, notes instead of grey questions (18 December 2026)
+
+**Why.** Step 3j.2 of the interface plan (D486; 34 points, and views-58, -59, -88, history-62 sent here).
+**What.**
+- **Bars** (shell-19): at 1,880 points wide or more (the user's 1,916) the studios' bar sits in the menu bar's row: one
+  row, not two. Narrower, as before. (shell-39) Where no time bar or timeline shows the date (the Looks page), a small
+  date chip in the bar shows and changes it. (shell-46) A city map's Look and its colours moved from the bar to
+  Properties › This map.
+- **Panels** (shell-20 to -25, -30, history-62, views-88): a group of a column folds down to its tabs (▾ beside its ≡,
+  or the ≡ menu); a double-click on a tab fills the window with that panel, again (or "Show the other panels") puts it
+  back; a floating panel's ≡ has "Put … back" (and a double-click on its title row); Esc calls off a tab being dragged;
+  closing or moving a panel leaves a note with Undo ("… closed. The Window menu brings it back too."); tabs that do not
+  fit wrap onto a second row; a panel alone in its group (the map, the time bar, Properties) shows its row only under
+  the pointer, laid over its corner; a tab's × only on hover. (shell-26) History's Looks is folded while nothing is
+  chosen (opened by hand, by choosing something, or Window › Looks). (shell-29) Below 1,600 points wide the pages'
+  first layouts have narrower side columns: History's map at 1,440 is 914 points (63 %), was about 800.
+- **Menus** (shell-33, flatcity-46): a greyed line says why under it ("Make a second map first", "Only on the Earth's
+  maps", "Not on space maps"). The lines that never work on a flat, city or space map stay, greyed and explained: the
+  menus keep their shape (D499); hiding them is left to the user. (dialogs-18) Map › Statistics…, History › Event
+  types… and Branches… bring the Timeline page's panel forward there, the window elsewhere. (dialogs-46, -50) Names
+  match: "What is shown…", "Export data…", "Names and labels…" (the window too), "Branches (alternative timelines)…".
+- **Search** (shell-35, -36): results under small headings by kind (Countries, Cities, Events, On the layer Battles,
+  Commands…), the best match's kind first, the best match first within each (kept for Enter; not alphabetical);
+  after a result moves the date, map or view, a note offers Back.
+- **Questions** (dialogs-47, -56): the browser's grey boxes are gone from twelve places. Deleting (countries, events,
+  branches, types, relationships, shots, features) is done at once with a note and Undo; a draft discarded has "Bring it
+  back"; Restore of the open project is done with Undo, of another project asked in a note. The out-of-date warning
+  of Properties' Delete is now the list's. Left: the question about a damaged project at opening (before the app).
+- **Windows**: New event's description under More, its groups one line "In: … ▾" (dialogs-32); Calendar's Start from
+  shows what it started from and asks (a note) before replacing typed work (dialogs-42); a small line of each statistic
+  beside its values (dialogs-31); Names and labels: the cities' three sizes together with how they combine (they
+  multiply), the same words and units for countries and cities (outline, % of the letter size) (dialogs-29, -147); the
+  star screen's Information sign drawn as a letter (dialogs-51); the sky samples' names wrap, and the map's finder moves
+  out from under a side window (views-58, -59).
+**Not done.** dialogs-44 (a picture before Restore): drawing a stored version off-screen has no cheap way; left for a
+later step. The top bar's ⑂ keeps its sign (dialogs-46's last part); Settings keeps its title.
+**Checked.** Type check; `npm test`; build; a scratch browser run at 1,916 × 1,118 and 1,440 × 900: one row, Looks
+folded, the map's row on hover, a greyed line's reason, double-click across and back, close and Undo, Esc during a
+drag (layout unchanged), New event's folds, search headings, the Looks page's date chip, the map 914 wide at 1,440.
+
 ### D552. Menus and windows, step 3j.1: a first start with two choices, the first map in Terrain, windows that move and keep their buttons (18 December 2026)
 
 **Why.** Step 3j.1 of the interface plan (D486; 33 points, and mapstudio-20 sent here by 3i). The first start was one

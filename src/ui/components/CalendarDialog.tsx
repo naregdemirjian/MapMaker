@@ -2,7 +2,7 @@
 // part: its months, its leap years, the day its year 1 began, the hours of its day, its week and its eras. Only
 // how dates are written, typed and chosen changes; the moments stored stay as they are.
 import { DialogFrame, InlineDialog } from '../shell/DialogFrame.tsx';
-import { useContext, useRef } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { keptKind } from '../drafts.ts';
 import { useDraft, LeftOff } from './Kept.tsx';
@@ -37,9 +37,17 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
   const era = (i: number, patch: Partial<CalendarDef['eras'][number]>) => draft && set({ eras: draft.eras.map((e, j) => (j === i ? { ...e, ...patch } : e)) });
   const leap = draft?.leap;
   const start = (id: string) => {
+    setFrom(id);
     if (id === 'gregorian') { setDraft(null); return; }
     const t = CALENDAR_TEMPLATES.find((x) => x.id === id);
     if (t) setDraft({ ...copy(t.def), id: `cal_${Date.now().toString(36)}` });
+  };
+  // (dialogs-42, D553) What it started from stays in view; a choice over typed work asks first (a note with its button).
+  const [from, setFrom] = useState('');
+  const pickStart = (id: string) => {
+    if (!changed) { start(id); return; }
+    const name = id === 'gregorian' ? 'the Gregorian calendar' : CALENDAR_TEMPLATES.find((x) => x.id === id)?.def.name ?? id;
+    s.toast(`Start again from ${name}? The months, leap rules and eras typed here so far are replaced.`, 'info', { label: 'Start again', run: () => start(id) });
   };
   const num = (v: number | undefined) => (v === undefined ? '' : String(v));
   const optInt = (text: string) => (text.trim() === '' ? undefined : Math.round(Number(text)));
@@ -52,8 +60,8 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
         <LeftOff draft={kept} text="Where you left off: your changes to the calendar from before, not used on the map yet." again="Discard them" testId="calendar-left-off" />
         <HelpNote id={onDone ? 'calendar' : 'calendar-panel'} times={onDone ? 3 : 1}><p className="muted">Dates on this map are written, typed and chosen in its calendar: on the timeline, in every date field, in shots and exports. Nothing stored changes, only how the moments are written.</p></HelpNote>
         <label>Start from
-          <select value="" onChange={(e) => e.target.value && start(e.target.value)} data-testid="calendar-template">
-            <option value="">Choose…</option>
+          <select value={from} onChange={(e) => e.target.value && pickStart(e.target.value)} data-testid="calendar-template">
+            <option value="">{draft ? 'Choose another…' : 'Choose…'}</option>
             <option value="gregorian">The Gregorian calendar (the usual)</option>
             {CALENDAR_TEMPLATES.map((t) => <option key={t.id} value={t.id} title={t.note}>{t.def.name}</option>)}
           </select>

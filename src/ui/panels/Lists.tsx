@@ -278,7 +278,7 @@ export function ListPanel({ list }: { list: ListKind }) {
             <span className="map-row-text">{depth > 0 && <span className="map-under-mark" aria-hidden="true">└ </span>}{sp.name}<span className="muted"> · {linkOf(w, sp) ? LINK_KIND_NAMES[linkOf(w, sp)!.link.kind] : mapKindNote(sp)}</span></span>
           </div>
         ))}
-        <button className="link pad-link" onClick={() => s.set({ dialog: 'data-export' })} data-testid="open-data-export" title="The map at a date as GeoJSON; events, countries, relationships and features as CSV">Export data (GeoJSON, CSV)…</button>
+        <button className="link pad-link" onClick={() => s.set({ dialog: 'data-export' })} data-testid="open-data-export" title="The map at a date as GeoJSON; events, countries, relationships and features as CSV">Export data…</button>
       </Section>}
       {on('layers') && <Section title="Layers" onAdd={() => s.set({ dialog: 'new-layer' })} addLabel="Layer">
         {currentSpace?.kind === 'plane' && flatOf(currentSpace) && <FlatLayers />}
@@ -303,7 +303,7 @@ export function ListPanel({ list }: { list: ListKind }) {
         {newEntityForm('countries')}
         <EntityRows sig={entitySig} section="countries" filter={filter} />
         <button className="link pad-link" onClick={async () => { const name = await s.askText('New group', 'Name of the group (for example "My nations" or "Europe")', '', 'Create group'); if (name) s.execute((wd) => cmd.createEntityGroup(wd, name, s.chosen('entity'))); }} data-testid="new-entity-group">New group{s.chosen('entity').length > 1 ? ` of the ${s.chosen('entity').length} chosen` : ''}…</button>
-        {political.length > 0 && <button className="link pad-link" onClick={() => s.set({ dialog: 'label-style' })} data-testid="open-label-style">Label style for all countries…</button>}
+        {political.length > 0 && <button className="link pad-link" onClick={() => s.set({ dialog: 'label-style' })} data-testid="open-label-style">Names and labels…</button>}
         {currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' && <button className="link pad-link" onClick={() => s.set({ dialog: 'add-countries' })} data-testid="open-add-countries">Add today's countries…</button>}
         {currentSpace && !isSpaceMap(currentSpace) && <button className="link pad-link" onClick={() => s.set({ dialog: 'import-borders' })} data-testid="open-import-borders" title="GeoJSON maps of borders, one for each date: their countries and how their land changed between them">Import borders from files…</button>}
         {!political.length && !newEntity && <div className="muted pad">None yet.</div>}

@@ -79,6 +79,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 - **Menus, bars, the start and windows (stage 3j)**: step 3j.1 (D552): `window-drag.ts` (every `.modal` moves by its
   title row, kept by name); `DialogFrame side`; `store.autoNamed`, `renameOpenProject`, `vertexAnswer`, `showPart`;
   `firstMapOnly` (Dock.tsx); `lastChoices`/`keepChoices` (AddCountries.tsx) keep a window's last choices.
+  Step 3j.2 (D553): `useOneRow` (Bars.tsx); `store.bigPanel`, `shutGroups`/`groupShut`, `putBack`; `whyNot`
+  (commands.ts) and `MenuItem.why`; `closeWithNote` (Dock.tsx); `defaultDock` narrower below 1,600 points.
 - **Timeline (stage 3a)**: step 3a.1 (D518): the preview's camera is `${spaceId}#preview` (`store.cameraKey`);
   `event-places.ts` (`eventsBox`, `cameraOn`, `boxInView`) frames events; `store.frameEvents`, `openInHistory`,
   `timelineLit`, `chooseShot`; `PreviewChoices`/`usePreviewFollow` in `QuietMenu.tsx`; an event's `apart` flag

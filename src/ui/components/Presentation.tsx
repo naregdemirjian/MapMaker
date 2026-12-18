@@ -472,7 +472,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           {svgSaved && <div className="ok-box" data-testid="svg-result">Saved <span className="path">{svgSaved}</span></div>}
         </Group>
         </GroupsShown.Provider>
-        <button className="danger" onClick={() => { if (confirm(`Delete the shot "${row.name}"?`)) { s.execute((wd) => cmd.deleteSequence(wd, row.id)); s.set({ shotId: null }); } }}>Delete shot</button>
+        <button className="danger" onClick={() => { if (s.execute((wd) => cmd.deleteSequence(wd, row.id)) !== undefined) { s.set({ shotId: null }); s.result(`Deleted the shot "${row.name}".`, { label: 'Undo', run: () => s.undo() }); } }}>Delete shot</button>
       </div>
     </div>
   );

@@ -42,12 +42,12 @@ export function LabelStyleEditor({ value, onChange, idPrefix }: { value: LabelSt
         <label className="check"><input type="checkbox" checked={value.italic} onChange={(e) => onChange({ italic: e.target.checked })} /> Italic</label>
         <label className="check"><input type="checkbox" checked={value.uppercase} onChange={(e) => onChange({ uppercase: e.target.checked })} data-testid={`${idPrefix}-uppercase`} /> CAPITALS</label>
       </div>
-      <label>Letter spacing<Keyed path={['letterSpacing']} value={value.letterSpacing} label="Letter spacing" testId={`${idPrefix}-spacing`}><Slider value={value.letterSpacing} def={DEFAULT_LABEL_STYLE.letterSpacing} min={-0.1} max={0.6} step={0.01} onCommit={(v) => onChange({ letterSpacing: v })} format={(v) => v.toFixed(2)} /></Keyed></label>
+      <label>Letter spacing<Keyed path={['letterSpacing']} value={value.letterSpacing} label="Letter spacing" testId={`${idPrefix}-spacing`}><Slider value={value.letterSpacing} def={DEFAULT_LABEL_STYLE.letterSpacing} min={-0.1} max={0.6} step={0.01} onCommit={(v) => onChange({ letterSpacing: v })} format={(v) => `${Math.round(v * 100)}% of the letter size`} /></Keyed></label>
       <div className="two">
         <label>Colour<Keyed path={['color']} value={value.color} label="Colour" testId={`${idPrefix}-color`}><input type="color" value={value.color} onChange={(e) => onChange({ color: e.target.value })} data-testid={`${idPrefix}-color`} /></Keyed></label>
         <label>Outline colour<Keyed path={['haloColor']} value={value.haloColor} label="Outline colour" testId={`${idPrefix}-halo-color`}><input type="color" value={value.haloColor} onChange={(e) => onChange({ haloColor: e.target.value })} /></Keyed></label>
       </div>
-      <label>Outline width<Keyed path={['haloWidth']} value={value.haloWidth} label="Outline width" testId={`${idPrefix}-halo-width`}><Slider value={value.haloWidth} def={DEFAULT_LABEL_STYLE.haloWidth} min={0} max={0.5} step={0.01} onCommit={(v) => onChange({ haloWidth: v })} format={(v) => (v === 0 ? 'none' : v.toFixed(2))} /></Keyed></label>
+      <label>Outline width<Keyed path={['haloWidth']} value={value.haloWidth} label="Outline width" testId={`${idPrefix}-halo-width`}><Slider value={value.haloWidth} def={DEFAULT_LABEL_STYLE.haloWidth} min={0} max={0.5} step={0.01} onCommit={(v) => onChange({ haloWidth: v })} format={(v) => (v === 0 ? 'none' : `${Math.round(v * 100)}% of the letter size`)} /></Keyed></label>
       <label>Size<Keyed path={['sizeScale']} value={value.sizeScale} label="Size" testId={`${idPrefix}-size`}><Slider value={value.sizeScale} def={DEFAULT_LABEL_STYLE.sizeScale} min={0.2} max={4} step={0.05} onCommit={(v) => onChange({ sizeScale: v })} format={(v) => `${Math.round(v * 100)}%`} testId={`${idPrefix}-size`} /></Keyed></label>
       <div className="two">
         <label>Smallest (px)<Keyed path={['minSize']} value={value.minSize} label="Smallest (px)" testId={`${idPrefix}-min-size`}><input type="number" min={2} max={400} value={value.minSize} onChange={(e) => Number(e.target.value) > 0 && onChange({ minSize: Number(e.target.value) })} /></Keyed></label>
@@ -81,20 +81,18 @@ export function LabelStyleDialog({ onClose }: { onClose: () => void }) {
   return (
     // (dialogs-8, D552) At the right, the map left clear: the labels are judged on it while they are set.
     <div className="modal-back see-through">
-      <div className="modal" role="dialog" aria-label="Label style" data-testid="label-style-dialog">
-        <div className="modal-head"><h2>Label style (all countries)</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
+      <div className="modal" role="dialog" aria-label="Names and labels" data-testid="label-style-dialog">
+        <div className="modal-head"><h2>Names and labels</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
         <p className="muted">The look of every country label. A country can have its own look: select it and open “Label”.</p>
         <Preview style={style} text={labelText('Kingdom of Varn', style)} />
         <LabelStyleEditor value={style} onChange={(patch) => s.execute((wd) => cmd.setGeneralLabelStyle(wd, patch))} idPrefix="general-label" />
         <h4>Cities</h4>
         <HelpNote id="label-cities"><p className="muted">As maps online draw them, unless changed here: a small dot (a ring round a dot for a country's capital) and the name beside it, larger and bolder for bigger and more important cities; zoomed out, only the most important show, more appearing as you close in. A city's importance comes from its people, or as rated in its panel; a city of your own not rated keeps its dot at every scale.</p></HelpNote>
-        <CityStyleEditor />
-        <h4>Sizes of cities and characters</h4>
-        <p className="muted">Characters grow as you zoom in and shrink as you zoom out; names too small to read are left out. Their size overall:</p>
-        <div className="two">
-          <label>Cities (%)<NumberField min={25} max={400} step={5} value={Math.round(cmd.pointStyle(w).city * 100)} def={100} onCommit={(n) => s.execute((wd) => cmd.setPointStyle(wd, { city: n / 100 }))} testId="city-size" /></label>
-          <label>Characters (%)<NumberField min={25} max={400} step={5} value={Math.round(cmd.pointStyle(w).character * 100)} def={100} onCommit={(n) => s.execute((wd) => cmd.setPointStyle(wd, { character: n / 100 }))} testId="character-size" /></label>
-        </div>
+        {/* (dialogs-29, D553) The cities' three sizes together: the size of all of them, and of their dots and names within it. */}
+        <CityStyleEditor all={<label title="Every city's dot and name together: the dot size and name size below are shares of this">Size of all cities (%)<NumberField min={25} max={400} step={5} value={Math.round(cmd.pointStyle(w).city * 100)} def={100} onCommit={(n) => s.execute((wd) => cmd.setPointStyle(wd, { city: n / 100 }))} testId="city-size" /></label>} />
+        <h4>Characters</h4>
+        <p className="muted">Characters grow as you zoom in and shrink as you zoom out; names too small to read are left out.</p>
+        <label>Size of all characters (%)<NumberField min={25} max={400} step={5} value={Math.round(cmd.pointStyle(w).character * 100)} def={100} onCommit={(n) => s.execute((wd) => cmd.setPointStyle(wd, { character: n / 100 }))} testId="character-size" /></label>
         <div className="modal-actions">
           <button onClick={() => s.execute((wd) => cmd.setGeneralLabelStyle(wd, Object.fromEntries(Object.keys(stored).map((k) => [k, null]))))} disabled={!Object.keys(stored).length}>Reset to default</button>
           <button className="primary" onClick={onClose}>Done</button>
@@ -160,7 +158,7 @@ function LabelEditor({ own, fromGroup, groupName, name, save, group }: { own: Co
 }
 
 /** How cities are drawn (D219): their dots, their names, how much their importance shows, fewer when zoomed out. */
-function CityStyleEditor() {
+function CityStyleEditor({ all }: { all?: React.ReactNode }) {
   const s = useStore();
   const cs = cmd.cityStyle(s.world!);
   const set = (patch: Partial<CityStyle>) => s.execute((wd) => cmd.setCityStyle(wd, patch));
@@ -168,6 +166,8 @@ function CityStyleEditor() {
   const fonts = LABEL_FONTS.includes(cs.font) ? LABEL_FONTS : [cs.font, ...LABEL_FONTS];
   return (
     <div className="label-editor city-style" data-testid="city-style">
+      {all}
+      {all && <p className="muted small-text">The dot size and the name size are shares of the size of all cities: at 200 % and a name size of 50 %, names are as at first.</p>}
       <label className="check"><input type="checkbox" checked={cs.dots} onChange={(e) => set({ dots: e.target.checked })} data-testid="city-dots" /> A dot at each city</label>
       {cs.dots && <>
         <label>Dot<select value={cs.dotStyle} onChange={(e) => set({ dotStyle: e.target.value as CityStyle['dotStyle'] })} data-testid="city-dot-style">
@@ -183,10 +183,10 @@ function CityStyleEditor() {
         {fonts.map((f) => <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>)}
       </select></label>
       <div className="two">
-        <label>Names<input type="color" value={cs.color} onChange={(e) => set({ color: e.target.value })} data-testid="city-color" /></label>
-        <label>Their edge<input type="color" value={cs.haloColor} onChange={(e) => set({ haloColor: e.target.value })} data-testid="city-halo-color" /></label>
+        <label>Colour<input type="color" value={cs.color} onChange={(e) => set({ color: e.target.value })} data-testid="city-color" /></label>
+        <label>Outline colour<input type="color" value={cs.haloColor} onChange={(e) => set({ haloColor: e.target.value })} data-testid="city-halo-color" /></label>
       </div>
-      <label>Edge width<Slider value={cs.haloWidth} min={0} max={10} step={0.5} def={3} format={(v) => (v ? `${v} px` : 'none')} onCommit={(v) => set({ haloWidth: v })} testId="city-halo-width" /></label>
+      <label>Outline width<Slider value={cs.haloWidth} min={0} max={10} step={0.5} def={3} format={(v) => (v ? `${v} px` : 'none')} onCommit={(v) => set({ haloWidth: v })} testId="city-halo-width" /></label>
       <label title="How much larger and bolder bigger and more important cities are drawn (0: all alike)">Bigger cities larger<Slider value={cs.byImportance} min={0} max={1.5} step={0.05} def={1} format={pct} onCommit={(v) => set({ byImportance: v })} testId="city-importance" /></label>
       <label className="check" title="Zoomed out, only the most important cities show (capitals and the largest first); more appear as you close in"><input type="checkbox" checked={cs.fade} onChange={(e) => set({ fade: e.target.checked })} data-testid="city-fade" /> Fewer cities when zoomed out</label>
       {cs.fade && <label title="How many cities show at a scale (×2: about as many again)">How many<Slider value={cs.density} min={0.2} max={5} step={0.1} def={1} format={(v) => `×${v.toFixed(1)}`} onCommit={(v) => set({ density: v })} testId="city-density" /></label>}

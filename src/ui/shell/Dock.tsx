@@ -68,6 +68,9 @@ function targetAt(x: number, y: number, float = false): Target {
 function drop(d: Drag) {
   const l = store.dockNow(), t = d.target;
   if (!t) return;
+  // (shell-24, D553) Said in a note whose Undo puts it back as it was.
+  if (!('float' in t) && holderOf(l, d.panel)?.id === t.id && t.zone === 'center') return;
+  setTimeout(() => { if (store.dockNow() !== l) store.toast(`${panelTitle(d.panel, store.pageNow())} moved.`, 'info', { label: 'Undo', run: () => store.setDock(l) }); });
   if ('float' in t) {
     const area = document.querySelector('.dock-area')!.getBoundingClientRect();
     store.setDock(floatPanel(l, d.panel, { x: Math.round(d.x - area.left - 60), y: Math.round(d.y - area.top - 12), w: 320, h: 420 }));
@@ -94,14 +97,23 @@ function pressTab(e: React.PointerEvent, panel: PanelId, holderId: string) {
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', cancel);
+    window.removeEventListener('keydown', key, true);
     document.body.classList.remove('dock-dragging');
     const d = dragNow;
     setDrag(null);
     if (cancelled) return;
     if (moving && d) drop({ ...d, x: u.clientX, y: u.clientY, target: targetAt(u.clientX, u.clientY, u.ctrlKey || u.metaKey) });
-    else if (!moving) store.setDock(activate(store.dockNow(), holderId, panel));
+    else if (!moving) {
+      store.setDock(activate(store.dockNow(), holderId, panel));
+      // (shell-20) A tab of a group folded down to its tabs opens the group with that panel in front.
+      const h = holderOf(store.dockNow(), panel);
+      if (h && 'size' in h && document.querySelector(`[data-dock-holder="${h.id}"].shut`)) store.shutGroup(h.panels[0], false);
+    }
   };
   const up = (u: PointerEvent) => end(u, false), cancel = (u: PointerEvent) => end(u, true);
+  // (shell-23, D553) Esc calls a drag off: the tab stays where it was.
+  const key = (k: KeyboardEvent) => { if (k.key === 'Escape' && moving) { k.preventDefault(); k.stopPropagation(); end(new PointerEvent('pointercancel'), true); } };
+  window.addEventListener('keydown', key, true);
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
   window.addEventListener('pointercancel', cancel);
@@ -127,6 +139,15 @@ function DropMark() {
   </>;
 }
 
+/** (shell-24, D553) Panels closed by hand: a note says so, with Undo, and that the Window menu brings them back. */
+function closeWithNote(ids: PanelId[]) {
+  const before = store.dockNow(), page = store.pageNow();
+  for (const q of ids) store.closePanel(q);
+  if (store.dockNow() === before) return;
+  const names = ids.map((q) => panelTitle(q, page)).join(', ');
+  store.toast(`${names} closed. The Window menu brings ${ids.length > 1 ? 'them' : 'it'} back too.`, 'info', { label: 'Undo', run: () => store.setDock(before) });
+}
+
 // ---- sizes
 /** How wide a folded column's strip is. */
 const FOLDED_W = 22;
@@ -141,7 +162,7 @@ function Edge({ node, index }: { node: DockSplit; index: number }) {
   const row = node.dir === 'row';
   const a0 = node.children[index], b0 = node.children[index + 1];
   const press = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || a0.folded || b0.folded) return;
+    if (e.button !== 0 || a0.folded || b0.folded || [a0, b0].some((c) => c.kind === 'stack' && !c.panels.includes(VIEWER) && node.dir === 'col' && store.groupShut(c.panels[0]))) return;
     const el = e.currentTarget, a = el.previousElementSibling as HTMLElement, b = el.nextElementSibling as HTMLElement;
     const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
     const measured: [number, number] = row ? [ra.width, rb.width] : [ra.height, rb.height];
@@ -204,10 +225,12 @@ function FoldedStrip({ node, side }: { node: DockNode; side: 'left' | 'right' })
   );
 }
 
-function NodeView({ node, page, top }: { node: DockNode; page: Page; top: Set<string> }) {
+function NodeView({ node, page, top, inCol = false }: { node: DockNode; page: Page; top: Set<string>; inCol?: boolean }) {
   const wide = buildToolsLeft(useStore());
-  if (node.kind === 'stack') return <StackView s={node} page={page} top={top.has(node.id)} />;
+  if (node.kind === 'stack') return <StackView s={node} page={page} top={top.has(node.id)} inCol={inCol} />;
   const row = node.dir === 'row';
+  // (shell-20, D553) A group of a column folded down to its row of tabs: the others take its room.
+  const shut = (c: DockNode) => !row && c.kind === 'stack' && !c.panels.includes(VIEWER) && store.groupShut(c.panels[0]);
   // (D390) The Tools panel is as wide as a flat map's building tools need: the column, and the choices beside it.
   const least = (c: DockNode) => Math.max(leastOf(c, row ? 'w' : 'h'), row && wide && c.kind === 'stack' && c.active === 'tools' ? BUILD_TOOLS_W : 0);
   const viewer = node.children.findIndex((c) => holds(c, VIEWER));
@@ -220,9 +243,10 @@ function NodeView({ node, page, top }: { node: DockNode; page: Page; top: Set<st
           {i > 0 && <Edge node={node} index={i - 1} />}
           {isFolded(c)
             ? <div className="dock-cell folded" data-least={FOLDED_W} style={{ flex: `0 0 ${FOLDED_W}px`, minWidth: FOLDED_W }}><FoldedStrip node={c} side={viewer >= 0 && viewer < i ? 'right' : 'left'} /></div>
+            : shut(c) ? <div className="dock-cell shut" data-least={0} style={{ flex: '0 0 auto', minHeight: 0 }}><NodeView node={c} page={page} top={top} inCol /></div>
             : <div className="dock-cell" data-least={least(c)}
-              style={{ flex: c.size > 0 ? `0 0 ${Math.max(c.size, least(c))}px` : '1 1 0px', [row ? 'minWidth' : 'minHeight']: least(c) }}>
-              <NodeView node={c} page={page} top={top} />
+              style={{ flex: c.size > 0 && !(node.children.length === 2 && node.children.some(shut)) ? `0 0 ${Math.max(c.size, least(c))}px` : '1 1 0px', [row ? 'minWidth' : 'minHeight']: least(c) }}>
+              <NodeView node={c} page={page} top={top} inCol={!row} />
             </div>}
         </Fragment>
       ))}
@@ -235,7 +259,8 @@ function NodeView({ node, page, top }: { node: DockNode; page: Page; top: Set<st
  * kept in view), and the group's menu lists them all. Where tabs are cut off, an arrow on that side says so and
  * scrolls to them.
  */
-function Tabs({ holder, page, onEmptyPress }: { holder: DockStack | DockFloat; page: Page; onEmptyPress?: (e: React.PointerEvent<HTMLDivElement>) => void }) {
+function Tabs({ holder, page, onEmptyPress, shut }: { holder: DockStack | DockFloat; page: Page; onEmptyPress?: (e: React.PointerEvent<HTMLDivElement>) => void; shut?: boolean | null }) {
+  const floating = store.dockNow().floats.some((f) => f.id === holder.id);
   // (A narrow panel alone shows a grip for a tab; the Tools panel as wide as a flat map's building tools, D390, its name.)
   const wide = buildToolsLeft(useStore()) && holder.active === 'tools';
   const lone = holder.panels.length === 1 && (panelInfo(holder.panels[0])?.minW ?? MIN_W) < 80 && !wide;
@@ -279,39 +304,50 @@ function Tabs({ holder, page, onEmptyPress }: { holder: DockStack | DockFloat; p
         ...more.map((q): MenuItem => ({ label: `Open ${panelTitle(q, page)}`, run: () => store.openPanel(q), testId: `dock-menu-open-${q}` })),
         'divider' as const,
       ] : []),
+      ...(floating ? [{ label: `Put ${panelTitle(p, page)} back`, run: () => store.putBack(p), testId: 'dock-menu-put-back' } as MenuItem] : []),
+      ...(shut != null ? [{ label: shut ? 'Open the group again' : 'Fold the group to its tabs', run: () => store.shutGroup(holder.panels[0], !shut), testId: 'dock-menu-shut' } as MenuItem] : []),
+      { label: store.bigPanel === p ? `${panelTitle(p, page)} back in its place` : `${panelTitle(p, page)} across the window`, run: () => store.toggleBigPanel(p), testId: 'dock-menu-big' },
       { label: `Float ${panelTitle(p, page)}`, run: () => { const r = (e.target as HTMLElement).closest('[data-dock-holder]')!.getBoundingClientRect(), area = document.querySelector('.dock-area')!.getBoundingClientRect(); store.setDock(floatPanel(store.dockNow(), p, { x: Math.round(r.left - area.left + 30), y: Math.round(r.top - area.top + 30), w: Math.max(260, Math.min(420, r.width)), h: Math.max(200, Math.min(520, r.height)) })); }, testId: 'dock-menu-float' },
-      { label: `Close ${panelTitle(p, page)}`, run: () => store.closePanel(p), disabled: !closableOn(p, page), testId: 'dock-menu-close' },
-      { label: 'Close the group', run: () => { for (const q of holder.panels) store.closePanel(q); }, disabled: holder.panels.some((q) => !closableOn(q, page)), testId: 'dock-menu-close-group' },
+      { label: `Close ${panelTitle(p, page)}`, run: () => closeWithNote([p]), disabled: !closableOn(p, page), testId: 'dock-menu-close' },
+      { label: 'Close the group', run: () => closeWithNote(holder.panels), disabled: holder.panels.some((q) => !closableOn(q, page)), testId: 'dock-menu-close-group' },
     ], panelTitle(p, page));
   };
+  // (shell-22, D553) A double-click on a floating window's title row (not a tab) puts its panel back.
+  const dbl = (e: React.MouseEvent<HTMLDivElement>) => { if (floating && (e.target === e.currentTarget || e.target === strip.current)) store.putBack(holder.active); };
   const empty = (e: React.PointerEvent<HTMLDivElement>) => { if (e.target === e.currentTarget || e.target === strip.current) onEmptyPress?.(e); };
   return (
-    <div className={`dock-tabs ${lone ? 'lone' : ''}`} onPointerDown={empty}>
+    <div className={`dock-tabs ${lone ? 'lone' : ''}`} onPointerDown={empty} onDoubleClick={dbl}>
       {!lone && cut[0] && <button className="dock-tab-more" aria-label="Tabs to the left" title="More tabs this way" data-testid="dock-tabs-left" onPointerDown={(e) => e.stopPropagation()} onClick={() => slide(-1)}>‹</button>}
       <div className="dock-tab-strip" role="tablist" ref={strip} onWheel={(e) => { if (strip.current) strip.current.scrollLeft += e.deltaY || e.deltaX; }}>
         {holder.panels.map((p) => {
           const title = panelTitle(p, page), on = p === holder.active;
           return (
             <div key={p} role="tab" tabIndex={0} aria-selected={on} className={`dock-tab ${on ? 'on' : ''}`} title={panelInfo(p)?.hint ?? title} data-testid={`dock-tab-${p}`}
-              onPointerDown={(e) => pressTab(e, p, holder.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') store.setDock(activate(store.dockNow(), holder.id, p)); }}>
+              onPointerDown={(e) => pressTab(e, p, holder.id)} onDoubleClick={() => store.toggleBigPanel(p)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') store.setDock(activate(store.dockNow(), holder.id, p)); }}>
               <span className="dock-tab-name">{lone ? '⋮⋮' : title}</span>
               {!lone && on && closableOn(p, page) && <button className="dock-tab-close" aria-label={`Close ${title}`} title={`Close ${title}`} data-testid={`dock-close-${p}`}
-                onPointerDown={(e) => e.stopPropagation()} onClick={() => store.closePanel(p)}>×</button>}
+                onPointerDown={(e) => e.stopPropagation()} onClick={() => closeWithNote([p])}>×</button>}
             </div>
           );
         })}
       </div>
       {!lone && cut[1] && <button className="dock-tab-more" aria-label="Tabs to the right" title="More tabs this way" data-testid="dock-tabs-right" onPointerDown={(e) => e.stopPropagation()} onClick={() => slide(1)}>›</button>}
+      {!lone && shut != null && <button className="dock-shut-button" aria-label={shut ? 'Open the group' : 'Fold the group to its tabs'} title={shut ? 'Open this group again' : 'Fold this group down to its tabs (a click opens it again)'} data-testid={`dock-shut-${holder.panels[0]}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => store.shutGroup(holder.panels[0], !shut)}>{shut ? '▸' : '▾'}</button>}
       {!lone && <button className="dock-menu-button" aria-label="Panel menu" title={holder.panels.length > 1 ? 'The panels of this group; float or close one' : 'Float or close this panel'} data-testid={`dock-menu-${holder.active}`} onPointerDown={(e) => e.stopPropagation()} onClick={menu}>≡</button>}
     </div>
   );
 }
 
-function StackView({ s, page, top }: { s: DockStack; page: Page; top: boolean }) {
+function StackView({ s, page, top, inCol = false }: { s: DockStack; page: Page; top: boolean; inCol?: boolean }) {
+  // (shell-20) Groups of a column fold down to their tabs; (shell-30, history-62) a panel alone in its group shows its
+  // row (name, ≡, ×) only while the pointer is over it, laid over its top, unless folded.
+  const canShut = inCol && !s.panels.includes(VIEWER);
+  const shut = canShut ? store.groupShut(s.panels[0]) : null;
+  const single = s.panels.length === 1 && !shut && (panelInfo(s.panels[0])?.minW ?? MIN_W) >= 80;
   return (
-    <div className={`dock-stack ${top ? 'top' : ''} ${s.panels.includes(VIEWER) ? 'viewer-stack' : ''}`} data-dock-holder={s.id} data-testid={`dock-stack-${s.panels.join('-')}`}>
-      <Tabs holder={s} page={page} />
-      <PanelSlot id={s.active} />
+    <div className={`dock-stack ${top ? 'top' : ''} ${s.panels.includes(VIEWER) ? 'viewer-stack' : ''}${shut ? ' shut' : ''}${single ? ' single' : ''}`} data-dock-holder={s.id} data-testid={`dock-stack-${s.panels.join('-')}`}>
+      <Tabs holder={s} page={page} shut={shut} />
+      {!shut && <PanelSlot id={s.active} />}
     </div>
   );
 }
@@ -367,13 +403,18 @@ export function DockArea() {
   // lists, the Timeline and the empty map come back, in their places, the moment the map is made.
   const first = !s.bare && firstMapOnly(s);
   const alone: DockStack = first ? { kind: 'stack', id: 'first-map', panels: ['gallery'], active: 'gallery', size: 0 } : { kind: 'stack', id: own?.id ?? 'alone', panels: [VIEWER], active: VIEWER, size: 0 };
-  const lone = s.bare || first;
+  // (shell-21, D553) One panel across the window, from a double-click on its tab (while it is open here).
+  const big = !s.bare && !first && s.bigPanel && visiblePanels(layout).includes(s.bigPanel) ? s.bigPanel : null;
+  const own2 = big ? holderOf(layout, big) : null;
+  const shown: DockStack = big ? { kind: 'stack', id: own2?.id ?? 'big', panels: [big], active: big, size: 0 } : alone;
+  const lone = s.bare || first || !!big;
   return (
-    <div className={`dock-area ${s.bare ? 'bare' : ''}${first ? ' first-map' : ''}`} data-page={page} data-testid="dock-area">
-      <div className="dock-root">{lone ? <StackView s={alone} page={page} top={false} /> : <NodeView node={layout.root} page={page} top={top} />}</div>
+    <div className={`dock-area ${s.bare ? 'bare' : ''}${first ? ' first-map' : ''}${big ? ' big-panel' : ''}`} data-page={page} data-testid="dock-area">
+      <div className="dock-root">{lone ? <StackView s={shown} page={page} top={false} /> : <NodeView node={layout.root} page={page} top={top} />}</div>
       {!lone && layout.floats.map((f) => <FloatView key={f.id} f={f} page={page} />)}
       {!lone && <DropMark />}
       {s.bare && <button className="small bare-back" onClick={() => s.toggleBare()} data-testid="bare-back" title={keyWords('Show the panels and bars again (\\)')}>Show the panels</button>}
+      {big && <button className="small bare-back" onClick={() => s.toggleBigPanel(big)} data-testid="big-back" title="Put the panels back as they were (or double-click its tab)">Show the other panels</button>}
       {(s.bare ? [VIEWER] : first ? ['gallery'] : visiblePanels(layout)).map((id) => createPortal(<PanelContent id={id} />, hostFor(id), id))}
     </div>
   );

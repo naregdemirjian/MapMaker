@@ -291,7 +291,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             <label className="pp-filter">Filter<input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={`Filter ${heading.toLowerCase()}`} aria-label="Filter" data-testid="pp-filter" /></label>
             {view === 'home' && (
               <button className={`pp-icon${infoOn ? ' on' : ''}`} aria-label="Information" aria-pressed={infoOn} title={keyWords('Information (Ctrl+I)')} onClick={() => setInfoOn(!infoOn)} data-testid="pp-info-toggle">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg> Information
+                <span className="pp-i" aria-hidden="true">i</span> Information
               </button>
             )}
           </div>

@@ -417,8 +417,15 @@ export function NewEventDialog() {
       <label>Type<span className="row-inline"><TypeDot typeId={type} /><TypeSelect value={type} onChange={(t) => { setType(t); follow(t, start); }} testId="event-type" /></span></label>
       <label>Starts<DateField value={start} onChange={(t) => { setStart(t); follow(type, t); }} testId="event-start" /></label>
       <label>Ends (optional)<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="event-end" /></label>
-      <label>Description<textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="event-desc" /></label>
-      {w.all('event_group').length > 0 && <><h4>Groups</h4><GroupChecks value={groups} onChange={setGroups} /></>}
+      {/* (dialogs-32, D553) The groups as one short line that opens the ticks; the description under More. */}
+      {w.all('event_group').length > 0 && <details className="more-fold groups-line" data-testid="event-groups-line">
+        <summary>In: {groups.length ? groups.map((g) => w.get('event_group', g)?.name).join(', ') : 'no group'} ▾</summary>
+        <GroupChecks value={groups} onChange={setGroups} />
+      </details>}
+      <details className="more-fold" open={!!desc} data-testid="event-more">
+        <summary>More</summary>
+        <label>Description<textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="event-desc" /></label>
+      </details>
       {/* (D523, timeline-98) Nothing is drawn on the Timeline page: "Create and draw in History ↗" does it there. */}
       {s.pageNow() !== 'timeline' && <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event</label>}
       <div className="modal-actions"><button onClick={cancel} data-testid="event-cancel">Cancel</button>
@@ -471,11 +478,14 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
     try { await Api.showFolder(id!, 'project'); } catch (e) { s.toast(`The project's folder could not be shown: ${why(e)}`, 'error'); }
   };
   const applyRestore = async (what: string, call: () => Promise<{ diffs: Parameters<NonNullable<typeof s.world>['applyDiffs']>[0]; journal: typeof s.journal }>) => {
-    if (!confirm(`Restore ${what}? The whole project goes back to that moment: every map in it, not only the map in view. This is added as a new step, so you can undo it.`)) return;
+    // (dialogs-47, D553) No grey browser question. The open project: restored at once, a step Undo takes back (said in
+    // the note). A project not open: asked in a note of the app's own, its button restoring it.
     if (other) {
       // (A project that is not open: restored where it is kept; it shows it when it is opened.)
-      try { await call(); s.result(`Restored ${what} in “${project!.name}”.`); } catch (e) { s.toast(`Could not restore ${what}: ${why(e)}`, 'error'); }
-      await refresh();
+      s.toast(`Restore ${what} in “${project!.name}”? The whole project goes back to that moment, every map in it.`, 'info', { label: 'Restore', run: () => void (async () => {
+        try { await call(); s.result(`Restored ${what} in “${project!.name}”.`); } catch (e) { s.toast(`Could not restore ${what}: ${why(e)}`, 'error'); }
+        await refresh();
+      })() });
       return;
     }
     await s.flush();
@@ -484,7 +494,7 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
       s.world!.applyDiffs(r.diffs);
       s.journal = r.journal;
       s.validateSelection();
-      s.result(`Restored ${what}.`);
+      s.result(`Restored ${what}: the whole project, every map in it, is back at that moment.`, { label: 'Undo', run: () => s.undo() });
     } catch (e) {
       s.toast(`Could not restore ${what}: ${(e as Error).message}`, 'error');
       await s.reloadFromDisk();

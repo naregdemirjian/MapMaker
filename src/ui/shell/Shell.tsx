@@ -10,7 +10,8 @@ import { useStore } from '../store.ts';
 import { useEscapeCloses, keyWords } from '../keys.ts';
 import { STUDIOS, PAGES, studioOf, hasTools, presents } from './studios.ts';
 import { SearchBox } from '../components/Search.tsx';
-import { MapChooser } from './Bars.tsx';
+import { MapChooser, CurrentDate } from './Bars.tsx';
+import { visiblePanels } from './dock.ts';
 import { firstMapOnly } from './Dock.tsx';
 import { TOOLS, selectHint } from '../tools.ts';
 import { STEP_HOW } from '../flat-tool-state.ts';
@@ -42,6 +43,9 @@ export function StudioBar() {
       {s.cameFrom && s.world && <button className="small back-jump" onClick={() => s.goBack()} data-testid="back-jump"
         title={`Back to where you came from, with the same thing chosen (${keyWords('Alt+←')}, or the mouse's Back button)`}>← Back to {PAGES.find((p) => p.id === s.cameFrom!.page)?.name ?? 'the page before'}</button>}
       <MapChooser />
+      {/* (shell-39, D553) Where no time bar or timeline shows the date (the Looks page), a small chip says it and changes it. */}
+      {s.mode === 'world' && s.world?.all('map_space').length && !visiblePanels(s.dockNow()).some((p) => p === 'timebar' || p === 'timeline' || p === 'shot-timeline')
+        && <span className="date-chip" title="The date the map is shown at: type another to change it" data-testid="date-chip"><CurrentDate /></span>}
       <div className="spacer" />
       <FlatTop />
       <SearchBox />

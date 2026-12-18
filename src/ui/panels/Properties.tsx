@@ -8,7 +8,7 @@ import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../components/FlatBuild.tsx';
 import { useStore, store, type DialogName, type MenuItem, type AppStore } from '../store.ts';
 import { storyNow } from '../story-state.ts';
-import { entityMenu, eventMenu, deleteChanges } from '../components/ContextMenu.tsx';
+import { entityMenu, eventMenu, deleteChanges, deleteEntitiesAsked, deleteEventsAsked } from '../components/ContextMenu.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
@@ -85,7 +85,7 @@ function MapSetup() {
                 <input type="checkbox" data-testid="reference-borders-toggle" checked={s.referenceBorders} onChange={(e) => s.set({ referenceBorders: e.target.checked })} /> Present-day borders (guide)
               </label>
             )}
-            <button className="link" onClick={() => s.set({ dialog: 'show' })} data-testid="open-show-lakes" title="Terrain, which lakes are shown (from what size), coastlines, and the rest">Terrain, lakes and what is shown…</button>
+            <button className="link" onClick={() => s.set({ dialog: 'show' })} data-testid="open-show-lakes" title="Terrain, which lakes are shown (from what size), coastlines, and the rest">What is shown: terrain and lakes…</button>
             {basemapSourceOf(currentSpace) === 'natural-earth' && (
               <button className="link" onClick={() => s.set({ dialog: 'sea-level' })} data-testid="open-sea-level" title="The sea higher or lower than today's at dates you choose; the coasts follow it">Sea level over time…</button>
             )}
@@ -286,7 +286,7 @@ function MapPanel() {
           {flatOf(sp) && <FlatMapProperties />}
           <div className="map-setup" data-testid="map-setup"><MapSetup /></div>
           {/* (flatcity-106) On a flat map the fold "What is shown" below (and View › What the map shows…) has it. */}
-          {!flatOf(sp) && <button className="link" onClick={() => s.set({ dialog: 'show' })} data-testid="map-open-show" title="What the map shows while you work and in presentations and exports">What the map shows…</button>}
+          {!flatOf(sp) && <button className="link" onClick={() => s.set({ dialog: 'show' })} data-testid="map-open-show" title="What the map shows while you work and in presentations and exports">What is shown…</button>}
         </> : <>
           {basemapSourceOf(sp) === 'natural-earth' && (
             <label className="check" title="Today's country borders as a drawing aid. Never exported.">
@@ -481,7 +481,7 @@ function EntityPanel({ id }: { id: string }) {
       {(e.type_id === 'character' || e.type_id === 'settlement') && <PropGroup id={onTimeline ? 'entity:onmap-folded' : 'entity:onmap'} title="On the map" folded={onTimeline}><CharacterSection id={id} /></PropGroup>}
       {e.type_id !== 'body' && <PropGroup id="entity:relations" title="Relationships"><RelationsSection id={id} /></PropGroup>}
       {e.type_id !== 'body' && <PropGroup id="entity:names" title="Names over time"><NamesSection id={id} /></PropGroup>}
-      <button className="danger" onClick={() => { if (confirm(`Delete ${e.name}? Events that refer to it will be flagged in History Health.`)) { s.execute((wd) => cmd.deleteEntity(wd, id)); s.set({ selection: null }); } }}>Delete</button>
+      <button className="danger" onClick={() => deleteEntitiesAsked([id])}>Delete</button>
     </div>
   );
 }
@@ -675,7 +675,7 @@ function EventPanel({ id }: { id: string }) {
         ))}
         <button onClick={async () => { const n = await s.askText('Alternative version', 'Name of the alternative version', `${e.name} (alternative)`, 'Create'); if (n) { const nid = s.execute((wd) => cmd.createVariant(wd, id, n)); if (nid) s.set({ selection: { kind: 'event', id: nid } }); } }}>Create alternative version</button>
         </PropGroup>
-        <button className="danger" onClick={() => { if (confirm(`Delete the event "${e.name}" and its changes?`)) { s.execute((wd) => cmd.deleteEvent(wd, id)); s.set({ selection: null, recordEventId: s.recordEventId === id ? null : s.recordEventId }); } }}>Delete event</button>
+        <button className="danger" onClick={() => { const rec = s.recordEventId === id; deleteEventsAsked([id]); if (rec && !s.world?.get('event', id)) s.set({ recordEventId: null }); }}>Delete event</button>
       </>}
     </div>
   );

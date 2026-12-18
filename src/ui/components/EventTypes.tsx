@@ -80,8 +80,8 @@ export function EventTypesBody({ compact }: { compact?: boolean }) {
               <span className="type-actions">
                 <button className="small" title="A copy of this type to change" onClick={() => s.execute((wd) => types.copyEventType(wd, t.id))} data-testid={`type-copy-${t.name}`}>Copy</button>
                 {!fixed && <button className="small danger" onClick={() => {
-                  if (n && !confirm(`Delete the type "${t.name}"? Its ${n === 1 ? 'event becomes a plain event' : `${n} events become plain events`}. Undo brings it back.`)) return;
-                  s.execute((wd) => types.deleteEventTypes(wd, [t.id]));
+                  if (s.execute((wd) => types.deleteEventTypes(wd, [t.id])) === undefined) return;
+                  if (n) s.result(`Deleted the type "${t.name}": its ${n === 1 ? 'event is now a plain event' : `${n} events are now plain events`}.`, { label: 'Undo', run: () => s.undo() });
                 }} data-testid={`type-delete-${t.name}`}>Delete</button>}
               </span>
             </div>

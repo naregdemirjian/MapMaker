@@ -34,8 +34,9 @@ export function ContextMenu() {
       {m.title && <div className="menu-title">{m.title}</div>}
       {m.items.map((it, i) => it === 'divider' ? <hr key={i} />
         : 'heading' in it ? <div key={i} className="menu-heading">{it.heading}</div>
-        : <button key={i} role="menuitem" className={it.danger ? 'danger' : ''} disabled={it.disabled} data-testid={it.testId} onClick={() => { store.set({ menu: null }); it.run(); }}>
+        : <button key={i} role="menuitem" className={it.danger ? 'danger' : ''} disabled={it.disabled} data-testid={it.testId} title={it.disabled && it.why ? it.why : undefined} onClick={() => { store.set({ menu: null }); it.run(); }}>
             {(ticks || it.checked !== undefined) && <span className="menu-check">{it.checked ? '✓' : ''}</span>}{it.label}{it.shortcut && <span className="menu-key">{keyWords(it.shortcut)}</span>}
+            {it.disabled && it.why && <span className="menu-why">{it.why}</span>}
           </button>)}
     </div>
   );
@@ -94,9 +95,10 @@ export function deleteEntitiesAsked(ids: string[], ask = true): void {
   const names = ids.map((id) => w.get('entity', id)?.name).filter(Boolean);
   if (!names.length) return;
   const what = names.length === 1 ? `“${names[0]}”` : `these ${names.length}`;
-  if (ask && !confirm(`Delete ${what}? They are taken out of history too: land they held goes back to its previous holders. Undo brings everything back.`)) return;
-  store.execute((wd) => cmd.deleteEntities(wd, ids));
+  // (dialogs-47, D553) Done at once, said in a note with Undo (not the browser's grey question).
+  if (store.execute((wd) => cmd.deleteEntities(wd, ids)) === undefined) return;
   store.set({ selection: null, multi: null });
+  if (ask) store.result(`Deleted ${what}, and taken out of history: land they held is back with its previous holders.`, { label: 'Undo', run: () => store.undo() });
 }
 
 /** The changes chosen (on the timeline's strip of changes, D376) taken out: one undo step, no question asked. */
@@ -185,7 +187,7 @@ export function deleteEventsAsked(ids: string[], ask = true): void {
   const w = store.world!;
   const evs = ids.map((id) => w.get('event', id)).filter(Boolean);
   if (!evs.length) return;
-  if (ask && !confirm(evs.length === 1 ? `Delete the event “${evs[0]!.name}” and its changes? Undo brings it back.` : `Delete these ${evs.length} events and their changes? Undo brings them back.`)) return;
-  store.execute((wd) => cmd.deleteEvents(wd, ids));
+  if (store.execute((wd) => cmd.deleteEvents(wd, ids)) === undefined) return;
   store.set({ selection: null, multi: null });
+  if (ask) store.result(evs.length === 1 ? `“${evs[0]!.name}” deleted, with its changes.` : `${evs.length} events deleted, with their changes.`, { label: 'Undo', run: () => store.undo() });
 }

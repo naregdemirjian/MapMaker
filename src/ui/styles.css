@@ -962,12 +962,12 @@ input.count { width: 56px; padding: 2px 4px; }
 
 /* How the stars look (D130): docked at the side, the map in view and still usable behind it. */
 .modal-back.see-through { background: transparent; pointer-events: none; justify-content: flex-end; align-items: stretch; }
-.modal-back.see-through > .modal { pointer-events: auto; margin: 80px 12px 34px; max-height: calc(100vh - 114px); }
+.modal-back.see-through > .modal { pointer-events: auto; margin: 96px 12px 34px; max-height: calc(100vh - 130px); }
 .modal.sky-look { width: 392px; }
 .sky-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .sky-preset { padding: 0; display: flex; flex-direction: column; align-items: stretch; overflow: hidden; background: var(--panel2); }
 .sky-preset canvas { display: block; width: 100% !important; height: 64px; }
-.sky-preset span { font-size: 11px; padding: 3px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sky-preset span { font-size: 11px; padding: 3px 4px; white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }
 .sky-preset.on { outline: 2px solid var(--accent2); outline-offset: 1px; background: var(--panel2); color: var(--text); font-weight: 400; }
 .sky-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .sky-seen { display: flex; margin-bottom: 6px; }
@@ -2013,3 +2013,36 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (start-44, D552) Before the first map: the gallery alone, across the window, without a tab row. */
 .dock-area.first-map .dock-root > .dock-stack { flex: 1; }
 .dock-area.first-map .dock-tabs { display: none; }
+
+/* (D553, step 3j.2) Panels: tabs wrap onto a second row rather than being cut (shell-25, views-88); a group folds down
+   to its tabs (shell-20); a panel alone in its group shows its row only under the pointer (shell-30, history-62); a
+   tab's × shows on hover or in front; one panel across the window (shell-21). */
+.dock-tabs { height: auto; min-height: 24px; }
+.dock-tab-strip { flex-wrap: wrap; overflow: hidden; }
+.dock-tab { height: 24px; }
+.dock-tabs.lone .dock-tab-strip { flex-wrap: nowrap; }
+.dock-tab:not(:hover):not(:focus-within) .dock-tab-close { opacity: 0; }
+.dock-shut-button { flex: none; border: none; background: none; color: var(--muted); padding: 0 5px; border-radius: 0; font-size: 11px; }
+.dock-shut-button:hover:not(:disabled) { color: var(--text); background: var(--panel2); border: none; }
+.dock-stack.shut { flex: none; }
+.dock-stack.shut > .dock-tabs { border-bottom: none; }
+.dock-stack.single { position: relative; }
+.dock-stack.single > .dock-tabs { position: absolute; top: 0; right: 0; z-index: 40; max-width: 60%; border: 1px solid var(--line); border-top: none; border-right: none; border-radius: 0 0 0 3px; opacity: 0; transition: opacity 0.12s; }
+.dock-stack.single:hover > .dock-tabs, .dock-stack.single > .dock-tabs:focus-within, body.dock-dragging .dock-stack.single > .dock-tabs { opacity: 1; }
+.dock-stack.single > .dock-tabs .dock-tab-close { opacity: 1; }
+.dock-area.big-panel .dock-root > .dock-stack { flex: 1; }
+/* (dialogs-51, D553) The Information button's sign as a letter in a ring: drawn alike on every screen (the star screen's
+   drew an empty circle). */
+.pp-i { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border: 1.6px solid currentColor; border-radius: 50%; font: italic 600 10.5px/1 Georgia, serif; box-sizing: border-box; }
+/* (shell-33, D553) A greyed menu line says why under its name. */
+.context-menu button .menu-why { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; white-space: normal; max-width: 300px; }
+.search-group { padding: 5px 10px 2px; font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--line); }
+.search-group:first-child { border-top: none; }
+/* (shell-19, D553) One row on a wide window: the studios' bar inside the menu bar's row. */
+.topbar.one-row { height: 34px; }
+.topbar.one-row .studio-bar { flex: 1; height: 100%; border-bottom: none; background: none; padding: 0 0 0 14px; }
+.date-chip { display: inline-flex; align-items: center; margin-left: 6px; } .date-chip input { height: 22px; font-size: 12px; }
+.stat-keys-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; } .stat-spark { flex: none; margin-top: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; }
+/* (views-59, D553) A side window open at the right: the map's own finder moves out from under it. */
+body:has(.modal-back.see-through) .space-find { right: 420px; }
+.dock-area.big-panel .bare-back { top: auto; bottom: 10px; z-index: 45; }

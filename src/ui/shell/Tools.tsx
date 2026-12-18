@@ -46,7 +46,7 @@ function PenControls() {
         <button className="small" disabled={!d.pieces.length} onClick={() => s.penUndoPiece()} title={keyWords('Ctrl+Z or Backspace (with the pen, undo only touches the draft)')} data-testid="draft-undo">{d.curve?.length ? 'Take back last point' : 'Take back last piece'}</button>
         <button className="small" onClick={() => s.penRedoPiece()} title={keyWords('Ctrl+Y')} data-testid="draft-redo">Put back</button>
         <button className="small primary" disabled={d.points.length < 3} onClick={() => s.finishDraft()} data-testid="draft-finish">Finish <span className="key">Enter</span></button>
-        <button className="small danger" onClick={() => { if (confirm(`Discard "${d.name}"?`)) s.discardDraft(d.id); }} data-testid="draft-discard">Discard</button>
+        <button className="small danger" onClick={() => s.discardDraft(d.id)} data-testid="draft-discard">Discard</button>
         <button className="small" onClick={() => s.newDraft()} title="Keep this draft and start another">New draft</button>
       </> : <span className="muted">{s.penCurves ? 'Click for a corner, press and drag for a curve; click the line to add a point. Carry on whenever you like.' : 'Press on the map to start a border. Let go and carry on whenever you like.'}</span>}
       {others.length > 0 && (

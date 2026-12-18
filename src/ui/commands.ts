@@ -98,7 +98,7 @@ export const COMMANDS: Command[] = [
   { id: 'close-project', name: 'Close project', run: (s) => void s.closeProjectAsked() },
   { id: 'versions', name: 'Versions and backups…', run: dialog('versions') },
   { id: 'import-borders', name: 'Import borders from files…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('import-borders') },
-  { id: 'data-export', name: 'Export data (GeoJSON, CSV)…', run: dialog('data-export') },
+  { id: 'data-export', name: 'Export data…', run: dialog('data-export') },
   // (D360) The map as seen now, printed on a chosen paper at any size.
   // (flatcity-18) A flat or city map's layers for Photoshop, Illustrator, Inkscape, After Effects: also in File.
   { id: 'flat-send', name: 'Send to…', enabled: (s) => world(s) && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-send') },
@@ -133,7 +133,7 @@ export const COMMANDS: Command[] = [
     id: `flat-${t.id}`, name: t.name, visible: (s) => !!flatNow(s), checked: (s) => { const here = flatNow(s); return !!here && t.on(here.f); },
     run: (s) => { const here = flatNow(s); if (here) setFlatTick(t.id, !t.on(here.f), s); },
   })),
-  { id: 'show', name: 'What the map shows…', run: dialog('show') },
+  { id: 'show', name: 'What is shown…', run: dialog('show') },
   // (dialogs-9, D552) What is shown opened at its terrain part.
   { id: 'show-terrain', name: 'Terrain look…', visible: (s) => !!space(s) && !!terrainSourceOf(space(s)!), run: (s) => { s.showPart = 'terrain'; s.set({ dialog: 'show' }); } },
   // (D358) The Earth's heights downloaded ahead: sharp at once, and offline.
@@ -153,14 +153,14 @@ export const COMMANDS: Command[] = [
   { id: 'flat-library', name: 'Library of kinds and stamps…', enabled: (s) => world(s) && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-library') },
   { id: 'add-countries', name: 'Add today\'s countries…', enabled: (s) => world(s) && earth(s), run: dialog('add-countries') },
   { id: 'add-cities', name: 'Add today\'s cities…', enabled: (s) => world(s) && earth(s), run: dialog('add-cities') },
-  { id: 'label-style', name: 'Label style for all countries…', enabled: world, run: dialog('label-style') },
-  { id: 'statistics', name: 'Statistics…', enabled: (s) => world(s) && !!space(s) && space(s)!.kind !== 'plane' && !isSpaceMap(space(s)), run: dialog('statistics') },
+  { id: 'label-style', name: 'Names and labels…', enabled: world, run: dialog('label-style') },
+  { id: 'statistics', name: 'Statistics…', enabled: (s) => world(s) && !!space(s) && space(s)!.kind !== 'plane' && !isSpaceMap(space(s)), run: (s) => s.panelOrDialog('statistics', 'statistics') },
   // History
   { id: 'new-event', name: 'New event…', shortcut: 'Ctrl+E', enabled: world, run: dialog('new-event') },
   // (input-22, D497) Stopping a recording has a key of its own (Esc rightly leaves a recording on).
   { id: 'stop-recording', name: 'Stop recording into the event', shortcut: 'Ctrl+Shift+E', enabled: (s) => world(s) && !!s.recordEventId, run: (s) => s.set({ recordEventId: null }) },
-  { id: 'event-types', name: 'Event types…', enabled: world, run: dialog('event-types') },
-  { id: 'branches', name: 'Alternative timelines (branches)…', enabled: world, run: dialog('branches') },
+  { id: 'event-types', name: 'Event types…', enabled: world, run: (s) => s.panelOrDialog('types', 'event-types') },
+  { id: 'branches', name: 'Branches (alternative timelines)…', enabled: world, run: (s) => s.panelOrDialog('branches', 'branches') },
   { id: 'play', name: 'Play or pause', shortcut: 'Space', keyedElsewhere: true, run: (s) => {
     if (world(s)) { const p = s.historyPlay; s.set({ historyPlay: { ...p, on: !p.on } }); if (p.on) s.setTime(s.time); } else if (s.shotId) s.set({ playing: !s.playing });
   } },
@@ -210,6 +210,35 @@ export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
 
 export const canRun = (c: Command, s: AppStore = store): boolean => !c.enabled || c.enabled(s);
 
+/**
+ * (shell-33, flatcity-46, D553) Why a menu line is greyed, said under it. Lines that cannot work on the map viewed stay
+ * in the menus, greyed (so the menus keep their shape, D499), and say where they work.
+ */
+export function whyNot(id: string, s: AppStore = store): string | undefined {
+  if (!world(s)) return 'Open a project first';
+  const sp = space(s);
+  const kind = !sp ? 'none' : isSpaceMap(sp) ? 'space' : sp.kind === 'plane' ? 'flat' : 'planet';
+  const onlyEarth = 'Only on the Earth\'s maps';
+  switch (id) {
+    case 'add-countries': case 'add-cities': case 'prepare-heights': case 'guide-countries': return onlyEarth;
+    case 'guide-states': return kind === 'planet' ? onlyEarth : 'Only on planet maps';
+    case 'statistics': return 'Only on planet maps';
+    case 'import-borders': case 'export-poster': return kind === 'space' ? 'Not on space maps' : 'Open a map first';
+    case 'flat-send': case 'flat-library': return 'Only on flat and city maps';
+    case 'link-map': return 'Make a second map first';
+    case 'delete': return 'Choose something first';
+    case 'merge': return 'Choose two countries or more first';
+    case 'design': return 'Choose something first';
+    case 'stop-recording': return 'Nothing is being recorded';
+    case 'undo': return 'Nothing to undo';
+    case 'redo': return 'Nothing to redo';
+    case 'whole-history-shot': return 'No changes in history yet';
+    case 'rename-map': case 'copy-map': case 'delete-map': return 'Open a map first';
+    case 'ui-larger': case 'ui-smaller': case 'ui-normal': return 'Not offered here';
+  }
+  return undefined;
+}
+
 /** A menu's items as they stand now (those not in it now left out, and no line where nothing is either side of it). */
 export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
   const out: MenuItem[] = [];
@@ -217,7 +246,8 @@ export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
     if (id === '-') { if (out.length && out[out.length - 1] !== 'divider') out.push('divider'); continue; }
     const c = command(id);
     if (c.visible && !c.visible(s)) continue;
-    out.push({ label: c.name, run: () => c.run(store), testId: `command-${c.id}`, shortcut: c.shortcut, disabled: !canRun(c, s), checked: c.checked?.(s) });
+    const off = !canRun(c, s);
+    out.push({ label: c.name, run: () => c.run(store), testId: `command-${c.id}`, shortcut: c.shortcut, disabled: off, checked: c.checked?.(s), ...(off ? { why: whyNot(c.id, s) } : {}) });
   }
   if (out[out.length - 1] === 'divider') out.pop();
   return out;

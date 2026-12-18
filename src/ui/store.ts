@@ -126,7 +126,7 @@ export type DialogName =
   | 'themes'
   | 'new-world';
 /** One line of a right-click menu: an action, a heading, or a divider. */
-export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean } | { heading: string } | 'divider';
+export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean; why?: string } | { heading: string } | 'divider';
 
 export type Tool = 'build' | 'select' | 'lasso' | 'polygon' | 'pen' | 'vertex' | 'place' | 'erase' | 'feature' | 'split' | 'regions' | 'reach' | 'sculpt' | 'field' | 'disaster' | 'systems' | 'lanes' | 'shape' | 'draw-pen' | 'draw-text' | 'draw-brush'
   // A star map's Territory mode (D452 on): who holds stars, border handles, treaty lines, waves, fronts, measuring.
@@ -418,6 +418,9 @@ export class AppStore {
     const first = this.docks[page].saved ?? defaultDock(page);
     // (A panel asked for is never left in a folded column, D501.)
     this.setDock(unfoldFor(openPanel(this.dockNow(), id, holderOf(first, id) ? first : homeDock(page)), id));
+    // (shell-20, D553) Nor in a group folded down to its tabs.
+    const h = holderOf(this.dockNow(), id);
+    if (h && 'size' in h && this.groupShut(h.panels[0])) this.shutGroup(h.panels[0], false);
   }
   /** (D501) A side column of the page worked in folded to a thin strip, or opened again (kept with the layout). */
   foldColumn(nodeId: string, folded: boolean) { this.setDock(foldNode(this.dockNow(), nodeId, folded)); }
@@ -431,6 +434,28 @@ export class AppStore {
   showMap() { if (this.panelOpen('gallery')) this.openPanel('viewer'); }
   /** A panel closed (the viewer stays: it can be moved, not closed). */
   closePanel(id: PanelId) { if (closableOn(id, this.pageNow())) this.setDock(removePanel(this.dockNow(), id)); }
+  /**
+   * (shell-21, D553) One panel filling the panels' area (a double-click on its tab), until a double-click again; only how
+   * the screen is shown, as `bare`: nothing of the layout changes.
+   */
+  bigPanel: PanelId | null = null;
+  toggleBigPanel(id: PanelId) { this.set({ bigPanel: this.bigPanel === id ? null : id }); }
+  /** (shell-22, D553) A floating panel put back in its place in the page's arrangement. */
+  putBack(id: PanelId) { this.setDock(removePanel(this.dockNow(), id)); this.openPanel(id); }
+  /**
+   * (shell-20, shell-26, D553) Groups folded down to their row of tabs, by page and the group's first panel (kept on this
+   * computer). History's Looks is folded while nothing is chosen, unless opened or folded by hand.
+   */
+  shutGroups: Record<string, boolean> = (() => { try { return JSON.parse(localStorage.getItem('mapmaker.shutGroups') ?? '{}') ?? {}; } catch { return {}; } })();
+  groupShut(first: PanelId): boolean {
+    const k = `${this.pageNow()}|${first}`;
+    return this.shutGroups[k] ?? (k === 'history|looks' && !this.selection);
+  }
+  shutGroup(first: PanelId, shut: boolean) {
+    this.shutGroups = { ...this.shutGroups, [`${this.pageNow()}|${first}`]: shut };
+    try { localStorage.setItem('mapmaker.shutGroups', JSON.stringify(this.shutGroups)); } catch { /* kept for this visit only */ }
+    this.set({});
+  }
   /** Whether a panel is open in the page worked in. */
   panelOpen(id: PanelId): boolean { return !!holderOf(this.dockNow(), id); }
   /** What is typed in each list's filter (by panel). */
@@ -2303,7 +2328,12 @@ export class AppStore {
   private penRedoCurve: Anchor[] = [];
   private penRedoDraft: string | null = null;
 
-  discardDraft(id: string) { this.changeDraft(id, () => null); }
+  discardDraft(id: string) {
+    // (dialogs-47, D553) No grey browser question: discarded at once, with a note whose button brings it back.
+    const d = this.drafts.find((x) => x.id === id);
+    this.changeDraft(id, () => null);
+    if (d) this.toast(`“${d.name}” discarded.`, 'info', { label: 'Bring it back', run: () => { if (!this.drafts.some((x) => x.id === d.id)) { this.drafts = [...this.drafts, d]; this.saveDraftsSoon(); this.notify(); } } });
+  }
   renameDraft(id: string, name: string) { this.changeDraft(id, (d) => ({ ...d, name })); }
   setDraftOwner(id: string, owner: string | null) { this.changeDraft(id, (d) => ({ ...d, owner })); }
 

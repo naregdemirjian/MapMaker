@@ -68,7 +68,7 @@ export function RelationsSection({ id }: { id: string }) {
               {now
                 ? <button className="small" onClick={() => s.execute((wd) => cmd.endRelation(wd, { relation: r.id, mode: { kind: 'change', t: s.time } }))} data-testid="relation-end">Ends on {fmt(s.time)}</button>
                 : <button className="small" onClick={() => s.execute((wd) => cmd.resumeRelation(wd, { relation: r.id, mode: { kind: 'change', t: s.time } }))} data-testid="relation-resume">Again from {fmt(s.time)}</button>}
-              <button className="small danger" onClick={() => { if (confirm('Delete this relationship and all its dates?')) s.execute((wd) => cmd.deleteRelations(wd, [r.id])); }}>Delete</button>
+              <button className="small danger" onClick={() => { if (s.execute((wd) => cmd.deleteRelations(wd, [r.id])) !== undefined) s.result('Relationship deleted, with all its dates.', { label: 'Undo', run: () => s.undo() }); }}>Delete</button>
             </div>
           </div>
         );
