@@ -1866,7 +1866,7 @@ try {
     assert.ok(Math.abs(sun.distance - 25.04) < 0.01, 'the Sun is 25 light-years from Vega');
     assert.ok((await stars()).every((x) => x.distance <= 30 + 1e-6 && x.locked));
     assert.equal((await settings()).radiusLy, 30);
-    assert.match(await text('map-reach'), /^Reaches 30 light-years from Vega; the galactic centre is at the top\.$/);
+    assert.match(await text('map-reach'), /^Reaches 30 light-years from Vega\.$/);
     // A star list pasted from a spreadsheet: columns guessed from the headings, a bad row left out, a star beyond the edge.
     await openStarList();
     await page.getByTestId('import-stars').click();
@@ -1926,7 +1926,7 @@ try {
     assert.ok(after.length === 273 && (await settings()).radiusLy > 30, 'every star stayed, and the map grew to take them');
     await page.keyboard.press('Escape');
     await page.getByTestId('map-panel').waitFor();
-    assert.match(await text('map-reach'), /from Waypoint One; turned, so the compass shows the way to the galactic centre\.$/);
+    assert.match(await text('map-reach'), /from Waypoint One\.$/);
     const { cx, cy } = await h.centre();
     const mid = await where('Waypoint One');
     assert.ok(Math.hypot(mid[0] - cx, mid[1] - cy) < 1.5, 'the view shows the map from its new centre');

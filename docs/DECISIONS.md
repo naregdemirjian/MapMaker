@@ -61,6 +61,33 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D562. Stage 3 texts: the flat star maps' words (18 December 2026)
+
+**Why.** The interface review (D485, D493) chose shorter words for the flat star maps (`src/ui/star/`): 215 texts.
+Plan D486, the texts pass.
+
+**What.** Shorter wording where the review gave it (hover titles, tool hints, toasts, empty-state lines, placeholders,
+the Reframe and Import dialogs, Territory, Style, Shots, Routes, Changes). Counts: 215 in the list.
+- Shortened to `newText`: 160 ids (some words stood in two places; both changed).
+- Moved into a `<Help>` ? (the words leave the screen): 33 ids (32 tips, 1 on-demand): Changes (accept), Inspector (map's direction), Import
+  (columns, positions), Dialogs (real stars, Sun placement), Routes (journey, placing, ways of joining), Territory
+  (zones, alliances, per-power and per-event settings, handle pull, treaty date), Style (slice, one star/power look,
+  the mode bar's line), Shots (history, cues, still, camera), and the tool hints (Move, Route, Place, Text, Region,
+  Measure), which show in the ? when help is quiet.
+- First-time (3): `HelpNote` `star-powers-intro` and `star-groups-intro` (`times={1}`); the sliders line went into
+  the steps list, which already sits behind a ?.
+- Removed: 13 (origin prompts of Wave and Retreat, "a real star..." note, the star-name prompt, "Done. Undo..." (now
+  "Done."), the New map blurb, the theme's "made in this project", the routes and territory notes in Style, the
+  Subtitle and Paste look titles, "each jump crosses its distance", "Leave both empty..."). Where a line was the only
+  content (the Wave origin), the line is left empty.
+- Not shown (6): canvas font strings (T3714, T3893, T3596) and three hint strings the app never shows (T3776, T3780,
+  T3788): left as they are.
+- Kept: none. Not found: none (T3760, T4072, T4221 sat in escaped strings; found and changed).
+- Tests: `e2e/star-map.e2e.ts` map-reach words (the ? holds the rest). Other old words in `test/` are comments or domain
+  errors, not the screen.
+
+**Checked.** Type check, `npm test`, `npm run build`; no e2e run (the lead runs the workflows).
+
 ### D560. Stage 3j.9: the projects window and the gallery's forms made plainer (17 December 2026)
 
 **Why.** The last 32 points of stage 3j: the projects window and the New map gallery's forms said things twice,

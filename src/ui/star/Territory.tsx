@@ -17,7 +17,7 @@ import { starReach } from '../../star-borders/scene.ts';
 import { TERRITORY_TOOLS, SLOT_WORDS, zonesOf, claimOf, giveStars, newEntity, previewBorders, neighboursOf, handleName, tidyNumber, holderAt, startChange, startCession } from './territory.ts';
 import { GenPanel, MapChangeLook, EventChanges } from './Changes.tsx';
 import * as cmd from '../../domain/commands.ts';
-import { Help } from '../components/Help.tsx';
+import { Help, HelpNote } from '../components/Help.tsx';
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
@@ -60,24 +60,24 @@ export function TerritoryLists() {
                 onChange={(ev) => s.execute((wd) => cmd.setPowerBorder(wd, s.layerId, e.id, { hidden: !ev.target.checked }))} data-testid="power-shown" />
               <span className="swatch" style={{ background: e.color }} />
               <span className="grow ellipsis">{e.name}</span>
-              {pb?.locked && <span className="tag" title="Locked: what it holds cannot be changed until it is unlocked in its panel">locked</span>}
+              {pb?.locked && <span className="tag" title="Locked until it is unlocked in its panel">locked</span>}
               <span className="muted" title={`Stars held on ${fmt(s.time)}`} data-testid="power-stars">{held.get(e.id) ?? 0} ★</span>
               {keyOf.has(e.id) && <span className="kbd" title={`Press ${keyOf.get(e.id)} to claim stars for ${e.name}`}>{keyOf.get(e.id)}</span>}
             </div>
           );
         })}
-        {!powers.length && <div className="muted pad">No powers yet. A power is anyone who can hold stars: a country, an empire, a company, a rebel fleet. Press + Power, then give it stars with the Claim tool (C).</div>}
+        {!powers.length && <div className="muted pad">No powers yet: + Power, then claim stars (C).<HelpNote id="star-powers-intro" times={1}>A power is anyone who holds stars: a country, empire, company, rebel fleet.</HelpNote></div>}
       </Section>
       {/* (starmap-35) Events right under Powers; the rarer sections below. */}
       <EventsSection />
-      <Section title="Neutral zones" onAdd={() => newPowerNow('zone')} addLabel="Zone" addTestId="new-zone" help="An area nobody may hold: borders stop at its edge. Press + Zone, then draw it with the Area brush (B).">
+      <Section title="Neutral zones" onAdd={() => newPowerNow('zone')} addLabel="Zone" addTestId="new-zone" help="An area nobody may hold; borders stop at its edge.">
         {zones.map((e) => (
           <div key={e.id} className={`row nowrap ${selected('entity', e.id) ? 'sel' : ''} ${s.paintValue === e.id ? 'painting' : ''}`} onClick={() => s.set({ selection: { kind: 'entity', id: e.id }, paintValue: e.id })} data-testid="zone-row">
             <span className="swatch" style={{ background: e.color }} /><span className="grow ellipsis">{e.name}</span>
           </div>
         ))}
       </Section>
-      <Section title="Alliances" onAdd={newAlliance} addLabel="Alliance" addTestId="new-alliance" help="Several powers shown as one bloc, with one outline round all of them.">
+      <Section title="Alliances" onAdd={newAlliance} addLabel="Alliance" addTestId="new-alliance" help="Several powers shown as one bloc, with one outline round them all.">
         {b.alliances.map((a) => (
           <div key={a.id} className={`row nowrap ${selected('alliance', a.id) ? 'sel' : ''} ${inForce(a, s.time) ? '' : 'dim'}`} onClick={() => s.set({ selection: { kind: 'alliance', id: a.id } })} data-testid="alliance-row">
             <span className="swatch" style={{ background: a.color }} /><span className="grow ellipsis">{a.name}</span><span className="muted">{a.members.length}</span>
@@ -185,12 +185,12 @@ export function TerritoryOptions() {
         {!b.on && <span className="chip warn" data-testid="borders-off">Borders from stars are off <button className="small" onClick={() => s.execute((wd) => cmd.setMapBorders(wd, s.layerId, { on: true }))}>Turn on</button></span>}
         {t === 'claim' && <>
           {power && <span className="swatch big" style={{ background: power.color }} />}
-          <label className="inline" title="The power the stars are given to. Keys 1 to 9 choose it, 0 nobody."><PowerSelect value={power?.id ?? null} onChange={(id) => s.set({ paintValue: id })} none="Nobody (release)" testId="claim-power" /></label>
-          <span className="seg" title="Held: it is theirs. Occupied: it stays its owner's, under this power's control. Disputed: this power claims it too. Sphere: it lies in this power's sphere of influence, held or not.">
+          <label className="inline" title="Keys 1–9 choose the power, 0 nobody."><PowerSelect value={power?.id ?? null} onChange={(id) => s.set({ paintValue: id })} none="Nobody (release)" testId="claim-power" /></label>
+          <span className="seg" title="Held: theirs. Occupied: controlled, not owned. Disputed: claimed too. Sphere: under their influence.">
             {CLAIM_SLOTS.map((slot) => <button key={slot} className={s.claim.slot === slot ? 'on' : ''} onClick={() => s.set({ claim: { ...s.claim, slot } })} data-testid={`claim-slot-${slot}`}>{SLOT_WORDS[slot].verb}</button>)}
           </span>
           {s.claim.slot === 'owner' && (
-            <label className="check inline" title="Stars somebody already holds are passed over, so a sweep never takes a star from anyone">
+            <label className="check inline" title="Skips stars someone already holds.">
               <input type="checkbox" checked={s.claim.onlyFree} onChange={(e) => s.set({ claim: { ...s.claim, onlyFree: e.target.checked } })} data-testid="claim-only-free" /> Only unclaimed
             </label>
           )}
@@ -212,7 +212,7 @@ export function TerritoryOptions() {
           </>)}
         {t === 'handle' && <>
           <span className="seg">
-            <button className={s.newHandle.kind === 'pull' ? 'on' : ''} onClick={() => s.set({ newHandle: { ...s.newHandle, kind: 'pull' } })} title="The chosen power's border reaches out to the handle, as if it held a star there" data-testid="handle-pull">Pull out</button>
+            <button className={s.newHandle.kind === 'pull' ? 'on' : ''} onClick={() => s.set({ newHandle: { ...s.newHandle, kind: 'pull' } })} title="Pulls the chosen power's border out to the handle." data-testid="handle-pull">Pull out</button>
             <button className={s.newHandle.kind === 'push' ? 'on' : ''} onClick={() => s.set({ newHandle: { ...s.newHandle, kind: 'push' } })} title="Borders keep away from the handle: a bay, a notch, a hole" data-testid="handle-push">Push away</button>
           </span>
           <label className="inline">{s.newHandle.kind === 'pull' ? 'the border of' : 'the border of'} <PowerSelect value={power?.id ?? null} onChange={(id) => s.set({ paintValue: id })} none={s.newHandle.kind === 'push' ? 'every power' : undefined} testId="handle-power" /></label>
@@ -296,10 +296,10 @@ function Slide({ label, title, value, min, max, sliderMax, step, unit, own, onTr
 }
 
 const SHAPE_SLIDES: Array<{ key: keyof PowerShape; label: string; title: string; sliderMax?: number; step: number; unit?: string }> = [
-  { key: 'reach', label: 'Reach', title: 'How far control extends round each held star, in light-years. A lone star gets a circle of exactly this size.', sliderMax: 20, step: 0.1, unit: 'ly' },
-  { key: 'roundness', label: 'Roundness', title: 'Low: the border hugs each star, with bays and fingers. High: one calm outline with the hollows filled in.', step: 0.01 },
-  { key: 'bridging', label: 'Bridging', title: 'Low: stars join into one territory only where their reaches touch. High: nearby clusters join readily, across wider gaps.', step: 0.01 },
-  { key: 'strength', label: 'Strength', title: 'Where the reaches of two powers overlap, the stronger one takes more of the overlap. 1 is even. It never takes a star, or the ground right beside one.', sliderMax: 3, step: 0.05 },
+  { key: 'reach', label: 'Reach', title: 'How far each held star\'s control reaches, in light-years.', sliderMax: 20, step: 0.1, unit: 'ly' },
+  { key: 'roundness', label: 'Roundness', title: 'Low: border hugs each star. High: one smooth outline, hollows filled.', step: 0.01 },
+  { key: 'bridging', label: 'Bridging', title: 'Low: stars join only where reaches touch. High: nearby clusters join across gaps.', step: 0.01 },
+  { key: 'strength', label: 'Strength', title: 'Where reaches overlap, the stronger takes more. 1 is even. It never takes a star.', sliderMax: 3, step: 0.05 },
   { key: 'tidy', label: 'Tidying', title: 'Drops pieces smaller than this: detached scraps and enclosed pockets under this many square light-years are tidied away. 0 keeps every scrap.', sliderMax: 40, step: 0.5, unit: 'square light-years' },
 ];
 
@@ -318,7 +318,7 @@ function BordersPanel() {
     <ol className="steps">
       <li>Make the <b>powers</b> in the list on the left.</li>
       <li>Pick <b>Claim stars</b> <span className="kbd">C</span>, press a power's number, and click or sweep across its stars. The border draws itself.</li>
-      <li>Shape it with the sliders: here for every power, or in a power's own panel.</li>
+      <li>Shape borders with the sliders: here for all, or in a power's panel.</li>
       <li>To make history, move the date, choose <b>Change on this date</b> beside the date at the top, and claim again.</li>
       <li>Or let a tool write it: <span className="nowrap"><b>Wave</b> <span className="kbd">W</span>,</span> <span className="nowrap"><b>War front</b> <span className="kbd">F</span>,</span> or the buttons in a power's panel.</li>
     </ol>
@@ -326,8 +326,8 @@ function BordersPanel() {
   // (starmap-27) Until a power exists: a short start, the settings folded away (they unfold with the first power).
   const settings = (
     <>
-      <label className="check" title="On: every power's border is worked out from the stars it holds, and follows them as they change hands. Off: only areas drawn by hand are shown, as on a planet.">
-        <input type="checkbox" checked={b.on} onChange={(e) => set({ on: e.target.checked })} data-testid="borders-on" /> Work borders out from the stars each power holds
+      <label className="check" title="On: borders follow the stars each power holds. Off: only hand-drawn areas show.">
+        <input type="checkbox" checked={b.on} onChange={(e) => set({ on: e.target.checked })} data-testid="borders-on" /> Borders from stars
       </label>
       {b.on ? <>
         <div className="stat column" data-testid="borders-summary">
@@ -339,9 +339,9 @@ function BordersPanel() {
           <Slide key={d.key} label={d.label} title={d.title} value={b.defaults[d.key]} min={LIMITS[d.key][0]} max={LIMITS[d.key][1]} sliderMax={d.sliderMax} step={d.step} unit={d.unit}
             onTry={(v) => previewBorders((x) => { x.defaults = { ...x.defaults, [d.key]: v }; })} onSave={(v) => set({ [d.key]: v })} testId={`map-${d.key}`} />
         ))}
-        <div className="muted small-note">A power can set any of these for itself: select it in the list on the left.</div>
+        <div className="muted small-note"><Help text="Each power can change these in its own panel." label="About these settings" /></div>
         <h4>Between neighbours</h4>
-        <Slide label="Gap" title="An empty strip this wide is left between any two neighbouring powers, unless the two set their own. 0: their borders touch." value={b.gap} min={LIMITS.gap[0]} max={LIMITS.gap[1]} sliderMax={6} step={0.1} unit="ly"
+        <Slide label="Gap" title="Empty strip between neighbouring powers, unless a pair sets its own. 0: borders touch." value={b.gap} min={LIMITS.gap[0]} max={LIMITS.gap[1]} sliderMax={6} step={0.1} unit="ly"
           onTry={(v) => previewBorders((x) => { x.gap = v; })} onSave={(v) => set({ gap: v })} testId="map-gap" />
         <h4>Important stars reach further</h4>
         {/* (starmap-144) Sliders with a unit, as every other border value. */}
@@ -350,18 +350,18 @@ function BordersPanel() {
         <Slide label="Capitals" title="How many times further a capital reaches than an ordinary star" value={b.rankReach[2]} min={LIMITS.rankReach[0]} max={LIMITS.rankReach[1]} step={0.1} unit="× reach"
           onTry={(v) => previewBorders((x) => { x.rankReach = [x.rankReach[0], x.rankReach[1], v]; })} onSave={(n) => set({ rankReach: [b.rankReach[0], b.rankReach[1], n] })} testId="map-rank-capital" />
         <h4>Known space</h4>
-        <label title="Stars beyond the edge of known space are dimmed and lose their names, and the edge is drawn as a dotted line. How far each power has charted is set in its own panel.">Show the edge of
+        <label title="Stars beyond it are dimmed and unnamed. Each power's distance is set in its panel.">Show the edge of
           <select value={b.known ?? ''} onChange={(e) => set({ known: e.target.value || null })} data-testid="map-known">
             <option value="">nothing (every star is known)</option>
             <option value="all">what all the powers have charted</option>
             {powers.map((p) => <option key={p.id} value={p.id}>what {p.name} has charted</option>)}
           </select>
         </label>
-        {b.known && !powers.some((p) => (b.powers[p.id]?.known ?? 0) > 0 && (b.known === 'all' || b.known === p.id)) && <div className="muted small-note">No distance is set yet: open a power and give it a “Known space” distance.</div>}
+        {b.known && !powers.some((p) => (b.powers[p.id]?.known ?? 0) > 0 && (b.known === 'all' || b.known === p.id)) && <div className="muted small-note">Set a power's Known space distance first.</div>}
         <h4>How changes of border look</h4>
         <MapChangeLook />
-        <div className="muted small-note">Any event can have its own: select it on the timeline.</div>
-      </> : <p className="muted">Only areas drawn by hand are shown, as on a planet. Stars keep whoever holds them, so the borders return as they were when this is switched back on.</p>}
+        <div className="muted small-note"><Help text="Each event can have its own look: select it on the timeline." label="About this setting" /></div>
+      </> : <p className="muted">Only hand-drawn areas show. Stars keep their holders; borders return when switched on.</p>}
     </>
   );
   return (
@@ -435,7 +435,7 @@ function PowerPanel({ id }: { id: string }) {
       </div>
       <h4>Change it over time</h4>
       <div className="buttons" data-testid="power-changes">
-        <button onClick={() => startChange('wave', id)} title="It spreads from a star, taking the stars around it nearest first, each on its own date" data-testid="power-wave">Expand (wave)…</button>
+        <button onClick={() => startChange('wave', id)} title="Spreads from a star, nearest stars first, each on its own date." data-testid="power-wave">Expand (wave)…</button>
         <button onClick={() => startChange('retreat', id)} title="It falls back towards a star, letting go of the furthest stars first" data-testid="power-retreat">Fall back…</button>
         <button onClick={() => { s.set({ paintValue: id, tool: 'front' }); s.toast('Drag an arrow on the map, the way the attack goes.', 'info', undefined, { while: () => store.tool === 'front' && store.paintValue === id }); }} title="It attacks along arrows you draw: stars fall in the order the front reaches them" data-testid="power-front">Attack (war front)…</button>
         <button onClick={() => startChange('split', id)} title="Some of its stars become a new power, or join another" data-testid="power-split">Split off stars…</button>
@@ -451,12 +451,12 @@ function PowerPanel({ id }: { id: string }) {
         ))}
         </details>
         <details className="more-fold" data-testid="power-beyond-fold"><summary>Beyond its border</summary>
-        <Slide label="Sphere of influence" title="Soft control this far beyond its border, drawn as a dashed line in its colour. 0: none. Single stars are put in its sphere with the Claim tool." value={pb.sphere ?? 0} min={0} max={LIMITS.sphere[1]} sliderMax={15} step={0.1} unit="ly"
+        <Slide label="Sphere of influence" title="Soft control beyond its border, drawn dashed. 0: none. Single stars: Claim tool's Sphere." value={pb.sphere ?? 0} min={0} max={LIMITS.sphere[1]} sliderMax={15} step={0.1} unit="ly"
           onTry={(v) => tryIt('sphere', v)} onSave={(v) => set({ sphere: v })} testId="power-sphere" />
-        <Slide label="Known space" title="How far beyond its stars it has charted. Used when the map shows the edge of known space (set with nothing selected)." value={pb.known ?? 0} min={0} max={LIMITS.known[1]} sliderMax={60} step={0.5} unit="ly"
+        <Slide label="Known space" title="How far beyond its stars it has charted; used by the Known space edge." value={pb.known ?? 0} min={0} max={LIMITS.known[1]} sliderMax={60} step={0.5} unit="ly"
           onTry={(v) => tryIt('known', v)} onSave={(v) => set({ known: v })} testId="power-known" />
-        <label className="check" title="Its territory is not drawn. It keeps its stars, and they still hold their ground against its neighbours."><input type="checkbox" checked={!!pb.hidden} onChange={(ev) => set({ hidden: ev.target.checked })} data-testid="power-hidden" /> Hide its territory</label>
-        <label className="check" title="Nothing can be taken from it or given to it until it is unlocked."><input type="checkbox" checked={!!pb.locked} onChange={(ev) => set({ locked: ev.target.checked })} data-testid="power-locked" /> Locked: what it holds cannot be changed</label>
+        <label className="check" title="Not drawn, but it keeps its stars and still holds its ground."><input type="checkbox" checked={!!pb.hidden} onChange={(ev) => set({ hidden: ev.target.checked })} data-testid="power-hidden" /> Hide its territory</label>
+        <label className="check" title="Nothing can be taken from it or given to it until it is unlocked."><input type="checkbox" checked={!!pb.locked} onChange={(ev) => set({ locked: ev.target.checked })} data-testid="power-locked" /> Locked</label>
         </details>
         <h4>Neighbours</h4>
         {neighbours.map((nid) => {
@@ -471,14 +471,14 @@ function PowerPanel({ id }: { id: string }) {
                 <Slide label="Gap" title="The empty strip kept between these two, in light-years" value={pair.gap ?? b.gap} min={0} max={LIMITS.gap[1]} sliderMax={6} step={0.1} unit="ly" own={pair.gap !== undefined} onSave={(g) => pset({ gap: g })} onReset={() => pset({ gap: null })} testId="pair-gap" />
               </div>
               <div className="row plain nowrap sub">
-                <label className="check" title="The strip between them is drawn as a neutral zone, with a name if you give it one"><input type="checkbox" checked={!!pair.neutral} onChange={(ev) => pset({ neutral: ev.target.checked, ...(ev.target.checked && !(pair.gap ?? b.gap) ? { gap: 1 } : {}) })} data-testid="pair-neutral" /> Neutral zone</label>
+                <label className="check" title="Draws the strip between them as a neutral zone you can name."><input type="checkbox" checked={!!pair.neutral} onChange={(ev) => pset({ neutral: ev.target.checked, ...(ev.target.checked && !(pair.gap ?? b.gap) ? { gap: 1 } : {}) })} data-testid="pair-neutral" /> Neutral zone</label>
                 {pair.neutral && <TextField value={pair.name ?? ''} allowEmpty placeholder="Its name" onCommit={(name) => pset({ name })} testId="pair-name" />}
                 
               </div>
             </div>
           );
         })}
-        {!neighbours.length && <div className="muted">No other power's territory lies beside it on this date.</div>}
+        {!neighbours.length && <div className="muted">No neighbours on this date.</div>}
       </>}
       <h4>History</h4>
       <EventRows events={historyOf(w, id)} />
@@ -545,7 +545,7 @@ function PlacePanel({ lon, lat }: { lon: number; lat: number }) {
             {isPower(paint) && <button onClick={() => addHandle('pull', paint!.id)} data-testid="place-pull">Pull the chosen power’s border ({paint!.name}) out to here</button>}
             <button onClick={() => addHandle('push', null)} data-testid="place-push">Push every border away from here</button>
           </div>
-          {!isPower(paint) && <div className="muted small-note">To pull a border out to here, first choose the power in the list on the left.</div>}
+          {!isPower(paint) && <div className="muted small-note"><Help text="Choose a power on the left first." label="About pulling a border" /></div>}
         </>}
       </div>
     );
@@ -561,17 +561,17 @@ function PlacePanel({ lon, lat }: { lon: number; lat: number }) {
       <div className="stat" data-testid="point-owner">On {fmt(s.time)}: {owner ? <>held by <span className="swatch" style={{ background: owner.color }} /> <b>{owner.name}</b></> : insideOf ? <>not claimed, inside the territory of <b>{insideOf.name}</b></> : <b>held by nobody</b>}</div>
       <h4>Who holds it</h4>
       {CLAIM_SLOTS.map((slot) => (
-        <label key={slot} title={slot === 'owner' ? 'Whose star it is' : slot === 'occupier' ? 'It stays its owner\'s, under this power\'s control: drawn in the owner\'s colour with the occupier\'s stripes' : slot === 'rival' ? 'This power claims it too: drawn with broad stripes of both colours' : 'It lies in this power\'s sphere of influence, whoever holds it'}>
+        <label key={slot} title={slot === 'owner' ? 'Whose star it is' : slot === 'occupier' ? 'Stays its owner\'s, under this power\'s control: owner\'s colour, occupier\'s stripes.' : slot === 'rival' ? 'This power claims it too: drawn with broad stripes of both colours' : 'It lies in this power\'s sphere of influence, whoever holds it'}>
           {SLOT_WORDS[slot].name}
           <PowerSelect value={c[slot]} disabled={(slot === 'occupier' || slot === 'rival') && !c.owner} onChange={(v) => giveStars([star.id], v, slot)} none={slot === 'owner' ? 'Nobody' : '—'} testId={`star-${slot}`} />
         </label>
       ))}
-      <div className="muted small-note">{s.recordEventId ? 'Changes here go into the event being recorded.' : s.claimWhen === 'change' ? `Changes here happen on ${fmt(s.time)} (chosen at the top of the list on the left).` : 'Changes here set up or correct how things stand (chosen at the top of the list on the left).'}</div>
+      <div className="muted small-note">{s.recordEventId ? 'Saved into the event.' : s.claimWhen === 'change' ? `Changes here happen on ${fmt(s.time)} (chosen at the top of the list on the left).` : 'Saved as set-up.'}</div>
       {owner && b.on && <>
         <h4>This star's own border</h4>
-        <Slide label="Reach" title="How far control extends round this one star, where it should differ from the rest of its holder's stars." value={own.reach ?? shapeOf(b, owner.id).reach} min={LIMITS.reach[0]} max={LIMITS.reach[1]} sliderMax={20} step={0.1} unit="ly" own={own.reach !== undefined}
+        <Slide label="Reach" title="This star's own reach, where it should differ from its holder's." value={own.reach ?? shapeOf(b, owner.id).reach} min={LIMITS.reach[0]} max={LIMITS.reach[1]} sliderMax={20} step={0.1} unit="ly" own={own.reach !== undefined}
           onTry={(v) => previewBorders((x) => { x.stars[star.id] = { ...x.stars[star.id], reach: v }; })} onSave={(v) => s.execute((wd) => cmd.setStarBorder(wd, s.layerId, [star.id], { reach: v }))} onReset={() => s.execute((wd) => cmd.setStarBorder(wd, s.layerId, [star.id], { reach: null }))} testId="star-reach" />
-        <Slide label="Strength" title="How firmly this star holds its ground where its reach overlaps a neighbour's. 1 is even." value={own.strength ?? 1} min={LIMITS.strength[0]} max={LIMITS.strength[1]} sliderMax={3} step={0.05} own={own.strength !== undefined}
+        <Slide label="Strength" title="How firmly this star holds ground where reaches overlap. 1 is even." value={own.strength ?? 1} min={LIMITS.strength[0]} max={LIMITS.strength[1]} sliderMax={3} step={0.05} own={own.strength !== undefined}
           onTry={(v) => previewBorders((x) => { x.stars[star.id] = { ...x.stars[star.id], strength: v }; })} onSave={(v) => s.execute((wd) => cmd.setStarBorder(wd, s.layerId, [star.id], { strength: v }))} onReset={() => s.execute((wd) => cmd.setStarBorder(wd, s.layerId, [star.id], { strength: null }))} testId="star-strength" />
         {star.rank > 0 && <div className="muted small-note">As a {STAR_RANKS[star.rank].toLowerCase()} it reaches {tidyNumber(b.rankReach[star.rank])} times further: {tidyNumber(starReach(b, star, owner.id))} light-years in all.</div>}
       </>}
@@ -633,7 +633,6 @@ function HandlePanel({ id }: { id: string }) {
         <StoredDate label="From" value={h.from} onChange={(v) => up({ from: v })} testId="handle-from" />
         <StoredDate label="Until" value={h.until} onChange={(v) => up({ until: v })} testId="handle-until" />
       </div>
-      <div className="muted small-note">Leave both empty for a handle that always applies.</div>
       <button className="danger" onClick={() => { s.execute((wd) => cmd.deleteHandle(wd, s.layerId, id)); }} data-testid="handle-delete">Delete this handle</button>
     </div>
   );
@@ -666,8 +665,8 @@ function TreatyPanel({ id }: { id: string }) {
         <StoredDate label="From" value={l.from} onChange={(v) => up({ from: v })} testId="treaty-from" />
         <StoredDate label="Until" value={l.until} onChange={(v) => up({ until: v })} testId="treaty-until" />
       </div>
-      <div className="muted small-note">A treaty signed in 2310 starts in 2310: before that date the borders ignore the line.</div>
-      <div className="buttons"><button onClick={() => startCession(id)} title="Every star on one side of the line passes from one power to another on a date: a cession" data-testid="treaty-cede">Hand over the stars across this line…</button></div>
+      <div className="muted small-note"><Help text="Before this date, borders ignore the line." label="About the date" /></div>
+      <div className="buttons"><button onClick={() => startCession(id)} title="Every star on one side passes to another power on a date." data-testid="treaty-cede">Hand over the stars across this line…</button></div>
       <button className="danger" onClick={() => { s.execute((wd) => cmd.deleteTreatyLine(wd, s.layerId, id)); }} data-testid="treaty-delete">Delete this treaty line</button>
     </div>
   );

@@ -113,6 +113,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 3j.7 (D558): `MenuBar.menuKeys`/`openBarMenu` (Alt+letter), `shell/arrangements.ts`, menu headings (`#`) and `note`, `Search` recent and Show all.
   Step 3j.8 (D559): `Bars.mapSign`, `UndoButtons icons`, `Shell.useAltHeld`, the tool's name tip, the View menu in `viewsNow` order.
   Step 3j.9 (D560): `ProjectsPage` (few tiles, `Back to the project`, filter only for long lists), `MapGallery` (`nameFor`, last kind, dropped picture).
+  Texts pass, flat star maps (D562): 215 texts in `src/ui/star/` shortened, moved into `Help` ?s or removed.
 - **Menus, bars, the start and windows (stage 3j)**: step 3j.1 (D552): `window-drag.ts` (every `.modal` moves by its
   title row, kept by name); `DialogFrame side`; `store.autoNamed`, `renameOpenProject`, `vertexAnswer`, `showPart`;
   `firstMapOnly` (Dock.tsx); `lastChoices`/`keepChoices` (AddCountries.tsx) keep a window's last choices.

@@ -51,14 +51,14 @@ export function ReframeDialog() {
   // The change asked for, worked out in the map's present light-years.
   const plan = useMemo((): { rf: Reframe | null; problem: string; note: string } => {
     if (!cfg) return { rf: null, problem: '', note: '' };
-    if (centre === 'star' && !centreStar) return { rf: null, problem: starName.trim() ? `No star on this map is called “${starName.trim()}”.` : 'Type the name of the star to put at the centre, or pick it from the list.', note: '' };
+    if (centre === 'star' && !centreStar) return { rf: null, problem: starName.trim() ? `No star on this map is called “${starName.trim()}”.` : ' ', note: '' };
     const c: Vec3 = centreStar ? [centreStar.x, centreStar.y, centreStar.height] : [0, 0, 0];
     let rotation: Mat3 = IDENTITY, note = '';
     if (facing === 'galaxy') rotation = mul(GALACTIC_AXES, transpose(cfg.frame.axes));
     if (facing === 'plane') {
       const points = picked.filter((x) => x.id !== centreStar?.id).map((x): Vec3 => [x.x - c[0], x.y - c[1], x.height - c[2]]);
       const normal = planeNormalThrough(points);
-      if (!normal) return { rf: null, problem: picked.length < 2 ? 'Select at least two stars on the map first (Shift+drag, or Ctrl+click), then open this again; the plane is laid through them and the centre.' : 'The selected stars lie along one line through the centre, so they do not settle a plane. Select stars that spread out more.', note: '' };
+      if (!normal) return { rf: null, problem: picked.length < 2 ? 'Select two or more stars on the map first (Shift+drag).' : 'These stars line up with the centre; select more spread-out stars.', note: '' };
       rotation = layFlat(normal);
       note = `The ${points.length.toLocaleString()} selected ${points.length === 1 ? 'star lies' : 'stars lie'} within ${furthestFromPlane(points, normal).toFixed(1)} light-years of the new plane.`;
     }
@@ -96,7 +96,7 @@ export function ReframeDialog() {
     s.goHome();
     if (tilt) s.setCamera({ ...s.camera, tilt });
     close();
-    s.result(out.removed ? `${out.removed.toLocaleString()} ${out.removed === 1 ? 'star' : 'stars'} beyond the edge ${out.removed === 1 ? 'was' : 'were'} deleted. Undo brings ${out.removed === 1 ? 'it' : 'them'} back.` : out.radiusLy !== radius ? `The map now reaches ${out.radiusLy} light-years.` : 'Done. Undo puts the map back as it was.');
+    s.result(out.removed ? `${out.removed.toLocaleString()} ${out.removed === 1 ? 'star' : 'stars'} beyond the edge ${out.removed === 1 ? 'was' : 'were'} deleted. Undo brings ${out.removed === 1 ? 'it' : 'them'} back.` : out.radiusLy !== radius ? `The map now reaches ${out.radiusLy} light-years.` : 'Done.');
   };
 
   return (
@@ -108,24 +108,24 @@ export function ReframeDialog() {
           <div className="generator-form">
             <h4>Centre</h4>
             <label className="check"><input type="radio" name="reframe-centre" checked={centre === 'keep'} onChange={() => setCentre('keep')} data-testid="reframe-centre-keep" /> Keep it at {scene.centre ? centreName(scene) : 'the present centre'}</label>
-            <label className="check"><input type="radio" name="reframe-centre" checked={centre === 'star'} onChange={() => setCentre('star')} data-testid="reframe-centre-star" /> Put this star at the centre:</label>
-            {centre === 'star' && <input list="reframe-names" value={starName} onChange={(e) => setStarName(e.target.value)} placeholder="The name of a star on this map" autoFocus data-testid="reframe-star" />}
+            <label className="check"><input type="radio" name="reframe-centre" checked={centre === 'star'} onChange={() => setCentre('star')} data-testid="reframe-centre-star" /> Another star:</label>
+            {centre === 'star' && <input list="reframe-names" value={starName} onChange={(e) => setStarName(e.target.value)} placeholder="Type or pick a star" autoFocus data-testid="reframe-star" />}
             <datalist id="reframe-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
             <h4>Direction</h4>
             <label className="check"><input type="radio" name="reframe-facing" checked={facing === 'keep'} onChange={() => setFacing('keep')} data-testid="reframe-keep" /> Keep the way it faces{isGalacticOrientation(cfg.frame) ? '' : ' (turned as it is now)'}</label>
-            <label className="check" title="The way a new map starts: flat along the galaxy, with the galactic centre at the top"><input type="radio" name="reframe-facing" checked={facing === 'galaxy'} onChange={() => setFacing('galaxy')} data-testid="reframe-galaxy" /> Flat along the galaxy, its centre at the top{isGalacticOrientation(cfg.frame) ? ' (as now)' : ''}</label>
-            <label className="check" title="A plane through the centre that runs as close as it can to the stars selected on the map"><input type="radio" name="reframe-facing" checked={facing === 'plane'} onChange={() => setFacing('plane')} data-testid="reframe-plane" /> Flat through the {picked.length > 1 ? `${picked.length.toLocaleString()} selected stars` : 'stars you select'}</label>
+            <label className="check" title="Flat along the galaxy, galactic centre at the top; how new maps start."><input type="radio" name="reframe-facing" checked={facing === 'galaxy'} onChange={() => setFacing('galaxy')} data-testid="reframe-galaxy" /> Flat along the galaxy, its centre at the top{isGalacticOrientation(cfg.frame) ? ' (as now)' : ''}</label>
+            <label className="check" title="A plane through the centre, as close as it can to the selected stars."><input type="radio" name="reframe-facing" checked={facing === 'plane'} onChange={() => setFacing('plane')} data-testid="reframe-plane" /> Flat through the {picked.length > 1 ? `${picked.length.toLocaleString()} selected stars` : 'stars you select'}</label>
             <label className="check"><input type="radio" name="reframe-facing" checked={facing === 'free'} onChange={() => setFacing('free')} data-testid="reframe-free" /> Turn and tip it freely</label>
             {facing === 'free' && (
               <div className="three">
                 <label title="Turn the map in its plane, clockwise as you see it (as a text's Turn); a minus turns it anticlockwise">Turn (degrees, clockwise)<input type="number" step={5} value={turn} onChange={(e) => setTurn(e.target.value)} data-testid="reframe-turn" /></label>
-                <label title="Tip the top of the map towards you (negative: away)">Tip the top (°)<input type="number" step={5} min={-MAX_TILT_DEG} max={MAX_TILT_DEG} value={tipUp} onChange={(e) => setTipUp(e.target.value)} data-testid="reframe-tip-up" /></label>
-                <label title="Tip the right side of the map towards you (negative: away)">Tip the right side (°)<input type="number" step={5} min={-MAX_TILT_DEG} max={MAX_TILT_DEG} value={tipRight} onChange={(e) => setTipRight(e.target.value)} data-testid="reframe-tip-right" /></label>
+                <label title="Top towards you; negative: away.">Tip the top (°)<input type="number" step={5} min={-MAX_TILT_DEG} max={MAX_TILT_DEG} value={tipUp} onChange={(e) => setTipUp(e.target.value)} data-testid="reframe-tip-up" /></label>
+                <label title="Right side towards you; negative: away.">Tip the right side (°)<input type="number" step={5} min={-MAX_TILT_DEG} max={MAX_TILT_DEG} value={tipRight} onChange={(e) => setTipRight(e.target.value)} data-testid="reframe-tip-right" /></label>
               </div>
             )}
-            {plan.problem ? <p className="error" data-testid="reframe-summary">{plan.problem}</p> : (
+            {plan.problem ? (plan.problem.trim() ? <p className="error" data-testid="reframe-summary">{plan.problem}</p> : null) : (
               <p className="muted" data-testid="reframe-summary">
-                {nothing ? 'Nothing to change yet: choose a new centre or a new direction.' : `The map will be ${whatText}.`}
+                {nothing ? 'Nothing to change yet.' : `The map will be ${whatText}.`}
                 {plan.note ? ` ${plan.note}` : ''}
                 {preview && !nothing ? ` The furthest star will be ${preview.reach.toFixed(1)} light-years from the centre; the map reaches ${radius}.` : ''}
               </p>

@@ -4,6 +4,7 @@
 // whole and for one event.
 import { useEffect, useState } from 'react';
 import { useStore, store } from '../store.ts';
+import { Help } from '../components/Help.tsx';
 import { DateField, NumberField, powersOf, fmt } from './StarPanels.tsx';
 import { TextField } from './StarInspector.tsx';
 import { type Instant, fromStore, compare } from '../../core-time/index.ts';
@@ -53,7 +54,7 @@ function Powers({ value, onChange, none, except, testId }: { value: string | nul
 
 function Via({ value, onChange }: { value: 'space' | 'lanes'; onChange: (v: 'space' | 'lanes') => void }) {
   return (
-    <label title="Whether it spreads freely in every direction, or only from star to star along the routes drawn in Stars mode (those open on the day it starts)">Travels
+    <label title="Freely in every direction, or only along routes open when it starts">Travels
       <select value={value} onChange={(e) => onChange(e.target.value as 'space' | 'lanes')} data-testid="plan-via">
         <option value="space">Freely, straight through space</option>
         <option value="lanes">Only along routes</option>
@@ -91,7 +92,7 @@ export function GenPanel() {
 
       {r.kind === 'wave' && <>
         <label>Power<Powers value={r.power || null} onChange={(id) => set({ power: id ?? '' })} testId="plan-power" /></label>
-        <div className="stat" data-testid="plan-origin">{r.origin ? <>From <b>{starName(r.origin)}</b><span className="muted">click another star to change</span></> : <span className="muted">Click the star it starts from.</span>}</div>
+        <div className="stat" data-testid="plan-origin">{r.origin ? <>From <b>{starName(r.origin)}</b><span className="muted">click another star to change</span></> : null}</div>
         <Amount label="How far it spreads" title="Stars within this distance of the starting star are taken, nearest first" value={r.range} min={1} max={400} sliderMax={60} step={0.5} unit="ly" onChange={(v) => set({ range: v })} testId="plan-range" />
         <label className="check"><input type="radio" checked={r.timing === 'speed'} onChange={() => set({ timing: 'speed' })} data-testid="plan-timing-speed" /> At a speed</label>
         {r.timing === 'speed' && <Amount label="Speed" value={r.speed} min={0.001} max={100} sliderMax={5} step={0.05} unit="ly/year" onChange={(v) => set({ speed: v })} testId="plan-speed" />}
@@ -103,8 +104,8 @@ export function GenPanel() {
 
       {r.kind === 'retreat' && <>
         <label>Power<Powers value={r.power || null} onChange={(id) => set({ power: id ?? '' })} testId="plan-power" /></label>
-        <div className="stat" data-testid="plan-origin">{r.towards ? <>Towards <b>{starName(r.towards)}</b><span className="muted">click another star to change</span></> : <span className="muted">Click the star it falls back towards.</span>}</div>
-        <Amount label="Keeps the stars within" title="Stars nearer than this to that star are kept; the rest are let go, furthest first" value={r.keep} min={0} max={400} sliderMax={40} step={0.5} unit="ly" onChange={(v) => set({ keep: v })} testId="plan-keep" />
+        <div className="stat" data-testid="plan-origin">{r.towards ? <>Towards <b>{starName(r.towards)}</b><span className="muted">click another star to change</span></> : null}</div>
+        <Amount label="Keeps the stars within" title="Stars this near are kept; the rest go, furthest first" value={r.keep} min={0} max={400} sliderMax={40} step={0.5} unit="ly" onChange={(v) => set({ keep: v })} testId="plan-keep" />
         <label>Ends on<DateField value={at(r.end)} onChange={(t) => t && set({ end: storedAt(t) })} testId="plan-end" /></label>
         <Via value={r.via} onChange={(via) => set({ via })} />
         <label>The stars it leaves go to<Powers value={r.giveTo} onChange={(id) => set({ giveTo: id })} none="Nobody" except={r.power} testId="plan-give-to" /></label>
@@ -115,9 +116,9 @@ export function GenPanel() {
         <label>Defender<Powers value={r.defender} onChange={(id) => set({ defender: id })} none="Whoever is in the way" except={r.attacker} testId="plan-defender" /></label>
         <label>The war ends on<DateField value={at(r.end)} onChange={(t) => t && set({ end: storedAt(t) })} testId="plan-end" /></label>
         <div className="stat" data-testid="plan-arrows">{r.arrows.length} {r.arrows.length === 1 ? 'arrow' : 'arrows'}<span className="muted">drag to redraw, Shift+drag to add</span></div>
-        <Amount label="Width of the front" title="Only stars this close to an arrow fall. 0: every star the arrow passes, however far to the side" value={r.width} min={0} max={400} sliderMax={60} step={0.5} unit={r.width ? 'ly' : '(whole front)'} onChange={(v) => set({ width: v })} testId="plan-width" />
+        <Amount label="Width of the front" title="Only stars this close to an arrow fall; 0: the whole front" value={r.width} min={0} max={400} sliderMax={60} step={0.5} unit={r.width ? 'ly' : '(whole front)'} onChange={(v) => set({ width: v })} testId="plan-width" />
         <Via value={r.via} onChange={(via) => set({ via })} />
-        <label className="check" title="The stars are shown as occupied while the war lasts, and change owner on the day it ends"><input type="checkbox" checked={r.occupy} onChange={(e) => set({ occupy: e.target.checked })} data-testid="plan-occupy" /> Occupied first; they change owner at the peace</label>
+        <label className="check" title="Occupied while the war lasts; owner changes when it ends"><input type="checkbox" checked={r.occupy} onChange={(e) => set({ occupy: e.target.checked })} data-testid="plan-occupy" /> Occupied until the peace</label>
       </>}
 
       {r.kind === 'cession' && <>
@@ -157,7 +158,7 @@ export function GenPanel() {
 
       {r.kind === 'reach' && <>
         <label>Power<Powers value={r.power || null} onChange={(id) => set({ power: id ?? '' })} testId="plan-power" /></label>
-        {r.reach !== null && <Amount label="Its reach from this date" title="How far its control extends round each star it holds. No star changes hands: the border swells or shrinks." value={r.reach} min={LIMITS.reach[0]} max={LIMITS.reach[1]} sliderMax={15} step={0.1} unit="ly" onChange={(v) => set({ reach: v })} testId="plan-reach" />}
+        {r.reach !== null && <Amount label="Its reach from this date" title="Its border's reach round each star; no star changes hands" value={r.reach} min={LIMITS.reach[0]} max={LIMITS.reach[1]} sliderMax={15} step={0.1} unit="ly" onChange={(v) => set({ reach: v })} testId="plan-reach" />}
         <label className="check"><input type="checkbox" checked={r.reach === null} onChange={(e) => set({ reach: e.target.checked ? null : store.borderSettings.powers[r.power]?.reach ?? store.borderSettings.defaults.reach })} data-testid="plan-reach-back" /> Reset to the reach set with the sliders</label>
       </>}
 
@@ -166,14 +167,14 @@ export function GenPanel() {
         : <div className="stat column" data-testid="plan-summary">
           <b>{plan.name}</b>
           <span>{n ? `${n} ${n === 1 ? 'star changes' : 'stars change'} hands` : 'No star changes hands'}{plan.end ? `, from ${fmt(plan.start)} to ${fmt(plan.end)}` : ` on ${fmt(plan.start)}`}.</span>
-          <span className="muted">The map shows it now. Nothing is written until you accept.</span>
+          <span className="muted">Preview only, until you accept</span>
         </div>}
       <div className="buttons">
         <button disabled={!!plan.problem} onClick={() => (s.timePlaying ? s.stopPlay() : s.playPreview())} data-testid="plan-play">{s.timePlaying ? '■ Stop' : '▶ Play it'}</button>
         <button className="primary" disabled={!!plan.problem} onClick={() => s.acceptGen()} data-testid="plan-accept">{g.replaces ? 'Write it again' : 'Accept'} <span className="kbd">Enter</span></button>
         <button onClick={() => s.cancelGen()} data-testid="plan-cancel">Cancel <span className="kbd">Esc</span></button>
       </div>
-      <p className="muted small-note">Accepting writes one event on the timeline. Afterwards every star's date can still be changed in that event, and the tool can be run again from it.</p>
+      <p className="muted small-note"><Help text="Writes one event; star dates stay changeable, and the tool can run again." label="About accepting" /></p>
     </div>
   );
 }
@@ -203,7 +204,7 @@ export function MapChangeLook() {
       </label>
       <div className="muted small-note" style={{ marginTop: 2 }}>{STYLE_WORDS[c.style].says}</div>
       {c.style !== 'cut' && <div className="two">
-        <label title="How long before its date a change starts to show. It always finishes exactly on its date.">Takes<Duration days={c.days} onCommit={(days) => set({ days })} testId="map-change-days" /></label>
+        <label title="How long a change takes; it ends on its date">Takes<Duration days={c.days} onCommit={(days) => set({ days })} testId="map-change-days" /></label>
         <label>Pace<select value={c.ease} onChange={(e) => set({ ease: e.target.value as ChangeEase })} data-testid="map-change-ease">{CHANGE_EASES.map((k) => <option key={k} value={k}>{EASE_WORDS[k]}</option>)}</select></label>
       </div>}
     </div>
@@ -252,7 +253,7 @@ export function EventChanges({ id }: { id: string }) {
       </label>
       <div className="muted small-note" style={{ marginTop: 2 }}>{STYLE_WORDS[style].says}</div>
       {style !== 'cut' && <div className="two">
-        <label title="How long before its date each change starts to show. It always finishes exactly on its date. Inside a war or a wave, each star's change starts when the one before it is done.">{dated ? 'Each change takes up to' : 'Takes'}
+        <label title="Each change's length, ending on its date; in wars and waves, one after another">{dated ? 'Each change takes up to' : 'Takes'}
           <Duration days={own.days ?? map.days} onCommit={(days) => set({ days })} testId="event-change-days" />
         </label>
         <label>Pace
@@ -264,7 +265,7 @@ export function EventChanges({ id }: { id: string }) {
       </div>}
       {(own.days !== undefined || own.style !== undefined || own.ease !== undefined) && <button className="link" onClick={() => set({ style: null, days: null, ease: null })} data-testid="event-change-reset" title="Reset: back to how the map plays its changes">↺ Reset</button>}
       {recipe && (
-        <div className="buttons"><button onClick={() => { if (!s.rerun(id)) s.toast('The tool that wrote this event cannot be opened again.', 'refusal'); }} title="Open the tool that wrote this event, with the same settings, to change them and write the event again" data-testid="event-rerun">Run the tool again…</button></div>
+        <div className="buttons"><button onClick={() => { if (!s.rerun(id)) s.toast('The tool that wrote this event cannot be opened again.', 'refusal'); }} title="Reopen the tool with this event's settings to rewrite it" data-testid="event-rerun">Run the tool again…</button></div>
       )}
       {dated && <>
         <h4>When each star changes</h4>

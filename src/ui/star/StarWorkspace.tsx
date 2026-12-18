@@ -4,7 +4,7 @@
 import { MessagesButton } from '../components/Messages.tsx';
 import { JobsPlace } from '../components/Jobs.tsx';
 import { keyWords } from '../keys.ts';
-import { Help } from '../components/Help.tsx';
+import { Help, HelpNote } from '../components/Help.tsx';
 import { useHelp } from '../help.ts';
 import { useEffect, useRef, useState } from 'react';
 import { LastChange } from '../components/UndoButtons.tsx';
@@ -181,7 +181,7 @@ function ToolOptions() {
             <button className={s.selectShape === 'lasso' ? 'on' : ''} onClick={() => s.set({ selectShape: 'lasso' })} data-testid="select-lasso">Lasso</button>
           </span>
         </label>
-        <label className="check inline" title="Hidden stars are not on the finished map. Here they are drawn as faint dashed rings, so you can find them and bring them back.">
+        <label className="check inline" title="Hidden stars as faint dashed rings, to find them; never on the finished map.">
           <input type="checkbox" checked={s.showHiddenStars} onChange={(e) => s.set({ showHiddenStars: e.target.checked })} data-testid="show-hidden" /> Show hidden stars as ghosts
         </label>
       </>}
@@ -304,7 +304,7 @@ function StarLists() {
               <span className="swatch" style={{ background: g.color }} />{g.name}<span className="muted right">{g.members.size}</span>
             </div>
           ))}
-          {!scene.groups.length && <div className="muted pad">No groups yet. A group is any set of stars you want to handle together: a sector, an alliance, the stars of one story. Select some stars and press + Group, or paint them with the Group brush (G).</div>}
+          {!scene.groups.length && <div className="muted pad">No groups yet. Select stars, then + Group, or paint with the Group brush (G).<HelpNote id="star-groups-intro" times={1}>A group is any set of stars you handle together: a sector, an alliance, the stars of one story.</HelpNote></div>}
         </div>
       )}
       {tab === 'routes' && <RouteList />}
@@ -339,7 +339,7 @@ function RouteList() {
   return (
     <>
       <div className="list-search">
-        <input value={q} placeholder="Search routes by name or star" onChange={(e) => setQ(e.target.value)} data-testid="route-search" />
+        <input value={q} placeholder="Search routes" onChange={(e) => setQ(e.target.value)} data-testid="route-search" />
         <select value={kind} onChange={(e) => setKind(e.target.value)} title="Only routes of one kind" data-testid="route-kind-filter">
           <option value="any">Every kind</option>
           {types.filter((t) => counts.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.name} ({counts.get(t.id)})</option>)}
@@ -347,7 +347,7 @@ function RouteList() {
       </div>
       <div className="list-actions">
         <button onClick={() => s.set({ starTool: 'route', routeDraft: [] })} title="Pick the Route tool (L) and click star after star" data-testid="route-new">+ Route</button>
-        <button onClick={() => s.set({ dialog: 'network' })} title="Join many stars at once: every pair within a distance, the shortest web, or each to its nearest" data-testid="open-network">Join stars…</button>
+        <button onClick={() => s.set({ dialog: 'network' })} title="Join many stars at once: by distance, shortest web, or nearest." data-testid="open-network">Join stars…</button>
         <button className={kindsOpen ? 'on' : ''} onClick={() => setKindsOpen(!kindsOpen)} title="The kinds of route: add your own, rename or delete them" data-testid="route-kinds-toggle">Kinds</button>
       </div>
       {kindsOpen && <RouteKinds counts={counts} />}
@@ -494,7 +494,7 @@ function StarList() {
         <button className="small" disabled={!list.length} title={keyWords('Select every star in this list (Ctrl+A)')} onClick={() => s.selectStars(list.map((x) => x.id))} data-testid="star-select-all">Select all</button>
       </div>
       <VirtualList items={list} rowHeight={26} keyOf={(x) => x.id} scrollTo={single} testId="star-list" render={(star, i) => (
-        <div className={`row star-row ${selected.has(star.id) ? 'sel' : ''} ${star.visibility === 2 ? 'hidden-star' : star.visibility === 1 ? 'dim' : ''}`} onClick={(e) => click(star, i, e)} onDoubleClick={() => s.centreOn(star, 1.5)} onContextMenu={(e) => starRowMenu(e, star)} title="Click to select; double-click to bring it to the middle of the map; right-click for its quick menu" data-testid="star-row">
+        <div className={`row star-row ${selected.has(star.id) ? 'sel' : ''} ${star.visibility === 2 ? 'hidden-star' : star.visibility === 1 ? 'dim' : ''}`} onClick={(e) => click(star, i, e)} onDoubleClick={() => s.centreOn(star, 1.5)} onContextMenu={(e) => starRowMenu(e, star)} title="Double-click to centre it on the map; right-click for its quick menu" data-testid="star-row">
           <span className="dot" style={{ background: STAR_COLOURS[star.cls] }} />
           <span className="grow name">{star.name}</span>
           {star.rank > 0 && <span className="mark" title={STAR_RANKS[star.rank]}>{star.rank === 2 ? '★' : '◆'}</span>}

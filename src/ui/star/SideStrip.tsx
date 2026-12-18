@@ -46,7 +46,7 @@ export function SideStrip({ view, width, stars, cfg, hoverId, selected, onHover,
     ctx.fillText(`↑ ${span} ly above`, 8, yOf(span) + 1);
     ctx.fillText(`↓ ${span} ly below`, 8, yOf(-span));
     ctx.textAlign = 'right';
-    ctx.fillText('the map, seen from the side', width - 8, mid - 9);
+    ctx.fillText('the map, edge-on', width - 8, mid - 9);
     // Each star on a thin stem from the map: solid above it, broken below.
     const dimmed = (s: Star): boolean => s.visibility === 1 || (cfg.slab === 'faint' && !inSlab(cfg, s.height));
     for (const d of dots) {
