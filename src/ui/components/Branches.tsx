@@ -61,7 +61,8 @@ export function BranchesBody({ onDone }: { onDone?: () => void }) {
   const from = typedFrom ?? s.time;
   const [parent, setParent] = useState<string>(s.branch);
   const [editing, setEditing] = useState<string | null>(null);
-  const done = () => onDone?.();
+  const [newOpen, setNewOpen] = useState(false);
+  const done = () => { setNewOpen(false); onDone?.(); };
   const make = () => {
     const id = s.execute((wd) => cmd.createBranch(wd, { name, from, parent }));
     if (id) { s.setBranch(id); done(); setName(`Branch ${s.world!.all('branch').length + 1}`); s.result(`Now viewing the branch "${name.trim()}": what you draw from ${cal.format(from, 'day')} on is its own.`); }
@@ -78,7 +79,7 @@ export function BranchesBody({ onDone }: { onDone?: () => void }) {
               <div key={b.id} className={`branch-row ${sel ? 'sel' : ''}`} data-testid={`branch-row-${branchName(w, b.id)}`}>
                 <div className="branch-line">
                   <span style={{ paddingLeft: `${b.depth * 16}px` }} />
-                  <span className="swatch" style={{ background: r ? r.color : '#9aa7b4' }} />
+                  <span className={`swatch ${r ? '' : 'swatch-main'}`} style={{ background: r ? r.color : '#9aa7b4' }} />
                   <b>{branchName(w, b.id)}</b>
                   <span className="muted">{r ? ` · splits from ${branchName(w, r.parent_id)} on ${cal.format(branchStart(r), 'day')} · ${own(b.id)} event${own(b.id) === 1 ? '' : 's'} of its own` : ' · the history every branch starts from'}</span>
                   <span className="row-tools">
@@ -98,6 +99,9 @@ export function BranchesBody({ onDone }: { onDone?: () => void }) {
             );
           })}
         </div>
+        {/* (D523, timeline-122) In the panel the form waits behind "+ Branch"; the dialog opens to make one. */}
+        {!onDone && !newOpen && <div className="buttons"><button className="small" onClick={() => setNewOpen(true)} data-testid="new-branch-open">+ Branch</button></div>}
+        {(onDone || newOpen) && <>
         <h3>New branch</h3>
         <div className="branch-new">
           <label>Name<input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') make(); }} data-testid="new-branch-name" /></label>
@@ -112,8 +116,10 @@ export function BranchesBody({ onDone }: { onDone?: () => void }) {
         </div>
         <div className={onDone ? 'modal-actions' : 'buttons'}>
           {onDone && <button onClick={done}>Close</button>}
+          {!onDone && <button onClick={() => setNewOpen(false)}>Cancel</button>}
           <button className="primary" onClick={make} data-testid="new-branch-make">Make the branch and view it</button>
         </div>
+        </>}
     </>
   );
 }

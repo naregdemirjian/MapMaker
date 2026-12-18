@@ -741,10 +741,19 @@ label.indent { margin-left: 24px; }
 /* The Timeline studio's Calendar panel (D246): the calendar's editor in a narrow column. */
 .calendar-panel-title { color: var(--muted); margin-bottom: 4px; }
 .calendar-panel .calendar-months, .inline-dialog.calendar-dialog .calendar-months { width: 100%; table-layout: fixed; }
-.calendar-panel .calendar-months th:nth-child(2), .inline-dialog.calendar-dialog .calendar-months th:nth-child(2) { width: 44px; }
-.calendar-panel .calendar-months th:nth-child(3), .inline-dialog.calendar-dialog .calendar-months th:nth-child(3) { width: 58px; }
-.calendar-panel .calendar-months th:nth-child(4), .inline-dialog.calendar-dialog .calendar-months th:nth-child(4) { width: 52px; }
-.calendar-panel .calendar-months th:nth-child(5), .inline-dialog.calendar-dialog .calendar-months th:nth-child(5) { width: 18px; }
+.calendar-panel .calendar-months th:nth-child(2), .inline-dialog.calendar-dialog .calendar-months th:nth-child(2) { width: 36px; }
+.calendar-panel .calendar-months th:nth-child(3), .inline-dialog.calendar-dialog .calendar-months th:nth-child(3) { width: 50px; }
+.calendar-panel .calendar-months th:nth-child(4), .inline-dialog.calendar-dialog .calendar-months th:nth-child(4) { width: 44px; }
+.calendar-panel .calendar-months th:nth-child(5), .inline-dialog.calendar-dialog .calendar-months th:nth-child(5) { width: 24px; }
+/* (D523, timeline-121) The Calendar tab at a narrow width: names have the room, the rule wraps as words, the week's
+   two settings one under the other, and the month's remove a plain button. */
+.calendar-months .cal-remove { padding: 0 4px; min-width: 20px; color: var(--muted); }
+.calendar-months .cal-remove:hover:not(:disabled) { color: var(--danger, #e06c6c); }
+.calendar-panel .calendar-months td input { font-size: 12px; padding-left: 4px; padding-right: 4px; }
+.calendar-leap { flex-wrap: wrap; row-gap: 4px; }
+.calendar-week { display: grid; gap: 6px; margin-top: 4px; }
+.calendar-week .inline { display: flex; align-items: center; gap: 6px; }
+.calendar-week .inline select { flex: 1; min-width: 0; }
 .calendar-panel .calendar-months td, .inline-dialog.calendar-dialog .calendar-months td { padding: 1px 2px; }
 .calendar-panel .calendar-months input, .inline-dialog.calendar-dialog .calendar-months input, .calendar-panel .calendar-months input.short, .inline-dialog.calendar-dialog .calendar-months input.short, .calendar-panel .calendar-months input[type=number], .inline-dialog.calendar-dialog .calendar-months input[type=number] { width: 100%; min-width: 0; }
 .calendar-panel .calendar-months .link, .inline-dialog.calendar-dialog .calendar-months .link { padding: 0 2px; }
@@ -763,7 +772,9 @@ label.indent { margin-left: 24px; }
 .gp-row:hover .row-tools, .gp-row:focus-within .row-tools { opacity: 1; }
 .gp-row .row-tools button { padding: 1px 5px; font-size: 11px; }
 .row-tools > button.danger { margin-top: 0; }
-.branches-panel .branch-line { flex-wrap: wrap; }
+.branches-panel .branch-line { flex-wrap: nowrap; align-items: flex-start; }
+.branch-line > .muted { flex: 1; min-width: 0; }
+.branch-line .swatch-main { border-radius: 50%; border: 0; }
 .branches-panel .branch-new { grid-template-columns: 1fr; }
 .statistics-panel .stat-editor .row label { min-width: 0; flex: 1 1 120px; }
 /* The table of events (D242). */
@@ -1263,9 +1274,11 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .sl-halo { fill: none; stroke: #ffd166; stroke-width: 2.5; pointer-events: none; }
 .sl-item { cursor: move; }
 .sl-item.locked { cursor: pointer; }
+/* (D523, storyline-69) A locked thing lets clicks through to what is under it; chosen from the Added list, it takes them again. */
+.sl-item.locked:not(.chosen) { pointer-events: none; }
 .sl-chosen { fill: none; stroke: #4f9bd9; stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; }
 .sl-handle { fill: #4f9bd9; stroke: #fff; stroke-width: 1.5; cursor: nwse-resize; }
-.sl-handle.end { cursor: grab; }
+.sl-handle.end { cursor: grab; fill: transparent; stroke: #4f9bd9; stroke-width: 2; } /* (D523, storyline-31) a ring: the arrow head shows through */
 .sl-handle.mid { fill: #fff; stroke: #4f9bd9; cursor: grab; }
 .sl-bridge { pointer-events: none; }
 .sl-gap line { stroke-dasharray: 3 5; }
@@ -1277,6 +1290,8 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .sl-tools { position: absolute; left: 8px; top: 8px; display: flex; flex-direction: column; gap: 2px; padding: 3px; background: rgba(16,22,29,0.88); border: 1px solid var(--line, #2a3440); border-radius: 8px; z-index: 2; }
 .sl-tools button { width: 30px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; }
 .sl-tools hr { width: 100%; border: 0; border-top: 1px solid var(--line, #2a3440); margin: 2px 0; }
+.sl-tools .sl-switch { border-style: dashed; opacity: 0.65; }
+.sl-tools .sl-switch.is-on { opacity: 1; border-style: solid; }
 .sl-tip { position: absolute; left: 50px; top: 10px; padding: 4px 8px; border-radius: 6px; background: rgba(16,22,29,0.9); color: #cfd8e3; font-size: 12px; pointer-events: none; z-index: 2; }
 .story-design { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .story-design .sd-top { display: flex; gap: 4px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line, #2a3440); }

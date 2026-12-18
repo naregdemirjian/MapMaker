@@ -163,7 +163,7 @@ export const STYLE_SECTIONS: Array<{ id: keyof StoryStyle; name: string; hint: s
     { key: 'lineNames', label: 'Name each line', type: 'toggle' },
   ] },
   { id: 'collapse', name: 'Gathering', hint: 'many events, zoomed out', fields: [
-    { key: 'on', label: 'Gather crowded events', type: 'toggle', tip: 'Zoomed out, events too close to name are gathered into one stop; click it to go in' },
+    { key: 'on', label: 'Gather crowded events', type: 'toggle', tip: 'Zoomed out, events too close to name are gathered into one stop; click it to go closer in' },
     { key: 'room', label: 'Room each name needs', type: 'range', min: 40, max: 400, step: 5, unit: 'px', when: (s) => s.collapse.on },
     { key: 'fill', label: 'Gathered stop colour', type: 'color', when: (s) => s.collapse.on },
     { key: 'text', label: 'Its text colour', type: 'color', when: (s) => s.collapse.on },

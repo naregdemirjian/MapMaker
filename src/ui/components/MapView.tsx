@@ -595,7 +595,8 @@ export function MapView() {
     const fillAround = fl.due && !moving && !shot;
     fl.due = false;
     const namesHidden = moving && vs.names === 'hide';
-    const namesOn = (!shot || shot.labels) && on('names'), citiesOn = (!shot || shot.cities !== false) && on('cities');
+    // (D523, timeline-96) The Timeline's small map draws countries' names but no places' (they crowd it).
+    const namesOn = (!shot || shot.labels) && on('names'), citiesOn = (!shot || shot.cities !== false) && on('cities') && !lookOnly;
     if (namesOn && !namesHidden) passes.add('labels');
     if ((!shot || shot.characters !== false) && on('characters')) passes.add('characters');
     if (citiesOn) passes.add('cities');

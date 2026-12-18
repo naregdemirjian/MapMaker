@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D523. The Timeline's tabs and the story line's tools made plainer (17 December 2026)
+
+**Why.** Step 3a.6 of the interface plan (D486; 33 points): the same settings worded two ways, forms always open,
+tools that looked chosen when they were not, and small faults in the story line's drawing and choosing.
+
+**What.**
+- Same words: the story bar's lists read "A line for: …" and "Spacing: even, in order / true to time" as in the
+  design tab; "Fold long events" and "Open all" are two buttons, as in the Outline; going into a gathered stop is
+  "Closer in on these N events" everywhere; adding reads "+ Type" and "+ Branch" beside "+ Group", "+ Statistic".
+- Forms: "+ Branch" opens the new-branch form in the panel (the dialog stays open); the main timeline's mark is a
+  dot, and "viewing" stays on its row. "Shift dates…" says why it is grey, and asks "later" or "earlier". Under a
+  group's heading the Table's Groups column shows only the other groups. The event's "In presentations" field
+  drops its repeated label. The new-event form leaves out "Record what I draw next" on the Timeline page.
+- Ctrl+F on the Timeline page goes to "Find an event" (Ctrl+K to the search box). The Calendar tab fits its width:
+  month names whole, the leap rule wraps as words (no lone bracket), the week's two settings stacked, a plain ×.
+- Story line: the tool strip has a line between the tools kept in hand and the two picture buttons; the reference
+  eye is an on/off switch below them; the design icon is gone (the Design button does it). Shift keeps the note and
+  words tools in hand. A click on empty space or Esc lets go of a chosen event. Adding a picture brings its design
+  page to the front. A drawn line's end handles are rings (the arrow shows). The date line is drawn behind names
+  and notes. A gathered stop in one year shows it once; its menu lists its events by name. A locked thing lets
+  clicks through (chosen from the Added list it takes them again). Chosen words have a corner handle for their size.
+  Sizes in the design tab are plain numbers (no "px"). The small map draws countries' names, not places'.
+
+**Checked.** Type check; story, story line, event table, branches and calendar tests (31 pass); build; in the test
+browser: Ctrl+F lands in Find; the gathered menu lists 9 events by name; Esc after choosing a stop leaves none;
+the Calendar tab of Orrun shows "the Long Night" whole (picture looked at).
+
+**Left.** Headings in capitals (timeline-144): an app-wide style of the shared parts, not this screen's alone. The
+small map's shape and folding (timeline-93, -94): the dock and the map's zoom limits, with the map work of stage 4.
+A line from an event starting beside its name (storyline-32), scroll bars (-67) and guide lines (-68) on the story
+line: new drawing work, for the story line's next step.
+
 ### D522. The story line's design panel in plain words; finding, filtering and shots made easier (17 December 2026)
 
 **Why.** Step 3a.5 of the interface plan (D486; 33 points). The design panel used words of its own (strands, stem,

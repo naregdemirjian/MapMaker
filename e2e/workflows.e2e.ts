@@ -7742,6 +7742,7 @@ try {
     // (D501, timeline-74) Branches opens into the group from its ≡ menu (or the ⑂ button, the Window menu).
     await page.getByTestId('dock-menu-types').click();
     await page.getByTestId('dock-menu-open-branches').click();
+    await page.getByTestId('branches-panel').getByTestId('new-branch-open').click(); // (D523, timeline-122)
     await page.getByTestId('branches-panel').getByTestId('new-branch-name').fill('What if');
     await page.getByTestId('branches-panel').getByTestId('new-branch-make').click();
     await h.saved();

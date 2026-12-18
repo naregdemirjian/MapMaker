@@ -26,7 +26,7 @@ export function EventTablePanel() {
   const w = s.world!;
   const [find, setFind] = useState('');
   const [editing, setEditing] = useState<Cell | null>(null);
-  const [shift, setShift] = useState<{ n: string; unit: 'year' | 'month' | 'day' } | null>(null);
+  const [shift, setShift] = useState<{ n: string; unit: 'year' | 'month' | 'day'; later?: boolean } | null>(null);
   const cal = calendarNow();
   const facts = eventFacts(w);
   const groups = sortedGroups(w);
@@ -75,14 +75,15 @@ export function EventTablePanel() {
   };
   const doShift = () => {
     if (!shift) return;
-    const n = Math.round(Number(shift.n));
+    // (D523, timeline-145) Earlier or later chosen in words; a minus sign typed still counts.
+    const n = Math.round(Number(shift.n)) * (shift.later === false ? -1 : 1);
     if (s.execute((wd) => cmd.shiftEvents(wd, [...chosen], shift.unit, n, cal)) !== undefined || n === 0) setShift(null);
   };
   return (
     <div className="event-table-panel" data-testid="event-table">
       <div className="et-tools">
         <button className="small" onClick={() => s.set({ dialog: 'new-event' })} data-testid="et-new" title="A new event (its changes are drawn in History)">+ Event</button>
-        <button className="small" disabled={!chosen.size} onClick={() => setShift(shift ? null : { n: '1', unit: 'year' })} data-testid="et-shift" title="The events chosen moved together, each keeping its length">Shift dates…</button>
+        <button className="small" disabled={!chosen.size} onClick={() => setShift(shift ? null : { n: '1', unit: 'year', later: true })} data-testid="et-shift" title={chosen.size ? 'The events chosen moved together, each keeping its length' : 'Choose events first (tick them, or click and Shift+click rows): then they can be moved together'}>Shift dates…</button>
         <label className="file-button small" title="A CSV file of events: Name, Starts, Ends, Type, Groups. They come in planned, with nothing drawn">Import a list
           <input type="file" accept=".csv,text/csv,text/plain" onChange={(ev) => { void importList(ev.target.files?.[0]); ev.target.value = ''; }} data-testid="et-import" />
         </label>
@@ -92,11 +93,11 @@ export function EventTablePanel() {
       {shift && (
         <div className="et-shift" data-testid="et-shift-form">
           Move the {chosen.size === 1 ? 'event chosen' : `${chosen.size} events chosen`} by
-          <input type="number" step={1} value={shift.n} onChange={(e) => setShift({ ...shift, n: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && doShift()} data-testid="et-shift-n" />
+          <input type="number" step={1} min={0} value={shift.n} onChange={(e) => setShift({ ...shift, n: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && doShift()} data-testid="et-shift-n" />
           <select value={shift.unit} onChange={(e) => setShift({ ...shift, unit: e.target.value as 'year' | 'month' | 'day' })} data-testid="et-shift-unit">
             <option value="year">years</option><option value="month">months</option><option value="day">days</option>
           </select>
-          <span className="muted">(less than 0: earlier)</span>
+          <select value={shift.later === false ? 'earlier' : 'later'} onChange={(e) => setShift({ ...shift, later: e.target.value === 'later' })} data-testid="et-shift-way"><option value="later">later</option><option value="earlier">earlier</option></select>
           <button className="small primary" onClick={doShift} data-testid="et-shift-apply">Move</button>
           <button className="small" onClick={() => setShift(null)}>Cancel</button>
         </div>
@@ -133,7 +134,7 @@ export function EventTablePanel() {
                           : <>{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}</>}
                       </td>
                       <td className="et-type"><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, e.id, { type_id: t }))} testId={`et-type-${e.name}`} /></td>
-                      <td className="et-groups et-editable" title="Click to put it in groups or take it out" onClick={(ev) => { ev.stopPropagation(); openMenu(ev, groupItems(w, [e.id]), e.name); }} data-testid={`et-groups-${e.name}`}>{groupsOf(e.id).map((g) => w.get('event_group', g)?.name).filter(Boolean).join(', ') || <span className="muted">—</span>}</td>
+                      <td className="et-groups et-editable" title="Click to put it in groups or take it out" onClick={(ev) => { ev.stopPropagation(); openMenu(ev, groupItems(w, [e.id]), e.name); }} data-testid={`et-groups-${e.name}`}>{/* (D523, timeline-146) Under a group's heading, only its other groups. */}{groupsOf(e.id).filter((g) => g !== c.id).map((g) => w.get('event_group', g)?.name).filter(Boolean).join(', ') || <span className="muted">{groupsOf(e.id).length ? '' : '—'}</span>}</td>
                       <td className="et-who" title={f ? involvesText(w, f.involves, 99, atEvent(e)) : ''}>{f ? involvesText(w, f.involves, 3, atEvent(e)) : ''}</td>
                       <td className="et-changes">{f ? changesText(f.changes) : <span className="et-todo">to draw</span>}</td>
                       <td className="et-shots">{shotsOver(w, e) || ''}</td>

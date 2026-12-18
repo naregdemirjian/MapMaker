@@ -16,7 +16,8 @@ import { PicturesSection } from '../components/Pictures.tsx';
 import { Icon, STORY_ICONS, storyExport } from '../components/StoryLine.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
 
-const fmt = (v: number, unit?: string) => `${Math.round(v * 100) / 100}${unit ?? ''}`;
+// (D523, timeline-138) Sizes as plain numbers: 'px' is screen talk; other units (°, %) stay.
+const fmt = (v: number, unit?: string) => `${Math.round(v * 100) / 100}${unit && unit !== 'px' ? unit : ''}`;
 
 /** A slider that shows its value while dragged and saves once, when let go (one undo step). */
 function Range({ value, min, max, step, unit, onPreview, onCommit, testId }: { value: number; min: number; max: number; step: number; unit?: string; onPreview: (v: number) => void; onCommit: (v: number) => void; testId?: string }) {
@@ -209,8 +210,8 @@ export function StoryDesignPanel() {
         <section className="sd-sec">
           <header onClick={() => setOpen((o) => ({ ...o, shown: !o.shown }))}><span>{open.shown ? '▾' : '▸'}</span><b>What is shown <small>lines, spacing, hidden events</small></b></header>
           {open.shown && <div className="sd-fields">
-            <Row label="A line for"><select value={settings.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'Story line: what a line is')} data-testid="sd-lines"><option value="one">The whole story</option><option value="groups">Each group of events</option></select></Row>
-            <Row label="Spacing"><select value={settings.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Story line: spacing')} data-testid="sd-ruler"><option value="even">Even (in order)</option><option value="time">True to time</option></select></Row>
+            <Row label="A line for"><select value={settings.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'A line per group')} data-testid="sd-lines"><option value="one">The whole story</option><option value="groups">Each group</option></select></Row>
+            <Row label="Spacing"><select value={settings.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Spacing by time')} data-testid="sd-ruler"><option value="even">Even, in order</option><option value="time">True to time</option></select></Row>
             <Row label="Other versions of events" tip="Events kept as other versions in alternative timelines (not the one in use)"><select value={settings.variants} onChange={(e) => changeStory((x) => ({ ...x, variants: e.target.value as 'hide' | 'faint' }), 'Story line: other versions')} data-testid="sd-variants"><option value="hide">Left out</option><option value="faint">Shown faint</option></select></Row>
             {hidden.length > 0 && <Row label={`${hidden.length} ${hidden.length === 1 ? 'event' : 'events'} hidden`}><button className="small" onClick={() => changeStory((x) => ({ ...x, looks: Object.fromEntries(Object.entries(x.looks).map(([k, l]) => [k, { ...l, hidden: undefined }])) }), 'Show the hidden events')} data-testid="sd-unhide">Show them again</button></Row>}
             {/* (D522, storyline-64) Each hidden event by name, to show one again. */}

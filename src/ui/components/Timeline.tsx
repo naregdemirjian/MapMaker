@@ -1095,12 +1095,14 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
               {all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>}
             <select value={st.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'A line per group')} title="What a line is: the whole story on one line, or a line for each group of events" aria-label="Lines" data-testid="story-lines">
-              <option value="one">Lines: one story</option><option value="groups">Lines: groups</option>
+              <option value="one">A line for: the whole story</option><option value="groups">A line for: each group</option>
             </select>
             <select value={st.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Spacing by time')} title="How time is laid out: in order with the same room for each moment (long gaps squeezed), or true to time" aria-label="Spacing" data-testid="story-ruler">
-              <option value="even">Spacing: even</option><option value="time">Spacing: by time</option>
+              <option value="even">Spacing: even, in order</option><option value="time">Spacing: true to time</option>
             </select>
-            <button className="small" onClick={() => storyFoldAll(!st.folded.length)} title="Longer events with events inside them: each folded to one stop, or all opened" data-testid="story-fold">{st.folded.length ? 'Open all' : 'Fold all'}</button>
+            {/* (D523, storyline-42, timeline-137) Named for what it folds, and two buttons as in the Outline. */}
+            <button className="small" onClick={() => storyFoldAll(true)} title="Longer events with events inside them: each folded to one stop" data-testid="story-fold">Fold long events</button>
+            <button className="small" onClick={() => storyFoldAll(false)} disabled={!st.folded.length} title="Every folded event opened again" data-testid="story-open">Open all</button>
             <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line: its look in every part, themes, pictures, notes and lines" data-testid="story-design-open">Story design…</button>
           </>;
         })()}

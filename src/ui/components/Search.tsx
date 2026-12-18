@@ -118,7 +118,13 @@ export function SearchBox() {
   // Ctrl+F (or Ctrl+K) goes to the search box.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'k')) { e.preventDefault(); box.current?.querySelector('input')?.focus(); setOpen(true); }
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'k')) {
+        e.preventDefault();
+        // (D523, shell-50) On the Timeline page Ctrl+F goes to the timeline's own Find (Ctrl+K still to this box).
+        const own = e.key.toLowerCase() === 'f' ? document.querySelector<HTMLInputElement>('[data-testid="timeline-find"]') : null;
+        if (own && store.pageNow() === 'timeline') { own.focus(); own.select(); return; }
+        box.current?.querySelector('input')?.focus(); setOpen(true);
+      }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
