@@ -9,7 +9,11 @@ import { parseJSON } from '../temporal-engine/engine.ts';
 export type StoryEnd = { event: string } | { item: string } | { t: number; y: number };
 
 /** Where it is: a date (in years) along the line, and a height from the top; locked: not moved by a drag. */
-interface ItemBase { id: string; t: number; y: number; locked?: boolean }
+interface ItemBase {
+  id: string; t: number; y: number; locked?: boolean;
+  /** (D505) The story line's zoom when it was placed: zoomed out further, it shrinks with the line (none: the first zoom). */
+  z?: number;
+}
 export type StoryItem =
   | ItemBase & { kind: 'picture'; file: string; w: number; h: number; caption: string; reference: boolean; opacity: number; border: string; radius: number }
   | ItemBase & { kind: 'note'; w: number; title: string; text: string; file: string; fill: string; border: string; color: string; size: number; radius: number }

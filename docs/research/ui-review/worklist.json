@@ -166,8 +166,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab (on opening)",
    "text": "On opening, the date viewed lies far outside the events, so the red playhead is off screen and the small map, Properties and the new-branch form all show a moment outside the story. The Mongols open at 19 December 1999 with events from 1180 to 1420; Greater Armenia at 1 January 2000 with events from 2020 to 2190. Open at the first event, or at the date last viewed when it lies in the story.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country"
   },
   {
    "pid": "timeline-24",
@@ -1306,8 +1306,8 @@
    "size": "medium",
    "where": "Timeline page › Map panel (the small map), with View: Globe",
    "text": "On the Timeline page's small map in the Globe view, show the globe alone and leave its controls to the small map's ☰ and to the Map Studio and History maps: today no globe is seen, only the controls piled over one another (planet choice, the clock bar with its speeds and two dates, slider, 'Now', place buttons, 'Look', 'Shown as' running into 'Pictures and films', the meter), on the Earth, planets and our solar system alike.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country"
   },
   {
    "pid": "timeline-21",
@@ -1342,8 +1342,8 @@
    "size": "small",
    "where": "Timeline › Timeline tab › double-click on empty time in a group's track › New event",
    "text": "When a double-click on empty time in a group's track opens New event, tick that track's group already, so the event lands in that track instead of a new 'Other events' track.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country"
   },
   {
    "pid": "properties-71",
@@ -1366,8 +1366,8 @@
    "size": "small",
    "where": "The timeline's ruler (Earth through time, simulated planets, Orrun)",
    "text": "Stop the timeline ruler's labels from running into each other ('540 million years520 million years…' in deep time at the user's screen size; '109 before Crowns 55 before Crowns' touching in Orrun). Show fewer labels when they are long or zoomed out, or shorter ones such as '540 Ma'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country"
   },
   {
    "pid": "shell-11",
@@ -1558,8 +1558,8 @@
    "size": "small",
    "where": "Timeline page › Map panel (a solar system of your own, still empty)",
    "text": "Clear the heap on the Timeline page's small map of your own solar system: the 'This solar system is empty…' card and the + Star / + Planet / + Moon bar lie on top of the find box, the distances button, Chart, Look… and the zoom, and their words are cut (the card's first line reads 'is empty.').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country"
   },
   {
    "pid": "space-3",
@@ -1678,8 +1678,8 @@
    "size": "small",
    "where": "Timeline page › Story line › a placed note, words, picture or drawn line",
    "text": "A double-click on a placed note, words, picture or drawn line opens the 'New event' window and moves the date, instead of opening the thing to change it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country"
   },
   {
    "pid": "storyline-2",
@@ -1690,8 +1690,8 @@
    "size": "small",
    "where": "Timeline page › Story line › right-click on a placed note, words, picture or line",
    "text": "A right-click on a placed thing shows the empty-space menu (New event…, Add a note here…), never its own menu, so Bring to the front, Send to the back and Duplicate, which exist only there, cannot be reached.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country"
   },
   {
    "pid": "storyline-3",
@@ -1714,8 +1714,8 @@
    "size": "large",
    "where": "Timeline page › Story line (zoom, Fit)",
    "text": "Notes, words and pictures keep their size while the events squeeze or spread with the zoom, so after Fit they pile onto each other and onto the line; zoom them with the line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country"
   },
   {
    "pid": "storyline-5",
@@ -1726,8 +1726,8 @@
    "size": "small",
    "where": "Story line design › Save as… (with 'Lines: groups')",
    "text": "In the saved picture, every line's name sits wherever the screen was scrolled, all in one column far from the lines, instead of at the start of each line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country"
   },
   {
    "pid": "storyline-6",
@@ -2542,8 +2542,8 @@
    "size": "small",
    "where": "History page › Time bar › 'Not recording into an event' chooser, opened",
    "text": "Opened, the list of events is pale grey on white, so the names look switched off and can hardly be read. Give the opened list dark text, or the app's dark colours.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country"
   },
   {
    "pid": "history-4",
@@ -3754,8 +3754,8 @@
    "size": "small",
    "where": "Opening a project for the first time (the examples) › the date in the Time bar, on every page",
    "text": "When a project with no saved date is opened, start it at its first event or first change, not at 1 January 2000: the Mongols example opens on 19 December 1999 (it counts in the old calendar), six centuries after its story (its ruler runs from 1180 to 1430), so the map shows the last borders, a chosen country reads 'no territory', buttons offer 'Renamed on 19 December 1999…' and the red date line is out of sight.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country"
   },
   {
    "pid": "history-44",
@@ -3874,8 +3874,8 @@
    "size": "small",
    "where": "Properties of 'Starting map and changes without an event' (opened from a country's 'Starting map' row)",
    "text": "Sum up the starting map's Changes per country (with its area), the details folded: today they are one endless paragraph ('States: 1 parcel → Mongol Empire; 1 parcel → Mongol Empire; …') that runs off the panel.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country"
   },
   {
    "pid": "history-90",

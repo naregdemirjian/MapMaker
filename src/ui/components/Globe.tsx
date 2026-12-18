@@ -137,7 +137,8 @@ export function GlobePanel() {
         <div className="globe-panel" data-testid="globe-panel" data-ready={g.ready ? 'yes' : 'no'} data-kind={st?.kind ?? 'none'} data-drawn={st?.drawn ?? 0} data-world={g.settings.world}>
           <div className="globe-box" ref={box} />
           {quiet ? <QuietMenu title="The globe's own choices: what is shown, the camera, its look, pictures and films, its clock"><QuietViews />{hud}<GlobeTimePanel /></QuietMenu> : hud}
-          {g.meter && st && g.ready && <Meter st={st} />}
+          {/* (D505, planets-1) A quiet globe shows the globe alone: no frame meter over it. */}
+          {g.meter && st && g.ready && !quiet && <Meter st={st} />}
           {g.progress && !g.error && (
             <div className="globe-loading" data-testid="globe-loading">
               <div>{g.progress.what}…</div>

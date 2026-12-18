@@ -375,15 +375,25 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       const u = chooseUnit((end - start) / w);
       ctx.font = FONT;
       ctx.textBaseline = 'middle';
-      for (const tk of ticks(start, end, u, calendarNow())) {
+      // (D505, mapstudio-91) Long labels (deep time, a calendar's own eras) are written only where they do not run
+      // into the one before: every second, fourth… tick keeps its name, the others only their mark.
+      const tks = ticks(start, end, u, calendarNow());
+      const widest = tks.reduce((m, tk) => Math.max(m, ctx.measureText(tk.label).width), 0);
+      const gap = tks.length > 1 ? Math.abs(xOf(tks[1].t) - xOf(tks[0].t)) : Infinity;
+      const tStep = tks.length > 1 ? (tks[tks.length - 1].t - tks[0].t) / (tks.length - 1) || 1 : 1;
+      let every = 1;
+      while (every < 64 && gap * every < widest + 14) every *= 2;
+      tks.forEach((tk) => {
         const x = xOf(tk.t);
         ctx.strokeStyle = 'rgba(255,255,255,0.08)';
         ctx.beginPath(); ctx.moveTo(x + 0.5, RULER); ctx.lineTo(x + 0.5, h); ctx.stroke();
         ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-        ctx.beginPath(); ctx.moveTo(x + 0.5, RULER - 7); ctx.lineTo(x + 0.5, RULER); ctx.stroke();
+        // (Counted from the year 0, not from the screen's edge, so the names do not hop as the years move by.)
+        const named = every === 1 || Math.round(tk.t / tStep) % every === 0;
+        ctx.beginPath(); ctx.moveTo(x + 0.5, RULER - (named ? 7 : 4)); ctx.lineTo(x + 0.5, RULER); ctx.stroke();
         ctx.fillStyle = '#b0b0b0';
-        ctx.fillText(tk.label, x + 4, 10);
-      }
+        if (named) ctx.fillText(tk.label, x + 4, 10);
+      });
       // (D503, timeline-24) The chosen events' dates: a faint band down the ruler and every track.
       ctx.fillStyle = 'rgba(255,209,102,0.09)';
       for (const id of chosenIds.slice(0, 50)) {
@@ -1026,7 +1036,12 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
               if (performance.now() - blockZoomed.current < 800) return;
               const x = localX(e), y = localY(e);
               const onTracks = y >= RULER && y < h - otherH;
-              if (onTracks && !barAt(lay.tracks, x, y - RULER + scrolled)) { store.setTime(timeAtYear(yearAt(x))); store.set({ dialog: 'new-event' }); return; }
+              if (onTracks && !barAt(lay.tracks, x, y - RULER + scrolled)) {
+                // (D505) In a group's track: that group is ticked in New event.
+                const yy = y - RULER + scrolled, tr = lay.tracks.find((t) => yy >= t.y && yy < t.y + t.height);
+                store.newEventGroup = tr && tr.id !== cmd.UNGROUPED ? tr.id : null;
+                store.setTime(timeAtYear(yearAt(x))); store.set({ dialog: 'new-event' }); return;
+              }
               store.fitTimeline(); store.notify();
             }}
             onContextMenu={(e) => {

@@ -58,14 +58,30 @@ export function describeEffect(s: S, f: EffectRow): string {
     const i = parseJSON<{ entity: string; lon?: number; lat?: number; off?: boolean }>(f.intent, { entity: '' });
     return i.off ? `${name(i.entity)} leaves the map` : `${name(i.entity)} is at ${Math.abs(i.lat ?? 0).toFixed(2)}°${(i.lat ?? 0) >= 0 ? 'N' : 'S'}, ${Math.abs(i.lon ?? 0).toFixed(2)}°${(i.lon ?? 0) >= 0 ? 'E' : 'W'}`;
   }
-  const res = parseJSON<Resolution>(f.resolution, { set: [] });
-  const arr = f.space_id ? w.arrangements.get(f.space_id) : undefined;
-  const parts = res.set.map(([faces, v]) => {
-    const n = arr ? leafDescendants(arr, faces).size : faces.length;
-    return `${n} parcel${n === 1 ? '' : 's'} → ${name(v)}`;
-  });
+  // (D505, history-55) Summed up per country: a starting map's change gives land to dozens, once per parcel.
+  const owners = changeOwners(s, f, false);
+  const parts = owners.length > 3
+    ? [`${owners.length} countries (${owners.slice(0, 3).map((o) => o.name).join(', ')}, …)`]
+    : owners.map((o) => `${o.parcels} parcel${o.parcels === 1 ? '' : 's'} → ${o.name}`);
   const layer = f.layer_id ? w.get('layer', f.layer_id)?.name : '';
   return `${layer}: ${parts.join('; ')}${f.at_day !== null ? ` (at ${fmt(fromStore(f.at_day, f.at_ms ?? 0), 'minute')})` : ''}`;
+}
+
+/** (D505) Who a change of land gives land to, one line per owner: parcels and (if asked) area in km², largest first. */
+export function changeOwners(s: S, f: EffectRow, area = true): Array<{ id: string | null; name: string; parcels: number; km2: number }> {
+  const w = s.world!;
+  const res = parseJSON<Resolution>(f.resolution, { set: [] });
+  const arr = f.space_id ? w.arrangements.get(f.space_id) : undefined;
+  const radius = (f.space_id ? w.get('map_space', f.space_id)?.radius_m : undefined) ?? 6371000;
+  const by = new Map<string | null, { id: string | null; name: string; parcels: number; km2: number }>();
+  for (const [faces, v] of res.set) {
+    const leaves = arr ? [...leafDescendants(arr, faces)] : faces;
+    let o = by.get(v);
+    if (!o) by.set(v, o = { id: v, name: v ? w.get('entity', v)?.name ?? '(deleted)' : 'nobody', parcels: 0, km2: 0 });
+    o.parcels += leaves.length;
+    if (area && arr) for (const leaf of leaves) o.km2 += arr.faceArea(leaf) * (radius / 1000) ** 2;
+  }
+  return [...by.values()].sort((a, b) => (area ? b.km2 - a.km2 : 0) || b.parcels - a.parcels);
 }
 
 /** The middle of the land a change gives, as longitude and latitude (where an expansion starts from at first). */

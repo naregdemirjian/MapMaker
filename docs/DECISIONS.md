@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D505. The worst faults of the Timeline, the story line and History (17 December 2026)
+
+**Why.** Step 2.1 of the interface plan (D486; 12 points). A project opened six centuries after its story; a click
+aimed at one track or one note did something else; the ruler's names ran together; a starting map's changes were one
+endless line.
+
+**What.**
+- **Opening inside the story** (timeline-20, history-1): a project opens at the date last viewed when it lies within
+  its events, else at its first event (`timeInStory` in the store). The Mongols open at 1206, not 19 December 1999. A
+  project with no events keeps 1 January 2000.
+- **A double-click in a group's track** (dialogs-5) opens New event with that group alone ticked
+  (`store.newEventGroup`).
+- **The ruler** (mapstudio-91): a long name is written only where it does not touch the one before (every second,
+  fourth… tick keeps its name, counted from the year 0 so names do not hop while the years move); the others keep a
+  shorter mark. Seen on the Earth through time: 500, 400, 300… million years ago, apart.
+- **The story line**: a double-click on a placed note, words, picture or line opens it to change it, a right-click
+  gives its own menu (Bring to the front, Send to the back, Duplicate) (storyline-1, -2: the press held the pointer on
+  the line, so both went to empty space). **Placed things zoom with the line** (storyline-4): each keeps the zoom it
+  was placed at (`z`; before D505, the first zoom) and shrinks with the line when zoomed out further, never larger
+  than made; a resize counts in the line's room. **The saved picture** names each line at its start, not where the
+  screen was scrolled (storyline-5).
+- **The recording chooser** (history-3): every opened list has the app's dark colours (one rule in `styles.css`).
+- **The starting map's changes** (history-55): a change giving land to more than three countries reads "States: 41
+  countries (A, B, C, …)", with "Per country" folded under it: each with its area in km², largest first.
+- **The globe on the Timeline** (planets-1) and **an empty own solar system there** (timeline-3): D495 had already
+  put their controls behind the ☰ (seen); the frame meter now stays off a quiet globe too.
+
+**Checked.** Type check; `npm test` (1,314); build; a scratch browser run on the Mongols: opens at 1206, opened list
+dark, a group's track double-clicked ticks that group, a note double-clicked opens no New event and its right-click
+menu has Bring to the front and Duplicate, zoomed out to a third the note is 77 px (232 before), zoomed back as made;
+pictures of the Timeline, its globe, an own solar system and the deep-time ruler.
+
 ### D504. Gestures: a pinch zooms everywhere, Space held is a hand, a right-drag opens no menu (17 December 2026)
 
 **Why.** Step 1.10 of the interface plan (D486; 8 points). The mouse and the touchpad did different things in each

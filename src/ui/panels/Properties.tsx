@@ -23,7 +23,7 @@ import { CountryLookSection, LayerLookSection } from '../components/LookEditor.t
 import { CountryBordersSection, LayerBordersSection } from '../components/BorderEditor.tsx';
 import { CharacterSection } from '../components/Characters.tsx';
 import { changeSpanText } from '../components/RecordLength.tsx';
-import { ChangePanel, changesOf, describeEffect, animationName } from '../components/ChangePanel.tsx';
+import { ChangePanel, changesOf, describeEffect, animationName, changeOwners } from '../components/ChangePanel.tsx';
 import { eventScreenSeconds, eventTransitionLook, TRANSITION_LOOKS } from '../../presentation/sequence.ts';
 import { CountryHistorySection } from '../components/CountryHistory.tsx';
 import { NamesSection } from '../components/Names.tsx';
@@ -478,6 +478,17 @@ function EventPanel({ id }: { id: string }) {
             <button className="change-row" onClick={() => s.set({ selection: { kind: 'change', id: f.id } })} data-testid="change-row" title="Its animation, how long it takes and its border shifts, in Properties">
               {isUntracked(f) && <span className="date">{fmt(fromStore(f.at_day!, f.at_ms ?? 0))} · </span>}{describeEffect(s, f)}
             </button>
+            {f.kind === 'assign' && (() => {
+              // (D505, history-55) Many countries in one change (the starting map): each with its area, folded.
+              const owners = changeOwners(s, f);
+              if (owners.length <= 3) return null;
+              return (
+                <details className="change-owners" data-testid="change-owners">
+                  <summary>Per country ({owners.length})</summary>
+                  <table><tbody>{owners.map((o) => <tr key={o.id ?? ''}><td>{o.name}</td><td className="num">{Math.round(o.km2).toLocaleString('en')} km²</td></tr>)}</tbody></table>
+                </details>
+              );
+            })()}
             {(span || shifts) && <div className="muted change-sum">{span && <>{animationName(style)} · <span data-testid="change-span">{span}</span></>}{shifts && <span>{span ? ' · ' : ''}border shifts</span>}</div>}
             <div className="effect-tools">
               {base && isUntracked(f) && <button className="small" onClick={() => s.setTime(fromStore(f.at_day!, f.at_ms ?? 0))}>Go to</button>}

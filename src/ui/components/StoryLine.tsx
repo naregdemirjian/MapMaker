@@ -77,9 +77,23 @@ function noteLayout(i: Extract<StoryItem, { kind: 'note' }>, stack: string) {
   return { title, text, picH, h: Math.max(30, h), tf, bf };
 }
 const textFont = (i: Extract<StoryItem, { kind: 'text' }>) => `${i.italic ? 'italic ' : ''}${i.bold ? 700 : 400} ${i.size}px ${(FONTS[i.font as FontId] ?? FONTS.serif).stack}`;
-/** Where a thing placed lies (in the line's own room: x along it, y down from its top). */
-export function itemBox(i: StoryItem, xOf: (t: number) => number, stack: string): { x0: number; y0: number; x1: number; y1: number } | null {
+/** The first zoom of the story line (`store.story.step`), at which things placed before D505 were laid out. */
+const FIRST_STEP = 150;
+/**
+ * (D505, storyline-4) How large a thing placed is drawn: as made at the zoom it was placed at, and smaller with the line
+ * when zoomed out further, so an arrangement keeps its order at any zoom (never larger than made: zoomed in, the line's
+ * room grows and things keep their size).
+ */
+export function itemScale(i: StoryItem, step: number): number {
+  return i.kind === 'link' ? 1 : Math.max(0.05, Math.min(1, step / (i.z ?? FIRST_STEP)));
+}
+/** Where a thing placed lies (in the line's own room: x along it, y down from its top); with `step`, as drawn at that zoom. */
+export function itemBox(i: StoryItem, xOf: (t: number) => number, stack: string, step?: number): { x0: number; y0: number; x1: number; y1: number } | null {
   if (i.kind === 'link') return null;
+  if (step !== undefined) {
+    const b = itemBox(i, xOf, stack), k = itemScale(i, step), ax = xOf(i.t);
+    return b && { x0: ax + (b.x0 - ax) * k, y0: i.y + (b.y0 - i.y) * k, x1: ax + (b.x1 - ax) * k, y1: i.y + (b.y1 - i.y) * k };
+  }
   const x = xOf(i.t);
   if (i.kind === 'picture') return { x0: x, y0: i.y, x1: x + i.w, y1: i.y + i.h + (i.caption ? 22 : 0) };
   if (i.kind === 'note') return { x0: x, y0: i.y, x1: x + i.w, y1: i.y + noteLayout(i, stack).h };
@@ -121,7 +135,7 @@ export async function addStoryPictures(files: FileList | File[], at: { t: number
       const a = await Api.uploadAsset(pid, file);
       const ratio = await new Promise<number>((done) => { const im = new Image(); im.onload = () => done(im.naturalHeight / Math.max(1, im.naturalWidth) || 0.7); im.onerror = () => done(0.7); im.src = assetUrl(a.file); });
       const w = reference ? 520 : 260;
-      made.push(newItem('picture', { t: at.t, y: at.y + dy }, { file: a.file, w, h: Math.round(w * ratio), reference, opacity: reference ? 0.5 : 1, caption: '' }));
+      made.push(newItem('picture', { t: at.t, y: at.y + dy }, { z: store.story.step, file: a.file, w, h: Math.round(w * ratio), reference, opacity: reference ? 0.5 : 1, caption: '' }));
       dy += 30;
     } catch (e) { store.toast((e as Error).message, 'error'); }
   }
@@ -248,7 +262,7 @@ export function StoryLine() {
     if (h) { hold.current = null; setPan((p) => ({ ...p, x: laid.xOf(h.t) - h.sx + lead })); }
   }, [laid]);
   showItem.current = (it) => {
-    const a = it.kind === 'link' ? null : itemBox(it, laid.xOf, fontsOf(st).stack);
+    const a = it.kind === 'link' ? null : itemBox(it, laid.xOf, fontsOf(st).stack, step);
     if (a) setPan({ x: (a.x0 + a.x1) / 2 - size.w / 2 + lead, y: (a.y0 + a.y1) / 2 - size.h / 2 });
   };
   store.storyLaid = {
@@ -358,7 +372,7 @@ export function StoryLine() {
     }
     if ('item' in end) {
       const it = items.find((i) => i.id === end.item);
-      const b = it ? itemBox(it, laid.xOf, stack) : null;
+      const b = it ? itemBox(it, laid.xOf, stack, step) : null;
       return b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, r: 0, box: b } : null;
     }
     return { x: laid.xOf(end.t), y: end.y, r: 0, box: null };
@@ -384,6 +398,15 @@ export function StoryLine() {
     return null;
   }
   const pointAt = (p: { x: number; y: number }) => ({ t: laid.tOf(p.x + ox), y: p.y + oy });
+  /** The thing placed under the pointer (a note, words, a picture, a line), if any. */
+  const itemUnder = (e: React.MouseEvent): StoryItem | null => {
+    for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
+      const id = (el.closest('[data-sl-item]') as HTMLElement | SVGElement | null)?.dataset.slItem;
+      if (id) return settings.items.find((i) => i.id === id) ?? null;
+      if (el === wrap.current) break;
+    }
+    return null;
+  };
 
   function onDown(e: React.PointerEvent<HTMLDivElement>) {
     const p = local(e);
@@ -392,7 +415,7 @@ export function StoryLine() {
     if (e.button === 1 || e.button === 2 || (e.shiftKey && tool === 'select') || (e.button === 0 && spaceHeld())) { if (e.button === 0) spaceUsed(); drag.current = { kind: 'pan', x: p.x, y: p.y, px: ox + lead, py: oy }; return; }
     if (e.button !== 0) return;
     if (tool === 'note' || tool === 'text') {
-      const it = newItem(tool, pointAt(p), tool === 'note' ? { size: Math.round(st.cards.textSize + 1.5) } : { font: st.names.font === 'oldstyle' ? 'oldstyle' : 'serif' });
+      const it = newItem(tool, pointAt(p), tool === 'note' ? { z: step, size: Math.round(st.cards.textSize + 1.5) } : { z: step, font: st.names.font === 'oldstyle' ? 'oldstyle' : 'serif' });
       changeStory((x) => ({ ...x, items: [...x.items, it] }), tool === 'note' ? 'Add a note' : 'Add words');
       store.set({ storyTool: 'select', storyItem: it.id, storyTab: 'chosen', selection: null, multi: null });
       store.openPanel('story-design');
@@ -425,8 +448,9 @@ export function StoryLine() {
       d.moved = true;
       previewStory(setItem(d.id, { t: laid.tOf(d.ix + p.x - d.x), y: Math.round(d.iy + p.y - d.y) }));
     } else if (d.kind === 'resize') {
-      const w = Math.max(40, Math.round(d.w + p.x - d.x));
-      previewStory(setItem(d.id, (i) => (i.kind === 'picture' ? { ...i, w, h: e.shiftKey ? Math.max(30, Math.round(d.h + p.y - d.y)) : Math.round((w * d.h) / d.w) } : i.kind === 'note' ? { ...i, w } : i)));
+      const it0 = settings.items.find((i) => i.id === d.id), k = it0 ? itemScale(it0, step) : 1;
+      const w = Math.max(40, Math.round(d.w + (p.x - d.x) / k));
+      previewStory(setItem(d.id, (i) => (i.kind === 'picture' ? { ...i, w, h: e.shiftKey ? Math.max(30, Math.round(d.h + (p.y - d.y) / k)) : Math.round((w * d.h) / d.w) } : i.kind === 'note' ? { ...i, w } : i)));
     } else if (d.kind === 'link') setLinking((l) => (l ? { ...l, x: p.x, y: p.y } : l));
     else if (d.kind === 'end') previewStory(setItem(d.id, (i) => (i.kind === 'link' ? { ...i, [d.which]: pointAt(p) } : i)));
     else if (d.kind === 'bend') {
@@ -550,9 +574,10 @@ export function StoryLine() {
         </g>
       );
     }
-    const b = itemBox(it, laid.xOf, stack)!;
-    if (!visible(b.x0, b.x1)) return null;
-    const common = { className: `sl-item ${it.locked ? 'locked' : ''}`, 'data-sl-item': it.id, onPointerDown: (e: React.PointerEvent) => downOn(e, { item: it.id }, it), onContextMenu: (e: React.MouseEvent) => itemMenu(e, it),
+    const b = itemBox(it, laid.xOf, stack)!, shown = itemBox(it, laid.xOf, stack, step)!, k = itemScale(it, step);
+    if (!visible(shown.x0, shown.x1)) return null;
+    const ax = laid.xOf(it.t);
+    const common = { transform: k < 1 ? `translate(${ax},${it.y}) scale(${k}) translate(${-ax},${-it.y})` : undefined, className: `sl-item ${it.locked ? 'locked' : ''}`, 'data-sl-item': it.id, onPointerDown: (e: React.PointerEvent) => downOn(e, { item: it.id }, it), onContextMenu: (e: React.MouseEvent) => itemMenu(e, it),
       onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); } };
     const handle = sel && !it.locked && (it.kind === 'picture' || it.kind === 'note') ? <rect className="sl-handle" x={b.x0 + it.w - 6} y={(it.kind === 'picture' ? b.y0 + it.h : b.y1) - 6} width={12} height={12} rx={2}
       onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); const p = local(e); drag.current = { kind: 'resize', id: it.id, x: p.x, y: p.y, w: it.w, h: it.kind === 'picture' ? it.h : 0 }; }}><title>Drag to resize (Shift: picture's shape free)</title></rect> : null;
@@ -693,7 +718,8 @@ export function StoryLine() {
           ? <path key={`e${l.id}`} d={`M${l.x1 - w * 1.5},${l.y - w * 2.2} L${l.x1 + w * 2.5},${l.y} L${l.x1 - w * 1.5},${l.y + w * 2.2} Z`} fill={c} />
           : <g key={`e${l.id}`}><circle cx={l.x0} cy={l.y} r={w * 1.4} fill={c} /><circle cx={l.x1} cy={l.y} r={w * 1.4} fill={c} /></g>;
       })}
-      {st.layout.lineNames && laid.lines.map((l) => (info.get(l.id)?.name ? <text key={`n${l.id}`} x={Math.max(l.x0 - 8, ox + 122)} y={l.y + 4} textAnchor="end" style={{ font: `700 12px ${stack}`, fill: lineColour(l.id) }}>{info.get(l.id)!.name}</text> : null))}
+      {/* (D505, storyline-5) On screen a line's name stays in view at the left; in the saved picture, at the line's start. */}
+      {st.layout.lineNames && laid.lines.map((l) => (info.get(l.id)?.name ? <text key={`n${l.id}`} x={exp ? l.x0 - 8 : Math.max(l.x0 - 8, ox + 122)} y={l.y + 4} textAnchor="end" style={{ font: `700 12px ${stack}`, fill: lineColour(l.id) }}>{info.get(l.id)!.name}</text> : null))}
       {laid.bridges.filter((b) => visible(b.x, b.x)).map((b) => <rect key={`b${b.id}`} className="sl-bridge" x={b.x - 9} y={b.y0 - 9} width={18} height={b.y1 - b.y0 + 18} rx={9} fill={colour(st.names.color)} fillOpacity={0.06} stroke={colour(st.names.color)} strokeOpacity={0.35} />)}
       {stopEls}
       {items.filter((i) => !(i.kind === 'picture' && i.reference)).map(drawItem)}
@@ -709,15 +735,23 @@ export function StoryLine() {
   return (
     <div className={`tl-body story-line tool-${tool}`} ref={wrap} style={{ background: bg }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
       onPointerCancel={() => { drag.current = null; setBox(null); setLinking(null); store.set({ storyDraft: null }); }}
-      onDoubleClick={(e) => { if (tool !== 'select') return; const p = local(e); store.setTime(dayOf(laid.tOf(p.x + ox))); store.set({ dialog: 'new-event' }); }}
+      onDoubleClick={(e) => {
+        // (D505, storyline-1) A press on a placed thing holds the pointer here, so its double-click arrives here: it
+        // opens the thing to change it, never New event.
+        if (itemUnder(e)) { e.stopPropagation(); store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); return; }
+        if (tool !== 'select') return; const p = local(e); store.setTime(dayOf(laid.tOf(p.x + ox))); store.set({ dialog: 'new-event' });
+      }}
       onContextMenu={(e) => {
         e.preventDefault();
+        // (D505, storyline-2) Likewise a right-click on a placed thing: its own menu (front, back, Duplicate…).
+        const under = itemUnder(e);
+        if (under) { itemMenu(e, under); return; }
         const p = local(e), t = dayOf(laid.tOf(p.x + ox)), at = pointAt(p);
         openMenu(e, [
           { label: `New event on ${calendarNow().format(t, 'day')}…`, run: () => { store.setTime(t); store.set({ dialog: 'new-event' }); } },
           { label: 'Go to this date', run: () => store.setTime(t) }, 'divider',
-          { label: 'Add a note here', run: () => { const it = newItem('note', at, {}); changeStory((x) => ({ ...x, items: [...x.items, it] }), 'Add a note'); store.set({ storyItem: it.id, storyTab: 'chosen' }); store.openPanel('story-design'); } },
-          { label: 'Add words here', run: () => { const it = newItem('text', at, { color: st.names.color }); changeStory((x) => ({ ...x, items: [...x.items, it] }), 'Add words'); store.set({ storyItem: it.id, storyTab: 'chosen' }); store.openPanel('story-design'); } },
+          { label: 'Add a note here', run: () => { const it = newItem('note', at, { z: step }); changeStory((x) => ({ ...x, items: [...x.items, it] }), 'Add a note'); store.set({ storyItem: it.id, storyTab: 'chosen' }); store.openPanel('story-design'); } },
+          { label: 'Add words here', run: () => { const it = newItem('text', at, { z: step, color: st.names.color }); changeStory((x) => ({ ...x, items: [...x.items, it] }), 'Add words'); store.set({ storyItem: it.id, storyTab: 'chosen' }); store.openPanel('story-design'); } },
           { label: 'Add a picture here…', run: () => { setPictureRef(false); placeAt.current = at; files.current?.click(); } },
           { label: 'Add a reference picture here…', run: () => { setPictureRef(true); placeAt.current = at; files.current?.click(); } },
         ]);

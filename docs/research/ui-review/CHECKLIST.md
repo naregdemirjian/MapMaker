@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**205 done, 0 not kept, 1812 to do** of 2017.
+**217 done, 0 not kept, 1800 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -16,7 +16,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 1.8 | Long jobs in one place, with how far and Stop | 35 | 35 |
 | 1.9 | Interface size, contrast, focus outline | 16 | 16 |
 | 1.10 | One rule for hands: pinch, Space-drag, right-drag | 8 | 7 |
-| 2.1 | The worst faults | 12 | 0 |
+| 2.1 | The worst faults | 12 | 12 |
 | 2.2 | The worst faults | 10 | 0 |
 | 2.3 | The worst faults | 11 | 0 |
 | 2.4 | The worst faults | 6 | 0 |
@@ -332,18 +332,18 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 2.1. The worst faults
 
-- [ ] `dialogs-5` P1 fault: When a double-click on empty time in a group's track opens New event, tick that track's group already, so the …
-- [ ] `history-1` P1 fault: When a project with no saved date is opened, start it at its first event or first change, not at 1 January 200…
-- [ ] `history-3` P1 fault: Opened, the list of events is pale grey on white, so the names look switched off and can hardly be read. Give …
-- [ ] `history-55` P1 fault: Sum up the starting map's Changes per country (with its area), the details folded: today they are one endless …
-- [ ] `mapstudio-91` P1 fault: Stop the timeline ruler's labels from running into each other ('540 million years520 million years…' in deep t…
-- [ ] `planets-1` P1 fault: On the Timeline page's small map in the Globe view, show the globe alone and leave its controls to the small m…
-- [ ] `storyline-1` P1 fault: A double-click on a placed note, words, picture or drawn line opens the 'New event' window and moves the date,…
-- [ ] `storyline-2` P1 fault: A right-click on a placed thing shows the empty-space menu (New event…, Add a note here…), never its own menu,…
-- [ ] `storyline-4` P1 fault: Notes, words and pictures keep their size while the events squeeze or spread with the zoom, so after Fit they …
-- [ ] `storyline-5` P1 fault: In the saved picture, every line's name sits wherever the screen was scrolled, all in one column far from the …
-- [ ] `timeline-20` P1 fault: On opening, the date viewed lies far outside the events, so the red playhead is off screen and the small map, …
-- [ ] `timeline-3` P1 fault: Clear the heap on the Timeline page's small map of your own solar system: the 'This solar system is empty…' ca…
+- [x] `dialogs-5` P1 fault: When a double-click on empty time in a group's track opens New event, tick that track's group already, so the … — D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country
+- [x] `history-1` P1 fault: When a project with no saved date is opened, start it at its first event or first change, not at 1 January 200… — D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country
+- [x] `history-3` P1 fault: Opened, the list of events is pale grey on white, so the names look switched off and can hardly be read. Give … — D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country
+- [x] `history-55` P1 fault: Sum up the starting map's Changes per country (with its area), the details folded: today they are one endless … — D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country
+- [x] `mapstudio-91` P1 fault: Stop the timeline ruler's labels from running into each other ('540 million years520 million years…' in deep t… — D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country
+- [x] `planets-1` P1 fault: On the Timeline page's small map in the Globe view, show the globe alone and leave its controls to the small m… — D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country
+- [x] `storyline-1` P1 fault: A double-click on a placed note, words, picture or drawn line opens the 'New event' window and moves the date,… — D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country
+- [x] `storyline-2` P1 fault: A right-click on a placed thing shows the empty-space menu (New event…, Add a note here…), never its own menu,… — D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country
+- [x] `storyline-4` P1 fault: Notes, words and pictures keep their size while the events squeeze or spread with the zoom, so after Fit they … — D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country
+- [x] `storyline-5` P1 fault: In the saved picture, every line's name sits wherever the screen was scrolled, all in one column far from the … — D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country
+- [x] `timeline-20` P1 fault: On opening, the date viewed lies far outside the events, so the red playhead is off screen and the small map, … — D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country
+- [x] `timeline-3` P1 fault: Clear the heap on the Timeline page's small map of your own solar system: the 'This solar system is empty…' ca… — D505: opens inside the story; group track ticked; ruler names apart; story line things open, menu, zoom, export names; dark lists; starting map per country
 
 ## 2.2. The worst faults
 

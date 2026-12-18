@@ -346,7 +346,10 @@ export function NewEventDialog() {
   // (Recorded into as it is made where there is drawing; in the Timeline studio it is planned first, D243.)
   const [record, setRecord] = useField(form, 'record', () => drawsOn(s.pageNow()));
   // A new event joins the groups the timeline is showing, so it does not disappear from view.
-  const [groupsKept, setGroups] = useField<string[]>(form, 'groups', () => (s.eventFilter ?? []).filter((g) => g !== cmd.UNGROUPED));
+  // (D505) Opened by a double-click on a group's track: that group is ticked, so the event lands in its track.
+  const [aimed] = useState(() => { const g = s.newEventGroup; return g && w.get('event_group', g) ? g : null; });
+  const [groupsKept, setGroups] = useField<string[]>(form, 'groups', () => aimed ? [aimed] : (s.eventFilter ?? []).filter((g) => g !== cmd.UNGROUPED));
+  useEffect(() => { store.newEventGroup = null; if (aimed && !groupsKept.includes(aimed)) setGroups([...groupsKept, aimed]); }, []);
   const groups = groupsKept.filter((g) => !!w.get('event_group', g));
   const close = () => s.closeKept('new-event', s.spaceId, form.changed);
   const cancel = () => { form.done(); s.set({ dialog: null }); };

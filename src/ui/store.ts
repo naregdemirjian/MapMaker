@@ -864,6 +864,8 @@ export class AppStore {
    */
   historyPlay = { on: false, yearsPerSecond: 1 / 365.2425, loop: false };
   dialog: DialogName | null = null;
+  /** (D505) The group whose track was double-clicked: ticked in New event, so the event lands in that track. */
+  newEventGroup: string | null = null;
   /** The Planet Studio (D156): the simulated planet's map it edits (null: a new planet), and a name to start with. */
   studioSpaceId: string | null = null;
   studioName = '';
@@ -1111,7 +1113,21 @@ export class AppStore {
       if (v.timelineView === 'tracks' || v.timelineView === 'story') this.timelineView = v.timelineView;
       const c = v.chosen;
       if (c && typeof c.id === 'string' && (c.kind === 'entity' || c.kind === 'event') && w.get(c.kind, c.id)) this.chosenBefore = { kind: c.kind, id: c.id };
-    } catch { /* a damaged view record is ignored */ }
+    } catch { /* a damaged view record is ignored */ } finally { this.timeInStory(); }
+  }
+  /** (D505) A project opens inside its story: at the date last viewed when it lies within the events, else at the
+   *  first event (never at 1 January 2000, six centuries after the Mongols). A project with no events keeps it. */
+  private timeInStory() {
+    const evs = this.world?.all('event').filter((e) => !isBaseEvent(e.id) && Number.isFinite(e.start_day) && Math.abs(e.start_day) < 1e12) ?? [];
+    if (evs.length === 0) return;
+    let lo = evs[0], hi = fromStore(evs[0].start_day, evs[0].start_ms);
+    for (const e of evs) {
+      if (compare(fromStore(e.start_day, e.start_ms), fromStore(lo.start_day, lo.start_ms)) < 0) lo = e;
+      const end = e.end_day !== null && Math.abs(e.end_day) < 1e12 ? fromStore(e.end_day, e.end_ms ?? 0) : fromStore(e.start_day, e.start_ms);
+      if (compare(end, hi) > 0) hi = end;
+    }
+    const first = fromStore(lo.start_day, lo.start_ms);
+    if (compare(this.time, first) < 0 || compare(this.time, hi) > 0) this.time = first;
   }
   set(patch: Partial<AppStore>) {
     // (D496) A new drawing asked about: the note of one put aside before goes.
