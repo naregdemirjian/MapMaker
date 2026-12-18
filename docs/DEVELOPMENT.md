@@ -47,6 +47,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Ctrl+Plus/Minus/0 heard first in `keys.ts`), applied by the desktop window through `src/desktop/preload.ts`
   (`mapMakerDesktop.setUiSize`, IPC `ui-size`: zoom factor and the title bar buttons' height). Letters on a coloured bar:
   `inkOn(colour)` in `src/ui/ink.ts`.
+- **Gestures (step 1.10, D504)**: `src/ui/gestures.ts`: `wheelOf(e)` says what a wheel event asks (`pinch`, `ctrl`,
+  `alt`, `shift`, `move`, `zoom`; a pinch is Ctrl without the Ctrl key down); `zoomFactor`, `turnBy` by distance;
+  `touchpadOn()` (Settings); `spaceHeld()`/`spaceUsed()` for the hand (Space's play on key-up in `App.tsx`); a moved
+  right press swallows the `contextmenu` event for every view.
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,

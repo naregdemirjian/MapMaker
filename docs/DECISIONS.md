@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D504. Gestures: a pinch zooms everywhere, Space held is a hand, a right-drag opens no menu (17 December 2026)
+
+**Why.** Step 1.10 of the interface plan (D486; 8 points). The mouse and the touchpad did different things in each
+view: a pinch scrolled the Timeline's tracks, a gentle swipe flung the strip from 258 to 22,426 years, Alt+wheel spun
+a star map 60 degrees, every right-drag on the Timeline ended in a menu, and a touchpad user had to put the drawing
+tool down to move the map.
+
+**What** (`src/ui/gestures.ts`, one place for the rules):
+- **A pinch** zooms the map, the Timeline, the story line and the strip, by how far the fingers move. A pinch comes as
+  the wheel with Ctrl but without the Ctrl key down: so it is told apart, and a real Ctrl+wheel keeps scrolling the
+  Timeline's tracks (comfort-2's wish). Alt+wheel and the wheel over the track names keep moving up and down.
+- **The strip** zooms by how far the wheel moved (a mouse's notch about a quarter, as before); **a star map's
+  Alt+wheel** turns 3 degrees a notch and a short swipe a few.
+- **Settings › Mouse and touchpad › I use a touchpad** (kept on this computer): a two-finger swipe moves the map (star
+  maps too), the Timeline (years and tracks), the story line and the strip; only a pinch zooms. Off, as before.
+- **Space held** gives a moving hand on the map (flat maps too, any tool), the Timeline and the story line; a quick
+  tap that moved nothing plays or pauses as before (now on letting go).
+- **A right-drag opens no menu**: a menu opens only when the right button did not move (one rule for every view,
+  before any of them hears it). **A right-click on a country** on the map (History, Map Studio, Looks) opens its menu,
+  as in the lists; on empty ground it still lets go. **The strip** has one too: Go to that date, New event on it, Show
+  the whole history.
+- **Panel edges**: the thin line looks the same; a 10 pixel invisible grip round it.
+- Help › Keyboard shortcuts names the pinch, Space held and the right-click.
+
+**Checked.** Type check; `npm test` (and three new); a scratch browser run: pinch 259 to 173 years, real Ctrl+wheel no
+zoom, right-drag no menu and a still right-click a menu, Space+drag moves the Timeline and the map with the lasso in
+hand and plays nothing, tap plays and pauses, 30 small wheel events on the strip ×1.31 (×87 before), the country's
+menu (picture), touchpad swipe moves without zoom, a pinch zooms, the grip 4 px off the line.
+
+**Left.** A right-click menu on the Shots preview (step 3e), in solar systems and 3D star maps (3f): each needs its
+own list of what is under the pointer. Pen pressure and two-finger moves (input-33) wait for the user.
+
 ### D503. Interface size: the whole window 90 % to 150 %, Ctrl+Plus everywhere; words easier to read (17 December 2026)
 
 **Why.** Step 1.9 of the interface plan (D486; 16 points). There was no way to make the 11 to 13 pixel text larger,

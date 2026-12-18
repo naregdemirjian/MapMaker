@@ -65,6 +65,8 @@ import { QuietMenu, QuietViews, mapCalm } from './QuietMenu.tsx';
 import type { AdjustState } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { flatten, hitTest, splitPiece, moveAnchor, moveHandle, mirror, type Anchor, type Hit } from '../bezier-path.ts';
+import { wheelPixels, touchpadOn, spaceHeld, spaceUsed } from '../gestures.ts';
+import { openMenu, entityMenu } from './ContextMenu.tsx';
 
 type Drag =
   | { kind: 'none' }
@@ -1321,6 +1323,8 @@ export function MapView() {
     }
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = local(e);
+    // (D504, input-4) Space held: the moving hand, whatever tool is in hand (flat maps too).
+    if (e.button === 0 && spaceHeld()) { spaceUsed(); drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: p[0], startY: p[1] }; return; }
     // Side by side (D150): the other picture moves the map; nothing is drawn on it.
     if (e.button === 0 && onOtherSide(e)) { drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: p[0], startY: p[1] }; return; }
     // Comparing two dates: the line between them is picked up (a few pixels either side).
@@ -1530,6 +1534,19 @@ export function MapView() {
   }
 
   const isCountry = (id: string) => { const t = store.world?.get('entity', id)?.type_id; return t === 'polity' || t === 'faction'; };
+  /** (D504, input-15) The country under a point of the map, where a right-click opens its menu (not in a presentation, not side by side). */
+  function countryAt(x: number, y: number): string | null {
+    if (presentation || side || lookOnly || !store.layerId || !store.engine || flatTakes()) return null;
+    try { const who = ownerAtScreen(mapAt(), x, y); return who && isCountry(who) ? who : null; } catch { return null; }
+  }
+  /** A right-click that did not move, on a country: chosen (unless among those chosen), and its menu, as in the lists. */
+  function countryMenu(e: React.MouseEvent<HTMLCanvasElement>): void {
+    const p = local(e), who = countryAt(p[0], p[1]);
+    if (!who) return;
+    const cur = store.chosen('entity'), ids = cur.includes(who) ? cur : [who];
+    if (!cur.includes(who)) store.set({ multi: null, selection: { kind: 'entity', id: who } });
+    openMenu(e, entityMenu(store.world!, ids), ids.length === 1 ? store.world!.get('entity', who)?.name : `${ids.length} chosen`);
+  }
   const mapAt = (): MapAt => ({ engine: store.engine!, world: store.world!, spaceId: store.spaceId, layerId: store.layerId, t: store.time, view });
   /** Several countries chosen (D189): in the lists and on the map; the last of them the one selected. */
   function chooseCountries(ids: string[]): void {
@@ -1754,7 +1771,8 @@ export function MapView() {
       return;
     }
     // A right-click (without dragging) deselects everything.
-    if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 2) { store.set({ selection: null }); return; }
+    // (D504: on a country its menu opens instead, from the canvas's right-click.)
+    if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 2) { if (!countryAt(d.startX, d.startY)) store.set({ selection: null }); return; }
     // Ctrl-click (D189): the country there added to those chosen, or taken out of them.
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0 && s.tool === 'select' && (e.ctrlKey || e.metaKey) && s.layerId) {
       const who = ownerAtScreen(mapAt(), d.startX, d.startY);
@@ -1991,8 +2009,15 @@ export function MapView() {
   function onWheel(e: WheelEvent) {
     e.preventDefault();
     const p = local(e);
+    const [dx, dy] = wheelPixels(e);
+    // (D504, input-7) "I use a touchpad": a two-finger swipe moves the map; only a pinch zooms.
+    if (touchpadOn() && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const moved = panCamera(camera, view, -dx, -dy);
+      if (shot) { store.setLive({ presentCamera: moved }); clearTimeout(wheelTimer.current); wheelTimer.current = window.setTimeout(commitShotCamera, 350); } else store.setCamera(moved);
+      return;
+    }
     // (Worked out on the map as it is shown; the meridian held meanwhile is the view's, not the camera's.)
-    const { meridian: _held, ...next } = zoomCameraAt(viewCamera, frame.w, frame.h, p[0], p[1], -e.deltaY / 400);
+    const { meridian: _held, ...next } = zoomCameraAt(viewCamera, frame.w, frame.h, p[0], p[1], -dy / 400);
     if (shot) {
       store.setLive({ presentCamera: next });
       // Stored once the wheel has been still for a moment (one undo step per zoom gesture).
@@ -2135,7 +2160,7 @@ export function MapView() {
         onPointerMove={onPointerMove}
         onPointerUp={(e) => { const moving = drag.current.kind === 'pan'; onPointerUp(e); if (moving) force((n) => n + 1); }}
         onDoubleClick={onDoubleClick}
-        onContextMenu={(e) => e.preventDefault()}
+        onContextMenu={(e) => { e.preventDefault(); countryMenu(e); }}
         data-testid="map-canvas"
       />
       {!presentation && <MapHud view={view} quiet={quiet} />}

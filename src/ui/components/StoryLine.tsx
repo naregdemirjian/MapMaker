@@ -16,6 +16,7 @@ import { newItem, type StoryItem, type StoryEnd, type StorySettings } from '../.
 import { storyNow, styleOf, changeStory, previewStory, setItem, removeItems, storyIdOf } from '../story-state.ts';
 import { linePath, linkPath, colour, FONTS, type StoryStyle, type FontId } from '../story-style.ts';
 import { textWidth, wrapText, fitText, fontsOf } from '../story-text.ts';
+import { wheelOf, wheelPixels, zoomFactor, spaceHeld, spaceUsed } from '../gestures.ts';
 
 const ONE = '__story';
 /** A date as short as it can be said: its year alone on the first day of a year. */
@@ -268,11 +269,16 @@ export function StoryLine() {
     const el = wrap.current!;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      if (e.ctrlKey || e.altKey) { setPan((p) => ({ ...p, y: p.y + e.deltaY })); return; }
-      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) { setPan((p) => ({ x: Math.max(0, Math.min(maxX, p.x)) + (e.deltaX || e.deltaY), y: p.y })); return; }
+      const [dx, dy] = wheelPixels(e), way = wheelOf(e);
       const sx = e.clientX - el.getBoundingClientRect().left;
+      // (D504, input-1) A pinch zooms the years, by how far the fingers move.
+      if (way === 'pinch') { hold.current = { t: laid.tOf(sx + ox), sx }; storyZoom(1 / zoomFactor(dy, 100)); return; }
+      if (way === 'ctrl' || way === 'alt') { setPan((p) => ({ ...p, y: p.y + dy })); return; }
+      if (way === 'shift') { setPan((p) => ({ x: Math.max(0, Math.min(maxX, p.x)) + (dx || dy), y: p.y })); return; }
+      // (D504, input-7) A swipe moves it, sideways and up and down.
+      if (way === 'move') { setPan((p) => ({ x: Math.max(0, Math.min(maxX, p.x)) + dx, y: p.y + (Math.abs(dy) > Math.abs(dx) || !dx ? dy : 0) })); return; }
       hold.current = { t: laid.tOf(sx + ox), sx };
-      storyZoom(Math.exp(-e.deltaY / 400));
+      storyZoom(Math.exp(-dy / 400));
     };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
@@ -382,7 +388,8 @@ export function StoryLine() {
   function onDown(e: React.PointerEvent<HTMLDivElement>) {
     const p = local(e);
     e.currentTarget.setPointerCapture(e.pointerId);
-    if (e.button === 1 || e.button === 2 || (e.shiftKey && tool === 'select')) { drag.current = { kind: 'pan', x: p.x, y: p.y, px: ox + lead, py: oy }; return; }
+    // (D504, input-4) Space held: the hand, whatever tool is in hand.
+    if (e.button === 1 || e.button === 2 || (e.shiftKey && tool === 'select') || (e.button === 0 && spaceHeld())) { if (e.button === 0) spaceUsed(); drag.current = { kind: 'pan', x: p.x, y: p.y, px: ox + lead, py: oy }; return; }
     if (e.button !== 0) return;
     if (tool === 'note' || tool === 'text') {
       const it = newItem(tool, pointAt(p), tool === 'note' ? { size: Math.round(st.cards.textSize + 1.5) } : { font: st.names.font === 'oldstyle' ? 'oldstyle' : 'serif' });
@@ -398,7 +405,7 @@ export function StoryLine() {
   }
   /** Pressed on a stop or a thing placed: with the line tool, a line drawn from it; else chosen, and moved. */
   function downOn(e: React.PointerEvent, end: StoryEnd, item?: StoryItem) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || spaceHeld()) return;
     e.stopPropagation();
     const p = local(e);
     wrap.current!.setPointerCapture(e.pointerId);

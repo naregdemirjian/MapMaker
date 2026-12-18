@@ -21886,8 +21886,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab (Tracks) and Story line",
    "text": "A touchpad pinch (or Ctrl+wheel) over the Timeline's bars or the story line does not zoom. On the Timeline it scrolls the tracks (at the top nothing moves); on the story line it moves up and down, which shows nothing while everything fits. Let a pinch zoom the years there, as it zooms the map. Alt+wheel, and the wheel over the track names, keep moving up and down.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D504: pinch zooms everywhere (told from Ctrl+wheel), zoom/turn by distance, I use a touchpad, Space hand, right-drag no menu, wider panel grips"
   },
   {
    "pid": "input-2",
@@ -21910,8 +21910,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab and Story line",
    "text": "A right-drag moves along the years, and on letting go the right-click menu ('New event on …', 'Go to this date') pops up as well; open the menu only when the right button did not move, as on the star map.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D504: pinch zooms everywhere (told from Ctrl+wheel), zoom/turn by distance, I use a touchpad, Space hand, right-drag no menu, wider panel grips"
   },
   {
    "pid": "input-4",
@@ -21922,8 +21922,8 @@
    "size": "medium",
    "where": "History, Map Studio and Looks › the map with a drawing tool in hand; Timeline page › Timeline tab and Story line",
    "text": "With a drawing tool in hand the map moves only with the middle or right button (a Shift+drag draws), so a touchpad user must go back to Select to move it. Let holding Space give a moving hand on the map (flat maps too), the Timeline and the story line, while a quick tap on Space still plays history.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D504: pinch zooms everywhere (told from Ctrl+wheel), zoom/turn by distance, I use a touchpad, Space hand, right-drag no menu, wider panel grips"
   },
   {
    "pid": "input-5",
@@ -21934,8 +21934,8 @@
    "size": "small",
    "where": "History page › Time bar › strip of changes",
    "text": "The wheel zooms the strip by a quarter for every wheel event whatever its size, so a gentle two-finger swipe flung it from 258 to 22,426 years and a small pinch to 28 years; zoom by how far the fingers move, as the Timeline does.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D504: pinch zooms everywhere (told from Ctrl+wheel), zoom/turn by distance, I use a touchpad, Space hand, right-drag no menu, wider panel grips"
   },
   {
    "pid": "input-6",
@@ -21958,8 +21958,8 @@
    "size": "medium",
    "where": "Edit › Settings (a new 'Mouse and touchpad' part)",
    "text": "Add a choice 'I use a touchpad': then a two-finger swipe moves the map, the Timeline, the story line and the strip of changes (up, down and sideways), and only a pinch zooms. With a mouse the wheel keeps zooming as now.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D504: pinch zooms everywhere (told from Ctrl+wheel), zoom/turn by distance, I use a touchpad, Space hand, right-drag no menu, wider panel grips"
   },
   {
    "pid": "input-8",
@@ -21970,8 +21970,8 @@
    "size": "small",
    "where": "Star map › map › Alt+wheel (turn) and Alt+Shift+wheel (lay back)",
    "text": "Alt+wheel turns the map 3 degrees for every wheel event however small, so a short touchpad swipe turned it 60 degrees while a full mouse notch turns it 3; turn by how far the fingers move.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D504: pinch zooms everywhere (told from Ctrl+wheel), zoom/turn by distance, I use a touchpad, Space hand, right-drag no menu, wider panel grips"
   },
   {
    "pid": "input-9",
@@ -22066,8 +22066,8 @@
    "size": "small",
    "where": "Edges between panels",
    "text": "The edges that resize panels are 4 pixels wide, hard to find and to catch with a touchpad; give them a wider invisible grip, about 10 pixels, around the thin line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D504: pinch zooms everywhere (told from Ctrl+wheel), zoom/turn by distance, I use a touchpad, Space hand, right-drag no menu, wider panel grips"
   },
   {
    "pid": "input-17",

@@ -14,6 +14,8 @@ import { eventsHere } from '../events-here.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { snap } from '../timeline-layout.ts';
 import { inkOn } from '../ink.ts';
+import { openMenu } from './ContextMenu.tsx';
+import { wheelOf, wheelPixels, zoomFactor } from '../gestures.ts';
 import { typeColor } from '../../domain/event-types.ts';
 import { eventFacts } from '../../domain/event-table.ts';
 import { toApproxYear, fromApproxYear, instant, fromStore, MS_PER_DAY, type Instant } from '../../core-time/index.ts';
@@ -65,12 +67,17 @@ function TimeStrip() {
       e.preventDefault();
       const r = el.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
       const { start: a, end: b } = store.timeline;
-      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-        const d = ((e.deltaX || e.deltaY) / Math.max(1, r.width)) * (b - a);
+      const [dx, dy] = wheelPixels(e), way = wheelOf(e);
+      // (D504, input-7) Shift, or a swipe (with a touchpad, or sideways): along the years.
+      if (way === 'shift' || way === 'move') {
+        const d = ((way === 'move' ? (Math.abs(dx) >= Math.abs(dy) ? dx : dy) : dx || dy) / Math.max(1, r.width)) * (b - a);
         store.set({ timeline: { start: a + d, end: b + d } });
         return;
       }
-      const span = Math.max(1e-12, Math.min(5e13, (b - a) * (e.deltaY > 0 ? 1.25 : 0.8))), mid = a + f * (b - a);
+      // (D504, input-5) Zoomed by how far the wheel or the fingers moved (a mouse's notch about a quarter), not a
+      // quarter for every event whatever its size.
+      const k = way === 'pinch' ? zoomFactor(dy, 100) : zoomFactor(dy);
+      const span = Math.max(1e-12, Math.min(5e13, (b - a) * k)), mid = a + f * (b - a);
       store.set({ timeline: { start: mid - f * span, end: mid + (1 - f) * span } });
     };
     el.addEventListener('wheel', wheel, { passive: false });
@@ -160,7 +167,17 @@ function TimeStrip() {
     <canvas ref={ref} className="tb-strip" style={{ height: H }} data-testid="timebar-strip" data-event={ev?.id ?? ''}
       title="The changes near the date: click or drag to move the date there; the wheel zooms, double-click for the whole history"
       // (input-24, D497) Right- and middle-drag slide the strip along the years, as they do on the Timeline.
-      onContextMenu={(e) => e.preventDefault()}
+      // (D504, input-15) A right-click that did not move: a menu of that date (a right-drag opens none, gestures.ts).
+      onContextMenu={(e) => {
+        e.preventDefault();
+        const t = timeAt(local(e)), day = calendarNow().format(t, 'day');
+        openMenu(e, [
+          { label: `Go to ${day}`, testId: 'strip-go-here', run: () => store.setTime(t) },
+          { label: `New event on ${day}…`, run: () => { store.setTime(t); store.set({ dialog: 'new-event' }); } },
+          'divider',
+          { label: 'Show the whole history', run: () => { store.fitTimeline(); store.notify(); } },
+        ]);
+      }}
       onPointerDown={(e) => { if (e.button === 1 || e.button === 2) { e.preventDefault(); slide.current = { x: local(e), a: store.timeline.start, b: store.timeline.end }; e.currentTarget.setPointerCapture(e.pointerId); return; } if (e.button !== 0) return; if (!before.current || performance.now() - before.current.at > 500) before.current = { at: performance.now(), time: store.time }; drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); if (store.historyPlay.on) store.set({ historyPlay: { ...store.historyPlay, on: false } }); store.setTime(timeAt(local(e), e), true); }}
       onPointerMove={(e) => {
         const sl = slide.current;

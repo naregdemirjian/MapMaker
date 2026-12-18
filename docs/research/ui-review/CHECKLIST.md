@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**198 done, 0 not kept, 1819 to do** of 2017.
+**205 done, 0 not kept, 1812 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 1.7 | Room for the work: one key hides the panels; columns fold | 9 | 9 |
 | 1.8 | Long jobs in one place, with how far and Stop | 35 | 35 |
 | 1.9 | Interface size, contrast, focus outline | 16 | 16 |
-| 1.10 | One rule for hands: pinch, Space-drag, right-drag | 8 | 0 |
+| 1.10 | One rule for hands: pinch, Space-drag, right-drag | 8 | 7 |
 | 2.1 | The worst faults | 12 | 0 |
 | 2.2 | The worst faults | 10 | 0 |
 | 2.3 | The worst faults | 11 | 0 |
@@ -321,14 +321,14 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 1.10. One rule for hands: pinch, Space-drag, right-drag
 
-- [ ] `input-1` P1 fault: A touchpad pinch (or Ctrl+wheel) over the Timeline's bars or the story line does not zoom. On the Timeline it …
-- [ ] `input-3` P1 fault: A right-drag moves along the years, and on letting go the right-click menu ('New event on …', 'Go to this date…
-- [ ] `input-4` P1 add: With a drawing tool in hand the map moves only with the middle or right button (a Shift+drag draws), so a touc…
-- [ ] `input-5` P1 fault: The wheel zooms the strip by a quarter for every wheel event whatever its size, so a gentle two-finger swipe f…
+- [x] `input-1` P1 fault: A touchpad pinch (or Ctrl+wheel) over the Timeline's bars or the story line does not zoom. On the Timeline it … — D504: pinch zooms everywhere (told from Ctrl+wheel), zoom/turn by distance, I use a touchpad, Space hand, right-drag no menu, wider panel grips
+- [x] `input-3` P1 fault: A right-drag moves along the years, and on letting go the right-click menu ('New event on …', 'Go to this date… — D504: pinch zooms everywhere (told from Ctrl+wheel), zoom/turn by distance, I use a touchpad, Space hand, right-drag no menu, wider panel grips
+- [x] `input-4` P1 add: With a drawing tool in hand the map moves only with the middle or right button (a Shift+drag draws), so a touc… — D504: pinch zooms everywhere (told from Ctrl+wheel), zoom/turn by distance, I use a touchpad, Space hand, right-drag no menu, wider panel grips
+- [x] `input-5` P1 fault: The wheel zooms the strip by a quarter for every wheel event whatever its size, so a gentle two-finger swipe f… — D504: pinch zooms everywhere (told from Ctrl+wheel), zoom/turn by distance, I use a touchpad, Space hand, right-drag no menu, wider panel grips
 - [ ] `input-15` P2 change: Let a right-click that did not move open a menu of what is under the pointer, as the Timeline, story line and …
-- [ ] `input-16` P2 change: The edges that resize panels are 4 pixels wide, hard to find and to catch with a touchpad; give them a wider i…
-- [ ] `input-7` P2 add: Add a choice 'I use a touchpad': then a two-finger swipe moves the map, the Timeline, the story line and the s…
-- [ ] `input-8` P2 fault: Alt+wheel turns the map 3 degrees for every wheel event however small, so a short touchpad swipe turned it 60 …
+- [x] `input-16` P2 change: The edges that resize panels are 4 pixels wide, hard to find and to catch with a touchpad; give them a wider i… — D504: pinch zooms everywhere (told from Ctrl+wheel), zoom/turn by distance, I use a touchpad, Space hand, right-drag no menu, wider panel grips
+- [x] `input-7` P2 add: Add a choice 'I use a touchpad': then a two-finger swipe moves the map, the Timeline, the story line and the s… — D504: pinch zooms everywhere (told from Ctrl+wheel), zoom/turn by distance, I use a touchpad, Space hand, right-drag no menu, wider panel grips
+- [x] `input-8` P2 fault: Alt+wheel turns the map 3 degrees for every wheel event however small, so a short touchpad swipe turned it 60 … — D504: pinch zooms everywhere (told from Ctrl+wheel), zoom/turn by distance, I use a touchpad, Space hand, right-drag no menu, wider panel grips
 
 ## 2.1. The worst faults
 

@@ -60,6 +60,7 @@ import { ReframeDialog } from './star/Reframe.tsx';
 import { NetworkDialog } from './star/Routes.tsx';
 import { ThemeGallery } from './star/Style.tsx';
 import { NewMapDialog } from './components/MapGallery.tsx';
+import { spaceDown, spaceHeld, spaceUp } from './gestures.ts';
 
 /** Help › Getting started, as a window (Escape closes it, as every window, D497). */
 function GettingStarted() {
@@ -179,8 +180,9 @@ export function App() {
         e.preventDefault();
         // (input-9: only the first press; a key held a moment too long would switch it on and off again and again.)
         if (e.repeat) return;
-        if (store.mode === 'world') { const p = store.historyPlay; store.set({ historyPlay: { ...p, on: !p.on } }); if (p.on) store.setTime(store.time); }
-        else if (store.shotId) store.set({ playing: !store.playing });
+        // (D504, input-4) Held, Space is a moving hand on the map, the Timeline and the story line; a quick tap that
+        // moved nothing plays or pauses, as before, as it is let go.
+        spaceDown();
       }
       // (journeys-25, D497) Alt+← goes back after a jump to another page, Alt+→ forward again (when there is such a way).
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.altKey && !mod && !e.shiftKey && (e.key === 'ArrowLeft' ? store.goBack() : store.goForward())) { e.preventDefault(); return; }
@@ -217,8 +219,15 @@ export function App() {
       if (e.button === 3 ? store.goBack() : store.goForward()) e.preventDefault();
     };
     window.addEventListener('keydown', key);
+    const keyUp = (e: KeyboardEvent) => {
+      if (e.key !== ' ' || !spaceHeld()) return;
+      if (!spaceUp()) return;
+      if (store.mode === 'world') { const p = store.historyPlay; store.set({ historyPlay: { ...p, on: !p.on } }); if (p.on) store.setTime(store.time); }
+      else if (store.shotId) store.set({ playing: !store.playing });
+    };
+    window.addEventListener('keyup', keyUp);
     window.addEventListener('mouseup', side);
-    return () => { window.removeEventListener('keydown', key); window.removeEventListener('mouseup', side); };
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener('keyup', keyUp); window.removeEventListener('mouseup', side); };
   }, []);
 
   if (!s.world) return <><ProjectsPage /><AskDialog /><ContextMenu /><Messages />{s.busy && <BusyCover text={s.busy} />}</>;

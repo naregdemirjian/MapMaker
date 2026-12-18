@@ -10,6 +10,7 @@ import * as cmd from '../../domain/commands.ts';
 import { GroupFilter, eventFilterSet, sortedGroups } from './EventGroups.tsx';
 import { layoutTracks, barAt, snap, LANE, BAR, type TLEvent, type TLTrack } from '../timeline-layout.ts';
 import { inkOn, mixWhite } from '../ink.ts';
+import { wheelOf, wheelPixels, zoomFactor, touchpadOn, spaceHeld, spaceUsed } from '../gestures.ts';
 import { openMenu, eventMenu } from './ContextMenu.tsx';
 import type { MenuItem } from '../store.ts';
 import { nameMatches } from '../name-match.ts';
@@ -637,6 +638,8 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     e.currentTarget.setPointerCapture(e.pointerId);
     const x = localX(e), y = localY(e);
     // Middle (or right) button, or Shift, anywhere: the timeline dragged along. (The left button on the ruler moves the playhead, D376.)
+    // (D504, input-4) Space held: the hand.
+    if (e.button === 0 && spaceHeld()) { spaceUsed(); drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled }; return; }
     if (e.button === 1 || e.button === 2 || e.shiftKey) { drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled }; return; }
     if (e.button !== 0) return;
     // The ends of the span of several events chosen, on the ruler (D245): held to stretch them.
@@ -897,14 +900,19 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       e.preventDefault();
       const x = localX(e);
       const { start: a, end: b } = store.timeline;
+      const [dx, dy] = wheelPixels(e), way = wheelOf(e);
+      // (D504, input-1) A pinch zooms the years, by how far the fingers move.
+      if (way === 'pinch') { zoomBy(zoomFactor(dy, 100), x); return; }
       // Ctrl or Alt: up and down through the tracks.
-      if (e.ctrlKey || e.altKey) { setScroll((v) => Math.max(0, Math.min(maxScroll, v + e.deltaY))); return; }
-      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-        const dy = ((e.deltaX || e.deltaY) / w) * (b - a);
-        store.set({ timeline: { start: a + dy, end: b + dy } });
+      if (way === 'ctrl' || way === 'alt') { setScroll((v) => Math.max(0, Math.min(maxScroll, v + dy))); return; }
+      if (way === 'shift') { const d = ((dx || dy) / w) * (b - a); store.set({ timeline: { start: a + d, end: b + d } }); return; }
+      // (D504, input-7) A swipe (with a touchpad, or sideways): along the years and up and down the tracks.
+      if (way === 'move') {
+        if (dx) store.set({ timeline: { start: a + (dx / w) * (b - a), end: b + (dx / w) * (b - a) } });
+        if (dy && touchpadOn()) setScroll((v) => Math.max(0, Math.min(maxScroll, v + dy)));
         return;
       }
-      zoomBy(Math.exp(e.deltaY / 300), x);
+      zoomBy(Math.exp(dy / 300), x);
     };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);

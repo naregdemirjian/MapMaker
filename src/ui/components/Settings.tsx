@@ -5,6 +5,7 @@ import { PRESETS, presetOf, type PresetName, type ViewSettings } from '../view-s
 import { HelpNote } from './Help.tsx';
 import { useUiSize, setUiSize, offeredSizes, canSize, SIZES } from '../ui-size.ts';
 import { keyWords } from '../keys.ts';
+import { useTouchpad, setTouchpad } from '../gestures.ts';
 
 /** One setting: its name, a line saying what it trades, and its choices. */
 function Choice<T extends string | number>({ label, about, value, options, onChange, testId }: { label: string; about: string; value: T; options: Array<{ value: T; name: string }>; onChange: (v: T) => void; testId: string }) {
@@ -30,6 +31,7 @@ export function SettingsDialog() {
   const help = useHelp();
   const size = useUiSize();
   const room = offeredSizes();
+  const touchpad = useTouchpad();
   return (
     <DialogFrame title={'Settings'} testId="settings-dialog" wide onClose={() => s.set({ dialog: null })}>
         {/* (D503, comfort-1, comfort-9) The whole window larger or smaller, kept on this computer; only the sizes the screen has room for. */}
@@ -43,6 +45,11 @@ export function SettingsDialog() {
             {SIZES.filter((f) => room.includes(f) || f === size).map((f) => <option key={f} value={String(f)}>{Math.round(f * 100)} %</option>)}
           </select>
         </div>
+        {/* (D504, input-7) A touchpad's swipe moves the views; with a mouse the wheel zooms. */}
+        <h4>Mouse and touchpad</h4>
+        <label className="check setting-check" title="On: a two-finger swipe moves the map, the Timeline, the story line and the strip of changes, up, down and sideways, and only a pinch zooms. Off: the wheel zooms, as with a mouse.">
+          <input type="checkbox" checked={touchpad} onChange={(e) => setTouchpad(e.target.checked)} data-testid="setting-touchpad" /> I use a touchpad: a two-finger swipe moves the map and the Timeline; a pinch zooms
+        </label>
         <h4>Speed of the working view</h4>
         <HelpNote id="settings-speed"><p className="muted">
           How the map is drawn on this computer while you work. These settings never change what you can make, and never

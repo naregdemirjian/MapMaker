@@ -33,6 +33,7 @@ import { basemapSourceOf } from '../../world-model/world-settings.ts';
 import * as cmd from '../../domain/commands.ts';
 import type { RouteStop } from '../../world-model/routes.ts';
 import { scaleBarReach } from '../../render-engine/star-routes.ts';
+import { wheelPixels, turnBy, touchpadOn } from '../gestures.ts';
 
 type Drag =
   | { kind: 'none' }
@@ -1040,10 +1041,16 @@ export function MapView() {
   function onWheel(e: WheelEvent) {
     e.preventDefault();
     const p = local(e);
-    // With Alt the wheel turns the map; with Alt and Shift it lays a star map back or stands it up.
-    if (e.altKey && e.shiftKey && starCfg && !presentation) { store.setCamera({ ...camera, tilt: Math.max(0, Math.min(MAX_TILT, tiltOf(camera) + (e.deltaY > 0 ? -3 : 3))) }); return; }
-    if (e.altKey && !presentation) { store.setCamera({ ...camera, rotation: (camera.rotation + (e.deltaY > 0 ? 3 : -3)) % 360 }); return; }
-    const next = zoomCameraAt(camera, frame.w, frame.h, p[0], p[1], -e.deltaY / 400);
+    const [dx, dy] = wheelPixels(e);
+    // With Alt the wheel turns the map; with Alt and Shift it lays a star map back or stands it up. (D504, input-8: by
+    // how far the wheel or the fingers moved: a mouse's notch 3 degrees, a short swipe a few, not 3 for every event.)
+    // (Alt and Shift: some systems give the wheel sideways.)
+    const turn = turnBy(dy || dx);
+    if (e.altKey && e.shiftKey && starCfg && !presentation) { store.setCamera({ ...camera, tilt: Math.max(0, Math.min(MAX_TILT, tiltOf(camera) - turn)) }); return; }
+    if (e.altKey && !presentation) { store.setCamera({ ...camera, rotation: (camera.rotation + turn) % 360 }); return; }
+    // (D504, input-7) "I use a touchpad": a two-finger swipe moves the map; only a pinch zooms.
+    if (touchpadOn() && !e.ctrlKey && !e.metaKey) { const moved = panCamera(camera, view, -dx, -dy); if (shot) store.set({ presentCamera: moved }); else store.setCamera(moved); return; }
+    const next = zoomCameraAt(camera, frame.w, frame.h, p[0], p[1], -dy / 400);
     if (shot) store.set({ presentCamera: next }); else store.setCamera(next);
   }
 
