@@ -2,6 +2,8 @@
 // asked once something is drawn, the panel of a chosen feature, the list of features, and the dialog
 // that makes a layer of any kind.
 import { ThingMaps } from './Links.tsx';
+import { PropGroup } from '../shell/Group.tsx';
+import { GrowText } from '../panels/PropParts.tsx';
 import { settled } from '../keep-typed.ts';
 import { RangeReset } from '../shell/Reset.tsx';
 import { SmartBrushControls } from './SmartBrush.tsx';
@@ -344,7 +346,9 @@ export function FeaturePanel({ id }: { id: string }) {
     <div className="panel" data-testid="feature-panel">
       <h3><span className="swatch big" style={{ background: color }} /> {f.name}<DesignButton /></h3>
       <div className="muted">{KIND_NAME[kind].one[0].toUpperCase() + KIND_NAME[kind].one.slice(1)} on “{layer.name}” · {now ? `shown on ${fmt(s.time)}` : `not there on ${fmt(s.time)}`}</div>
-      <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== f.name && s.execute((wd) => cmd.updateFeature(wd, id, { name }))} data-testid="feature-panel-name" data-keep="" /></label>
+      {/* (D550, properties-81) In groups that fold, as every other panel. */}
+      <PropGroup id="feature:it" title={KIND_NAME[kind].one[0].toUpperCase() + KIND_NAME[kind].one.slice(1)}>
+      <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== f.name && s.execute((wd) => cmd.updateFeature(wd, id, { name }))} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur(); else if (ev.key === 'Escape') { setName(f.name); } }} data-testid="feature-panel-name" data-keep="" /></label>
       <label>Belongs to
         <select value={f.entity_id} onChange={(ev) => s.execute((wd) => cmd.updateFeature(wd, id, { entity_id: ev.target.value }))} data-testid="feature-panel-owner">
           <option value="">Nobody in particular</option>
@@ -358,17 +362,19 @@ export function FeaturePanel({ id }: { id: string }) {
           </select>
         </label>
       )}
-      <h4>Shapes over time</h4>
+      </PropGroup>
+      <PropGroup id="feature:shapes" title="Shapes over time">
       {steps.map((x) => {
         const ev = w.get('event', x.eventId);
         const inEvent = ev && !isBaseEvent(ev.id) ? ev.name : null;
         return (
           <div key={x.effectId} className="row" data-testid="feature-step">
-            <span className="date">{x.t.day === -Infinity ? 'From the beginning' : fmt(x.t)}</span> {x.parts ? 'shape' : 'ends'}{inEvent ? ` · ${inEvent}` : ''}
+            {/* (D550, properties-82) Said as what happens. */}
+            <span className="date">{x.t.day === -Infinity ? '' : fmt(x.t)}</span> {x.t.day === -Infinity ? (x.parts ? 'Its shape from the start' : 'It ends') : x.parts ? (x === steps[0] ? 'Its shape from then' : 'A new shape') : 'It ends'}{inEvent ? ` · ${inEvent}` : ''}
             <span className="row-tools">
               {x.t.day !== -Infinity && <button className="small" onClick={() => s.setTime(x.t)}>Go to</button>}
               {!inEvent && x.t.day !== -Infinity && x.parts && x === steps[0] && <button className="small" title="Shown from the beginning of time instead of from this date" onClick={() => s.execute((wd) => cmd.shapeFromBeginning(wd, x.effectId))}>From the beginning</button>}
-              {steps.length > 1 && <button className="small danger" title="Remove this step" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, x.effectId))}>×</button>}
+              {steps.length > 1 && <button className="remove-x" title="Remove this step" aria-label="Remove this step" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, x.effectId))}>×</button>}
             </span>
             {/* In an event with a length, the shape can appear over it (D79). */}
             {inEvent && x.parts && ev!.end_day !== null && kind && (
@@ -382,13 +388,16 @@ export function FeaturePanel({ id }: { id: string }) {
       {!steps.length && <div className="muted">No shape (its event was deleted). Draw it again.</div>}
       <div className="buttons">
         <button onClick={() => s.set({ tool: 'feature', featureLayerId: f.layer_id, reshapeId: id })} data-testid="feature-reshape">Draw a new shape…</button>
-        {now && <button onClick={() => s.execute((wd, en) => cmd.endFeature(wd, en, { feature: id, mode: { kind: 'change', t: s.time } }))} data-testid="feature-end" title="It no longer exists from the date viewed (until given a new shape)">Ends on {fmt(s.time)}</button>}
+        {now && <button onClick={() => s.execute((wd, en) => cmd.endFeature(wd, en, { feature: id, mode: { kind: 'change', t: s.time } }))} data-testid="feature-end" title="It no longer exists from the date viewed (until given a new shape)">End it on {fmt(s.time)}</button>}
       </div>
-      <label>Notes<textarea rows={4} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== f.notes && s.execute((wd) => cmd.updateFeature(wd, id, { notes }))} data-keep="" /></label>
+      </PropGroup>
+      <PropGroup id="feature:notes" title="Notes and pictures">
+      <GrowText value={notes} onChange={setNotes} onBlur={() => notes !== f.notes && s.execute((wd) => cmd.updateFeature(wd, id, { notes }))} placeholder="Add a note…" />
       <PicturesSection holder={{ kind: 'feature', id }} />
-      <button className="danger" onClick={() => { if (confirm(`Delete "${f.name}" and all its shapes?`)) { s.execute((wd) => cmd.deleteFeatures(wd, [id])); s.set({ selection: null }); } }} data-testid="feature-delete">Delete</button>
-      {/* (D441) An area's own maps: a new one, or one that exists linked to it. */}
+      </PropGroup>
+      {/* (D550, properties-80) Delete last, as on every other thing (its map's line before it). */}
       {kind === 'area' && <ThingMaps thing={{ feature: id }} />}
+      <button className="danger" onClick={() => { if (confirm(`Delete "${f.name}" and all its shapes?`)) { s.execute((wd) => cmd.deleteFeatures(wd, [id])); s.set({ selection: null }); } }} data-testid="feature-delete">Delete</button>
     </div>
   );
 }
