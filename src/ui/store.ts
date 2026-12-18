@@ -65,7 +65,7 @@ import type { CategoryId, LookValues } from '../star-look/fields.ts';
 import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model/routes.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
-import { type Page, type Studio, type Docks, PAGES, presents, studioOf, defaultDock, homeDock, panelOn, panelInfo, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
+import { type Page, type Studio, type Docks, PAGES, presents, studioOf, defaultDock, homeDock, panelOn, panelInfo, closableOn, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
 import { openPanel, removePanel, holderOf, foldNode, unfoldFor, type DockLayout, type PanelId } from './shell/dock.ts';
 import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
@@ -430,7 +430,7 @@ export class AppStore {
   /** (D450) The map in front, where the gallery of new maps stood before it. */
   showMap() { if (this.panelOpen('gallery')) this.openPanel('viewer'); }
   /** A panel closed (the viewer stays: it can be moved, not closed). */
-  closePanel(id: PanelId) { if (panelInfo(id)?.closable !== false) this.setDock(removePanel(this.dockNow(), id)); }
+  closePanel(id: PanelId) { if (closableOn(id, this.pageNow())) this.setDock(removePanel(this.dockNow(), id)); }
   /** Whether a panel is open in the page worked in. */
   panelOpen(id: PanelId): boolean { return !!holderOf(this.dockNow(), id); }
   /** What is typed in each list's filter (by panel). */
@@ -1128,7 +1128,7 @@ export class AppStore {
     this.viewTimer = setTimeout(() => {
       if (this.projectId !== id) return;
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
       } catch { /* storage may be unavailable */ }
     }, 500);
   }
@@ -1152,7 +1152,7 @@ export class AppStore {
     this.collapsed = [];
     this.multi = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown } | null;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
       if (!v) return;
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
@@ -1176,6 +1176,8 @@ export class AppStore {
       // (D518, timeline-21) A play speed chosen by hand is kept with the project; else Play fits it to the story.
       if (typeof v.speed === 'number' && v.speed > 0 && Number.isFinite(v.speed)) { this.speedChosen = true; this.historyPlay = { ...this.historyPlay, yearsPerSecond: v.speed }; }
       if (v.follow === false) this.previewFollow = false;
+      const z = v.zoom;
+      this.keptZoom = z && typeof z.space === 'string' && typeof z.start === 'number' && typeof z.end === 'number' && Number.isFinite(z.start) && Number.isFinite(z.end) && z.end > z.start ? { space: z.space, start: z.start, end: z.end } : null;
       const c = v.chosen;
       if (c && typeof c.id === 'string' && (c.kind === 'entity' || c.kind === 'event') && w.get(c.kind, c.id)) this.chosenBefore = { kind: c.kind, id: c.id };
     } catch { /* a damaged view record is ignored */ } finally { this.timeInStory(); }
@@ -2131,6 +2133,8 @@ export class AppStore {
       this.halted = false;
       this.offline = null;
       this.fitTimeline();
+      // (D524, timeline-114) The timeline's zoom kept with the project's view comes back (on the same map).
+      { const z = this.keptZoom; this.keptZoom = null; if (z && z.space === this.spaceId) this.timeline = { start: z.start, end: z.end }; }
       try { localStorage.setItem('mapmaker.lastProject', id); } catch { /* storage may be unavailable */ }
       // (D496) The window and the tab carry the open project's name.
       Api.projects().then((list) => { const n = list.find((x) => x.id === id)?.name; if (n && this.projectId === id && typeof document !== 'undefined') document.title = `${n} · Map Maker`; }, () => undefined);
@@ -2764,6 +2768,7 @@ export class AppStore {
     this.fitTimeline();
   }
   private autoTimeline: { start: number; end: number } | null = null;
+  private keptZoom: { space: string; start: number; end: number } | null = null;
   fitTimeline() { this.fitTimelineNow(); this.autoTimeline = this.timeline; }
   /** (D521, timeline-46) The years the history spans: its events' and dated changes' first and last (null: none). */
   historyYears(): { start: number; end: number } | null {

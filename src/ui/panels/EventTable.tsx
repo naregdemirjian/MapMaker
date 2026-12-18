@@ -4,7 +4,7 @@
 // is changed in place (double-click a name or a date, choose a type); a row chosen is the event selected (Ctrl and
 // Shift choose several); right-click as in the lists. Its tools: a new event; the dates of the chosen moved together;
 // a list of events read from a CSV file (planned, nothing drawn yet) and the table written as one.
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { chapterKey } from './EventOutline.tsx';
 import * as cmd from '../../domain/commands.ts';
@@ -25,6 +25,8 @@ export function EventTablePanel() {
   const s = useStore();
   const w = s.world!;
   const [find, setFind] = useState('');
+  const importBox = useRef<HTMLInputElement | null>(null);
+  const [shotsCol, setShotsCol] = useState(() => { try { return !!localStorage.getItem('mapmaker.table.shots'); } catch { return false; } });
   const [editing, setEditing] = useState<Cell | null>(null);
   const [shift, setShift] = useState<{ n: string; unit: 'year' | 'month' | 'day'; later?: boolean } | null>(null);
   const cal = calendarNow();
@@ -84,10 +86,14 @@ export function EventTablePanel() {
       <div className="et-tools">
         <button className="small" onClick={() => s.set({ dialog: 'new-event' })} data-testid="et-new" title="A new event (its changes are drawn in History)">+ Event</button>
         <button className="small" disabled={!chosen.size} onClick={() => setShift(shift ? null : { n: '1', unit: 'year', later: true })} data-testid="et-shift" title={chosen.size ? 'The events chosen moved together, each keeping its length' : 'Choose events first (tick them, or click and Shift+click rows): then they can be moved together'}>Shift dates…</button>
-        <label className="file-button small" title="A CSV file of events: Name, Starts, Ends, Type, Groups. They come in planned, with nothing drawn">Import a list
-          <input type="file" accept=".csv,text/csv,text/plain" onChange={(ev) => { void importList(ev.target.files?.[0]); ev.target.value = ''; }} data-testid="et-import" />
-        </label>
-        <button className="small" onClick={exportList} disabled={!events.length} data-testid="et-export" title="The events listed here as a CSV file">Export the list</button>
+        {/* (D524, timeline-129, -125) Lists in and out, and the Shots column, behind the Table's ☰. */}
+        <input ref={importBox} type="file" hidden accept=".csv,text/csv,text/plain" onChange={(ev) => { void importList(ev.target.files?.[0]); ev.target.value = ''; }} data-testid="et-import" />
+        <button className="small" title="More: import or export a list, columns" aria-label="More" data-testid="et-more" onClick={(e) => openMenu(e, [
+          { label: 'Import a list (CSV)…', run: () => importBox.current?.click(), testId: 'et-import-menu' },
+          { label: 'Export the list (CSV)', run: exportList, disabled: !events.length, testId: 'et-export' },
+          'divider', { heading: 'Columns' },
+          { label: 'Shots', checked: shotsCol, run: () => { const v = !shotsCol; setShotsCol(v); try { localStorage.setItem('mapmaker.table.shots', v ? '1' : ''); } catch { /* storage may be unavailable */ } }, testId: 'et-col-shots' },
+        ])}>☰</button>
         <input type="search" className="et-find" placeholder="Filter by name or who takes part" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setFind('')} data-testid="et-filter" aria-label="Filter the table by name or who takes part" />
       </div>
       {shift && (
@@ -105,13 +111,13 @@ export function EventTablePanel() {
       <div className="et-scroll">
         <table className="et">
           <thead>
-            <tr><th title="Drawn: something is drawn into it; else planned" /><th>Starts</th><th>Ends</th><th>Event</th><th>Type</th><th>Groups</th><th>Involves</th><th>Changes</th><th title="Shots showing some of its time">Shots</th></tr>
+            <tr><th title="Drawn: something is drawn into it; else planned" /><th>Starts</th><th>Ends</th><th>Event</th><th>Type</th><th>Groups</th><th>Involves</th><th>Changes</th>{shotsCol && <th title="Shots showing some of its time">Shots</th>}</tr>
           </thead>
           <tbody>
             {chapters.map((c) => (
               <Fragment key={c.id || 'none'}>
                 <tr className="et-chapter" data-testid={`et-chapter-${c.name}`} onClick={() => store.toggleCollapsed(chapterKey(c.id))} title={shut(c.id) ? 'Open: show its events' : 'Fold: hide its events'} aria-expanded={!shut(c.id)}>
-                  <td colSpan={9}><span className="twisty" aria-hidden="true">{shut(c.id) ? '▸' : '▾'}</span><span className="swatch" style={{ background: c.color }} /> <b>{c.name}</b> <span className="muted">· {span(c.rows)} · {c.rows.length} event{c.rows.length === 1 ? '' : 's'}</span></td>
+                  <td colSpan={shotsCol ? 9 : 8}><span className="twisty" aria-hidden="true">{shut(c.id) ? '▸' : '▾'}</span><span className="swatch" style={{ background: c.color }} /> <b>{c.name}</b> <span className="muted">· {span(c.rows)} · {c.rows.length} event{c.rows.length === 1 ? '' : 's'}</span></td>
                 </tr>
                 {!shut(c.id) && c.rows.map((e) => {
                   const f = facts.get(e.id);
@@ -137,7 +143,7 @@ export function EventTablePanel() {
                       <td className="et-groups et-editable" title="Click to put it in groups or take it out" onClick={(ev) => { ev.stopPropagation(); openMenu(ev, groupItems(w, [e.id]), e.name); }} data-testid={`et-groups-${e.name}`}>{/* (D523, timeline-146) Under a group's heading, only its other groups. */}{groupsOf(e.id).filter((g) => g !== c.id).map((g) => w.get('event_group', g)?.name).filter(Boolean).join(', ') || <span className="muted">{groupsOf(e.id).length ? '' : '—'}</span>}</td>
                       <td className="et-who" title={f ? involvesText(w, f.involves, 99, atEvent(e)) : ''}>{f ? involvesText(w, f.involves, 3, atEvent(e)) : ''}</td>
                       <td className="et-changes">{f ? changesText(f.changes) : <span className="et-todo">to draw</span>}</td>
-                      <td className="et-shots">{shotsOver(w, e) || ''}</td>
+                      {shotsCol && <td className="et-shots">{shotsOver(w, e) || ''}</td>}
                     </tr>
                   );
                 })}
@@ -145,7 +151,7 @@ export function EventTablePanel() {
             ))}
           </tbody>
         </table>
-        {!events.length && <p className="muted pad">{find ? 'No event of that name here.' : 'No events yet. Add one, or a list of them, to plan the story; draw each in History afterwards.'}</p>}
+        {!events.length && <p className="muted pad">{find ? 'No event of that name here.' : 'No events yet: “+ Event” or a double-click on the timeline makes one.'}</p>}
       </div>
     </div>
   );

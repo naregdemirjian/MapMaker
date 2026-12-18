@@ -123,7 +123,7 @@ export function EventOutlinePanel() {
             })}
           </Fragment>
         ))}
-        {!rows.length && <p className="muted pad">{find ? 'No event of that name here.' : 'No events yet. Add one, or a list of them in the Table, to plan the story.'}</p>}
+        {!rows.length && <p className="muted pad">{find ? 'No event of that name here.' : 'No events yet: “+ Event” or a double-click on the timeline makes one.'}</p>}
       </div>
     </div>
   );

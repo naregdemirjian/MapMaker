@@ -588,7 +588,8 @@ function EventPanel({ id }: { id: string }) {
       ))}
       {!base && <>
         <PropGroup id="event:event" title="Event">
-        <label>Name<input ref={nameBox} value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} data-testid="event-panel-name" data-keep="" /></label>
+        <label>Name<input ref={nameBox} value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))}
+          onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur(); } }} data-testid="event-panel-name" data-keep="" /></label>
         <label>Type<span className="row-inline"><TypeDot typeId={e.type_id} /><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: t }))} testId="event-panel-type" /><button className="small" onClick={() => s.panelOrDialog('types', 'event-types')} title="Make, change and delete event types">Types…</button></span></label>
         <label>Starts<DateField value={start} onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
         <label>Ends<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>
@@ -608,7 +609,8 @@ function EventPanel({ id }: { id: string }) {
               ? <button onClick={() => s.set({ recordEventId: id, time: compare(s.time, start) < 0 ? start : s.time, tool: s.tool === 'select' ? 'lasso' : s.tool })} title="Every territory you draw goes into this event, without asking" data-testid="record-event">Record into this event</button>
               : <button className="primary" onClick={() => s.drawInHistory(id)} title="History, with every territory you draw going into this event" data-testid="draw-in-history">Draw in History ↗</button>}
           {!presentFolded && makeShot}
-          <button onClick={() => s.setTime(start)}>Go to start</button>
+          {/* (D524, timeline-123) On the Timeline page a click on the bar goes to its start already. */}
+          {s.pageNow() !== 'timeline' && <button onClick={() => s.setTime(start)}>Go to start</button>}
           {end && <button onClick={() => s.setTime(end)}>Go to end</button>}
         </div>
         {/* (D518, journeys-7) Another event is being recorded into: said, so strokes are not thought to go into this one. */}

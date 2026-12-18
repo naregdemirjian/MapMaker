@@ -154,7 +154,8 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
   const evs = ids.map((id) => w.get('event', id)).filter((e): e is NonNullable<typeof e> => !!e);
   if (!evs.length) return [];
   const items: MenuItem[] = [];
-  if (evs.length === 1) items.push({ label: 'Go to its date', run: () => store.set({ time: fromStore(evs[0].start_day, evs[0].start_ms), selection: { kind: 'event', id: evs[0].id }, multi: null }) });
+  if (evs.length === 1) items.push({ label: 'Go to its start', // (D524, timeline-149) apart from 'Go to the date clicked'
+     run: () => store.set({ time: fromStore(evs[0].start_day, evs[0].start_ms), selection: { kind: 'event', id: evs[0].id }, multi: null }) });
   // (D521, timeline-70) Rename and Draw in History from the menu.
   if (evs.length === 1) {
     items.push({ label: 'Rename', shortcut: 'F2', testId: 'menu-event-rename', run: () => { store.set({ selection: { kind: 'event', id: evs[0].id }, multi: null }); store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); } });

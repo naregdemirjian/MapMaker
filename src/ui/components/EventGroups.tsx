@@ -35,7 +35,9 @@ export function GroupFilter() {
     const id = s.execute((wd) => cmd.createEventGroup(wd, newName));
     if (id) { setNewName(''); if (s.eventFilter) s.set({ eventFilter: [...s.eventFilter, id] }); }
   };
-  const summary = !s.eventFilter ? 'All events' : `${s.eventFilter.length} of ${all.length} groups`;
+  // (D524, timeline-102) Groups counted without "Other events" (not a group); it is named when it is the one hidden.
+  const real = all.filter((g) => g !== cmd.UNGROUPED), shownReal = (s.eventFilter ?? []).filter((g) => g !== cmd.UNGROUPED).length;
+  const summary = !s.eventFilter ? 'All events' : shownReal === real.length ? 'all groups, not Other events' : `${shownReal} of ${real.length} groups${s.eventFilter.includes(cmd.UNGROUPED) ? ' and Other events' : ''}`;
   return (
     <div className={`group-filter ${open ? 'open' : ''}`} data-testid="group-filter">
       <button className={`small ${s.eventFilter ? 'on' : ''}`} onClick={() => setOpen(!open)} title="Choose which groups of events the timeline shows" data-testid="group-filter-button">

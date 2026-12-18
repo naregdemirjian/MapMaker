@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D524. The Timeline page's last rough edges: tabs, tracks, Table, speeds (17 December 2026)
+
+**Why.** Step 3a.7 of the interface plan (D486; 32 points), the last of stage 3a: small things that each cost a
+slip or a doubt on the Timeline page.
+
+**What.**
+- The small map's tab reads "Preview"; the Timeline tab has no × on its own page (nor Close in its ≡ menu).
+- Tracks: the arrow folds a track (a folded one opens with any click); a double-click on its name renames the
+  group; no "6 tracks" over the names. Shift+click on an event adds it to those chosen (Shift elsewhere still drags
+  the view). The strip of changes names a change of no event by itself and drops coordinates; its Branches row
+  shows only once a branch exists. Far-future years on the ruler read "year 1,000,000".
+- "Groups: 1 of 2 groups" counts groups only ("Other events" is named when shown with a filter).
+- The timeline's zoom is kept with the project's view and comes back on opening (on the same map).
+- Story line design: sections open folded (Themes above them always shown); deleting a story line says so, Undo.
+- Properties on the Timeline page: no "Go to start" (a click on the bar does it); Enter saves an event's name.
+  The menus' "Go to its start" and "Go to the date clicked" are named apart.
+- Table: Import and Export behind its ☰, with a Columns choice where Shots is off at first. "+ Type" is grey until
+  a name is typed. One "no events yet" sentence in the Table, Outline and Story line.
+- The play speeds that suit the story (three either side of the fitting one) come first, the others below.
+- Met before: the squarer small map (timeline-95, D518) and "Save as a picture…" (timeline-118, D518).
+
+**Checked.** Type check; story, story line, event table, branches, timeline layout and studio tests (50 pass);
+build; in the test browser (Mongols): no × on the Timeline tab, a "Preview" tab; speeds 7 for the story, 15
+others; a click on a track's name leaves it open, its arrow folds it; the zoom 1250 to 1260 kept in the view
+record; the Table's ☰ holds Import, Export and Columns › Shots.
+
+**Left.** One find text for Timeline, Table and Outline (timeline-103), a key for the "nothing drawn" marks (-109),
+bars coloured by group (-110), bigger stretch handles (-111), Table sorting, type cells, change counts (-126 to
+-128), Find's place in the bar (-132) and four views in one row of tabs (-136): each changes how a view is built,
+for stage 4 with the lists and tables. The date's wide gaps (-133): its cells keep the date still while it changes
+(a test holds it); kept.
+
 ### D523. The Timeline's tabs and the story line's tools made plainer (17 December 2026)
 
 **Why.** Step 3a.6 of the interface plan (D486; 33 points): the same settings worded two ways, forms always open,

@@ -285,7 +285,7 @@ try {
     await page.reload();
     await page.locator('.project-row').first().dblclick();
     await page.getByTestId('map-canvas').waitFor();
-    await page.waitForFunction(() => /1 of 3 groups/.test(document.querySelector('[data-testid=group-filter-button]')?.textContent ?? ''), null, { timeout: 5000 })
+    await page.waitForFunction(() => /1 of 2 groups/.test(document.querySelector('[data-testid=group-filter-button]')?.textContent ?? ''), null, { timeout: 5000 })
       .catch(async () => assert.fail(`the filter is remembered after reloading (button: "${await page.getByTestId('group-filter-button').textContent()}")`));
     // Deleting a group keeps its events; show everything again.
     await page.getByTestId('group-filter-button').click();
@@ -7811,6 +7811,7 @@ try {
     assert.equal((await evOf('Peace of Sel'))!.end, await day('24 June 1366'));
     // The table written as a CSV file: read back, it holds them.
     await page.evaluate(() => { const w = window as any; w.__urlOf = URL.createObjectURL; URL.createObjectURL = (b: Blob) => { w.__lastBlob = b; return w.__urlOf(b); }; });
+    await page.getByTestId('et-more').click(); // (D524, timeline-129) behind the Table's ☰
     await page.getByTestId('et-export').click();
     const csv = await page.evaluate(async () => { const w = window as any; URL.createObjectURL = w.__urlOf; return (await w.__lastBlob.text()) as string; });
     assert.match(csv, /^Name,Starts,Ends,Type,Groups\n/);
@@ -9314,8 +9315,8 @@ try {
     let mine = (await laid()).tracks.find((t) => t.id === gid)!;
     assert.equal(onTrack(mine), 2, 'its two events lie on it');
     await h.screenshot('timeline-tracks');
-    // Folded: a thin line of marks; opened again.
-    await head.click();
+    // Folded by its arrow (D524): a thin line of marks; opened again (a folded track opens with a click anywhere).
+    await page.getByTestId('track-fold-Track test').click();
     mine = (await laid()).tracks.find((t) => t.id === gid)!;
     assert.ok(mine.folded && mine.height <= 12 && mine.marks.length === 2, JSON.stringify(mine));
     assert.equal(await head.getAttribute('aria-expanded'), 'false');
@@ -9378,7 +9379,7 @@ try {
     const b2 = mine.bars[0];
     await page.mouse.click(canvas.x + b2.x0 + 3, canvas.y + l2.top + mine.y + 3 + b2.lane * 20 + 7, { button: 'right' });
     await page.getByTestId('context-menu').waitFor();
-    assert.ok((await page.getByTestId('context-menu').textContent())!.includes('Go to its date'));
+    assert.ok((await page.getByTestId('context-menu').textContent())!.includes('Go to its start'));
     await page.keyboard.press('Escape');
     await page.mouse.click(canvas.x + canvas.width - 30, canvas.y + l2.top + mine.y + mine.height - 2, { button: 'right' });
     await page.getByTestId('timeline-new-event').click();

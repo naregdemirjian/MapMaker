@@ -78,6 +78,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `lockItem` (story-state) for the item menu and the Edit menu; a picture item keeps its file's `name`.
   Step 3a.6 (D523): `.sl-item.locked:not(.chosen)` lets clicks through; words resize by the `resize` drag (`h` holds
   the size); Ctrl+F on the Timeline page is caught in `Search.tsx`; the small map (`lookOnly`) draws no city names.
+  Step 3a.7 (D524): `closableOn(id, page)` (studios.ts); the view record's `zoom` ({space, start, end}) restored
+  after `fitTimeline` on opening; the Table's Shots column in localStorage `mapmaker.table.shots`.
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,

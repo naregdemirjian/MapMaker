@@ -886,7 +886,7 @@ export function StoryLine() {
         const p = local(e), t = dayOf(laid.tOf(p.x + ox)), at = pointAt(p);
         openMenu(e, [
           { label: `New event on ${calendarNow().format(t, 'day')}…`, run: () => { store.setTime(t); store.set({ dialog: 'new-event' }); } },
-          { label: 'Go to this date', run: () => store.setTime(t) }, 'divider',
+          { label: 'Go to the date clicked', run: () => store.setTime(t) }, 'divider',
           { label: 'Add a note here', run: () => { const it = newItem('note', at, { z: step }); changeStory((x) => ({ ...x, items: [...x.items, it] }), 'Add a note'); store.set({ storyItem: it.id, storyTab: 'chosen' }); store.openPanel('story-design'); setEditing({ id: it.id, select: true }); } },
           // (D518, storyline-33) Words added here follow the theme's text colour, as those placed with the tool.
           { label: 'Add words here', run: () => { const it = newItem('text', at, { z: step }); changeStory((x) => ({ ...x, items: [...x.items, it] }), 'Add words'); store.set({ storyItem: it.id, storyTab: 'chosen' }); store.openPanel('story-design'); setEditing({ id: it.id, select: true }); } },
@@ -916,7 +916,7 @@ export function StoryLine() {
       {tool !== 'select' && <div className="sl-tip">{tool === 'note' ? 'Click where the note goes' : tool === 'text' ? 'Click where the words go' : 'Drag from an event, picture or note to another, or anywhere (Shift: keep drawing)'} · Esc to stop</div>}
       <input ref={files} type="file" accept="image/*" multiple hidden onChange={(e) => { const fl = e.target.files; if (fl?.length) void addStoryPictures(fl, placeAt.current ?? centre(), pictureRef); e.target.value = ''; }} data-testid="sl-picture-file" />
       {exp && <svg ref={exportSvg} style={{ position: 'absolute', left: -200000, top: 0, visibility: 'hidden' }} width={10} height={10}><g data-export="1">{scene}</g></svg>}
-      {!laid.stops.length && !laid.grounds.length && <div className="sl-empty">No events yet. Double-click to make the first.</div>}
+      {!laid.stops.length && !laid.grounds.length && <div className="sl-empty">No events yet: “+ Event” or a double-click on the timeline makes one.</div>}
       {editing && (() => {
         const it = items.find((i) => i.id === editing.id);
         if (!it || it.kind === 'picture') return null;

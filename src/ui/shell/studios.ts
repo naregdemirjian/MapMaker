@@ -32,6 +32,10 @@ const WORLD: Page[] = ['map', 'history', 'timeline', 'looks'];
 const SHOTS: Page[] = ['shots', 'export'];
 
 /** Every panel there is: its name on its tab, the pages it can be opened in, the least it may measure. */
+/** (D524, timeline-135) Whether a panel can be closed on a page: the Timeline on its own page cannot (one slip
+ * would empty the page's middle). */
+export function closableOn(id: PanelId, page: string): boolean { return panelInfo(id)?.closable !== false && !(id === 'timeline' && page === 'timeline'); }
+
 export interface PanelInfo { id: PanelId; title: string; pages: Page[]; hint: string; minW?: number; minH?: number; closable?: boolean }
 export const PANELS: PanelInfo[] = [
   { id: VIEWER, title: 'Map', pages: [...WORLD, ...SHOTS], hint: 'The map being viewed, in the view chosen with the View button (in Presentation, the shot’s preview)', minW: 200, minH: 120, closable: false },

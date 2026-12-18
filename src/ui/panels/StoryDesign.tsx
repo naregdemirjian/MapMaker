@@ -141,7 +141,8 @@ export function StoryDesignPanel() {
   const st = styleOf(settings);
   const all = storiesOf(world);
   const theme = THEMES.find((t) => t.id === settings.theme) ?? THEMES[0];
-  const [open, setOpen] = useState<Record<string, boolean>>({ lines: true });
+  // (D524, timeline-120) The sections open folded, but Themes (always shown above them).
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   const [find, setFind] = useState('');
   const tab = s.storyTab;
   const item = chosenItem(world);
@@ -168,7 +169,8 @@ export function StoryDesignPanel() {
       <button className="small" title="More: copy, rename, delete" onClick={(e) => openMenu(below(e), [
         { label: 'Copy this story line…', run: async () => { const n = await store.askText('Copy the story line', 'Name of the copy', `${all.find((x) => x.id === id)?.name ?? 'Story line'} (copy)`, 'Copy'); if (n) { const made = store.execute((w) => createStory(w, n, id)); if (made) store.set({ storyId: made }); } } },
         ...(id ? [{ label: 'Rename…', run: async () => { const n = await store.askText('Rename the story line', 'New name', all.find((x) => x.id === id)?.name ?? '', 'Rename'); if (n) store.execute((w) => renameStory(w, id, n)); } },
-          { label: 'Delete this story line', run: () => { store.execute((w) => deleteStory(w, id)); store.set({ storyId: null, storyItem: null }); } }] : []),
+          // (D524, timeline-119) Said, with Undo.
+          { label: 'Delete this story line', run: () => { const name = all.find((x) => x.id === id)?.name ?? 'The story line'; store.execute((w) => deleteStory(w, id)); store.set({ storyId: null, storyItem: null }); store.result(`"${name}" deleted`, { label: 'Undo', run: () => store.undo() }); } }] : []),
       ])} data-testid="sd-more">⋯</button>
     </div>
   );
