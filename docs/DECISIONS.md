@@ -61,6 +61,29 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D543. Space maps and planets, step 3f.4: making a planet, from the gallery to the studio's keys (18 December 2026)
+
+**Why.** The gallery's planet forms were long paragraphs with jargon and two names for the same kinds; a blank planet
+said nothing of where to start; the studio forgot where one was, had no keys, and its column jumped once the history
+was worked out.
+
+**What.**
+- Gallery: the Earth through time and the Planet Studio say one line, the rest under "More about it", the sources in a
+  hint, "250 million years ago" (planets-70, 104); the quick planets "Ocean world" and "Hot desert", as the studio's
+  kinds (71); the blank map's size chosen stays marked (101).
+- A new blank planet says in one line where to start, until anything is drawn on it or it is given land (61).
+- Planet Studio: opens again at the step and layer last used, for this visit (78); keys 1 to 8 for the steps, Space
+  plays the history, the arrows step through it (79; the studio's key hook gains `other`); room kept under the
+  sliders of steps 1 and 4 for the marks that come (85).
+- "Test this computer…": "checks how long detailed planets take on this computer" (122).
+- Done earlier in this stage: 62, 63, 66, 107, 109 to 117, 123 (D540).
+
+**Checked.** Type check, build; the test browser: the blank planet's line, key 4 opens step 4.
+
+**Left.** planets-82 (dots along the polar edges in the Terrain view: a drawing fault to find in the relief's edge
+handling, a medium piece); planets-105 (the Timeline panel beside the gallery's first map: Properties' part done in
+D540, the panel's own is the Timeline stage's).
+
 ### D542. Space maps and planets, step 3f.3: space maps' windows, tools and stars in plain words (18 December 2026)
 
 **Why.** Remaking stars silently gave held stars to other stars; a new moon vanished in its planet's dot; the space

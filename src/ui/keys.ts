@@ -181,6 +181,8 @@ export interface StudioKeys {
   escape?: () => boolean;
   /** Escape with nothing inside open: the studio closes (its work is kept as a draft, D496). */
   close?: () => void;
+  /** (D543) Any other key outside a field: true when the studio used it. */
+  other?: (e: KeyboardEvent) => boolean;
 }
 
 /**
@@ -198,6 +200,7 @@ export function useStudioKeys(keys: StudioKeys): void {
       else if (!keys.escape?.()) keys.close?.();
     } else if (what === 'undo') { e.preventDefault(); keys.undo?.(); }
     else if (what === 'redo') { e.preventDefault(); keys.redo?.(); }
+    else if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && keys.other?.(e)) e.preventDefault();
     // (Every other key: the studio's own controls have had it, and nothing behind gets it. Ctrl+Z with nothing of the
     // studio's to undo: nothing at all, rather than the browser's own.)
     return true;

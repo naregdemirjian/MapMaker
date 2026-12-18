@@ -2206,6 +2206,7 @@ export function MapView() {
       {!presentation && <MapHud view={view} quiet={quiet} />}
       {!presentation && !quiet && <FlatSideView />}
       {!presentation && !quiet && <EmptySheetLine />}
+      {!presentation && !quiet && <BlankPlanetLine />}
       {!presentation && !quiet && s.adjust && <SmartAdjustPanel />}
       {!presentation && !quiet && s.compare.on && s.mode === 'world' && <CompareBar />}
       {s.viewSettings.showSpeed && (
@@ -2386,6 +2387,15 @@ function drawAnchors(ctx: CanvasRenderingContext2D, anchors: Anchor[], project: 
     ctx.strokeRect(p[0] - r, p[1] - r, 2 * r, 2 * r);
   });
   ctx.restore();
+}
+
+/** (planets-61, D543) One plain line on a new blank planet, until something is drawn on it or it is given land. */
+function BlankPlanetLine() {
+  const s = useStore();
+  const sp = s.world?.get('map_space', s.spaceId);
+  if (!sp || sp.kind !== 'sphere' || terrainSourceOf(sp) !== null || (s.pageNow() !== 'map' && s.pageNow() !== 'history')) return null;
+  if (s.world!.all('effect').some((e) => e.space_id === sp.id)) return null;
+  return <div className="empty-sheet-line" data-testid="blank-planet-line">{s.pageNow() === 'map' ? 'A blank planet: give it land in Properties (Give it land…), or draw its countries in History.' : 'A blank planet: draw its countries and coasts with the tools at the left.'}</div>;
 }
 
 /** (flatcity-96) One plain line on a new, empty flat map in Map Studio, until something is made. */

@@ -2021,3 +2021,8 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .map-row-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lasts-field input[type=number] { width: 70px; }
 .shot-no { display: inline-block; min-width: 1.6em; margin-right: 6px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* (D543, stage 3f.4) Room for the Planet Studio's marks (planets-85); a gallery form's long text folded (planets-70). */
+.studio-marks-room { background: transparent; }
+.gallery-more { display: inline; }
+.gallery-more > summary { display: inline; cursor: pointer; color: var(--accent); margin-left: 4px; }
+.gallery-more[open] { display: block; margin-top: 4px; }

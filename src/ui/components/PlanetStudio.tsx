@@ -182,7 +182,7 @@ function NewLand() {
 }
 
 /** A labelled slider, linear or logarithmic, with its value. */
-function Slider({ id, label, hint, value, min, max, step, log, curve, unit, digits = 0, scale = 1, land, marks, seeking, onChange, onFocus }: { id: string; label: string; hint?: string; value: number; min: number; max: number; step?: number; log?: boolean; curve?: number; unit?: string; digits?: number; scale?: number; land?: boolean; marks?: Mark[]; seeking?: string; onChange: (v: number) => void; onFocus: () => void }) {
+function Slider({ id, label, hint, value, min, max, step, log, curve, unit, digits = 0, scale = 1, land, marks, seeking, reserve, onChange, onFocus }: { id: string; label: string; hint?: string; reserve?: boolean; value: number; min: number; max: number; step?: number; log?: boolean; curve?: number; unit?: string; digits?: number; scale?: number; land?: boolean; marks?: Mark[]; seeking?: string; onChange: (v: number) => void; onFocus: () => void }) {
   // (planets-35, D541) The value at the end of the label's line; a click on it types an exact number (in the units shown).
   const [typing, setTyping] = useState<string | null>(null);
   const shown = `${fmt(value * scale, digits)}${unit ? ` ${unit}` : ''}`;
@@ -208,6 +208,9 @@ function Slider({ id, label, hint, value, min, max, step, log, curve, unit, digi
           {bands.map((m) => <i key={m.label} className={`studio-zone ${m.tone}`} title={m.label} data-at={m.at.toPrecision(4)} style={m.side === 'below' ? { left: 0, width: `${place(m.at)}%` } : { left: `${place(m.at)}%`, right: 0 }} />)}
         </span>
       )}
+      {/* (planets-85, D543) Room kept for the marks that come once the history is worked out: nothing moves then. */}
+      {reserve && !bands.length && <span className="studio-marks studio-marks-room" />}
+      {reserve && !(marks && marks.length > 0 || seeking) && <small className="studio-marks-text studio-marks-room">&nbsp;</small>}
       {(marks && marks.length > 0 || seeking) && <small className="studio-marks-text" data-testid={`studio-marks-text-${id}`}>{[...(marks ?? []).map((m) => m.label), ...(seeking ? [seeking] : [])].join(' · ')}</small>}
     </label>
   );
@@ -245,6 +248,9 @@ export function planetStepLabel(a: PlanetDesign, b: PlanetDesign): string {
   if (a.name.trim() !== b.name.trim()) parts.push(b.name.trim() ? `Name: “${b.name.trim()}”` : 'Name: none');
   return parts.join('; ') || 'No change';
 }
+
+/** (planets-78, D543) The step and the picture's layer last used, per map (or a new planet), for this visit. */
+const lastPlace = new Map<string, { step: StepId; layer: LayerId }>();
 
 export function PlanetStudio() {
   const s = useStore();
@@ -298,7 +304,7 @@ export function PlanetStudio() {
     if (!unused) { dropDraft('planet', target); return; }
     writeStudioDraft('planet', target, { v: 1, base, work: def, name, undo: steps as unknown as UndoState<PlanetDefinition>, savedAt: Date.now() });
   }, [def, name, base, unused, steps]);
-  const [step, setStep] = useState<StepId>('star');
+  const [step, setStep] = useState<StepId>(() => lastPlace.get(editingId ?? '')?.step ?? 'star');
   const [focus, setFocus] = useState('');
   const [more, setMore] = useState(false);
   // Where the sea stands on the land there is (D258): from the planet's water; its share is what the physics reads.
@@ -324,7 +330,8 @@ export function PlanetStudio() {
   // (The history being made now, by its key: it is not begun again for the same settings, D257.)
   const making = useRef<string | null>(null);
   // (The planet as seen from space first, D257: the picture that follows every setting.)
-  const [layer, setLayer] = useState<LayerId>('satellite');
+  const [layer, setLayer] = useState<LayerId>(() => lastPlace.get(editingId ?? '')?.layer ?? 'satellite');
+  useEffect(() => { lastPlace.set(editingId ?? '', { step, layer }); }, [editingId, step, layer]);
   const [frame, setFrame] = useState(-1);
   // (For the temperature by month: which twelfth of the year, from the time Earth's calendar starts it.)
   const [month, setMonth] = useState(0);
@@ -752,7 +759,19 @@ export function PlanetStudio() {
   const use = () => { if (applyPlanet(def, name, editingId)) leave(); };
   // Escape: the innermost thing the studio has open (the explanation's bubble), then the studio itself, as × does: its
   // work is kept (D497). Undo and redo are the studio's own steps (D498), never the map's behind (D490).
-  useStudioKeys({ undo: () => s.undo(), redo: () => s.redo(), escape: () => { if (card) { setCard(null); return true; } return false; }, close });
+  // (planets-79, D543) 1 to 8 the steps; Space plays the history; the arrows step through it.
+  const keyed = (e: KeyboardEvent): boolean => {
+    if (/^[1-8]$/.test(e.key) && !e.shiftKey) { setStep(STEPS[Number(e.key) - 1][0]); setCard(null); return true; }
+    if (!run || (e.target as HTMLElement | null)?.tagName === 'SELECT' || (e.target as HTMLElement | null)?.tagName === 'BUTTON' && e.key === ' ') return false;
+    if (e.key === ' ') { setPlaying(!playing); return true; }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return false;
+      const last = Math.max(0, frames - 1), at = frame < 0 ? last : frame;
+      setPlaying(false); setFrame(Math.max(0, Math.min(last, at + (e.key === 'ArrowLeft' ? -1 : 1)))); return true;
+    }
+    return false;
+  };
+  useStudioKeys({ undo: () => s.undo(), redo: () => s.redo(), escape: () => { if (card) { setCard(null); return true; } return false; }, close, other: keyed });
 
   // The settings the land is made from (D258): marked, since changing one makes the land again. (The sea's share is
   // one of them for planets of the first calculation; the amount of water of the second is not.)
@@ -762,7 +781,7 @@ export function PlanetStudio() {
   const control = (id: string, label: string, value: number, set: (v: number) => void, o: { min: number; max: number; step?: number; log?: boolean; curve?: number; unit?: string; digits?: number; scale?: number; hint?: string }) => {
     if (focus === id && EXPLAIN[id]) explainedHere.add(id);
     return <>
-      <Slider id={id} label={label} value={value} onChange={set} onFocus={() => setFocus(id)} land={LAND.has(id)} marks={marksOf(id)} seeking={seeking === id ? 'finding where the seas freeze over…' : undefined} {...o} />
+      <Slider id={id} label={label} value={value} onChange={set} onFocus={() => setFocus(id)} land={LAND.has(id)} reserve={second && !run && (step === 'star' || step === 'air')} marks={marksOf(id)} seeking={seeking === id ? 'finding where the seas freeze over…' : undefined} {...o} />
       {focus === id && EXPLAIN[id] && <p className="studio-explain studio-explain-here" data-testid="studio-explain">{EXPLAIN[id]}</p>}
     </>;
   };
