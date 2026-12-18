@@ -22,8 +22,8 @@
    "size": "small",
    "where": "Timeline studio › Map panel (solar system, star maps)",
    "text": "Take the find box ('Find a planet or moon…', 'Find a star…') off the small map.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-5",
@@ -34,8 +34,8 @@
    "size": "small",
    "where": "Timeline studio › Map panel (solar system)",
    "text": "Take 'Compress the distances' / 'Distances true to scale' off the small map.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-6",
@@ -46,8 +46,8 @@
    "size": "small",
    "where": "Timeline studio › Map panel (solar system)",
    "text": "Take 'Side by side' / 'Orbits' and 'Sizes and moons…' off the small map.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-7",
@@ -58,8 +58,8 @@
    "size": "small",
    "where": "Timeline studio › Map panel (solar system, star maps)",
    "text": "Take 'Chart' and 'Look…' off the small map.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-10",
@@ -70,8 +70,8 @@
    "size": "small",
    "where": "Timeline studio › Map panel (own solar system)",
    "text": "Show no + Star / + Planet / + Moon bar and no empty-system card on the preview; at most one faint line 'Nothing in this system yet'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-11",
@@ -82,8 +82,8 @@
    "size": "small",
    "where": "Timeline page › Map panel (invented planet)",
    "text": "Take 'Make the land in detail: Standard… · High…', 'Make it finer' and 'Stop' off the small map of an invented planet.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-12",
@@ -94,8 +94,8 @@
    "size": "small",
    "where": "Timeline page › Map panel (Earth, planets, city maps)",
    "text": "Take the +, − and ⌂ buttons and the scale bar off the small map. On the Earth the buttons sit over the Atlantic and the Americas, on other maps at the left or the right edge; the scale bar's white letters are hard to read on light land.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-13",
@@ -106,8 +106,8 @@
    "size": "medium",
    "where": "Timeline studio › Map panel",
    "text": "Give the preview its own place and zoom. Now zooming or moving it also moves History's map, because each map has one view position shared by every studio.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-15",
@@ -118,8 +118,8 @@
    "size": "medium",
    "where": "Timeline page › Map panel",
    "text": "Frame the small map on the story's own region (where its events' changes lie) instead of the whole world, and when an event is chosen, move to the places its changes touch. Make this the ☰'s 'Follow the chosen event', on by default.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-16",
@@ -130,8 +130,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline toolbar",
    "text": "Add a '+ Event' button to the timeline's toolbar, with Ctrl+E named in its tip.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-17",
@@ -142,8 +142,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab (no events yet)",
    "text": "On an empty timeline show one centred line: 'No events yet: double-click a date to add one'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-19",
@@ -154,8 +154,8 @@
    "size": "medium",
    "where": "Timeline studio › Timeline tab › double-click on empty time",
    "text": "Make the event right where the double-click was: a bar appears with its name box open on it, and Enter keeps it. The full form stays for the right-click 'New event on …' and Ctrl+E.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-20",
@@ -202,8 +202,8 @@
    "size": "small",
    "where": "Timeline studio › Properties (an event chosen)",
    "text": "Order an event's Properties by timeline use: name, type, starts, ends, groups; then the description; then the rest. Now the group ticks come fourth, below the presentation settings and the description.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-28",
@@ -214,8 +214,8 @@
    "size": "small",
    "where": "Timeline page › right column (Properties over Looks)",
    "text": "In Tracks, let Properties take the whole right column, with Looks and Story line design as tabs beside it, and put the event's one Looks setting ('Look of its changes') inside Properties. Now Looks takes half the column for a country's colour, flag, borders and label, or for that one setting, while Properties is cut off at 'Description'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-30",
@@ -274,8 +274,8 @@
    "size": "small",
    "where": "Timeline page › Timeline toolbar › Compare",
    "text": "Take 'Compare' off the timeline's bar on this page. Turned on, it splits the 290-pixel small map in two, squeezes its own bar (branch, Same date, ⇄, Side by side, ×) inside it with the date cut ('1 May 1405'), and adds a second dashed line to the timeline.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-38",
@@ -286,8 +286,8 @@
    "size": "medium",
    "where": "Timeline page › Timeline tab › drag over empty time",
    "text": "When a drag over empty time catches no events, offer 'New event from <start> to <end>' where the pointer lets go. (No key is free for it: Alt already turns snapping off, Ctrl adds to the chosen, Shift moves the view.)",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-39",
@@ -298,8 +298,8 @@
    "size": "small",
    "where": "New event form",
    "text": "Start a new event with the type used last; now it is always 'Event'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-41",
@@ -310,8 +310,8 @@
    "size": "small",
    "where": "Timeline page › status bar",
    "text": "The status-bar help is one long sentence cut off at 'double-cl…', so its most useful part, 'double-click empty time for a new event', never shows. Shorten it so it fits.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-42",
@@ -322,8 +322,8 @@
    "size": "small",
    "where": "Timeline studio › status bar",
    "text": "The help says 'drag the years or use the middle button to move along', but dragging the years moves the red playhead. Moving along needs the middle button, the right button or Shift.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-43",
@@ -334,8 +334,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline tab › ruler",
    "text": "When the playhead is outside the view, show a small arrow with its date at the ruler's edge; a click brings it into view.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-44",
@@ -346,8 +346,8 @@
    "size": "small",
    "where": "Timeline page › Timeline toolbar › ◀ ▶ beside the date",
    "text": "Here make ◀ ▶ step from event to event, and say so in their tips. Now they jump to the previous or next change on the map (the Mongols have 1,312, many of them 'Marco Polo is at …'), and they look like play buttons. Stepping through changes stays on the , and . keys and in History.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-45",
@@ -358,8 +358,8 @@
    "size": "small",
    "where": "Timeline studio › keyboard",
    "text": "The left and right arrow keys step one day (held keys give a week, a month or a year), which barely moves the playhead when centuries are in view. Make a plain arrow step by the ruler's smallest mark.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-46",
@@ -370,8 +370,8 @@
    "size": "medium",
    "where": "Timeline studio › Timeline tab (playing)",
    "text": "While playing, keep the playhead in view by moving the years along with it, and play to the end of the history, not only to the edge of the view.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-48",
@@ -430,8 +430,8 @@
    "size": "small",
    "where": "Timeline page › Timeline toolbar › Groups menu",
    "text": "The Groups menu opens upward and is pushed to the top of the window, over Search, Undo, the timeline's bar and its own button; its 'New group' box is hidden below a scroll.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-53",
@@ -442,8 +442,8 @@
    "size": "small",
    "where": "Timeline page › Groups tab, Groups menu and an event's right-click menu",
    "text": "Deleting works differently from place to place: a group's ✕ in the Groups tab deletes at once with an Undo note, the Groups menu's Delete asks first; an event's right-click Delete asks first, the Delete key does not. Renaming a group is in place in the tab but a box in the menu. Make them one way: at once, with an 'Undo' note, and rename in place.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-54",
@@ -454,8 +454,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline toolbar and an event's right-click menu",
    "text": "Add 'Zoom to the chosen': a button beside Fit, the key F, and an item in an event's right-click menu.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-55",
@@ -466,8 +466,8 @@
    "size": "small",
    "where": "Timeline page › Timeline toolbar › Find an event",
    "text": "In 'Find an event', let Enter jump to the next match and show a count such as '3 of 12'. Now it only dims the other events.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-56",
@@ -478,8 +478,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab › an event's bar",
    "text": "A double-click on a bar should open its name for typing. Now it zooms out to the whole history (which stays on Fit and on a double-click on the ruler).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-57",
@@ -490,8 +490,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab › track names",
    "text": "Track names are cut ('The wester…', 'China and t…', 'Four khanat…') in a names column of fixed width. Let the column be widened by dragging, or wrap the names.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-59",
@@ -502,8 +502,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline tab (a new group)",
    "text": "A new group gets no track until an event is in it, so there is nowhere to drag events into it or to double-click in it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-60",
@@ -514,8 +514,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline tab (a group hidden)",
    "text": "Hiding a group still leaves its track when one of its events is also in a shown group: with 'Genghis Khan' hidden, its track stays, holding 'Genghis Khan dies'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-61",
@@ -526,8 +526,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline tab (an event in two groups)",
    "text": "An event in two groups is drawn only on the track of the first of its groups, so the other track misses it and its count disagrees with the Groups tab (Travellers: 8 on its track, 9 in the tab), even with every group shown. Show it on each of its groups' tracks.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-62",
@@ -538,8 +538,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab › 'All changes' strip",
    "text": "The strip's labels run over each other and are crossed by other changes' marks, so none can be read. Draw ticks only, and name a change under the pointer.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-63",
@@ -586,8 +586,8 @@
    "size": "small",
    "where": "Timeline studio › keyboard",
    "text": "Add keys for frequent acts: Home for the whole history, F2 to rename the chosen event.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-68",
@@ -598,8 +598,8 @@
    "size": "medium",
    "where": "Timeline studio › an event's right-click menu",
    "text": "Make a new group straight from the chosen events: 'New group from these…' in their right-click menu, or drag them below the last track.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-69",
@@ -610,8 +610,8 @@
    "size": "small",
    "where": "Timeline studio › an event's right-click menu",
    "text": "In an event's right-click menu, show the groups with ticks for those it is in, so a click adds it or takes it out. Now the menu offers only 'Add to …'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-70",
@@ -622,8 +622,8 @@
    "size": "small",
    "where": "Timeline studio › an event's right-click menu",
    "text": "Add 'Rename', 'Type ▸', 'Duplicate' and 'Draw in History ↗' to an event's right-click menu.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-71",
@@ -634,8 +634,8 @@
    "size": "small",
    "where": "Timeline studio › a track name's right-click menu",
    "text": "Add 'Rename…', 'Colour…', 'New event in this group…' and 'Delete the group' to a track's right-click menu.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-72",
@@ -646,8 +646,8 @@
    "size": "small",
    "where": "Timeline page › Story line",
    "text": "Open the story line fitted to the whole story, as its Fit button does. Now it opens on its first years only (1206 to about 1223 of a story running to 1420), a thin band across the middle of an empty area.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-74",
@@ -670,8 +670,8 @@
    "size": "small",
    "where": "Timeline page › Statistics tab",
    "text": "In the Statistics tab the value boxes and each row's 'Remove' run past the right edge, and 'Changes by a steady am…' is cut.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-76",
@@ -682,8 +682,8 @@
    "size": "small",
    "where": "Timeline page › Branches tab › New branch",
    "text": "The new branch's 'Splits off on' date is set when the Branches tab comes to the front and does not follow the playhead while the tab stays open, so a branch made after moving the date splits at the old date. Let it follow the date viewed until the user types one.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-78",
@@ -718,8 +718,8 @@
    "size": "medium",
    "where": "Timeline page › Properties (a country or city chosen)",
    "text": "With a country or city chosen here, list first the events it takes part in (the Table already knows them), and fold its map parts (territory and 'Draw territory for…', 'Place on the map…' and coordinates), one click away.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-83",
@@ -730,8 +730,8 @@
    "size": "medium",
    "where": "Timeline studio › Timeline tab (a country chosen)",
    "text": "With a country chosen, light up its events on the timeline.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-86",
@@ -742,8 +742,8 @@
    "size": "small",
    "where": "Timeline studio › Properties › Event › Ends",
    "text": "Offer 'lasts [number] [days / months / years]' beside Ends.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-87",
@@ -754,8 +754,8 @@
    "size": "small",
    "where": "Timeline page › Properties › Changes",
    "text": "On this page, fold the event's map work under Changes by default: its list of changes with 'Remove', 'Rename a country' and 'Annexation (keeps its intention)'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-89",
@@ -766,8 +766,8 @@
    "size": "small",
    "where": "Timeline studio › Table tab",
    "text": "Let the Groups cell be changed in place; now it is plain text.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-90",
@@ -778,8 +778,8 @@
    "size": "small",
    "where": "Timeline page › Story line bar and Properties heading",
    "text": "Two 'Design…' buttons are on screen at once and do different things (one sets the story line's look, the other how the chosen thing is drawn); call the first one 'Story design…'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-91",
@@ -790,8 +790,8 @@
    "size": "small",
    "where": "Timeline page › Story line › tool strip",
    "text": "The tool strip is seven icons with no words (choose, note, words, line, picture, reference picture, design), and the two picture icons look almost the same; add short words or make the icons clearly different.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-92",
@@ -802,8 +802,8 @@
    "size": "small",
    "where": "Timeline studio › Map panel tab",
    "text": "Name the panel 'Preview' here, as it already is in Presentation.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-94",
@@ -826,8 +826,8 @@
    "size": "small",
    "where": "Timeline page › left column (Map panel over the Groups tab)",
    "text": "The small map is only 200 pixels high, while the Groups tab under it leaves most of its height empty; a squarer small map would show more.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-96",
@@ -838,8 +838,8 @@
    "size": "small",
    "where": "Timeline page › Map panel",
    "text": "Draw no place names on the small map, or only the largest.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "timeline-98",
@@ -850,8 +850,8 @@
    "size": "small",
    "where": "New event form (opened in the Timeline studio)",
    "text": "Hide 'Record what I draw next into this event' when the form opens in the Timeline studio.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "timeline-102",
@@ -862,8 +862,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline toolbar › Groups button",
    "text": "With one group hidden, the button says 'Groups: 6 of 7 groups' though there are only 6 groups ('Not in a group' is counted as one).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-103",
@@ -886,8 +886,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline tab › track names",
    "text": "A click on a track's name folds the track. Leave folding to the small arrow, and let a double-click rename the group.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-107",
@@ -898,8 +898,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline tab › 'All changes' strip",
    "text": "The strip's labels start with 'No event ·' and give places as coordinates ('Marco Polo is at 45.44°N, 12.32°E'). Name the change plainly, or leave the name out.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-108",
@@ -910,8 +910,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab › 'Branches' row",
    "text": "Show the strip's 'Branches' row only once an alternative timeline exists; now 'Branches' sits under 'All changes (1312)' with nothing in it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-109",
@@ -958,8 +958,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline tab › ruler (deep time)",
    "text": "Add a unit to deep-time numbers on the ruler; '1,000,000' stands alone.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-113",
@@ -970,8 +970,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline tab",
    "text": "Let Shift+click add an event to those chosen, as Ctrl+click does. Now Shift only drags the view.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-114",
@@ -982,8 +982,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline tab",
    "text": "Remember the timeline's zoom with the project's view, as the map's place is remembered.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-116",
@@ -994,8 +994,8 @@
    "size": "small",
    "where": "Timeline page › Story line bar and Story line design tab",
    "text": "Lines and Spacing are set in two places on one screen and worded two ways: 'Lines: one story' and 'Spacing: even' in the bar; 'A line for: The whole story' and 'Spacing: Even (in order) / True to time' in the design tab. Use the same words in both.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "timeline-117",
@@ -1006,8 +1006,8 @@
    "size": "small",
    "where": "Timeline page › Story line › tool strip",
    "text": "Remove the design icon at the foot of the story line's tool strip; it opens the same Story line design as the 'Design…' button just above it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "timeline-118",
@@ -1018,8 +1018,8 @@
    "size": "small",
    "where": "Timeline studio › Story line design panel › Save as…",
    "text": "Rename 'Save as…' to 'Save as a picture…'. It saves a PNG or SVG picture, not a copy of the story line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-119",
@@ -1030,8 +1030,8 @@
    "size": "small",
    "where": "Timeline studio › Story line design panel › ···",
    "text": "Deleting a story line from its ··· menu happens without a word. Show 'Deleted; Undo brings it back'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-120",
@@ -1042,8 +1042,8 @@
    "size": "small",
    "where": "Timeline studio › Story line design panel",
    "text": "Open Story line design with its sections folded, except Themes; 'Lines' alone opens with seven rows.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-122",
@@ -1054,8 +1054,8 @@
    "size": "small",
    "where": "Timeline page › Branches tab",
    "text": "Fold the always-open 'New branch' form (name, from, date and a big blue 'Make the branch and view it') behind a '+ New branch' button.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "timeline-123",
@@ -1066,8 +1066,8 @@
    "size": "small",
    "where": "Timeline studio › Properties › Event › Go to start",
    "text": "Hide 'Go to start' in this studio; a click on the bar already moves the playhead to the event's start.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-124",
@@ -1078,8 +1078,8 @@
    "size": "small",
    "where": "Timeline studio › Properties › Event › Name",
    "text": "Save an event's name on Enter, not only when the box is left.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-125",
@@ -1090,8 +1090,8 @@
    "size": "small",
    "where": "Timeline studio › Table tab",
    "text": "Hide the Shots column by default.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-126",
@@ -1138,8 +1138,8 @@
    "size": "small",
    "where": "Timeline studio › Table tab",
    "text": "Put 'Import a list' and 'Export the list' behind a small ☰ in the Table.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-132",
@@ -1174,8 +1174,8 @@
    "size": "small",
    "where": "Timeline page › Table, Outline and Story line (no events yet)",
    "text": "The 'no events yet' texts are worded three ways ('…draw each in History afterwards', '…a list of them in the Table…', 'Double-click to make the first'); use one short sentence.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-135",
@@ -1186,8 +1186,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab › the × on its tab",
    "text": "The Timeline tab has a close × on its own page, so one slip empties the middle of the page.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-136",
@@ -1210,8 +1210,8 @@
    "size": "small",
    "where": "Timeline page › Story line bar and Outline tab",
    "text": "Folding is one button that switches between 'Fold all' and 'Open all' on the Story line, but two separate buttons in the Outline.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "timeline-140",
@@ -1222,8 +1222,8 @@
    "size": "small",
    "where": "Timeline page › Types tab › Add",
    "text": "'Add' looks ready while the name box is empty but does nothing, whereas the Groups tab greys out '+ Group' until a name is typed.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-141",
@@ -1234,8 +1234,8 @@
    "size": "small",
    "where": "Timeline page › Groups, Types, Statistics, Branches, Table, Outline",
    "text": "Adding something is worded five ways: '+ Group', 'Add', '+ Statistic', 'Make the branch and view it' and '+ Event'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "timeline-142",
@@ -1246,8 +1246,8 @@
    "size": "small",
    "where": "Timeline page › Branches tab",
    "text": "The main timeline's grey square looks like an empty tick box, and 'viewing' drops onto a line of its own.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "timeline-144",
@@ -1270,8 +1270,8 @@
    "size": "small",
    "where": "Timeline page › Table tab › Shift dates…",
    "text": "'Shift dates…' is greyed out without saying why until events are chosen, and its form says '(less than 0: earlier)'; offer 'earlier' and 'later' instead of a minus sign.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "timeline-146",
@@ -1282,8 +1282,8 @@
    "size": "small",
    "where": "Timeline page › Table tab › Groups column",
    "text": "Inside a group's section, the Groups column repeats that group's name on every row ('Genghis Khan' twenty times); show only the other groups an event belongs to.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "timeline-149",
@@ -1294,8 +1294,8 @@
    "size": "small",
    "where": "Timeline page › an event's right-click menu",
    "text": "An event's right-click menu holds both 'Go to its date' (the event's start) near the top and 'Go to this date' (where the click was) at the bottom. Name them apart, for example 'Go to its start' and 'Go to the date clicked'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "planets-1",
@@ -1318,8 +1318,8 @@
    "size": "small",
    "where": "Play speed on History's time bar, the Timeline page's toolbar and Map Studio's Timeline panel (every map, also Earth through time and simulated planets)",
    "text": "Start Play at a speed that fits the span in view instead of '1 day/s' on every map, so the whole history plays in about half a minute (on Earth through time and simulated planets, about 1 million years a second), and keep a speed the user picks, in each project.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "shell-1",
@@ -1354,8 +1354,8 @@
    "size": "small",
    "where": "Timeline › Properties of an event › Changes",
    "text": "On the Timeline page, make an event's empty Changes text name the button that is actually there, 'Draw in History ↗', instead of 'Use “Record into this event”'. Say it only once: the 'Planned: nothing is drawn…' note above already says the same.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "mapstudio-91",
@@ -1378,8 +1378,8 @@
    "size": "small",
    "where": "Timeline page › right column (Story line design and Looks panels)",
    "text": "On the Timeline page, show the 'Story line design' panel only while the Story line view is on, and then in front, in place of Looks. Keep it out of sight in Tracks, Table and Outline, and open Looks only once an event is chosen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "history-84",
@@ -1390,8 +1390,8 @@
    "size": "small",
    "where": "History and Timeline › Properties of an event › 'In presentations' and 'Make a shot ↗'",
    "text": "On History and Timeline, start an event's 'In presentations' section folded in Properties, with 'Make a shot ↗' inside it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "properties-102",
@@ -1402,8 +1402,8 @@
    "size": "small",
    "where": "Properties of an event › In presentations",
    "text": "Under the heading 'In presentations' in an event's Properties, drop the field's own label, which says 'In presentations' again.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "planets-2",
@@ -1426,8 +1426,8 @@
    "size": "small",
    "where": "Timeline page › Map panel (the small map) › a click on it",
    "text": "On the Timeline page, let a click on the small map leave the event chosen in Properties alone (at the least a click on empty space, which now chooses 'nothing'): today it chooses the country, city, star or spot ('Place') under it and the event is replaced; a click on a place could light up its events on the timeline instead, while choosing things stays on the History and Map Studio maps.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "dialogs-30",
@@ -1438,8 +1438,8 @@
    "size": "small",
    "where": "Map › Statistics… and the Timeline page's Statistics tab › 'Remove'",
    "text": "In Statistics (Map › Statistics… and the Timeline page's Statistics tab), call the 'Remove' that deletes a whole statistic 'Remove this statistic' and put it beside the statistic's name, and give each value a small × instead of its own blue 'Remove': today the lone 'Remove' beside 'Between dates' looks and sits just like the values' and reads as removing the dates.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "dialogs-99",
@@ -1450,8 +1450,8 @@
    "size": "small",
    "where": "New event window and 'What does this drawing mean?' › Ends (optional); Properties › Event › Ends",
    "text": "When an event has no end, show 'no end (one day)' in its 'Ends' box instead of the start date in grey, in the New event window, in 'What does this drawing mean?' and in Properties › Event.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "shell-50",
@@ -1462,8 +1462,8 @@
    "size": "small",
    "where": "Timeline page › Ctrl+F",
    "text": "On the Timeline page, let Ctrl+F go to the timeline's own 'Find an event' box (which dims the other events), not to the Search box at the top.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "properties-21",
@@ -1474,8 +1474,8 @@
    "size": "small",
    "where": "Timeline page › Properties, nothing chosen › Statistics fold",
    "text": "On the Timeline page, drop the Statistics fold from Properties; the Statistics tab beside Groups shows the same.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-106",
@@ -1486,8 +1486,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab › the '6 tracks' line above the track names",
    "text": "Drop the '6 tracks' label above the track names.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-93",
@@ -1510,8 +1510,8 @@
    "size": "small",
    "where": "Timeline page › Groups tab › the ↑ ↓ ✎ ✕ buttons on each row",
    "text": "In the Groups tab, show each row's buttons (↑ ↓ ✎ ✕) only while the pointer is over the row, and give the group names the room.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "dialogs-33",
@@ -1522,8 +1522,8 @@
    "size": "small",
    "where": "History › Event types…; Timeline page › Timeline tab and Types tab",
    "text": "Give each ready-made event type its own colour from the start (still changeable), instead of the same blue for all.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "dialogs-157",
@@ -1546,8 +1546,8 @@
    "size": "small",
    "where": "Timeline page › Calendar panel; Properties › Calendar… › Its days › 'Year 1 began on'",
    "text": "In a made-up calendar, say that 'Year 1 began on' asks for a date in our usual calendar and what it is for, or fold it under 'More': today it shows '1 January 1970' or '30 December 1 BCE' with no word of explanation, just above eras written 'BC'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-3",
@@ -1570,8 +1570,8 @@
    "size": "small",
    "where": "Timeline page › top bar › View button ('View: Orbits')",
    "text": "Hide the View button at the top right on the Timeline page, where it only steers the small map, and offer the view in the small map's ☰ instead.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "history-65",
@@ -1582,8 +1582,8 @@
    "size": "small",
    "where": "Timeline page › Timeline toolbar › speed list; History page › Time bar › speed list",
    "text": "In the play-speed list, show first the six or so speeds that suit the project's span, and put the rest of the 22 (from 'Real time (1 second/s)' to '20 million years/s') below them or under 'Other speeds'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.7"
   },
   {
    "pid": "timeline-58",
@@ -1594,8 +1594,8 @@
    "size": "small",
    "where": "Timeline page › tracks, Story line, Groups tab and menu, Table, Outline",
    "text": "Use one name for events in no group: the timeline's tracks and the story line say 'Other events' (or 'Events'), while the Groups tab, the Groups menu, the Table and the Outline say 'Not in a group'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "timeline-23",
@@ -1606,8 +1606,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline tab › 'All changes / Branches' strip under the tracks",
    "text": "In the Timeline studio, start the 'All changes / Branches' strip under the tracks folded to its one-line heading.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "timeline-35",
@@ -1618,8 +1618,8 @@
    "size": "small",
    "where": "Timeline page › Map panel",
    "text": "Make a double-click on the small map in the Timeline page's Map panel open History at that date and place, instead of zooming or turning the view there as it does now.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-47",
@@ -1630,8 +1630,8 @@
    "size": "small",
    "where": "Timeline page › Timeline toolbar › 'Snap' and 'Move everything after: off'",
    "text": "Make 'Snap' and 'Move everything after: off' two small switches in one style that light up when on (icons, with their names in the tips), rename the second 'Move later events too' and drop the ': off' that reads like an order, and while it is on show a clear coloured note on the timeline.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "timeline-121",
@@ -1642,8 +1642,8 @@
    "size": "small",
    "where": "Timeline page › Calendar tab › months, weeks and leap years",
    "text": "Lay out the Timeline page's Calendar tab so nothing is cut or squeezed at this width. Today the box beside 'Year 1 begins on a' is cut, the month 'the Long Night' is cut off, the tick box 'The week begins again with each month' wraps onto four lines, the '×' that deletes a month is tiny and blue, and the leap-year rule is a sentence of boxes ending in a lone ')'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "timeline-138",
@@ -1654,8 +1654,8 @@
    "size": "small",
    "where": "Timeline page › Story line design tab",
    "text": "In the Story line design tab, show the sizes of lines, corners and text as plain numbers or a thin-to-thick scale instead of screen pixels (such as 'Thickness 4.5px').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "scale-5",
@@ -1666,8 +1666,8 @@
    "size": "medium",
    "where": "Timeline page › Timeline tab › crowded tracks",
    "text": "On the Timeline tab, let a crowded track keep its six rows and take more rows from the empty room under the tracks, joining up only the events that still do not fit. Today the whole track drops to one low row of blocks ('Europe and the Soviet Union' shows '4', '2' and '26 events' on one line; elsewhere '19' and '20 events') while a third to half of the panel stays empty.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "storyline-1",
@@ -1738,8 +1738,8 @@
    "size": "small",
    "where": "Story line design › Save as…",
    "text": "When saving, offer 'Name every event' (the same as switching off 'Gather crowded events', which now sits deep in Look › Collapsing), so crowded events are printed by name, not as '2 events' pills.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "storyline-7",
@@ -1750,8 +1750,8 @@
    "size": "medium",
    "where": "Timeline page › Story line › a placed note, words or line",
    "text": "Let the words of a note, of words or of a line be typed right on the story line, with a double-click putting the cursor there.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "storyline-8",
@@ -1762,8 +1762,8 @@
    "size": "small",
    "where": "Timeline page › Story line (just after placing a note or words)",
    "text": "Right after a note or words are placed, put the cursor in their words with 'A note' or 'A title' selected, so that typing replaces it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "storyline-9",
@@ -1774,8 +1774,8 @@
    "size": "small",
    "where": "Timeline page › Story line › tool strip › Picture and Reference picture",
    "text": "A new picture lands in the middle of the view, right on the line, covering events, and a second one lands on the first (the reference picture's 'not exported' mark is hidden under it); place it in free room above the line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "storyline-10",
@@ -1786,8 +1786,8 @@
    "size": "small",
    "where": "Timeline page › Story line, light themes (Paper, Parchment)",
    "text": "A chosen event's name and ring turn pale yellow, which can hardly be read on Paper and Parchment; use a darker mark on light themes.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "storyline-11",
@@ -1798,8 +1798,8 @@
    "size": "small",
    "where": "Timeline page › Story line › line tool",
    "text": "A new line is always pale yellow, whatever the theme, so on Paper and Parchment it is faint on screen and in the saved picture; give it a colour that suits the theme.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-12",
@@ -1810,8 +1810,8 @@
    "size": "small",
    "where": "Timeline page › Story line › tool strip › Note and Words",
    "text": "Let Shift keep the note and words tools in hand for several in a row, as Shift already does for lines.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "storyline-13",
@@ -1822,8 +1822,8 @@
    "size": "small",
    "where": "Status bar and the tool's tip (Timeline page, Story line shown)",
    "text": "While the story line is shown, the status bar still explains the Tracks (drag an event to retime it, the ruler, the strip at the bottom), none of which works here; show the story line's own moves there (wheel zooms, Shift+wheel or right-drag moves along, Ctrl+wheel moves up and down) and, while a tool is in hand, its tip ('Click where the note goes · Esc to stop'), which now sits in small type at the top left, far from where the click goes.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-14",
@@ -1834,8 +1834,8 @@
    "size": "medium",
    "where": "Timeline page › Story line",
    "text": "Let pictures be dragged from the computer's folders onto the story line, landing where they are dropped.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-15",
@@ -1846,8 +1846,8 @@
    "size": "small",
    "where": "Timeline page › Story line (a placed thing chosen)",
    "text": "Let the arrow keys nudge the chosen note, words or picture; now they move the date by a day.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-16",
@@ -1870,8 +1870,8 @@
    "size": "small",
    "where": "Timeline page › Story line (a placed thing chosen)",
    "text": "Add Copy and Paste (Ctrl+C, Ctrl+V) for notes, words and pictures, also from one story line to another.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-18",
@@ -1882,8 +1882,8 @@
    "size": "small",
    "where": "Properties (a placed note, words, picture or line chosen)",
    "text": "While a placed thing is chosen, Properties still shows the map's set-up ('Earth', Links to other maps…); show there what is chosen, with its name and a button that brings up its settings in Story line design, where they already are.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-19",
@@ -1894,8 +1894,8 @@
    "size": "small",
    "where": "Timeline page › Story line (reopening a project)",
    "text": "Keep each story line's zoom with it, so what was arranged at that zoom looks the same after reopening and in every saved picture.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-20",
@@ -1918,8 +1918,8 @@
    "size": "small",
    "where": "Timeline page › Story line (a click on empty space, Esc)",
    "text": "A click on empty space or Esc clears a chosen note, but a chosen event stays chosen; let them clear the chosen event too (the click can keep moving the date, as it does in the Tracks).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "storyline-22",
@@ -1930,8 +1930,8 @@
    "size": "small",
    "where": "Timeline page › Story line (Esc)",
    "text": "Pressing Esc to close a right-click menu also unchooses the chosen note or picture.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-23",
@@ -1942,8 +1942,8 @@
    "size": "small",
    "where": "Timeline page › Story line › an event's right-click menu (several chosen)",
    "text": "With several events chosen, the menu is titled '4 events', but Fold, 'Its look…', 'Show as a card' and 'Hide on this story line' change only the one clicked.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-24",
@@ -1954,8 +1954,8 @@
    "size": "small",
    "where": "Timeline page › Story line › right-click on an event › Draw a line from it",
    "text": "'Draw a line from it' only takes the line tool, so the user must drag from the event again; start the line from it at once, following the pointer.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-25",
@@ -1966,8 +1966,8 @@
    "size": "small",
    "where": "Story line design › Added › Picture, Reference picture, Note, Words, Line",
    "text": "With the Timeline on Tracks these buttons do nothing (Picture opened no file window, and Note, Words and Line take a tool for a hidden view); switch the Timeline to the story line first.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-26",
@@ -1978,8 +1978,8 @@
    "size": "small",
    "where": "Timeline page › Story line › tool strip › Picture",
    "text": "After a picture is added, bring Story line design to the front on its Picture page, as notes and words do.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "storyline-27",
@@ -1990,8 +1990,8 @@
    "size": "small",
    "where": "Edit menu (a placed thing chosen on the story line)",
    "text": "'Delete what is chosen' is greyed out while a note is chosen, though the Delete key removes the note.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-28",
@@ -2002,8 +2002,8 @@
    "size": "small",
    "where": "Edit menu (a placed thing chosen on the story line)",
    "text": "While a placed thing is chosen, add Duplicate, Bring to the front, Send to the back and Lock to the Edit menu.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-29",
@@ -2026,8 +2026,8 @@
    "size": "small",
    "where": "Story line design › Picture › Width, Height",
    "text": "Changing Width or Height stretches the picture out of shape; keep its shape, as dragging its corner does.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-31",
@@ -2038,8 +2038,8 @@
    "size": "small",
    "where": "Timeline page › Story line (a drawn line chosen)",
    "text": "The round handle at a line's end hides its arrow head while the line is chosen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "storyline-32",
@@ -2062,8 +2062,8 @@
    "size": "small",
    "where": "Timeline page › Story line › right-click on empty space › Add words here",
    "text": "Words added from this menu keep the current theme's text colour for good, unlike words placed with the tool, so after a change from Night to Paper they turn near-white on cream.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-34",
@@ -2074,8 +2074,8 @@
    "size": "small",
    "where": "Timeline page › Story line (red date line)",
    "text": "The red date line is drawn over notes, words and names; draw it behind them (it is left out of the saved picture anyway). Switching it off (Look › Background › 'Show the date viewed') hides the date altogether.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "storyline-35",
@@ -2098,8 +2098,8 @@
    "size": "small",
    "where": "Timeline page › Story line › gathered stops",
    "text": "A gathered stop gives its count twice ('4' in the pill, '4 events' beside it); name its first event with the count instead ('Battle of the Indus + 3').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-37",
@@ -2110,8 +2110,8 @@
    "size": "small",
    "where": "Timeline page › Story line › gathered stops",
    "text": "When its events fall in one year, a gathered stop shows the year twice ('1241 – 1241'); show it once.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "storyline-38",
@@ -2122,8 +2122,8 @@
    "size": "medium",
    "where": "Timeline page › Story line (crowded)",
    "text": "Gathered stops and long events touch or overlap along the line, so their numbers run together ('2 5 9 3'); keep a small gap between them.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-39",
@@ -2158,8 +2158,8 @@
    "size": "medium",
    "where": "Timeline page › Story line (longer events)",
    "text": "Events of the same group that merely happen during a war are drawn inside its box ('Karakorum walled' and 'Güyük dies' inside 'The invasions of Goryeo'), so they read as parts of it; let an event be taken out of the box on this story line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-42",
@@ -2170,8 +2170,8 @@
    "size": "small",
    "where": "Timeline page › Story line bar › Fold all",
    "text": "'Fold all' folds only the longer events that hold others (3 stops in the Mongols story), not the lines; call it 'Fold long events'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "storyline-43",
@@ -2182,8 +2182,8 @@
    "size": "small",
    "where": "Story line design › Look › Collapsing",
    "text": "Call the section 'Collapsing' 'Gathering', the word its own switch and settings use ('Gather crowded events', 'Gathered stop colour'); folding (the bar's 'Fold all') is a different thing and keeps its name.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-44",
@@ -2194,8 +2194,8 @@
    "size": "small",
    "where": "Timeline page › Story line › gathered stop › right-click",
    "text": "List the gathered events by name in the right-click menu, each one a click away; now their names are only in a hover tip.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "storyline-45",
@@ -2206,8 +2206,8 @@
    "size": "small",
    "where": "Timeline page › Story line › gathered stop",
    "text": "Going into a gathered stop has three names: 'Zoom in on them' (menu), 'click to go in' (tip) and 'Closer in on these N events' (Tracks); use one.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "storyline-47",
@@ -2242,8 +2242,8 @@
    "size": "small",
    "where": "Story line design › Save as… (with 'Find an event' filled in)",
    "text": "A word left in 'Find an event' also fades every other event in the saved picture.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-50",
@@ -2254,8 +2254,8 @@
    "size": "small",
    "where": "Story line design › Save as… menu",
    "text": "The Save as… menu opens on top of the New, Save as… and ⋯ buttons; open it below them.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-51",
@@ -2278,8 +2278,8 @@
    "size": "small",
    "where": "Story line design › Picture › Border (every colour with a strength slider)",
    "text": "A picture with no border shows a black swatch and a bare '0'; say 'None', and name the slider beside each colour.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-53",
@@ -2290,8 +2290,8 @@
    "size": "small",
    "where": "Story line design (Look and Picture)",
    "text": "See-through is called four things, 'Opacity' (lines), 'Strength' (pictures), 'Fill strength' and 'Picture strength'; use one word.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-54",
@@ -2302,8 +2302,8 @@
    "size": "small",
    "where": "Story line design › Look › Lines",
    "text": "'Ends of the line' (round, flat, square) sits next to 'Mark at the end' (none, arrow, dot); call the first 'Shape of the tips'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-55",
@@ -2314,8 +2314,8 @@
    "size": "small",
    "where": "Story line design › Look (Lines, Stops, Layout)",
    "text": "'Strands', 'stem' and 'Thickness where it splits' are drawing jargon; say 'side lines', 'tick to the name' and 'thickness of side lines'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-56",
@@ -2326,8 +2326,8 @@
    "size": "small",
    "where": "Story line design › Chosen tab",
    "text": "A group's line and a line drawn with the line tool are both called 'Line'; call them 'Group line' and 'Drawn line'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-57",
@@ -2338,8 +2338,8 @@
    "size": "small",
    "where": "Story line design › Added",
    "text": "'Reference picture' (add one) and 'Reference pictures' (show or hide them) are look-alike buttons side by side; call the second 'Show reference pictures'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-58",
@@ -2350,8 +2350,8 @@
    "size": "small",
    "where": "Story line design › Added › the list",
    "text": "Every row shows a closed padlock, also when the thing is not locked (a locked one is only lit blue); show an open padlock on rows that are not locked.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-59",
@@ -2362,8 +2362,8 @@
    "size": "small",
    "where": "Story line design › Added › the list",
    "text": "Notes and words are listed by their words, but a picture without a caption and a line without words show only 'Picture', 'Reference picture' or 'Line'; name them by the picture's file and by the two things the line joins.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-60",
@@ -2374,8 +2374,8 @@
    "size": "small",
    "where": "Story line design › Added (nothing placed yet)",
    "text": "The empty text is one long list; say 'Nothing placed yet: use the buttons above, or the tools beside the story line.'",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-61",
@@ -2386,8 +2386,8 @@
    "size": "small",
    "where": "Timeline page › Story line › tool strip › eye",
    "text": "The eye that shows or hides reference pictures appears only once one exists, and it lights blue like the chosen tool, so two tools look chosen; draw it as an on/off switch, apart from the tools.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "storyline-62",
@@ -2398,8 +2398,8 @@
    "size": "small",
    "where": "Timeline page › Story line › tool strip",
    "text": "Put a divider between the four tools that stay in hand (Choose, Note, Words, Line) and the two buttons that open a file window at once (Picture, Reference picture).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "storyline-63",
@@ -2410,8 +2410,8 @@
    "size": "small",
    "where": "Story line design › Look › Themes",
    "text": "Choosing a theme drops all of the user's own changes to the look, and only a hover tip says so; show a short note 'Your own changes were replaced · Undo'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-64",
@@ -2422,8 +2422,8 @@
    "size": "small",
    "where": "Story line design › Look › What is shown › N events hidden",
    "text": "'Show them again' brings back every hidden event at once; list them so that one at a time can be shown again.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-65",
@@ -2434,8 +2434,8 @@
    "size": "small",
    "where": "Edit menu › Undo (the story line bar's choices)",
    "text": "Undo names the bar's choices 'Story line: what a line is' and 'Story line: spacing'; name the change instead ('A line per group', 'Spacing by time').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "storyline-66",
@@ -2446,8 +2446,8 @@
    "size": "small",
    "where": "Map Studio › Timeline (bottom)",
    "text": "After the story line was used on the Timeline page, Map Studio's 130-pixel Timeline shows it too, with only two tools fitting and names cut ('enghis Khan'); let each page keep its own choice of Tracks or Story line, so Map Studio stays on Tracks unless it is switched there.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-67",
@@ -2482,8 +2482,8 @@
    "size": "small",
    "where": "Timeline page › Story line (a locked note or picture)",
    "text": "'Lock in place' only stops dragging: a locked thing still catches every click over its whole area, so nothing under it can be clicked and no box can be started there; let clicks pass through it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "storyline-70",
@@ -2494,8 +2494,8 @@
    "size": "small",
    "where": "Timeline page › Story line (a placed thing dragged past the top or bottom edge)",
    "text": "A note or picture dragged past the top or bottom edge cannot be brought back: the view does not scroll beyond the events, and clicking its row in Added does not bring it into view; only Undo returns it, and it is still printed in the saved picture.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "storyline-71",
@@ -2506,8 +2506,8 @@
    "size": "small",
    "where": "Timeline page › Story line, a line per group › double-click beside a group's line",
    "text": "With a line for each group, a double-click right beside a group's line opens 'New event' with no group ticked, so the new event lands on 'Other events' instead of that line; tick the line's group already.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.3"
   },
   {
    "pid": "storyline-72",
@@ -2518,8 +2518,8 @@
    "size": "small",
    "where": "Timeline page › Story line (chosen words)",
    "text": "Placed words have no handle to size them by dragging, unlike notes and pictures; only the Size slider in Story line design does it. Give chosen words a corner handle.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.6"
   },
   {
    "pid": "history-2",
@@ -21298,8 +21298,8 @@
    "size": "small",
    "where": "Presentation › Shots list and Shot timeline (a shot of another map), then History's drawing tools",
    "text": "Choosing a shot of another map only half switches maps. Back in History on that map, a Territory brush stroke is refused with 'The layer “States” belongs to another map.' and clicking finds no country, until the map is chosen again at the top. Make choosing such a shot switch maps fully, as the map chooser does.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "journeys-3",
@@ -21334,8 +21334,8 @@
    "size": "medium",
    "where": "Timeline page › Properties › Draw in History ↗ (and History's Time bar › 'Recording into' list)",
    "text": "When 'Draw in History ↗' opens an event, frame the map on the land and places that event already changes (Hungary for the Battle of Mohi), on the map they are on. Today the map stays wherever it last was, here over China.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "journeys-6",
@@ -21346,8 +21346,8 @@
    "size": "small",
    "where": "Map Studio › Ctrl+E (New event, 'Record what I draw next' ticked); Timeline, Map Studio and Looks › Search › a layer of areas, lines or points",
    "text": "Two more ways put a History tool in hand on a page that does not show it. Ctrl+E on Map Studio puts the Territory brush in hand on Map Studio, and History then opens with Select. Choosing a layer of areas, lines or points in Search on the Timeline, Map Studio or Looks makes the next click or drag on the map draw. Mend these the same way as the Properties buttons: open History with the tool ready, or leave the tool as it is.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "journeys-7",
@@ -21358,8 +21358,8 @@
    "size": "small",
    "where": "Properties of an event chosen while another is being recorded (for example after New event on the Timeline)",
    "text": "Making a new event on the Timeline while recording into another keeps recording into the old one. Back in History the new event is chosen, but strokes go into the old one. Under a chosen event that is not the one being recorded, say 'Now recording into Trip test. Record into this event switches to this one.'",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "journeys-8",
@@ -21406,8 +21406,8 @@
    "size": "small",
    "where": "History page › Properties of the event being recorded into",
    "text": "While recording into an event, show its list of changes just under its name and dates. Today the list comes after In presentations, Description and pictures, and Groups, out of sight above the Looks panel.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "journeys-13",
@@ -21430,8 +21430,8 @@
    "size": "small",
    "where": "History, Map Studio and Looks › lists on the left (Countries, Events…); Timeline page › tracks",
    "text": "After a visit to another page, the lists and the Timeline's tracks come back scrolled to the top. Keep each where it was scrolled.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "journeys-16",
@@ -21442,8 +21442,8 @@
    "size": "small",
    "where": "History page › Window › Timeline (the full Timeline above the Time bar)",
    "text": "With the full Timeline open in History, the Time bar below it repeats the date, Play, speed, Compare and loop, and still offers 'Open Timeline ↗'. While the Timeline is there, shrink the Time bar to its recording list and '+ Event'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "journeys-17",
@@ -21466,8 +21466,8 @@
    "size": "medium",
    "where": "Properties › Make a shot ↗; Events list and Timeline › right-click › Make a shot of it ↗",
    "text": "When the event's land and places are out of view, frame a new shot on them, not on whatever the map shows. The Kulikovo shot came out framed on Hungary, with the battle at its far edge. When they are in view, keep the view as it is now.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "journeys-19",
@@ -21490,8 +21490,8 @@
    "size": "small",
    "where": "Timeline page › New event form",
    "text": "On the Timeline, give the New event form a second button, 'Create and draw in History ↗', so making an event and drawing it is one step.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "journeys-21",
@@ -21514,8 +21514,8 @@
    "size": "small",
    "where": "Presentation › Shots list and Shot timeline (a shot of another map), then History",
    "text": "Choosing a shot of another map also changes the map you work on, so back in History you are on that map and only the map chooser shows it. Say it there once: 'Now on The Solar System, from the shot · Back to Earth'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "journeys-23",
@@ -21538,8 +21538,8 @@
    "size": "small",
    "where": "History page › after a stroke while recording",
    "text": "When a stroke creates a new problem in History Health, say so briefly beside the map ('This drawing clashes with an earlier change · Show'). Today only the corner button turns yellow and shows '(1)'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "journeys-25",
@@ -21586,8 +21586,8 @@
    "size": "small",
    "where": "History page › Time bar › double-click on the strip; Timeline page › Fit",
    "text": "The whole-history view (a double-click on the strip, or Fit on the Timeline page) counts only events. It leaves out changes made without an event: 'Correct this period', and people and cities placed while not recording. With changes at 1800 and 1850 it showed only 1845 to 1855. Fit every change.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "session-4",
@@ -21622,8 +21622,8 @@
    "size": "small",
    "where": "History page › 'What does this drawing mean?' › A new change › Event",
    "text": "After 'A new change', the Event list starts on the event drawn into last, even years later and for another country (at 1870, for Corvin, it offered 'War of the Rhine' of 1850). Start on that event only for a drawing at its own dates; otherwise start on 'A new event…', with the last event next in the list.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "session-7",
@@ -21658,8 +21658,8 @@
    "size": "small",
    "where": "History page › Characters & cities tool (after placing, and on coming back from another page)",
    "text": "After a person or city is placed, the tool stays in hand, even after visits to other pages: back in History the bar still said 'Click the map to put Mira there…', so a click meant to choose a country gives her a new place. Keep the tool while placing date after date, but switch to Select when the user comes back to History from another page.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "session-10",
@@ -21670,8 +21670,8 @@
    "size": "small",
    "where": "History page › Characters & cities tool › bar above the map",
    "text": "'From the beginning' for a city's first place is only in Properties › On the map › Places, out of sight below the panel's lower edge. Offer it in the bar above the map too, beside 'from 1 January 1870 on', so a city that stood long before is placed in one go.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "session-11",
@@ -21694,8 +21694,8 @@
    "size": "small",
    "where": "Presentation › Shots page › Shots panel › '+ Whole history'",
    "text": "'+ Whole history' frames the film on whatever the map showed last; after zooming in to place a city, the film would show only that city. When the land that changes is not all in view, frame all of it; otherwise keep the view.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "session-13",
@@ -21706,8 +21706,8 @@
    "size": "small",
    "where": "History page › Time bar › strip of changes",
    "text": "The strip keeps the years 900 to 2100, so the changes of 1800 to 1870 crowd into a few centimetres at its right end. Let it widen to the story's years as changes are drawn.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "session-14",
@@ -21742,8 +21742,8 @@
    "size": "small",
    "where": "Presentation › Shots page › Shots panel › '+ Whole history'",
    "text": "The whole-history shot opens on its first frame, a little before the first change (8 August 1798), so the preview shows no countries at all. Open it on its last frame, or at the first change.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "session-17",
@@ -21754,8 +21754,8 @@
    "size": "small",
    "where": "Presentation › Shots page › '+ Whole history' (after more drawing)",
    "text": "The shot keeps the dates it was made with, so changes drawn later fall outside it, and pressing the button again adds a second shot with the same name. Let it follow the history, or offer 'Update to the whole history'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "session-18",
@@ -21790,8 +21790,8 @@
    "size": "small",
    "where": "History page › 'What does this drawing mean?' › note under the chosen event",
    "text": "Replace 'Added to War of the Rhine on 1 January 1870: in shots, the current events box shows it again then, as if it happened anew' with 'This adds a change on 1 January 1870 to War of the Rhine, begun in 1850; in films its name shows again then.'",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "session-21",
@@ -21862,8 +21862,8 @@
    "size": "small",
    "where": "History menu",
    "text": "Add 'Make a shot of the whole history ↗' to the History menu. It makes the shot and opens it in Presentation, as 'Make a shot of it ↗' does for an event.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "session-27",
@@ -21874,8 +21874,8 @@
    "size": "small",
    "where": "History page › Countries list › '+ New' form",
    "text": "The list under the name (Country or territory, and the other kinds) has no label. Label it 'Type', as Properties does for the same choice.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "input-1",
@@ -22294,8 +22294,8 @@
    "size": "small",
    "where": "History page › Countries list › Filter by name",
    "text": "The filter finds a country only by its first name: in 2000 'russia' and 'people' find nothing, without even a 'nothing found' line, though both names are on the map; let it match every name a country has had, as the Search box at the top already does.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.1"
   },
   {
    "pid": "scale-2",
@@ -22318,8 +22318,8 @@
    "size": "small",
    "where": "History page › Countries list; a country's Properties heading",
    "text": "When a country is called otherwise on the date viewed, show that name in grey after the name it was given ('Soviet Union · Russia'): in 2000 the map says Russia and People's Republic of China, while the list and the heading say Soviet Union and Republic of China.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "scale-4",
@@ -22342,8 +22342,8 @@
    "size": "medium",
    "where": "History page › Countries list",
    "text": "Dim the countries that hold no land on the date viewed, as the Areas list already dims areas not there; in 2000 'British Empire', 'Allied-occupied Austria' and 'Biafra' look like today's countries.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "scale-8",
@@ -22366,8 +22366,8 @@
    "size": "small",
    "where": "History page › Events list (with groups hidden on the Timeline)",
    "text": "The note 'N hidden by the group filter · show all' comes after the last of 243 events, below 'Event types…', out of sight; put it under the filter box.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.2"
   },
   {
    "pid": "scale-10",
@@ -22402,8 +22402,8 @@
    "size": "small",
    "where": "Timeline page › Timeline toolbar › Find an event",
    "text": "Offer to hide the events that do not match, so the matches get the rows and show their names; now they are only lit, and in the Africa track most matches for 'independen' stay nameless marks.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "scale-13",
@@ -22414,8 +22414,8 @@
    "size": "small",
    "where": "Timeline page › Table › Filter by name",
    "text": "Let the filter also match the countries in the Involves column, so typing 'Kenya' lists every event Kenya takes part in, not only 'Kenya independent'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "scale-14",
@@ -22474,8 +22474,8 @@
    "size": "small",
    "where": "History and Map Studio › Maps list",
    "text": "Long map names run off the list's edge mid-word with no '…' ('The Indian subcontinent from the Britis'), and hovering a row says 'View this map, and show it in Properties' instead of giving the whole name.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.4"
   },
   {
    "pid": "scale-19",
@@ -22522,8 +22522,8 @@
    "size": "small",
    "where": "History page › Countries, Places and Events lists › the heading with '+ New' or '+ Event'",
    "text": "Keep each list's heading and its '+' button in place while the rows scroll, as the filter box already stays; in a list of 256 countries '+ New' is gone after the first screen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "scale-23",
@@ -22534,8 +22534,8 @@
    "size": "small",
    "where": "Timeline page › Table",
    "text": "Keep each group's heading ('South Asia · 1947 to 1989 · 15 events') at the top while its rows scroll, as the Outline already does.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "scale-24",
@@ -22582,8 +22582,8 @@
    "size": "small",
    "where": "Presentation › Shots list and the Shot timeline's clips",
    "text": "Number the shots by themselves; now the numbers are typed into the names, so a renamed shot loses its number ('From the partition…' between 1 and 3) and moved shots would keep wrong ones.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "scale-28",
@@ -22630,8 +22630,8 @@
    "size": "small",
    "where": "History › Territory brush › 'What does this drawing mean?' › A new change › Event",
    "text": "The Event list holds every event of the project in date order, 244 in End of Empires from 1945 on; put the events around the date viewed first.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3a.5"
   },
   {
    "pid": "feedback-1",
