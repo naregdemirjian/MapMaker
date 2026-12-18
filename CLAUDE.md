@@ -94,7 +94,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **Custom solar systems (D451)** start blank: the user adds stars, planets, moons.
 - **Galaxy maps (D434, D435, D487)**: 3D photographs. **Galaxy Studio** (D488,
   `docs/research/galaxy-studio/`): steps 1, 2a done (D489–D491); its drawing goes on beside the overhaul
-  (entries D900 up; PLAN.md, Progress), its screens after.
+  (entries D900 up), its screens after.
 - **Star maps with borders (D452 to D482, `docs/STAR_MAPS_PLAN.md`)**: flat, in light-years, a screen of their own
   (`src/ui/star/`); beside the 3D star maps (D110). Which to keep is the user's to say.
 
