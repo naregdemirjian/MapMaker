@@ -21394,8 +21394,8 @@
    "size": "small",
    "where": "Timeline page › Properties of the event being recorded into",
    "text": "Keep 'Draw in History ↗' next to 'Stop recording'. While the event is being recorded, its button back to drawing disappears and only Stop is offered.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "journeys-11",
@@ -22162,8 +22162,8 @@
    "size": "small",
    "where": "History and Map Studio › the map (Select); Timeline page › Story line › an event's stop",
    "text": "A double-click on a country, city or person on the map, or on an event's stop on the story line, does no more than a click. Let it put the name ready for typing, as a double-click does on the star map and in the Outline and Table, so that a double-click on a thing always means its name.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "input-26",
@@ -23158,8 +23158,8 @@
    "size": "large",
    "where": "Status bar (the bottom line of every page; on star maps, the bar under the map)",
    "text": "Give long jobs that run while the user works on (film and star map exports, the land in detail, a new planet's history, galaxy renders, heights downloads, Send to…) one quiet place at the right of the status bar: the job's name, how far it is and Stop. A click opens the job's own panel, window or map, where its full progress stays; the map's 'Preparing heights… 37%', which today cannot be clicked, belongs there too.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-2",
@@ -23170,8 +23170,8 @@
    "size": "medium",
    "where": "Status bar, when a long job ends or fails",
    "text": "When a long job ends or fails while the user is on another page, map or window, leave a small note at the right of the status bar until it is clicked, with its one next step: 'Land of Veyra ready · Go to it', 'Sent to Photoshop · Show in folder', 'Heights: nothing downloaded · Try again'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-3",
@@ -23182,8 +23182,8 @@
    "size": "medium",
    "where": "Film export (Export page), star map export and still, Prepare the Earth's heights, galaxy render, Planet Studio, a new planet's history on its map, Test this computer",
    "text": "Show 'about N minutes left' on every long job, as the poster and the land in detail already do.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-4",
@@ -23194,8 +23194,8 @@
    "size": "medium",
    "where": "Failures of long jobs: film export, star map export, land in detail, galaxy render, Send to…",
    "text": "When a long job fails, say so in its own place (the Export panel, the map's line, the render bar, the Send to… window) with what to do and 'Try again'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-5",
@@ -23206,8 +23206,8 @@
    "size": "medium",
    "where": "Presentation › Export page › Export panel › Cancel (and Star map › Shots › Export for Premiere)",
    "text": "Cancelling an export leaves its half-made folder behind (the pictures drawn so far, or a video file that will not play) without a word; remove it, or say where it is and that it is unfinished.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-6",
@@ -23218,8 +23218,8 @@
    "size": "small",
    "where": "Presentation › Export page › Export panel (another shot chosen during or after an export)",
    "text": "The export's progress line with its Cancel, and later its green 'Wrote N frames' box, stay in the panel when another shot is chosen, so they show under that shot ('Exporting preview: 29 / 1801' under a shot of 1,201 frames); name the shot in both and show them with that shot only.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-7",
@@ -23242,8 +23242,8 @@
    "size": "medium",
    "where": "Progress bars of long jobs (Export panel, Planet Studio, poster, heights, galaxy render, land in detail)",
    "text": "Give every long job the same clear progress bar, its empty part visible and Stop on the same line: the Export panel's bar is a blue speck on an invisible track with Cancel dropped alone to the next row, the Planet Studio uses the browser's plain white bar, and the land in detail has only a number.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-9",
@@ -23254,8 +23254,8 @@
    "size": "small",
    "where": "Stop of long jobs (land in detail, galaxy render, a large poster, a film export)",
    "text": "When Stop would throw away more than a minute of work, ask first ('Stop and lose 6 minutes of work?'), with 'Keep going' as the default.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-10",
@@ -23266,8 +23266,8 @@
    "size": "small",
    "where": "Stop buttons of long jobs",
    "text": "Use one word for stopping a job: it is 'Stop' for the poster, heights, computer test, land in detail and galaxy render, but 'Cancel' for film exports, the star map's exports and the Planet Studio.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-11",
@@ -23278,8 +23278,8 @@
    "size": "small",
    "where": "Presentation › Export page and Star map › Shots (progress line)",
    "text": "Count the export in frames of the shot ('Frame 170 of 1,801'), not frames times layers: with 14 layers a 1,801-frame shot reads '… / 25214'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-12",
@@ -23290,8 +23290,8 @@
    "size": "small",
    "where": "Export page › 'Show the export folder'; Star map › Shots › 'Show exports folder'",
    "text": "After an export, open the new export's own folder, as Send to… and the poster already do, not the folder of all exports.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-13",
@@ -23302,8 +23302,8 @@
    "size": "small",
    "where": "File › Export a poster… (at a laptop's size)",
    "text": "After 'Export poster' at a laptop's size, the green 'Saved' box opens below the window's lower edge, so only a thin green line shows and nothing seems to happen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-14",
@@ -23314,8 +23314,8 @@
    "size": "small",
    "where": "File › Export a poster… (while drawing)",
    "text": "While the poster is drawn, chosen and unchosen round buttons turn the same grey, so paper or pixels, upright or across can't be read, while the text boxes and lists still look changeable.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-15",
@@ -23326,8 +23326,8 @@
    "size": "small",
    "where": "File › Export a poster… › progress line",
    "text": "Say 'About 20 % drawn, about 4 min left' instead of 'Piece 7 of 35 drawn'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-16",
@@ -23338,8 +23338,8 @@
    "size": "small",
    "where": "Export a poster (after saving); Export page (after a video export)",
    "text": "Offer 'Open it' beside 'Show in folder' after a poster, a zoomable picture or a video is saved.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-17",
@@ -23350,8 +23350,8 @@
    "size": "small",
    "where": "View › Prepare the Earth's heights… (no internet)",
    "text": "With no internet every download fails, yet the window says 'Done, but 18,759 of 18,759 pieces could not be had'; when nothing came, say plainly that nothing was downloaded and offer 'Try again'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-18",
@@ -23362,8 +23362,8 @@
    "size": "small",
    "where": "View › Prepare the Earth's heights… › the last download's line",
    "text": "Show the last download's outcome under the button that started it, not at the top above 'The whole Earth'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-19",
@@ -23374,8 +23374,8 @@
    "size": "small",
    "where": "Help › Test this computer for detailed planet maps… (running)",
    "text": "The computer test's bar stays at 2 % for its first 20 seconds or so, while it makes the test planet; let it move during that step, or say that the step takes about half a minute.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-20",
@@ -23386,8 +23386,8 @@
    "size": "medium",
    "where": "Help › Test this computer for detailed planet maps… (results)",
    "text": "Start the test's results with one line in the map's own words, 'On this computer the land in detail takes about N minutes (Standard), about N minutes (High)', and let a planet's 'Make the land in detail' offer use those times until a real making has been timed here.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-21",
@@ -23398,8 +23398,8 @@
    "size": "small",
    "where": "Help › Test this computer… (after a failure)",
    "text": "When the computer test fails, offer 'Try again' beside 'The test stopped: …'; now only the × is left.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-22",
@@ -23410,8 +23410,8 @@
    "size": "small",
    "where": "Help › Test this computer… (results)",
    "text": "Keep the computer test's last results, with their date, to look at again: they vanish when the window closes, and 'Run it again' wipes them at once.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-23",
@@ -23422,8 +23422,8 @@
    "size": "small",
    "where": "Help › Test this computer… (the step line while it runs)",
    "text": "Name the running test's steps without inner words: 'The whole planet at about 39 km (level 0)…' could read 'Drawing the whole planet roughly…', as its results already say 'Whole planet, coarsest detail'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-24",
@@ -23434,8 +23434,8 @@
    "size": "small",
    "where": "Map › 'Make the land in detail: Standard · High' (a second simulated planet while another's land is being made)",
    "text": "While one planet's land is being made, 'Make the land in detail' on another planet does nothing at all and that map shows no sign of the work; say it waits for the first (with its percentage) and start it next, or offer to stop the first.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-25",
@@ -23446,8 +23446,8 @@
    "size": "small",
    "where": "Map › 'Making the land in detail… N%'",
    "text": "Show the starting estimate ('about 13 minutes') until the real time left is known; now nothing shows until 5 % is done, about 40 seconds into a 13-minute High.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-26",
@@ -23458,8 +23458,8 @@
    "size": "small",
    "where": "Map › 'Today's land in detail · colouring it… N%'",
    "text": "Show one count for the whole land in detail: after 100 % a second count, 'colouring it… 0 %', starts, with no time left and no Stop.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-28",
@@ -23470,8 +23470,8 @@
    "size": "small",
    "where": "Galaxy map while a render is being made",
    "text": "While a render is made, dragging and the mouse wheel do nothing on the galaxy map, though + and − still zoom; say on the map that the view is held until the render is done.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-29",
@@ -23494,8 +23494,8 @@
    "size": "small",
    "where": "Opening another project while a galaxy render runs",
    "text": "A galaxy render still running when another project is opened is thrown away without a word when it ends; ask first ('A render of The Milky Way is under way: stop it?').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-31",
@@ -23506,8 +23506,8 @@
    "size": "medium",
    "where": "Galaxy map › Render… panel; Presentation › Export page › Export panel; File › Export a poster…",
    "text": "Before a long job starts, say about how long it will take on this computer, as 'Make the land in detail' already does ('about 3 minutes'): the galaxy's Render… panel, the Export panel and Export a poster give only sizes.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-32",
@@ -23518,8 +23518,8 @@
    "size": "small",
    "where": "Projects window › Examples › Build and open (window closed, or another project opened, meanwhile)",
    "text": "If the projects window is closed, or another project opened, while an example builds, Map Maker later switches to the example by itself and closes the work in hand; when it is ready, offer 'Open it' instead.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-34",
@@ -23554,8 +23554,8 @@
    "size": "small",
    "where": "Map Studio › Send to… (while sending)",
    "text": "While sending, the program and the size can still be changed, so the window may show another size than the one being sent; hold them until it is done.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-37",
@@ -23566,8 +23566,8 @@
    "size": "small",
    "where": "Map Studio › Send to… (progress)",
    "text": "Give 'Drawing the layers: 3 of 12…' a bar and a Stop, as the poster has.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "longwork-38",
@@ -23578,8 +23578,8 @@
    "size": "medium",
    "where": "Map Maker's taskbar or Dock icon, and the computer's notices",
    "text": "Show a running job's progress on Map Maker's icon in the taskbar or Dock, and, when Map Maker is not in front, let the computer show a notice when the job ends.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "continuity-1",
@@ -23650,8 +23650,8 @@
    "size": "small",
    "where": "Planet maps › Make the land in detail, then File › Close project",
    "text": "Closing the project while its land is being made in detail (this takes minutes) neither asks nor stops the work. It runs on unseen and is kept only if the same project is open again when it ends. Until then, 'Make the land in detail' does nothing in any project.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "continuity-7",
@@ -23662,8 +23662,8 @@
    "size": "medium",
    "where": "Desktop app › closing the window",
    "text": "Ask before closing while something long is under way (land in detail, a poster or film export, a galaxy picture), saying what would be lost. Now the window and the app close at once.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)"
   },
   {
    "pid": "continuity-8",

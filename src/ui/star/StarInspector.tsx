@@ -1,5 +1,6 @@
 // The inspector of a star map's Stars mode: everything about whatever is selected: one
 // star, many stars at once, or a group; with nothing selected, the map itself.
+import { useFocusRequest as useFocusRequestOf } from '../keys.ts';
 import { useEffect, useRef, useState } from 'react';
 import { settled } from '../keep-typed.ts';
 import { useStore } from '../store.ts';
@@ -57,16 +58,10 @@ export function TextField({ value, onCommit, testId, focusKey, placeholder, allo
   return <input ref={ref} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={() => settled(text) && commit()} onKeyDown={(e) => { if (e.key === 'Enter') { commit(); (e.target as HTMLInputElement).blur(); } if (e.key === 'Escape') { setText(value); (e.target as HTMLInputElement).blur(); } }} data-testid={testId} data-keep="" />;
 }
 
-let focusHandled = 0;
-/**
- * Non-zero once each time the cursor has been asked into the name box (a star or group was just
- * made, or Rename was chosen): the panel showing at that moment puts it there.
- */
+/** (Now the app's one, keys.ts: a thing double-clicked on any map puts its name ready too, D502.) */
 export function useFocusRequest(): number {
   const s = useStore();
-  const key = s.focusName !== focusHandled ? s.focusName : 0;
-  useEffect(() => { focusHandled = s.focusName; });
-  return key;
+  return useFocusRequestOf(s.focusName);
 }
 
 function StarPanel({ star }: { star: Star }) {

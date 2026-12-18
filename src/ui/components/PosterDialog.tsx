@@ -15,6 +15,8 @@ import { PAPERS, PRINT_DPI, PIXEL_SIZES, clampDpi, dpiForAcross, mostDpi, LEAST_
 import { posterBytesGuess } from '../../export/poster-size.ts';
 import { estimatePreparing } from '../../terrain/prepared.ts';
 import { HelpNote } from './Help.tsx';
+import { startJob, guessSeconds, learnPace, timeWords, stopJob, type JobHandle } from '../jobs.ts';
+import { JobBar } from './Jobs.tsx';
 
 const mmText = (mm: number) => `${Math.round(mm).toLocaleString()} mm`;
 const timeText = (s: number) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
@@ -46,6 +48,7 @@ export function PosterDialog() {
   const [result, setResult] = useState<{ file: string; bytes: number; seconds: number; credits: string | null } | null>(null);
   const [error, setError] = useState('');
   const stop = useRef(false);
+  const jobId = useRef(0);
   const preview = useRef<HTMLCanvasElement>(null);
   const paper = PAPERS.find((p) => p.id === paperId) ?? PAPERS[0];
   const dpi = clampDpi(dpiAsked, paper, landscape);
@@ -88,11 +91,24 @@ export function PosterDialog() {
     setError(''); setResult(null); stop.current = false;
     const started = performance.now();
     setProgress({ done: 0, total: 1, started });
+    // (D502) A long job: in the status bar; its Stop asks past a minute (longwork-9).
+    const units = (w * h) / 1e6;
+    const handle: JobHandle = startJob({
+      kind: 'poster', key: 'poster', name: `Poster of ${name}`, share: 0, guess: guessSeconds('poster', units), projectId: s.projectId,
+      stop: () => { stop.current = true; }, losesWork: true, open: () => s.set({ dialog: 'poster' }), here: () => s.dialog === 'poster',
+    });
+    jobId.current = handle.id;
     try {
-      const out = await makePoster({ projectId: s.projectId, world: s.world, engine: s.engine, plan, onProgress: (done, total) => setProgress({ done, total, started }), isCancelled: () => stop.current });
+      const out = await makePoster({ projectId: s.projectId, world: s.world, engine: s.engine, plan, onProgress: (done, total) => { setProgress({ done, total, started }); handle.update({ share: done / Math.max(1, total) }); }, isCancelled: () => stop.current });
       setResult(out);
+      learnPace('poster', units, (performance.now() - started) / 1000);
+      const projectId = s.projectId, file = out.file;
+      handle.done('Poster saved.', { label: 'Show in folder', run: () => void Api.showFolder(projectId, 'exports', file.replace(/[\\/][^\\/]*$/, '')) });
+      // (longwork-13) The saved box in view, also at a laptop's size.
+      setTimeout(() => document.querySelector('[data-testid=poster-result]')?.scrollIntoView({ block: 'nearest' }), 50);
     } catch (e) {
       setError(stop.current ? 'Stopped: nothing was kept.' : (e as Error).message);
+      if (stop.current) handle.stopped('The poster was stopped: nothing was kept.'); else handle.failed(`The poster could not be made: ${(e as Error).message}`);
     }
     setProgress(null);
   };
@@ -168,18 +184,20 @@ export function PosterDialog() {
           <canvas ref={preview} width={260} height={180} style={{ maxWidth: 260, border: '1px solid rgba(128,128,128,0.4)', opacity: ready ? 1 : 0.5 }} data-testid="poster-preview" />
         </div>
       </div>
+      {/* (longwork-15) In the whole poster's words, not its pieces'. */}
       {progress ? (
-        <div className="progress" data-testid="poster-progress"><div className="bar"><div style={{ width: `${(100 * progress.done) / Math.max(1, progress.total)}%` }} /></div>
-          <span>{progress.done === 0 ? 'Starting…' : `Piece ${progress.done.toLocaleString()} of ${progress.total.toLocaleString()} drawn${left !== null ? `, about ${timeText(left)} left` : ''}`}</span>
-          <button onClick={() => (stop.current = true)} data-testid="poster-stop">Stop</button></div>
+        <JobBar share={progress.done / Math.max(1, progress.total)} testId="poster-progress" stopTestId="poster-stop" onStop={() => void stopJob(jobId.current)} stopTitle="Stop (nothing is kept)"
+          words={progress.done === 0 ? 'Starting…' : `About ${Math.floor((100 * progress.done) / Math.max(1, progress.total))} % drawn${left !== null ? `, about ${timeText(left)} left` : ''}`} />
       ) : (
-        <div className="modal-actions"><button className="primary" disabled={!ready || !s.projectId} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
+        <div className="modal-actions">{(() => { const g = guessSeconds('poster', (w * h) / 1e6); return g ? <span className="muted" data-testid="poster-guess">It takes {timeWords(g)} here.</span> : null; })()}<button className="primary" disabled={!ready || !s.projectId} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
       )}
       {result && (
         <div className="ok-box" data-testid="poster-result">{/\.html$/.test(result.file) ? <>Saved the zoomable picture ({sizeText(result.bytes)}) in {timeText(result.seconds)}. Open this page in a web browser to see it:</> : <>Saved the poster ({sizeText(result.bytes)}) in {timeText(result.seconds)}.</>}<br />
           <span className="path" data-testid="poster-file">{result.file}</span>
           {result.credits && <><br /><span className="muted">The data's credits are in a text file beside it.</span></>}<br />
-          <button onClick={() => void Api.showFolder(s.projectId!, 'exports', folderOf(result.file))}>Show in folder</button></div>
+          <button onClick={() => void Api.showFolder(s.projectId!, 'exports', folderOf(result.file))}>Show in folder</button>
+          {/* (longwork-16) The result looked at: the poster, or the zoomable picture's page, in the computer's own program. */}
+          <button onClick={() => void Api.openFile(s.projectId!, result.file).catch((e: Error) => s.toast(e.message, 'refusal'))} data-testid="poster-open">Open it</button></div>
       )}
       {error && <p className="error" data-testid="poster-error">{error}</p>}
       <div className="modal-actions close-only"><button onClick={close} disabled={running}>Close</button></div>

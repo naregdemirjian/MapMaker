@@ -61,6 +61,48 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D502. Long jobs: one quiet place at the right of the status bar (17 December 2026)
+
+**Why.** Step 1.8 of the interface plan (D486; 35 points, and continuity-7 from step 1.2). Each long job reported in
+its own spot (a panel, a window, the map's line), most vanished on another page or map, a job ended elsewhere went
+unseen, Stop was "Cancel" in some places, a cancelled export left its half-made folder, closing a project or the
+window stopped or lost work without a word, and a second planet's "Make the land in detail" did nothing.
+
+**What.**
+- **One piece** (`src/ui/jobs.ts`, `components/Jobs.tsx`): every long job (film and star map exports, poster, Send
+  to…, the land in detail, a planet's history, galaxy render, the Earth's heights, the computer test, an example
+  built) shows at the right of the status bar: its name (a click opens its own panel, window or map), a small bar,
+  "37 %, about 4 min left", Stop; more in a list. Ended while the user is elsewhere: a note there until clicked, with
+  its one next step (Go to it, Show in folder, Try again, Open it), and in the list of messages. A job's own place
+  keeps its full progress, now one bar for all (track seen, Stop on its line). One word: Stop.
+- **Time**: the time left everywhere; the starting estimate until the pace is known; before a film, poster or render,
+  "It takes about N min here" once one of its kind was timed here (`learnPace`).
+- **Stop** asks first past a minute of work it would lose ("Keep going" blue, Enter's). Closing or switching the
+  project with its jobs under way asks ("Keep working"); closing the window asks (the browser's own question; the
+  desktop app its own words, and the job's progress on its taskbar or Dock icon; the computer's notice when not in front).
+- **Exports**: run on when another page or shot is chosen; shown under their own shot only, named, in frames of the
+  shot; stopped, the folder is taken away (a new service call); failed, Try again; Show in folder opens the export's
+  own folder; Open it for a video, a poster, a still.
+- **The land in detail**: one count for the land and its colours; asked on another planet meanwhile, it waits and is
+  made next ("Waits for the land of X (37 %)", Don't wait, Stop that one).
+- **Others**: heights with no internet say "Nothing was downloaded" with Try again, under the button that started it;
+  the computer test runs on when its window closes, its bar moves while the test planet is made, results start with
+  the land in detail's times (and the map's offer uses them until a real making is timed), are kept with their date
+  beside the run before, Try again after a failure; a galaxy render says the view is held; Send to… holds its choices,
+  with bar and Stop; a poster says "About 20 % drawn", its chosen buttons readable, its saved box scrolled into view;
+  an example built after the projects window closed offers Open it instead of switching by itself; the Planet
+  Studio's bar and Stop. Recording keeps "Draw in History ↗" beside Stop (journeys-10). A double-click on a country's
+  land, a city or a person with Select, or on an event's stop on the story line, puts its name ready for typing (input-25).
+
+**Checked.** Type check, `npm test` (1,306; seven new for the jobs' rules), build. A scratch script in the test browser
+(the Mongols): an export followed on History and opened from the status bar, another shot without its progress,
+stopped with no folder left, the heights' note and its Try again, closing the project asked and Enter kept working, a
+double-click on Mongol land putting the cursor in the name. The e2e files: see the commit. Not checked: the desktop
+app's question and icon (it cannot be run here); a finished film export ended elsewhere (the Mongols' shots are long).
+
+**Left.** feedback-33 (adding countries in pieces with a count): the outlines are cut against each other in one step;
+in pieces the shared borders and the one Undo step would need the command reworked (stage 3b). The still's time left.
+
 ### D501. Room for the work: one key shows the map alone; side columns fold (17 December 2026)
 
 Why: on a laptop the map was about 790 by 395 pixels between two columns; History's seven list tabs and the

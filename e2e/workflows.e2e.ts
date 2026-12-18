@@ -2740,7 +2740,9 @@ try {
     assert.match(await page.getByTestId('prepare-area-size').innerText(), /pieces.*about .* to download/);
     await page.getByTestId('prepare-area').click();
     await page.getByTestId('prepare-last').waitFor({ timeout: 30000 });
-    assert.match(await page.getByTestId('prepare-last').innerText(), /^Done, but [\d,]+ of [\d,]+ pieces could not be had \(offline\?\)/);
+    // (D502, longwork-17) Nothing came: said plainly, with Try again under the button that started it.
+    assert.match(await page.getByTestId('prepare-last').innerText(), /^Nothing was downloaded: (none of the [\d,]+ pieces could be had|[\d,]+ of the [\d,]+ pieces could not be had) \(no internet\?\)/);
+    await page.getByTestId('prepare-again').waitFor();
     await h.screenshot('prepare-dialog');
     await dialog.getByRole('button', { name: 'Close' }).last().click();
     // Our own overview, as the whole Earth's preparing leaves it (here made by hand, ridges about 36 km apart, in
@@ -2829,7 +2831,7 @@ try {
     const exports = file.replace(/[\\/][^\\/]*$/, '');
     const had = readdirSync(exports).length;
     await page.getByTestId('poster-export').click();
-    await page.waitForFunction(() => /Piece [1-9]/.test(document.querySelector('[data-testid=poster-progress]')?.textContent ?? ''), null, { timeout: 120000 });
+    await page.waitForFunction(() => /About \d+ % drawn/.test(document.querySelector('[data-testid=poster-progress]')?.textContent ?? ''), null, { timeout: 120000 });
     await page.getByTestId('poster-stop').click();
     await page.getByTestId('poster-error').waitFor({ timeout: 120000 });
     assert.equal(await page.getByTestId('poster-error').innerText(), 'Stopped: nothing was kept.');

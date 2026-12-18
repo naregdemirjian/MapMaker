@@ -15,6 +15,8 @@ import { installNumberScrub } from './number-scrub.ts';
 import { installKeepTyped } from './keep-typed.ts';
 import { windowClosing } from './api.ts';
 import { store } from './store.ts';
+import { guardWindow, jobsNow, resetJobs } from './jobs.ts';
+import { watchHeights } from './components/PrepareHeights.tsx';
 import { watchThumbnails, takeThumbnail } from './thumbnail.ts';
 import { gregorian, compare } from '../core-time/index.ts';
 import { activeSources } from '../domain/fields.ts';
@@ -74,6 +76,9 @@ import { stripLayout } from './star/side-strip.ts';
   setGalaxyGL, forgetBakedGalaxies,
   // (The galaxy in three dimensions, D434: for the tests, drawing without it; how it stands; the render being made.)
   setGalaxyVolume,
+  /** (D502) The long jobs under way and the notes they left, for the tests. */
+  jobs() { const j = jobsNow(); return { running: j.running.map((x) => ({ kind: x.kind, key: x.key, name: x.name, share: x.share, step: x.step ?? null })), notes: j.notes.map((n) => ({ kind: n.kind, text: n.text, how: n.how })), question: j.question?.text ?? null }; },
+  resetJobs,
   /** The Galaxy Studio's draft for the tests (D491): 'quick', 'low' (the 3D at low detail, as on a graphics card) or null (by the card). */
   setDesignDraft,
   galaxyVolume() { const v = galaxyVolume(); return v ? { ok: v.ok, meter: { ...lastMeter }, drawn: shownSpace()?.volume ?? null, picture: shownSpace()?.picture ?? false } : null; },
@@ -289,4 +294,7 @@ installKeepTyped(document, window, { begin: () => store.beginGesture(), end: () 
 setInterval(() => { if (document.visibilityState === 'visible') void store.checkService(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void store.checkService(); });
 watchThumbnails();
+// (D502, continuity-7) Closing the window while long jobs run asks first (the desktop app in its own words).
+guardWindow(() => store.appDesktop);
+watchHeights();
 createRoot(document.getElementById('root')!).render(<App />);

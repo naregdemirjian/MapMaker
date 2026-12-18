@@ -633,6 +633,8 @@ export async function runExport(o: {
   /** Also one matte per power that holds territory in the shot (image sequences only). */
   mattes?: boolean;
   frameRange?: [number, number]; onProgress?: (done: number, total: number) => void; isCancelled?: () => boolean;
+  /** (D502) Told the export's job and its own folder once the service has made it (to take it away if stopped). */
+  onStarted?: (job: { jobId: string; dir: string }) => void;
 }): Promise<ExportResult> {
   const width = Math.max(16, Math.round(o.shot.width * o.scale));
   const height = Math.max(16, Math.round(o.shot.height * o.scale));
@@ -681,6 +683,7 @@ export async function runExport(o: {
     // (The audio reference track, D151: the second of it heard at the first frame written.)
     ...(o.shot.audio ? { audio: { file: o.shot.audio.asset, name: o.shot.audio.name, offset: o.shot.audio.offset + f0 / o.shot.fps } } : {}),
   });
+  o.onStarted?.(job);
   // A fresh renderer per export: no state shared with the interface, so output never depends on it
   // (nor on the working view's performance settings: exports always draw at their own, finest quality).
   const renderer = new MapRenderer();

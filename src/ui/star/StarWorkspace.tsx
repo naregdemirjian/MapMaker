@@ -2,6 +2,7 @@
 // on the left, lists beside them, the tool's options above the map and a hint bar below it, one
 // inspector on the right and time along the bottom. Planets keep their own, older screen.
 import { MessagesButton } from '../components/Messages.tsx';
+import { JobsPlace } from '../components/Jobs.tsx';
 import { keyWords } from '../keys.ts';
 import { Help } from '../components/Help.tsx';
 import { useHelp } from '../help.ts';
@@ -197,6 +198,7 @@ function HintBar() {
       {/* (D500) With help texts off, the tool's name and its hint behind a ?. */}
       <span className="hint" data-testid="hint">{quiet ? <><b>{name}</b><Help label="What it does">{keyWords(hint)}</Help></> : keyWords(hint)}</span>
       {s.journal.undoLabel && <span className="last" data-testid="last-change">Last change: {s.journal.undoLabel} <button className="small" onClick={() => s.undo()} data-testid="hint-undo">Undo</button></span>}
+      <JobsPlace />
       <MessagesButton />
     </div>
   );

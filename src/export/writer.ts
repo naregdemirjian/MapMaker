@@ -1,6 +1,6 @@
 // Export jobs on the data-service side: frames rendered by the map engine arrive as raw RGBA pixels,
 // are encoded here and written as numbered image sequences with a manifest and a compositing guide.
-import { existsSync, mkdirSync, writeFileSync, copyFileSync, openSync, writeSync, readSync, closeSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, copyFileSync, openSync, writeSync, readSync, closeSync, statSync, rmSync } from 'node:fs';
 import { join, isAbsolute, resolve, basename, extname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { encodePNG, tagSRGB } from './png.ts';
@@ -107,6 +107,15 @@ export function startJob(projectDir: string, settings: ExportSettings): ExportJo
     }
   }
   return { id, dir, settings, checksums: {}, startedAt: new Date().toISOString(), video, audioFile };
+}
+
+/**
+ * (D502, longwork-5) An export stopped part way: its own folder (made for it alone by startJob, never one that was
+ * there before) is taken away with what was written into it, so no half-made folder or video that will not play is
+ * left among the exports.
+ */
+export function abortJob(job: ExportJob): void {
+  try { rmSync(job.dir, { recursive: true, force: true }); } catch { /* (best effort: it is said if it stays) */ }
 }
 
 /** What the manifest says of the audio reference track (D151), and the guide's lines about it. */

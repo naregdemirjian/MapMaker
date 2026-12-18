@@ -90,7 +90,7 @@ export const COMMANDS: Command[] = [
   // File
   // (D440) The projects as a popup over the open project, which stays open until another is chosen.
   { id: 'projects', name: 'Projects…', run: (s) => s.showProjects() },
-  { id: 'close-project', name: 'Close project', run: (s) => s.closeProject() },
+  { id: 'close-project', name: 'Close project', run: (s) => void s.closeProjectAsked() },
   { id: 'versions', name: 'Versions and backups…', run: dialog('versions') },
   { id: 'import-borders', name: 'Import borders from files…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('import-borders') },
   { id: 'data-export', name: 'Export data (GeoJSON, CSV)…', run: dialog('data-export') },

@@ -98,6 +98,8 @@ export const Api = {
   backups: (id: string) => call<BackupInfo[]>('GET', `${p(id)}/backups`),
   backupNow: (id: string) => call<BackupInfo>('POST', `${p(id)}/backups`),
   restoreBackup: (id: string, name: string, when = '') => call<{ diffs: RowDiff[]; journal: JournalState }>('POST', `${p(id)}/backups/restore?name=${encodeURIComponent(name)}&when=${encodeURIComponent(when)}`),
+  /** (D502) A file just made, opened in the computer's own program for it. */
+  openFile: (id: string, file: string) => call<{ ok: boolean }>('POST', `${p(id)}/open-file?file=${encodeURIComponent(file)}`),
   showFolder: (id: string, which: 'project' | 'exports', dir?: string) => call<{ ok: boolean }>('POST', `${p(id)}/show-folder?which=${which}${dir ? `&dir=${encodeURIComponent(dir)}` : ''}`),
   /** Add a file (picture or video) to the project; returns its asset name. */
   uploadAsset: async (id: string, file: File): Promise<{ file: string; url: string; type: string }> => {
@@ -156,6 +158,8 @@ export const Api = {
   /** Bytes of a video export's file at their place in it (D121). */
   sendVideoBytes: (id: string, job: string, at: number, bytes: Blob) =>
     call<{ bytes: number }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/video?at=${at}`, undefined, bytes),
+  /** (D502) An export stopped: its half-made folder taken away (`removed`: gone). */
+  cancelExport: (id: string, job: string) => call<{ ok: boolean; removed: boolean }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/cancel`),
   finishExport: (id: string, job: string) => call<{ dir: string; manifest: string; guide: string; video?: string; checksums: Record<string, Record<number, string>> }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/finish`),
   /** (D384) Send to…: a folder begun, a file written into it, the folder done with. */
   startSend: (id: string, name: string) => call<{ job: string; dir: string }>('POST', `${p(id)}/send`, { name }),

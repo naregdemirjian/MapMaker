@@ -609,7 +609,8 @@ export function StoryLine() {
       'data-sl-event': x.id, onPointerDown: (e: React.PointerEvent) => { if (tool === 'link') downOn(e, { event: x.id }); else e.stopPropagation(); },
       onClick: (e: React.MouseEvent) => { if (x.kind === 'folded' && x.auto && !(e.ctrlKey || e.metaKey) && chosen.has(x.id)) { e.stopPropagation(); zoomInto(x.t0, x.t1); return; } pick(e, x.id); },
       onContextMenu: (e: React.MouseEvent) => stopMenu(e, x.id),
-      onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); if (x.kind === 'folded') { if (x.auto) zoomInto(x.t0, x.t1); else toggleFold(x.id); } },
+      // (D502, input-25) An event's stop double-clicked: its name ready for typing in Properties.
+      onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); if (x.kind === 'folded') { if (x.auto) zoomInto(x.t0, x.t1); else toggleFold(x.id); return; } store.set({ selection: { kind: 'event', id: x.id } }); store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); },
     };
     const name = world.get('event', x.id)?.name;
     if (x.kind === 'folded' && !x.auto) {

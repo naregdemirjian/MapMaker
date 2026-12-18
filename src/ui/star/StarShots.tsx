@@ -20,6 +20,8 @@ import { parseJSON } from '../../temporal-engine/engine.ts';
 import { DateField, NumberField } from './StarPanels.tsx';
 import { currentShot } from './StarMapView.tsx';
 import { saveShot, withCue } from '../shot-edit.ts';
+import { startShotExport, ShotExportPlace, exportUnits, exportGuessWords } from '../components/ExportJob.tsx';
+import { JobBar } from '../components/Jobs.tsx';
 
 export function ShotsPanel() {
   const s = useStore();
@@ -504,30 +506,19 @@ function ShotExport({ shot, name }: { shot: ShotSettings; name: string }) {
   const passDefs = passDefsFor(w, shot);
   const [picked, setPicked] = useState<string[] | null>(null);
   const [mattes, setMattes] = useState(false);
-  const [progress, setProgress] = useState<null | { done: number; total: number; label: string }>(null);
-  const [result, setResult] = useState<null | { dir: string; frames: number; seconds: number }>(null);
-  const cancel = useRef(false);
   const passes = picked ?? passDefs.map((d) => d.name);
   const chosen = passDefs.filter((d) => passes.includes(d.name)).length;
   const powers = mattes ? mattePowers(w, s.engine!, shot).length : 0;
+  // (D502) A long job, as on the Export page: it runs on when another shot or mode is chosen.
   const doExport = async (scale: number) => {
-    cancel.current = false;
-    setResult(null);
-    const label = scale === 1 ? 'Exporting' : 'Exporting preview';
-    setProgress({ done: 0, total: 1, label });
-    try {
-      await s.flush();
-      const r = await runExport({
-        projectId: s.projectId!, world: w, engine: s.engine!, shot, shotName: name, passNames: passes, scale, mattes,
-        onProgress: (done, total) => setProgress({ done, total, label }), isCancelled: () => cancel.current,
-      });
-      setResult(r);
-      s.result(`${r.frames.toLocaleString('en')} frames saved.`);
-    } catch (e) {
-      // (D499, longwork-7) Cancelling is no failure: said calmly.
-      s.toast((e as Error).message, (e as Error).message === 'Export cancelled.' ? 'info' : 'error');
-    }
-    setProgress(null);
+    await s.flush();
+    const shotId = s.shotId!, world = w, engine = s.engine!, projectId = s.projectId!, passNames = passes, withMattes = mattes;
+    startShotExport({
+      shotId, shotName: name, preview: scale !== 1, frames: shot.frames, units: exportUnits(shot.frames, chosen + powers, shot.width * scale, shot.height * scale),
+      open: () => { if (store.mode !== 'present') store.set({ mode: 'present' }); store.set({ shotId }); },
+      here: () => store.mode === 'present' && store.shotId === shotId,
+      run: (r) => runExport({ projectId, world, engine, shot, shotName: name, passNames, scale, mattes: withMattes, ...r }),
+    });
   };
   return (
     <Fold id="export" title="Export for Premiere">
@@ -538,17 +529,13 @@ function ShotExport({ shot, name }: { shot: ShotSettings; name: string }) {
         ))}
       </div>
       <label className="check" title="A matte is white where one power holds territory and empty elsewhere: use it in Premiere or Resolve to grade a single territory"><input type="checkbox" checked={mattes} onChange={(e) => setMattes(e.target.checked)} data-testid="shot-mattes" /> One matte for each power{mattes ? ` (${powers})` : ''}</label>
-      <p className="muted">{shot.frames} frames × {chosen + powers} passes at {shot.width} x {shot.height}, PNG with transparency.</p>
-      {progress ? (
-        <div className="progress"><div className="bar"><div style={{ width: `${(100 * progress.done) / progress.total}%` }} /></div>
-          <span>{progress.label}: {progress.done} / {progress.total}</span><button onClick={() => (cancel.current = true)}>Cancel</button></div>
-      ) : (
-        <div className="buttons">
-          <button onClick={() => doExport(0.25)} data-testid="export-preview">Export preview (¼ size)</button>
-          <button className="primary" onClick={() => doExport(1)} data-testid="export-full">Export</button>
-        </div>
-      )}
-      {result && <div className="ok-box" data-testid="export-result">Wrote {result.frames} frames in {result.seconds.toFixed(1)} s.<br /><span className="path">{result.dir}</span><br /><button onClick={() => Api.showFolder(s.projectId!, 'exports')}>Show exports folder</button></div>}
+      <p className="muted">{shot.frames} frames × {chosen + powers} passes at {shot.width} x {shot.height}, PNG with transparency.{exportGuessWords(exportUnits(shot.frames, chosen + powers, shot.width, shot.height))}</p>
+      <ShotExportPlace shotId={s.shotId ?? ''}
+        buttons={<div className="buttons">
+          <button onClick={() => void doExport(0.25)} data-testid="export-preview">Export preview (¼ size)</button>
+          <button className="primary" onClick={() => void doExport(1)} data-testid="export-full">Export</button>
+        </div>}
+        resultText={(r) => <>Wrote {r.frames} frames in {r.seconds.toFixed(1)} s.</>} />
     </Fold>
   );
 }
@@ -594,10 +581,9 @@ function ShotStill({ shot, name }: { shot: ShotSettings; name: string }) {
       <label className="check"><input type="checkbox" checked={text} onChange={(e) => setText(e.target.checked)} /> With the shot’s text (date and title)</label>
       <p className="muted" data-testid="still-pixels">{wPx} x {hPx} pixels ({((wPx * hPx) / 1e6).toFixed(1)} million){paper ? `, ${dpi} pixels per inch` : ''}.</p>
       {progress ? (
-        <div className="progress"><div className="bar"><div style={{ width: `${(100 * progress.done) / progress.total}%` }} /></div>
-          <span>Drawing strip {progress.done} / {progress.total}</span><button onClick={() => (cancel.current = true)}>Cancel</button></div>
+        <JobBar share={progress.done / Math.max(1, progress.total)} words={`About ${Math.floor((100 * progress.done) / Math.max(1, progress.total))} % drawn`} onStop={() => (cancel.current = true)} testId="still-progress" />
       ) : <button className="primary" onClick={doStill} data-testid="export-still">Make a still of this frame</button>}
-      {result && <div className="ok-box" data-testid="still-result">Wrote {(result.bytes / 1e6).toFixed(1)} MB in {result.seconds.toFixed(1)} s.<br /><span className="path">{result.file}</span><br /><button onClick={() => Api.showFolder(s.projectId!, 'exports')}>Show exports folder</button></div>}
+      {result && <div className="ok-box" data-testid="still-result">Wrote {(result.bytes / 1e6).toFixed(1)} MB in {result.seconds.toFixed(1)} s.<br /><span className="path">{result.file}</span><br /><button onClick={() => Api.showFolder(s.projectId!, 'exports', result.file.replace(/[\\/][^\\/]*$/, ''))}>Show in folder</button> <button onClick={() => void Api.openFile(s.projectId!, result.file).catch((e: Error) => s.toast(e.message, 'refusal'))}>Open it</button></div>}
     </Fold>
   );
 }

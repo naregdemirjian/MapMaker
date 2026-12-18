@@ -2,6 +2,7 @@
 // pages, the map viewed, search, undo, saving or resetting the page's layout of panels, and at its right end the
 // View button, D439), and the status bar.
 import { MessagesButton } from '../components/Messages.tsx';
+import { JobsPlace } from '../components/Jobs.tsx';
 import { Help } from '../components/Help.tsx';
 import { useHelp } from '../help.ts';
 import { useEffect, useRef, useState } from 'react';
@@ -128,6 +129,8 @@ export function StatusBar() {
       <span className="status-hint" data-testid="status-hint">
         {quiet && named ? <>{named}<Help label="What it does">{hint}</Help></> : hint}
       </span>
+      {/* (D502) Long jobs under way, and the notes of those that ended elsewhere, at the right. */}
+      <JobsPlace />
       <MessagesButton />
       <button className={`small ${problems ? 'warn' : ''}`} onClick={() => s.set({ dialog: 'health' })} data-testid="health" title="Places where the history contradicts itself, and how to mend them">
         History Health{problems ? ` (${problems})` : ' ✓'}

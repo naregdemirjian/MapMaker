@@ -43,6 +43,14 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   from `ShotPlayer` in `App.tsx`, not from the Shot timeline panel. History starts with four list tabs, the Timeline
   with two (`studios.ts`; an untouched old first layout is replaced, `BEFORE_D501`); the others in the group's ≡ menu
   (`dock-menu-open-<panel>`). Table and outline chapters fold (`chapterKey`).
+- **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
+  (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
+  `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,
+  projectId })` and then `update`, `done(text, action, result)`, `failed`, `stopped`, `gone`; its panel reads
+  `jobFor(kind, key)` and `endOf(kind, key)`. Stop through `stopJob(id)` (asks past a minute); `leaveProjectOk` before a
+  project closes; `guardWindow` asks before the window closes (the desktop app: `will-prevent-unload`, icon progress).
+  Shot exports: `components/ExportJob.tsx` (a stopped export's folder taken away: `POST …/exports/<job>/cancel`);
+  "Open it": `POST …/open-file`. Paces remembered by kind (`learnPace`, `guessSeconds`).
 - **The interface reviewed for focus and creative flow (17 December 2026, D485).** `docs/research/ui-review/`: a PDF
   with pictures, and the same as text (`review.md`, `review.json`; the texts in `texts.md`, `texts.json`). 1,986
   points in 25 parts (405 faults), the 25 ideas that matter most, 12 rules for everywhere, and every text of six words

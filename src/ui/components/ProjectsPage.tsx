@@ -12,6 +12,7 @@ import { Api, type DeletedProject, type ProjectDetails, type ProjectInfo } from 
 import { openMenu } from './ContextMenu.tsx';
 import { Modal, VersionsDialog } from './Dialogs.tsx';
 import { carryKept } from '../drafts.ts';
+import { startJob, jobFor, useJobs } from '../jobs.ts';
 
 type View = 'home' | 'examples' | 'deleted';
 
@@ -99,6 +100,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   const [asking, setAsking] = useState<'new' | { del: ProjectInfo; backups: number } | { purge: DeletedProject } | { versions: ProjectInfo } | null>(null);
   const [examples, setExamples] = useState<Array<{ id: string; name: string; about: string }>>([]);
   const [building, setBuilding] = useState('');
+  useJobs();
   const grid = useRef<HTMLDivElement>(null);
 
   const refresh = async () => {
@@ -187,13 +189,22 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   };
   const example = async (id: string) => {
     setBuilding(id);
-    try { const p = await Api.buildExample(id); await s.switchProject(p.id); } catch (e) { fail(e); }
+    // (D502) A long job: in the status bar while it builds. (longwork-32) If the projects window was closed or another
+    // project opened meanwhile, it is not opened by itself over the work in hand: "Open it" is offered instead.
+    const before = store.projectId, name = examples.find((x) => x.id === id)?.name ?? 'The example';
+    const job = startJob({ kind: 'example', key: id, name: `Building “${name}”`, share: null, projectId: null, ownWindow: false, open: () => store.showProjects(), here: () => !store.world || store.dialog === 'projects' });
+    try {
+      const p = await Api.buildExample(id);
+      const waiting = store.projectId === before && (!before || store.dialog === 'projects');
+      if (waiting) { job.gone(); await s.switchProject(p.id); }
+      else job.done(`“${p.name}” is built.`, { label: 'Open it', run: () => void store.switchProject(p.id) });
+    } catch (e) { job.failed(`“${name}” could not be built: ${(e as Error).message}`); fail(e); }
     setBuilding('');
   };
 
   const menuFor = (p: ProjectInfo): MenuItem[] => [
     { label: p.id === openId ? 'Go back to it' : 'Open', shortcut: 'Enter', run: () => open(p), testId: 'pm-open' },
-    ...(p.id === openId ? [{ label: 'Close project', run: () => s.closeProject(), testId: 'pm-close' }] : []),
+    ...(p.id === openId ? [{ label: 'Close project', run: () => void s.closeProjectAsked(), testId: 'pm-close' }] : []),
     'divider',
     { label: 'Rename', shortcut: 'F2', disabled: p.id === openId, run: () => startRename(p), testId: 'pm-rename' },
     { label: 'Duplicate', shortcut: 'Ctrl+D', run: () => void duplicate(p), testId: 'pm-duplicate' },
@@ -329,7 +340,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
                 {examples.filter((x) => match(x.name)).map((x) => (
                   <div key={x.id} className="pp-row example-row">
                     <div><b>{x.name}</b><div className="muted">{x.about}</div></div>
-                    <button disabled={!!building} onClick={() => example(x.id)} data-testid={`example-${x.id}`}>{building === x.id ? 'Building…' : 'Build and open'}</button>
+                    <button disabled={!!building || !!jobFor('example')} onClick={() => example(x.id)} data-testid={`example-${x.id}`}>{building === x.id || jobFor('example', x.id) ? 'Building…' : 'Build and open'}</button>
                   </div>
                 ))}
               </div>

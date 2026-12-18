@@ -113,7 +113,20 @@ export function reliefParts(quality: ReliefQuality, workers: number, fromKept = 
  */
 const PACE_KEY = 'mapmaker.reliefPace';
 export function reliefPace(): number {
-  try { const v = Number(globalThis.localStorage?.getItem(PACE_KEY)); return v > 0.1 && v < 50 ? v : 1; } catch { return 1; }
+  try {
+    const v = Number(globalThis.localStorage?.getItem(PACE_KEY));
+    if (v > 0.1 && v < 50) return v;
+    // (D502, longwork-20) Until a relief has been made here, the pace the computer test measured.
+    const t = Number(globalThis.localStorage?.getItem(TEST_PACE_KEY));
+    return t > 0.1 && t < 50 ? t : 1;
+  } catch { return 1; }
+}
+const TEST_PACE_KEY = 'mapmaker.reliefPaceTest';
+/** (D502, longwork-20) The pace the computer test measured (its whole planet at 5 km against what the parts say). */
+export function learnTestPace(wholeSeconds: number, workers: number): void {
+  const p = reliefParts('standard', workers), expected = p.top + p.tiles;
+  if (!(expected > 0) || !(wholeSeconds > 0)) return;
+  try { globalThis.localStorage?.setItem(TEST_PACE_KEY, String(wholeSeconds / expected)); } catch { /* (not remembered) */ }
 }
 function learnPace(expected: number, took: number): void {
   if (!(expected > 5) || !(took > 5)) return;

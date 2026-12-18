@@ -10,10 +10,13 @@ import type { GalaxySettings } from '../space/galaxy.ts';
 import { galaxyShapeKey, type GalaxyAppearance } from '../space/galaxy-look.ts';
 import { galaxyVolume, shotOf } from '../space/galaxy-volume.ts';
 import { makeSpaceView } from '../space/space-view.ts';
+import { startJob, guessSeconds, learnPace } from './jobs.ts';
 
 /** How large a render is (times the working view's pixels each way) and how many samples a pixel it takes. */
 export const RENDER_SIZES = [{ key: 1, label: 'As large as the view' }, { key: 2, label: 'Twice as large' }, { key: 3, label: 'Three times as large' }, { key: 4, label: 'Four times as large' }] as const;
 export const RENDER_QUALITIES = [{ key: 48, label: 'Quick' }, { key: 128, label: 'Good' }, { key: 320, label: 'Best' }] as const;
+/** (D502) A render's size for its pace: million pixels times samples a pixel. */
+export const renderUnits = (w: number, h: number, samples: number): number => ((w * h) / 1e6) * samples;
 /** The largest side a render may have (px). */
 export const RENDER_MOST = 12000;
 
@@ -63,6 +66,17 @@ export async function renderGalaxy(o: { spaceId: string; galaxy: GalaxySettings;
   stopper = controller;
   job = { spaceId: o.spaceId, progress: 0, canvas: null, width: W, height: H, view: { w: o.w, h: o.h }, stage: 'preparing', started: performance.now() };
   tell();
+  // (D502) A long job: in the status bar (a click goes to its map), Stop asks past a minute; opening another project
+  // asks first (longwork-30) instead of throwing it away when it ends.
+  const mapName = store.world?.get('map_space', o.spaceId)?.name ?? 'the galaxy';
+  const units = renderUnits(W, H, o.samples);
+  const handle = startJob({
+    kind: 'render', key: o.spaceId, name: `Render of ${mapName}`, share: 0, step: 'Getting the galaxy ready', guess: guessSeconds('render', units), projectId,
+    stop: () => controller.abort(), losesWork: true,
+    open: () => { if (store.projectId === projectId) store.openMap(o.spaceId); },
+    here: () => store.projectId === projectId && store.spaceId === o.spaceId,
+  });
+  let ok = false;
   try {
     const { canvas, exposure } = await vol.render(o.galaxy, o.look, shot, {
       samples: o.samples, signal: controller.signal,
@@ -70,6 +84,7 @@ export async function renderGalaxy(o: { spaceId: string; galaxy: GalaxySettings;
         if (!job) return;
         job.stage = 'rendering';
         job.progress = progress * 0.97;
+        handle.update({ share: job.progress, step: 'Rendering' });
         tell();
       },
       onCanvas: (c) => { if (job) { job.canvas = c; job.stage = 'rendering'; tell(); } },
@@ -87,11 +102,16 @@ export async function renderGalaxy(o: { spaceId: string; galaxy: GalaxySettings;
       shape: galaxyShapeKey(o.galaxy), appearance: o.look, exposure, samples: o.samples, at: new Date().toISOString(),
     }));
     store.setGalaxyMode(o.spaceId, 'picture', true);
+    learnPace('render', units, (performance.now() - (job?.started ?? performance.now())) / 1000);
+    ok = true;
+    handle.done(`The render of ${mapName} is ready.`, { label: 'Go to it', run: () => { if (store.projectId === projectId) store.openMap(o.spaceId); } });
     return true;
   } catch (e) {
-    if ((e as Error).name === 'AbortError') return false;
+    if ((e as Error).name === 'AbortError') { handle.stopped(`The render of ${mapName} was stopped: nothing was kept.`); return false; }
+    handle.failed(`The render of ${mapName} could not be made: ${(e as Error).message}`);
     throw e;
   } finally {
+    if (!ok && handle.live) handle.stopped(`The render of ${mapName} was not kept.`);
     job = null;
     stopper = null;
     tell();

@@ -106,7 +106,34 @@ if (!app.requestSingleInstanceLock()) {
       ]).popup({ window });
     });
     window.webContents.on('will-navigate', (ev, target) => { if (!target.startsWith(url)) { ev.preventDefault(); void shell.openExternal(target); } });
-    window.on('closed', () => { window = null; });
+    // (D502, continuity-7) Closing the window while long jobs run (the page says so with beforeunload): asked first,
+    // in the app's own words, what would be lost; "Keep working" the default.
+    let closingAsked = false;
+    window.webContents.on('will-prevent-unload', (ev) => {
+      if (closingAsked) { ev.preventDefault(); return; }
+      const w = window;
+      if (!w || w.isDestroyed()) { ev.preventDefault(); return; }
+      void w.webContents.executeJavaScript('window.__mapMakerJobs ? window.__mapMakerJobs() : null', true).catch(() => null).then(async (jobs: { text?: string } | null) => {
+        if (!window || window.isDestroyed()) return;
+        const r = await dialog.showMessageBox(window, {
+          type: 'warning', title: 'Work under way', message: 'Long work is under way in Map Maker.',
+          detail: jobs?.text || 'Closing Map Maker stops it, and what it has done so far is lost.',
+          buttons: ['Keep working', 'Stop it and close'], defaultId: 0, cancelId: 0, noLink: true,
+        });
+        if (r.response === 1 && window && !window.isDestroyed()) { closingAsked = true; window.close(); }
+      });
+    });
+    // (D502, longwork-38) A running job's progress on Map Maker's icon in the taskbar or the Dock.
+    const bar = setInterval(() => {
+      const w = window;
+      if (!w || w.isDestroyed()) return;
+      void w.webContents.executeJavaScript('window.__mapMakerJobs ? window.__mapMakerJobs() : null', true).then((j: { share: number | null; count: number } | null) => {
+        if (!window || window.isDestroyed()) return;
+        if (!j || !j.count) window.setProgressBar(-1);
+        else window.setProgressBar(j.share == null ? 2 : Math.max(0.01, Math.min(1, j.share)));
+      }, () => undefined);
+    }, 2000);
+    window.on('closed', () => { clearInterval(bar); window = null; });
     await window.loadURL(url);
   };
 

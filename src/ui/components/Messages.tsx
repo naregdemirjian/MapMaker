@@ -9,6 +9,7 @@ import { useStore, store, type Toast } from '../store.ts';
 import { visibleMessages } from '../messages.ts';
 import { KeptNote } from './Kept.tsx';
 import { useEscapeCloses } from '../keys.ts';
+import { JobsPlace, JobQuestionWindow } from './Jobs.tsx';
 
 const KIND_WORD: Record<Toast['kind'], string> = { info: 'Note', refusal: 'Not done', done: 'Done', error: 'Failed' };
 
@@ -112,9 +113,11 @@ export function Messages() {
         <KeptNote />
         {more > 0 && <button className="small toast-more" onClick={() => store.showMessages(true)} data-testid="toast-more" title="The messages not shown: in the list of the last messages">+{more} more</button>}
         {shown.map((t) => <MessageCard key={t.id} t={t} />)}
+        {noBar && <JobsPlace corner />}
         {noBar && <MessagesButton corner />}
       </div>
       <MessageList />
+      <JobQuestionWindow />
       {complaint && <WindowComplaint key={complaint.id} t={complaint} />}
     </>
   );

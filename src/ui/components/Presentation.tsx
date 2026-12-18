@@ -28,6 +28,7 @@ import { audioPlayer, audioPeaks, drawWaveform } from '../audio-track.ts';
 import { ShotKeys } from './ShotKeys.tsx';
 import type { ShotAudio } from '../../presentation/sequence.ts';
 import { Help, HelpNote } from './Help.tsx';
+import { startShotExport, ShotExportPlace, exportUnits, exportGuessWords } from './ExportJob.tsx';
 
 /**
  * The shot editor's tabs on Presentation's Shots page (D212): every group, or those of one kind. Remembered on this
@@ -113,14 +114,11 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
   const row = s.shotId ? w.get('sequence', s.shotId) : null;
   const [name, setName] = useState(row?.name ?? '');
   const [estimate, setEstimate] = useState<{ key: string; bytes: number } | null>(null);
-  const [progress, setProgress] = useState<null | { done: number; total: number; label: string }>(null);
-  const [result, setResult] = useState<null | { dir: string; frames: number; seconds: number; file?: string }>(null);
   // Whether this computer can encode the video chosen, and how (D121).
   const [videoPlan, setVideoPlan] = useState<{ key: string; error?: string; codec?: string; bitrate?: number; size?: [number, number] } | null>(null);
   const [svgSaved, setSvgSaved] = useState<string | null>(null);
   const [svgBusy, setSvgBusy] = useState(false);
   const [tab, setTab] = useState(loadShotTab);
-  const cancel = useRef(false);
   useEffect(() => setName(row?.name ?? ''), [s.shotId]);
   if (!shot || !row) return <div className="shot-settings"><div className="panel"><h3>Presentation</h3><p className="muted">Create or pick a shot on the left. Its preview appears in the middle; drag and scroll there to frame the view.</p></div></div>;
   const seconds = shot.frames / shot.fps;
@@ -147,24 +145,17 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
   const res = RESOLUTIONS.find((r) => r.width === shot.width && r.height === shot.height)?.id ?? 'custom';
   const dateOverlay = shot.overlays.find((o) => o.kind === 'date');
   const title = shot.overlays.find((o) => o.id === 'title');
+  // (D502) A long job: it runs on when another page or shot is chosen; its place below shows it with this shot only.
   const doExport = async (scale: number) => {
-    cancel.current = false;
-    setResult(null);
-    setProgress({ done: 0, total: 1, label: scale === 1 ? 'Exporting' : 'Exporting preview' });
-    try {
-      await s.flush();
-      const r = await runExport({
-        projectId: s.projectId!, world: w, engine: s.engineFor(shot.branch), shot, shotName: row.name, passNames: passes, scale,
-        onProgress: (done, total) => setProgress({ done, total, label: scale === 1 ? 'Exporting' : 'Exporting preview' }), isCancelled: () => cancel.current,
-      });
-      setResult(r);
-      // (D499, feedback-41) Short and alike; where it went is in the result box beside it.
-      s.result(r.file ? 'Video saved.' : `${r.frames.toLocaleString('en')} frames saved.`);
-    } catch (e) {
-      // (D499, longwork-7) Cancelling is no failure: said calmly.
-      s.toast((e as Error).message, (e as Error).message === 'Export cancelled.' ? 'info' : 'error');
-    }
-    setProgress(null);
+    await s.flush();
+    const shotId = row.id, shotName = row.name, sh = shot, engine = s.engineFor(shot.branch), world = w, projectId = s.projectId!, passNames = passes;
+    startShotExport({
+      shotId, shotName, preview: scale !== 1, frames: sh.frames,
+      units: exportUnits(sh.frames, video ? 1 : passNames.length, sh.width * scale, sh.height * scale),
+      open: () => { store.jumpTo('export'); store.set({ shotId }); },
+      here: () => store.pageNow() === 'export' && store.shotId === shotId,
+      run: (r) => runExport({ projectId, world, engine, shot: sh, shotName, passNames, scale, ...r }),
+    });
   };
   // The frame shown in the preview as an SVG file (D115).
   const saveSvg = async () => {
@@ -481,17 +472,13 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
             {shot.exportDir && <button className="small" onClick={() => update({ exportDir: null })} title="Back to the project's exports folder">Reset</button>}
           </div>
           <p className="muted" data-testid="export-summary">{video ? <>A video of {shot.frames} frames ({seconds.toFixed(1)} s) at {shot.width} x {shot.height}.</> : <>{shot.frames} frames × {passes.length} {passes.length === 1 ? 'image sequence' : 'image sequences'} at {shot.width} x {shot.height}.</>}
-            {' '}{estimate?.key === estimateKey ? <>Estimated size: <b data-testid="export-size">{video ? 'at most ' : ''}about {formatBytes(estimate.bytes)}</b> (a preview, ¼ size, about {formatBytes(video ? estimate.bytes / 16 : scaledBytes(estimate.bytes, 0.25))}).</> : passes.length || video ? 'Estimating the size…' : ''}</p>
-          {progress ? (
-            <div className="progress"><div className="bar"><div style={{ width: `${(100 * progress.done) / progress.total}%` }} /></div>
-              <span>{progress.label}: {progress.done} / {progress.total}</span><button onClick={() => (cancel.current = true)}>Cancel</button></div>
-          ) : (
-            <div className="buttons">
-              <button onClick={() => doExport(0.25)} disabled={videoBlocked} data-testid="export-preview">Export preview (¼ size)</button>
-              <button className="primary" onClick={() => doExport(1)} disabled={videoBlocked} data-testid="export-full">{video ? 'Export video' : 'Export'}</button>
-            </div>
-          )}
-          {result && <div className="ok-box" data-testid="export-result">{result.file ? <>Wrote a video of {result.frames} frames in {result.seconds.toFixed(1)} s.<br /><span className="path" data-testid="export-video-file">{result.file}</span></> : <>Wrote {result.frames} frames in {result.seconds.toFixed(1)} s.<br /><span className="path">{result.dir}</span></>}<br /><button onClick={() => Api.showFolder(s.projectId!, 'exports', shot.exportDir ?? undefined)}>Show the export folder</button></div>}
+            {' '}{estimate?.key === estimateKey ? <>Estimated size: <b data-testid="export-size">{video ? 'at most ' : ''}about {formatBytes(estimate.bytes)}</b> (a preview, ¼ size, about {formatBytes(video ? estimate.bytes / 16 : scaledBytes(estimate.bytes, 0.25))}).</> : passes.length || video ? 'Estimating the size…' : ''}{exportGuessWords(exportUnits(shot.frames, video ? 1 : passes.length, shot.width, shot.height))}</p>
+          <ShotExportPlace shotId={row.id}
+            buttons={<div className="buttons">
+              <button onClick={() => void doExport(0.25)} disabled={videoBlocked} data-testid="export-preview">Export preview (¼ size)</button>
+              <button className="primary" onClick={() => void doExport(1)} disabled={videoBlocked} data-testid="export-full">{video ? 'Export video' : 'Export'}</button>
+            </div>}
+            resultText={(r) => r.file ? <>Wrote a video of {r.frames} frames in {r.seconds.toFixed(1)} s.</> : <>Wrote {r.frames} frames in {r.seconds.toFixed(1)} s.</>} />
           <h4>One frame for print or a drawing program</h4>
           <div className="buttons">
             <button onClick={saveSvg} disabled={svgBusy} data-testid="export-svg" title="Territories, borders, areas, lines, cities, names and texts as shapes and text you can edit; the sea, land, terrain and conditions as pictures">{svgBusy ? 'Saving…' : `Save frame ${s.shotFrame + 1} as SVG`}</button>

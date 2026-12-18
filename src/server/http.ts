@@ -4,11 +4,11 @@
 import { cpus as cpus_, totalmem } from 'node:os';
 import { createServer, type IncomingMessage, type ServerResponse, type Server } from 'node:http';
 import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, openSync, writeSync, closeSync } from 'node:fs';
-import { join, extname, dirname } from 'node:path';
+import { join, extname, dirname, isAbsolute } from 'node:path';
 import { spawn } from 'node:child_process';
 import { ProjectRegistry } from './projects.ts';
 import { writeGeoPackage, type GpkgLayerIn, type GpkgWritten } from './gpkg.ts';
-import { startJob, writeFrame, writeEncodedFrame, writeEncodedTiff, writeSvgFrame, writeVideoBytes, repeatFrame, finishJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
+import { startJob, writeFrame, writeEncodedFrame, writeEncodedTiff, writeSvgFrame, writeVideoBytes, repeatFrame, finishJob, abortJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
 import { saveAsset, serveAsset } from './assets.ts';
 import { PosterFile, TileSetFile, type PosterSettings } from '../export/poster-file.ts';
 import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRelief, saveRelief } from './foundations.ts';
@@ -405,6 +405,14 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (method === 'GET') return send(res, 200, db.backups());
       if (method === 'POST') return send(res, 201, db.backupNow());
     }
+    // (D502, longwork-16) A file just made, opened in the computer's own program for it ("Open it"): only a picture,
+    // a PDF, a video or a zoomable picture's page that is there.
+    if (action === 'open-file' && method === 'POST') {
+      const file = url.searchParams.get('file') ?? '';
+      if (!isAbsolute(file) || !/\.(png|pdf|html|mp4|webm|tif|tiff|svg|jpg|jpeg)$/i.test(file) || !existsSync(file)) throw new HttpError(400, 'That file cannot be opened from here.');
+      openInFileBrowser(file);
+      return send(res, 200, { ok: true });
+    }
     if (action === 'show-folder' && method === 'POST') {
       const which = url.searchParams.get('which');
       const custom = url.searchParams.get('dir');
@@ -534,6 +542,12 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (parts[5] === 'video' && method === 'POST') {
         const body = await readBody(req);
         return send(res, 200, writeVideoBytes(job, Number(url.searchParams.get('at')), new Uint8Array(body.buffer, body.byteOffset, body.byteLength)));
+      }
+      // (D502, longwork-5) Stopped: its half-made folder taken away.
+      if (parts[5] === 'cancel' && method === 'POST') {
+        jobs.delete(`${id}/${job.id}`);
+        abortJob(job);
+        return send(res, 200, { ok: true, removed: !existsSync(job.dir) });
       }
       if (parts[5] === 'finish' && method === 'POST') {
         const out = finishJob(job);

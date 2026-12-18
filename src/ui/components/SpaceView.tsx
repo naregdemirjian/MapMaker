@@ -14,7 +14,8 @@ import { galaxyImageNow, onGalaxyPictures } from '../../space/galaxy-pictures.ts
 import { galaxyVolume } from '../../space/galaxy-volume.ts';
 import { appearanceOf, currentRender } from '../../space/galaxy-look.ts';
 import { pictureView, panPicture, zoomPicture, turnPicture, pictureCamera, isPictureCamera, pictureFit, toPicture } from '../../space/galaxy-picture-view.ts';
-import { galaxyRenderJob, onGalaxyRender, renderGalaxy, stopGalaxyRender, RENDER_SIZES, RENDER_QUALITIES, RENDER_MOST } from '../galaxy-render-job.ts';
+import { galaxyRenderJob, onGalaxyRender, renderGalaxy, RENDER_SIZES, RENDER_QUALITIES, RENDER_MOST, renderUnits } from '../galaxy-render-job.ts';
+import { jobFor, stopJob, guessSeconds, timeWords, leftWords, secondsLeft } from '../jobs.ts';
 import { imageNow } from '../../render-engine/assets.ts';
 import '../galaxy-workers.ts';
 import { primaryOf as starPrimary, systemOf as starSystem, findStars, starKind, type Star, type StarCatalogue } from '../../space/catalogue.ts';
@@ -394,11 +395,14 @@ function GalaxyButtons(p: { spaceId: string; picture: boolean; hasRender: boolea
   const [samples, setSamples] = useState(128);
   const most = RENDER_MOST / Math.max(p.viewSize[0], p.viewSize[1]);
   const f = Math.min(scale, most), W = Math.round(p.viewSize[0] * f), H = Math.round(p.viewSize[1] * f);
+  const rj = jobFor('render', p.spaceId);
   if (p.rendering && p.job) {
     return <div className="galaxy-rendering" data-testid="galaxy-rendering" data-progress={p.job.progress.toFixed(3)}>
-      <span>{p.job.stage === 'preparing' ? 'Getting the galaxy ready…' : p.job.stage === 'saving' ? 'Keeping the picture with the project…' : `Rendering… ${Math.round(p.job.progress * 100)}%`}</span>
+      <span>{p.job.stage === 'preparing' ? 'Getting the galaxy ready…' : p.job.stage === 'saving' ? 'Keeping the picture with the project…' : `Rendering… ${Math.round(p.job.progress * 100)}%`}{rj ? (() => { const l = leftWords(secondsLeft(rj, performance.now())); return l ? `, ${l}` : ''; })() : ''}</span>
       <span className="galaxy-progress"><span style={{ width: `${Math.round(p.job.progress * 100)}%` }} /></span>
-      {p.job.stage !== 'saving' && <button className="small" onClick={() => stopGalaxyRender()} data-testid="galaxy-render-stop" title="Stop the render (nothing is kept)">Stop</button>}
+      {p.job.stage !== 'saving' && <button className="small" onClick={() => { if (rj) void stopJob(rj.id); }} data-testid="galaxy-render-stop" title="Stop the render (nothing is kept)">Stop</button>}
+      {/* (longwork-28) The mouse does not move the view meanwhile: said, so the map does not seem frozen. */}
+      <span className="muted" data-testid="galaxy-render-held">The view is held until the render is done.</span>
     </div>;
   }
   // (D499, longwork-29) One render at a time: while another map's runs, this says so, with how far and a way there,
@@ -421,7 +425,7 @@ function GalaxyButtons(p: { spaceId: string; picture: boolean; hasRender: boolea
       <label>Quality <select value={samples} onChange={(e) => setSamples(Number(e.target.value))} data-testid="galaxy-render-quality">
         {RENDER_QUALITIES.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
       </select></label>
-      <div className="muted">{W.toLocaleString('en-GB')} × {H.toLocaleString('en-GB')} pixels, from this view{p.hasRender ? '; it takes the place of the render there is (undo brings it back)' : ''}.</div>
+      <div className="muted">{W.toLocaleString('en-GB')} × {H.toLocaleString('en-GB')} pixels, from this view{p.hasRender ? '; it takes the place of the render there is (undo brings it back)' : ''}.{(() => { const g = guessSeconds('render', renderUnits(W, H, samples)); return g ? ` It takes ${timeWords(g)} here.` : ''; })()}</div>
       <div className="row-buttons">
         <button className="primary small" onClick={() => p.start(scale, samples)} data-testid="galaxy-render-start">Render</button>
         <button className="small" onClick={() => p.setOpen(false)}>Cancel</button>

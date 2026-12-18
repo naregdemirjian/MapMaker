@@ -102,7 +102,7 @@ export async function runDetailTest(opts: TestOptions = {}): Promise<DetailTestR
     const p = new Pipeline(pool);
     const def: PlanetDefinition = newDefinition('earthlike', 4), params = simParams(def);
     // The foundation: a new planet's land, climate and surface, as the Studio's picture needs them.
-    step('Making the test planet (its land, climate and surface)', 0.02);
+    step('Making the test planet (its land, climate and surface; about half a minute)', 0.02);
     let t0 = performance.now();
     const cover = await p.product('cover', def, { ...params, width: SIM_WIDTH, height: SIM_HEIGHT, ice: true }, { signal: opts.signal });
     const base = await p.product('raster', def, { ...params, width: SIM_WIDTH, height: SIM_HEIGHT, layer: 'elevation', shore: true }, { signal: opts.signal });
@@ -117,7 +117,7 @@ export async function runDetailTest(opts: TestOptions = {}): Promise<DetailTestR
     const sea = (await p.product('sea', def, params)).data, water = (await p.product('water', def, params)).data;
     const src = await reliefSourceOf(p, def, params, { signal: opts.signal });
     const dp = new DetailPlanet(src, opts.quick ? { topSteps: 4, steps: 3 } : {});
-    step('The whole planet at about 39 km (level 0)', 0.16);
+    step('Drawing the whole planet roughly', 0.16);
     t0 = performance.now();
     const top = (await pool.run('reliefTop', { src, ...(opts.quick ? { steps: 4 } : {}) }, { signal: opts.signal })) as TileData & { start: Float32Array; seconds: number };
     dp.top = { h: top.h, Q: top.Q, dir: top.dir, start: top.start } as TileData;

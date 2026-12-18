@@ -22,6 +22,8 @@ import { climateSnapshot, historyClimateDiffers, withLandOf, withWaterGuess } fr
 /** The studio's layers: the engine's, and the land seen from space (the cover stage's picture, D160). */
 type LayerId = EngineLayer | 'satellite';
 import { CancelledError } from '../../planet/worker/pool.ts';
+import { JobBar } from './Jobs.tsx';
+import { leftWords, secondsLeft } from '../jobs.ts';
 import { estimateEdit, measureEdits, type Estimate, type Figure, type HistoryData, type PlanetFacts } from '../../planet/consequences.ts';
 import type { TectonicParams } from '../../planet/tectonics/state.ts';
 import { followCrust, distanceKm } from '../../planet/reconstruct.ts';
@@ -302,6 +304,7 @@ export function PlanetStudio() {
   // The simulated history shown, and what it was simulated from.
   const [run, setRun] = useState<{ def: PlanetDefinition; key: string; times: number[]; seaLevels: number[]; ice: number[] } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
+  const runStarted = useRef(0);
   const abort = useRef<AbortController | null>(null);
   // (The history being made now, by its key: it is not begun again for the same settings, D257.)
   const making = useRef<string | null>(null);
@@ -385,6 +388,7 @@ export function PlanetStudio() {
     abort.current?.abort();
     const ac = new AbortController();
     abort.current = ac;
+    runStarted.current = performance.now();
     setProgress(0);
     setHalted(false);
     setCard(null);
@@ -980,7 +984,8 @@ export function PlanetStudio() {
         <div className="studio-run">
           {/* The history is made by itself (D257); asked for by hand only for edits waiting, or after a run was stopped. */}
           {progress !== null
-            ? <><progress value={progress} max={1} data-testid="studio-progress" /><button className="small" onClick={() => abort.current?.abort()} data-testid="studio-cancel">Cancel</button></>
+            // (D502, longwork-3, -8, -10) The one bar of long jobs, the time left, and Stop (the one word for it).
+            ? <span className="studio-job" data-testid="studio-progress"><JobBar share={progress} words={[`${Math.floor(progress * 100)} %`, leftWords(secondsLeft({ share: progress, started: runStarted.current }, performance.now()))].filter(Boolean).join(', ')} onStop={() => abort.current?.abort()} stopTestId="studio-cancel" stopTitle="Stop simulating the history" /></span>
             : (pending.count > 0 || (remake && halted)) && <button className="primary" onClick={() => simulate()} disabled={problems.length > 0} data-testid="studio-simulate">{run ? 'Simulate again' : 'Simulate the history'}</button>}
           {stale && progress === null && pending.count > 0 && <span className="warn-text" data-testid="studio-stale">{`${pending.count === 1 ? 'An edit is' : `${pending.count} edits are`} waiting: re-run the history (step 8) to work ${pending.count === 1 ? 'it' : 'them'} out.`}</span>}
           {!second && !stale && run && historyClimateDiffers(def) && progress === null && <span className="muted" data-testid="studio-climate-note">Today's climate, water and life follow the new settings; the history's erosion and ice still follow those it was simulated with. <button className="small" onClick={() => simulate({ ...def, history: { ...def.history, climate: undefined } })} data-testid="studio-rerun-climate">Re-run the history with this climate</button></span>}

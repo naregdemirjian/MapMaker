@@ -9,6 +9,10 @@ import { viewBounds } from '../../render-engine/camera.ts';
 import { SOFTEST } from '../../terrain/detail.ts';
 import { prepared, refreshPrepared, onPrepared, startPreparing, stopPreparing, estimatePreparing, type PrepareStatus, type ZoomEstimate } from '../../terrain/prepared.ts';
 import { HelpNote } from './Help.tsx';
+import { store } from '../store.ts';
+import { startJob, type JobHandle } from '../jobs.ts';
+import { JobBar } from './Jobs.tsx';
+import type { PrepareJob } from '../../terrain/prepared.ts';
 
 /** The most one area may take, and what is kept free on the disk besides. */
 const MOST_BYTES = 20e9, SPARE_BYTES = 1e9;
@@ -20,6 +24,62 @@ const Z0 = (2 * Math.PI * 6378137) / 256;
 export const sizeText = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(b >= 1e10 ? 0 : 1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
 /** A number of kilometres to two figures. */
 const kmText = (km: number) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(km)) - 1); return `${(Math.round(km / p) * p).toLocaleString()} km`; };
+
+/**
+ * (D502, longwork-17) How the last preparing ended, in words: when nothing came, said plainly ("Nothing was
+ * downloaded"), not "Done, but…".
+ */
+export function heightsEndWords(job: PrepareJob): { text: string; ok: boolean } {
+  const got = job.bytes > 0 ? `${sizeText(job.bytes)} downloaded` : 'nothing new downloaded';
+  if (job.stopped) return { text: `Stopped (${got}, kept).`, ok: true };
+  if (job.failed > 0 && job.bytes === 0) return { text: `Nothing was downloaded: ${job.failed >= job.total ? `none of the ${job.total.toLocaleString()} pieces could be had` : `${job.failed.toLocaleString()} of the ${job.total.toLocaleString()} pieces could not be had`} (no internet?). The heights are not ready for use offline.`, ok: false };
+  if (job.failed > 0) return { text: `Not all here: ${job.failed.toLocaleString()} of ${job.total.toLocaleString()} pieces could not be had (offline?), ${got}.`, ok: false };
+  return { text: `Done: all ${job.total.toLocaleString()} pieces here (${got}).`, ok: true };
+}
+
+/** The request that started a preparing, to start it again ("Try again"). */
+const againOf = (j: PrepareJob): Parameters<typeof startPreparing>[0] => (j.kind === 'world' ? { kind: 'world' } : { kind: 'area', area: j.area!, zmax: j.zmax! });
+
+/**
+ * (D502, longwork-1) The Earth's heights being prepared (in the local data service) as one of the long jobs: in the
+ * status bar while it runs (a click opens View › Prepare the Earth's heights), its end left there when it ends
+ * elsewhere. Started once, from main.tsx.
+ */
+export function watchHeights(): void {
+  let handle: JobHandle | null = null, started = 0, first = true;
+  const update = () => {
+    const st = prepared();
+    if (!st) return;
+    const j = st.job ?? null;
+    // (One that was over before the app started is no news; one started and over between two looks is.)
+    if (first) { first = false; if (j && j.phase === 'over') started = j.started; }
+    if (j && j.phase === 'over' && !handle && j.started > started) {
+      handle = startJob({ kind: 'heights', key: 'heights', name: j.kind === 'world' ? 'The Earth’s heights' : 'Heights of an area', share: 1, projectId: null, ownWindow: false, open: () => store.set({ dialog: 'prepare-heights' }), here: () => store.dialog === 'prepare-heights' });
+      started = j.started;
+    }
+    if (j && j.phase !== 'over') {
+      if (!handle || started !== j.started) {
+        handle?.gone();
+        started = j.started;
+        handle = startJob({
+          kind: 'heights', key: 'heights', name: j.kind === 'world' ? 'The Earth’s heights' : 'Heights of an area', share: 0, projectId: null, ownWindow: false,
+          stop: () => void stopPreparing(), open: () => store.set({ dialog: 'prepare-heights' }), here: () => store.dialog === 'prepare-heights',
+        });
+      }
+      handle.update(j.phase === 'overview'
+        ? { share: j.made / Math.max(1, j.toMake), step: 'Making the overview' }
+        : { share: j.done / Math.max(1, j.total), step: `${j.done.toLocaleString()} of ${j.total.toLocaleString()} pieces (${sizeText(j.bytes)})` });
+    } else if (handle && j && j.started === started) {
+      const h = handle, end = heightsEndWords(j);
+      handle = null;
+      if (j.stopped) h.stopped(`Heights: ${end.text}`);
+      else if (end.ok) h.done(`Heights: ${end.text}`);
+      else h.failed(`Heights: ${end.text}`, { label: 'Try again', run: () => { store.set({ dialog: 'prepare-heights' }); void startPreparing(againOf(j)); } });
+    }
+  };
+  onPrepared(update);
+  update();
+}
 
 export function PrepareHeightsDialog() {
   const s = useStore();
@@ -62,25 +122,23 @@ export function PrepareHeightsDialog() {
   const areaSize = area ? `${kmText((area.east - area.west) * 111.32 * cos)} × ${kmText((area.north - area.south) * 111.32)}` : '';
   const start = (req: Parameters<typeof startPreparing>[0]) => { setError(''); startPreparing(req).catch((e) => setError((e as Error).message)); };
   const worldLeft = st ? st.total - st.kept : 0;
-  const got = job && job.bytes > 0 ? `${sizeText(job.bytes)} downloaded` : 'nothing new downloaded';
+  // (longwork-17, -18) How the last one ended, under the button that started it, with "Try again" when pieces failed.
+  const lastLine = (kind: 'world' | 'area') => {
+    if (running || !job || job.kind !== kind) return null;
+    const end = heightsEndWords(job);
+    return <p className={end.ok ? 'muted' : 'warn-text'} data-testid="prepare-last">{end.text}{!end.ok && <> <button className="small" onClick={() => start(againOf(job))} data-testid="prepare-again">Try again</button></>}</p>;
+  };
   return (
     <DialogFrame title="Prepare the Earth's heights" testId="prepare-dialog" onClose={close}>
       <HelpNote id="prepare-heights"><p className="muted">Download the heights ahead, so the terrain is sharp at once and also works offline. They are kept on this computer (Terrain Tiles on AWS Open Data). You can go on working meanwhile, and close this window.</p></HelpNote>
       {running && job && (
         <section data-testid="prepare-running">
           <h3>{job.kind === 'world' ? 'Preparing the whole Earth' : 'Preparing the area'}</h3>
-          <div className="progress"><div className="bar"><div style={{ width: `${Math.round(100 * (job.phase === 'overview' ? job.made / Math.max(1, job.toMake) : job.done / Math.max(1, job.total)))}%` }} /></div>
-            <span>{job.phase === 'overview' ? `Making the overview… ${Math.floor((100 * job.made) / Math.max(1, job.toMake))}%` : `${job.done.toLocaleString()} of ${job.total.toLocaleString()} pieces (${sizeText(job.bytes)})`}</span>
-            <button onClick={() => void stopPreparing()} data-testid="prepare-stop">Stop</button></div>
+          <JobBar share={job.phase === 'overview' ? job.made / Math.max(1, job.toMake) : job.done / Math.max(1, job.total)}
+            words={job.phase === 'overview' ? `Making the overview… ${Math.floor((100 * job.made) / Math.max(1, job.toMake))}%` : `${job.done.toLocaleString()} of ${job.total.toLocaleString()} pieces (${sizeText(job.bytes)})`}
+            onStop={() => void stopPreparing()} stopTitle="Stop (what is in is kept)" stopTestId="prepare-stop" />
           {job.failed > 0 && <p className="muted">{job.failed.toLocaleString()} could not be had so far (offline?).</p>}
         </section>
-      )}
-      {!running && job && (
-        <p className="muted" data-testid="prepare-last">
-          {job.stopped ? `Stopped (${got}, kept).`
-            : job.failed > 0 ? `Done, but ${job.failed.toLocaleString()} of ${job.total.toLocaleString()} pieces could not be had (offline?): prepare again to fetch them.`
-            : `Done: all ${job.total.toLocaleString()} pieces here (${got}).`}
-        </p>
       )}
       {!(running && job?.kind === 'world') && <section>
         <h3>The whole Earth, for wide views</h3>
@@ -90,6 +148,7 @@ export function PrepareHeightsDialog() {
             <p>About {sizeText(Math.max(0, worldLeft) * PIECE + OVERVIEW)} ({(st?.total ?? 16384).toLocaleString()} pieces{st && st.kept ? `, ${st.kept.toLocaleString()} already here` : ''}). Then every view wider than about {closest(7)} is drawn at once, also offline.</p>
             <div className="modal-actions"><button className="primary" disabled={running || !st} onClick={() => start({ kind: 'world' })} data-testid="prepare-world">Prepare the whole Earth</button></div>
           </>}
+        {lastLine('world')}
       </section>}
       <section>
         <h3>This area in full detail</h3>
@@ -109,6 +168,7 @@ export function PrepareHeightsDialog() {
             )}
             {pick && <p className="muted" data-testid="prepare-area-size">{pick.tiles.toLocaleString()} pieces{pick.kept ? `, ${pick.kept.toLocaleString()} already here` : ''}; about {sizeText(pick.bytes)} to download.{free !== null ? ` Free on this computer: ${sizeText(free)}.` : ''}</p>}
             <div className="modal-actions"><button className="primary" disabled={running || !pick || !!pick.why || pick.bytes === 0} onClick={() => area && pick && start({ kind: 'area', area, zmax: pick.z })} data-testid="prepare-area">Prepare this area</button></div>
+            {lastLine('area')}
           </>
         )}
       </section>

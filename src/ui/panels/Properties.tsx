@@ -1,9 +1,9 @@
 // Properties at the right (D200, D202, D209): the thing selected (a country, an event, a layer, a place, a point of the
 // map) in groups that fold; with nothing selected, the map's own (tidy stage, D213: moved here from Panels.tsx).
-import { keyWords } from '../keys.ts';
+import { keyWords, useFocusRequest } from '../keys.ts';
 import { MapLinkGroup, ThingMaps } from '../components/Links.tsx';
 import { settled } from '../keep-typed.ts';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../components/FlatBuild.tsx';
 import { useStore, store, type DialogName } from '../store.ts';
@@ -307,6 +307,9 @@ function EntityPanel({ id }: { id: string }) {
   const [name, setName] = useState(e?.name ?? '');
   const [notes, setNotes] = useState(e?.notes ?? '');
   useEffect(() => { setName(e?.name ?? ''); setNotes(e?.notes ?? ''); }, [id, e?.name, e?.notes]);
+  // (D502, input-25) Double-clicked on the map or the story line: its name ready for typing.
+  const nameBox = useRef<HTMLInputElement>(null), focusKey = useFocusRequest(s.focusName);
+  useEffect(() => { if (focusKey) { nameBox.current?.focus(); nameBox.current?.select(); } }, [focusKey]);
   if (!e) return null;
   const radius = w.get('map_space', s.spaceId)?.radius_m ?? 6371000;
   let areaSr = 0, parcels = 0;
@@ -320,7 +323,7 @@ function EntityPanel({ id }: { id: string }) {
     <div className="panel" data-testid="entity-panel">
       <h3><span className="swatch big" style={{ background: e.color }} /> {e.name}<DesignButton /></h3>
       <PropGroup id="entity:identity" title={political ? 'Country' : e.type_id === 'character' ? 'Character' : e.type_id === 'settlement' ? 'City' : 'Identity'}>
-      <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEntity(wd, id, { name: name.trim() }))} data-testid="entity-name" data-keep="" /></label>
+      <label>Name<input ref={nameBox} value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEntity(wd, id, { name: name.trim() }))} data-testid="entity-name" data-keep="" /></label>
       <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { type_id: ev.target.value }))}>{w.all('entity_type').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       {(e.type_id === 'polity' || e.type_id === 'faction') && (
         <label className="check" title="While locked, drawing over it leaves its land out, it is given no land, and it cannot be split, merged or annexed, nor its border points moved">
@@ -390,6 +393,10 @@ function EventPanel({ id }: { id: string }) {
   const [annexFrom, setAnnexFrom] = useState('');
   const [annexTo, setAnnexTo] = useState('');
   useEffect(() => { setName(e?.name ?? ''); setDesc(e?.description ?? ''); }, [id, e?.name, e?.description]);
+  // (D502, input-25) Double-clicked on the map or the story line: its name ready for typing.
+  const nameBox = useRef<HTMLInputElement>(null), focusKey = useFocusRequest(s.focusName);
+  useEffect(() => { if (focusKey) { nameBox.current?.focus(); nameBox.current?.select(); } }, [focusKey]);
+
   if (!e) return null;
   const base = isBaseEvent(id);
   const effects = changesOf(w, id);
@@ -417,7 +424,7 @@ function EventPanel({ id }: { id: string }) {
       ))}
       {!base && <>
         <PropGroup id="event:event" title="Event">
-        <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} data-testid="event-panel-name" data-keep="" /></label>
+        <label>Name<input ref={nameBox} value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} data-testid="event-panel-name" data-keep="" /></label>
         <label>Type<span className="row-inline"><TypeDot typeId={e.type_id} /><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: t }))} testId="event-panel-type" /><button className="small" onClick={() => s.panelOrDialog('types', 'event-types')} title="Make, change and delete event types">Types…</button></span></label>
         <label>Starts<DateField value={start} onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
         <label>Ends<DateField value={end} allowEmpty suggest={start} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>
@@ -426,7 +433,8 @@ function EventPanel({ id }: { id: string }) {
         {!eventFacts(s.world!).has(id) && <p className="muted small-text" data-testid="event-planned">Planned: nothing is drawn into it yet. Draw its changes in History.</p>}
         <div className="buttons">
           {s.recordEventId === id
-            ? <button onClick={() => s.set({ recordEventId: null })}>Stop recording</button>
+            // (D502, journeys-10) The way back to drawing stays beside Stop on a page with no drawing tools.
+            ? <><button onClick={() => s.set({ recordEventId: null })}>Stop recording</button>{!drawsOn(s.pageNow()) && <button className="primary" onClick={() => s.drawInHistory(id)} title="History, with every territory you draw going into this event" data-testid="draw-in-history">Draw in History ↗</button>}</>
             : drawsOn(s.pageNow())
               ? <button onClick={() => s.set({ recordEventId: id, time: compare(s.time, start) < 0 ? start : s.time, tool: s.tool === 'select' ? 'lasso' : s.tool })} title="Every territory you draw goes into this event, without asking" data-testid="record-event">Record into this event</button>
               : <button className="primary" onClick={() => s.drawInHistory(id)} title="History, with every territory you draw going into this event" data-testid="draw-in-history">Draw in History ↗</button>}
