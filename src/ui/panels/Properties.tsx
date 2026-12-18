@@ -86,7 +86,7 @@ function MapSetup() {
           <button className="link pad-link" onClick={() => s.set({ dialog: 'planet-studio', studioSpaceId: currentSpace.id })} data-testid="open-planet-studio" title="The planet's star, orbit, interior, air, water and history: change them and simulate its history again">Open in the Planet Studio…</button>
         )}
         {/* (mapstudio-123) The Terrain tool named where the map is described, besides its icon and key T. */}
-        {currentSpace && currentSpace.kind === 'sphere' && !isSpaceMap(currentSpace) && !isGeologicalMap(currentSpace) && s.pageNow() === 'map' && s.tool !== 'sculpt' && (
+        {currentSpace && source && currentSpace.kind === 'sphere' && !isSpaceMap(currentSpace) && !isGeologicalMap(currentSpace) && s.pageNow() === 'map' && s.tool !== 'sculpt' && (
           <button className="link pad-link" onClick={() => s.set({ tool: 'sculpt' })} title="Raise and lower ground, draw ranges, valleys, rivers, paint land and sea (the Terrain tool, T)" data-testid="shape-terrain">Shape the terrain (T)</button>
         )}
         {blank && <div className="blank-land" data-testid="blank-land">
@@ -148,7 +148,9 @@ function LayerPanel({ id }: { id: string }) {
   const layers = feat || field ? [] : [layer];
   return (
     <div className="panel" data-testid="layer-panel">
-      <h3>{layer.name}{(layer.kind === 'partition' || isFeatureKind(layer.kind)) && <DesignButton />}</h3>
+      {/* (mapstudio-105) Back to the map's own settings; (mapstudio-103) its looks are History's and the Looks studio's, not Map Studio's. */}
+      {s.pageNow() === 'map' && currentSpace && <button className="link back-to-map" onClick={() => s.set({ selection: null })} title="Back to this map's settings" data-testid="layer-back-to-map">‹ {currentSpace.name}</button>}
+      <h3>{layer.name}{(layer.kind === 'partition' || isFeatureKind(layer.kind)) && s.pageNow() !== 'map' && <DesignButton />}</h3>
       <PropGroup id="layer:layer" title="Layer">
         <div className="muted">{field ? 'Conditions (radiation, fire, floods, heatmaps)' : feat ? (layer.kind === 'area' ? 'Areas' : layer.kind === 'line' ? 'Lines' : 'Points') : layer.kind === 'partition' ? 'Territory: each place held by one country at a time' : 'Territory'}</div>
         <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== layer.name && s.execute((wd) => cmd.updateLayer(wd, id, { name: name.trim() }))} data-testid="layer-name" data-keep="" /></label>
@@ -165,7 +167,7 @@ function LayerPanel({ id }: { id: string }) {
               </label>
               {/* How the borders meet the coast (D221): along the coastline, as drawn, or not at all. */}
               {st.clipToLand !== false && (
-                <label className="inline" title={COAST_BORDERS.find((m) => m.id === mode)!.hint}>Borders at the coast
+                <label className="coast-border-label" title={COAST_BORDERS.find((m) => m.id === mode)!.hint}>Borders at the coast
                   <select value={mode} onChange={(e) => s.execute((wd) => cmd.setLayerCoastBorder(wd, l.id, e.target.value as CoastBorder))} data-testid="coast-border">
                     {COAST_BORDERS.map((m) => <option key={m.id} value={m.id} title={m.hint}>{m.name}</option>)}
                   </select>

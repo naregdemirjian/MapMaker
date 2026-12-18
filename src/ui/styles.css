@@ -333,7 +333,7 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .map-gallery-head h3 { margin: 0 0 4px; font-size: 16px; }
 .map-gallery-head p { margin: 0 0 10px; }
 .map-gallery-section h4 { margin: 12px 0 6px; font-size: 11px; letter-spacing: 0.01em; color: var(--muted); }
-.map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
 .map-card { position: relative; display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto 1fr; column-gap: 8px; row-gap: 2px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel2); cursor: pointer; min-height: 66px; }
 .map-card:hover { border-color: rgba(255,255,255,0.28); }
 .map-card.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: rgba(76,138,220,0.12); }
@@ -341,7 +341,8 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .map-card input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .map-card-icon { grid-row: 1 / 3; align-self: center; color: var(--accent2, var(--accent)); }
 .map-card-name { font-weight: 600; font-size: 13px; }
-.map-card-blurb { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.map-card-blurb { font-size: 11.5px; color: var(--muted); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-card { min-height: 52px; }
 .map-card .map-card-more { color: var(--muted); }
 .map-card .beta { position: relative; z-index: 1; white-space: nowrap; display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 2px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #1a1300; background: #e9b949; cursor: help; }
 .map-card .beta-q { display: inline-block; width: 11px; height: 11px; line-height: 11px; border-radius: 50%; text-align: center; background: rgba(0,0,0,0.25); color: #fff; font-size: 9px; }
@@ -463,6 +464,8 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 /* (D381) On a flat map's paper: dark ink on a pale chip, readable over the paper and the desk alike. */
 .scalebar.on-paper { color: #2b2620; text-shadow: none; background: rgba(244, 240, 228, 0.88); padding: 3px 6px 2px; border-radius: 2px; }
 .scalebar.on-paper div { border-color: #2b2620; }
+/* (mapstudio-95) The scale bar drawn alike on every map: a chip, dark over the globe, pale on a flat map's paper. */
+.scalebar:has(> div):not(.on-paper) { background: rgba(10, 14, 20, 0.6); padding: 3px 6px 2px; border-radius: 2px; text-shadow: none; }
 .panel { padding: 12px 14px; }
 .panel .row { padding: 4px 6px; }
 .steps { padding-left: 18px; line-height: 1.6; }
@@ -1969,3 +1972,10 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .map-gallery .kind-more { font-size: 12px; font-weight: normal; margin-left: 10px; }
 .story-year > input[type=number] { width: 90px; display: inline-block; margin: 0 0 0 6px; }
 .sculpt-options select[data-testid=sculpt-brush] { width: auto; }
+/* (mapstudio-105) Back to the map from a layer's Properties. */
+.back-to-map { display: block; font-size: 12px; margin: 0 0 4px; }
+/* (mapstudio-49) The coast's settings: the label above its list, the tick in line with the ones above. */
+.layer-option .coast-border-label { display: block; margin-top: 6px; }
+.layer-option .coast-border-label > select { display: block; width: 100%; margin-top: 3px; }
+.layer-option > label.check { display: flex; justify-content: flex-start; }
+.variation { display: flex; gap: 4px; align-items: center; } .variation > input { flex: 1 1 auto; min-width: 0; }

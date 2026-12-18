@@ -276,9 +276,9 @@ export function PlanetChooser({ value, onChange }: { value: PlanetParams; onChan
       </div>
       <canvas ref={canvas} width={360} height={180} className="planet-preview" data-testid="planet-preview" />
       <div className="planet-seed">
-        <label>Seed<input type="number" min={1} value={value.seed} onChange={(e) => Number.isFinite(Number(e.target.value)) && set({ seed: Number(e.target.value) })} data-testid="planet-seed" /></label>
-        <button onClick={() => set({ seed: newSeed() })} data-testid="planet-another" title="Another planet with these settings">Another</button>
-        <span className="muted">The same seed and settings always make the same planet.</span>
+        {/* (mapstudio-129) "Variation" with ⟳ for another; the same number and settings always make the same planet. */}
+        <label title="The same variation and settings always make the same planet">Variation<input type="number" min={1} value={value.seed} onChange={(e) => Number.isFinite(Number(e.target.value)) && set({ seed: Number(e.target.value) })} data-testid="planet-seed" /></label>
+        <button className="small" onClick={() => set({ seed: newSeed() })} data-testid="planet-another" title="Another planet with these settings" aria-label="Another variation">⟳</button>
       </div>
       {!gas && <>
         {slider('sea', 'Sea', 0.98)}

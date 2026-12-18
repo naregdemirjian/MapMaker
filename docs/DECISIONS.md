@@ -61,6 +61,32 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D532. Map Studio, step 3c.3: less in the way, plainer words (18 December 2026)
+
+**Why.** Step 3c.3 of the interface plan (D486): small things that stood in the way in Map Studio.
+
+**What.**
+- **Tool strip** (mapstudio-13): left out of Map Studio where Select is the only tool (solar systems, star maps,
+  galaxies, blank planets); the options bar already hid with Select in hand.
+- **A layer's Properties** (mapstudio-103, -105, -49): "‹ <map>" at the top goes back to the map's settings; no
+  Design… in Map Studio (History and the Looks studio keep it); the coast's label above its list.
+- **River** (mapstudio-124, -126): "Width ×" before its number; the help on moving points in the title's hover.
+- **New map** (mapstudio-128, -129): cards at least 250 pixels wide, each description one line (the whole in the
+  hover); "Variation" with ⟳ for planets, invented stars and galaxies.
+- **Scale bar** (mapstudio-95): one chip on every map, dark over the globe, pale on a flat map's paper.
+- **Flat and city maps** (flatcity-67, flatcity-129 partly): "Flat, at 20 m · ground detail every 20 m"; "Ground
+  detail: 20 m · nothing drawn yet"; a thing without a name names its kind once.
+- Built with 3c.1 and 3c.2 (D530, D531): mapstudio-21, -29, -30, -39, -41, -55, -71, -76, -93, -96, -97, -98, -99,
+  -112, -113, -118, -122, -33, dialogs-57 (the data notes out of the working windows), -85, -119, -120, -164,
+  properties-57.
+
+**Checked.** Type check; `npm test` (1,315 pass); build; a scratch browser run (Earth and the solar system at 1,700 × 950): the
+tool strip there and gone, the layer's back link and no Design…, the gallery's cards; two pictures looked at.
+
+**Left.** mapstudio-43 (New map: "It is on [map] as …", linking as it is made: a form of the link window inside the
+gallery, medium); mapstudio-115 (one name and table for sea levels on flat maps and the Earth); flatcity-129's words
+for a road's height and "Make its close-up real", and the ticks' spacing (the texts pass).
+
 ### D531. Map Studio, step 3c.2: the Terrain bar by hand, cities added in one place, a start year (18 December 2026)
 
 **Why.** Step 3c.2 of the interface plan (D486). The Terrain bar hid its brushes in a list of 16, forgot the user's
@@ -82,7 +108,7 @@ a new map always opened in 2000.
 - **Solar systems** (mapstudio-131, space-23, mapstudio-87): "Distances: True | Compressed" shows which is on; the
   Orbits button is no longer lit in Side by side; an empty own system offers + Star and + Planet in its card only.
 - Built with 3c.1 (D530): mapstudio-17, -35, -38, -42, -44, -46, -48, -63, -65, -66, -70, -75, -84, -100, -101, -121,
-  dialogs-26, -110, -118, flatcity-85, -121. Already so (D498, D515): mapstudio-89 (the flat map's look in one
+  mapstudio-110, dialogs-26, -118, flatcity-85. Already so (D498, D515): mapstudio-89 (the flat map's look in one
   chooser, Send to… in File).
 - e2e tests follow the moved controls (brush buttons, the ⧉ windows, File › Export data).
 
@@ -128,7 +154,7 @@ effect is seen on it, and left maps and layers without renaming, order or a menu
 - **Terrain** (mapstudio-7, -57, -58): the brush's circle before the stroke; the Terrain tool turns the Terrain view
   on; "Ground only" in the bar hides countries, borders, names, cities, characters while working here.
 - Shared with later steps and built here (same code): the magnifier search, no map chooser, the Map, History and Help
-  menus, View keys, headings in normal letters, the link window's defaults, the city words on flat maps (D531, D532).
+  menus, View keys, headings in normal letters, the link window's defaults (dialogs-41), the city words on flat maps (D531, D532).
 - City maps' Roads (the lead's fault): the width's box keeps its "m" beside it; the words wrap above them.
 
 **Checked.** Type check; `npm test` (1,315; two layout tests brought to the new layout); build; a scratch browser run (Mongols, a city at 1,440 × 900): the layout's tabs,
