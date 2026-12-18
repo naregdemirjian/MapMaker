@@ -1176,7 +1176,8 @@ export class AppStore {
     const win = kind === 'refusal' ? openWindow() : null;
     // (starmap-31) A short refusal of a click on the star map is said beside the pointer for a moment, not in the corner.
     const p = this.mapPointer;
-    if (kind === 'refusal' && !win && !action && this.onStarMap && p && Date.now() - p.at < 1500 && text.length < 160) {
+    const typing = typeof document !== 'undefined' && !!(document.activeElement as HTMLElement | null)?.closest?.('input, textarea, select');
+    if (kind === 'refusal' && !win && !action && !typing && this.onStarMap && p && Date.now() - p.at < 1500 && text.length < 160) {
       this.logMessage(text, kind);
       const note = { id, text, x: p.x, y: p.y };
       this.pointerNote = note;

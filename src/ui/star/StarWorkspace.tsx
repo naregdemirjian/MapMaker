@@ -130,18 +130,33 @@ function ToolRail() {
   const s = useStore();
   const tools = s.starMode === 'stars' ? STAR_TOOLS : s.starMode === 'territory' ? TERRITORY_TOOLS : [];
   const current = s.starMode === 'stars' ? s.starTool : s.tool;
+  if (s.starMode === 'territory' && AREA_TOOLS.includes(current)) areaLast = current;
+  const areaShown = areaLast;
   return (
     <nav className="rail" data-testid="tool-rail">
-      {tools.map((t) => (
-        <button key={t.id} className={current === t.id ? 'on' : ''} title={keyWords(`${t.name} (${t.key})\n${t.hint}`)}
-          onClick={() => (s.starMode === 'stars' ? s.set({ starTool: t.id as typeof s.starTool, routeDraft: [], regionDraft: [], regionStars: [], measure: [] }) : s.set({ tool: t.id as typeof s.tool, treatyDraft: [], measure: [] }))}
-          data-testid={s.starMode === 'stars' ? `star-tool-${t.id}` : `tool-${t.id}`}>
-          <span className="icon">{t.icon}</span><span className="name">{t.name}</span><span className="kbd">{t.key}</span>
-        </button>
-      ))}
+      {tools.filter((t) => !AREA_TOOLS.includes(t.id) || t.id === areaShown).map((t) => {
+        const pick = (id: string) => (s.starMode === 'stars' ? s.set({ starTool: id as typeof s.starTool, routeDraft: [], regionDraft: [], regionStars: [], measure: [] }) : s.set({ tool: id as typeof s.tool, treatyDraft: [], measure: [] }));
+        const button = (x: typeof t) => (
+          <button key={x.id} className={current === x.id ? 'on' : ''} title={keyWords(`${x.name} (${x.key})\n${x.hint}`)} onClick={() => pick(x.id)}
+            data-testid={s.starMode === 'stars' ? `star-tool-${x.id}` : `tool-${x.id}`}>
+            <span className="icon">{x.icon}</span><span className="name">{x.name}</span><span className="kbd">{x.key}</span>
+          </button>
+        );
+        if (!AREA_TOOLS.includes(t.id)) return button(t);
+        // (starmap-74) The three area tools under one button that shows the last one used; the others on hover.
+        return (
+          <div key="areas" className="rail-stack" data-testid="tool-stack-area">
+            {button(t)}
+            <div className="rail-flyout">{tools.filter((x) => AREA_TOOLS.includes(x.id) && x.id !== t.id).map(button)}</div>
+          </div>
+        );
+      })}
     </nav>
   );
 }
+
+const AREA_TOOLS: string[] = ['lasso', 'polygon', 'vertex'];
+let areaLast = 'lasso';
 
 /** The settings of the tool in hand, in a strip above the map. */
 function ToolOptions() {

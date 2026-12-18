@@ -4856,7 +4856,7 @@ function autoClaimEvent(tx: Tx, t: Instant): string {
   const [day, ms] = toStore(t);
   const found = tx.world.all('event').find((e) => e.fields === AUTO_CLAIM_FIELDS && e.start_day === day && e.start_ms === ms && e.end_day === null && (!e.variant_group || e.variant_active === 1));
   if (found) return found.id;
-  const id = insertEventIn(tx, { name: `Border changes, ${gregorian.format(t, t.ms ? 'minute' : 'day')}`, start: t });
+  const id = insertEventIn(tx, { name: 'Border changes', start: t });
   tx.patch('event', id, { fields: AUTO_CLAIM_FIELDS });
   return id;
 }

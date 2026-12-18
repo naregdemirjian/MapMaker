@@ -16,12 +16,12 @@ export const TERRITORY_TOOLS: Array<{ id: Tool; name: string; key: string; icon:
   { id: 'select', name: 'Select', key: 'V', icon: '➤', hint: 'Click a star, a territory, a handle or a treaty line to open it. Drag to move the map, wheel to zoom. Right-click a star to give it to a power.' },
   { id: 'claim', name: 'Claim stars', key: 'C', icon: '⚑', hint: 'Click a star, or drag across several, to give them to the power chosen above the map. Hold Alt to release them instead. Keys 1 to 9 choose the power, 0 nobody.' },
   { id: 'handle', name: 'Border handle', key: 'H', icon: '◈', hint: 'Click empty space to place a handle: it pulls the chosen power\'s border out to it, or pushes borders away. Drag a handle to move it.' },
-  { id: 'treaty', name: 'Treaty line', key: 'T', icon: '╱', hint: 'Click points to draw a line that borders may not cross; double-click or Enter finishes it, Esc cancels. Drag the points of a selected line to reshape it.' },
-  { id: 'wave', name: 'Wave', key: 'W', icon: '◎', hint: 'Click the star an expansion starts from: the power spreads from it star by star, nearest first. In the panel on the right it can be turned into a retreat. Nothing is written until you accept.' },
+  { id: 'treaty', name: 'Treaty line', key: 'L', icon: '╱', hint: 'Click points to draw a line that borders may not cross; double-click or Enter finishes it, Esc cancels. Drag the points of a selected line to reshape it.' },
+  { id: 'wave', name: 'Wave', key: 'W', icon: '◌', hint: 'Click the star an expansion starts from: the power spreads from it star by star, nearest first. In the panel on the right it can be turned into a retreat. Nothing is written until you accept.' },
   { id: 'front', name: 'War front', key: 'F', icon: '➹', hint: 'Drag an arrow from where an attack starts to how far it gets: the stars it passes fall in order. Shift+drag adds another arrow. Nothing is written until you accept.' },
   { id: 'lasso', name: 'Area brush', key: 'B', icon: '✎', hint: 'Draw around an area freehand to give it to a power whatever stars lie in it, or to mark a neutral zone nobody may hold.' },
-  { id: 'polygon', name: 'Precise area', key: 'P', icon: '⬠', hint: 'Click the corners of an area; double-click or Enter to finish; Esc to cancel.' },
-  { id: 'vertex', name: 'Area points', key: 'E', icon: '◇', hint: 'Drag a corner of a hand-drawn area to correct its shape for all time. Double-click an edge to add a corner; Delete removes the one under the cursor.' },
+  { id: 'polygon', name: 'Precise area', key: 'E', icon: '⬠', hint: 'Click the corners of an area; double-click or Enter to finish; Esc to cancel.' },
+  { id: 'vertex', name: 'Area points', key: 'D', icon: '◇', hint: 'Drag a corner of a hand-drawn area to correct its shape for all time. Double-click an edge to add a corner; Delete removes the one under the cursor.' },
   { id: 'measure', name: 'Measure', key: 'R', icon: '⟷', hint: 'Click two stars or places to measure between them. Between stars you get the real distance in space as well as the distance on the map.' },
 ];
 

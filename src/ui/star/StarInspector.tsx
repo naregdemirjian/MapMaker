@@ -83,8 +83,8 @@ function StarPanel({ star }: { star: Star }) {
   const renamed = !!star.original && star.original !== star.name;
   return (
     <div className="panel" data-testid="star-panel">
-      <h3><span className="dot big" style={{ background: STAR_COLOURS[star.cls] }} /> {star.name}</h3>
-      <label>Name<TextField key={star.id} value={star.name} onCommit={(name) => up({ name })} testId="star-name" focusKey={focusKey} /></label>
+      {/* (starmap-63) The heading is the box that renames. */}
+      <h3 className="name-head" title="Click to rename"><span className="dot big" style={{ background: STAR_COLOURS[star.cls] }} /><TextField key={star.id} value={star.name} onCommit={(name) => up({ name })} testId="star-name" focusKey={focusKey} /></h3>
       {(renamed || star.designation) && (
         <div className="muted small-note" data-testid="star-original">
           {renamed && <>Came as <b>{star.original}</b> · <button className="link" onClick={() => s.execute((w) => cmd.restoreStarName(w, star.id))} data-testid="star-restore-name">give that name back</button></>}

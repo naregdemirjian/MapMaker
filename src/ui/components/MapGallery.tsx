@@ -99,7 +99,7 @@ function KindIcon({ icon }: { icon: string }) {
 export function MapGallery() {
   const s = useStore();
   // (A project with a map already: a blank planet chosen, its family open; a new project: the Earth.)
-  const [kind, setKind] = useState<MapKind>(() => (s.world?.all('map_space').length ? 'round' : 'earth'));
+  const [kind, setKind] = useState<MapKind>(() => (s.onStarMap ? 'starworld' : s.world?.all('map_space').length ? 'round' : 'earth')); // (starmap-60) from a star map: a star map
   const [group, setGroup] = useState<GroupId | null>(() => groupOf(kind));
   const [name, setName] = useState('');
   const [km, setKm] = useState('6371');

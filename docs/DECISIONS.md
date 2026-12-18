@@ -61,6 +61,39 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D512. The star map's screen, last part: keys, names on the map, plain settings (17 December 2026)
+
+**Why.** Step 3g.4 of the interface plan (D486; 34 points): what is left of the star screen's tools, timeline,
+map labels and settings.
+
+**What.**
+- + Map on a star map opens the gallery on "Star map with borders". The heading of a star, power or event is
+  its own name box. Home shows the whole map (its ⌂ says so). Delete takes out the chosen power, zone, alliance
+  or event, with "Deleted … Undo".
+- Tool letters mean one kind in both tabs: L lines (Route, Treaty line), E areas (Region, Precise area), D Area
+  points, T Text, P Place. The three area tools share one rail button (the last used; the others on hover).
+  Group brush, Wave and the grid no longer share ◎. The rail's names and keys are larger.
+- Timeline: "Who held this star" only once a power exists; Compare's first message once; its grey buttons say
+  that borders are off and where to turn them on; "Groups ▾" until groups exist, and a group can be made in the
+  event panel; the play speed plays the whole story in about ten seconds; ◀ ▶ grey with no earlier or later
+  change.
+- A day's changes are "Border changes" (the list shows the date). Plain words for precedence and annexation.
+  "Map date" is gone from the strip. "Takes 1 year". A power's key is a mark after its name. "Pull the chosen
+  power's border". Major stars and capitals, and a neighbour's gap, have sliders and units. "square light-years",
+  and Tidying "drops pieces smaller than this". "+ Handle" beside "+ Line" under "Lines and handles". The
+  summary keeps its date on one line. Going back to a default is "↺ Reset" everywhere, its tip saying to what.
+- Map: names on territories keep clear of every named star, and a name bent along a small territory is used
+  only when it can be read (else the plain label); the grid's ring labels move round the ring to where no star is.
+  "Tilt view" keeps its name and is marked when on; the map's stalk choice has Style's name.
+- Projects window: one New project, one close, the information button says so, no raw path in the footer.
+- Headings in plain capitals; action buttons in even rows.
+
+**Checked.** Type check, `npm test`, build; `e2e/star-map.e2e.ts` (port 4396), brought up to date for D509 to
+D512 (the folds under More, naming in the heading, the menu's More, the slim timeline, Compare at once).
+
+**Tried and not kept.** Picking the ring labels' place from the stars' density: a fixed list of angles round the
+ring, the first free one taken, is enough.
+
 ### D511. The star map's screen, third part: one place and one name for each thing (17 December 2026)
 
 **Why.** Step 3g.3 of the interface plan (D486; 33 points): things said or offered twice, names that differ, and

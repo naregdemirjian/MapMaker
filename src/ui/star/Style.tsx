@@ -88,7 +88,7 @@ function Control({ field, scopes, star }: ControlProps) {
   const from = shown.own ? (scope.level === 'map' ? 'Changed for this map. ' : 'Set here. ') : scope.level === 'map' ? '' : `${FROM_WORDS[shown.from]}. `;
   const title = `${field.hint}.${from ? `\n${from.trim()}` : ''}`;
   const reset = shown.own
-    ? <button className="look-reset" title={scope.level === 'map' ? 'Back to the theme’s value' : 'Back to what it would be without this'} onClick={() => write(undefined)} data-testid={`${id}-reset`}>↺</button>
+    ? <button className="look-reset" title={scope.level === 'map' ? 'Reset: back to the theme’s value' : 'Reset: back to what it would be without this'} onClick={() => write(undefined)} data-testid={`${id}-reset`}>↺</button>
     : <span className="look-reset none" />;
   let body: React.ReactNode;
   if (field.type === 'num') {
@@ -293,7 +293,7 @@ function ThemeCard() {
         {changes > 0 && (
           <div className="small" data-testid="theme-changes">
             <span className="look-dot" /> {changes === 1 ? 'One setting changed' : `${changes} settings changed`} on this map ·{' '}
-            <button className="link" onClick={() => s.execute((w) => cmd.applyTheme(w, s.spaceId, saved.theme))} title="Take back every change made to the theme on this map" data-testid="theme-reset">Back to the theme</button>
+            <button className="link" onClick={() => s.execute((w) => cmd.applyTheme(w, s.spaceId, saved.theme))} title="Take back every change made to the theme on this map" data-testid="theme-reset">↺ Reset to the theme</button>
           </div>
         )}
         <div className="buttons">

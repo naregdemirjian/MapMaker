@@ -528,3 +528,25 @@
 .star-screen .theme-card:hover .theme-actions, .star-screen .theme-card:focus-within .theme-actions { opacity: 1; }
 .star-screen .nowrap { white-space: nowrap; }
 .star-screen .slide-row .unit { white-space: nowrap; flex: none; }
+/* (starmap-63) A heading that is its own name box. */
+.star-screen h3.name-head { display: flex; align-items: center; gap: 6px; }
+.star-screen h3.name-head input { flex: 1; min-width: 0; font: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 2px 4px; margin: 0; }
+.star-screen h3.name-head input:hover { border-color: var(--line); }
+.star-screen h3.name-head input:focus { border-color: var(--accent); background: var(--panel2); }
+/* (starmap-74) The area tools' stack, its others on hover. */
+.star-screen .rail { overflow: visible; }
+.star-screen .rail-stack { position: relative; display: flex; flex-direction: column; }
+.star-screen .rail-stack > button::after { content: '◢'; position: absolute; right: 2px; bottom: 1px; font-size: 6px; color: var(--muted); }
+.star-screen .rail-flyout { display: none; position: absolute; left: 100%; top: 0; z-index: 30; gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px #0008; }
+.star-screen .rail-stack:hover .rail-flyout, .star-screen .rail-stack:focus-within .rail-flyout { display: flex; }
+.star-screen .rail-flyout button { width: 56px; }
+/* (starmap-103) Names and keys under the rail's icons a little larger. */
+.star-screen .rail button .name { font-size: 10.5px; line-height: 12px; }
+.star-screen .rail button .kbd { font-size: 9.5px; }
+/* (starmap-152) Plain capitalisation for headings. */
+.star-screen h4, .star-screen .section-head, .star-screen .option-head { text-transform: none; letter-spacing: normal; font-weight: 600; font-size: 12.5px; }
+.star-screen .section-head { gap: 4px; }
+.star-screen .section-head > span:first-child { flex: 1; }
+/* (starmap-137) Action buttons in even rows. */
+.star-screen .panel:not(.shot-panel) .buttons:not(.column):not(.back-top):not(:has(> .link)) { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.star-screen .panel:not(.shot-panel) .buttons:not(.column):not(.back-top):not(:has(> .link)) > button { width: 100%; white-space: normal; }

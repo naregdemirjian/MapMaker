@@ -808,7 +808,7 @@ try {
     await until('s.borderSettings.handles.length === 1');
     assert.equal(await ground(q[0], q[1], '2200'), UNION);
     // A treaty line: clicked point by point, finished with Enter, named.
-    await page.keyboard.press('t');
+    await page.keyboard.press('l');
     const line: Array<[number, number]> = [[q[0] * 1.5 - 4, q[1] * 1.5], [q[0] * 1.5, q[1] * 1.5 + 4], [q[0] * 1.5 + 4, q[1] * 1.5]];
     for (const p of line) { const pp = await h.toPage(at(...p)); await page.mouse.click(pp[0], pp[1]); await page.waitForTimeout(60); }
     assert.match(await text('treaty-draft'), /3 points/);
@@ -1347,7 +1347,8 @@ try {
     await page.getByTestId('tilt-toggle').click();
     await until('s.camera.tilt === 55');
     await redrawn(topPicture, 'the map was laid back');
-    assert.equal(await text('tilt-toggle'), 'Top view');
+    assert.equal(await text('tilt-toggle'), 'Tilt view');
+    assert.match((await page.getByTestId('tilt-toggle').getAttribute('class')) ?? '', /on/);
     const o = await h.toPage(at(0, 0)), e = await h.toPage(at(10, 0)), n = await h.toPage(at(0, 10));
     assert.ok(Math.abs((e[0] - o[0]) / 10 - pxPerLy) < 0.01, 'left to right the scale is unchanged');
     assert.ok(Math.abs((o[1] - n[1]) / 10 - pxPerLy * Math.cos(55 * deg)) < 0.01, 'up the map it is squashed by the tilt, evenly everywhere');

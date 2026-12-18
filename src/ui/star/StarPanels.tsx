@@ -68,6 +68,8 @@ export function TopBar() {
   const conflicts = s.engine!.conflicts;
   const spaces = w.all('map_space').sort((a, b) => a.sort_order - b.sort_order);
   const star = s.onStarMap;
+  const changes = s.engine!.changeInstants();
+  const hasChange = (dir: 1 | -1) => (dir > 0 ? changes.some((x) => compare(x, s.time) > 0) : changes.some((x) => compare(x, s.time) < 0));
   return (
     <header className="topbar">
       <div className="brand">Map Maker</div>
@@ -93,9 +95,10 @@ export function TopBar() {
       {/* (starmap-59) In Shots the date stays, greyed (a shot keeps its own dates), so nothing shifts. */}
       {(s.mode === 'world' || star) && (
         <div className={`datebar${s.mode !== 'world' ? ' off' : ''}`} title={s.mode !== 'world' ? "A shot shows the dates of its own history keys; the map's date is set in Stars, Territory and Style" : undefined}>
-          <button onClick={() => stepChange(-1)} title="Previous change" disabled={s.mode !== 'world'}>◀</button>
+          {/* (starmap-121) Grey when there is no earlier or later change. */}
+          <button onClick={() => stepChange(-1)} title={hasChange(-1) ? 'Previous change' : 'No earlier change'} disabled={s.mode !== 'world' || !hasChange(-1)}>◀</button>
           <DateField value={s.time} onChange={(t) => t && s.mode === 'world' && s.setTime(t)} testId="current-date" />
-          <button onClick={() => stepChange(1)} title="Next change" disabled={s.mode !== 'world'}>▶</button>
+          <button onClick={() => stepChange(1)} title={hasChange(1) ? 'Next change' : 'No later change'} disabled={s.mode !== 'world' || !hasChange(1)}>▶</button>
           {star && s.starMode === 'territory' && <WhenSwitch />}
         </div>
       )}
@@ -208,11 +211,11 @@ export function RecordBanner() {
   );
 }
 
-export function Section({ title, onAdd, addLabel, addTestId, help, children, testId }: { title: string; onAdd?: () => void; addLabel?: string; addTestId?: string; help?: string; children?: React.ReactNode; testId?: string }) {
+export function Section({ title, onAdd, addLabel, addTestId, help, children, testId, extra }: { extra?: React.ReactNode; title: string; onAdd?: () => void; addLabel?: string; addTestId?: string; help?: string; children?: React.ReactNode; testId?: string }) {
   // (starmap-25) A section's explanation is on hover over its heading and its + button, and behind its ?.
   return (
     <section className="section" data-testid={testId}>
-      <div className="section-head"><span title={help}>{title}{help && <Help label={`About ${title}`}>{help}</Help>}</span>{onAdd && <button className="small" onClick={onAdd} title={help ? `${addLabel}: ${help}` : addLabel} data-testid={addTestId}>+ {addLabel ?? 'New'}</button>}</div>
+      <div className="section-head"><span title={help}>{title}{help && <Help label={`About ${title}`}>{help}</Help>}</span>{extra}{onAdd && <button className="small" onClick={onAdd} title={help ? `${addLabel}: ${help}` : addLabel} data-testid={addTestId}>+ {addLabel ?? 'New'}</button>}</div>
       <div className="section-body">{children}</div>
     </section>
   );
@@ -469,9 +472,8 @@ export function EventPanel({ id, extra }: { id: string; extra?: React.ReactNode 
   };
   return (
     <div className="panel" data-testid="event-panel">
-      <h3>{base ? 'Base world' : e.name}</h3>
+      {base ? <h3>Base world</h3> : <h3 className="name-head" title="Click to rename"><input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} data-keep="" /></h3>}
       {!base && <>
-        <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} data-keep="" /></label>
         <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: ev.target.value }))}>{w.all('event_type').filter((t) => t.id !== 'base').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
         <label>Starts<DateField value={start} onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
         <label>Ends<DateField value={end} allowEmpty placeholder="(instantaneous)" onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>
@@ -509,11 +511,11 @@ export function EventPanel({ id, extra }: { id: string; extra?: React.ReactNode 
       {!effects.length && <div className="muted">No changes yet. Use “Record into this event” and draw on the map.</div>}
       {/* (starmap-39) Precedence, Annexation and Alternative versions, seldom used, under More at the bottom. */}
       {!base && <details className="more-fold" data-testid="event-more"><summary>More: precedence, annexation, alternative versions</summary>
-        <label title="When two events change the same place at the same instant, the higher precedence wins">Precedence<NumberField value={e.precedence} step={1} onCommit={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { precedence: Math.round(n) }))} /></label>
+        <label title="When two events change the same place at the same instant, the higher number wins">Wins over other changes at the same moment<NumberField value={e.precedence} step={1} onCommit={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { precedence: Math.round(n) }))} /></label>
       {owners.length >= 2 && (
         <div className="annex">
-          <h4>Annexation (keeps its intention)</h4>
-          <select value={annexTo} onChange={(ev) => setAnnexTo(ev.target.value)}><option value="">Who annexes…</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+          <h4>Take over everything another power holds</h4>
+          <select value={annexTo} onChange={(ev) => setAnnexTo(ev.target.value)}><option value="">Who takes over…</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
           <select value={annexFrom} onChange={(ev) => setAnnexFrom(ev.target.value)}><option value="">…everything held by</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
           <button disabled={!annexFrom || !annexTo || annexFrom === annexTo} onClick={() => s.execute((wd, en) => cmd.annex(wd, en, { spaceId: s.spaceId, layerId: s.layerId, eventId: id, from: annexFrom, to: annexTo }))}>Add annexation</button>
         </div>

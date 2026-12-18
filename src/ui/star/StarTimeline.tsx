@@ -22,6 +22,7 @@ const PLAY_RATES = [0.1, 0.5, 1, 5, 20, 100, 500];
 function ribbonStar(): Star | null {
   const st = store, sel = st.selection;
   if (!st.world || !st.onStarMap || !st.layerId || !st.borderSettings.on || !sel) return null;
+  if (!st.world.all('entity').some(isPower)) return null; // (starmap-69) only once the map has a power
   if (sel.kind === 'stars') return sel.ids.length === 1 ? st.scene.byId.get(sel.ids[0]) ?? null : null;
   if (sel.kind !== 'point') return null;
   const cfg = starMapSettings(st.world.get('map_space', st.spaceId));
@@ -117,6 +118,17 @@ export function Timeline() {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // (starmap-80) On opening a map, a play speed that plays its whole story in about ten seconds.
+  useEffect(() => {
+    if (!store.onStarMap || !store.engine) return;
+    const times = store.engine.changeInstants();
+    if (times.length < 2) return;
+    const span = toApproxYear(times[times.length - 1]) - toApproxYear(times[0]);
+    const want = span / 10;
+    const rate = PLAY_RATES.reduce((a, b) => (Math.abs(Math.log(b / want)) < Math.abs(Math.log(a / want)) ? b : a));
+    if (rate !== store.playRate) store.set({ playRate: rate });
+  }, [s.spaceId]);
 
   // (starmap-3) The timeline keeps the story in sight by itself: when the date moves out of the part shown it slides
   // along, and a change made outside it widens it to take the change in.
@@ -411,6 +423,9 @@ export function Timeline() {
   );
 }
 
+/** (starmap-96) Why the Compare buttons are grey. */
+const OFF = 'Borders are off: turn them on in Territory, in the Borders panel (click empty map, nothing chosen)';
+
 /** Beside a star map's timeline: play the history, and see change while you work. */
 function TimeTools() {
   const s = useStore();
@@ -425,7 +440,7 @@ function TimeTools() {
       if (last) at = add(last, -1);
     }
     s.set({ starCompare: { ...c, [key]: on, at } });
-    if (on && compare(at, s.time) === 0) s.toast(`${gregorian.format(at, 'day')} is marked. Move the date to compare with it.`);
+    if (on && !c.ghost && !c.gains && compare(at, s.time) === 0) s.toast(`${gregorian.format(at, 'day')} is marked. Move the date to compare with it.`);
   };
   return (
     <div className="time-tools" data-testid="time-tools">
@@ -441,9 +456,9 @@ function TimeTools() {
       {/* (starmap-42) Plain names, under one "Compare" as on History's time bar; (starmap-15) only where borders change. */}
       {s.starMode === 'territory' && <div className="line compare">
         <span className="muted small-label">Compare</span>
-        <button className={c.ghost ? 'on' : ''} disabled={!borders} onClick={() => flip('ghost')} title="Old border: the border of the marked date, as a faint outline over today's" data-testid="time-ghost">Old border</button>
-        <button className={c.gains ? 'on' : ''} disabled={!borders} onClick={() => flip('gains')} title="Won and lost: space won since the marked date is tinted green, space lost red. With a power selected, only its own." data-testid="time-gains">Won and lost</button>
-        <button className={s.starCount ? 'on' : ''} disabled={!borders} onClick={() => s.set({ starCount: !s.starCount })} title="Stars held: a graph of how many stars each power holds, year by year" data-testid="time-count">Stars held</button>
+        <button className={c.ghost ? 'on' : ''} disabled={!borders} onClick={() => flip('ghost')} title={borders ? "Old border: the border of the marked date, as a faint outline over today's" : OFF} data-testid="time-ghost">Old border</button>
+        <button className={c.gains ? 'on' : ''} disabled={!borders} onClick={() => flip('gains')} title={borders ? 'Won and lost: space won since the marked date is tinted green, space lost red. With a power selected, only its own.' : OFF} data-testid="time-gains">Won and lost</button>
+        <button className={s.starCount ? 'on' : ''} disabled={!borders} onClick={() => s.set({ starCount: !s.starCount })} title={borders ? 'Stars held: a graph of how many stars each power holds, year by year' : OFF} data-testid="time-count">Stars held</button>
       </div>}
       {(c.ghost || c.gains) && c.at && (
         <div className="marked" data-testid="time-marked">

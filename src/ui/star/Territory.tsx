@@ -83,7 +83,7 @@ export function TerritoryLists() {
           </div>
         ))}
       </Section>
-      <Section title="Treaty lines and handles" onAdd={() => s.set({ tool: 'treaty', treatyDraft: [] })} addLabel="Line" help="A treaty line (T) is a line borders may not cross. A handle (H) pulls a border out into empty space, or pushes it back.">
+      <Section title="Lines and handles" extra={<button className="small" onClick={() => s.set({ tool: 'handle', treatyDraft: [] })} title="Pick the Border handle tool (H), then click empty space" data-testid="new-handle">+ Handle</button>} onAdd={() => s.set({ tool: 'treaty', treatyDraft: [] })} addLabel="Line" help="A treaty line (L) is a line borders may not cross. A handle (H) pulls a border out into empty space, or pushes it back.">
         {b.lines.map((l) => (
           <div key={l.id} className={`row nowrap ${selected('treaty', l.id) ? 'sel' : ''} ${inForce(l, s.time) ? '' : 'dim'}`} onClick={() => s.set({ selection: { kind: 'treaty', id: l.id } })} data-testid="treaty-row">
             <span className="glyph">╱</span><span className="grow ellipsis">{l.name}</span>
@@ -131,7 +131,7 @@ function PowerSelect({ value, onChange, none, zones, testId, disabled }: { value
     <select value={value ?? ''} disabled={disabled} onChange={(e) => (e.target.value === NEW_ONE ? newPowerNow('polity') : onChange(e.target.value || null))} data-testid={testId}>
       {none !== undefined && <option value="">{none}</option>}
       {none === undefined && !value && <option value="">Choose a power…</option>}
-      {powers.map((o, i) => <option key={o.id} value={o.id}>{i < 9 ? `${i + 1}  ` : ''}{o.name}</option>)}
+      {powers.map((o, i) => <option key={o.id} value={o.id}>{o.name}{i < 9 ? `   · key ${i + 1}` : ''}</option>)}
       {!powers.length && <option value={NEW_ONE}>+ New power</option>}
       {zoneList.length > 0 && <optgroup label="Neutral zones">{zoneList.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</optgroup>}
     </select>
@@ -157,7 +157,7 @@ export function WhenSwitch() {
       <button className={s.claimWhen === 'setup' ? 'on' : ''} onClick={() => s.set({ claimWhen: 'setup' })} data-testid="when-setup"
         title="Set up / correct: what you do now is how things stand, from the beginning or from whenever the present state began. Nothing is added to the timeline. Use it to set the map up, and to put right a mistake.">Set up</button>
       <button className={s.claimWhen === 'change' ? 'on change' : ''} onClick={() => s.set({ claimWhen: 'change' })} data-testid="when-change"
-        title={`Change on ${fmt(s.time)}: what you do now happens on that date; before it the map stays as it was. The changes of one date are kept together on the timeline as "Border changes, ${fmt(s.time)}".`}>Change on this date</button>
+        title={`Change on ${fmt(s.time)}: what you do now happens on that date; before it the map stays as it was. The changes of one date are kept together on the timeline as "Border changes" of that date.`}>Change on this date</button>
     </span>
   );
 }
@@ -182,7 +182,6 @@ export function TerritoryOptions() {
       <div className="toolbar options" data-testid="tool-options">
         <b className="tool-name">{tool.name}</b>
         {!b.on && <span className="chip warn" data-testid="borders-off">Borders from stars are off <button className="small" onClick={() => s.execute((wd) => cmd.setMapBorders(wd, s.layerId, { on: true }))}>Turn on</button></span>}
-        {t === 'select' && <span className="muted">Map date: <b>{fmt(s.time)}</b></span>}
         {t === 'claim' && <>
           {power && <span className="swatch big" style={{ background: power.color }} />}
           <label className="inline" title="The power the stars are given to. Keys 1 to 9 choose it, 0 nobody."><PowerSelect value={power?.id ?? null} onChange={(id) => s.set({ paintValue: id })} none="Nobody (release)" testId="claim-power" /></label>
@@ -224,7 +223,6 @@ export function TerritoryOptions() {
         {(t === 'lasso' || t === 'polygon') && <>
           <label className="inline">Give the area to <PowerSelect value={s.paintValue} onChange={(id) => s.set({ paintValue: id })} none="Nobody (clear it)" zones testId="paint-owner" /></label>
           {t === 'lasso' && <BrushSettings />}
-          <span className="muted">Map date: <b>{fmt(s.time)}</b></span>
         </>}
         {t === 'measure' && (ma && mb
           ? <span data-testid="measure-result">{ma.name} to {mb.name}: {ma.star && mb.star ? <><b>{starDistance(ma.star, mb.star).toFixed(2)} light-years</b> in space · </> : null}{Math.hypot(ma.x - mb.x, ma.y - mb.y).toFixed(2)} light-years on the map <button className="small" onClick={() => s.set({ measure: [] })}>Clear</button></span>
@@ -283,7 +281,7 @@ function Slide({ label, title, value, min, max, sliderMax, step, unit, own, onTr
       <div className="slide-head">
         <span>{label}</span>
         {own === false && <span className="muted">the map's value</span>}
-        {own === true && onReset && <button className="link" onClick={onReset} title="Follow the map's value again" data-testid={`${testId}-reset`}>use the map's value</button>}
+        {own === true && onReset && <button className="link" onClick={onReset} title="Reset: back to the map's value" data-testid={`${testId}-reset`}>↺ Reset</button>}
       </div>
       <div className="slide-row">
         <input type="range" min={min} max={top} step={step} value={Math.min(shown, top)}
@@ -301,7 +299,7 @@ const SHAPE_SLIDES: Array<{ key: keyof PowerShape; label: string; title: string;
   { key: 'roundness', label: 'Roundness', title: 'Low: the border hugs each star, with bays and fingers. High: one calm outline with the hollows filled in.', step: 0.01 },
   { key: 'bridging', label: 'Bridging', title: 'Low: stars join into one territory only where their reaches touch. High: nearby clusters join readily, across wider gaps.', step: 0.01 },
   { key: 'strength', label: 'Strength', title: 'Where the reaches of two powers overlap, the stronger one takes more of the overlap. 1 is even. It never takes a star, or the ground right beside one.', sliderMax: 3, step: 0.05 },
-  { key: 'tidy', label: 'Tidying', title: 'Detached scraps and enclosed pockets smaller than this many square light-years are tidied away. 0 keeps every scrap.', sliderMax: 40, step: 0.5, unit: 'sq ly' },
+  { key: 'tidy', label: 'Tidying', title: 'Drops pieces smaller than this: detached scraps and enclosed pockets under this many square light-years are tidied away. 0 keeps every scrap.', sliderMax: 40, step: 0.5, unit: 'square light-years' },
 ];
 
 /** Nothing selected: the borders of the whole map. */
@@ -332,7 +330,7 @@ function BordersPanel() {
       </label>
       {b.on ? <>
         <div className="stat column" data-testid="borders-summary">
-          <div><b>{scene?.powers.length ?? 0}</b> of {powers.length} {powers.length === 1 ? 'power holds' : 'powers hold'} territory on {fmt(s.time)}</div>
+          <div><b>{scene?.powers.length ?? 0}</b> of {powers.length} {powers.length === 1 ? 'power holds' : 'powers hold'} territory on <span className="nowrap">{fmt(s.time)}</span></div>
           <div><b>{held}</b> of {s.scene.stars.length.toLocaleString()} stars are held</div>
         </div>
         <h4>Every power starts from</h4>
@@ -345,10 +343,11 @@ function BordersPanel() {
         <Slide label="Gap" title="An empty strip this wide is left between any two neighbouring powers, unless the two set their own. 0: their borders touch." value={b.gap} min={LIMITS.gap[0]} max={LIMITS.gap[1]} sliderMax={6} step={0.1} unit="ly"
           onTry={(v) => previewBorders((x) => { x.gap = v; })} onSave={(v) => set({ gap: v })} testId="map-gap" />
         <h4>Important stars reach further</h4>
-        <div className="two">
-          <label title="How many times further a major star reaches than an ordinary one">Major stars ×<NumberField value={b.rankReach[1]} min={LIMITS.rankReach[0]} max={LIMITS.rankReach[1]} step={0.1} onCommit={(n) => set({ rankReach: [b.rankReach[0], n, b.rankReach[2]] })} testId="map-rank-major" /></label>
-          <label title="How many times further a capital reaches than an ordinary star">Capitals ×<NumberField value={b.rankReach[2]} min={LIMITS.rankReach[0]} max={LIMITS.rankReach[1]} step={0.1} onCommit={(n) => set({ rankReach: [b.rankReach[0], b.rankReach[1], n] })} testId="map-rank-capital" /></label>
-        </div>
+        {/* (starmap-144) Sliders with a unit, as every other border value. */}
+        <Slide label="Major stars" title="How many times further a major star reaches than an ordinary one" value={b.rankReach[1]} min={LIMITS.rankReach[0]} max={LIMITS.rankReach[1]} step={0.1} unit="× reach"
+          onTry={(v) => previewBorders((x) => { x.rankReach = [x.rankReach[0], v, x.rankReach[2]]; })} onSave={(n) => set({ rankReach: [b.rankReach[0], n, b.rankReach[2]] })} testId="map-rank-major" />
+        <Slide label="Capitals" title="How many times further a capital reaches than an ordinary star" value={b.rankReach[2]} min={LIMITS.rankReach[0]} max={LIMITS.rankReach[1]} step={0.1} unit="× reach"
+          onTry={(v) => previewBorders((x) => { x.rankReach = [x.rankReach[0], x.rankReach[1], v]; })} onSave={(n) => set({ rankReach: [b.rankReach[0], b.rankReach[1], n] })} testId="map-rank-capital" />
         <h4>Known space</h4>
         <label title="Stars beyond the edge of known space are dimmed and lose their names, and the edge is drawn as a dotted line. How far each power has charted is set in its own panel.">Show the edge of
           <select value={b.known ?? ''} onChange={(e) => set({ known: e.target.value || null })} data-testid="map-known">
@@ -420,8 +419,7 @@ function PowerPanel({ id }: { id: string }) {
   const neighbours = scene ? neighboursOf(scene, id) : [];
   return (
     <div className="panel" data-testid="entity-panel">
-      <h3><span className="swatch big" style={{ background: e.color }} /> {e.name}</h3>
-      <label>Name<TextField value={e.name} onCommit={(name) => s.execute((wd) => cmd.updateEntity(wd, id, { name }))} testId="power-name" focusKey={focusKey} /></label>
+      <h3 className="name-head" title="Click to rename"><span className="swatch big" style={{ background: e.color }} /><TextField value={e.name} onCommit={(name) => s.execute((wd) => cmd.updateEntity(wd, id, { name }))} testId="power-name" focusKey={focusKey} /></h3>
       <div className="two">
         <label>Colour<input type="color" value={e.color} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { color: ev.target.value }))} data-testid="power-colour" /></label>
         <label>Kind<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { type_id: ev.target.value }))}><option value="polity">Country or territory</option><option value="faction">Faction or organisation</option></select></label>
@@ -469,12 +467,12 @@ function PowerPanel({ id }: { id: string }) {
             <div key={nid} className="neighbour" data-testid="neighbour-row">
               <div className="row plain nowrap">
                 <span className="swatch" style={{ background: n.color }} /><span className="grow ellipsis"><a onClick={() => s.set({ selection: { kind: 'entity', id: nid } })}>{n.name}</a></span>
-                <label className="inline" title="The empty strip kept between these two, in light-years">Gap <NumberField value={pair.gap ?? b.gap} min={0} max={LIMITS.gap[1]} step={0.2} onCommit={(g) => pset({ gap: g })} testId="pair-gap" /></label>
+                <Slide label="Gap" title="The empty strip kept between these two, in light-years" value={pair.gap ?? b.gap} min={0} max={LIMITS.gap[1]} sliderMax={6} step={0.1} unit="ly" own={pair.gap !== undefined} onSave={(g) => pset({ gap: g })} onReset={() => pset({ gap: null })} testId="pair-gap" />
               </div>
               <div className="row plain nowrap sub">
                 <label className="check" title="The strip between them is drawn as a neutral zone, with a name if you give it one"><input type="checkbox" checked={!!pair.neutral} onChange={(ev) => pset({ neutral: ev.target.checked, ...(ev.target.checked && !(pair.gap ?? b.gap) ? { gap: 1 } : {}) })} data-testid="pair-neutral" /> Neutral zone</label>
                 {pair.neutral && <TextField value={pair.name ?? ''} allowEmpty placeholder="Its name" onCommit={(name) => pset({ name })} testId="pair-name" />}
-                {pair.gap !== undefined && <button className="link" onClick={() => pset({ gap: null })} title="Use the map's gap again">map's gap</button>}
+                
               </div>
             </div>
           );
@@ -543,7 +541,7 @@ function PlacePanel({ lon, lat }: { lon: number; lat: number }) {
         {b.on && <>
           <h4>Shape the border here</h4>
           <div className="buttons column">
-            {isPower(paint) && <button onClick={() => addHandle('pull', paint!.id)} data-testid="place-pull">Pull {paint!.name}'s border out to here</button>}
+            {isPower(paint) && <button onClick={() => addHandle('pull', paint!.id)} data-testid="place-pull">Pull the chosen power’s border ({paint!.name}) out to here</button>}
             <button onClick={() => addHandle('push', null)} data-testid="place-push">Push every border away from here</button>
           </div>
           {!isPower(paint) && <div className="muted small-note">To pull a border out to here, first choose the power in the list on the left.</div>}
@@ -733,7 +731,7 @@ export function ClaimContextMenu() {
     };
     return (
       <div className="ctx-menu" ref={ref} style={{ left: m.x, top: m.y }} data-testid="star-menu" onContextMenu={(e) => e.preventDefault()}>
-        {b.on && m.at && isPower(paint) && <button onClick={act(() => addHandle('pull', paint!.id))} data-testid="menu-pull">Pull {paint!.name}'s border out to here</button>}
+        {b.on && m.at && isPower(paint) && <button onClick={act(() => addHandle('pull', paint!.id))} data-testid="menu-pull">Pull the chosen power’s border ({paint!.name}) out to here</button>}
         {b.on && m.at && <button onClick={act(() => addHandle('push', null))} data-testid="menu-push">Push every border away from here</button>}
         {m.at && <button onClick={act(() => s.set({ tool: 'treaty' as Tool, treatyDraft: [m.at!] }))}>Start a treaty line here</button>}
         <button onClick={act(() => s.goHome())}>Show the whole map</button>

@@ -17,7 +17,8 @@ import { StarContextMenu } from './StarMenus.tsx';
 import { ClaimContextMenu, finishTreatyLine } from './Territory.tsx';
 import { isPower } from '../../star-borders/settings.ts';
 import { insideRings, type Ring } from '../../star-borders/grid.ts';
-import { powersOf } from './StarPanels.tsx';
+import { powersOf, deleteNow } from './StarPanels.tsx';
+import { BASE_EVENT_ID } from '../../world-model/schema.ts';
 import type { PassName } from '../../render-engine/map-renderer.ts';
 import { DEFAULT_STAR_STYLE as DEFAULT_STYLE, STAR_PASSES as ALL_PASSES } from '../../render-engine/star-map-renderer.ts';
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, type Pt, dedupe } from '../../render-engine/stroke.ts';
@@ -31,6 +32,7 @@ import { parseJSON } from '../../temporal-engine/engine.ts';
 import { compare, fromStore, gregorian } from '../../core-time/index.ts';
 import { basemapSourceOf } from '../../world-model/world-settings.ts';
 import * as cmd from '../../domain/commands.ts';
+import { keyWords } from '../keys.ts';
 import { routeScene, type RouteStop } from '../../world-model/routes.ts';
 import { scaleBarReach } from '../../render-engine/star-routes.ts';
 import { wheelPixels, turnBy, touchpadOn } from '../gestures.ts';
@@ -783,7 +785,7 @@ export function MapView() {
     const wantsPan = e.button === 1 || e.button === 2 || presentation || tool === 'select' || e.shiftKey;
     // Areas are drawn by hand in the top view only: on a tilted map the pointer slides the map instead.
     if (!presentation && e.button === 0 && view.tilt && (tool === 'vertex' || tool === 'lasso' || tool === 'polygon')) {
-      store.toast('Areas are drawn by hand in the top view. Press “Top view” beside the zoom buttons to lay the map flat again.');
+      store.toast('Areas are drawn by hand in the top view. Press “Tilt view” beside the zoom buttons to lay the map flat again.');
       drag.current = pan();
       return;
     }
@@ -1203,6 +1205,14 @@ export function MapView() {
         const sel = store.selection;
         if (sel?.kind === 'handle') { e.preventDefault(); store.execute((w) => cmd.deleteHandle(w, store.layerId, sel.id)); }
         if (sel?.kind === 'treaty') { e.preventDefault(); store.execute((w) => cmd.deleteTreatyLine(w, store.layerId, sel.id)); }
+        // (starmap-75) And the chosen power, zone, alliance or event, with "Deleted … Undo".
+        if (sel?.kind === 'alliance') { e.preventDefault(); const a = store.borderSettings.alliances.find((x) => x.id === sel.id); deleteNow(a?.name ?? 'the alliance', (w) => cmd.deleteAlliance(w, store.layerId, sel.id)); }
+        if (sel?.kind === 'entity') { e.preventDefault(); const en = store.world!.get('entity', sel.id); if (en) deleteNow(en.name, (w) => cmd.deleteEntity(w, sel.id)); }
+        if (sel?.kind === 'event' && sel.id !== BASE_EVENT_ID) {
+          e.preventDefault();
+          const ev = store.world!.get('event', sel.id), id = sel.id;
+          if (ev) deleteNow(ev.name, (w) => cmd.deleteEvent(w, id), () => { if (store.recordEventId === id) store.set({ recordEventId: null }); });
+        }
       }
       if (starsMode && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); store.selectStars(filterStars(store.scene, store.starFilter).filter((x) => x.visibility !== 2 || store.showHiddenStars).map((x) => x.id)); }
       if (starsMode && e.key === 'Enter' && store.starTool === 'route' && store.routeDraft.length) { e.preventDefault(); finishRoute(); }
@@ -1369,16 +1379,16 @@ function MapHud({ view, raise = 0 }: { view: View; raise?: number }) {
       <div className="hud-buttons">
         <button title="Zoom in" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, 0.5) : { ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>
         <button title="Zoom out" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, -0.5) : { ...s.camera, zoom: s.camera.zoom - 0.5 })}>−</button>
-        <button title={star ? 'The whole map' : 'Whole world'} onClick={() => (star ? s.goHome() : s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, rotation: 0 }))} data-testid="home-view">⌂</button>
+        <button title={star ? keyWords('The whole map (Home)') : 'Whole world'} onClick={() => (star ? s.goHome() : s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, rotation: 0 }))} data-testid="home-view">⌂</button>
       </div>
       {star && (
         <div className="hud-depth" data-testid="hud-depth">
           <div className="row">
             <button
               className={tilt > 0 ? 'on' : ''} data-testid="tilt-toggle"
-              title={tilt > 0 ? 'Back to the top view: the map seen from straight above' : 'Tilt view: lay the map back like a table top, with each star standing at its real height above or below it. Drag with the middle button (or Alt and the right button) to turn and tilt.'}
+              title={tilt > 0 ? 'Tilt view is on: press to see the map from straight above again' : 'Tilt view: lay the map back like a table top, with each star standing at its real height above or below it. Drag with the middle button (or Alt and the right button) to turn and tilt.'}
               onClick={() => s.setCamera({ ...s.camera, tilt: tilt > 0 ? 0 : tiltTo })}
-            >{tilt > 0 ? 'Top view' : 'Tilt view'}</button>
+            >{/* (starmap-118) Named by what it shows, marked when in use, like Side view. */}Tilt view</button>
             <button
               className={s.sideStrip ? 'on' : ''} data-testid="side-strip-toggle"
               title="Side view: a narrow strip under the map that shows the same stars from the side, so their heights can be read. Never part of an export."
@@ -1397,7 +1407,7 @@ function MapHud({ view, raise = 0 }: { view: View; raise?: number }) {
               </label>
               {turn !== 0 && <button title="Turn the map back so its top is at the top" onClick={() => s.setCamera({ ...s.camera, rotation: 0 })} data-testid="turn-reset">Straighten</button>}
               {tilt > 0 && cfg && (
-                <label title="Which stars are joined to the map by a stalk. On a crowded map, stalks for the major stars and capitals alone read best. (Also in Style, under Depth.)">Stalks
+                <label title="Which stars are joined to the map by a stalk. On a crowded map, stalks for the major stars and capitals alone read best. (The same setting as Style › Depth.)">Heights and stalks for
                   <select value={cfg.depthFor} onChange={(e) => s.execute((w) => cmd.setStarMapOptions(w, space!.id, { depthFor: e.target.value }, 'Change which stars have stalks'))} data-testid="tilt-stalks-for">
                     {DEPTH_FOR.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                     {s.scene.groups.map((g) => <option key={g.id} value={g.id}>Only “{g.name}”</option>)}

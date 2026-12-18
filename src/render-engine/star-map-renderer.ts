@@ -191,7 +191,7 @@ export class StarMapRenderer {
       }
       applyFloor(ctx, view);
       if (opts.passes.has('background') && !opts.transparent && view.tilt) drawTable(ctx, view, starCfg.radiusLy, look);
-      if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal, corewardOnMap(starCfg.frame));
+      if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal, corewardOnMap(starCfg.frame), shownStars(scene!, starCfg).filter((s) => s.visibility === 0).slice(0, 1500).map((s) => view.projection([s.lon, s.lat])).filter((p): p is [number, number] => !!p && Number.isFinite(p[0])));
     } else {
       applyFloor(ctx, view);
       this.drawPlanetBase(ctx, view, opts, style);
@@ -329,7 +329,8 @@ export class StarMapRenderer {
     const namesOf = (ns: BorderScene, ll: Look): { curved: CurvedName[]; flat: BorderLabel[] } => {
       let n = naming.get(ns);
       if (!n) {
-        const avoid: Array<[number, number]> = scene ? shownStars(scene, starCfg!).filter((s) => s.rank > 0 && s.visibility === 0).map((s) => [s.x, s.y]) : [];
+        // (starmap-104) Names on territories keep clear of every named star.
+        const avoid: Array<[number, number]> = scene ? shownStars(scene, starCfg!).filter((s) => s.visibility === 0 && (s.rank > 0 || !s.numbered)).slice(0, 800).map((s) => [s.x, s.y]) : [];
         naming.set(ns, (n = this.borderPainter.names(ctx, view, ns, ll, avoid)));
       }
       return n;
