@@ -460,7 +460,8 @@ try {
     await page.locator('.modal .row', { hasText: 'Two countries drawn' }).getByRole('button', { name: 'Restore' }).click();
     await waitOwner(P.conq, '1451', A);
     assert.equal(await page.locator('.list-panel .row', { hasText: EVENT }).count(), 0, 'the event recorded after that version is gone');
-    assert.ok((await page.locator('.modal .row', { hasText: 'KB' }).getByRole('button', { name: 'Restore' }).count()) >= 1, 'automatic backups can be restored too');
+    // (dialogs-74) A backup's size in its row's hover only.
+    assert.ok((await page.locator('.modal .row[title$="KB"]').getByRole('button', { name: 'Restore' }).count()) >= 1, 'automatic backups can be restored too');
     await screenshot('versions-and-backups');
     await page.locator('.modal-actions').getByRole('button', { name: 'Close' }).click();
     await saved();
@@ -869,7 +870,10 @@ try {
     await page.locator('[data-testid^="map-row-"].sel').click(); // (the map itself in Properties)
     await page.getByTestId('open-show-lakes').click();
     await page.getByTestId('cities-shown-missing').waitFor({ timeout: 20000 });
+    // (dialogs-61) The offer opens Add today's cities with these rules filled in.
     await page.getByTestId('cities-shown-add-missing').click();
+    await page.getByTestId('add-cities-go').click();
+    await page.getByTestId('add-cities').waitFor({ state: 'detached', timeout: 30000 });
     await page.getByTestId('cities-shown-missing').waitFor({ state: 'detached', timeout: 30000 });
     const after = await count();
     assert.ok(after > before, `the cities the rules show added (${before} then ${after})`);

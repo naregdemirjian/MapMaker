@@ -223,6 +223,26 @@ export function resizeAt(l: DockLayout, splitId: string, index: number, by: numb
   return withRoot(l, normalize(root));
 }
 
+/**
+ * (shell-62) The edge between children `index` and `index + 1` of split `splitId` double-clicked: the two take the
+ * sizes they had in `originals` (the page's saved layout, then its first), found there by the panels they hold. A part the original
+ * has not in that shape keeps its size.
+ */
+export function resetSizesAt(l: DockLayout, splitId: string, index: number, ...originals: DockLayout[]): DockLayout {
+  const key = (n: DockNode) => [...panelsIn(n)].sort().join('|');
+  const was = new Map<string, number>();
+  // (The first layout named that holds a part decides its size.)
+  const walk = (n: DockNode) => { if (!was.has(key(n))) was.set(key(n), n.size); if (n.kind === 'split') n.children.forEach(walk); };
+  for (const o of originals) walk(o.root);
+  const root = mapNode(l.root, (n) => {
+    if (n.kind !== 'split' || n.id !== splitId || index < 0 || index + 1 >= n.children.length) return n;
+    const kids = [...n.children];
+    for (const i of [index, index + 1]) { const size = was.get(key(kids[i])); if (size !== undefined) kids[i] = { ...kids[i], size }; }
+    return { ...n, children: kids };
+  });
+  return withRoot(l, normalize(root));
+}
+
 /** Every panel in a node. */
 const panelsIn = (n: DockNode): PanelId[] => [...stacks(n)].flatMap((st) => st.panels);
 

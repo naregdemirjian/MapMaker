@@ -122,6 +122,8 @@ export function PrepareHeightsDialog() {
   const areaSize = area ? `${kmText((area.east - area.west) * 111.32 * cos)} × ${kmText((area.north - area.south) * 111.32)}` : '';
   const start = (req: Parameters<typeof startPreparing>[0]) => { setError(''); startPreparing(req).catch((e) => setError((e as Error).message)); };
   const worldLeft = st ? st.total - st.kept : 0;
+  // (dialogs-62) The view takes in the whole round of the Earth (or nearly): no area to choose in it.
+  const wholeInView = !!area && area.east - area.west >= 300;
   // (longwork-17, -18) How the last one ended, under the button that started it, with "Try again" when pieces failed.
   const lastLine = (kind: 'world' | 'area') => {
     if (running || !job || job.kind !== kind) return null;
@@ -130,7 +132,7 @@ export function PrepareHeightsDialog() {
   };
   return (
     <DialogFrame title="Prepare the Earth's heights" testId="prepare-dialog" onClose={close}>
-      <HelpNote id="prepare-heights"><p className="muted">Download the heights ahead, so the terrain is sharp at once and also works offline. They are kept on this computer (Terrain Tiles on AWS Open Data). You can go on working meanwhile, and close this window.</p></HelpNote>
+      <HelpNote id="prepare-heights"><p className="muted">Download the heights ahead, so the terrain is sharp at once and also works offline. They come from a free public collection of the Earth's heights and are kept on this computer. You can go on working meanwhile, and close this window.</p></HelpNote>
       {running && job && (
         <section data-testid="prepare-running">
           <h3>{job.kind === 'world' ? 'Preparing the whole Earth' : 'Preparing the area'}</h3>
@@ -145,12 +147,14 @@ export function PrepareHeightsDialog() {
         {st?.overview
           ? <p data-testid="prepare-world-ready">Ready: every view wider than about {closest(7)} is drawn at once, also offline.</p>
           : <>
-            <p>About {sizeText(Math.max(0, worldLeft) * PIECE + OVERVIEW)} ({(st?.total ?? 16384).toLocaleString()} pieces{st && st.kept ? `, ${st.kept.toLocaleString()} already here` : ''}). Then every view wider than about {closest(7)} is drawn at once, also offline.</p>
-            <div className="modal-actions"><button className="primary" disabled={running || !st} onClick={() => start({ kind: 'world' })} data-testid="prepare-world">Prepare the whole Earth</button></div>
+            {/* (dialogs-86) The count of pieces in the hover only. */}
+            <p data-testid="prepare-world-size" title={`${(st?.total ?? 16384).toLocaleString()} pieces${st && st.kept ? `, ${st.kept.toLocaleString()} already here` : ''}`}>About {sizeText(Math.max(0, worldLeft) * PIECE + OVERVIEW)} to download{st && st.kept ? ', part of it already here' : ''}. Then every view wider than about {closest(7)} is drawn at once, also offline.</p>
+            <div className="modal-actions prepare-part"><button className="primary" disabled={running || !st} onClick={() => start({ kind: 'world' })} data-testid="prepare-world">Prepare the whole Earth</button></div>
           </>}
         {lastLine('world')}
       </section>}
-      <section>
+      {/* (dialogs-62) With the whole Earth in view "this area" is the whole Earth again: said how to choose one instead. */}
+      {wholeInView ? <section data-testid="prepare-zoom-in"><h3>An area in full detail</h3><p className="muted">Zoom in on your area to prepare it in full detail.</p></section> : <section>
         <h3>This area in full detail</h3>
         {!area ? <p className="muted">Show the area on the map first.</p> : (
           <>
@@ -159,19 +163,20 @@ export function PrepareHeightsDialog() {
               <label className="range-row">Down to views about this wide
                 <select value={chosen ?? ''} onChange={(e) => setZmax(Number(e.target.value))} data-testid="prepare-zoom">
                   {options.map((o) => (
-                    <option key={o.z} value={o.z} disabled={!!o.why}>
+                    <option key={o.z} value={o.z} disabled={!!o.why} title={`${o.tiles.toLocaleString()} pieces`}>
                       {closest(o.z)}: {o.bytes > 0 ? `about ${sizeText(o.bytes)}` : 'all here already'}{o.why ? ` (${o.why})` : ''}
                     </option>
                   ))}
                 </select>
               </label>
             )}
-            {pick && <p className="muted" data-testid="prepare-area-size">{pick.tiles.toLocaleString()} pieces{pick.kept ? `, ${pick.kept.toLocaleString()} already here` : ''}; about {sizeText(pick.bytes)} to download.{free !== null ? ` Free on this computer: ${sizeText(free)}.` : ''}</p>}
-            <div className="modal-actions"><button className="primary" disabled={running || !pick || !!pick.why || pick.bytes === 0} onClick={() => area && pick && start({ kind: 'area', area, zmax: pick.z })} data-testid="prepare-area">Prepare this area</button></div>
+            {pick && <p className="muted" data-testid="prepare-area-size" title={`${pick.tiles.toLocaleString()} pieces${pick.kept ? `, ${pick.kept.toLocaleString()} already here` : ''}`}>About {sizeText(pick.bytes)} to download{pick.kept ? ', part of it already here' : ''}.{free !== null && <> Free on this computer: <span className="nowrap">{sizeText(free)}.</span></>}</p>}
+            {/* (dialogs-58, dialogs-62) Blue only for the likely step: the whole Earth first; once it is here, an area. */}
+            <div className="modal-actions prepare-part"><button className={st?.overview ? 'primary' : ''} disabled={running || !pick || !!pick.why || pick.bytes === 0} onClick={() => area && pick && start({ kind: 'area', area, zmax: pick.z })} data-testid="prepare-area">Prepare this area</button></div>
             {lastLine('area')}
           </>
         )}
-      </section>
+      </section>}
       {error && <p className="error" data-testid="prepare-error">{error}</p>}
       <div className="modal-actions close-only"><button onClick={close}>Close</button></div>
     </DialogFrame>

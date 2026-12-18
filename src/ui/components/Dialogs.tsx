@@ -23,17 +23,18 @@ import { keptKind } from '../drafts.ts';
 import { useForm, useField, useInstantField, LeftOff } from './Kept.tsx';
 import { plainFailure } from '../messages.ts';
 import { HelpNote } from './Help.tsx';
+import { openMenu } from './ContextMenu.tsx';
 
 /**
  * A dialog over the app; `side`: at the right, the map left to be seen (what it asks about is drawn on the map, D222).
  * `stay`: a click beside it does nothing (D496: a question about something just drawn, which a reach for the map must
  * not throw away); otherwise a click beside closes it as × does.
  */
-export function Modal({ title, children, onClose, wide, side, stay, testId }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean; side?: boolean; stay?: boolean; testId?: string }) {
+export function Modal({ title, children, onClose, wide, side, stay, testId, className }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean; side?: boolean; stay?: boolean; testId?: string; className?: string }) {
   useEscapeCloses(onClose);
   return (
     <div className={`modal-back${side ? ' side' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && !stay && onClose()}>
-      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-label={title} data-testid={testId}>
+      <div className={`modal ${wide ? 'wide' : ''} ${className ?? ''}`} role="dialog" aria-label={title} data-testid={testId}>
         <div className="modal-head"><h2>{title}</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
         {children}
       </div>
@@ -365,12 +366,19 @@ export function NewEventDialog() {
   const groups = groupsKept.filter((g) => !!w.get('event_group', g));
   const close = () => s.closeKept('new-event', s.spaceId, form.changed);
   const cancel = () => { form.done(); s.set({ dialog: null }); };
-  const create = (draw = false) => {
+  const create = (draw = false, another = false) => {
     if (!start) { s.toast('Give the event a start date.', 'refusal'); return; }
     const id = s.execute((wd) => cmd.createEvent(wd, { name, type_id: type, start, end, description: desc, groups }));
     if (!id) return;
     form.done();
     s.lastEventType = type;
+    // (dialogs-100) Made, and the window opened afresh for the next one (its type kept, at the date of this one).
+    if (another) {
+      s.set({ dialog: null, time: start, selection: { kind: 'event', id } });
+      setTimeout(() => s.set({ dialog: 'new-event' }), 0);
+      s.toast(`Made “${name || 'the event'}”.`);
+      return;
+    }
     // (D518, journeys-6, journeys-20) Drawing into it is History's: from another page it opens History with the
     // Territory brush in hand, never a drawing tool left on a page that does not show it.
     if ((draw || record) && s.pageNow() !== 'history') { s.set({ dialog: null, time: start }); s.drawInHistory(id); return; }
@@ -389,6 +397,7 @@ export function NewEventDialog() {
       {s.pageNow() !== 'timeline' && <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event</label>}
       <div className="modal-actions"><button onClick={cancel} data-testid="event-cancel">Cancel</button>
         {s.pageNow() === 'timeline' && <button onClick={() => create(true)} title="Make the event, then draw its changes in History (its Territory brush in hand)" data-testid="event-create-draw">Create and draw in History ↗</button>}
+        <button onClick={() => create(false, true)} title="Make this event and open the window again for the next one" data-testid="event-create-another">Create and add another</button>
         <button className="primary" onClick={() => create()} data-testid="event-create">Create event</button></div>
     </Modal>
   );
@@ -472,10 +481,13 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
       <div className="list">{versions.map((v) => <div key={v.id} className="row"><span>{v.label}</span>{!v.label.startsWith('Version of ') && <span className="muted"> · {new Date(v.created_at).toLocaleString()}</span>}<button className="small" onClick={() => restore(v)}>Restore</button></div>)}{!versions.length && !unread && <div className="muted">No named versions yet.</div>}{unread && <div className="muted" data-testid="versions-unread">The versions could not be read: {unread}</div>}</div>
       <h4>Automatic backups</h4>
       <HelpNote id="backups"><p className="muted">Taken automatically every hour while you work, and when the project is first opened after Map Maker starts (unless one was taken in the last five minutes). The newest 24 are kept, then one a day for 30 days and one a week for a year.</p></HelpNote>
-      <div className="list">{backups.map((b) => <div key={b.file} className="row"><span>{new Date(b.created_at).toLocaleString()}</span><span className="muted"> · {(b.bytes / 1024).toFixed(0)} KB</span><button className="small" onClick={() => restoreBackup(b)}>Restore</button></div>)}{!backups.length && !unread && <div className="muted">No backups yet.</div>}{unread && <div className="muted">The backups could not be read: {unread}</div>}</div>
+      <div className="list">{backups.map((b) => <div key={b.file} className="row" title={`${(b.bytes / 1024).toFixed(0)} KB`}><span>{new Date(b.created_at).toLocaleString()}</span><button className="small" onClick={() => restoreBackup(b)}>Restore</button></div>)}{!backups.length && !unread && <div className="muted">No backups yet.</div>}{unread && <div className="muted">The backups could not be read: {unread}</div>}</div>
       <div className="modal-actions">
         <button onClick={backUp}>Back up now</button>
-        <button onClick={showFolder}>Show project folder</button>
+        {/* (dialogs-77, dialogs-127) The folder in a small ⋯ menu, named as everywhere: Show in folder. */}
+        <button className="small" aria-label="More" title="More" data-testid="versions-more"
+          onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => undefined }, [{ label: 'Show in folder', run: () => void showFolder(), testId: 'versions-show-folder' }]); }}>⋯</button>
+        <span className="spacer" />
         <button onClick={close}>Close</button>
       </div>
     </Modal>

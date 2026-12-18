@@ -50,7 +50,7 @@ export function SettingsDialog() {
         <label className="check setting-check" title="On: a two-finger swipe moves the map, the Timeline, the story line and the strip of changes, up, down and sideways, and only a pinch zooms. Off: the wheel zooms, as with a mouse.">
           <input type="checkbox" checked={touchpad} onChange={(e) => setTouchpad(e.target.checked)} data-testid="setting-touchpad" /> I use a touchpad: a two-finger swipe moves the map and the Timeline; a pinch zooms
         </label>
-        <h4>Speed of the working view</h4>
+        <h4 data-testid="settings-speed">Drawing speed</h4>
         <HelpNote id="settings-speed"><p className="muted">
           How the map is drawn on this computer while you work. These settings never change what you can make, and never
           change an export: every exported frame is drawn afresh at the finest quality, whatever is chosen here.

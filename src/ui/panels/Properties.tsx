@@ -303,7 +303,7 @@ function MapPanel() {
         <PropGroup id="map:more" title="More" folded>
           <InlineSettings id="map:show" title="What is shown" dialog="show"><ShowDialog /></InlineSettings>
           {studio && <InlineSettings id="map:calendar" title="Calendar" dialog="calendar"><CalendarDialog /></InlineSettings>}
-          <InlineSettings id="map:speed" title="Speed of the working view" dialog="settings"><SettingsDialog /></InlineSettings>
+          <InlineSettings id="map:speed" title="Drawing speed" dialog="settings"><SettingsDialog /></InlineSettings>
         </PropGroup>
       ) : <>
         {!isSpaceMap(sp) && <InlineSettings id="map:show" title="What is shown" dialog="show"><ShowDialog /></InlineSettings>}
@@ -311,7 +311,7 @@ function MapPanel() {
         {studio && !isSpaceMap(sp) && <InlineSettings id="map:calendar" title="Calendar" dialog="calendar"><CalendarDialog /></InlineSettings>}
         {/* (D520, properties-21) Not on the Timeline page: its Statistics tab beside Groups shows the same. */}
         {!isSpaceMap(sp) && sp.kind !== 'plane' && s.pageNow() !== 'timeline' && <InlineSettings id="map:statistics" title="Statistics" dialog="statistics"><StatisticsDialog /></InlineSettings>}
-        <InlineSettings id="map:speed" title="Speed of the working view" dialog="settings"><SettingsDialog /></InlineSettings>
+        <InlineSettings id="map:speed" title="Drawing speed" dialog="settings"><SettingsDialog /></InlineSettings>
       </>}
       <PropGroup id="map:start" title="Getting started"><QuickStart folds /></PropGroup>
     </div>
