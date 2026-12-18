@@ -10,6 +10,7 @@ design, finding by finding, is `review-log.md`.
 | `quick-picture-vs-3d.jpg` | The quick picture (the face-on maps laid on the galaxy's plane, 13 to 48 ms) beside the full 3D picture (29 s for 8 samples), both in the test browser without a graphics card |
 | `fault-studio-undo.jpg` | A fault found on the way, in the test browser: Ctrl+Z pressed in the Planet Studio undid the map made before, behind the studio (mended in step 1) |
 | `step-1a/`, `step-1b/`, `step-2a/` | Pictures of each part as built (D489 to D491): 2a's dial dragged before and now, letting go, the quick picture against the 3D from four views, Brightness on the map, the star systems' words |
+| `step-2b/` | Step 2b (D900): how long a dial waited for the picture, before slices and now; the studio's picture while the graphics card is reset and after it rebuilt itself; the map's 3D back after a reset; the computer test's results with its galaxy row (its quick form, in the test browser) |
 | `roadmap.jpg` | The 17 build steps in five phases, what each shows, its sessions, and the four places where your eye decides |
 | `screen-1-start.jpg` | Mock-up: the first visit, the 30 starting points in seven groups, the real twin and About this |
 | `screen-2-shape.jpg` | Mock-up: the Shape step, Bar set by hand (its band, tick, hatched end and tipping mark), what moved with it |

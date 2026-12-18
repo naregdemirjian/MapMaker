@@ -11,7 +11,7 @@ import { makeSpaceView, orbitCamera, panSpaceCamera, dollySpaceCamera, turnChart
 import { SpaceRenderer, type DrawnStar } from '../../space/space-renderer.ts';
 import { spaceScene } from '../../space/scene.ts';
 import { galaxyImageNow, onGalaxyPictures } from '../../space/galaxy-pictures.ts';
-import { galaxyVolume } from '../../space/galaxy-volume.ts';
+import { galaxyVolume, whenCardBack } from '../../space/galaxy-volume.ts';
 import { appearanceOf, currentRender } from '../../space/galaxy-look.ts';
 import { pictureView, panPicture, zoomPicture, turnPicture, pictureCamera, isPictureCamera, pictureFit, toPicture } from '../../space/galaxy-picture-view.ts';
 import { galaxyRenderJob, onGalaxyRender, renderGalaxy, RENDER_SIZES, RENDER_QUALITIES, RENDER_MOST, renderUnits } from '../galaxy-render-job.ts';
@@ -71,6 +71,8 @@ export function SpaceView() {
   useEffect(() => onGalaxyPictures(() => force((n) => n + 1)), []);
   // (A galaxy being rendered, D434: drawn again as it fills in.)
   useEffect(() => onGalaxyRender(() => force((n) => n + 1)), []);
+  // (After a card reset, the galaxy's 3D made ready again: drawn again at once, D900.)
+  useEffect(() => whenCardBack(() => force((n) => n + 1)), []);
   // (The galaxy in three dimensions takes a sample more each frame while the view rests, until it has enough.)
   const frameAsked = useRef(0);
   const [renderPanel, setRenderPanel] = useState(false);

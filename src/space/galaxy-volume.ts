@@ -11,6 +11,7 @@ import { galaxyModel, type GalaxyModel, type GalaxySettings } from './galaxy.ts'
 import * as GLSL from './galaxy-glsl.ts';
 import { galaxyShapeKey } from './galaxy-look.ts';
 import { armUniforms, cloudData, DEFAULT_APPEARANCE, innerOf, meterLight, noiseVolume, starData, streakWinding, volumeParams, type GalaxyAppearance, type VolumeParams } from './galaxy-content.ts';
+import { guessCosts, seedCosts, SLICE_AIM, SLICE_MOST, SliceCosts, sliceRows, sliceUnits, splitTime, type SliceKind } from './galaxy-slices.ts';
 
 /** How finely a galaxy is prepared: while working, or for a render. */
 export type GalaxyDetail = 'work' | 'render';
@@ -143,8 +144,28 @@ const seedOf = (g: GalaxySettings): number => (g.kind === 'milkyway' ? 11 : g.se
 
 interface Prog { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null }
 interface Target { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number }
-/** A set of targets for taking samples of one picture (or one tile of it). */
-interface Accumulator { sample: Target; acc: [Target, Target]; out: Target | null; n: number; cur: number; key: string }
+/**
+ * A set of targets for taking samples of one picture (or one tile of it): what its light shows, the samples in its mean,
+ * and (D900) the sample being taken a slice at a time, the rows' costs as measured for what it shows (ms a row, 0 not
+ * yet), when its mean last took a sample in, and how long that sample took from its first slice.
+ */
+interface Accumulator {
+  sample: Target; acc: [Target, Target]; out: Target | null; n: number; cur: number; key: string;
+  job: SampleJob | null; rowMs: Float32Array; costKey: string; at: number; took: number;
+  /** The shot its latest sample was taken in. */
+  shot: GalaxyShot | null;
+}
+/** What a sample is taken of (D900): what it shows (the accumulator's key), the maps and look, the shot and its tile, the detail, the far galaxies behind, the close map. */
+interface SampleSpec { key: string; p: Prepared; look: GalaxyAppearance; shot: GalaxyShot; x0: number; y0: number; detail: GalaxyDetail; background: boolean; close: Painted | null }
+/** A sample being taken a slice at a time (D900): its number, the next row of its volume, the stars added so far, when it began, what its slices were expected to cost (ms). */
+interface SampleJob extends SampleSpec { i: number; row: number; star: number; began: number; est: number }
+/** A part of a slice (D900): its kind, what it was expected to cost (ms), its units (0: none to learn from); the rows of a sample it drew. */
+interface SlicePart { kind: SliceKind; est: number; units: number; rows?: { acc: Accumulator; key: string; r0: number; r1: number } }
+/**
+ * The slices sent to the card in one frame (D900): which frame, when, their expected cost, their parts, the sync object
+ * after them, who had one; when the card was seen to have done them (a fine timer looks every few ms).
+ */
+interface Batch { tick: number; sent: number; spent: number; parts: SlicePart[]; fence: WebGLSync | null; served: Set<string>; done: number; aim: number }
 /** A picture's small copy: its samples, its glow, and the exposure its light calls for (read back without waiting). */
 interface Small { acc: Accumulator; glow: Target; tmp: Target; key: string; exposure: number; metered: number; fence: WebGLSync | null; pbo: WebGLBuffer | null; pending: string; blurred: number; got: number }
 
@@ -152,18 +173,35 @@ interface Small { acc: Accumulator; glow: Target; tmp: Target; key: string; expo
  * A face-on map on the card: the whole galaxy's, or a close one of a square of its disc (D435): its texels across, the
  * square (corner x, y and side, light-years), its texel, and the rows painted so far (then its clouds laid on).
  */
-interface Painted { tex: WebGLTexture; fb: WebGLFramebuffer; size: number; rect: [number, number, number]; texel: number; rows: number; done: boolean }
+interface Painted { tex: WebGLTexture; fb: WebGLFramebuffer; size: number; rect: [number, number, number]; texel: number; rows: number; clouds: boolean; done: boolean }
 /** A close map, and which galaxy's it is. */
 interface CloseMap extends Painted { key: string; id: number }
 /** A galaxy made ready on the card: its maps (painted in strips, then its clouds laid on) and its stars. */
 interface Prepared {
   key: string; size: number; tex: WebGLTexture; fb: WebGLFramebuffer; texel: number; rect: [number, number, number];
   model: GalaxyModel; params: VolumeParams; seed: number;
-  /** Rows of the maps painted so far; then whether the clouds are laid on and the smaller copies made. */
-  rows: number; done: boolean;
+  /** Rows of the maps painted so far; whether the clouds are laid on; whether the smaller copies are made too. */
+  rows: number; clouds: boolean; done: boolean;
   stars: WebGLVertexArrayObject; starBuf: WebGLBuffer; starCount: number;
 }
 
+/** What the computer test measured on the card (D900; ms, each slice waited for). */
+export interface GalaxyCardTimes {
+  /** The card, as the browser names it; whether it is drawn by the processor. */
+  renderer: string; soft: boolean;
+  /** The shot's size and its small copy's (px); the maps' (texels across); the single stars. */
+  width: number; height: number; small: [number, number]; map: number; stars: number;
+  /** What was left to wait for of the drawing programs' first use (made with the 3D, a cost once a session); a drawing program built anew and used for a few rows. */
+  firstUse: number; program: number;
+  /** The slices of: the maps of a new shape; a sample of the shot (the first, then with its rows' costs known); the small copy's sample; a 512² tile at render detail. */
+  maps: number[]; firstSample: number[]; sample: number[]; smallSample: number[]; render: number[];
+  /** The quick picture of the shot, at once. */
+  quick: number;
+  /** MiB asked for and held. */
+  memory: { asked: number; held: number };
+  /** Each kind's cost as measured (ms a unit), kept for this card. */
+  units: Record<SliceKind, number>;
+}
 /** What the Galaxy Studio's picture shows (D491). */
 export interface DesignFrame {
   canvas: OffscreenCanvas;
@@ -217,8 +255,10 @@ const halton = (i: number, b: number): number => {
 
 export class GalaxyVolume {
   readonly canvas: OffscreenCanvas;
-  /** Whether the card is drawn by the processor (no graphics card): 2b's computer test will time it instead (D491). */
+  /** Whether the card is drawn by the processor (no graphics card: D491). */
   readonly soft: boolean;
+  /** The card's name, as the browser gives it (D900: the computer test's costs are kept for it). */
+  readonly renderer: string;
   private gl: WebGL2RenderingContext;
   private prog: Record<'map' | 'cloud' | 'volume' | 'stars' | 'accum' | 'down' | 'blur' | 'display', Prog>;
   private noise: WebGLTexture;
@@ -231,10 +271,25 @@ export class GalaxyVolume {
   private closeIds = 0;
   private aniso: { key: number; most: number } | null;
   private lost = false;
-  /** The working view: what it shows, when that last changed, its samples (at rest and moving), its small copy. */
-  private work: { key: string; changed: number; accs: Accumulator[]; small: Small | null; last: number; busy: boolean; pace: number; slow: number; level: number } = { key: '', changed: 0, accs: [], small: null, last: 0, busy: false, pace: 0, slow: 0, level: 0 };
-  /** Rows of the maps painted in one go (so that no draw keeps the card busy long). */
+  /**
+   * The working view: what it shows, when that last changed, its samples (at rest and moving), its small copy; how long
+   * its resting samples take (ms, from their first slice: D900) and how many running were slow; its level of pixels.
+   */
+  private work: { key: string; changed: number; accs: Accumulator[]; small: Small | null; pace: number; slow: number; level: number } = { key: '', changed: 0, accs: [], small: null, pace: 0, slow: 0, level: 0 };
+  /** Rows of the maps painted in one go by the computer test's timing (D900: else as many as fit a slice). */
   private stripRows = 128;
+  /** What each kind of work costs on this card (D900), learned as its slices land. */
+  readonly costs: SliceCosts;
+  /** The frame (D900): each call of the working view, the studio's picture or a render's turn is one; the slices sent in it are one batch. */
+  private tick = 0;
+  /** The slices sent and not known to be done (D900). */
+  private batch: Batch | null = null;
+  /** Who asked for a slice lately and when (D900): they share a frame's slices. */
+  private wanting = new Map<string, number>();
+  /** How long the card took for the slices lately, as seen (ms, a frame's wait included: D900), for the tests. */
+  readonly sliceTimes: number[] = [];
+  /** When each of them was learned (ms, the page's clock), for the tests: how busy the card was kept. */
+  readonly sliceEnds: number[] = [];
 
   constructor() {
     this.canvas = new OffscreenCanvas(1, 1);
@@ -250,6 +305,9 @@ export class GalaxyVolume {
     // (Drawn by the processor, D491: the Galaxy Studio shows the quick picture while things move.)
     this.soft = /swiftshader|llvmpipe|software/i.test(renderer);
     this.aniso = aniso && !this.soft ? { key: aniso.TEXTURE_MAX_ANISOTROPY_EXT, most: Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) } : null;
+    // (The costs this card's computer test measured, if it ran on this card: D900; else a cautious guess.)
+    this.renderer = renderer;
+    this.costs = new SliceCosts(seedCosts(renderer) ?? guessCosts(this.soft));
     this.gl = gl;
     this.canvas.addEventListener?.('webglcontextlost', () => { this.lost = true; });
     const make = (vs: string, fs: string, name: string): Prog => this.program(vs, fs, name);
@@ -292,8 +350,35 @@ export class GalaxyVolume {
     gl.vertexAttribPointer(aMore, 2, gl.FLOAT, false, 24, 16);
     gl.vertexAttribDivisor(aMore, 1);
     gl.bindVertexArray(null);
+    this.warm();
   }
 
+  /**
+   * Each drawing program used once, on a tiny galaxy, when the 3D is made (D900): a card prepares a program the first
+   * time it is used (1.6 s in the test browser, measured), which would otherwise be taken for the cost of the first
+   * slices and make the next ones far too small. Sent without waiting for it; no slice is sent before it is done, and
+   * nothing is learned from it.
+   */
+  private warm(): void {
+    const gl = this.gl, t0 = performance.now();
+    const p = this.makePrepared({ kind: 'invented', seed: 1, systems: 0, arms: 2, pitch: 14, radiusLy: 50000, bar: true }, 64, 64);
+    if (!p) return;
+    // (A tiny flat chart: measured, larger maps or a larger picture seen at a slant changed nothing.)
+    const E = p.params.E;
+    const shot: GalaxyShot = { width: 16, height: 16, eye: [0, 0, 1e7], right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1], focal: 1, centre: [8, 8], rot: [1, 0], ortho: [1, 0, 0, 16 / (2 * E)] };
+    const a = this.accumulator(16, 16, true), glow = this.target(16, 16, gl.RGBA16F, gl.LINEAR), tmp = this.target(16, 16, gl.RGBA16F, gl.LINEAR);
+    a.key = 'warm';
+    while (!p.done) this.paintParts(p, p, 1e9);
+    const j: SampleJob = { key: 'warm', p, look: DEFAULT_APPEARANCE, shot, x0: 0, y0: 0, detail: 'work', background: true, close: null, i: 1, row: 0, star: 0, began: 0, est: 0 };
+    while (!this.sampleParts(a, j, 1e9).done) { /* (all at once) */ }
+    this.drawQuick(p, DEFAULT_APPEARANCE, shot, a.sample, true, null);
+    this.blurGlow(this.mean(a), glow, tmp);
+    this.display(this.mean(a), glow, DEFAULT_APPEARANCE, 1, shot, 0, 0, false, a.out!.fb, 7);
+    this.freePrepared(p); this.freeAccumulator(a); this.free(glow); this.free(tmp);
+    this.batch = { tick: -1, sent: t0, spent: 0, parts: [], fence: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), served: new Set(), done: 0, aim: 0 };
+    gl.flush();
+    this.watch();
+  }
   /** A program of the card's, from its two shaders (an error says which failed). */
   private program(vs: string, fs: string, name: string): Prog {
     const gl = this.gl;
@@ -318,8 +403,16 @@ export class GalaxyVolume {
     return this.extra ??= { quick: this.program(GLSL.FULLSCREEN_VS, GLSL.QUICK_FS, 'quick'), copy: this.program(GLSL.FULLSCREEN_VS, GLSL.COPY_FS, 'copy') };
   }
 
-  /** Whether the card can still draw (it can lose its context, for instance when the computer sleeps). */
+  /** Whether the card can still draw (it can lose its context, for instance when the computer sleeps or the card resets). */
   get ok(): boolean { return !this.lost && !this.gl.isContextLost(); }
+  /** Loses the card's context on purpose (D900: the tests of what a reset does). */
+  loseForTest(): boolean {
+    const ext = this.gl.getExtension('WEBGL_lose_context');
+    if (!ext) return false;
+    ext.loseContext();
+    this.lost = true;
+    return true;
+  }
 
   private target(w: number, h: number, format: number, filter: number): Target {
     const gl = this.gl;
@@ -348,7 +441,7 @@ export class GalaxyVolume {
       sample: this.target(w, h, gl.RGBA16F, gl.NEAREST),
       acc: [this.target(w, h, gl.RGBA32F, gl.NEAREST), this.target(w, h, gl.RGBA32F, gl.NEAREST)],
       out: out ? this.target(w, h, gl.RGBA8, gl.NEAREST) : null,
-      n: 0, cur: 0, key: '',
+      n: 0, cur: 0, key: '', job: null, rowMs: new Float32Array(h), costKey: '', at: 0, took: 0, shot: null,
     };
   }
   private freeAccumulator(a: Accumulator | null): void {
@@ -359,10 +452,120 @@ export class GalaxyVolume {
   private mean(a: Accumulator): Target { return a.acc[a.cur]; }
 
   /**
-   * Makes a galaxy ready on the card, a strip of its maps at a time: true once it is. `size`: its maps' texels across
-   * (a larger one made before serves too).
+   * The time (ms) `who` may give the card now for a slice of its work (D900; 0: not now). Not while the card is still
+   * drawing an earlier frame's slices; then, within this frame, those who asked lately and have had none in it share
+   * what is left of a slice's aim, in the order they ask. The aim is SLICE_AIM, up to SLICE_MOST where frames come
+   * further apart (a page busy drawing much else: the card would wait idle between short slices).
    */
-  private prepare(g: GalaxySettings, size: number, strips = 1): Prepared | null {
+  private allow(who: string, now = performance.now()): number {
+    let b = this.batch;
+    if (b && b.tick !== this.tick) {
+      if (!this.landed(now)) { this.wanting.set(who, now); return 0; }
+      b = null;
+    }
+    if (!b) {
+      const gap = now - this.opened;
+      this.opened = now;
+      b = this.batch = { tick: this.tick, sent: now, spent: 0, parts: [], fence: null, served: new Set(), done: 0, aim: Math.max(SLICE_AIM, Math.min(SLICE_MOST * 0.8, gap * 0.6)) };
+    }
+    const left = b.aim - b.spent;
+    if (b.parts.length && left < SLICE_AIM * 0.15) { this.wanting.set(who, now); return 0; }
+    let others = 0;
+    for (const [w, t] of this.wanting) if (w !== who && now - t < 400 && !b.served.has(w)) others++;
+    b.served.add(who);
+    this.wanting.delete(who);
+    return left / (1 + others);
+  }
+  /** When the last batch of slices began (D900). */
+  private opened = 0;
+  /** Slices sent (D900, after their draws): parts of this frame's batch, and a sync object after them, to know when they are done. */
+  private sent(parts: SlicePart[]): void {
+    const b = this.batch, gl = this.gl;
+    if (!b || !parts.length) return;
+    for (const part of parts) { b.spent += part.est; b.parts.push(part); }
+    if (b.fence) gl.deleteSync(b.fence);
+    b.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    this.watch();
+  }
+  /**
+   * Looks every few ms whether the card has done the slices sent (D900), to time them closely: a frame's wait would
+   * make a fast card's slices look several times as costly as they are, and the next ones needlessly small.
+   */
+  private watch(): void {
+    if (this.watching || typeof setTimeout === 'undefined') return;
+    const look = (): void => {
+      this.watching = 0;
+      const b = this.batch, gl = this.gl;
+      if (!b || !b.fence || b.done || !this.ok) return;
+      const st = gl.clientWaitSync(b.fence, 0, 0);
+      if (st === gl.TIMEOUT_EXPIRED) { this.watching = setTimeout(look, 2) as unknown as number; return; }
+      b.done = performance.now();
+      this.pumpOn();
+    };
+    this.watching = setTimeout(look, 2) as unknown as number;
+  }
+  private watching = 0;
+  /**
+   * The work at rest that goes on between frames (D900): each piece the latest frame asked a slice for, with its own
+   * check that it is still wanted. Once the card has done the last slice, the next is sent at once: waiting for the
+   * next frame left the card idle (measured: the studio sharp in 110–128 s without a graphics card, 47 s before slices).
+   */
+  private pumps = new Map<string, () => void>();
+  /** When the latest frame came (pumps stop a moment after the last: a view no longer drawn). */
+  private frameAt = 0;
+  /** A frame of the working view or the studio's picture (D900): a new batch of slices; the pumps are its to set. */
+  private frame(now: number): void { this.tick++; this.pumps.clear(); this.frameAt = now; }
+  /** A piece of work at rest to go on with between frames (not a render's: it keeps its own count). */
+  private pump(who: string, f: () => void): void { if (who !== 'render') this.pumps.set(who, f); }
+  private pumpOn(): void {
+    if (!this.pumps.size || !this.ok || performance.now() - this.frameAt > 300) return;
+    this.tick++;
+    for (const f of [...this.pumps.values()]) f();
+  }
+  /** Whether a galaxy's maps and close map are still those on the card (a pump's work is dropped if not). */
+  private live(p: Prepared, close: Painted | null = null): boolean {
+    return (p === this.prepared || p === this.studio.draftMaps) && (!close || close === this.closes.work);
+  }
+  /**
+   * Whether the card has finished the slices sent (D900): asked without waiting (the browser answers between tasks),
+   * and what they cost learned once it has.
+   */
+  private landed(now = performance.now()): boolean {
+    const b = this.batch;
+    if (!b) return true;
+    if (!b.fence) { this.batch = null; return true; }
+    const gl = this.gl, st = b.done ? gl.ALREADY_SIGNALED : gl.clientWaitSync(b.fence, 0, 0);
+    if (st === gl.TIMEOUT_EXPIRED) return false;
+    gl.deleteSync(b.fence);
+    this.batch = null;
+    if (st !== gl.WAIT_FAILED) this.learn(b.parts, (b.done || now) - b.sent);
+    return true;
+  }
+  /**
+   * What slices of these parts took (ms): each part's share by what it was expected to cost (D900). A part small both
+   * ways (expected and found under a quarter of a slice: a sample's last rows, a tiny draw) teaches nothing, its time
+   * being mostly the slice's own.
+   */
+  private learn(parts: SlicePart[], ms: number): void {
+    if (!parts.length) return;
+    this.sliceTimes.push(ms);
+    this.sliceEnds.push(performance.now());
+    if (this.sliceTimes.length > 400) { this.sliceTimes.shift(); this.sliceEnds.shift(); }
+    const shares = splitTime(ms, parts);
+    parts.forEach((part, i) => {
+      if (part.est < SLICE_AIM / 4 && shares[i] < SLICE_AIM / 4) return;
+      this.costs.learn(part.kind, shares[i], part.units);
+      const r = part.rows;
+      if (r && r.acc.costKey === r.key) r.acc.rowMs.fill(shares[i] / (r.r1 - r.r0), r.r0, r.r1);
+    });
+  }
+
+  /**
+   * Makes a galaxy ready on the card: true once it is. `size`: its maps' texels across (a larger one made before serves
+   * too). `who`: painted a slice at a time, in the time given to it (D900); null: at once (each slice waited for).
+   */
+  private prepare(g: GalaxySettings, size: number, who: string | null): Prepared | null {
     const key = volumeKey(g);
     let p = this.prepared;
     if (p && (p.key !== key || p.size < size)) {
@@ -377,7 +580,11 @@ export class GalaxyVolume {
       if (!p) return null;
     }
     if (p.done) return p;
-    this.paint(p, p, strips * this.stripRows);
+    if (who) {
+      this.paintSlice(p, p, who);
+      const q = p;
+      this.pump(who, () => { if (this.prepared === q && !q.done) this.paintSlice(q, q, who); });
+    } else this.paintAll(p, p);
     return p.done ? p : null;
   }
 
@@ -412,7 +619,7 @@ export class GalaxyVolume {
     gl.vertexAttribPointer(aCol, 3, gl.FLOAT, false, 24, 12);
     gl.bindVertexArray(null);
     if (gl.getError() !== gl.NO_ERROR) { gl.deleteTexture(tex); gl.deleteFramebuffer(fb); gl.deleteBuffer(starBuf); gl.deleteVertexArray(vao); return null; }
-    return { key, size, tex, fb, texel: (2 * params.E) / size, rect: [-params.E, -params.E, 2 * params.E], model, params, seed, rows: 0, done: false, stars: vao, starBuf, starCount: stars };
+    return { key, size, tex, fb, texel: (2 * params.E) / size, rect: [-params.E, -params.E, 2 * params.E], model, params, seed, rows: 0, clouds: false, done: false, stars: vao, starBuf, starCount: stars };
   }
   private freePrepared(p: Prepared | null): void {
     if (!p) return;
@@ -420,20 +627,44 @@ export class GalaxyVolume {
     gl.deleteTexture(p.tex); gl.deleteFramebuffer(p.fb); gl.deleteBuffer(p.starBuf); gl.deleteVertexArray(p.stars);
   }
 
-  /** Paints up to `rows` rows more of a face-on map (the whole galaxy's or a close one), a strip at most in one go; then lays its clouds on. */
-  private paint(p: Prepared, into: Painted, rows: number): void {
-    const gl = this.gl, end = Math.min(into.size, into.rows + rows);
-    while (into.rows < end) {
-      const y1 = Math.min(end, into.rows + this.stripRows);
-      this.paintStrip(p, into, into.rows, y1);
-      into.rows = y1;
+  /**
+   * The next slice of a face-on map's painting (the whole galaxy's or a close one's: D900), within `ms`: as many rows
+   * as fit; once all are painted, its clouds (one draw, a slice of its own); then its smaller copies (one more). The
+   * parts drawn.
+   */
+  private paintParts(p: Prepared, into: Painted, ms: number): SlicePart[] {
+    const gl = this.gl;
+    if (into.done) return [];
+    if (into.rows < into.size) {
+      const per = this.costs.unit('map') * into.size, n = sliceUnits(into.size - into.rows, ms, per);
+      this.paintStrip(p, into, into.rows, into.rows + n);
+      into.rows += n;
+      return [{ kind: 'map', est: n * per, units: n * into.size }];
     }
-    if (into.rows >= into.size && !into.done) {
-      this.layClouds(p, into);
-      gl.bindTexture(gl.TEXTURE_2D, into.tex);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      into.done = true;
+    if (!into.clouds) { this.layClouds(p, into); into.clouds = true; return [{ kind: 'map', est: ms, units: 0 }]; }
+    gl.bindTexture(gl.TEXTURE_2D, into.tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    into.done = true;
+    return [{ kind: 'map', est: ms, units: 0 }];
+  }
+  /** A slice more of a face-on map's painting, if `who` may have one now (D900). True once it is done. */
+  private paintSlice(p: Prepared, into: Painted, who: string, now = performance.now()): boolean {
+    if (into.done) return true;
+    const ms = this.allow(who, now);
+    if (ms > 0) this.sent(this.paintParts(p, into, ms));
+    return into.done;
+  }
+  /** A face-on map painted at once (D900): a slice at a time all the same, each waited for and timed. The slices' times (ms). */
+  private paintAll(p: Prepared, into: Painted): number[] {
+    const times: number[] = [];
+    while (!into.done) {
+      const t0 = performance.now(), parts = this.paintParts(p, into, SLICE_AIM);
+      waitFor(this.gl, into.fb);
+      const ms = performance.now() - t0;
+      this.learn(parts, ms);
+      times.push(ms);
     }
+    return times;
   }
 
   /** A close map of a square of a galaxy's disc (D435), to paint. */
@@ -452,7 +683,7 @@ export class GalaxyVolume {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     if (gl.getError() !== gl.NO_ERROR) { gl.deleteTexture(tex); gl.deleteFramebuffer(fb); return null; }
-    return { tex, fb, size, rect, texel: rect[2] / size, rows: 0, done: false, key: p.key, id: ++this.closeIds };
+    return { tex, fb, size, rect, texel: rect[2] / size, rows: 0, clouds: false, done: false, key: p.key, id: ++this.closeIds };
   }
   private freeClose(c: CloseMap | null): void {
     if (!c) return;
@@ -466,10 +697,9 @@ export class GalaxyVolume {
 
   /**
    * The working view's close map (D435): the one to draw with now (painted), if any. While the view rests, one for what
-   * it shows now is painted a few strips a frame when the one in use does not hold it (fewer rows on a card too slow
-   * for the view's size, `level`); then it is used instead.
+   * it shows now is painted a slice at a time (D900) when the one in use does not hold it; then it is used instead.
    */
-  private workClose(p: Prepared, s: GalaxyShot, moving: boolean, level: number): CloseMap | null {
+  private workClose(p: Prepared, s: GalaxyShot, moving: boolean): CloseMap | null {
     const c = this.closes;
     const want = closeWanted(s, 0, 0, s.width, s.height, p.params, p.texel, CLOSE_ROOM);
     if (!want || (c.work && closeHolds(c.work, want))) {
@@ -480,17 +710,16 @@ export class GalaxyVolume {
     if (!moving) {
       if (c.next && !closeHolds(c.next, want)) { this.freeClose(c.next); c.next = null; }
       c.next ??= this.closeMap(p, want.rect, CLOSE_SIZE);
-      if (c.next) {
-        this.paint(p, c.next, (2 * this.stripRows) >> level);
-        if (c.next.done) { this.freeClose(c.work); c.work = c.next; c.next = null; return c.work; }
-      }
+      if (c.next && this.paintSlice(p, c.next, 'close')) { this.freeClose(c.work); c.work = c.next; c.next = null; return c.work; }
+      const n = c.next;
+      if (n) this.pump('close', () => { if (this.closes.next === n && this.prepared === p && !n.done) this.paintSlice(p, n, 'close'); });
     }
     // (Until then the one before, where it reaches.)
     return c.work;
   }
 
   /** A render's close map for a tile (D435), painted at once (with pauses): null where the whole galaxy's map will do. */
-  private async renderClose(p: Prepared, s: GalaxyShot, x0: number, y0: number, w: number, h: number, pause: () => Promise<void>, check: () => void): Promise<CloseMap | null> {
+  private async renderClose(p: Prepared, s: GalaxyShot, x0: number, y0: number, w: number, h: number, turn: () => Promise<void>): Promise<CloseMap | null> {
     const want = closeWanted(s, x0, y0, w, h, p.params, p.texel);
     if (!want) return null;
     const c = this.closes;
@@ -498,7 +727,7 @@ export class GalaxyVolume {
     this.freeClose(c.render);
     c.render = this.closeMap(p, want.rect, CLOSE_SIZE);
     if (!c.render) return null;
-    while (!c.render.done) { check(); this.paint(p, c.render, 2 * this.stripRows); await pause(); }
+    while (!this.paintSlice(p, c.render, 'render')) await turn();
     return c.render;
   }
 
@@ -592,17 +821,26 @@ export class GalaxyVolume {
   }
 
   /**
-   * One sample of a shot's tile (x0, y0, w by h) into an accumulator: the volume, then the stars over it, then into
-   * the running mean.
+   * One sample of a shot's tile (x0, y0, w by h) into an accumulator, all at once: the volume, then the stars over it,
+   * then into the running mean. (Drawn so where the card is waited for anyway: a still, the computer test. Elsewhere a
+   * sample is taken a slice at a time, `sampleSlice`: D900.)
    */
   private sample(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, a: Accumulator, x0: number, y0: number, detail: GalaxyDetail, background: boolean, close: Painted | null = null): void {
+    const i = a.n + 1;
+    this.volumeRows(p, look, s, a, x0, y0, detail, background, close, i, 0, a.sample.h);
+    this.starsOver(p, look, s, a, x0, y0, detail, i);
+    this.accumulate(a, i, i);
+  }
+  /** The volume's light for rows y0..y1 of a sample's target (rows from the top, as the picture's), sample `i`. */
+  private volumeRows(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, a: Accumulator, x0: number, y0: number, detail: GalaxyDetail, background: boolean, close: Painted | null, i: number, r0: number, r1: number, P = this.prog.volume): void {
     const gl = this.gl, q = p.params, w = a.sample.w, h = a.sample.h;
-    const i = a.n + 1, jitter: [number, number] = [halton(i, 2), halton(i, 3)];
-    // The volume.
+    const jitter: [number, number] = [halton(i, 2), halton(i, 3)];
     gl.bindFramebuffer(gl.FRAMEBUFFER, a.sample.fb);
     gl.viewport(0, 0, w, h);
+    // (Rows counted from the top; the target's from the bottom. The whole: no scissor, as before slices.)
+    const part = r0 > 0 || r1 < h;
+    if (part) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, h - r1, w, r1 - r0); }
     gl.disable(gl.BLEND);
-    let P = this.prog.volume;
     gl.useProgram(P.p);
     this.camera(P, s, x0, y0, w, h, jitter);
     this.galaxy(P, p, look, close);
@@ -616,35 +854,128 @@ export class GalaxyVolume {
     gl.uniform4f(P.u('u_plane'), 0.045, 400 * q.S, Math.exp((-0.43 * q.R) / q.disc[0]), look.stars);
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    // The stars, added over it.
-    if (look.stars > 0 && p.starCount > 0) {
-      P = this.prog.stars;
-      gl.useProgram(P.p);
-      this.camera(P, s, x0, y0, w, h, jitter);
-      this.galaxy(P, p, look);
-      gl.uniform1f(P.u('u_psf'), 0.62);
-      gl.uniform1f(P.u('u_flux'), look.stars);
-      gl.uniform1f(P.u('u_detail'), detail === 'render' ? 1 : 0);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE);
-      gl.bindVertexArray(p.stars);
-      gl.drawArrays(gl.POINTS, 0, p.starCount);
-      gl.disable(gl.BLEND);
-    }
-    // Into the running mean.
+    if (part) gl.disable(gl.SCISSOR_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  /**
+   * The single stars added over a sample's volume (sample `i`): `count` of them from `first` (D900: a share at a time,
+   * in the same order, so that the sum is the same).
+   */
+  private starsOver(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, a: Accumulator, x0: number, y0: number, detail: GalaxyDetail, i: number, first = 0, count = p.starCount): void {
+    if (!(look.stars > 0 && p.starCount > 0) || count <= 0) return;
+    const gl = this.gl, w = a.sample.w, h = a.sample.h, P = this.prog.stars;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, a.sample.fb);
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(P.p);
+    this.camera(P, s, x0, y0, w, h, [halton(i, 2), halton(i, 3)]);
+    this.galaxy(P, p, look);
+    gl.uniform1f(P.u('u_psf'), 0.62);
+    gl.uniform1f(P.u('u_flux'), look.stars);
+    gl.uniform1f(P.u('u_detail'), detail === 'render' ? 1 : 0);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.bindVertexArray(p.stars);
+    gl.drawArrays(gl.POINTS, first, count);
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  /**
+   * A sample's target into the running mean: the mean of `n` samples (n 1: the sample alone) and the sample's number
+   * `i` kept as the count (D900: a slice of a view left behind, finished while moving, is shown as `n` 1 and counts none).
+   */
+  private accumulate(a: Accumulator, n: number, i: number): void {
+    const gl = this.gl, P = this.prog.accum;
     const src = a.acc[a.cur], dst = a.acc[1 - a.cur];
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb);
-    P = this.prog.accum;
+    gl.viewport(0, 0, dst.w, dst.h);
+    gl.disable(gl.BLEND);
     gl.useProgram(P.p);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.tex);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, a.sample.tex);
     gl.uniform1i(P.u('u_prev'), 0); gl.uniform1i(P.u('u_sample'), 1);
-    gl.uniform1f(P.u('u_n'), i);
+    gl.uniform1f(P.u('u_n'), n);
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     a.cur = 1 - a.cur;
     a.n = i;
+  }
+
+  /** How many single stars a sample of this galaxy adds over its volume (none when the look has none). */
+  private starsOf(j: SampleSpec): number { return j.look.stars > 0 ? j.p.starCount : 0; }
+  /**
+   * The next slice of a sample (D900), within `ms`: as many rows of its volume as fit (by this view's rows' costs once
+   * measured, else the costliest pixel lately); once all are drawn, its stars, a share at a time; once all are added,
+   * into the mean (a sample of a view left behind, `stale`, as the mean's only sample, counting none). The parts drawn,
+   * and whether the sample is in the mean (its light on its way: the card draws in order).
+   */
+  private sampleParts(a: Accumulator, j: SampleJob, ms: number): { parts: SlicePart[]; done: boolean } {
+    const parts: SlicePart[] = [], w = a.sample.w, h = a.sample.h;
+    let left = ms;
+    if (j.row < h) {
+      if (a.costKey !== j.key) { a.costKey = j.key; a.rowMs.fill(0); }
+      const per = this.costs.unit(j.detail), n = sliceRows(j.row, h, w, left, per, a.rowMs);
+      let est = 0;
+      for (let r = j.row; r < j.row + n; r++) est += a.rowMs[r] > 0 ? a.rowMs[r] : per * w;
+      this.volumeRows(j.p, j.look, j.shot, a, j.x0, j.y0, j.detail, j.background, j.close, j.i, j.row, j.row + n);
+      parts.push({ kind: j.detail, est, units: n * w, rows: { acc: a, key: j.key, r0: j.row, r1: j.row + n } });
+      j.row += n;
+      left -= est;
+    }
+    const stars = this.starsOf(j);
+    if (j.row >= h && j.star < stars) {
+      const per = this.costs.unit('stars');
+      const m = parts.length ? Math.min(stars - j.star, Math.floor(left / per)) : sliceUnits(stars - j.star, left, per);
+      if (m > 0) {
+        this.starsOver(j.p, j.look, j.shot, a, j.x0, j.y0, j.detail, j.i, j.star, m);
+        parts.push({ kind: 'stars', est: m * per, units: m });
+        j.star += m;
+      }
+    }
+    if (j.row < h || j.star < stars) return { parts, done: false };
+    const own = j.key === a.key;
+    this.accumulate(a, own ? j.i : 1, own ? j.i : a.n);
+    a.at = performance.now();
+    a.shot = j.shot;
+    return { parts, done: true };
+  }
+  /**
+   * A slice more of a sample into an accumulator, if `who` may have one now (D900). True once the sample is in the
+   * mean (its time from the first slice kept as `took`). A sample begun for a view since left is dropped, unless
+   * `stale` (while moving, with nothing newer to show): then it is finished and shown, so that a picture keeps coming
+   * (true too; the accumulator's count stays 0).
+   */
+  private sampleSlice(who: string, a: Accumulator, spec: SampleSpec, stale = false, now = performance.now()): boolean {
+    let j = a.job;
+    if (j && j.key !== spec.key && !(stale && a.n === 0 && j.p === spec.p && j.close === spec.close)) j = a.job = null;
+    const ms = this.allow(who, now);
+    if (!ms) return false;
+    j ??= a.job = { ...spec, i: a.n + 1, row: 0, star: 0, began: now, est: 0 };
+    const { parts, done } = this.sampleParts(a, j, ms);
+    this.sent(parts);
+    for (const part of parts) j.est += part.est;
+    if (!done) return false;
+    a.job = null;
+    // (From its first slice to its last; on a fast card all in one, its slices' expected time.)
+    a.took = Math.max(now - j.began, j.est);
+    return true;
+  }
+  /**
+   * A sample taken at once into an accumulator (D900; of what it shows, whatever `spec.key` says): a slice at a time all
+   * the same, each waited for and timed. The slices' times (ms).
+   */
+  private sampleAll(a: Accumulator, spec: SampleSpec): number[] {
+    const j: SampleJob = { ...spec, key: a.key, i: a.n + 1, row: 0, star: 0, began: 0, est: 0 }, times: number[] = [];
+    a.job = null;
+    for (let done = false; !done;) {
+      const t0 = performance.now(), r = this.sampleParts(a, j, SLICE_AIM);
+      waitFor(this.gl, a.sample.fb);
+      const ms = performance.now() - t0;
+      this.learn(r.parts, ms);
+      times.push(ms);
+      done = r.done;
+    }
+    return times;
   }
 
   /** The glow round bright parts, from the small picture's light: blurred twice each way. */
@@ -743,52 +1074,71 @@ export class GalaxyVolume {
    */
   view(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, now = performance.now()): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number } | null {
     if (!this.ok) return null;
+    this.frame(now);
     const wk = this.work;
-    const p = this.prepare(g, DETAIL.work.map, 2);
-    if (!p) { wk.busy = false; return null; }
+    // (The maps a slice at a time: D900.)
+    const p = this.prepare(g, DETAIL.work.map, 'maps');
+    if (!p) return null;
     // (The key of what its light shows: any change starts the samples again. Brightness and glow act on the picture
     // alone, so the light gathered is kept: D491.)
     const full = shotOf(view, k);
     const key = `${p.key}|${p.size}|${shotKey(full)}|${lightKey(look)}|${alpha ? 1 : 0}`;
     const moving = this.pace(key, now);
+    // (Without a graphics card the resting view has its fewest pixels from the start, as the studio's (D491): where
+    // three slow samples a level brought it before, a minute or so after each new start, as after a card reset: D900.)
+    if (this.soft) wk.level = PACE_LEVELS.length - 1;
     const cap = Math.min(1, Math.sqrt(4.2e6 / (full.width * full.height)));
     const shot = scaledShot(full, moving ? cap * 0.5 * Math.min(1, PACE_LEVELS[wk.level] * 1.4) : cap * PACE_LEVELS[wk.level]);
     // Close in, a close map (D435): a new one starts the samples again.
-    const close = this.workClose(p, full, moving, wk.level);
+    const close = this.workClose(p, full, moving);
     const acc = this.workAcc(shot, `${key}|${close?.id ?? 0}`);
     const max = DETAIL.work.samples;
-    if (acc.n < (moving ? 1 : max)) this.sample(p, look, shot, acc, 0, 0, 'work', !alpha, close);
+    // (A slice a frame, D900: while moving, a sample of a view just left is finished rather than dropped, so that the
+    // picture follows, a little behind, where a sample takes more than one slice.)
+    const vspec: SampleSpec = { key: acc.key, p, look, shot, x0: 0, y0: 0, detail: 'work', background: !alpha, close };
+    if (acc.n < (moving ? 1 : max) && this.sampleSlice('view', acc, vspec, moving, now) && !moving && acc.n > 0) this.tookSample(acc.took);
+    if (!moving) this.pump('view', () => { if (acc.key === vspec.key && acc.n < max && this.live(p, close) && this.sampleSlice('view', acc, vspec) && acc.n > 0) this.tookSample(acc.took); });
     const sm = this.smallStep(p, look, full, key);
-    if (this.canvas.width !== shot.width || this.canvas.height !== shot.height) { this.canvas.width = shot.width; this.canvas.height = shot.height; }
-    this.display(this.mean(acc), look.glow > 0 ? sm.glow : null, look, sm.exposure, shot, 0, 0, alpha, null, 7);
+    // (Until this view has a sample, the latest picture there is: D900.)
+    const shown = this.latest(acc);
+    if (this.canvas.width !== shown.sample.w || this.canvas.height !== shown.sample.h) { this.canvas.width = shown.sample.w; this.canvas.height = shown.sample.h; }
+    this.display(this.mean(shown), look.glow > 0 ? sm.glow : null, look, sm.exposure, shown.shot ?? shot, 0, 0, alpha, null, 7);
     const done = !moving && acc.n >= max && this.smallDone(sm) && !this.closes.next;
-    wk.busy = !done;
     return { canvas: this.canvas, samples: acc.n, done, close: close?.texel ?? 0 };
+  }
+  /**
+   * The working view's accumulator to show (D900): this view's once it has a sample, else the one whose mean took a
+   * sample in last (the view just left, or a smaller copy of this one taken while moving).
+   */
+  private latest(acc: Accumulator): Accumulator {
+    if (acc.n > 0) return acc;
+    let best = acc;
+    for (const a of this.work.accs) if (a.at > best.at && (a.n > 0 || a.at > 0)) best = a;
+    return best;
   }
 
   /**
    * The working view's pace (D435): whether it is moving (what it shows changed within the last moment, `key` naming
-   * that) and, on a card too slow for its size (frames far apart three times running while resting), the resting view
-   * made with fewer pixels, so that the map still answers at once. Only frames asked for at once count, while the view
-   * is still being drawn, however far apart: without a graphics card they are seconds apart. A pause after it was done
-   * is not the card's.
+   * that). A new view after a card too slow for the last: one level of pixels finer again, to see whether it keeps up.
    */
   private pace(key: string, now: number, hold = MOVING_MS): boolean {
     const wk = this.work;
     if (key !== wk.key) {
-      // (A new view after a card too slow for the last: one level finer again, to see whether it keeps up now.)
       if (now - wk.changed > hold && wk.level > 0 && wk.pace < 45) wk.level--;
       wk.key = key; wk.changed = now;
     }
-    const moving = now - wk.changed < hold;
-    const gap = now - wk.last;
-    wk.last = now;
-    if (wk.busy) wk.pace = wk.pace * 0.7 + Math.min(gap, 2000) * 0.3;
-    if (!moving && wk.busy) {
-      wk.slow = gap > 150 ? wk.slow + 1 : 0;
-      if (wk.slow >= 3 && wk.level < PACE_LEVELS.length - 1) { wk.level++; wk.slow = 0; }
-    }
-    return moving;
+    return now - wk.changed < hold;
+  }
+  /**
+   * A resting sample of the working view came in, `took` ms after its first slice (D900: its slices and the frames
+   * between them; before slices, the frames' own gaps). On a card too slow for the view's size (three running over
+   * 150 ms) the resting view is made with fewer pixels, so that it sharpens in good time.
+   */
+  private tookSample(took: number): void {
+    const wk = this.work;
+    wk.pace = wk.pace * 0.7 + Math.min(took, 2000) * 0.3;
+    wk.slow = took > 150 ? wk.slow + 1 : 0;
+    if (wk.slow >= 3 && wk.level < PACE_LEVELS.length - 1) { wk.level++; wk.slow = 0; }
   }
   /** The working view's samples for a shot's size (two sizes kept: resting and moving), started again for a new `key`. */
   private workAcc(shot: GalaxyShot, key: string): Accumulator {
@@ -799,6 +1149,7 @@ export class GalaxyVolume {
       wk.accs.unshift(acc);
       for (const old of wk.accs.splice(2)) this.freeAccumulator(old);
     }
+    // (A sample being taken keeps its own key: D900.)
     if (acc.key !== key) { acc.key = key; acc.n = 0; }
     return acc;
   }
@@ -812,8 +1163,14 @@ export class GalaxyVolume {
     if (!wk.small || wk.small.acc.sample.w !== ss.width || wk.small.acc.sample.h !== ss.height) { this.freeSmall(wk.small); wk.small = this.smallCopy(ss.width, ss.height); }
     const sm = wk.small;
     this.meterPoll(sm);
-    if (sm.key !== key) { sm.key = key; sm.acc.n = 0; sm.metered = 0; sm.blurred = -1; sm.got = 0; }
-    if (more && sm.acc.n < SMALL_SAMPLES) this.sample(p, look, ss, sm.acc, 0, 0, 'work', false);
+    if (sm.key !== key) { sm.key = sm.acc.key = key; sm.acc.n = 0; sm.metered = 0; sm.blurred = -1; sm.got = 0; }
+    // (A slice at a time, D900.)
+    const sspec: SampleSpec = { key, p, look, shot: ss, x0: 0, y0: 0, detail: 'work', background: false, close: null };
+    if (more && sm.acc.n < SMALL_SAMPLES) {
+      this.sampleSlice('small', sm.acc, sspec);
+      this.pump('small', () => { if (this.work.small === sm && sm.key === key && sm.acc.n < SMALL_SAMPLES && this.live(p)) this.sampleSlice('small', sm.acc, sspec); });
+    }
+    if (sm.acc.n < 1) return sm;
     if (look.glow > 0 && sm.blurred !== sm.acc.n) { this.blurGlow(this.mean(sm.acc), sm.glow, sm.tmp); sm.blurred = sm.acc.n; }
     const want = sm.acc.n >= 8 ? 8 : 1;
     if (!sm.fence && sm.metered < want) { this.meterStart(sm); sm.metered = want; }
@@ -833,6 +1190,7 @@ export class GalaxyVolume {
    */
   design(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, now = performance.now(), o: { draft?: 'quick' | 'low'; again?: boolean } = {}): DesignFrame | null {
     if (!this.ok) return null;
+    this.frame(now);
     const gl = this.gl, wk = this.work, st = this.studio;
     if (o.again) st.drawn = '';
     const draft = o.draft ?? (this.soft ? 'quick' : 'low');
@@ -843,9 +1201,9 @@ export class GalaxyVolume {
     if (now - st.last < 2000 && now - wk.changed < 2000) st.gap = st.gap * 0.6 + (now - st.last) * 0.4;
     st.last = now;
     const moving = this.pace(key, now, Math.max(DESIGN_MOVING_MS, Math.min(1500, st.gap * 2.5)));
-    // (Without a graphics card the resting 3D is drawn with its fewest pixels: each of its samples keeps the studio
-    // waiting for it, and a dial taken then answers only after it, until the next part draws in short slices. The quick
-    // picture is drawn at full size at rest.)
+    // (Without a graphics card the resting 3D is drawn with its fewest pixels, so that it sharpens in good time; since
+    // D900 a slice at a time, so that a dial taken meanwhile answers at once. The quick picture is drawn at full size
+    // at rest, a slice at a time too.)
     if (draft === 'quick') wk.level = PACE_LEVELS.length - 1;
     const cap = Math.min(1, Math.sqrt(QUICK_PIXELS / (full.width * full.height)));
     const whole = scaledShot(full, cap);
@@ -856,32 +1214,45 @@ export class GalaxyVolume {
     // The maps: the full ones once painted (at rest, a strip or two a frame); until then, and while the shape moves, the
     // draft maps (for the quick picture, drawn small while moving, 256², a quarter of the time of 512²).
     let big = this.prepared && this.prepared.key === shape && this.prepared.done ? this.prepared : null;
-    if (!big && !moving) big = this.prepare(g, DETAIL.work.map, draft === 'quick' ? 1 : 2);
+    if (!big && !moving) big = this.prepare(g, DETAIL.work.map, 'maps');
     let dShot = scaledShot(whole, f);
     const maps = big ?? this.prepareDraft(g, draft === 'quick' ? DRAFT_MAP / 2 : DRAFT_MAP);
-    if (!maps) { wk.busy = false; return null; }
+    if (!maps) return null;
     // Close in, a close map (D435), the quick picture's too: painted at rest, a new one starting the 3D again.
-    const close = big ? this.workClose(big, full, moving, wk.level) : null;
+    const close = big ? this.workClose(big, full, moving) : null;
     // The draft, drawn again only when what it shows changes (moving, at the size chosen then; at rest, at full size).
     const dKey = `${key}|${maps.size}|${draft === 'quick' ? close?.id ?? 0 : 0}`;
     let draftLight: Target, draftGlow: Target | null, draftExposure: number, drawnDraft: string;
     if (draft === 'quick') {
       const q = st.quick;
       if (q.for === dKey && (moving || q.whole) && q.light) dShot = q.shot!;
-      else {
+      else if (moving || !q.light) {
         const t0 = performance.now();
         this.quickPicture(maps, look, dShot, q, !moving, close);
-        // (Its time per million pixels, the small copy's included: the read-back waits for both, the maps being painted before.)
+        // (Its time per million pixels, the small copy's included: the read-back waits for both, the maps being painted
+        // before, and at most one batch of slices: D900.)
         st.quickMs = st.quickMs * 0.6 + ((performance.now() - t0) / ((dShot.width * dShot.height * 1.1) / 1e6)) * 0.4;
-        q.for = dKey; q.shot = dShot; q.whole = !moving; q.drawn++;
+        q.for = dKey; q.shot = dShot; q.whole = !moving; q.drawn = ++st.quickDrawn;
+        st.quickJob = null;
+      } else {
+        // At rest, the picture at full size a slice at a time (D900; 0.5–0.8 s in one go in the test browser), the one
+        // before shown meanwhile.
+        const r = st.quickNext;
+        if (this.quickSlice(maps, look, dShot, r, close, dKey, now)) {
+          r.for = dKey; r.shot = dShot; r.whole = true; r.drawn = ++st.quickDrawn;
+          st.quickNext = q; st.quick = r; st.quickJob = null;
+        } else dShot = q.shot!;
       }
-      if (look.glow > 0 && q.blurred !== q.drawn) { this.blurGlow(q.small!, q.glow!, q.tmp!); q.blurred = q.drawn; }
-      draftLight = q.light!; draftGlow = look.glow > 0 ? q.glow : null; draftExposure = q.exposure; drawnDraft = `q${q.drawn}`;
+      const qq = st.quick;
+      if (look.glow > 0 && qq.blurred !== qq.drawn) { this.blurGlow(qq.small!, qq.glow!, qq.tmp!); qq.blurred = qq.drawn; }
+      draftLight = qq.light!; draftGlow = look.glow > 0 ? qq.glow : null; draftExposure = qq.exposure; drawnDraft = `q${qq.drawn}`;
     } else {
       if (!st.low || st.low.sample.w !== dShot.width || st.low.sample.h !== dShot.height) { this.freeAccumulator(st.low); st.low = this.accumulator(dShot.width, dShot.height, false); }
       const low = st.low;
       if (low.key !== dKey) { low.key = dKey; low.n = 0; }
-      if (low.n < 1) { this.sample(maps, look, dShot, low, 0, 0, 'work', true, null); st.lowDrawn++; }
+      // (A slice a frame, D900; a sample of a view just left finished and shown rather than dropped.)
+      if (low.n < 1 && this.sampleSlice('low', low, { key: dKey, p: maps, look, shot: dShot, x0: 0, y0: 0, detail: 'work', background: true, close: null }, true, now)) st.lowDrawn++;
+      if (low.shot) dShot = low.shot;
       if (moving || !big) {
         // (Its exposure and glow from the small copy of what it shows; kept at rest, when the small copy is the 3D's.)
         const sm = this.smallStep(maps, look, full, dKey);
@@ -901,7 +1272,6 @@ export class GalaxyVolume {
     if (moving || !big) {
       const fresh = shows(`d|${drawnDraft}|${draftExposure}`);
       if (fresh) { fit(dShot); this.display(draftLight, draftGlow, look, draftExposure, dShot, 0, 0, false, null, 7); }
-      wk.busy = true;
       return { canvas: this.canvas, samples: 0, done: false, draft, shown: 0, full: !!big, fresh };
     }
     // At rest: the 3D gathers light; the draft stays until it is cleaner, then one cross-fade (no samples meanwhile, so
@@ -915,7 +1285,10 @@ export class GalaxyVolume {
     // over before the next frame.)
     const fade = st.fadeKey === key && acc.n >= Math.min(FADE_AT, max) ? Math.min(1, Math.max(0.02, (now - st.fadeFrom) / FADE_MS)) : 0;
     const fading = fade > 0 && fade < 1;
-    if (!fading && acc.n < max) this.sample(big, look, shot, acc, 0, 0, 'work', true, close);
+    // (A slice a frame: D900.)
+    const dspec: SampleSpec = { key: acc.key, p: big, look, shot, x0: 0, y0: 0, detail: 'work', background: true, close };
+    if (!fading && acc.n < max && this.sampleSlice('3d', acc, dspec, false, now) && acc.n > 0) this.tookSample(acc.took);
+    if (!fading) this.pump('3d', () => { if (acc.key === dspec.key && acc.n < max && this.live(big, close) && this.sampleSlice('3d', acc, dspec) && acc.n > 0) this.tookSample(acc.took); });
     const sm = this.smallStep(big, look, full, `${key}|full`, !fading);
     let fresh: boolean;
     if (fade >= 1) {
@@ -935,18 +1308,18 @@ export class GalaxyVolume {
       if (fresh) { fit(dShot); this.display(draftLight, draftGlow, look, draftExposure, dShot, 0, 0, false, null, 7); }
     }
     const done = fade >= 1 && acc.n >= max && this.smallDone(sm) && !this.closes.next;
-    wk.busy = !done;
     return { canvas: this.canvas, samples: acc.n, done, draft, shown: fade, full: true, fresh };
   }
   /** The Galaxy Studio's own parts (D491): its draft maps, its quick picture, its low picture, its cross-fade. */
   private studio: {
     draftMaps: Prepared | null;
-    quick: QuickParts; quickMs: number;
+    /** The quick picture shown, the next one at rest being drawn a slice at a time (D900) and how far, how many drawn. */
+    quick: QuickParts; quickNext: QuickParts; quickJob: { for: string; row: number; done: boolean } | null; quickDrawn: number; quickMs: number;
     low: Accumulator | null; lowExposure: number; lowDrawn: number;
     shown: Target | null; sharp: Target | null; fadeKey: string; fadeFrom: number; drawn: string;
     /** When the last frame was asked for, and the time between frames (ms). */
     last: number; gap: number;
-  } = { draftMaps: null, quick: quickParts(), quickMs: 120, low: null, lowExposure: 1, lowDrawn: 0, shown: null, sharp: null, fadeKey: '', fadeFrom: 0, drawn: '', last: 0, gap: 16 };
+  } = { draftMaps: null, quick: quickParts(), quickNext: quickParts(), quickJob: null, quickDrawn: 0, quickMs: 120, low: null, lowExposure: 1, lowDrawn: 0, shown: null, sharp: null, fadeKey: '', fadeFrom: 0, drawn: '', last: 0, gap: 16 };
 
   /** A target of this size kept (or made again at another). */
   private sized(t: Target | null, w: number, h: number, format: number, filter: number): Target {
@@ -980,18 +1353,21 @@ export class GalaxyVolume {
     st.draftMaps ??= this.makePrepared(g, size, 0);
     const d = st.draftMaps;
     if (!d) return null;
-    if (!d.done) {
-      this.paint(d, d, d.size);
-      if (this.soft) waitFor(this.gl, d.fb);
-    }
+    // (A slice at a time, each waited for: D900.)
+    if (!d.done) this.paintAll(d, d);
     return d.done ? d : null;
   }
 
-  /** The quick picture's light in a shot (D491), into a target of its size; `background`: the far galaxies behind. */
-  private drawQuick(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, into: Target, background: boolean, close: Painted | null): void {
+  /**
+   * The quick picture's light in a shot (D491), into a target of its size; `background`: the far galaxies behind. Rows
+   * r0..r1 of it (from the top; D900: a slice at a time at rest), else the whole.
+   */
+  private drawQuick(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, into: Target, background: boolean, close: Painted | null, r0 = 0, r1 = into.h): void {
     const gl = this.gl, P = this.extras().quick, q = p.params;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.fb);
     gl.viewport(0, 0, into.w, into.h);
+    const part = r0 > 0 || r1 < into.h;
+    if (part) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, into.h - r1, into.w, r1 - r0); }
     gl.disable(gl.BLEND);
     gl.useProgram(P.p);
     this.camera(P, s, 0, 0, into.w, into.h, [0.5, 0.5]);
@@ -1001,6 +1377,7 @@ export class GalaxyVolume {
     gl.uniform4f(P.u('u_quick'), thickShare(q), QUICK_STEPS, DETAIL.work.steps, 0);
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (part) gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   /**
@@ -1011,6 +1388,38 @@ export class GalaxyVolume {
     const gl = this.gl;
     qp.light = this.sized(qp.light, s.width, s.height, gl.RGBA16F, gl.NEAREST);
     this.drawQuick(p, look, s, qp.light, background, close);
+    this.quickSmall(p, look, s, qp, background, close);
+  }
+  /**
+   * The quick picture at rest, at full size, a slice at a time (D900), into `qp`: true once whole (with its small copy
+   * and exposure, made then at once: small and quick). `forKey`: what it shows (a new one starts again).
+   */
+  private quickSlice(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, qp: QuickParts, close: Painted | null, forKey: string, now: number): boolean {
+    const gl = this.gl, st = this.studio;
+    if (!st.quickJob || st.quickJob.for !== forKey) {
+      st.quickJob = { for: forKey, row: 0, done: false };
+      qp.light = this.sized(qp.light, s.width, s.height, gl.RGBA16F, gl.NEAREST);
+    }
+    const j = st.quickJob;
+    // (Done between frames: told to the frame after, D900.)
+    if (j.done) return true;
+    this.pump('quick', () => { if (st.quickJob === j && !j.done && this.live(p, close)) this.quickSlice(p, look, s, qp, close, forKey, performance.now()); });
+    const ms = this.allow('quick', now);
+    if (!ms) return false;
+    if (j.row < s.height) {
+      const per = this.costs.unit('quick'), n = sliceRows(j.row, s.height, s.width, ms, per, null);
+      this.drawQuick(p, look, s, qp.light!, true, close, j.row, j.row + n);
+      this.sent([{ kind: 'quick', est: n * s.width * per, units: n * s.width }]);
+      j.row += n;
+      if (j.row < s.height) return false;
+    }
+    this.quickSmall(p, look, s, qp, true, close);
+    j.done = true;
+    return true;
+  }
+  /** The quick picture's small copy (its glow and the exposure its light calls for, read back at once: it is small and quick). */
+  private quickSmall(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, qp: QuickParts, background: boolean, close: Painted | null): void {
+    const gl = this.gl;
     // (Its small copy as the 3D's; while moving (drawn without the far galaxies), smaller: its glow a little softer.)
     const ss = scaledShot(s, (background ? SMALL_SIZE : SMALL_SIZE * 0.66) / Math.max(s.width, s.height));
     qp.small = this.sized(qp.small, ss.width, ss.height, gl.RGBA16F, gl.LINEAR);
@@ -1030,8 +1439,7 @@ export class GalaxyVolume {
    */
   quick(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number): OffscreenCanvas | null {
     if (!this.ok) return null;
-    let p: Prepared | null = null;
-    for (let i = 0; i < 4096 && !p; i++) { p = this.prepare(g, DETAIL.work.map, 8); if (!p && !this.prepared) return null; }
+    const p = this.prepare(g, DETAIL.work.map, null);
     if (!p) return null;
     const shot = shotOf(view, k), qp = this.quickOwn;
     this.quickPicture(p, look, shot, qp, true, this.closeAtOnce(p, shot));
@@ -1049,8 +1457,7 @@ export class GalaxyVolume {
   still(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, samples = 24): OffscreenCanvas | null {
     if (!this.ok) return null;
     const gl = this.gl;
-    let p: Prepared | null = null;
-    for (let i = 0; i < 4096 && !p; i++) { p = this.prepare(g, DETAIL.work.map, 8); if (!p && !this.prepared) return null; }
+    const p = this.prepare(g, DETAIL.work.map, null);
     if (!p) return null;
     const shot = shotOf(view, k);
     // (Its own targets, so that the working view's samples are kept.)
@@ -1060,7 +1467,8 @@ export class GalaxyVolume {
     if (!st.small || st.small.acc.sample.w !== ss.width || st.small.acc.sample.h !== ss.height) { this.freeSmall(st.small); st.small = this.smallCopy(ss.width, ss.height); }
     const a = st.acc, sm = st.small;
     a.n = 0; sm.acc.n = 0;
-    for (let i = 0; i < Math.max(1, Math.min(samples, 12)); i++) this.sample(p, look, ss, sm.acc, 0, 0, 'work', false);
+    // (Each sample a slice at a time, each waited for: D900.)
+    for (let i = 0; i < Math.max(1, Math.min(samples, 12)); i++) this.sampleAll(sm.acc, { key: 'still', p, look, shot: ss, x0: 0, y0: 0, detail: 'work', background: false, close: null });
     if (look.glow > 0) this.blurGlow(this.mean(sm.acc), sm.glow, sm.tmp);
     const t = this.mean(sm.acc), light = new Float32Array(t.w * t.h * 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
@@ -1069,7 +1477,7 @@ export class GalaxyVolume {
     const exposure = meterLight(light);
     // (Close in, a close map, painted at once: D435.)
     const close = this.closeAtOnce(p, shot);
-    for (let i = 0; i < Math.max(1, samples); i++) this.sample(p, look, shot, a, 0, 0, 'work', !alpha, close);
+    for (let i = 0; i < Math.max(1, samples); i++) this.sampleAll(a, { key: 'still', p, look, shot, x0: 0, y0: 0, detail: 'work', background: !alpha, close });
     if (this.canvas.width !== shot.width || this.canvas.height !== shot.height) { this.canvas.width = shot.width; this.canvas.height = shot.height; }
     this.display(this.mean(a), look.glow > 0 ? sm.glow : null, look, exposure, shot, 0, 0, alpha, null, 7);
     return this.canvas;
@@ -1082,24 +1490,109 @@ export class GalaxyVolume {
     if (!(this.closes.still?.done && closeHolds(this.closes.still, want))) {
       this.freeClose(this.closes.still);
       this.closes.still = this.closeMap(p, want.rect, CLOSE_SIZE);
-      if (this.closes.still) this.paint(p, this.closes.still, CLOSE_SIZE);
+      if (this.closes.still) this.paintAll(p, this.closes.still);
     }
     return this.closes.still;
   }
 
   /**
-   * A render: the galaxy in a shot, at full detail, `samples` samples a pixel, in tiles (each told to `onTile` as it is
-   * done, with how far the whole has come). Resolves to the picture, or rejects when `signal` aborts it.
+   * The computer test's part on the card (D900): each piece of the work done as the studio does it, in slices, each
+   * waited for and timed (ms). A drawing program built anew (unlike any built before, so that no store of built
+   * programs answers) and used once: what a new kind of part costs. The face-on maps of a new shape at `map` texels.
+   * A sample of the shot at working detail, twice (its first slices sized by the costs known so far, the second by its
+   * rows' own); its small copy's; the quick picture at once; a 512² tile at render detail. Then the most memory a
+   * studio beside a big picture holds (`memory` MiB), asked for in 64 MiB pieces, each filled; how much it held. The
+   * costs measured are kept for this card's first slices next time.
    */
-  async render(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; tile?: number; alpha?: boolean; map?: number; signal?: AbortSignal; onTile?: (x: number, y: number, pixels: ImageData, progress: number) => void; onCanvas?: (c: OffscreenCanvas) => void; pause?: () => Promise<void> } = {}): Promise<{ canvas: OffscreenCanvas; exposure: number }> {
+  cardTest(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, o: { map?: number; memory?: number } = {}): GalaxyCardTimes | null {
+    if (!this.ok) return null;
+    const gl = this.gl, size = o.map ?? DETAIL.work.map;
+    const p = this.makePrepared(g, size, STAR_COUNT);
+    if (!p) return null;
+    const shot = shotOf(view, k), ss = this.small(shot);
+    const a = this.accumulator(shot.width, shot.height, false), sm = this.accumulator(ss.width, ss.height, false);
+    const tile = this.accumulator(512, 512, false), light = this.target(shot.width, shot.height, gl.RGBA16F, gl.NEAREST);
+    const held: Target[] = [];
+    try {
+      a.key = 'test'; sm.key = 'test'; tile.key = 'test';
+      const spec = (x: Accumulator, s: GalaxyShot, detail: GalaxyDetail, maps = p): SampleSpec => ({ key: x.key, p: maps, look, shot: s, x0: 0, y0: 0, detail, background: true, close: null });
+      // (The drawing programs' first use, made when the 3D was: what is left of it waited for.)
+      let t0 = performance.now();
+      waitFor(gl, a.sample.fb);
+      const firstUse = performance.now() - t0;
+      // A new kind of part: a drawing program unlike any built before (its last line changed, so that no store of built
+      // programs answers), built and used for a few rows of the picture.
+      t0 = performance.now();
+      const built = this.program(GLSL.FULLSCREEN_VS, GLSL.VOLUME_FS.replace('  o = vec4(L, (T.r + T.g + T.b) / 3.0);', `  o = vec4(L * ${(1 + Math.random() * 1e-3).toFixed(7)}, (T.r + T.g + T.b) / 3.0);`), 'volume (timed)');
+      this.volumeRows(p, look, shot, a, 0, 0, 'work', true, null, 1, Math.floor(shot.height / 2), Math.floor(shot.height / 2) + 2, built);
+      waitFor(gl, a.sample.fb);
+      const program = performance.now() - t0;
+      gl.deleteProgram(built.p);
+      // The maps of a new shape.
+      const maps = this.paintAll(p, p);
+      // A sample, twice; its small copy.
+      const firstSample = this.sampleAll(a, spec(a, shot, 'work'));
+      const sample = this.sampleAll(a, spec(a, shot, 'work'));
+      const small = this.sampleAll(sm, spec(sm, ss, 'work'));
+      // The quick picture at once.
+      waitFor(gl, light.fb);
+      t0 = performance.now();
+      this.drawQuick(p, look, shot, light, true, null);
+      waitFor(gl, light.fb);
+      const quick = performance.now() - t0;
+      this.costs.learn('quick', quick, shot.width * shot.height);
+      // A tile at render detail, where the picture's middle is.
+      const ts: GalaxyShot = { ...shot, centre: [256, 256], width: 512, height: 512 };
+      const render = this.sampleAll(tile, spec(tile, ts, 'render'));
+      // Memory: pieces of 64 MiB, each filled (a card gives memory only when it is used), until one fails.
+      let mib = 0;
+      const want = o.memory ?? 704;
+      while (gl.getError() !== gl.NO_ERROR) { /* (errors before this, set aside) */ }
+      while (mib < want) {
+        let t: Target;
+        try { t = this.target(2048, 2048, gl.RGBA32F, gl.NEAREST); } catch { break; }
+        held.push(t);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
+        gl.viewport(0, 0, 2048, 2048);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        waitFor(gl, t.fb);
+        if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) break;
+        mib += 64;
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const units = {} as Record<SliceKind, number>;
+      for (const kind of ['work', 'render', 'map', 'stars', 'quick'] as const) units[kind] = this.costs.unit(kind);
+      return { renderer: this.renderer, soft: this.soft, width: shot.width, height: shot.height, small: [ss.width, ss.height], map: size, stars: p.starCount, firstUse, program, maps, firstSample, sample, smallSample: small, quick, render, memory: { asked: want, held: mib }, units };
+    } finally {
+      for (const t of held) this.free(t);
+      this.freePrepared(p);
+      this.freeAccumulator(a); this.freeAccumulator(sm); this.freeAccumulator(tile); this.free(light);
+    }
+  }
+
+  /**
+   * A render: the galaxy in a shot, at full detail, `samples` samples a pixel, in tiles (each told to `onTile` as it is
+   * done, with how far the whole has come). Resolves to the picture, or rejects when `signal` aborts it, or the card is
+   * lost (an error named `CardLost`, D900: the tiles told so far stand, and a render given them as `done`, with the
+   * picture so far as `into`, makes only the rest). Drawn a slice at a time, each sent once the card has done the last.
+   * `smallSamples`: the samples of the small copy that sets its exposure and glow (fewer for the tests).
+   */
+  async render(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; tile?: number; alpha?: boolean; map?: number; signal?: AbortSignal; onTile?: (x: number, y: number, pixels: ImageData, progress: number) => void; onCanvas?: (c: OffscreenCanvas) => void; pause?: () => Promise<void>; done?: ReadonlySet<string>; into?: OffscreenCanvas; smallSamples?: number } = {}): Promise<{ canvas: OffscreenCanvas; exposure: number }> {
     const gl = this.gl, samples = o.samples ?? DETAIL.render.samples, T = o.tile ?? 512, alpha = !!o.alpha;
     const pause = o.pause ?? (() => new Promise<void>((r) => setTimeout(r, 0)));
-    const check = (): void => { if (o.signal?.aborted) throw new DOMException('The render was stopped', 'AbortError'); if (!this.ok) throw new Error('The graphics card was lost'); };
+    const check = (): void => {
+      if (o.signal?.aborted) throw new DOMException('The render was stopped', 'AbortError');
+      if (!this.ok) throw Object.assign(new Error('The graphics card was lost'), { name: 'CardLost' });
+    };
+    // (A turn: the next slice is sent once the card has done the last, D900.)
+    const turn = async (): Promise<void> => { check(); await pause(); this.tick++; };
     // The maps at full detail.
     let p: Prepared | null = null;
     for (;;) {
       check();
-      p = this.prepare(g, o.map ?? DETAIL.render.map, 1);
+      this.tick++;
+      p = this.prepare(g, o.map ?? DETAIL.render.map, 'render');
       if (p) break;
       if (!this.prepared) throw new Error('The graphics card could not hold the galaxy');
       await pause();
@@ -1109,14 +1602,16 @@ export class GalaxyVolume {
       // The small copy of the whole picture: its glow, and the exposure it calls for.
       const ss = this.small(shot);
       sm = this.smallCopy(ss.width, ss.height);
-      for (let i = 0; i < SMALL_SAMPLES * 2; i++) { check(); this.sample(p, look, ss, sm.acc, 0, 0, 'render', false); if (i % 4 === 3) await pause(); }
+      sm.acc.key = 'small';
+      for (let i = 0; i < (o.smallSamples ?? SMALL_SAMPLES * 2); i++) while (!this.sampleSlice('render', sm.acc, { key: 'small', p, look, shot: ss, x0: 0, y0: 0, detail: 'render', background: false, close: null })) await turn();
+      check();
       if (look.glow > 0) this.blurGlow(this.mean(sm.acc), sm.glow, sm.tmp);
       const t = this.mean(sm.acc), light = new Float32Array(t.w * t.h * 4);
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
       gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, light);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       const exposure = meterLight(light);
-      const out = new OffscreenCanvas(shot.width, shot.height);
+      const out = o.into && o.into.width === shot.width && o.into.height === shot.height ? o.into : new OffscreenCanvas(shot.width, shot.height);
       const ctx = out.getContext('2d')!;
       o.onCanvas?.(out);
       const cols = Math.ceil(shot.width / T), rows = Math.ceil(shot.height / T), tiles = cols * rows;
@@ -1128,15 +1623,15 @@ export class GalaxyVolume {
       order.sort((u, v) => Math.hypot(u[0] - mid[0], u[1] - mid[1]) - Math.hypot(v[0] - mid[0], v[1] - mid[1]));
       for (const [i, j] of order) {
         const x0 = i * T, y0 = j * T, w = Math.min(T, shot.width - x0), h = Math.min(T, shot.height - y0);
+        // (Made before the card was lost: kept as it is, D900.)
+        if (o.done?.has(`${x0},${y0}`) && out === o.into) { done++; continue; }
         if (!a || a.sample.w !== w || a.sample.h !== h) { this.freeAccumulator(a); a = this.accumulator(w, h, true); }
-        a.n = 0;
+        a.n = 0; a.key = `tile ${x0},${y0}`; a.job = null;
         // (Close in, the tile's own close map: D435.)
-        const close = await this.renderClose(p, shot, x0, y0, w, h, pause, check);
-        for (let sIdx = 0; sIdx < samples; sIdx++) {
-          check();
-          this.sample(p, look, shot, a, x0, y0, 'render', !alpha, close);
-          if (sIdx % 2 === 1) await pause();
-        }
+        const close = await this.renderClose(p, shot, x0, y0, w, h, turn);
+        const spec: SampleSpec = { key: a.key, p, look, shot, x0, y0, detail: 'render', background: !alpha, close };
+        for (let sIdx = 0; sIdx < samples; sIdx++) while (!this.sampleSlice('render', a, spec)) await turn();
+        check();
         this.display(this.mean(a), look.glow > 0 ? sm.glow : null, look, exposure, shot, x0, y0, alpha, a.out!.fb, 7);
         const px = new Uint8ClampedArray(w * h * 4);
         gl.bindFramebuffer(gl.FRAMEBUFFER, a.out!.fb);
@@ -1164,17 +1659,44 @@ const GLOW = 0.12, GRAIN = 0.012, SATURATION = 0.9, STRETCH: [number, number] = 
 
 let shared: GalaxyVolume | null | undefined;
 let off = false;
-/** The galaxy in three dimensions on the graphics card (null where it cannot be, or while switched off for a test). */
+/**
+ * The galaxy in three dimensions on the graphics card (null where it cannot be, while switched off for a test, or for
+ * a moment after the card was lost). A card that resets loses everything on it (D900): a moment later the galaxy is
+ * made ready on it again (tried a few times, a second apart, while the card comes back), and whoever waits for it is
+ * told (`whenCardBack`). A card that keeps losing what it drew: after a few times, the galaxy is drawn flat instead.
+ */
 export function galaxyVolume(): GalaxyVolume | null {
   if (off || typeof OffscreenCanvas === 'undefined') return null;
-  if (shared === undefined || (shared && !shared.ok)) {
-    // (A card that keeps losing what it drew: after a few times, the galaxy is drawn flat instead.)
-    if (shared && ++losses > 3) { shared = null; return null; }
-    try { shared = new GalaxyVolume(); } catch (e) { console.warn('The galaxy in three dimensions is not available:', e); shared = null; }
+  const now = performance.now();
+  if (shared && !shared.ok) { losses++; shared = undefined; retryAt = now + 1000; tries = 0; }
+  if (shared === undefined) {
+    if (losses > 3) { shared = null; return null; }
+    if (now < retryAt) { waitForCard(); return null; }
+    try {
+      shared = new GalaxyVolume();
+      if (losses > 0) for (const f of [...backs]) f();
+    } catch (e) {
+      if (losses > 0 && ++tries < 5) { retryAt = now + 1000; waitForCard(); return null; }
+      console.warn('The galaxy in three dimensions is not available:', e);
+      shared = null;
+    }
   }
   return shared;
 }
-let losses = 0;
+let losses = 0, retryAt = 0, tries = 0, waiting = 0;
+const backs = new Set<() => void>();
+/** Tries the card again once its moment has passed (so that those waiting are told, even if nothing else asks). */
+function waitForCard(): void {
+  if (waiting || typeof setTimeout === 'undefined') return;
+  waiting = setTimeout(() => { waiting = 0; if (backs.size) galaxyVolume(); }, Math.max(50, retryAt - performance.now() + 20)) as unknown as number;
+}
+/** Told when the galaxy is made ready on a card again after it was lost (D900). Returns how to stop listening. */
+export function whenCardBack(f: () => void): () => void {
+  backs.add(f);
+  return () => { backs.delete(f); };
+}
+/** The card lost on purpose, for the tests (D900: as a reset would). False where it cannot be. */
+export function loseCardForTest(): boolean { return shared?.loseForTest() ?? false; }
 /** Draw galaxies without the volume (for tests of that way). */
 export function setGalaxyVolume(on: boolean): void { off = !on; }
 let draftChoice: 'quick' | 'low' | undefined;

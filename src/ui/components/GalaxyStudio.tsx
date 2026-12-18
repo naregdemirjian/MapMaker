@@ -280,7 +280,8 @@ function Picture({ g, camera, onCamera, radius }: { g: GalaxySettings; camera: C
   // A frame at a time: the quick picture at once, then the 3D a sample more each frame while the view rests, until it is
   // as sharp as the map's.
   useEffect(() => {
-    const c = canvas.current, vol = galaxyVolume();
+    const c = canvas.current;
+    let vol = galaxyVolume();
     if (!c || !vol || size.w < 2 || size.h < 2) return;
     const dpr = window.devicePixelRatio || 1, W = Math.round(size.w * dpr), H = Math.round(size.h * dpr);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
@@ -290,8 +291,11 @@ function Picture({ g, camera, onCamera, radius }: { g: GalaxySettings; camera: C
     let raf = 0, live = true, first = true;
     const frame = () => {
       if (!live) return;
-      const r = vol.design(g, look, v, dpr, performance.now(), { draft: designDraft(), again: first });
-      if (r) first = false;
+      // (The volume asked for each frame: after a card reset it is made again, and the picture shown meanwhile stays: D900.)
+      const vv = galaxyVolume();
+      if (vv !== vol) first = true;
+      const r = vv ? vv.design(g, look, v, dpr, performance.now(), { draft: designDraft(), again: first }) : null;
+      if (r) { first = false; vol = vv; }
       // (Copied to the screen only when it holds a new picture: without a graphics card the copy itself takes a while.)
       if (r?.fresh) {
         ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);

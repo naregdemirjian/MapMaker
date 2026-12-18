@@ -47,6 +47,17 @@ export function onGalaxyRender(f: () => void): () => void {
 /** Stops the render being made (nothing is kept). */
 export function stopGalaxyRender(): void { stopper?.abort(); }
 
+/** The galaxy's 3D once the graphics card is back after a reset (D900): asked again every half second, for up to 20 s. */
+async function cardBack(signal: AbortSignal): Promise<NonNullable<ReturnType<typeof galaxyVolume>>> {
+  for (let i = 0; i < 40; i++) {
+    if (signal.aborted) throw new DOMException('The render was stopped', 'AbortError');
+    await new Promise((r) => setTimeout(r, 500));
+    const v = galaxyVolume();
+    if (v?.ok) return v;
+  }
+  throw new Error('the graphics card did not come back after it was reset');
+}
+
 /**
  * Renders a galaxy map's galaxy as seen from `camera` in a view of w by h, `scale` times as large each way, with
  * `samples` samples a pixel; then keeps it with the project and shows it. Resolves once kept (or stopped: false).
@@ -78,17 +89,31 @@ export async function renderGalaxy(o: { spaceId: string; galaxy: GalaxySettings;
   });
   let ok = false;
   try {
-    const { canvas, exposure } = await vol.render(o.galaxy, o.look, shot, {
-      samples: o.samples, signal: controller.signal,
-      onTile: (_x, _y, _img, progress) => {
-        if (!job) return;
-        job.stage = 'rendering';
-        job.progress = progress * 0.97;
-        handle.update({ share: job.progress, step: 'Rendering' });
-        tell();
-      },
-      onCanvas: (c) => { if (job) { job.canvas = c; job.stage = 'rendering'; tell(); } },
-    });
+    // (D900) If the graphics card resets meanwhile, the render waits for it to come back and goes on: the tiles made
+    // stand, only the rest are made (a few times at most).
+    const made = new Set<string>();
+    let into: OffscreenCanvas | undefined, r: { canvas: OffscreenCanvas; exposure: number } | null = null;
+    for (let lost = 0; !r;) {
+      const v = lost ? await cardBack(controller.signal) : vol;
+      try {
+        r = await v.render(o.galaxy, o.look, shot, {
+          samples: o.samples, signal: controller.signal, done: made, into,
+          onTile: (x, y, _img, progress) => {
+            made.add(`${x},${y}`);
+            if (!job) return;
+            job.stage = 'rendering';
+            job.progress = progress * 0.97;
+            handle.update({ share: job.progress, step: 'Rendering' });
+            tell();
+          },
+          onCanvas: (c) => { into = c; if (job) { job.canvas = c; job.stage = 'rendering'; tell(); } },
+        });
+      } catch (e) {
+        if ((e as Error).name !== 'CardLost' || ++lost > 3) throw e;
+        handle.update({ step: 'The graphics card was reset: waiting for it' });
+      }
+    }
+    const { canvas, exposure } = r;
     if (!job) return false;
     job.stage = 'saving';
     job.progress = 0.98;

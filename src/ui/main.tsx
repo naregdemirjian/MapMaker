@@ -2,7 +2,8 @@ import { makeRegionMap } from './region-maps.ts';
 import { createRoot } from 'react-dom/client';
 import { setGalaxyGL } from '../space/galaxy-gl.ts';
 import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow } from '../space/galaxy-pictures.ts';
-import { galaxyVolume, setGalaxyVolume, setDesignDraft } from '../space/galaxy-volume.ts';
+import { galaxyVolume, setGalaxyVolume, setDesignDraft, loseCardForTest, shotOf } from '../space/galaxy-volume.ts';
+import { runGalaxyCardTest } from '../space/galaxy-card-test.ts';
 import { galaxyModel, type GalaxySettings } from '../space/galaxy.ts';
 import { DEFAULT_APPEARANCE } from '../space/galaxy-look.ts';
 import { makeSpaceView } from '../space/space-view.ts';
@@ -96,6 +97,34 @@ import { stripLayout } from './star/side-strip.ts';
     const px = ctx.getImageData(0, 0, w, h).data, rgb: number[] = new Array(w * h * 3);
     for (let i = 0; i < w * h; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
     return rgb;
+  },
+  /** (D900) The galaxy's part of the computer test (`quick`: small sizes), and the card lost on purpose, as a reset would. */
+  galaxyCardTest(quick = false) { return runGalaxyCardTest({ quick }); },
+  loseGalaxyCard: loseCardForTest,
+  /** (D900) The slices' times as seen lately (ms, a frame's wait included), and whether the 3D is there now. */
+  galaxySlices() { const v = galaxyVolume(); return v ? { ok: v.ok, times: [...v.sliceTimes], ends: [...v.sliceEnds] } : null; },
+  /**
+   * (D900) A small render made whole, then again with the card lost after its first tile and gone on with once it is
+   * back (the tiles made kept): how many tiles each made, and how far the two pictures are apart (levels in 255).
+   */
+  async galaxyRenderResume(g: GalaxySettings, camera: Camera, w: number, h: number, samples = 4) {
+    const shot = shotOf(makeSpaceView(camera, w, h, galaxyModel(g).radiusLy), 1), o = { samples, tile: 128, map: 2048, smallSamples: 4 };
+    const pixels = (c: OffscreenCanvas) => c.getContext('2d')!.getImageData(0, 0, w, h).data;
+    const whole = await galaxyVolume()!.render(g, DEFAULT_APPEARANCE, shot, o);
+    const a = pixels(whole.canvas);
+    const made = new Set<string>();
+    let into: OffscreenCanvas | undefined, first = 0, second = 0, lostAt = '';
+    try {
+      await galaxyVolume()!.render(g, DEFAULT_APPEARANCE, shot, { ...o, onCanvas: (c) => { into = c; }, onTile: (x, y) => { made.add(`${x},${y}`); first++; if (first === 1) { lostAt = `${x},${y}`; loseCardForTest(); } } });
+    } catch (e) { if ((e as Error).name !== 'CardLost') throw e; }
+    let v = galaxyVolume();
+    for (let i = 0; i < 60 && !v?.ok; i++) { await new Promise((r) => setTimeout(r, 250)); v = galaxyVolume(); }
+    if (!v?.ok) return null;
+    const again = await v.render(g, DEFAULT_APPEARANCE, shot, { ...o, done: made, into, onTile: () => { second++; } });
+    const b = pixels(again.canvas);
+    let most = 0, sum = 0;
+    for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); most = Math.max(most, d); sum += d; }
+    return { tiles: Math.ceil(w / 128) * Math.ceil(h / 128), first, second, lostAt, kept: again.canvas === into, most, mean: sum / a.length, exposure: [whole.exposure, again.exposure] };
   },
   /** The same view as `galaxyStill`, drawn as the Galaxy Studio's quick picture (D491): its pixels (red, green, blue). */
   galaxyQuick(g: GalaxySettings, camera: Camera, w: number, h: number): number[] | null {

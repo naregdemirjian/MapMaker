@@ -8,7 +8,10 @@
 // note after it, Use and Apply (never below a kept map's highest held star system). Then (D491) GALAXY_STUDIO_ONLY=agree:
 // the quick picture against the 3D from four views (the plan's measure: ring means within 3 levels in 255, blue over red
 // within 0.03); GALAXY_STUDIO_ONLY=drag: a dial dragged (the quick picture follows, timed; the 3D takes over after), the
-// 3D at low detail as on a graphics card, and the map's Brightness changed without its light gathered again.
+// 3D at low detail as on a graphics card, and the map's Brightness changed without its light gathered again. Then
+// (D900) GALAXY_STUDIO_ONLY=slices: the computer test's galaxy part (every slice within its time, the memory held);
+// the card lost on purpose, as a reset would, in the studio, on the map and during a render (the render goes on from
+// the tiles made and matches one made whole). The drag step times the first touch after the 3D began at rest.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -420,6 +423,13 @@ async function main(): Promise<void> {
     console.log(`  (each step answered in ${times.join(', ')} ms; the middle one ${median} ms, without a graphics card)`);
     assert.ok(changed >= 10, `a new picture for each step (${changed} of 12)`);
     assert.ok(median < 1000, `the picture follows the dial (the middle step ${median} ms)`);
+    // (D900) The first step was taken while the 3D was being drawn at rest: it waits for one slice at most, not a whole
+    // sample (2.7 s here before slices), and so does the one after the screenshot's pause.
+    assert.ok(times[0] < 500, `the first touch after rest answered in ${times[0]} ms (under 0.5 s)`);
+    assert.ok(Math.max(...times) < 500, `every step answered within 0.5 s (the longest ${Math.max(...times)} ms)`);
+    const live = (await page.evaluate(() => (window as any).__mapmaker.galaxySlices()))?.times as number[] ?? [];
+    const ls = [...live].sort((a, b) => a - b);
+    console.log(`  (the slices as seen while dragging and sharpening: ${ls.length}, the middle ${Math.round(ls[Math.floor(ls.length / 2)] ?? 0)} ms, the longest ${Math.round(ls[ls.length - 1] ?? 0)} ms, a frame's wait included)`);
     // Let go: the quick picture at full size, then the 3D after one cross-fade.
     await page.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.getAttribute('data-quick') === '0' && /Sharpening|Sharp/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? ''), undefined, { polling: 200 });
     await h.screenshot('drag-3d-taken-over');
@@ -447,6 +457,64 @@ async function main(): Promise<void> {
     console.log(`  (the map's 3D: ${before} samples before the brightness changed, ${after} after)`);
     assert.ok(after >= before, 'the light gathered is kept');
     await h.screenshot('map-brighter');
+  });
+
+  if (!ONLY || ONLY === 'slices') await h.step('drawn in slices: the computer test\'s galaxy part, every slice within its time; the card lost in the studio, on the map and during a render, and back (D900)', async () => {
+    page.setDefaultTimeout(600000);
+    // (No map drawing a galaxy meanwhile: the card holds one galaxy's maps at a time, and the render below draws another.)
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    // The computer test's galaxy part, at the studio's size.
+    const r = await page.evaluate(() => (window as any).__mapmaker.galaxyCardTest(false));
+    assert.ok(r.ok, `the test ran (${r.why ?? ''})`);
+    const t = r.times;
+    const all = [...t.maps, ...t.firstSample, ...t.sample, ...t.smallSample, ...t.render] as number[];
+    console.log(`  (left of the drawing programs' first use ${(t.firstUse / 1000).toFixed(2)} s; a new kind of part ${r.newPart.toFixed(2)} s; maps ${r.newShape.toFixed(2)} s in ${t.maps.length} slices; a sample at ${t.width} x ${t.height} ${r.sample.toFixed(2)} s in ${t.sample.length} slices, the first in ${t.firstSample.length}; sharp about ${r.sharp.toFixed(0)} s; slices: ${r.slices.count}, the middle ${r.slices.middle.toFixed(0)} ms, the longest ${r.slices.most.toFixed(0)} ms; memory ${t.memory.held} of ${t.memory.asked} MB)`);
+    // (Every slice within 100 ms; but once after the page opens, without a graphics card, the first slice through the
+    // galaxy itself takes 0.1–0.2 s: a preparation of the card's own, not the slice's work, which a warm-up does not
+    // take away (D900, three tries). The first sample may have that one.)
+    const rest = [...t.maps, ...t.sample, ...t.smallSample, ...t.render] as number[], first = [...t.firstSample].sort((x: number, y: number) => y - x) as number[];
+    console.log(`  (over 100 ms: ${all.filter((ms) => ms > 100).map((ms) => Math.round(ms)).join(', ') || 'none'})`);
+    assert.ok(rest.every((ms) => ms <= 100), `every slice within 100 ms (the longest ${Math.max(...rest).toFixed(0)} ms)`);
+    assert.ok(first[0] <= 250 && (first[1] ?? 0) <= 100, `the first sample's slices within 100 ms, one at most within 250 ms (${first.slice(0, 3).map((ms) => Math.round(ms)).join(', ')})`);
+    assert.equal(t.memory.held, t.memory.asked, 'the memory a studio beside a big picture holds');
+    // A render: the card lost after its first tile, and the render gone on with once it is back.
+    const g = GALAXIES[1][1], cam = { lon: -60, lat: 28, zoom: 0, rotation: 0, projection: 'equirectangular' };
+    const rr = await page.evaluate(([gg, cc]) => (window as any).__mapmaker.galaxyRenderResume(gg, cc, 384, 256, 4), [g, cam] as const);
+    console.log(`  (a render of ${rr.tiles} tiles: the card lost after tile ${rr.lostAt}; ${rr.first} made before, ${rr.second} after; against the render made whole: at most ${rr.most}, on average ${rr.mean.toFixed(3)} levels)`);
+    assert.ok(rr.kept && rr.first >= 1 && rr.first + rr.second === rr.tiles, 'the tiles made before the card was lost are kept, the rest made after');
+    assert.ok(rr.mean <= 0.05, `the render gone on with is the render made whole (on average ${rr.mean} levels apart)`);
+    // The studio: the card lost while its 3D sharpens; the picture stays, and it is rebuilt by itself.
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Reset');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').check();
+    await page.getByTestId('new-map-name').fill('The Card Reset');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    await page.waitForFunction(() => /Sharpening/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? ''), undefined, { polling: 200 });
+    const lit = () => page.evaluate(() => { const c = document.querySelector('[data-testid=gs-canvas]') as HTMLCanvasElement; const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n / (d.length / 4); });
+    const before = await lit();
+    assert.ok(await page.evaluate(() => (window as any).__mapmaker.loseGalaxyCard()), 'the card lost');
+    const meanwhile = await lit();
+    console.log(`  (the studio's picture lit: ${(before * 100).toFixed(1)} % before the card was lost, ${(meanwhile * 100).toFixed(1)} % just after)`);
+    assert.ok(meanwhile > before * 0.8, 'the picture stays while the card is away');
+    await h.screenshot('reset-meanwhile');
+    await page.waitForFunction(() => (window as any).__mapmaker.galaxyVolume()?.ok === true, undefined, { polling: 200 });
+    await page.waitForFunction(() => /Sharpening|Sharp/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? '') && document.querySelector('[data-testid=gs-status]')?.getAttribute('data-quick') === '0', undefined, { polling: 200 });
+    const after = await lit();
+    console.log(`  (the studio rebuilt by itself: ${(after * 100).toFixed(1)} % lit)`);
+    assert.ok(after > before * 0.8, 'the 3D drawn again');
+    await h.screenshot('reset-rebuilt');
+    // The map: its 3D lost and drawn again.
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
+    await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 2, undefined, { polling: 500 });
+    assert.ok(await page.evaluate(() => (window as any).__mapmaker.loseGalaxyCard()), 'the card lost on the map');
+    await page.waitForFunction(() => { const v = (window as any).__mapmaker.galaxyVolume(); return v?.ok === true && (v.drawn?.samples ?? 0) >= 2; }, undefined, { polling: 500 });
+    await h.screenshot('reset-map');
   });
 }
 

@@ -61,6 +61,49 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D900. The Galaxy Studio, step 2b: drawn in short slices; a card's reset survived; the computer test's galaxy part (18 December 2026)
+
+**Why.** The plan (D488), step 2's second part (numbered from D900 beside the interface overhaul, PLAN §12). Windows
+resets a graphics card busy about 2 s, and one long draw kept everything waiting. Measured first (test browser, no
+graphics card): a 3D sample at the studio's size was one draw of 4.7–5.9 s, its 200,000 stars 0.23–0.32 s, the quick
+picture at rest 0.46–0.78 s, a strip of the maps up to 0.11 s; a dial taken while the 3D sharpened waited 2.7 s (2a's
+leftover), one after a pause 3.5 s.
+
+**What.**
+- **Slices** (`galaxy-slices.ts`; `galaxy-volume.ts` `allow`, `sampleSlice`, `paintSlice`, `quickSlice`): a sample's
+  rows (scissored), its stars (a share at a time, in order: the same sum), the maps' rows, clouds and smaller copies,
+  the quick picture at rest, each cut into slices of about 40 ms (up to 80 where frames come far apart; the plan's most
+  100). The next is sent once the card has done the last (a sync object, looked at every 2 ms), at once for the work at
+  rest, not at the next frame. Sizes from the costs measured here: a view's rows by their own after its first sample,
+  else the costliest pixel lately (the 90th percentile of the last 64; the first guess the floor until a slice as costly
+  is seen); first from the computer test, else a cautious guess. Stills and exports' frames in the same slices, each
+  waited for: today's 9 pictures identical. Each drawing program used once on a tiny galaxy when the 3D is made (a card
+  prepares a program at first use: 0.8–1.6 s here). Without a graphics card the map's resting 3D has its fewest pixels
+  from the start, as the studio's (D491; reached after about 35 s before).
+- **A card's reset**: the 3D is made again a second later (five tries; after four losses, flat); the map redraws; the
+  studio keeps its picture and rebuilds by itself; a render waits and goes on from its tiles made. The desktop app lets
+  Chromium give WebGL back after a reset (`disableDomainBlockingFor3DAPIs`).
+- **The computer test** (Help) gains a galaxy part (`galaxy-card-test.ts`, `cardTest`): a new kind of part (a program
+  unlike any built before, built and used), a new shape's maps, a sample at 1,252 × 1,013 twice, its small copy, the
+  quick picture, a tile at render detail, each slice timed; 704 MB asked for in 64 MB pieces, each filled. One row of
+  its results ("about N s here"), lines of its text; its costs kept for that card, and the render's time guess taught.
+
+**Measured** (test browser). The dial's 12 steps 108–143 ms each (the first after rest 124, was 2,679). After a change,
+the 3D begins in 12.2–12.7 s (14.0 before) and is sharp in 55 s (47 before: the page now draws its frames meanwhile).
+The computer test: the middle slice about 20 ms, a new kind of part 0.4–0.56 s, maps 1.4–1.5 s, a sample 5.6–6.7 s,
+704 of 704 MB; the longest slice under 100 ms but once after the page opens: the first slice through the galaxy 0.1–0.2
+s (the card's own preparation; three warm-ups did not move it; allowed once in the test). A render whose card was
+lost after its first tile: identical to one made whole. Not kept: the costliest of the last 48 (forgot the middle after
+sky: 124 ms); a fading peak (one slow slice made all later ones tiny: middle 4 ms, sharp in 65 s); learning from first
+uses and tiny slices; the next slice only at the next frame (sharp in 110–128 s); timing once a frame.
+
+**Beside the overhaul.** One row of words in the computer test's results ("Galaxies in 3D"; its title still names
+planets). The memory ladder with its line waits: the test records what was held. Found: a render beside a 3D view of
+another galaxy never ends (one galaxy's maps on the card at a time; older, the plan's step 6).
+
+**Checked:** type check; `npm test`; the build; test browser: stills (9 identical), studio, keys, agree, drag, slices
+(new); pictures in `docs/research/galaxy-studio/step-2b/`.
+
 ### D526. Building a city, step 3h.7: the panels show their choices as pictures and keep the rare ones folded (18 December 2026)
 
 **Why.** The second half of stage 3h's last 64 points: the building panels asked for words where a picture or a
