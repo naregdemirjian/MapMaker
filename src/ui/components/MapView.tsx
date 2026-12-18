@@ -1534,9 +1534,10 @@ export function MapView() {
   }
 
   const isCountry = (id: string) => { const t = store.world?.get('entity', id)?.type_id; return t === 'polity' || t === 'faction'; };
-  /** (D504, input-15) The country under a point of the map, where a right-click opens its menu (not in a presentation, not side by side). */
+  /** (D504, input-15) The country under a point of the map, where a right-click with Select opens its menu (not in a presentation, not side by side). */
   function countryAt(x: number, y: number): string | null {
-    if (presentation || side || lookOnly || !store.layerId || !store.engine || flatTakes()) return null;
+    // Only with Select: with a drawing tool a right-click still deselects (D25).
+    if (store.tool !== 'select' || presentation || side || lookOnly || !store.layerId || !store.engine || flatTakes()) return null;
     try { const who = ownerAtScreen(mapAt(), x, y); return who && isCountry(who) ? who : null; } catch { return null; }
   }
   /** A right-click that did not move, on a country: chosen (unless among those chosen), and its menu, as in the lists. */
