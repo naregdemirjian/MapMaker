@@ -1,7 +1,7 @@
 // The Build tool of a flat map (D381) on the map: what a press, a drag, a click, a double-click and the keys do in each
 // step of the build bar, choosing and moving things with Select, and what is shown while drawing.
 import { useKinds, kindOfThing, meetsOf } from '../domain/flat-kinds.ts';
-import { GROUND_LEVEL } from '../domain/flat.ts';
+import { GROUND_LEVEL, BUILD_STEPS, MAKE_STEPS, HELP_STEPS } from '../domain/flat.ts';
 import type { World } from '../world-model/world.ts';
 import { controlsKey } from './keys.ts';
 import { store } from './store.ts';
@@ -326,7 +326,8 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
         if (d <= 9 * mpp) { drag = { kind: 'peak', index: k }; return true; }
         if (Math.abs(d - peaks[k].reach) <= 6 * mpp) { drag = { kind: 'reach', index: k }; return true; }
       }
-      peaks.push({ x: q[0], y: q[1], height: tool.skyline.height, reach: tool.skyline.reach });
+      // (citybuild-29) The ring starts within the map: at most a third of its longer side.
+      peaks.push({ x: q[0], y: q[1], height: tool.skyline.height, reach: Math.min(tool.skyline.reach, Math.max(50, Math.round(Math.max(here.f.width, here.f.height) / 3 / 50) * 50)) });
       store.set({ flatSkyline: { space: store.spaceId, peaks } });
       drag = { kind: 'reach', index: peaks.length - 1 };
       redraw();
@@ -359,6 +360,8 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
     case 'repeat': {
       const r = tool.repeat;
       if (r.where === 'chosen') return true;
+      // (citybuild-30) Nothing to repeat yet: the click starts nothing; the panel says what to do.
+      if (!repeatStamps().length) { store.toast('Nothing to repeat yet: see the Repeat panel at the left.', 'info'); return true; }
       // A ring: the press is its centre, the drag its radius.
       if (r.where === 'ring') { setRepeatPlace({ centre: q }); drag = { kind: 'radius', from: q }; redraw(); return true; }
       // A line or an area on the map, clicked; or drawn, click by click.
@@ -492,10 +495,13 @@ export function flatUp(view: View, p: Pt): boolean {
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < metresPerPx(view) * 4) {
       // (No drag: in "Draw one" the click is a corner of a building of any outline, D395.)
       if (tool.step === 'buildings' && tool.buildings.mode === 'draw') addDraftPoint(a);
+      // (citybuild-28) A click without a drag makes no street grid: it says so.
+      else if (tool.step === 'roads') store.toast('Drag a rectangle: the street grid fills it.', 'info');
       redraw(); return true;
     }
     if (tool.step === 'roads') {
-      const r = tool.roads, roads = streetGrid(a, b, r.spacing, r.angle, r.cls).map((t) => ({ ...t, props: { ...t.props, ...(r.width !== roadClass(r.cls).width ? { width: r.width } : {}), bridges: r.bridges } }));
+      // (citybuild-26) The grid has a kind of its own (Street at first), its width the kind's.
+      const r = tool.roads, gk = r.gridCls ?? 'street', roads = streetGrid(a, b, r.spacing, r.angle, gk).map((t) => ({ ...t, props: { ...t.props, bridges: r.bridges } }));
       store.execute((w) => addOnLevel(w, roads, `Add a grid of ${roads.length} streets`));
     } else {
       // A building squared to the street nearest it (or to the map), its corners where the drag began and ended.
@@ -603,6 +609,8 @@ export function flatKey(e: KeyboardEvent): boolean {
   // points and nothing else, so a press too many does not delete the road just drawn. Delete deletes in every tool.
   const del = e.key === 'Delete' || (e.key === 'Backspace' && store.tool === 'select');
   if (store.flatLineup && e.key === 'Escape') { store.set({ flatLineup: null }); redraw(); return true; }
+  // (citybuild-21) Esc during a drag of Select puts the thing back where it was: the drag is dropped, nothing moves.
+  if (e.key === 'Escape' && (drag.kind === 'move' || drag.kind === 'move-many' || drag.kind === 'point')) { drag = { kind: 'none' }; redraw(); return true; }
   if ((e.key === 'i' || e.key === 'I') && !e.ctrlKey && !e.metaKey && !e.altKey && (store.tool === 'build' || store.tool === 'select') && !store.flatDraft.length) return pickUp();
   if (store.tool === 'build' && store.flatTool.step === 'layout' && layoutPlace() && !store.flatDraft.length) {
     if (e.key === 'Enter') { keepLayout(); return true; }
@@ -697,7 +705,8 @@ function finishDraft(): void {
   let label = '';
   switch (tool.step) {
     case 'roads':
-      if (n < 2) return;
+      // (citybuild-28) One point and Enter: it says why nothing was made.
+      if (n < 2) { store.toast('A road needs two points or more.', 'info'); return; }
       things.push({ kind: 'road', props: { cls: tool.roads.cls, ...(tool.roads.width !== roadClass(tool.roads.cls).width ? { width: tool.roads.width } : {}), straight: tool.roads.straight, bridges: tool.roads.bridges }, geom: g });
       label = `Add a ${roadClass(tool.roads.cls).name.toLowerCase()}`;
       break;
@@ -750,8 +759,13 @@ function pickUp(): boolean {
   else if (t.kind === 'river') { next = { ...ft, step: 'water', water: { ...ft.water, mode: 'river', source: Number(t.props.source ?? ft.water.source), mouth: Number(t.props.mouth ?? ft.water.mouth) } }; name = 'a river as that one'; }
   else if (t.kind === 'lake') { next = { ...ft, step: 'water', water: { ...ft.water, mode: 'draw-lake' } }; name = 'a lake'; }
   if (!next) return true;
+  const was = store.tool === 'build' ? ft.step : null;
   store.set({ tool: 'build', flatTool: next, flatDraft: [], flatLayout: null });
-  store.toast(`Picked up: ${name}. What you draw next is of it.`, 'info');
+  (document.activeElement as HTMLElement | null)?.blur?.();
+  // (citybuild-25) Say which tool is in hand now, when it is another.
+  const stepName = (st: string) => [...BUILD_STEPS, ...MAKE_STEPS, ...HELP_STEPS].find((x) => x.id === st)?.name ?? st;
+  const mode = next.step === 'buildings' ? ' › Draw one' : next.step === 'roads' ? ' › Draw' : '';
+  store.toast(was !== next.step ? `Now ${stepName(next.step)}${mode}: ${name}. What you draw next is of it.` : `Picked up: ${name}. What you draw next is of it.`, 'info');
   redraw();
   return true;
 }

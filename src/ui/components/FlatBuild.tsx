@@ -10,6 +10,7 @@ import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
 import { assetUrl, imageNow, animationNow } from '../../render-engine/assets.ts';
 import { rememberStep, type FlatToolState } from '../flat-tool-state.ts';
+import { useKeptFold } from './MakerFoot.tsx';
 import { packedCounts } from '../../domain/flat-chunks.ts';
 import { KindChooser, SaveAsKind, kindOptions } from './FlatKinds.tsx';
 import { LevelsSection, ThingStanding } from './FlatLevels.tsx';
@@ -111,9 +112,13 @@ function useSteps() {
  * The building tools at the left (D390): a column of them, each with its picture and name and a dot where the map
  * has something of it, and beside the column the chosen tool's choices. Any tool can be taken at any time.
  */
+const CITY_MAKERS = new Set<BuildStep>(['layout', 'fill', 'strip', 'site', 'skyline', 'divide', 'years']);
 export function BuildTools() {
   const { s, here, go } = useSteps();
+  // (flatcity-45) On a large region (50 km or more across) the city-sized makers fold under "More makers".
+  const [moreMakers, setMoreMakers] = useKeptFold('more-makers');
   if (!here) return null;
+  const region = Math.max(here.f.width, here.f.height) >= 50000;
   const { f, spaceId } = here;
   return (
     <div className="build-tools" data-testid="tool-strip">
@@ -140,7 +145,8 @@ export function BuildTools() {
           );
         })}
         <span className="build-title">Make</span>
-        {MAKE_STEPS.map((st) => {
+        {[...MAKE_STEPS.filter((st) => !region || !CITY_MAKERS.has(st.id)), ...(region ? [null] : []), ...(region && (moreMakers || CITY_MAKERS.has(s.flatTool.step)) ? MAKE_STEPS.filter((st) => CITY_MAKERS.has(st.id)) : [])].map((st) => {
+          if (!st) return <button key="more" className="build-step build-more" aria-expanded={moreMakers} onClick={() => setMoreMakers(!moreMakers)} title="The makers sized for a city: Layout, Fill, Strip, Site, Skyline, Divide, Years" data-testid="build-more-makers"><span className="build-name">{moreMakers ? '▾' : '▸'} More makers</span></button>;
           const on = s.tool === 'build' && s.flatTool.step === st.id;
           return (
             <button key={st.id} className={`build-step ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name}\n${st.hint}`} data-testid={`build-${st.id}`}>
@@ -279,9 +285,12 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
         <span className="muted">{n ? '' : 'Click round the area; trees and patterns fill it, kept off roads, houses and water.'}</span>{drafting}
       </>}
       {t.step === 'roads' && <>
-        <span className="seg">{([['road', 'Draw'], ['grid', 'Street grid']] as const).map(([id, name]) => <button key={id} className={`small ${t.roads.mode === id ? 'on' : ''}`} onClick={() => set('roads', { mode: id })} data-testid={`roads-${id}`}>{name}</button>)}</span>
-        <KindChooser block="road" value={t.roads.cls} onChoose={(k) => set('roads', { cls: k.id, width: k.width })} testId="road-class" />
-        <label className="inline" title="The width of the next road drawn (its kind's own width is under Change…)">Width of the next road <input type="number" min={0.5} max={200} step={0.5} value={t.roads.width} onChange={(e) => set('roads', { width: num(e.target.value, 0.5, 200, 8) })} data-testid="road-width" /> m</label>
+        {/* (citybuild-27) Switching between Draw and Street grid drops a half-drawn road's points. */}
+        <span className="seg">{([['road', 'Draw'], ['grid', 'Street grid']] as const).map(([id, name]) => <button key={id} className={`small ${t.roads.mode === id ? 'on' : ''}`} onClick={() => { if (t.roads.mode !== id) s.set({ flatDraft: [] }); set('roads', { mode: id }); }} data-testid={`roads-${id}`}>{name}</button>)}</span>
+        {t.roads.mode === 'grid'
+          ? <KindChooser block="road" value={t.roads.gridCls ?? 'street'} onChoose={(k) => set('roads', { gridCls: k.id })} testId="road-grid-class" />
+          : <KindChooser block="road" value={t.roads.cls} onChoose={(k) => set('roads', { cls: k.id, width: k.width })} testId="road-class" />}
+        {t.roads.mode !== 'grid' && <label className="inline" title="The width of the next road drawn (its kind's own width is under Change…)">Width of the next road <input type="number" min={0.5} max={200} step={0.5} value={t.roads.width} onChange={(e) => set('roads', { width: num(e.target.value, 0.5, 200, 8) })} data-testid="road-width" /> m</label>}
         {t.roads.mode === 'grid' ? <>
           <label className="inline" title="How far apart the streets are">Every <input type="number" min={10} max={5000} value={t.roads.spacing} onChange={(e) => set('roads', { spacing: num(e.target.value, 10, 5000, 70) })} /> m</label>
           <label className="inline" title="How the grid is turned">Turned <input type="number" min={-90} max={90} value={t.roads.angle} onChange={(e) => set('roads', { angle: num(e.target.value, -90, 90, 0) })} />°</label>
@@ -474,11 +483,16 @@ function SheetOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   const set = (patch: Partial<FlatSettings['sheet']>, label: string) => s.execute((w) => setFlat(w, spaceId, { sheet: patch }, label));
   return <>
     <label className="check inline"><input type="checkbox" checked={sh.on} onChange={(e) => set({ on: e.target.checked }, e.target.checked ? 'Show the sheet' : 'Hide the sheet')} data-testid="sheet-on" /> Show the sheet</label>
-    <label className="inline">Title <input value={sh.title} placeholder={s.world?.get('map_space', spaceId)?.name} onChange={(e) => set({ title: e.target.value }, 'Change the title')} data-testid="sheet-title" /></label>
-    <label className="inline">Under it <input value={sh.subtitle} onChange={(e) => set({ subtitle: e.target.value }, 'Change the line under the title')} /></label>
-    {([['frame', 'Frame'], ['legend', 'Legend'], ['scale', 'Scale bar'], ['north', 'North arrow'], ['grid', 'Grid']] as const).map(([k, name]) => (
-      <label key={k} className="check inline"><input type="checkbox" checked={sh[k]} onChange={(e) => set({ [k]: e.target.checked }, `${e.target.checked ? 'Show' : 'Hide'} the ${name.toLowerCase()}`)} data-testid={`sheet-${k}`} /> {name}</label>
-    ))}
+    {/* (flatcity-114) Dimmed while the sheet is off (still yours to set); "Subtitle". */}
+    <div className={`sheet-parts ${sh.on ? '' : 'off'}`} title={sh.on ? undefined : 'Shown once the sheet is on'} data-testid="sheet-parts">
+      <label className="inline">Title <input value={sh.title} placeholder={s.world?.get('map_space', spaceId)?.name} onChange={(e) => set({ title: e.target.value }, 'Change the title')} data-testid="sheet-title" /></label>
+      <label className="inline">Subtitle <input value={sh.subtitle} onChange={(e) => set({ subtitle: e.target.value }, 'Change the subtitle')} /></label>
+      {([['frame', 'Frame'], ['legend', 'Legend'], ['scale', 'Scale bar'], ['north', 'North arrow'], ['grid', 'Grid']] as const).map(([k, name]) => (
+        <label key={k} className="check inline"><input type="checkbox" checked={sh[k]} onChange={(e) => set({ [k]: e.target.checked }, `${e.target.checked ? 'Show' : 'Hide'} the ${name.toLowerCase()}`)} data-testid={`sheet-${k}`} /> {name}</label>
+      ))}
+    </div>
+    {/* (flatcity-18) The map's layers to other software, from the sheet too. */}
+    <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names (also File › Send to…)" data-testid="sheet-send">Send to…</button>
   </>;
 }
 
@@ -668,6 +682,8 @@ export function FlatThingProperties({ id }: { id: string }) {
       <ThingStanding thing={t} />
       <MakeReal things={[t]} />
       <SaveAsKind thing={t} />
+      {/* (flatcity-44) Repeat this…: the Repeat tool, with this thing as what is repeated. */}
+      {!(t.kind === 'picture' && t.props.on === 'screen') && <button className="small" onClick={() => { enterRepeat(); store.set({ tool: 'build', flatTool: { ...store.flatTool, step: 'repeat' }, flatDraft: [], selection: null }); }} title="Place it again and again: along a line, in an area, round a ring (the Repeat tool, with this ready)" data-testid="flat-thing-repeat">Repeat this…</button>}
       {/* (flatcity-28) A copy of one thing, beside it and chosen (Ctrl+C, Ctrl+V do the same). */}
       <button className="small" onClick={() => pasteCopied([t.id])} title="A copy beside it, chosen: drag it where it belongs (Ctrl+C, then Ctrl+V)" data-testid="flat-thing-copy">Copy</button>
       {t.kind !== 'name' && t.kind !== 'symbol' && !(t.kind === 'picture' && t.props.on === 'screen') && t.geom.length >= 4 && <TurnSize ids={[t.id]} free={!locked} onDone={(now) => { if (now[0]) s.set({ selection: { kind: 'flat', id: now[0] } }); }} />}

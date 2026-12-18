@@ -1820,3 +1820,8 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .flat-options.side .sea-add { flex: none; align-self: flex-start; }
 /* (flatcity-96) The line on an empty flat map. */
 .empty-sheet-line { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 5px 12px; border-radius: 4px; background: rgba(20,20,20,.72); color: var(--text); font-size: 12.5px; pointer-events: none; white-space: nowrap; }
+/* (flatcity-114) The sheet's parts, dimmed while it is off. */
+.sheet-parts { display: flex; flex-direction: column; gap: 7px; }
+.sheet-parts.off { opacity: .5; }
+/* (flatcity-45) "More makers" on a large region. */
+.build-col .build-more { color: var(--muted); }

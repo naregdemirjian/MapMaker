@@ -19,7 +19,7 @@ export async function saveAsStamp(ids: readonly string[], suggest = ''): Promise
   const name = await s.askText('Save as a stamp', 'Its name (these things as they lie together, kept in this project to place again)', suggest, 'Save');
   if (!name?.trim()) return;
   const id = s.execute((w) => saveStamp(w, name, stampOf(w, ids)));
-  if (id) { s.set({ flatTool: { ...s.flatTool, stamp: { ...s.flatTool.stamp, id } } }); s.result(`Kept as the stamp ${name.trim()}: place it with the Stamp tool, at the left.`); }
+  if (id) { s.set({ flatTool: { ...s.flatTool, stamp: { ...s.flatTool.stamp, id } } }); s.result(`Kept as the stamp ${name.trim()}: place it with the Stamp tool, at the left.`, { label: 'Place it', run: () => store.set({ tool: 'build', flatTool: { ...store.flatTool, step: 'stamp', stamp: { ...store.flatTool.stamp, id } }, flatDraft: [] }) }); }
 }
 
 /** The panel for many things chosen together. */

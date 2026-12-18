@@ -397,7 +397,8 @@ export function FeatureRows() {
   const s = useStore();
   const w = s.world!, e = s.engine!;
   const layers = featureLayers(s);
-  if (!layers.length) return <div className="muted pad">None yet. Make a layer of areas, lines or points (+ Layer), then draw with the <b>Areas, lines &amp; points</b> tool.</div>;
+  // (flatcity-95) On a flat or city map this is a second, separate way to draw: the map's own roads, land and buildings are not in it.
+  if (!layers.length) return <div className="muted pad">None yet. Make a layer of areas, lines or points (+ Layer), then draw with the <b>Areas, lines &amp; points</b> tool.{w.get('map_space', s.spaceId)?.kind === 'plane' ? ' On this map they are drawn apart from its own roads, land and buildings (Map Studio\'s building tools), which are not listed here.' : ''}</div>;
   return (
     <>
       {layers.map((l) => {

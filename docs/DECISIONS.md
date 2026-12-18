@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D515. Building a city, step 3h.3: one Look control, Send to… in File, the street grid's own kind (17 December 2026)
+
+**Why.** Step 3h.3 of the interface plan (D486), 31 points, most of them small: things that happened without a
+word, a street grid drawn in the last road kind, a region offering city makers first, two controls for one look.
+
+**What.**
+- **Look**: one list, ending with "Change its colours…" (the Colours… button folded into it).
+- **Send to…** also in File and at the foot of the Sheet tool (the top bar keeps it). The Sheet's title, subtitle
+  ("Under it" before) and ticks are dimmed while the sheet is off.
+- **Roads**: Street grid has its own Kind, Street at first; switching Draw and Street grid drops a half-drawn
+  road's points; a click without a drag ("Drag a rectangle") and a road of one point ("A road needs two points or
+  more") say why nothing was made.
+- **A thing chosen**: "Repeat this…" takes the Repeat tool with it ready. Esc during a drag puts it back. After
+  "Save as a stamp…" the message has a "Place it" button. I, picking up a kind of another tool, says "Now Buildings ›
+  Draw one: House".
+- **Makers**: Skyline's first ring is at most a third of the map's longer side; Repeat with nothing to repeat starts
+  no line; Divide counts lines between lots only when they will be made; "times as big" for "×"; a strip band's
+  width is the same figure in its header and its box; Fill's numbers keep their units ("buildings a hectare").
+- **A region of 50 km or more** shows the city-sized makers (Layout, Fill, Strip, Site, Skyline, Divide, Years)
+  under "More makers", kept open once opened.
+- **History**: "+ Place" on a flat map; the Areas list says, on a flat map, that it is apart from the map's own
+  roads, land and buildings. The strip under the page tabs is not shown for Select alone.
+- **Help › Keyboard shortcuts** lists the city's own keys (I, R, Alt, Alt+click, Enter, Backspace, Esc, Ctrl+C,
+  Ctrl+V, the arrows).
+
+**Checked.** Type check; build; the scratch script (the Look list's last entry opens the colours, Repeat this, the
+grid's kind Street, a 500 km region with the makers folded and opened); `city-maps.e2e.ts` (copy, port 4821). One
+picture.
+
+**Left.** The Timeline page's small map (flatcity-10: it is a quiet map since D495; not looked at), Search finding a
+city's streets (-20), handles to turn and size on the map (-43), messages by the pointer (-93), Alt over a corner
+(citybuild-22), Along a road by a drag (-23), templates shown on hover in Site and Strip (-24), Repeat beside a road
+(-31), the next thing under the pointer on a second click (-37), names from a list as a try (-38), Send to… in
+Presentation › Export (-18's third place).
+
 ### D514. Building a city, step 3h.2: the status line per tool, copy and paste, a drag moves a thing at once (17 December 2026)
 
 **Why.** Step 3h.2 of the interface plan (D486), 30 points: the bottom line said the same for every building tool,

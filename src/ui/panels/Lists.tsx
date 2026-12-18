@@ -296,7 +296,8 @@ export function ListPanel({ list }: { list: ListKind }) {
         <EntityRows sig={entitySig} section="characters" filter={filter} />
         {!characters.length && !(newEntity?.type === 'character') && <div className="muted pad">None yet. Characters are points on the map that move over time.</div>}
       </Section>}
-      {on('places') && <Section title="Cities and others" onAdd={() => setNewEntity({ name: '', type: 'settlement' })} addLabel="City">
+      {/* (flatcity-77) On a flat or city map a place is "+ Place". */}
+      {on('places') && <Section title="Cities and others" onAdd={() => setNewEntity({ name: '', type: 'settlement' })} addLabel={currentSpace?.kind === 'plane' ? 'Place' : 'City'}>
         {newEntityForm('cities')}
         <EntityRows sig={entitySig} section="cities" filter={filter} />
         {!others.length && newEntity?.type !== 'settlement' && <div className="muted pad">None yet. Cities are points on the map, founded and abandoned at dates.</div>}

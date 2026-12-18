@@ -247,7 +247,8 @@ export function App() {
         {/* (D501) The map alone: the menu bar stays, the studios' bar, the tools' bars and the status line go. */}
         {!s.bare && <StudioBar />}
         {!s.bare && page === 'map' && !left && <BuildBar />}
-        {!s.bare && hasTools(page) && (!left || s.recordEventId) && <ToolOptions />}
+        {/* (flatcity-108) Not a strip holding only the word Select: it shows when the tool in hand has options. */}
+        {!s.bare && hasTools(page) && (!left || s.recordEventId) && (s.tool !== 'select' || !!s.recordEventId) && <ToolOptions />}
         <DockArea />
         {!s.bare && <StatusBar />}
         <HistoryPlayer />

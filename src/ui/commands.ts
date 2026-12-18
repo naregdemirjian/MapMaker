@@ -96,6 +96,8 @@ export const COMMANDS: Command[] = [
   { id: 'import-borders', name: 'Import borders from files…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('import-borders') },
   { id: 'data-export', name: 'Export data (GeoJSON, CSV)…', run: dialog('data-export') },
   // (D360) The map as seen now, printed on a chosen paper at any size.
+  // (flatcity-18) A flat or city map's layers for Photoshop, Illustrator, Inkscape, After Effects: also in File.
+  { id: 'flat-send', name: 'Send to…', enabled: (s) => world(s) && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-send') },
   { id: 'export-poster', name: 'Export a poster…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('poster') },
   // Edit
   // The app's one Undo (D498): in a studio its own steps; while something is drawn, its last point (or the try shown);
@@ -183,7 +185,7 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
-  { id: 'file', name: 'File', items: ['projects', 'close-project', 'versions', '-', 'import-borders', 'data-export', 'export-poster'] },
+  { id: 'file', name: 'File', items: ['projects', 'close-project', 'versions', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), ...FLAT_TICKS.map((t) => `flat-${t.id}`), '-', 'show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
   { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'new-layer', 'flat-library', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
@@ -239,4 +241,12 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['↑ ↓', 'After a click in a list: the row above, the row below; in an open menu: its entries (Enter picks)'],
   ['Menu key or Shift+F10', 'The right-click menu of the row chosen in a list'],
   ['Alt+← and Alt+→', 'Back to the page a jump (↗) came from, and forward again; the mouse\'s Back and Forward buttons too'],
+  // (citybuild-40) A flat or city map's own keys.
+  ['I', 'Flat and city maps: pick up the kind of the thing under the pointer (its tool comes in hand)'],
+  ['R, Shift+R', 'Flat and city maps: turn the stamp held'],
+  ['Alt (held while drawing)', 'Flat and city maps: draw free of all help (guides, joining roads)'],
+  ['Alt+click a corner', 'Flat and city maps, with Select: take that corner away'],
+  ['Enter, Backspace, Esc', 'Flat and city maps, while drawing: finish, take back the last point, give up; with a maker: keep its try, or drop it'],
+  ['Ctrl+C, Ctrl+V', 'Flat and city maps: copy what is chosen, and put copies beside it'],
+  ['← → ↑ ↓ (something chosen)', 'Flat and city maps: nudge what is chosen a pixel (with Shift, ten)'],
 ];

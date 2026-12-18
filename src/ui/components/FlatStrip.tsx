@@ -58,7 +58,7 @@ export function StripOptions({ f: _f }: { f: FlatSettings }) {
         {t.bands.map((b, k) => (
           <div key={k} className="strip-band" data-testid={`strip-band-${k}`}>
             <div className="strip-band-head">
-              <b>{k + 1}. {BAND_NAMES[b.what]}</b><span className="muted nowrap">{Math.round(b.what === 'piers' ? b.length : bandRoom(b))} m</span>
+              <b>{k + 1}. {BAND_NAMES[b.what]}</b><span className="muted nowrap">{(b.what === 'piers' ? b.length : bandRoom(b)).toLocaleString('en', { maximumFractionDigits: 1 })} m</span>
               <button className="small link" disabled={k === 0} onClick={() => set({ bands: t.bands.map((x, i) => (i === k - 1 ? t.bands[k] : i === k ? t.bands[k - 1] : x)) })} title="Nearer the line" data-testid={`strip-${k}-up`}>↑</button>
               <button className="small link" onClick={() => set({ bands: t.bands.filter((_, i) => i !== k) })} title="Take this band out" data-testid={`strip-${k}-out`}>×</button>
             </div>
@@ -69,7 +69,7 @@ export function StripOptions({ f: _f }: { f: FlatSettings }) {
               {width(k, 'width', 'Wide', 2, 400, 'm', 'A building\'s usual width along the strip', 0.5)}
               {width(k, 'depth', 'Deep', 2, 400, 'm', 'A building\'s depth, away from the line: the room this band takes', 0.5)}
               {width(k, 'gap', 'Gap', 0, 200, 'm', 'From one building to the next', 0.5)}
-              {width(k, 'unequal', 'Unequal', 1, 30, '×', 'How unequal the buildings are: the biggest tenth against the smallest (1: all alike)', 0.1)}
+              {width(k, 'unequal', 'Unequal', 1, 30, 'times as big', 'How unequal the buildings are: the biggest tenth against the smallest (1: all alike)', 0.1)}
             </>}
             {b.what === 'gap' && width(k, 'width', 'Wide', 1, 5000, 'm', 'Room left as it is')}
             {b.what === 'piers' && <>

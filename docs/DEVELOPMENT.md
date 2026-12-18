@@ -57,6 +57,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 - **Flat and city maps (stage 3h)**: step 3h.1 (D513): `components/MakerFoot.tsx` (every maker's Keep, ◀, Try another,
   Cancel; `useKeptFold` for "More numbers"); `flat-tool-state.ts` `rememberStep` (the tool per map; `store.mapChanged`).
   Step 3h.2 (D514): `STEP_HOW` (the status line), `flatEditKey` (Ctrl+C, Ctrl+V, arrows; from `App.tsx`), `CornerMenu`.
+  Step 3h.3 (D515): the grid's kind `roads.gridCls`; `CITY_MAKERS` fold on regions; command `flat-send` in File.
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,
