@@ -22,9 +22,9 @@ export function DateBar() {
   const s = useStore();
   return (
     <div className="datebar">
-          <button onClick={() => stepChange(-1)} title="Previous change">◀</button>
+          <button onClick={() => stepChange(-1)} title={s.pageNow() === 'timeline' ? 'To the event before' : 'Previous change'}>◀</button>
           <CurrentDate />
-          <button onClick={() => stepChange(1)} title="Next change">▶</button>
+          <button onClick={() => stepChange(1)} title={s.pageNow() === 'timeline' ? 'To the next event' : 'Next change'}>▶</button>
           {/* (D520, timeline-37) Not on the Timeline page: there it split the small map in two, its bar squeezed inside. */}
           {(s.pageNow() !== 'timeline' || s.compare.on) && <button className={s.compare.on ? 'on' : ''} onClick={() => command('compare').run(s)}
             title="Compare two dates: the date viewed on the left of a line across the map, another date on the right (drag the line)" data-testid="compare-toggle">Compare</button>}

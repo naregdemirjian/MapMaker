@@ -67,7 +67,7 @@ export function GroupFilter() {
           <div className="group-row">
             <label className="check">
               <input type="checkbox" checked={chosen.has(cmd.UNGROUPED)} onChange={(e) => toggle(cmd.UNGROUPED, e.target.checked)} data-testid="group-show-ungrouped" />
-              <span className="swatch" style={{ background: '#4f7ca8' }} />Not in a group
+              <span className="swatch" style={{ background: '#4f7ca8' }} />Other events (in no group)
             </label>
           </div>
           <div className="group-new">

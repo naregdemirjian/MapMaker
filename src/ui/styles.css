@@ -1844,3 +1844,6 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .tl-heads-edge:hover { background: var(--accent, #4f9bd9); opacity: 0.5; }
 /* (D520, timeline-52) In the timeline's bar the Groups menu opens downward, tall enough for its New group box. */
 .tl-head .group-popover { top: 28px; bottom: auto; max-height: min(70vh, 560px); }
+/* (D521, scale-18) A map's long name in the Maps list ends in '…'. */
+.map-row-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lasts-field input[type=number] { width: 70px; }

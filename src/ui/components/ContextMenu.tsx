@@ -135,16 +135,42 @@ export function groupMenu(w: World, groupId: string, memberIds: string[]): MenuI
 }
 
 /** Actions for events (one or many). */
+/** (D521, timeline-69, -89) The event groups, ticked where the events are in them: a click adds them or takes them out. */
+export function groupItems(w: World, ids: string[]): MenuItem[] {
+  const groups = w.all('event_group').sort((a, b) => a.sort_order - b.sort_order);
+  if (!groups.length) return [];
+  const items: MenuItem[] = [{ heading: 'Event groups' }];
+  for (const g of groups) {
+    const all = ids.every((id) => cmd.groupsOfEvent(w, id).includes(g.id));
+    items.push({ label: g.name, checked: all, testId: `menu-group-${g.name}`, run: () => {
+      if (!all) { store.execute((wd) => cmd.addEventsToGroup(wd, ids, g.id)); return; }
+      for (const id of ids) store.execute((wd) => cmd.setEventGroups(wd, id, cmd.groupsOfEvent(wd, id).filter((x) => x !== g.id)));
+    } });
+  }
+  return items;
+}
+
 export function eventMenu(w: World, ids: string[]): MenuItem[] {
   const evs = ids.map((id) => w.get('event', id)).filter((e): e is NonNullable<typeof e> => !!e);
   if (!evs.length) return [];
   const items: MenuItem[] = [];
   if (evs.length === 1) items.push({ label: 'Go to its date', run: () => store.set({ time: fromStore(evs[0].start_day, evs[0].start_ms), selection: { kind: 'event', id: evs[0].id }, multi: null }) });
-  const groups = w.all('event_group').sort((a, b) => a.sort_order - b.sort_order);
-  if (groups.length) {
-    items.push({ heading: 'Event groups' });
-    for (const g of groups) items.push({ label: `Add to “${g.name}”`, run: () => store.execute((wd) => cmd.addEventsToGroup(wd, evs.map((e) => e.id), g.id)) });
+  // (D521, timeline-70) Rename and Draw in History from the menu.
+  if (evs.length === 1) {
+    items.push({ label: 'Rename', shortcut: 'F2', testId: 'menu-event-rename', run: () => { store.set({ selection: { kind: 'event', id: evs[0].id }, multi: null }); store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); } });
+    if (store.pageNow() !== 'history') items.push({ label: 'Draw in History ↗', testId: 'menu-event-draw', run: () => store.drawInHistory(evs[0].id) });
   }
+  // (D521, timeline-54) The chosen brought into view on the timeline.
+  items.push({ label: evs.length === 1 ? 'Zoom to it' : 'Zoom to them', shortcut: 'F', testId: 'menu-zoom-chosen', run: () => store.zoomTimelineTo(evs.map((e) => e.id)) });
+  // (D521, timeline-69) The groups ticked where the events are in them: a click adds or takes out.
+  items.push(...groupItems(w, evs.map((e) => e.id)));
+  // (D521, timeline-68) A new group made straight from the events chosen.
+  items.push({ label: evs.length === 1 ? 'New group from it…' : `New group from these ${evs.length}…`, testId: 'menu-new-group-from', run: async () => {
+    const name = await store.askText('New group', 'Name of the group (a war, a dynasty, a region)', '', 'Create group');
+    if (!name?.trim()) return;
+    const id = store.execute((wd) => cmd.createEventGroup(wd, name.trim()));
+    if (id) store.execute((wd) => cmd.addEventsToGroup(wd, evs.map((e) => e.id), id));
+  } });
   items.push('divider');
   // (A hand-over to Presentation, D245: "Make a shot of these events".)
   items.push({ label: evs.length === 1 ? 'Make a shot of it ↗' : `Make a shot of these ${evs.length} events ↗`, testId: 'menu-shot-of-events', run: () => store.shotOfEvents(evs.map((e) => e.id)) });

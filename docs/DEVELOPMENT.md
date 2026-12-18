@@ -72,6 +72,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 3a.3 (D520): the Timeline's `found`/`foundAt`, `headsW` (kept in `mapmaker.timeline.heads`), `chooseInBox`
   returns how many it caught; `BUILTIN_TYPE_COLORS`; `EntityEvents` in Properties; DateField's placeholder wins
   over `suggest` when the field may be empty.
+  Step 3a.4 (D521): `store.zoomTimelineTo`, `historyYears`; the player runs to `historyYears().end`; `groupItems`
+  (ContextMenu) for ticked groups; `endAfter` (event-types) and `LastsField`; an event has a TLEvent per shown group.
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,

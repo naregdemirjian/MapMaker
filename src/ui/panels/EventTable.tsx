@@ -14,7 +14,7 @@ import { nameMatches } from '../name-match.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { DateField } from '../inputs.tsx';
 import { TypeSelect } from '../components/EventTypes.tsx';
-import { openMenu, eventMenu } from '../components/ContextMenu.tsx';
+import { openMenu, eventMenu, groupItems } from '../components/ContextMenu.tsx';
 import { eventFacts, changesText, involvesText, shotsOver, eventsCsv, parseEventsCsv } from '../../domain/event-table.ts';
 import { fromStore, type Instant } from '../../core-time/index.ts';
 import type { EventRow } from '../../world-model/schema.ts';
@@ -39,7 +39,7 @@ export function EventTablePanel() {
   const groupsOf = (id: string) => member.get(id) ?? [];
   // Chapters: each group's events (an event in several, under the first), then those in none.
   const chapterOf = (e: EventRow) => groupsOf(e.id)[0] ?? '';
-  const chapters = [...groups.map((g) => ({ id: g.id, name: g.name, color: g.color })), { id: '', name: 'Not in a group', color: '#4f7ca8' }]
+  const chapters = [...groups.map((g) => ({ id: g.id, name: g.name, color: g.color })), { id: '', name: 'Other events', color: '#4f7ca8' }]
     .map((c) => ({ ...c, rows: events.filter((e) => chapterOf(e) === c.id) }))
     .filter((c) => c.rows.length);
   // (D501, scale-24) A group's heading clicked folds its events (the same fold in the Outline); a filter shows all.
@@ -131,7 +131,7 @@ export function EventTablePanel() {
                           : <>{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}</>}
                       </td>
                       <td className="et-type"><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, e.id, { type_id: t }))} testId={`et-type-${e.name}`} /></td>
-                      <td className="et-groups">{groupsOf(e.id).map((g) => w.get('event_group', g)?.name).filter(Boolean).join(', ')}</td>
+                      <td className="et-groups et-editable" title="Click to put it in groups or take it out" onClick={(ev) => { ev.stopPropagation(); openMenu(ev, groupItems(w, [e.id]), e.name); }} data-testid={`et-groups-${e.name}`}>{groupsOf(e.id).map((g) => w.get('event_group', g)?.name).filter(Boolean).join(', ') || <span className="muted">—</span>}</td>
                       <td className="et-who" title={f ? involvesText(w, f.involves, 99, atEvent(e)) : ''}>{f ? involvesText(w, f.involves, 3, atEvent(e)) : ''}</td>
                       <td className="et-changes">{f ? changesText(f.changes) : <span className="et-todo">to draw</span>}</td>
                       <td className="et-shots">{shotsOver(w, e) || ''}</td>

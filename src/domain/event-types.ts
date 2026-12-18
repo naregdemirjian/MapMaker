@@ -65,6 +65,11 @@ export const BUILTIN_TYPE_COLORS: Record<string, string> = {
 export function defaultEnd(world: World, typeId: string, start: Instant): Instant | null {
   const len = typeSettings(world.get('event_type', typeId)).length;
   if (!len || !(len.n > 0)) return null;
+  return endAfter(start, len);
+}
+
+/** (D521, timeline-86) The end of something starting at `start` and lasting so many days, months or years. */
+export function endAfter(start: Instant, len: { n: number; unit: 'day' | 'month' | 'year' }): Instant {
   if (len.unit === 'day') return add(start, len.n);
   const c = gregorian.toCivil(start);
   const total = c.year * 12 + (c.month - 1) + (len.unit === 'year' ? len.n * 12 : len.n);

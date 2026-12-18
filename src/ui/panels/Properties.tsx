@@ -54,6 +54,7 @@ import { branchName } from '../../temporal-engine/branches.ts';
 import { fmt, DateField, NumberField } from '../inputs.tsx';
 import { eventFacts } from '../../domain/event-table.ts';
 import { listedHere } from '../events-here.ts';
+import { endAfter } from '../../domain/event-types.ts';
 
 /**
  * The setting-up of the map being viewed: its geography, terrain and lakes, sea level, calendar, statistics,
@@ -381,6 +382,23 @@ function OverSeaOption({ id }: { id: string }) {
   );
 }
 
+/** (D521, timeline-86) 'Lasts [n] [days / months / years]': the end set from the start. */
+function LastsField({ start, onEnd }: { start: Instant; onEnd: (t: Instant) => void }) {
+  const [n, setN] = useState('');
+  const [unit, setUnit] = useState<'day' | 'month' | 'year'>('year');
+  const apply = (v: string, u = unit) => { const k = Number(v); if (k > 0 && Number.isFinite(k)) onEnd(endAfter(start, { n: Math.round(k), unit: u })); };
+  return (
+    <label className="lasts-field">Or lasts
+      <span className="row-inline">
+        <input type="number" min={1} value={n} placeholder="—" onChange={(e) => setN(e.target.value)} onBlur={() => apply(n)} onKeyDown={(e) => { if (e.key === 'Enter') apply(n); }} data-testid="event-lasts-n" />
+        <select value={unit} onChange={(e) => { const u = e.target.value as 'day' | 'month' | 'year'; setUnit(u); if (n) apply(n, u); }} data-testid="event-lasts-unit">
+          <option value="day">days</option><option value="month">months</option><option value="year">years</option>
+        </select>
+      </span>
+    </label>
+  );
+}
+
 /** (D520, timeline-82) The events a country, city or person takes part in, in order of time; a click chooses one. */
 function EntityEvents({ id }: { id: string }) {
   const s = useStore(), w = s.world!;
@@ -536,7 +554,9 @@ function EventPanel({ id }: { id: string }) {
           </div>
         );
       })}
-      {!effects.length && <div className="muted">No changes yet. Use “Record into this event” and draw on the map.</div>}
+      {/* (D521, properties-71) The button that is there named; on a page that says 'Planned' above, nothing more. */}
+      {!effects.length && s.pageNow() === 'history' && <div className="muted">No changes yet. Use “Record into this event” and draw on the map.</div>}
+      {!effects.length && s.pageNow() !== 'history' && <div className="muted">No changes yet.</div>}
       {!base && owners.length > 0 && <RenameInEvent eventId={id} owners={owners} />}
       {!base && owners.length >= 2 && (
         <div className="annex">
@@ -572,6 +592,8 @@ function EventPanel({ id }: { id: string }) {
         <label>Type<span className="row-inline"><TypeDot typeId={e.type_id} /><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: t }))} testId="event-panel-type" /><button className="small" onClick={() => s.panelOrDialog('types', 'event-types')} title="Make, change and delete event types">Types…</button></span></label>
         <label>Starts<DateField value={start} onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
         <label>Ends<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>
+        {/* (D521, timeline-86) Or how long it lasts: its end set from its start. */}
+        <LastsField start={start} onEnd={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} />
         {/* (D518, timeline-27) In the order the timeline uses them: name, type, dates, groups; the rest after. */}
         {w.all('event_group').length > 0 && <div className="event-groups-here"><span className="field-label">Groups</span><GroupChecks eventId={id} /></div>}
         <label title="When two events change the same place at the same instant, the higher precedence wins">Precedence<NumberField value={e.precedence} def={0} step={1} onCommit={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { precedence: Math.round(n) }))} /></label>

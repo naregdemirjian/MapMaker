@@ -61,6 +61,39 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D521. The Timeline's tracks follow time and groups; keys and menus for the frequent acts (17 December 2026)
+
+**Why.** Step 3a.4 of the interface plan (D486; 33 points). On the tracks the arrows moved a day with centuries in
+view, ◀ ▶ walked through 1,312 changes, Play stopped at the view's edge, an event in two groups showed on one
+track (a hidden group's track stayed), a new group had no track, and the menus lacked the common acts.
+
+**What.**
+- Moving in time: on the Timeline page ◀ ▶ step from event to event; a plain arrow steps by a small mark of the
+  ruler (a fiftieth of the years in view, rounded: 5 years for the Mongols); Play runs to the end of the history
+  (last event or dated change) and slides the years to keep the playhead in sight; a playhead out of view has an
+  arrow with its date under the ruler's edge, a click brings it in.
+- Keys and buttons: F (and "To chosen" beside Fit, and "Zoom to it" in the menu) shows the chosen; Home the whole
+  history; F2 the chosen event's name ready for typing. The status line is short and right (the right or middle
+  button, or Shift, moves along).
+- Tracks: an event lies on the track of each of its groups shown; a hidden group's track goes; a new group has its
+  (empty) track at once. Events in no group are "Other events" everywhere (the Groups tab and menu: "Other events
+  (in no group)").
+- Menus: an event's has Rename, Draw in History ↗, Zoom to it, its groups ticked (a click adds or takes out) and
+  "New group from these…"; a track's has New event in this group, Rename, Colour, Delete. The Table's Groups cell
+  opens the same ticked groups. Properties: "Or lasts [n] [days / months / years]" beside Ends; an event's empty
+  Changes no longer names a button that is not there. Switching to the story line brings Story line design to the
+  front (Tracks, Properties). Long map names end in "…" in the Maps list, whole in the tip.
+
+**Checked.** Type check, build, unit tests (44 related pass); in the test browser: the tracks, F and Home, the
+arrow's 5-year step, the event menu, the off-view arrow.
+
+**Already met.** The country's events lit (timeline-83, D518), the note after a shot of another map (journeys-22,
+D518), a new Health problem said at once (journeys-24, D499).
+
+**Left.** The bar's regrouping and its ☰ of display choices (timeline-48, -50, -51, with timeline-49); names inside
+bars overlapping (-63); several dragged to another track at once (-65); a one-day event's handle (-66); the Types
+tab on one line a type, and the spread setting's words (-78, dialogs-157); the small map's captions (-31).
+
 ### D520. The Timeline's bar, menus and panels made plain (17 December 2026)
 
 **Why.** Step 3a.3 of the interface plan (D486; 33 points). The Timeline's bar held Compare (it split the small map),

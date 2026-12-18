@@ -2729,6 +2729,25 @@ export class AppStore {
   }
   private autoTimeline: { start: number; end: number } | null = null;
   fitTimeline() { this.fitTimelineNow(); this.autoTimeline = this.timeline; }
+  /** (D521, timeline-46) The years the history spans: its events' and dated changes' first and last (null: none). */
+  historyYears(): { start: number; end: number } | null {
+    const w = this.world;
+    if (!w) return null;
+    let lo = Infinity, hi = -Infinity;
+    for (const e of w.all('event')) { if (isBaseEvent(e.id)) continue; const a = e.start_day / 365.2425 + 1970, b = e.end_day !== null ? e.end_day / 365.2425 + 1970 : a; lo = Math.min(lo, a); hi = Math.max(hi, b); }
+    for (const f of w.all('effect')) if (f.at_day !== null) { const a = f.at_day / 365.2425 + 1970; lo = Math.min(lo, a); hi = Math.max(hi, a); }
+    return Number.isFinite(lo) ? { start: lo, end: hi } : null;
+  }
+  /** (D521, timeline-54) The timeline's years narrowed to some events (the chosen ones: the F key, the button, the menu). */
+  zoomTimelineTo(ids: string[]) {
+    const w = this.world;
+    if (!w) return;
+    let lo = Infinity, hi = -Infinity;
+    for (const id of ids) { const e = w.get('event', id); if (!e) continue; const a = e.start_day / 365.2425 + 1970, b = e.end_day !== null ? e.end_day / 365.2425 + 1970 : a; lo = Math.min(lo, a); hi = Math.max(hi, b); }
+    if (!Number.isFinite(lo)) return;
+    const pad = Math.max(0.5, (hi - lo) * 0.2);
+    this.set({ timeline: { start: lo - pad, end: hi + pad } });
+  }
   private fitTimelineNow() {
     if (!this.world) return;
     // The Earth through geological time (D134), or a simulated planet's history (D156): all of its span, with the events in it.
