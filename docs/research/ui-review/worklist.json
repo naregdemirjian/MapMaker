@@ -3058,8 +3058,8 @@
    "size": "medium",
    "where": "History page › tab strips of one-panel groups ('Map' above the map, 'Time' above the Time bar) and the × on front tabs",
    "text": "Each one-panel group shows a tab strip with its title, and every front tab has a small ×, so one slip closes the Time bar and its date controls. Hide these strips until the pointer comes near, and show the × only when the pointer is on the tab.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "history-63",
@@ -14974,8 +14974,8 @@
    "size": "small",
    "where": "Look panel › samples",
    "text": "The sample name 'Through a telesco…' is cut off.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "views-59",
@@ -14986,8 +14986,8 @@
    "size": "small",
    "where": "Map (our solar system) › 'Find a planet or moon…'",
    "text": "With the Look panel open, the search box is cut off under it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "views-60",
@@ -15202,8 +15202,8 @@
    "size": "small",
    "where": "Panel tabs (Timeline page and others)",
    "text": "Tab names are cut off ('Calend ›', 'Statistic ›').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "views-90",
@@ -15514,8 +15514,8 @@
    "size": "small",
    "where": "View button (top right), the first screen of a new Earth or planet map",
    "text": "Open a new Earth or planet map in the Terrain view on every page (once its heights are ready) until the user chooses Map, instead of 'View: Map', which shows no heights.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "planets-13",
@@ -16630,8 +16630,8 @@
    "size": "small",
    "where": "Timeline page › Map panel › the small ☰ (new)",
    "text": "Fill that ☰ with preview choices only: fit the whole map, keep the chosen event's place in view, zoom in or out, and which view the small map shows.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "shell-4",
@@ -16690,8 +16690,8 @@
    "size": "medium",
    "where": "Timeline page › top bar › View button",
    "text": "On the Timeline page let the small map's ☰ choose its view (Map or Terrain, Map at first) and leave the View button out there, so a Globe chosen for drawing never turns the reference into a globe with its own clock (×1, ×60, a date, Now).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "shell-10",
@@ -16702,8 +16702,8 @@
    "size": "small",
    "where": "Timeline page › Map panel",
    "text": "Give the small map a share of the column's height instead of a fixed short strip: at the user's window size it is about 290 × 180 points, and its buttons cover a third of it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "shell-12",
@@ -16714,8 +16714,8 @@
    "size": "small",
    "where": "Timeline page (laptop size)",
    "text": "At laptop size start the Timeline page with the right column narrower or folded, so the timeline's toolbar fits on one row and track names are not cut ('The wester…').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "shell-13",
@@ -16726,8 +16726,8 @@
    "size": "small",
    "where": "Status line (every page; worst on the Timeline page)",
    "text": "Keep the status line's hint to one short line that fits ('Select (V) · click to inspect, drag to move'; on the Timeline page the how-to only, without the page's description), with the full text on hover; now long hints are cut mid-word ('…double-cl…') and hovering shows nothing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "shell-17",
@@ -16738,8 +16738,8 @@
    "size": "small",
    "where": "Top bar and Window menu › Reset workspace, Original layout",
    "text": "Reset workspace and Original layout rearrange every panel at once with no note and no undo (Original layout also forgets the saved layout without a word); show a short note with 'Undo'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "shell-19",
@@ -16750,8 +16750,8 @@
    "size": "medium",
    "where": "Menu bar and studio bar",
    "text": "On wide windows put the studio tabs into the empty middle of the menu bar's row, so the two top rows become one.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-20",
@@ -16762,8 +16762,8 @@
    "size": "medium",
    "where": "Panels › a group's tab row",
    "text": "Let any panel group fold down to its tab row with one click, and open again with another.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-21",
@@ -16774,8 +16774,8 @@
    "size": "small",
    "where": "Panels › double-click a tab",
    "text": "Double-clicking a panel's tab fills the window with that panel; another double-click puts it back.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-22",
@@ -16786,8 +16786,8 @@
    "size": "small",
    "where": "Floating panel › ≡ menu",
    "text": "A floating panel's ≡ menu offers 'Float Layers' again but no way back; add 'Put back' (and a double-click on its title row) to dock it where it was.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-23",
@@ -16798,8 +16798,8 @@
    "size": "small",
    "where": "Panels › dragging a tab",
    "text": "Escape does not cancel dragging a panel's tab: the blue drop mark stays, and the only way out is to drop it back where it was.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-24",
@@ -16810,8 +16810,8 @@
    "size": "small",
    "where": "Panels › after closing or moving one",
    "text": "After a panel is closed or moved, show a short note ('Layers closed') with 'Undo' to put it back; for a closed one, say that the Window menu brings it back too.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-25",
@@ -16822,8 +16822,8 @@
    "size": "small",
    "where": "Panels › tabs that don't fit (‹ ›)",
    "text": "When a group's tabs don't fit, they are cut to slivers ('/' for Areas, 'Statistic', 'Pl') or hidden behind tiny ‹ › arrows; wrap them onto a second row or shorten their names instead.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-26",
@@ -16834,8 +16834,8 @@
    "size": "small",
    "where": "History page › Looks panel under Properties",
    "text": "Open History without the Looks panel (or folded), since until something is chosen it shows only help text.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-29",
@@ -16846,8 +16846,8 @@
    "size": "medium",
    "where": "Map Studio and History (laptop size, 1440 × 900)",
    "text": "At laptop size open the pages with narrower side columns; the map panel now gets only about 800 of the 1440 points' width (56 %), the bars and side panels the rest.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-30",
@@ -16858,8 +16858,8 @@
    "size": "medium",
    "where": "Panels › tab row of a panel alone in its group (the Map, History's Time strip)",
    "text": "When a panel is alone in its group, hide its tab row and show its name and ≡ only when the pointer is near: the map's row now holds only 'Map' and a ≡ with one live line, and History's Time strip spends a row on the word 'Time'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-33",
@@ -16870,8 +16870,8 @@
    "size": "small",
    "where": "Menus › greyed lines",
    "text": "When a menu line is greyed, say why in a small hint (for example 'make a second map first' for Link this map, 'choose something first' for Delete what is chosen).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-34",
@@ -16882,8 +16882,8 @@
    "size": "medium",
    "where": "Top bar › Search box",
    "text": "Let the search also find menu commands, tools and panels ('poster', 'new event', 'terrain', 'layers') and run or open them, as the star maps' own finder already does.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "shell-35",
@@ -16894,8 +16894,8 @@
    "size": "medium",
    "where": "Search results",
    "text": "Group results by kind (countries, cities, points on layers, events, layers, maps) under small headings, alphabetical within each; now equal matches come shortest name first, and Kiev, Merv or Delhi show twice (the city and the battle point) as if repeated.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-36",
@@ -16906,8 +16906,8 @@
    "size": "medium",
    "where": "Search › after choosing a result",
    "text": "After a result has moved the date, the map or the view, offer a quick 'Back' to where you were.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-37",
@@ -16918,8 +16918,8 @@
    "size": "medium",
    "where": "Top bar › Undo",
    "text": "Add a short list of the last steps by name under Undo, to go back several steps at once.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "shell-39",
@@ -16930,8 +16930,8 @@
    "size": "small",
    "where": "Looks page (and other pages without a time bar)",
    "text": "Show the date being viewed as a small chip in the top bar, clickable to change it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-42",
@@ -16954,8 +16954,8 @@
    "size": "small",
    "where": "City map › top bar › Look, Colours…",
    "text": "Move the Look chooser and Colours… out of the top bar into Properties › This map or the Looks page.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "shell-49",
@@ -17518,8 +17518,8 @@
    "size": "small",
    "where": "Top bar › ⑂ button beside the map's name",
    "text": "Show the bare ⑂ (alternative timelines) beside the map's name only once the project has a second timeline, and then with the word 'Branches'; on Map Studio, the page for the ground, it can stay hidden always.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "flatcity-19",
@@ -17530,8 +17530,8 @@
    "size": "small",
    "where": "Top bar › Save workspace, Reset workspace (every page)",
    "text": "Take 'Save workspace' and 'Reset workspace' off the top bar on every page and keep them in the Window menu only (or behind one small layout icon).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "shell-78",
@@ -17554,8 +17554,8 @@
    "size": "small",
    "where": "Status line › 'History Health ✓' (every page)",
    "text": "Show 'History Health' in the status line only when something needs mending, with the count in a warning colour (for example 'History Health (3)'); when all is well show at most a tiny ✓, and nothing on a new map with no history or in Presentation.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "looks-85",
@@ -17614,8 +17614,8 @@
    "size": "small",
    "where": "Map, View and File menus on flat, city and space maps",
    "text": "Leave out of the menus (or at least explain on hover) the lines that can never work on the current map. On flat, city and space maps: 'Add today's countries…', 'Add today's cities…' and 'Statistics…' (Map menu), 'Prepare the Earth's heights…' and both 'Guides: today's…' (View menu). On space maps also 'Import borders from files…', 'Export a poster…' and 'Label style for all countries…' (it can be clicked but changes nothing there). On flat maps keep 'Merge the countries chosen…' and 'Label style for all countries…', which work on districts, but rename them.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "dialogs-160",
@@ -17650,8 +17650,8 @@
    "size": "small",
    "where": "Window menu › Reset workspace, Original layout, and the two 'Looks'",
    "text": "In the Window menu, say what 'Reset workspace' and 'Original layout' each go back to, for example 'Back to my saved layout' and 'Back to the first layout (forgets the saved one)', or merge them into one, and tell apart the two 'Looks' (the studio and the panel).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "looks-48",
@@ -17662,8 +17662,8 @@
    "size": "medium",
    "where": "Tool options row under the menus (the row that says 'Select'), on Looks and the other pages",
    "text": "Show the tool options row only when the tool has something to set (not for 'Select' alone, nor in the Globe view, where tools don't draw), as a thin strip over the map's top edge, so the map keeps its size when the tool changes.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "shell-72",
@@ -17674,8 +17674,8 @@
    "size": "small",
    "where": "Window menu › Timeline, Looks, Time",
    "text": "Give the panels in the Window menu names that cannot be mixed up with the studios: 'Timeline' and 'Looks' each appear twice (as a studio and as a panel), and 'Time' sits beside 'Timeline'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "shell-76",
@@ -17698,8 +17698,8 @@
    "size": "medium",
    "where": "Top bar › Search (Ctrl+F) › a country, an event, or a point or line on a layer chosen in the results",
    "text": "When a country, an event, or a point or line on a layer is chosen in Search, bring it into view as Search already does for cities and people: for a country, move and zoom the map to its land and go to a date when it exists; for an event, show its land or place as well as its date; for a point or line, zoom in as well as centre it. Today a country is only chosen, so Biafra, chosen in 2000 with the map on Europe, shows nothing; an event only moves the date, and a point stays a speck.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "start-1",
@@ -17710,8 +17710,8 @@
    "size": "medium",
    "where": "Projects window (start) › Home, first visit (no projects yet)",
    "text": "On the very first start, greet the user with big picture choices instead of one line in an empty box: 'Start a new project' and the examples, each shown as a picture to open.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "start-2",
@@ -17722,8 +17722,8 @@
    "size": "small",
    "where": "Projects window › Home (at the start, and over an open project)",
    "text": "Have a project already chosen when the window opens: the last one worked on at the start, the open one when the window comes up over a project. Add a big 'Carry on with …' button, so one click or Enter opens it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "start-3",
@@ -17734,8 +17734,8 @@
    "size": "medium",
    "where": "Projects window › Examples",
    "text": "Show the examples as picture cards, each with its kind (Earth, own planet, city, space) and one line of text. Show the full description when one is chosen or on hover.",
-   "state": "to do",
-   "note": ""
+   "state": "not kept",
+   "note": "Skipped: an example project (the user's wish: no work on examples)"
   },
   {
    "pid": "start-4",
@@ -17746,8 +17746,8 @@
    "size": "small",
    "where": "Projects window › Examples",
    "text": "Show all six examples at once, or a clear sign that more follow. The sixth, The Galactic Ages, sits below the edge with no scroll bar in sight.",
-   "state": "to do",
-   "note": ""
+   "state": "not kept",
+   "note": "Skipped: an example project (the user's wish: no work on examples)"
   },
   {
    "pid": "start-5",
@@ -17758,8 +17758,8 @@
    "size": "small",
    "where": "Projects window › Examples › Build and open",
    "text": "If an example was built before, offer 'Open it' or 'Build a fresh copy', instead of quietly making another copy on every click.",
-   "state": "to do",
-   "note": ""
+   "state": "not kept",
+   "note": "Skipped: an example project (the user's wish: no work on examples)"
   },
   {
    "pid": "start-6",
@@ -17806,8 +17806,8 @@
    "size": "medium",
    "where": "An example, as it opens",
    "text": "Open each example where its story begins, at its first shot's map, date and place: Greater Armenia in 2039, the Mongols in 1206, Constantinople on the city in 1453, the Galactic Ages on the map its story starts on. Now they open on 1 January 2000 (the Mongols on 19 December 1999) with the whole world in view.",
-   "state": "to do",
-   "note": ""
+   "state": "not kept",
+   "note": "Skipped: an example project (the user's wish: no work on examples)"
   },
   {
    "pid": "start-10",
@@ -17818,8 +17818,8 @@
    "size": "small",
    "where": "An example, as it opens",
    "text": "When an example opens, offer a 'Play its story' button that plays its shots.",
-   "state": "to do",
-   "note": ""
+   "state": "not kept",
+   "note": "Skipped: an example project (the user's wish: no work on examples)"
   },
   {
    "pid": "start-11",
@@ -17830,8 +17830,8 @@
    "size": "small",
    "where": "An example, as it opens › studio",
    "text": "Open an example in History, where its story plays, not in whichever studio was used last. One studio is remembered for all projects, so in the tour most examples opened in Looks.",
-   "state": "to do",
-   "note": ""
+   "state": "not kept",
+   "note": "Skipped: an example project (the user's wish: no work on examples)"
   },
   {
    "pid": "start-12",
@@ -17842,8 +17842,8 @@
    "size": "medium",
    "where": "New project window, then Map Studio › New map",
    "text": "Make New project one step: it goes straight to choosing the first map, with an optional name box at the top. Left empty, the project takes its first map's name, and it can be renamed at any time.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "start-13",
@@ -17854,8 +17854,8 @@
    "size": "small",
    "where": "New project window › Create project with no name",
    "text": "While a name is required, grey out 'Create project' until one is typed, or say so beside the name box. Now the red 'Give the project a name.' appears at the far bottom right and stays seven seconds. It is still showing over the gallery after the project was made.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "start-14",
@@ -17878,8 +17878,8 @@
    "size": "small",
    "where": "Projects window › Open button (bottom right) and round (i) Information button",
    "text": "Hide controls that cannot do anything: the greyed Open on an empty Home, on Examples and on Recently deleted (where it can never be used), and the (i) Information button while there are no projects.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "start-17",
@@ -17938,8 +17938,8 @@
    "size": "small",
    "where": "Projects window › Home › project tile",
    "text": "Let one click open a project: an Open button on the tile under the mouse, or a click on its picture. A click on its name still only chooses it, and double-click still works.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "start-24",
@@ -17986,8 +17986,8 @@
    "size": "medium",
    "where": "Projects window › tile menu (⋯ or right-click) › Rename, Delete…",
    "text": "Rename and Delete… are greyed for the open project, with no reason shown. Let Rename work on the open project, and add '(close it first)' beside Delete.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "start-28",
@@ -18034,8 +18034,8 @@
    "size": "small",
    "where": "Projects window › Information panel › Places",
    "text": "'Places' counts things the user never placed. A new project with one map shows 'Places 1' (the map's own planet), and countries and characters are counted too.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "start-32",
@@ -18154,8 +18154,8 @@
    "size": "small",
    "where": "Main window › File menu",
    "text": "Add 'New project…' to the File menu, and give New project, Projects… and New map… a keyboard shortcut each.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "start-43",
@@ -18166,8 +18166,8 @@
    "size": "small",
    "where": "Top bar › project name (far top right)",
    "text": "Show the open project's name clearly and make it a button that opens the Projects window, with the full name on hover. Now it is small and faint at the far right, cut ('The Fall of Constantinople, 14…'), shows the folder path on hover and does nothing when clicked. The star screen already has a Projects button.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "start-44",
@@ -18178,8 +18178,8 @@
    "size": "medium",
    "where": "Map Studio › New map (before a project's first map)",
    "text": "Until the first map exists, show the gallery alone across the window. Hide the Maps and Layers lists (empty but for 'Export data (GeoJSON, CSV)…'), Properties' Getting started, the Timeline (900 to 2050, no events), the Select tool strip, the empty Map tab, Save and Reset workspace, and the status bar's hints about countries and History Health.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "start-45",
@@ -18190,8 +18190,8 @@
    "size": "medium",
    "where": "Map Studio › New map › the chosen kind's settings and 'Create map'",
    "text": "Put the chosen kind's settings and 'Create map' in a column beside the cards (the right half is empty now), always in view. On a laptop the button is below the window's edge for every kind (for Generated map about 700 pixels below), and even the Earth's Name box is cut off. On a large screen, Generated map's button is below the edge too.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "start-47",
@@ -18214,8 +18214,8 @@
    "size": "small",
    "where": "Map Studio › New map › cards",
    "text": "Let the cards widen to fill the panel. On a wide window they use about a third of it, so their text wraps to six or seven lines, with single words alone on a line ('on').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "start-49",
@@ -18226,8 +18226,8 @@
    "size": "medium",
    "where": "Map Studio › New map › cards",
    "text": "Give each card its own small picture of the map it makes and one short line of text, with the rest of today's words shown when the card is chosen. Now the three flat cards share one grid icon (a region picture exists but is not used), as do the three star cards, the two galaxies and the two solar systems. Cards carry three to seven lines of small grey text.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "start-50",
@@ -18310,8 +18310,8 @@
    "size": "medium",
    "where": "Map Studio › New map › Custom galaxy and Custom star map",
    "text": "Give these two a small preview and an 'Another' button beside the Seed box, as Generated map and the star map with borders have.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "start-60",
@@ -18334,8 +18334,8 @@
    "size": "small",
    "where": "Map Studio › New map › Space › Star map › and its three cards",
    "text": "Tell the two kinds of star map apart. The 'Star map ›' card names only 'the stars around the Sun, or a star map of your own', not the star map with borders (powers, borders, routes). Inside, say which are flat maps with borders and which are 3D views; 'Custom star map' does not say it is 3D.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "start-62",
@@ -18358,8 +18358,8 @@
    "size": "small",
    "where": "Map Studio › New map › Star map with borders › Cancel",
    "text": "'Cancel' here cancels nothing: it switches the choice to 'The stars around the Sun'. Leave it out. No other kind has one, and another card is one click away.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "start-64",
@@ -18442,8 +18442,8 @@
    "size": "small",
    "where": "Map Studio › New map › each kind's note",
    "text": "Cut each kind's note to one plain line, with the rest under 'More…' (keeping 'In beta.'). The names of data sources (Natural Earth, PALEOMAP and its authors, JPL, HYG) go to the map's Data sources and credits. The flat maps' mention of Photoshop, Illustrator, Inkscape and After Effects goes to the Send to… step. Phrases such as 'held stars and lanes' and 'made from the seed' give way to plain words.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "start-71",
@@ -18478,8 +18478,8 @@
    "size": "small",
    "where": "Map Studio › New map › Create a new planet › Blank map card",
    "text": "Say on the Blank map card that it is a globe of plain sea whose ground cannot be shaped. Land and mountains come with Generated map, or by ticking Earth's geography.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "start-74",
@@ -18514,8 +18514,8 @@
    "size": "medium",
    "where": "First screen after making a map (every kind)",
    "text": "Right after a map is made, show a small card on it, fitted to its kind, naming the first step with a button or two; it goes away by itself. Earth: 'Draw who holds what in History', 'Add today's countries'. Blank planet: 'Plain sea: draw countries in History'. City or region: 'Start with Ground at the left'. A second map: 'Link it to …'. (The empty custom solar system already shows such a card.)",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "start-81",
@@ -18562,8 +18562,8 @@
    "size": "small",
    "where": "Projects window (File › Projects) › Home › project tiles",
    "text": "Let project names wrap onto two lines on their tiles instead of being cut ('The Mongol Empire, 1206 to 1…'; at a laptop's size or with Information open, 'The Mongol Em…' and '0 events · 0 shots · T…'), while most of the window stays empty.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "dialogs-140",
@@ -18586,8 +18586,8 @@
    "size": "small",
    "where": "Map Studio › New map › cards and Name box",
    "text": "In the New map gallery, make a map at once with its usual settings: double-click its card, or press Enter on the card or in its Name box (as Enter works in the New project window).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "mapstudio-81",
@@ -18610,8 +18610,8 @@
    "size": "small",
    "where": "Projects window › bottom line; New project window; Delete project window; Recently deleted",
    "text": "Leave the projects folder's path out of the start screens: the Projects window's bottom line ('Projects are stored in …', or the chosen project's full path, cut off), 'Kept in …' in the New project window, the path under the Delete question, and the folder talk in the Recently deleted note (it can say just 'Deleted projects are kept here for 30 days, then removed for good.').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-126",
@@ -18634,8 +18634,8 @@
    "size": "small",
    "where": "New map gallery (Map Studio › New map) › Blank map › Earth, Moon, Mars… buttons and Name box",
    "text": "Let the size buttons (Earth, Moon, Mars…) fill in the name only when the Name box is empty and otherwise set only the radius, and clear a name the app filled in when another kind is chosen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "dialogs-65",
@@ -18658,8 +18658,8 @@
    "size": "medium",
    "where": "Map Studio › New map (gallery) › the form and 'Create map' under the cards",
    "text": "Keep the form and 'Create map' in sight in the New map gallery: right under or beside the chosen card, in the gallery's empty right part, or fixed at its bottom, instead of below all the cards.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "mapstudio-80",
@@ -18682,8 +18682,8 @@
    "size": "small",
    "where": "Map Studio › New map › Create a new planet › Generated map",
    "text": "In the generated planet's form, put the planet type (Earth-like … Gas giant) first, under a label, then the radius, and make the preview much larger, beside the sliders.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.3"
   },
   {
    "pid": "planets-99",
@@ -18742,8 +18742,8 @@
    "size": "small",
    "where": "History › Border points tool › 'Move this border point?'",
    "text": "Every point dragged asks the same question, even while recording into an event; ask once and keep the answer until another tool is picked, and while recording move from that date without asking.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-8",
@@ -18754,8 +18754,8 @@
    "size": "medium",
    "where": "What is shown, Sea level over time, Label style, Prepare the Earth's heights",
    "text": "These open as a window in the middle that darkens and covers the map, so a look cannot be judged while it is set. What is shown and Sea level already sit in the map's Properties with the map in view: let the menu items and links open them there, or at the side with the map clear (as the star look and the flat map's look windows already do), and do the same for Label style and Prepare the Earth's heights.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-9",
@@ -18766,8 +18766,8 @@
    "size": "medium",
    "where": "What is shown › Terrain",
    "text": "What is shown is a narrow window more than two screens tall, and the terrain's look comes last, under the lakes and the city rules. Split it into parts (what is shown, cities, terrain) and let the terrain part be opened directly.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-10",
@@ -18790,8 +18790,8 @@
    "size": "small",
    "where": "Every tall window: What is shown, Export a poster, Add today's countries, Label style, Statistics, Calendar, Keyboard shortcuts",
    "text": "The title with its × and the bottom buttons scroll out of sight; at a laptop's size six windows hide their Close, Save, Done or Add button until scrolled. Keep the title row and the button row in place while only the middle scrolls, as the star screen's windows already keep their buttons.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-13",
@@ -18802,8 +18802,8 @@
    "size": "small",
    "where": "Help › Getting started; How the stars look, How the galaxy looks, Side by side (the solar system), The look's colours (flat map), Generate border shifts",
    "text": "Esc does not close these windows, unlike all the others.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-14",
@@ -18826,8 +18826,8 @@
    "size": "small",
    "where": "Import borders from files, Export data, Prepare the Earth's heights, Add today's countries, Label style, What is shown, Test this computer",
    "text": "Replace technical words with plain ones: GeoJSON, FeatureCollection, polygons and GIS in Import borders; GIS tools, QGIS, ArcGIS and 'authoritative copy' in Export data; 'pieces' and 'could not be had (offline?)' in Prepare the Earth's heights; '1:50m' in Add today's countries; 'pixels of a 1920-wide frame' in Label style; WebGL2 in What is shown; 'background workers' in Test this computer. One plain line can say what each window does.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-16",
@@ -18838,8 +18838,8 @@
    "size": "medium",
    "where": "Every window (checked with Event types and Versions and backups)",
    "text": "Let a window be moved by dragging its title, and open it again where it was left.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-17",
@@ -18850,8 +18850,8 @@
    "size": "medium",
    "where": "Export a poster, Export data, Add today's countries, Add today's cities",
    "text": "Remember the last choices (paper size, sharpness, file kind, ticks, rules) and offer them next time.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-18",
@@ -18862,8 +18862,8 @@
    "size": "small",
    "where": "Map › Statistics…, History › Event types…, History › Alternative timelines (branches)…",
    "text": "On the Timeline page, where Types, Branches and Statistics are panels, these menu items open a window over the same thing; bring the panel forward instead.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "dialogs-20",
@@ -18886,8 +18886,8 @@
    "size": "small",
    "where": "File › Export a poster › preview",
    "text": "The preview is a small picture alone at the top right with an empty column under it; make it much larger, filling that free side.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-22",
@@ -18898,8 +18898,8 @@
    "size": "medium",
    "where": "File › Export a poster; File › Import borders from files (while working)",
    "text": "While a poster is drawn or files are imported, the ×, Esc and a click beside do nothing and Close is greyed, with no word why. Let the work run on with a small progress note, so the window can be closed and work go on, as Prepare the Earth's heights already does.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-23",
@@ -18910,8 +18910,8 @@
    "size": "small",
    "where": "Edit › Settings › While the map moves",
    "text": "The chosen option is cut off in its box ('Move the picture along, sharpen w…').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-27",
@@ -18922,8 +18922,8 @@
    "size": "medium",
    "where": "New map gallery",
    "text": "Show a card's settings right beside or under the card clicked, not far down the window.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "dialogs-28",
@@ -18946,8 +18946,8 @@
    "size": "medium",
    "where": "Statistics",
    "text": "Show a small line of each statistic over time beside its values.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "dialogs-32",
@@ -18970,8 +18970,8 @@
    "size": "medium",
    "where": "History Health › Show event",
    "text": "'Show event' closes the list; keep the list open beside the map so problems can be fixed one after another.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-36",
@@ -18982,8 +18982,8 @@
    "size": "small",
    "where": "History Health › Upkeep",
    "text": "Show the Upkeep paragraph ('Tidy unused borders', parcels) only when there is something to tidy.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-39",
@@ -18994,8 +18994,8 @@
    "size": "medium",
    "where": "Help › Keyboard shortcuts",
    "text": "About 45 keys stand in one flat list; group them by kind and page (drawing, time, windows, pages) and add a search box.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-42",
@@ -19006,8 +19006,8 @@
    "size": "small",
    "where": "Properties › Calendar › Start from",
    "text": "'Start from' is a list that acts at once: a pick replaces the calendar being edited, typed months and leap rules included, then shows 'Choose…' again. Ask first when something was typed, and keep in view what it started from.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "dialogs-43",
@@ -19042,8 +19042,8 @@
    "size": "medium",
    "where": "Import borders from files",
    "text": "Let files be dropped on the window instead of only 'Choose files…'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-46",
@@ -19066,8 +19066,8 @@
    "size": "medium",
    "where": "Questions before Restore (Versions and backups), Delete (Branches, Event types, a country's details in Properties) and about twenty other places",
    "text": "These yes-or-no questions use the browser's plain grey box. Ask in the app's own style, or simply do it and offer Undo in a short note.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "dialogs-48",
@@ -19078,8 +19078,8 @@
    "size": "small",
    "where": "File › Import borders from files; Map › Add today's countries",
    "text": "A main button that cannot be pressed yet ('Import maps', 'Add 0 countries') is still a dim blue that looks clickable, and nothing says what is missing. Grey it plainly and say on it what to do: 'Choose files first', 'Choose countries to add'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-49",
@@ -19090,8 +19090,8 @@
    "size": "small",
    "where": "Map › Add today's countries › Territories",
    "text": "The 'Territories' choice runs past the window's right edge, its text cut.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "dialogs-51",
@@ -19102,8 +19102,8 @@
    "size": "small",
    "where": "Star map screen › Projects",
    "text": "On the star map screen the Projects window's (i) button is an empty little circle with no sign in it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "dialogs-52",
@@ -19114,8 +19114,8 @@
    "size": "small",
    "where": "File › Export data (GeoJSON, CSV)",
    "text": "'2000-01-01 (astronomical years: year 0 is 1 BCE). Shown on 19 December 1999.' is cryptic; say plainly that the files use the usual calendar, so the day shown is written 2000-01-01.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-53",
@@ -19126,8 +19126,8 @@
    "size": "medium",
    "where": "Map › Add today's countries",
    "text": "The list of countries scrolls inside a window that also scrolls, so two scroll bars are in play at once.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "dialogs-55",
@@ -19138,8 +19138,8 @@
    "size": "small",
    "where": "History › History Health… (when problems are found)",
    "text": "The buttons 'Keep as stored' and 'Re-apply intention' and the label 'Worked out from older history' are jargon.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-56",
@@ -19150,8 +19150,8 @@
    "size": "small",
    "where": "Properties › Delete (a country) vs the Countries list's right-click › Delete",
    "text": "Deleting a country from its details warns that events 'will be flagged in History Health', while the same deletion from the list says it is taken out of history; the first warning is out of date.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "dialogs-58",
@@ -19174,8 +19174,8 @@
    "size": "small",
    "where": "Export a poster",
    "text": "Fold the technical numbers (pixels across, ground per pixel, file size) under 'Details'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-60",
@@ -19186,8 +19186,8 @@
    "size": "small",
    "where": "Edit › Settings",
    "text": "Fold the five detailed choices under 'Fine-tune'; the three ready-made cards are enough for most.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-61",
@@ -19210,8 +19210,8 @@
    "size": "small",
    "where": "Every window's bottom buttons (Settings, Label style, Side by side, Your library, What is shown, Sea level over time, Data sources and credits, How the galaxy looks, Export data, Send to…)",
    "text": "The closing button is 'Done' in some windows and 'Close' in others, and in What is shown, Sea level, Data sources and the galaxy's look 'Close' is the blue button. Use 'Done' where changes apply as they are made and 'Cancel' beside an action, and keep blue for the button that does the work.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-64",
@@ -19306,8 +19306,8 @@
    "size": "small",
    "where": "File › Versions and backups › Versions",
    "text": "Let named versions be renamed and removed; today each row can only be restored.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-76",
@@ -19342,8 +19342,8 @@
    "size": "small",
    "where": "File › Import borders from files › main button",
    "text": "The title speaks of borders but the button says 'Import maps', with no number until files are chosen; say 'Import 3 files'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-79",
@@ -19354,8 +19354,8 @@
    "size": "small",
    "where": "Import borders from files",
    "text": "Fold the advanced options (borders within … km, colours from, dated keys) under 'More'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-82",
@@ -19366,8 +19366,8 @@
    "size": "small",
    "where": "Export a poster › after exporting",
    "text": "Hide the long file path shown after exporting.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-83",
@@ -19378,8 +19378,8 @@
    "size": "small",
    "where": "Edit › Settings",
    "text": "'Using: Balanced.' repeats the card already outlined above it; drop the line while a ready-made card is in use, and keep 'Using your own choices below' otherwise.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-84",
@@ -19390,8 +19390,8 @@
    "size": "small",
    "where": "Edit › Settings",
    "text": "Every row carries two lines of help, the ready-made cards long texts, and the last tick box is a whole sentence; shorten each to a few words.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-86",
@@ -19438,8 +19438,8 @@
    "size": "small",
    "where": "Map › New layer",
    "text": "Create already works with the name left empty (the layer is named after its kind), but the box shows 'for example \"Military control\"' instead. Show the name it will get ('Territory') in the empty box, in the 'e.g.' style of the other windows.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-90",
@@ -19450,8 +19450,8 @@
    "size": "small",
    "where": "Add today's countries",
    "text": "Fold 'How they look' and the cities options under 'More'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-91",
@@ -19462,8 +19462,8 @@
    "size": "small",
    "where": "Add today's countries › 'All shown'",
    "text": "Reword 'All shown' as 'Tick all listed'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-92",
@@ -19474,8 +19474,8 @@
    "size": "small",
    "where": "Add today's cities",
    "text": "'These countries:' ends with a colon and nothing after it; name the countries chosen or say 'The countries I choose'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-93",
@@ -19486,8 +19486,8 @@
    "size": "small",
    "where": "Add today's cities and What is shown › Cities shown",
    "text": "The same city rules appear in both windows with different first settings; head them plainly 'Which cities to add' and 'Which cities to show'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-95",
@@ -19498,8 +19498,8 @@
    "size": "small",
    "where": "Label style",
    "text": "Fold the 'Smallest' and 'Largest' pixel boxes under 'More'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-96",
@@ -19558,8 +19558,8 @@
    "size": "small",
    "where": "History › New event › 'Record what I draw next into this event'",
    "text": "With this ticked and the Select tool in hand, creating the event also switches to the Territory brush without saying so; say it beside the tick.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-102",
@@ -19570,8 +19570,8 @@
    "size": "small",
    "where": "Event types",
    "text": "Show Copy and Delete on each row only on hover.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-103",
@@ -19582,8 +19582,8 @@
    "size": "small",
    "where": "History › Event types… › A new one lasts",
    "text": "The box shows '–', which means 'happens at once' only in a hover tip, while the 'years' list beside it stays active; write 'at once' and grey the unit while the box is empty.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-104",
@@ -19594,8 +19594,8 @@
    "size": "small",
    "where": "History › Alternative timelines (branches)… › New branch",
    "text": "The 'Splits off on' label sits lower than 'Name' and 'From', out of line with its date box.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-106",
@@ -19606,8 +19606,8 @@
    "size": "medium",
    "where": "Help › Getting started",
    "text": "Make each step a button or link that does it or opens the place it names (Countries and factions, the Territory brush, New event, Versions).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-109",
@@ -19618,8 +19618,8 @@
    "size": "small",
    "where": "Help › Keyboard shortcuts",
    "text": "List the star screen's own tool keys too.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-111",
@@ -19630,8 +19630,8 @@
    "size": "small",
    "where": "Help › Test this computer for detailed planet maps",
    "text": "Move it under a 'Troubleshooting' part of the Help menu.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-113",
@@ -19642,8 +19642,8 @@
    "size": "small",
    "where": "Help › Test this computer for detailed planet maps… (while the test runs)",
    "text": "While the test runs, Esc and a click beside are held back, but the × still closes the window and ends the test without asking; ask first, or let the × wait like the rest.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-114",
@@ -19654,8 +19654,8 @@
    "size": "small",
    "where": "History › Territory brush › 'What does this drawing mean?'",
    "text": "Both choices end with the same sentence ('Nothing later changes this area yet, so the change lasts until you record a later one'); say it once under both.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-115",
@@ -19666,8 +19666,8 @@
    "size": "small",
    "where": "History › Territory brush › 'What does this drawing mean?'",
    "text": "The first line gives a time of day ('19 December 1999, 00:00') while the choices give only the day; drop the time.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-117",
@@ -19678,8 +19678,8 @@
    "size": "small",
    "where": "Calendar",
    "text": "A column of 'Remove' links runs down the months; use a small × on hover, as the panel already does.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-124",
@@ -19702,8 +19702,8 @@
    "size": "small",
    "where": "Add today's cities, Sea level over time, What is shown vs Statistics, Calendar",
    "text": "The map's name is in straight quotes in some windows and in curly quotes in others.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-128",
@@ -19714,8 +19714,8 @@
    "size": "small",
    "where": "Import borders (Borders within … km), Export data (each tick box), Label style › Cities (Bigger cities larger, Fewer cities when zoomed out, How many, Grow as the map is closed in on), Calendar › Eras ('quiet')",
    "text": "What these settings do is told only in a hover tip ('quiet', for one, means the year is written without 'AD'); say it on screen in a few plain words beside each.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-129",
@@ -19726,8 +19726,8 @@
    "size": "small",
    "where": "File › Export a poster › Or pixels across / Across",
    "text": "The pixel boxes show 7016 and 35017 without the thousands comma used everywhere else in the window (7,016 × 4,961).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-130",
@@ -19738,8 +19738,8 @@
    "size": "small",
    "where": "File › Export a poster › Pixels",
    "text": "Sizes read '1,000 million (1 thousand million)': the bracket repeats the same number.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-131",
@@ -19750,8 +19750,8 @@
    "size": "small",
    "where": "File › Export a poster (Pixels chosen)",
    "text": "In pixel mode the words after the Across box drop onto a line of their own, unlike paper mode.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-132",
@@ -19762,8 +19762,8 @@
    "size": "small",
    "where": "File › Export a poster and Edit › Settings",
    "text": "'Sharpness' means dots an inch in the poster but screen pixels in Settings.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-134",
@@ -19846,8 +19846,8 @@
    "size": "small",
    "where": "Map Studio › New map",
    "text": "Card icons sit lower than the first line of their text, and the narrow cards wrap their text while wide space stays empty to the right.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-142",
@@ -19858,8 +19858,8 @@
    "size": "small",
    "where": "Map › Add today's countries › continents",
    "text": "'Seven seas (open ocean) (8)' has two brackets in a row.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-143",
@@ -19870,8 +19870,8 @@
    "size": "small",
    "where": "Map › Add today's countries › How they look",
    "text": "'Add their cities and capitals too' sits under 'How they look' though it is not about looks.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-144",
@@ -19882,8 +19882,8 @@
    "size": "small",
    "where": "Map › Add today's countries and Map › Add today's cities › When",
    "text": "The 'When' choices are worded differently in the two windows ('they exist from the beginning' vs 'there from the beginning'), and cities lack 'as a new event'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-145",
@@ -19894,8 +19894,8 @@
    "size": "small",
    "where": "Map › Add today's cities",
    "text": "Shares are written '5 %' with a space here but '100%' elsewhere.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-149",
@@ -19906,8 +19906,8 @@
    "size": "small",
    "where": "Map › Label style for all countries…",
    "text": "The colour squares touch their labels ('Colour', 'Outline colour', 'Names', 'Their edge').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-150",
@@ -19918,8 +19918,8 @@
    "size": "small",
    "where": "Map › Label style › Sizes of cities and characters",
    "text": "These two sizes are typing boxes while every other size in the window is a slider.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-151",
@@ -19930,8 +19930,8 @@
    "size": "small",
    "where": "Map › Label style (beside each slider)",
    "text": "The small reset arrows beside the sliders are almost invisible.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-152",
@@ -19966,8 +19966,8 @@
    "size": "small",
    "where": "History › New event… › Groups",
    "text": "Each group shows a tick box and a coloured square side by side: two squares that look alike.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-155",
@@ -19978,8 +19978,8 @@
    "size": "small",
    "where": "History › New event…",
    "text": "After history has played and stopped, a new event starts at an odd time of day such as '1 June 1176, 05:56'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-156",
@@ -19990,8 +19990,8 @@
    "size": "small",
    "where": "History › Event types…",
    "text": "Each Delete button sits a few pixels lower than the Copy button beside it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-158",
@@ -20002,8 +20002,8 @@
    "size": "small",
    "where": "History › Event types…",
    "text": "The first type ('Event') has no Delete button and nothing says why.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-159",
@@ -20014,8 +20014,8 @@
    "size": "small",
    "where": "History › History Health…",
    "text": "'History Health' is the only window title with each word capitalised.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-161",
@@ -20026,8 +20026,8 @@
    "size": "small",
    "where": "Help › Keyboard shortcuts",
    "text": "'Studio: Map Studio' says 'Studio' twice.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-165",
@@ -20050,8 +20050,8 @@
    "size": "small",
    "where": "History page › Territory brush › 'What does this drawing mean?'",
    "text": "Choosing 'A new change' makes the window grow and re-centre, so Apply jumps about 110 px down.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-169",
@@ -20062,8 +20062,8 @@
    "size": "small",
    "where": "Map Studio › Properties › Links to other maps › 'Link this map'",
    "text": "'Which city' is a typing box drawn with a ▼, unlike the choice lists above it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-170",
@@ -20074,8 +20074,8 @@
    "size": "small",
    "where": "Map › Link this map to another…",
    "text": "With only one map the item is greyed and nothing says why.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "dialogs-80",
@@ -20086,8 +20086,8 @@
    "size": "small",
    "where": "File › Export data (GeoJSON, CSV)… window",
    "text": "In the Export data window, put the note on how dates are written above the Close and Export buttons, not under them.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-81",
@@ -20098,8 +20098,8 @@
    "size": "small",
    "where": "File › Export a poster › Sharpness",
    "text": "Round the sharpness limit in Export a poster's help line to a whole number; today it ends 'from 10 to 5,085.2 on this paper' (dots an inch).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-133",
@@ -20110,8 +20110,8 @@
    "size": "small",
    "where": "File › Export a poster, and the star map screen › Shots › Still picture",
    "text": "Use the same words in both poster forms: Export a poster says 'Sharpness … dots an inch', 'Turned: Lying across' and 7,016, while the star map's Shots › Still picture says 'Print resolution … pixels per inch', 'Shape: Lying (wide)' and 7016 without a comma.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-50",
@@ -20122,8 +20122,8 @@
    "size": "small",
    "where": "Map › Label style for all countries… (the window's title)",
    "text": "Rename the 'Label style for all countries…' window for everything it holds, for example 'Names and labels', since it also sets how cities look and the sizes of cities and characters.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "dialogs-29",
@@ -20146,8 +20146,8 @@
    "size": "small",
    "where": "Help › Test this computer for detailed planet maps…",
    "text": "Make the 'Test this computer for detailed planet maps' window a normal width (now about 1,240 px for two lines of text and one button). Give it a Close button at the bottom before the test starts (now there is only the ×).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-147",
@@ -20158,8 +20158,8 @@
    "size": "small",
    "where": "Map › Label style for all countries… (countries and cities)",
    "text": "In the Label style window, use the same words and units for the same things. Country labels say 'Colour', 'Outline colour' and 'Outline width 0.16', plus 'Letter spacing 0.00' (both bare numbers). Cities say 'Names', 'Their edge' and 'Edge width 3 px'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "dialogs-162",
@@ -20170,8 +20170,8 @@
    "size": "small",
    "where": "Help › Keyboard shortcuts › 'Double-click the timeline: Fit the whole history'",
    "text": "In Help › Keyboard shortcuts, replace 'Double-click the timeline: Fit the whole history' with both gestures: double-click the years or an event's bar to fit the whole history, and double-click empty time in a track to make a new event there.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-110",
@@ -20182,8 +20182,8 @@
    "size": "small",
    "where": "Help › Keyboard shortcuts",
    "text": "Give the Keyboard shortcuts list a key of its own, '?', that opens it on every screen, star maps included.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-105",
@@ -20194,8 +20194,8 @@
    "size": "small",
    "where": "Help › Getting started; Help › Keyboard shortcuts",
    "text": "Give the 'Getting started' and 'Keyboard shortcuts' windows the same frame as other windows: a × at the top right and the usual title and margins. Now they close only from a button at the bottom, which in Keyboard shortcuts is scrolled out of sight at laptop height.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.5"
   },
   {
    "pid": "dialogs-40",
@@ -20206,8 +20206,8 @@
    "size": "small",
    "where": "Help › Keyboard shortcuts",
    "text": "In Help › Keyboard shortcuts, group the keys by purpose and by page or kind of map, so that a letter used for several tools says where each applies (B for Build, Territory brush and Brush; P for Border pen and Pen; T for Terrain and Text), and put Redo's two keys (Ctrl+Y, Ctrl+Shift+Z) on one row.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.1"
   },
   {
    "pid": "dialogs-1",
@@ -20242,8 +20242,8 @@
    "size": "small",
    "where": "File › Versions and backups (also the Versions button in the star map's top bar)",
    "text": "In Versions and backups, write dates and times as the rest of the app does ('Today, 10:32', '16 December 2026, 10:47'), also in the names of unnamed versions, instead of the computer's short form with seconds ('12/16/2026, 10:32:34 AM').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.4"
   },
   {
    "pid": "dialogs-127",
@@ -20266,8 +20266,8 @@
    "size": "small",
    "where": "Map › Add today's countries… › 'Add their cities and capitals too'",
    "text": "With 'Add their cities and capitals too' ticked, add the cities in the same step as the countries, so one Undo takes back both, and say so in the note ('Added 242 countries and 1,200 cities'), or say plainly if the cities could not be added; today they come a moment later as a step of their own, without a word, fail without a word, and the first Undo takes back only them.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3j.2"
   },
   {
    "pid": "words-1",

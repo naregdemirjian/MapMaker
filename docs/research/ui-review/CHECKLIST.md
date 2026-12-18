@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**1590 done, 6 not kept, 421 to do** of 2017.
+**1740 done, 12 not kept, 265 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -29,7 +29,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 3a.7 | Timeline and story line | 32 | 22 |
 | 3b.1 | History | 37 | 37 |
 | 3b.2 | History | 37 | 27 |
-| 3b.3 | History | 37 | 24 |
+| 3b.3 | History | 37 | 25 |
 | 3c.1 | Map Studio | 37 | 36 |
 | 3c.2 | Map Studio | 36 | 35 |
 | 3c.3 | Map Studio | 36 | 34 |
@@ -57,15 +57,15 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 3h.4 | Flat maps, city maps, building a city | 30 | 30 |
 | 3h.5 | Flat maps, city maps, building a city | 30 | 28 |
 | 3i.1 | Views, the globe, Properties | 31 | 30 |
-| 3i.2 | Views, the globe, Properties | 31 | 24 |
+| 3i.2 | Views, the globe, Properties | 31 | 25 |
 | 3i.3 | Views, the globe, Properties | 31 | 31 |
-| 3i.4 | Views, the globe, Properties | 31 | 29 |
-| 3i.5 | Views, the globe, Properties | 31 | 28 |
-| 3j.1 | Menus and bars, the start and projects, windows | 33 | 0 |
-| 3j.2 | Menus and bars, the start and projects, windows | 32 | 0 |
-| 3j.3 | Menus and bars, the start and projects, windows | 33 | 0 |
-| 3j.4 | Menus and bars, the start and projects, windows | 32 | 0 |
-| 3j.5 | Menus and bars, the start and projects, windows | 33 | 0 |
+| 3i.4 | Views, the globe, Properties | 31 | 31 |
+| 3i.5 | Views, the globe, Properties | 31 | 29 |
+| 3j.1 | Menus and bars, the start and projects, windows | 33 | 29 |
+| 3j.2 | Menus and bars, the start and projects, windows | 32 | 28 |
+| 3j.3 | Menus and bars, the start and projects, windows | 33 | 30 |
+| 3j.4 | Menus and bars, the start and projects, windows | 32 | 32 |
+| 3j.5 | Menus and bars, the start and projects, windows | 33 | 32 |
 | 3j.6 | Menus and bars, the start and projects, windows | 32 | 32 |
 | 3j.7 | Menus and bars, the start and projects, windows | 33 | 33 |
 | 3j.8 | Menus and bars, the start and projects, windows | 32 | 30 |
@@ -732,7 +732,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `history-57` P3 change: Cities that lie in a country are left out of Places ('Cities in a country are listed under it'); only typing i… — Done in step 3b.3
 - [x] `history-58` P3 add: 'On 19 December 1999: no territory' gives no way on, though the list of its changes further down goes to each … — Done in step 3b.3
 - [ ] `history-59` P3 add: Today's borders as a guide can be turned on only in Properties when nothing is chosen, or in View › Guides. Ad…
-- [ ] `history-62` P3 hide: Each one-panel group shows a tab strip with its title, and every front tab has a small ×, so one slip closes t…
+- [x] `history-62` P3 hide: Each one-panel group shows a tab strip with its title, and every front tab has a small ×, so one slip closes t… — Done in step 3j.2
 - [ ] `history-63` P3 move: The zoom buttons sit beside the scale bar a hand's width into the map, and on solar and galaxy maps in the mid…
 - [x] `history-64` P3 add: A double-click fits the whole history into the strip, but this is said only in the strip's hover tip and the s… — Done in step 3b.3
 - [ ] `history-67` P3 change: Resting the pointer on the Territory brush opens a fly-out after a moment, even when just passing by, while th…
@@ -1727,7 +1727,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 ## 3i.2. Views, the globe, Properties
 
 - [x] `history-60` P2 words: Word 'Getting started' for the kind of map and the page: on city and flat maps say 'Create a district or an ow… — Done in step 3i.2
-- [ ] `mapstudio-20` P2 change: Open a new Earth or planet map in the Terrain view on every page (once its heights are ready) until the user c…
+- [x] `mapstudio-20` P2 change: Open a new Earth or planet map in the Terrain view on every page (once its heights are ready) until the user c… — Done in step 3j.1
 - [ ] `mapstudio-94` P2 change: Put the zoom buttons (+ − ⌂), with the map's own buttons such as Look… and Chart, in one fixed corner of the m…
 - [x] `planets-13` P2 hide: Turn the globe's frame meter ('Still: the sharp frame · …', bottom right) off by default. — Done in step 3i.2
 - [x] `planets-14` P2 hide: Show the Globe view's help line ('Drag to turn · right-drag to look around … Space runs the clock') only on th… — Done in step 3i.2
@@ -1811,8 +1811,8 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `views-51` P3 fault: In Side by side, 'As a flat chart' can be lit though nothing changes, as Side by side is always flat. — Done in step 3i.4
 - [x] `views-52` P3 move: Move 'Sizes and moons…' into the View menu, under Side by side. — Done in step 3i.4
 - [x] `views-53` P3 hide: Hide the always-on caption ('The Sun and the planets on 1 January 2000 · distances true to scale'); it repeats… — Done in step 3i.4
-- [ ] `views-58` P3 fault: The sample name 'Through a telesco…' is cut off.
-- [ ] `views-59` P3 fault: With the Look panel open, the search box is cut off under it.
+- [x] `views-58` P3 fault: The sample name 'Through a telesco…' is cut off. — Done in step 3j.2
+- [x] `views-59` P3 fault: With the Look panel open, the search box is cut off under it. — Done in step 3j.2
 - [x] `views-61` P3 hide: While the system is empty, show only the centre card's '+ Star' and '+ Planet'; the same buttons at the top le… — Done in step 3i.4
 - [x] `views-62` P3 hide: Offer adding stars, planets and moons in Map Studio only; today the buttons on the map, the empty-system card … — Done in step 3i.4
 - [x] `views-68` P3 move: Fold 'Drawing', 'Speed test' and 'Credits' into a closed 'Technical' part of 'Pictures and films'. — Done in step 3i.4
@@ -1854,7 +1854,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `views-79` P3 fault: The button grows and shrinks with the view's name, so Search, Undo, Redo and the workspace buttons shift sidew… — Done in step 3i.5
 - [x] `views-81` P3 hide: Leave 'New map…' out of a map's right-click menu; it is not about the map clicked, and '+ Map' sits just above… — Done in step 3i.5
 - [x] `views-87` P3 fault: At a laptop's size the Timeline page's hint is cut off ('…then drag one to move the...'). — Done in step 3i.5
-- [ ] `views-88` P3 fault: Tab names are cut off ('Calend ›', 'Statistic ›').
+- [x] `views-88` P3 fault: Tab names are cut off ('Calend ›', 'Statistic ›'). — Done in step 3j.2
 - [x] `views-90` P3 words: Name the place the same way everywhere: the crumb says only 'a city on Earth ↗', Properties 'This map is Karak… — Done in step 3i.5
 - [x] `views-91` P3 words: 'there' is vague; say 'Open Earth at Karakorum'. — Done in step 3i.5
 - [x] `views-92` P3 words: 'Link it to say what it is on another map of this project: any map, as whatever you decide' is vague. Give an … — Done in step 3i.5
@@ -1863,180 +1863,180 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 ## 3j.1. Menus and bars, the start and projects, windows
 
 - [ ] `dialogs-6` P1 change: The question comes after every stroke; once it is answered with an event, offer 'Keep drawing into this event …
-- [ ] `dialogs-7` P1 change: Every point dragged asks the same question, even while recording into an event; ask once and keep the answer u…
-- [ ] `dialogs-8` P1 change: These open as a window in the middle that darkens and covers the map, so a look cannot be judged while it is s…
-- [ ] `dialogs-9` P1 move: What is shown is a narrow window more than two screens tall, and the terrain's look comes last, under the lake…
-- [ ] `shell-2` P1 add: Fill that ☰ with preview choices only: fit the whole map, keep the chosen event's place in view, zoom in or ou…
+- [x] `dialogs-7` P1 change: Every point dragged asks the same question, even while recording into an event; ask once and keep the answer u… — Done in step 3j.1
+- [x] `dialogs-8` P1 change: These open as a window in the middle that darkens and covers the map, so a look cannot be judged while it is s… — Done in step 3j.1
+- [x] `dialogs-9` P1 move: What is shown is a narrow window more than two screens tall, and the terrain's look comes last, under the lake… — Done in step 3j.1
+- [x] `shell-2` P1 add: Fill that ☰ with preview choices only: fit the whole map, keep the chosen event's place in view, zoom in or ou… — Done in step 3j.1
 - [ ] `shell-4` P1 hide: With no event chosen, don't fill Properties with the map's settings, links and Getting started; show one quiet…
-- [ ] `start-1` P1 add: On the very first start, greet the user with big picture choices instead of one line in an empty box: 'Start a…
-- [ ] `start-10` P1 add: When an example opens, offer a 'Play its story' button that plays its shots.
-- [ ] `start-12` P1 change: Make New project one step: it goes straight to choosing the first map, with an optional name box at the top. L…
-- [ ] `start-2` P1 change: Have a project already chosen when the window opens: the last one worked on at the start, the open one when th…
-- [ ] `start-44` P1 hide: Until the first map exists, show the gallery alone across the window. Hide the Maps and Layers lists (empty bu…
-- [ ] `start-45` P1 move: Put the chosen kind's settings and 'Create map' in a column beside the cards (the right half is empty now), al…
-- [ ] `start-77` P1 add: Right after a map is made, show a small card on it, fitted to its kind, naming the first step with a button or…
-- [ ] `start-9` P1 change: Open each example where its story begins, at its first shot's map, date and place: Greater Armenia in 2039, th…
-- [ ] `dialogs-11` P2 fault: The title with its × and the bottom buttons scroll out of sight; at a laptop's size six windows hide their Clo…
-- [ ] `dialogs-13` P2 fault: Esc does not close these windows, unlike all the others.
-- [ ] `dialogs-15` P2 words: Replace technical words with plain ones: GeoJSON, FeatureCollection, polygons and GIS in Import borders; GIS t…
-- [ ] `dialogs-16` P2 add: Let a window be moved by dragging its title, and open it again where it was left.
-- [ ] `dialogs-162` P2 words: In Help › Keyboard shortcuts, replace 'Double-click the timeline: Fit the whole history' with both gestures: d…
-- [ ] `dialogs-17` P2 add: Remember the last choices (paper size, sharpness, file kind, ticks, rules) and offer them next time.
+- [x] `start-1` P1 add: On the very first start, greet the user with big picture choices instead of one line in an empty box: 'Start a… — Done in step 3j.1
+- [-] `start-10` P1 add: When an example opens, offer a 'Play its story' button that plays its shots. — Skipped: an example project (the user's wish: no work on examples)
+- [x] `start-12` P1 change: Make New project one step: it goes straight to choosing the first map, with an optional name box at the top. L… — Done in step 3j.1
+- [x] `start-2` P1 change: Have a project already chosen when the window opens: the last one worked on at the start, the open one when th… — Done in step 3j.1
+- [x] `start-44` P1 hide: Until the first map exists, show the gallery alone across the window. Hide the Maps and Layers lists (empty bu… — Done in step 3j.1
+- [x] `start-45` P1 move: Put the chosen kind's settings and 'Create map' in a column beside the cards (the right half is empty now), al… — Done in step 3j.1
+- [x] `start-77` P1 add: Right after a map is made, show a small card on it, fitted to its kind, naming the first step with a button or… — Done in step 3j.1
+- [-] `start-9` P1 change: Open each example where its story begins, at its first shot's map, date and place: Greater Armenia in 2039, th… — Skipped: an example project (the user's wish: no work on examples)
+- [x] `dialogs-11` P2 fault: The title with its × and the bottom buttons scroll out of sight; at a laptop's size six windows hide their Clo… — Done in step 3j.1
+- [x] `dialogs-13` P2 fault: Esc does not close these windows, unlike all the others. — Done in step 3j.1
+- [x] `dialogs-15` P2 words: Replace technical words with plain ones: GeoJSON, FeatureCollection, polygons and GIS in Import borders; GIS t… — Done in step 3j.1
+- [x] `dialogs-16` P2 add: Let a window be moved by dragging its title, and open it again where it was left. — Done in step 3j.1
+- [x] `dialogs-162` P2 words: In Help › Keyboard shortcuts, replace 'Double-click the timeline: Fit the whole history' with both gestures: d… — Done in step 3j.1
+- [x] `dialogs-17` P2 add: Remember the last choices (paper size, sharpness, file kind, ticks, rules) and offer them next time. — Done in step 3j.1
 - [ ] `dialogs-20` P2 change: The poster is 'the map as you see it now', yet the window covers the map; show the sheet's outline on the map …
-- [ ] `dialogs-21` P2 change: The preview is a small picture alone at the top right with an empty column under it; make it much larger, fill…
-- [ ] `dialogs-22` P2 change: While a poster is drawn or files are imported, the ×, Esc and a click beside do nothing and Close is greyed, w…
-- [ ] `dialogs-23` P2 fault: The chosen option is cut off in its box ('Move the picture along, sharpen w…').
-- [ ] `dialogs-35` P2 change: 'Show event' closes the list; keep the list open beside the map so problems can be fixed one after another.
-- [ ] `dialogs-36` P2 hide: Show the Upkeep paragraph ('Tidy unused borders', parcels) only when there is something to tidy.
-- [ ] `dialogs-39` P2 change: About 45 keys stand in one flat list; group them by kind and page (drawing, time, windows, pages) and add a se…
-- [ ] `dialogs-40` P2 change: In Help › Keyboard shortcuts, group the keys by purpose and by page or kind of map, so that a letter used for …
+- [x] `dialogs-21` P2 change: The preview is a small picture alone at the top right with an empty column under it; make it much larger, fill… — Done in step 3j.1
+- [x] `dialogs-22` P2 change: While a poster is drawn or files are imported, the ×, Esc and a click beside do nothing and Close is greyed, w… — Done in step 3j.1
+- [x] `dialogs-23` P2 fault: The chosen option is cut off in its box ('Move the picture along, sharpen w…'). — Done in step 3j.1
+- [x] `dialogs-35` P2 change: 'Show event' closes the list; keep the list open beside the map so problems can be fixed one after another. — Done in step 3j.1
+- [x] `dialogs-36` P2 hide: Show the Upkeep paragraph ('Tidy unused borders', parcels) only when there is something to tidy. — Done in step 3j.1
+- [x] `dialogs-39` P2 change: About 45 keys stand in one flat list; group them by kind and page (drawing, time, windows, pages) and add a se… — Done in step 3j.1
+- [x] `dialogs-40` P2 change: In Help › Keyboard shortcuts, group the keys by purpose and by page or kind of map, so that a letter used for … — Done in step 3j.1
 - [ ] `dialogs-43` P2 change: With the smart brush on, every stroke stops twice (the adjusted line, then what the drawing means); put both i…
-- [ ] `dialogs-45` P2 add: Let files be dropped on the window instead of only 'Choose files…'.
-- [ ] `dialogs-48` P2 fault: A main button that cannot be pressed yet ('Import maps', 'Add 0 countries') is still a dim blue that looks cli…
-- [ ] `dialogs-52` P2 words: '2000-01-01 (astronomical years: year 0 is 1 BCE). Shown on 19 December 1999.' is cryptic; say plainly that th…
-- [ ] `dialogs-55` P2 words: The buttons 'Keep as stored' and 'Re-apply intention' and the label 'Worked out from older history' are jargon…
+- [x] `dialogs-45` P2 add: Let files be dropped on the window instead of only 'Choose files…'. — Done in step 3j.1
+- [x] `dialogs-48` P2 fault: A main button that cannot be pressed yet ('Import maps', 'Add 0 countries') is still a dim blue that looks cli… — Done in step 3j.1
+- [x] `dialogs-52` P2 words: '2000-01-01 (astronomical years: year 0 is 1 BCE). Shown on 19 December 1999.' is cryptic; say plainly that th… — Done in step 3j.1
+- [x] `dialogs-55` P2 words: The buttons 'Keep as stored' and 'Re-apply intention' and the label 'Worked out from older history' are jargon… — Done in step 3j.1
 
 ## 3j.2. Menus and bars, the start and projects, windows
 
-- [ ] `dialogs-147` P2 words: In the Label style window, use the same words and units for the same things. Country labels say 'Colour', 'Out…
-- [ ] `dialogs-18` P2 change: On the Timeline page, where Types, Branches and Statistics are panels, these menu items open a window over the…
-- [ ] `dialogs-27` P2 change: Show a card's settings right beside or under the card clicked, not far down the window.
+- [x] `dialogs-147` P2 words: In the Label style window, use the same words and units for the same things. Country labels say 'Colour', 'Out… — Done in step 3j.2
+- [x] `dialogs-18` P2 change: On the Timeline page, where Types, Branches and Statistics are panels, these menu items open a window over the… — Done in step 3j.2
+- [x] `dialogs-27` P2 change: Show a card's settings right beside or under the card clicked, not far down the window. — Done in step 3j.2
 - [ ] `dialogs-29` P2 change: In the Label style window, put 'Cities (%)' (the cities' overall size) next to the cities' 'Dot size' and 'Nam…
-- [ ] `dialogs-31` P2 add: Show a small line of each statistic over time beside its values.
+- [x] `dialogs-31` P2 add: Show a small line of each statistic over time beside its values. — Done in step 3j.2
 - [ ] `dialogs-32` P2 hide: Fold Description under 'More' and show the groups as one short line ('In: Genghis Khan ▾') that opens the tick…
-- [ ] `dialogs-42` P2 fault: 'Start from' is a list that acts at once: a pick replaces the calendar being edited, typed months and leap rul…
+- [x] `dialogs-42` P2 fault: 'Start from' is a list that acts at once: a pick replaces the calendar being edited, typed months and leap rul… — Done in step 3j.2
 - [ ] `dialogs-44` P2 add: Show a small picture of the map and what changed before Restore.
 - [ ] `dialogs-46` P2 words: Name each window like the menu item or link that opens it: 'What the map shows…' and 'Terrain, lakes and what …
-- [ ] `dialogs-47` P2 change: These yes-or-no questions use the browser's plain grey box. Ask in the app's own style, or simply do it and of…
-- [ ] `dialogs-49` P2 fault: The 'Territories' choice runs past the window's right edge, its text cut.
-- [ ] `dialogs-50` P2 words: Rename the 'Label style for all countries…' window for everything it holds, for example 'Names and labels', si…
-- [ ] `dialogs-51` P2 fault: On the star map screen the Projects window's (i) button is an empty little circle with no sign in it.
-- [ ] `dialogs-53` P2 change: The list of countries scrolls inside a window that also scrolls, so two scroll bars are in play at once.
-- [ ] `dialogs-56` P2 words: Deleting a country from its details warns that events 'will be flagged in History Health', while the same dele…
-- [ ] `feedback-42` P2 fault: With 'Add their cities and capitals too' ticked, add the cities in the same step as the countries, so one Undo…
-- [ ] `flatcity-46` P2 hide: Leave out of the menus (or at least explain on hover) the lines that can never work on the current map. On fla…
-- [ ] `shell-19` P2 change: On wide windows put the studio tabs into the empty middle of the menu bar's row, so the two top rows become on…
-- [ ] `shell-20` P2 add: Let any panel group fold down to its tab row with one click, and open again with another.
-- [ ] `shell-21` P2 add: Double-clicking a panel's tab fills the window with that panel; another double-click puts it back.
-- [ ] `shell-22` P2 add: A floating panel's ≡ menu offers 'Float Layers' again but no way back; add 'Put back' (and a double-click on i…
-- [ ] `shell-23` P2 fault: Escape does not cancel dragging a panel's tab: the blue drop mark stays, and the only way out is to drop it ba…
-- [ ] `shell-24` P2 add: After a panel is closed or moved, show a short note ('Layers closed') with 'Undo' to put it back; for a closed…
-- [ ] `shell-25` P2 fault: When a group's tabs don't fit, they are cut to slivers ('/' for Areas, 'Statistic', 'Pl') or hidden behind tin…
-- [ ] `shell-26` P2 hide: Open History without the Looks panel (or folded), since until something is chosen it shows only help text.
-- [ ] `shell-29` P2 change: At laptop size open the pages with narrower side columns; the map panel now gets only about 800 of the 1440 po…
-- [ ] `shell-30` P2 hide: When a panel is alone in its group, hide its tab row and show its name and ≡ only when the pointer is near: th…
-- [ ] `shell-33` P2 add: When a menu line is greyed, say why in a small hint (for example 'make a second map first' for Link this map, …
-- [ ] `shell-35` P2 change: Group results by kind (countries, cities, points on layers, events, layers, maps) under small headings, alphab…
-- [ ] `shell-36` P2 add: After a result has moved the date, the map or the view, offer a quick 'Back' to where you were.
-- [ ] `shell-39` P2 add: Show the date being viewed as a small chip in the top bar, clickable to change it.
-- [ ] `shell-46` P2 move: Move the Look chooser and Colours… out of the top bar into Properties › This map or the Looks page.
+- [x] `dialogs-47` P2 change: These yes-or-no questions use the browser's plain grey box. Ask in the app's own style, or simply do it and of… — Done in step 3j.2
+- [x] `dialogs-49` P2 fault: The 'Territories' choice runs past the window's right edge, its text cut. — Done in step 3j.2
+- [x] `dialogs-50` P2 words: Rename the 'Label style for all countries…' window for everything it holds, for example 'Names and labels', si… — Done in step 3j.2
+- [x] `dialogs-51` P2 fault: On the star map screen the Projects window's (i) button is an empty little circle with no sign in it. — Done in step 3j.2
+- [x] `dialogs-53` P2 change: The list of countries scrolls inside a window that also scrolls, so two scroll bars are in play at once. — Done in step 3j.2
+- [x] `dialogs-56` P2 words: Deleting a country from its details warns that events 'will be flagged in History Health', while the same dele… — Done in step 3j.2
+- [x] `feedback-42` P2 fault: With 'Add their cities and capitals too' ticked, add the cities in the same step as the countries, so one Undo… — Done in step 3j.2
+- [x] `flatcity-46` P2 hide: Leave out of the menus (or at least explain on hover) the lines that can never work on the current map. On fla… — Done in step 3j.2
+- [x] `shell-19` P2 change: On wide windows put the studio tabs into the empty middle of the menu bar's row, so the two top rows become on… — Done in step 3j.2
+- [x] `shell-20` P2 add: Let any panel group fold down to its tab row with one click, and open again with another. — Done in step 3j.2
+- [x] `shell-21` P2 add: Double-clicking a panel's tab fills the window with that panel; another double-click puts it back. — Done in step 3j.2
+- [x] `shell-22` P2 add: A floating panel's ≡ menu offers 'Float Layers' again but no way back; add 'Put back' (and a double-click on i… — Done in step 3j.2
+- [x] `shell-23` P2 fault: Escape does not cancel dragging a panel's tab: the blue drop mark stays, and the only way out is to drop it ba… — Done in step 3j.2
+- [x] `shell-24` P2 add: After a panel is closed or moved, show a short note ('Layers closed') with 'Undo' to put it back; for a closed… — Done in step 3j.2
+- [x] `shell-25` P2 fault: When a group's tabs don't fit, they are cut to slivers ('/' for Areas, 'Statistic', 'Pl') or hidden behind tin… — Done in step 3j.2
+- [x] `shell-26` P2 hide: Open History without the Looks panel (or folded), since until something is chosen it shows only help text. — Done in step 3j.2
+- [x] `shell-29` P2 change: At laptop size open the pages with narrower side columns; the map panel now gets only about 800 of the 1440 po… — Done in step 3j.2
+- [x] `shell-30` P2 hide: When a panel is alone in its group, hide its tab row and show its name and ≡ only when the pointer is near: th… — Done in step 3j.2
+- [x] `shell-33` P2 add: When a menu line is greyed, say why in a small hint (for example 'make a second map first' for Link this map, … — Done in step 3j.2
+- [x] `shell-35` P2 change: Group results by kind (countries, cities, points on layers, events, layers, maps) under small headings, alphab… — Done in step 3j.2
+- [x] `shell-36` P2 add: After a result has moved the date, the map or the view, offer a quick 'Back' to where you were. — Done in step 3j.2
+- [x] `shell-39` P2 add: Show the date being viewed as a small chip in the top bar, clickable to change it. — Done in step 3j.2
+- [x] `shell-46` P2 move: Move the Look chooser and Colours… out of the top bar into Properties › This map or the Looks page. — Done in step 3j.2
 
 ## 3j.3. Menus and bars, the start and projects, windows
 
-- [ ] `dialogs-34` P2 hide: Show the bare ⑂ (alternative timelines) beside the map's name only once the project has a second timeline, and…
-- [ ] `dialogs-69` P2 fault: Let project names wrap onto two lines on their tiles instead of being cut ('The Mongol Empire, 1206 to 1…'; at…
-- [ ] `flatcity-19` P2 hide: Take 'Save workspace' and 'Reset workspace' off the top bar on every page and keep them in the Window menu onl…
-- [ ] `flatcity-49` P2 hide: Show 'History Health' in the status line only when something needs mending, with the count in a warning colour…
-- [ ] `journeys-14` P2 fault: When a country, an event, or a point or line on a layer is chosen in Search, bring it into view as Search alre…
-- [ ] `looks-48` P2 hide: Show the tool options row only when the tool has something to set (not for 'Select' alone, nor in the Globe vi…
-- [ ] `mapstudio-77` P2 fault: Let the size buttons (Earth, Moon, Mars…) fill in the name only when the Name box is empty and otherwise set o…
-- [ ] `mapstudio-78` P2 move: Keep the form and 'Create map' in sight in the New map gallery: right under or beside the chosen card, in the …
-- [ ] `mapstudio-79` P2 add: In the New map gallery, make a map at once with its usual settings: double-click its card, or press Enter on t…
-- [ ] `planets-68` P2 change: In the generated planet's form, put the planet type (Earth-like … Gas giant) first, under a label, then the ra…
-- [ ] `present-114` P2 words: In the Window menu, say what 'Reset workspace' and 'Original layout' each go back to, for example 'Back to my …
-- [ ] `shell-10` P2 change: Give the small map a share of the column's height instead of a fixed short strip: at the user's window size it…
-- [ ] `shell-12` P2 change: At laptop size start the Timeline page with the right column narrower or folded, so the timeline's toolbar fit…
-- [ ] `shell-13` P2 fault: Keep the status line's hint to one short line that fits ('Select (V) · click to inspect, drag to move'; on the…
-- [ ] `shell-17` P2 fault: Reset workspace and Original layout rearrange every panel at once with no note and no undo (Original layout al…
-- [ ] `shell-34` P2 add: Let the search also find menu commands, tools and panels ('poster', 'new event', 'terrain', 'layers') and run …
-- [ ] `shell-37` P2 add: Add a short list of the last steps by name under Undo, to go back several steps at once.
+- [x] `dialogs-34` P2 hide: Show the bare ⑂ (alternative timelines) beside the map's name only once the project has a second timeline, and… — Done in step 3j.3
+- [x] `dialogs-69` P2 fault: Let project names wrap onto two lines on their tiles instead of being cut ('The Mongol Empire, 1206 to 1…'; at… — Done in step 3j.3
+- [x] `flatcity-19` P2 hide: Take 'Save workspace' and 'Reset workspace' off the top bar on every page and keep them in the Window menu onl… — Done in step 3j.3
+- [x] `flatcity-49` P2 hide: Show 'History Health' in the status line only when something needs mending, with the count in a warning colour… — Done in step 3j.3
+- [x] `journeys-14` P2 fault: When a country, an event, or a point or line on a layer is chosen in Search, bring it into view as Search alre… — Done in step 3j.3
+- [x] `looks-48` P2 hide: Show the tool options row only when the tool has something to set (not for 'Select' alone, nor in the Globe vi… — Done in step 3j.3
+- [x] `mapstudio-77` P2 fault: Let the size buttons (Earth, Moon, Mars…) fill in the name only when the Name box is empty and otherwise set o… — Done in step 3j.3
+- [x] `mapstudio-78` P2 move: Keep the form and 'Create map' in sight in the New map gallery: right under or beside the chosen card, in the … — Done in step 3j.3
+- [x] `mapstudio-79` P2 add: In the New map gallery, make a map at once with its usual settings: double-click its card, or press Enter on t… — Done in step 3j.3
+- [x] `planets-68` P2 change: In the generated planet's form, put the planet type (Earth-like … Gas giant) first, under a label, then the ra… — Done in step 3j.3
+- [x] `present-114` P2 words: In the Window menu, say what 'Reset workspace' and 'Original layout' each go back to, for example 'Back to my … — Done in step 3j.3
+- [x] `shell-10` P2 change: Give the small map a share of the column's height instead of a fixed short strip: at the user's window size it… — Done in step 3j.3
+- [x] `shell-12` P2 change: At laptop size start the Timeline page with the right column narrower or folded, so the timeline's toolbar fit… — Done in step 3j.3
+- [x] `shell-13` P2 fault: Keep the status line's hint to one short line that fits ('Select (V) · click to inspect, drag to move'; on the… — Done in step 3j.3
+- [x] `shell-17` P2 fault: Reset workspace and Original layout rearrange every panel at once with no note and no undo (Original layout al… — Done in step 3j.3
+- [x] `shell-34` P2 add: Let the search also find menu commands, tools and panels ('poster', 'new event', 'terrain', 'layers') and run … — Done in step 3j.3
+- [x] `shell-37` P2 add: Add a short list of the last steps by name under Undo, to go back several steps at once. — Done in step 3j.3
 - [ ] `shell-49` P2 add: Show a quiet 'Saved' in the status line after each change (the work saves by itself and the File menu has no S…
-- [ ] `shell-72` P2 words: Give the panels in the Window menu names that cannot be mixed up with the studios: 'Timeline' and 'Looks' each…
-- [ ] `shell-9` P2 move: On the Timeline page let the small map's ☰ choose its view (Map or Terrain, Map at first) and leave the View b…
-- [ ] `start-11` P2 change: Open an example in History, where its story plays, not in whichever studio was used last. One studio is rememb…
-- [ ] `start-13` P2 fault: While a name is required, grey out 'Create project' until one is typed, or say so beside the name box. Now the…
-- [ ] `start-3` P2 change: Show the examples as picture cards, each with its kind (Earth, own planet, city, space) and one line of text. …
-- [ ] `start-42` P2 add: Add 'New project…' to the File menu, and give New project, Projects… and New map… a keyboard shortcut each.
-- [ ] `start-48` P2 change: Let the cards widen to fill the panel. On a wide window they use about a third of it, so their text wraps to s…
-- [ ] `start-49` P2 change: Give each card its own small picture of the map it makes and one short line of text, with the rest of today's …
-- [ ] `start-59` P2 add: Give these two a small preview and an 'Another' button beside the Seed box, as Generated map and the star map …
-- [ ] `start-61` P2 words: Tell the two kinds of star map apart. The 'Star map ›' card names only 'the stars around the Sun, or a star ma…
+- [x] `shell-72` P2 words: Give the panels in the Window menu names that cannot be mixed up with the studios: 'Timeline' and 'Looks' each… — Done in step 3j.3
+- [x] `shell-9` P2 move: On the Timeline page let the small map's ☰ choose its view (Map or Terrain, Map at first) and leave the View b… — Done in step 3j.3
+- [-] `start-11` P2 change: Open an example in History, where its story plays, not in whichever studio was used last. One studio is rememb… — Skipped: an example project (the user's wish: no work on examples)
+- [x] `start-13` P2 fault: While a name is required, grey out 'Create project' until one is typed, or say so beside the name box. Now the… — Done in step 3j.3
+- [-] `start-3` P2 change: Show the examples as picture cards, each with its kind (Earth, own planet, city, space) and one line of text. … — Skipped: an example project (the user's wish: no work on examples)
+- [x] `start-42` P2 add: Add 'New project…' to the File menu, and give New project, Projects… and New map… a keyboard shortcut each. — Done in step 3j.3
+- [x] `start-48` P2 change: Let the cards widen to fill the panel. On a wide window they use about a third of it, so their text wraps to s… — Done in step 3j.3
+- [x] `start-49` P2 change: Give each card its own small picture of the map it makes and one short line of text, with the rest of today's … — Done in step 3j.3
+- [x] `start-59` P2 add: Give these two a small preview and an 'Another' button beside the Seed box, as Generated map and the star map … — Done in step 3j.3
+- [x] `start-61` P2 words: Tell the two kinds of star map apart. The 'Star map ›' card names only 'the stars around the Sun, or a star ma… — Done in step 3j.3
 - [ ] `start-62` P2 change: Show the four ways to start (generated, empty, the real stars, from a spreadsheet) as four small cards at the …
-- [ ] `start-63` P2 fault: 'Cancel' here cancels nothing: it switches the choice to 'The stars around the Sun'. Leave it out. No other ki…
-- [ ] `start-70` P2 hide: Cut each kind's note to one plain line, with the rest under 'More…' (keeping 'In beta.'). The names of data so…
-- [ ] `start-73` P2 words: Say on the Blank map card that it is a globe of plain sea whose ground cannot be shaped. Land and mountains co…
+- [x] `start-63` P2 fault: 'Cancel' here cancels nothing: it switches the choice to 'The stars around the Sun'. Leave it out. No other ki… — Done in step 3j.3
+- [x] `start-70` P2 hide: Cut each kind's note to one plain line, with the rest under 'More…' (keeping 'In beta.'). The names of data so… — Done in step 3j.3
+- [x] `start-73` P2 words: Say on the Blank map card that it is a globe of plain sea whose ground cannot be shaped. Land and mountains co… — Done in step 3j.3
 - [ ] `start-81` P2 change: A new Earth, whose ground is ready-made, could open in History, where its story is drawn (its own note says so…
 
 ## 3j.4. Menus and bars, the start and projects, windows
 
-- [ ] `dialogs-67` P2 hide: Leave the projects folder's path out of the start screens: the Projects window's bottom line ('Projects are st…
-- [ ] `start-16` P2 hide: Hide controls that cannot do anything: the greyed Open on an empty Home, on Examples and on Recently deleted (…
-- [ ] `start-22` P2 add: Let one click open a project: an Open button on the tile under the mouse, or a click on its picture. A click o…
-- [ ] `start-27` P2 change: Rename and Delete… are greyed for the open project, with no reason shown. Let Rename work on the open project,…
-- [ ] `start-31` P2 fault: 'Places' counts things the user never placed. A new project with one map shows 'Places 1' (the map's own plane…
-- [ ] `start-4` P2 change: Show all six examples at once, or a clear sign that more follow. The sixth, The Galactic Ages, sits below the …
-- [ ] `start-43` P2 change: Show the open project's name clearly and make it a button that opens the Projects window, with the full name o…
-- [ ] `start-5` P2 change: If an example was built before, offer 'Open it' or 'Build a fresh copy', instead of quietly making another cop…
-- [ ] `dialogs-102` P3 hide: Show Copy and Delete on each row only on hover.
-- [ ] `dialogs-106` P3 add: Make each step a button or link that does it or opens the place it names (Countries and factions, the Territor…
-- [ ] `dialogs-117` P3 change: A column of 'Remove' links runs down the months; use a small × on hover, as the panel already does.
-- [ ] `dialogs-125` P3 words: The map's name is in straight quotes in some windows and in curly quotes in others.
-- [ ] `dialogs-129` P3 fault: The pixel boxes show 7016 and 35017 without the thousands comma used everywhere else in the window (7,016 × 4,…
-- [ ] `dialogs-130` P3 words: Sizes read '1,000 million (1 thousand million)': the bracket repeats the same number.
-- [ ] `dialogs-131` P3 fault: In pixel mode the words after the Across box drop onto a line of their own, unlike paper mode.
-- [ ] `dialogs-132` P3 words: 'Sharpness' means dots an inch in the poster but screen pixels in Settings.
-- [ ] `dialogs-133` P3 words: Use the same words in both poster forms: Export a poster says 'Sharpness … dots an inch', 'Turned: Lying acros…
-- [ ] `dialogs-59` P3 hide: Fold the technical numbers (pixels across, ground per pixel, file size) under 'Details'.
-- [ ] `dialogs-60` P3 hide: Fold the five detailed choices under 'Fine-tune'; the three ready-made cards are enough for most.
-- [ ] `dialogs-63` P3 words: The closing button is 'Done' in some windows and 'Close' in others, and in What is shown, Sea level, Data sour…
-- [ ] `dialogs-73` P3 words: In Versions and backups, write dates and times as the rest of the app does ('Today, 10:32', '16 December 2026,…
-- [ ] `dialogs-75` P3 add: Let named versions be renamed and removed; today each row can only be restored.
-- [ ] `dialogs-78` P3 words: The title speaks of borders but the button says 'Import maps', with no number until files are chosen; say 'Imp…
-- [ ] `dialogs-80` P3 move: In the Export data window, put the note on how dates are written above the Close and Export buttons, not under…
-- [ ] `dialogs-81` P3 words: Round the sharpness limit in Export a poster's help line to a whole number; today it ends 'from 10 to 5,085.2 …
-- [ ] `dialogs-82` P3 hide: Hide the long file path shown after exporting.
-- [ ] `dialogs-83` P3 remove: 'Using: Balanced.' repeats the card already outlined above it; drop the line while a ready-made card is in use…
-- [ ] `dialogs-84` P3 words: Every row carries two lines of help, the ready-made cards long texts, and the last tick box is a whole sentenc…
-- [ ] `dialogs-90` P3 hide: Fold 'How they look' and the cities options under 'More'.
-- [ ] `dialogs-91` P3 words: Reword 'All shown' as 'Tick all listed'.
-- [ ] `dialogs-92` P3 words: 'These countries:' ends with a colon and nothing after it; name the countries chosen or say 'The countries I c…
-- [ ] `dialogs-93` P3 words: The same city rules appear in both windows with different first settings; head them plainly 'Which cities to a…
+- [x] `dialogs-67` P2 hide: Leave the projects folder's path out of the start screens: the Projects window's bottom line ('Projects are st… — Done in step 3j.4
+- [x] `start-16` P2 hide: Hide controls that cannot do anything: the greyed Open on an empty Home, on Examples and on Recently deleted (… — Done in step 3j.4
+- [x] `start-22` P2 add: Let one click open a project: an Open button on the tile under the mouse, or a click on its picture. A click o… — Done in step 3j.4
+- [x] `start-27` P2 change: Rename and Delete… are greyed for the open project, with no reason shown. Let Rename work on the open project,… — Done in step 3j.4
+- [x] `start-31` P2 fault: 'Places' counts things the user never placed. A new project with one map shows 'Places 1' (the map's own plane… — Done in step 3j.4
+- [-] `start-4` P2 change: Show all six examples at once, or a clear sign that more follow. The sixth, The Galactic Ages, sits below the … — Skipped: an example project (the user's wish: no work on examples)
+- [x] `start-43` P2 change: Show the open project's name clearly and make it a button that opens the Projects window, with the full name o… — Done in step 3j.4
+- [-] `start-5` P2 change: If an example was built before, offer 'Open it' or 'Build a fresh copy', instead of quietly making another cop… — Skipped: an example project (the user's wish: no work on examples)
+- [x] `dialogs-102` P3 hide: Show Copy and Delete on each row only on hover. — Done in step 3j.4
+- [x] `dialogs-106` P3 add: Make each step a button or link that does it or opens the place it names (Countries and factions, the Territor… — Done in step 3j.4
+- [x] `dialogs-117` P3 change: A column of 'Remove' links runs down the months; use a small × on hover, as the panel already does. — Done in step 3j.4
+- [x] `dialogs-125` P3 words: The map's name is in straight quotes in some windows and in curly quotes in others. — Done in step 3j.4
+- [x] `dialogs-129` P3 fault: The pixel boxes show 7016 and 35017 without the thousands comma used everywhere else in the window (7,016 × 4,… — Done in step 3j.4
+- [x] `dialogs-130` P3 words: Sizes read '1,000 million (1 thousand million)': the bracket repeats the same number. — Done in step 3j.4
+- [x] `dialogs-131` P3 fault: In pixel mode the words after the Across box drop onto a line of their own, unlike paper mode. — Done in step 3j.4
+- [x] `dialogs-132` P3 words: 'Sharpness' means dots an inch in the poster but screen pixels in Settings. — Done in step 3j.4
+- [x] `dialogs-133` P3 words: Use the same words in both poster forms: Export a poster says 'Sharpness … dots an inch', 'Turned: Lying acros… — Done in step 3j.4
+- [x] `dialogs-59` P3 hide: Fold the technical numbers (pixels across, ground per pixel, file size) under 'Details'. — Done in step 3j.4
+- [x] `dialogs-60` P3 hide: Fold the five detailed choices under 'Fine-tune'; the three ready-made cards are enough for most. — Done in step 3j.4
+- [x] `dialogs-63` P3 words: The closing button is 'Done' in some windows and 'Close' in others, and in What is shown, Sea level, Data sour… — Done in step 3j.4
+- [x] `dialogs-73` P3 words: In Versions and backups, write dates and times as the rest of the app does ('Today, 10:32', '16 December 2026,… — Done in step 3j.4
+- [x] `dialogs-75` P3 add: Let named versions be renamed and removed; today each row can only be restored. — Done in step 3j.4
+- [x] `dialogs-78` P3 words: The title speaks of borders but the button says 'Import maps', with no number until files are chosen; say 'Imp… — Done in step 3j.4
+- [x] `dialogs-80` P3 move: In the Export data window, put the note on how dates are written above the Close and Export buttons, not under… — Done in step 3j.4
+- [x] `dialogs-81` P3 words: Round the sharpness limit in Export a poster's help line to a whole number; today it ends 'from 10 to 5,085.2 … — Done in step 3j.4
+- [x] `dialogs-82` P3 hide: Hide the long file path shown after exporting. — Done in step 3j.4
+- [x] `dialogs-83` P3 remove: 'Using: Balanced.' repeats the card already outlined above it; drop the line while a ready-made card is in use… — Done in step 3j.4
+- [x] `dialogs-84` P3 words: Every row carries two lines of help, the ready-made cards long texts, and the last tick box is a whole sentenc… — Done in step 3j.4
+- [x] `dialogs-90` P3 hide: Fold 'How they look' and the cities options under 'More'. — Done in step 3j.4
+- [x] `dialogs-91` P3 words: Reword 'All shown' as 'Tick all listed'. — Done in step 3j.4
+- [x] `dialogs-92` P3 words: 'These countries:' ends with a colon and nothing after it; name the countries chosen or say 'The countries I c… — Done in step 3j.4
+- [x] `dialogs-93` P3 words: The same city rules appear in both windows with different first settings; head them plainly 'Which cities to a… — Done in step 3j.4
 
 ## 3j.5. Menus and bars, the start and projects, windows
 
-- [ ] `dialogs-101` P3 words: With this ticked and the Select tool in hand, creating the event also switches to the Territory brush without …
-- [ ] `dialogs-103` P3 words: The box shows '–', which means 'happens at once' only in a hover tip, while the 'years' list beside it stays a…
-- [ ] `dialogs-104` P3 fault: The 'Splits off on' label sits lower than 'Name' and 'From', out of line with its date box.
-- [ ] `dialogs-105` P3 fault: Give the 'Getting started' and 'Keyboard shortcuts' windows the same frame as other windows: a × at the top ri…
-- [ ] `dialogs-109` P3 add: List the star screen's own tool keys too.
-- [ ] `dialogs-110` P3 add: Give the Keyboard shortcuts list a key of its own, '?', that opens it on every screen, star maps included.
-- [ ] `dialogs-111` P3 move: Move it under a 'Troubleshooting' part of the Help menu.
-- [ ] `dialogs-112` P3 change: Make the 'Test this computer for detailed planet maps' window a normal width (now about 1,240 px for two lines…
-- [ ] `dialogs-113` P3 fault: While the test runs, Esc and a click beside are held back, but the × still closes the window and ends the test…
-- [ ] `dialogs-114` P3 words: Both choices end with the same sentence ('Nothing later changes this area yet, so the change lasts until you r…
-- [ ] `dialogs-115` P3 words: The first line gives a time of day ('19 December 1999, 00:00') while the choices give only the day; drop the t…
+- [x] `dialogs-101` P3 words: With this ticked and the Select tool in hand, creating the event also switches to the Territory brush without … — Done in step 3j.5
+- [x] `dialogs-103` P3 words: The box shows '–', which means 'happens at once' only in a hover tip, while the 'years' list beside it stays a… — Done in step 3j.5
+- [x] `dialogs-104` P3 fault: The 'Splits off on' label sits lower than 'Name' and 'From', out of line with its date box. — Done in step 3j.5
+- [x] `dialogs-105` P3 fault: Give the 'Getting started' and 'Keyboard shortcuts' windows the same frame as other windows: a × at the top ri… — Done in step 3j.5
+- [x] `dialogs-109` P3 add: List the star screen's own tool keys too. — Done in step 3j.5
+- [x] `dialogs-110` P3 add: Give the Keyboard shortcuts list a key of its own, '?', that opens it on every screen, star maps included. — Done in step 3j.5
+- [x] `dialogs-111` P3 move: Move it under a 'Troubleshooting' part of the Help menu. — Done in step 3j.5
+- [x] `dialogs-112` P3 change: Make the 'Test this computer for detailed planet maps' window a normal width (now about 1,240 px for two lines… — Done in step 3j.5
+- [x] `dialogs-113` P3 fault: While the test runs, Esc and a click beside are held back, but the × still closes the window and ends the test… — Done in step 3j.5
+- [x] `dialogs-114` P3 words: Both choices end with the same sentence ('Nothing later changes this area yet, so the change lasts until you r… — Done in step 3j.5
+- [x] `dialogs-115` P3 words: The first line gives a time of day ('19 December 1999, 00:00') while the choices give only the day; drop the t… — Done in step 3j.5
 - [ ] `dialogs-124` P3 words: Headings inside windows come in three looks (small capitals, bold words, title-case table heads); use one.
-- [ ] `dialogs-128` P3 change: What these settings do is told only in a hover tip ('quiet', for one, means the year is written without 'AD');…
-- [ ] `dialogs-141` P3 fault: Card icons sit lower than the first line of their text, and the narrow cards wrap their text while wide space …
-- [ ] `dialogs-142` P3 words: 'Seven seas (open ocean) (8)' has two brackets in a row.
-- [ ] `dialogs-143` P3 move: 'Add their cities and capitals too' sits under 'How they look' though it is not about looks.
-- [ ] `dialogs-144` P3 words: The 'When' choices are worded differently in the two windows ('they exist from the beginning' vs 'there from t…
-- [ ] `dialogs-145` P3 words: Shares are written '5 %' with a space here but '100%' elsewhere.
-- [ ] `dialogs-149` P3 fault: The colour squares touch their labels ('Colour', 'Outline colour', 'Names', 'Their edge').
-- [ ] `dialogs-150` P3 change: These two sizes are typing boxes while every other size in the window is a slider.
-- [ ] `dialogs-151` P3 fault: The small reset arrows beside the sliders are almost invisible.
-- [ ] `dialogs-154` P3 fault: Each group shows a tick box and a coloured square side by side: two squares that look alike.
-- [ ] `dialogs-155` P3 fault: After history has played and stopped, a new event starts at an odd time of day such as '1 June 1176, 05:56'.
-- [ ] `dialogs-156` P3 fault: Each Delete button sits a few pixels lower than the Copy button beside it.
-- [ ] `dialogs-158` P3 words: The first type ('Event') has no Delete button and nothing says why.
-- [ ] `dialogs-159` P3 words: 'History Health' is the only window title with each word capitalised.
-- [ ] `dialogs-161` P3 words: 'Studio: Map Studio' says 'Studio' twice.
-- [ ] `dialogs-167` P3 fault: Choosing 'A new change' makes the window grow and re-centre, so Apply jumps about 110 px down.
-- [ ] `dialogs-169` P3 fault: 'Which city' is a typing box drawn with a ▼, unlike the choice lists above it.
-- [ ] `dialogs-170` P3 words: With only one map the item is greyed and nothing says why.
-- [ ] `dialogs-79` P3 hide: Fold the advanced options (borders within … km, colours from, dated keys) under 'More'.
-- [ ] `dialogs-89` P3 change: Create already works with the name left empty (the layer is named after its kind), but the box shows 'for exam…
-- [ ] `dialogs-95` P3 hide: Fold the 'Smallest' and 'Largest' pixel boxes under 'More'.
+- [x] `dialogs-128` P3 change: What these settings do is told only in a hover tip ('quiet', for one, means the year is written without 'AD');… — Done in step 3j.5
+- [x] `dialogs-141` P3 fault: Card icons sit lower than the first line of their text, and the narrow cards wrap their text while wide space … — Done in step 3j.5
+- [x] `dialogs-142` P3 words: 'Seven seas (open ocean) (8)' has two brackets in a row. — Done in step 3j.5
+- [x] `dialogs-143` P3 move: 'Add their cities and capitals too' sits under 'How they look' though it is not about looks. — Done in step 3j.5
+- [x] `dialogs-144` P3 words: The 'When' choices are worded differently in the two windows ('they exist from the beginning' vs 'there from t… — Done in step 3j.5
+- [x] `dialogs-145` P3 words: Shares are written '5 %' with a space here but '100%' elsewhere. — Done in step 3j.5
+- [x] `dialogs-149` P3 fault: The colour squares touch their labels ('Colour', 'Outline colour', 'Names', 'Their edge'). — Done in step 3j.5
+- [x] `dialogs-150` P3 change: These two sizes are typing boxes while every other size in the window is a slider. — Done in step 3j.5
+- [x] `dialogs-151` P3 fault: The small reset arrows beside the sliders are almost invisible. — Done in step 3j.5
+- [x] `dialogs-154` P3 fault: Each group shows a tick box and a coloured square side by side: two squares that look alike. — Done in step 3j.5
+- [x] `dialogs-155` P3 fault: After history has played and stopped, a new event starts at an odd time of day such as '1 June 1176, 05:56'. — Done in step 3j.5
+- [x] `dialogs-156` P3 fault: Each Delete button sits a few pixels lower than the Copy button beside it. — Done in step 3j.5
+- [x] `dialogs-158` P3 words: The first type ('Event') has no Delete button and nothing says why. — Done in step 3j.5
+- [x] `dialogs-159` P3 words: 'History Health' is the only window title with each word capitalised. — Done in step 3j.5
+- [x] `dialogs-161` P3 words: 'Studio: Map Studio' says 'Studio' twice. — Done in step 3j.5
+- [x] `dialogs-167` P3 fault: Choosing 'A new change' makes the window grow and re-centre, so Apply jumps about 110 px down. — Done in step 3j.5
+- [x] `dialogs-169` P3 fault: 'Which city' is a typing box drawn with a ▼, unlike the choice lists above it. — Done in step 3j.5
+- [x] `dialogs-170` P3 words: With only one map the item is greyed and nothing says why. — Done in step 3j.2
+- [x] `dialogs-79` P3 hide: Fold the advanced options (borders within … km, colours from, dated keys) under 'More'. — Done in step 3j.5
+- [x] `dialogs-89` P3 change: Create already works with the name left empty (the layer is named after its kind), but the box shows 'for exam… — Done in step 3j.5
+- [x] `dialogs-95` P3 hide: Fold the 'Smallest' and 'Largest' pixel boxes under 'More'. — Done in step 3j.5
 
 ## 3j.6. Menus and bars, the start and projects, windows
 
