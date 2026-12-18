@@ -83,6 +83,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   head's name and Use, `.studio-working`; `OwnSystem` names and distance at once; `SkyLook` Planets first.
   Step 3f.3 (D542): `tools.toolSaid`/`solarMap` (tools in a solar system's words); `bringSpaceViewTo`; `Stars.tsx` facts in words and Give to.
   Step 3f.4 (D543): `StudioKeys.other`; the studio's `lastPlace`; `BlankPlanetLine` (MapView); `.gallery-more`.
+  Step 3f.5 (D544): the studio's `shortStatus`, `fromKind`, `landNotedOnce`; looks' amounts all `pct`.
 - **Timeline (stage 3a)**: step 3a.1 (D518): the preview's camera is `${spaceId}#preview` (`store.cameraKey`);
   `event-places.ts` (`eventsBox`, `cameraOn`, `boxInView`) frames events; `store.frameEvents`, `openInHistory`,
   `timelineLit`, `chooseShot`; `PreviewChoices`/`usePreviewFollow` in `QuietMenu.tsx`; an event's `apart` flag

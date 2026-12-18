@@ -79,23 +79,23 @@ export function GalaxyLookDialog({ onStars }: { onStars: () => void }) {
 
         <h4>The galaxy</h4>
         {APPEARANCE_PARTS.map((p) => (
-          <label key={p.key} className="sky-row" title={p.tip}>{p.label}
-            <Slider value={app[p.key]} def={DEFAULT_APPEARANCE[p.key]} min={p.min} max={p.max} step={p.key === 'exposure' ? 0.05 : 0.05} onCommit={(v) => setApp({ [p.key]: v }, `Galaxy: ${p.label.toLowerCase()}`)} format={p.key === 'exposure' ? (v) => `×${v.toFixed(2)}` : (v) => (v ? pct(v) : 'none')} testId={`galaxy-look-${p.key}`} />
+          <label key={p.key} className="sky-row" title={p.key === 'core' ? `Bulge and bar: ${p.tip}` : p.tip}>{p.key === 'core' ? 'The bright middle' : p.label}
+            <Slider value={app[p.key]} def={DEFAULT_APPEARANCE[p.key]} min={p.min} max={p.max} step={p.key === 'exposure' ? 0.05 : 0.05} onCommit={(v) => setApp({ [p.key]: v }, `Galaxy: ${p.label.toLowerCase()}`)} format={pct} testId={`galaxy-look-${p.key}`} />
           </label>
         ))}
         {!sameAppearance(app, DEFAULT_APPEARANCE) && <div className="sky-actions"><button onClick={() => setApp({ ...DEFAULT_APPEARANCE }, 'Galaxy: as it looks at first')} data-testid="galaxy-look-reset" title="Every part of the galaxy's look as it is at first">As at first</button></div>}
         {stale && <p className="muted small-note" data-testid="galaxy-look-stale">The render was made with another look: render again from the 3D view to see this one in it.</p>}
 
         <h4>The map</h4>
-        {choice('Places drawn as', 'galaxyMarks', [['atlas', 'An atlas\'s symbols for their kinds'], ['stars', 'Stars (as a map of the stars draws them)']], 'Nebulae, clusters, the remains of supernovae, black holes and the rest each by its own symbol, or all as stars')}
+        {choice('Places drawn as', 'galaxyMarks', [['atlas', 'Symbols by kind'], ['stars', 'Stars']], 'Nebulae, clusters, the remains of supernovae, black holes and the rest each by its own symbol, or all as stars')}
         {look.galaxyMarks === 'atlas' && <Legend background={look.background} />}
         {look.galaxyMarks === 'stars' && <div className="sky-actions"><button onClick={onStars} data-testid="galaxy-look-stars" title="Their colours, shapes, glows and spikes">How the stars are drawn…</button></div>}
-        {choice('Lines', 'galaxyGrid', [['atlas', 'Rings, and lines of longitude from the Sun'], ['rings', 'Rings round the middle'], ['none', 'None']], 'Rings round the middle every so many light-years; the lines of galactic longitude run out from the Sun every 30°, 0° toward the middle')}
+        {choice('Lines', 'galaxyGrid', [['atlas', 'Rings, and directions from the Sun'], ['rings', 'Rings round the middle'], ['none', 'None']], 'Rings round the middle every so many light-years; directions out from the Sun every 30° (galactic longitude: 0° toward the middle, the numbers round the rim)')}
         {choice('Star systems', 'galaxySystems', [['all', 'All'], ['held', 'Only those held'], ['none', 'None']], 'Which of the map\'s star systems are drawn (the one chosen always is)')}
         {look.galaxyGrid !== 'none' && <>{colour('Lines\' colour', 'grid')}{slider('Lines\' strength', 'gridOpacity', 0, 1, 0.02)}</>}
         {colour('Names', 'names')}
         {choice('Lettering', 'nameFont', FONTS)}
-        {colour('Space', 'background', 'The colour round the galaxy where nothing is drawn (the render keeps its own)')}
+        {colour('Background', 'background', 'The colour round the galaxy where nothing is drawn (the render keeps its own)')}
 
         <h4>Realms</h4>
         {choice('Drawn as', 'realms', REALMS, 'How the star systems countries and factions hold are shown')}

@@ -156,27 +156,27 @@ export function SkyLookDialog() {
         {choice('Shape', 'shape', SHAPES)}
         {slider('Size', 'size', 0.3, 3, 0.05)}
         {slider('Brighter, larger', 'sizeByBrightness', 0, 1, 0.05, pct, 'How much larger the brighter stars are drawn (0: all alike)')}
-        {slider('Glow', 'glow', 0, 4, 0.1, (v) => (v ? v.toFixed(1) : 'none'), 'How far each star\'s glow reaches')}
+        {slider('Glow', 'glow', 0, 4, 0.1, pct, 'How far each star\'s glow reaches')}
         {look.glow > 0 && slider('Glow strength', 'glowStrength', 0, 1, 0.05)}
         <label className="sky-row" title="Rays of light from the brighter stars, as telescopes see them">Spikes<select value={look.spikes} onChange={(e) => set({ spikes: Number(e.target.value) })} data-testid="sky-spikes">
           {[0, 2, 4, 6, 8].map((n) => <option key={n} value={n}>{n ? `${n} spikes` : 'None'}</option>)}
         </select></label>
         {look.spikes > 0 && <>
-          {slider('Spike length', 'spikeLength', 0.2, 4, 0.1, (v) => v.toFixed(1))}
+          {slider('Spike length', 'spikeLength', 0.2, 4, 0.1)}
           {slider('Spikes turned', 'spikeAngle', -90, 90, 5, (v) => `${v}°`)}
         </>}
-        {slider('Halo', 'halo', 0, 1, 0.05, (v) => (v ? pct(v) : 'none'), 'A thin ring round the brighter stars')}
-        {slider('Outline', 'outline', 0, 4, 0.1, (v) => (v ? v.toFixed(1) : 'none'), 'An edge round each star, as on a printed chart')}
+        {slider('Halo', 'halo', 0, 1, 0.05, pct, 'A thin ring round the brighter stars')}
+        {slider('Outline', 'outline', 0, 4, 0.1, pct, 'An edge round each star, as on a printed chart')}
         {look.outline > 0 && colour('Outline colour', 'outlineColour')}
-        {slider('Twinkle (in shots)', 'twinkle', 0, 1, 0.05, (v) => (v ? pct(v) : 'none'), 'Stars flicker, each at its own pace, as a shot plays and in its exports')}
+        {slider('Twinkle (in shots)', 'twinkle', 0, 1, 0.05, pct, 'Stars flicker, each at its own pace, as a shot plays and in its exports')}
 
         <h4>Sky</h4>
         {colour('Background', 'background')}
         <label className="check sky-row-check"><input type="checkbox" checked={!!look.backgroundGlow} onChange={(e) => set({ backgroundGlow: e.target.checked ? '#1a1430' : null })} data-testid="sky-glow-middle" /> A glow toward the middle
           {look.backgroundGlow && <input type="color" value={look.backgroundGlow} onChange={(e) => set({ backgroundGlow: e.target.value })} data-testid="sky-backgroundGlow" />}</label>
-        {slider('Nebulae', 'nebula', 0, 1, 0.05, (v) => (v ? pct(v) : 'none'), 'Soft clouds of colour across the sky (they turn with the view)')}
+        {slider('Nebulae', 'nebula', 0, 1, 0.05, pct, 'Soft clouds of colour across the sky (they turn with the view)')}
         {look.nebula > 0 && <>{colour('Nebula colour', 'nebulaA')}{colour('Second colour', 'nebulaB')}</>}
-        {slider('Far stars', 'farStars', 0, 2, 0.1, (v) => (v ? pct(v) : 'none'), 'The faint stars far beyond the map')}
+        {slider('Far stars', 'farStars', 0, 2, 0.1, pct, 'The faint stars far beyond the map')}
 
         <h4>Lines and names</h4>
         {colour('Lines', 'grid')}
@@ -188,8 +188,8 @@ export function SkyLookDialog() {
         {choice('Drawn as', 'realms', REALMS, 'How the stars countries and factions hold are shown')}
         {look.realms !== 'none' && <>
           {slider('Fill', 'realmFill', 0, 1, 0.02)}
-          {look.realms === 'borders' && slider('Border', 'realmBorder', 0, 8, 0.1, (v) => (v ? v.toFixed(1) : 'none'))}
-          {look.realms === 'borders' && slider('Glow along the edges', 'realmGlow', 0, 2, 0.05, (v) => (v ? v.toFixed(2) : 'none'))}
+          {look.realms === 'borders' && slider('Border', 'realmBorder', 0, 8, 0.1, pct)}
+          {look.realms === 'borders' && slider('Glow along the edges', 'realmGlow', 0, 2, 0.05, pct)}
         </>}
         {look.realms === 'borders' && <p className="muted small">Each held star reaches out round it; where realms meet, the border runs between their stars, and where two at war meet it is drawn as a front. A star changing hands is won over gradually in shots.</p>}
         <div className="modal-actions"><button className="primary" onClick={close} data-testid="sky-close">Close</button></div>

@@ -61,6 +61,32 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D544. Space maps and planets, step 3f.5: the studio's and the looks' words, one form each (18 December 2026)
+
+**Why.** The Planet Studio said things twice (set by hand, edits waiting, new land), in jargon (First month, Events,
+km of water) and the looks of stars and galaxies mixed '1.6', '×1.00', 'none' and '100%'.
+
+**What.**
+- Planet Studio: the edits' kinds by short names, the long ones in hints (planets-72); Today at the time slider's end
+  (73); the status's first words, the rest in its hint (74); the models' line behind a ? (75); the new-land note
+  once, with Got it, and the mark a small dot with its words in the hint (76, 77); "Left alone, the tides would…"
+  with no tag when nothing was set (80); the kind started from stays marked "(changed)" (83); "my own value" once
+  (84); water as × the Earth's, the depth in the hint (87); biomes moved up with ↑, the note says so (88); "What
+  happened to the planet", "+ Geological event" (89); why Add this edit waits, beside it (90); edits waiting said
+  once (91); "Month 1 (like January)" (92); "· click a place to ask why" under the picture (93); the gravity's units
+  kept together (95); the orbit drawing in step 1 only (96).
+- Small headings in normal letters in the studio, the looks and the globe's sheet (planets-97, space-65 there).
+- How the stars look and How the galaxy looks: every amount in % (space-67); places "Symbols by kind" / "Stars" (71);
+  "Rings, and directions from the Sun", the rim's numbers explained in the hint (72); "Background" (73); "The bright
+  middle", the astronomers' name in the hint (74).
+
+**Checked.** Type check, build; the test browser: the studio's checks again, "Earth-like (changed)" (one picture).
+
+**Left.** planets-86 (marks on the slider's bands), 94 (one zone instead of two in What follows), 118 (a choice of
+light direction for relief shading: the shading's code takes one fixed sun); headings in capitals elsewhere in the
+app (space-65's "across the app"): a style shared by every screen, for the lead to decide with the other stages.
+The long suite's water and status assertions follow (not run here).
+
 ### D543. Space maps and planets, step 3f.4: making a planet, from the gallery to the studio's keys (18 December 2026)
 
 **Why.** The gallery's planet forms were long paragraphs with jargon and two names for the same kinds; a blank planet

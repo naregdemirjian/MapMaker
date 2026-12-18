@@ -5497,7 +5497,7 @@ try {
     await page.getByTestId('studio-override-year-value').fill('400');
     assert.match(await text('studio-readout-year'), /^400\.0 days \(set by hand; Kepler's law gives [\d,]+\.\d\)$/);
     assert.match(await text('studio-override-year-natural'), /^the physics gives [\d,]+\.\d days$/);
-    assert.match(await text('studio-override-year'), /set by hand/);
+    assert.match(await text('studio-override-year'), /my own value/);
     await page.getByTestId('studio-override-year-on').uncheck();
     assert.equal(await text('studio-readout-year'), kepler);
     // A shorter history, for the test: 200 million years.
@@ -5579,7 +5579,7 @@ try {
     // (D295: an Earth-like planet's land is low, as the Earth's: a little more water drowns much of it, and 2.3 times
     // the Earth's water, as this step gave it before, all of it.)
     await page.getByTestId('studio-control-water').fill('630');
-    assert.equal(await text('studio-value-water'), '3.00');
+    assert.equal(await text('studio-value-water'), '1.15');
     await page.waitForFunction((was) => { const d = (document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement).dataset.drawn ?? ''; return d.startsWith('satellite:') && d !== was; }, first, { timeout: 120_000 });
     assert.equal(await page.getByTestId('studio-progress').count(), 0, 'no history made for the water');
     assert.equal(await page.getByTestId('studio-status').count(), 0);
@@ -5611,7 +5611,7 @@ try {
     await h.screenshot('planet-studio-dry');
     // The water it had: the history made before is at hand, and its picture.
     await page.getByTestId('studio-control-water').fill('523');
-    assert.equal(await text('studio-value-water'), '1.72');
+    assert.equal(await text('studio-value-water'), '0.66');
     await page.waitForFunction((was) => !document.querySelector('[data-testid=studio-status]') && (document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement).dataset.drawn === was, first, { timeout: 240_000 });
     // The other layers at every step: the relief of today, then the plates, then the plates 200 million years ago.
     await page.getByTestId('studio-layer').selectOption('elevation');
@@ -5711,7 +5711,7 @@ try {
     // Each with its consequences estimated in numbers from the history shown (D164).
     assert.equal(await page.getByTestId('studio-estimate').count(), 2);
     assert.match(await text('studio-pending'), /The plate there moves[\s\S]*Volcanic rockabout [\d,.]+( million)? km³[\s\S]*A basinabout [\d,]+ km across and [\d,]+ m deep at first/);
-    assert.match(await text('studio-stale'), /2 edits are waiting/);
+    assert.match(await text('studio-status'), /2 edits are waiting/);
     assert.equal(await page.getByTestId('studio-progress').count(), 0, 'nothing is worked out before the re-run');
     assert.match(await text('studio-rerun'), /these 2 edits/);
     await page.getByTestId('studio-rerun').click();
@@ -5782,7 +5782,7 @@ try {
     await page.getByTestId('open-planet-studio').click();
     await page.getByTestId('planet-studio').waitFor();
     await page.getByTestId('studio-step-air').click();
-    assert.equal(await text('studio-value-water'), '1.72');
+    assert.equal(await text('studio-value-water'), '0.66');
     await page.getByTestId('studio-close').click();
     await page.getByTestId('undo').click();
     await h.saved();
@@ -6286,7 +6286,7 @@ try {
     // cold land mostly bare; not a ball of ice.
     await page.getByTestId('studio-step-air').click();
     await page.getByTestId('studio-control-water').fill('200');
-    assert.equal(await text('studio-value-water'), '0.10');
+    assert.equal(await text('studio-value-water'), '0.04');
     await redrawn(first);
     assert.equal(await page.getByTestId('studio-fate').count(), 0);
     const little = await seen();

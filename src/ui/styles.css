@@ -2026,3 +2026,9 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .gallery-more { display: inline; }
 .gallery-more > summary { display: inline; cursor: pointer; color: var(--accent); margin-left: 4px; }
 .gallery-more[open] { display: block; margin-top: 4px; }
+/* (D544, planets-97, space-65) Small headings in normal letters on the space maps' and planets' screens: the Planet
+   Studio, the looks of stars and galaxies, the globe's sheet. */
+.studio h4, .sky-look h4, .globe-sheet h4, .globe-sheet .section-head { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 600; }
+.studio-status-rest { display: none; }
+.studio-land { padding: 0 2px; background: none; font-size: 9px; line-height: 12px; vertical-align: 1px; }
+.studio-readouts dd { overflow-wrap: anywhere; }
