@@ -55,7 +55,7 @@ export function DateField({ value, onChange, placeholder, allowEmpty, testId, su
   return (
     <span className="date-field">
       <input
-        className={`${bad ? 'date-input bad' : 'date-input'}${steadyShown ? ' steady-under' : ''}`} value={text} placeholder={suggested ?? placeholder ?? (cal === gregorian ? 'e.g. 14 May 1203, 500 BCE, 2241-03-02' : `e.g. ${cal.format(cal.fromCivil({ year: 1, month: 1, day: 1 }), 'day')}`)}
+        className={`${bad ? 'date-input bad' : 'date-input'}${steadyShown ? ' steady-under' : ''}`} value={text} placeholder={(allowEmpty && !value && placeholder) || (suggested ?? placeholder ?? (cal === gregorian ? 'e.g. 14 May 1203, 500 BCE, 2241-03-02' : `e.g. ${cal.format(cal.fromCivil({ year: 1, month: 1, day: 1 }), 'day')}`))}
         onChange={(e) => setText(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); commit(); }} onKeyDown={key}
         title={keyWords(cal === gregorian ? 'Dates: 14 May 1203 · May 1203 · 1203 · 500 BCE · 2241-03-02T04:05 · c. 3000 BCE. Up and down arrows here: a day (Shift: a month, Alt: a year). Anywhere else, left and right arrows: a day (Ctrl: a week, Ctrl+Shift: a month, Ctrl+Shift+Alt: a year)' : `Dates in the ${cal.name} calendar: ${cal.format(cal.fromCivil({ year: 12, month: 1, day: 3 }), 'day')} · ${cal.format(cal.fromCivil({ year: 12 }), 'month')} · ${cal.yearLabel(12)} · 12-1-3 (its own year, month and day numbers). Up and down arrows here: a day (Shift: a month, Alt: a year). Anywhere else, left and right arrows: a day (Ctrl: a week, Ctrl+Shift: a month, Ctrl+Shift+Alt: a year)`)} data-testid={testId}
       />

@@ -148,7 +148,7 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
   items.push('divider');
   // (A hand-over to Presentation, D245: "Make a shot of these events".)
   items.push({ label: evs.length === 1 ? 'Make a shot of it ↗' : `Make a shot of these ${evs.length} events ↗`, testId: 'menu-shot-of-events', run: () => store.shotOfEvents(evs.map((e) => e.id)) });
-  items.push({ label: evs.length === 1 ? 'Delete this event' : `Delete ${evs.length} events`, danger: true, testId: 'menu-delete-events', run: () => deleteEventsAsked(evs.map((e) => e.id)) });
+  items.push({ label: evs.length === 1 ? 'Delete this event' : `Delete ${evs.length} events`, danger: true, testId: 'menu-delete-events', run: () => { deleteEventsAsked(evs.map((e) => e.id), false); store.result(evs.length === 1 ? `“${evs[0].name}” deleted (Undo brings it back).` : `${evs.length} events deleted (Undo brings them back).`); } }); // (D520, timeline-53: as the Delete key, no question)
   return items;
 }
 

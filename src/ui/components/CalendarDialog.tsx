@@ -91,6 +91,8 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
             <div className="two">
               <label title="The day of the Gregorian calendar whose midnight begins year 1">Year 1 began on
                 <DateField cal={gregorian} value={instant(draft.epochDay)} onChange={(t) => t && Number.isFinite(t.day) && set({ epochDay: t.day })} testId="calendar-epoch" />
+                {/* (D520, dialogs-166) What the date is asked for, and in which calendar. */}
+                <span className="muted small-text">A date in our usual calendar: the day this calendar's year 1 begins, which ties its dates to the history's.</span>
               </label>
               <label title="Hours in its day: a world turning faster or slower than the Earth">Hours in a day
                 <NumberField value={draft.dayHours ?? 24} min={1} max={1000} step={1} onCommit={(n) => set({ dayHours: n === 24 ? undefined : n })} testId="calendar-hours" />

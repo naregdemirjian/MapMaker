@@ -289,7 +289,7 @@ try {
       .catch(async () => assert.fail(`the filter is remembered after reloading (button: "${await page.getByTestId('group-filter-button').textContent()}")`));
     // Deleting a group keeps its events; show everything again.
     await page.getByTestId('group-filter-button').click();
-    page.once('dialog', (d) => d.accept());
+    // (D520, timeline-53) Deleted at once, with an Undo note (no question).
     await page.locator('.group-row', { hasText: 'West' }).getByRole('button', { name: 'Delete' }).click();
     await page.locator('.group-popover').getByRole('button', { name: 'Show all' }).click();
     await page.locator('.group-popover .close').click();
@@ -1360,7 +1360,7 @@ try {
     const union = () => page.evaluate(() => (window as any).__mapmaker.store.world.all('event').find((e: any) => e.name === 'Union'));
     await page.getByTestId('event-row-Union').click();
     const end = page.getByTestId('event-panel-end');
-    assert.equal(await end.getAttribute('placeholder'), '1 January 1900', 'an instantaneous event\'s end shows its start');
+    assert.equal(await end.getAttribute('placeholder'), 'no end (one day)', 'an instantaneous event\'s end says it has none (D520, dialogs-99)');
     await end.focus();
     await end.press('Tab');
     assert.equal((await union()).end_day, null, 'left untouched, the event stays instantaneous');
@@ -7849,7 +7849,8 @@ try {
     await page.getByTestId('event-planned').waitFor();
     assert.equal(await page.getByTestId('record-event').count(), 0, 'no drawing here: Draw in History instead');
     await h.screenshot('planned-event');
-    // Make a shot of it: Presentation, a shot named for it over its time.
+    // Make a shot of it: Presentation, a shot named for it over its time. (D520, history-84: inside In presentations, folded.)
+    await page.getByTestId('group-head-event:presentations-folded').click();
     await page.getByTestId('make-shot').click();
     await h.saved();
     assert.equal(await store('s.pageNow()'), 'shots');
@@ -8071,7 +8072,7 @@ try {
     await page.mouse.click(pa.x, pa.y);
     assert.deepEqual(await chosen(), [A]);
     await page.getByTestId('timeline-ripple').click();
-    assert.match((await page.getByTestId('timeline-ripple').textContent())!, /on/);
+    assert.equal(await page.getByTestId('timeline-ripple').getAttribute('aria-pressed'), 'true');
     await drag(pa, 40);
     const d = (await dates(A))[0] - a0[0];
     assert.ok(d > 0);
@@ -9280,7 +9281,8 @@ try {
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     await page.getByTestId('timeline-fit').click();
     // The head: play, the date viewed and comparing, finding, snapping, the groups, zoom.
-    for (const id of ['history-play', 'current-date', 'compare-toggle', 'timeline-find', 'timeline-snap', 'timeline-zoom-in', 'timeline-zoom-out', 'timeline-fit'])
+    // (D520, timeline-37: Compare is not on the Timeline page.)
+    for (const id of ['history-play', 'current-date', 'timeline-find', 'timeline-snap', 'timeline-zoom-in', 'timeline-zoom-out', 'timeline-fit'])
       assert.equal(await page.getByTestId('timeline-head').getByTestId(id).count(), 1, id);
     // Two events put in a group of their own: a track for it, the rest on "Other events".
     const names = await st<string[]>(`s.world.all('event').filter((e) => s.engine.lists(e) && !e.id.startsWith('evt_base')).sort((a, b) => a.start_day - b.start_day).map((e) => e.name)`);

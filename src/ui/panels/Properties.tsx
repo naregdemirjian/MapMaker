@@ -53,6 +53,7 @@ import { SettingsDialog } from '../components/Settings.tsx';
 import { branchName } from '../../temporal-engine/branches.ts';
 import { fmt, DateField, NumberField } from '../inputs.tsx';
 import { eventFacts } from '../../domain/event-table.ts';
+import { listedHere } from '../events-here.ts';
 
 /**
  * The setting-up of the map being viewed: its geography, terrain and lakes, sea level, calendar, statistics,
@@ -298,7 +299,8 @@ function MapPanel() {
       {!isSpaceMap(sp) && <InlineSettings id="map:show" title="What is shown" dialog="show"><ShowDialog /></InlineSettings>}
       {studio && basemapSourceOf(sp) === 'natural-earth' && <InlineSettings id="map:sea" title="Sea level over time" dialog="sea-level"><SeaLevelDialog /></InlineSettings>}
       {studio && !isSpaceMap(sp) && <InlineSettings id="map:calendar" title="Calendar" dialog="calendar"><CalendarDialog /></InlineSettings>}
-      {!isSpaceMap(sp) && sp.kind !== 'plane' && <InlineSettings id="map:statistics" title="Statistics" dialog="statistics"><StatisticsDialog /></InlineSettings>}
+      {/* (D520, properties-21) Not on the Timeline page: its Statistics tab beside Groups shows the same. */}
+      {!isSpaceMap(sp) && sp.kind !== 'plane' && s.pageNow() !== 'timeline' && <InlineSettings id="map:statistics" title="Statistics" dialog="statistics"><StatisticsDialog /></InlineSettings>}
       <InlineSettings id="map:speed" title="Speed of the working view" dialog="settings"><SettingsDialog /></InlineSettings>
       <PropGroup id="map:start" title="Getting started"><QuickStart folds /></PropGroup>
     </div>
@@ -379,7 +381,21 @@ function OverSeaOption({ id }: { id: string }) {
   );
 }
 
+/** (D520, timeline-82) The events a country, city or person takes part in, in order of time; a click chooses one. */
+function EntityEvents({ id }: { id: string }) {
+  const s = useStore(), w = s.world!;
+  const facts = eventFacts(w);
+  const evs = w.all('event').filter((ev) => !isBaseEvent(ev.id) && listedHere(ev) && facts.get(ev.id)?.involves.includes(id)).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
+  if (!evs.length) return <div className="muted">None yet.</div>;
+  return <>{evs.map((ev) => (
+    <div key={ev.id} className="row" onClick={() => s.set({ selection: { kind: 'event', id: ev.id }, multi: null, time: fromStore(ev.start_day, ev.start_ms) })} data-testid={`entity-event-${ev.name}`}>
+      <span className="date">{fmt(fromStore(ev.start_day, ev.start_ms))}</span> {ev.name}
+    </div>
+  ))}</>;
+}
+
 function EntityPanel({ id }: { id: string }) {
+  const onTimeline = useStore().pageNow() === 'timeline';
   const s = useStore();
   const w = s.world!;
   const e = w.get('entity', id);
@@ -416,7 +432,9 @@ function EntityPanel({ id }: { id: string }) {
       <label>Notes<textarea rows={5} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} data-testid="entity-notes" data-keep="" /></label>
       <PicturesSection holder={{ kind: 'entity', id }} />
       </PropGroup>
-      {e.type_id !== 'character' && e.type_id !== 'settlement' && <PropGroup id="entity:territory" title="Territory">
+      {/* (D520, timeline-82) On the Timeline page: first the events it takes part in; its map parts folded. */}
+      {onTimeline && <PropGroup id="entity:events" title="Its events"><EntityEvents id={id} /></PropGroup>}
+      {e.type_id !== 'character' && e.type_id !== 'settlement' && <PropGroup id={onTimeline ? 'entity:territory-folded' : 'entity:territory'} title="Territory" folded={onTimeline}>
       {e.type_id !== 'character' && e.type_id !== 'settlement' && <div className="stat">On {fmt(s.time)}: {parcels ? `${Math.round(areaSr * (radius / 1000) ** 2).toLocaleString()} km²` : 'no territory'} </div>}
       {(e.type_id === 'polity' || e.type_id === 'faction') && <button onClick={() => s.takeTool({ paintValue: id, tool: 'lasso' })} title={s.pageNow() === 'history' ? undefined : 'History, with the Territory brush in hand'} data-testid="draw-territory-for">Draw territory for {e.name}{s.pageNow() === 'history' ? '' : ' ↗'}</button>}
       {e.type_id !== 'character' && e.type_id !== 'settlement' && <h4>Territorial changes</h4>}
@@ -429,7 +447,7 @@ function EntityPanel({ id }: { id: string }) {
       {political && <CountryHistorySection id={id} />}
       {political && <OverSeaOption id={id} />}
       </PropGroup>}
-      {(e.type_id === 'character' || e.type_id === 'settlement') && <PropGroup id="entity:onmap" title="On the map"><CharacterSection id={id} /></PropGroup>}
+      {(e.type_id === 'character' || e.type_id === 'settlement') && <PropGroup id={onTimeline ? 'entity:onmap-folded' : 'entity:onmap'} title="On the map" folded={onTimeline}><CharacterSection id={id} /></PropGroup>}
       {e.type_id !== 'body' && <PropGroup id="entity:relations" title="Relationships"><RelationsSection id={id} /></PropGroup>}
       {e.type_id !== 'body' && <PropGroup id="entity:names" title="Names over time"><NamesSection id={id} /></PropGroup>}
       <button className="danger" onClick={() => { if (confirm(`Delete ${e.name}? Events that refer to it will be flagged in History Health.`)) { s.execute((wd) => cmd.deleteEntity(wd, id)); s.set({ selection: null }); } }}>Delete</button>
@@ -485,6 +503,8 @@ function EventPanel({ id }: { id: string }) {
   const owners = w.all('entity').filter((x) => x.type_id === 'polity' || x.type_id === 'faction');
   // (D518, journeys-11) While it is recorded into, its changes come just under its name and dates.
   const recording = !base && s.recordEventId === id;
+  const presentFolded = s.pageNow() === 'history' || s.pageNow() === 'timeline';
+  const makeShot = <button onClick={() => s.shotOfEvent(id)} title="A shot of its time, of the map as you see it, in Presentation" data-testid="make-shot">Make a shot ↗</button>;
   // (D518, timeline-87) On the Timeline page its map work is folded, one click away.
   const changesGroup = (
       <PropGroup id={s.pageNow() === 'timeline' ? 'event:changes-tl' : 'event:changes'} title="Changes" folded={s.pageNow() === 'timeline'}>
@@ -551,7 +571,7 @@ function EventPanel({ id }: { id: string }) {
         <label>Name<input ref={nameBox} value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} data-testid="event-panel-name" data-keep="" /></label>
         <label>Type<span className="row-inline"><TypeDot typeId={e.type_id} /><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: t }))} testId="event-panel-type" /><button className="small" onClick={() => s.panelOrDialog('types', 'event-types')} title="Make, change and delete event types">Types…</button></span></label>
         <label>Starts<DateField value={start} onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
-        <label>Ends<DateField value={end} allowEmpty suggest={start} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>
+        <label>Ends<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>
         {/* (D518, timeline-27) In the order the timeline uses them: name, type, dates, groups; the rest after. */}
         {w.all('event_group').length > 0 && <div className="event-groups-here"><span className="field-label">Groups</span><GroupChecks eventId={id} /></div>}
         <label title="When two events change the same place at the same instant, the higher precedence wins">Precedence<NumberField value={e.precedence} def={0} step={1} onCommit={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { precedence: Math.round(n) }))} /></label>
@@ -565,7 +585,7 @@ function EventPanel({ id }: { id: string }) {
             : s.pageNow() === 'history'
               ? <button onClick={() => s.set({ recordEventId: id, time: compare(s.time, start) < 0 ? start : s.time, tool: s.tool === 'select' ? 'lasso' : s.tool })} title="Every territory you draw goes into this event, without asking" data-testid="record-event">Record into this event</button>
               : <button className="primary" onClick={() => s.drawInHistory(id)} title="History, with every territory you draw going into this event" data-testid="draw-in-history">Draw in History ↗</button>}
-          <button onClick={() => s.shotOfEvent(id)} title="A shot of its time, of the map as you see it, in Presentation" data-testid="make-shot">Make a shot ↗</button>
+          {!presentFolded && makeShot}
           <button onClick={() => s.setTime(start)}>Go to start</button>
           {end && <button onClick={() => s.setTime(end)}>Go to end</button>}
         </div>
@@ -577,7 +597,9 @@ function EventPanel({ id }: { id: string }) {
         <PicturesSection holder={{ kind: 'event', id }} />
         </PropGroup>
         {recording && changesGroup}
-        <PropGroup id="event:presentations" title="In presentations">
+        {/* (D520, history-84) On History and the Timeline, folded, with Make a shot inside. */}
+        <PropGroup id={presentFolded ? 'event:presentations-folded' : 'event:presentations'} title="In presentations" folded={presentFolded}>
+        {presentFolded && <div className="buttons">{makeShot}</div>}
         {(() => {
           // In presentations (D92): following the clock, or taking its own time on screen.
           const own = eventScreenSeconds(e.presentation);

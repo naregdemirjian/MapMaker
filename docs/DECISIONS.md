@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D520. The Timeline's bar, menus and panels made plain (17 December 2026)
+
+**Why.** Step 3a.3 of the interface plan (D486; 33 points). The Timeline's bar held Compare (it split the small map),
+two switches that read like orders, a Find with no way to step through; double-clicks did the unexpected; menus
+opened off screen; names were cut; Properties showed map work first on a page about time.
+
+**What.**
+- Bar: Compare is off the Timeline page; "Move later events too" (lit when on, like Snap); Find steps with Enter
+  (Shift+Enter back) and says "3 of 18"; "Story design…" for the story line's own Design button; the Groups menu
+  opens downward, tall enough for its New group box.
+- Tracks: a double-click on a bar puts its name ready for typing in Properties; a drag over empty time that catches no
+  event offers "New event from … to …" (its name typed in place); the names column is widened by dragging its edge;
+  the strip of all changes shows ticks only, the change under the pointer named in its tip.
+- Story line: opens fitted to the whole story the first time; the chosen mark is deep amber on light themes; a
+  double-click beside a group's line ticks that group in New event; a new picture lands in free room above the line;
+  the reference picture's icon is a sheet behind another.
+- Properties: "In presentations" folded on History and the Timeline, with Make a shot inside; no Statistics fold on
+  the Timeline page; a country or city chosen there lists its events first, its map parts folded; an event without
+  an end says "no end (one day)" (also in New event and What does this drawing mean?).
+- Elsewhere: the new branch's date follows the date viewed until typed; the ready-made event types each have a colour
+  of their own (changeable); a group's buttons show only under the pointer; Statistics: "Remove this statistic"
+  beside its name, a × for each value, inside the panel's width; deleting a group from the Groups menu or events from
+  their menu is done at once with an Undo note, as elsewhere; "Year 1 began on" says it asks for a date in our usual
+  calendar and why.
+
+**Checked.** Type check, build, unit tests (41 related pass); in the test browser: Compare gone, Find "1 of 18",
+the name ready after a double-click, the span offer, the Groups menu under its button, the story line fitted.
+
+**Left.** The bar at a laptop's width (timeline-49: needs the bar's controls regrouped, a later pass); the small map's
+own view, outlines of the chosen event and its cut captions (timeline-30, -32, -34: the map's drawing); line names
+pinned over their lines (storyline-40).
+
 ### D519. The story line's placed things handled like things, and the history's years follow what is drawn (17 December 2026)
 
 **Why.** Step 3a.2 of the interface plan (D486; 33 points). Notes, words and pictures on the story line could not be

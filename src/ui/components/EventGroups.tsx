@@ -57,9 +57,10 @@ export function GroupFilter() {
               <input type="color" value={g.color} title="Colour" onChange={(e) => s.execute((wd) => cmd.updateEventGroup(wd, g.id, { color: e.target.value }))} />
               <button className="small" title="Rename" onClick={async () => { const n = await s.askText('Rename group', 'New name of the group', g.name, 'Rename'); if (n && n !== g.name) s.execute((wd) => cmd.updateEventGroup(wd, g.id, { name: n })); }}>Rename</button>
               <button className="small danger" title="Delete the group (its events stay)" onClick={() => {
-                if (!confirm(`Delete the group "${g.name}"? Its events stay; they only leave the group.`)) return;
+                // (D520, timeline-53) As the Groups tab's ✕: at once, with a note that Undo brings it back.
                 s.execute((wd) => cmd.deleteEventGroup(wd, g.id));
                 if (s.eventFilter) s.set({ eventFilter: s.eventFilter.filter((x) => x !== g.id) });
+                s.result(`The group "${g.name}" deleted: its events stay (Undo brings it back).`);
               }}>Delete</button>
             </div>
           ))}

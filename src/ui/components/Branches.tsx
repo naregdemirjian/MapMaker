@@ -56,7 +56,9 @@ export function BranchesBody({ onDone }: { onDone?: () => void }) {
   const cal = calendarNow();
   const tree = branchTree(w);
   const [name, setName] = useState(`Branch ${w.all('branch').length + 1}`);
-  const [from, setFrom] = useState<Instant>(s.time);
+  // (D520, timeline-76) The date follows the date viewed until one is typed.
+  const [typedFrom, setFrom] = useState<Instant | null>(null);
+  const from = typedFrom ?? s.time;
   const [parent, setParent] = useState<string>(s.branch);
   const [editing, setEditing] = useState<string | null>(null);
   const done = () => onDone?.();

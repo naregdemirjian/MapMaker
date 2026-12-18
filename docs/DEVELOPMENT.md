@@ -69,6 +69,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   (`cmd.setEventApart`); `layoutTracks(…, room)`; `useKeptScroll` (`kept-scroll.ts`).
   Step 3a.2 (D519): `store.timelineViews` (per page), `storySteps` (per story line), `widenTimeline`/`autoTimeline`,
   `placeFromStart`; the story line's `nudge`/`copyPaste` keys, `startLink`, `StoryItemPanel` in Properties; `EventLook.apart`.
+  Step 3a.3 (D520): the Timeline's `found`/`foundAt`, `headsW` (kept in `mapmaker.timeline.heads`), `chooseInBox`
+  returns how many it caught; `BUILTIN_TYPE_COLORS`; `EntityEvents` in Properties; DateField's placeholder wins
+  over `suggest` when the field may be empty.
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,

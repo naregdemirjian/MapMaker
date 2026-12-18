@@ -1826,3 +1826,21 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .sl-words { position: absolute; z-index: 4; min-height: 24px; padding: 4px 6px; font-size: 13px; line-height: 1.35; border: 2px solid #ffd166; border-radius: 4px; background: rgba(20,20,20,0.95); color: #f0f0f0; resize: none; }
 /* (D519, scale-7) A country with no land on the date viewed. */
 .row.no-land .row-name { opacity: 0.5; }
+/* (D520, timeline-77) A group's buttons only under the pointer, over the row's end: the names have the room. */
+.gp-row { position: relative; }
+.gp-row .row-tools { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); opacity: 0; background: var(--panel); padding-left: 4px; }
+.gp-row:hover .row-tools, .gp-row:focus-within .row-tools { opacity: 1; }
+/* (D520, timeline-75) The Statistics tab: its values and × inside the panel's width. */
+.statistics-panel .stat-keys { width: 100%; table-layout: fixed; }
+.statistics-panel .stat-keys td { padding: 1px 2px; }
+.statistics-panel .stat-keys td:first-child { width: 46%; }
+.statistics-panel .stat-keys td:nth-child(3) { display: none; }
+.statistics-panel .stat-keys td:last-child { width: 22px; }
+.statistics-panel .stat-keys input { width: 100%; min-width: 0; }
+.statistics-panel .stat-editor .row select { max-width: 100%; }
+/* (D520, timeline-57) The track names' column: its right edge dragged to widen it. */
+.tl-heads { position: relative; }
+.tl-heads-edge { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: ew-resize; z-index: 3; }
+.tl-heads-edge:hover { background: var(--accent, #4f9bd9); opacity: 0.5; }
+/* (D520, timeline-52) In the timeline's bar the Groups menu opens downward, tall enough for its New group box. */
+.tl-head .group-popover { top: 28px; bottom: auto; max-height: min(70vh, 560px); }

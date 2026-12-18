@@ -288,7 +288,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   const otherOpen = roomy && (studio ? s.collapsed.includes('tl:changes-open') : !s.collapsed.includes('tl:changes-shut'));
   const toggleOther = () => store.toggleCollapsed(studio ? 'tl:changes-open' : 'tl:changes-shut');
   /** (D518, timeline-19) A new event being named where empty time was double-clicked. */
-  const [naming, setNaming] = useState<null | { x: number; y: number; t: Instant; group: string | null }>(null);
+  const [naming, setNaming] = useState<null | { x: number; y: number; t: Instant; end?: Instant; group: string | null }>(null);
   /** (D518, shell-3, timeline-83) The country whose events light up: clicked on the small map, or chosen. */
   const litWho = s.timelineLit ?? (s.selection?.kind === 'entity' ? s.selection.id : null);
   const lit = useMemo(() => {
@@ -301,6 +301,14 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   const otherH = otherOpen ? OTHER_OPEN : OTHER_FOLDED;
   const tracksH = Math.max(0, h - RULER - otherH);
   const find = s.timelineFind.trim();
+  const [headsW, setHeadsW] = useState(() => { try { const n = Number(localStorage.getItem('mapmaker.timeline.heads')); return n >= 90 && n <= 420 ? n : HEADS; } catch { return HEADS; } });
+  const headsNow = useRef(headsW);
+  headsNow.current = headsW;
+  // (D520, timeline-55) The events found, in order of time: Enter goes to the next, and how many is said.
+  const [foundAt, setFoundAt] = useState(-1);
+  const found = useMemo(() => (find ? world.all('event').filter((e) => listedHere(e) && cmd.eventShown(world, e.id, eventFilterSet()) && nameMatches(e.name, find)).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms).map((e) => e.id) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [find, world.serial, world.tableRevision('event'), s.eventFilter]);
 
   const layKey = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('event_group_member'), world.tableRevision('branch'), s.branch, s.spaceId,
     (s.eventFilter ?? ['*']).join(','), s.collapsed.filter((k) => k.startsWith('tl:')).join(','), start, end, w, h, preview?.key ?? '', s.engine?.revision ?? 0].join('|');
@@ -587,16 +595,9 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
           const f = world.get('effect', m.id);
           const untracked = !!f && isBaseEvent(f.event_id);
           const colour = sel ? '#ffd166' : untracked ? '#c7a0e8' : '#8fb8de';
-          if (m.lane < 0) { ctx.fillStyle = colour; ctx.globalAlpha = 0.6; ctx.fillRect(m.x - 0.5, oy + CH_TOP, 1.5, CH_LANES * CH_LANE - 2); ctx.globalAlpha = 1; continue; }
-          const y = oy + CH_TOP + m.lane * CH_LANE;
-          ctx.fillStyle = sel ? 'rgba(255,209,102,0.25)' : 'rgba(255,255,255,0.06)';
-          ctx.beginPath(); ctx.roundRect(m.x, y, m.x1 - m.x, CH_LANE - 2, 3); ctx.fill();
-          ctx.fillStyle = colour;
-          ctx.fillRect(m.x - 1, y, 3, CH_LANE - 2);
-          ctx.fillStyle = sel ? '#ffd166' : '#d6dee7';
-          ctx.save(); ctx.beginPath(); ctx.rect(m.x, y, m.x1 - m.x - 2, CH_LANE - 2); ctx.clip();
-          ctx.fillText(m.label, m.x + 5, y + (CH_LANE - 2) / 2 + 1);
-          ctx.restore();
+          // (D520, timeline-62) Ticks only: names ran over each other and were crossed by other marks. The change
+          // under the pointer is named in its tip (and a click chooses it).
+          ctx.fillStyle = colour; ctx.globalAlpha = sel ? 1 : 0.7; ctx.fillRect(m.x - (sel ? 1 : 0.5), oy + CH_TOP, sel ? 2.5 : 1.5, CH_LANES * CH_LANE - 2); ctx.globalAlpha = 1;
         }
         ctx.restore();
       }
@@ -800,7 +801,15 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
 
   function onMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const d = drag.current;
-    if (!d) { const c = pointerOver(localX(e), localY(e)); if (e.currentTarget.style.cursor !== c) e.currentTarget.style.cursor = c; return; }
+    if (!d) {
+      const x = localX(e), y = localY(e), c = pointerOver(x, y);
+      if (e.currentTarget.style.cursor !== c) e.currentTarget.style.cursor = c;
+      // (D520, timeline-62) The change under the pointer in the open strip, named.
+      const near = otherOpen && y >= h - otherH ? marks.reduce<{ m: (typeof marks)[number]; d: number } | null>((b, m) => { const dd = Math.abs(m.x - x); return dd <= 4 && (!b || dd < b.d) ? { m, d: dd } : b; }, null) : null;
+      const tip = near ? `${near.m.label}${near.m.count > 1 ? ` (and ${near.m.count - 1} more at this date)` : ''}` : '';
+      if (e.currentTarget.title !== tip) e.currentTarget.title = tip;
+      return;
+    }
     if ((d.kind === 'bar' || d.kind === 'pan') && e.currentTarget.style.cursor !== 'grabbing' && !(d.kind === 'bar' && d.mode !== 'move')) e.currentTarget.style.cursor = 'grabbing';
     const x = localX(e);
     if (d.kind === 'scrub') store.setTime(timeAtX(x, e), true);
@@ -858,7 +867,14 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
         store.setTime(timeAtX(d.x0, e));
         return;
       }
-      if (d.of === 'change') chooseChangesInBox(d.base, d.x0, d.y0, x1, y1); else chooseInBox(d.base, d.x0, d.y0, x1, y1);
+      const caught = d.of === 'change' ? (chooseChangesInBox(d.base, d.x0, d.y0, x1, y1), -1) : chooseInBox(d.base, d.x0, d.y0, x1, y1);
+      // (D520, timeline-38) A drag over empty time that caught no event: a new event over the span dragged, offered.
+      if (d.of === 'event' && !d.base.length && caught === 0 && Math.abs(x1 - d.x0) >= 6) {
+        const xa = Math.min(d.x0, x1), xb = Math.max(d.x0, x1), a = timeAtYear(yearAt(xa)), b = timeAtYear(yearAt(xb));
+        const yy = d.y0 - RULER + scrolled, tr = lay.tracks.find((t) => yy >= t.y && yy < t.y + t.height);
+        const group = tr && tr.id !== cmd.UNGROUPED ? tr.id : null, fmt = (t: Instant) => calendarNow().format(t, 'day');
+        openMenu(e, [{ label: `New event from ${fmt(a)} to ${fmt(b)}`, testId: 'timeline-new-span', run: () => { store.setTime(a); setNaming({ x: xa, y: d.y0, t: a, end: b, group }); } }]);
+      }
       return;
     }
     if (d?.kind === 'stretch') { if (d.moved) stretch(d); setPreview(null); return; }
@@ -897,9 +913,9 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   }
 
   /** The events a box touches (D245): its event for each bar (and the events within one, or run together in a block), with those chosen before. */
-  function chooseInBox(base: string[], x0: number, y0: number, x1: number, y1: number) {
+  function chooseInBox(base: string[], x0: number, y0: number, x1: number, y1: number): number {
     const xa = Math.min(x0, x1), xb = Math.max(x0, x1), ya = Math.min(y0, y1), yb = Math.max(y0, y1);
-    if (xb - xa < 3 && yb - ya < 3) return;
+    if (xb - xa < 3 && yb - ya < 3) return -1;
     const ids = new Set(base);
     for (const tr of lay.tracks) {
       if (tr.folded) continue;
@@ -912,6 +928,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     }
     const list = [...ids];
     if (list.length) store.set({ multi: { kind: 'event', ids: list }, selection: { kind: 'event', id: list[list.length - 1] } });
+    return list.length;
   }
 
   /** The changes a box drawn on their strip touches (D376), with those chosen before (Ctrl). */
@@ -1035,7 +1052,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
               <option value="even">Spacing: even</option><option value="time">Spacing: by time</option>
             </select>
             <button className="small" onClick={() => storyFoldAll(!st.folded.length)} title="Longer events with events inside them: each folded to one stop, or all opened" data-testid="story-fold">{st.folded.length ? 'Open all' : 'Fold all'}</button>
-            <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line: its look in every part, themes, pictures, notes and lines" data-testid="story-design-open">Design…</button>
+            <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line: its look in every part, themes, pictures, notes and lines" data-testid="story-design-open">Story design…</button>
           </>;
         })()}
         {/* (D499, journeys-9) Recording said here too, with Stop: the red edge on the timeline is explained. */}
@@ -1044,12 +1061,14 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
         {s.timelineLit && s.world!.get('entity', s.timelineLit) && <span className="tl-lit" data-testid="timeline-lit">Events of {s.world!.get('entity', s.timelineLit)!.name} <button className="small" onClick={() => store.set({ timelineLit: null })} title="Light up no country's events" aria-label="Light up none">×</button></span>}
         {(() => { const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null; return rec ? <span className="tl-recording" title={`Everything drawn in History is added to “${rec.name}”`} data-testid="timeline-recording">● Recording into “{rec.name}” <button className="small" onClick={() => store.set({ recordEventId: null })} data-testid="timeline-record-stop">Stop</button></span> : null; })()}
         <div className="spacer" />
-        <input type="search" className="tl-find" placeholder="Find an event" value={s.timelineFind} onChange={(e) => store.set({ timelineFind: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') store.set({ timelineFind: '' }); }}
-          title="Events whose names hold what is typed stand out; the others are dimmed" aria-label="Find an event on the timeline" data-testid="timeline-find" />
+        <input type="search" className="tl-find" placeholder="Find an event" value={s.timelineFind} onChange={(e) => { store.set({ timelineFind: e.target.value }); setFoundAt(-1); }}
+          onKeyDown={(e) => { if (e.key === 'Escape') store.set({ timelineFind: '' }); else if (e.key === 'Enter' && found.length) { e.preventDefault(); const i = (foundAt + (e.shiftKey ? found.length - 1 : 1)) % found.length; setFoundAt(i); store.set({ selection: { kind: 'event', id: found[i] }, multi: null }); } }}
+          title="Events whose names hold what is typed stand out; the others are dimmed. Enter: the next one (Shift+Enter: the one before)" aria-label="Find an event on the timeline" data-testid="timeline-find" />
+        {find && <span className="muted tl-found" data-testid="timeline-found">{found.length ? `${foundAt >= 0 ? `${foundAt + 1} of ` : ''}${found.length}` : 'none'}</span>}
         {!story && <><button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
           title="Snapping: the playhead and the events dragged are drawn to the starts and ends of events and the dates of changes nearby (hold Alt to go without)">Snap</button>
         <button className={`small ${s.timelineRipple ? 'on' : ''}`} onClick={() => store.set({ timelineRipple: !s.timelineRipple })} aria-pressed={s.timelineRipple} data-testid="timeline-ripple"
-          title="Moving an event (or those chosen), or its end, moves every event shown after it by as much; stretching those chosen moves those after them along">Move everything after: {s.timelineRipple ? 'on' : 'off'}</button></>}
+          title="Move later events too: moving an event (or those chosen), or its end, moves every event shown after it by as much; stretching those chosen moves those after them along (lit when on)">Move later events too</button></>}
         <GroupFilter />
         <button className="small" onClick={() => (story ? storyZoom(1 / 1.3) : zoomBy(1.6))} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out">−</button>
         <button className="small" onClick={() => (story ? storyZoom(1.3) : zoomBy(1 / 1.6))} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in">+</button>
@@ -1057,7 +1076,13 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       </div>
       {story && <StoryLine />}
       <div className="tl-body" style={story ? { display: 'none' } : undefined}>
-        <div className="tl-heads" style={{ width: HEADS }} onWheel={(e) => setScroll((v) => Math.max(0, Math.min(maxScroll, v + e.deltaY)))} data-testid="timeline-tracks">
+        <div className="tl-heads" style={{ width: headsW }} onWheel={(e) => setScroll((v) => Math.max(0, Math.min(maxScroll, v + e.deltaY)))} data-testid="timeline-tracks">
+          {/* (D520, timeline-57) The names' column widened or narrowed by dragging its edge (kept on this computer). */}
+          <div className="tl-heads-edge" title="Drag to widen the track names" data-testid="timeline-heads-edge"
+            onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const x0 = e.clientX, w0 = headsW; const el = e.currentTarget;
+              const move = (ev: PointerEvent) => setHeadsW(Math.max(90, Math.min(420, w0 + ev.clientX - x0)));
+              const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); try { localStorage.setItem('mapmaker.timeline.heads', String(headsNow.current)); } catch { /* not kept */ } };
+              el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); }} />
           <div className="tl-heads-ruler" style={{ height: RULER }}>{lay.tracks.length > 1 ? `${lay.tracks.length} tracks` : ''}</div>
           <div className="tl-heads-tracks" style={{ height: tracksH }}>
             {lay.tracks.map((t) => {
@@ -1101,6 +1126,15 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
                 const t = timeAtYear(yearAt(x));
                 store.setTime(t);
                 setNaming({ x, y, t, group });
+                return;
+              }
+              // (D520, timeline-56) A bar: its name ready for typing in Properties (the ruler and the strip still fit).
+              const bar = onTracks ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+              if (bar && bar.bar.ids.length === 1) {
+                const id = bar.bar.ids[0];
+                store.set({ selection: { kind: 'event', id }, multi: null });
+                store.openPanel('properties');
+                store.set({ focusName: store.focusName + 1 });
                 return;
               }
               store.fitTimeline(); store.notify();
@@ -1254,7 +1288,7 @@ export function stepChange(dir: 1 | -1) {
  * (D518, timeline-19) A new event named where empty time was double-clicked: a bar with its name box open, Enter (or
  * a click away with a name typed) makes it there, in the track's group, of the type used last; Escape drops it.
  */
-function NewEventHere({ at, onDone }: { at: { x: number; y: number; t: Instant; group: string | null }; onDone: () => void }) {
+function NewEventHere({ at, onDone }: { at: { x: number; y: number; t: Instant; end?: Instant; group: string | null }; onDone: () => void }) {
   const [name, setName] = useState('');
   const done = useRef(false);
   const make = () => {
@@ -1264,7 +1298,7 @@ function NewEventHere({ at, onDone }: { at: { x: number; y: number; t: Instant; 
     if (w && n) {
       const type = w.get('event_type', store.lastEventType) ? store.lastEventType : 'general';
       const groups = at.group ? [at.group] : (store.eventFilter ?? []).filter((g) => g !== cmd.UNGROUPED && !!w.get('event_group', g));
-      const id = store.execute((wd) => cmd.createEvent(wd, { name: n, type_id: type, start: at.t, end: defaultEnd(w, type, at.t), description: '', groups }));
+      const id = store.execute((wd) => cmd.createEvent(wd, { name: n, type_id: type, start: at.t, end: at.end ?? defaultEnd(w, type, at.t), description: '', groups }));
       if (id) store.set({ selection: { kind: 'event', id }, multi: null });
     }
     onDone();

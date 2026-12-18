@@ -114,7 +114,8 @@ const ICONS: Record<string, string> = {
   text: 'M5 5h14M12 5v15M9 20h6',
   link: 'M5 19C9 9 14 15 19 5M15 5h4v4',
   picture: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5a1.5 1.5 0 1 0 0-.01',
-  reference: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M8 2v3M16 2v3',
+  // (D520, timeline-91) A sheet laid behind another, unlike the picture's single frame.
+  reference: 'M7 3h14v12M3 7h14v14H3zM3 18l4-4 3 3 3-3 4 4',
   design: 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8zM7.5 11.5a1 1 0 1 0 0-.01M10.5 7.5a1 1 0 1 0 0-.01M15 8a1 1 0 1 0 0-.01',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
@@ -148,6 +149,8 @@ export async function addStoryPictures(files: FileList | File[], at: { t: number
  * The story line (D378, D379): the events as stops on a line that splits where things happen at once, drawn in a
  * look that can be changed in every part; pictures, notes, words and lines placed on it by hand.
  */
+/** How light a colour is (0 to 1). */
+const lightness = (c: string) => { const n = parseInt(c.slice(1, 7), 16); return ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) / 255; };
 /** (D519, storyline-38) Room kept between stops and longer events that meet along the line. */
 const GAP = 2;
 /** (D519, storyline-17) The thing placed last copied (kept while the app is open, from one story line to another). */
@@ -194,6 +197,8 @@ export function StoryLine() {
   useEffect(() => {
     const kept = store.storySteps[storyKey];
     if (kept && kept !== store.story.step) store.set({ story: { step: kept } });
+    // (D520, timeline-72) A story line seen for the first time opens fitted to the whole story, as its Fit button does.
+    if (!kept) { const t = setTimeout(() => storyFit(), 80); return () => clearTimeout(t); }
   }, [storyKey]);
   useEffect(() => { store.storySteps[storyKey] = step; }, [step, storyKey]);
 
@@ -597,6 +602,8 @@ export function StoryLine() {
   const dim = (id: string) => (find && !nameMatches(world.get('event', id)?.name ?? '', find) ? 0.25 : 1) * (inactive.has(id) ? 0.45 : 1);
   const visible = (x0: number, x1: number) => exp || (x1 >= ox - 400 && x0 <= ox + size.w + 400);
   const bg = colour(st.canvas.background, '#10161d');
+  // (D520, storyline-10) What is chosen marked in a colour that reads on the theme: pale yellow on dark, deep amber on light.
+  const selC = lightness(bg) > 0.55 ? '#b35c00' : '#ffd166';
   const lineColour = (line: string) => colour(settings.lineLooks[line]?.color ?? (st.lines.colorBy === 'group' && line !== ONE ? info.get(line)?.color ?? st.lines.color : st.lines.color), '#6b9bd1');
   const stopColour = (id: string, line: string) => {
     if (s.recordEventId === id) return '#d1495b';
@@ -627,7 +634,7 @@ export function StoryLine() {
   };
   /** A name's words (or card) in its box. */
   const label = (x: SLStop, l: Label, sel: boolean, nameColour?: string) => {
-    const r = labelRect(x), nameFill = sel ? '#ffd166' : colour(nameColour ?? st.names.color), dateFill = colour(st.names.dateColor);
+    const r = labelRect(x), nameFill = sel ? selC : colour(nameColour ?? st.names.color), dateFill = colour(st.names.dateColor);
     const nameText = (top: number, cx: number, anchor: 'middle' | 'start') => l.lines.map((t, i) => <text key={`n${i}`} x={cx} y={top + f.nameLine * (i + 0.78)} textAnchor={anchor} style={{ font: f.name, fill: nameFill }}>{t}</text>);
     const dateText = (top: number, cx: number, anchor: 'middle' | 'start') => st.names.dates ? <text x={cx} y={top + f.dateLine * 0.76} textAnchor={anchor} style={{ font: f.date, fill: dateFill }}>{l.date}</text> : null;
     if (!l.card) {
@@ -636,7 +643,7 @@ export function StoryLine() {
     }
     const cx = r.x0 + 8, inner = st.cards.width - 16;
     let y = r.y0 + 8;
-    const out: React.ReactNode[] = [<rect key="c" x={r.x0} y={r.y0} width={r.x1 - r.x0} height={r.y1 - r.y0} rx={st.cards.radius} fill={colour(st.cards.fill)} stroke={sel ? '#ffd166' : colour(st.cards.border)} />];
+    const out: React.ReactNode[] = [<rect key="c" x={r.x0} y={r.y0} width={r.x1 - r.x0} height={r.y1 - r.y0} rx={st.cards.radius} fill={colour(st.cards.fill)} stroke={sel ? selC : colour(st.cards.border)} />];
     if (l.pic) { out.push(<image key="p" href={assetUrl(l.pic)} x={cx} y={y} width={inner} height={l.picH} preserveAspectRatio="xMidYMid slice" />); y += l.picH + 6; }
     if (st.names.dateFirst && st.names.dates) { out.push(<g key="d">{dateText(y, cx, 'start')}</g>); y += f.dateLine; }
     out.push(<g key="n">{nameText(y, cx, 'start')}</g>); y += l.lines.length * f.nameLine;
@@ -654,7 +661,7 @@ export function StoryLine() {
       const pa = edge(a, b), pb = edge(b, a);
       const dx = pb[0] - pa[0], dy = pb[1] - pa[1], len = Math.hypot(dx, dy) || 1;
       const mx = (pa[0] + pb[0]) / 2 - (dy / len) * it.curve * len * 0.25, my = (pa[1] + pb[1]) / 2 + (dx / len) * it.curve * len * 0.25;
-      const c = colour(it.color, colour(st.names.color, '#ffd166')), mid = `sla-${it.id}`;
+      const c = colour(it.color, colour(st.names.color, selC)), mid = `sla-${it.id}`;
       return (
         <g key={it.id} className="sl-item sl-link" data-sl-item={it.id} onPointerDown={(e) => downOn(e, { item: it.id }, it)} onContextMenu={(e) => itemMenu(e, it)} onDoubleClick={(e) => { e.stopPropagation(); openWords(it); }}>
           <defs><marker id={mid} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill={c} /></marker></defs>
@@ -727,10 +734,10 @@ export function StoryLine() {
           onClick={(e) => { e.stopPropagation(); if (e.ctrlKey || e.metaKey) store.set({ multi: { kind: 'event', ids: x.gathered! }, selection: { kind: 'event', id: x.gathered![0] } }); else zoomInto(x.t0, x.t1); }}
           onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); openMenu(e, [{ label: 'Zoom in on them', run: () => zoomInto(x.t0, x.t1) }, { label: `Choose these ${x.within} events`, run: () => store.set({ multi: { kind: 'event', ids: x.gathered! }, selection: { kind: 'event', id: x.gathered![0] } }) }], `${x.within} events`); }}>
           <title>{`${x.within} events gathered: click to go in\n${list}${x.within > 14 ? '\n…' : ''}`}</title>
-          <rect className="sl-mark" x={x.x0 - h / 2 + GAP} y={x.y - h / 2} width={Math.max(h - 2 * GAP, x.x1 - x.x0 + h - 2 * GAP)} height={h} rx={h / 2} fill={colour(st.collapse.fill)} stroke={sel ? '#ffd166' : c} strokeWidth={Math.max(1.5, st.stops.outline * 0.7)} />
+          <rect className="sl-mark" x={x.x0 - h / 2 + GAP} y={x.y - h / 2} width={Math.max(h - 2 * GAP, x.x1 - x.x0 + h - 2 * GAP)} height={h} rx={h / 2} fill={colour(st.collapse.fill)} stroke={sel ? selC : c} strokeWidth={Math.max(1.5, st.stops.outline * 0.7)} />
           {x.x1 - x.x0 + h > 28 && <text x={(x.x0 + x.x1) / 2} y={x.y + 4} textAnchor="middle" style={{ font: `700 ${Math.min(11, h - 4)}px ${stack}`, fill: colour(st.collapse.text) }}>{x.within}</text>}
           {st.names.stemShow && <line x1={x.labelX} y1={x.y + x.side * (h / 2)} x2={x.labelX} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
-          <text x={x.labelX} y={r.y0 + f.nameLine * 0.78} textAnchor="middle" style={{ font: f.name, fill: sel ? '#ffd166' : colour(st.names.color) }}>{gatheredName(x)}</text>
+          <text x={x.labelX} y={r.y0 + f.nameLine * 0.78} textAnchor="middle" style={{ font: f.name, fill: sel ? selC : colour(st.names.color) }}>{gatheredName(x)}</text>
           {st.names.dates && <text x={x.labelX} y={r.y0 + f.nameLine + f.dateLine * 0.76} textAnchor="middle" style={{ font: f.date, fill: colour(st.names.dateColor) }}>{`${yearText(x.t0)} – ${yearText(x.t1)}`}</text>}
         </g>
       );
@@ -749,9 +756,9 @@ export function StoryLine() {
       return (
         <g key={key} className="sl-stop" opacity={dim(x.id)} {...common} data-testid={`sl-stop-${name}`}>
           <rect className="sl-mark" x={x.x0 + GAP} y={x.y - ph / 2} width={Math.max(4, x.x1 - x.x0 - 2 * GAP)} height={ph} rx={ph / 2} fill={colour(st.collapse.fill)} stroke={c} strokeWidth={2} />
-          {sel && <rect className="sl-halo" x={x.x0 - 4} y={x.y - ph / 2 - 4} width={x.x1 - x.x0 + 8} height={ph + 8} rx={ph / 2 + 4} />}
+          {sel && <rect className="sl-halo" style={{ stroke: selC }} x={x.x0 - 4} y={x.y - ph / 2 - 4} width={x.x1 - x.x0 + 8} height={ph + 8} rx={ph / 2 + 4} />}
           {!exp && <text className="sl-twisty" x={x.x0 + 10} y={x.y + 4.5} style={{ fill: colour(st.collapse.text) }} onClick={(e) => { e.stopPropagation(); toggleFold(x.id); }}><title>Open it on the line</title>▸</text>}
-          <text x={x.x0 + 24} y={x.y + st.names.size * 0.35} style={{ font: f.name, fill: sel ? '#ffd166' : colour(st.collapse.text) }}>{l.pill}</text>
+          <text x={x.x0 + 24} y={x.y + st.names.size * 0.35} style={{ font: f.name, fill: sel ? selC : colour(st.collapse.text) }}>{l.pill}</text>
           <text x={(x.x0 + x.x1) / 2} y={x.y + ph / 2 + f.dateLine * 0.85} textAnchor="middle" style={{ font: f.date, fill: colour(st.names.dateColor) }}>{`${st.names.dates ? `${l.date} · ` : ''}${x.within} ${x.within === 1 ? 'event' : 'events'}`}</text>
         </g>
       );
@@ -763,7 +770,7 @@ export function StoryLine() {
         {first && st.names.stemShow && <line x1={x.at ?? x.labelX} y1={x.y + x.side * mr} x2={x.at ?? x.labelX} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
         {x.kind === 'folded' && <rect x={x.x0 + 3} y={x.y - mr - 3} width={x.x1 - x.x0} height={mr * 2} rx={Math.min(mr, 4)} fill={fillOf(c)} stroke={c} strokeWidth={1.5} opacity={0.6} />}
         {mark(x, c, own.shape, own.size)}
-        {sel && (x.lasting ? <rect className="sl-halo" x={x.x0 - mr - 4} y={x.y - mr - 4} width={x.x1 - x.x0 + mr * 2 + 8} height={mr * 2 + 8} rx={mr + 4} /> : <circle className="sl-halo" cx={x.x0} cy={x.y} r={mr + 5} />)}
+        {sel && (x.lasting ? <rect className="sl-halo" style={{ stroke: selC }} x={x.x0 - mr - 4} y={x.y - mr - 4} width={x.x1 - x.x0 + mr * 2 + 8} height={mr * 2 + 8} rx={mr + 4} /> : <circle className="sl-halo" style={{ stroke: selC }} cx={x.x0} cy={x.y} r={mr + 5} />)}
         {first && label(x, l, sel, own.nameColor)}
       </g>
     );
@@ -790,10 +797,10 @@ export function StoryLine() {
         return (
           <g key={`g${g.id}${g.y0}`} opacity={dim(g.id)} data-testid={`sl-ground-${world.get('event', g.id)?.name}`} data-sl-event={g.id}>
             {st.grounds.show && <rect x={g.x0} y={g.y0} width={g.x1 - g.x0} height={g.y1 - g.y0} rx={st.grounds.radius} fill={colour(st.grounds.fill)} fillOpacity={st.grounds.opacity}
-              stroke={sel ? '#ffd166' : colour(st.grounds.border)} strokeWidth={sel ? Math.max(1.5, st.grounds.borderWidth) : st.grounds.borderWidth} />}
+              stroke={sel ? selC : colour(st.grounds.border)} strokeWidth={sel ? Math.max(1.5, st.grounds.borderWidth) : st.grounds.borderWidth} />}
             {!exp && <text className="sl-twisty" x={g.x0 + 10} y={g.y0 + st.grounds.titleSize + 4} style={{ fill: colour(st.grounds.titleColor) }} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); toggleFold(g.id); }}><title>Fold to one stop</title>▾</text>}
             <text className="sl-ground-title" x={g.x0 + 26} y={g.y0 + st.grounds.titleSize + 4} onPointerDown={(e) => { if (tool === 'link') downOn(e, { event: g.id }); else e.stopPropagation(); }} onClick={(e) => pick(e, g.id)} onDoubleClick={(e) => { e.stopPropagation(); toggleFold(g.id); }} onContextMenu={(e) => stopMenu(e, g.id)}
-              style={{ font: f.title, fill: sel ? '#ffd166' : colour(settings.looks[g.id]?.nameColor ?? st.grounds.titleColor) }}>
+              style={{ font: f.title, fill: sel ? selC : colour(settings.looks[g.id]?.nameColor ?? st.grounds.titleColor) }}>
               {name}{st.names.dates && l && <tspan dx={10} style={{ font: f.date, fill: colour(st.names.dateColor) }}>{l.date}</tspan>}
             </text>
           </g>
@@ -829,7 +836,15 @@ export function StoryLine() {
 
   const tools: Array<[typeof tool, string, string]> = [['select', ICONS.select, 'Choose and move (V, or Esc)'], ['note', ICONS.note, 'A note (N): click where it goes'], ['text', ICONS.text, 'Words (T): click where they go'], ['link', ICONS.link, 'A line (L): drag from an event, a picture or a note to another (or anywhere)']];
   const hasRefs = items.some((i) => i.kind === 'picture' && i.reference);
-  const centre = () => pointAt({ x: size.w / 2 - 130, y: size.h / 2 - 90 });
+  // (D520, storyline-9) A new picture goes in free room above the line (not on it, nor on the picture before).
+  const centre = () => {
+    const top = laid.stops.length ? Math.min(...laid.stops.map((x) => x.y)) : size.h / 2;
+    const y = Math.max(oy + 10, top - 120 - 200);
+    let x = ox + size.w / 2 - 130;
+    const boxes = settings.items.map((it) => (it.kind === 'link' ? null : itemBox(it, laid.xOf, f.stack, step))).filter((b): b is NonNullable<typeof b> => !!b);
+    for (let i = 0; i < 12 && boxes.some((b) => b.x0 < x + 270 && b.x1 > x - 10 && b.y0 < y + 210 && b.y1 > y - 10); i++) x += 280;
+    return { t: laid.tOf(x), y };
+  };
 
   return (
     <div className={`tl-body story-line tool-${tool}`} ref={wrap} style={{ background: bg }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
@@ -842,7 +857,11 @@ export function StoryLine() {
         // opens the thing to change it, never New event.
         const under = itemUnder(e);
         if (under) { e.stopPropagation(); openWords(under); return; }
-        if (tool !== 'select') return; const p = local(e); store.setTime(dayOf(laid.tOf(p.x + ox))); store.set({ dialog: 'new-event' });
+        if (tool !== 'select') return; const p = local(e); store.setTime(dayOf(laid.tOf(p.x + ox)));
+        // (D520, storyline-71) Beside a group's line: that group already ticked in New event.
+        const near = settings.lines === 'groups' ? laid.lines.reduce<{ id: string; d: number } | null>((m, l) => { const d = Math.abs(l.y - (p.y + oy)); return d < 40 && (!m || d < m.d) ? { id: l.id, d } : m; }, null) : null;
+        if (near && near.id !== cmd.UNGROUPED && world.get('event_group', near.id)) store.newEventGroup = near.id;
+        store.set({ dialog: 'new-event' });
       }}
       onContextMenu={(e) => {
         e.preventDefault();
