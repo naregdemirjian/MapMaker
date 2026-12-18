@@ -1,6 +1,8 @@
 // Domain commands: every user action is one of these. Each runs inside a transaction against the
 // in-memory world and returns the exact row diffs to save (and to undo). Commands never draw anything.
 import { appearanceOf, galaxyRenderOf, galaxyShapeKey, type GalaxyAppearance, type GalaxyRender } from '../space/galaxy-look.ts';
+import { galaxyOption, onTrack, summaryClamped } from '../space/galaxy-options.ts';
+import { designOf, designKnown, designWith, type GalaxyDesign } from '../space/galaxy-design.ts';
 import { layerBordersOf, COAST_BORDERS, type LayerBorders, type CoastBorder } from '../render-engine/border-look.ts';
 import { countryLookOf, layerLookOf, lookPresetsOf, type CountryLook, type LayerLook, type LookPreset } from '../render-engine/country-look.ts';
 import { calendarProblems, type CalendarDef } from '../core-time/index.ts';
@@ -329,18 +331,41 @@ export function createSpaceMap(world: World, name: string, catalogue: 'nearby' |
     const sp = catalogue === 'solar' && own ? { catalogue: 'solar', radiusLy: 50, scale: 'compressed', look: presetLook('photographic'), own: { bodies: [], next: FIRST_OWN_ID } }
       : catalogue === 'solar' ? { catalogue: 'solar', radiusLy: 50, scale: 'true', look: presetLook('photographic'), row: { sizes: 'poster', spacing: 'even', moons: 'none', chosen: [] } }
       : catalogue === 'invented' ? { catalogue: 'invented', radiusLy: invented!.radiusLy, invented: { ...invented, seed: Math.round(invented!.seed), count: Math.round(invented!.count) } }
-      : catalogue === 'galaxy' ? { catalogue: 'galaxy', radiusLy: galaxy!.kind === 'milkyway' ? 60000 : Math.round(galaxy!.radiusLy * 1.2), galaxy: { ...galaxy!, seed: Math.round(galaxy!.seed), systems: Math.round(galaxy!.systems), arms: Math.round(galaxy!.arms) } }
+      : catalogue === 'galaxy' ? { catalogue: 'galaxy', radiusLy: galaxy!.kind === 'milkyway' ? 60000 : Math.round(galaxy!.radiusLy * 1.2), galaxy: galaxyRecord(galaxy!) }
       : { catalogue: 'nearby', radiusLy: 50 };
     tx.update('map_space', { ...space, kind: 'space', settings: JSON.stringify({ projection: 'equirectangular', basemap: 'none', space: sp }) });
     return id;
   });
 }
 
-/** A galaxy map's settings (D116): the Milky Way or one's own, how many star systems, its arms, size and bar. */
-export interface GalaxyChoice { kind: 'milkyway' | 'invented'; seed: number; systems: number; arms: number; pitch: number; radiusLy: number; bar: boolean }
+/**
+ * A galaxy map's settings (D116): the Milky Way or one's own, how many star systems, its arms, size and bar; a studio
+ * galaxy's design with them (D901: its own record, `v` 2; the six fields are set on it).
+ */
+export interface GalaxyChoice { kind: 'milkyway' | 'invented'; seed: number; systems: number; arms: number; pitch: number; radiusLy: number; bar: boolean; v?: 2; design?: GalaxyDesign }
 function checkGalaxy(g: GalaxyChoice | undefined): void {
-  if (!g || !(g.systems >= 0 && g.systems <= 5000)) throw new Error('A galaxy map has up to 5,000 star systems.');
-  if (g.kind === 'invented' && (!(g.arms >= 1 && g.arms <= 8) || !(g.pitch >= 4 && g.pitch <= 40) || !(g.radiusLy >= 1000 && g.radiusLy <= 500000))) throw new Error('A galaxy of your own has 1 to 8 arms wound at 4° to 40°, and a radius of 1,000 to 500,000 light-years.');
+  // (The tracks from the settings list, D901; the words as they were.)
+  const o = (k: string) => galaxyOption(k)!, n = (v: number) => v.toLocaleString('en-GB');
+  if (!g || !onTrack(o('systems'), g.systems)) throw new Error(`A galaxy map has up to ${n(o('systems').max)} star systems.`);
+  if (g.kind === 'invented' && (!onTrack(o('arms'), g.arms) || !onTrack(o('winding'), g.pitch) || !onTrack(o('size'), g.radiusLy))) throw new Error(`A galaxy of your own has ${o('arms').min} to ${o('arms').max} arms wound at ${o('winding').min}° to ${o('winding').max}°, and a radius of ${n(o('size').min)} to ${n(o('size').max)} light-years.`);
+}
+
+/**
+ * A galaxy as kept (D116): today's, as it always was (the choice as given, its counts whole); a studio galaxy (D901)
+ * with its design checked and the six set on it (`before`: the map's design, kept when only the six are given).
+ */
+function galaxyRecord(g: GalaxyChoice, before?: GalaxyDesign | null): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...g, seed: Math.round(g.seed), systems: Math.round(g.systems), arms: Math.round(g.arms) };
+  delete next.v; delete next.design;
+  const six = summaryClamped(next);
+  const was = g.kind === 'invented' ? (g.v === 2 && g.design ? designOf(g.design, six) : before ?? null) : null;
+  if (was && designKnown(was)) {
+    const design = designWith(was, six);
+    // (Its face-on picture while it shows this shape: D901.)
+    if (design.face && design.face.shape !== galaxyShapeKey({ ...next, v: 2, design } as unknown as GalaxyChoice)) delete design.face;
+    Object.assign(next, { v: 2, design });
+  } else if (was) Object.assign(next, { v: 2, design: g.design ?? before });
+  return next;
 }
 
 /**
@@ -353,7 +378,8 @@ export function setGalaxy(world: World, spaceId: string, galaxy: GalaxyChoice, n
   if (!space || space.kind !== 'space' || o?.space?.catalogue !== 'galaxy') throw new Error('Only a galaxy map can be made again.');
   checkGalaxy(galaxy);
   const before = (o.space.galaxy ?? {}) as Record<string, unknown>;
-  const next: Record<string, unknown> = { ...galaxy, seed: Math.round(galaxy.seed), systems: Math.round(galaxy.systems), arms: Math.round(galaxy.arms) };
+  const kept = before.v === 2 && before.design && typeof before.design === 'object' ? designOf(before.design, summaryClamped(before)) : null;
+  const next = galaxyRecord(galaxy, kept);
   // (Its look in three dimensions stays; its render too while it still shows the galaxy's shape, D434.)
   if (before.appearance) next.appearance = before.appearance;
   const render = galaxyRenderOf(before.render);

@@ -3,18 +3,22 @@
 // so fewer would take held ones off the map); and what Apply does to the realms, said before it is pressed.
 import type { GalaxySettings } from '../space/galaxy.ts';
 import { SYSTEM_ID_BASE } from '../space/galaxy.ts';
+import { SUMMARY_OPTIONS } from '../space/galaxy-options.ts';
 
 const num = (n: number) => Math.round(n).toLocaleString('en-GB');
 
-/** The settings the studio sets, with their names and how a value is said. */
-export const GALAXY_FIELDS: Array<{ key: keyof GalaxySettings & string; name: string; say: (g: GalaxySettings) => string }> = [
-  { key: 'bar', name: 'Bar', say: (g) => (g.bar ? 'a bar' : 'none') },
-  { key: 'radiusLy', name: 'Size', say: (g) => `${num(g.radiusLy * 2)} light-years` },
-  { key: 'arms', name: 'Arms', say: (g) => String(g.arms) },
-  { key: 'pitch', name: 'Winding', say: (g) => `${Math.round(g.pitch)}°` },
-  { key: 'seed', name: 'Pattern number', say: (g) => String(g.seed) },
-  { key: 'systems', name: 'Star systems', say: (g) => num(g.systems) },
-];
+/** How a value of each of the six settings is said. */
+const SAY: Record<string, (g: GalaxySettings) => string> = {
+  bar: (g) => (g.bar ? 'a bar' : 'none'),
+  radiusLy: (g) => `${num(g.radiusLy * 2)} light-years`,
+  arms: (g) => String(g.arms),
+  pitch: (g) => `${Math.round(g.pitch)}°`,
+  seed: (g) => String(g.seed),
+  systems: (g) => num(g.systems),
+};
+/** The settings the studio sets, with their names (from the settings list, D901) and how a value is said. */
+export const GALAXY_FIELDS: Array<{ key: keyof GalaxySettings & string; name: string; say: (g: GalaxySettings) => string }> =
+  SUMMARY_OPTIONS.map((o) => ({ key: o.summary, name: o.name, say: SAY[o.summary] }));
 
 /** Each setting that differs from `a` to `b`, in words ("Winding: 14° → 24°"). */
 export function galaxyDifferences(a: GalaxySettings, b: GalaxySettings): string[] {

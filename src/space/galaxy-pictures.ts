@@ -4,8 +4,11 @@
 // (IndexedDB), so that it is made once and is from then on just a picture to draw. Exports always use the
 // baked picture. The picture depends only on the galaxy's shape (never on its star systems), so the Milky
 // Way's is the same in every project.
-import { galaxyModel, type GalaxySettings } from './galaxy.ts';
+import { galaxyModel, studioDesign, type GalaxySettings } from './galaxy.ts';
+import type { GalaxyFace } from './galaxy-design.ts';
+import { assetUrl } from '../render-engine/assets.ts';
 import { galaxyPainter, pictureExtent, type GalaxyPictureSpec } from './galaxy-picture.ts';
+import { galaxyShapeKey } from './galaxy-look.ts';
 
 /** Raised whenever the painter paints differently: pictures kept from before are made again. */
 export const PAINTER_VERSION = 1;
@@ -63,7 +66,7 @@ const tell = (): void => { for (const f of [...listeners]) f(); };
 
 /** What a galaxy's picture depends on: its shape, not its star systems. */
 export function pictureKey(g: GalaxySettings): string {
-  return `v${PAINTER_VERSION}|${g.kind === 'milkyway' ? 'milkyway' : `own|${g.seed}|${g.arms}|${g.pitch}|${g.radiusLy}|${g.bar ? 1 : 0}`}`;
+  return `v${PAINTER_VERSION}|${galaxyShapeKey(g)}`;
 }
 export function pictureSpec(g: GalaxySettings, size: number): GalaxyPictureSpec {
   return { model: galaxyModel(g), seed: g.kind === 'milkyway' ? 11 : g.seed + 11, size };
@@ -208,6 +211,42 @@ function startBake(e: Entry): Promise<GalaxyImage> {
   return e.baking;
 }
 
+// ---------- A studio galaxy's face-on picture (D901) ----------
+// Kept with the project at Use or Apply (drawn by the graphics card, straight down): on a computer without 3D graphics
+// the map lays it on the galactic plane, in place of the picture painted here, so that the galaxy looks there as it
+// does in 3D. While it loads, nothing; if it cannot be read, the painted picture.
+
+/** A studio galaxy's face-on picture, while it shows the galaxy's shape as it is now (null: none, or of another shape). */
+export function currentFace(g: GalaxySettings): GalaxyFace | null {
+  const f = studioDesign(g)?.face;
+  return f && f.shape === galaxyShapeKey(g) ? f : null;
+}
+interface FaceEntry { image: GalaxyImage | null; failed: boolean; ready: Promise<GalaxyImage | null> }
+const faces = new Map<string, FaceEntry>();
+function faceEntry(f: GalaxyFace, g: GalaxySettings): FaceEntry {
+  const url = assetUrl(f.file);
+  let e = faces.get(url);
+  if (e) return e;
+  if (typeof Image === 'undefined' || !canDraw()) { e = { image: null, failed: true, ready: Promise.resolve(null) }; faces.set(url, e); return e; }
+  const img = new Image();
+  img.decoding = 'async';
+  const entry: FaceEntry = { image: null, failed: false, ready: Promise.resolve(null) };
+  entry.ready = new Promise((resolve) => {
+    img.onload = () => {
+      const size = img.naturalWidth || f.size;
+      entry.image = { ...imageOf(g, img, size, true), extent: f.extent };
+      tell();
+      resolve(entry.image);
+    };
+    img.onerror = () => { entry.failed = true; tell(); resolve(null); };
+  });
+  img.src = url;
+  faces.set(url, entry);
+  // (A few kept at once.)
+  if (faces.size > 4) faces.delete(faces.keys().next().value!);
+  return entry;
+}
+
 /**
  * A galaxy's picture as it is now, or null while there is none yet (its making is begun: listen with
  * onGalaxyPictures). The baked picture when the map says baked (or `best`: whenever there is one), else
@@ -215,6 +254,9 @@ function startBake(e: Entry): Promise<GalaxyImage> {
  */
 export function galaxyImageNow(g: GalaxySettings, best = false): GalaxyImage | null {
   if (!canDraw()) return null;
+  // (A studio galaxy's face-on picture, D901: while it loads, nothing; if it cannot be read, the painted picture.)
+  const f = currentFace(g);
+  if (f) { const fe = faceEntry(f, g); if (fe.image) return fe.image; if (!fe.failed) return null; }
   const e = entryOf(g);
   if (!e.draft && !e.drafting && !(e.baked && (g.baked || best))) void startDraft(e).catch(() => undefined);
   if (g.baked && !e.baked && !e.baking && !e.failed) void startBake(e).catch(() => undefined);
@@ -230,9 +272,12 @@ export function galaxyBakeState(g: GalaxySettings): { state: 'none' | 'baking' |
 }
 
 /** A galaxy's picture once made: the baked one (made now if need be), or the draft. For exports, before the first frame. */
-export function galaxyImageReady(g: GalaxySettings, baked: boolean): Promise<GalaxyImage | null> {
-  if (!canDraw()) return Promise.resolve(null);
+export async function galaxyImageReady(g: GalaxySettings, baked: boolean): Promise<GalaxyImage | null> {
+  if (!canDraw()) return null;
+  // (A studio galaxy's face-on picture, D901, once loaded; else the painted one.)
+  const f = currentFace(g);
+  if (f) { const im = await faceEntry(f, g).ready; if (im) return im; }
   const e = entryOf(g);
-  if (baked) return e.baked ? Promise.resolve(e.baked) : startBake(e);
-  return e.draft ? Promise.resolve(e.draft) : startDraft(e);
+  if (baked) return e.baked ?? startBake(e);
+  return e.draft ?? startDraft(e);
 }

@@ -7,6 +7,10 @@ import { store } from './store.ts';
 import * as cmd from '../domain/commands.ts';
 import { spaceSettingsOf, simOf } from '../world-model/world-settings.ts';
 import { galaxyCatalogue, type GalaxySettings } from '../space/galaxy.ts';
+import { newDesign, FACE_LOOK, type GalaxyFace } from '../space/galaxy-design.ts';
+import { galaxyShapeKey, appearanceOf } from '../space/galaxy-look.ts';
+import { galaxyVolume } from '../space/galaxy-volume.ts';
+import { Api } from './api.ts';
 import { spaceCamera } from '../space/space-view.ts';
 import { definitionProblems, type PlanetDefinition } from '../planet/model/definition.ts';
 import { gregorian, PRESENT_YEAR } from '../core-time/index.ts';
@@ -37,8 +41,20 @@ export function studioKindOf(spaceId: string | null | undefined): StudioKind | n
 
 // ---------- The galaxy ----------
 
-/** The six settings a galaxy map keeps (its look and render are the map's own, not the studio's). */
-export const galaxyCore = (g: GalaxySettings): GalaxySettings => ({ kind: g.kind, seed: g.seed, systems: g.systems, arms: g.arms, pitch: g.pitch, radiusLy: g.radiusLy, bar: g.bar });
+/**
+ * The six settings a galaxy map keeps, and a studio galaxy's design with them (D901: its record; its look and render are
+ * the map's own, not the studio's).
+ */
+export const galaxyCore = (g: GalaxySettings): GalaxySettings => ({ kind: g.kind, seed: g.seed, systems: g.systems, arms: g.arms, pitch: g.pitch, radiusLy: g.radiusLy, bar: g.bar, ...(g.v === 2 && g.design ? { v: 2 as const, design: g.design } : {}) });
+
+/** A new pattern or names number (as the New map page's). */
+const newSeed = (): number => 1 + Math.floor(Math.random() * 999_999);
+
+/** A new studio galaxy (D901): the New map page's kind, with its own record and a names seed of its own. */
+export function newStudioGalaxy(seed = newSeed()): GalaxySettings {
+  const g: GalaxySettings = { kind: 'invented', seed, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
+  return { ...g, v: 2, design: newDesign(g, newSeed()) };
+}
 
 /** A kept galaxy map's settings, or null. */
 export function keptGalaxy(spaceId: string | null | undefined): GalaxySettings | null {
@@ -63,21 +79,64 @@ export function heldMeanRadius(g: GalaxySettings, held: HeldSystems): number {
 }
 
 /**
+ * The galaxy Use or Apply takes (D490, D901): on a kept map its arms, winding and pattern number are its own until step
+ * 3b, and the star systems never below its highest held one (`raised`: brought up to it). A studio galaxy's record
+ * always: an older galaxy brought into the studio gets one that keeps today's arm names.
+ */
+export function galaxyToUse(work: GalaxySettings, spaceId: string | null): { g: GalaxySettings; raised: number | null } {
+  let g = galaxyCore({ ...work, kind: 'invented' }), raised: number | null = null;
+  if (spaceId) {
+    // (Until star systems ride the galaxy, step 3, a kept map's arms, winding and pattern number are its own.)
+    const k = keptGalaxy(spaceId);
+    if (k) g = { ...g, arms: k.arms, pitch: k.pitch, seed: k.seed, ...(!g.design && k.design ? { v: 2 as const, design: k.design } : {}) };
+    const held = galaxyHeld(spaceId);
+    if (g.systems < held.least) { raised = held.least; g.systems = held.least; }
+    if (!g.design) g = { ...g, v: 2, design: newDesign(k ?? g, k?.seed ?? g.seed, k ? 0 : 1) };
+  } else if (!g.design) g = { ...g, v: 2, design: newDesign(g, newSeed()) };
+  return { g, raised };
+}
+
+/**
+ * The face-on picture of a galaxy to be used (D901), made by the graphics card and kept among the project's files, for
+ * computers without 3D graphics; the one it has while it still shows this shape in this look. Null where the card cannot
+ * draw it (those computers then paint the picture as before).
+ */
+export async function galaxyFace(g: GalaxySettings, spaceId: string | null): Promise<GalaxyFace | null> {
+  const shape = galaxyShapeKey(g), had = g.design?.face;
+  if (had && had.shape === shape && had.look === FACE_LOOK) return had;
+  const vol = galaxyVolume(), projectId = store.projectId;
+  if (!vol || !projectId) return null;
+  const sp = spaceId ? store.world?.get('map_space', spaceId) : null;
+  const look = appearanceOf(sp ? spaceSettingsOf(sp)?.galaxy?.appearance : null);
+  try {
+    const f = vol.face(g, look);
+    if (!f) return null;
+    const blob = await f.canvas.convertToBlob({ type: 'image/png' });
+    const up = await Api.uploadAsset(projectId, new File([blob], 'galaxy-face.png', { type: 'image/png' }));
+    if (store.projectId !== projectId) return null;
+    return { file: up.file, size: f.canvas.width, extent: f.extent, shape, look: FACE_LOOK, at: new Date().toISOString() };
+  } catch (e) {
+    console.warn('The galaxy\'s face-on picture could not be kept:', e);
+    return null;
+  }
+}
+
+/** Use or Apply with the face-on picture (D901): made first (a moment), then the one step. True when the project took it. */
+export async function finishGalaxy(work: GalaxySettings, name: string, spaceId: string | null): Promise<boolean> {
+  const { g } = galaxyToUse(work, spaceId);
+  const face = await galaxyFace(g, spaceId);
+  return applyGalaxy(face ? { ...g, design: { ...g.design!, face } } : g, name, spaceId);
+}
+
+/**
  * A galaxy used: Apply to its map (one step, renamed in it), or Use for a new map. Never below the map's highest held
  * star system: brought up to it, saying why. True when the project took it.
  */
 export function applyGalaxy(work: GalaxySettings, name: string, spaceId: string | null): boolean {
   const s = store;
-  let g = galaxyCore({ ...work, kind: 'invented' });
+  const { g, raised } = galaxyToUse(work, spaceId);
   if (spaceId) {
-    // (Until star systems ride the galaxy, step 3, a kept map's arms, winding and pattern number are its own.)
-    const k = keptGalaxy(spaceId);
-    if (k) g = { ...g, arms: k.arms, pitch: k.pitch, seed: k.seed };
-    const held = galaxyHeld(spaceId);
-    if (g.systems < held.least) {
-      s.toast(`Star systems brought up to ${held.least.toLocaleString('en-GB')}: fewer would take held ones off the map.`);
-      g.systems = held.least;
-    }
+    if (raised !== null) s.toast(`Star systems brought up to ${raised.toLocaleString('en-GB')}: fewer would take held ones off the map.`);
     const before = s.world?.get('map_space', spaceId);
     const hadRender = !!before && !!spaceSettingsOf(before)?.galaxy?.render;
     let ok = false;
@@ -134,7 +193,8 @@ for (const kind of ['galaxy', 'planet'] as const) {
     back: { label: 'Back to the studio', run: (target, d) => store.set({ dialog: kind === 'galaxy' ? 'galaxy-studio' : 'planet-studio', studioSpaceId: fresh(target) ? null : target, studioName: (d as StudioDraft<unknown>).name, keptNote: null }) },
     apply: {
       label: (target) => (fresh(target) ? 'Use it for a new map' : 'Apply now'),
-      run: (target, d) => (kind === 'galaxy' ? applyGalaxy(d.work as GalaxySettings, (d as StudioDraft<unknown>).name, fresh(target) ? null : target) : applyPlanet(d.work as PlanetDefinition, (d as StudioDraft<unknown>).name, fresh(target) ? null : target)),
+      // (A galaxy with its face-on picture, made first: D901. The note goes at once; the step a moment after.)
+      run: (target, d) => (kind === 'galaxy' ? (void finishGalaxy(d.work as GalaxySettings, (d as StudioDraft<unknown>).name, fresh(target) ? null : target), true) : applyPlanet(d.work as PlanetDefinition, (d as StudioDraft<unknown>).name, fresh(target) ? null : target)),
     },
   });
 }

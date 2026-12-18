@@ -61,6 +61,47 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D901. The Galaxy Studio, step 3a: its own record and settings list; arm names; a face-on picture for computers without 3D (18 December 2026)
+
+**Why.** The plan (D488), step 3's first part (beside the overhaul, PLAN §12). A galaxy's settings were rebuilt field
+by field when read and saved, so anything new (a studio design) would be lost (§11); arm names came from the pattern
+number, so a new number renamed every arm; computers without 3D painted another picture (D193), unlike the 3D.
+
+**What.**
+- **Its own record** (`galaxy-design.ts`): `v` 2 and a `design` beside the six fields, which stay for older readers and
+  are worked out from the design when read; no `v` is today's galaxy, read as before. The design: the generators'
+  versions (recorded when made, never changed by an edit), the dials, parts numbered once (middle, disc, bar, arm
+  pattern), three seeds, set by hand and locked, the face-on picture. `designOf` checks and fills, `designProblems`
+  says what it changed. Generators now: today's shape and star systems (frozen, D489), names 1 (new); an older galaxy
+  applied from the studio gets a record with names 0 (today's names), all else the same. A design by a newer version
+  is kept as it is and drawn from its six. Mended: reading (`world-settings.ts`), `createSpaceMap`, `setGalaxy`
+  (`galaxyRecord`: only the six given, as "Another galaxy" does, keeps the design and sets them on it).
+- **The settings list** (`galaxy-options.ts`): each setting's place, track, default, nature's band and past it (or
+  why not), tiers, step. From it: the shape's key (today's "own|…" kept), the picture's and catalogue's keys
+  (`galaxyKeys`, one a tier), the commands' checks (same words), the six's clamping, the look's parts, the studio's
+  names of settings. Panels, previews and Surprise me come with their steps.
+- **Arm names**: each from the names seed, its arm pattern's number and the arm (today's syllables, a frozen copy),
+  unlike the arms before it. Pattern number, size, bar, winding rename nothing; more or fewer arms keep the others';
+  renames kept (a hidden arm's too); none without an arm pattern.
+- **The face-on picture** (`GalaxyVolume.face`): straight down, the quick picture's light (no far galaxies, no grain)
+  with the single stars, 2,048 px, made at Use and Apply (the note's Apply too: its step a moment later), kept among
+  the project's files (about 4 MB), reused while shape and look match, dropped with its shape. Without 3D the map and
+  exports lay it on the plane (`galaxy-pictures.ts`: while it loads nothing, if unreadable the painter's).
+
+**Measured** (test browser, no graphics card). The face against the 3D from above (512 px, 16 samples): worst ring 1.9
+levels in 255, blue over red 1.009 against 1.019. Use: 2.0 s with the 3D at rest (face 1.66 s, PNG 0.18, keeping
+0.02), 3.4 to 4.5 s just after a change (the full maps painted first), 0.39 s before. Fingerprints and today's 9
+pictures identical; an older galaxy brought in: model, catalogue, arm names and keys identical. Not tried: the 3D's
+own samples for the face (about a minute here at 2,048 px, *estimate*), as the quick picture agrees from above.
+
+**Beside the overhaul.** One line of words while Use or Apply waits ("Keeping a picture of it from above, for
+computers without 3D…"). Renames have no control yet (the Map step, 3b). Not remade by Look… or "Another galaxy"
+(until the next Apply those computers paint as before). For 3b: a vanished held system, star names, a galaxy with no
+arms drawn. Seen again: a render while a 3D view of another galaxy draws takes that galaxy's maps (D900; step 6).
+
+**Checked:** type check; `npm test` (1,327, six new: `test/galaxy-design.test.ts`); the build; browser: stills (9
+identical), studio, keys, agree, drag, slices, face (new); pictures in `docs/research/galaxy-studio/step-3a/`.
+
 ### D900. The Galaxy Studio, step 2b: drawn in short slices; a card's reset survived; the computer test's galaxy part (18 December 2026)
 
 **Why.** The plan (D488), step 2's second part (numbered from D900 beside the interface overhaul, PLAN §12). Windows

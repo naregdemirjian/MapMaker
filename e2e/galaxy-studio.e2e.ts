@@ -20,6 +20,8 @@ import { deflateSync, inflateSync } from 'node:zlib';
 import { Harness, ROOT, encodePng } from './harness.ts';
 import { makeSpaceView } from '../src/space/space-view.ts';
 import { galaxyModel, type GalaxySettings } from '../src/space/galaxy.ts';
+import { armNames, type GalaxyDesign } from '../src/space/galaxy-design.ts';
+import { galaxyShapeKey } from '../src/space/galaxy-look.ts';
 
 process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
 const h = new Harness('galaxy-studio', 4431);
@@ -260,10 +262,11 @@ async function main(): Promise<void> {
     // Apply now, from the note: one step on the map, which Ctrl+Z takes back (the studio closed, the map's keys work again).
     await page.getByTestId('kept-note-apply').click();
     await page.getByTestId('kept-note').waitFor({ state: 'detached' });
+    // (D901: the step a moment after, once its face-on picture is kept.)
+    await page.waitForFunction((n) => (window as any).__mapmaker.store.journal.head === n + 1, steps0);
     const applied = await settings();
     assert.equal(applied.bar, false);
     assert.equal(applied.systems, 342);
-    await page.waitForFunction((n) => (window as any).__mapmaker.store.journal.head === n + 1, steps0);
     await page.waitForTimeout(1000);
     assert.equal(await journal(), steps0 + 1, 'one step');
     await page.locator('body').click({ position: { x: 960, y: 600 } }).catch(() => undefined);
@@ -516,6 +519,99 @@ async function main(): Promise<void> {
     assert.ok(await page.evaluate(() => (window as any).__mapmaker.loseGalaxyCard()), 'the card lost on the map');
     await page.waitForFunction(() => { const v = (window as any).__mapmaker.galaxyVolume(); return v?.ok === true && (v.drawn?.samples ?? 0) >= 2; }, undefined, { polling: 500 });
     await h.screenshot('reset-map');
+  });
+
+  if (!ONLY || ONLY === 'face') await h.step('its own record: a new galaxy from the studio kept with its design and its arms named from its names seed; an older one brought in keeps today\'s names; the face-on picture for computers without 3D against the 3D from above, and laid on the plane with 3D off (D901)', async () => {
+    page.setDefaultTimeout(300000);
+    // The face-on picture against the 3D from the same place (straight down, 512 px, the 3D with 16 samples): ring
+    // means within 3 levels in 255 and blue over red within 0.03 (the quick picture's marks, D491).
+    const g = GALAXIES[1][1] as unknown as GalaxySettings, F = 512;
+    // (No map open: a 3D view of another galaxy drawn meanwhile would take the card's maps from the render, D900.)
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    const c = await h.hook<{ face: number[]; sharp: number[]; extent: number; ms: number } | null>('galaxyFaceCheck', g, F, 16);
+    assert.ok(c, 'the face-on picture drawn');
+    const sums = new Map<number, [number, number, number]>();
+    let br: [number, number, number, number] = [0, 0, 0, 0];
+    for (let y = 0; y < F; y++) for (let x = 0; x < F; x++) {
+      const i = (y * F + x) * 3, ring = Math.floor(Math.hypot(x + 0.5 - F / 2, y + 0.5 - F / 2) / (F / 40));
+      const lf = 0.2126 * c.face[i] + 0.7152 * c.face[i + 1] + 0.0722 * c.face[i + 2], ls = 0.2126 * c.sharp[i] + 0.7152 * c.sharp[i + 1] + 0.0722 * c.sharp[i + 2];
+      const r = sums.get(ring) ?? [0, 0, 0];
+      r[0] += lf; r[1] += ls; r[2]++;
+      sums.set(ring, r);
+      if (ls > 8) br = [br[0] + c.face[i], br[1] + c.face[i + 2], br[2] + c.sharp[i], br[3] + c.sharp[i + 2]];
+    }
+    let worst = 0;
+    for (const [, r] of sums) if (r[2] >= 50) worst = Math.max(worst, Math.abs(r[0] - r[1]) / r[2]);
+    const bf = br[1] / br[0], bs = br[3] / br[2];
+    const sheet = new Uint8Array(F * (F * 2 + 8) * 3).fill(40);
+    for (let y = 0; y < F; y++) { sheet.set(c.face.slice(y * F * 3, (y + 1) * F * 3), y * (F * 2 + 8) * 3); sheet.set(c.sharp.slice(y * F * 3, (y + 1) * F * 3), (y * (F * 2 + 8) + F + 8) * 3); }
+    writeFileSync(join(h.out, 'face-against-3d.png'), encodePng(F * 2 + 8, F, sheet));
+    console.log(`face against 3D from above: worst ring ${worst.toFixed(1)} levels, blue over red ${bf.toFixed(3)} against ${bs.toFixed(3)}; face ${c.ms.toFixed(0)} ms at ${F} px`);
+    assert.ok(worst <= 3, `a ring ${worst.toFixed(1)} levels apart (at most 3)`);
+    assert.ok(Math.abs(bf - bs) <= 0.03, `blue over red ${bf.toFixed(3)} against ${bs.toFixed(3)} (within 0.03)`);
+
+    // A new galaxy from the studio, its pattern number 5: Use keeps its record, its arms' names and its face-on picture.
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Faces');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').check();
+    await page.getByTestId('new-map-name').fill('The Veil of Aurin');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    await page.getByTestId('gs-step-arms').click();
+    await page.getByTestId('gs-control-seed').fill('5');
+    const t0 = Date.now();
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
+    const used = Date.now() - t0;
+    type Rec = { kept: { v?: number; design?: GalaxyDesign; arms: number; seed: number } & Record<string, unknown>; arms: string[] };
+    const rec = (await h.hook<Rec | null>('galaxyRecord'))!;
+    assert.equal(rec.kept.v, 2, 'its own record');
+    const d = rec.kept.design!;
+    assert.deepEqual(d.gen, { look: 1, shape: 0, systems: 0, names: 1 });
+    assert.equal(d.seeds.look, 5);
+    assert.deepEqual(rec.arms, armNames(d, rec.kept.arms), 'the arms named from the names seed');
+    assert.ok(d.face && d.face.size === 2048 && d.face.shape === galaxyShapeKey(rec.kept as never), 'its face-on picture kept, of its shape');
+    console.log(`Use: ${used} ms (the face-on picture made first); arms: ${rec.arms.join(', ')}`);
+    const sharpMap = (n: number) => page.waitForFunction((k) => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= k, n, { polling: 500 });
+    await sharpMap(12);
+    await h.screenshot('face-1-new-galaxy-arm-names');
+    // From above: the 3D, then with 3D off its face-on picture on the plane.
+    const camera = await page.evaluate(() => (window as any).__mapmaker.store.camera);
+    await page.evaluate((cam) => (window as any).__mapmaker.store.setCamera({ ...cam, lat: 89.9, zoom: 0.4, rotation: 0 }), camera);
+    await sharpMap(12);
+    await h.screenshot('face-2-above-3d');
+    await page.evaluate(() => (window as any).__mapmaker.setGalaxyVolume(false));
+    await page.evaluate((cam) => (window as any).__mapmaker.store.setCamera({ ...cam, lat: 89.9, zoom: 0.4, rotation: 0.001 }), camera);
+    await page.waitForFunction(() => { const p = (window as any).__mapmaker.galaxyPicture(); return p && p.size === 2048 && p.baked; }, undefined, { polling: 300 });
+    await page.evaluate((cam) => (window as any).__mapmaker.store.setCamera({ ...cam, lat: 89.9, zoom: 0.4, rotation: 0 }), camera);
+    await h.screenshot('face-3-above-without-3d');
+    await page.evaluate((cam) => (window as any).__mapmaker.store.setCamera(cam), camera);
+    await h.screenshot('face-4-tilted-without-3d');
+    await page.evaluate(() => (window as any).__mapmaker.setGalaxyVolume(true));
+
+    // An older galaxy (made at once) brought into the studio and applied: its record, today's arm names, a face.
+    await page.evaluate(() => (window as any).__mapmaker.store.openGallery());
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').check();
+    await page.getByTestId('new-map-name').fill('The Old Spiral');
+    await page.getByRole('button', { name: 'Make one now' }).click();
+    await page.getByTestId('galaxy-edit').waitFor();
+    const old = (await h.hook<Rec | null>('galaxyRecord'))!;
+    assert.equal(old.kept.v, undefined, 'made at once: today\'s galaxy');
+    await page.getByTestId('galaxy-edit').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    await page.getByTestId('gs-bar-none').click();
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
+    const brought = (await h.hook<Rec | null>('galaxyRecord'))!;
+    assert.equal(brought.kept.v, 2);
+    assert.equal(brought.kept.design!.gen.names, 0, 'today\'s arm names kept');
+    assert.deepEqual(brought.arms, old.arms, 'the same arm names');
+    assert.ok(brought.kept.design!.face, 'a face-on picture');
   });
 }
 

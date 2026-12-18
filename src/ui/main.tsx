@@ -2,9 +2,9 @@ import { makeRegionMap } from './region-maps.ts';
 import { createRoot } from 'react-dom/client';
 import { setGalaxyGL } from '../space/galaxy-gl.ts';
 import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow } from '../space/galaxy-pictures.ts';
-import { galaxyVolume, setGalaxyVolume, setDesignDraft, loseCardForTest, shotOf } from '../space/galaxy-volume.ts';
+import { galaxyVolume, setGalaxyVolume, setDesignDraft, loseCardForTest, shotOf, faceShot } from '../space/galaxy-volume.ts';
 import { runGalaxyCardTest } from '../space/galaxy-card-test.ts';
-import { galaxyModel, type GalaxySettings } from '../space/galaxy.ts';
+import { galaxyModel, galaxyCached, type GalaxySettings } from '../space/galaxy.ts';
 import { DEFAULT_APPEARANCE } from '../space/galaxy-look.ts';
 import { makeSpaceView } from '../space/space-view.ts';
 import type { Camera } from '../render-engine/camera.ts';
@@ -125,6 +125,25 @@ import { stripLayout } from './star/side-strip.ts';
     let most = 0, sum = 0;
     for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); most = Math.max(most, d); sum += d; }
     return { tiles: Math.ceil(w / 128) * Math.ceil(h / 128), first, second, lostAt, kept: again.canvas === into, most, mean: sum / a.length, exposure: [whole.exposure, again.exposure] };
+  },
+  /**
+   * (D901) A galaxy's face-on picture (as kept at Use or Apply, `size` px) beside the 3D's from the same place (straight
+   * down, `samples` a pixel, without the far galaxies): both pixels (red, green, blue), and the face's time (ms).
+   */
+  async galaxyFaceCheck(g: GalaxySettings, size: number, samples = 16) {
+    const v = galaxyVolume();
+    if (!v) return null;
+    const look = { ...DEFAULT_APPEARANCE };
+    const t0 = performance.now(), f = v.face(g, look, size), ms = performance.now() - t0;
+    if (!f) return null;
+    const sharp = await v.render(g, look, faceShot(size, f.extent), { samples, map: 2048, tile: 256, background: false, smallSamples: 8 });
+    const rgb = (c: OffscreenCanvas) => { const px = c.getContext('2d')!.getImageData(0, 0, size, size).data, out: number[] = new Array(size * size * 3); for (let i = 0; i < size * size; i++) { out[i * 3] = px[i * 4]; out[i * 3 + 1] = px[i * 4 + 1]; out[i * 3 + 2] = px[i * 4 + 2]; } return out; };
+    return { face: rgb(f.canvas), sharp: rgb(sharp.canvas), extent: f.extent, ms };
+  },
+  /** (D901) The galaxy map shown: its record (v, design) as kept, and the arms' names its scene draws. */
+  galaxyRecord() {
+    const sp = store.world?.get('map_space', store.spaceId) ?? null, g = galaxySettingsOf(sp)?.galaxy;
+    return g ? { kept: JSON.parse(sp!.settings).space.galaxy, arms: galaxyCached(g).arms.map((a) => a.name) } : null;
   },
   /** The same view as `galaxyStill`, drawn as the Galaxy Studio's quick picture (D491): its pixels (red, green, blue). */
   galaxyQuick(g: GalaxySettings, camera: Camera, w: number, h: number): number[] | null {

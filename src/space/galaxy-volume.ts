@@ -10,6 +10,7 @@ import type { SpaceView, Vec3 } from './space-view.ts';
 import { galaxyModel, type GalaxyModel, type GalaxySettings } from './galaxy.ts';
 import * as GLSL from './galaxy-glsl.ts';
 import { galaxyShapeKey } from './galaxy-look.ts';
+import { pictureExtent } from './galaxy-picture.ts';
 import { armUniforms, cloudData, DEFAULT_APPEARANCE, innerOf, meterLight, noiseVolume, starData, streakWinding, volumeParams, type GalaxyAppearance, type VolumeParams } from './galaxy-content.ts';
 import { guessCosts, seedCosts, SLICE_AIM, SLICE_MOST, SliceCosts, sliceRows, sliceUnits, splitTime, type SliceKind } from './galaxy-slices.ts';
 
@@ -30,6 +31,13 @@ const MOVING_MS = 140, DESIGN_MOVING_MS = 300;
 const DRAFT_MAP = 512, LOW_PIXELS = 0.6e6, QUICK_PIXELS = 4.2e6, FADE_AT = 5, FADE_MS = 320;
 /** The quick picture's sizes while moving (shares of the whole picture's each way), and its time for each picture (ms). */
 const QUICK_SCALES = [1, 0.75, 0.6, 0.5, 0.4, 0.3], QUICK_BUDGET = 40;
+/** The face-on picture's size (px across, D901), and its rows drawn at a time (each waited for: D900). */
+export const FACE_SIZE = 2048;
+const FACE_ROWS = 128;
+/** The shot of a face-on picture: straight down on the galaxy's middle, `size` px square spanning ±`extent` light-years (north up, as the flat picture). */
+export function faceShot(size: number, extent: number): GalaxyShot {
+  return { width: size, height: size, eye: [0, 0, 1e7], right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1], focal: 1, centre: [size / 2, size / 2], rot: [1, 0], ortho: [1, 0, 0, size / (2 * extent)] };
+}
 /** A shot's camera and size, as a key. */
 const shotKey = (s: GalaxyShot): string => `${s.width}x${s.height}|${s.eye.join(',')}|${s.fwd.join(',')}|${s.focal}|${s.rot.join(',')}|${s.ortho.join(',')}`;
 /** What the light gathered depends on of a look: all but its brightness and glow, which act on the picture alone (D491). */
@@ -864,9 +872,13 @@ export class GalaxyVolume {
    * in the same order, so that the sum is the same).
    */
   private starsOver(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, a: Accumulator, x0: number, y0: number, detail: GalaxyDetail, i: number, first = 0, count = p.starCount): void {
+    this.starsTo(p, look, s, a.sample, x0, y0, detail, i, first, count);
+  }
+  /** The single stars added over a target's light (`starsOver`'s, into any target: the face-on picture's too, D901). */
+  private starsTo(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, t: Target, x0: number, y0: number, detail: GalaxyDetail, i: number, first = 0, count = p.starCount): void {
     if (!(look.stars > 0 && p.starCount > 0) || count <= 0) return;
-    const gl = this.gl, w = a.sample.w, h = a.sample.h, P = this.prog.stars;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, a.sample.fb);
+    const gl = this.gl, w = t.w, h = t.h, P = this.prog.stars;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
     gl.viewport(0, 0, w, h);
     gl.useProgram(P.p);
     this.camera(P, s, x0, y0, w, h, [halton(i, 2), halton(i, 3)]);
@@ -1004,7 +1016,7 @@ export class GalaxyVolume {
   }
 
   /** From an accumulator's light to a picture, into `fb` (null: the canvas). */
-  private display(src: Target, glow: Target | null, look: GalaxyAppearance, exposure: number, s: GalaxyShot, x0: number, y0: number, alpha: boolean, fb: WebGLFramebuffer | null, seed: number): void {
+  private display(src: Target, glow: Target | null, look: GalaxyAppearance, exposure: number, s: GalaxyShot, x0: number, y0: number, alpha: boolean, fb: WebGLFramebuffer | null, seed: number, grain = GRAIN): void {
     const gl = this.gl, P = this.prog.display, w = src.w, h = src.h;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.viewport(0, 0, w, h);
@@ -1016,7 +1028,7 @@ export class GalaxyVolume {
     gl.uniform2f(P.u('u_tile'), w, h); gl.uniform2f(P.u('u_offset'), x0, y0); gl.uniform2f(P.u('u_size'), s.width, s.height);
     gl.uniform1f(P.u('u_exposure'), look.exposure * exposure);
     gl.uniform1f(P.u('u_glowAmount'), glow ? look.glow * GLOW : 0);
-    gl.uniform1f(P.u('u_grain'), GRAIN);
+    gl.uniform1f(P.u('u_grain'), grain);
     gl.uniform1f(P.u('u_sat'), SATURATION);
     gl.uniform2f(P.u('u_stretch'), STRETCH[0], STRETCH[1]);
     gl.uniform1i(P.u('u_alpha'), alpha ? 1 : 0);
@@ -1485,6 +1497,42 @@ export class GalaxyVolume {
     return this.canvas;
   }
   private stillParts: { acc: Accumulator | null; small: Small | null } = { acc: null, small: null };
+
+  /**
+   * The galaxy seen straight down (D901): the face-on picture kept with a studio galaxy at Use or Apply, for computers
+   * without 3D graphics, which lay it on the galactic plane as they laid the flat picture. Its light as the quick picture
+   * draws it from above (within half a level in 255 of the 3D's there, D491), drawn a band of rows at a time, each waited
+   * for (D900); the single stars over it, once; its exposure from its own light and its glow from its small copy, as a
+   * still's. Without the far galaxies behind it (a picture laid flat would carry them with it as it tilts) and without
+   * grain. `size` px square, `extent` light-years from its middle to each side. On a canvas of its own; null if the card
+   * cannot draw it.
+   */
+  face(g: GalaxySettings, look: GalaxyAppearance, size = FACE_SIZE): { canvas: OffscreenCanvas; extent: number } | null {
+    if (!this.ok) return null;
+    const gl = this.gl, p = this.prepare(g, DETAIL.work.map, null);
+    if (!p) return null;
+    const extent = pictureExtent(p.model), shot = faceShot(size, extent), qp = quickParts();
+    try {
+      const light = qp.light = this.target(size, size, gl.RGBA16F, gl.NEAREST);
+      for (let r = 0; r < size; r += FACE_ROWS) {
+        this.drawQuick(p, look, shot, light, false, null, r, Math.min(size, r + FACE_ROWS));
+        waitFor(gl, light.fb);
+      }
+      const per = Math.ceil(p.starCount / 8);
+      for (let first = 0; first < p.starCount; first += per) { this.starsTo(p, look, shot, light, 0, 0, 'work', 1, first, Math.min(per, p.starCount - first)); waitFor(gl, light.fb); }
+      this.quickSmall(p, look, shot, qp, false, null);
+      if (look.glow > 0) this.blurGlow(qp.small!, qp.glow!, qp.tmp!);
+      if (this.canvas.width !== size || this.canvas.height !== size) { this.canvas.width = size; this.canvas.height = size; }
+      this.display(light, look.glow > 0 ? qp.glow : null, look, qp.exposure, shot, 0, 0, false, null, 7, 0);
+      // (A card lost meanwhile drew nothing: no picture rather than a black one, D900.)
+      if (!this.ok) return null;
+      const out = new OffscreenCanvas(size, size);
+      out.getContext('2d')!.drawImage(this.canvas, 0, 0);
+      return { canvas: out, extent };
+    } finally {
+      this.free(qp.light); this.free(qp.small); this.free(qp.glow); this.free(qp.tmp);
+    }
+  }
   /** A still's close map for a shot (D435), painted at once; null where the whole galaxy's map will do. */
   private closeAtOnce(p: Prepared, shot: GalaxyShot): CloseMap | null {
     const want = closeWanted(shot, 0, 0, shot.width, shot.height, p.params, p.texel);
@@ -1590,7 +1638,7 @@ export class GalaxyVolume {
    * picture so far as `into`, makes only the rest). Drawn a slice at a time, each sent once the card has done the last.
    * `smallSamples`: the samples of the small copy that sets its exposure and glow (fewer for the tests).
    */
-  async render(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; tile?: number; alpha?: boolean; map?: number; signal?: AbortSignal; onTile?: (x: number, y: number, pixels: ImageData, progress: number) => void; onCanvas?: (c: OffscreenCanvas) => void; pause?: () => Promise<void>; done?: ReadonlySet<string>; into?: OffscreenCanvas; smallSamples?: number } = {}): Promise<{ canvas: OffscreenCanvas; exposure: number }> {
+  async render(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; tile?: number; alpha?: boolean; background?: boolean; map?: number; signal?: AbortSignal; onTile?: (x: number, y: number, pixels: ImageData, progress: number) => void; onCanvas?: (c: OffscreenCanvas) => void; pause?: () => Promise<void>; done?: ReadonlySet<string>; into?: OffscreenCanvas; smallSamples?: number } = {}): Promise<{ canvas: OffscreenCanvas; exposure: number }> {
     const gl = this.gl, samples = o.samples ?? DETAIL.render.samples, T = o.tile ?? 512, alpha = !!o.alpha;
     const pause = o.pause ?? (() => new Promise<void>((r) => setTimeout(r, 0)));
     const check = (): void => {
@@ -1641,7 +1689,7 @@ export class GalaxyVolume {
         a.n = 0; a.key = `tile ${x0},${y0}`; a.job = null;
         // (Close in, the tile's own close map: D435.)
         const close = await this.renderClose(p, shot, x0, y0, w, h, turn);
-        const spec: SampleSpec = { key: a.key, p, look, shot, x0, y0, detail: 'render', background: !alpha, close };
+        const spec: SampleSpec = { key: a.key, p, look, shot, x0, y0, detail: 'render', background: o.background ?? !alpha, close };
         for (let sIdx = 0; sIdx < samples; sIdx++) while (!this.sampleSlice('render', a, spec)) await turn();
         check();
         this.display(this.mean(a), look.glow > 0 ? sm.glow : null, look, exposure, shot, x0, y0, alpha, a.out!.fb, 7);

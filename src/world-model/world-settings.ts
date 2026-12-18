@@ -1,5 +1,7 @@
 // Settings stored with each world (map_space.settings, JSON).
 import { appearanceOf, galaxyRenderOf, type GalaxyAppearance, type GalaxyRender } from '../space/galaxy-look.ts';
+import { summaryClamped } from '../space/galaxy-options.ts';
+import { designOf, designKnown, summaryOf, type GalaxyDesign } from '../space/galaxy-design.ts';
 import type { MapSpaceRow } from './schema.ts';
 import { terrainLookOf, type TerrainLook } from '../terrain/look.ts';
 import { cleanSeaLevel, type SeaLevelPoint } from '../terrain/sea-level.ts';
@@ -212,7 +214,7 @@ export interface SpaceSettings {
   look?: SkyLook;
   invented?: { seed: number; count: number; radiusLy: number; shape: 'sphere' | 'disc' };
   /** A galaxy map (D116): the Milky Way or one's own, its star systems and shape. */
-  galaxy?: { kind: 'milkyway' | 'invented'; seed: number; systems: number; arms: number; pitch: number; radiusLy: number; bar: boolean; baked?: boolean; appearance?: GalaxyAppearance; render?: GalaxyRender };
+  galaxy?: { kind: 'milkyway' | 'invented'; seed: number; systems: number; arms: number; pitch: number; radiusLy: number; bar: boolean; baked?: boolean; appearance?: GalaxyAppearance; render?: GalaxyRender; v?: 2; design?: GalaxyDesign };
 }
 
 /** Whether a map is a map of the stars (D110). */
@@ -233,12 +235,22 @@ export function spaceSettingsOf(space: MapSpaceRow | null | undefined): SpaceSet
     return { catalogue: 'invented', radiusLy: inv.radiusLy, invented: inv, look };
   }
   if (o.catalogue === 'galaxy') {
-    const g = (o.galaxy ?? {}) as Partial<NonNullable<SpaceSettings['galaxy']>>;
-    const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+    const g = (o.galaxy ?? {}) as Partial<NonNullable<SpaceSettings['galaxy']>> & { v?: unknown; design?: unknown };
     const render = galaxyRenderOf(g.render);
+    const kind = g.kind === 'invented' ? 'invented' as const : 'milkyway' as const;
+    // (The six fields held on their tracks as they always were, from the settings list: D901.)
+    let six = summaryClamped(g);
+    // (A studio galaxy, D901: its design checked and filled, and the six worked out from it. One made by a newer version
+    // of the app is kept as it is and drawn from its six.)
+    let design: GalaxyDesign | undefined;
+    if (kind === 'invented' && g.v === 2 && g.design && typeof g.design === 'object') {
+      const d = designOf(g.design, six);
+      if (designKnown(d)) { design = d; six = summaryOf(d); } else design = g.design as GalaxyDesign;
+    }
     const gal = {
-      kind: g.kind === 'invented' ? 'invented' as const : 'milkyway' as const, seed: Math.round(num(g.seed, 1, 1e9, 1)), systems: Math.round(num(g.systems, 0, 5000, 600)), arms: Math.round(num(g.arms, 1, 8, 4)), pitch: num(g.pitch, 4, 40, 14), radiusLy: Math.round(num(g.radiusLy, 1000, 500000, 50000)), bar: g.bar !== false,
+      kind, seed: six.seed, systems: six.systems, arms: six.arms, pitch: six.pitch, radiusLy: six.radiusLy, bar: six.bar,
       ...(g.baked === true ? { baked: true } : {}), ...(g.appearance ? { appearance: appearanceOf(g.appearance) } : {}), ...(render ? { render } : {}),
+      ...(design ? { v: 2 as const, design } : {}),
     };
     return { catalogue: 'galaxy', radiusLy: gal.kind === 'milkyway' ? 60000 : Math.round(gal.radiusLy * 1.2), galaxy: gal, look };
   }

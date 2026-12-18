@@ -1,0 +1,93 @@
+// The Galaxy Studio's settings list (D901; the plan D488, section 9, "The options table"): every setting a galaxy has,
+// once, with where it is kept, its track and its default, how it is said, nature's band and what lies past it, what it
+// changes (its tiers: what must be made again when it moves), the step it shows in, and the build step that made it.
+// The clamping of a galaxy's record, its keys, the commands' checks and the studio's words derive from it, in place of
+// the four lists of fields there were (the shape's key, the picture's key, the catalogue's key, the commands' check).
+// Later steps add their settings here, and the panels, previews, Surprise me and keys come to derive from it too.
+
+/** What must be made again when a setting moves (the plan's tiers; section 9, "Keys and tiers"). */
+export type GalaxyTier = 'shape' | 'systems' | 'names' | 'light' | 'display';
+export const GALAXY_TIERS: readonly GalaxyTier[] = ['shape', 'systems', 'names', 'light', 'display'];
+
+export interface GalaxyOption {
+  key: string;
+  /** Its name, and the words at either end of its track. */
+  name: string; ends: [string, string];
+  /** A number (whole when `whole`), a choice of two (kept as 1 or 0), or a pattern number. */
+  type: 'number' | 'choice' | 'seed';
+  /** Where it is kept: in the design (D901), in the map's look (the Look… window's, D434). */
+  at: 'dials.bar' | 'dials.size' | 'dials.winding' | 'arms.count' | 'seeds.look' | 'map.systems' | `look.${string}`;
+  /** The field of the six a galaxy map has always kept (kept for older readers, and read by today's generators), if any. */
+  summary?: 'bar' | 'radiusLy' | 'pitch' | 'arms' | 'seed' | 'systems';
+  /** Its place in today's key of a galaxy's shape ("own|seed|arms|pitch|radiusLy|bar"), which never changes. */
+  legacyKey?: number;
+  /** The track (what is kept is held within it) and the default. */
+  min: number; max: number; whole?: boolean; log?: boolean; default: number;
+  /**
+   * Nature's band within the track, and how far the track may go past it (the plan, section 2: "Going beyond real
+   * galaxies"), or why it has none; the band and the longer track come with step 7a (an *estimate* until then).
+   */
+  band?: [number, number]; past: [number, number] | string;
+  /** What it changes. */
+  tiers: GalaxyTier[];
+  /** The studio's step it shows in (`look`: the map's Look… window), and First or More settings. */
+  step: 'shape' | 'arms' | 'map' | 'look'; first: boolean;
+  /** The build step that made it, and the steps that change it (the plan's section 3). */
+  build: string;
+  /** A tip. */
+  tip: string;
+}
+
+/** Every setting there is, in the order the studio and the Look… window show them. */
+export const GALAXY_OPTIONS: readonly GalaxyOption[] = [
+  // The studio's (today's six, D116).
+  { key: 'bar', name: 'Bar', ends: ['none', 'a bar'], type: 'choice', at: 'dials.bar', summary: 'bar', legacyKey: 5, min: 0, max: 1, whole: true, default: 1, past: 'a choice of two until the bar\'s strength (step 7a)', tiers: ['shape', 'systems'], step: 'shape', first: true, build: '1; 7', tip: 'Old stars in a bar across the middle: two galaxies in three have one' },
+  { key: 'size', name: 'Size', ends: ['dwarf', 'giant'], type: 'number', at: 'dials.size', summary: 'radiusLy', legacyKey: 4, min: 1000, max: 500000, whole: true, log: true, default: 50000, band: [1000, 500000], past: [250, 1500000], tiers: ['shape', 'systems'], step: 'shape', first: true, build: '1; 3', tip: 'Half its width across, in light-years: the Milky Way\'s is about 50,000' },
+  { key: 'arms', name: 'Arms', ends: ['one', 'eight'], type: 'number', at: 'arms.count', summary: 'arms', legacyKey: 2, min: 1, max: 8, whole: true, default: 4, band: [0, 12], past: [0, 24], tiers: ['shape', 'systems', 'names'], step: 'arms', first: true, build: '1 (new maps only); 3; 9', tip: 'How many arms: most spirals have two to four' },
+  { key: 'winding', name: 'Winding', ends: ['tight', 'open'], type: 'number', at: 'dials.winding', summary: 'pitch', legacyKey: 3, min: 4, max: 40, default: 14, band: [4, 40], past: [1, 70], tiers: ['shape', 'systems'], step: 'arms', first: true, build: '1 (new maps only); 3', tip: 'How far the arms open out as they go round (degrees)' },
+  { key: 'seed', name: 'Pattern number', ends: ['', ''], type: 'seed', at: 'seeds.look', summary: 'seed', legacyKey: 1, min: 1, max: 1e9, whole: true, default: 1, past: 'a number, not an amount: no band', tiers: ['shape', 'systems'], step: 'arms', first: true, build: '1 (new maps only); 3', tip: 'Where each arm starts and how it wanders: the same number, the same galaxy' },
+  { key: 'systems', name: 'Star systems', ends: ['none', '5,000'], type: 'number', at: 'map.systems', summary: 'systems', min: 0, max: 5000, whole: true, default: 600, past: 'no natural range: as many as the map is to hold', tiers: ['systems'], step: 'map', first: true, build: '1', tip: 'Star systems to give to countries and factions and join with lanes' },
+  // The map's look (D434; the Look… window, until the studio's Photograph step).
+  { key: 'exposure', name: 'Brightness', ends: ['dark', 'bright'], type: 'number', at: 'look.exposure', min: 0.1, max: 8, log: true, default: 1, past: 'over the automatic exposure: no band', tiers: ['display'], step: 'look', first: true, build: '1', tip: 'How bright the whole picture is, on top of the exposure set from its light' },
+  { key: 'dust', name: 'Dust', ends: ['none', 'much'], type: 'number', at: 'look.dust', min: 0, max: 4, default: 1, band: [0, 4], past: [0, 10], tiers: ['light'], step: 'look', first: true, build: '1; 5', tip: 'How much the dust dims and reddens the light behind it' },
+  { key: 'young', name: 'Young stars', ends: ['none', 'many'], type: 'number', at: 'look.young', min: 0, max: 4, default: 1, past: 'set with star birth (step 4)', tiers: ['light'], step: 'look', first: false, build: '1; 4', tip: 'The blue-white light of young stars along the arms' },
+  { key: 'gas', name: 'Glowing gas', ends: ['none', 'much'], type: 'number', at: 'look.gas', min: 0, max: 4, default: 1, past: 'set with star birth (step 4)', tiers: ['light'], step: 'look', first: false, build: '1; 4', tip: 'The pink glow of the gas where stars are being born' },
+  { key: 'core', name: 'Bulge and bar', ends: ['faint', 'bright'], type: 'number', at: 'look.core', min: 0, max: 4, default: 1, past: 'set with the middle\'s share of the light (step 7a)', tiers: ['light'], step: 'look', first: false, build: '1; 7', tip: 'The yellow light of the old stars in the middle' },
+  { key: 'stars', name: 'Single stars', ends: ['none', 'many'], type: 'number', at: 'look.stars', min: 0, max: 4, default: 1, past: 'set with the camera\'s stars (step 5)', tiers: ['light'], step: 'look', first: false, build: '1; 5', tip: 'The brightest single stars, as points' },
+  { key: 'background', name: 'Far galaxies', ends: ['none', 'many'], type: 'number', at: 'look.background', min: 0, max: 4, default: 1, past: 'set with the camera\'s sky (step 5)', tiers: ['light'], step: 'look', first: false, build: '1; 5', tip: 'The faint stars and small far galaxies behind it' },
+  { key: 'glow', name: 'Glow', ends: ['none', 'much'], type: 'number', at: 'look.glow', min: 0, max: 4, default: 1, past: 'set with the camera (step 10)', tiers: ['display'], step: 'look', first: false, build: '1; 10', tip: 'The soft glow a camera spreads round the bright parts' },
+];
+
+/** A setting by its key. */
+export const galaxyOption = (key: string): GalaxyOption | undefined => GALAXY_OPTIONS.find((o) => o.key === key);
+/** The settings kept in a galaxy's look (the Look… window's). */
+export const LOOK_OPTIONS: readonly GalaxyOption[] = GALAXY_OPTIONS.filter((o) => o.at.startsWith('look.'));
+/** The settings kept in its design, by the six fields a galaxy map has always kept. */
+export const SUMMARY_OPTIONS: readonly (GalaxyOption & { summary: NonNullable<GalaxyOption['summary']> })[] = GALAXY_OPTIONS.filter((o): o is GalaxyOption & { summary: NonNullable<GalaxyOption['summary']> } => !!o.summary);
+
+/** A value held within its setting's track (whole where it is whole); `fallback` where it is not a number. */
+export function clampOption(o: GalaxyOption, v: unknown, fallback = o.default): number {
+  if (o.type === 'choice') return typeof v === 'boolean' ? (v ? 1 : 0) : typeof v === 'number' && Number.isFinite(v) ? (v > 0 ? 1 : 0) : fallback;
+  const x = typeof v === 'number' && Number.isFinite(v) ? Math.min(o.max, Math.max(o.min, v)) : fallback;
+  return o.whole ? Math.round(x) : x;
+}
+/** Whether a value lies on its setting's track (for the commands' checks: a value off it is refused, not moved). */
+export const onTrack = (o: GalaxyOption, v: unknown): boolean => o.type === 'choice' ? typeof v === 'boolean' || v === 0 || v === 1 : typeof v === 'number' && v >= o.min && v <= o.max;
+
+/** The six fields a galaxy map has always kept, held on their tracks as they always were (D116; today's reading, exactly). */
+export interface GalaxySummary { seed: number; systems: number; arms: number; pitch: number; radiusLy: number; bar: boolean }
+export function summaryClamped(g: Partial<Record<keyof GalaxySummary, unknown>>): GalaxySummary {
+  const out = {} as Record<string, number | boolean>;
+  for (const o of SUMMARY_OPTIONS) {
+    // (Today's: a bar unless it is false; a number held on its track and rounded where whole; else the default.)
+    out[o.summary] = o.type === 'choice' ? g[o.summary] !== false : clampOption(o, g[o.summary]);
+  }
+  return out as unknown as GalaxySummary;
+}
+
+/** Today's key of a galaxy's shape (D434), which renders and pictures were kept under: "own|seed|arms|pitch|radiusLy|bar". */
+export function legacyShapeKey(g: GalaxySummary): string {
+  const parts = SUMMARY_OPTIONS.filter((o) => o.legacyKey !== undefined).sort((a, b) => a.legacyKey! - b.legacyKey!)
+    .map((o) => (o.type === 'choice' ? (g[o.summary] ? 1 : 0) : g[o.summary] as number));
+  return `own|${parts.join('|')}`;
+}

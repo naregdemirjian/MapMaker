@@ -21,7 +21,7 @@ import { emptyUndo, record, sealed, type UndoState } from '../undo.ts';
 import { UndoButtons, useUndoScope } from './UndoButtons.tsx';
 import { galaxyDifferences, designLabel, designSteps, leastWhy, applyLine, systemsLine, type GalaxyDesign } from '../galaxy-studio-model.ts';
 import { dropDraft, targetOf } from '../drafts.ts';
-import { readStudioDraft, writeStudioDraft, galaxyCore, galaxyHeld, heldMeanRadius, applyGalaxy, type StudioDraft } from '../studio-drafts.ts';
+import { readStudioDraft, writeStudioDraft, galaxyCore, galaxyHeld, heldMeanRadius, finishGalaxy, newStudioGalaxy, type StudioDraft } from '../studio-drafts.ts';
 
 /** The badge's explanation, as on the New map page (D489). */
 export const GALAXY_BETA = 'In beta: the Galaxy Studio is being built, step by step (the plan of 16 December 2026). What it makes works and is kept; more settings, kinds of galaxy and finished pictures come as it grows.';
@@ -55,8 +55,8 @@ function viewCamera(v: ViewId, home: [number, number, number]): Camera {
 /** The step each setting is set at (undo shows the step of what it took back). */
 const STEP_OF: Record<string, StepId> = { bar: 'shape', size: 'shape', arms: 'arms', winding: 'arms', seed: 'arms', systems: 'map' };
 
-/** A new galaxy's settings: the New map page's (today's kind of galaxy). */
-const newGalaxy = (): GalaxySettings => ({ kind: 'invented', seed: newSeed(), systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true });
+/** A new galaxy's settings: the New map page's (today's kind of galaxy), with its own record (D901). */
+const newGalaxy = (): GalaxySettings => newStudioGalaxy();
 
 const num = (n: number) => Math.round(n).toLocaleString('en-GB');
 const windingWord = (p: number) => (p < 10 ? 'tight' : p < 20 ? 'medium' : p < 30 ? 'open' : 'very open');
@@ -154,7 +154,13 @@ export function GalaxyStudio() {
   const choose = (v: ViewId) => { setView(v); setCamera(viewCamera(v, model.home)); };
   // × asks nothing and loses nothing: the work stays as a draft, and a note says so.
   const close = () => store.closeKept('galaxy', target, unused);
-  const finish = () => { if (applyGalaxy(g, name, spaceId)) store.set({ dialog: null, keptNote: null }); };
+  // (D901: its face-on picture for computers without 3D made first, a moment; the button waits meanwhile.)
+  const [busy, setBusy] = useState(false);
+  const finish = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { if (await finishGalaxy(g, name, spaceId)) store.set({ dialog: null, keptNote: null }); } finally { setBusy(false); }
+  };
   /** Back to the map as it is (or a new galaxy): itself a step, so nothing is lost. */
   const startAgain = () => { change('start', kept ? { ...kept } : newGalaxy(), kept ? space?.name ?? '' : undefined); setResumed(null); };
   // (Escape: the whole screen first, then the studio itself, as × does: its work is kept, D497, galaxystudio-8.)
@@ -172,7 +178,7 @@ export function GalaxyStudio() {
         <span className="gs-head-gap" />
         {/* (D498) The app's own Undo and Redo, where the app's are: at the right of the bar. */}
         <UndoButtons ids={['gs-undo', 'gs-redo']} className="gs-undo" arrows />
-        <button className="primary" onClick={finish} disabled={kept ? changes === 0 : false} title={kept && changes === 0 ? 'The map already has this galaxy' : finishLine} data-testid="gs-finish">{kept ? 'Apply to this map' : 'Use this galaxy for a new map'}</button>
+        <button className="primary" onClick={finish} disabled={busy || (kept ? changes === 0 : false)} title={kept && changes === 0 ? 'The map already has this galaxy' : finishLine} data-testid="gs-finish">{kept ? 'Apply to this map' : 'Use this galaxy for a new map'}</button>
         <button className="close" onClick={close} aria-label="Close" title="Close the studio" data-testid="gs-close">×</button>
       </header>
 
@@ -253,7 +259,7 @@ export function GalaxyStudio() {
           <li>More settings, starting points, kinds of galaxy and finished pictures come in later steps.</li>
         </ol>
         <h4>{kept ? 'Apply to this map' : 'Use this galaxy'}</h4>
-        <p className="gs-finish-line" data-testid="gs-finish-line">{kept && changes === 0 ? 'The map already has this galaxy: change a setting to apply it.' : finishLine}</p>
+        <p className="gs-finish-line" data-testid="gs-finish-line">{busy ? 'Keeping a picture of it from above, for computers without 3D…' : kept && changes === 0 ? 'The map already has this galaxy: change a setting to apply it.' : finishLine}</p>
         <p className="muted gs-kept-line">Closing keeps your work: it waits here, and on the map, until you use it.</p>
       </aside>
     </div>
