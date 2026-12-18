@@ -228,7 +228,8 @@ export function OwnBar({ spaceId }: { spaceId: string }) {
     {!big && <button className="galaxy-render-button" disabled={!planets} onClick={() => s.askBody({ spaceId, kind: 'moon', ...(s.selection?.kind === 'star' && sys.bodies.find((b) => b.id === (s.selection as { id: number }).id)?.kind === 'planet' ? { around: (s.selection as { id: number }).id } : {}) })} data-testid="own-add-moon" title={planets ? 'A moon round one of the planets (the planet chosen, if one is)' : 'A moon goes round a planet: add a planet first'}>+ Moon</button>}
   </>;
   return <>
-    <div className="galaxy-bar own-bar" onPointerDown={(e) => e.stopPropagation()} data-testid="own-bar">{buttons(false)}</div>
+    {/* (mapstudio-87) While it is empty the add buttons are in one place: the card in the middle. */}
+    {sys.bodies.length > 0 && <div className="galaxy-bar own-bar" onPointerDown={(e) => e.stopPropagation()} data-testid="own-bar">{buttons(false)}</div>}
     {!sys.bodies.length && <div className="own-empty" onPointerDown={(e) => e.stopPropagation()} data-testid="own-empty">
       <b>This solar system is empty.</b>
       <span className="muted">It holds only what you add: stars, planets and moons, each on the orbit you give it.</span>

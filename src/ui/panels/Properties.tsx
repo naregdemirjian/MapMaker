@@ -85,6 +85,10 @@ function MapSetup() {
         {currentSpace && simOf(currentSpace) && (
           <button className="link pad-link" onClick={() => s.set({ dialog: 'planet-studio', studioSpaceId: currentSpace.id })} data-testid="open-planet-studio" title="The planet's star, orbit, interior, air, water and history: change them and simulate its history again">Open in the Planet Studio…</button>
         )}
+        {/* (mapstudio-123) The Terrain tool named where the map is described, besides its icon and key T. */}
+        {currentSpace && currentSpace.kind === 'sphere' && !isSpaceMap(currentSpace) && !isGeologicalMap(currentSpace) && s.pageNow() === 'map' && s.tool !== 'sculpt' && (
+          <button className="link pad-link" onClick={() => s.set({ tool: 'sculpt' })} title="Raise and lower ground, draw ranges, valleys, rivers, paint land and sea (the Terrain tool, T)" data-testid="shape-terrain">Shape the terrain (T)</button>
+        )}
         {blank && <div className="blank-land" data-testid="blank-land">
           <p className="muted">This planet is all sea for now. Give it land of its own (continents from sliders and a seed, with a picture before), then shape it with the Terrain tool (T); or lay the real Earth's land on it below.</p>
           <button className="small" onClick={() => setGiving(true)} data-testid="give-land">Give it land…</button>

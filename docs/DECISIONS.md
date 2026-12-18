@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D531. Map Studio, step 3c.2: the Terrain bar by hand, cities added in one place, a start year (18 December 2026)
+
+**Why.** Step 3c.2 of the interface plan (D486). The Terrain bar hid its brushes in a list of 16, forgot the user's
+strength when another brush was taken, and gave its help twice; What is shown added dozens of cities to the history;
+a new map always opened in 2000.
+
+**What.**
+- **Terrain** (mapstudio-19, -50, -51, -52, -53, -54, -55, -60, -123): the eight common brushes as buttons (keys 1 to
+  8), the rest under More… in groups (Shape, Even out, Land and sea); [ and ] change the size, Shift+[ and ] the
+  strength, and a small slider sits beside each box; each brush keeps its own size and strength while the app is open;
+  Alt reverses Raise and Lower; "Changes: at every date / from … on"; the help only in the hover and the status
+  line; "Remove all N strokes (with M drawn rivers)" in the bar's ⋯, with Undo; Paint a biome only on generated and
+  simulated planets; "Shape the terrain (T)" in This map.
+- **Cities** (mapstudio-118, -119, dialogs-85): the rule one sentence above its slider; "No" and "None"; the cities
+  the rules would show but the map lacks are added through Add today's cities, opened with those rules.
+- **New map** (session-14, mapstudio-82): "The story starts in [year]" for the Earth, flat, city and planet maps: the
+  map opens there, the time bar round it; after the first visit the gallery's texts are two lines with "More about
+  this kind".
+- **Solar systems** (mapstudio-131, space-23, mapstudio-87): "Distances: True | Compressed" shows which is on; the
+  Orbits button is no longer lit in Side by side; an empty own system offers + Star and + Planet in its card only.
+- Built with 3c.1 (D530): mapstudio-17, -35, -38, -42, -44, -46, -48, -63, -65, -66, -70, -75, -84, -100, -101, -121,
+  dialogs-26, -110, -118, flatcity-85, -121. Already so (D498, D515): mapstudio-89 (the flat map's look in one
+  chooser, Send to… in File).
+- e2e tests follow the moved controls (brush buttons, the ⧉ windows, File › Export data).
+
+**Checked.** Type check; `npm test` (1,315 pass); build; a scratch browser run (Earth at 1,700 × 950; the solar system): start
+year 1453 with the bar 1353 to 1553, the brush buttons, no biome on the Earth, strength kept, ] and 2, the words,
+the Distances switch and a plain Orbits button; two pictures looked at.
+
+**Left.** mapstudio-115 (one name and table for sea levels on flat maps and the Earth: a shared table, step 3c.3 or
+later); the Distances switch in the View menu and out of Undo (mapstudio-131, partly).
+
 ### D530. Map Studio, step 3c.1: the ground first, a slim line of time, floating windows, maps and layers by hand (18 December 2026)
 
 **Why.** Step 3c.1 of the interface plan (D486; 37 points). Map Studio carried History's things (the full Timeline,

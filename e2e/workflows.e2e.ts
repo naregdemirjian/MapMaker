@@ -1424,8 +1424,8 @@ try {
     await h.setDate('1 January 1100');
     await page.getByTestId('studio-map').click(); // (the map's setting-up is Map Studio's, D235)
     await page.locator('[data-testid^="map-row-"].sel').click(); // (the map itself in Properties)
-    assert.equal(await page.getByTestId('open-calendar').innerText(), 'Calendar: Gregorian…');
-    await page.getByTestId('open-calendar').click();
+    assert.equal(await page.getByTestId('window-map-calendar').getAttribute('aria-label'), 'Open Calendar: Gregorian in its own window'); // (D530)
+    await page.getByTestId('window-map-calendar').click();
     await page.getByTestId('calendar-template').selectOption('world');
     assert.equal(await page.getByTestId('calendar-preview').innerText(), 'The date viewed: 6 Turning 100 AF (Gregorian: 1 January 1100; a Starday). Its year 1 began on 1 January 1000.');
     // An era of its own: the Third Age, from its year 101.
@@ -1438,7 +1438,7 @@ try {
     await page.getByTestId('calendar-dialog').waitFor({ state: 'detached' });
     await page.getByTestId('studio-map').click(); // (the map's setting-up is Map Studio's, D235)
     await page.locator('[data-testid^="map-row-"].sel').click(); // (the map itself in Properties)
-    assert.equal(await page.getByTestId('open-calendar').innerText(), 'Calendar: Calendar of the Founding…');
+    assert.equal(await page.getByTestId('window-map-calendar').getAttribute('aria-label'), 'Open Calendar: Calendar of the Founding in its own window');
     // (The date field writes its date afresh just after the calendar or the date changes: waited for, not read at once.)
     const dateIs = async (v: string) => {
       await page.waitForFunction((x) => (document.querySelector('[data-testid=current-date]') as HTMLInputElement).value === x, v, { timeout: 5000 }).catch(() => undefined);
@@ -1478,11 +1478,11 @@ try {
     // The Gregorian again (one step); the date as it was, written as ever.
     await page.getByTestId('studio-map').click(); // (the map's setting-up is Map Studio's, D235)
     await page.locator('[data-testid^="map-row-"].sel').click(); // (the map itself in Properties)
-    await page.getByTestId('open-calendar').click();
+    await page.getByTestId('window-map-calendar').click();
     await page.getByTestId('calendar-use-gregorian').click();
     await page.getByTestId('studio-map').click(); // (the map's setting-up is Map Studio's, D235)
     await page.locator('[data-testid^="map-row-"].sel').click(); // (the map itself in Properties)
-    assert.equal(await page.getByTestId('open-calendar').innerText(), 'Calendar: Gregorian…');
+    assert.equal(await page.getByTestId('window-map-calendar').getAttribute('aria-label'), 'Open Calendar: Gregorian in its own window'); // (D530)
     await dateIs(gregorian.format(W.fromCivil({ year: 120, month: 8, day: 36 }), 'day'));
     await page.evaluate((t) => (window as any).__mapmaker.store.setTime(t), keep);
     await page.getByTestId('studio-history').click();
@@ -1990,7 +1990,8 @@ try {
     await page.waitForFunction(() => { const img = document.querySelector('[data-testid="picture-thumb"]') as HTMLImageElement | null; return !!img && img.complete && img.naturalWidth > 0; }, undefined, { timeout: 8000 }).catch(() => {});
     assert.ok(await page.getByTestId('picture-thumb').first().evaluate((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth === 40), 'and shown');
     // Data export: the map in 1890 as GeoJSON, and the record as CSV.
-    await page.getByTestId('open-data-export').click();
+    await page.getByTestId('menu-file').click(); // (D530: in the File menu)
+    await page.getByTestId('command-data-export').click();
     await page.getByTestId('data-export-dialog').waitFor();
     await page.getByTestId('data-date').fill('1890');
     await page.getByTestId('data-date').press('Enter');
@@ -2905,7 +2906,7 @@ try {
     // The sea 120 m lower from the date viewed: the North Sea is land, held by the country.
     await page.getByTestId('studio-map').click(); // (the map's setting-up is Map Studio's, D235)
     await page.locator('[data-testid^="map-row-"].sel').click(); // (the map itself in Properties)
-    await page.getByTestId('open-sea-level').click();
+    await page.getByTestId('window-map-sea').click();
     await page.getByTestId('sea-add').click();
     await page.getByTestId('sea-metres-0').fill('-120');
     await page.getByTestId('sea-metres-0').press('Enter');
@@ -3041,7 +3042,7 @@ try {
     for (let i = 0; i < 40 && Math.max(...px.map((v, k) => Math.abs(v - seaPx[k]))) <= 25; i++) { await page.waitForTimeout(100); px = await pixelAt(sea!); }
     assert.ok(Math.max(...px.map((v, k) => Math.abs(v - seaPx[k]))) > 25, `drawn as land (${px} against the sea's ${seaPx})`);
     // A river from the middle of the new land east to the sea: its water alone, the ground left as it is (D226).
-    await page.getByTestId('sculpt-brush').selectOption('river');
+    await page.getByTestId('sculpt-brush-river').click();
     await page.getByTestId('river-follow').uncheck();
     for (const k of ['river-meander', 'river-tributaries']) { await page.getByTestId(k).fill('0'); await page.getByTestId(k).dispatchEvent('pointerup'); }
     const along = [0, 1.5, 3, 4.5].map((d) => [lon0 + d, lat0 + (d <= 3 ? d / 6 : 0.5 - (d - 3) / 7)] as [number, number]);
@@ -3110,7 +3111,7 @@ try {
     // (The terrain tools are Map Studio's, D235.)
     await page.getByTestId('studio-map').click();
     await page.getByTestId('tool-sculpt').click();
-    await page.getByTestId('sculpt-brush').selectOption('raise');
+    await page.getByTestId('sculpt-brush-raise').click();
     await page.getByTestId('sculpt-size').fill('150');
     await page.getByTestId('sculpt-strength').fill('1000');
     // The tip: a panel of tips to start from and every part of it; Hard round chosen.
@@ -3131,7 +3132,7 @@ try {
     const middle = await rise([12, 24]), off = await rise([12, 24 + 0.6 * (150 / 111.2)]);
     assert.ok(middle > 900 && off > 0.85 * middle, `a plateau (${Math.round(middle)} m in the middle, ${Math.round(off)} m six tenths out)`);
     // A mountain range (soft tip): its crest near the stroke, valleys and ridges down its sides.
-    await page.getByTestId('sculpt-brush').selectOption('mountains');
+    await page.getByTestId('sculpt-brush-mountains').click();
     await page.getByTestId('sculpt-tip').click();
     await page.getByTestId('sculpt-tip-preset-soft').click();
     await page.getByTestId('sculpt-tip').click();
@@ -3191,12 +3192,12 @@ try {
     // (The terrain tools are Map Studio's, D235.)
     await page.getByTestId('studio-map').click();
     await page.getByTestId('tool-sculpt').click();
-    await page.getByTestId('sculpt-brush').selectOption('land');
+    await page.getByTestId('sculpt-brush-land').click();
     await page.getByTestId('sculpt-size').fill('120');
     await stroke([[1.5, 55.5], [3, 55.5], [4.5, 55.5]]);
     await waitColour(northSea, land, 'the North Sea is land now');
     // The sea painted over England from the date viewed on: sea then, land before.
-    await page.getByTestId('sculpt-brush').selectOption('sea');
+    await page.getByTestId('sculpt-brush-sea').click();
     await page.getByTestId('sculpt-when').selectOption('dated');
     await stroke([[-2, 52.7], [-1, 52.7], [0, 52.7]]);
     await waitColour(england, sea, 'England is under the sea from 1450');
@@ -8139,7 +8140,7 @@ try {
     // In Map Studio, where the map is set up, its dialog as before.
     await page.getByTestId('studio-map').click();
     await page.locator('[data-testid^="map-row-"].sel').click();
-    await page.getByTestId('open-calendar').click();
+    await page.getByTestId('window-map-calendar').click();
     await page.getByTestId('calendar-dialog').waitFor();
     await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: null }));
     // Undone, step by step.
@@ -9040,7 +9041,7 @@ try {
     const mapT = await box('.viewer-panel');
     await page.keyboard.press('t');
     assert.equal(await tool(), 'sculpt');
-    await page.getByTestId('sculpt-brush').selectOption('river');
+    await page.getByTestId('sculpt-brush-river').click();
     // (The panels move down once the bar's new height has been measured, a moment after its options change: measured
     // when that has happened, or after a few seconds.)
     let bar = await box('[data-testid="options-bar"] .tool-options'), tabs = await box('[data-testid="dock-tab-maps"]');
@@ -9572,7 +9573,7 @@ try {
     // (The terrain tools are Map Studio's, D235; the pictures before and after are both taken in History, the map the same size.)
     await page.getByTestId('studio-map').click();
     await page.getByTestId('tool-sculpt').click();
-    await page.getByTestId('sculpt-brush').selectOption('river');
+    await page.getByTestId('sculpt-brush-river').click();
     assert.equal(await page.getByTestId('sculpt-size').count() + await page.getByTestId('sculpt-strength').count(), 0, 'a river has no valley to size or cut');
     // With the pen: its points clicked from its source in the highlands to its mouth in the Mediterranean; Enter makes it.
     await page.getByTestId('river-draw-pen').click();

@@ -6,11 +6,13 @@ import { useStore, DEFAULT_STROKE, type Tool } from '../store.ts';
 import { keyWords } from '../keys.ts';
 import * as cmd from '../../domain/commands.ts';
 import { SCULPT_TOOLS, tipped } from '../../terrain/sculpt.ts';
+import { COMMON_BRUSHES, MORE_BRUSHES, chooseBrush } from '../sculpt-brush.ts';
+import { openMenu } from '../components/ContextMenu.tsx';
 import { BrushTipControl } from '../components/BrushTip.tsx';
 import { RiverSettings } from '../components/RiverPanel.tsx';
 import { BIOMES, type Biome } from '../../terrain/biomes.ts';
 import { fromStore, compare } from '../../core-time/index.ts';
-import { sculptOf, isSpaceMap, terrainSourceOf } from '../../world-model/world-settings.ts';
+import { sculptOf, isSpaceMap, terrainSourceOf, planetOf, simOf } from '../../world-model/world-settings.ts';
 import { overSeaOf } from '../../render-engine/border-look.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
 import { RecordLengthControls } from '../components/RecordLength.tsx';
@@ -253,20 +255,33 @@ function SculptToolOptions() {
   const info = SCULPT_TOOLS.find((t) => t.id === b.tool)!;
   const set = (patch: Partial<typeof b>) => s.set({ sculpt: { ...b, ...patch } });
   const uses = info.strength > 0, river = b.tool === 'river';
+  // (mapstudio-60) Painted biomes show only in a generated or simulated planet's satellite look.
+  const biomes = !!planetOf(space) || !!simOf(space);
+  const more = MORE_BRUSHES.map((g) => ({ ...g, ids: g.ids.filter((id) => id !== 'biome' || biomes || b.tool === 'biome') }));
+  const rivers = strokes.filter((x) => x.tool === 'river').length;
+  const name = (id: string) => SCULPT_TOOLS.find((t) => t.id === id)!;
+  // (mapstudio-55) Taking every stroke away is in the bar's ⋯, said in full (drawn rivers are strokes too), with Undo.
+  const clearAll = (e: React.MouseEvent) => openMenu(e, [{ label: strokes.length ? `Remove all ${strokes.length} stroke${strokes.length === 1 ? '' : 's'}${rivers ? ` (with ${rivers} drawn river${rivers === 1 ? '' : 's'})` : ''}` : 'No strokes to remove', disabled: !strokes.length, run: () => { const n = strokes.length; if (s.execute((wd) => cmd.clearTerrainStamps(wd, s.spaceId))) s.toast(`${n} stroke${n === 1 ? '' : 's'} removed.`, 'info', { label: 'Undo', run: () => s.undo() }); } }], 'Terrain');
   return (
     <div className="toolbar sub sculpt-options" data-testid="sculpt-options">
-      <label className="inline">Brush
-        <select value={b.tool} onChange={(e) => { const t = SCULPT_TOOLS.find((x) => x.id === e.target.value)!; set({ tool: t.id, strength: t.strength || b.strength, ...(t.id === 'river' ? { radiusKm: 30 } : b.tool === 'river' ? { radiusKm: 300 } : {}) }); s.set({ riverDraft: [] }); }} title={info.hint} data-testid="sculpt-brush">
-          {SCULPT_TOOLS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
-      </label>
+      {/* (mapstudio-52) The common brushes as buttons with their keys; the rest under More, in groups. */}
+      <span className="seg sculpt-brushes" role="group" aria-label="Brush" title={info.hint}>
+        {COMMON_BRUSHES.map((id, i) => <button key={id} className={`small ${b.tool === id ? 'on' : ''}`} aria-pressed={b.tool === id} onClick={() => chooseBrush(id)} title={`${name(id).name} (${i + 1})\n${name(id).hint}`} data-testid={`sculpt-brush-${id}`}>{name(id).name}</button>)}
+      </span>
+      <select className={COMMON_BRUSHES.includes(b.tool) ? '' : 'on'} value={COMMON_BRUSHES.includes(b.tool) ? '' : b.tool} onChange={(e) => e.target.value && chooseBrush(e.target.value as typeof b.tool)} title={COMMON_BRUSHES.includes(b.tool) ? 'The other brushes' : info.hint} data-testid="sculpt-brush">
+        <option value="">More…</option>
+        {COMMON_BRUSHES.includes(b.tool) ? null : <option value={b.tool} hidden>{info.name}</option>}
+        {more.map((g) => <optgroup key={g.group} label={g.group}>{g.ids.map((id) => <option key={id} value={id}>{name(id).name}</option>)}</optgroup>)}
+      </select>
       {river && <RiverDrawOptions />}
-      {!river && <label className="inline" title={b.tool === 'coast-land' || b.tool === 'coast-sea' ? 'How ragged the coast is: the size of its bays and headlands' : river ? 'How wide the valley it cuts is, either side' : 'The brush\'s radius on the ground'}>{river ? 'Valley' : 'Size'}
+      {!river && <label className="inline" title={`${b.tool === 'coast-land' || b.tool === 'coast-sea' ? 'How ragged the coast is: the size of its bays and headlands' : 'The brush\'s radius on the ground'} ([ and ])`}>Size
+        <input type="range" className="brush-slider" min={0} max={1} step={0.001} value={Math.log(b.radiusKm) / Math.log(5000)} onChange={(e) => set({ radiusKm: Math.max(1, Math.round(5000 ** Number(e.target.value))) })} aria-label="Size" data-testid="sculpt-size-slider" />
         <input type="number" min={1} max={5000} step={10} value={b.radiusKm} onChange={(e) => Number(e.target.value) > 0 && set({ radiusKm: Math.min(5000, Number(e.target.value)) })} data-testid="sculpt-size" /> km
       </label>}
       {uses && !river && (
-        <label className="inline" title={b.tool === 'land' ? 'How high the new land stands' : b.tool === 'coast-land' ? 'How high the land rises inland' : b.tool === 'sea' || b.tool === 'coast-sea' ? 'How deep the new sea is' : river ? 'How deep it cuts its valley into the ground (0: the ground as it is; its water shows whatever the height)' : 'How much the brush raises or lowers'}>{b.tool === 'land' || b.tool === 'coast-land' ? 'Height' : b.tool === 'sea' || b.tool === 'coast-sea' ? 'Depth' : river ? 'Cuts' : 'Strength'}
-          <input type="number" min={river ? 0 : 1} max={10000} step={river ? 10 : 50} value={b.strength} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && (v > 0 || (river && v === 0))) set({ strength: Math.min(10000, v) }); }} data-testid="sculpt-strength" /> m
+        <label className="inline" title={`${b.tool === 'land' ? 'How high the new land stands' : b.tool === 'coast-land' ? 'How high the land rises inland' : b.tool === 'sea' || b.tool === 'coast-sea' ? 'How deep the new sea is' : 'How much the brush raises or lowers'} (Shift+[ and ])${b.tool === 'raise' || b.tool === 'lower' ? `; hold Alt to ${b.tool === 'raise' ? 'lower' : 'raise'} instead` : ''}`}>{b.tool === 'land' || b.tool === 'coast-land' ? 'Height' : b.tool === 'sea' || b.tool === 'coast-sea' ? 'Depth' : 'Strength'}
+          <input type="range" className="brush-slider" min={0} max={1} step={0.001} value={Math.log(b.strength) / Math.log(10000)} onChange={(e) => set({ strength: Math.max(1, Math.round(10000 ** Number(e.target.value))) })} aria-label="Strength" data-testid="sculpt-strength-slider" />
+          <input type="number" min={1} max={10000} step={50} value={b.strength} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v > 0) set({ strength: Math.min(10000, v) }); }} data-testid="sculpt-strength" /> m
         </label>
       )}
       {river && <RiverSettings value={b.river} onChange={(patch) => set({ river: { ...b.river, ...patch } })} idPrefix="river" />}
@@ -278,14 +293,14 @@ function SculptToolOptions() {
           </select>
         </label>
       )}
-      <label className="inline" title="A change to the base world holds at every date; a dated change holds from the date viewed on">Changes
+      {/* (mapstudio-54) "At every date" rather than "the base world". (mapstudio-19: the brush's help is in its hover hint; one help line, the status line's.) */}
+      <label className="inline" title="A change at every date holds whatever date is viewed; a dated change holds from the date viewed on">Changes
         <select value={b.dated ? 'dated' : 'base'} onChange={(e) => set({ dated: e.target.value === 'dated' })} data-testid="sculpt-when">
-          <option value="base">the base world</option>
+          <option value="base">at every date</option>
           <option value="dated">from {fmt(s.time)} on</option>
         </select>
       </label>
-      <span className="muted">{info.hint}.</span>
-      {strokes.length > 0 && <button className="link" onClick={() => s.execute((wd) => cmd.clearTerrainStamps(wd, s.spaceId))} data-testid="sculpt-clear" title="Take every stroke away (one step, which can be undone)">Remove all {strokes.length} stroke{strokes.length === 1 ? '' : 's'}</button>}
+      <button className="small row-more" onClick={clearAll} title="More: remove all strokes" aria-label="More for Terrain" data-testid="sculpt-more">⋯</button>
     </div>
   );
 }

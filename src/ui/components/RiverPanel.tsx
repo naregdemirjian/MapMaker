@@ -51,7 +51,7 @@ export function RiverPanel({ id, spaceId }: { id: string; spaceId: string }) {
       <div className="river-sel">
         <RiverSettings value={spec} onChange={(patch) => update({ river: { ...spec, ...patch } })} idPrefix="river-sel" />
       </div>
-      <p className="muted" data-testid="river-sel-when">{st.from ? `From ${fmt(fromStore(st.from.day, st.from.ms))} on.` : 'In the base world (at every date).'}</p>
+      <p className="muted" data-testid="river-sel-when">{st.from ? `From ${fmt(fromStore(st.from.day, st.from.ms))} on.` : 'At every date.'}</p>
       <div className="buttons">
         <button onClick={() => update({ seed: 1 + Math.floor(Math.random() * 999_999) })} title="The same river winding and branching another way" data-testid="river-sel-reshape">Another shape</button>
         <button className="danger" onClick={() => { s.execute((wd) => cmd.removeTerrainStamp(wd, spaceId, id)); s.set({ selection: null }); }} data-testid="river-sel-delete">Remove the river</button>

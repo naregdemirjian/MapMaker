@@ -409,6 +409,8 @@ export class AppStore {
   bare = false;
   /** (D530, mapstudio-58) Map Studio's "Ground only": the history on the map out of sight while working there. */
   groundOnly = false;
+  /** (mapstudio-119) Add today's cities opened from What is shown: its rules to start from. */
+  citiesStart: import('../domain/places.ts').CityFilter | null = null;
   toggleBare() { this.set({ bare: !this.bare }); }
   /** (D450) The map in front, where the gallery of new maps stood before it. */
   showMap() { if (this.panelOpen('gallery')) this.openPanel('viewer'); }

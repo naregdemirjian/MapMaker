@@ -6,6 +6,7 @@ import { branchName } from '../../temporal-engine/branches.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FrameMeter } from '../frame-meter.ts';
 import { useLive, useStore, store } from '../store.ts';
+import { brushKey } from '../sculpt-brush.ts';
 import { controlsKey } from '../keys.ts';
 import {
   makeView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
@@ -93,7 +94,7 @@ type Drag =
   // A point or a handle of the drawing chosen moved with Select (D252): its anchors as they were and as they are now.
   | { kind: 'draw-edit'; owner: string; drawingId: string; shape: number; hit: Hit; start: DrawAnchor[]; now: DrawAnchor[]; closed: boolean; ll0: Pt; from: Pt; moved: number; alt: boolean; text: TextShape | null }
   // A stroke of the sculpting brush (map positions; D98).
-  | { kind: 'sculpt'; points: Pt[] }
+  | { kind: 'sculpt'; points: Pt[]; alt?: boolean }
   // A stroke of the Disasters tool's brush (map positions; D233): many disasters scattered along it.
   | { kind: 'scatter'; points: Pt[] }
   // A freehand area or line on a feature layer (map positions).
@@ -138,8 +139,10 @@ export function frameRect(shot: ShotSettings, w: number, h: number) {
  * viewed (or in the event being recorded). One undo step.
  */
 /** A stroke of the sculpting brush (D98), kept in the base world or from the date viewed. */
-function sculptStroke(points: Pt[]): void {
+function sculptStroke(points: Pt[], alt = false): void {
   const s = store, b = s.sculpt;
+  // (mapstudio-53) Alt held: Raise lowers and Lower raises.
+  const tool = alt && b.tool === 'raise' ? 'lower' : alt && b.tool === 'lower' ? 'raise' : b.tool;
   if (!points.length || !s.world) return;
   // (An outline needs three points to enclose anything; a river two, from its source to its mouth: D169.)
   if ((OUTLINE_TOOLS.includes(b.tool) && points.length < 3) || (b.tool === 'river' && points.length < 2)) { s.toast(b.tool === 'river' ? 'Draw the river from its source to its mouth.' : 'Draw round the shape to make it land or sea.', 'info'); return; }
@@ -150,7 +153,7 @@ function sculptStroke(points: Pt[]): void {
     return;
   }
   s.execute((wd) => cmd.addTerrainStamp(wd, s.spaceId, {
-    tool: b.tool, path: points.map((q) => [q[0], q[1]] as [number, number]), radiusKm: b.radiusKm, strength: b.strength,
+    tool, path: points.map((q) => [q[0], q[1]] as [number, number]), radiusKm: b.radiusKm, strength: b.strength,
     seed: 1 + Math.floor(Math.random() * 999_999), from: b.dated && Number.isFinite(s.time.day) ? { day: s.time.day, ms: s.time.ms } : null,
     ...(b.tool === 'biome' ? { biome: b.biome } : {}),
     // (The brush's tip, D218: for the brushes that paint with one, not outlines, rivers or biomes.)
@@ -1414,7 +1417,7 @@ export function MapView() {
     // Sculpting (D98): a stroke of the brush (a click for a crater or an island).
     if (!presentation && e.button === 0 && s.tool === 'sculpt') {
       const ll = screenToLonLat(view, p[0], p[1]);
-      if (ll) { drag.current = { kind: 'sculpt', points: [ll] }; force((n) => n + 1); }
+      if (ll) { drag.current = { kind: 'sculpt', points: [ll], alt: e.altKey }; force((n) => n + 1); }
       return;
     }
     // The Brush (S8, D256): a stroke painted by hand, on the design of the country chosen.
@@ -1783,7 +1786,7 @@ export function MapView() {
       return;
     }
     if (d.kind === 'selpaint') { setCursor(null); return; }
-    if (d.kind === 'sculpt') { sculptStroke(d.points); force((n) => n + 1); return; }
+    if (d.kind === 'sculpt') { sculptStroke(d.points, d.alt); force((n) => n + 1); return; }
     if (d.kind === 'river-point') { if (d.moved > 3) store.execute((wd) => cmd.updateTerrainStamp(wd, store.spaceId, d.id, { path: d.path })); force((n) => n + 1); return; }
     if (d.kind === 'disaster-move') { if (d.moved > 3) store.execute((wd) => cmd.moveDisaster(wd, d.id, d.at)); force((n) => n + 1); return; }
     // A character dropped: it is there from the date being viewed (a click just selects it).
@@ -2071,6 +2074,7 @@ export function MapView() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
+      if (!presentation && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA' && brushKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); force((n) => n + 1); return; }
       if (!presentation && flatKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); force((n) => n + 1); return; }
       // (A line shown adjusted by the smart brush: Enter uses it, Esc drops the drawing.)
       if (store.adjust && (e.key === 'Enter' || e.key === 'Escape')) {

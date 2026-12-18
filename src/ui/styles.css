@@ -1954,3 +1954,18 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .studio-summary .primary { margin-top: 10px; }
 .ground-only { display: inline-flex; align-items: center; gap: 4px; margin: 0 8px; white-space: nowrap; font-size: 12px; color: var(--muted); }
 .ground-only.on { color: var(--text); }
+/* The Terrain bar (D531): the common brushes as a row of buttons, a small slider beside Size and Strength. */
+.sculpt-options .sculpt-brushes { display: inline-flex; flex-wrap: wrap; }
+.sculpt-options .sculpt-brushes button { border-radius: 0; margin: 0 -1px 0 0; }
+.sculpt-options select.on { border-color: var(--accent, #4a8fe0); }
+.toolbar.sub label.inline > input.brush-slider { width: 70px; display: inline-block; margin: 0; padding: 0; }
+.city-rule { display: block; line-height: 1.9; }
+.city-rule > select { display: inline-block; width: auto; margin: 0 0 0 2px; }
+.space-distances { display: inline-flex; align-items: center; gap: 0; }
+.space-distances .seg-label { margin-right: 6px; font-size: 12px; color: var(--muted); }
+/* (mapstudio-82) After the first visit: the gallery's sentence hidden, each kind's explanation two lines. */
+.map-gallery.brief .map-gallery-head > p.muted { display: none; }
+.map-gallery.brief .map-gallery-form p.muted { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.map-gallery .kind-more { font-size: 12px; font-weight: normal; margin-left: 10px; }
+.story-year > input[type=number] { width: 90px; display: inline-block; margin: 0 0 0 6px; }
+.sculpt-options select[data-testid=sculpt-brush] { width: auto; }

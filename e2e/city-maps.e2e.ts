@@ -475,7 +475,8 @@ try {
   await step('Export data: the 3D file, the .osm file and the GeoPackage, of the whole map and of the part in view', async () => {
     /** The three files written from the Export data window; the app's words about them and where they are. */
     const write = async (part: boolean) => {
-      await page.getByTestId('open-data-export').click();
+      await page.getByTestId('menu-file').click(); // (D530: in the File menu)
+      await page.getByTestId('command-data-export').click();
       await page.getByTestId('data-export-dialog').waitFor();
       for (const k of ['map', 'events', 'entities', 'relations', 'features']) await page.getByTestId(`data-${k}`).uncheck();
       for (const k of ['gltf', 'osm', 'gpkg']) await page.getByTestId(`data-${k}`).check();
