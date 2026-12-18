@@ -132,7 +132,8 @@ export type DialogName =
   | 'themes'
   | 'new-world';
 /** One line of a right-click menu: an action, a heading, or a divider. */
-export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean; why?: string } | { heading: string } | 'divider';
+// (shell-70, shell-116) `indent`: a line under the one before it; `note`: a few quiet words at its right (what a click does).
+export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean; why?: string; indent?: boolean; note?: string } | { heading: string } | 'divider';
 
 export type Tool = 'build' | 'select' | 'lasso' | 'polygon' | 'pen' | 'vertex' | 'place' | 'erase' | 'feature' | 'split' | 'regions' | 'reach' | 'sculpt' | 'field' | 'disaster' | 'systems' | 'lanes' | 'shape' | 'draw-pen' | 'draw-text' | 'draw-brush'
   // A star map's Territory mode (D452 on): who holds stars, border handles, treaty lines, waves, fronts, measuring.
@@ -968,6 +969,10 @@ export class AppStore {
   /** (D518, shell-3) The country clicked on the Timeline's small map: its events light up on the timeline. */
   timelineLit: string | null = null;
   dialog: DialogName | null = null;
+  /** (dialogs-134) The window a link in another opened this one from: closing this one goes back to it. */
+  dialogBack: DialogName | null = null;
+  /** (dialogs-61) The rules "What is shown" passes to Add today's cities, filled in there when it opens. */
+  citiesRules: import('../domain/places.ts').CityFilter | null = null;
   /** (D505) The group whose track was double-clicked: ticked in New event, so the event lands in that track. */
   newEventGroup: string | null = null;
   /** The Planet Studio (D156): the simulated planet's map it edits (null: a new planet), and a name to start with. */
@@ -1275,6 +1280,11 @@ export class AppStore {
     if (this.pickCallout && ('shotId' in patch || 'page' in patch || 'mode' in patch) && !('pickCallout' in patch)) patch = { ...patch, pickCallout: null };
     // (D496) A new drawing asked about: the note of one put aside before goes.
     if (patch.pending && this.keptNote?.kind === 'drawing' && !('keptNote' in patch)) patch = { ...patch, keptNote: null };
+    // (dialogs-134) A window opened by a link in another goes back to that one when it closes.
+    if ('dialog' in patch && !('dialogBack' in patch) && this.dialogBack) {
+      if (patch.dialog === null && this.dialog !== this.dialogBack) patch = { ...patch, dialog: this.dialogBack, dialogBack: null };
+      else if (patch.dialog !== this.dialog) patch = { ...patch, dialogBack: null };
+    }
     // Selecting one thing (on the map, from a panel) ends a choice of several, unless it is part of it.
     if ('selection' in patch && !('multi' in patch)) patch = { ...patch, multi: null };
     // (Something else chosen: a drawing of the country chosen before is no longer what is designed, D251.)
@@ -2158,6 +2168,9 @@ export class AppStore {
   }
   /** Map Studio's gallery of maps in front (New map). */
   openGallery() {
+    // (dialogs-139) From another page the gallery opens as a window over the work, as on the star map's screen; in Map
+    // Studio, and while a project has no map yet, it is Map Studio's panel.
+    if (this.world?.all('map_space').length && this.pageNow() !== 'map' && this.mode === 'world') { this.set({ dialog: 'new-world' }); return; }
     this.setPage('map');
     // (D530, flatcity-85) A large window over the map, as on the star screen, closed after Create map; the old tab
     // beside the map is still opened by Window › New map (and comes to the front where a layout keeps it).
@@ -2177,7 +2190,18 @@ export class AppStore {
     if (this.projectId) this.closeProject();
     await this.openOrRecover(id);
   }
-  /** (D440) The projects popup over the open project (File › Projects…): its picture is taken afresh for its tile. */
+  /** (dialogs-76) A version kept at once (Ctrl+S), named after the last change, as Versions and backups names one left unnamed. */
+  async keepVersionNow(): Promise<void> {
+    const id = this.projectId;
+    if (!id) return;
+    try {
+      await this.flush();
+      const label = this.journal.undoLabel ? `After “${this.journal.undoLabel}”` : 'Version';
+      await Api.createVersion(id, label);
+      this.result(`Version kept: ${label}. File › Versions and backups… returns to it.`);
+    } catch (e) { this.toast(`The version could not be saved: ${(e as Error).message}`, 'error'); }
+  }
+  /** (D440) The projects popup over the open project (File › Open or start a project…): its picture is taken afresh for its tile. */
   showProjects() {
     try { this.beforeClose?.(); } catch { /* the picture is not worth a fault */ }
     Api.projects().then((projects) => this.set({ projects }), () => undefined);
@@ -2876,7 +2900,10 @@ export class AppStore {
   /** After the map shown changed: the timeline fitted again when geological time (D134, D156) comes or goes. */
   /** (flatcity-26) Each flat map's tool and its settings, as left on it this visit. */
   private flatTools = new Map<string, FlatToolState>();
+  /** (shell-99) The map viewed before this one: Ctrl+M goes back to it. */
+  lastSpaceId = '';
   mapChanged(before: string): void {
+    if (before && before !== this.spaceId) this.lastSpaceId = before;
     // (flatcity-26) A flat map opens on the tool last used on it, with its settings (this visit), or its tool (kept).
     if (before !== this.spaceId) {
       if (flatOf(this.world?.get('map_space', before))) this.flatTools.set(before, this.flatTool);

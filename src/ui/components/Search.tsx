@@ -109,13 +109,19 @@ export function goToResult(r: SearchResult): void {
   else s.set({ layerId: l.id, mode: 'world' });
 }
 
+/** (shell-88) How many results show before 'Show all'. */
+const FIRST_SHOWN = 10;
+/** (shell-94) The last searches, kept on this computer. */
+const RECENT_KEY = 'mapmaker.recentSearches';
+const recentSearches = (): string[] => { try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 5) : []; } catch { return []; } };
+
 export function SearchBox() {
   const s = useStore();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(0);
   const box = useRef<HTMLDivElement | null>(null);
-  const found = useMemo(() => (q.trim() && s.world ? search(s.world, s.engine, q) : []), [q, s.world?.revision]);
+  const found = useMemo(() => (q.trim() && s.world ? search(s.world, s.engine, q, 200) : []), [q, s.world?.revision]);
   // On a map of space, its stars or planets too (D110, D113), after what the project holds.
   const settings = s.seenSpace(s.world?.get('map_space', s.spaceId));
   const stars = useMemo(() => {
@@ -154,8 +160,27 @@ export function SearchBox() {
     if (!want.length) return [];
     return COMMANDS.filter((c) => (!c.visible || c.visible(store)) && canRun(c) && want.every((wd) => fold(c.name).includes(wd))).slice(0, 6).map((c) => ({ cmd: c }));
   }, [q, s.mode, s.spaceId]);
-  const results: Array<{ r: SearchResult } | { thing: Thing } | { star: Star; title?: string; what: string; context: string } | { cmd: Command }> = [...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...stars, ...commands];
-  useEffect(() => setAt(0), [q]);
+  // (shell-89) On a map of space its own stars, planets and moons come first, before what other maps hold.
+  const all: Array<{ r: SearchResult } | { thing: Thing } | { star: Star; title?: string; what: string; context: string } | { cmd: Command }> = settings
+    ? [...stars, ...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...commands]
+    : [...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...stars, ...commands];
+  // (shell-88) About ten, then 'Show all'.
+  const [allShown, setAllShown] = useState(false);
+  const results = allShown ? all : all.slice(0, FIRST_SHOWN);
+  useEffect(() => { setAt(0); setAllShown(false); }, [q]);
+  // (shell-112) The result in hand kept in sight as the arrows move it.
+  const list = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { list.current?.querySelectorAll<HTMLElement>('[data-testid="search-result"]')[at]?.scrollIntoView({ block: 'nearest' }); }, [at]);
+  // (shell-94) The last few searches, offered when the empty box is clicked.
+  const [recent, setRecent] = useState<string[]>(recentSearches);
+  const remember = () => { const t = q.trim(); if (!t) return; const next = [t, ...recent.filter((x) => x !== t)].slice(0, 5); setRecent(next); try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* storage may be unavailable */ } };
+  // (shell-91) Where choosing one goes: another map, or another date.
+  const whereTo = (r: SearchResult): string => {
+    const w = s.world!;
+    if (r.kind === 'feature') { const l = w.get('layer', w.get('feature', r.id)?.layer_id ?? ''); if (l && l.space_id !== s.spaceId) return `on ${w.get('map_space', l.space_id)?.name ?? 'another map'}`; }
+    if (r.kind === 'event') { const ev = w.get('event', r.id); if (ev && Number.isFinite(ev.start_day)) { const t = fromStore(ev.start_day, ev.start_ms); if (compare(t, s.time)) return fmt(t); } }
+    return '';
+  };
   useEffect(() => {
     const away = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
     window.addEventListener('pointerdown', away);
@@ -176,6 +201,7 @@ export function SearchBox() {
     return () => window.removeEventListener('keydown', key);
   }, []);
   const pick = (item: (typeof results)[number]) => {
+    remember();
     if ('r' in item) goToResult(item.r);
     else if ('cmd' in item) { setOpen(false); setQ(''); (document.activeElement as HTMLElement | null)?.blur(); item.cmd.run(store); return; }
     else if ('thing' in item) {
@@ -192,25 +218,33 @@ export function SearchBox() {
     }
     setOpen(false); setQ(''); (document.activeElement as HTMLElement | null)?.blur();
   };
-  // (D530, mapstudio-17) On Map Studio a small magnifier, opening into the box on a click or Ctrl+F.
-  const small = s.pageNow() === 'map' && !open && !q;
+  // (shell-95) A small magnifier that widens when clicked or with Ctrl+F (and while it holds words). (D530, mapstudio-17)
+  const wide = open || !!q;
   return (
-    <div className={`search${small ? ' small' : ''}`} ref={box}>
-      {small && <button className="search-glass" onClick={() => { setOpen(true); setTimeout(() => box.current?.querySelector('input')?.focus(), 0); }} title={keyWords('Search (Ctrl+F)')} aria-label="Search" data-testid="search-glass">⌕</button>}
-      <input value={q} placeholder={keyWords(settings ? (settings.catalogue === 'solar' ? 'Search, also planets and moons… (Ctrl+F)' : 'Search, also stars… (Ctrl+F)') : 'Search… (Ctrl+F)')} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => { if (!q) setOpen(false); }} data-testid="search"
+    <div className={`search${wide ? ' wide' : ''}`} ref={box}>
+      <input value={q} placeholder={wide ? keyWords(settings ? (settings.catalogue === 'solar' ? 'Search, also planets and moons… (Ctrl+F)' : 'Search, also stars… (Ctrl+F)') : 'Search… (Ctrl+F)') : '⌕'} aria-label="Search" title={keyWords('Search the countries, places, events, layers, maps and commands (Ctrl+F or Ctrl+K)')} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} data-testid="search"
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i) => Math.min(results.length - 1, i + 1)); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }
           else if (e.key === 'Enter' && results[at]) { e.preventDefault(); pick(results[at]); }
-          else if (e.key === 'Escape') { setOpen(false); (e.target as HTMLInputElement).blur(); }
+          // (shell-92) Escape clears the words, and leaves the box.
+          else if (e.key === 'Escape') { setQ(''); setOpen(false); (e.target as HTMLInputElement).blur(); }
         }} />
+      {/* (shell-92) A small × clears the words. */}
+      {q && <button className="search-clear" aria-label="Clear the search" title="Clear" onPointerDown={(e) => e.preventDefault()} onClick={() => { setQ(''); box.current?.querySelector('input')?.focus(); }} data-testid="search-clear">×</button>}
+      {open && !q.trim() && recent.length > 0 && (
+        <div className="search-results" data-testid="search-recent">
+          <div className="muted pad small-note">Recent searches</div>
+          {recent.map((t) => <div key={t} className="search-result" onPointerDown={(e) => { e.preventDefault(); setQ(t); }} data-testid="search-recent-item">{t}</div>)}
+        </div>
+      )}
       {open && q.trim() && (
-        <div className="search-results" data-testid="search-results">
+        <div className="search-results" data-testid="search-results" ref={list}>
           {results.map((item, i) => {
             const key = 'r' in item ? `${item.r.kind}:${item.r.id}` : 'thing' in item ? `thing:${item.thing.id}` : 'cmd' in item ? `cmd:${item.cmd.id}` : `star:${item.star.id}:${item.title ?? ''}`;
             const title = 'r' in item ? item.r.title : 'thing' in item ? item.thing.name : 'cmd' in item ? item.cmd.name.replace(/…$/, '') : item.title ?? item.star.name;
             const what = 'r' in item ? item.r.what : 'thing' in item ? `On this map (${item.thing.kind})` : 'cmd' in item ? `Command${item.cmd.shortcut ? ` (${keyWords(item.cmd.shortcut)})` : ''}` : item.what;
-            const context = 'r' in item ? item.r.context : 'thing' in item ? '' : 'cmd' in item ? '' : item.context;
+            const context = 'r' in item ? [whereTo(item.r), item.r.context].filter(Boolean).join(' · ') : 'thing' in item ? '' : 'cmd' in item ? '' : item.context;
             return (
               <div key={key} className={`search-result ${i === at ? 'on' : ''}`} onPointerDown={(e) => { e.preventDefault(); pick(item); }} onPointerMove={() => i !== at && setAt(i)} data-testid="search-result">
                 <div><b>{title}</b> <span className="muted">· {what}</span></div>
@@ -218,7 +252,10 @@ export function SearchBox() {
               </div>
             );
           })}
-          {!results.length && <div className="muted pad">Nothing found.</div>}
+          {/* (shell-88) The rest one click away. */}
+          {!allShown && all.length > results.length && <button className="link pad search-all" onPointerDown={(e) => e.preventDefault()} onClick={() => setAllShown(true)} data-testid="search-show-all">Show all ({all.length})</button>}
+          {/* (shell-114) What Search looks through. */}
+          {!results.length && <div className="muted pad">Nothing found among the countries, places, events, layers, maps and commands.</div>}
         </div>
       )}
     </div>
@@ -292,7 +329,8 @@ export function DataExportDialog() {
     <div className="modal-back" onPointerDown={(ev) => ev.target === ev.currentTarget && close()}>
       <div className="modal" role="dialog" aria-label="Export data" data-testid="data-export-dialog">
         <div className="modal-head"><h2>Export data</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
-        <p className="muted">For GIS tools (QGIS, ArcGIS), spreadsheets and other software. The project itself stays the authoritative copy.</p>
+        {/* (shell-109) The files named, with what they hold. */}
+        <p className="muted">Files other programs open: the map as GeoJSON (for QGIS, ArcGIS and other map programs), and the events, countries and relationships as tables (CSV, for spreadsheets). The project itself stays the authoritative copy.</p>
         {box('map', `The map “${space?.name ?? ''}” on the date below (GeoJSON)`, 'Territories joined owner by owner, areas, lines and points, cities and characters, as they are at that date')}
         <label className="indent">Date<DateField value={t} onChange={(v) => v && setT(v)} testId="data-date" /></label>
         {box('events', 'Events (CSV)', 'Name, type, start, end, groups, alternatives, description')}
@@ -303,7 +341,7 @@ export function DataExportDialog() {
         {flat && box('osm', 'This flat map as an OpenStreetMap file (.osm), as it stands in the date\'s year', 'For the city importers of 3D tools (Blender\'s Blosm, Houdini\'s Labs): buildings with their heights and floors, roads, areas, water and names, each with its kind\'s name; the map lies at latitude 0, longitude 0, true to size')}
         {flat && box('gpkg', 'This flat map as a GeoPackage (.gpkg) for QGIS, as it stands in the date\'s year', 'One file that QGIS and other GIS tools open as layers: each kind a layer under its own name (Buildings: Hall, Lines: Street, Areas: Park…) with its things\' numbers as columns (height, floors, width, level, years built and gone); lakes, rivers, names, symbols and the ground\'s contours; in metres, with a spatial index')}
         {flat && (which.gltf || which.osm || which.gpkg) && box('part', 'Only the part of the map in view', 'For a great city, which is too much for one file: zoom the map in to the part you need, then export; things that reach into the view are written whole')}
-        {done && <div className="ok-box" data-testid="data-export-result">Wrote {done.files.length} file{done.files.length === 1 ? '' : 's'}.{note && <><br /><span data-testid="data-export-note">{note}</span></>}<br /><span className="path">{done.dir}</span><br /><button onClick={() => Api.showFolder(s.projectId!, 'exports', done.dir)}>Show folder</button></div>}
+        {done && <div className="ok-box" data-testid="data-export-result">Wrote {done.files.length} file{done.files.length === 1 ? '' : 's'}.{note && <><br /><span data-testid="data-export-note">{note}</span></>}<br /><span className="path">{done.dir}</span><br /><button onClick={() => Api.showFolder(s.projectId!, 'exports', done.dir)}>Show in folder</button></div>}
         <div className="modal-actions"><button onClick={close}>Close</button><button className="primary" disabled={busy} onClick={run} data-testid="data-export-run">{busy ? 'Exporting…' : 'Export'}</button></div>
         <p className="muted small-note">Dates are written as {isoDate(t)} (astronomical years: year 0 is 1 BCE). Shown on {fmt(t)}.{compare(t, s.time) ? '' : ''}</p>
       </div>

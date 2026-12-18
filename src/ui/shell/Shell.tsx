@@ -25,12 +25,13 @@ export function StudioBar() {
   const s = useStore();
   const page = s.pageNow(), studio = studioOf(page), name = PAGES.find((p) => p.id === page)!.name;
   const saved = !!s.docks[s.dockKey()].saved;
+  useAltHeld();
   return (
     <nav className={`studio-bar${flatNow(s) ? ' has-flat' : ''}`} data-testid="studio-bar">
       <div className="studios" role="tablist" aria-label="Studios">
         {STUDIOS.map((st, i) => (
           <button key={st.id} role="tab" aria-selected={st.id === studio} className={`studio-tab ${st.id === studio ? 'on' : ''}`} title={keyWords(`${st.hint} (Alt+${i + 1})`)}
-            onClick={() => s.setStudio(st.id)} data-testid={`studio-${st.id}`}>{st.name}</button>
+            onClick={() => s.setStudio(st.id)} data-testid={`studio-${st.id}`}>{st.name}<span className="alt-key" aria-hidden="true">Alt+{i + 1}</span></button>
         ))}
       </div>
       {/* (shell-69, D529) Presentation's Shots | Export switch is at the top of its page, over the preview: the map chooser
@@ -45,7 +46,7 @@ export function StudioBar() {
       <div className="spacer" />
       <FlatTop />
       <SearchBox />
-      <UndoButtons />
+      <UndoButtons icons />
       <span className="workspace-buttons">
         <button className="small" onClick={() => s.saveWorkspace()} data-testid="save-workspace"
           title={`Keep the layout of ${name}'s panels as it is now: Reset workspace returns to it`}>Keep this panel layout</button>
@@ -55,6 +56,19 @@ export function StudioBar() {
       <ViewButton />
     </nav>
   );
+}
+
+/** (shell-100) While Alt is held alone, the studio tabs show their Alt+number (the page's class `alt-held`). */
+function useAltHeld(): void {
+  useEffect(() => {
+    const root = document.documentElement;
+    const on = (e: KeyboardEvent) => root.classList.toggle('alt-held', e.key === 'Alt' && !e.ctrlKey && !e.metaKey && !e.shiftKey);
+    const off = () => root.classList.remove('alt-held');
+    window.addEventListener('keydown', on, true);
+    window.addEventListener('keyup', off, true);
+    window.addEventListener('blur', off);
+    return () => { window.removeEventListener('keydown', on, true); window.removeEventListener('keyup', off, true); window.removeEventListener('blur', off); off(); };
+  }, []);
 }
 
 /**
@@ -190,9 +204,10 @@ export function StatusBar() {
       {/* (D502) Long jobs under way, and the notes of those that ended elsewhere, at the right. */}
       <JobsPlace />
       <MessagesButton />
-      <button className={`small ${problems ? 'warn' : ''}`} onClick={() => s.set({ dialog: 'health' })} data-testid="health" title="Places where the history contradicts itself, and how to mend them">
+      {/* (looks-85) Not on the Looks page nor Presentation's pages (Events › History Health… stays). */}
+      {(page !== 'looks' && !presents(page)) && <button className={`small ${problems ? 'warn' : ''}`} onClick={() => s.set({ dialog: 'health' })} data-testid="health" title="Places where the history contradicts itself, and how to mend them">
         History Health{problems ? ` (${problems})` : ' ✓'}
-      </button>
+      </button>}
     </div>
   );
 }

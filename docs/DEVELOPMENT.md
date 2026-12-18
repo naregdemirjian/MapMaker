@@ -109,6 +109,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 3f.5 (D544): the studio's `shortStatus`, `fromKind`, `landNotedOnce`; looks' amounts all `pct`.
   Step 3f.6 (D545): `SkyLook` `changedFromPreset`, `sky-seen` fold; Tools' `newOwner`; `SolarRow` words.
   Step 3f.7 (D546): `ownMenuItems` (an Add heading), `OwnBodyFacts` Distance; Settings' `land` (space maps: Sharpness only).
+- **Menus, start screen, windows (stage 3j, second half)**: step 3j.6 (D557): `dock.resetSizesAt`, `store.dialogBack`, `store.keepVersionNow`, Statistics `pastedValues`.
+  Step 3j.7 (D558): `MenuBar.menuKeys`/`openBarMenu` (Alt+letter), `shell/arrangements.ts`, menu headings (`#`) and `note`, `Search` recent and Show all.
+  Step 3j.8 (D559): `Bars.mapSign`, `UndoButtons icons`, `Shell.useAltHeld`, the tool's name tip, the View menu in `viewsNow` order.
+  Step 3j.9 (D560): `ProjectsPage` (few tiles, `Back to the project`, filter only for long lists), `MapGallery` (`nameFor`, last kind, dropped picture).
 - **Timeline (stage 3a)**: step 3a.1 (D518): the preview's camera is `${spaceId}#preview` (`store.cameraKey`);
   `event-places.ts` (`eventsBox`, `cameraOn`, `boxInView`) frames events; `store.frameEvents`, `openInHistory`,
   `timelineLit`, `chooseShot`; `PreviewChoices`/`usePreviewFollow` in `QuietMenu.tsx`; an event's `apart` flag

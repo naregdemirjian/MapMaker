@@ -93,8 +93,9 @@ export function ShowDialog({ inPanel }: { inPanel?: boolean } = {}) {
         {/* (D530, mapstudio-35) The long notes behind a ?. */}
         <p className="muted small-note">A shot's own choices still apply <Help label="About a shot's own choices">A shot's own choices (names, cities, characters, grid lines) still apply to it.</Help></p>
         {(earth || simLakes) && (
-          <label className="range-row">Smallest lake shown: <b data-testid="lake-min-text">{min > 0 ? `${min.toLocaleString()} km² and larger` : 'every lake'}</b>
-            <input type="range" min={0} max={100} step={1} value={drag ?? lakeToSlider(min)} onChange={(e) => lakes(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid="lake-min" />
+          // (dialogs-135) The value at the slider's right end, as in Label style.
+          <label className="range-row">Smallest lake shown
+            <span className="range-line"><input type="range" min={0} max={100} step={1} value={drag ?? lakeToSlider(min)} onChange={(e) => lakes(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid="lake-min" /><b data-testid="lake-min-text">{min > 0 ? `${min.toLocaleString()} km² and larger` : 'every lake'}</b></span>
             <span className="muted">{counts ? `${counts.shown.toLocaleString()} of ${counts.total.toLocaleString()} lakes shown` : ''}<Help label="Lake sizes for scale">{simLakes ? `${counts ? '' : 'This planet\'s lakes come with today\'s land in detail. '}Seen from afar, only lakes large enough to make out are drawn. ` : ''}For scale: Lake Geneva is about 580 km², Lake Titicaca 8,400 km², Lake Superior 82,000 km².</Help></span>
           </label>
         )}
@@ -143,8 +144,8 @@ export function TerrainSection({ spaceId, look, earth, planet = false }: { space
           {box('overTerritories', 'Relief over the countries too', 'terrain-over-territories')}
           {earth && box('rich', 'Richer relief: the large shapes bolder, softer shadows', 'terrain-rich')}
           {box('seaFloor', 'Relief of the sea floor', 'terrain-sea-floor')}
-          <label className="range-row">Relief strength: <b data-testid="terrain-strength-text">{Math.round((drag !== null ? sliderToStrength(drag) : look.strength) * 100)}%</b>
-            <input type="range" min={strengthToSlider(STRENGTH_MIN)} max={strengthToSlider(STRENGTH_MAX)} step={1} value={drag ?? strengthToSlider(look.strength)} onChange={(e) => strength(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid="terrain-strength" />
+          <label className="range-row">Relief strength
+            <span className="range-line"><input type="range" min={strengthToSlider(STRENGTH_MIN)} max={strengthToSlider(STRENGTH_MAX)} step={1} value={drag ?? strengthToSlider(look.strength)} onChange={(e) => strength(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid="terrain-strength" /><b data-testid="terrain-strength-text">{Math.round((drag !== null ? sliderToStrength(drag) : look.strength) * 100)}%</b></span>
           </label>
           <label className="range-row">Colours
             <select value={look.palette} onChange={(e) => change({ palette: e.target.value as TerrainPalette })} data-testid="terrain-palette">
@@ -155,6 +156,7 @@ export function TerrainSection({ spaceId, look, earth, planet = false }: { space
           {planet && PALETTES[look.palette].cover && box('climate', 'Colours from the climate', 'terrain-climate', 'The land\'s colours from the climate models: the simulated planets\' seasons, winds and rain, rivers, lakes, ice and biomes worked out on this planet\'s own land and sea (a few seconds; its sculpting included)')}
           {earth && PALETTES[look.palette].cover && box('photo', 'Photographs from space', 'terrain-photo', 'The Earth as photographed from space: the whole planet, and close in the photographs of the place, to about 10 m, downloaded as needed and kept on this computer. They show the land, rivers, lakes and coasts as they are today; credit them where you publish them (Help › Data sources and credits).')}
           {earth && box('detail', 'Sharper heights close in, downloaded and kept on this computer', 'terrain-detail', 'Close in, heights to about 40 m where they can be had (offline: the 10 km heights)')}
+          {earth && look.detail && <button className="link pad-link" onClick={() => s.set({ dialog: 'prepare-heights', dialogBack: s.dialog === 'show' ? 'show' : null })} data-testid="terrain-prepare-link">Prepare them ahead (sharp at once, and offline)…</button>}
         </div>
       )}
       {/* (D530, mapstudio-74) Prepare the Earth's heights with the terrain's settings. */}

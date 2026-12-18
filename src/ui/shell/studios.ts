@@ -66,9 +66,10 @@ export const PANELS: PanelInfo[] = [
   // (The Looks studio's own, D248.)
   { id: 'parts', title: 'Parts', pages: ['looks'], hint: 'The thing designed and its parts, top to bottom as they are drawn; a part chosen brings its settings forward in the Looks panel', minW: 200 },
   { id: 'shots', title: 'Shots', pages: SHOTS, hint: 'The shots of this project' },
-  { id: 'shot', title: 'Shot', pages: ['shots'], hint: 'The settings of the shot chosen' },
+  // (shell-115) Names that cannot be mixed up: the list of shots, one shot's settings, the shots as clips.
+  { id: 'shot', title: 'Shot settings', pages: ['shots'], hint: 'The settings of the shot chosen' },
   { id: 'export', title: 'Export', pages: ['export'], hint: 'What is exported, how and where' },
-  { id: 'shot-timeline', title: 'Shot timeline', pages: SHOTS, hint: 'The shots as clips, and the frame shown' },
+  { id: 'shot-timeline', title: 'Clips', pages: SHOTS, hint: 'The shots as clips, and the frame shown' },
 ];
 export const panelInfo = (id: PanelId): PanelInfo | undefined => PANELS.find((p) => p.id === id);
 /** Whether a panel can be opened in a page. */

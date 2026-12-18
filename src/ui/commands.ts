@@ -22,6 +22,8 @@ const storyItemChosen = (s: AppStore) => s.pageNow() === 'timeline' && s.timelin
 import { canSize, offeredSizes, setUiSize, stepSize, uiSizeNow } from './ui-size.ts';
 import { createShot, wholeHistoryShot, duplicateShot, deleteShot, shotsInOrder, chooseShot } from './shot-actions.ts';
 import { copyLook, pasteLook, lookCopied, framable, frameThing, designNext } from './looks-stage.ts';
+import { arrangementsOf, applyArrangement, keepArrangementAsked } from './shell/arrangements.ts';
+import { sideColumn } from './shell/Dock.tsx';
 
 export interface Command {
   id: string;
@@ -38,6 +40,12 @@ export interface Command {
   why?: (s: AppStore) => string | undefined;
   /** (D548, shell-32) A key that depends on the map (a view's number), shown beside it. */
   keyNow?: (s: AppStore) => string | undefined;
+  /** (shell-76) In red, as a deleting line of the right-click menus. */
+  danger?: boolean;
+  /** (shell-70) Written under the line before it, indented. */
+  indent?: boolean;
+  /** (shell-116) A few quiet words at its right, as things stand now. */
+  note?: (s: AppStore) => string | undefined;
   run: (s: AppStore) => void;
 }
 
@@ -63,6 +71,8 @@ export function defaultCompareTime(s: AppStore) {
  */
 const panel = (id: string, name: string): Command => ({
   id: `panel-${id}`, name, visible: (s) => panelOn(id, s.pageNow()) && panelFits(id, s.pageNow(), space(s)), checked: (s) => s.panelOpen(id),
+  // (shell-116) What a click does now: a panel in front closes; one behind another tab comes forward.
+  note: (s) => { const h = holderOf(s.dockNow(), id); return !h ? undefined : h.active === id && visiblePanels(s.dockNow()).includes(id) ? 'close' : 'bring forward'; },
   // (D501: one in a folded column, out of sight, opens its column.)
   run: (s) => { const h = holderOf(s.dockNow(), id); if (h && h.active === id && visiblePanels(s.dockNow()).includes(id)) s.closePanel(id); else s.openPanel(id); },
 });
@@ -106,11 +116,15 @@ function typeTheYear(): void {
 export const COMMANDS: Command[] = [
   // File
   // (D440) The projects as a popup over the open project, which stays open until another is chosen.
-  { id: 'projects', name: 'Projects…', run: (s) => s.showProjects() },
+  // (shell-86, shell-87) Named for what it does; Ctrl+O.
+  { id: 'projects', name: 'Open or start a project…', shortcut: 'Ctrl+O', run: (s) => s.showProjects() },
   { id: 'close-project', name: 'Close project', run: (s) => void s.closeProjectAsked() },
   { id: 'versions', name: 'Versions and backups…', run: dialog('versions') },
+  // (dialogs-76) A version kept at once, named after the last change, without opening the window.
+  { id: 'save-version', name: 'Keep a version now', shortcut: 'Ctrl+S', enabled: (s) => !!s.projectId && !!s.world, run: (s) => void s.keepVersionNow() },
   { id: 'import-borders', name: 'Import borders from files…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('import-borders') },
-  { id: 'data-export', name: 'Export data (GeoJSON, CSV)…', run: dialog('data-export') },
+  // (shell-109) Named for what it does; the window names the files and what they hold.
+  { id: 'data-export', name: 'Export data for other programs…', run: dialog('data-export') },
   // (D360) The map as seen now, printed on a chosen paper at any size.
   // (flatcity-18) A flat or city map's layers for Photoshop, Illustrator, Inkscape, After Effects: also in File.
   { id: 'flat-send', name: 'Send to…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-send') },
@@ -165,7 +179,11 @@ export const COMMANDS: Command[] = [
   { id: 'view-solar-chart', name: 'As a flat chart', visible: (s) => solarOrbits(s), checked: (s) => !!s.seenSpace(space(s))?.look?.chart, run: (s) => s.setSpaceChart(s.spaceId, !s.seenSpace(space(s))?.look?.chart) },
   // (space-108) Not on a map of space: its borders, rivers and terrain do nothing there.
   { id: 'show', name: 'What the map shows…', visible: (s) => !isSpaceMap(space(s)), run: dialog('show') },
+  // (shell-77, shell-78) How fast the map is drawn while working is about seeing: in View too (the same Settings window,
+  // at its Drawing speed; Edit › Settings… stays).
+  { id: 'drawing-speed', name: 'Drawing speed…', run: (s) => { s.set({ dialog: 'settings' }); setTimeout(() => document.querySelector('[data-testid="settings-speed"]')?.scrollIntoView({ block: 'start' }), 0); } },
   // (D530, mapstudio-93) The map's setup in the Map menu: its terrain's look, sea level, calendar, what it shows.
+  // (dialogs-165) The sea level over time and the calendar, which only Properties' links opened before.
   { id: 'terrain-look', name: 'Terrain look…', enabled: (s) => world(s) && !!space(s) && !!terrainSourceOf(space(s)), run: dialog('show') },
   { id: 'sea-level', name: 'Sea level over time…', enabled: (s) => world(s) && earth(s) && space(s)?.kind !== 'plane', run: dialog('sea-level') },
   { id: 'calendar', name: 'Calendar…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: (s) => s.panelOrDialog('calendar', 'calendar') },
@@ -180,11 +198,13 @@ export const COMMANDS: Command[] = [
   { id: 'compare', name: 'Compare two dates', enabled: world, checked: (s) => s.compare.on, run: (s) => s.set({ compare: { ...s.compare, on: !s.compare.on, time: s.compare.on ? s.compare.time : defaultCompareTime(s) } }) },
   // Map
   { id: 'new-map', name: 'New map…', run: (s) => s.openGallery() },
+  // (shell-99) Back to the map viewed before (again: the one before that, back and forth).
+  { id: 'last-map', name: 'Back to the last map', shortcut: 'Ctrl+M', enabled: (s) => world(s) && !!s.lastSpaceId && !!s.world?.get('map_space', s.lastSpaceId) && s.lastSpaceId !== s.spaceId, run: (s) => s.openMap(s.lastSpaceId) },
   // (D450, D451) The map open: the same as its right-click menu in the Maps list.
   { id: 'rename-map', name: 'Rename this map…', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => void renameMapAsked(s.spaceId) },
   { id: 'copy-map', name: 'Make a copy of this map', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => copyMapNow(s.spaceId) },
   { id: 'link-map', name: 'Link this map to another…', enabled: (s) => world(s) && s.world!.all('map_space').length > 1, why: (s) => (s.world && s.world.all('map_space').length < 2 ? 'There is no other map in this project yet' : undefined), run: (s) => s.askLink({ mode: 'map', spaceId: s.spaceId }) },
-  { id: 'delete-map', name: 'Delete this map', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => deleteMapNow(s.spaceId) },
+  { id: 'delete-map', name: 'Delete this map', danger: true, enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => deleteMapNow(s.spaceId) },
   { id: 'new-layer', name: 'New layer…', enabled: world, run: dialog('new-layer') },
   // (flatcity-90) A flat map's library of kinds, stamps and templates: also here, not only in the Tools panel.
   { id: 'flat-library', name: 'Library of kinds and stamps…', enabled: (s) => world(s) && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-library') },
@@ -232,11 +252,16 @@ export const COMMANDS: Command[] = [
   // (present-86, D529) Alt+5 again, in Presentation: from Shots to Export and back.
   ...STUDIOS.map((st, i): Command => ({ id: `studio-${st.id}`, name: st.name, shortcut: `Alt+${i + 1}`, checked: (s) => s.studioNow() === st.id,
     run: (s) => { if (st.id === 'present' && s.studioNow() === 'present') s.setPage(s.pageNow() === 'shots' ? 'export' : 'shots'); else s.setStudio(st.id); } })),
-  ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: `Presentation: ${p.name}`, checked: (s) => s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
+  ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: p.name, indent: true, checked: (s) => s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
   ...PANEL_COMMANDS,
   // (D501, shell-8) Every panel and bar out of sight but the map (in Presentation, the shot's preview), and back.
   { id: 'map-alone', name: 'Show the map alone', shortcut: '\\', checked: (s) => s.bare, run: (s) => s.toggleBare() },
+  // (shell-53) Each side column of panels hidden or shown by itself (folded to its thin strip, as its ‹ › does).
+  { id: 'fold-left', name: 'Hide or show the left panels', shortcut: 'Ctrl+[', enabled: () => !!sideColumn('left'), checked: () => !!sideColumn('left')?.folded, run: (s) => { const c = sideColumn('left'); if (c) s.foldColumn(c.id, !c.folded); } },
+  { id: 'fold-right', name: 'Hide or show the right panels', shortcut: 'Ctrl+]', enabled: () => !!sideColumn('right'), checked: () => !!sideColumn('right')?.folded, run: (s) => { const c = sideColumn('right'); if (c) s.foldColumn(c.id, !c.folded); } },
   { id: 'save-workspace', name: 'Keep this panel layout', run: (s) => s.saveWorkspace() },
+  // (shell-63) Named arrangements of the page's panels, each switched to with one click (listed under this line).
+  { id: 'arrangement-keep', name: 'Keep this arrangement as…', run: () => void keepArrangementAsked() },
   { id: 'reset-workspace', name: 'Reset workspace', run: (s) => s.resetWorkspace() },
   { id: 'original-layout', name: 'Original layout', run: (s) => s.resetWorkspace(true) },
   // (D503, comfort-2) The interface size; the keys are heard first of all, in keys.ts (in a browser, its own zoom).
@@ -244,12 +269,15 @@ export const COMMANDS: Command[] = [
   { id: 'ui-smaller', name: 'Smaller interface', shortcut: 'Ctrl+-', keyedElsewhere: true, enabled: () => canSize(), run: () => setUiSize(stepSize(uiSizeNow(), -1, offeredSizes())) },
   { id: 'ui-normal', name: 'Interface at normal size', shortcut: 'Ctrl+0', keyedElsewhere: true, enabled: () => canSize(), run: () => setUiSize(1) },
   // Help
-  { id: 'getting-started', name: 'Getting started', run: dialog('getting-started') },
-  { id: 'shortcuts', name: 'Keyboard shortcuts', run: dialog('shortcuts') },
+  // (dialogs-160) The '…' of a line that opens a window.
+  { id: 'getting-started', name: 'Getting started…', run: dialog('getting-started') },
+  { id: 'shortcuts', name: 'Keyboard shortcuts…', run: dialog('shortcuts') },
   // (D500) Every long help shown in full again, or all folded to their small ? (as in Settings).
   { id: 'help-texts', name: 'Show help texts', checked: () => helpTextsOn(), run: (s) => { setHelpTexts(!helpTextsOn()); s.set({}); } },
   // (D272) The Planet Studio's overhaul, step 9: what this computer can do for a planet's detailed map.
   { id: 'detail-test', name: 'Test this computer for detailed planet maps…', run: dialog('detail-test') },
+  // (start-41) The version, from the projects window's title.
+  { id: 'about', name: 'About Map Maker…', run: (s) => s.toast(`Map Maker, version ${s.appVersion || 'unknown'}.`) },
 ];
 
 const BY_ID = new Map(COMMANDS.map((c) => [c.id, c]));
@@ -258,14 +286,17 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s: AppStore) => boolean }> = [
   // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
-  { id: 'file', name: 'File', items: ['projects', 'close-project', 'versions', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send', '-', 'prepare-heights'] },
+  { id: 'file', name: 'File', items: ['projects', 'close-project', 'versions', 'save-version', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
-  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'compare', '-', 'guide-countries', 'guide-states'] },
-  { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'terrain-look', 'sea-level', 'calendar', 'show', '-', 'open-planet-studio', 'own-add-star', 'own-add-planet', 'own-add-moon', 'space-look', 'galaxy-render', '-', 'new-layer', 'flat-library', '-', 'statistics'] },
-  { id: 'history', name: 'History', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
+  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states'] },
+  // (shell-76) Delete this map at the foot, set apart, in red.
+  { id: 'map', name: 'Map', items: ['new-map', 'last-map', 'rename-map', 'copy-map', 'link-map', '-', 'terrain-look', 'sea-level', 'calendar', 'show', '-', 'open-planet-studio', 'own-add-star', 'own-add-planet', 'own-add-moon', 'space-look', 'galaxy-render', '-', 'new-layer', 'flat-library', '-', 'statistics', '-', 'delete-map'] },
+  // (shell-82) 'Events', not to be confused with the History studio. (D537) Today's countries and cities are made in History.
+  { id: 'history', name: 'Events', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },
-  { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'map-alone', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout'] },
-  { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', 'detail-test'] },
+  // (shell-70, shell-71) Small headings; Presentation once, its Shots and Export under it.
+  { id: 'window', name: 'Window', items: ['#Studios', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`)] : [`studio-${st.id}`])), '#Panels', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
+  { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', 'detail-test', '-', 'about'] },
 ];
 
 export const canRun = (c: Command, s: AppStore = store): boolean => !c.enabled || c.enabled(s);
@@ -273,16 +304,30 @@ export const canRun = (c: Command, s: AppStore = store): boolean => !c.enabled |
 /** A menu's items as they stand now (those not in it now left out, and no line where nothing is either side of it). */
 export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
   const out: MenuItem[] = [];
-  for (const id of MENUS.find((m) => m.id === menu)!.items) {
+  // (shell-67) The views in the order the View button lists them for the map open (a solar system: Orbits, Side by
+  // side, Globe), the rest after.
+  let items = MENUS.find((m) => m.id === menu)!.items;
+  if (menu === 'view') {
+    const order = s.viewsNow().map((v) => `view-${v.id}`);
+    const rank = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length + VIEW_NAMES.findIndex(([v]) => `view-${v}` === id) : i; };
+    const views = items.filter((id) => id.startsWith('view-')).sort((x, y) => rank(x) - rank(y));
+    let k = 0;
+    items = items.map((id) => (id.startsWith('view-') ? views[k++] : id));
+  }
+  for (const id of items) {
     if (id === '-') { if (out.length && out[out.length - 1] !== 'divider') out.push('divider'); continue; }
+    // (shell-71) A small heading (a line before it where something is above; dropped if nothing follows it).
+    if (id.startsWith('#')) { const last = out[out.length - 1]; if (last && typeof last === 'object' && 'heading' in last) out.pop(); else if (last === 'divider') out.pop(); out.push({ heading: id.slice(1) }); continue; }
+    // (shell-63) The page's named arrangements, each a line of its own.
+    if (id === 'arrangements') { for (const a of arrangementsOf(s.pageNow())) out.push({ label: a.name, indent: true, run: () => applyArrangement(a.name), testId: `arrangement-${a.name}` }); continue; }
     const c = command(id);
     if (c.visible && !c.visible(s)) continue;
     // (present-71, D528) In Presentation the Map and History menus leave out what cannot be used there.
     if (s.mode === 'present' && (menu === 'map' || menu === 'history') && !canRun(c, s)) continue;
     const disabled = !canRun(c, s);
-    out.push({ label: c.name, run: () => c.run(store), testId: `command-${c.id}`, shortcut: c.keyNow?.(s) ?? c.shortcut, disabled, checked: c.checked?.(s), why: disabled ? c.why?.(s) : undefined });
+    out.push({ label: c.name, run: () => c.run(store), testId: `command-${c.id}`, shortcut: c.keyNow?.(s) ?? c.shortcut, disabled, checked: c.checked?.(s), why: disabled ? c.why?.(s) : undefined, danger: c.danger, indent: c.indent, note: c.checked?.(s) ? c.note?.(s) : undefined });
   }
-  if (out[out.length - 1] === 'divider') out.pop();
+  while (out.length && (out[out.length - 1] === 'divider' || 'heading' in (out[out.length - 1] as object))) out.pop();
   return out;
 }
 
@@ -302,6 +347,8 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['Ctrl+← →', 'A week back or on (with Shift a month, with Shift and Alt a year)'],
   ['Page Up, Page Down', 'A year back or on'],
   ['Ctrl+F', 'Search (on the Timeline page: find an event)'],
+  // (shell-113) Written nowhere before.
+  ['Ctrl+K', 'Search, on every page (the Timeline page too)'],
   ['Ctrl+A', 'Choose everything: the Timeline\'s events, a flat map\'s things, a map\'s countries, a star map\'s stars'],
   ['Enter', 'Finish the shape or the border being drawn; in a window, press its blue button'],
   ['Esc', 'Back out one step: stop what plays, give up what is being drawn, let go of what is chosen, take Select in hand; close the window or menu that is open'],
@@ -320,6 +367,10 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['Double-click the globe', 'Fly closer to that place'],
   ['↑ ↓', 'After a click in a list: the row above, the row below; in an open menu: its entries (Enter picks)'],
   ['Menu key or Shift+F10', 'The right-click menu of the row chosen in a list'],
+  // (shell-111) Floating a panel by dragging its tab.
+  ['Ctrl+drag a panel\'s tab', 'Float the panel over the map'],
+  // (shell-81) The menus from the keyboard.
+  ['Alt+letter', 'Open a menu of the bar (Alt+F File, Alt+E Edit, Alt+V View…); the arrows move, Enter chooses'],
   ['Alt+← and Alt+→', 'Back to the page a jump (↗) came from, and forward again; the mouse\'s Back and Forward buttons too'],
   // (citybuild-40) A flat or city map's own keys.
   ['I', 'Flat and city maps: pick up the kind of the thing under the pointer (its tool comes in hand)'],

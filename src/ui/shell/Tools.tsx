@@ -1,6 +1,7 @@
 // The tool strip down the left edge and the options bar of the tool in hand (D198, D205); the options of each tool
 // (tidy stage, D213: moved here from Panels.tsx).
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { FlatToolOptions, BuildTools, buildToolsLeft } from '../components/FlatBuild.tsx';
 import { useStore, store, DEFAULT_STROKE, type Tool } from '../store.ts';
 import { FoldOut } from '../components/FoldOut.tsx';
@@ -94,10 +95,13 @@ function ToolButton({ t: given, stacked, onPointerDown, holdsPen }: { t: ToolInf
   // (D496) An unfinished border draft is kept between visits, but showed only once the Border pen was picked up: a
   // small dot on the pen's button (or on the stack that holds it) says one is waiting.
   const waiting = (t.id === 'pen' || holdsPen) && s.tool !== 'pen' ? s.drafts.filter((d) => d.points.length > 0).length : 0;
-  return (
-    <button className={`tool ${s.tool === t.id ? 'on' : ''} ${stacked ? 'stacked' : ''} ${waiting ? 'waiting' : ''}`} title={`${t.name} (${t.key})${stacked ? ' · hold or rest the pointer on it for the others' : ''}\n${t.hint}${waiting ? `\n${waiting === 1 ? 'A border draft is waiting' : `${waiting} border drafts are waiting`}: the Border pen carries on with ${waiting === 1 ? 'it' : 'them'}.` : ''}`} aria-label={t.name} aria-pressed={s.tool === t.id}
+  // (shell-61) The tool's name and key beside it at once on hover (the system's slow hint keeps the rest).
+  const [near, setNear] = useState<DOMRect | null>(null);
+  return (<>
+    {near && createPortal(<div className="tool-name-tip" style={{ left: near.right + 6, top: near.top + near.height / 2 }} data-testid="tool-name-tip">{t.name} <span className="key">{t.key}</span></div>, document.body)}
+    <button onPointerEnter={(e) => setNear(e.currentTarget.getBoundingClientRect())} onPointerLeave={() => setNear(null)} className={`tool ${s.tool === t.id ? 'on' : ''} ${stacked ? 'stacked' : ''} ${waiting ? 'waiting' : ''}`} title={`${t.name} (${t.key})${stacked ? ' · hold or rest the pointer on it for the others' : ''}\n${t.hint}${waiting ? `\n${waiting === 1 ? 'A border draft is waiting' : `${waiting} border drafts are waiting`}: the Border pen carries on with ${waiting === 1 ? 'it' : 'them'}.` : ''}`} aria-label={t.name} aria-pressed={s.tool === t.id}
       onClick={() => { s.leaveGlobe(); s.set({ tool: t.id }); }} onPointerDown={onPointerDown} data-testid={`tool-${t.id}`}><ToolIcon id={t.id} />{waiting > 0 && <span className="tool-waiting" data-testid="draft-waiting" />}</button>
-  );
+  </>);
 }
 
 /** The last tool used of each stack: the one it shows. */

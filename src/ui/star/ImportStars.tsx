@@ -77,10 +77,13 @@ export function ListChoices({ reader, mapRadius, children }: { reader: ListReade
   const missing = settings ? missingColumns(settings) : [];
   const groups = useMemo(() => new Set(result?.stars.flatMap((x) => x.groups.map((g) => g.toLowerCase())) ?? []).size, [result]);
   return (
-    <div className="list-import" data-testid="list-import">
+    // (start-68) A spreadsheet file can be dropped here too.
+    <div className="list-import" data-testid="list-import"
+      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); } }}
+      onDrop={(e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); e.stopPropagation(); void reader.readFile(f); } }}>
       <div className="buttons">
         <button onClick={() => fileRef.current?.click()} data-testid="list-open">Open a spreadsheet…</button>
-        <span className="muted">{reader.fileName ? `Read from “${reader.fileName}”.` : 'A CSV or Excel (.xlsx) file, or paste the cells below.'}</span>
+        <span className="muted">{reader.fileName ? `Read from “${reader.fileName}”.` : 'A CSV or Excel (.xlsx) file (or drop it here), or paste the cells below.'}</span>
         <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv" style={{ display: 'none' }} onChange={(e) => { void reader.readFile(e.target.files?.[0]); e.target.value = ''; }} data-testid="list-file" />
       </div>
       <textarea rows={3} placeholder="…or copy the cells in your spreadsheet (headings too) and paste them here" value={paste}

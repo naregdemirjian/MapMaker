@@ -72,6 +72,8 @@ export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
   const close = () => s.closeKept('add-cities', s.spaceId, form.changed);
   const cancel = () => { form.done(); onClose(); };
   useEffect(() => { loadPlaces().then(setAll, (e: Error) => setError(e.message)); }, []);
+  // (dialogs-61) Opened from What is shown's offer: its rules filled in, for the countries on the map.
+  useEffect(() => { const r = s.citiesRules; if (r) { setFilter({ ...r, only: null }); setScope('map'); s.set({ citiesRules: null }); } }, []);
   const w = s.world!;
   const countries = useMemo(() => [...new Set((all ?? []).map((p) => p.country))].sort(), [all]);
   const onMap = useMemo(() => new Set(w.all('entity').filter((e) => e.type_id === 'polity').map((e) => e.name)), [w]);
@@ -141,17 +143,19 @@ export function CitiesShownSection({ spaceId }: { spaceId: string }) {
   useEffect(() => { if (earth) loadPlaces().then(setAll, () => setAll([])); }, [earth]);
   const onMap = useMemo(() => new Set(w.all('entity').filter((e) => e.type_id === 'polity').map((e) => e.name)), [w, s.journal.head]);
   const missing = useMemo(() => (all && !f.only && onMap.size ? cmd.todaysCitiesMissing(w, spaceId, pickPlaces(all, onMap, f)) : []), [all, f, onMap, w, spaceId, s.journal.head]);
+  // (dialogs-61, dialogs-134) The offer opens Add today's cities with these rules filled in (adding is that window's);
+  // closing it comes back here when this was a window.
+  const openAdd = (rules: CityFilter | null) => s.set({ dialog: 'add-cities', dialogBack: s.dialog === 'show' ? 'show' : null, citiesRules: rules });
   return (
     <section className="cities-shown" data-testid="cities-shown">
       <h3>Cities shown</h3>
       <label className="check"><input type="radio" checked={!f.only} onChange={() => save({ ...f, only: null })} data-testid="cities-shown-filter" /> As the rules below say{fromToday < cities.length ? ' (cities of your own always show)' : ''}</label>
       <label className="check"><input type="radio" checked={!!f.only} onChange={() => save({ ...f, only: f.only ?? [] })} data-testid="cities-shown-only" /> Only the cities I choose</label>
       {!f.only && <CityFilterControls value={f} onChange={save} testId="show-cities-filter" />}
-      {earth && !cities.length && <p className="muted" data-testid="cities-shown-none">There are no cities on this map yet: the rules choose among the cities added. <button className="link" onClick={() => s.set({ dialog: 'add-cities' })} data-testid="cities-shown-open-add">Add today's cities…</button></p>}
+      {earth && !cities.length && <p className="muted" data-testid="cities-shown-none">There are no cities on this map yet: the rules choose among the cities added. <button className="link" onClick={() => openAdd(null)} data-testid="cities-shown-open-add">Add today's cities…</button></p>}
       {missing.length > 0 && cities.length > 0 && (
-        <p className="cities-missing" data-testid="cities-shown-missing">{missing.length.toLocaleString()} more of today's cities of the countries on this map pass these rules but are not on it ({missing.slice(0, 5).map((p) => p.name).join(', ')}{missing.length > 5 ? '…' : ''}).
-          {/* (mapstudio-119) Adding puts cities into the history: done in Add today's cities, opened with these rules. */}
-          {' '}<button className="link" onClick={() => s.set({ citiesStart: { ...f, only: null }, dialog: 'add-cities' })} data-testid="cities-shown-add-missing">Add them with Add today's cities…</button></p>
+        <p className="cities-missing" data-testid="cities-shown-missing" title={`${missing.slice(0, 8).map((p) => p.name).join(', ')}${missing.length > 8 ? '…' : ''}`}>{missing.length.toLocaleString()} more of today's cities pass these rules.{' '}
+          <button className="link" onClick={() => openAdd(f)} data-testid="cities-shown-add-missing">Add them…</button></p>
       )}
       {f.only && <>
         <input placeholder="Search cities" value={q} onChange={(e) => setQ(e.target.value)} data-testid="cities-shown-search" />

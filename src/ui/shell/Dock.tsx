@@ -9,8 +9,8 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternal
 import { createPortal } from 'react-dom';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { BUILD_TOOLS_W, buildToolsLeft } from '../components/FlatBuild.tsx';
-import { panelsOf, removePanel, dockPanel, floatPanel, placeFloat, resizeAt, activate, topStacks, visiblePanels, holds, holderOf, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
-import { panelInfo, panelOn, panelFits, closableOn, homeDock, type Page } from './studios.ts';
+import { panelsOf, removePanel, dockPanel, floatPanel, placeFloat, resizeAt, resetSizesAt, activate, topStacks, visiblePanels, holds, holderOf, holderById, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
+import { panelInfo, panelOn, panelFits, closableOn, homeDock, defaultDock, type Page } from './studios.ts';
 import { toolsFor } from '../tools.ts';
 import { keyWords } from '../keys.ts';
 import { PanelContent, panelTitle } from './panels.tsx';
@@ -124,8 +124,17 @@ function DropMark() {
   }
   return <>
     {box && <div className="dock-drop-mark" style={box} data-testid="dock-drop-mark" />}
-    <div className="dock-drag-ghost" style={{ left: d.x + 12, top: d.y + 10 }}>{panelTitle(d.panel, store.pageNow())}{t && 'float' in t ? ' · floating' : ''}</div>
+    {/* (shell-55, shell-111) The label says where the panel will land; Ctrl floats it. */}
+    <div className="dock-drag-ghost" style={{ left: d.x + 12, top: d.y + 10 }} data-testid="dock-drag-ghost">{panelTitle(d.panel, store.pageNow())} · {landing(t)}</div>
   </>;
+}
+
+/** (shell-55) Where a dragged tab would land, in words: 'into Layers', 'right of the map', 'floating'. */
+function landing(t: Target | null): string {
+  if (!t || 'float' in t) return 'floating';
+  const h = holderById(store.dockNow(), t.id), page = store.pageNow();
+  const name = !h ? 'there' : h.panels.includes(VIEWER) ? 'the map' : panelTitle(h.active, page);
+  return t.zone === 'center' ? `into ${name}` : t.zone === 'left' ? `left of ${name}` : t.zone === 'right' ? `right of ${name}` : t.zone === 'top' ? `above ${name}` : `below ${name}`;
 }
 
 // ---- sizes
@@ -172,11 +181,24 @@ function Edge({ node, index }: { node: DockSplit; index: number }) {
   const fold = foldable(node, index);
   const near = folded(node, index);
   return (
-    <div className={`dock-edge ${row ? 'across' : 'down'} ${near ? 'fixed' : ''}`} onPointerDown={press} data-testid={`dock-edge-${node.id}-${index}`} title={near ? undefined : 'Drag to resize'}>
+    <div className={`dock-edge ${row ? 'across' : 'down'} ${near ? 'fixed' : ''}`} onPointerDown={press} data-testid={`dock-edge-${node.id}-${index}`} title={near ? undefined : 'Drag to resize; double-click to put back its first size'}
+      // (shell-62) A clumsy resize undone in one go: the two sides back to their sizes in the saved (else the first) layout.
+      onDoubleClick={() => { if (near) return; const p = store.pageNow(), saved = store.docks[p].saved; store.setDock(resetSizesAt(store.dockNow(), node.id, index, ...(saved ? [saved] : []), defaultDock(p), homeDock(p))); }}>
       {fold && <button className={`dock-fold ${fold.side}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => store.foldColumn(fold.node.id, true)}
         aria-label={`Fold ${namesIn(fold.node)}`} title={`Fold this column to a thin strip (${namesIn(fold.node)}); a click on the strip opens it again`} data-testid={`dock-fold-${fold.node.id}`}>{fold.side === 'left' ? '‹' : '›'}</button>}
     </div>
   );
+}
+
+/** (shell-53) The side column of panels left or right of the map (a column with a width of its own, folded or not). */
+export function sideColumn(side: 'left' | 'right'): DockNode | null {
+  const root = store.dockNow().root;
+  if (root.kind !== 'split' || root.dir !== 'row') return null;
+  const v = root.children.findIndex((c) => holds(c, VIEWER));
+  if (v < 0) return null;
+  const c = root.children[side === 'left' ? v - 1 : v + 1];
+  if (!c || c.size <= 0 || (!c.folded && leastOf(c, 'w') < 100)) return null;
+  return c;
 }
 
 /** The names on the tabs in a part of the layout. */
@@ -320,10 +342,16 @@ function Tabs({ holder, page, onEmptyPress }: { holder: DockStack | DockFloat; p
         ...more.map((q): MenuItem => ({ label: `Open ${panelTitle(q, page)}`, run: () => store.openPanel(q), testId: `dock-menu-open-${q}` })),
         'divider' as const,
       ] : []),
-      { label: `Float ${panelTitle(p, page)}`, run: () => { const r = (e.target as HTMLElement).closest('[data-dock-holder]')!.getBoundingClientRect(), area = document.querySelector('.dock-area')!.getBoundingClientRect(); store.setDock(floatPanel(store.dockNow(), p, { x: Math.round(r.left - area.left + 30), y: Math.round(r.top - area.top + 30), w: Math.max(260, Math.min(420, r.width)), h: Math.max(200, Math.min(520, r.height)) })); }, testId: 'dock-menu-float' },
+      // (shell-54) Floated over the map (an empty part of it, its top left), not over the group it came from.
+      { label: `Float ${panelTitle(p, page)}`, run: () => {
+        const r = (e.target as HTMLElement).closest('[data-dock-holder]')!.getBoundingClientRect(), area = document.querySelector('.dock-area')!.getBoundingClientRect();
+        const map = document.querySelector('.viewer-stack')?.getBoundingClientRect(), over = map && !holder.panels.includes(VIEWER) ? map : r;
+        store.setDock(floatPanel(store.dockNow(), p, { x: Math.round(over.left - area.left + 30), y: Math.round(over.top - area.top + 40), w: Math.max(260, Math.min(420, r.width)), h: Math.max(200, Math.min(520, r.height)) }));
+      }, testId: 'dock-menu-float' },
       { label: `Close ${panelTitle(p, page)}`, run: () => store.closePanel(p), disabled: !closableOn(p, page), testId: 'dock-menu-close' },
-      { label: 'Close the group', run: () => { for (const q of holder.panels) store.closePanel(q); }, disabled: holder.panels.some((q) => !closableOn(q, page)), testId: 'dock-menu-close-group' },
-    ], panelTitle(p, page));
+      // (shell-110) Said plainly, and only where there are several tabs; no heading repeating the panel's name.
+      ...(holder.panels.length > 1 ? [{ label: 'Close all these tabs', run: () => { for (const q of holder.panels) store.closePanel(q); }, disabled: holder.panels.some((q) => !closableOn(q, page)), testId: 'dock-menu-close-group' }] : []),
+    ]);
   };
   const empty = (e: React.PointerEvent<HTMLDivElement>) => { if (e.target === e.currentTarget || e.target === strip.current) onEmptyPress?.(e); };
   return (
@@ -333,10 +361,13 @@ function Tabs({ holder, page, onEmptyPress }: { holder: DockStack | DockFloat; p
         {holder.panels.map((p) => {
           const title = panelTitle(p, page), on = p === holder.active;
           return (
-            <div key={p} role="tab" tabIndex={0} aria-selected={on} className={`dock-tab ${on ? 'on' : ''}`} title={panelInfo(p)?.hint ?? title} data-testid={`dock-tab-${p}`}
+            <div key={p} role="tab" tabIndex={0} aria-selected={on} className={`dock-tab ${on ? 'on' : ''}`} title={lone ? `Drag to move the ${title.toLowerCase()} (with Ctrl held: to float them); right-click to float or close them` : `${panelInfo(p)?.hint ?? title}. Drag to move it (with Ctrl held: to float it).`} data-testid={`dock-tab-${p}`}
+              // (shell-60) The grip of a narrow panel (the tools) has the ≡ menu of the others on a right click.
+              onContextMenu={lone ? (e) => { e.preventDefault(); menu(e); } : undefined}
               onPointerDown={(e) => pressTab(e, p, holder.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') store.setDock(activate(store.dockNow(), holder.id, p)); }}>
               <span className="dock-tab-name">{lone ? '⋮⋮' : title}</span>
-              {!lone && on && closableOn(p, page) && <button className="dock-tab-close" aria-label={`Close ${title}`} title={`Close ${title}`} data-testid={`dock-close-${p}`}
+              {/* (shell-59) The × of any tab under the pointer, not only the one in front. */}
+              {!lone && closableOn(p, page) && <button className={`dock-tab-close${on ? '' : ' hover-only'}`} aria-label={`Close ${title}`} title={`Close ${title}`} data-testid={`dock-close-${p}`}
                 onPointerDown={(e) => e.stopPropagation()} onClick={() => store.closePanel(p)}>×</button>}
             </div>
           );

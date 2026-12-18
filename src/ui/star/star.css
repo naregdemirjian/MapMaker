@@ -557,3 +557,5 @@
 .star-screen .shot-panel .key-row, .star-screen .shot-panel .key-row.camera { grid-template-columns: 30px minmax(0, 1fr) 104px 14px; gap: 3px; }
 .star-screen .shot-panel .key-row input, .star-screen .shot-panel .key-row select { font-size: 12px; padding-left: 3px; padding-right: 3px; }
 .star-screen .shot-panel .key-row select.ease { padding-left: 3px; padding-right: 3px; }
+/* (shell-84) The project's name is a quiet button that opens the projects. */
+.star-screen button.project-name { background: none; border: none; padding: 0 6px; max-width: 40vw; }

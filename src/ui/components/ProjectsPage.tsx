@@ -1,5 +1,5 @@
 // The projects popup (D440; a whole page before, D372): a window in the middle at the start, as in DaVinci Resolve's
-// project manager, and again over the open project (File › Projects…), where it closes without changing anything.
+// project manager, and again over the open project (File › Open or start a project…), where it closes without changing anything.
 // In the desktop app the window itself is that small at the start and made full once a project is open.
 // Plain tiles of the projects with their small
 // pictures (as in DaVinci Resolve's project manager), a few words beside them, and more on a right click (as in
@@ -163,7 +163,8 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     try { await Api.deleteProject(p.id); setChosen(null); await refresh(); s.result(`“${p.name}” is in Recently deleted for 30 days.`); } catch (e) { fail(e); }
   };
   const restore = async (d: DeletedProject) => {
-    try { const r = await Api.restoreProject(d.key); await refresh(); s.result(`“${r.name}” is back among the projects.`); } catch (e) { fail(e); }
+    // (start-38) Back on the first page, the restored project chosen, ready to open.
+    try { const r = await Api.restoreProject(d.key); await refresh(); setView('home'); setFilter(''); setChosen(r.id); s.result(`“${r.name}” is back among the projects.`); } catch (e) { fail(e); }
   };
   const purge = async (d: DeletedProject) => {
     setAsking(null);
@@ -203,13 +204,13 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   };
 
   const menuFor = (p: ProjectInfo): MenuItem[] => [
-    { label: p.id === openId ? 'Go back to it' : 'Open', shortcut: 'Enter', run: () => open(p), testId: 'pm-open' },
+    { label: p.id === openId ? 'Back to the project' : 'Open', shortcut: 'Enter', run: () => open(p), testId: 'pm-open' },
     ...(p.id === openId ? [{ label: 'Close project', run: () => void s.closeProjectAsked(), testId: 'pm-close' }] : []),
     'divider',
     { label: 'Rename', shortcut: 'F2', disabled: p.id === openId, run: () => startRename(p), testId: 'pm-rename' },
     { label: 'Duplicate', shortcut: 'Ctrl+D', run: () => void duplicate(p), testId: 'pm-duplicate' },
     'divider',
-    { label: 'Set thumbnail…', run: () => choosePicture(p), testId: 'pm-thumbnail' },
+    { label: 'Set thumbnail… (or drop a picture on the tile)', run: () => choosePicture(p), testId: 'pm-thumbnail' },
     ...(p.ownThumb ? [{ label: 'Use the map as thumbnail', run: () => void mapPicture(p), testId: 'pm-thumbnail-map' }] : []),
     'divider',
     { label: 'Show in folder', run: () => reveal(p), testId: 'pm-reveal' },
@@ -231,7 +232,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
     const i = projects.findIndex((p) => p.id === chosen);
     const p = projects[i];
-    const across = 3; // (as the tiles are laid out: three across in the popup, D440)
+    const across = projects.length <= 2 ? 2 : 3; // (as the tiles are laid out: three across in the popup, D440; two when few)
     const go = (j: number) => { const q = projects[Math.max(0, Math.min(projects.length - 1, j))]; if (q) { setChosen(q.id); e.preventDefault(); } };
     if (e.key === 'ArrowRight') go(i < 0 ? 0 : i + 1);
     else if (e.key === 'ArrowLeft') go(i < 0 ? 0 : i - 1);
@@ -249,7 +250,11 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   // are the popup's own, D440, by the app's shared routing, D497: none reaches the project open behind it.)
   useWindowKeys((e) => { onKey(e); return true; });
 
-  const heading = view === 'home' ? 'Recent' : view === 'examples' ? 'Examples' : 'Recently deleted';
+  // (start-21) The first page has one name, in the column and as its heading.
+  const heading = view === 'home' ? 'Your projects' : view === 'examples' ? 'Examples' : 'Recently deleted';
+  // (start-17) The filter only where a list is long (or while it holds words).
+  const listLength = view === 'home' ? s.projects.length : view === 'examples' ? examples.length : deleted.length;
+  const filterShown = listLength > 8 || !!filter;
   const facts: Array<[string, string]> = details ? [
     ['Maps', details.maps.length ? details.maps.join(', ') : 'None yet'],
     ['Events', String(details.events)],
@@ -266,27 +271,31 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     <div className={`pp-back${over ? ' over' : ''}`} data-testid="projects-popup" onPointerDown={(e) => { if (over && e.target === e.currentTarget) close(); }}>
     <div className="pp" role="dialog" aria-label="Projects" data-testid="projects-page">
       <header className="pp-head">
-        <Globe /><span className="pp-title">{over ? 'Projects' : 'Map Maker'}</span>{!over && <span className="pp-version">{s.appVersion}</span>}
+        {/* (start-41) The version number is in Help › About Map Maker. */}
+        <Globe /><span className="pp-title">{over ? 'Projects' : 'Map Maker'}</span>
         {over && <button className="pp-close" aria-label="Close" title="Close (Esc)" onClick={close} data-testid="pp-close">×</button>}
       </header>
       <div className="pp-body">
         <nav className="pp-nav">
           <button className="primary" onClick={() => setAsking('new')} data-testid="project-new">New project</button>
           <div className="pp-sep" />
-          {(['home', 'examples', 'deleted'] as View[]).map((v) => (
+          {/* (start-37) Recently deleted shows once something is in it. */}
+          {(['home', 'examples', 'deleted'] as View[]).filter((v) => v !== 'deleted' || deleted.length > 0 || view === 'deleted').map((v) => (
             <button key={v} className={`pp-navlink${view === v ? ' on' : ''}`} onClick={() => { setView(v); setRenaming(null); }} data-testid={`pp-view-${v}`}>
-              {v === 'home' ? 'Home' : v === 'examples' ? 'Examples' : 'Recently deleted'}
+              {v === 'home' ? 'Your projects' : v === 'examples' ? 'Examples' : 'Recently deleted'}
               {v === 'deleted' && deleted.length > 0 && <span className="pp-count">{deleted.length}</span>}
             </button>
           ))}
-          <button className="pp-folder" title={s.projectsDir} onClick={() => { Api.showProjectsFolder().catch(fail); }} data-testid="pp-projects-folder">Projects folder…</button>
+          <button className="pp-folder" title={s.projectsDir} onClick={() => { Api.showProjectsFolder().catch(fail); }} data-testid="pp-projects-folder">Show projects folder</button>
         </nav>
         <main className="pp-main">
           <div className="pp-bar">
             <h1>{heading}</h1>
-            <label className="pp-filter">Filter<input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={`Filter ${heading.toLowerCase()}`} aria-label="Filter" data-testid="pp-filter" /></label>
-            {view === 'home' && (
-              <button className={`pp-icon${infoOn ? ' on' : ''}`} aria-label="Information" aria-pressed={infoOn} title={keyWords('Information (Ctrl+I)')} onClick={() => setInfoOn(!infoOn)} data-testid="pp-info-toggle">
+            {/* (dialogs-126, start-17, start-18) The box alone with its grey hint, only for a long list; it and the
+                Information button keep their places on every page (the button is hidden, not taken out, off Home). */}
+            <label className="pp-filter" style={filterShown ? undefined : { visibility: 'hidden' }}><input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={`Filter ${heading.toLowerCase()}`} aria-label="Filter" data-testid="pp-filter" tabIndex={filterShown ? 0 : -1} /></label>
+            {(
+              <button className={`pp-icon${infoOn ? ' on' : ''}`} style={view === 'home' ? undefined : { visibility: 'hidden' }} tabIndex={view === 'home' ? 0 : -1} aria-label="Information" aria-pressed={infoOn} title={keyWords('Information (Ctrl+I)')} onClick={() => setInfoOn(!infoOn)} data-testid="pp-info-toggle">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg> Information
               </button>
             )}
@@ -295,23 +304,26 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             {view === 'home' && <>
               {/* (D499, feedback-10) The projects could not be read: said so, with Try again, not "No projects yet". */}
               {s.appUnreachable && <div className="pp-empty" data-testid="pp-unreachable">The projects cannot be read: Map Maker’s service did not answer. <button className="small" onClick={() => { s.loadApp().catch(() => undefined); }} data-testid="pp-try-again">Try again</button></div>}
-              {!s.projects.length && !s.appUnreachable && <div className="pp-empty">No projects yet. Make one with <b>New project</b>, or build one of the <a onClick={() => setView('examples')}>examples</a>.</div>}
+              {!s.projects.length && !s.appUnreachable && <div className="pp-empty">No projects yet. Make one with <b>New project</b>, or build one of the <button className="link" onClick={() => setView('examples')} data-testid="pp-to-examples">examples</button>.</div>}
               {s.projects.length > 0 && !projects.length && <div className="pp-empty">No project's name has “{filter}” in it.</div>}
               {/* Few projects, bigger tiles: most people have one or two, and each should stand out. */}
               {/* Each project a card (D374): a strip naming its world and years, its picture, its name and what is in it. */}
-              <div className="pp-grid" ref={grid} data-testid="pp-grid">
+              {/* (dialogs-68, start-24) One or two projects: two across, larger. */}
+              <div className={`pp-grid${projects.length <= 2 ? ' few' : ''}`} ref={grid} data-testid="pp-grid">
                 {projects.map((p) => {
                   const d = cards[`${p.id}|${p.modified}`];
                   return (
                   <div key={p.id} className={`project-row pp-tile${p.id === chosen ? ' on' : ''}${p.id === openId ? ' open-now' : ''}`} data-testid={`project-${p.id}`} title={p.name}
                     onClick={() => setChosen(p.id)} onDoubleClick={() => open(p)}
-                    onContextMenu={(e) => { setChosen(p.id); openMenu(e, menuFor(p), p.name); }}
+                    // (start-28) No title over the menu: the tile names the project.
+                    onContextMenu={(e) => { setChosen(p.id); openMenu(e, menuFor(p)); }}
                     onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.currentTarget.classList.add('drop'); } }}
                     onDragLeave={(e) => e.currentTarget.classList.remove('drop')}
                     onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) void setPicture(p, f); }}>
                     <div className="pp-card-head">
                       <KindIcon kind={d?.kind ?? null} />
-                      <span className="pp-card-kind">{d ? (d.maps.length ? d.maps[0] + (d.maps.length > 1 ? ` +${d.maps.length - 1}` : '') : 'No map yet') : ''}</span>
+                      {/* (dialogs-70, start-25) In plain letters: 'Earth and 2 more maps'. */}
+                      <span className="pp-card-kind" title={d?.maps.join(', ')}>{d ? (d.maps.length ? d.maps[0] + (d.maps.length > 1 ? ` and ${d.maps.length - 1} more ${d.maps.length === 2 ? 'map' : 'maps'}` : '') : 'No map yet') : ''}</span>
                       {p.id === openId ? <span className="pp-card-open" data-testid="pp-open-now">Open now</span> : <span className="pp-card-span">{d?.span ?? ''}</span>}
                     </div>
                     <Thumb p={p} stamp={s.thumbsAt} />
@@ -323,10 +335,11 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
                               onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') void finishRename(p, true); if (e.key === 'Escape') { e.preventDefault(); void finishRename(p, false); } }}
                               onBlur={() => void finishRename(p, true)} aria-label="Project name" data-testid="pp-rename" />
                           : <span className="pp-name">{p.name}</span>}
-                        <span className="pp-meta">{d ? `${d.events} ${d.events === 1 ? 'event' : 'events'} · ${d.shots} ${d.shots === 1 ? 'shot' : 'shots'} · ` : ''}{when(p.modified)}</span>
+                        {/* (start-26) Counts that are zero left out; Information lists every count. */}
+                        <span className="pp-meta">{d && d.events ? `${d.events} ${d.events === 1 ? 'event' : 'events'} · ` : ''}{d && d.shots ? `${d.shots} ${d.shots === 1 ? 'shot' : 'shots'} · ` : ''}{when(p.modified)}</span>
                       </div>
                       <button className="pp-more" aria-label="More" title="More" data-testid={`pp-more-${p.id}`}
-                        onClick={(e) => { e.stopPropagation(); setChosen(p.id); const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => undefined }, menuFor(p), p.name); }}
+                        onClick={(e) => { e.stopPropagation(); setChosen(p.id); const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => undefined }, menuFor(p)); }}
                         onDoubleClick={(e) => e.stopPropagation()}>⋯</button>
                     </div>
                   </div>
@@ -354,7 +367,8 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
                     <div><b>{d.name}</b><div className="muted">Deleted {when(d.deleted).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())} · removed for good in {daysLeft(d.deleted)} {daysLeft(d.deleted) === 1 ? 'day' : 'days'}</div></div>
                     <span className="pp-row-tools">
                       <button onClick={() => void restore(d)} data-testid={`restore-${d.key}`}>Restore</button>
-                      <button onClick={() => setAsking({ purge: d })} data-testid={`purge-${d.key}`}>Delete for good…</button>
+                      {/* (start-39) Set apart from Restore, in red. */}
+                      <button className="pp-purge" onClick={() => setAsking({ purge: d })} data-testid={`purge-${d.key}`}>Delete for good…</button>
                     </span>
                   </div>
                 ))}
@@ -364,7 +378,8 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
           <footer className="pp-foot">
             {/* (starmap-124) One New project (at the top), one close (×, Esc); a project's place is under Information. */}
             <span className="muted pp-where" title={s.projectsDir}>{view === 'home' && current ? '' : s.projectsDir ? `Projects are stored in ${s.projectsDir}` : ''}</span>
-            <button className="pp-open" disabled={view !== 'home' || !current} onClick={() => current && open(current)} data-testid="pp-open">{current && current.id === openId ? 'Go back to it' : 'Open'}</button>
+            {/* (dialogs-71, dialogs-66, start-36) Open only once a project is chosen; the open one's: back to it. */}
+            {view === 'home' && current && <button className="pp-open" onClick={() => open(current)} data-testid="pp-open">{current.id === openId ? 'Back to the project' : 'Open'}</button>}
           </footer>
         </main>
         {infoOn && view === 'home' && (
@@ -376,8 +391,10 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
               <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
               <div className="pp-sep" />
               <div className="muted">Location</div>
-              <div className="pp-path" data-testid="pp-path">{current.dir}</div>
-              <div className="pp-links"><a onClick={() => reveal(current)} data-testid="pp-reveal">Show in folder</a><a onClick={() => copyPath(current)}>Copy</a></div>
+              {/* (start-32) Lines broken at the slashes, not inside a name. */}
+              <div className="pp-path" data-testid="pp-path">{current.dir.split(/(?<=[\\/])/).map((part, i) => <span key={i}>{part}<wbr /></span>)}</div>
+              {/* (start-34) Real buttons: reached with Tab. */}
+              <div className="pp-links"><button className="link" onClick={() => reveal(current)} data-testid="pp-reveal">Show in folder</button><button className="link" onClick={() => copyPath(current)} data-testid="pp-copy">Copy</button></div>
             </>}
           </aside>
         )}
@@ -408,17 +425,20 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
 
 function NewProject({ onClose }: { onClose: () => void }) {
   const s = useStore();
-  const [name, setName] = useState('');
+  // (dialogs-72) A name is there already, selected, so typing replaces it.
+  const [name, setName] = useState(() => { const taken = new Set(s.projects.map((p) => p.name)); let n = 'New project', i = 2; while (taken.has(n)) n = `New project ${i++}`; return n; });
   const [busy, setBusy] = useState(false);
+  const [nameMissing, setNameMissing] = useState(false);
   const create = async () => {
-    if (!name.trim()) { s.toast('Give the project a name.', 'refusal'); return; }
+    if (!name.trim()) { setNameMissing(true); return; }
     setBusy(true);
     try { await s.createProject(name.trim()); } catch (e) { s.toast((e as Error).message, 'error'); setBusy(false); }
   };
   return (
     <Modal title="New project" onClose={() => { if (!busy) onClose(); }}>
-      <label>Project name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void create(); }} placeholder="e.g. The Long Night" data-testid="project-name" /></label>
-      <p className="muted small-note">It opens in Map Studio, where you choose its first map: the Earth, the Earth through time, a planet of your own, a plan, the stars…</p>
+      <label>Project name<input autoFocus onFocus={(e) => e.target.select()} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void create(); }} placeholder="e.g. The Long Night" data-testid="project-name" /></label>
+      {nameMissing && !name.trim() && <p className="warn-text small-note" data-testid="project-name-missing">Give the project a name.</p>}
+      <p className="muted small-note">Next you choose its first map.</p>
       <p className="muted small-note">Kept in {s.projectsDir}</p>
       <div className="modal-actions"><button onClick={onClose} disabled={busy}>Cancel</button><button className="primary" disabled={busy} onClick={create} data-testid="project-create">Create project</button></div>
     </Modal>

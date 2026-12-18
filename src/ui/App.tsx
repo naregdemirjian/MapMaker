@@ -7,6 +7,7 @@ import { FlatLibraryDialog } from './components/FlatLibrary.tsx';
 import { FlatLookDialog } from './components/FlatLooks.tsx';
 import { BranchesDialog } from './components/Branches.tsx';
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { StudioBar, StatusBar } from './shell/Shell.tsx';
 import { DockArea } from './shell/Dock.tsx';
 import { hasTools } from './shell/studios.ts';
@@ -30,6 +31,7 @@ import { DetailTestDialog } from './components/DetailTest.tsx';
 import { PrepareHeightsDialog } from './components/PrepareHeights.tsx';
 import { PosterDialog } from './components/PosterDialog.tsx';
 import { commandForKey, penHasPoints } from './commands.ts';
+import { menuKeys, openBarMenu } from './shell/MenuBar.tsx';
 import { toolForKey } from './tools.ts';
 import { ShowDialog } from './components/ShowDialog.tsx';
 import { SeaLevelDialog } from './components/SeaLevelDialog.tsx';
@@ -197,6 +199,11 @@ export function App() {
       }
       // (flatcity-25, -28) A flat map's copy, paste and nudge keys, before the commands' and the date's.
       if (!store.pending && store.mode === 'world' && flatEditKey(e)) { e.preventDefault(); return; }
+      // (shell-81) Alt and a menu's letter opens that menu of the bar (the arrows and Enter go on from there).
+      if (e.altKey && !mod && !e.shiftKey && /^Key[A-Z]$/.test(e.code)) {
+        const letter = e.code.slice(3).toLowerCase(), keys = menuKeys(), id = Object.keys(keys).find((k) => keys[k] === letter);
+        if (id && openBarMenu(id)) { e.preventDefault(); return; }
+      }
       // The commands' shortcuts (with the border pen, undo and redo act on the draft being drawn only, never on the project).
       if (!store.pending) {
         const c = commandForKey(e);
@@ -341,6 +348,7 @@ export function App() {
   // (D482) A star map has a screen of its own (the star-maps overhaul, D452 to D481): its modes Stars, Territory, Style
   // and Shots along the top; every other map has the studios.
   const star = s.onStarMap;
+  const sharedLook = (el: React.ReactElement) => (star ? createPortal(el, document.body) : el);
   return (
     <div className={`${star ? (s.mode === 'world' ? `app star-screen star-ws star-${s.starMode}` : 'app star-screen mode-present') : `app mode-${s.mode} page-${page}`}${s.bare ? ' bare' : ''}${star ? starFoldClass(s.starFold) : ''}`} style={star && !s.bare ? starSizeVars(s) : undefined}>
       {star ? (s.mode === 'world' ? <StarWorkspace /> : <StarShotsScreen />) : <>
@@ -359,7 +367,8 @@ export function App() {
       <EditPrompt />
       <AskDialog />
       <ContextMenu />
-      {s.dialog === 'projects' && <ProjectsPage over />}
+      {/* (dialogs-64) The windows the star screen shares with the studios look the same there: drawn outside its own styles. */}
+      {s.dialog === 'projects' && sharedLook(<ProjectsPage over />)}
       {s.dialog === 'planet-studio' && <PlanetStudio />}
       {s.dialog === 'galaxy-studio' && <GalaxyStudio />}
       {s.dialog === 'new-event' && <NewEventDialog />}
@@ -380,8 +389,8 @@ export function App() {
       {s.dialog === 'merge' && <MergeDialog />}
       {s.dialog === 'give-regions' && <GiveRegionsDialog />}
       {s.dialog === 'zones' && <ZonesDialog />}
-      {s.dialog === 'versions' && <VersionsDialog />}
-      {s.dialog === 'health' && <HealthDialog />}
+      {s.dialog === 'versions' && sharedLook(<VersionsDialog />)}
+      {s.dialog === 'health' && sharedLook(<HealthDialog />)}
       {s.dialog === 'data-sources' && <DataSourcesDialog />}
       {s.dialog === 'settings' && <SettingsDialog />}
       {s.dialog === 'shortcuts' && <ShortcutsDialog />}

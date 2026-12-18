@@ -22,9 +22,14 @@ export function LastChange() {
   return <span className="last" data-testid="last-change">Last change: {s.journal.undoLabel} <button className="small" onClick={() => s.undo()} data-testid="hint-undo">Undo</button></span>;
 }
 
-export function UndoButtons({ ids = ['undo', 'redo'], className, arrows = false }: { ids?: [string, string]; className?: string; arrows?: boolean }) {
+export function UndoButtons({ ids = ['undo', 'redo'], className, arrows = false, icons = false }: { ids?: [string, string]; className?: string; arrows?: boolean; icons?: boolean }) {
   const s = useStore();
   const now = s.undoNow();
+  // (shell-96) In the bars: small arrows alone, the step named on hover.
+  if (icons) return <>
+    <button className={`undo-icon ${className ?? ''}`} disabled={!now.canUndo} title={keyWords(undoWords(now, 'undo'))} aria-label="Undo" onClick={() => s.undo()} data-testid={ids[0]}>↶</button>
+    <button className={`undo-icon ${className ?? ''}`} disabled={!now.canRedo} title={keyWords(undoWords(now, 'redo'))} aria-label="Redo" onClick={() => s.redo()} data-testid={ids[1]}>↷</button>
+  </>;
   return <>
     <button className={className} disabled={!now.canUndo} title={keyWords(undoWords(now, 'undo'))} onClick={() => s.undo()} data-testid={ids[0]}>{arrows ? '↶ ' : ''}Undo</button>
     <button className={className} disabled={!now.canRedo} title={keyWords(undoWords(now, 'redo'))} onClick={() => s.redo()} data-testid={ids[1]}>{arrows ? '↷ ' : ''}Redo</button>

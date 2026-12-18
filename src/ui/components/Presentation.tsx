@@ -801,7 +801,7 @@ function TextBoxEditor({ o, shot, update, camera, heading, statNames }: { o: Ove
   return (
     <details className="text-box-editor" open data-testid="text-box" data-overlay={o.id}>
       <summary>{b.anchor ? 'Callout' : 'Text'}: {heading || '(empty)'}</summary>
-      <label>Text<textarea ref={area} rows={3} value={text} onChange={(e) => type(e.target.value)} data-testid="text-box-text" data-keep="" /></label>
+      <label>Text<Help>Write {'{date}'} for the date shown, and a statistic's name between curly brackets (such as {'{GDP}'}, from the map's Statistics) for its value then; or choose one under Insert.</Help><textarea ref={area} rows={3} value={text} onChange={(e) => type(e.target.value)} data-testid="text-box-text" data-keep="" /></label>
       <label className="insert-row">Insert<select value="" onChange={(e) => { if (e.target.value) insert(e.target.value); }} data-testid="text-box-insert">
         <option value="">Choose…</option>
         <option value="date">The date</option>

@@ -61,7 +61,8 @@ export function search(world: World, engine: Engine | null, text: string, limit 
   const layerName = new Map(world.all('layer').map((l) => [l.id, l]));
   for (const f of world.all('feature')) {
     const l = layerName.get(f.layer_id);
-    const what = `${l?.kind === 'area' ? 'Area' : l?.kind === 'line' ? 'Line' : l?.kind === 'field' ? 'Source' : 'Point'} on ${l?.name ?? 'a layer'}`;
+    // (shell-90) In plain words: 'A point in “Battles and sieges”'.
+    const what = `${l?.kind === 'area' ? 'An area' : l?.kind === 'line' ? 'A line' : l?.kind === 'field' ? 'A source' : 'A point'} in “${l?.name ?? 'a layer'}”`;
     let score = nameScore(f.name, q) * 10, context = '';
     if (!score) { const s = snippet(f.notes, q); if (s) { score = 2; context = s; } }
     add({ kind: 'feature', id: f.id, title: f.name, what, context }, score);
@@ -88,7 +89,9 @@ export function search(world: World, engine: Engine | null, text: string, limit 
 /** What a map's body is, by its map: a solar system, a galaxy, stars, a flat map, else a planet or moon. */
 function mapKindOf(world: World, bodyId: string): string {
   const sp = world.all('map_space').find((m) => m.body_id === bodyId);
-  if (!sp || sp.kind === 'sphere') return TYPE_NAMES.body;
+  if (!sp) return TYPE_NAMES.body;
+  // (shell-90) A map's own world says which map it is the ground of, not 'Planet or moon'.
+  if (sp.kind === 'sphere') return 'Map of a planet';
   if (sp.kind === 'plane') return 'Flat map';
   try {
     const cat = (JSON.parse(sp.settings || '{}') as { space?: { catalogue?: string } }).space?.catalogue;

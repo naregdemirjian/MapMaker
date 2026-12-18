@@ -174,6 +174,7 @@ a { color: var(--accent-text); cursor: pointer; }
 .tool-strip .tool:hover:not(:disabled) { background: var(--panel2); border-color: var(--line); }
 .tool-strip .tool.on, .tool-strip .tool.on:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .tool-strip .tool svg { pointer-events: none; }
+.tool-name-tip { position: fixed; z-index: 60; transform: translateY(-50%); pointer-events: none; white-space: nowrap; background: var(--panel2); border: 1px solid var(--line, #445); border-radius: 2px; padding: 2px 7px; font-size: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.4); }
 /* Stacked tools (D205): a mark at the corner; the others slide out beside it. */
 .tool-stack { position: relative; display: block; }
 .tool-strip .tool.stacked, .tool-strip .tool.waiting { position: relative; }
@@ -228,8 +229,15 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 @media (max-width: 1120px) { .studios .studio-tab { padding: 0 9px; } .studio-bar .search { min-width: 70px; } }
 /* (D439) The View button, at the right end of the studios bar, and its few choices. */
 .view-box { position: relative; flex: none; margin-left: 8px; }
-.studio-bar button.view-button { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 4px; border-color: var(--accent); background: rgba(20,115,230,0.16); white-space: nowrap; }
-.studio-bar button.view-button.on, .studio-bar button.view-button:hover { background: rgba(20,115,230,0.3); filter: none; }
+.studio-bar button.view-button { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 4px; white-space: nowrap; }
+/* (shell-64, shell-65) As quiet as the buttons beside it; open, a light tint, never bold (nothing beside it moves). */
+.studio-bar button.view-button.on { background: var(--panel2); border-color: var(--line, #445); }
+.studio-bar button.view-button.on { font-weight: normal; color: var(--text); }
+.studio-tab .alt-key { display: none; margin-left: 5px; font-size: 10px; padding: 0 3px; border: 1px solid var(--line, #445); border-radius: 2px; color: var(--muted); }
+.alt-held .studio-tab .alt-key { display: inline; }
+button.undo-icon { font-size: 15px; line-height: 1; padding: 2px 7px; min-width: 28px; }
+.map-chooser .map-sign { color: var(--muted); margin-right: 3px; cursor: default; }
+.map-chooser .map-only { padding: 0 6px; white-space: nowrap; }
 .view-caret { color: var(--muted); font-size: 10px; }
 .view-icon { display: inline-block; flex: none; width: 26px; height: 18px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.18); background: linear-gradient(90deg, #27425e 52%, #5c7550 52%); }
 .view-icon-terrain { background: linear-gradient(120deg, #1d3a5c 0 30%, #4f7a4a 30% 55%, #a08a5c 55% 80%, #f0f0f0 80%); }
@@ -275,7 +283,7 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .dock-edge.down::before { left: 0; right: 0; top: -3px; bottom: -3px; }
 .dock-stack { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
 .dock-tabs { flex: none; display: flex; align-items: stretch; height: 24px; background: var(--bg); border-bottom: 1px solid var(--line); overflow: hidden; }
-.dock-tab-strip { flex: 1; min-width: 0; display: flex; align-items: stretch; position: relative; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.dock-tab-strip { flex: 0 1 auto; min-width: 0; display: flex; align-items: stretch; position: relative; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .dock-tab-strip::-webkit-scrollbar { display: none; }
 .dock-tab { flex: none; display: flex; align-items: center; gap: 2px; padding: 0 8px; font-size: 12px; color: var(--muted); cursor: default; user-select: none; white-space: nowrap; border-right: 1px solid var(--line); }
 .dock-tab.on { padding-right: 3px; }
@@ -284,12 +292,16 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .dock-tab-name { overflow: hidden; text-overflow: ellipsis; }
 .dock-tab-close { border: none; background: none; padding: 0 4px; line-height: 16px; color: var(--muted); border-radius: 2px; }
 .dock-tab-close:hover:not(:disabled) { color: var(--text); background: var(--panel3); border: none; }
+/* (shell-59) The × of a tab behind shows while the pointer is on it. */
+.dock-tab-close.hover-only { visibility: hidden; }
+.dock-tab:hover .dock-tab-close.hover-only, .dock-tab:focus-within .dock-tab-close.hover-only { visibility: visible; }
 .dock-tab-more { flex: none; border: none; border-radius: 0; background: var(--bg); color: var(--accent-text); padding: 0 6px; font-size: 14px; line-height: 1; box-shadow: 0 0 8px 4px var(--bg); position: relative; z-index: 1; }
 .dock-tab-more:hover:not(:disabled) { color: var(--text); background: var(--panel2); border: none; }
-.dock-menu-button { margin-left: auto; flex: none; border: none; background: none; color: var(--muted); padding: 0 7px; border-radius: 0; }
+/* (shell-58) Each group's ≡ right after its own tabs; the rest of the row empty, with a line between groups' rows. */
+.dock-menu-button { margin-left: 0; margin-right: auto; flex: none; border: none; background: none; color: var(--muted); padding: 0 7px; border-radius: 0; }
 .dock-menu-button:hover:not(:disabled) { color: var(--text); background: var(--panel2); border: none; }
 .dock-tabs.lone .dock-tab { flex: 1; justify-content: center; padding: 0; border-right: none; letter-spacing: -2px; cursor: grab; box-shadow: none; }
-.dock-tabs.lone .dock-tab-strip { overflow: hidden; }
+.dock-tabs.lone .dock-tab-strip { overflow: hidden; flex: 1; }
 .dock-body { flex: 1; min-height: 0; min-width: 0; position: relative; overflow: hidden; }
 .dock-panel-host { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; }
 .dock-panel-host > * { flex: 1 0 auto; }
@@ -336,11 +348,15 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .map-gallery-section h4 { margin: 12px 0 6px; font-size: 11px; letter-spacing: 0.01em; color: var(--muted); }
 .map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
 .map-card { position: relative; display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto 1fr; column-gap: 8px; row-gap: 2px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel2); cursor: pointer; min-height: 66px; }
+.map-gallery-section h4 { margin: 12px 0 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: normal; }
+.map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.map-card { position: relative; display: grid; grid-template-columns: 34px 1fr; align-content: start; column-gap: 8px; row-gap: 2px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel2); cursor: pointer; min-height: 66px; }
 .map-card:hover { border-color: rgba(255,255,255,0.28); }
 .map-card.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: rgba(76,138,220,0.12); }
 /* (Its radio covers the whole card, unseen: a click anywhere chooses it.) */
 .map-card input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.map-card-icon { grid-row: 1 / 3; align-self: center; color: var(--accent2, var(--accent)); }
+/* (start-50) The picture at the top, beside the first line of the text. */
+.map-card-icon { grid-row: 1 / 5; align-self: start; color: var(--accent2, var(--accent)); }
 .map-card-name { font-weight: 600; font-size: 13px; }
 .map-card-blurb { font-size: 11.5px; color: var(--muted); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .map-card { min-height: 52px; }
@@ -350,7 +366,7 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .map-subgroup { margin: 8px 0 0 14px; padding-left: 10px; border-left: 2px solid var(--accent); }
 .map-subgroup h5 { margin: 4px 0 6px; font-size: 12px; font-weight: 600; color: var(--text); }
 .map-gallery-form { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 2px; background: var(--bg); max-width: 640px; }
-.map-gallery-form h4 { margin: 0 0 8px; font-size: 14px; }
+.map-gallery-form h4 { margin: 0 0 8px; font-size: 14px; text-transform: none; letter-spacing: normal; color: var(--text); }
 .map-gallery-form label { display: block; margin-bottom: 8px; }
 .map-gallery-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
 /* Options of the tool that need a second line lie over the top of what is below the bar: the groups along the top
@@ -371,7 +387,9 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .prop-body > .panel > h3 { display: none; }
 .map-setup button.link.pad-link { padding: 4px 0 8px; display: block; }
 .brand { font-weight: 700; letter-spacing: 0.02em; }
-.project-name { color: var(--muted); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-name { color: var(--muted); max-width: 50vw; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar button.project-name { height: 22px; padding: 0 6px; border: none; background: none; flex: 0 1 auto; }
+.topbar button.project-name:hover { color: var(--text); background: rgba(255,255,255,0.06); }
 .seg { display: inline-flex; }
 .seg button { border-radius: 0; }
 .seg button:first-child { border-radius: 2px 0 0 2px; }
@@ -436,6 +454,9 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 /* (planets-19, space-25) + − ⌂ in one fixed corner of every map, whatever the notes beside them say. */
 .hud-corner { position: absolute; right: 10px; bottom: 10px; z-index: 4; display: flex; gap: 6px; align-items: flex-end; }
 .quiet-panel .terrain-section { max-width: 380px; }
+/* (shell-103) The zoom buttons only while the pointer is over the map (the wheel zooms at any time). */
+.map-hud > .hud-buttons { transition: opacity 0.15s; }
+.dock-stack:not(:hover) .map-hud > .hud-buttons:not(:focus-within) { opacity: 0; }
 /* (The HUD lets the pointer through to the map, except on its buttons, and on its notes that explain themselves when
    the mouse rests on them: let through, their pop-up text never showed, D346.) */
 .map-hud button, .map-hud [title] { pointer-events: auto; }
@@ -526,6 +547,9 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .modal-head .close { border: none; background: none; font-size: 20px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+/* (dialogs-58) Prepare the Earth's heights: each part's button under it, the two alike; Close alone at the foot. */
+.modal-actions.prepare-part { justify-content: flex-start; margin-top: 8px; }
+.modal-actions.prepare-part button { min-width: 200px; }
 .choice { border: 1px solid var(--line); border-radius: 2px; padding: 10px 12px; margin: 8px 0; cursor: pointer; }
 .choice.on { border-color: var(--accent); background: var(--sel2); }
 .choice-body { margin-top: 6px; cursor: default; }
@@ -544,7 +568,8 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
 /* (D499) The app's messages: one piece (components/Messages.tsx). The pointer goes through them to the panels under
    them (D238), but for their ×, their one button and "+2 more". Grey for a hint or a refusal, blue for a result, red for
    a real failure (it stays until closed). Above the bottom line, so its buttons stay in reach. */
-.toasts { position: fixed; right: 14px; bottom: 32px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 60; max-width: 440px; pointer-events: none; }
+/* (shell-51) A little higher: clear of the History Health button and the end of the time strip. */
+.toasts { position: fixed; right: 14px; bottom: 64px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 60; max-width: 440px; pointer-events: none; }
 .toasts.no-bar { bottom: 14px; }
 .toast { display: flex; align-items: flex-start; gap: 8px; background: #2d2d2d; border: 1px solid #474747; color: var(--text); padding: 7px 6px 7px 12px; border-radius: 3px; box-shadow: 0 6px 20px rgba(0,0,0,0.4); font-size: 13px; line-height: 1.4; max-width: 440px; box-sizing: border-box; }
 .toast.refusal { border-left: 3px solid #8a8a8a; }
@@ -678,6 +703,10 @@ label.file-button.small { padding: 3px 8px; font-size: 12px; }
 .context-menu button { width: 100%; text-align: left; background: none; border: none; padding: 6px 10px; border-radius: 2px; color: inherit; font: inherit; cursor: pointer; }
 .context-menu button:hover { background: rgba(76,138,220,0.25); }
 .context-menu button.danger { color: #ff8a8a; }
+/* (shell-70) A line under the one before it; (shell-116) a quiet note of what a click does. */
+.context-menu button.indent { padding-left: 26px; }
+.context-menu .menu-note { font-style: italic; }
+.context-menu .menu-key.after { margin-left: 0; padding-left: 10px; }
 .context-menu hr { border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 4px 2px; }
 .context-menu .menu-title { font-weight: 600; padding: 6px 10px 4px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .context-menu .menu-heading { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.55; padding: 6px 10px 2px; }
@@ -720,7 +749,17 @@ label.file-button.small { padding: 3px 8px; font-size: 12px; }
 .search-glass { border: none; background: none; font-size: 17px; padding: 0 6px; color: var(--muted); }
 .search-results { position: absolute; top: 100%; right: 0; width: 360px; max-height: 60vh; overflow: auto; z-index: 50; background: #242424; border: 1px solid rgba(255,255,255,0.15); border-radius: 2px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); padding: 4px 0; }
 .search-result { padding: 6px 10px; cursor: pointer; }
-.search-result.on { background: rgba(255,209,102,0.12); }
+/* (shell-93) The result in hand clearly marked. */
+.search-result.on { background: rgba(76,138,220,0.3); box-shadow: inset 3px 0 0 var(--accent); }
+/* (shell-95) A small magnifier until clicked (or Ctrl+F): then the box. */
+.search { transition: flex-basis 0.12s; }
+.search:not(.wide) { flex: 0 0 32px; min-width: 32px; }
+.search:not(.wide) input { text-align: center; padding-left: 0; padding-right: 0; cursor: pointer; font-size: 15px; }
+/* (shell-92) The × that clears it. */
+.search-clear { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); height: 20px; width: 20px; padding: 0; border: none; background: none; color: var(--muted); }
+.search-clear:hover:not(:disabled) { color: var(--text); background: none; border: none; }
+.search.wide input { padding-right: 22px; }
+.search-all { display: block; margin: 4px 10px; }
 label.indent { margin-left: 24px; }
 
 /* Pictures with notes (Pictures.tsx) */
@@ -915,6 +954,10 @@ table.et .et-shots { text-align: right; }
 .show-table td:not(:first-child) { text-align: center; width: 120px; }
 .range-row { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
 .range-row input[type=range] { width: 100%; }
+/* (dialogs-135) A slider with its value at the right end, as in Label style. */
+.range-line { display: flex; align-items: center; gap: 8px; }
+.range-line input[type=range] { flex: 1; min-width: 0; width: auto; }
+.range-line b { white-space: nowrap; font-weight: 500; }
 /* Character icons (D85) */
 .character-icon { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .swatch.round { border-radius: 50%; width: 14px; height: 14px; }
@@ -1136,6 +1179,9 @@ p.small { font-size: 11.5px; }
 .stat-editor .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .stat-keys { border-collapse: collapse; margin: 6px 0; }
 .stat-keys td { padding: 1px 4px; }
+/* (dialogs-96) The written-out value on one line; (dialogs-152) each statistic's Remove at the same right end. */
+.stat-keys td.stat-written { white-space: nowrap; }
+.stat-editor .row .stat-remove { margin-left: auto; align-self: center; }
 .stat-keys input.bad { border-color: var(--danger); }
 /* Example projects (D171) */
 .example-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; cursor: default; }
@@ -1279,11 +1325,15 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .pp-row .muted { margin-top: 3px; line-height: 1.45; }
 .pp-row button { flex: none; white-space: nowrap; }
 .pp-row-tools { display: flex; gap: 8px; flex: none; }
+/* (start-39) Delete for good set apart from Restore, in red. */
+.pp-row-tools .pp-purge { margin-left: 18px; color: #ff8a8a; }
 .pp-foot { height: 52px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 20px 0 24px; border-top: 1px solid #2a2a2a; }
 .pp-foot button { height: 28px; padding: 0 22px; background: none; border-color: #4a4a4a; }
 .pp-foot .pp-open:not(:disabled) { background: #3a3a3a; color: #fff; padding: 0 30px; }
 .pp-where { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
-.pp-info { width: 300px; flex: none; background: var(--panel); border-left: 1px solid #111; padding: 22px 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+/* (start-33) Information opens over the right edge; the tiles keep their room. */
+.pp-body { position: relative; }
+.pp-info { position: absolute; top: 0; right: 0; bottom: 0; z-index: 2; box-shadow: -12px 0 30px rgba(0,0,0,0.45); width: 300px; flex: none; background: var(--panel); border-left: 1px solid #111; padding: 22px 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 .pp-info-head { color: #9a9a9a; font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; }
 .pp-info-name { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 .pp-info dl { margin: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -1291,20 +1341,22 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .pp-info dt { color: #9a9a9a; }
 .pp-info dd { margin: 0; overflow-wrap: anywhere; }
 .pp-info .pp-sep { margin: 4px 0; }
-.pp-path { font-family: Consolas, "Courier New", monospace; font-size: 12px; line-height: 1.5; color: #d6d6d6; word-break: break-all; }
+.pp-path { font-family: Consolas, "Courier New", monospace; font-size: 12px; line-height: 1.5; color: #d6d6d6; overflow-wrap: anywhere; }
 .pp-links { display: flex; gap: 18px; }
-.pp-links a { color: #d6d6d6; }
-.pp-links a:hover { color: #fff; }
+.pp-links a, .pp-links button.link { color: #d6d6d6; }
+.pp-links a:hover, .pp-links button.link:hover { color: #fff; }
 button.pp-danger { background: #b3394a; border-color: #b3394a; color: #fff; font-weight: 600; }
 button.pp-danger:hover:not(:disabled) { background: #c4485a; border-color: #c4485a; }
 /* The project as a card (D374): a strip naming its world and years, the picture, the name and what is in it. */
 .pp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 22px; }
+/* (dialogs-68, start-24) One or two projects: two across, larger. */
+.pp-grid.few { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 820px; }
 .pp-tile { display: flex; flex-direction: column; min-width: 0; background: #262626; border: 1px solid #353535; box-shadow: 0 6px 16px rgba(0,0,0,0.45); cursor: default; user-select: none; }
 .pp-tile:hover { border-color: #4a4a4a; }
 .pp-tile.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 24px rgba(0,0,0,0.55); }
 .pp-card-head { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 12px; border-bottom: 1px solid #1a1a1a; color: #a8a8a8; font-size: 11px; min-width: 0; }
 .pp-card-head svg { flex: none; }
-.pp-card-kind { letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-card-kind { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 .pp-card-span { margin-left: auto; color: #a2a2a2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 60%; }
 .pp-thumb { aspect-ratio: 16 / 9; background: #1e1e1e; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .pp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.16); }
@@ -2346,3 +2398,13 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 /* (D545, stage 3f.6) The map's own way, folded in the stars' look (space-21); Sizes and moons' amounts on their label's line (space-80). */
 .sky-seen-more > summary { cursor: pointer; color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
 .range-row .range-head { display: flex; justify-content: space-between; gap: 8px; }
+/* (start-72) A new flat map's size: width × height and the unit, in one row. */
+.flat-size-row { display: flex; align-items: flex-end; gap: 8px; }
+.flat-size-row label { flex: 1; min-width: 0; }
+.flat-size-row label:last-child { flex: 0 0 auto; }
+.flat-size-x { padding-bottom: 6px; color: var(--muted); }
+/* (dialogs-138, dialogs-139) The New map window wide enough for a family's cards in one row. */
+.modal.gallery { width: min(1010px, 94vw); }
+/* (start-54) A map card's Beta badge on a line of its own, its note opened by a click. */
+.map-card .beta { justify-self: start; margin-left: 0; white-space: nowrap; cursor: pointer; }
+.map-card-beta-note { grid-column: 2; font-size: 12px; color: var(--muted); }

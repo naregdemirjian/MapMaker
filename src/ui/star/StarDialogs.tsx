@@ -53,8 +53,8 @@ function GeneratorForm({ options, onChange, seeds, fixedRadius }: { options: Sta
       <div className="generator-preview">
         <FieldPreview seeds={seeds} radiusLy={Math.max(1, options.radiusLy)} />
         <div className="buttons">
-          <button onClick={() => set({ seed: options.seed + 1 })} title="Another pattern from the same choices" data-testid="gen-reroll">Try another</button>
-          <span className="muted">Pattern {options.seed}</span>
+          {/* (start-65) The pattern's number in the button's hover. */}
+          <button onClick={() => set({ seed: options.seed + 1 })} title={`Another pattern from the same choices (this is pattern ${options.seed})`} data-testid="gen-reroll">Try another</button>
         </div>
         {names && <div className="muted small-note" data-testid="gen-names">Names like {names}…</div>}
       </div>
@@ -160,8 +160,9 @@ export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string)
   };
   return (
     <>
-      <p className="muted">A star map is a flat map in light-years, seen from above. It has its own stars, territories and history, drawn and animated exactly as on a planet.</p>
+      {/* (start-69) Name first, then the short note, as in every kind's form. */}
       <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={source === 'real' ? 'Nearby stars' : 'Star map'} data-testid="new-world-name" /></label>
+      <p className="muted">A star map is a flat map in light-years, seen from above. It has its own stars, territories and history, drawn and animated exactly as on a planet.</p>
       <h4>Which stars to start with</h4>
       {SOURCES.map((o) => (
         <div key={o.id} className={`choice ${source === o.id ? 'on' : ''}`} onClick={() => setSource(o.id)} data-testid={`star-source-${o.id}`}>
@@ -179,7 +180,8 @@ export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string)
       ))}
       <div className="modal-actions">
         <button onClick={onCancel}>Cancel</button>
-        <button className="primary" disabled={busy} onClick={() => void create()} data-testid="create-world">Create star map</button>
+        {/* (start-66) From a spreadsheet: only once stars are read from it. */}
+        <button className="primary" disabled={busy || (source === 'list' && !reader.result?.stars.length)} title={source === 'list' && !reader.result?.stars.length ? 'Open a spreadsheet or paste its cells first' : undefined} onClick={() => void create()} data-testid="create-world">Create star map</button>
       </div>
     </>
   );
