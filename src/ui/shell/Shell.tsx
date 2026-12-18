@@ -11,6 +11,7 @@ import { useEscapeCloses, keyWords } from '../keys.ts';
 import { STUDIOS, PAGES, studioOf, hasTools, presents } from './studios.ts';
 import { SearchBox } from '../components/Search.tsx';
 import { MapChooser } from './Bars.tsx';
+import { firstMapOnly } from './Dock.tsx';
 import { TOOLS, selectHint } from '../tools.ts';
 import { STEP_HOW } from '../flat-tool-state.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, flatOf } from '../../domain/flat.ts';
@@ -45,12 +46,12 @@ export function StudioBar() {
       <FlatTop />
       <SearchBox />
       <UndoButtons />
-      <span className="workspace-buttons">
+      {!firstMapOnly(s) && <span className="workspace-buttons">
         <button className="small" onClick={() => s.saveWorkspace()} data-testid="save-workspace"
           title={`Keep the layout of ${name}'s panels as it is now: Reset workspace returns to it`}>Keep this panel layout</button>
         <button className="small" onClick={() => s.resetWorkspace()} data-testid="reset-workspace"
           title={saved ? `Put ${name}'s panels back as they were saved (Window › Original layout: as they were at first)` : `Put ${name}'s panels back as they were at first`}>Reset workspace</button>
-      </span>
+      </span>}
       <ViewButton />
     </nav>
   );
@@ -129,18 +130,20 @@ export function StatusBar() {
           : tool ? <><b>{tool.name} ({tool.key})</b> · {keyWords(tool.id === 'select' ? selectHint(s.world, s.spaceId, page) : tool.hint)}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
   // (The framing hint stays: present-12.)
   const named = presents(page) ? null : s.globeShown() ? <b>Globe view</b> : !hasTools(page) ? <b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
+  // (start-44, D552) Before the first map: no hints about countries, and no History Health.
+  const first = firstMapOnly(s);
   return (
     <div className="status-bar" data-testid="status-bar">
       <span className="status-hint" data-testid="status-hint">
-        {quiet && named ? <>{named}<Help label="What it does">{hint}</Help></> : hint}
+        {first ? 'Choose the first map of this project.' : quiet && named ? <>{named}<Help label="What it does">{hint}</Help></> : hint}
       </span>
       <LastChange />
       {/* (D502) Long jobs under way, and the notes of those that ended elsewhere, at the right. */}
       <JobsPlace />
       <MessagesButton />
-      <button className={`small ${problems ? 'warn' : ''}`} onClick={() => s.set({ dialog: 'health' })} data-testid="health" title="Places where the history contradicts itself, and how to mend them">
+      {!first && <button className={`small ${problems ? 'warn' : ''}`} onClick={() => s.set({ dialog: 'health' })} data-testid="health" title="Places where the history contradicts itself, and how to mend them">
         History Health{problems ? ` (${problems})` : ' ✓'}
-      </button>
+      </button>}
     </div>
   );
 }

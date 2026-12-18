@@ -37,7 +37,7 @@ export function SeaLevelDialog() {
   const change = (i: number, patch: Partial<SeaLevelPoint>) => save(points.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const iceAge = () => save(ICE_AGE.map(([text, m]) => { const t = gregorian.parse(text)!.instant; return { day: t.day, ms: t.ms, m }; }));
   return (
-    <DialogFrame title={'Sea level over time'} testId="sea-level-dialog" onClose={close}>
+    <DialogFrame title={'Sea level over time'} testId="sea-level-dialog" side onClose={close}>
         <HelpNote id="sea-level"><p className="muted">
           The sea of "{space.name}" at the dates below, in metres above or below today's. Between them it rises or falls
           steadily; before the first and after the last it stays as it is there. At any other level than today's, the

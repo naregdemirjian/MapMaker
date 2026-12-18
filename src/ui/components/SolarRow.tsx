@@ -1,5 +1,6 @@
 // The solar system side by side, as chosen (D192): the bodies' sizes (as before, all alike, true to each other or
 // compressed), the spacing of the row (even, true to the distances from the Sun or compressed), and which moons.
+import { useEscapeCloses } from '../keys.ts';
 import { useStore } from '../store.ts';
 import { RangeReset } from '../shell/Reset.tsx';
 import { shownSpace } from './SpaceView.tsx';
@@ -12,6 +13,8 @@ export function SolarRowDialog() {
   const space = s.world?.get('map_space', s.spaceId);
   const settings = spaceSettingsOf(space);
   const close = () => s.set({ dialog: null });
+  // (dialogs-13, D552) Esc closes it, as it does every other window.
+  useEscapeCloses(close);
   if (!space || settings?.catalogue !== 'solar') return null;
   const row = solarRowOf(settings.row ?? DEFAULT_SOLAR_ROW);
   const set = (patch: Partial<SolarRow>) => s.execute((w) => cmd.setSolarRow(w, space.id, { ...row, ...patch }));

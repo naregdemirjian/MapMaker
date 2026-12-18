@@ -8,7 +8,7 @@ import { holderOf, visiblePanels, VIEWER } from './shell/dock.ts';
 import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
 import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
-import { basemapSourceOf, isSpaceMap } from '../world-model/world-settings.ts';
+import { basemapSourceOf, isSpaceMap, terrainSourceOf } from '../world-model/world-settings.ts';
 import { renameMapAsked, copyMapNow, deleteMapNow } from './link-actions.ts';
 import { add } from '../core-time/index.ts';
 import { calendarNow } from './calendar-now.ts';
@@ -134,6 +134,8 @@ export const COMMANDS: Command[] = [
     run: (s) => { const here = flatNow(s); if (here) setFlatTick(t.id, !t.on(here.f), s); },
   })),
   { id: 'show', name: 'What the map shows…', run: dialog('show') },
+  // (dialogs-9, D552) What is shown opened at its terrain part.
+  { id: 'show-terrain', name: 'Terrain look…', visible: (s) => !!space(s) && !!terrainSourceOf(space(s)!), run: (s) => { s.showPart = 'terrain'; s.set({ dialog: 'show' }); } },
   // (D358) The Earth's heights downloaded ahead: sharp at once, and offline.
   { id: 'prepare-heights', name: 'Prepare the Earth\'s heights…', enabled: (s) => earth(s), run: dialog('prepare-heights') },
   { id: 'guide-countries', name: 'Guides: today\'s country borders', enabled: (s) => world(s) && earth(s), checked: (s) => s.referenceBorders, run: (s) => s.set({ referenceBorders: !s.referenceBorders }) },
@@ -184,7 +186,8 @@ export const COMMANDS: Command[] = [
   { id: 'ui-normal', name: 'Interface at normal size', shortcut: 'Ctrl+0', keyedElsewhere: true, enabled: () => canSize(), run: () => setUiSize(1) },
   // Help
   { id: 'getting-started', name: 'Getting started', run: dialog('getting-started') },
-  { id: 'shortcuts', name: 'Keyboard shortcuts', run: dialog('shortcuts') },
+  // (dialogs-110, D552) '?' opens the list on every screen (the star map's in App.tsx).
+  { id: 'shortcuts', name: 'Keyboard shortcuts', shortcut: '?', run: dialog('shortcuts') },
   // (D500) Every long help shown in full again, or all folded to their small ? (as in Settings).
   { id: 'help-texts', name: 'Show help texts', checked: () => helpTextsOn(), run: (s) => { setHelpTexts(!helpTextsOn()); s.set({}); } },
   // (D272) The Planet Studio's overhaul, step 9: what this computer can do for a planet's detailed map.
@@ -198,7 +201,7 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
   { id: 'file', name: 'File', items: ['projects', 'close-project', 'versions', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
-  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), ...FLAT_TICKS.map((t) => `flat-${t.id}`), '-', 'show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
+  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), ...FLAT_TICKS.map((t) => `flat-${t.id}`), '-', 'show', 'show-terrain', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
   { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'new-layer', 'flat-library', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
   { id: 'history', name: 'History', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'map-alone', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout'] },
@@ -240,7 +243,7 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['Wheel', 'Zoom the map or the timeline (with "I use a touchpad" in Settings: a two-finger swipe moves them)'],
   ['Pinch', 'Zoom the map, the Timeline, the story line or the strip of changes'],
   ['Space held, and drag', 'Move the map, the Timeline or the story line, whatever tool is in hand (a quick tap plays history)'],
-  ['Double-click the timeline', 'Fit the whole history'],
+  ['Double-click the timeline', 'The years or an event’s bar: fit the whole history; empty time in a track: a new event there'],
   // (input-18) The mouse's and the touchpad's ways, written nowhere else.
   ['Right- or middle-drag', 'Move the map, also with a drawing tool in hand'],
   ['Shift+drag', 'Choose with a box (with Select)'],

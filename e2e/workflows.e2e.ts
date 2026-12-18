@@ -37,6 +37,8 @@ try {
     // (A new project has no map yet: its first is chosen in Map Studio's gallery, D235. Drawn on in History.)
     await page.getByTestId('new-map-earth').check();
     await page.getByTestId('new-map-create').click();
+    // (mapstudio-20, D552) A new Earth opens in its Terrain view; these steps were written for the Map view.
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; if (s.viewNow() === 'terrain') s.chooseView('map'); return s.viewNow() === 'map'; });
     await page.getByTestId('studio-history').click();
     await page.getByTestId('map-canvas').waitFor();
     // These countries are drawn over the Atlantic: keep their territory over the sea
@@ -1616,8 +1618,9 @@ try {
     await page.mouse.down();
     await page.mouse.move(vp[0], vp[1] - 30, { steps: 8 });
     await page.mouse.up();
-    await page.getByTestId('vertex-choice-dated').click();
-    await page.getByTestId('confirm-vertex').click();
+    // (dialogs-7, D552) While an event is recorded into, the point moves from the date viewed without asking.
+    await page.waitForTimeout(300);
+    if (await page.getByTestId('vertex-prompt').count()) { await page.getByTestId('vertex-choice-dated').click(); await page.getByTestId('confirm-vertex').click(); }
     await h.saved();
     const sliver = await h.toLL([vp[0], vp[1] - 12]);
     assert.equal(await h.ownerAt(sliver, '1961'), 'Splitland', 'from 1960 the border runs through the new place');
@@ -2747,7 +2750,7 @@ try {
     await page.getByTestId('prepare-area').click();
     await page.getByTestId('prepare-last').waitFor({ timeout: 30000 });
     // (D502, longwork-17) Nothing came: said plainly, with Try again under the button that started it.
-    assert.match(await page.getByTestId('prepare-last').innerText(), /^Nothing was downloaded: (none of the [\d,]+ pieces could be had|[\d,]+ of the [\d,]+ pieces could not be had) \(no internet\?\)/);
+    assert.match(await page.getByTestId('prepare-last').innerText(), /^Nothing was downloaded: (none of the [\d,]+ parts could be downloaded|[\d,]+ of the [\d,]+ parts could not be downloaded) \(no internet\?\)/);
     await page.getByTestId('prepare-again').waitFor();
     await h.screenshot('prepare-dialog');
     await dialog.getByRole('button', { name: 'Close' }).last().click();
@@ -8998,9 +9001,10 @@ try {
     await page.getByTestId('menu-help').click();
     await page.getByTestId('command-shortcuts').click();
     const list = (await page.getByTestId('shortcuts-dialog').textContent())!;
-    for (const k of ['Ctrl+Z', 'Alt+3', 'Space', 'Studio: Map Studio', 'New event']) assert.ok(list.includes(k), k);
+    // (D552) Grouped by what they are for; a studio named once ("Map Studio"), a tool with where it works.
+    for (const k of ['Ctrl+Z', 'Alt+3', 'Space', 'Map Studio', 'New event']) assert.ok(list.includes(k), k);
     await h.screenshot('shortcuts');
-    await page.getByTestId('shortcuts-dialog').getByRole('button', { name: 'Close' }).click();
+    await page.getByTestId('shortcuts-dialog').getByRole('button', { name: 'Close' }).last().click();
   });
 
   await h.step('The tool strip down the left edge, a key for each tool, and the options bar that keeps its height (D198, D234)', async () => {
@@ -9089,8 +9093,8 @@ try {
     // The list of shortcuts names the tools' keys.
     await page.getByTestId('menu-help').click();
     await page.getByTestId('command-shortcuts').click();
-    assert.ok((await page.getByTestId('shortcuts-dialog').textContent())!.includes('Tool: Border pen'));
-    await page.getByTestId('shortcuts-dialog').getByRole('button', { name: 'Close' }).click();
+    assert.ok((await page.getByTestId('shortcuts-dialog').textContent())!.includes('Border pen (History)'));
+    await page.getByTestId('shortcuts-dialog').getByRole('button', { name: 'Close' }).last().click();
   });
 
   await h.step('The lists, each a panel of its own: tabs of one group at first, one at a time; each with its own filter by name (D199, D234)', async () => {

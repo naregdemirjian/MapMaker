@@ -48,6 +48,17 @@ export function EditPrompt() {
   return p.kind === 'paint' ? <PaintPrompt p={p} /> : p.kind === 'feature' ? <FeaturePrompt p={p} /> : p.kind === 'split' ? <SplitPrompt p={p} /> : <VertexPrompt p={p} />;
 }
 
+/**
+ * (dialogs-6, D552) A drawing answered with an event: the next strokes can go into it without the question (recording
+ * into it, as History's Record does).
+ */
+function keepDrawingInto(eventId: string) {
+  const s = store;
+  if (s.recordEventId === eventId) return;
+  const name = s.world?.get('event', eventId)?.name ?? 'this event';
+  s.toast(`Drawn into “${name}”.`, 'info', { label: 'Keep drawing into it without asking', run: () => store.set({ recordEventId: eventId }) });
+}
+
 function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   const s = useStore();
   const w = s.world!, e = s.engine!;
@@ -136,6 +147,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       const r = s.execute((wd, en) => cmd.paintWithNewEvent(wd, en, { name: evName, start: s.time, end, type_id: evType }, { ...base, transition: end ? transition : null }));
       if (!r) return;
       s.set({ selection: { kind: 'event', id: r.eventId }, lastPaintEvent: r.eventId });
+      keepDrawingInto(r.eventId);
     } else {
       const ev = w.get('event', target);
       if (!ev) { s.toast('That event no longer exists: choose another.', 'refusal'); return; }
@@ -143,6 +155,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       const at = compare(s.time, start) > 0 ? s.time : null;
       if (!s.did((wd, en) => cmd.paintTerritory(wd, en, { ...base, mode: { kind: 'new', eventId: target, at }, transition: ev.end_day !== null ? transition : null }))) return;
       s.set({ lastPaintEvent: target });
+      keepDrawingInto(target);
     }
     // A border-pen draft is done once it has been applied (and only then: a refused Apply keeps it, D496).
     if (p.draftId && !s.offline) s.discardDraft(p.draftId);
@@ -217,6 +230,33 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   );
 }
 
+/**
+ * A border point moved, as `choice` says: for all time, or from the date viewed (D77). False when refused (the reason
+ * said in a message).
+ */
+export function moveVertexAs(p: Extract<PendingEdit, { kind: 'vertex' }>, choice: 'all' | 'dated'): boolean {
+  const s = store;
+  if (choice === 'all') {
+    if (p.blocked) { s.toast(p.blocked, 'refusal'); return false; }
+    // (D496) Refused (a locked country beside it): the question and the moved point stay.
+    return !!s.did((w, en) => cmd.moveVertex(w, { spaceId: p.spaceId, vertexId: p.vertexId, to: p.to, snap: 1e-9, guard: p.layerId ? { engine: en, layerId: p.layerId, t: s.time } : undefined }));
+  }
+  if (!p.layerId) { s.toast('This map has no layer for countries.', 'refusal'); return false; }
+  const r = s.execute((w, e) => cmd.moveBorderFrom(w, e, { spaceId: p.spaceId, layerId: p.layerId!, vertexId: p.vertexId, to: p.to, t: s.time, mode: placementMode(), snap: 1e-9 }));
+  return r !== undefined;
+}
+
+/**
+ * (dialogs-7, D552) A border point dragged is asked about once: the answer holds until another tool is taken (the
+ * store forgets it then), and while an event is recorded into the point moves from the date viewed without asking.
+ * True when it was moved without the question.
+ */
+export function vertexAnswered(p: Extract<PendingEdit, { kind: 'vertex' }>): boolean {
+  const choice = store.recordEventId && p.layerId ? 'dated' : store.vertexAnswer;
+  if (!choice || (choice === 'all' && p.blocked)) return false;
+  return moveVertexAs(p, choice);
+}
+
 function VertexPrompt({ p }: { p: Extract<PendingEdit, { kind: 'vertex' }> }) {
   const s = useStore();
   const close = () => s.set({ pending: null });
@@ -224,15 +264,8 @@ function VertexPrompt({ p }: { p: Extract<PendingEdit, { kind: 'vertex' }> }) {
   const [choice, setChoice] = useState<'all' | 'dated'>(s.recordEventId || p.blocked ? 'dated' : 'all');
   const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null;
   const confirm = () => {
-    if (choice === 'all') {
-      if (p.blocked) { s.toast(p.blocked, 'refusal'); return; }
-      // (D496) Refused (a locked country beside it): the question and the moved point stay.
-      if (!s.did((w, en) => cmd.moveVertex(w, { spaceId: p.spaceId, vertexId: p.vertexId, to: p.to, snap: 1e-9, guard: p.layerId ? { engine: en, layerId: p.layerId, t: s.time } : undefined }))) return;
-    } else {
-      if (!p.layerId) { s.toast('This map has no layer for countries.', 'refusal'); return; }
-      const r = s.execute((w, e) => cmd.moveBorderFrom(w, e, { spaceId: p.spaceId, layerId: p.layerId!, vertexId: p.vertexId, to: p.to, t: s.time, mode: placementMode(), snap: 1e-9 }));
-      if (r === undefined) return;
-    }
+    if (!moveVertexAs(p, choice)) return;
+    s.set({ vertexAnswer: choice });
     close();
   };
   return (
@@ -245,6 +278,7 @@ function VertexPrompt({ p }: { p: Extract<PendingEdit, { kind: 'vertex' }> }) {
         <b>Move it from {fmt(s.time)} on{rec ? `, in “${rec.name}”` : ''}</b>
         <div className="muted">Before then the border runs as it did; from then on through the new place, and the land between changes hands. For a point on a border between two countries.</div>
       </div>
+      <p className="muted small-note">Asked once: the next points you drag with this tool are moved the same way.</p>
       <div className="modal-actions">
         <button onClick={close}>Cancel</button>
         <button className="primary" data-testid="confirm-vertex" onClick={confirm}>{choice === 'all' ? 'Correct for all time' : `Move from ${fmt(s.time)}`}</button>
@@ -490,11 +524,15 @@ export function HealthDialog() {
   const close = () => s.set({ dialog: null });
   const goto = (eventId: string) => {
     const ev = w.get('event', eventId);
-    if (ev) s.set({ selection: { kind: 'event', id: eventId }, time: isBaseEvent(eventId) ? s.time : fromStore(ev.start_day, ev.start_ms), dialog: null });
+    // (dialogs-35, D552) The list stays open beside the map, so problems are mended one after another.
+    if (ev) s.set({ selection: { kind: 'event', id: eventId }, time: isBaseEvent(eventId) ? s.time : fromStore(ev.start_day, ev.start_ms) });
   };
-  const kinds: Record<string, string> = { stale: 'Worked out from older history', simultaneous: 'Same place, same moment', overlap: 'Overlapping changes', broken: 'Broken reference' };
+  // (dialogs-55, D552) Plain words for the stale kind and its two answers.
+  const kinds: Record<string, string> = { stale: 'Earlier history changed under it', simultaneous: 'Same place, same moment', overlap: 'Overlapping changes', broken: 'Broken reference' };
+  // (dialogs-36) Upkeep only when there is something to tidy.
+  const tidy = (() => { try { return w.arrangement(s.spaceId).hasUnreferenced(w.referencedFaces(s.spaceId)); } catch { return false; } })();
   return (
-    <Modal title="History Health" onClose={close} wide>
+    <Modal title="History health" onClose={close} wide side testId="health-dialog">
       <HelpNote id="health"><p className="muted">Problems in the history are listed here and never fixed silently. You decide what happens.</p></HelpNote>
       {conflicts.length === 0 && <div className="ok-box">No problems found. History is consistent.</div>}
       {conflicts.some((c) => c.kind === 'broken' && /no longer exists/.test(c.message)) && (
@@ -514,15 +552,15 @@ export function HealthDialog() {
           <div className="muted">{c.message}</div>
           <div className="buttons">
             {c.kind === 'stale' && <>
-              <button onClick={() => s.execute((wd, en) => cmd.keepAsStored(wd, en, c.effectId))} data-testid="keep-stored">Keep as stored</button>
-              <button onClick={() => s.execute((wd, en) => cmd.reapplyIntent(wd, en, c.effectId))} data-testid="reapply">Re-apply intention</button>
+              <button onClick={() => s.execute((wd, en) => cmd.keepAsStored(wd, en, c.effectId))} data-testid="keep-stored" title="Keep the land as this change gave it when it was drawn">Keep the land as drawn</button>
+              <button onClick={() => s.execute((wd, en) => cmd.reapplyIntent(wd, en, c.effectId))} data-testid="reapply" title="Work the change out again from the history as it is now, as it was meant">Draw it again on today's history</button>
             </>}
             <button onClick={() => goto(c.eventId)}>Show event</button>
             {c.otherEventId && <button onClick={() => goto(c.otherEventId!)}>Show other event</button>}
           </div>
         </div>
       ))}
-      <h3>Upkeep</h3>
+      {tidy && <><h3>Upkeep</h3>
       <div className="conflict upkeep" data-testid="tidy-section">
         <div><b>Tidy unused borders</b>{(() => { const space = w.get('map_space', s.spaceId); return space ? <> · {space.name}</> : null; })()}</div>
         <HelpNote id="health-parcels"><div className="muted">Every border ever drawn stays in the map's parcels, also when the change that drew it was deleted or drawn over. Those that no change tells apart on either side are taken away, so the map stays quick on long projects. History stays exactly as it is, in every branch and every version of an event; undo brings them back.</div></HelpNote>
@@ -530,7 +568,7 @@ export function HealthDialog() {
           const r = s.execute((wd) => cmd.tidyParcels(wd, s.spaceId));
           if (r) s.result(r.borders ? `Took away ${r.borders} unused border section${r.borders === 1 ? '' : 's'}: ${r.parcels} parcel${r.parcels === 1 ? '' : 's'} made whole again. History is unchanged.` : 'Nothing to tidy: every border is one some change tells apart.');
         }} data-testid="tidy-parcels">Tidy this map</button></div>
-      </div>
+      </div></>}
       <div className="modal-actions"><button onClick={close}>Close</button></div>
     </Modal>
   );

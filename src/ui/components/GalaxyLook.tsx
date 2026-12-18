@@ -1,6 +1,7 @@
 // How a galaxy map looks (D434): the galaxy as photographed (its brightness, dust, young stars, glowing gas, bulge,
 // single stars, far galaxies and glow), and the map drawn over it as an atlas of the galaxy: its lines, its places'
 // symbols, its star systems and names, and its realms. Docked at the side, so the map changes in view as the look does.
+import { useEscapeCloses } from '../keys.ts';
 import { useLayoutEffect, useRef } from 'react';
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
@@ -54,6 +55,8 @@ export function GalaxyLookDialog({ onStars }: { onStars: () => void }) {
   const app = appearanceOf(g.appearance);
   const render = currentRender(g);
   const close = () => s.set({ dialog: null });
+  // (dialogs-13, D552) Esc closes it, as it does every other window.
+  useEscapeCloses(close);
   const setApp = (patch: Partial<GalaxyAppearance>, label?: string) => s.execute((w) => cmd.setGalaxyAppearance(w, space.id, { ...app, ...patch }, label));
   const setLook = (patch: Partial<SkyLook>) => s.execute((w) => cmd.setSkyLook(w, space.id, { ...look, ...patch }, 'Change how the galaxy map is drawn'));
   const colour = (label: string, key: 'grid' | 'names' | 'background', title?: string) => (

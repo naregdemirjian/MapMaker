@@ -7,7 +7,7 @@
 // (React portals): moving a panel, or opening another page, does not draw the map again from nothing.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { useStore, store, type MenuItem } from '../store.ts';
+import { useStore, store, type MenuItem, type AppStore } from '../store.ts';
 import { BUILD_TOOLS_W, buildToolsLeft } from '../components/FlatBuild.tsx';
 import { dockPanel, floatPanel, placeFloat, resizeAt, activate, topStacks, visiblePanels, holds, holderOf, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
 import { panelInfo, panelOn, closableOn, homeDock, type Page } from './studios.ts';
@@ -352,6 +352,9 @@ function FloatView({ f, page }: { f: DockFloat; page: Page }) {
   );
 }
 
+/** (start-44) Map Studio of a project with no map yet: the gallery alone. */
+export const firstMapOnly = (s: AppStore): boolean => s.mode === 'world' && s.pageNow() === 'map' && !!s.world && !s.world.all('map_space').length && !s.onStarMap;
+
 /** The panels of the page worked in, as arranged: the groups, the floating windows, and the panels' contents. */
 export function DockArea() {
   const s = useStore();
@@ -360,14 +363,18 @@ export function DockArea() {
   // (D501) The map alone: its group only, filling the area, the map in front; the rest is as it was, out of sight. (The
   // panels' contents stay in the same place in the tree, so the map is not drawn again from nothing.)
   const own = s.bare ? holderOf(layout, VIEWER) : null;
-  const alone: DockStack = { kind: 'stack', id: own?.id ?? 'alone', panels: [VIEWER], active: VIEWER, size: 0 };
+  // (start-44, D552) Until a project's first map is made, Map Studio is the gallery alone, across the window: the empty
+  // lists, the Timeline and the empty map come back, in their places, the moment the map is made.
+  const first = !s.bare && firstMapOnly(s);
+  const alone: DockStack = first ? { kind: 'stack', id: 'first-map', panels: ['gallery'], active: 'gallery', size: 0 } : { kind: 'stack', id: own?.id ?? 'alone', panels: [VIEWER], active: VIEWER, size: 0 };
+  const lone = s.bare || first;
   return (
-    <div className={`dock-area ${s.bare ? 'bare' : ''}`} data-page={page} data-testid="dock-area">
-      <div className="dock-root">{s.bare ? <StackView s={alone} page={page} top={false} /> : <NodeView node={layout.root} page={page} top={top} />}</div>
-      {!s.bare && layout.floats.map((f) => <FloatView key={f.id} f={f} page={page} />)}
-      {!s.bare && <DropMark />}
+    <div className={`dock-area ${s.bare ? 'bare' : ''}${first ? ' first-map' : ''}`} data-page={page} data-testid="dock-area">
+      <div className="dock-root">{lone ? <StackView s={alone} page={page} top={false} /> : <NodeView node={layout.root} page={page} top={top} />}</div>
+      {!lone && layout.floats.map((f) => <FloatView key={f.id} f={f} page={page} />)}
+      {!lone && <DropMark />}
       {s.bare && <button className="small bare-back" onClick={() => s.toggleBare()} data-testid="bare-back" title={keyWords('Show the panels and bars again (\\)')}>Show the panels</button>}
-      {(s.bare ? [VIEWER] : visiblePanels(layout)).map((id) => createPortal(<PanelContent id={id} />, hostFor(id), id))}
+      {(s.bare ? [VIEWER] : first ? ['gallery'] : visiblePanels(layout)).map((id) => createPortal(<PanelContent id={id} />, hostFor(id), id))}
     </div>
   );
 }

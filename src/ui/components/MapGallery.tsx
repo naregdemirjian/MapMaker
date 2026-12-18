@@ -64,6 +64,15 @@ export const GALLERY: Array<{ title: string; kinds: KindCard[] }> = [
   ] },
 ];
 const isGroup = (id: string): id is GroupId => id in GROUPS;
+/** The name a new map takes when none is typed. */
+const DEFAULT_NAMES: Partial<Record<MapKind, string>> = { earth: 'Earth', paleo: 'The Earth through time', planet: 'New planet', round: 'New map', flat: 'New flat map', region: 'New region', city: 'New city', solar: 'The solar system', customsolar: 'A solar system', invented: 'Invented stars', stars: 'Nearby stars', milkyway: 'The Milky Way', galaxy: 'A galaxy' };
+/** A project name not taken yet (`mine`, the project being renamed, may keep its own). */
+export function freeProjectName(wanted: string, taken: string[], mine: string | null): string {
+  const used = new Set(taken.filter((x) => x !== mine).map((x) => x.toLowerCase()));
+  let n = wanted.trim() || 'New project';
+  for (let i = 2; used.has(n.toLowerCase()); i++) n = `${wanted.trim()} (${i})`;
+  return n;
+}
 const groupOf = (k: MapKind): GroupId | null => (Object.keys(GROUPS) as GroupId[]).find((g) => GROUPS[g].kinds.some((c) => c.id === k)) ?? null;
 /** Every kind of map on offer, with its card. */
 const ALL_KINDS = [...GALLERY.flatMap((sec) => sec.kinds), ...Object.values(GROUPS).flatMap((g) => g.kinds)].filter((k) => !isGroup(k.id));
@@ -108,7 +117,17 @@ export function MapGallery() {
   const [flatForm, setFlatForm] = useState({ width: '6', height: '4', unit: 'm', ownName: '', ownMetres: '', ground: true });
   const [planet, setPlanet] = useState<PlanetParams>(() => planetParamsOf({ seed: newSeed(), preset: 'earthlike' })!);
   const empty = !s.world?.all('map_space').length;
+  // (start-12, D552) A project made without a name: an optional name here; left empty, the first map's.
+  const naming = empty && !!s.autoNamed && s.autoNamed === s.projectId;
+  const [projectName, setProjectName] = useState('');
   const create = () => {
+    // (Read afresh: the project opened again under its new name is no longer one to name.)
+    if (naming && store.autoNamed === store.projectId && kind !== 'sim' && kind !== 'starworld') {
+      const wanted = projectName.trim() || name.trim() || DEFAULT_NAMES[kind] || 'New project';
+      s.autoNamed = null;
+      void s.renameOpenProject(freeProjectName(wanted, s.projects.map((p) => p.id), s.projectId)).then(() => create());
+      return;
+    }
     // A simulated planet (D156) is described in the Planet Studio, which makes its map.
     if (kind === 'sim') { s.set({ dialog: 'planet-studio', studioSpaceId: null, studioName: name.trim() }); return; }
     // (A star map with borders is made by its own form, below.)
@@ -136,6 +155,9 @@ export function MapGallery() {
     if (space) s.setCamera(spaceCamera());
     // The Earth through geological time (D134): its timeline from 540 million years ago to today, at Pangaea.
     if (kind === 'paleo') { s.fitTimeline(); s.setTime(gregorian.fromCivil({ year: PRESENT_YEAR - 250_000_000 })); }
+    // (mapstudio-20, D552) A new map with heights opens in its Terrain view (the view only: nothing of the map changes).
+    if (!space && !flat && s.viewsNow().some((v) => v.id === 'terrain' && !v.disabled)) s.chooseView('terrain');
+    firstStep(kind, empty);
     setName('');
     if (s.dialog === 'new-world') s.set({ dialog: null });
     shown();
@@ -146,6 +168,18 @@ export function MapGallery() {
     s.set({ dialog: null, mode: 'world', starMode: 'stars', starTool: 'select' });
     setName('');
     shown();
+  };
+  /**
+   * (start-77, D552) Right after a map is made, a note naming its first step, with a button, that goes by itself (an
+   * own solar system shows its own card; the star maps their own screen).
+   */
+  const firstStep = (k: MapKind, first: boolean) => {
+    const hist = { label: 'Go to History', run: () => store.jumpTo('history') };
+    if (!first) { if (k !== 'customsolar') s.toast('A new map. To reach it from another map, link the two (Map › Link this map to another…).', 'info', { label: 'Link it…', run: () => store.askLink({ mode: 'map', spaceId: store.spaceId }) }); return; }
+    if (k === 'earth') s.toast('Next: draw who holds what in History, or add today’s countries (Map › Add today’s countries…).', 'info', hist);
+    else if (k === 'round') s.toast('A globe of plain sea: draw countries on it in History.', 'info', hist);
+    else if (k === 'planet' || k === 'paleo') s.toast('Next: draw countries and their history in History.', 'info', hist);
+    else if (k === 'flat' || k === 'region' || k === 'city') s.toast(k === 'city' ? 'Start with Layout at the left: the streets first.' : 'Start with Ground at the left.', 'info');
   };
   /** The map made: in front, where the gallery was. */
   const shown = () => store.openPanel(VIEWER);
@@ -172,9 +206,14 @@ export function MapGallery() {
   };
   return (
     <div className="map-gallery" data-testid="map-gallery">
+      {/* (start-45, mapstudio-78, D552) The cards at the left; the chosen kind's settings and Create beside them, always
+          in view (under them, fixed at the panel's foot, where the panel is narrow). */}
+      <div className="map-gallery-grid">
+      <div className="map-gallery-cards">
       <div className="map-gallery-head">
         <h3>{empty ? 'Choose the first map of this project' : 'A new map'}</h3>
         <p className="muted">Each map has its own ground, layers and territorial history; events and countries are shared by the whole project.</p>
+        {naming && <label className="map-gallery-project">Project name (optional)<input value={projectName} onChange={(e) => setProjectName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') create(); }} placeholder="Named after its first map" data-testid="gallery-project-name" /></label>}
       </div>
       {GALLERY.map((sec) => (
         <section key={sec.title} className="map-gallery-section">
@@ -188,6 +227,7 @@ export function MapGallery() {
           )}
         </section>
       ))}
+      </div>
       <div className="map-gallery-form" data-testid="map-gallery-form">
         <h4>{ALL_KINDS.find((k) => k.id === kind)?.name}</h4>
         {kind === 'starworld' ? <NewStarMapForm key="starworld" onDone={openStar} onCancel={() => pick('stars')} /> : <>
@@ -238,6 +278,7 @@ export function MapGallery() {
           <button className={kind === 'galaxy' ? '' : 'primary'} onClick={create} data-testid="new-map-create">{kind === 'sim' ? 'Open the Planet Studio' : kind === 'galaxy' ? 'Make one now' : 'Create map'}</button>
         </div>
         </>}
+      </div>
       </div>
     </div>
   );

@@ -273,6 +273,9 @@ function MapPanel() {
   const s = useStore();
   const sp = s.world!.get('map_space', s.spaceId);
   if (!sp) return <QuickStart />;
+  // (shell-4, D552) On the Timeline page, with nothing chosen, one quiet line: the map's settings stay in Properties
+  // in Map Studio and History.
+  if (s.pageNow() === 'timeline') return <div className="panel props-none" data-testid="map-panel"><p className="muted" data-testid="props-choose-event">Choose an event to see and change it here.</p></div>;
   const studio = s.pageNow() === 'map';
   return (
     <div className="panel" data-testid="map-panel">

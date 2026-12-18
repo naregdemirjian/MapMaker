@@ -183,6 +183,8 @@ export function App() {
         if (mod && !e.altKey && e.key.toLowerCase() === 'a') e.preventDefault();
         // (D501) The map alone, and back: the same key as on every other map.
         if (!mod && !e.altKey && e.key === '\\') { e.preventDefault(); store.toggleBare(); }
+        // (dialogs-110, D552) The keyboard shortcuts, here too.
+        if (!mod && !e.altKey && e.key === '?') { e.preventDefault(); store.set({ dialog: 'shortcuts' }); }
         starKeys(e, mod);
         return;
       }

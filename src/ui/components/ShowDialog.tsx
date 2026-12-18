@@ -2,7 +2,7 @@
 // chosen on its own; the smallest lake shown, so the thousands of small lakes can be left out; and the
 // terrain and how it is drawn (D95).
 import { DialogFrame } from '../shell/DialogFrame.tsx';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { SHOW_ITEMS, shown, minLakeKm2, basemapSourceOf, terrainLook, terrainSourceOf, simOf, type ShowSet } from '../../world-model/world-settings.ts';
@@ -41,6 +41,10 @@ export function ShowDialog() {
   const sim = simOf(space), simLakes = sim?.engine === 2;
   const planetLakes = (simLakes && s.reliefOf(sim)?.lakeShapes) || null;
   const counts = useMemo(() => (earth && s.basemap ? lakeCount(s.basemap, min) : planetLakes ? { shown: planetLakes.areaKm2.reduce((n, a) => n + (a >= min ? 1 : 0), 0), total: planetLakes.areaKm2.length } : null), [earth, s.basemap, planetLakes, min]);
+  // (dialogs-9, D552) Three parts, each a click away at the top; the terrain's opened directly (View › Terrain look…).
+  const box = useRef<HTMLDivElement>(null);
+  const goTo = (part: string) => box.current?.parentElement?.querySelector(`[data-part="${part}"]`)?.scrollIntoView({ block: 'start' });
+  useEffect(() => { if (s.showPart) { const p = s.showPart; s.showPart = null; setTimeout(() => goTo(p), 0); } }, []);
   if (!space) return null;
   const lakes = (d: number) => {
     setDrag(d);
@@ -56,7 +60,13 @@ export function ShowDialog() {
     // (D352) The land's fine pattern from space: a simulated planet's only.
     && (it.key !== 'grain' || !!sim));
   return (
-    <DialogFrame title={'What is shown'} testId="show-dialog" onClose={close}>
+    <DialogFrame title={'What is shown'} testId="show-dialog" side onClose={close}>
+        <div className="show-parts" ref={box} data-testid="show-parts">
+          <button className="link" onClick={() => goTo('shown')}>What is shown</button>
+          {space.kind === 'sphere' && <button className="link" onClick={() => goTo('cities')}>Cities</button>}
+          {terrainSourceOf(space) && <button className="link" onClick={() => goTo('terrain')} data-testid="show-part-terrain">Terrain</button>}
+        </div>
+        <h3 data-part="shown">What is shown</h3>
         <HelpNote id="show"><p className="muted">On "{space.name}", while you work and in presentation and exports, each on its own: hiding something while you work keeps it in your exports.</p></HelpNote>
         <table className="show-table">
           <thead><tr><th /><th>While working</th><th>In presentation and exports</th></tr></thead>
@@ -79,7 +89,7 @@ export function ShowDialog() {
             <span className="muted">{counts ? `${counts.shown.toLocaleString()} of ${counts.total.toLocaleString()} lakes shown. ` : ''}{simLakes ? `${counts ? '' : 'This planet\'s lakes come with today\'s land in detail. '}Seen from afar, only lakes large enough to make out are drawn. ` : ''}For scale: Lake Geneva is about 580 km², Lake Titicaca 8,400 km², Lake Superior 82,000 km².</span>
           </label>
         )}
-        {space.kind === 'sphere' && <CitiesShownSection spaceId={space.id} />}
+        {space.kind === 'sphere' && <div data-part="cities"><CitiesShownSection spaceId={space.id} /></div>}
         {terrainSourceOf(space) && <TerrainSection spaceId={space.id} look={look} earth={terrainSourceOf(space) === 'earth'} planet={terrainSourceOf(space) === 'planet'} />}
         <div className="modal-actions close-only"><button className="primary" onClick={close}>Close</button></div>
     </DialogFrame>
@@ -102,9 +112,9 @@ function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: str
     <label className="check"><input type="checkbox" checked={!!look[key]} onChange={(e) => change({ [key]: e.target.checked })} data-testid={testid} /> {label}</label>
   );
   return (
-    <section className="terrain-section" data-testid="terrain-section">
+    <section className="terrain-section" data-testid="terrain-section" data-part="terrain">
       <h3>Terrain</h3>
-      {!terrainDrawable() && <p className="muted">Terrain is drawn by the graphics card (WebGL2), which this computer's browser does not offer: it cannot be shown here.</p>}
+      {!terrainDrawable() && <p className="muted">Terrain is drawn by the graphics card, and this computer's does not offer what it needs: it cannot be shown here.</p>}
       <label className="check"><input type="checkbox" checked={!!look} onChange={(e) => change(e.target.checked ? {} : null)} data-testid="terrain-on" /> Show the terrain: the heights of the land and the depths of the sea</label>
       {!look && s.flatView(spaceId) === 'terrain' && <p className="muted" data-testid="terrain-view-note">The terrain is in view now (View › Terrain), drawn with its first look. Tick this to keep it with the map: its look can then be set here.</p>}
       {look && (

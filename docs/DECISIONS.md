@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D552. Menus and windows, step 3j.1: a first start with two choices, the first map in Terrain, windows that move and keep their buttons (18 December 2026)
+
+**Why.** Step 3j.1 of the interface plan (D486; 33 points, and mapstudio-20 sent here by 3i). The first start was one
+line in an empty box; a new project took a window and then a gallery whose Create button sat below the window's edge;
+a new Earth opened without its heights; windows about looks covered the map they set; tall windows hid their buttons;
+none could be moved; questions after drawing came again for every stroke and every border point.
+**What.**
+- **The start** (start-1, -2, -12): the first start shows two big choices (Start a new project, Open an example); a
+  project is chosen when the window opens (the last worked on, or the open one) with a big "Carry on with …" (Enter).
+  New project's name is optional: left empty, the project is named after its first map (`store.autoNamed`; the
+  gallery's optional "Project name" box; `renameOpenProject` closes, renames and opens it again before the map is
+  made, so its Undo is whole). The window was kept for its one box (Enter goes on): a typed name, and the tests, use it.
+- **The gallery** (start-44, -45): until the first map exists, Map Studio is the gallery alone (no lists, Timeline,
+  tool strip, workspace buttons, hints or History Health); the chosen kind's settings and Create stand beside the cards,
+  always in view (under them, fixed at the foot, where the panel is narrow). After a map is made a note names its next
+  step with one button (start-77): History, Link it…, Ground or Layout.
+- **Terrain first** (mapstudio-20): a new planet map with heights opens in its Terrain view (the view only). Four e2e
+  files that draw on a new Earth choose Map first.
+- **Windows** (dialogs-11, -13, -16): the title row and the buttons stay while the middle scrolls; Esc closes five
+  more; every window moves by its title row and opens again where it was left (`window-drag.ts`, by its name).
+  What is shown, Sea level, Label style, Prepare the heights, Export a poster and History health open at the side
+  with the map clear and usable (dialogs-8, -20, -35: Show event keeps the list open). What is shown has three parts
+  with links at its top, and View › Terrain look… opens it at the terrain (dialogs-9).
+- **Drawing questions** (dialogs-6, -7): after a drawing answered with an event, "Keep drawing into it without
+  asking" (recording); a border point is asked about once per tool, and while recording moves from the date viewed.
+- **Poster** (dialogs-17, -21, -22): choices kept, a larger sheet picture, the window closes while drawing goes on.
+  Import borders takes dropped files and closes while importing (dialogs-45, -22); a main button that cannot be pressed
+  is grey and says what is missing (dialogs-48). Add today's countries and cities and Export data keep their last
+  choices (dialogs-17). Settings' choices fit (dialogs-23). History health: plain words, Upkeep only with something to
+  tidy (`hasUnreferenced`) (dialogs-55, -36). Export data's dates in plain words (dialogs-52); plain words in seven
+  windows (dialogs-15). Keyboard shortcuts: grouped, searchable, a letter says where it works, both Redo keys on one
+  row, both double-clicks (dialogs-39, -40, -162). The Timeline's Properties with nothing chosen: one line (shell-4).
+- shell-2 was already built (D495, D518: the small map's ☰ holds its views, zoom, whole map and Follow).
+**Not done.** start-9, start-10 (examples: the user's wish). dialogs-20's outline of the sheet on the map: the sheet
+always holds the whole view and more, so the map moved beside the window and the larger picture show it instead.
+dialogs-43: the smart brush still stops twice; with "Keep drawing into it" the second stop goes.
+**Checked.** Type check; `npm test` (pass); build; a scratch browser run at 1,440 × 900: the welcome, Enter in New
+project, the gallery alone with Create in view, the project renamed "Earth" in its Terrain view, the Timeline's quiet
+Properties, `?` and the shortcuts' search, the poster at the side dragged and opened again where left (pictures).
+
 ### D526. Building a city, step 3h.7: the panels show their choices as pictures and keep the rare ones folded (18 December 2026)
 
 **Why.** The second half of stage 3h's last 64 points: the building panels asked for words where a picture or a

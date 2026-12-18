@@ -70,7 +70,7 @@ import { openPanel, removePanel, holderOf, foldNode, unfoldFor, type DockLayout,
 import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
 import type { StorySettings } from '../domain/story.ts';
-import { draftsUse, writeDraft, dropDraft, keptKind } from './drafts.ts';
+import { draftsUse, writeDraft, dropDraft, keptKind, carryKept } from './drafts.ts';
 import { startJob, jobFor, jobsOf, secondsLeft, sayJobsThrough, leaveProjectOk, dropNotesOf, type JobHandle } from './jobs.ts';
 import type { UndoScope, UndoNow } from './undo.ts';
 import { calendarNow } from './calendar-now.ts';
@@ -1210,7 +1210,12 @@ export class AppStore {
     const first = fromStore(lo.start_day, lo.start_ms);
     if (compare(this.time, first) < 0 || compare(this.time, hi) > 0) this.time = first;
   }
+  /** (dialogs-9, D552) The part of What is shown to open at (its terrain), read once as it opens. */
+  showPart: 'terrain' | null = null;
+  /** (dialogs-7, D552) How the last border point dragged was moved; asked again once another tool is taken. */
+  vertexAnswer: 'all' | 'dated' | null = null;
   set(patch: Partial<AppStore>) {
+    if (patch.tool !== undefined && patch.tool !== this.tool && this.vertexAnswer && !('vertexAnswer' in patch)) patch = { ...patch, vertexAnswer: null };
     // (D507) Another thing chosen: the region stops taking stars.
     if (this.regionAdding && 'selection' in patch && !(patch.selection?.kind === 'region' && patch.selection.id === this.regionAdding) && !('regionAdding' in patch)) patch = { ...patch, regionAdding: null };
     // (D506, present-3) A callout's place is chosen by the next click on its own shot only, not later elsewhere.
@@ -1902,15 +1907,39 @@ export class AppStore {
     } finally { this.notify(); }
   }
 
+  /**
+   * (start-12, D552) The project made by New project without a name: it takes its first map's name (the gallery's
+   * optional "Project name" box, else the map's), once that map is made.
+   */
+  autoNamed: string | null = null;
   /** A new project (D235): with no map yet, opened in Map Studio with the gallery of maps in front. */
   async createProject(name: string) {
     // (D502) Long jobs of the open project under way: asked first.
     if (!(await leaveProjectOk(this.projectId, 'Making a new project'))) return;
-    const info = await Api.createProject(name, null);
+    const info = await Api.createProject(name.trim() || 'New project', null);
+    this.autoNamed = name.trim() ? null : info.id;
     // (Made from the projects popup over an open project, D440: that one is closed first, as by Close project.)
     if (this.projectId) this.closeProject();
     await this.openProject(info.id);
     this.openGallery();
+  }
+  /**
+   * (start-12, start-27, D552) The open project renamed: what waits to be written is written, the project is closed,
+   * its folder renamed, and it is opened again under its new name (its kept drafts go with it).
+   */
+  async renameOpenProject(name: string): Promise<boolean> {
+    const from = this.projectId, to = name.trim();
+    if (!from || !to || to === from) return false;
+    if (!(await leaveProjectOk(from, 'Renaming the project'))) return false;
+    const page = this.pageNow();
+    this.closeProject();
+    try { await this.queue; } catch { /* a failed save has said so itself */ }
+    let id = from;
+    try { const r = await Api.renameProject(from, to); carryKept(from, r.id, 'moved'); id = r.id; } catch (e) { this.toast((e as Error).message, 'error'); }
+    await this.openOrRecover(id);
+    if (this.pageNow() !== page) this.setPage(page);
+    this.set({ projects: await Api.projects().catch(() => this.projects) });
+    return id !== from;
   }
   /** Design (D236): the Looks panel in front, in the page worked in if it holds one, else in the Looks studio. */
   design() {

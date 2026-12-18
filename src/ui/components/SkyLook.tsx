@@ -2,6 +2,7 @@
 // drawn as the map would draw them, a look made up by chance, and every part of the look to change: the
 // stars, the sky, the lines and names, whether the map is seen in three dimensions or as a flat chart,
 // and how realms are drawn. Docked at the side, so the map changes in view as the look does.
+import { useEscapeCloses } from '../keys.ts';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
@@ -68,6 +69,8 @@ export function SkyLookDialog() {
   // (A galaxy map has a look of its own, D434; its stars' look only when its places are drawn as stars.)
   const [stars, setStars] = useState(false);
   const close = () => s.set({ dialog: null });
+  // (dialogs-13, D552) Esc closes it, as it does every other window.
+  useEscapeCloses(close);
   if (!space || !settings) return null;
   if (settings.catalogue === 'galaxy' && !stars) return <GalaxyLookDialog onStars={() => setStars(true)} />;
   const look = settings.look ?? DEFAULT_SKY;

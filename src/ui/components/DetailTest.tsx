@@ -88,7 +88,7 @@ export function DetailTestDialog() {
         <div className="modal-head"><h2>Test this computer for detailed planet maps</h2><button className="close" onClick={close} aria-label="Close" title="Close (a test under way goes on; it is in the status bar)">×</button></div>
         <HelpNote id="detail-test"><p className="muted">
           This makes a test planet (the same on every computer), times the calculations the detailed map needs on this
-          computer, using its background workers, and draws three of the planet's regions at four zooms so that you
+          computer, using all its processor's cores, and draws three of the planet's regions at four zooms so that you
           can judge how they look. It takes a few minutes; you can close this window meanwhile. Nothing is kept but
           the results: your projects are not touched.
         </p></HelpNote>
@@ -104,7 +104,7 @@ export function DetailTestDialog() {
             <p data-testid="detail-test-land"><b>{landWords()}</b></p>
             <p className="muted" data-testid="detail-test-when">{t.state === 'running' ? 'The last results, ' : 'Results of '}{when(t.last!.at)}{before ? `, beside those of ${when(t.before!.at)}` : ''}.</p>
             <table className="kv" data-testid="detail-test-results"><tbody>
-              <tr><th>This computer</th><td>{result.machine.cpu || 'Processor not known'}, {result.machine.threads} threads{result.machine.memoryGb ? `, ${result.machine.memoryGb} GB` : ''}; {result.machine.workers} background workers</td>{before && <td className="muted">Before</td>}</tr>
+              <tr><th>This computer</th><td>{result.machine.cpu || 'Processor not known'}, {result.machine.threads} threads{result.machine.memoryGb ? `, ${result.machine.memoryGb} GB` : ''}; {result.machine.workers} working at once</td>{before && <td className="muted">Before</td>}</tr>
               {row('A new planet', <>{say(result.foundation)} (its land, climate and surface)</>, before && say(before.foundation))}
               {row('A fast setting changed', say(result.fastSetting), before && say(before.fastSetting))}
               {row('Whole planet, coarsest detail', say(result.level0), before && say(before.level0))}

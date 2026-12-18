@@ -1,4 +1,5 @@
 // The search box (top bar) and the data export dialog (Stage 4).
+import { lastChoices, keepChoices } from './AddCountries.tsx';
 import { keyWords } from '../keys.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
@@ -198,7 +199,9 @@ export function DataExportDialog() {
   const s = useStore();
   const w = s.world!, e = s.engine!;
   const [t, setT] = useState<Instant>(s.time);
-  const [which, setWhich] = useState({ map: true, events: true, entities: true, relations: true, features: true, gltf: false, osm: false, gpkg: false, part: false });
+  // (dialogs-17, D552) The ticks of the last export are offered again.
+  const [which, setWhichNow] = useState(() => ({ map: true, events: true, entities: true, relations: true, features: true, gltf: false, osm: false, gpkg: false, part: false, ...lastChoices<Record<string, boolean>>('data-export') }));
+  const setWhich = (v: typeof which) => { setWhichNow(v); keepChoices('data-export', v); };
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ dir: string; files: string[] } | null>(null);
@@ -258,7 +261,7 @@ export function DataExportDialog() {
     <div className="modal-back" onPointerDown={(ev) => ev.target === ev.currentTarget && close()}>
       <div className="modal" role="dialog" aria-label="Export data" data-testid="data-export-dialog">
         <div className="modal-head"><h2>Export data</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
-        <p className="muted">For GIS tools (QGIS, ArcGIS), spreadsheets and other software. The project itself stays the authoritative copy.</p>
+        <p className="muted">Copies of the map for other mapping programs and spreadsheets. Your project stays the one to keep working in.</p>
         {box('map', `The map “${space?.name ?? ''}” on the date below (GeoJSON)`, 'Territories joined owner by owner, areas, lines and points, cities and characters, as they are at that date')}
         <label className="indent">Date<DateField value={t} onChange={(v) => v && setT(v)} testId="data-date" /></label>
         {box('events', 'Events (CSV)', 'Name, type, start, end, groups, alternatives, description')}
@@ -270,8 +273,9 @@ export function DataExportDialog() {
         {flat && box('gpkg', 'This flat map as a GeoPackage (.gpkg) for QGIS, as it stands in the date\'s year', 'One file that QGIS and other GIS tools open as layers: each kind a layer under its own name (Buildings: Hall, Lines: Street, Areas: Park…) with its things\' numbers as columns (height, floors, width, level, years built and gone); lakes, rivers, names, symbols and the ground\'s contours; in metres, with a spatial index')}
         {flat && (which.gltf || which.osm || which.gpkg) && box('part', 'Only the part of the map in view', 'For a great city, which is too much for one file: zoom the map in to the part you need, then export; things that reach into the view are written whole')}
         {done && <div className="ok-box" data-testid="data-export-result">Wrote {done.files.length} file{done.files.length === 1 ? '' : 's'}.{note && <><br /><span data-testid="data-export-note">{note}</span></>}<br /><span className="path">{done.dir}</span><br /><button onClick={() => Api.showFolder(s.projectId!, 'exports', done.dir)}>Show folder</button></div>}
+        {/* (dialogs-52, dialogs-80, D552) How the files write dates, in plain words, above the buttons. */}
+        <p className="muted small-note" data-testid="data-export-dates">The files write dates the usual way, year-month-day: {fmt(t)} is written {isoDate(t)}{/^-|^0000/.test(isoDate(t)) ? ' (years before Christ count back from 0, which is 1 BCE)' : ''}.</p>
         <div className="modal-actions"><button onClick={close}>Close</button><button className="primary" disabled={busy} onClick={run} data-testid="data-export-run">{busy ? 'Exporting…' : 'Export'}</button></div>
-        <p className="muted small-note">Dates are written as {isoDate(t)} (astronomical years: year 0 is 1 BCE). Shown on {fmt(t)}.{compare(t, s.time) ? '' : ''}</p>
       </div>
     </div>
   );

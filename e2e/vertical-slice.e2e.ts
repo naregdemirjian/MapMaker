@@ -264,6 +264,8 @@ try {
     assert.ok(await page.getByTestId('new-map-earth').isChecked(), 'the Earth chosen at first');
     await page.getByTestId('new-map-earth').check();
     await page.getByTestId('new-map-create').click();
+    // (mapstudio-20, D552) A new Earth opens in its Terrain view; these steps were written for the Map view.
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; if (s.viewNow() === 'terrain') s.chooseView('map'); return s.viewNow() === 'map'; });
     await page.getByTestId('studio-history').click();
     await page.getByTestId('map-canvas').waitFor();
     assert.ok(existsSync(join(PROJECTS, 'Vertical Slice Test.mapmaker', 'project.db')), 'the project file was created on disk');
@@ -794,6 +796,8 @@ try {
     await page.getByTestId('countries-territories').selectOption('own');
     await page.getByTestId('country-search').fill('');
     await page.getByTestId('continent-Europe').click();
+    // (dialogs-90, D552) Under the window's More fold.
+    if (await page.getByTestId('countries-more').getAttribute('open') === null) await page.getByTestId('countries-more').locator('summary').click();
     await page.getByTestId('countries-flags').check();
     await page.getByTestId('countries-as-event').check();
     const label = await page.getByTestId('add-countries-go').innerText();
@@ -851,6 +855,8 @@ try {
     await page.getByTestId('open-add-countries').click();
     await page.getByTestId('add-countries').waitFor();
     for (const c of ['Armenia', 'Georgia']) { await page.getByTestId('country-search').fill(c); await page.getByTestId(`country-${c}`).check(); }
+    // (dialogs-90, D552) Under the window's More fold.
+    if (await page.getByTestId('countries-more').getAttribute('open') === null) await page.getByTestId('countries-more').locator('summary').click();
     await page.getByTestId('countries-with-cities').check();
     await page.getByTestId('countries-cities-filter-capitals').selectOption('all');
     await page.getByTestId('add-countries-go').click();

@@ -1,6 +1,7 @@
 // Looks of your own (D413): at the side, with the map in view. The app's five looks stay as they are; a look of
 // yours is made from one of them, and each colour changed shows on the map at once (and on every map that uses the
 // look). Kept in the library, so it goes out and in with a pack.
+import { useEscapeCloses } from '../keys.ts';
 import { useStore } from '../store.ts';
 import { flatOf, setFlat, type FlatLookId } from '../../domain/flat.ts';
 import { LOOK_PARTS, myLook, myLooks, makeLookFor, changeLook, deleteLook, type MyLook } from '../../domain/flat-looks.ts';
@@ -20,6 +21,8 @@ export function FlatLookDialog() {
   const s = useStore();
   const w = s.world, f = flatOf(w?.get('map_space', s.spaceId));
   const close = () => s.set({ dialog: null });
+  // (dialogs-13, D552) Esc closes it, as it does every other window.
+  useEscapeCloses(close);
   if (!w || !f) return null;
   const spaceId = s.spaceId, mine = myLook(w, f.own), baseId = mine?.base ?? f.look, base = PALETTES[baseId], pal = paletteOf(w, f) as unknown as Record<string, unknown>;
   const baseName = APP_LOOKS.find((l) => l.id === baseId)?.name ?? 'Topographic';

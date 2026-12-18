@@ -1,5 +1,8 @@
 // The menu bar (D197): File, Edit, View, Map, History, Window, Help, drawn from the list of commands.
+import { useState } from 'react';
 import { useStore, store } from '../store.ts';
+import { STAR_TOOLS } from '../star/tools.ts';
+import { TERRITORY_TOOLS } from '../star/territory.ts';
 import { TOOLS } from '../tools.ts';
 import { MENUS, COMMANDS, OTHER_SHORTCUTS, menuItems } from '../commands.ts';
 import { useEscapeCloses, keyWords } from '../keys.ts';
@@ -22,23 +25,48 @@ export function MenuBar() {
   );
 }
 
-/** Every shortcut, read from the commands. */
+/** Where a tool of each group is used (dialogs-40, D552): a letter used by several tools says where each applies. */
+const TOOL_WHERE: Record<string, string> = { select: 'every map', draw: 'History', borders: 'History', things: 'History', land: 'Map Studio', design: 'Looks', space: 'star maps', build: 'flat and city maps' };
+
+/**
+ * Every shortcut, read from the commands (D197), grouped by what they are for and where they work, with a search box
+ * (dialogs-39, -40, -109, -161, D552). The app's own window frame, with its × (dialogs-105).
+ */
 export function ShortcutsDialog() {
   const close = () => store.set({ dialog: null });
-  const rows: Array<[string, string]> = [
-    ...COMMANDS.filter((c) => c.shortcut).map((c): [string, string] => [c.shortcut!, c.id.startsWith('studio-') ? `Studio: ${c.name}` : c.name.replace(/…$/, '')]),
-    ['Ctrl+Shift+Z', 'Redo'],
-    ...TOOLS.map((t): [string, string] => [t.key, `Tool: ${t.name}`]),
-    ...OTHER_SHORTCUTS,
+  const [find, setFind] = useState('');
+  const cmds = (ids: (id: string) => boolean) => COMMANDS.filter((c) => c.shortcut && ids(c.id) && c.id !== 'redo').map((c): [string, string] => [c.id === 'undo' ? c.shortcut! : c.shortcut!, c.name.replace(/…$/, '')]);
+  const flatRows = OTHER_SHORTCUTS.filter(([, w]) => w.startsWith('Flat and city maps')).map(([k, w]): [string, string] => [k, w.replace(/^Flat and city maps(, )?:? ?/, '').replace(/^./, (c) => c.toUpperCase())]);
+  const mapRows = OTHER_SHORTCUTS.filter(([k, w]) => !w.startsWith('Flat and city maps') && !/^(← →|Ctrl\+← →|Double-click the timeline)/.test(k) && !/globe|star map/i.test(w));
+  const groups: Array<{ title: string; rows: Array<[string, string]> }> = [
+    { title: 'Pages and windows', rows: [...COMMANDS.filter((c) => c.shortcut && c.id.startsWith('studio-')).map((c): [string, string] => [c.shortcut!, c.name]), ...cmds((id) => ['map-alone', 'ui-larger', 'ui-smaller', 'ui-normal', 'shortcuts'].includes(id))] },
+    { title: 'Changing things', rows: [['Ctrl+Z', 'Undo'], ['Ctrl+Y or Ctrl+Shift+Z', 'Redo'], ...cmds((id) => ['delete', 'design'].includes(id))] },
+    { title: 'Time', rows: [...cmds((id) => ['new-event', 'stop-recording', 'play', 'go-to-date', 'previous-change', 'next-change'].includes(id)), ['← →', 'The day before, the day after'], ['Ctrl+← →', 'A week back or on (with Shift a month, with Shift and Alt a year)'],
+      ['Double-click the years or an event’s bar', 'Fit the whole history'], ['Double-click empty time in a track', 'A new event there']] },
+    { title: 'Tools (the map’s tool column)', rows: TOOLS.map((t): [string, string] => [t.key, `${t.name} (${TOOL_WHERE[t.group] ?? 'the map'})`]) },
+    { title: 'The map, the mouse and the touchpad', rows: mapRows },
+    { title: 'Flat and city maps', rows: flatRows },
+    { title: 'The globe and space maps', rows: OTHER_SHORTCUTS.filter(([, w]) => /globe|star map/i.test(w)) },
+    { title: 'The star map’s screen: Stars mode', rows: STAR_TOOLS.map((t): [string, string] => [t.key, t.name]) },
+    { title: 'The star map’s screen: Territory mode', rows: TERRITORY_TOOLS.map((t): [string, string] => [t.key, t.name]) },
   ];
+  const q = find.trim().toLowerCase();
+  const shown = groups.map((g) => ({ ...g, rows: g.rows.filter(([k, w]) => !q || keyWords(k).toLowerCase().includes(q) || keyWords(w).toLowerCase().includes(q) || g.title.toLowerCase().includes(q)) })).filter((g) => g.rows.length);
   useEscapeCloses(close);
   return (
-    <div className="modal-back" onClick={close}>
-      <div className="modal" role="dialog" aria-label="Keyboard shortcuts" data-testid="shortcuts-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>Keyboard shortcuts</h3>
-        <table className="shortcuts"><tbody>
-          {rows.map(([k, what]) => <tr key={k + what}><td><kbd>{keyWords(k)}</kbd></td><td>{keyWords(what)}</td></tr>)}
-        </tbody></table>
+    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+      <div className="modal wide" role="dialog" aria-label="Keyboard shortcuts" data-testid="shortcuts-dialog">
+        <div className="modal-head"><h2>Keyboard shortcuts</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <input className="shortcuts-find" autoFocus value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a key or what it does" aria-label="Find" data-testid="shortcuts-find" />
+        {shown.map((g) => (
+          <section key={g.title}>
+            <h4 className="shortcuts-group">{g.title}</h4>
+            <table className="shortcuts"><tbody>
+              {g.rows.map(([k, what]) => <tr key={k + what}><td><kbd>{keyWords(k)}</kbd></td><td>{keyWords(what)}</td></tr>)}
+            </tbody></table>
+          </section>
+        ))}
+        {!shown.length && <p className="muted">No key does “{find}”.</p>}
         <div className="modal-actions"><button onClick={close}>Close</button></div>
       </div>
     </div>

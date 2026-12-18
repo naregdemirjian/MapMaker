@@ -1,5 +1,6 @@
 import { makeRegionMap } from './region-maps.ts';
 import { createRoot } from 'react-dom/client';
+import { moveableWindows } from './window-drag.ts';
 import { setGalaxyGL } from '../space/galaxy-gl.ts';
 import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow } from '../space/galaxy-pictures.ts';
 import { galaxyVolume, setGalaxyVolume, setDesignDraft } from '../space/galaxy-volume.ts';
@@ -300,4 +301,5 @@ guardWindow(() => store.appDesktop);
 watchHeights();
 // (D503) The interface size kept on this computer.
 applyUiSize();
+moveableWindows();
 createRoot(document.getElementById('root')!).render(<App />);

@@ -53,7 +53,7 @@ export function LabelStyleEditor({ value, onChange, idPrefix }: { value: LabelSt
         <label>Smallest (px)<Keyed path={['minSize']} value={value.minSize} label="Smallest (px)" testId={`${idPrefix}-min-size`}><input type="number" min={2} max={400} value={value.minSize} onChange={(e) => Number(e.target.value) > 0 && onChange({ minSize: Number(e.target.value) })} /></Keyed></label>
         <label>Largest (px)<Keyed path={['maxSize']} value={value.maxSize} label="Largest (px)" testId={`${idPrefix}-max-size`}><input type="number" min={2} max={400} value={value.maxSize} onChange={(e) => Number(e.target.value) > 0 && onChange({ maxSize: Number(e.target.value) })} /></Keyed></label>
       </div>
-      <p className="muted">Sizes are in pixels of a 1920-wide frame; other sizes scale with the frame.</p>
+      <p className="muted">Sizes are as on a full-HD picture; larger and smaller pictures scale them alike.</p>
     </div>
   );
 }
@@ -79,7 +79,8 @@ export function LabelStyleDialog({ onClose }: { onClose: () => void }) {
   const style = resolveLabelStyle(stored);
   useEscapeCloses(onClose);
   return (
-    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    // (dialogs-8, D552) At the right, the map left clear: the labels are judged on it while they are set.
+    <div className="modal-back see-through">
       <div className="modal" role="dialog" aria-label="Label style" data-testid="label-style-dialog">
         <div className="modal-head"><h2>Label style (all countries)</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
         <p className="muted">The look of every country label. A country can have its own look: select it and open “Label”.</p>

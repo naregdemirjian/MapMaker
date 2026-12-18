@@ -91,7 +91,11 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   const close = () => s.set({ dialog: null });
   const [view, setView] = useState<View>('home');
   const [filter, setFilter] = useState('');
-  const [chosen, setChosen] = useState<string | null>(null);
+  // (start-2, D552) A project chosen from the start: the open one over it, else the last one worked on (the list is
+  // newest first), so Enter or "Carry on" opens it.
+  const [chosen, setChosen] = useState<string | null>(() => openId ?? s.projects[0]?.id ?? null);
+  const firstPick = useRef(chosen !== null);
+  useEffect(() => { if (!firstPick.current && s.projects.length) { firstPick.current = true; setChosen(openId ?? s.projects[0].id); } }, [s.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const [infoOn, setInfoOn] = useState(() => { try { return localStorage.getItem('mapmaker.projectInfo') === '1'; } catch { return false; } });
@@ -295,7 +299,13 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             {view === 'home' && <>
               {/* (D499, feedback-10) The projects could not be read: said so, with Try again, not "No projects yet". */}
               {s.appUnreachable && <div className="pp-empty" data-testid="pp-unreachable">The projects cannot be read: Map Maker’s service did not answer. <button className="small" onClick={() => { s.loadApp().catch(() => undefined); }} data-testid="pp-try-again">Try again</button></div>}
-              {!s.projects.length && !s.appUnreachable && <div className="pp-empty">No projects yet. Make one with <b>New project</b>, or build one of the <a onClick={() => setView('examples')}>examples</a>.</div>}
+              {/* (start-1, D552) The very first start: two big choices, not one line in an empty box. */}
+              {!s.projects.length && !s.appUnreachable && <div className="pp-welcome" data-testid="pp-welcome">
+                <button className="pp-big" onClick={() => setAsking('new')} data-testid="pp-welcome-new"><span className="pp-big-icon">+</span><b>Start a new project</b><small>Choose its first map: the Earth, a planet of your own, a city, the stars…</small></button>
+                <button className="pp-big" onClick={() => setView('examples')} data-testid="pp-welcome-examples"><span className="pp-big-icon"><Globe size={30} /></span><b>Open an example</b><small>A finished project to look through and change</small></button>
+              </div>}
+              {/* (start-2) The project chosen opens with one click or Enter. */}
+              {current && !filter.trim() && <div className="pp-carry-row"><button className="primary pp-carry" onClick={() => open(current)} data-testid="pp-carry-on" title={current.name}>{current.id === openId ? 'Go back to' : 'Carry on with'} “{current.name}” <span className="key">Enter</span></button></div>}
               {s.projects.length > 0 && !projects.length && <div className="pp-empty">No project's name has “{filter}” in it.</div>}
               {/* Few projects, bigger tiles: most people have one or two, and each should stand out. */}
               {/* Each project a card (D374): a strip naming its world and years, its picture, its name and what is in it. */}
@@ -410,17 +420,16 @@ function NewProject({ onClose }: { onClose: () => void }) {
   const s = useStore();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
+  // (start-12, start-13, D552) The name is optional: left empty, the project takes its first map's name.
   const create = async () => {
-    if (!name.trim()) { s.toast('Give the project a name.', 'refusal'); return; }
     setBusy(true);
     try { await s.createProject(name.trim()); } catch (e) { s.toast((e as Error).message, 'error'); setBusy(false); }
   };
   return (
     <Modal title="New project" onClose={() => { if (!busy) onClose(); }}>
-      <label>Project name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void create(); }} placeholder="e.g. The Long Night" data-testid="project-name" /></label>
-      <p className="muted small-note">It opens in Map Studio, where you choose its first map: the Earth, the Earth through time, a planet of your own, a plan, the stars…</p>
-      <p className="muted small-note">Kept in {s.projectsDir}</p>
-      <div className="modal-actions"><button onClick={onClose} disabled={busy}>Cancel</button><button className="primary" disabled={busy} onClick={create} data-testid="project-create">Create project</button></div>
+      <label>Project name (you can leave it empty)<input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void create(); }} placeholder="Named after its first map" data-testid="project-name" /></label>
+      <p className="muted small-note" title={`Kept in ${s.projectsDir}`}>Next you choose its first map: the Earth, the Earth through time, a planet of your own, a plan, the stars… It can be renamed at any time.</p>
+      <div className="modal-actions"><button onClick={onClose} disabled={busy}>Cancel</button><button className="primary" disabled={busy} onClick={create} data-testid="project-create">Choose its first map <span className="key">Enter</span></button></div>
     </Modal>
   );
 }

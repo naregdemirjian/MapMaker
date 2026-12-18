@@ -2273,6 +2273,14 @@ export class Arrangement {
    * referred to by nothing (`referenced`), the borders between the pieces are taken away and the parcel is
    * undivided again; then the same is asked of its own parent. History is unchanged: no change refers to what goes.
    */
+  /** (dialogs-36, D552) Whether mergeUnreferenced would join any pieces (read only). */
+  hasUnreferenced(referenced: (face: number) => boolean): boolean {
+    for (const [p, kids] of this.kids) {
+      if (!kids.length || !this.faces.has(p)) continue;
+      if (kids.every((k) => { const f = this.faces.get(k); return !!f && f.is_leaf && !referenced(k); })) return true;
+    }
+    return false;
+  }
   mergeUnreferenced(referenced: (face: number) => boolean): { parcels: number; borders: number; points: number } {
     // Segments by the faces on either side (kept up to date as pieces are joined).
     const bySide = new Map<number, Set<number>>();
