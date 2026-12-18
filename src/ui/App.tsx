@@ -12,7 +12,7 @@ import { hasTools } from './shell/studios.ts';
 import { arrowStep } from '../core-time/steps.ts';
 import { calendarNow } from './calendar-now.ts';
 import { useStore, store } from './store.ts';
-import { stepChange as stepStarChange } from './star/StarTimeline.tsx';
+import { stepChange as stepStarChange, starTimelineSlim } from './star/StarTimeline.tsx';
 import { setPageKeys, controlsKey, useEscapeCloses, somethingOpen } from './keys.ts';
 import { eventsHere } from './events-here.ts';
 import { chooseAllFlat } from './flat-tool.ts';
@@ -125,10 +125,10 @@ function starKeys(e: KeyboardEvent, mod: boolean): void {
 /** (starmap-1) The widths a star map's columns were dragged to, and the timeline's height (a folded panel keeps its strip). */
 function starSizeVars(s: typeof store): React.CSSProperties | undefined {
   const z = s.starSizes, v: Record<string, string> = {};
-  const lw = s.mode === 'world' && s.starMode === 'style' ? z.slw : z.lw;
+  const lw = s.mode !== 'world' ? z.plw : s.starMode === 'style' ? z.slw : z.lw;
   if (lw && !s.starFold.left) v['--lw'] = `${lw}px`;
   if (z.rw && !s.starFold.right) v['--rw'] = `${z.rw}px`;
-  if (z.bh) v['--bh'] = `${z.bh}px`;
+  if (starTimelineSlim(s)) v['--bh'] = '46px'; else if (z.bh) v['--bh'] = `${z.bh}px`;
   return v as React.CSSProperties;
 }
 

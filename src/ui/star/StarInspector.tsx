@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { settled } from '../keep-typed.ts';
 import { useStore } from '../store.ts';
 import { NumberField } from './StarPanels.tsx';
+import { keyWords } from '../keys.ts';
 import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY } from '../../world-model/star-map.ts';
 import { isGalacticOrientation } from '../../world-model/star-frame.ts';
 import { saveStarList } from './ImportStars.tsx';
@@ -278,14 +279,17 @@ function MapPanel() {
       <h4>Title</h4>
       <label title="Written in the title block on the map (its look is set in Style mode, Legend and titles). Empty: no title block.">Title on the map<TextField value={cfg.title} allowEmpty placeholder={`e.g. ${space.name}`} onCommit={(title) => s.execute((w) => cmd.setStarMapOptions(w, space.id, { title }, 'Change the title on the map'))} testId="map-title" /></label>
       <label title="A second line under the title: a date, a place, a subject">Subtitle<TextField value={cfg.subtitle} allowEmpty placeholder="e.g. The Inner Marches, 2240" onCommit={(subtitle) => s.execute((w) => cmd.setStarMapOptions(w, space.id, { subtitle }, 'Change the subtitle on the map'))} testId="map-subtitle" /></label>
-      <h4>Working with stars</h4>
-      <ol className="steps">
-        <li><b>Click</b> a star to select it; its name, rank, groups and notes open here.</li>
-        <li><b>Shift+drag</b> across the map, or use the list's search and filters, to select many and change them together.</li>
-        <li><b>Right-click</b> a star for the quick menu.</li>
-        <li>Press <span className="kbd">Ctrl K</span> to find any star, group, power or tool by name.</li>
-      </ol>
-      <p className="muted">Stars are the same on every date. Who holds them, and how that changes, is drawn in <b>Territory</b> mode.</p>
+      {/* (starmap-23) Once the map has stars, the steps fold behind their heading. */}
+      <details className="more-fold" open={scene.stars.length === 0 || undefined} data-testid="stars-how">
+        <summary>Working with stars</summary>
+        <ol className="steps">
+          <li><b>Click</b> a star to select it; its name, rank, groups and notes open here.</li>
+          <li><b>Shift+drag</b> across the map, or use the list's search and filters, to select many and change them together.</li>
+          <li><b>Right-click</b> a star for the quick menu.</li>
+          <li>Press <span className="kbd">{keyWords('Ctrl+F')}</span> to find any star, group, power, tool or command by name.</li>
+        </ol>
+        <p className="muted">Stars are the same on every date. Who holds them, and how that changes, is drawn in <b>Territory</b> mode.</p>
+      </details>
     </div>
   );
 }

@@ -1256,7 +1256,8 @@ export function MapView() {
   const cursorStyle = presentation ? (s.shotTool === 'camera' || !starCfg ? 'grab' : 'crosshair') : starsMode ? starCursor : tool === 'select' ? (hoverStar ? 'pointer' : 'grab') : tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default')
     : tool === 'claim' ? (hoverStar || s.claim.brush > 0 ? 'cell' : 'grab') : 'crosshair';
   return (
-    <div className={`map-wrap${changing ? ' changing' : ''}`} ref={wrapRef}>
+    <div className={`map-wrap${changing ? ' changing' : ''}`} ref={wrapRef} onPointerDownCapture={(e) => { store.mapPointer = { x: e.clientX, y: e.clientY, at: Date.now() }; }}>
+      {s.pointerNote && <div className="pointer-note toast refusal" style={{ left: s.pointerNote.x + 14, top: s.pointerNote.y + 14 }} role="status" data-testid="pointer-note">{s.pointerNote.text}</div>}
       {changing && <div className="changing-label" data-testid="map-changing">Changes on {fmtDay(s.time)}</div>}
       <canvas
         ref={canvasRef}

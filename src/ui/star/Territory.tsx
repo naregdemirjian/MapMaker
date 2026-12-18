@@ -203,14 +203,12 @@ export function TerritoryOptions() {
           : <>
             {power && <span className="swatch big" style={{ background: power.color }} />}
             <label className="inline" title="The power that spreads. Keys 1 to 9 choose it."><PowerSelect value={power?.id ?? null} onChange={(id) => s.set({ paintValue: id })} none="Whoever holds the star" testId="wave-power" /></label>
-            <span className="muted">Click the star it spreads from.</span>
           </>)}
         {t === 'front' && (s.gen?.recipe.kind === 'front'
           ? <span className="muted">{s.planView?.plan.problem ?? s.planView?.plan.name} · set it up in the panel on the right, then <b>Accept</b>.</span>
           : <>
             {power && <span className="swatch big" style={{ background: power.color }} />}
-            <label className="inline" title="The attacker. Keys 1 to 9 choose it.">Attacker <PowerSelect value={power?.id ?? null} onChange={(id) => s.set({ paintValue: id })} none="Whoever holds where the arrow starts" testId="front-power" /></label>
-            <span className="muted">Drag an arrow the way the attack goes.</span>
+            <label className="inline" title="The attacker. Keys 1 to 9 choose it.">Attacker <PowerSelect value={power?.id ?? null} onChange={(id) => s.set({ paintValue: id })} none="Whoever holds it" testId="front-power" /></label>
           </>)}
         {t === 'handle' && <>
           <span className="seg">
@@ -228,10 +226,9 @@ export function TerritoryOptions() {
           {t === 'lasso' && <BrushSettings />}
           <span className="muted">Map date: <b>{fmt(s.time)}</b></span>
         </>}
-        {t === 'vertex' && <span className="muted">Corners of areas drawn by hand. Borders worked out from stars are shaped in the panel on the right.</span>}
         {t === 'measure' && (ma && mb
           ? <span data-testid="measure-result">{ma.name} to {mb.name}: {ma.star && mb.star ? <><b>{starDistance(ma.star, mb.star).toFixed(2)} light-years</b> in space · </> : null}{Math.hypot(ma.x - mb.x, ma.y - mb.y).toFixed(2)} light-years on the map <button className="small" onClick={() => s.set({ measure: [] })}>Clear</button></span>
-          : <span className="muted">{ma ? `From ${ma.name}: click where to measure to.` : 'Click a star or a place to measure from.'}</span>)}
+          : ma && <span className="muted">From {ma.name}</span>)}
       </div>
       <RecordBanner />
     </>

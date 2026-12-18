@@ -1003,7 +1003,9 @@ try {
     await page.getByTestId('time-ghost').click();
     await page.getByTestId('time-gains').click();
     await page.getByTestId('time-count').click();
-    assert.match(await text('time-marked'), /Compared with\s*1 January 2500/);
+    // (D510) Compared at once with the map before the last change.
+    assert.match(await text('time-marked'), /Compared with\s*\d+ \w+ \d+/);
+    assert.equal(await read('s.starCompare.at.day < s.time.day'), true);
     await setDate('2560');
     assert.deepEqual(await read('[s.starCompare.ghost, s.starCompare.gains, s.starCount, s.starCompare.at.day < s.time.day]'), [true, true, true, true]);
     await page.keyboard.press('v');
@@ -1724,8 +1726,7 @@ try {
     // The look for this shot: no legend, and a red middle to space, without touching the map.
     const mapSettings = await read<string>('s.world.get("map_space", s.spaceId).settings');
     await page.getByTestId('switch-legend').uncheck();
-    await page.getByTestId('shot-setting-cat').selectOption('background');
-    await page.getByTestId('shot-setting-field').selectOption('background.colour');
+    await page.getByTestId('shot-setting-find').fill('background.colour');
     await page.getByTestId('shot-look-background.colour').fill('#6a1010');
     await page.waitForFunction(() => { const all = (window as any).__mapmaker.store.world.all('sequence').sort((a: any, b: any) => a.created_seq - b.created_seq); const x = JSON.parse(all[1].settings); return x.hide?.includes('legend') && x.lookSet?.['background.colour'] === '#6a1010'; });
     assert.equal(await read<string>('s.world.get("map_space", s.spaceId).settings'), mapSettings, 'the map itself is not changed');
@@ -1898,7 +1899,7 @@ try {
     assert.match(await text('reframe-summary'), /^The map will be centred on Waypoint One\. The furthest star will be \d+\.\d light-years from the centre; the map reaches 30\.$/);
     await page.getByTestId('reframe-free').check();
     await page.getByTestId('reframe-turn').fill('30');
-    await page.getByTestId('reframe-summary').filter({ hasText: 'centred on Waypoint One and turned 30° anticlockwise' }).waitFor();
+    await page.getByTestId('reframe-summary').filter({ hasText: 'centred on Waypoint One and turned 30° clockwise' }).waitFor();
     assert.ok(await page.getByTestId('reframe-grow').isChecked(), 'stars that would lie beyond the edge stay, and the map grows');
     await h.screenshot('centre-and-direction');
     await page.getByTestId('reframe-apply').click();

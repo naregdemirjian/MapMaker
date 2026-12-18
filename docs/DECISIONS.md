@@ -61,6 +61,36 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D510. The star map's screen, second part: a quieter frame (17 December 2026)
+
+**Why.** Step 3g.2 of the interface plan (D486; 34 points): the bars round the star map, its timeline, Find, and
+the Shots panel's words.
+
+**What.**
+- The top bar fills its row (no dark band). Versions, History Health, Projects, Settings, Keyboard shortcuts and
+  Getting started are in its ☰; History Health comes into the bar by itself, with its count, when something needs
+  mending. The tabs' tips give Alt+1 to Alt+4. Find reads "Search… (Ctrl+F)" as in the studios, and opens with
+  Ctrl+F or Ctrl+K; it finds Settings, the keys and Getting started; with nothing typed it lists the last used
+  first, then the common ones.
+- The timeline is a slim strip (ruler, Play, Fit) in Stars and Style and while the map has no changes; ▴ opens it,
+  and its top edge is dragged for its height. Compare ("Old border", "Won and lost", "Stars held") is in Territory
+  only, and compares at once with the map before the last change. A "Fit" button; an event's bar is dragged to move
+  its date, its end to change how long it lasts.
+- A tool's help is said once, in the bar under the map; the strip above keeps its choices and what is under way.
+  Short refusals of a click on the map are said beside the pointer (and kept in the messages' list).
+- Route distance and time labels move to the line's other side, or are left out, rather than pile up.
+- "Last change … Undo" in the studios' status bar too. Shots: its panel is "Shots"; its left panel is narrower;
+  Play reads as on the main timeline; ⏮ ⏭ have tips; Export is the one main button; "Wide" and "Tall"; the layers
+  have one name in both lists; tick boxes in even columns; one searchable list for a shot's own settings; camera
+  keys in words ("the whole map", "3 times closer").
+- Sliders show their number; "Pattern 7504" and "Try another"; Centre and direction turns clockwise as a text
+  does; cut words widened or shortened; the stars' steps fold once the map has stars.
+
+**Checked.** Type check, `npm test` (1,314 pass), build.
+
+**Left.** starmap-89 (wide gaps in the date stamp) needs a look on the user's computer first, as the point says.
+starmap-94 (a finished example star map) is content to be made, not layout: left for the user to ask.
+
 ### D509. The star map's screen, first part: fewer steps, nothing in the way (17 December 2026)
 
 **Why.** Step 3g.1 of the interface plan (D486; 33 points), with two leftovers: the star map's columns could not be

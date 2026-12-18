@@ -1791,3 +1791,4 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .change-owners table { width: 100%; border-collapse: collapse; }
 .change-owners td { padding: 1px 4px; overflow-wrap: anywhere; }
 .change-owners td.num { text-align: right; white-space: nowrap; color: var(--muted); }
+.status-bar .last { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }

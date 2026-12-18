@@ -483,3 +483,26 @@
 .star-screen .topbar .project-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 60px; }
 .star-screen .top-menu.warn > summary { color: #e8a547; }
 .star-screen .popover.column { display: flex; flex-direction: column; gap: 4px; }
+/* Stage 3g.2 (D510) */
+.star-screen .topbar { height: auto; align-self: stretch; }
+.star-screen .topbar summary { -webkit-app-region: no-drag; }
+.star-screen .popover.column hr { border: 0; border-top: 1px solid var(--line); margin: 3px 0; width: 100%; }
+.star-screen .popover.column button { text-align: left; }
+.star-screen .time-tools .line.compare { flex-wrap: wrap; }
+.star-screen .time-tools .line.compare .small-label { flex-basis: 100%; font-size: 11px; }
+.star-screen .time-tools .line button.fold-tl { flex: none; width: 24px; }
+.star-screen .timeline.slim .time-tools { padding: 3px 8px; }
+.star-screen .timeline.slim .time-tools .marked, .star-screen .timeline.slim .group-filter { display: none; }
+/* (starmap-49) Choice boxes as wide as their words. */
+.star-screen .toolbar.options select { width: auto; max-width: 280px; }
+.star-screen .panel select { min-width: 0; text-overflow: ellipsis; }
+.star-screen select.ease { min-width: 128px; }
+/* (starmap-107) Tick boxes in even columns. */
+.star-screen .shot-panel .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.star-screen .slider-num { font-size: 11px; color: var(--muted); min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.star-screen .pointer-note { position: fixed; z-index: 50; max-width: 300px; padding: 5px 9px; font-size: 12px; pointer-events: none;
+  background: #3a1c1c; color: #ffd9d9; border: 1px solid #a04848; border-radius: 5px; box-shadow: 0 4px 14px #0008; }
+/* (starmap-92) In Shots the left panel holds one line a shot: narrow, so the preview has the room. */
+.app.star-screen.mode-present { --lw: 180px; }
+.app.star-screen.mode-present.fold-left { --lw: 22px; }
+.app.star-screen.mode-present.bare { --lw: 0px; }

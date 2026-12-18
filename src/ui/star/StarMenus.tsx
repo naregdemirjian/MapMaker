@@ -150,6 +150,10 @@ function search(text: string): Found[] {
   command('world', 'New world or star map…', () => s.set({ dialog: 'new-world' }), 'new map');
   // (D500, starmap-26) The switch for every help text: on, all shown in full again; off, each folded to its small ?.
   command('help-texts', helpTextsOn() ? 'Fold the help texts (each to its ?)' : 'Show help texts', () => { setHelpTexts(!helpTextsOn()); s.set({}); }, 'help,hints,explanations,tips');
+  // (starmap-19) The app's own windows, as in the studios' menus.
+  command('settings', 'Settings…', () => s.set({ dialog: 'settings' }), 'preferences,options');
+  command('shortcuts', 'Keyboard shortcuts', () => s.set({ dialog: 'shortcuts' }), 'keys,keyboard,hotkeys');
+  command('getting-started', 'Getting started', () => s.set({ dialog: 'getting-started' }), 'help,tour,first steps,how to');
   command('sources', 'Data sources and credits', () => s.set({ dialog: 'data-sources' }), 'credits,licence');
   for (const g of scene.groups) push({ key: g.id, kind: 'Group', title: g.name, detail: `${g.members.size} ${g.members.size === 1 ? 'star' : 'stars'}`, swatch: g.color, run: () => { s.setStarMode('stars'); s.set({ selection: { kind: 'starGroup', id: g.id }, starList: 'groups' }); } }, score(g.name) + 2);
   for (const e of powersOf(w)) push({ key: e.id, kind: 'Power', title: e.name, swatch: e.color, run: () => { s.setStarMode('territory'); s.set({ selection: { kind: 'entity', id: e.id }, paintValue: e.id }); } }, score(e.name) + 2);
@@ -180,8 +184,21 @@ function search(text: string): Found[] {
       });
     }
   }
+  // (starmap-81) With nothing typed: what was used last first, then the common things, not a long A to Z list.
+  if (!q) {
+    const used = usedLast();
+    for (const f of out) {
+      const i = used.indexOf(f.key);
+      f.score = i >= 0 ? 200 - i : COMMON.has(f.key) ? 50 : f.kind === 'Power' || f.kind === 'Group' ? 5 : 1;
+    }
+  }
   return out.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, 14);
 }
+
+const COMMON = new Set(['gen', 'network', 'mode-stars', 'mode-territory', 'mode-style', 'mode-shots', 'home', 'tool-add', 'ttool-claim', 'reframe']);
+const USED_KEY = 'mapmaker.starFindUsed';
+function usedLast(): string[] { try { const v = JSON.parse(localStorage.getItem(USED_KEY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
+function noteUsed(key: string): void { try { localStorage.setItem(USED_KEY, JSON.stringify([key, ...usedLast().filter((k) => k !== key)].slice(0, 6))); } catch { /* storage may be unavailable */ } }
 
 /** The search box: type a few letters of anything, press Enter. */
 export function Palette() {
@@ -191,7 +208,7 @@ export function Palette() {
   // Searching reads the project as it is now; the box is open only briefly, so once per keystroke is plenty.
   const found = useMemo(() => search(text), [text, s.world?.revision]);
   const close = () => s.set({ palette: false });
-  const run = (f: Found | undefined) => { if (!f) return; close(); f.run(); };
+  const run = (f: Found | undefined) => { if (!f) return; noteUsed(f.key); close(); f.run(); };
   useEffect(() => setAt(0), [text]);
   return (
     <div className="palette-back" onMouseDown={(e) => e.target === e.currentTarget && close()} data-testid="palette">
@@ -200,7 +217,7 @@ export function Palette() {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             // (Ctrl+K, which opened the finder, shuts it too: while it is open the keys are its own, D497.)
-            if (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); close(); }
+            if (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'f'))) { e.preventDefault(); close(); }
             if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i) => Math.min(found.length - 1, i + 1)); }
             if (e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }
             if (e.key === 'Enter') { e.preventDefault(); run(found[at]); }

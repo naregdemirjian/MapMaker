@@ -254,6 +254,10 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, view: View, d: RouteDr
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  // (starmap-50) Where distance and time labels were written, so the next is moved to the line's other side, or left
+  // out, rather than piled on one before it or on a star's name (to the right of each stop).
+  const taken: Array<[number, number, number, number]> = [];
+  const clear = (b: [number, number, number, number]) => !taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
   for (const route of d.routes) {
     if (!route.visible || !openAt(route, d.t)) continue;
     const rl = d.look.route(route.id, route.type);
@@ -395,8 +399,14 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, view: View, d: RouteDr
         }
         if (!text) continue;
         // Beside the stretch's highest point, clear of the line whichever way it runs.
-        const off = size * 0.8 + (Math.abs(leg.nx) * ctx.measureText(text).width) / 2;
-        write(text, leg.ax + leg.nx * off, leg.ay + leg.ny * off);
+        const tw = ctx.measureText(text).width;
+        const off = size * 0.8 + (Math.abs(leg.nx) * tw) / 2;
+        const box = (x: number, y: number): [number, number, number, number] => [x - tw / 2 - 2, y - size * 0.6, x + tw / 2 + 2, y + size * 0.6];
+        for (const l of legs) for (const e of [l.pts[0], l.pts[l.pts.length - 1]]) taken.push([e[0] - 3 * u, e[1] - size * 0.6, e[0] + 70 * u * rl.labelSize, e[1] + size * 0.6]);
+        const spot = [1, -1].map((side) => [leg.ax + leg.nx * off * side, leg.ay + leg.ny * off * side]).find(([x, y]) => clear(box(x, y)));
+        if (!spot) continue;
+        taken.push(box(spot[0], spot[1]));
+        write(text, spot[0], spot[1]);
       }
     }
     // The traveller.

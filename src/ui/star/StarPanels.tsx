@@ -75,10 +75,10 @@ export function TopBar() {
       {star ? (
         // A star map has four modes; each shows only the tools for that kind of work.
         <div className="seg modes" data-testid="star-modes">
-          {STAR_MODES.map((m) => (
-            <button key={m.id} className={s.mode === 'world' && s.starMode === m.id ? 'on' : ''} title={m.hint} onClick={() => s.setStarMode(m.id)} data-testid={`mode-${m.id}`}>{m.name}</button>
+          {STAR_MODES.map((m, i) => (
+            <button key={m.id} className={s.mode === 'world' && s.starMode === m.id ? 'on' : ''} title={keyWords(`${m.hint} (Alt+${i + 1})`)} onClick={() => s.setStarMode(m.id)} data-testid={`mode-${m.id}`}>{m.name}</button>
           ))}
-          <button className={s.mode === 'present' ? 'on' : ''} title="Shots: camera moves, animation and export" onClick={() => s.set({ mode: 'present', contextMenu: null })} data-testid="mode-shots">Shots</button>
+          <button className={s.mode === 'present' ? 'on' : ''} title={keyWords('Shots: camera moves, animation and export (Alt+4)')} onClick={() => s.set({ mode: 'present', contextMenu: null })} data-testid="mode-shots">Shots</button>
         </div>
       ) : (
         <div className="seg">
@@ -99,10 +99,12 @@ export function TopBar() {
         </div>
       )}
       <div className="spacer" />
-      {star && s.mode === 'world' && <button title={keyWords('Find any star, group, power or tool (Ctrl+K)')} onClick={() => s.set({ palette: true })} data-testid="open-palette">Find… <span className="kbd">Ctrl K</span></button>}
+      {star && s.mode === 'world' && <button title={keyWords('Find any star, group, power, tool or command (Ctrl+F or Ctrl+K)')} onClick={() => s.set({ palette: true })} data-testid="open-palette">{keyWords('Search… (Ctrl+F)')}</button>}
       <UndoButtons />
-      <button onClick={() => s.showProjects()} title="The projects: open another, or make one">Projects</button>
-      {/* (dialogs-121) Versions and History Health in a ☰ at the right, so the bar fits a laptop; it shows the number of problems. */}
+      {/* (starmap-18) History Health comes into the bar by itself, with its count, when something needs fixing. */}
+      {conflicts.length > 0 && <button className="warn" onClick={() => s.set({ dialog: 'health' })} data-testid="health-bar">History Health ({conflicts.length})</button>}
+      {/* (dialogs-121, starmap-18, -19) Versions, History Health, Projects, Settings, the keys and Getting started in a ☰ at
+          the right, so the bar fits a laptop. */}
       <details className={`list-menu top-menu${conflicts.length ? ' warn' : ''}`} data-testid="top-menu">
         <summary title={conflicts.length ? `${conflicts.length} problems in the history; Versions` : 'Versions and History Health'}>☰{conflicts.length ? ` ${conflicts.length}` : ''}</summary>
         <div className="popover column" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).open = false}>
@@ -110,6 +112,11 @@ export function TopBar() {
           <button className={conflicts.length ? 'warn' : ''} onClick={() => s.set({ dialog: 'health' })} data-testid="health">
             History Health{conflicts.length ? ` (${conflicts.length})` : ' ✓'}
           </button>
+          <button onClick={() => s.showProjects()} title="The projects: open another, or make one" data-testid="top-projects">Projects</button>
+          <hr />
+          <button onClick={() => s.set({ dialog: 'settings' })}>Settings…</button>
+          <button onClick={() => s.set({ dialog: 'shortcuts' })}>Keyboard shortcuts</button>
+          <button onClick={() => s.set({ dialog: 'getting-started' })}>Getting started</button>
         </div>
       </details>
     </header>
@@ -178,9 +185,9 @@ export function BrushSettings() {
     <details className="brush-settings">
       <summary title="How freehand outlines are cleaned up">Brush settings ▾</summary>
       <div className="popover">
-        <label title="Rounds the corners of your outline">Smoothing <input type="range" min={0} max={4} step={1} value={s.stroke.smoothness} onChange={(e) => s.set({ stroke: { ...s.stroke, smoothness: Number(e.target.value) } })} /></label>
-        <label title="Adds natural-looking irregularity. It is fixed once drawn and never changes afterwards.">Irregularity <input type="range" min={0} max={20} step={1} value={s.stroke.irregularity} onChange={(e) => s.set({ stroke: { ...s.stroke, irregularity: Number(e.target.value), seed: (s.stroke.seed % 9973) + 1 } })} /></label>
-        <label title="Higher keeps more of the small wiggles in your outline">Detail <input type="range" min={0.3} max={6} step={0.1} value={7 - s.stroke.precision} onChange={(e) => s.set({ stroke: { ...s.stroke, precision: 7 - Number(e.target.value) } })} /></label>
+        <label title="Rounds the corners of your outline">Smoothing <input type="range" min={0} max={4} step={1} value={s.stroke.smoothness} onChange={(e) => s.set({ stroke: { ...s.stroke, smoothness: Number(e.target.value) } })} /><output className="slider-num">{s.stroke.smoothness}</output></label>
+        <label title="Adds natural-looking irregularity. It is fixed once drawn and never changes afterwards.">Irregularity <input type="range" min={0} max={20} step={1} value={s.stroke.irregularity} onChange={(e) => s.set({ stroke: { ...s.stroke, irregularity: Number(e.target.value), seed: (s.stroke.seed % 9973) + 1 } })} /><output className="slider-num">{s.stroke.irregularity}</output></label>
+        <label title="Higher keeps more of the small wiggles in your outline">Detail <input type="range" min={0.3} max={6} step={0.1} value={7 - s.stroke.precision} onChange={(e) => s.set({ stroke: { ...s.stroke, precision: 7 - Number(e.target.value) } })} /><output className="slider-num">{(7 - s.stroke.precision).toFixed(1)}</output></label>
       </div>
     </details>
   );

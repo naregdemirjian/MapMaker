@@ -945,14 +945,17 @@ export class AppStore {
     this.set({ starFold: v });
   }
   /** (starmap-1, starmap-16) The widths of a star map's side panels and the height of its timeline, dragged by their edges, on this computer. */
-  starSizes: { lw?: number; slw?: number; rw?: number; bh?: number } = (() => { try { const v = JSON.parse(localStorage.getItem('mapmaker.starSizes') ?? '{}'); return typeof v === 'object' && v ? v : {}; } catch { return {}; } })();
-  setStarSize(key: 'lw' | 'slw' | 'rw' | 'bh', px: number | undefined) {
+  starSizes: { lw?: number; slw?: number; plw?: number; rw?: number; bh?: number } = (() => { try { const v = JSON.parse(localStorage.getItem('mapmaker.starSizes') ?? '{}'); return typeof v === 'object' && v ? v : {}; } catch { return {}; } })();
+  setStarSize(key: 'lw' | 'slw' | 'plw' | 'rw' | 'bh', px: number | undefined) {
     const v = { ...this.starSizes, [key]: px === undefined ? undefined : Math.round(px) };
     try { localStorage.setItem('mapmaker.starSizes', JSON.stringify(v)); } catch { /* storage may be unavailable */ }
     this.set({ starSizes: v });
   }
   /** (starmap-32) The pairs of stars the Join stars window would join, drawn faintly on the map while it is open. */
   networkPreview: Array<[string, string]> | null = null;
+  /** (starmap-31) Where and when the star map was last pressed (not drawn from: no notify), and a short refusal said there. */
+  mapPointer: { x: number; y: number; at: number } | null = null;
+  pointerNote: { id: number; text: string; x: number; y: number } | null = null;
   /** (starmap-15) The timeline unfolded by hand in Stars or Style (else a slim strip there). */
   starTimelineOpen = false;
   starTool: StarTool = 'select';
@@ -1171,6 +1174,16 @@ export class AppStore {
     const id = ++this.toastSeq;
     // (feedback-15) A window's complaint ("The event cannot end before it starts") is said inside that window.
     const win = kind === 'refusal' ? openWindow() : null;
+    // (starmap-31) A short refusal of a click on the star map is said beside the pointer for a moment, not in the corner.
+    const p = this.mapPointer;
+    if (kind === 'refusal' && !win && !action && this.onStarMap && p && Date.now() - p.at < 1500 && text.length < 160) {
+      this.logMessage(text, kind);
+      const note = { id, text, x: p.x, y: p.y };
+      this.pointerNote = note;
+      setTimeout(() => { if (this.pointerNote === note) { this.pointerNote = null; this.notify(); } }, Math.min(5000, readingMs(text)));
+      this.notify();
+      return;
+    }
     const m: Message = {
       id, text, kind, count: 1, at: Date.now(), stay: o.stay ?? (kind === 'error' || !!win), ms: o.while ? WAIT_MOST : readingMs(text, !!action), ...(win ? { win } : {}), ...(o.while ? { holds: o.while } : {}),
       ...(action ? { action } : {}), ...(details ? { details } : {}), ...(o.group ? { group: o.group, parts: [o.part ?? text] } : {}),

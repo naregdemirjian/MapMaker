@@ -7,6 +7,7 @@ import { keyWords } from '../keys.ts';
 import { Help } from '../components/Help.tsx';
 import { useHelp } from '../help.ts';
 import { useEffect, useRef, useState } from 'react';
+import { LastChange } from '../components/UndoButtons.tsx';
 import { useStore, store, NO_STAR_FILTER, type StarFilter } from '../store.ts';
 import { TopBar, NumberField } from './StarPanels.tsx';
 import { MapView } from './StarMapView.tsx';
@@ -85,7 +86,7 @@ function FoldEdge({ side }: { side: 'left' | 'right' }) {
  *  visits); a double click gives the width it had at first. */
 function Grip({ side }: { side: 'left' | 'right' | 'bottom' }) {
   const s = useStore();
-  const key = side === 'bottom' ? 'bh' : side === 'right' ? 'rw' : s.mode === 'world' && s.starMode === 'style' ? 'slw' : 'lw';
+  const key = side === 'bottom' ? 'bh' : side === 'right' ? 'rw' : s.mode !== 'world' ? 'plw' : s.starMode === 'style' ? 'slw' : 'lw';
   const [lo, hi] = side === 'bottom' ? [60, 420] : side === 'right' ? [220, 640] : [180, 620];
   const down = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -95,6 +96,7 @@ function Grip({ side }: { side: 'left' | 'right' | 'bottom' }) {
     const cols = px(cs.gridTemplateColumns), rows = px(cs.gridTemplateRows);
     const start = side === 'bottom' ? rows[rows.length - 1] : side === 'right' ? cols[cols.length - 1] : cols[cols.length - 3];
     const x0 = e.clientX, y0 = e.clientY;
+    if (side === 'bottom' && !store.starTimelineOpen) store.set({ starTimelineOpen: true }); // a slim strip dragged opens in full
     const move = (m: PointerEvent) => {
       const d = side === 'bottom' ? y0 - m.clientY : side === 'right' ? x0 - m.clientX : m.clientX - x0;
       store.setStarSize(key, Math.max(lo, Math.min(hi, start + d)));
@@ -186,11 +188,11 @@ function ToolOptions() {
       </>}
       {t === 'move' && (locked > 0
         ? <span>{locked === 1 ? 'The selected star is' : `${locked} of the selected stars are`} locked in place. <button className="small" onClick={() => s.execute((wd) => cmd.updateStars(wd, sel.filter((id) => scene.byId.get(id)?.locked), { locked: false }))} data-testid="unlock-selected">Unlock</button></span>
-        : <span className="muted">{sel.length > 1 ? `Drag any of the ${sel.length} selected stars to move them together.` : 'Drag a star to move it. Its height is set in the panel on the right.'}</span>)}
+        : sel.length > 1 && <span className="muted">{sel.length} stars move together.</span>)}
       {t === 'group' && <>
         <label className="inline">Paint stars into
           <select value={s.brushGroupId ?? ''} onChange={(e) => s.set({ brushGroupId: e.target.value || null })} data-testid="brush-group">
-            <option value="">{scene.groups.length ? 'Choose a group…' : 'A new group (made when you paint)'}</option>
+            <option value="">{scene.groups.length ? 'Choose a group…' : 'A new group'}</option>
             {scene.groups.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.members.size})</option>)}
           </select>
         </label>
@@ -199,11 +201,10 @@ function ToolOptions() {
       </>}
       {t === 'route' && <RouteOptions />}
       {t === 'place' && <PlaceOptions />}
-      {t === 'text' && <span className="muted">Click where the words should go. Type them in the panel on the right, where they can also be turned and curved.</span>}
       {t === 'region' && <RegionOptions />}
       {t === 'measure' && (a && b
         ? <span data-testid="measure-result">{a.name} to {b.name}: {a.star && b.star ? <><b>{starDistance(a.star, b.star).toFixed(2)} light-years</b> in space · </> : null}{Math.hypot(a.x - b.x, a.y - b.y).toFixed(2)} light-years on the map <button className="small" onClick={() => s.set({ measure: [] })}>Clear</button></span>
-        : <span className="muted">{a ? `From ${a.name}: click where to measure to.` : 'Click a star or a place to measure from.'}</span>)}
+        : a && <span className="muted">From {a.name}</span>)}
       <span className="spacer" />
       {sel.length > 0 && <span className="chip" data-testid="selection-count">{sel.length} {sel.length === 1 ? 'star' : 'stars'} selected <button className="x" title="Clear the selection (Esc)" onClick={() => s.set({ selection: null })}>×</button></span>}
     </div>
@@ -217,22 +218,12 @@ function HintBar() {
     : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).hint
     : 'Click a star, route, place, region or territory to style that one thing; click empty space for the map’s own settings. Drag to move the map, wheel to zoom.';
   const quiet = !useHelp().on;
-  // (starmap-21) The last change is named for a few seconds after it is made, so the tool's hint is not cut short.
-  const [lastShown, setLastShown] = useState(false);
-  const head = useRef(s.journal.head);
-  useEffect(() => {
-    if (s.journal.head === head.current) return;
-    head.current = s.journal.head;
-    setLastShown(true);
-    const t = setTimeout(() => setLastShown(false), 6000);
-    return () => clearTimeout(t);
-  }, [s.journal.head]);
   const name = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.name : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).name : 'Style';
   return (
     <div className="hintbar" data-testid="hintbar">
       {/* (D500) With help texts off, the tool's name and its hint behind a ?. */}
       <span className="hint" data-testid="hint">{quiet ? <><b>{name}</b><Help label="What it does">{keyWords(hint)}</Help></> : keyWords(hint)}</span>
-      {s.journal.undoLabel && lastShown && <span className="last" data-testid="last-change">Last change: {s.journal.undoLabel} <button className="small" onClick={() => s.undo()} data-testid="hint-undo">Undo</button></span>}
+      <LastChange />
       <JobsPlace />
       <MessagesButton />
     </div>
@@ -468,7 +459,7 @@ function StarList() {
   return (
     <>
       <div className="list-search">
-        <input value={f.text} placeholder="Search stars by any of their names" onChange={(e) => set({ text: e.target.value })} data-testid="star-search" />
+        <input value={f.text} placeholder="Search stars" title="Any of a star's names finds it" onChange={(e) => set({ text: e.target.value })} data-testid="star-search" />
         <button className={on && !f.text.trim() || open ? 'on' : ''} title="Narrow the list by rank, visibility, type, group or origin" onClick={() => setOpen(!open)} data-testid="star-filters-toggle">Filter</button>
       </div>
       {open && (
