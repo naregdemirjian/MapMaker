@@ -12,8 +12,11 @@ import { entityMenu, eventMenu, deleteChanges } from '../components/ContextMenu.
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
-import { isBaseEvent, MAIN_BRANCH, type EffectRow } from '../../world-model/schema.ts';
-import { basemapSourceOf, worldSettings, terrainSourceOf, isSpaceMap, isGeologicalMap, simOf, statisticsOf, spaceSettingsOf } from '../../world-model/world-settings.ts';
+import { isBaseEvent, MAIN_BRANCH, type EffectRow, type MapSpaceRow } from '../../world-model/schema.ts';
+import { basemapSourceOf, worldSettings, terrainSourceOf, isSpaceMap, isGeologicalMap, simOf, statisticsOf, spaceSettingsOf, planetOf } from '../../world-model/world-settings.ts';
+import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
+import { PlanetChooser, newSeed } from '../components/Dialogs.tsx';
+import { SolarScale } from '../components/SpaceView.tsx';
 import { parseJSON, isUntracked, resolutionOf, type TransitionSpec } from '../../temporal-engine/engine.ts';
 import type { World } from '../../world-model/world.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
@@ -65,15 +68,17 @@ function MapSetup() {
   const currentSpace = s.world!.get('map_space', s.spaceId);
   return (
     <>
-        {currentSpace && isSpaceMap(currentSpace) && (
-          <button className="link pad-link" onClick={() => s.set({ dialog: 'sky-look' })} data-testid="open-sky-look" title="The stars' colours, shapes, glows and spikes, the sky, the lines and names, a flat chart, and how realms are drawn">How the stars look…</button>
-        )}
+        {/* (space-56) Named as the drawer it opens: the solar system's, the galaxy's or the stars'. */}
+        {currentSpace && isSpaceMap(currentSpace) && (() => { const c = spaceSettingsOf(currentSpace)?.catalogue; return (
+          <button className="link pad-link" onClick={() => s.set({ dialog: 'sky-look' })} data-testid="open-sky-look" title="Colours, shapes, glows, the sky, the lines and names, a flat chart, and how realms are drawn">{c === 'solar' ? 'How the solar system looks…' : c === 'galaxy' ? 'How the galaxy looks…' : 'How the stars look…'}</button>
+        ); })()}
+        {/* (space-8, mapstudio-131) A solar system's distances here too (a way to see it, not a step of Undo). */}
+        {currentSpace && spaceSettingsOf(currentSpace)?.catalogue === 'solar' && s.seenSpace(currentSpace)?.layout !== 'side-by-side' && <SolarScale spaceId={currentSpace.id} scale={s.seenSpace(currentSpace)?.scale === 'true' ? 'true' : 'compressed'} />}
         {currentSpace && spaceSettingsOf(currentSpace)?.galaxy?.kind === 'invented' && (
           <button className="link pad-link" onClick={() => s.set({ dialog: 'galaxy-studio', studioSpaceId: currentSpace.id })} data-testid="open-galaxy-studio" title="Its shape, arms and star systems, in the Galaxy Studio">Edit the galaxy…</button>
         )}
-        {currentSpace && simOf(currentSpace) && (
-          <button className="link pad-link" onClick={() => s.set({ dialog: 'planet-studio', studioSpaceId: currentSpace.id })} data-testid="open-planet-studio" title="The planet's star, orbit, interior, air, water and history: change them and simulate its history again">Open in the Planet Studio…</button>
-        )}
+        {currentSpace && simOf(currentSpace) && <OpenPlanetStudio spaceId={currentSpace.id} />}
+        {currentSpace && <PlanetLand spaceId={currentSpace.id} />}
         {currentSpace && currentSpace.kind !== 'plane' && !isSpaceMap(currentSpace) && (
           <div className="world-options">
             {!isGeologicalMap(currentSpace) && <label className="check" title="Land, lakes and coastlines from Natural Earth, drawn under the territories">
@@ -89,12 +94,58 @@ function MapSetup() {
             {basemapSourceOf(currentSpace) === 'natural-earth' && (
               <button className="link" onClick={() => s.set({ dialog: 'sea-level' })} data-testid="open-sea-level" title="The sea higher or lower than today's at dates you choose; the coasts follow it">Sea level over time…</button>
             )}
-            <button className="link" onClick={() => s.panelOrDialog('calendar', 'calendar')} data-testid="open-calendar" title="The calendar this map's dates are written, typed and chosen in: the Gregorian, or one of its own">Calendar: {calendarNow().name}…</button>
+            {/* (planets-67) Deep time is counted in millions of years ago, whatever the calendar. */}
+            <button className="link" onClick={() => s.panelOrDialog('calendar', 'calendar')} data-testid="open-calendar" title="The calendar this map's dates are written, typed and chosen in: the Gregorian, or one of its own">{isGeologicalMap(currentSpace) ? 'Dates: millions of years ago…' : `Calendar: ${calendarNow().name}…`}</button>
             <button className="link" onClick={() => s.panelOrDialog('statistics', 'statistics')} data-testid="open-statistics" title="Numbers kept over time (an economy, an army, the dead of a war), shown counting in shots' texts as {name}">Statistics ({statisticsOf(currentSpace).length})…</button>
             <button className="link" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources">Data sources and credits</button>
           </div>
         )}
     </>
+  );
+}
+
+/** (space-56, planets-65) What the map is, in a few words. */
+function mapKindLine(sp: MapSpaceRow): string {
+  if (isSpaceMap(sp)) { const st = spaceSettingsOf(sp); return st?.catalogue === 'solar' ? (st.own ? 'A solar system of your own' : 'Our solar system') : st?.catalogue === 'galaxy' ? (st.galaxy?.kind === 'milkyway' ? 'The Milky Way' : 'A galaxy of your own') : st?.catalogue === 'invented' ? 'A map of invented stars' : 'The stars around the Sun'; }
+  if (sp.kind === 'plane') return `A flat map, ${flatSizeText(sp)}`;
+  const r = `radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`;
+  return simOf(sp) ? `A planet simulated with simplified models (plate tectonics, isostasy, erosion and sediment, climate), ${r}` : `A globe, ${r}`;
+}
+
+/** (planets-28) The Planet Studio opened on a simulated planet's map. */
+function OpenPlanetStudio({ spaceId }: { spaceId: string }) {
+  return <button className="link pad-link" onClick={() => store.set({ dialog: 'planet-studio', studioSpaceId: spaceId })} data-testid="open-planet-studio" title="The planet's star, orbit, interior, air, water and history: change them and simulate its history again">Open in the Planet Studio…</button>;
+}
+
+/**
+ * (planets-10) A generated planet's land made again from its sliders, seed and preview, as it was made; (mapstudio-6) a
+ * blank planet given land of its own the same way. What is drawn on it stays; Undo brings the land before back.
+ */
+function PlanetLand({ spaceId }: { spaceId: string }) {
+  const s = useStore();
+  const sp = s.world?.get('map_space', spaceId);
+  const [open, setOpen] = useState(false);
+  const was = sp ? planetOf(sp) : null;
+  const [params, setParams] = useState<PlanetParams | null>(null);
+  if (!sp || sp.kind !== 'sphere' || flatOf(sp)) return null;
+  const source = terrainSourceOf(sp);
+  if (source && source !== 'planet') return null;
+  const blank = !source;
+  const start = () => { setParams(was ?? planetParamsOf({ seed: newSeed(), preset: 'earthlike' })); setOpen(true); };
+  if (!open || !params) return (
+    <div className="planet-land-offer">
+      <button className="link pad-link" onClick={start} data-testid="planet-land-open" title={blank ? 'Continents, seas and mountains for this planet, from sliders and a seed, as a generated planet has (what you drew stays)' : 'Its continents, seas and mountains made again from the sliders, seed and preview it was made with'}>{blank ? 'Give it land…' : 'Change this planet\'s land…'}</button>
+      {blank && <div className="muted small-note">A blank planet is all sea: give it land here, or draw on it in History.</div>}
+    </div>
+  );
+  return (
+    <div className="planet-land" data-testid="planet-land">
+      <PlanetChooser value={params} onChange={setParams} />
+      <div className="row-buttons">
+        <button className="primary small" onClick={() => { if (s.execute((w) => cmd.setPlanetLand(w, spaceId, params))) setOpen(false); }} data-testid="planet-land-apply">{blank ? 'Give it this land' : 'Use this land'}</button>
+        <button className="small" onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+    </div>
   );
 }
 
@@ -272,25 +323,29 @@ function InlineSettings({ id, title, dialog, children }: { id: string; title: st
 function MapPanel() {
   const s = useStore();
   const sp = s.world!.get('map_space', s.spaceId);
-  if (!sp) return <QuickStart />;
+  // (planets-105) While the first map is being chosen: no first steps about countries (Help › Getting started has them).
+  if (!sp) return <p className="muted pad" data-testid="map-none">Choose the project's first map in the gallery.</p>;
   const studio = s.pageNow() === 'map';
   return (
     <div className="panel" data-testid="map-panel">
       <h3>{sp.name}</h3>
       <PropGroup id="map:map" title="This map">
-        <div className="muted">{isSpaceMap(sp) ? 'A map of space' : sp.kind === 'plane' ? `A flat map, ${flatSizeText(sp)}` : `A globe, radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`}</div>
+        <div className="muted" data-testid="map-kind-line">{mapKindLine(sp)}</div>
         {studio ? <>
           {flatOf(sp) && <FlatMapProperties />}
           <div className="map-setup" data-testid="map-setup"><MapSetup /></div>
-          {/* (flatcity-106) On a flat map the fold "What is shown" below (and View › What the map shows…) has it. */}
-          {!flatOf(sp) && <button className="link" onClick={() => s.set({ dialog: 'show' })} data-testid="map-open-show" title="What the map shows while you work and in presentations and exports">What the map shows…</button>}
+          {/* (flatcity-106) On a flat map the fold "What is shown" below (and View › What the map shows…) has it.
+              (space-108) Not on a map of space: its borders, rivers and terrain choices do nothing there. */}
+          {!flatOf(sp) && !isSpaceMap(sp) && <button className="link" onClick={() => s.set({ dialog: 'show' })} data-testid="map-open-show" title="What the map shows while you work and in presentations and exports">What the map shows…</button>}
         </> : <>
+          {/* (planets-28) The Planet Studio from every page, not only Map Studio. */}
+          {simOf(sp) && <OpenPlanetStudio spaceId={sp.id} />}
           {basemapSourceOf(sp) === 'natural-earth' && (
             <label className="check" title="Today's country borders as a drawing aid. Never exported.">
               <input type="checkbox" data-testid="reference-borders-toggle" checked={s.referenceBorders} onChange={(e) => s.set({ referenceBorders: e.target.checked })} /> Present-day borders (guide)
             </label>
           )}
-          <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio…</button>
+          <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="map-setup-in-studio" title={isSpaceMap(sp) ? (spaceSettingsOf(sp)?.catalogue === 'solar' ? 'Its look, its distances and its stars, planets and moons: in Map Studio' : 'Its look and its stars (other stars, a render of a galaxy): in Map Studio') : 'Its geography, terrain and lakes, sea level, calendar and data: in Map Studio'}>Set up this map in Map Studio…</button>
         </>}
       </PropGroup>
       {/* (D441) What this map is on another map, and the maps of its own places. */}

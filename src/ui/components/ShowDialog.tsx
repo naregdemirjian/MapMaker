@@ -87,7 +87,7 @@ export function ShowDialog() {
 }
 
 /** The terrain of an Earth map (D95): on or off, and how it is drawn. */
-function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: string; look: TerrainLook | null; earth: boolean; planet?: boolean }) {
+export function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: string; look: TerrainLook | null; earth: boolean; planet?: boolean }) {
   const s = useStore();
   const [drag, setDrag] = useState<number | null>(null);
   const change = (patch: Partial<TerrainLook> | null) => s.execute((wd) => cmd.setWorldTerrain(wd, spaceId, patch));
@@ -125,9 +125,10 @@ function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: str
           {planet && PALETTES[look.palette].cover && box('climate', 'The land\'s colours from the climate models: the simulated planets\' seasons, winds and rain, rivers, lakes, ice and biomes worked out on this planet\'s own land and sea (a few seconds; its sculpting included)', 'terrain-climate')}
           {earth && PALETTES[look.palette].cover && box('photo', 'The Earth as photographed from space: the whole planet, and close in the photographs of the place, to about 10 m, downloaded as needed (Sentinel-2 cloudless by EOX; kept on this computer)', 'terrain-photo')}
           {earth && PALETTES[look.palette].cover && look.photo && <p className="muted">The photographs show the land, rivers, lakes and coasts as they are today (no rivers or coastline are drawn over them); land the sea has taken or left at another sea level, and sculpted land, keep the colours of their cover. Offline, close in: the picture of the whole planet. Credit the photographs where you publish them: see Data sources and credits.</p>}
-          {earth && box('detail', 'Finer heights close in, downloaded as needed (Terrain Tiles on AWS Open Data; kept on this computer)', 'terrain-detail')}
+          {/* (planets-119) Where the heights come from: in the hint and in Data sources and credits, not always in view. */}
+          {earth && <span title="Terrain Tiles on AWS Open Data; kept on this computer">{box('detail', 'Finer heights close in, downloaded as needed', 'terrain-detail')}</span>}
           {earth && look.detail && <button className="link pad-link" onClick={() => s.set({ dialog: 'prepare-heights' })} data-testid="terrain-prepare-link">Prepare them ahead (sharp at once, and offline)…</button>}
-          {earth && <p className="muted">Earth's heights and depths, about 10 km apart (Mapzen terrain tiles; Greenland and Antarctica from the Copernicus DEM){look.detail ? ', and close in finer ones, to about 40 m, where they can be had (offline: the 10 km heights)' : ''}: see Data sources and credits.</p>}
+          {earth && <p className="muted" title="Mapzen terrain tiles; Greenland and Antarctica from the Copernicus DEM; close in, Terrain Tiles on AWS Open Data">Earth's heights and depths, about 10 km apart{look.detail ? ', and close in finer ones, to about 40 m, where they can be had (offline: the 10 km heights)' : ''}: see Data sources and credits.</p>}
         </div>
       )}
     </section>

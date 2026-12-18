@@ -16,7 +16,7 @@ import { flatGltf, UNKNOWN_HEIGHT } from '../../domain/flat-3d.ts';
 import { flatOsm } from '../../domain/flat-osm.ts';
 import { flatLayers } from '../../domain/flat-gpkg.ts';
 import { spaceScene } from '../../space/scene.ts';
-import { findStars, type Star } from '../../space/catalogue.ts';
+import { findStars, solarKind, type Star } from '../../space/catalogue.ts';
 import { cameraToStar } from '../../space/space-view.ts';
 import { exoplanetsNow, planetSize } from '../../space/exoplanets.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
@@ -94,7 +94,7 @@ export function SearchBox() {
     const cat = scene.cat;
     const kind = (st: Star) => (st.kind ? st.kind[0].toUpperCase() + st.kind.slice(1) : '');
     const what = (st: Star) => scene.unit === 'au'
-      ? (st.id === 0 ? 'The Sun' : st.kind === 'moon' ? kind(st) : st.id === 9 ? 'Dwarf planet' : 'Planet')
+      ? (() => { const k = solarKind(st); return k[0].toUpperCase() + k.slice(1); })()
       : scene.middle ? `${kind(st) || 'Star system'}${st.id ? `, ${Math.round(st.dist).toLocaleString('en-GB')} light-years away` : ''}`
       : st.id === 0 ? 'The Sun' : `Star, ${st.dist.toFixed(1)} light-years`;
     const out: Array<{ star: Star; title?: string; what: string; context: string }> = findStars(cat, q, 8).map((st) => ({ star: st, what: what(st), context: st.alt }));
@@ -163,7 +163,7 @@ export function SearchBox() {
   };
   return (
     <div className="search" ref={box}>
-      <input value={q} placeholder={keyWords('Search… (Ctrl+F)')} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} data-testid="search"
+      <input value={q} placeholder={keyWords(settings ? (settings.catalogue === 'solar' ? 'Search, also planets and moons… (Ctrl+F)' : 'Search, also stars… (Ctrl+F)') : 'Search… (Ctrl+F)')} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} data-testid="search"
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i) => Math.min(results.length - 1, i + 1)); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }

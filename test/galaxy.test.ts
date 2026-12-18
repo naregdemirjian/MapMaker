@@ -82,7 +82,7 @@ test('a galaxy of its own: its arms, its home half way out; the scene drawn with
   assert.deepEqual(galaxyModel({ ...g }).arms, m.arms, 'the same seed, the same galaxy');
   const scene = spaceScene({ catalogue: 'galaxy', radiusLy: 24000, galaxy: g }, NEG_INF);
   assert.equal(scene.cat, galaxyCached(g).cat);
-  assert.deepEqual(scene.rings!.map((x) => x.label), ['5,000 ly', '10,000 ly', '15,000 ly', '20,000 ly']);
+  assert.deepEqual(scene.rings!.map((x) => x.label), ['5,000 light-years', '10,000 light-years', '15,000 light-years', '20,000 light-years']);
   assert.ok(scene.dust && scene.dust.count > 1000 && scene.dropLines === false);
   assert.ok(scene.realmReach! > 500 && scene.realmReach! < 3000, `realms reach ${scene.realmReach}`);
 });

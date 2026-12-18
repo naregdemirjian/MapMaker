@@ -163,9 +163,10 @@ a { color: var(--accent-text); cursor: pointer; }
 /* Back to the default (D207). */
 .with-reset { display: flex; align-items: center; gap: 3px; }
 .with-reset > input { flex: 1; min-width: 0; }
-.reset-default { flex: none; padding: 2px 3px; line-height: 0; border: none; background: none; color: var(--muted); border-radius: 2px; }
+.reset-default { flex: none; padding: 2px 3px; line-height: 0; border: none; background: none; color: var(--text); opacity: 0.8; border-radius: 2px; }
+.reset-default:hover:not(:disabled) { opacity: 1; }
 .reset-default:hover:not(:disabled) { color: var(--accent2); background: var(--panel2); border: none; }
-.reset-default:disabled { opacity: 0.25; }
+.reset-default:disabled { opacity: 0.3; }
 /* The tool strip and the tool's options (D198). */
 .tool-strip { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; background: var(--panel); overflow-y: auto; scrollbar-width: none; }
 .tool-slot { display: contents; }
@@ -431,6 +432,9 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .map-hud { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; max-width: calc(100% - 20px); flex-wrap: wrap; }
 .map-hud .space-scale { white-space: nowrap; }
 .hud-buttons { display: flex; flex-direction: column; gap: 4px; pointer-events: auto; }
+/* (planets-19, space-25) + − ⌂ in one fixed corner of every map, whatever the notes beside them say. */
+.hud-corner { position: absolute; right: 10px; bottom: 10px; z-index: 4; display: flex; gap: 6px; align-items: flex-end; }
+.quiet-panel .terrain-section { max-width: 380px; }
 /* (The HUD lets the pointer through to the map, except on its buttons, and on its notes that explain themselves when
    the mouse rests on them: let through, their pop-up text never showed, D346.) */
 .map-hud button, .map-hud [title] { pointer-events: auto; }
@@ -456,7 +460,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 /* Finding a star on a map of space (D215). */
 .space-find { position: absolute; top: 10px; right: 10px; width: 260px; z-index: 5; }
 .space-find input { width: 100%; background: rgba(20,20,20,0.78); }
-.space-find-results { margin-top: 3px; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; box-shadow: 0 6px 18px rgba(0,0,0,0.45); overflow: hidden; }
+.space-find-results { width: max-content; min-width: 100%; max-width: 440px; margin-top: 3px; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; box-shadow: 0 6px 18px rgba(0,0,0,0.45); overflow: hidden; }
 .space-find-results button { display: block; width: 100%; text-align: left; border: none; border-radius: 0; background: none; padding: 5px 9px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .space-find-results button.on { background: var(--sel); }
 .hud-buttons button { width: 30px; padding: 3px 0; }
@@ -1060,6 +1064,40 @@ p.small { font-size: 11.5px; }
 .studio-card h4 { margin: 0 18px 6px 0; font-size: 13px; }
 .studio-card p { margin: 2px 0 6px; }
 .studio-card .close { position: absolute; top: 4px; right: 4px; }
+/* (D541, stage 3f) Planet Studio: the card's heading as written (planets-58), steps as compact tabs (planets-52), each
+   value at the end of its label (planets-35), the setting's why under it (planets-36), the name and Use in the head
+   (planets-7), the work under way over the picture (planets-37), help behind ? (planets-45), the plates' key (planets-57). */
+.studio-card h4 { text-transform: none; letter-spacing: 0; color: var(--text); }
+.studio-card { scrollbar-gutter: stable; max-height: calc(100% - 20px); }
+.studio-head { flex-wrap: wrap; }
+.studio-use-row { display: flex; align-items: center; gap: 6px; }
+.studio-use-row input { width: 170px; }
+.studio-steps { flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
+.studio-steps > button { flex: 1 1 calc(50% - 4px); padding: 3px 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.studio-steps > .studio-controls { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+.studio-steps { overflow-x: hidden; }
+.studio-event > select { flex: 1 1 100%; min-width: 0; }
+.studio-event label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.studio-slider-head { display: flex; align-items: baseline; gap: 6px; }
+.studio-slider-head .studio-value { margin-left: auto; font-weight: 600; font-size: 12px; color: var(--text); padding: 0; text-decoration: none; }
+.studio-slider-head .studio-value:hover { text-decoration: underline; }
+.studio-value-type { margin-left: auto; width: 90px; }
+.studio-explain-here { margin-top: -2px; }
+.studio-seed-row { display: flex; gap: 6px; align-items: center; }
+.studio-seed-row input { width: 110px; }
+.studio-event-line { flex: 1 1 auto; line-height: 1.9; }
+.studio-event-line input[type=number] { width: 58px; }
+.studio-event-remove { margin-left: auto; }
+.studio-help > summary { display: inline-block; cursor: pointer; width: 18px; height: 18px; line-height: 16px; text-align: center; border: 1px solid var(--line); border-radius: 50%; font-size: 11px; color: var(--muted); list-style: none; }
+.studio-help > summary::-webkit-details-marker { display: none; }
+.studio-help[open] > summary { margin-bottom: 4px; }
+.studio-pending-more > summary { cursor: pointer; }
+.studio-readouts-more > summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+.studio-working { position: absolute; z-index: 4; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 80%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 14px; background: rgba(20, 20, 20, 0.85); border: 1px solid var(--line); border-radius: 3px; font-size: 12px; text-align: center; }
+.studio-key { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.studio-key-item { display: inline-flex; align-items: center; gap: 5px; }
+.studio-key-item i { display: inline-block; width: 14px; height: 3px; }
+.studio-key-item b { width: 14px; text-align: center; }
 .studio-report { border: 1px solid var(--line); border-radius: 2px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .studio-report ul { margin: 0; padding-left: 18px; }
 .studio-report h5 { margin: 6px 0 2px; font-size: 12px; }
@@ -1102,7 +1140,7 @@ p.small { font-size: 11.5px; }
 .galaxy-bar { position: absolute; top: 10px; left: 10px; z-index: 5; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 290px); min-width: 150px; }
 .galaxy-bar .seg button, .galaxy-render-button { background: rgba(20,20,20,0.78); white-space: nowrap; }
 .galaxy-bar .seg button.on { background: var(--accent); color: #fff; }
-.galaxy-render-button { border-color: var(--accent); }
+/* (space-88) Drawn like the other buttons: no standing blue border that looks chosen. */
 .galaxy-render-button.on { background: var(--accent); color: #fff; }
 .galaxy-rendering { display: inline-flex; align-items: center; gap: 8px; background: var(--panel2); border: 1px solid var(--accent); padding: 3px 8px; border-radius: 2px; color: var(--text); font-size: 12px; white-space: nowrap; }
 .galaxy-progress { display: inline-block; width: 120px; height: 5px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; }
@@ -1467,7 +1505,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 
 /* The Globe view (D444, D439): the globe fills its panel, black; its overlays let the pointer through but for buttons. */
 /* (D439) The Globe view: the globe in the map's place, its sheet beside it when asked for, its clock under it. */
-.globe-view { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.globe-view { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; position: relative; }
 .globe-main { flex: 1 1 0; min-height: 0; display: flex; }
 .globe-view > .globe-time { flex: none; border-top: 1px solid var(--line); background: var(--panel); }
 .globe-panel { position: relative; background: #000; overflow: hidden; flex: 1 1 0; min-width: 0; }
@@ -1526,6 +1564,11 @@ label.globe-check { margin: 5px 0; }
 .globe-time input[type=date] { padding: 2px 5px; }
 input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; }
 .globe-sun { white-space: nowrap; font-size: 12px; }
+/* (planets-16, 3f.1) The globe's clock folded to a small button in the globe's bottom-left corner. */
+.globe-view > .globe-time-small { position: absolute; left: 10px; bottom: 10px; border: none; background: none; padding: 0; z-index: 3; }
+.globe-time-small button { opacity: 0.85; }
+/* (planets-110) A section's tick on its heading. */
+.section-head.globe-section-check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .globe-speed-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; font-size: 12px; }
 .globe-speed-table th, .globe-speed-table td { text-align: left; padding: 2px 4px; border-bottom: 1px solid var(--line2); }
 .globe-speed-table th { color: var(--muted); font-weight: normal; }
@@ -1717,6 +1760,20 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .map-wrap:hover .quiet-toggle, .globe-panel:hover .quiet-toggle { opacity: 0.7; }
 .quiet-toggle:hover, .quiet-toggle:focus-visible, .quiet-toggle.on { opacity: 1; background: rgba(20,20,20,0.85); }
 .quiet-menu ~ .galaxy-bar { left: 40px; }
+/* (shell-44, space-18) A map of space's find, folded to a magnifier beside the ☰ (clear of the drawers on the right),
+   opening to its box when clicked or typed in. */
+.map-wrap > .space-find.folded { top: 8px; left: 38px; right: auto; width: 260px; pointer-events: none; }
+.map-wrap > .space-find.folded > * { pointer-events: auto; }
+.space-find.folded:not(:focus-within):not(.has-text) input { width: 28px; height: 22px; padding: 0; color: transparent; cursor: pointer; background: rgba(20,20,20,0.35); opacity: 0.7; }
+.space-find.folded:not(:focus-within):not(.has-text) input::placeholder { color: transparent; }
+.space-find-glass { position: absolute; left: 0; top: 0; width: 28px; height: 22px; line-height: 22px; text-align: center; color: #ddd; pointer-events: none !important; font-size: 15px; }
+.space-find.folded:focus-within .space-find-glass, .space-find.folded.has-text .space-find-glass { display: none; }
+.space-find-clear { position: absolute; right: 2px; top: 1px; padding: 0 6px; border: none; background: none; color: var(--muted); }
+.quiet-panel .space-find { position: relative; }
+.quiet-menu ~ .space-find ~ .galaxy-bar { left: 74px; }
+.solar-scale .seg-name { padding: 0 6px 0 2px; color: var(--text2); font-size: 11px; align-self: center; }
+.map-hud .galaxy-rendering { white-space: nowrap; }
+.planet-land { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
 .quiet-panel { position: fixed; z-index: 65; min-width: 230px; max-width: 420px; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 8px 9px; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; box-shadow: 0 12px 32px rgba(0,0,0,0.55); font-size: 12px; }
 .quiet-panel[hidden] { display: none; }
 .quiet-panel .space-note { white-space: normal; background: none; padding: 0; color: var(--text2); text-shadow: none; }

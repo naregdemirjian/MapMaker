@@ -62,6 +62,7 @@ import { boxShape, brushPath, screenPath, traceSegs, drawingAt, withoutRepeats, 
 import { drawingNow } from '../panels/DrawingLooks.tsx';
 import { CompareBar } from './CompareBar.tsx';
 import { QuietMenu, QuietViews, mapCalm, PreviewChoices, usePreviewFollow } from './QuietMenu.tsx';
+import { TerrainSection } from './ShowDialog.tsx';
 import type { AdjustState } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { flatten, hitTest, splitPiece, moveAnchor, moveHandle, mirror, type Anchor, type Hit } from '../bezier-path.ts';
@@ -947,7 +948,8 @@ export function MapView() {
       drawAnchors(ctx, shape.current, proj);
     }
     // Today's states and provinces as guides (D206; the working view only).
-    if (s.guideStates && !presentation) { const gx = regionIndex('regions'); if (gx) drawStateGuides(ctx, v, gx); }
+    // (planets-49) Only over the Earth: never the Earth's provinces over an invented world.
+    if (s.guideStates && !presentation && basemapSourceOf(s.world?.get('map_space', s.spaceId)) === 'natural-earth') { const gx = regionIndex('regions'); if (gx) drawStateGuides(ctx, v, gx); }
     // The region picker: the chosen regions filled lightly, the one under the pointer outlined, the box being dragged.
     if (s.tool === 'regions') {
       const ix = regionIndex(s.regionLevel);
@@ -1550,7 +1552,12 @@ export function MapView() {
   /** A right-click that did not move, on a country: chosen (unless among those chosen), and its menu, as in the lists. */
   function countryMenu(e: React.MouseEvent<HTMLCanvasElement>): void {
     const p = local(e), who = countryAt(p[0], p[1]);
-    if (!who) return;
+    // (planets-28) On a simulated planet, elsewhere than on a country: its Planet Studio (what is chosen is let go, as before).
+    if (!who) {
+      const here = store.world?.get('map_space', store.spaceId);
+      if (simOf(here) && !presentation && !lookOnly && !drag.current.kind.startsWith('pan')) openMenu(e, [{ label: 'Open in the Planet Studio…', run: () => store.set({ dialog: 'planet-studio', studioSpaceId: store.spaceId }), testId: 'map-menu-planet-studio' }], here?.name);
+      return;
+    }
     const cur = store.chosen('entity'), ids = cur.includes(who) ? cur : [who];
     if (!cur.includes(who)) store.set({ multi: null, selection: { kind: 'entity', id: who } });
     openMenu(e, entityMenu(store.world!, ids), ids.length === 1 ? store.world!.get('entity', who)?.name : `${ids.length} chosen`);
@@ -2246,10 +2253,12 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
   const space = s.world?.get('map_space', s.spaceId);
   // (D381) A flat map's scale bar in its own unit.
   const flatUnit = flatOf(space)?.unit, flatScale = flatUnit ? roundLength(target * 1000, flatUnit) : null;
-  const paleoNote = isPaleoEarth(space) ? (s.paleo ? `${formatYear(gregorian.toCivil(s.time).year)} · ${paleoLabelAt(s.paleo, ageOf(s.time))}${glacialSeaAt(ageOf(s.time)) <= -1 ? ` · the sea ${Math.round(-glacialSeaAt(ageOf(s.time)))} m lower than today` : ''} · PALEOMAP (Scotese and Wright, 2018)` : 'Loading the Earth through time…') : null;
+  // (planets-66) The date and the period; whose maps they are on hover and in Data sources and credits.
+  const paleoNote = isPaleoEarth(space) ? (s.paleo ? `${formatYear(gregorian.toCivil(s.time).year)} · ${paleoLabelAt(s.paleo, ageOf(s.time))}${glacialSeaAt(ageOf(s.time)) <= -1 ? ` · the sea ${Math.round(-glacialSeaAt(ageOf(s.time)))} m lower than today` : ''}` : 'Loading the Earth through time…') : null;
   // A simulated planet (D156): how long ago, and that it is simulated (or how far its history has got).
   const sim = simOf(space), simSet = sim ? s.simFor(sim) : null;
-  const simNote = sim ? (simSet ? `${ageOf(s.time) < 0.5 ? 'Today' : `${Math.round(ageOf(s.time)).toLocaleString('en')} million years ago`} · ${sim.name}, simulated with simplified models` : `Simulating ${sim.name}'s history… ${Math.round((s.simProgress ?? 0) * 100)}%`) : null;
+  // (planets-65) The date alone; 'simulated with simplified models' in Properties › This map and on hover.
+  const simNote = sim ? (simSet ? `${ageOf(s.time) < 0.5 ? 'Today' : `${Math.round(ageOf(s.time)).toLocaleString('en')} million years ago`}` : `Simulating ${sim.name}'s history… ${Math.round((s.simProgress ?? 0) * 100)}%`) : null;
   // (D277) Its land in detail: made (and today's map drawn from it), being made, or to be made on request; (D285) at
   // the quality chosen, Standard (about 5 km) or High (about 2.5 km), the finest made used.
   const relief = sim && simSet ? s.reliefState(sim) : 'unavailable', quality = sim ? s.reliefQualityOf(sim) : null, making = sim ? s.reliefMakingOf(sim) : null;
@@ -2284,13 +2293,18 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
       {s.compare.on && s.mode === 'world' && <CompareBar />}
     </QuietMenu>
   );
-  return (
+  // (planets-19) + − ⌂ in one fixed corner of the map (before, after the notes, so they moved as the notes changed).
+  // (planets-21) With the Terrain view on, its look (relief, colours, sea floor) one click away behind a small ☰.
+  const terrainHere = !!space && space.kind === 'sphere' && s.mode === 'world' && s.flatView(space.id) === 'terrain' && !!terrainSourceOf(space);
+  return (<>
+    {terrainHere && <QuietMenu title="How the terrain looks: relief, colours, the sea floor"><TerrainSection spaceId={space!.id} look={terrainLook(space)} earth={terrainSourceOf(space) === 'earth'} planet={terrainSourceOf(space) === 'planet'} /></QuietMenu>}
+    <div className="hud-corner">{zoom}</div>
     <div className="map-hud">
       {flatScale ? <div className={`scalebar ${flatOf(space)?.look === 'topographic' || flatOf(space)?.look === 'old' ? 'on-paper' : ''}`} data-testid="scalebar"><div style={{ width: `${flatScale.metres / 1000 / kmPerPx}px` }} /><span>{flatScale.text}</span></div>
         : <div className="scalebar" data-testid="scalebar"><div style={{ width: `${nice / kmPerPx}px` }} /><span>{nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>}
       <TerrainLoading />
-      {paleoNote && <div className="scalebar space-note" data-testid="paleo-note">{paleoNote}</div>}
-      {simNote && <div className="scalebar space-note" data-testid="sim-note">{simNote}</div>}
+      {paleoNote && <div className="scalebar space-note" data-testid="paleo-note" title="The Earth's land and sea floor from PALEOMAP (Scotese and Wright, 2018): see Data sources and credits">{paleoNote}</div>}
+      {simNote && <div className="scalebar space-note" data-testid="sim-note" title={`${sim!.name}, simulated with simplified models: plate tectonics, isostasy, erosion and sediment, climate`}>{simNote}</div>}
       {relief !== 'unavailable' && relief !== 'loading' && <div className="scalebar space-note relief-note" data-testid="relief-note">
         {relief === 'ready' && <span title={`Today's land is drawn from the planet's relief at about ${quality === 'high' ? '2.5' : '5'} km: valleys cut by its rivers, plains filled by what they carry, coasts, shelves and volcanoes (kept with the project), coloured by its ground there: its climate brought down to the relief, snow lines, tree lines and mountain belts following it. Earlier moments are drawn from its history.${made ? ` ${sayMaking(made)}` : ''}`} data-testid="relief-ready" data-quality={quality ?? ''}>Today's land in detail ({quality === 'high' ? 'High, about 2.5 km' : 'about 5 km'}){s.groundMaking(sim) && !reliefJob ? ` · colouring it… ${Math.round((s.groundProgress ?? 0) * 100)}%` : ''}</span>}
         {/* (D502, longwork-25, -26) One count for the land and its colours, the starting estimate until the real time
@@ -2300,12 +2314,11 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
         {waiting && <span data-testid="relief-waiting">{relief === 'ready' ? ' · ' : ''}Waits for the land of {s.reliefWho?.name ?? 'another planet'}{otherJob?.share != null ? ` (${Math.floor(otherJob.share * 100)}%)` : ''}, then is made · <button className="link" onClick={() => s.dropReliefNext()} data-testid="relief-dont-wait">Don't wait</button>{otherJob?.stop && <> · <button className="link" onClick={() => void stopJob(otherJob.id)} data-testid="relief-stop-other">Stop that one</button></>}</span>}
         {relief === 'ready' && quality === 'standard' && !making && !waiting && <> · <button className="link" onClick={() => s.makeReliefFor(sim!, 'high')} title={highTip} data-testid="relief-finer">Make it finer (High, about 2.5 km, {sayMinutes(highSeconds)})</button></>}
         {relief === 'ready' && closing && <span title="Closer in than the planet's map, the land in view is made finer where you look: its rivers cutting smaller valleys at each step (to about 150 m), kept on this computer for next time." data-testid="closeup-making" data-level={closing.level}> · Making a close-up ({closeLevelWords(closing.level, sim!.body.radiusKm)}{closing.level === 5 ? ', Extreme' : ''})… {Math.round(closing.share * 100)}%</span>}
-        {relief === 'none' && !making && !waiting && <>Make the land in detail: <button className="link" onClick={() => s.makeReliefFor(sim!, 'standard')} title={`Works out the planet's relief at about 5 km in the background: its rivers cutting valleys and filling plains over the uplift its plates make today, its coasts, shelves and volcanoes. ${sayMinutes(reliefSeconds('standard', workers))} here, a file of about 20 MB kept with the project.`} data-testid="relief-make">Standard (about 5 km, {sayMinutes(reliefSeconds('standard', workers))})</button> · <button className="link" onClick={() => s.makeReliefFor(sim!, 'high')} title={highTip} data-testid="relief-make-high">High (about 2.5 km, {sayMinutes(highSeconds)})</button></>}
+        {relief === 'none' && !making && !waiting && <>Make the land in detail: <button className="small" onClick={() => s.makeReliefFor(sim!, 'standard')} title={`Works out the planet's relief at about 5 km in the background: its rivers cutting valleys and filling plains over the uplift its plates make today, its coasts, shelves and volcanoes. ${sayMinutes(reliefSeconds('standard', workers))} here, a file of about 20 MB kept with the project.`} data-testid="relief-make">Standard (about 5 km, {sayMinutes(reliefSeconds('standard', workers))})</button> <button className="small" onClick={() => s.makeReliefFor(sim!, 'high')} title={highTip} data-testid="relief-make-high">High (about 2.5 km, {sayMinutes(highSeconds)})</button> · <button className="link" onClick={() => s.set({ dialog: 'detail-test' })} title="Checks how long detailed planets take on this computer, so the times said here are its own" data-testid="relief-test">Test this computer…</button></>}
       </div>}
       {photographed && <div className="scalebar space-note photo-credit" data-testid="photo-credit" title="The satellite look's photographs (Creative Commons Attribution 4.0): credit them where you publish pictures of them. See Data sources and credits.">{PHOTO_CREDIT}</div>}
-      {zoom}
     </div>
-  );
+  </>);
 }
 
 /** A point inside a screen polygon (centroid when inside, otherwise a nearby interior point). */

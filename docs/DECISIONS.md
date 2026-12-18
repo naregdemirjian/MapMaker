@@ -61,6 +61,35 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D540. Space maps and planets, step 3f.1: space maps calm, findable and kept on this computer (18 December 2026)
+
+**Why.** Stage 3f of the interface plan (D486): the space maps and the planets. The space maps showed seeds, jargon and
+a row of buttons over the picture; their search found the wrong things; the solar scale was an Undo step.
+
+**What.** (Points from 3f.3 to 3f.7 done here too, where they sat in the same code.)
+- Space maps: the short caption at the bottom left, the full note under ☰ without the seed (space-9, 29, 81); Look…
+  and the zoom at the bottom right (space-8, 25, looks-140); remakes "Other stars…" without a number (29); an empty own
+  system shows no finder (34); no + Star on the Timeline (4); ⌂ "Whole map" (91).
+- The finder folded to a magnifier, × to clear, results wide enough, a body's kind once, one letter matching names
+  only, the Sun named "Sun" (shell-44, space-11 to 18, 92). Search names a body's map (119).
+- Solar system: Distances (true or compressed) a switch kept on this computer, not an Undo step, also in View
+  (mapstudio-131, space-19); new ones compressed (84). Right-click menus on space maps (input-15). View menu: Earth-only
+  guides hidden elsewhere (planets-49); "show" hidden on space maps (space-108). Map menu entries (space-110).
+- Galaxy: the render a small chip while it works, its size remembered (space-30, 31); names not overlapping arms
+  (82), larger (86); rings "N light-years", haloed, unlabelled near the middle (83, 89, 93, looks-141); no blue edge on
+  Render (88).
+- Globe: its date the map's, the clock folded to "Sun and sky", speeds in words (space-94, planets-16, 17, 62, 63);
+  one set of look names, "Globe look…" (18, 107, space-98); smoother sheet (109 to 117); flying over unlit (12).
+- Planet maps: the terrain's ☰ and the zoom in a corner (planets-19, 21); relief offer as buttons with a test
+  (20, 123); notes short with details in hints (65, 66, 119); "Today" for geological dates (24, 67); right click
+  opens the Planet Studio (28); a blank planet given land from Properties (planets-10, mapstudio-6); Properties
+  names the kind of map (space-56, 117).
+
+**Checked.** Type check, `npm test`, build; the test browser (solar, own, blank planet): every check passed.
+
+**Changes for the long suite** (not run here): space notes without seeds, "light-years", new solar maps compressed,
+`solar-scale` now two buttons, `galaxy-rendering` a chip, the studio's values in their units (D541).
+
 ### D526. Building a city, step 3h.7: the panels show their choices as pictures and keep the rare ones folded (18 December 2026)
 
 **Why.** The second half of stage 3h's last 64 points: the building panels asked for words where a picture or a

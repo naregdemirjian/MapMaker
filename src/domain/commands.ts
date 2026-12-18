@@ -187,6 +187,25 @@ export function createPlanet(world: World, name: string, radiusKm: number, param
 }
 
 /**
+ * (planets-10, mapstudio-6) A planet map's land from the generated planet's settings (sliders, seed): a generated
+ * planet's changed, or a blank planet given land of its own. What is drawn on it stays. Undo brings the land before
+ * back. Not for the Earth, the Earth through time or a simulated planet: their land comes from elsewhere.
+ */
+export function setPlanetLand(world: World, spaceId: string, params: PlanetParams): CommandResult<boolean> {
+  const space = world.get('map_space', spaceId);
+  if (!space || space.kind !== 'sphere') throw new Error('That map no longer exists.');
+  const source = terrainSourceOf(space);
+  if (source && source !== 'planet') throw new Error('This map\'s land comes from the Earth or from its history, not from these settings.');
+  const planet = planetParamsOf(params);
+  if (!planet) throw new Error('Those are not settings for a planet.');
+  const preset = PLANET_PRESETS[planet.preset], was = worldSettings(space);
+  return run(world, source ? `Change the land of "${space.name}"` : `Give "${space.name}" land`, (tx) => {
+    tx.update('map_space', { ...space, settings: JSON.stringify({ ...was, planet, ...(was.terrain ? {} : { terrain: terrainLookOf({ palette: preset.palette, relief: preset.relief }) }) }) });
+    return true;
+  });
+}
+
+/**
  * A simulated planet (D156): a round map of the planet's radius whose land and sea, mountains and sea floor at
  * the moment shown come from the simulated history of its definition (the same every time), drawn with relief.
  */
@@ -327,7 +346,9 @@ export function createSpaceMap(world: World, name: string, catalogue: 'nearby' |
     // (A new solar system, D208: true to scale, as photographed, side by side as a poster.)
     // (A solar system of one's own, D451: nothing in it; every orbit with room, until true distances are asked for.)
     const sp = catalogue === 'solar' && own ? { catalogue: 'solar', radiusLy: 50, scale: 'compressed', look: presetLook('photographic'), own: { bodies: [], next: FIRST_OWN_ID } }
-      : catalogue === 'solar' ? { catalogue: 'solar', radiusLy: 50, scale: 'true', look: presetLook('photographic'), row: { sizes: 'poster', spacing: 'even', moons: 'none', chosen: [] } }
+      // (space-84) A new solar system opens with its distances compressed, as one of one's own does: true to scale the
+      // inner planets crowd round the Sun and their names pile up. (Kept maps keep theirs.)
+      : catalogue === 'solar' ? { catalogue: 'solar', radiusLy: 50, scale: 'compressed', look: presetLook('photographic'), row: { sizes: 'poster', spacing: 'even', moons: 'none', chosen: [] } }
       : catalogue === 'invented' ? { catalogue: 'invented', radiusLy: invented!.radiusLy, invented: { ...invented, seed: Math.round(invented!.seed), count: Math.round(invented!.count) } }
       : catalogue === 'galaxy' ? { catalogue: 'galaxy', radiusLy: galaxy!.kind === 'milkyway' ? 60000 : Math.round(galaxy!.radiusLy * 1.2), galaxy: { ...galaxy!, seed: Math.round(galaxy!.seed), systems: Math.round(galaxy!.systems), arms: Math.round(galaxy!.arms) } }
       : { catalogue: 'nearby', radiusLy: 50 };

@@ -76,6 +76,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 3h.5 (D517): makers `.idle` (Stamp, Repeat); Send to… choice in local storage; menus keep the tick room.
   Step 3h.6 (D525): `flat-tool.ts` `hoverNow` (lit before a click), `tell` (messages by the pointer), `takeStep` and `STEP_KEYS`, `selectDown` (Ctrl, side middles, turn and size handles, `flatThingsAt`), `chooseMade`.
   Step 3h.7 (D526): the building panels: template pictures and peeks, folds (Find's rules, Years, rare tools, Strip's bands), the kind window, the Library at the side, Search finds a flat map's names.
+- **Space maps and planets (stage 3f)**: step 3f.1 (D540): `SpaceView.tsx` (`StarFinder`, `SolarScale`, `RenderChip`, the map's
+  right-click menu, `.hud-corner`); a solar system's Distances kept on this computer (`KeptSpaceView.scale`,
+  `store.chooseSolarScale`); `catalogue.solarKind`; `cmd.setPlanetLand` (Properties `PlanetLand`); globe `GlobeTimePanel`.
 - **Timeline (stage 3a)**: step 3a.1 (D518): the preview's camera is `${spaceId}#preview` (`store.cameraKey`);
   `event-places.ts` (`eventsBox`, `cameraOn`, `boxInView`) frames events; `store.frameEvents`, `openInHistory`,
   `timelineLit`, `chooseShot`; `PreviewChoices`/`usePreviewFollow` in `QuietMenu.tsx`; an event's `apart` flag

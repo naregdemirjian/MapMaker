@@ -21,7 +21,7 @@ test('the nearby stars: every star within 50 light-years, the Sun at the middle,
   assert.ok(cat.stars.every((s) => s.dist <= 50.001));
   for (let i = 1; i < cat.stars.length; i++) assert.ok(cat.stars[i].dist >= cat.stars[i - 1].dist - 1e-9, 'nearest first');
   const sun = cat.byId.get(0)!;
-  assert.equal(sun.name, 'Sol');
+  assert.equal(sun.name, 'Sun'); // (space-92, D540) named Sun, Sol kept as another name
   assert.equal(sun.dist, 0);
   const by = (name: string) => cat.stars.find((s) => s.name === name)!;
   assert.ok(near(by('Proxima Centauri').dist, 4.24, 0.03), `Proxima ${by('Proxima Centauri').dist}`);
