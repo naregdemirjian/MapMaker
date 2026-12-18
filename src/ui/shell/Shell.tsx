@@ -11,7 +11,7 @@ import { useEscapeCloses, keyWords } from '../keys.ts';
 import { STUDIOS, PAGES, studioOf, hasTools, presents } from './studios.ts';
 import { SearchBox } from '../components/Search.tsx';
 import { MapChooser } from './Bars.tsx';
-import { TOOLS } from '../tools.ts';
+import { TOOLS, selectHint } from '../tools.ts';
 import { FlatTop } from '../components/FlatBuild.tsx';
 import { UndoButtons } from '../components/UndoButtons.tsx';
 import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour } from '../flat-views.ts';
@@ -121,7 +121,7 @@ export function StatusBar() {
           : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' ? keyWords(' Drag an event to move it, its ends to retime it; drag over empty time to choose several (Ctrl+click adds one), then drag one to move them all or the ends of their span on the ruler to stretch them; drag the years or use the middle button to move along; Delete takes out what is chosen; every change is in the strip at the bottom; double-click empty time for a new event; "Draw in History" to draw its changes.') : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
           // (input-20) Every drawing tool's help says how to move the map with the tool in hand (not Shift+drag, which
           // draws); on a Mac the hints write the Command sign for Ctrl (input-32).
-          : tool ? <><b>{tool.name} ({tool.key})</b> · {keyWords(tool.hint)}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
+          : tool ? <><b>{tool.name} ({tool.key})</b> · {keyWords(tool.id === 'select' ? selectHint(s.world, s.spaceId, page) : tool.hint)}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
   // (The framing hint stays: present-12.)
   const named = presents(page) ? null : s.globeShown() ? <b>Globe view</b> : !hasTools(page) ? <b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
   return (

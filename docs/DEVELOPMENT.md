@@ -60,6 +60,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 2.3 (D507): `store.regionAdding` lets star clicks add or take a region's stars; `powerKeys(w)` gives the
   powers their number keys; `BLOCK_REACHES` in `flat-tool.ts` widens a fill's search; `cornersShown` hides a small
   shape's corner handles; an own system's next planet goes outside the last (`bodyFrom`).
+  Step 2.4 (D508): Properties shows `ManyChosen` over the last one clicked (the right-click menu's actions);
+  `store.takeTool(patch)` opens History when the page lacks the tool; `selectHint(w, space, page)` fits the Select
+  tool's line; `QuickStart` has steps per kind of map (own system, space, flat, round; the star screen its own).
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,

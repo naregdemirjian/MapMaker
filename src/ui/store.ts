@@ -338,6 +338,15 @@ export class AppStore {
     this.setPage(p);
     if (here.page !== this.pageNow()) this.set({ cameFrom: here });
   }
+  /**
+   * (D508, properties-10) A tool asked for from a panel ("Draw territory for…", "Place on the map…"): in hand here where
+   * the page has it; elsewhere (the Timeline, Map Studio) History opens with it in hand.
+   */
+  takeTool(patch: Partial<AppStore> & { tool: Tool }): void {
+    const page = this.pageNow();
+    if (page !== 'history' && !(page === 'map' || page === 'looks' ? toolOnPage(patch.tool, page) : false)) this.jumpTo('history');
+    this.set(patch);
+  }
   goBack(): boolean {
     const to = this.cameFrom;
     if (!to || !this.world) return false;

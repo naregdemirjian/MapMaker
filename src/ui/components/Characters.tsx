@@ -34,7 +34,7 @@ export function CharacterSection({ id }: { id: string }) {
         On {fmt(s.time)}: {now ? <>{Math.abs(now.lat).toFixed(2)}°{now.lat >= 0 ? 'N' : 'S'}, {Math.abs(now.lon).toFixed(2)}°{now.lon >= 0 ? 'E' : 'W'}{now.moving ? ' (travelling)' : ''}</> : 'not on the map'}
       </div>
       <div className="buttons">
-        <button onClick={() => s.set({ tool: 'place', placeValue: id })} data-testid="place-character-button">Place on the map…</button>
+        <button onClick={() => s.takeTool({ tool: 'place', placeValue: id })} title={s.pageNow() === 'history' ? undefined : 'History, with the tool to place it in hand'} data-testid="place-character-button">Place on the map…{s.pageNow() === 'history' ? '' : ' ↗'}</button>
         {now && <button onClick={() => s.execute((wd) => cmd.characterLeaves(wd, { spaceId: s.spaceId, entity: id, mode: placementMode() }))} data-testid="character-leaves">{city ? 'Abandoned' : 'Leaves the map'} on {fmt(s.time)}</button>}
       </div>
       <p className="muted">{city

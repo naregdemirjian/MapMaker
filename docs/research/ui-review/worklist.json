@@ -15610,8 +15610,8 @@
    "size": "medium",
    "where": "History and Timeline pages › Properties, several countries or events chosen (Ctrl or Shift)",
    "text": "With several chosen, Properties shows only the last one clicked and never says that others are chosen too. Show '3 chosen' with their names, and what can be set for all at once (group, type, lock, delete).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D508"
   },
   {
    "pid": "properties-7",
@@ -15622,8 +15622,8 @@
    "size": "small",
    "where": "Properties, any thing chosen",
    "text": "Going from one thing to another keeps the panel scrolled down, so the new thing opens in its middle with its name and dates out of sight; start at the top when the kind of thing changes.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D508"
   },
   {
    "pid": "properties-9",
@@ -15646,8 +15646,8 @@
    "size": "small",
    "where": "Timeline page and Map Studio › Properties › 'Draw territory for…', 'Place on the map…', 'Record into this event'",
    "text": "On the Timeline page there is no map to draw on, and in Map Studio the tool strip then shows no tool chosen, yet these buttons put a History tool in hand on both pages. On those two pages, make them open History with the tool ready (↗), as 'Draw in History ↗' already does for an event on the Timeline. On History they stay as they are.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D508"
   },
   {
    "pid": "properties-11",
@@ -15658,8 +15658,8 @@
    "size": "small",
    "where": "Properties, an event chosen › Changes; a country chosen › Territory",
    "text": "Three headings are hidden by mistake ('Rename a country', 'Annexation…' and 'Changes over time'), so their boxes sit under the lists with no title.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D508"
   },
   {
    "pid": "properties-14",
@@ -16570,8 +16570,8 @@
    "size": "medium",
    "where": "Properties, nothing chosen › Getting started (and Help › Getting started), on solar systems, own solar systems, galaxies, star maps and city maps",
    "text": "Give each kind of map its own first steps in Getting started, or none, instead of 'Create a country' and the Territory brush on every kind: on space maps, make a power, give it star systems with the Star systems tool, join them with Lanes and add an event (on an own solar system: + Star, + Planet, + Moon); on a city map, the building tools.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D508"
   },
   {
    "pid": "looks-20",
@@ -17602,8 +17602,8 @@
    "size": "small",
    "where": "Status line › the Select tool's hint (space maps, flat and city maps, Map Studio, the Looks page)",
    "text": "Fit the Select tool's hint in the status line to the map and the page: drop 'Several countries: Ctrl+click adds or removes one, Shift+drag…' wherever no countries can be chosen (Map Studio, which needs 'click a place to see it, drag to move, wheel to zoom'; the Looks page, which also says 'inspect a place'; solar systems, galaxies and star maps); on space maps say that a click chooses a star or planet, a drag turns the view (on a chart moves it), a right-drag or Shift+drag moves it, a double-click turns round a star and the wheel zooms; on flat and city maps give the Select panel's keys (click, Shift+click, Shift+drag; Ctrl+click only picks a district) and say 'districts'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D508"
   },
   {
    "pid": "flatcity-46",

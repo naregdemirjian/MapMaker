@@ -53,6 +53,19 @@ export const toolIfHere = (id: Tool, page: string, now: Tool): Tool => ((page ==
 export const toolOnPage = (id: string, page: ToolPage): boolean =>
   id === 'select' || (DESIGN_TOOLS.includes(id) ? page === 'looks' : page !== 'looks' && (page === 'map') === GROUND_TOOLS.includes(id));
 
+/**
+ * (D508, flatcity-1) The Select tool's hint fitted to the map and the page: the keys for several countries only where
+ * countries are chosen (History on a round map); a space map's own mouse; a flat map's things and districts.
+ */
+export function selectHint(w: World | null, spaceId: string, page: string): string {
+  const sp = w?.get('map_space', spaceId);
+  if (isSpaceMap(sp)) return 'Click a star or planet to choose it; drag to turn the view (on a chart, to move it); right-drag or Shift+drag to move it (on a chart, to turn it); double-click a star to turn round it; the wheel zooms.';
+  if (sp?.kind === 'plane') return `Click a thing to choose it (its settings are at the right); Shift+click adds one or takes it out; Shift+drag a box round several${page === 'map' ? '' : '; Ctrl+click picks a district'}. Drag to move the map; the wheel zooms.`;
+  if (page === 'map') return 'Click a place to see it; drag to move the map; the wheel zooms.';
+  if (page === 'looks') return 'Click a place to inspect it; drag to move the map; the wheel zooms.';
+  return TOOLS.find((x) => x.id === 'select')!.hint;
+}
+
 /** The tools a map has in a page (Map Studio's or History's), in the order of the strip. */
 export function toolsFor(w: World, spaceId: string, page: ToolPage = 'history'): ToolInfo[] {
   const sp = w.get('map_space', spaceId), space = isSpaceMap(sp);

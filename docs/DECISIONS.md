@@ -61,6 +61,33 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D508. The worst faults of Properties, Getting started and the Select tool's line (17 December 2026)
+
+**Why.** Step 2.4 of the interface plan (D486; 6 points). With several chosen Properties showed the last one alone,
+so Delete surprised; another kind of thing opened in the middle of the panel; three titles were hidden by a rule
+meant for repeated names; panel buttons put History tools in hand on pages without them; Getting started taught
+countries and the Territory brush on every kind of map; the Select tool's line gave keys that do nothing there.
+
+**What.**
+- **Several chosen** (properties-6): "3 chosen" at the top of Properties, their names (a click chooses one alone),
+  and the right-click menu's actions for all at once (labels, lock, merge, group, delete; for events their groups,
+  a shot, delete); under it, said so, the last one clicked.
+- **The top** (properties-7): when the kind of thing chosen changes, the panel starts at its top.
+- **Titles** (properties-11): "Rename a country", "Annexation…" and "Changes over time" are shown again.
+- **History's tools** (properties-10): "Draw territory for…" and "Place on the map…" open History with the tool in
+  hand (↗) on the Timeline and in Map Studio; "Record into this event" is History's only, elsewhere "Draw in History ↗".
+- **Getting started** (history-14): its own steps for an own solar system (Add a star, planet, moon), other space
+  maps (a power, Star systems, Lanes, an event), flat and city maps (the building tools, on any page, with a word
+  that they are in Map Studio), the star map's screen (stars, then the Territory brush); round maps as before.
+- **The Select tool's line** (flatcity-1): countries' keys on History only; Map Studio "click a place to see it";
+  Looks "inspect"; space maps their own mouse; flat maps their things, Shift keys and districts.
+- Also: the menu's "New group from 3 these…" reads "New group from these 3…".
+
+**Checked.** Type check; `npm test` (1,315 pass); build; a scratch browser run: three countries chosen (names, actions, Delete 3),
+the event's two titles and "Changes over time" shown, the panel back at its top, "Draw territory for … ↗" from the
+Timeline to History with the brush, Map Studio without Record, the lines of History, Map Studio and a space map,
+an own solar system's first steps.
+
 ### D507. The worst faults of the star map, own solar systems and city maps (17 December 2026)
 
 **Why.** Step 2.3 of the interface plan (D486; 11 points). On the star map the time tools stood under the ruler,

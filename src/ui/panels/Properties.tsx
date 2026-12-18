@@ -6,7 +6,8 @@ import { settled } from '../keep-typed.ts';
 import { useState, useEffect, useRef } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../components/FlatBuild.tsx';
-import { useStore, store, type DialogName } from '../store.ts';
+import { useStore, store, type DialogName, type MenuItem } from '../store.ts';
+import { entityMenu, eventMenu, deleteChanges } from '../components/ContextMenu.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
@@ -34,6 +35,7 @@ import { TypeDot, TypeSelect } from '../components/EventTypes.tsx';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { StarPanel } from '../components/Stars.tsx';
 import { OwnBodiesGroup } from '../components/OwnSystem.tsx';
+import { ownSystemOn } from '../../domain/own-system.ts';
 import { RiverPanel } from '../components/RiverPanel.tsx';
 import { DisasterPanel } from '../components/Disasters.tsx';
 import { disasterThings } from '../../domain/disaster-things.ts';
@@ -50,7 +52,6 @@ import { SettingsDialog } from '../components/Settings.tsx';
 import { branchName } from '../../temporal-engine/branches.ts';
 import { fmt, DateField, NumberField } from '../inputs.tsx';
 import { eventFacts } from '../../domain/event-table.ts';
-import { drawsOn } from '../shell/studios.ts';
 
 /**
  * The setting-up of the map being viewed: its geography, terrain and lakes, sea level, calendar, statistics,
@@ -180,8 +181,13 @@ function GroupPanel({ id }: { id: string }) {
 export function Inspector() {
   const s = useStore();
   const sel = s.selection;
+  const box = useRef<HTMLDivElement>(null);
+  // (D508, properties-7) Another kind of thing chosen: the panel starts at its top, its name and dates in sight.
+  const kind = sel?.kind ?? (s.flatMany.length ? 'many' : 'map');
+  useEffect(() => { for (let el = box.current?.parentElement ?? null; el && el !== document.body; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0; }, [kind]);
   return (
-    <div className="properties-panel">
+    <div className="properties-panel" ref={box}>
+      <ManyChosen />
       {!sel && !s.flatMany.length && <MapPanel />}
       {sel?.kind === 'entity' && <EntityPanel id={sel.id} />}
       {sel?.kind === 'event' && <EventPanel id={sel.id} />}
@@ -195,6 +201,36 @@ export function Inspector() {
       {sel?.kind === 'group' && <GroupPanel id={sel.id} />}
       {s.flatMany.length > 0 && <div className="panel"><FlatManyPanel /></div>}
       {sel?.kind === 'flat' && <div className="panel"><FlatThingProperties id={sel.id} /></div>}
+    </div>
+  );
+}
+
+/**
+ * (D508, properties-6) Several countries, events or changes chosen (Ctrl or Shift): how many and which, and what can
+ * be done to them all at once (the right-click menu's actions); the panel under it is the last one clicked.
+ */
+function ManyChosen() {
+  const s = useStore();
+  const m = s.multi, w = s.world!;
+  if (!m || m.ids.length < 2 || s.selection?.kind !== m.kind) return null;
+  const ids = m.ids.filter((id) => (m.kind === 'change' ? w.get('effect', id) : w.get(m.kind, id)));
+  if (ids.length < 2) return null;
+  const name = (id: string) => (m.kind === 'entity' ? w.get('entity', id)?.name : m.kind === 'event' ? w.get('event', id)?.name : describeEffect(s, w.get('effect', id)!)) ?? '';
+  const items: MenuItem[] = m.kind === 'entity' ? entityMenu(w, ids) : m.kind === 'event' ? eventMenu(w, ids) : [{ label: `Delete ${ids.length} changes`, danger: true, run: () => deleteChanges(ids) }];
+  const last = name(s.selection.id);
+  return (
+    <div className="panel many-chosen" data-testid="many-chosen">
+      <h3>{ids.length} chosen</h3>
+      <div className="many-names">
+        {ids.slice(0, 12).map((id) => <button key={id} className="link" onClick={() => s.set({ selection: { kind: m.kind, id } as typeof s.selection, multi: null })} title="Choose this one alone">{name(id)}</button>)}
+        {ids.length > 12 && <span className="muted"> and {ids.length - 12} more</span>}
+      </div>
+      <div className="many-actions">
+        {items.map((it, i) => it === 'divider' ? <div key={i} className="many-heading" />
+          : 'heading' in it ? <div key={i} className="many-heading">{it.heading}</div>
+          : <button key={i} className={`small ${it.danger ? 'danger' : ''}`} disabled={it.disabled} onClick={() => it.run()} data-testid={it.testId ? `many-${it.testId.replace(/^menu-/, '')}` : undefined}>{it.label}</button>)}
+      </div>
+      <p className="muted small-text">For all {ids.length} at once (as the right-click menu). Below: the last one clicked, {last}, alone.</p>
     </div>
   );
 }
@@ -258,10 +294,35 @@ function MapPanel() {
  */
 export function QuickStart({ folds = false }: { folds?: boolean }) {
   const sp = store.world?.get('map_space', store.spaceId);
-  const flat = !!flatOf(sp) && store.pageNow() === 'map';
-  const steps = flat ? (
+  const flat = !!flatOf(sp);
+  // (D508, history-14) Each kind of map its own first steps: a solar system of the user's own is filled with bodies;
+  // other space maps with powers, their star systems and lanes; flat and city maps with the building tools.
+  const own = isSpaceMap(sp) && !!ownSystemOn(sp), space = isSpaceMap(sp) && !own;
+  const steps = own ? (
     <div className="panel">
       <h3>Getting started</h3>
+      <ol className="steps">
+        <li><b>Add a star…</b> under <b>Stars, planets and moons</b> (in this panel when nothing is chosen), or right-click the view.</li>
+        <li><b>Add a planet…</b> round it, then <b>Add a moon…</b> round a planet.</li>
+        <li>Click one, in the list or in the view, to see its orbit, its size and what else it can have.</li>
+      </ol>
+      <p className="muted">Drag to turn the view, the wheel to come closer. Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')}</p>
+    </div>
+  ) : space ? (
+    <div className="panel">
+      <h3>Getting started</h3>
+      <ol className="steps">
+        <li>Create a power under <b>Countries and factions</b> (+ New).</li>
+        <li>Pick the <b>Star systems</b> tool (S), choose the power, and click stars to give them to it ({keyWords('Ctrl and a drag for a box of them')}).</li>
+        <li>Pick <b>Lanes</b> (N) and click a star, then another: a lane between them.</li>
+        <li>Add an <b>event</b>, move the red playhead on the timeline, and give stars again: the realms now change at that date.</li>
+      </ol>
+      <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')} Use <b>Versions</b> to keep named restore points.</p>
+    </div>
+  ) : flat ? (
+    <div className="panel">
+      <h3>Getting started</h3>
+      {store.pageNow() !== 'map' && <p className="muted">The building tools are in <b>Map Studio</b>; here, <b>Districts and owners</b> take land as countries do.</p>}
       <ol className="steps">
         <li><b>Ground</b>: the heights, hills and the coast.</li>
         <li><b>Layout</b> for the main roads of a whole city, or <b>Roads</b> to draw them one by one.</li>
@@ -285,7 +346,7 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
       <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')} Use <b>Versions</b> to keep named restore points.</p>
     </div>
   );
-  return folds ? <HelpNote id={flat ? 'start-flat' : 'start'} times={1} testId="quick-start">{steps}</HelpNote> : steps;
+  return folds ? <HelpNote id={own ? 'start-own' : space ? 'start-space' : flat ? 'start-flat' : 'start'} times={1} testId="quick-start">{steps}</HelpNote> : steps;
 }
 
 /** A country's land carrying on over the sea where drawn (D221), where its layer otherwise ends at the coast. */
@@ -339,7 +400,7 @@ function EntityPanel({ id }: { id: string }) {
       </PropGroup>
       {e.type_id !== 'character' && e.type_id !== 'settlement' && <PropGroup id="entity:territory" title="Territory">
       {e.type_id !== 'character' && e.type_id !== 'settlement' && <div className="stat">On {fmt(s.time)}: {parcels ? `${Math.round(areaSr * (radius / 1000) ** 2).toLocaleString()} km²` : 'no territory'} </div>}
-      {(e.type_id === 'polity' || e.type_id === 'faction') && <button onClick={() => s.set({ paintValue: id, tool: 'lasso' })}>Draw territory for {e.name}</button>}
+      {(e.type_id === 'polity' || e.type_id === 'faction') && <button onClick={() => s.takeTool({ paintValue: id, tool: 'lasso' })} title={s.pageNow() === 'history' ? undefined : 'History, with the Territory brush in hand'} data-testid="draw-territory-for">Draw territory for {e.name}{s.pageNow() === 'history' ? '' : ' ↗'}</button>}
       {e.type_id !== 'character' && e.type_id !== 'settlement' && <h4>Territorial changes</h4>}
       {changeRows(w, changes).map((r) => (
         <div key={r.key} className="row" onClick={() => s.set({ selection: { kind: 'event', id: r.eventId }, time: r.time ?? s.time })}>
@@ -434,8 +495,9 @@ function EventPanel({ id }: { id: string }) {
         <div className="buttons">
           {s.recordEventId === id
             // (D502, journeys-10) The way back to drawing stays beside Stop on a page with no drawing tools.
-            ? <><button onClick={() => s.set({ recordEventId: null })}>Stop recording</button>{!drawsOn(s.pageNow()) && <button className="primary" onClick={() => s.drawInHistory(id)} title="History, with every territory you draw going into this event" data-testid="draw-in-history">Draw in History ↗</button>}</>
-            : drawsOn(s.pageNow())
+            ? <><button onClick={() => s.set({ recordEventId: null })}>Stop recording</button>{s.pageNow() !== 'history' && <button className="primary" onClick={() => s.drawInHistory(id)} title="History, with every territory you draw going into this event" data-testid="draw-in-history">Draw in History ↗</button>}</>
+            // (D508, properties-10) Its tools are History's: in Map Studio too the button opens History.
+            : s.pageNow() === 'history'
               ? <button onClick={() => s.set({ recordEventId: id, time: compare(s.time, start) < 0 ? start : s.time, tool: s.tool === 'select' ? 'lasso' : s.tool })} title="Every territory you draw goes into this event, without asking" data-testid="record-event">Record into this event</button>
               : <button className="primary" onClick={() => s.drawInHistory(id)} title="History, with every territory you draw going into this event" data-testid="draw-in-history">Draw in History ↗</button>}
           <button onClick={() => s.shotOfEvent(id)} title="A shot of its time, of the map as you see it, in Presentation" data-testid="make-shot">Make a shot ↗</button>

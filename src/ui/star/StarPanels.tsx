@@ -322,12 +322,12 @@ export function QuickStart() {
   return (
     <div className="panel">
       <h3>Getting started</h3>
+      {/* (D508, history-14) A star map's own first steps: its stars, then who holds them. */}
       <ol className="steps">
-        <li>Create a country under <b>Countries and factions</b> (+ New).</li>
-        <li>Pick the <b>Territory brush</b>, choose who gets the land, and draw around an area.</li>
-        <li>Say what the drawing means: a change from the current date, or a correction.</li>
-        <li>Add an <b>event</b>, move the red playhead on the timeline, and draw again: history now changes at that date.</li>
-        <li>Drag the playhead to see the map before and after.</li>
+        <li>On <b>Stars</b>: <b>Add star</b> (A) for stars of your own, or keep those the map was made with; <b>Route</b> (L) joins two.</li>
+        <li>On <b>Territory</b>: create a power under <b>Countries and factions</b> (+ New).</li>
+        <li>Pick the <b>Territory brush</b> (B), choose the power, and draw round its stars.</li>
+        <li>Add an <b>event</b>, move the red playhead on the timeline, and draw again: the realms now change at that date.</li>
       </ol>
       <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')} Use <b>Versions</b> to keep named restore points.</p>
     </div>

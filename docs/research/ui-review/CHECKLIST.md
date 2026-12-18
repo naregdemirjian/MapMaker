@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**238 done, 0 not kept, 1779 to do** of 2017.
+**244 done, 0 not kept, 1773 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -19,7 +19,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 2.1 | The worst faults | 12 | 12 |
 | 2.2 | The worst faults | 10 | 10 |
 | 2.3 | The worst faults | 11 | 11 |
-| 2.4 | The worst faults | 6 | 0 |
+| 2.4 | The worst faults | 6 | 6 |
 | 3a.1 | Timeline and story line | 33 | 0 |
 | 3a.2 | Timeline and story line | 33 | 0 |
 | 3a.3 | Timeline and story line | 33 | 0 |
@@ -374,12 +374,12 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 2.4. The worst faults
 
-- [ ] `flatcity-1` P1 fault: Fit the Select tool's hint in the status line to the map and the page: drop 'Several countries: Ctrl+click add…
-- [ ] `history-14` P1 fault: Give each kind of map its own first steps in Getting started, or none, instead of 'Create a country' and the T…
-- [ ] `properties-10` P1 fault: On the Timeline page there is no map to draw on, and in Map Studio the tool strip then shows no tool chosen, y…
-- [ ] `properties-11` P1 fault: Three headings are hidden by mistake ('Rename a country', 'Annexation…' and 'Changes over time'), so their box…
-- [ ] `properties-6` P1 fault: With several chosen, Properties shows only the last one clicked and never says that others are chosen too. Sho…
-- [ ] `properties-7` P1 fault: Going from one thing to another keeps the panel scrolled down, so the new thing opens in its middle with its n…
+- [x] `flatcity-1` P1 fault: Fit the Select tool's hint in the status line to the map and the page: drop 'Several countries: Ctrl+click add… — D508
+- [x] `history-14` P1 fault: Give each kind of map its own first steps in Getting started, or none, instead of 'Create a country' and the T… — D508
+- [x] `properties-10` P1 fault: On the Timeline page there is no map to draw on, and in Map Studio the tool strip then shows no tool chosen, y… — D508
+- [x] `properties-11` P1 fault: Three headings are hidden by mistake ('Rename a country', 'Annexation…' and 'Changes over time'), so their box… — D508
+- [x] `properties-6` P1 fault: With several chosen, Properties shows only the last one clicked and never says that others are chosen too. Sho… — D508
+- [x] `properties-7` P1 fault: Going from one thing to another keeps the panel scrolled down, so the new thing opens in its middle with its n… — D508
 
 ## 3a.1. Timeline and story line
 
