@@ -1,7 +1,9 @@
 // Any height, any level, a year built and gone (D393): the map's levels (in Layers), and a chosen thing's height,
 // level and years (in its settings). Nothing here is checked or limited: the numbers are the user's.
+import { useState } from 'react';
 import { useStore } from '../store.ts';
-import { flatOf, setFlat, addLevel, changeLevel, deleteLevel, updateThing, GROUND_LEVEL, type FlatSettings, type Thing } from '../../domain/flat.ts';
+import { groundYears } from '../../domain/flat-ground.ts';
+import { flatOf, thingsOf, setFlat, addLevel, changeLevel, deleteLevel, updateThing, GROUND_LEVEL, type FlatSettings, type Thing } from '../../domain/flat.ts';
 import { kindOfThing, levelOf } from '../../domain/flat-kinds.ts';
 import { HelpNote } from './Help.tsx';
 
@@ -43,10 +45,12 @@ function LevelRow({ f, spaceId, id }: { f: FlatSettings; spaceId: string; id: st
 }
 
 /** A chosen thing's height, floors, level and years. */
-export function ThingStanding({ thing }: { thing: Thing }) {
+export function ThingStanding({ thing, level = true }: { thing: Thing; level?: boolean }) {
   const s = useStore();
+  const [open, setOpen] = useState(false);
   const f = flatOf(s.world?.get('map_space', s.spaceId));
   if (!f) return null;
+  const years = typeof thing.props.built === 'number' || typeof thing.props.gone === 'number' || s.flatFromYear || mapUsesTime(s.world!, s.spaceId);
   const k = kindOfThing(thing) as { height?: number; floors?: number; level?: string } | null;
   const up = (patch: Record<string, unknown>, label: string) => s.execute((w) => updateThing(w, thing.id, { props: patch }, label));
   const p = thing.props, tall = thing.kind === 'building' || thing.kind === 'road' || thing.kind === 'area';
@@ -57,16 +61,39 @@ export function ThingStanding({ thing }: { thing: Thing }) {
         <label title="How high it stands: any number. Empty: its kind's">Height (m)<input type="number" value={numOrBlank(p.height)} placeholder={k?.height !== undefined ? String(k.height) : ''} onChange={(e) => up({ height: typed(e.target.value) }, 'Change the height')} data-testid="thing-height" /></label>
         {thing.kind === 'building' && <label title="Its floors: any number. Empty: its kind's">Floors<input type="number" value={numOrBlank(p.floors)} placeholder={k?.floors !== undefined ? String(k.floors) : ''} onChange={(e) => up({ floors: typed(e.target.value) }, 'Change the floors')} data-testid="thing-floors" /></label>}
       </div>}
-      {f.levels.length > 0 && <label>Level<select value={typeof p.lvl === 'string' && (p.lvl === GROUND_LEVEL || f.levels.some((l) => l.id === p.lvl)) ? p.lvl : ''} onChange={(e) => up({ lvl: e.target.value || undefined }, 'Move to another level')} data-testid="thing-level">
+      {level && f.levels.length > 0 && <label>Level<select value={typeof p.lvl === 'string' && (p.lvl === GROUND_LEVEL || f.levels.some((l) => l.id === p.lvl)) ? p.lvl : ''} onChange={(e) => up({ lvl: e.target.value || undefined }, 'Move to another level')} data-testid="thing-level">
         <option value="">{k ? `Its kind's (${levelName(f, levelOf(f, { kind: thing.kind, props: { ...p, lvl: undefined } }))})` : 'Ground'}</option>
         {k && <option value={GROUND_LEVEL}>Ground</option>}
         {f.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
       </select></label>}
-      <div className="two">
+      {/* (flatcity-71) Built and Gone wait under "Years" until the map uses time (or the thing has a year). */}
+      {!years && !open ? <button className="small link fold-line" onClick={() => setOpen(true)} data-testid="thing-years-open">▸ Years</button> : <div className="two">
         <label title="The year it was built: before that year it is not on the map. Empty: it was always there">Built (year)<input type="number" value={numOrBlank(p.built)} onChange={(e) => up({ built: typed(e.target.value), spr: undefined }, 'Change the year built')} data-testid="thing-built" /></label>
         <label title="The year it was gone: from that year on it is not on the map. Empty: it stands">Gone (year)<input type="number" value={numOrBlank(p.gone)} onChange={(e) => up({ gone: typed(e.target.value) }, 'Change the year gone')} data-testid="thing-gone" /></label>
-      </div>
+      </div>}
     </div>
   );
+}
+/** (flatcity-72) A chosen thing's level alone (behind its ☰), on a map with levels. */
+export function ThingLevel({ thing }: { thing: Thing }) {
+  const s = useStore();
+  const f = flatOf(s.world?.get('map_space', s.spaceId));
+  if (!f || !f.levels.length) return null;
+  const k = kindOfThing(thing) as { level?: string } | null;
+  const p = thing.props, up = (patch: Record<string, unknown>, label: string) => s.execute((w) => updateThing(w, thing.id, { props: patch }, label));
+  return <label>Level<select value={typeof p.lvl === 'string' && (p.lvl === GROUND_LEVEL || f.levels.some((l) => l.id === p.lvl)) ? p.lvl : ''} onChange={(e) => up({ lvl: e.target.value || undefined }, 'Move to another level')} data-testid="thing-level">
+    <option value="">{k ? `Its kind's (${levelName(f, levelOf(f, { kind: thing.kind, props: { ...p, lvl: undefined } }))})` : 'Ground'}</option>
+    {k && <option value={GROUND_LEVEL}>Ground</option>}
+    {f.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+  </select></label>;
+}
+/** Whether the map uses time: a thing with a year of its own, or the ground changed in a year (looked at a little: what is kept singly). */
+const usesTime = new WeakMap<object, { rev: string; v: boolean }>();
+function mapUsesTime(w: import('../../world-model/world.ts').World, spaceId: string): boolean {
+  const rev = `${spaceId}/${w.tableRevision('flat_thing')}`, kept = usesTime.get(w);
+  if (kept && kept.rev === rev) return kept.v;
+  const v = thingsOf(w, spaceId).some((t) => typeof t.props.built === 'number' || typeof t.props.gone === 'number') || groundYears(w, spaceId).length > 0;
+  usesTime.set(w, { rev, v });
+  return v;
 }
 export const levelName = (f: FlatSettings, id: string) => (id === GROUND_LEVEL ? 'Ground' : f.levels.find((l) => l.id === id)?.name ?? 'Ground');

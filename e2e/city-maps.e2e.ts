@@ -356,6 +356,8 @@ try {
     await page.getByTestId('tool-select').click();
     await click(-50, 140);
     assert.equal(await until('the building chosen', chosen, (id) => id !== null), handHouse);
+    // (flatcity-71) Built and Gone wait under "Years" on a map that uses no time yet.
+    if (await page.getByTestId('thing-years-open').count()) await page.getByTestId('thing-years-open').click();
     await page.getByTestId('thing-built').fill('1850');
     await until('its year kept', () => built(handHouse), (y) => y === 1850);
     await page.keyboard.press('Escape');
@@ -417,6 +419,7 @@ try {
     await page.getByTestId('build-find').click();
     await page.getByTestId('find-what').selectOption('building');
     await until('every building found', () => said('find-count'), (t) => t === `${world.all.toLocaleString('en')} found`);
+    await page.getByTestId('find-add').selectOption('high');
     await page.getByTestId('find-highMin').fill('20');
     await until('the high buildings found', () => said('find-count'), (t) => t === `${world.high.length.toLocaleString('en')} found`);
     await page.getByTestId('find-choose').click();
@@ -427,6 +430,7 @@ try {
     await h.screenshot('found-and-chosen');
     // Another question: the two buildings given years in the step before.
     await page.getByTestId('find-highMin').fill('');
+    await page.getByTestId('find-add').selectOption('built');
     await page.getByTestId('find-builtBefore').fill('1900');
     await until('the buildings built before 1900 found', () => said('find-count'), (t) => t === '2 found');
     await page.getByTestId('find-clear').click();

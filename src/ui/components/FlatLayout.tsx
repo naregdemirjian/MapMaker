@@ -5,7 +5,7 @@ import { useStore } from '../store.ts';
 import type { FlatSettings } from '../../domain/flat.ts';
 import { formatLength } from '../../domain/flat.ts';
 import { LAYOUTS, layoutKind, myLayouts, saveLayout, deleteLayout, type LayoutId } from '../../domain/flat-layout.ts';
-import { layoutTried, layoutAsk, keepLayout, layoutWholeMap } from '../flat-tool.ts';
+import { layoutTried, layoutAsk, keepLayout, layoutWholeMap, peekTemplate } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
 import { MakerFoot } from './MakerFoot.tsx';
@@ -37,16 +37,20 @@ export function LayoutOptions({ f }: { f: FlatSettings }) {
   };
   return (
     <div className="layout-options" data-testid="layout-options">
-      <div className="layout-list" role="listbox" aria-label="Layouts">
+      {/* (flatcity-115) "Save as my layout…" at the top, as Fill's "Save as my template…". */}
+      {place && <button className="small link layout-save-top" onClick={() => void save()} data-testid="layout-save" title="Keep this layout with its numbers and kinds under a name of yours, in this project">Save as my layout…</button>}
+      {/* (flatcity-61) A layout is shown on the map while the pointer rests on it, once an outline is given. */}
+      <div className="layout-list" role="listbox" aria-label="Layouts" onMouseLeave={() => peekTemplate('layout', null)}>
         {LAYOUTS.map((l) => (
-          <button key={l.id} role="option" aria-selected={t.id === l.id} className={`layout-item ${t.id === l.id ? 'on' : ''}`} onClick={() => set({ id: l.id })} title={`${l.hint}\nAs in ${l.cities}.`} data-testid={`layout-${l.id}`}>
+          <button key={l.id} role="option" aria-selected={t.id === l.id} className={`layout-item ${t.id === l.id ? 'on' : ''}`} onMouseEnter={() => { if (place && l.id !== t.id) peekTemplate('layout', l.id); }} onClick={() => { peekTemplate('layout', null); set({ id: l.id }); }} title={`${l.hint}\nAs in ${l.cities}.`} data-testid={`layout-${l.id}`}>
             <svg aria-hidden="true" width={39} height={26} viewBox="0 0 48 32" dangerouslySetInnerHTML={{ __html: PICTURES[l.id] }} />
             <b>{l.name}</b>
           </button>
         ))}
         {mine.map((m) => (
           <span key={m.id} className="layout-mine" data-testid="layout-mine">
-            <button className="small link" onClick={() => set({ id: m.ask.id, numbers: { ...t.numbers, [m.ask.id]: { ...t.numbers[m.ask.id], ...m.ask.numbers } }, main: m.ask.main, wide: m.ask.wide, cover: m.ask.cover, steep: m.ask.steep, seed: m.ask.seed })} title={`Yours: ${layoutKind(m.ask.id).name} with the numbers and kinds you saved`}>{m.name}</button>
+            {/* (flatcity-115) Own layouts with the picture of the layout they are made from, as the app's. */}
+            <button className="layout-item" onClick={() => set({ id: m.ask.id, numbers: { ...t.numbers, [m.ask.id]: { ...t.numbers[m.ask.id], ...m.ask.numbers } }, main: m.ask.main, wide: m.ask.wide, cover: m.ask.cover, steep: m.ask.steep, seed: m.ask.seed })} title={`Yours: ${layoutKind(m.ask.id).name} with the numbers and kinds you saved`}><svg aria-hidden="true" width={39} height={26} viewBox="0 0 48 32" dangerouslySetInnerHTML={{ __html: PICTURES[m.ask.id] }} /><b>{m.name}</b></button>
             <button className="small link" aria-label={`Delete the layout ${m.name}`} title="Delete this layout of yours (what it laid stays)" onClick={() => s.execute((w) => deleteLayout(w, m.id))}>×</button>
           </span>
         ))}
@@ -69,7 +73,6 @@ export function LayoutOptions({ f }: { f: FlatSettings }) {
           : tried?.made.note || 'Nothing fits in that outline: draw it larger, or make the distances smaller.'}</span>
         {kind.centre && <span className="muted">Click or drag on the map to move the centre.</span>}
         <MakerFoot id="layout" onKeep={keepLayout} keepTitle="Lay these roads on the map (Enter). One Undo takes the whole layout back." onAnother={() => set({ seed: t.seed + 1 })} anotherOff={!lot} anotherTitle={lot ? 'Another draw by lot: the same layout and numbers, bent and joined another way' : 'This layout, with these numbers, has nothing drawn by lot'} onBack={t.seed > 1 ? () => set({ seed: t.seed - 1 }) : null} onCancel={() => s.set({ flatLayout: null })} cancelTitle="Give this outline up (Esc); nothing is laid" />
-        <button className="small link" onClick={() => void save()} data-testid="layout-save" title="Keep this layout with its numbers and kinds under a name of yours, in this project">Save as my layout…</button>
       </>}
     </div>
   );

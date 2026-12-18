@@ -1,10 +1,12 @@
 // The Strip tool's panel (D409): a template to start from, its bands (each the user's to change, take out or add
 // to), which side of the line they lie on, and, once a line is drawn, what they make along it, with Keep, Try
 // another, Cancel. It is tried on the map as the bands change; nothing is on the map until Keep.
+import { useState } from 'react';
 import { useStore } from '../store.ts';
+import { coverOf, roadClass, buildingClass } from '../../domain/flat-things.ts';
 import type { FlatSettings } from '../../domain/flat.ts';
 import { STRIP_TEMPLATES, BAND_NAMES, bandRoom, stripRoom, type Band } from '../../domain/flat-strip.ts';
-import { stripPlace, stripTried, stripSideNow, stripMoved, keepStrip } from '../flat-tool.ts';
+import { stripPlace, stripTried, stripSideNow, stripMoved, keepStrip, peekTemplate } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
 import { MakerFoot } from './MakerFoot.tsx';
@@ -17,8 +19,33 @@ const NEW: Record<Band['what'], Band> = {
   piers: { what: 'piers', cover: 'yard', width: 3, length: 80, every: 30 }, stops: { what: 'stops', cover: 'yard', width: 4, length: 60, every: 500 },
 };
 
+/** A band's kind in a word or two, for its folded line. */
+function bandKind(b: Band): string {
+  return b.what === 'land' || b.what === 'piers' || b.what === 'stops' ? coverOf(b.cover).name : b.what === 'line' ? roadClass(b.cls).name : b.what === 'row' ? buildingClass(b.kind).name : 'left as it is';
+}
+/** (flatcity-39) A template's bands side by side, each in its colour and as wide as its room. */
+export function BandsPicture({ bands }: { bands: readonly Band[] }) {
+  const total = bands.reduce((m, b) => m + Math.max(1, b.what === 'piers' ? b.width : bandRoom(b)), 0) || 1;
+  let x = 0;
+  return (
+    <svg className="template-pic" viewBox="0 0 60 26" width={60} height={26} aria-hidden="true">
+      <rect x={0} y={0} width={60} height={26} fill="#f4f0e4" />
+      {bands.map((b, i) => {
+        const w = (Math.max(1, b.what === 'piers' ? b.width : bandRoom(b)) / total) * 60, at = x;
+        x += w;
+        const fill = b.what === 'line' ? roadClass(b.cls).fill : b.what === 'row' ? '#9a8470' : b.what === 'gap' ? 'none' : coverOf(b.cover).fill;
+        return <g key={i}>
+          <rect x={at} y={0} width={w} height={26} fill={fill} stroke={b.what === 'line' ? '#8a6a32' : 'none'} strokeWidth={0.5} />
+          {b.what === 'row' && [3, 10, 17].map((y) => <rect key={y} x={at + w * 0.15} y={y} width={w * 0.7} height={5} fill="#6f5a48" />)}
+        </g>;
+      })}
+    </svg>
+  );
+}
+
 export function StripOptions({ f: _f }: { f: FlatSettings }) {
   const s = useStore();
+  const [open, setOpen] = useState<number | null>(null);
   const t = s.flatTool.strip, place = stripPlace(), n = s.flatDraft.length / 2;
   const set = (patch: Partial<FlatToolState['strip']>) => s.set({ flatTool: { ...s.flatTool, strip: { ...s.flatTool.strip, ...patch } } });
   const band = (k: number, patch: Partial<Band>) => set({ bands: t.bands.map((b, i) => (i === k ? ({ ...b, ...patch } as Band) : b)) });
@@ -29,9 +56,11 @@ export function StripOptions({ f: _f }: { f: FlatSettings }) {
   );
   return (
     <div className="layout-options strip-options" data-testid="strip-options">
-      <div className="layout-list" data-testid="strip-templates">
+      {/* (flatcity-39) The templates as a compact grid of small pictures (the bands across); (citybuild-24) shown on the map while the pointer rests on one. */}
+      <div className="layout-list template-grid" data-testid="strip-templates" onMouseLeave={() => peekTemplate('strip', null)}>
         {STRIP_TEMPLATES.map((x) => (
-          <button key={x.id} className={`layout-item ${t.template === x.id && asIs ? 'on' : ''}`} title={x.hint} onClick={() => set({ template: x.id, bands: x.bands.map((b) => ({ ...b })), seed: 1, side: x.both ? 2 : t.side === 2 ? 0 : t.side })} data-testid={`strip-template-${x.id}`}>
+          <button key={x.id} className={`layout-item ${t.template === x.id && asIs ? 'on' : ''}`} title={x.hint} onMouseEnter={() => { if (place) peekTemplate('strip', x.bands); }} onClick={() => { peekTemplate('strip', null); set({ template: x.id, bands: x.bands.map((b) => ({ ...b })), seed: 1, side: x.both ? 2 : t.side === 2 ? 0 : t.side }); }} data-testid={`strip-template-${x.id}`}>
+            <BandsPicture bands={x.bands} />
             <span>{x.name}</span>
           </button>
         ))}
@@ -56,14 +85,16 @@ export function StripOptions({ f: _f }: { f: FlatSettings }) {
       {place && !both && t.shore && moved > 0 && <span className="muted" data-testid="strip-shore-now">The line was moved onto the water's edge.</span>}
       <div className="strip-bands" data-testid="strip-bands">
         {t.bands.map((b, k) => (
-          <div key={k} className="strip-band" data-testid={`strip-band-${k}`}>
+          <div key={k} className={`strip-band ${open === k ? 'open' : 'shut'}`} data-testid={`strip-band-${k}`}>
             <div className="strip-band-head">
-              <b>{k + 1}. {BAND_NAMES[b.what]}</b><span className="muted nowrap">{(b.what === 'piers' ? b.length : bandRoom(b)).toLocaleString('en', { maximumFractionDigits: 1 })} m</span>
+              {/* (flatcity-70) Each band one line (number, what, its kind, its width) that opens on a click. */}
+              <button className="small link strip-band-open" aria-expanded={open === k} onClick={() => setOpen(open === k ? null : k)} data-testid={`strip-${k}-open`}><b>{open === k ? '▾' : '▸'} {k + 1}. {BAND_NAMES[b.what]}</b>{open !== k && <span className="muted"> · {bandKind(b)}</span>}</button><span className="muted nowrap">{(b.what === 'piers' ? b.length : bandRoom(b)).toLocaleString('en', { maximumFractionDigits: 1 })} m</span>
               <button className="small link" disabled={k === 0} onClick={() => set({ bands: t.bands.map((x, i) => (i === k - 1 ? t.bands[k] : i === k ? t.bands[k - 1] : x)) })} title="Nearer the line" data-testid={`strip-${k}-up`}>↑</button>
               {/* (flatcity-120) And down, away from the line. */}
               <button className="small link" disabled={k === t.bands.length - 1} onClick={() => set({ bands: t.bands.map((x, i) => (i === k + 1 ? t.bands[k] : i === k ? t.bands[k + 1] : x)) })} title="Farther from the line" data-testid={`strip-${k}-down`}>↓</button>
               <button className="small link" onClick={() => set({ bands: t.bands.filter((_, i) => i !== k) })} title="Take this band out" data-testid={`strip-${k}-out`}>×</button>
             </div>
+            {open === k && <>
             {b.what === 'land' && <><KindChooser block="area" value={b.cover} onChoose={(c) => band(k, { cover: c.id })} testId={`strip-${k}-cover`} tag={`band ${k + 1}`} />{width(k, 'width', 'Wide', 1, 5000, 'm', 'How wide this band is, across the strip')}</>}
             {b.what === 'line' && <><KindChooser block="road" value={b.cls} onChoose={(c) => band(k, { cls: c.id })} testId={`strip-${k}-cls`} tag={`band ${k + 1}`} />{width(k, 'width', 'Band width', 1, 5000, 'm', 'The room this line is given, across the strip: it runs in the middle of it')}</>}
             {b.what === 'row' && <>
@@ -87,11 +118,12 @@ export function StripOptions({ f: _f }: { f: FlatSettings }) {
               {width(k, 'width', 'Wide', 1, 100, 'm', 'A platform\'s width: the room this band takes', 0.5)}
               {width(k, 'every', 'Every', 20, 20000, 'm', 'From one stop to the next, along the line')}
             </>}
+            </>}
           </div>
         ))}
       </div>
       <div className="layout-buttons strip-add" data-testid="strip-add">
-        {(['land', 'line', 'row', 'gap', 'piers', 'stops'] as const).map((w) => <button key={w} className="small" onClick={() => set({ bands: [...t.bands, { ...NEW[w] }] })} title={`Add a band at the far side: ${BAND_NAMES[w].toLowerCase()}`} data-testid={`strip-add-${w}`}>+ {BAND_NAMES[w]}</button>)}
+        {(['land', 'line', 'row', 'gap', 'piers', 'stops'] as const).map((w) => <button key={w} className="small" onClick={() => { set({ bands: [...t.bands, { ...NEW[w] }] }); setOpen(t.bands.length); }} title={`Add a band at the far side: ${BAND_NAMES[w].toLowerCase()}`} data-testid={`strip-add-${w}`}>+ {BAND_NAMES[w]}</button>)}
       </div>
     </div>
   );

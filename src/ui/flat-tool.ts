@@ -1015,7 +1015,7 @@ export function layoutWholeMap(): void {
 }
 /** The place a layout is being tried in, on the map in view (one begun on another map is not this map's). */
 export function layoutPlace() { const p = store.flatLayout; return p && p.space === store.spaceId ? p : null; }
-export function layoutAsk(): LayoutAsk { const l = store.flatTool.layout; return { id: l.id, numbers: l.numbers[l.id], main: l.main, wide: l.wide, cover: l.cover, steep: l.steep, seed: l.seed }; }
+export function layoutAsk(): LayoutAsk { const l = store.flatTool.layout, id = peekOf?.step === 'layout' ? peekOf.value as typeof l.id : l.id; return { id, numbers: l.numbers[id], main: l.main, wide: l.wide, cover: l.cover, steep: l.steep, seed: l.seed }; }
 let tried: { key: string; made: LayoutMade; km: number } | null = null;
 /** What the layout chosen lays in the outline, with the numbers as they are now (kept until something changes). */
 export function layoutTried(): { made: LayoutMade; km: number } | null {
@@ -1102,13 +1102,13 @@ function fillPick(view: View, p: Pt, q: Pt): void {
   if (t && t.kind === 'area' && t.geom.length >= 6 && (!place || areaOfRing(t.geom) < areaOfRing(place.outline))) place = { outline: t.geom.slice(), inset: 0 };
   // "Like there" (D408): the place clicked is measured, not filled.
   if (store.flatTool.fill.like) {
-    if (place) fillLike(place.outline); else tell('No block here to measure: click land closed in by roads or water, or an area of land; or choose "Draw the area" and click round the place.', 'info');
+    if (place) fillLike(place.outline); else tell('No block here to measure: click land closed in by roads or water, or an area of land; or choose "Draw round it" and click round the place.', 'info');
     return;
   }
   // A fill made here before (D407) is offered first: to be changed, or taken out.
   const old = fillAt(w, store.spaceId, q[0], q[1]);
   if (old) { store.set({ flatFill: null, flatFillPeek: null, flatFillOld: { space: store.spaceId, id: old.fill.id, block: place } }); redraw(); return; }
-  if (!place) { tell('No block here: click land closed in by roads or water (up to some 2 km across), or an area of land; or choose "Draw the area" and click round it.', 'info'); return; }
+  if (!place) { tell('No block here: click land closed in by roads or water (up to some 2 km across), or an area of land; or choose "Draw round it" and click round it.', 'info'); return; }
   store.set({ flatFill: { space: store.spaceId, ...place }, flatFillOld: null, ...noGates() });
   redraw();
 }
@@ -1251,7 +1251,7 @@ let sited: { key: string; made: SiteMade } | null = null;
 export function siteTried(): SiteMade | null {
   const place = sitePlace();
   if (!place) return null;
-  const t = store.flatTool.site, key = JSON.stringify([t.r, t.seed, place]);
+  const t0 = store.flatTool.site, t = peekOf?.step === 'site' ? { ...t0, r: peekOf.value as typeof t0.r } : t0, key = JSON.stringify([t.r, t.seed, place]);
   if (sited?.key !== key) sited = { key, made: siteIn(place.outline, place.on ? { ...t.r, ground: '' } : t.r, t.seed) };
   return sited.made;
 }
@@ -1272,7 +1272,7 @@ function sitePick(view: View, p: Pt, q: Pt): void {
     const cell = Math.max(0.5, reach / 400), inner = insetRing(plainRing(ring, Math.max(1.2, cell)), 6);
     if (inner) { store.set({ flatSite: { space: store.spaceId, outline: inner } }); redraw(); return; }
   }
-  tell('No place here: click an area of land, or land closed in by roads or water; or choose "Draw the outline" and click round the place.', 'info');
+  tell('No place here: click an area of land, or land closed in by roads or water; or choose "Draw round it" and click round the place.', 'info');
 }
 /** Keep what is tried: its land, lines and buildings, ordinary things, in one step. */
 export function keepSite(): void {
@@ -1298,10 +1298,20 @@ export function keepSite(): void {
 export function stripPlace() { const p = store.flatStrip; return p && p.space === store.spaceId ? p : null; }
 let stripped: { key: string; made: StripMade; side: 1 | -1; line: number[]; moved: number } | null = null;
 /** What the bands would make along the line: kept until something changes. Buildings keep off water and off what is on the map. */
+/**
+ * (flatcity-61, citybuild-24) A template shown on the map while the pointer rests on it in its list (Layout, Strip,
+ * Site), once a place is given; it goes back when the pointer leaves. Nothing is chosen by it.
+ */
+let peekOf: { step: 'layout' | 'strip' | 'site'; value: unknown } | null = null;
+export function peekTemplate(step: 'layout' | 'strip' | 'site', value: unknown | null): void {
+  const was = peekOf;
+  peekOf = value === null ? (peekOf?.step === step ? null : peekOf) : { step, value };
+  if (was !== peekOf) redraw();
+}
 export function stripTried(): StripMade | null {
   const here = flatHere(), w = store.world, place = stripPlace();
   if (!here || !w || !place) return null;
-  const t = store.flatTool.strip, hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
+  const t0 = store.flatTool.strip, t = peekOf?.step === 'strip' ? { ...t0, bands: peekOf.value as typeof t0.bands } : t0, hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
   const key = JSON.stringify([t.bands, t.side, t.seed, t.shore, place, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
   if (stripped?.key !== key) {
     const drawn = place.line, both = t.side === 2, room = stripRoom(t.bands) + t.bands.reduce((m, b) => Math.max(m, b.what === 'piers' ? b.length : 0), 0) + 110, box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];

@@ -61,6 +61,35 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D526. Building a city, step 3h.7: the panels show their choices as pictures and keep the rare ones folded (18 December 2026)
+
+**Why.** The second half of stage 3h's last 64 points: the building panels asked for words where a picture or a
+click on the map does better, and showed every rare setting at once.
+
+**What.**
+- Strip and Site choose from small pictures; Layout, Strip and Site show a template on the map while the mouse
+  rests on it (flatcity-39, 61; citybuild-24). Strip's bands fold to one line each, a new band opens (70).
+- Find shows only the rules asked for, "+ Add a rule…" (40). A thing's Years fold unless the map uses dates (71);
+  its rare actions (make real, save as a kind, level) go under its ☰ (72).
+- Pictures and Guides fold under "More", with pins to keep one in the list (54); the legend says "• the map has
+  some" (126). The Library opens at the side of the tools, its entries take their tool (23, 56, 97).
+- A kind's "+ New kind…" and "Change…" are the list's last entries; its settings open in a window beside the
+  panel, with plain words and units after the boxes (63, 64, 122, 128).
+- The height picture is one form (68); Fill's template starts "Houses round a block" (31); Street grid says when to
+  use it (62); Symbols: plain names, a recent row, size "Auto" (65); Blends in plain words and per cent (113);
+  plainer words in Layout, Connect, Fill, Site (115, 116).
+- Search finds the named streets, parks and buildings of a flat map, chooses one and brings the view there (20).
+- Send to… leaves the top bar for File, the Sheet panel and Presentation › Export (18).
+
+**Left, with reasons.** flatcity-4, 8, 10, 12, 14, 17, 21, 76, 92 (timeline, looks, layers, a merged Copies
+tool, words for districts, units everywhere: each touches pages beyond the building panels, or the Timeline
+another helper is changing); 41, 78, 83, 86, 89, 99, 103 (each needs its own look in the app: the side view from
+View, gallery pictures, Send's preview, look previews, the kept roads' far colour, the colours window, Properties
+cut off with no scroll bar, seen again on the Timeline page).
+
+**Checked.** Type check; `npm test` 1,315 of 1,315; build; `e2e/city-maps.e2e.ts` 11 of 11; a scratch run in the
+test browser, 5 of 5 (search chooses a named road, the kind window, Find, Strip's folds, the Library at the side).
+
 ### D525. Building a city, step 3h.6: the map shows what a click will do, and keeps what was made in hand (18 December 2026)
 
 **Why.** The rest of stage 3h (D513 to D517 left 64 points); this half is the map itself: a click took the wrong

@@ -256,7 +256,6 @@ export function FlatTop() {
     <span className="flat-top">
       <LookChooser spaceId={spaceId} />
       <WorkYear />
-      <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names" data-testid="flat-send">Send to…</button>
     </span>
   );
 }

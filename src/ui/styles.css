@@ -1883,3 +1883,19 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .flat-library-side .flat-library .library-block { margin-bottom: 10px; }
 .flat-library-side .flat-library .library-name { white-space: normal; text-align: left; }
 .flat-library-side .modal-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+/* (flatcity-39) Strip's and Site's templates: a compact grid of small pictures, as Layout's and Fill's. */
+.template-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.template-grid .layout-item { flex-direction: column; align-items: flex-start; gap: 2px; font-size: 11.5px; line-height: 1.2; padding: 3px; }
+.layout-item svg.template-pic { stroke: none; opacity: 1; border-radius: 2px; }
+/* (flatcity-70) A strip's band folded to one line. */
+.strip-band.shut { padding-top: 2px; padding-bottom: 2px; }
+.strip-band-open { text-align: left; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (flatcity-63) A kind's settings in a small window beside the tools. */
+.kind-window { position: fixed; z-index: 55; width: 320px; max-height: min(78vh, 640px); overflow: auto; padding: 8px 10px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 6px 22px rgba(0,0,0,0.45); }
+.kind-window-head { display: flex; align-items: baseline; gap: 4px; margin-bottom: 6px; }
+.kind-window-head .muted { flex: 1; font-size: 11px; }
+/* (flatcity-128) A unit after its box, as in the tools. */
+.with-unit { display: flex; align-items: center; gap: 4px; }
+.with-unit input { flex: 1; min-width: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.kind-editor > label > .with-unit { flex: 1 1 0; min-width: 0; margin-left: auto; }

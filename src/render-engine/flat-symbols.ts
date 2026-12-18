@@ -14,7 +14,14 @@ export function symbolPaths(id: string): string[] {
   pathCache.set(id, p);
   return p;
 }
-export const symbolName = (id: string) => byId.get(id)?.name ?? id;
+/** (flatcity-65) Plain names where the icon set's file names read oddly ("Religious christian" is a church). */
+const PLAIN: Record<string, string> = {
+  'religious-christian': 'Church', 'religious-jewish': 'Synagogue', 'religious-muslim': 'Mosque', 'religious-buddhist': 'Buddhist temple', 'religious-shinto': 'Shinto shrine',
+  harbor: 'Harbour', 'rail-light': 'Tram', 'rail-metro': 'Metro', 'tree-broadleaved': 'Broadleaf tree', 'tree-needleleaved': 'Conifer', 'tree-palm': 'Palm tree', 'tree-leafless': 'Bare tree',
+  'anchor-medal': 'Anchor', 'pier-fixed': 'Pier', 'mineshaft-profile': 'Mine shaft', 'well-pump-manual': 'Well', 'racetrack-boat': 'Rowing', 'racetrack-cycling': 'Cycle track', 'racetrack-horse': 'Horse racing',
+  bbq: 'Barbecue', 'restaurant-bbq': 'Barbecue restaurant', 'parking-paid': 'Paid parking', 'cliff-falling-rocks': 'Falling rocks', 'island-trees-building': 'Island with a house', 'islet-tree': 'Islet', landuse: 'Land use', marker: 'Pin',
+};
+export const symbolName = (id: string) => PLAIN[id] ?? byId.get(id)?.name ?? id;
 export const symbolSvg = (id: string, colour = '#222') => { const s = byId.get(id) ?? byId.get('marker')!; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${s.vb}" width="15" height="15" fill="${colour}">${s.svg}</svg>`; };
 
 /** The symbols in groups, for the Library panel. */

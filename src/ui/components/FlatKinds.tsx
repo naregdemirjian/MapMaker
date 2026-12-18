@@ -1,6 +1,7 @@
 // Kinds of your own (D392): in a tool's panel, the kind is chosen, made new and changed; a chosen thing is saved as
 // a kind. A kind is a named set of settings: change it and everything of that kind follows.
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useStore } from '../store.ts';
 import { flatOf, updateThing, type Thing } from '../../domain/flat.ts';
 import { ROOFS, roofOfKind } from '../../domain/flat-close.ts';
@@ -19,7 +20,8 @@ const mix = (a: string, b: string, k: number) => { const p = (h: string) => [1, 
 const blank = (v: string): number | undefined => { const n = Number(v); return v.trim() !== '' && Number.isFinite(n) ? n : undefined; };
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
-const LINE_STYLES: Array<[RoadClass['style'], string]> = [['road', 'Band'], ['dash', 'Dashes'], ['rail', 'Railway'], ['wall', 'Solid line'], ['hedge', 'Dots']];
+const LINE_STYLES: Array<[RoadClass['style'], string]> = [['road', 'A road (a band with edges)'], ['dash', 'Dashes'], ['rail', 'Railway'], ['wall', 'Solid line'], ['hedge', 'Dots']];
+const NEW_KIND = '__new-kind', CHANGE_KIND = '__change-kind';
 const PATTERNS: Array<[Cover['pattern'], string]> = [['none', 'Plain'], ['trees', 'Trees'], ['rows', 'Rows'], ['dots', 'Dots'], ['tufts', 'Tufts'], ['marsh', 'Marsh'], ['rocks', 'Rocks']];
 const SERIF = '"Georgia", serif', SANS = '"Inter", system-ui, sans-serif';
 
@@ -29,23 +31,30 @@ const SERIF = '"Georgia", serif', SANS = '"Inter", system-ui, sans-serif';
  */
 export function KindChooser<B extends KindBlock>({ block, value, onChoose, testId, label = 'Kind', tag = '' }: { block: B; value: string; onChoose: (k: KindOf[B]) => void; testId: string; /** What the chooser is for, where a panel has two ("Main roads"); `tag` tells their buttons apart. */ label?: string; tag?: string }) {
   const s = useStore();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<{ x: number; y: number } | null>(null);
   if (!s.world) return null;
   const kinds = kindsOf(s.world), now = kinds.get(block, value), one = KIND_BLOCKS.find((b) => b.id === block)!.one;
+  const openAt = (el: Element) => { const panel = el.closest('.build-side, .flat-options') ?? el, r = panel.getBoundingClientRect(), y = Math.max(60, Math.min(window.innerHeight - 420, el.getBoundingClientRect().top - 20)); setOpen({ x: Math.min(window.innerWidth - 330, r.right + 6), y }); };
   const make = async () => {
     const name = await s.askText('New kind', `Name of the new kind of ${one} (it starts as a copy of ${now.name})`, '', 'Make it');
     if (!name?.trim()) return;
     const id = s.execute((w) => addKind(w, block, name, { from: now.id }));
-    if (id) { onChoose(kindsOf(s.world!).get(block, id)); setOpen(true); }
+    if (id) { onChoose(kindsOf(s.world!).get(block, id)); setOpen({ x: Math.min(window.innerWidth - 330, 300), y: 120 }); }
   };
   return (
     <div className="kind-chooser" data-testid={`kinds-${block}${tag}`}>
-      <label className="inline" title={`The kind of ${one} to draw. Tip: I over the map takes the kind under the mouse`}>{label}<select value={now.id} onChange={(e) => onChoose(kinds.get(block, e.target.value))} data-testid={testId}>{kinds.listed(block, value).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-      <div className="kind-buttons">
+      {/* (flatcity-64) "+ New kind…" and "Change…" are the list's last entries, not a row of links under it. */}
+      <label className="inline" title={`The kind of ${one} to draw. Tip: I over the map takes the kind under the mouse`}>{label}<select value={now.id} onChange={(e) => { if (e.target.value === NEW_KIND) void make(); else if (e.target.value === CHANGE_KIND) openAt(e.currentTarget); else onChoose(kinds.get(block, e.target.value)); }} data-testid={testId}>{kinds.listed(block, value).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option disabled>──────</option><option value={NEW_KIND}>+ New kind…</option><option value={CHANGE_KIND}>Change {now.name}…</option></select></label>
+      {/* (The links stay for the keyboard and for tests, out of sight: the list's entries do the same.) */}
+      <div className="kind-buttons sr-only">
         <button className="small link" onClick={() => void make()} title={`A kind of ${one} of your own: a copy of ${now.name} to change as you like`} data-testid={`kind-new-${block}${tag}`}>+ New kind…</button>
-        <button className={`small link ${open ? 'on' : ''}`} onClick={() => setOpen(!open)} title={`The settings of ${now.name}: change them and everything of this kind follows`} data-testid={`kind-change-${block}${tag}`}>{open ? 'Done' : 'Change…'}</button>
+        <button className={`small link ${open ? 'on' : ''}`} onClick={(e) => (open ? setOpen(null) : openAt(e.currentTarget))} title={`The settings of ${now.name}: change them and everything of this kind follows`} data-testid={`kind-change-${block}${tag}`}>{open ? 'Done' : 'Change…'}</button>
       </div>
-      {open && <KindEditor block={block} id={now.id} onChoose={onChoose} />}
+      {/* (flatcity-63) A kind's settings open in a small window beside the tools, not inside the narrow panel. */}
+      {open && createPortal(<div className="kind-window" style={{ left: open.x, top: open.y }} data-testid={`kind-window-${block}${tag}`}>
+        <div className="kind-window-head"><b>{now.name}</b><span className="muted"> · its settings: all of this kind follow</span><button className="small link" onClick={() => setOpen(null)} aria-label="Done" data-testid={`kind-done-${block}${tag}`}>Done</button></div>
+        <KindEditor block={block} id={now.id} onChoose={onChoose} />
+      </div>, document.body)}
     </div>
   );
 }
@@ -64,43 +73,43 @@ function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id
       <label>Name<input value={k.name} onChange={(ev) => ev.target.value.trim() && set({ name: ev.target.value })} data-testid="kind-name" /></label>
       {block === 'road' && <>
         <label>Drawn as<select value={road.style} onChange={(ev) => set({ style: ev.target.value })} data-testid="kind-style">{LINE_STYLES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
-        <label>Width (m)<input type="number" min={0.1} max={2000} step={0.5} value={road.width} onChange={(ev) => set({ width: num(ev.target.value, 0.1, 2000, road.width) })} data-testid="kind-width" /></label>
+        <label>Width<span className="with-unit"><input type="number" min={0.1} max={2000} step={0.5} value={road.width} onChange={(ev) => set({ width: num(ev.target.value, 0.1, 2000, road.width) })} data-testid="kind-width" /> m</span></label>
         <label>Colour<input type="color" value={hexOf(road.fill)} onChange={(ev) => set({ fill: ev.target.value, own: true })} data-testid="kind-colour" /></label>
         {road.style === 'road' && <label>Edges<input type="color" value={hexOf(road.casing, '#8a8a8a')} onChange={(ev) => set({ casing: ev.target.value, own: true })} /></label>}
-        <label title="Lines with a higher number are drawn over those with a lower one">Drawn over<input type="number" min={0} max={99} step={1} value={road.rank} onChange={(ev) => set({ rank: Math.round(num(ev.target.value, 0, 99, road.rank)) })} /></label>
+        <label title="Lines with a higher number are drawn over those with a lower one">Drawn above others<input type="number" min={0} max={99} step={1} value={road.rank} onChange={(ev) => set({ rank: Math.round(num(ev.target.value, 0, 99, road.rank)) })} /></label>
         <label className="check" title="Off: it leaves the map when it would be thinner than a hair"><input type="checkbox" checked={road.hideBelow === 0} onChange={(ev) => set({ hideBelow: ev.target.checked ? 0 : 0.25 })} /> Shown from far out</label>
-        <label title="How high it stands (a wall, a deck): any number. Empty: not said">Height (m)<input type="number" value={road.height ?? ''} onChange={(ev) => set({ height: blank(ev.target.value) })} data-testid="kind-height" /></label>
+        <label title="How high it stands (a wall, a deck): any number. Empty: not said">Height<span className="with-unit"><input type="number" value={road.height ?? ''} onChange={(ev) => set({ height: blank(ev.target.value) })} data-testid="kind-height" /> m</span></label>
         <label title="What lines of this kind do where they cross the sea, a lake or a river: made by itself as they are drawn">Over water<select value={overWater(road)} onChange={(ev) => set({ water: ev.target.value })} data-testid="kind-water"><option value="bridge">A bridge</option><option value="tunnel">A tunnel</option><option value="none">Runs on as it is</option></select></label>
-        <label title="What lines of this kind do with the lines they meet: join them (the pen lands on them), or pass over them (drawn on top, as a flyover) or under them">Other lines<select value={meetsOf(road)} onChange={(ev) => set({ meets: ev.target.value })} data-testid="kind-meets"><option value="join">Joins them</option><option value="over">Passes over</option><option value="under">Passes under</option></select></label>
+        <label title="What lines of this kind do with the lines they meet: join them (the pen lands on them), or pass over them (drawn on top, as a flyover) or under them">Roads and rivers it meets<select value={meetsOf(road)} onChange={(ev) => set({ meets: ev.target.value })} data-testid="kind-meets"><option value="join">Joins them</option><option value="over">Passes over</option><option value="under">Passes under</option></select></label>
         <b className="kind-group" data-testid="kind-close" title="What lies beside and on lines of this kind when one comes near, where the map shows the close-up (the tick at the top). Drawn from these numbers each time, the same every time; nothing is added to the map. Empty or 0: none">Close-up</b>
-        {road.style === 'road' && <label title="A pavement at either side of the carriageway, so wide">Pavement (m)<input type="number" min={0} max={100} step={0.5} value={road.pave || ''} onChange={(ev) => set({ pave: blank(ev.target.value) ?? 0 })} data-testid="kind-pave" /></label>}
+        {road.style === 'road' && <label title="A pavement at either side of the carriageway, so wide">Pavement<span className="with-unit"><input type="number" min={0} max={100} step={0.5} value={road.pave || ''} onChange={(ev) => set({ pave: blank(ev.target.value) ?? 0 })} data-testid="kind-pave" /> m</span></label>}
         {road.style === 'road' && <label title="How many lanes are marked on it: lines between them, the middle one solid from four lanes on. Empty, 0 or 1: no lines">Lanes<input type="number" min={0} max={16} step={1} value={road.lanes || ''} onChange={(ev) => set({ lanes: blank(ev.target.value) ?? 0 })} data-testid="kind-lanes" /></label>}
-        <label title="A tree at either side, one every so many metres">Trees every (m)<input type="number" min={0} max={1000} step={1} value={road.treesEvery || ''} onChange={(ev) => set({ treesEvery: blank(ev.target.value) ?? 0 })} data-testid="kind-trees-every" /></label>
-        <label title="A lamp every so many metres, at one side and the other in turn">Lamps every (m)<input type="number" min={0} max={1000} step={1} value={road.lampsEvery || ''} onChange={(ev) => set({ lampsEvery: blank(ev.target.value) ?? 0 })} data-testid="kind-lamps-every" /></label>
+        <label title="A tree at either side, one every so many metres">Trees every<span className="with-unit"><input type="number" min={0} max={1000} step={1} value={road.treesEvery || ''} onChange={(ev) => set({ treesEvery: blank(ev.target.value) ?? 0 })} data-testid="kind-trees-every" /> m</span></label>
+        <label title="A lamp every so many metres, at one side and the other in turn">Lamps every<span className="with-unit"><input type="number" min={0} max={1000} step={1} value={road.lampsEvery || ''} onChange={(ev) => set({ lampsEvery: blank(ev.target.value) ?? 0 })} data-testid="kind-lamps-every" /> m</span></label>
       </>}
       {block === 'area' && <>
         <label>Colour<input type="color" value={hexOf(cover.fill)} onChange={(ev) => set({ fill: ev.target.value, own: true, film: undefined })} data-testid="kind-colour" /></label>
         <label>Pattern<select value={cover.pattern} onChange={(ev) => set({ pattern: ev.target.value })} data-testid="kind-pattern">{PATTERNS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
         {cover.pattern !== 'none' && <>
           <label>Pattern's colour<input type="color" value={hexOf(cover.mark)} onChange={(ev) => set({ mark: ev.target.value, treeEdge: ev.target.value, tree: mix(cover.fill, ev.target.value, 0.45), own: true })} /></label>
-          <label>Spacing (m)<input type="number" min={1} max={10000} value={cover.spacing} onChange={(ev) => set({ spacing: num(ev.target.value, 1, 10000, cover.spacing) })} data-testid="kind-spacing" /></label>
+          <label>Spacing<span className="with-unit"><input type="number" min={1} max={10000} value={cover.spacing} onChange={(ev) => set({ spacing: num(ev.target.value, 1, 10000, cover.spacing) })} data-testid="kind-spacing" /> m</span></label>
         </>}
         <label className="check"><input type="checkbox" checked={!!cover.edge} onChange={(ev) => set({ edge: ev.target.checked ? hexOf(cover.mark) : undefined, dash: undefined })} /> A line round it</label>
         <b className="kind-group" title="Drawn only when you come near, on maps that show the close-up; nothing is added to the map">Close-up</b>
-        <label title="A hedge round its edge, so wide. Empty or 0: none">Hedge (m)<input type="number" min={0} max={50} step={0.5} value={cover.hedge || ''} onChange={(ev) => set({ hedge: blank(ev.target.value) ?? 0 })} data-testid="kind-hedge" /></label>
-        <label title="A tree round its edge every so many metres. Empty or 0: none">Trees every (m)<input type="number" min={0} max={1000} step={1} value={cover.edgeTrees || ''} onChange={(ev) => set({ edgeTrees: blank(ev.target.value) ?? 0 })} data-testid="kind-edge-trees" /></label>
+        <label title="A hedge round its edge, so wide. Empty or 0: none">Hedge<span className="with-unit"><input type="number" min={0} max={50} step={0.5} value={cover.hedge || ''} onChange={(ev) => set({ hedge: blank(ev.target.value) ?? 0 })} data-testid="kind-hedge" /> m</span></label>
+        <label title="A tree round its edge every so many metres. Empty or 0: none">Trees every<span className="with-unit"><input type="number" min={0} max={1000} step={1} value={cover.edgeTrees || ''} onChange={(ev) => set({ edgeTrees: blank(ev.target.value) ?? 0 })} data-testid="kind-edge-trees" /> m</span></label>
       </>}
       {block === 'building' && <>
         <label className="check" title="Off: the colour of the map's look"><input type="checkbox" checked={!!bld.colour} onChange={(ev) => set({ colour: ev.target.checked ? '#8f7b69' : undefined })} data-testid="kind-own-colour" /> A colour of its own</label>
         {bld.colour && <label>Colour<input type="color" value={hexOf(bld.colour)} onChange={(ev) => set({ colour: ev.target.value })} data-testid="kind-colour" /></label>}
-        <label className="check" title="Drawn stronger, and kept on the map from far out"><input type="checkbox" checked={bld.landmark} onChange={(ev) => set({ landmark: ev.target.checked })} /> Stands out</label>
-        <label title="How high buildings of this kind stand: any number. Empty: not said">Height (m)<input type="number" value={bld.height ?? ''} onChange={(ev) => set({ height: blank(ev.target.value) })} data-testid="kind-height" /></label>
+        <label className="check" title="Drawn stronger, and kept on the map from far out"><input type="checkbox" checked={bld.landmark} onChange={(ev) => set({ landmark: ev.target.checked })} /> A landmark</label>
+        <label title="How high buildings of this kind stand: any number. Empty: not said">Height<span className="with-unit"><input type="number" value={bld.height ?? ''} onChange={(ev) => set({ height: blank(ev.target.value) })} data-testid="kind-height" /> m</span></label>
         <label title="Their floors: any number. Empty: not said">Floors<input type="number" value={bld.floors ?? ''} onChange={(ev) => set({ floors: blank(ev.target.value) })} data-testid="kind-floors" /></label>
         <b className="kind-group" title="Drawn only when you come near, on maps that show the close-up; nothing is added to the map">Close-up</b>
         <label title="The roof drawn on buildings of this kind close in. A ridge or a hipped roof shows on buildings of four corners; a flat roof's edge on any. The front is the side at the street on houses the makers lay, and the side drawn first on one drawn by hand">Roof<select value={roofOfKind(bld.roof) ?? ''} onChange={(ev) => set({ roof: ev.target.value })} data-testid="kind-roof"><option value="">None</option>{ROOFS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
       </>}
       {block === 'name' && <>
-        <label title="How large the letters are on the ground, on this map">Size (m)<input type="number" min={0.1} max={1e6} value={sizeForMap(nm.size, long)} onChange={(ev) => set({ size: Math.round((num(ev.target.value, 0.1, 1e6, nm.size) / Math.max(0.05, long / 6000)) * 100) / 100 })} data-testid="kind-size" /></label>
+        <label title="How large the letters are on the ground, on this map">Size<span className="with-unit"><input type="number" min={0.1} max={1e6} value={sizeForMap(nm.size, long)} onChange={(ev) => set({ size: Math.round((num(ev.target.value, 0.1, 1e6, nm.size) / Math.max(0.05, long / 6000)) * 100) / 100 })} data-testid="kind-size" /> m</span></label>
         <label>Letters<select value={nm.font.includes('Georgia') ? 'serif' : 'sans'} onChange={(ev) => set({ font: ev.target.value === 'serif' ? SERIF : SANS })}><option value="serif">With serifs</option><option value="sans">Plain</option></select></label>
         <label className="check"><input type="checkbox" checked={Number(nm.weight) >= 600} onChange={(ev) => set({ weight: ev.target.checked ? '600' : '400' })} /> Bold</label>
         <label className="check"><input type="checkbox" checked={nm.italic} onChange={(ev) => set({ italic: ev.target.checked })} /> Slanted</label>
