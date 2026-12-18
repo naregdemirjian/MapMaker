@@ -2566,6 +2566,23 @@ export function setEventScreenSeconds(world: World, id: string, seconds: number 
  * An event's own transition look (D137): its changes look this way wherever they animate (the working view and
  * every shot), and take the look's style where a shot animates them; null: the shot's look.
  */
+/**
+ * (D518, scale-2) An event drawn on its own, never inside a longer event that only holds it by its dates (on the
+ * timeline's tracks, in the Outline and on the story line); `false`: inside again.
+ */
+export function setEventApart(world: World, id: string, apart: boolean): CommandResult {
+  const e = world.get('event', id);
+  if (!e) throw new Error('That event no longer exists.');
+  const p = parseJSON<Record<string, unknown>>(e.presentation, {}) ?? {};
+  if (apart) p.apart = true; else delete p.apart;
+  return run(world, apart ? `"${e.name}" on its own` : `"${e.name}" inside longer events again`, (tx) => tx.patch('event', id, { presentation: JSON.stringify(p) }));
+}
+
+/** (D518) Whether an event is drawn on its own, never inside a longer one (see setEventApart). */
+export function eventApart(presentation: string | null | undefined): boolean {
+  return parseJSON<Record<string, unknown>>(presentation ?? '', {})?.apart === true;
+}
+
 export function setEventLook(world: World, id: string, look: string | null): CommandResult {
   const e = world.get('event', id);
   if (!e) throw new Error('That event no longer exists.');

@@ -63,6 +63,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 2.4 (D508): Properties shows `ManyChosen` over the last one clicked (the right-click menu's actions);
   `store.takeTool(patch)` opens History when the page lacks the tool; `selectHint(w, space, page)` fits the Select
   tool's line; `QuickStart` has steps per kind of map (own system, space, flat, round; the star screen its own).
+- **Timeline (stage 3a)**: step 3a.1 (D518): the preview's camera is `${spaceId}#preview` (`store.cameraKey`);
+  `event-places.ts` (`eventsBox`, `cameraOn`, `boxInView`) frames events; `store.frameEvents`, `openInHistory`,
+  `timelineLit`, `chooseShot`; `PreviewChoices`/`usePreviewFollow` in `QuietMenu.tsx`; an event's `apart` flag
+  (`cmd.setEventApart`); `layoutTracks(…, room)`; `useKeptScroll` (`kept-scroll.ts`).
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,

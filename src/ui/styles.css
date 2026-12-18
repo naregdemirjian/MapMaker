@@ -1813,3 +1813,14 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .inline-dialog .stat-keys input, .inline-dialog .stat-keys .date-field, .inline-dialog .sea-keys input, .inline-dialog .sea-keys .date-field { width: 100%; min-width: 0; }
 /* (D506, present-3) A note on the preview while a place is being chosen. */
 .pick-note { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 3px; background: rgba(20, 20, 20, 0.88); color: #fff; font-size: 12.5px; pointer-events: none; box-shadow: 0 1px 6px rgba(0,0,0,0.5); }
+/* (D518) The Timeline: a new event named in place; the empty timeline's line; the country whose events are lit. */
+.tl-new-here { position: absolute; z-index: 3; }
+.tl-new-here input { width: 220px; height: 20px; padding: 0 6px; font-size: 12px; border: 2px solid #ffd166; border-radius: 3px; background: #2b2b2b; color: var(--text); }
+.tl-empty { position: absolute; left: 0; right: 0; top: 45%; text-align: center; color: var(--muted); font-size: 13px; pointer-events: none; }
+.tl-lit { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #5fd3ff; white-space: nowrap; }
+.quiet-preview { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.event-groups-here { margin: 8px 0; }
+.event-groups-here .field-label { display: block; color: var(--muted); margin-bottom: 3px; }
+.note-warn { color: #f0c36a; margin: 6px 0; }
+/* (D518, storyline-7) Words typed right on the story line. */
+.sl-words { position: absolute; z-index: 4; min-height: 24px; padding: 4px 6px; font-size: 13px; line-height: 1.35; border: 2px solid #ffd166; border-radius: 4px; background: rgba(20,20,20,0.95); color: #f0f0f0; resize: none; }

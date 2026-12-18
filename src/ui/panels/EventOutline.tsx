@@ -45,7 +45,7 @@ export function EventOutlinePanel() {
   const chapters = useMemo(() => [...groups.map((g) => ({ id: g.id, name: g.name, color: g.color })), { id: '', name: 'Not in a group', color: '#4f7ca8' }]
     .map((c) => {
       const mine = events.filter((e) => (first.get(e.id) ?? '') === c.id);
-      return { ...c, count: mine.length, roots: outline(mine.map((e) => ({ id: e.id, name: e.name, start: day(e.start_day, e.start_ms), end: e.end_day !== null ? day(e.end_day, e.end_ms ?? 0) : null }))) };
+      return { ...c, count: mine.length, roots: outline(mine.map((e) => ({ id: e.id, name: e.name, start: day(e.start_day, e.start_ms), end: e.end_day !== null ? day(e.end_day, e.end_ms ?? 0) : null, apart: cmd.eventApart(e.presentation) }))) };
     })
     .filter((c) => c.count),
   // eslint-disable-next-line react-hooks/exhaustive-deps

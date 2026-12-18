@@ -95,6 +95,12 @@ export function defaultDock(page: Page): DockLayout {
 }
 
 function timelineDock(own: PanelId[]): DockLayout {
+  // (D518, timeline-28) Properties has the whole right column, Looks and Story line design one tab away beside it;
+  // (timeline-95) the small map taller, nearer the Earth's shape, over the Groups tab.
+  return { root: split('row', [split('col', [stack([VIEWER], 260), stack(own, 0, 'groups')], 290), stack(['timeline', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };
+}
+/** The Timeline page's arrangement before D518: Properties over Looks and Story line design. */
+function timelineDockD501(own: PanelId[]): DockLayout {
   return { root: split('row', [split('col', [stack([VIEWER], 200), stack(own, 0, 'groups')], 290), stack(['timeline', 'event-table', 'event-outline']), split('col', [stack(['properties']), stack(['looks', 'story-design'])], 320)]), floats: [] };
 }
 
@@ -122,9 +128,10 @@ export function homeDock(page: Page): DockLayout {
  * The first layouts before D501, by page: a layout still as it was at first (never arranged by hand) becomes the new
  * first one, so the fewer tabs reach those who never changed them. One arranged by hand is never changed.
  */
-const BEFORE_D501: Partial<Record<Page, () => DockLayout>> = {
-  history: () => ({ root: split('col', [split('row', [stack(['tools'], 44), stack(['layers', 'countries', 'places', 'areas', 'events', 'maps', 'effects'], 250, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] }),
-  timeline: () => timelineDock(['groups', 'types', 'branches', 'statistics', 'calendar']),
+const BEFORE_D501: Partial<Record<Page, () => DockLayout[]>> = {
+  history: () => [ ({ root: split('col', [split('row', [stack(['tools'], 44), stack(['layers', 'countries', 'places', 'areas', 'events', 'maps', 'effects'], 250, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] })],
+  // (D518) And the Timeline page's of D501, never arranged by hand: the new one.
+  timeline: () => [timelineDockD501(['groups', 'types', 'branches', 'statistics', 'calendar']), timelineDockD501(['groups', 'types'])],
 };
 
 /** A page's arrangement now, and the one saved for it (null: none saved; Reset returns to the first). */
@@ -142,8 +149,8 @@ export function cleanDocks(raw: unknown): Docks {
     // (Every page holds its viewer: the map.)
     const required = [VIEWER];
     const saved = v.saved ? cleanLayout(v.saved, known, first, required) : null;
-    const live = cleanLayout(v.live, known, saved ?? first, required), before = BEFORE_D501[id]?.();
-    out[id] = { live: before && sameShape(live, before) && !live.floats.length ? first : live, saved };
+    const live = cleanLayout(v.live, known, saved ?? first, required), before = BEFORE_D501[id]?.() ?? [];
+    out[id] = { live: before.some((b) => sameShape(live, b)) && !live.floats.length ? first : live, saved };
   }
   return out;
 }

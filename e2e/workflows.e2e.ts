@@ -7009,7 +7009,7 @@ try {
     await page.getByTestId('studio-timeline').click();
     await page.getByTestId('reset-workspace').click();
     assert.equal(await store('s.pageNow()'), 'timeline');
-    assert.equal(Math.round((await box('[data-testid="dock-stack-viewer"]')).height), 200);
+    assert.equal(Math.round((await box('[data-testid="dock-stack-viewer"]')).height), 260, 'the small map taller, nearer the shape of the map (D518)');
     assert.ok((await box('[data-testid="dock-stack-timeline-event-table-event-outline"]')).height > 2 * (await box('[data-testid="dock-stack-viewer"]')).height, 'the timeline (with the table, D242) takes the room');
     assert.equal(await page.getByTestId('tool-strip').count(), 0);
     assert.equal(await page.getByTestId('options-bar').count(), 0);
@@ -7837,10 +7837,11 @@ try {
     // A double-click on empty time, under the tracks: a new event there, planned (nothing recorded into it here).
     const tb = (await page.getByTestId('timeline').boundingBox())!;
     await page.mouse.dblclick(tb.x + tb.width / 2, tb.y + tb.height - 69 - 18);
-    await page.getByTestId('event-name').waitFor();
+    // (D518, timeline-19) Named right where the double-click was; Enter keeps it.
+    await page.getByTestId('timeline-new-name').waitFor();
     const at = await store('s.time.day') as number;
-    await page.getByTestId('event-name').fill('Siege of Sel');
-    await page.getByTestId('event-create').click();
+    await page.getByTestId('timeline-new-name').fill('Siege of Sel');
+    await page.getByTestId('timeline-new-name').press('Enter');
     await h.saved();
     const id = await store(`s.world.all('event').find((e) => e.name === 'Siege of Sel').id`) as string;
     assert.equal(await store(`s.world.get('event', ${JSON.stringify(id)}).start_day`), at, 'at the date double-clicked');
@@ -9317,7 +9318,9 @@ try {
     await head.click();
     mine = (await laid()).tracks.find((t) => t.id === gid)!;
     assert.equal(mine.folded, false);
-    // Under the events: the strip of every change and branches, open at first (D376), folded and opened again.
+    // Under the events: the strip of every change and branches, folded at first in the Timeline studio (D518), opened and folded again.
+    assert.equal(await page.getByTestId('track-other').getAttribute('aria-expanded'), 'false');
+    await page.getByTestId('track-other').click();
     assert.equal(await page.getByTestId('track-other').getAttribute('aria-expanded'), 'true');
     await h.screenshot('timeline-other-open');
     await page.getByTestId('track-other').click();

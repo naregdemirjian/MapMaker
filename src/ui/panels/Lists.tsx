@@ -1,10 +1,11 @@
 // The lists (D199), each a panel of its own (S1, D234): maps, layers, countries, people and places, areas, events; each
 // with its "+" button, and a filter where the list is long (tidy stage, D213: moved here from Panels.tsx).
 import { mapTree, linkOf, linkText, LINK_KIND_NAMES } from '../../domain/links.ts';
-import { useState, memo } from 'react';
+import { useState, useRef, memo } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatLayers } from '../components/FlatBuild.tsx';
 import { useStore, store } from '../store.ts';
+import { useKeptScroll } from '../kept-scroll.ts';
 import { toolIfHere } from '../tools.ts';
 import * as cmd from '../../domain/commands.ts';
 import { fromStore, add } from '../../core-time/index.ts';
@@ -149,10 +150,13 @@ const EntityRows = memo(function EntityRows({ section, filter }: { sig: string; 
   const s = store, w = s.world!;
   // (With a filter the list is flat: the things whose names answer it, cities in countries among them, without the groups.)
   const lists = outlinerLists(s);
-  const flat = (): OutlinerItem[] => (section === 'countries' ? lists.political : section === 'characters' ? lists.characters : lists.others).filter((e) => nameMatches(e.name, filter)).map((e) => ({ kind: 'entity', e, depth: 0, cities: 0 }));
+  // (D518, scale-1) Every name a country, city or person has had answers the filter, as in the Search box.
+  const named = (e: { id: string; name: string }) => nameMatches(e.name, filter) || (store.engine?.namesOf(e.id) ?? []).some((n) => nameMatches(n.name, filter));
+  const flat = (): OutlinerItem[] => (section === 'countries' ? lists.political : section === 'characters' ? lists.characters : lists.others).filter(named).map((e) => ({ kind: 'entity', e, depth: 0, cities: 0 }));
   const items = filter.trim() ? flat() : lists.items[section];
   const order = items.filter((it): it is Extract<OutlinerItem, { kind: 'entity' }> => it.kind === 'entity').map((it) => it.e.id);
   const chosen = new Set(s.chosen('entity'));
+  if (filter.trim() && !items.length) return <div className="muted list-none" data-testid="list-nothing">Nothing called “{filter.trim()}”.</div>;
   return <>{items.map((it) => {
     if (it.kind === 'group') {
       const folded = s.collapsed.includes(`grp:${it.g.id}`);
@@ -244,11 +248,14 @@ export function ListPanel({ list }: { list: ListKind }) {
     </div>
   );
   const filter = s.listFilters[list] ?? '';
+  // (D518, journeys-15) Back from another page, where it was scrolled.
+  const listBox = useRef<HTMLDivElement>(null);
+  useKeptScroll(`list:${s.pageNow()}:${list}`, listBox);
   const on = (...kinds: ListKind[]) => kinds.includes(list);
   const filtered = list === 'countries' || list === 'places' || list === 'events';
   const setFilter = (v: string) => s.set({ listFilters: { ...s.listFilters, [list]: v } });
   return (
-    <div className="list-panel" data-list={list}>
+    <div className="list-panel" data-list={list} ref={listBox}>
       {filtered && (
         <div className="list-filter">
           <input type="search" placeholder="Filter by name" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFilter(''); }} data-testid={`list-filter-${list}`} aria-label="Filter the list by name" />

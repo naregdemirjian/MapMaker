@@ -158,6 +158,10 @@ export function StoryLine() {
   const [linking, setLinking] = useState<null | { from: StoryEnd; x: number; y: number }>(null);
   const [pictureRef, setPictureRef] = useState(false);
   const [exporting, setExporting] = useState<null | 'png' | 'svg'>(null);
+  /** (D518, storyline-6) The picture being saved names every event: none gathered into a count. */
+  const [namesAll, setNamesAll] = useState(false);
+  /** (D518, storyline-7, -8) A note's, words' or line's words being typed right on the story line. */
+  const [editing, setEditing] = useState<null | { id: string; select: boolean }>(null);
   const exportSvg = useRef<SVGSVGElement | null>(null);
   type Drag =
     | { kind: 'pan'; x: number; y: number; px: number; py: number }
@@ -185,7 +189,7 @@ export function StoryLine() {
     // (A thing placed chosen in the design panel's list: brought into view.)
     const show = (e: Event) => { const it = (e as CustomEvent<StoryItem>).detail; showItem.current?.(it); };
     window.addEventListener('mapmaker:story-show', show);
-    const save = (e: Event) => setExporting((e as CustomEvent<'png' | 'svg'>).detail);
+    const save = (e: Event) => { const d = (e as CustomEvent<{ kind: 'png' | 'svg'; names: boolean }>).detail; setNamesAll(d.names); setExporting(d.kind); };
     window.addEventListener('mapmaker:story-export', save);
     // (Escape used, D497: only a press that gives nothing up here lets go of an event chosen, App.tsx.)
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && (store.storyTool !== 'select' || store.storyItem)) { e.preventDefault(); store.set({ storyTool: 'select', storyItem: null }); } };
@@ -195,7 +199,7 @@ export function StoryLine() {
 
   const { items: _items, ...shape } = settings;
   const key = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('event_group_member'), world.tableRevision('event_type'), s.branch, (s.eventFilter ?? ['*']).join(','),
-    step, JSON.stringify(shape), s.engine?.revision ?? 0, calendarNow().id ?? ''].join('|');
+    step, JSON.stringify(shape), s.engine?.revision ?? 0, calendarNow().id ?? '', namesAll && exporting ? 'all' : ''].join('|');
   const built: Built = useMemo(() => {
     const f = fontsOf(st);
     const filter = eventFilterSet();
@@ -231,7 +235,7 @@ export function StoryLine() {
     const m: Partial<SLMetrics> = {
       stem: st.names.stem, stop: st.stops.size, line: st.lines.width, laneGap: st.layout.laneGap, lineGap: st.layout.lineGap, bend: st.layout.bendLength,
       groundPad: st.grounds.pad, head: st.grounds.titleSize + 12, pill: Math.max(22, st.names.size + 12), pillText: f.dateLine, place: st.layout.place,
-      gather: st.collapse.on ? st.collapse.room : 0,
+      gather: st.collapse.on && !(namesAll && exporting) ? st.collapse.room : 0,
       gatherBox: { w: Math.ceil(Math.max(textWidth('888 events', f.name), st.names.dates ? textWidth('8888 – 8888', f.date) * 1.3 : 0)) + 4, h: f.nameLine + (st.names.dates ? f.dateLine : 0) },
     };
     const laid = layoutStoryline(evs.filter((e) => e.lines.some((l) => !settings.lineLooks[l]?.hidden)).map((e) => ({ ...e, lines: e.lines.filter((l) => !settings.lineLooks[l]?.hidden) })),
@@ -275,7 +279,7 @@ export function StoryLine() {
     if (!exporting || !exportSvg.current) return;
     const kind = exporting, svg = exportSvg.current;
     const name = (world.get('story', storyIdOf(world) ?? '')?.name ?? 'Story line').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Story line';
-    void saveStoryPicture(svg, kind, name, colour(st.canvas.background, '#10161d'), st.canvas).catch((e) => store.toast((e as Error).message, 'error')).finally(() => setExporting(null));
+    void saveStoryPicture(svg, kind, name, colour(st.canvas.background, '#10161d'), st.canvas).catch((e) => store.toast((e as Error).message, 'error')).finally(() => { setExporting(null); setNamesAll(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exporting]);
 
@@ -301,7 +305,8 @@ export function StoryLine() {
   // (Saved as a picture: everything drawn, nothing chosen, no reference pictures, no date viewed.)
   const exp = exporting !== null;
   const chosen = new Set(exp ? [] : s.chosen('event'));
-  const find = s.timelineFind.trim();
+  // (D518, storyline-49) A word left in Find an event fades nothing in the saved picture.
+  const find = exp ? '' : s.timelineFind.trim();
   const tool = s.storyTool;
   const local = (e: { clientX: number; clientY: number }) => { const r = wrap.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const toggleFold = (id: string) => changeStory((x) => ({ ...x, folded: x.folded.includes(id) ? x.folded.filter((y) => y !== id) : [...x.folded, id] }), settings.folded.includes(id) ? 'Open it on the story line' : 'Fold to one stop');
@@ -312,6 +317,12 @@ export function StoryLine() {
     storyZoom(Math.max(1.6, Math.min(64, (size.w * 0.6) / span)));
   }
   const chooseItem = (id: string | null) => store.set({ storyItem: id, ...(id ? { selection: null, multi: null } : {}) });
+  /** (D518, storyline-7) A double-click on a note, words or a line: its words typed right there; a picture: its settings. */
+  function openWords(it: StoryItem) {
+    chooseItem(it.id);
+    if (it.kind === 'picture') { store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); return; }
+    setEditing({ id: it.id, select: false });
+  }
   /** An event clicked: chosen, at its start (Ctrl: added to those chosen, or taken out). */
   function pick(e: React.MouseEvent | React.PointerEvent, id: string) {
     e.stopPropagation();
@@ -419,6 +430,8 @@ export function StoryLine() {
       changeStory((x) => ({ ...x, items: [...x.items, it] }), tool === 'note' ? 'Add a note' : 'Add words');
       store.set({ storyTool: 'select', storyItem: it.id, storyTab: 'chosen', selection: null, multi: null });
       store.openPanel('story-design');
+      // (D518, storyline-8) The cursor in its words at once, 'A note' or 'A title' chosen, so typing replaces it.
+      setEditing({ id: it.id, select: true });
       return;
     }
     if (tool === 'link') { const from = pointAt(p); drag.current = { kind: 'link', from }; setLinking({ from, x: p.x, y: p.y }); return; }
@@ -560,7 +573,7 @@ export function StoryLine() {
       const mx = (pa[0] + pb[0]) / 2 - (dy / len) * it.curve * len * 0.25, my = (pa[1] + pb[1]) / 2 + (dx / len) * it.curve * len * 0.25;
       const c = colour(it.color, '#ffd166'), mid = `sla-${it.id}`;
       return (
-        <g key={it.id} className="sl-item sl-link" data-sl-item={it.id} onPointerDown={(e) => downOn(e, { item: it.id }, it)} onContextMenu={(e) => itemMenu(e, it)} onDoubleClick={(e) => { e.stopPropagation(); store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); }}>
+        <g key={it.id} className="sl-item sl-link" data-sl-item={it.id} onPointerDown={(e) => downOn(e, { item: it.id }, it)} onContextMenu={(e) => itemMenu(e, it)} onDoubleClick={(e) => { e.stopPropagation(); openWords(it); }}>
           <defs><marker id={mid} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill={c} /></marker></defs>
           <path d={linkPath(pa, pb, it.curve)} fill="none" stroke="transparent" strokeWidth={Math.max(12, it.width + 8)} />
           <path d={linkPath(pa, pb, it.curve)} fill="none" stroke={c} strokeWidth={it.width} strokeDasharray={dashOf(it.dash, it.width)} strokeLinecap="round"
@@ -578,7 +591,7 @@ export function StoryLine() {
     if (!visible(shown.x0, shown.x1)) return null;
     const ax = laid.xOf(it.t);
     const common = { transform: k < 1 ? `translate(${ax},${it.y}) scale(${k}) translate(${-ax},${-it.y})` : undefined, className: `sl-item ${it.locked ? 'locked' : ''}`, 'data-sl-item': it.id, onPointerDown: (e: React.PointerEvent) => downOn(e, { item: it.id }, it), onContextMenu: (e: React.MouseEvent) => itemMenu(e, it),
-      onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); } };
+      onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); openWords(it); } };
     const handle = sel && !it.locked && (it.kind === 'picture' || it.kind === 'note') ? <rect className="sl-handle" x={b.x0 + it.w - 6} y={(it.kind === 'picture' ? b.y0 + it.h : b.y1) - 6} width={12} height={12} rx={2}
       onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); const p = local(e); drag.current = { kind: 'resize', id: it.id, x: p.x, y: p.y, w: it.w, h: it.kind === 'picture' ? it.h : 0 }; }}><title>Drag to resize (Shift: picture's shape free)</title></rect> : null;
     const outline = sel ? <rect className="sl-chosen" x={b.x0 - 4} y={b.y0 - 4} width={b.x1 - b.x0 + 8} height={b.y1 - b.y0 + 8} rx={4} /> : null;
@@ -738,7 +751,8 @@ export function StoryLine() {
       onDoubleClick={(e) => {
         // (D505, storyline-1) A press on a placed thing holds the pointer here, so its double-click arrives here: it
         // opens the thing to change it, never New event.
-        if (itemUnder(e)) { e.stopPropagation(); store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); return; }
+        const under = itemUnder(e);
+        if (under) { e.stopPropagation(); openWords(under); return; }
         if (tool !== 'select') return; const p = local(e); store.setTime(dayOf(laid.tOf(p.x + ox))); store.set({ dialog: 'new-event' });
       }}
       onContextMenu={(e) => {
@@ -750,8 +764,9 @@ export function StoryLine() {
         openMenu(e, [
           { label: `New event on ${calendarNow().format(t, 'day')}…`, run: () => { store.setTime(t); store.set({ dialog: 'new-event' }); } },
           { label: 'Go to this date', run: () => store.setTime(t) }, 'divider',
-          { label: 'Add a note here', run: () => { const it = newItem('note', at, { z: step }); changeStory((x) => ({ ...x, items: [...x.items, it] }), 'Add a note'); store.set({ storyItem: it.id, storyTab: 'chosen' }); store.openPanel('story-design'); } },
-          { label: 'Add words here', run: () => { const it = newItem('text', at, { z: step, color: st.names.color }); changeStory((x) => ({ ...x, items: [...x.items, it] }), 'Add words'); store.set({ storyItem: it.id, storyTab: 'chosen' }); store.openPanel('story-design'); } },
+          { label: 'Add a note here', run: () => { const it = newItem('note', at, { z: step }); changeStory((x) => ({ ...x, items: [...x.items, it] }), 'Add a note'); store.set({ storyItem: it.id, storyTab: 'chosen' }); store.openPanel('story-design'); setEditing({ id: it.id, select: true }); } },
+          // (D518, storyline-33) Words added here follow the theme's text colour, as those placed with the tool.
+          { label: 'Add words here', run: () => { const it = newItem('text', at, { z: step }); changeStory((x) => ({ ...x, items: [...x.items, it] }), 'Add words'); store.set({ storyItem: it.id, storyTab: 'chosen' }); store.openPanel('story-design'); setEditing({ id: it.id, select: true }); } },
           { label: 'Add a picture here…', run: () => { setPictureRef(false); placeAt.current = at; files.current?.click(); } },
           { label: 'Add a reference picture here…', run: () => { setPictureRef(true); placeAt.current = at; files.current?.click(); } },
         ]);
@@ -778,14 +793,29 @@ export function StoryLine() {
       <input ref={files} type="file" accept="image/*" multiple hidden onChange={(e) => { const fl = e.target.files; if (fl?.length) void addStoryPictures(fl, placeAt.current ?? centre(), pictureRef); e.target.value = ''; }} data-testid="sl-picture-file" />
       {exp && <svg ref={exportSvg} style={{ position: 'absolute', left: -200000, top: 0, visibility: 'hidden' }} width={10} height={10}><g data-export="1">{scene}</g></svg>}
       {!laid.stops.length && !laid.grounds.length && <div className="sl-empty">No events yet. Double-click to make the first.</div>}
+      {editing && (() => {
+        const it = items.find((i) => i.id === editing.id);
+        if (!it || it.kind === 'picture') return null;
+        let at: { x: number; y: number; w: number };
+        if (it.kind === 'link') {
+          const a = spot(it.from, items), b = spot(it.to, items);
+          if (!a || !b) return null;
+          at = { x: (a.x + b.x) / 2 - ox - 90, y: (a.y + b.y) / 2 - oy - 14, w: 180 };
+        } else {
+          const b = itemBox(it, laid.xOf, stack, step);
+          if (!b) return null;
+          at = { x: b.x0 - ox, y: b.y0 - oy, w: Math.max(160, b.x1 - b.x0) };
+        }
+        return <StoryWords key={it.id} it={it} at={at} select={editing.select} onDone={() => setEditing(null)} />;
+      })()}
     </div>
   );
 }
 const placeAt = { current: null as null | { t: number; y: number } };
 
 /** The story line saved, as a picture or a drawing (every picture inside it, so that it opens anywhere). */
-export function storyExport(kind: 'png' | 'svg'): void {
-  window.dispatchEvent(new CustomEvent('mapmaker:story-export', { detail: kind }));
+export function storyExport(kind: 'png' | 'svg', names = false): void {
+  window.dispatchEvent(new CustomEvent('mapmaker:story-export', { detail: { kind, names } }));
 }
 async function saveStoryPicture(svg: SVGSVGElement, kind: 'png' | 'svg', name: string, bg: string, canvas: StoryStyle['canvas']): Promise<void> {
   const g = svg.querySelector('g[data-export]') as SVGGElement;
@@ -838,3 +868,31 @@ async function saveStoryPicture(svg: SVGSVGElement, kind: 'png' | 'svg', name: s
 
 /** The story line viewed and its settings, for the design panel. */
 export const storyHere = () => ({ id: store.world ? storyIdOf(store.world) : null, settings: store.world ? storyNow(store.world) : null as StorySettings | null });
+
+/**
+ * (D518, storyline-7, -8) The words of a note (its first line its title), of words placed or of a line, typed right on
+ * the story line: Enter keeps them (Shift+Enter: a new line), Escape leaves them as they were, a click away keeps them.
+ */
+function StoryWords({ it, at, select, onDone }: { it: Exclude<StoryItem, { kind: 'picture' }>; at: { x: number; y: number; w: number }; select: boolean; onDone: () => void }) {
+  const first = it.kind === 'note' ? [it.title, it.text].filter(Boolean).join('\n') : it.kind === 'text' ? it.text : it.label;
+  const [value, setValue] = useState(first);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const done = useRef(false);
+  useEffect(() => { const el = box.current; if (!el) return; el.focus(); if (select) el.select(); else el.setSelectionRange(el.value.length, el.value.length); }, []);
+  const keep = () => {
+    if (done.current) return;
+    done.current = true;
+    if (value !== first) {
+      const [head, ...rest] = value.split('\n');
+      const patch: Partial<StoryItem> = it.kind === 'note' ? { title: head.trim(), text: rest.join('\n').trim() } : it.kind === 'text' ? { text: value.trim() || 'A title' } : { label: value.trim() };
+      changeStory(setItem(it.id, patch), it.kind === 'note' ? 'Write a note' : it.kind === 'text' ? 'Write words' : 'Name a line');
+    }
+    onDone();
+  };
+  return (
+    <textarea ref={box} className="sl-words" style={{ left: at.x, top: at.y, width: at.w }} value={value} rows={Math.min(8, Math.max(1, value.split('\n').length))}
+      onChange={(e) => setValue(e.target.value)} onBlur={keep} onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); keep(); } else if (e.key === 'Escape') { e.preventDefault(); done.current = true; onDone(); } }}
+      aria-label="Its words" data-testid="sl-words" />
+  );
+}

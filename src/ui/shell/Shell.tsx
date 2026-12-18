@@ -71,7 +71,8 @@ function ViewButton() {
   // (While it is open the keys are its own, D497: Escape closes it, and none reaches the map.)
   useEscapeCloses(() => setOpen(false), open);
   const views = s.viewsNow(), now = views.find((v) => v.on);
-  if (!views.length) return null;
+  // (D518, space-3) On the Timeline page the button steered only the small map: its ☰ offers the views there.
+  if (!views.length || (s.mode === 'world' && s.pageNow() === 'timeline')) return null;
   const presenting = s.mode === 'present';
   // (D498, flatcity-5) A flat or city map's ticks, under Map: the close-up, the heights and the tilt. A mark on the
   // button while Heights or Tilted is on (the close-up is on from the start: it is named in the hover, not counted).

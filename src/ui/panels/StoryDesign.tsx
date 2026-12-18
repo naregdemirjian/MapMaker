@@ -148,7 +148,11 @@ export function StoryDesignPanel() {
       <button className="small" title="Save the story line as a picture to publish (reference pictures are left out)" onClick={(e) => openMenu(e, [
         { label: 'As a picture (PNG)…', run: () => storyExport('png') },
         { label: 'As a drawing that stays sharp at any size (SVG)…', run: () => storyExport('svg') },
-      ])} data-testid="sd-export">Save as…</button>
+        // (D518, storyline-6) Crowded events printed by name, not as "2 events" (the gathering on screen stays).
+        { heading: 'Naming every event (none gathered)' },
+        { label: 'As a picture (PNG), every event named…', testId: 'sd-export-named-png', run: () => storyExport('png', true) },
+        { label: 'As a drawing (SVG), every event named…', run: () => storyExport('svg', true) },
+      ])} data-testid="sd-export">Save as a picture…</button>
       <button className="small" title="More: copy, rename, delete" onClick={(e) => openMenu(e, [
         { label: 'Copy this story line…', run: async () => { const n = await store.askText('Copy the story line', 'Name of the copy', `${all.find((x) => x.id === id)?.name ?? 'Story line'} (copy)`, 'Copy'); if (n) { const made = store.execute((w) => createStory(w, n, id)); if (made) store.set({ storyId: made }); } } },
         ...(id ? [{ label: 'Rename…', run: async () => { const n = await store.askText('Rename the story line', 'New name', all.find((x) => x.id === id)?.name ?? '', 'Rename'); if (n) store.execute((w) => renameStory(w, id, n)); } },

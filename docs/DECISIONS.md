@@ -61,6 +61,39 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D518. The Timeline page: its own small map, new events where clicked, room for crowded tracks (17 December 2026)
+
+**Why.** Step 3a.1 of the interface plan (D486; 33 points and the leftover journeys-13). The Timeline is the user's
+own first complaint: its small map moved History's map, showed the whole world, and a click on it dropped the chosen
+event; making an event took a form; crowded tracks ran their events together though room lay empty below.
+
+**What.**
+- The small map: its own place and zoom (History's stays put); it frames the story's events, and follows the chosen
+  event (on by default; "Follow the chosen event" and "Open in History ↗" in its ☰); a click lights up that
+  country's events on the tracks and leaves Properties alone; a double-click opens History there. No View button on
+  the page (its views stay in the ☰). Framing a single place keeps some 12 degrees round it.
+- Making events: "+ Event" on the toolbar; a double-click on empty time puts a name box there (Enter keeps it, Escape
+  drops it); the form remembers the last type and has "Create and draw in History ↗"; "Draw in History ↗" and new
+  shots frame the event's land when it is out of view; "No events yet…" on an empty timeline.
+- Layout: Properties has the whole right column (Looks, Story line design beside it); an event's groups sit in the
+  Event fold after its dates, its description next, its changes folded (shown first while recording into it);
+  "Now recording into …" warns when another event is being recorded. The changes strip starts folded here.
+- Tracks: a crowded track takes spare rows from the empty room below, keeps six, and joins only what still does not
+  fit; a right click takes an event out of a longer one it sits inside by dates alone ("Not inside …", undoable).
+- Play starts at a speed that plays the span in about half a minute until a speed is chosen.
+- The timeline follows: on arrival or a jump of the date its years slide to the red line; a newly chosen event out
+  of view is brought in, years and tracks (journeys-13). Lists and tracks keep their scroll between pages.
+- Story line: a note's or words' text is typed in place (double-click; right after placing, the default selected);
+  Save offers pictures with every event named.
+- Shots of another map switch maps fully, with a "Back to …" note; the country filter finds every name of a country.
+
+**Checked.** Type check, build, unit tests; in the test browser on the Mongols example at 1,916 × 1,118: the
+preview's camera apart from History's, follow, the name box, the lit country, Play at 5 years a second, Groups in
+the Event fold, the timeline sliding to a far event chosen.
+
+**Not done.** Turning nesting off for a whole group (scale-2's second half): the event-level choice covers the case
+met. The points D495 already met (the small map bare) were checked, not changed.
+
 ### D508. The worst faults of Properties, Getting started and the Select tool's line (17 December 2026)
 
 **Why.** Step 2.4 of the interface plan (D486; 6 points). With several chosen Properties showed the last one alone,

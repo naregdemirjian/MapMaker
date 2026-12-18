@@ -71,7 +71,9 @@ export function goToResult(r: SearchResult): void {
   const l = w.get('layer', r.id);
   if (!l) return;
   if (l.space_id !== s.spaceId) s.set({ spaceId: l.space_id });
-  if (isFeatureKind(l.kind)) s.set({ featureLayerId: l.id, tool: 'feature', mode: 'world' });
+  // (D518, journeys-6) The tool to draw on it is taken only where History's tools are: elsewhere the layer is chosen
+  // and the tool in hand stays, so the next click on the map does not draw.
+  if (isFeatureKind(l.kind)) s.set({ featureLayerId: l.id, mode: 'world', ...(s.pageNow() === 'history' ? { tool: 'feature' as const } : {}) });
   else s.set({ layerId: l.id, mode: 'world' });
 }
 

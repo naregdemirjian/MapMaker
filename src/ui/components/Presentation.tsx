@@ -98,7 +98,7 @@ export function ShotsPanel() {
         <div className="section-head"><span>Shots</span><span><button className="small" onClick={wholeHistory} disabled={!hasHistory} title={hasHistory ? 'A shot of everything that happens: from the first change to the last, at an even pace, the year counting up, every change animated' : 'There is no history to show yet: draw or import some changes first.'} data-testid="new-shot-history">+ Whole history</button> <button className="small" onClick={create} data-testid="new-shot">+ Shot</button></span></div>
         <div className="section-body">
           {shots.map((sh) => (
-            <div key={sh.id} className={`row ${s.shotId === sh.id ? 'sel' : ''}`} onClick={() => s.set({ shotId: sh.id, shotFrame: 0, presentCamera: null, spaceId: parseJSON<ShotSettings | null>(sh.settings, null)?.spaceId ?? s.spaceId })}>{sh.name}</div>
+            <div key={sh.id} className={`row ${s.shotId === sh.id ? 'sel' : ''}`} onClick={() => s.chooseShot(sh.id, parseJSON<ShotSettings | null>(sh.settings, null)?.spaceId)}>{sh.name}</div>
           ))}
           {!shots.length && <div className="muted pad">No shots yet. A shot turns a stretch of history into a camera move you can export. Select an event first to base the shot on its dates.</div>}
         </div>
@@ -720,7 +720,7 @@ function ShotClips() {
         return (
           <div key={sh.id} className={`shot-clip ${on ? 'on' : ''}`} style={{ flexGrow: secs }} data-testid="shot-clip" data-shot={sh.id} title={on ? 'Click or drag to move through the shot' : `Choose “${sh.name}”`}
             onPointerDown={(e) => {
-              if (!on || !st) { store.set({ shotId: sh.id, shotFrame: 0, presentCamera: null, playing: false, spaceId: st?.spaceId ?? store.spaceId }); return; }
+              if (!on || !st) { store.chooseShot(sh.id, st?.spaceId, { playing: false }); return; }
               e.currentTarget.setPointerCapture(e.pointerId);
               drag.current = true;
               store.setLive({ shotFrame: frameAt(e.currentTarget, e.clientX, st.frames), presentCamera: null, playing: false });

@@ -336,7 +336,8 @@ export function NewEventDialog() {
   // Cancel throws it away. The boxes left alone follow the date viewed on the day the window is opened again.
   const form = useForm('new-event', s.spaceId);
   const [name, setName] = useField(form, 'name', '');
-  const [type, setType] = useField(form, 'type', 'general', (t) => !!w.get('event_type', t));
+  // (D518, timeline-39) The type used last.
+  const [type, setType] = useField(form, 'type', w.get('event_type', s.lastEventType) ? s.lastEventType : 'general', (t) => !!w.get('event_type', t));
   const [start, setStart] = useInstantField(form, 'start', () => s.time);
   const [end, setEnd] = useInstantField(form, 'end', null);
   // Until an end is typed in, it follows the type's usual length (D75).
@@ -353,10 +354,16 @@ export function NewEventDialog() {
   const groups = groupsKept.filter((g) => !!w.get('event_group', g));
   const close = () => s.closeKept('new-event', s.spaceId, form.changed);
   const cancel = () => { form.done(); s.set({ dialog: null }); };
-  const create = () => {
+  const create = (draw = false) => {
     if (!start) { s.toast('Give the event a start date.', 'refusal'); return; }
     const id = s.execute((wd) => cmd.createEvent(wd, { name, type_id: type, start, end, description: desc, groups }));
-    if (id) { form.done(); s.set({ selection: { kind: 'event', id }, time: start, recordEventId: record ? id : s.recordEventId, tool: record && s.tool === 'select' ? 'lasso' : s.tool, dialog: null }); }
+    if (!id) return;
+    form.done();
+    s.lastEventType = type;
+    // (D518, journeys-6, journeys-20) Drawing into it is History's: from another page it opens History with the
+    // Territory brush in hand, never a drawing tool left on a page that does not show it.
+    if ((draw || record) && s.pageNow() !== 'history') { s.set({ dialog: null, time: start }); s.drawInHistory(id); return; }
+    s.set({ selection: { kind: 'event', id }, time: start, recordEventId: record ? id : s.recordEventId, tool: record && s.tool === 'select' ? 'lasso' : s.tool, dialog: null });
   };
   return (
     <Modal title="New event" onClose={close} testId="new-event-dialog">
@@ -368,7 +375,9 @@ export function NewEventDialog() {
       <label>Description<textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="event-desc" /></label>
       {w.all('event_group').length > 0 && <><h4>Groups</h4><GroupChecks value={groups} onChange={setGroups} /></>}
       <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event</label>
-      <div className="modal-actions"><button onClick={cancel} data-testid="event-cancel">Cancel</button><button className="primary" onClick={create} data-testid="event-create">Create event</button></div>
+      <div className="modal-actions"><button onClick={cancel} data-testid="event-cancel">Cancel</button>
+        {s.pageNow() === 'timeline' && <button onClick={() => create(true)} title="Make the event, then draw its changes in History (its Territory brush in hand)" data-testid="event-create-draw">Create and draw in History ↗</button>}
+        <button className="primary" onClick={() => create()} data-testid="event-create">Create event</button></div>
     </Modal>
   );
 }
