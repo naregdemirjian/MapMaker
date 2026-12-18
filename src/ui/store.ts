@@ -871,6 +871,16 @@ export class AppStore {
   /** The shot's cue being edited. */
   cueId: string | null = null;
   playing = false;
+  /** (present-33, D527) Play all: the shots one after another, as the film will play. */
+  playAll = false;
+  /** (present-72, D528) The shot played over and over while its look is tuned. */
+  playLoop = false;
+  /** (present-36, D527) A text, the date or the events box clicked on the preview: its settings brought forward in the Shot panel (n: each ask anew). */
+  shotFocus: { id: string; n: number } | null = null;
+  /** (present-77, D529) Guides drawn on the shot's preview: thirds, and the safe margin for titles. */
+  shotGuides: { thirds: boolean; safe: boolean } = { thirds: false, safe: false };
+  /** (present-37, D527) A text on the preview being typed in there: its overlay and where it is drawn (pixels of the preview). */
+  shotTyping: { id: string; x: number; y: number; w: number; h: number } | null = null;
   /**
    * Playing history in the world-building view: on or off, how fast (years of history a second) and whether it
    * goes round again from the start of the timeline at its end.

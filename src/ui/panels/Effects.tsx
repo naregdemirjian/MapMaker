@@ -40,19 +40,25 @@ export function EffectsPanel() {
   if (!s.world) return null;
   const items = filterItems(catalogue(cmd.lookPresets(s.world)), filter);
   const targets = chosenTargets();
+  // (present-67, D529) On the Shots page the folders made for shots first and open, the others folded below (one click away).
+  const shots = s.pageNow() === 'shots';
+  const SHOT_FOLDERS: string[] = ['graphics', 'transitions'];
+  const folders = shots ? [...FOLDERS.filter((f) => SHOT_FOLDERS.includes(f.id)), ...FOLDERS.filter((f) => !SHOT_FOLDERS.includes(f.id))] : FOLDERS;
+  const foldKey = (id: string) => (shots ? `fxs:${id}` : `fx:${id}`);
   return (
     <div className="effects-panel" data-testid="effects-panel">
       <div className="effects-find">
         <input type="search" value={filter} placeholder="Find an effect" onChange={(ev) => setFilter(ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Escape') setFilter(''); }} data-testid="effects-filter" />
       </div>
       <div className="effects-folders">
-        {FOLDERS.map((f) => {
+        {folders.map((f) => {
           const list = items.filter((i) => i.folder === f.id);
           if (!list.length && filter.trim()) return null;
-          const folded = !filter.trim() && s.collapsed.includes(`fx:${f.id}`);
+          const flipped = s.collapsed.includes(foldKey(f.id));
+          const folded = !filter.trim() && (shots && !SHOT_FOLDERS.includes(f.id) ? !flipped : flipped);
           return (
             <div key={f.id} className="effects-folder" data-testid={`effects-folder-${f.id}`}>
-              <div className="effects-folder-head" title={f.note} onClick={() => s.toggleCollapsed(`fx:${f.id}`)} data-testid={`effects-folder-head-${f.id}`}>
+              <div className="effects-folder-head" title={f.note} onClick={() => s.toggleCollapsed(foldKey(f.id))} data-testid={`effects-folder-head-${f.id}`}>
                 <span className="twisty">{folded ? '▸' : '▾'}</span><b>{f.name}</b><span className="muted"> {list.length}</span>
               </div>
               {!folded && list.map((it) => <EffectRow key={it.id} item={it} />)}
@@ -63,7 +69,7 @@ export function EffectsPanel() {
         {!items.length && <p className="muted">No effect is called that.</p>}
       </div>
       <p className="effects-foot muted" data-testid="effects-foot">
-        {targets.length ? <>Double-click an effect to give it to <b>{targetsText(targets)}</b>, or drag it onto something.</> : 'Drag an effect onto a country on the map, into the Looks panel or onto a row of the lists; or choose something and double-click one.'}
+        {targets.length ? <>Double-click an effect to give it to <b>{targetsText(targets)}</b>, or drag it onto something.</> : shots ? 'Drag an effect onto a country on the preview or into the Looks panel; Graphics and Transitions dropped on the preview go to the shot.' : 'Drag an effect onto a country on the map, into the Looks panel or onto a row of the lists; or choose something and double-click one.'}
       </p>
     </div>
   );

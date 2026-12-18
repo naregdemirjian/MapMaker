@@ -27,7 +27,10 @@ import { periodChangesNow, GAINED_COLOR, LOST_COLOR } from './CountryHistory.tsx
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, simplify, smooth, type Pt, dedupe, ringFromMapPoints } from '../../render-engine/stroke.ts';
 import { geoCentroid } from 'd3-geo';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
-import { cameraAt, timeAt, overlaysAt, drawOverlays, withStillCamera, unspun, moveOverlay, shotTransitions, trailsStart, type ShotSettings, type OverlayRect } from '../../presentation/sequence.ts';
+import { cameraAt, timeAt, overlaysAt, drawOverlays, withStillCamera, unspun, moveOverlay, shotTransitions, trailsStart, newTextBox, resetCamera, type ShotSettings, type OverlayRect } from '../../presentation/sequence.ts';
+import { scheduleShotPicture } from '../shot-actions.ts';
+import { PreviewExtras } from './Presentation.tsx';
+import { unfoldFor } from '../shell/dock.ts';
 import { shotLooksAt } from '../../presentation/shot-looks.ts';
 import { transitionOptions, drawShotOverlays, lookStyles, overlayKeepOut } from '../../presentation/export-driver.ts';
 import { finishLook } from '../../presentation/looks.ts';
@@ -62,7 +65,7 @@ import { boxShape, brushPath, screenPath, traceSegs, drawingAt, withoutRepeats, 
 import { drawingNow } from '../panels/DrawingLooks.tsx';
 import { CompareBar } from './CompareBar.tsx';
 import { QuietMenu, QuietViews, mapCalm } from './QuietMenu.tsx';
-import type { AdjustState } from '../store.ts';
+import type { AdjustState, MenuItem } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { flatten, hitTest, splitPiece, moveAnchor, moveHandle, mirror, type Anchor, type Hit } from '../bezier-path.ts';
 import { wheelPixels, touchpadOn, spaceHeld, spaceUsed } from '../gestures.ts';
@@ -82,6 +85,8 @@ type Drag =
   | { kind: 'bz'; target: 'pen' | 'shape'; mode: 'new' | 'anchor' | 'handle'; index: number; which?: 'i' | 'o'; from: Pt; ll0: Pt; start: Anchor[]; moved: number; closeOnUp?: boolean }
   // A text or the current-events box dragged on the shot preview.
   | { kind: 'overlay'; id: string; x: number; y: number; from: { x: number; y: number } }
+  // (present-35, D527) A callout's pointer tip dragged to another place on the preview.
+  | { kind: 'callout-tip'; id: string; moved: number }
   // A character's marker dragged to a new place (from the date being viewed).
   | { kind: 'character'; entity: string; from: Pt; moved: number }
   // The border eraser's stroke (map positions).
@@ -116,6 +121,10 @@ type Drag =
 let overlayRects: OverlayRect[] = [];
 /** The same, for the tests. */
 export function shotOverlayRects(): OverlayRect[] { return overlayRects; }
+/** (present-35) A callout's tip being dragged: the place it points at, shown before it is kept. */
+let tipDrag: { id: string; at: [number, number] } | null = null;
+const withAnchor = (sh: ShotSettings, id: string, at: [number, number]): ShotSettings => ({ ...sh, overlays: sh.overlays.map((o) => (o.id === id && o.box ? { ...o, box: { ...o.box, anchor: at } } : o)) });
+const withTip = (sh: ShotSettings): ShotSettings => (tipDrag ? withAnchor(sh, tipDrag.id, tipDrag.at) : sh);
 
 export function currentShot(): ShotSettings | null {
   const w = store.world;
@@ -380,6 +389,8 @@ export function MapView() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const drag = useRef<Drag>({ kind: 'none' });
+  /** (input-15) How far the last right-drag on a shot's preview moved (a right-click that did not move opens its menu). */
+  const rightMoved = useRef(0);
   const wheelTimer = useRef(0);
   /** Points of a line or area clicked out on a feature layer, as map positions (longitude, latitude). */
   const [polygon, setPolygon] = useState<Pt[]>([]);
@@ -634,11 +645,31 @@ export function MapView() {
       if (shotLook?.finish) finishLook(ctx, frame.x * dpr, frame.y * dpr, frame.w * dpr, frame.h * dpr, shotLook.look, (frame.w * dpr) / 1920);
       const o = s.presentOverlay;
       // (D506, present-4) Paused on the Shots page, texts show fully, to be edited; playing and the export fade them.
-      overlayRects = drawShotOverlays(ctx, frame.w, frame.h, looked, o ? moveOverlay(shot, o.id, o.dx, o.dy, o.from) : shot, s.shotFrame, time, view, s.engineFor(shot.branch), s.pageNow() === 'shots' && !s.playing);
+      overlayRects = drawShotOverlays(ctx, frame.w, frame.h, looked, withTip(o ? moveOverlay(shot, o.id, o.dx, o.dy, o.from) : shot), s.shotFrame, time, view, s.engineFor(shot.branch), s.pageNow() === 'shots' && !s.playing);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // (present-34, D527) The map outside the shot's frame dimmed: what is filmed stands out (terrain and globe too).
+      ctx.fillStyle = 'rgba(8,10,14,0.62)';
+      ctx.fillRect(0, 0, size.w, frame.y);
+      ctx.fillRect(0, frame.y + frame.h, size.w, size.h - frame.y - frame.h);
+      ctx.fillRect(0, frame.y, frame.x, frame.h);
+      ctx.fillRect(frame.x + frame.w, frame.y, size.w - frame.x - frame.w, frame.h);
       ctx.strokeStyle = 'rgba(255,255,255,0.35)';
       ctx.lineWidth = 1;
       ctx.strokeRect(frame.x - 0.5, frame.y - 0.5, frame.w + 1, frame.h + 1);
+      // (present-77, D529) Guides on demand: the thirds, and a safe margin for titles (a tenth of the frame in from each edge).
+      if (s.shotGuides.thirds || s.shotGuides.safe) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,214,102,0.7)';
+        ctx.setLineDash([6, 4]);
+        if (s.shotGuides.thirds) for (const k of [1, 2]) {
+          ctx.beginPath(); ctx.moveTo(frame.x + (frame.w * k) / 3, frame.y); ctx.lineTo(frame.x + (frame.w * k) / 3, frame.y + frame.h); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(frame.x, frame.y + (frame.h * k) / 3); ctx.lineTo(frame.x + frame.w, frame.y + (frame.h * k) / 3); ctx.stroke();
+        }
+        if (s.shotGuides.safe) ctx.strokeRect(frame.x + frame.w * 0.1, frame.y + frame.h * 0.1, frame.w * 0.8, frame.h * 0.8);
+        ctx.restore();
+      }
+      // (present-63, D529) A small picture of the shot for its clip and its row, once the preview rests on it.
+      if (s.shotId && !s.playing && !moving && !s.presentOverlay) scheduleShotPicture(s.shotId, c, { x: frame.x * dpr, y: frame.y * dpr, w: frame.w * dpr, h: frame.h * dpr });
       return;
     }
     // Comparing two dates or two timelines (D150): the other drawn by its own renderer, laid on the right of the
@@ -1340,6 +1371,8 @@ export function MapView() {
     }
     // In the shot preview, a text or the events box under the pointer is picked up and moved.
     if (presentation && e.button === 0) {
+      const tip = calloutTipAt(p);
+      if (tip) { drag.current = { kind: 'callout-tip', id: tip, moved: 0 }; return; }
       const hit = overlayAt(p);
       if (hit) { drag.current = { kind: 'overlay', id: hit.id, x: p[0], y: p[1], from: { x: hit.x / frame.w, y: hit.y / frame.h } }; return; }
     }
@@ -1549,6 +1582,27 @@ export function MapView() {
     if (!cur.includes(who)) store.set({ multi: null, selection: { kind: 'entity', id: who } });
     openMenu(e, entityMenu(store.world!, ids), ids.length === 1 ? store.world!.get('entity', who)?.name : `${ids.length} chosen`);
   }
+  /**
+   * (input-15, D527) A right-click on the shot's preview that did not move: a menu of what is under the pointer (the
+   * country there chosen, a text put there, the camera reset). A right-drag still moves the view.
+   */
+  function previewMenu(e: React.MouseEvent<HTMLCanvasElement>): void {
+    const sh = shot, id = store.shotId;
+    if (!sh || !id || rightMoved.current >= 4) return;
+    const p = local(e), ll = screenToLonLat(view, p[0], p[1]);
+    const who = ll ? shotCountryAt(sh, ll[0], ll[1]) : null;
+    const items: MenuItem[] = [];
+    if (who) items.push({ label: `Choose ${store.world?.get('entity', who)?.name ?? 'this country'}`, run: () => { store.set({ selection: { kind: 'entity', id: who }, multi: null }); if (store.pageNow() === 'shots') store.setDock(unfoldFor(store.dockNow(), 'looks')); }, testId: 'preview-menu-choose' });
+    if (p[0] >= 0 && p[1] >= 0 && p[0] <= frame.w && p[1] <= frame.h) items.push({ label: 'Add a text here', run: () => {
+      const now = currentShot();
+      if (!now) return;
+      const o = { ...newTextBox(now, 'Your text'), x: p[0] / frame.w, y: p[1] / frame.h };
+      store.execute((w) => cmd.updateSequence(w, id, { settings: { ...now, overlays: [...now.overlays, o] } }));
+      store.set({ shotFocus: { id: o.id, n: (store.shotFocus?.n ?? 0) + 1 } });
+    }, testId: 'preview-menu-text' });
+    items.push({ label: 'Reset the camera', run: () => { const now = currentShot(); if (now) store.execute((w) => cmd.updateSequence(w, id, { settings: withStillCamera(now, resetCamera(now)) })); store.set({ presentCamera: null }); }, testId: 'preview-menu-reset' });
+    openMenu(e, items, who ? store.world?.get('entity', who)?.name : undefined);
+  }
   const mapAt = (): MapAt => ({ engine: store.engine!, world: store.world!, spaceId: store.spaceId, layerId: store.layerId, t: store.time, view });
   /** Several countries chosen (D189): in the lists and on the map; the last of them the one selected. */
   function chooseCountries(ids: string[]): void {
@@ -1563,6 +1617,18 @@ export function MapView() {
     if (fresh.length) { d.ids = [...d.ids, ...fresh]; chooseCountries(d.ids); }
   }
 
+  /** (present-35) The callout whose pointer tip is under a point of the frame (within a few pixels), if any. */
+  function calloutTipAt(p: Pt): string | null {
+    const sh = shot;
+    if (!sh) return null;
+    for (const o of sh.overlays) {
+      const a = o.box?.anchor;
+      if (!a) continue;
+      const q = lonLatToScreen(view, a[0], a[1]);
+      if (q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= 9) return o.id;
+    }
+    return null;
+  }
   /** The text or events box drawn under a point of the frame (the topmost), if any. */
   function overlayAt(p: Pt): OverlayRect | null {
     for (let i = overlayRects.length - 1; i >= 0; i--) {
@@ -1614,8 +1680,13 @@ export function MapView() {
       if (ll && (!ls || Math.hypot(p[0] - ls[0], p[1] - ls[1]) > 2)) { d.points.push(ll); force((n) => n + 1); if (e.altKey && (d.kind === 'feature' || d.kind === 'cut')) altPins.current.push(ll); }
       return;
     }
+    if (d.kind === 'callout-tip') {
+      const ll = screenToLonLat(view, p[0], p[1]);
+      if (ll) { tipDrag = { id: d.id, at: [ll[0], ll[1]] }; d.moved++; force((n) => n + 1); }
+      return;
+    }
     if (presentation && d.kind === 'none') {
-      const over = !!overlayAt(p);
+      const over = !!overlayAt(p) || !!calloutTipAt(p);
       if (over !== overOverlay) setOverOverlay(over);
     }
     if (!presentation && d.kind === 'none') {
@@ -1700,6 +1771,7 @@ export function MapView() {
     if (!presentation && !side && flatTakes() && flatUp(view, p)) { force((n) => n + 1); return; }
     // Framing the shot: the view dragged to becomes the shot's camera (still for the whole shot).
     if (presentation && d.kind === 'pan') {
+      rightMoved.current = e.button === 2 ? d.moved : 0;
       if (d.moved >= 4) { commitShotCamera(); return; }
       // A click on the preview (D239): the country there at the frame shown chosen, its looks in the Looks panel
       // (the topmost of the shot's layers holding the place); nothing there, nothing chosen.
@@ -1707,6 +1779,8 @@ export function MapView() {
       if (sh && ll) {
         const id = shotCountryAt(sh, ll[0], ll[1]);
         store.set({ selection: id ? { kind: 'entity', id } : null, multi: null });
+        // (present-26, D528) A country clicked: the Looks and Effects folded under the Shot panel open.
+        if (id && store.pageNow() === 'shots') store.setDock(unfoldFor(store.dockNow(), 'looks'));
       }
       return;
     }
@@ -1775,6 +1849,16 @@ export function MapView() {
       const o = store.presentOverlay, sh = currentShot(), id = store.shotId;
       store.set({ presentOverlay: null });
       if (o && sh && id && (Math.abs(o.dx) > 1e-4 || Math.abs(o.dy) > 1e-4)) store.execute((w) => cmd.updateSequence(w, id, { settings: moveOverlay(sh, o.id, o.dx, o.dy, o.from) }));
+      // (present-36, D527) Clicked, not moved: its settings brought forward in the Shot panel.
+      else if (store.pageNow() === 'shots') store.set({ shotFocus: { id: d.id, n: (store.shotFocus?.n ?? 0) + 1 } });
+      return;
+    }
+    // (present-35) A callout's tip let go: the place it points at kept (one undo step).
+    if (d.kind === 'callout-tip') {
+      const t = tipDrag, sh = currentShot(), id = store.shotId;
+      tipDrag = null;
+      if (t && sh && id && d.moved > 0) store.execute((w) => cmd.updateSequence(w, id, { settings: withAnchor(sh, t.id, t.at) }));
+      force((n) => n + 1);
       return;
     }
     // A right-click (without dragging) deselects everything.
@@ -2108,6 +2192,12 @@ export function MapView() {
   });
 
   function onDoubleClick(e: React.MouseEvent<HTMLCanvasElement>) {
+    // (present-37, D527) A text on the preview double-clicked: typed in there.
+    if (presentation && shot && s.pageNow() === 'shots') {
+      const hit = overlayAt(local(e)), o = hit ? shot.overlays.find((x) => x.id === hit.id) : null;
+      if (hit && o && (o.box || o.id === 'title')) store.set({ shotTyping: { id: o.id, x: frame.x + hit.x, y: frame.y + hit.y, w: hit.w, h: hit.h } });
+      return;
+    }
     if (presentation || lookOnly) return;
     if (!side && flatTakes() && flatDouble()) { force((n) => n + 1); return; }
     if (s.tool === 'sculpt' && store.riverDraft.length >= 2) { finishRiver(); return; }
@@ -2172,10 +2262,11 @@ export function MapView() {
         onPointerMove={onPointerMove}
         onPointerUp={(e) => { const moving = drag.current.kind === 'pan'; onPointerUp(e); if (moving) force((n) => n + 1); }}
         onDoubleClick={onDoubleClick}
-        onContextMenu={(e) => { e.preventDefault(); countryMenu(e); }}
+        onContextMenu={(e) => { e.preventDefault(); if (presentation) previewMenu(e); else countryMenu(e); }}
         data-testid="map-canvas"
       />
       {callout && <div className="pick-note" data-testid="callout-pick-note">Click the place the callout points to · Esc: not now</div>}
+      {presentation && <PreviewExtras frame={frame} />}
       {!presentation && <MapHud view={view} quiet={quiet} />}
       {!presentation && !quiet && <FlatSideView />}
       {!presentation && !quiet && <EmptySheetLine />}

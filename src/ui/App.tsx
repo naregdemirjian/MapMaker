@@ -54,6 +54,8 @@ import { OwnBodyDialog } from './components/OwnSystem.tsx';
 import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
 import { ShotPlayer } from './components/Presentation.tsx';
+import { currentShot } from './components/MapView.tsx';
+import { deleteShot } from './shot-actions.ts';
 import { StarWorkspace, StarShotsScreen, starFoldClass } from './star/StarWorkspace.tsx';
 import { AddStarsDialog } from './star/StarDialogs.tsx';
 import { ImportStarsDialog } from './star/ImportStars.tsx';
@@ -233,6 +235,23 @@ export function App() {
       }
       // (journeys-25, D497) Alt+← goes back after a jump to another page, Alt+→ forward again (when there is such a way).
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.altKey && !mod && !e.shiftKey && (e.key === 'ArrowLeft' ? store.goBack() : store.goForward())) { e.preventDefault(); return; }
+      // (present-32, D527) In Presentation the arrows step the shot a frame (with Shift, a second); Home and End go to its ends.
+      if (store.mode === 'present' && store.shotId && !mod && !e.altKey && !store.pending && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End')) {
+        const sh = currentShot();
+        if (sh) {
+          e.preventDefault();
+          const by = (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? Math.max(1, Math.round(sh.fps)) : 1);
+          const f = e.key === 'Home' ? 0 : e.key === 'End' ? sh.frames - 1 : Math.max(0, Math.min(sh.frames - 1, store.shotFrame + by));
+          store.set({ shotFrame: f, presentCamera: null, playing: false });
+          return;
+        }
+      }
+      // (present-23, D528) Delete (or Backspace) in Presentation: the shot chosen, at once; Undo brings it back.
+      if ((e.key === 'Delete' || (e.key === 'Backspace' && !mod && !e.altKey)) && store.mode === 'present' && store.shotId && !store.pending && !store.selection) {
+        e.preventDefault();
+        deleteShot(store.shotId);
+        return;
+      }
       // Left and right arrows step the date viewed: a day; Ctrl, a week; Ctrl+Shift, a month; Ctrl+Shift+Alt, a year.
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && store.mode === 'world' && !store.pending) {
         const t = store.time;

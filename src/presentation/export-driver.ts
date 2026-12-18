@@ -73,15 +73,15 @@ export interface ExportPassDef {
 export const PASS_DEFS: ExportPassDef[] = [
   { name: 'all', label: 'All', blend: 'Normal', passes: ['background', 'terrain', 'graticule', 'land', 'fills', 'borders', 'fields', 'features', 'cities', 'labels', 'characters', ...FLAT_PASSES], overlays: true, background: true, note: 'everything combined in one image sequence' },
   { name: 'background', label: 'Background', blend: 'Normal', passes: ['background', 'terrain', 'graticule'], overlays: false, background: true, note: 'ocean, terrain colours and grid' },
-  { name: 'land', label: 'Land (Natural Earth)', blend: 'Normal', passes: ['land'], overlays: false, background: false, note: 'land, lakes and coastlines (with terrain colours, only the coastlines; relief without colours lies here); empty for worlds without the Earth basemap' },
-  { name: 'fills', label: 'Territory fills', blend: 'Normal', passes: ['fills'], overlays: false, background: false, note: 'lower the opacity in Premiere to taste' },
+  { name: 'land', label: 'Land', blend: 'Normal', passes: ['land'], overlays: false, background: false, note: 'land, lakes and coastlines (with terrain colours, only the coastlines; relief without colours lies here); empty for worlds without the Earth basemap' },
+  { name: 'fills', label: 'Territory fills', blend: 'Normal', passes: ['fills'], overlays: false, background: false, note: 'lower the opacity in your video editor to taste' },
   { name: 'borders', label: 'Borders', blend: 'Normal', passes: ['borders'], overlays: false, background: false },
   { name: 'fields', label: 'Conditions', blend: 'Normal', passes: ['fields'], overlays: false, background: false, note: 'radiation, fire, smoke and ash, floods, destruction, heatmaps' },
   { name: 'features', label: 'Areas, lines and points', blend: 'Normal', passes: ['features'], overlays: false, background: false, note: 'claims, zones, routes, front lines, battles' },
   { name: 'cities', label: 'Cities', blend: 'Normal', passes: ['cities'], overlays: false, background: false, note: 'city dots and names' },
   { name: 'labels', label: 'Labels', blend: 'Normal', passes: ['labels'], overlays: false, background: false },
   { name: 'characters', label: 'Characters', blend: 'Normal', passes: ['characters'], overlays: false, background: false, note: 'character markers and names' },
-  { name: 'overlays', label: 'Text overlays', blend: 'Normal', passes: [], overlays: true, background: false, note: 'dates and titles' },
+  { name: 'overlays', label: 'Texts (the date, title, text boxes and callouts)', blend: 'Normal', passes: [], overlays: true, background: false, note: 'the date, the title, text boxes and callouts' },
 ];
 
 /**
@@ -89,7 +89,7 @@ export const PASS_DEFS: ExportPassDef[] = [
  * give back "All". (Formerly the star maps' own build's list; its combined pass, "beauty", is called "all" here.)
  */
 export const STAR_PASS_DEFS: ExportPassDef[] = [
-  { name: 'all', label: 'All', blend: 'Normal', passes: [...STAR_PASSES], overlays: true, background: true, note: 'everything combined in one image sequence' },
+  { name: 'all', label: 'The full picture', blend: 'Normal', passes: [...STAR_PASSES], overlays: true, background: true, note: 'everything combined in one image sequence' },
   { name: 'background', label: 'Colour of space', blend: 'Normal', passes: ['background'], overlays: false, background: true, note: 'the colour of space, and the table top in the tilt view' },
   { name: 'nebula', label: 'Nebula, dust and grain', blend: 'Normal', passes: ['nebula'], overlays: false, background: false, note: 'nebula clouds, dust, paper grain, darkened corners and scan lines, as the look has them' },
   { name: 'grid', label: 'Grid', blend: 'Normal', passes: ['graticule'], overlays: false, background: false, note: 'rings or squares, with their labels' },
@@ -830,6 +830,52 @@ export async function runStill(o: {
       const data = ctx.getImageData(0, y0 - top, width, rows).data;
       await Api.sendStillRows(o.projectId, job.stillId, y0, rows, width, new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
       o.onProgress?.(++done, total);
+    }
+  } catch (e) {
+    await Api.cancelStill(o.projectId, job.stillId).catch(() => undefined);
+    throw e;
+  }
+  const fin = await Api.finishStill(o.projectId, job.stillId);
+  return { file: fin.file, bytes: fin.bytes, width, height, seconds: (performance.now() - started) / 1000 };
+}
+
+/**
+ * (present-9, D527) The frame shown of a map's shot as one picture (PNG), the shot's shape at `scale` times its size,
+ * with its look and, if `text`, its texts and events box: drawn as the export's "All" is, then written by the data
+ * service in strips. (A star map's shot has its own still: runStill.)
+ */
+export async function runFramePicture(o: {
+  projectId: string; world: World; engine: Engine; shot: ShotSettings; shotName: string; frame: number; scale: number; text: boolean;
+}): Promise<StillResult> {
+  const started = performance.now();
+  const space = o.world.get('map_space', o.shot.spaceId);
+  if (isStarMap(space)) throw new Error('A star map\'s shot makes its picture with "Make a still of this frame".');
+  const shot: ShotSettings = o.text ? o.shot : { ...o.shot, overlays: [], eventsBox: { ...(o.shot.eventsBox ?? {}), show: false } };
+  const width = Math.max(16, Math.round(shot.width * o.scale)), height = Math.max(16, Math.round(shot.height * o.scale));
+  const settings = spaceSettingsOf(space);
+  if (isSpaceMap(space) && settings?.catalogue === 'solar' && settings.look?.photo) await preloadImages([...Object.values(PHOTO_TEXTURES), RING_TEXTURE]);
+  if (isSpaceMap(space) && settings?.catalogue === 'galaxy' && settings.galaxy) await galaxyFramesReady(settings.galaxy, shot);
+  if (isSpaceMap(space) && settings?.catalogue === 'nearby') { await loadNearbyStars(); await loadExoplanets(); }
+  const basemap = await basemapFor(o.world, shot.spaceId);
+  const terrain = await terrainFor(o.world, shot.spaceId, shot);
+  const videoFills = await preloadShot(o.world, shot, o.frame);
+  const credits = await creditsFor(o.world, shot, terrain, basemap);
+  const t = timeAt(shot, o.frame);
+  const job = await Api.startStill(o.projectId, { name: o.shotName, width, height, dpi: 72, at: calendarOfSpace(space).format(t, 'minute'), credits });
+  const renderer = new MapRenderer();
+  renderer.quality = { ...EXPORT_QUALITY };
+  renderer.caching = 'always';
+  const canvas = new OffscreenCanvas(width, height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true }) as unknown as CanvasRenderingContext2D;
+  const all = passDefsFor(o.world, shot).find((d) => d.name === 'all')!;
+  try {
+    const detail = await detailForFrame(o.world, shot, o.frame, width, height, terrain);
+    await exportFrame(ctx, renderer, o.world, o.engine, shot, o.frame, all, width, height, basemap, terrain, detail, videoFills);
+    const rowsPer = Math.max(16, Math.min(height, Math.floor(STRIP_PIXELS / width)));
+    for (let y0 = 0; y0 < height; y0 += rowsPer) {
+      const rows = Math.min(rowsPer, height - y0);
+      const data = ctx.getImageData(0, y0, width, rows).data;
+      await Api.sendStillRows(o.projectId, job.stillId, y0, rows, width, new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
     }
   } catch (e) {
     await Api.cancelStill(o.projectId, job.stillId).catch(() => undefined);

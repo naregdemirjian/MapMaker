@@ -61,14 +61,15 @@ export const holds = (n: DockNode, panel: PanelId): boolean => contains(n, panel
 
 /**
  * (D501) A side column folded to a thin strip, or opened again: a part of a row of the layout (a group or a column of
- * groups) that does not hold the viewer. Anything else is left as it is.
+ * groups) that does not hold the viewer; (D528) or a group of a column, folded to a thin bar at its place (Presentation's
+ * Looks and Effects under the Shot panel). Anything holding the viewer is left as it is.
  */
 export function foldNode(l: DockLayout, id: string, folded: boolean): DockLayout {
   let ok = false;
   const visit = (n: DockNode): DockNode => {
     if (n.kind !== 'split') return n;
     const kids = n.children.map((c) => {
-      if (c.id === id && n.dir === 'row' && !contains(c, VIEWER)) { ok = true; return folded ? { ...c, folded: true } : (({ folded: _f, ...rest }) => rest as DockNode)(c); }
+      if (c.id === id && !contains(c, VIEWER)) { ok = true; return folded ? { ...c, folded: true } : (({ folded: _f, ...rest }) => rest as DockNode)(c); }
       return visit(c);
     });
     return { ...n, children: kids };

@@ -2071,6 +2071,9 @@ try {
     assert.equal(own23.length, clock23.length, 'over by frame 23');
     await page.getByTestId('frame-slider').fill('12');
 
+    // (D527) What to export is on the Export page; the separate layers behind one closed line.
+    await h.goto('export');
+    await page.locator('[data-testid=separate-passes] > summary').click();
     // What to export: only "All" at first, explained; then every separate layer too.
     const separate = ['background', 'land', 'fills', 'borders', 'features', 'cities', 'labels', 'characters', 'overlays'];
     assert.ok(await page.getByTestId('pass-all').isChecked(), '"All" is chosen by default');
@@ -2272,8 +2275,8 @@ try {
     await page.getByTestId('fill-play').selectOption('once');
     await page.locator('.country-fill label', { hasText: 'Speed' }).locator('input').fill('2');
     await h.saved();
-    await h.goto('shots');
-    await page.locator('.shots-panel .row', { hasText: 'Shot 1' }).click();
+    await h.goto('export');
+    await page.getByTestId('shot-clip').first().click();
     await page.getByTestId('shot-editor').waitFor();
     const ex = await exportShot('export-preview');
     const at = async (f: number) => {
@@ -2288,7 +2291,7 @@ try {
     await page.getByTestId('fill-color').click();
     await h.saved();
     await h.goto('shots');
-    await page.locator('.shots-panel .row', { hasText: 'Shot 1' }).click();
+    await page.getByTestId('shot-clip').first().click();
     await page.getByTestId('shot-editor').waitFor();
   });
 
@@ -2300,7 +2303,7 @@ try {
     await hgt.fill('1000'); await hgt.press('Enter');
     await page.locator('label', { hasText: 'Projection' }).locator('select').selectOption('naturalEarth');
     await page.getByLabel(/Transparent background/).check();
-    for (const label of ['Background', 'Territory fills', 'Borders', 'Labels', 'Text overlays']) await page.getByLabel(label, { exact: true }).uncheck();
+    for (const label of ['Background', 'Territory fills', 'Borders', 'Labels', 'Texts (the date, title, text boxes and callouts)']) await page.getByLabel(label, { exact: true }).uncheck();
     // Export into a folder of the user's choosing (typed here; "Choose…" opens the system folder picker).
     const custom = join(ROOT, '.tmp', 'workflows-chosen-export-folder');
     rmSync(custom, { recursive: true, force: true });
@@ -9443,9 +9446,11 @@ try {
     await h.saved();
     await page.getByTestId('shot-editor').waitFor();
     const titles = async () => (await page.locator('.shot-panel > details.settings-group > summary').allTextContents()).map((t) => t.trim());
-    const every = ['Shot', 'Output quality', 'Timing', 'Sound', 'Camera', 'Transitions', 'Current events box', 'Look', 'Text', 'Export'];
+    // (D527) In the order of the work; the name above the tabs; the file's settings last (and on the Export page).
+    const every = ['Timing', 'Camera', 'Map look', 'Transitions', 'Text', 'Current events box', 'Sound', 'Output quality', 'Export'];
+    await page.getByTestId('shot-tab-all').click();
     assert.deepEqual(await titles(), every, 'All: every group');
-    const tabs: Record<string, string[]> = { shot: ['Shot'], camera: ['Timing', 'Camera'], look: ['Transitions', 'Look'], graphics: ['Current events box', 'Text'], sound: ['Sound'], output: ['Output quality', 'Export'] };
+    const tabs: Record<string, string[]> = { camera: ['Timing', 'Camera'], look: ['Map look', 'Transitions'], graphics: ['Text', 'Current events box'], sound: ['Sound'] };
     for (const [id, groups] of Object.entries(tabs)) {
       await page.getByTestId(`shot-tab-${id}`).click();
       assert.equal(await page.getByTestId(`shot-tab-${id}`).getAttribute('aria-selected'), 'true');
@@ -9458,7 +9463,7 @@ try {
     // The Export page: no tabs, only what exporting needs.
     await h.goto('export');
     assert.equal(await page.getByTestId('shot-tabs').count(), 0);
-    assert.deepEqual(await titles(), ['Shot', 'Output quality', 'Export']);
+    assert.deepEqual(await titles(), ['Output quality', 'Export']);
     await h.goto('shots');
     // The shots as clips: the one chosen is the last made; a click on another chooses it; on the one chosen, a click goes to that frame.
     const clips = page.getByTestId('shot-clip');

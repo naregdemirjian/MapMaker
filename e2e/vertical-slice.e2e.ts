@@ -529,6 +529,9 @@ try {
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('sequence')[0]?.settings.includes('"frames":24'));
     await page.getByTestId('frame-slider').fill('12');
     await screenshot('presentation-mode');
+    // (D527) The export's choices are on the Export page; the separate parts behind one closed line.
+    await page.getByTestId('present-page-export').click();
+    await page.locator('[data-testid=separate-passes] > summary').click();
     // Only "All" is chosen at first; the separate layers are explained and chosen here.
     assert.ok(await page.getByTestId('pass-all').isChecked());
     assert.ok(!(await page.getByTestId('pass-fills').isChecked()));
@@ -572,8 +575,8 @@ try {
     await page.reload();
     await page.getByText('Vertical Slice Test').dblclick();
     await page.getByTestId('studio-present').click();
-    await page.getByTestId('present-page-shots').click();
-    await page.locator('.shots-panel .row', { hasText: 'Shot 1' }).click();
+    await page.getByTestId('present-page-export').click();
+    await page.locator('.shots-panel .row.shot-row').first().click(); // (D528: the shot is named after its event)
     await page.getByTestId('shot-editor').waitFor();
     const second = await runExport('export-preview');
     assert.notEqual(second.dir, first!.dir);
@@ -581,7 +584,7 @@ try {
   });
 
   await step('Export full-size 1080p frames', async () => {
-    for (const label of ['Background', 'Labels', 'Text overlays']) await page.getByLabel(label, { exact: true }).uncheck();
+    for (const label of ['Background', 'Labels', 'Texts (the date, title, text boxes and callouts)']) await page.getByLabel(label, { exact: true }).uncheck();
     const full = await runExport('export-full');
     assert.deepEqual(full.manifest.resolution, [1920, 1080]);
     for (const pass of ['fills', 'borders', 'all']) assert.equal(readdirSync(join(full.dir, pass)).filter((f) => f.endsWith('.png')).length, 24);
@@ -598,6 +601,7 @@ try {
     await page.getByTestId('present-page-shots').click();
     await page.getByTestId('shot-editor').waitFor();
     await page.getByTestId('frame-slider').fill('12');
+    await page.getByTestId('shot-tab-look').click(); // (D528: Transitions under Map look)
     await page.waitForTimeout(100);
     let tr = await drawn();
     assert.ok(tr.length === 1 && tr[0].style === 'advance' && tr[0].progress > 0 && tr[0].progress < 1, `as recorded: the advancing front is mid-way (${JSON.stringify(tr)})`);
@@ -608,8 +612,8 @@ try {
     await page.getByTestId('transition-mode').selectOption('all');
     await page.getByTestId('transition-restyle').check();
     assert.deepEqual(await page.getByTestId('transition-style-shot').locator('option').allInnerTexts(), [
-      "Advancing front (through the land from the country's border)", 'Expansion (from where the drawing started, or the middle)', 'Dissolve (changing hands in patches)', 'Fade',
-    ], 'no wipe; the advancing front, the expansion and the dissolve');
+      'Advancing front', 'Expansion', 'Dissolve', 'Fade',
+    ], 'no wipe; the advancing front, the expansion and the dissolve (D527: what each does is said under the list)');
     await page.getByTestId('transition-style-shot').selectOption('border');
     await page.locator('label', { hasText: 'Length' }).locator('select').selectOption('event');
     await page.waitForTimeout(100);

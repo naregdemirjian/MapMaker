@@ -5599,3 +5599,26 @@ export function updateSequence(world: World, id: string, patch: { name?: string;
 export function deleteSequence(world: World, id: string): CommandResult {
   return run(world, 'Delete shot', (tx) => tx.remove('sequence', id));
 }
+
+/** (present-10, D528) The shots put in a new order: `ids` in the order wanted, given the places (created_seq) they hold now. One step. */
+export function orderSequences(world: World, ids: string[]): CommandResult {
+  return run(world, 'Put the shots in a new order', (tx) => {
+    const rows = ids.map((id) => world.get('sequence', id)).filter((r): r is NonNullable<typeof r> => !!r);
+    const places = rows.map((r) => r.created_seq).sort((a, b) => a - b);
+    rows.forEach((r, i) => { if (r.created_seq !== places[i]) tx.patch('sequence', r.id, { created_seq: places[i] }); });
+  });
+}
+
+/** (present-11, D528) A copy of a shot (its look, texts and settings), placed just after it. One step. */
+export function duplicateSequence(world: World, id: string, name: string): CommandResult<string> {
+  const was = world.get('sequence', id);
+  if (!was) throw new Error('No such shot.');
+  return run(world, `Duplicate the shot "${was.name}"`, (tx) => {
+    const all = world.all('sequence').sort((a, b) => a.created_seq - b.created_seq);
+    const after = all.slice(all.findIndex((r) => r.id === id) + 1), next = world.nextSeq('sequence');
+    const copy = newId('seq');
+    after.forEach((r, i) => tx.patch('sequence', r.id, { created_seq: after[i + 1]?.created_seq ?? next }));
+    tx.insert('sequence', { id: copy, name, created_seq: after[0]?.created_seq ?? next, settings: was.settings });
+    return copy;
+  });
+}
