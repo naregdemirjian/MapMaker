@@ -2,9 +2,9 @@
 // date viewed with its playing and comparing; the messages that come and go at the bottom (tidy stage, D213).
 import { mapTree } from '../../domain/links.ts';
 import { useStore, useLive } from '../store.ts';
-import { compare } from '../../core-time/index.ts';
+import { compare, gregorian, toApproxYear, PRESENT_YEAR, type Calendar, type Instant } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
-import { isSpaceMap } from '../../world-model/world-settings.ts';
+import { isSpaceMap, isGeologicalMap } from '../../world-model/world-settings.ts';
 import { stepChange } from '../components/Timeline.tsx';
 import { BranchSwitcher } from '../components/Branches.tsx';
 import { MenuBar } from './MenuBar.tsx';
@@ -15,10 +15,19 @@ import { DateField, yearSizer } from '../inputs.tsx';
 /** The date being viewed (follows the timeline as it is scrubbed). */
 function CurrentDate() {
   const s = useLive();
+  // (planets-24) A planet's deep time (a simulated planet, the Earth through time) says 'Today' at its present, as its
+  // map does, and how long ago before it, never '1 January 2000'.
+  if (isGeologicalMap(s.world?.get('map_space', s.spaceId))) return <DateField value={s.time} onChange={(t) => t && s.setTime(t)} testId="current-date" live cal={DEEP_CAL} />;
   // (D539, history-119) The steady cells (day, month and year each in a cell as wide as its widest) only while history
   // plays, where they keep the date from jumping; otherwise the date is written close together, as one date.
   return <DateField value={s.time} onChange={(t) => t && s.setTime(t)} testId="current-date" live steady={s.historyPlay.on ? { yearSizer: yearSizer(s.timeline.start, s.timeline.end, calendarNow()), dayOnly: true } : undefined} />;
 }
+
+/** The Gregorian calendar as deep time reads it: its present (the start of 2000) is 'Today'. */
+const DEEP_CAL: Calendar = Object.assign(Object.create(gregorian) as Calendar, {
+  format(t: Instant, unit: Parameters<Calendar['format']>[1]) { return toApproxYear(t) > PRESENT_YEAR - 1 ? 'Today' : gregorian.format(t, unit); },
+  parse(text: string) { return /^\s*(today|now)\s*$/i.test(text) ? { instant: gregorian.fromCivil({ year: PRESENT_YEAR }), precision: 'year' as const } : gregorian.parse(text); },
+});
 
 /** The date viewed, with the steps to the changes before and after it, and comparing two dates: in the timeline's head (D201). */
 export function DateBar() {

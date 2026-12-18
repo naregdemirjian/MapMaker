@@ -34,8 +34,8 @@ export interface SpaceDrawOptions {
   grid: boolean;
   /** Lines from each star down to the plane. */
   dropLines: boolean;
-  /** Star names: 'auto' (named stars, more as the view closes in), 'all', or 'none'. */
-  names: 'auto' | 'all' | 'none';
+  /** Star names: 'auto' (named stars, more as the view closes in), 'all', 'few' (a handful, the brightest: a small preview, space-6), or 'none'. */
+  names: 'auto' | 'all' | 'few' | 'none';
   holdings?: Map<number, Holding>;
   lanes?: Lane[];
   selected?: number | null;
@@ -180,8 +180,16 @@ export class SpaceRenderer {
       else this.grid(ctx, view, cat?.radiusLy ?? 50, o.rings, o.axisLabel);
     }
     if (o.armNames && o.names !== 'none' && (!o.only || o.only === 'names')) {
-      if (atlas) for (const a of o.armNames) armTitle(ctx, view, a.name, a.at, a.path, rgba(mix(look.names, '#c4d4ff', 0.35), 0.8), NAME_FONTS[look.nameFont]);
-      else this.armNames(ctx, view, o.armNames);
+      // (space-82) An arm's name not written over another's; the stars' names keep clear of those written.
+      this.armBoxes = [];
+      if (atlas) {
+        for (const a of o.armNames) {
+          const box = this.armBox(ctx, view, a.name.toUpperCase(), a.at, Math.max(9, 13.5 * view.unit), NAME_FONTS[look.nameFont]);
+          if (!box || this.armBoxes.some((b) => overlaps(b, box))) continue;
+          this.armBoxes.push(box);
+          armTitle(ctx, view, a.name, a.at, a.path, rgba(mix(look.names, '#c4d4ff', 0.35), 0.8), NAME_FONTS[look.nameFont]);
+        }
+      } else this.armNames(ctx, view, o.armNames);
     }
     if (o.orbits && o.only !== 'names') this.orbits(ctx, view, o.orbits);
     if (!cat || o.only === 'background') { ctx.restore(); return; }
@@ -869,11 +877,26 @@ export class SpaceRenderer {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(190,210,255,0.62)';
     for (const a of names) {
-      const p = view.project(a.at);
-      if (p) ctx.fillText(a.name, p[0], p[1]);
+      const box = this.armBox(ctx, view, a.name, a.at, size, '"Segoe UI", Arial, sans-serif');
+      if (!box || this.armBoxes.some((b) => overlaps(b, box))) continue;
+      this.armBoxes.push(box);
+      ctx.fillText(a.name, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2);
     }
     ctx.restore();
   }
+
+  /** Where an arm's name is written, about (its middle at the arm's point, as wide as the name). */
+  private armBox(ctx: CanvasRenderingContext2D, view: SpaceView, text: string, at: Vec3, size: number, font: string): [number, number, number, number] | null {
+    const p = view.project(at);
+    if (!p) return null;
+    const was = ctx.font;
+    ctx.font = `500 ${size.toFixed(1)}px ${font}`;
+    const w = ctx.measureText(text).width * 1.15;
+    ctx.font = was;
+    return [p[0] - w / 2, p[1] - size * 0.7, p[0] + w / 2, p[1] + size * 0.7];
+  }
+  /** The arms' names written in the last frame (the stars' names keep clear of them). */
+  private armBoxes: Array<[number, number, number, number]> = [];
 
   /** The star drawn nearest to (x, y), within a few pixels of its disc, or null. */
   starAt(x: number, y: number, slack = 6): number | null {
@@ -945,13 +968,17 @@ export class SpaceRenderer {
       }
       ctx.stroke();
     };
-    const list = rings ?? Array.from({ length: Math.floor(radius / 10 + 1e-9) }, (_, i) => ({ r: 10 * (i + 1), label: `${10 * (i + 1)} ly` }));
+    const list = rings ?? Array.from({ length: Math.floor(radius / 10 + 1e-9) }, (_, i) => ({ r: 10 * (i + 1), label: `${10 * (i + 1)} light-years` }));
     const outer = Math.max(...list.map((x) => x.r));
     for (const { r, label } of list) {
       ctx.strokeStyle = rgba(look.grid, r === outer ? look.gridOpacity * 1.3 : look.gridOpacity * 0.7);
       path(Array.from({ length: 121 }, (_, i) => { const a = (i / 120) * Math.PI * 2; return [r * Math.cos(a), r * Math.sin(a), 0] as Vec3; }));
       const lp = view.project([0, -r, 0]);
-      if (lp) { ctx.fillStyle = rgba(mix(look.grid, '#ffffff', 0.12), look.gridOpacity * 2); ctx.fillText(label, lp[0], lp[1]); }
+      // (looks-141) A ring too small on screen to write by is left unlabelled: its distance crowded the Sun's names.
+      const mid = view.project([0, 0, 0]);
+      if (lp && mid && Math.hypot(lp[0] - mid[0], lp[1] - mid[1]) < 45 * u) continue;
+      // (space-93) The rings' distances clear over the stars: a dark edge round them, and stronger.
+      if (lp) { ctx.lineWidth = 3 * u; ctx.lineJoin = 'round'; ctx.strokeStyle = rgba(look.background, 0.85); ctx.strokeText(label, lp[0], lp[1]); ctx.fillStyle = rgba(mix(look.grid, '#ffffff', 0.3), Math.min(1, Math.max(0.75, look.gridOpacity * 3))); ctx.fillText(label, lp[0], lp[1]); ctx.lineWidth = Math.max(0.6, 0.9 * u); }
     }
     ctx.strokeStyle = rgba(look.grid, look.gridOpacity * 0.44);
     const inner = Math.min(...list.map((x) => x.r));
@@ -960,7 +987,7 @@ export class SpaceRenderer {
       path([[inner * Math.cos(a), inner * Math.sin(a), 0], [outer * Math.cos(a), outer * Math.sin(a), 0]]);
     }
     // Toward the galactic centre (galactic longitude 0), or what else the map's +x points to.
-    const text = axisLabel === undefined ? '→ galactic centre' : axisLabel;
+    const text = axisLabel === undefined ? '→ middle of the galaxy' : axisLabel;
     const gc = text ? view.project([outer * 1.12, 0, 0]) : null;
     if (gc && text) { ctx.fillStyle = 'rgba(200,170,120,0.8)'; ctx.fillText(text, gc[0], gc[1]); }
   }
@@ -1125,7 +1152,8 @@ export class SpaceRenderer {
 
   private names(ctx: CanvasRenderingContext2D, view: SpaceView, placed: Array<{ s: Star; x: number; y: number; k: number }>, o: SpaceDrawOptions): void {
     const u = view.unit, zoom = view.camera.zoom;
-    const size = Math.max(8, 11.5 * u * (1 + 0.08 * Math.max(0, zoom)));
+    // (space-86) Names stay readable in a smaller window: never under 10.5 pixels (before, 8 at a laptop's size).
+    const size = Math.max(10.5, 11.5 * u * (1 + 0.08 * Math.max(0, zoom)));
     const look = this.look;
     ctx.font = `500 ${size.toFixed(1)}px ${NAME_FONTS[look.nameFont]}`;
     ctx.textBaseline = 'middle';
@@ -1150,11 +1178,11 @@ export class SpaceRenderer {
       order = order.filter((p) => p.s.minor || p.s.id === 0 || p.s.id === o.selected || heldBy(o.holdings, p.s.id) || ++places <= few);
     }
     // (Realms' names are written over the stars: star names keep out of their way.)
-    const boxes: Array<[number, number, number, number]> = this.realmNames.map((n) => n.box);
+    const boxes: Array<[number, number, number, number]> = [...this.realmNames.map((n) => n.box), ...this.armBoxes];
     // On a chart (D131), a star's height above or below the plane beside its name.
     const heights = view.chart && look.heights !== 'none';
     // (No more than about a hundred names on a full frame, the most important first.)
-    const most = Math.round(110 * Math.max(0.3, (view.width * view.height) / (1920 * 1080)));
+    const most = o.names === 'few' ? 5 : Math.round(110 * Math.max(0.3, (view.width * view.height) / (1920 * 1080)));
     let written = 0;
     // (A galaxy map as an atlas, D434: names clear of the places' symbols, tinted as their kinds.)
     const atlas = !!o.atlas && look.galaxyMarks === 'atlas';
@@ -1181,4 +1209,9 @@ export class SpaceRenderer {
       this.lastNames.push(s.name);
     }
   }
+}
+
+/** Whether two boxes (left, top, right, bottom) overlap. */
+function overlaps(a: [number, number, number, number], b: [number, number, number, number]): boolean {
+  return !(a[2] < b[0] || a[0] > b[2] || a[3] < b[1] || a[1] > b[3]);
 }

@@ -184,6 +184,187 @@ steps that used the moved parts were changed to match (the lead runs it).
 **Left**: properties-44's map outline on hover of a change (no outline drawing exists; stage 4). Leftovers done here:
 the CompareBar hint's "(D150)", the city map's "Countries" heading in Getting started, feedback-45.
 
+### D546. Space maps and planets, step 3f.7: own solar systems and a star's panel, worded once (18 December 2026)
+
+**Why.** The last of stage 3f: an own solar system named one action four ways, repeated its choices in notes and
+hid why a link was grey; a star's panel and the speed settings showed what does not apply.
+
+**What.**
+- Own solar system: the planet's menu without the general "Add a moon…", the rest under one "Add" heading (space-40);
+  the dialog's button "Add a star", as the menus say (41); a grey "Add a moon…" says to add a planet first (42); star
+  kinds "Sun-like star · as heavy as the Sun" (43); no line repeating "in the middle of the system" (44); the map
+  note only once its box is ticked, the rest in the box's hint (45); "1 au: the Earth's distance from the Sun" said in
+  the orbit's line (46); Remove marked as a removal (48); a planet's row "Distance", the date in its hint (49); a
+  moon says whose it is once (properties-94).
+- A star's panel: Held by with Give to… there (space-50, via D542's 51); Kind and Direction in words with the codes
+  in hints (100, 101, D542); the source folded to "Source" (102). The speed settings on a space map show only
+  Sharpness (116). Lists: "light-years" (89's last place).
+- Done earlier in this stage: 11, 14 to 16, 18, 29, 83, 85, 88, 89, 91 to 93, 117 (D540).
+
+**Checked.** Type check, build; the test browser: star kinds' words, a planet named "Star 1 b", the distance asked
+at once and kept (2 au), no map note until ticked. `npm test` (the whole suite).
+
+**Left.** space-65 across the whole app (see D544). The Galaxy Studio's 29 points, reworked in another session.
+
+### D545. Space maps and planets, step 3f.6: the looks' drawers and the tools' lists say what they do (18 December 2026)
+
+**Why.** The stars' look drawer offered a third copy of 3D or chart, "Back to…" before any change, "Chart:" on ten
+names, light-years on a solar system; Sizes and moons was titled otherwise and had two "Fit screen"; the tools'
+owner list was cut and could not make a new power.
+
+**What.**
+- How the stars look: on a solar system "How the solar system looks" with au for its chart (space-56 title, 60); the
+  map's own way (3D or chart, for shots and exports) folded, open when it differs from the View (21); "Back to…"
+  only after a change (63); the Charts group's names without "Chart:", and "These also show the map as a flat chart"
+  (62, 64); "The Sun as a star (photographed)" apart from "Telescope" (61); the tint's colour once it tints (68); the
+  realms' paragraph in the heading's hint, its hint plain (69, 70).
+- Sizes and moons: one name, "Fit the sizes" and "Fit the spacing", short choices with details in hints, amounts in
+  % on the label's line (space-77 to 80).
+- Star systems and Lanes: "Nobody", and "New country or faction…" at the list's end, made and given at once
+  (space-53, 54). Render sizes "Twice the screen" (32).
+- Done earlier in this stage: 9, 12, 17, 30, 31, 81, 86, 88, 98 (D540).
+
+**Checked.** Type check, build; the test browser: the drawer's title on a solar system, no "Back to" at first, the
+owner list (one picture).
+
+**Left.** space-58 (look pictures drawn as a solar system: new drawings), 66 (the reset ring alone under its slider
+in Sizes and moons: the shared reset control), 87 (the bottom row's heights: the row is gone from solar systems since
+D540, left for galaxies), 104 (an own body's colour in the Looks panel), 107 (a note atop Places on space maps) and
+115 (no tool rail on space maps in Map Studio): the last three are the Looks, lists and rail, shared with the
+History stage meanwhile.
+
+### D544. Space maps and planets, step 3f.5: the studio's and the looks' words, one form each (18 December 2026)
+
+**Why.** The Planet Studio said things twice (set by hand, edits waiting, new land), in jargon (First month, Events,
+km of water) and the looks of stars and galaxies mixed '1.6', '×1.00', 'none' and '100%'.
+
+**What.**
+- Planet Studio: the edits' kinds by short names, the long ones in hints (planets-72); Today at the time slider's end
+  (73); the status's first words, the rest in its hint (74); the models' line behind a ? (75); the new-land note
+  once, with Got it, and the mark a small dot with its words in the hint (76, 77); "Left alone, the tides would…"
+  with no tag when nothing was set (80); the kind started from stays marked "(changed)" (83); "my own value" once
+  (84); water as × the Earth's, the depth in the hint (87); biomes moved up with ↑, the note says so (88); "What
+  happened to the planet", "+ Geological event" (89); why Add this edit waits, beside it (90); edits waiting said
+  once (91); "Month 1 (like January)" (92); "· click a place to ask why" under the picture (93); the gravity's units
+  kept together (95); the orbit drawing in step 1 only (96).
+- Small headings in normal letters in the studio, the looks and the globe's sheet (planets-97, space-65 there).
+- How the stars look and How the galaxy looks: every amount in % (space-67); places "Symbols by kind" / "Stars" (71);
+  "Rings, and directions from the Sun", the rim's numbers explained in the hint (72); "Background" (73); "The bright
+  middle", the astronomers' name in the hint (74).
+
+**Checked.** Type check, build; the test browser: the studio's checks again, "Earth-like (changed)" (one picture).
+
+**Left.** planets-86 (marks on the slider's bands), 94 (one zone instead of two in What follows), 118 (a choice of
+light direction for relief shading: the shading's code takes one fixed sun); headings in capitals elsewhere in the
+app (space-65's "across the app"): a style shared by every screen, for the lead to decide with the other stages.
+The long suite's water and status assertions follow (not run here).
+
+### D543. Space maps and planets, step 3f.4: making a planet, from the gallery to the studio's keys (18 December 2026)
+
+**Why.** The gallery's planet forms were long paragraphs with jargon and two names for the same kinds; a blank planet
+said nothing of where to start; the studio forgot where one was, had no keys, and its column jumped once the history
+was worked out.
+
+**What.**
+- Gallery: the Earth through time and the Planet Studio say one line, the rest under "More about it", the sources in a
+  hint, "250 million years ago" (planets-70, 104); the quick planets "Ocean world" and "Hot desert", as the studio's
+  kinds (71); the blank map's size chosen stays marked (101).
+- A new blank planet says in one line where to start, until anything is drawn on it or it is given land (61).
+- Planet Studio: opens again at the step and layer last used, for this visit (78); keys 1 to 8 for the steps, Space
+  plays the history, the arrows step through it (79; the studio's key hook gains `other`); room kept under the
+  sliders of steps 1 and 4 for the marks that come (85).
+- "Test this computer…": "checks how long detailed planets take on this computer" (122).
+- Done earlier in this stage: 62, 63, 66, 107, 109 to 117, 123 (D540).
+
+**Checked.** Type check, build; the test browser: the blank planet's line, key 4 opens step 4.
+
+**Left.** planets-82 (dots along the polar edges in the Terrain view: a drawing fault to find in the relief's edge
+handling, a medium piece); planets-105 (the Timeline panel beside the gallery's first map: Properties' part done in
+D540, the panel's own is the Timeline stage's).
+
+### D542. Space maps and planets, step 3f.3: space maps' windows, tools and stars in plain words (18 December 2026)
+
+**Why.** Remaking stars silently gave held stars to other stars; a new moon vanished in its planet's dot; the space
+windows ignored Escape; a solar system's tools spoke of stars; a star's facts were astronomers' figures.
+
+**What.**
+- Other stars / Another galaxy: the button says how many held stars will become other stars, and after it a message
+  with Undo (space-28). A new moon brings the view close to its planet (39). "Give to…" under Held by, as the tool
+  gives (51).
+- How the stars look, How the galaxy looks and Sizes and moons close with Escape (75); Sizes and moons closes when
+  Side by side, the map or the page changes (76). On a flat chart the caption's note says what the numbers by the
+  names are (90).
+- On a solar system the Star systems tool is "Planets", its options and the status bar say "Click a planet", Lanes'
+  hint speaks of planets (history-76).
+- A star's facts: "a white star", "about 22 times as bright as the Sun", "behind, where the Sun has come from"; the
+  figures in hints (properties-95).
+
+**Checked.** Type check, build; the test browser: Escape closes the look, the tool is Planets, Give to… shown,
+Sirius's facts in words.
+
+**Left.** space-103 (the Looks page's parts for space maps: a medium piece of its own); space-105, 106 (fold Effects,
+Layers and Areas on space maps: the dock's tabs are being reworked by the History stage meanwhile, so left for after
+it, not to clash).
+
+### D541. Space maps and planets, step 3f.2: the Planet Studio speaks plainly and keeps its controls at hand (18 December 2026)
+
+**Why.** The studio's settings were textbook words, their values apart from their names, their why across the window,
+its name and Use button only in step 7, and the work under way said twice, far apart.
+
+**What.**
+- Each value at the end of its label; a click on it types an exact number (planets-35). Plain names with the term in
+  the hint: How oval the orbit is, Length of a day, How the surface moves… (planets-53). Carbon dioxide in parts in a
+  million, clouds and sea in %, air in bar with two digits (planets-46).
+- A setting's explanation just under it while it is the one moved; the side's box keeps presets and the rest (36).
+- Name and "Use this planet for a new map" in the head, seen from every step; edits still waiting said there (planets-7,
+  longwork-27 first half). The steps as two columns of tabs (52). Seed once, in step 3, with Another (34); More
+  settings only in steps 1 to 3 (54).
+- The work under way once, over the picture, with its bar and Stop (37, 43 first half). Layers in five groups (39).
+  What follows: its main lines, the rest under More (40). One name, Re-run the history, with why edits wait (42).
+- Help paragraphs of steps 7 and 8 behind a "?", a waiting edit's text and figures folded (45); no D-numbers in its
+  texts (33). An event as one sentence with × at its end (48); a biome's warmth and rain named (50). The plates' key
+  as swatches, totals in its hint (57). The card's heading as written, its scroll seen (58).
+- Gallery: the card is "Planet Studio" (planets-32). Own solar system: a planet named after its star with b, c, d
+  (else "Planet 2"); moons' planets with their distance; the distance asked at once, filled in (space-36, 37). How the
+  stars look: Planets first (space-57); Seen as and Lines down hidden while side by side (space-59).
+
+**Checked.** Type check, build; the test browser: value typed 1.52, the why under Distance, Another seed, 420 parts
+in a million and 50 %, no More in step 4, the picture's work note (one picture).
+
+**Left.** planets-38 (a sharper, larger picture: the engine draws 720 px), 41 (edits marked on the picture), 44
+(kinds with pictures), 47 (the card's monthly chart), 55 (events and edits as one list), 59 (readouts' words), the
+new map's progress in its middle (longwork-27): each a medium piece of its own. planets-43's heights before the
+climate need the engine to hand them over earlier.
+
+### D540. Space maps and planets, step 3f.1: space maps calm, findable and kept on this computer (18 December 2026)
+
+**Why.** Stage 3f of the interface plan (D486): the space maps and the planets. The space maps showed seeds, jargon and
+a row of buttons over the picture; their search found the wrong things; the solar scale was an Undo step.
+
+**What.** (Points from 3f.3 to 3f.7 done here too, where they sat in the same code.)
+- Space maps: the short caption at the bottom left, the full note under ☰ without the seed (space-9, 29, 81); Look…
+  and the zoom at the bottom right (space-8, 25, looks-140); remakes "Other stars…" without a number (29); an empty own
+  system shows no finder (34); no + Star on the Timeline (4); ⌂ "Whole map" (91).
+- The finder folded to a magnifier, × to clear, results wide enough, a body's kind once, one letter matching names
+  only, the Sun named "Sun" (shell-44, space-11 to 18, 92). Search names a body's map (119).
+- Solar system: Distances (true or compressed) a switch kept on this computer, not an Undo step, also in View
+  (mapstudio-131, space-19); new ones compressed (84). Right-click menus on space maps (input-15). View menu: Earth-only
+  guides hidden elsewhere (planets-49); "show" hidden on space maps (space-108). Map menu entries (space-110).
+- Galaxy: the render a small chip while it works, its size remembered (space-30, 31); names not overlapping arms
+  (82), larger (86); rings "N light-years", haloed, unlabelled near the middle (83, 89, 93, looks-141); no blue edge on
+  Render (88).
+- Globe: its date the map's, the clock folded to "Sun and sky", speeds in words (space-94, planets-16, 17, 62, 63);
+  one set of look names, "Globe look…" (18, 107, space-98); smoother sheet (109 to 117); flying over unlit (12).
+- Planet maps: the terrain's ☰ and the zoom in a corner (planets-19, 21); relief offer as buttons with a test
+  (20, 123); notes short with details in hints (65, 66, 119); "Today" for geological dates (24, 67); right click
+  opens the Planet Studio (28); a blank planet given land from Properties (planets-10, mapstudio-6); Properties
+  names the kind of map (space-56, 117).
+
+**Checked.** Type check, `npm test`, build; the test browser (solar, own, blank planet): every check passed.
+
+**Changes for the long suite** (not run here): space notes without seeds, "light-years", new solar maps compressed,
+`solar-scale` now two buttons, `galaxy-rendering` a chip, the studio's values in their units (D541).
+
 ### D539. History page, step 3b.3: right clicks, notes after a stroke, the Time bar's marks (17 December 2026)
 
 **Why**: stage 3b.3 (37 points): what the map can do was hidden in tools; a stroke changed things silently.

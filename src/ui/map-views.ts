@@ -119,7 +119,11 @@ export type SpaceLayout = 'orbits' | 'row';
  * the map is seen as a flat chart. Each with what the map itself kept then (when the map's own changes, through
  * Presentation, Look… or undo, it is followed again).
  */
-export interface KeptSpaceView { layout?: { view: SpaceLayout; was: SpaceLayout }; chart?: { view: boolean; was: boolean } }
+export type SolarScale = 'true' | 'compressed';
+/** (mapstudio-131) …and a solar system's distances, true to scale or compressed. */
+export interface KeptSpaceView { layout?: { view: SpaceLayout; was: SpaceLayout }; chart?: { view: boolean; was: boolean }; scale?: { view: SolarScale; was: SolarScale } }
+/** The distances a solar system keeps itself (null: not a solar system). */
+export const storedScale = (st: SpaceSettings | null | undefined): SolarScale | null => (st && st.catalogue === 'solar' ? (st.scale === 'true' ? 'true' : 'compressed') : null);
 
 /** The layout a solar system keeps itself (what its shots show): null for a map without the choice. */
 export function storedLayout(st: SpaceSettings | null | undefined): SpaceLayout | null {
@@ -134,6 +138,7 @@ export function keptSpaceView(st: SpaceSettings | null | undefined, kept: KeptSp
   if (!st || !kept) return out;
   if (kept.layout && kept.layout.was === storedLayout(st) && kept.layout.view !== kept.layout.was) out.layout = kept.layout;
   if (kept.chart && kept.chart.was === storedChart(st) && kept.chart.view !== kept.chart.was) out.chart = kept.chart;
+  if (kept.scale && kept.scale.was === storedScale(st) && kept.scale.view !== kept.scale.was) out.scale = kept.scale;
   return out;
 }
 
@@ -143,6 +148,7 @@ export function spaceSettingsSeen(st: SpaceSettings, kept: KeptSpaceView | undef
   let out = st;
   if (k.layout) out = { ...out, layout: k.layout.view === 'row' ? 'side-by-side' : 'orbits' };
   if (k.chart) out = { ...out, look: { ...(out.look ?? DEFAULT_SKY), chart: k.chart.view } };
+  if (k.scale) out = { ...out, scale: k.scale.view };
   return out;
 }
 
@@ -176,7 +182,9 @@ export function cleanKeptSpaceViews(raw: unknown): Record<string, KeptSpaceView>
     const k = v as KeptSpaceView | null, one: KeptSpaceView = {};
     if (k?.layout && layout(k.layout.view) && layout(k.layout.was)) one.layout = { view: k.layout.view, was: k.layout.was };
     if (k?.chart && typeof k.chart.view === 'boolean' && typeof k.chart.was === 'boolean') one.chart = { view: k.chart.view, was: k.chart.was };
-    if (one.layout || one.chart) out[id] = one;
+    const sc = (v: unknown) => v === 'true' || v === 'compressed';
+    if (k?.scale && sc(k.scale.view) && sc(k.scale.was)) one.scale = { view: k.scale.view, was: k.scale.was };
+    if (one.layout || one.chart || one.scale) out[id] = one;
   }
   return out;
 }

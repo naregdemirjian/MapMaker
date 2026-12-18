@@ -13,7 +13,7 @@ import { makeSpaceView } from '../space/space-view.ts';
 import { startJob, guessSeconds, learnPace } from './jobs.ts';
 
 /** How large a render is (times the working view's pixels each way) and how many samples a pixel it takes. */
-export const RENDER_SIZES = [{ key: 1, label: 'As large as the view' }, { key: 2, label: 'Twice as large' }, { key: 3, label: 'Three times as large' }, { key: 4, label: 'Four times as large' }] as const;
+export const RENDER_SIZES = [{ key: 1, label: 'As large as the view' }, { key: 2, label: 'Twice the screen' }, { key: 3, label: 'Three times the screen' }, { key: 4, label: 'Four times the screen' }] as const;
 export const RENDER_QUALITIES = [{ key: 48, label: 'Quick' }, { key: 128, label: 'Good' }, { key: 320, label: 'Best' }] as const;
 /** (D502) A render's size for its pace: million pixels times samples a pixel. */
 export const renderUnits = (w: number, h: number, samples: number): number => ((w * h) / 1e6) * samples;

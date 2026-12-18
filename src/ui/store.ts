@@ -43,8 +43,8 @@ import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSe
 import type { LinkAsk } from '../domain/links.ts';
 import type { OwnBodyAsk } from '../domain/own-system.ts';
 import { currentRender, type GalaxyRender } from '../space/galaxy-look.ts';
-import { viewsOf, flatViewOf, viewLook, globeScope, storedTerrain, exportTerrain, loadKeptViews, saveKeptViews, storedLayout, storedChart, keptSpaceView, spaceSettingsSeen, loadKeptSpaceViews, saveKeptSpaceViews, type ViewChoice, type ViewId, type FlatView, type KeptView, type SpaceLayout, type KeptSpaceView } from './map-views.ts';
-import { setExportTerrain, setSolarLayout, setSkyLook } from '../domain/commands.ts';
+import { viewsOf, flatViewOf, viewLook, globeScope, storedTerrain, exportTerrain, loadKeptViews, saveKeptViews, storedLayout, storedChart, storedScale, keptSpaceView, spaceSettingsSeen, loadKeptSpaceViews, saveKeptSpaceViews, type ViewChoice, type ViewId, type FlatView, type KeptView, type SpaceLayout, type KeptSpaceView, type SolarScale } from './map-views.ts';
+import { setExportTerrain, setSolarLayout, setSkyLook, setSolarScale } from '../domain/commands.ts';
 import { DEFAULT_SKY } from '../space/sky-look.ts';
 import type { TerrainLook } from '../terrain/look.ts';
 import { pictureCamera } from '../space/galaxy-picture-view.ts';
@@ -693,7 +693,7 @@ export class AppStore {
     const key = this.viewKey(spaceId), { [key]: old, ...rest } = this.keptSpaceViews;
     // (What still holds of what was chosen before, and the new choice; a choice of the map's own view is none.)
     const next = keptSpaceView(st, { ...keptSpaceView(st, old), ...patch });
-    this.keptSpaceViews = next.layout || next.chart ? { ...rest, [key]: next } : rest;
+    this.keptSpaceViews = next.layout || next.chart || next.scale ? { ...rest, [key]: next } : rest;
     saveKeptSpaceViews(this.keptSpaceViews);
     this.set({});
   }
@@ -705,6 +705,16 @@ export class AppStore {
   /** A map of space seen as a flat chart or in three dimensions (kept on this computer). */
   setSpaceChart(spaceId: string, view: boolean): void {
     this.keepSpaceView(spaceId, { chart: { view, was: storedChart(spaceSettingsOf(this.world?.get('map_space', spaceId))) } });
+  }
+  /**
+   * (mapstudio-131) A solar system's distances, true or compressed: while working kept on this computer, no step of
+   * Undo; in Presentation the map's own (what its shots show), a step there.
+   */
+  chooseSolarScale(spaceId: string, view: SolarScale): void {
+    const st = spaceSettingsOf(this.world?.get('map_space', spaceId)), was = storedScale(st);
+    if (!was) return;
+    if (this.mode === 'present') { if (was !== view) this.execute((w) => setSolarScale(w, spaceId, view)); return; }
+    this.keepSpaceView(spaceId, { scale: { view, was } });
   }
   /** The chart or 3D chosen here is let go: the map's own is seen (Look… sets the map's own, for its shots too). */
   forgetSpaceChart(spaceId: string): void {

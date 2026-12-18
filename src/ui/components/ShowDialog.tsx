@@ -117,7 +117,7 @@ function rowName(key: keyof ShowSet, name: string, flat: boolean, narrow: boolea
 }
 
 /** The terrain of an Earth map (D95): on or off, and how it is drawn. */
-function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: string; look: TerrainLook | null; earth: boolean; planet?: boolean }) {
+export function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: string; look: TerrainLook | null; earth: boolean; planet?: boolean }) {
   const s = useStore();
   const [drag, setDrag] = useState<number | null>(null);
   const change = (patch: Partial<TerrainLook> | null) => s.execute((wd) => cmd.setWorldTerrain(wd, spaceId, patch));

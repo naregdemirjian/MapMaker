@@ -31,7 +31,7 @@ export const GROUPS: Record<GroupId, { title: string; kinds: KindCard[] }> = {
   newplanet: { title: 'Create a new planet: how to begin', kinds: [
     { id: 'round', name: 'Blank map', blurb: 'A planet or moon of any size with nothing on it yet', icon: 'blank' },
     { id: 'planet', name: 'Generated map', blurb: 'Continents, seas and mountains shaped by sliders and choices, to look as you want', icon: 'planet' },
-    { id: 'sim', name: 'Historically and scientifically generated', blurb: 'Its star, orbit, air and water described; its continents shaped over a history you can change (the Planet Studio)', icon: 'sim' },
+    { id: 'sim', name: 'Planet Studio', blurb: 'Its star, orbit, air and water described; its continents shaped over a history you can change', icon: 'sim' },
   ] },
   starmap: { title: 'Star map', kinds: [
     // (D482) The star maps of D452 to D481: flat, tiltable, with territories, routes, styles and shots of their own.
@@ -49,7 +49,7 @@ export const GROUPS: Record<GroupId, { title: string; kinds: KindCard[] }> = {
 export const GALLERY: Array<{ title: string; kinds: KindCard[] }> = [
   { title: 'Planets', kinds: [
     { id: 'earth', name: 'Earth', blurb: 'Today’s land, seas, lakes and rivers: a globe to draw history on', icon: 'earth' },
-    { id: 'newplanet', name: 'Create a new planet', blurb: 'Blank, generated from sliders, or generated from its history', icon: 'planet', beta: PLANET_BETA },
+    { id: 'newplanet', name: 'Create a new planet', blurb: 'Blank, generated from sliders, or made in the Planet Studio', icon: 'planet', beta: PLANET_BETA },
     { id: 'paleo', name: 'Earth through time', blurb: 'Its continents, seas and mountains from 540 million years ago to today. In beta.', icon: 'paleo' },
   ] },
   { title: 'Flat', kinds: [
@@ -239,8 +239,8 @@ export function MapGallery() {
           </div>
           <p className="muted" data-testid="new-map-invented-note">Stars round a home star, most of them red dwarfs as around the Sun, with names of their own (the faintest numbered). The same seed gives the same stars; held stars and lanes work as on the real map.</p>
         </>
-        : kind === 'sim' ? <>{readDraft('planet', 'new') && <p className="gallery-kept" data-testid="new-map-sim-kept">Your planet design from before is kept: the studio goes on where you left off.</p>}<p className="muted" data-testid="new-map-sim-note">The Planet Studio opens: choose a starting point (Earth-like, a supercontinent, a young volcanic world, a frozen or desert world, an ocean world, a tidally locked planet, a super-Earth, a hothouse…), change what you like step by step, see what follows (its year, gravity, sunlight, temperature, winds, interior) and why, simulate its history and explore it, then use it for a map whose land and sea follow its history through time.</p></>
-        : kind === 'paleo' ? <p className="muted" data-testid="new-map-paleo-note"><b>In beta.</b> The Earth's land and sea floor at 109 moments from 540 million years ago to today (the PALEOMAP PaleoDEMs of C. R. Scotese and N. Wright, 2018), changing steadily between them: Pangaea coming together and breaking up, oceans opening and closing, mountains rising; over the last 128,000 years the seas of the ice ages (land bridges where the sea was lower). Coasts are where the land meets the sea of each moment. Dates before 10,000 BCE are written as how long ago they were: type "250 Ma" or "21,000 years ago".</p>
+        : kind === 'sim' ? <>{readDraft('planet', 'new') && <p className="gallery-kept" data-testid="new-map-sim-kept">Your planet design from before is kept: the studio goes on where you left off.</p>}<p className="muted" data-testid="new-map-sim-note">The Planet Studio opens: choose a starting point, change what you like step by step, then use it for a map.<details className="gallery-more"><summary>More about it</summary> Starting points: Earth-like, a supercontinent, a young volcanic world, a frozen or desert world, an ocean world, a tidally locked planet, a super-Earth, a hothouse… See what follows (its year, gravity, sunlight, temperature, winds, interior) and why, simulate its history and explore it; the map's land and sea follow its history through time.</details></p></>
+        : kind === 'paleo' ? <p className="muted" data-testid="new-map-paleo-note"><b>In beta.</b> The Earth's land and sea floor from 540 million years ago to today, changing steadily: Pangaea coming together and breaking up, oceans opening and closing, mountains rising.<details className="gallery-more"><summary>More about it</summary> <span title="The PALEOMAP PaleoDEMs of C. R. Scotese and N. Wright, 2018">From reconstructions of the Earth at 109 moments</span>; over the last 128,000 years the seas of the ice ages (land bridges where the sea was lower). Coasts are where the land meets the sea of each moment. Dates before 10,000 BCE are written as how long ago they were: type "250 million years ago" or "21,000 years ago".</details></p>
         : kind === 'customsolar' ? <p className="muted" data-testid="new-map-customsolar-note">A solar system that starts with nothing in it. Add a star, planets and moons; each gets the orbit you give it (or the usual: the Earth's, the Moon's) and goes round as the date changes. A planet can have its own map made with it, and a planet map you have can be linked in as a new planet. Give them to countries and factions, join them with lanes, as on a star map.</p>
         : kind === 'solar' ? <p className="muted" data-testid="new-map-solar-note">The planets and Pluto on their orbits, where they are on any date from their orbital elements (JPL): they move as the date changes. Give them to countries and factions, join them with lanes, as on a star map.</p>
         : kind === 'stars' ? <p className="muted" data-testid="new-map-stars-note">982 stars from the HYG database: real positions, colours by type, names. Drag to turn the view, scroll to zoom, click a star to see what it is.</p>
@@ -249,7 +249,7 @@ export function MapGallery() {
           <NewFlatForm value={flatForm} onChange={setFlatForm} />
         </> : <>
           <label>Radius (km)<input type="number" value={km} onChange={(e) => setKm(e.target.value)} data-testid="new-map-radius" /></label>
-          {kind === 'round' && <div className="presets">{WORLD_PRESETS.map((p) => <button key={p.name} className="small" onClick={() => { setName(p.name); setKm(String(p.km)); }}>{p.name}</button>)}</div>}
+          {kind === 'round' && <div className="presets">{WORLD_PRESETS.map((p) => <button key={p.name} className={`small ${km === String(p.km) ? 'on' : ''}`} aria-pressed={km === String(p.km)} onClick={() => { setName(p.name); setKm(String(p.km)); }}>{p.name}</button>)}</div>}
           {kind === 'planet' && <PlanetChooser value={planet} onChange={setPlanet} />}
         </>}
         <div className="map-gallery-actions">

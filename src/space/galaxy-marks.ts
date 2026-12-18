@@ -83,8 +83,12 @@ export function atlasGrid(ctx: CanvasRenderingContext2D, view: SpaceView, f: Atl
   for (const { r, label } of f.rings) {
     const q = view.project([r * Math.cos(near), r * Math.sin(near), 0]);
     if (!q) continue;
-    ctx.fillStyle = labelColour(a * 1.7);
-    ctx.fillText(label.toUpperCase(), q[0], q[1] - size * 0.75);
+    // (space-83) Written as the caption writes them ('10,000 light-years'), with a dark edge so they keep clear of
+    // the bright middle.
+    ctx.lineWidth = 3 * view.unit; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+    ctx.strokeText(label, q[0], q[1] - size * 0.75);
+    ctx.fillStyle = labelColour(Math.min(1, a * 2.4));
+    ctx.fillText(label, q[0], q[1] - size * 0.75);
   }
   spaced(ctx, 0);
   ctx.restore();

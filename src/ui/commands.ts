@@ -8,7 +8,7 @@ import { holderOf, visiblePanels, VIEWER } from './shell/dock.ts';
 import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
 import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
-import { basemapSourceOf, isSpaceMap, terrainSourceOf } from '../world-model/world-settings.ts';
+import { basemapSourceOf, isSpaceMap, terrainSourceOf, simOf, spaceSettingsOf } from '../world-model/world-settings.ts';
 import { renameMapAsked, copyMapNow, deleteMapNow } from './link-actions.ts';
 import { add } from '../core-time/index.ts';
 import { calendarNow } from './calendar-now.ts';
@@ -70,6 +70,9 @@ const PANEL_COMMANDS = PANELS.filter((p) => p.id !== VIEWER).map((p) => panel(p.
 
 /** (D439) The views there are, as the View menu names them. */
 export const VIEW_KEYS: Partial<Record<ViewId, string>> = { map: 'Ctrl+1', terrain: 'Ctrl+2', globe: 'Ctrl+3' };
+/** A solar system seen with its orbits (not side by side, not on the globe). */
+const solarOrbits = (s: AppStore) => { const st = s.seenSpace(space(s)); return st?.catalogue === 'solar' && st.layout !== 'side-by-side' && s.viewNow() !== 'globe'; };
+const ownHere = (s: AppStore) => spaceSettingsOf(space(s))?.own ?? null;
 const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Map'], ['terrain', 'Terrain'], ['globe', 'Globe'], ['orbits', 'Orbits'], ['row', 'Side by side'], ['3d', '3D'], ['chart', 'Chart'], ['picture', 'Picture']];
 
 /** The Border pen's drawing on the map viewed has something to take back (D496). */
@@ -140,9 +143,10 @@ export const COMMANDS: Command[] = [
   { id: 'settings', name: 'Settings…', run: dialog('settings') },
   // View
   // (D439) The views of the map open: the same choices as the View button's, only those the map offers.
+  // (planets-81) A key for each of a planet map's views: a look at the globe and back is one key each.
   ...VIEW_NAMES.map(([id, name]): Command => ({
-    // (D530, mapstudio-21) Map, Terrain and Globe by Ctrl+1, 2, 3, shown in the View button's list too.
-    id: `view-${id}`, name, shortcut: VIEW_KEYS[id], visible: (s) => s.viewsNow().some((v) => v.id === id), enabled: (s) => s.viewsNow().some((v) => v.id === id && !v.disabled),
+    // (D530, mapstudio-21) Map, Terrain and Globe by Ctrl+1, 2, 3; (D548) 1, 2, 3 in the View button's order too.
+    id: `view-${id}`, name, ...(VIEW_KEYS[id] ? { shortcut: VIEW_KEYS[id] } : {}), visible: (s) => s.viewsNow().some((v) => v.id === id), enabled: (s) => s.viewsNow().some((v) => v.id === id && !v.disabled),
     checked: (s) => s.viewNow() === id, run: (s) => s.chooseView(id),
     why: (s) => s.viewsNow().find((v) => v.id === id)?.disabled,
     keyNow: (s) => { const i = s.viewsNow().findIndex((v) => v.id === id); return i >= 0 && i < 9 ? String(i + 1) : undefined; },
@@ -154,18 +158,25 @@ export const COMMANDS: Command[] = [
   })),
   // (D550, views-52) A solar system seen side by side: its sizes and moons, under the views.
   { id: 'solar-row', name: 'Side by side: sizes and moons…', visible: (s) => s.viewNow() === 'row', run: dialog('solar-row') },
-  { id: 'show', name: 'What the map shows…', run: dialog('show') },
+  // (mapstudio-131) A solar system's distances, and (space-19) its chart: ways to see it, kept on this computer, no
+  // steps of Undo, under its views.
+  { id: 'view-solar-true', name: 'Distances true to scale', visible: (s) => solarOrbits(s), checked: (s) => s.seenSpace(space(s))?.scale === 'true', run: (s) => s.chooseSolarScale(s.spaceId, 'true') },
+  { id: 'view-solar-compressed', name: 'Distances compressed', visible: (s) => solarOrbits(s), checked: (s) => s.seenSpace(space(s))?.scale !== 'true', run: (s) => s.chooseSolarScale(s.spaceId, 'compressed') },
+  { id: 'view-solar-chart', name: 'As a flat chart', visible: (s) => solarOrbits(s), checked: (s) => !!s.seenSpace(space(s))?.look?.chart, run: (s) => s.setSpaceChart(s.spaceId, !s.seenSpace(space(s))?.look?.chart) },
+  // (space-108) Not on a map of space: its borders, rivers and terrain do nothing there.
+  { id: 'show', name: 'What the map shows…', visible: (s) => !isSpaceMap(space(s)), run: dialog('show') },
   // (D530, mapstudio-93) The map's setup in the Map menu: its terrain's look, sea level, calendar, what it shows.
   { id: 'terrain-look', name: 'Terrain look…', enabled: (s) => world(s) && !!space(s) && !!terrainSourceOf(space(s)), run: dialog('show') },
   { id: 'sea-level', name: 'Sea level over time…', enabled: (s) => world(s) && earth(s) && space(s)?.kind !== 'plane', run: dialog('sea-level') },
   { id: 'calendar', name: 'Calendar…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: (s) => s.panelOrDialog('calendar', 'calendar') },
   // (D530, mapstudio-29, properties-57) The data's sources for every kind of map, the stars' database among them.
   { id: 'data-sources', name: 'Data sources and credits…', run: dialog('data-sources') },
-  // (D358) The Earth's heights downloaded ahead: sharp at once, and offline.
-  { id: 'prepare-heights', name: 'Prepare the Earth\'s heights…', enabled: (s) => earth(s), run: dialog('prepare-heights') },
+  // (D358) The Earth's heights downloaded ahead: sharp at once, and offline. (planets-49) The Earth's guides and heights
+  // only on maps of the Earth: on an invented planet they are left out, not greyed (and its states are never drawn).
+  { id: 'prepare-heights', name: 'Prepare the Earth\'s heights…', visible: (s) => earth(s), enabled: (s) => earth(s), run: dialog('prepare-heights') },
   // (D549, shell-107) The same name as in Properties.
-  { id: 'guide-countries', name: 'Guides: present-day borders', enabled: (s) => world(s) && earth(s), checked: (s) => s.referenceBorders, run: (s) => s.set({ referenceBorders: !s.referenceBorders }) },
-  { id: 'guide-states', name: 'Guides: today\'s states and provinces', enabled: (s) => world(s) && !!space(s) && space(s)!.kind === 'sphere' && !isSpaceMap(space(s)), checked: (s) => s.guideStates, run: (s) => s.set({ guideStates: !s.guideStates }) },
+  { id: 'guide-countries', name: 'Guides: present-day borders', visible: (s) => earth(s), enabled: (s) => world(s) && earth(s), checked: (s) => s.referenceBorders, run: (s) => s.set({ referenceBorders: !s.referenceBorders }) },
+  { id: 'guide-states', name: 'Guides: today\'s states and provinces', visible: (s) => earth(s), enabled: (s) => world(s) && earth(s), checked: (s) => s.guideStates, run: (s) => s.set({ guideStates: !s.guideStates }) },
   { id: 'compare', name: 'Compare two dates', enabled: world, checked: (s) => s.compare.on, run: (s) => s.set({ compare: { ...s.compare, on: !s.compare.on, time: s.compare.on ? s.compare.time : defaultCompareTime(s) } }) },
   // Map
   { id: 'new-map', name: 'New map…', run: (s) => s.openGallery() },
@@ -180,6 +191,14 @@ export const COMMANDS: Command[] = [
   { id: 'add-countries', name: 'Add today\'s countries…', enabled: (s) => world(s) && earth(s), run: dialog('add-countries') },
   { id: 'add-cities', name: 'Add today\'s cities…', enabled: (s) => world(s) && earth(s), run: dialog('add-cities') },
   { id: 'label-style', name: 'Label style for all countries…', enabled: world, run: dialog('label-style') },
+  // (planets-28) A simulated planet's Planet Studio, from the Map menu on every page.
+  { id: 'open-planet-studio', name: 'Open in the Planet Studio…', visible: (s) => !!simOf(space(s)), run: (s) => s.set({ dialog: 'planet-studio', studioSpaceId: s.spaceId }) },
+  // (space-110) A map of space's own actions in the Map menu.
+  { id: 'own-add-star', name: 'Add a star…', visible: (s) => !!ownHere(s), enabled: world, run: (s) => s.askBody({ spaceId: s.spaceId, kind: 'star' }) },
+  { id: 'own-add-planet', name: 'Add a planet…', visible: (s) => !!ownHere(s), enabled: world, run: (s) => s.askBody({ spaceId: s.spaceId, kind: 'planet' }) },
+  { id: 'own-add-moon', name: 'Add a moon…', visible: (s) => !!ownHere(s), enabled: (s) => world(s) && !!ownHere(s)?.bodies.some((b) => b.kind === 'planet'), run: (s) => s.askBody({ spaceId: s.spaceId, kind: 'moon' }) },
+  { id: 'space-look', name: 'How it looks…', visible: (s) => isSpaceMap(space(s)), run: (s) => s.set({ dialog: 'sky-look' }) },
+  { id: 'galaxy-render', name: 'Render…', visible: (s) => spaceSettingsOf(space(s))?.catalogue === 'galaxy', enabled: (s) => s.pageNow() === 'map' && !s.galaxyPicture(), run: () => window.dispatchEvent(new Event('mapmaker:render-panel')) },
   { id: 'statistics', name: 'Statistics…', enabled: (s) => world(s) && !!space(s) && space(s)!.kind !== 'plane' && !isSpaceMap(space(s)), run: dialog('statistics') },
   // History
   { id: 'new-event', name: 'New event…', shortcut: 'Ctrl+E', enabled: world, run: dialog('new-event') },
@@ -241,8 +260,8 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
   // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
   { id: 'file', name: 'File', items: ['projects', 'close-project', 'versions', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
-  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'compare', '-', 'guide-countries', 'guide-states'] },
-  { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'terrain-look', 'sea-level', 'calendar', 'show', '-', 'new-layer', 'flat-library', '-', 'statistics'] },
+  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'compare', '-', 'guide-countries', 'guide-states'] },
+  { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'terrain-look', 'sea-level', 'calendar', 'show', '-', 'open-planet-studio', 'own-add-star', 'own-add-planet', 'own-add-moon', 'space-look', 'galaxy-render', '-', 'new-layer', 'flat-library', '-', 'statistics'] },
   { id: 'history', name: 'History', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },
   { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'map-alone', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout'] },

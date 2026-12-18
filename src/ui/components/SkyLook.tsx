@@ -4,6 +4,7 @@
 // and how realms are drawn. Docked at the side, so the map changes in view as the look does.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
+import { useEscapeCloses } from '../keys.ts';
 import * as cmd from '../../domain/commands.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { SKY_PRESETS, SKY_KINDS, DEFAULT_SKY, presetLook, randomLook, skyLookOf, type SkyLook, type StarColours, type StarShape, type ChartGrid, type NameFont, type RealmStyle } from '../../space/sky-look.ts';
@@ -69,19 +70,26 @@ export function SkyLookDialog({ inPanel }: { inPanel?: boolean } = {}) {
   // (A galaxy map has a look of its own, D434; its stars' look only when its places are drawn as stars.)
   const [stars, setStars] = useState(false);
   const close = () => s.set({ dialog: null });
+  // (space-75, D542) Escape closes it, as the app's other windows.
+  useEscapeCloses(close, !inPanel);
   if (!space || !settings) return null;
   if (settings.catalogue === 'galaxy' && !stars) return <GalaxyLookDialog inPanel={inPanel} onStars={() => setStars(true)} />;
   const look = settings.look ?? DEFAULT_SKY;
   // (D498) How it is looked at here (the View button), which may differ from the map's own: both ways' choices are offered then.
   const seenChart = !!s.seenSpace(space)?.look?.chart;
+  const solarHere = settings.catalogue === 'solar';
+  const sideBySide = settings.catalogue === 'solar' && (s.seenSpace(space) ?? settings).layout === 'side-by-side';
   const save = (next: SkyLook, label?: string) => s.execute((w) => cmd.setSkyLook(w, space.id, next, label));
   const set = (patch: Partial<SkyLook>) => save({ ...look, ...patch });
   // (A preset of a look keeps the map flat or not as it is; a chart's preset makes it a chart.)
   const preset = (id: string) => { const p = presetLook(id); save({ ...p, chart: p.chart || look.chart }, `Stars: ${SKY_PRESETS.find((x) => x.id === id)?.name ?? id}`); };
+  // (space-63, D545) "Back to …" only once something was changed since the look was picked.
+  const base = SKY_PRESETS.some((p) => p.id === look.preset) ? presetLook(look.preset) : null;
+  const changedFromPreset = !base ? look.preset !== 'natural' : (Object.keys(base) as Array<keyof SkyLook>).some((k) => k !== 'chart' && k !== 'preset' && JSON.stringify(base[k]) !== JSON.stringify(look[k]));
   const presetButton = (p: (typeof SKY_PRESETS)[number]) => (
     <button key={p.id} className={`sky-preset ${look.preset === p.id ? 'on' : ''}`} onClick={() => preset(p.id)} title={p.name} data-testid={`sky-preset-${p.id}`}>
       <SkyPicture look={skyLookOf({ ...presetLook(p.id), chart: !!p.look.chart })} w={112} h={64} />
-      <span>{p.name.replace(/ \(.*\)$/, '')}</span>
+      <span>{p.name.replace(/ \(.*\)$/, '').replace(/^Chart: (.)/, (_m, c: string) => c.toUpperCase())}</span>
     </button>
   );
   const colour = (label: string, key: 'tint' | 'cool' | 'hot' | 'outlineColour' | 'background' | 'nebulaA' | 'nebulaB' | 'grid' | 'names', title?: string) => (
@@ -97,79 +105,88 @@ export function SkyLookDialog({ inPanel }: { inPanel?: boolean } = {}) {
   );
   return (
     <div className={inPanel ? 'sky-look-panel' : 'modal-back see-through'}>
-      <div className={inPanel ? 'sky-look in-panel' : 'modal sky-look'} role={inPanel ? undefined : 'dialog'} aria-label="How the stars look" data-testid={inPanel ? 'sky-look-panel' : 'sky-look-dialog'}>
-        {!inPanel && <div className="modal-head"><h2>How the stars look</h2><button className="close" onClick={close} aria-label="Close">×</button></div>}
+      <div className={inPanel ? 'sky-look in-panel' : 'modal sky-look'} role={inPanel ? undefined : 'dialog'} aria-label={solarHere ? 'How the solar system looks' : 'How the stars look'} data-testid={inPanel ? 'sky-look-panel' : 'sky-look-dialog'}>
+        {!inPanel && <div className="modal-head"><h2>{solarHere ? 'How the solar system looks' : 'How the stars look'}</h2><button className="close" onClick={close} aria-label="Close">×</button></div>}
         {settings.catalogue === 'galaxy' && <div className="sky-actions"><button onClick={() => setStars(false)} data-testid="sky-to-galaxy" title="Back to how the galaxy looks">← How the galaxy looks</button></div>}
         <p className="muted">Start from a look, then change any part of it. The map shows each change as you make it; shots and exports of this map draw it the same way.</p>
-        {/* The looks by kind (D217): drawn for the story, illustrated charts, or as photographed. */}
-        {SKY_KINDS.map((k) => (
-          <section key={k.id} className="sky-kind" data-testid={`sky-kind-${k.id}`}>
-            <h4 title={k.hint}>{k.name}</h4>
-            <div className="sky-presets">{SKY_PRESETS.filter((p) => p.kind === k.id).map(presetButton)}</div>
-          </section>
-        ))}
-        <div className="sky-actions">
-          <button onClick={() => save(randomLook(Math.random, look.chart), 'Stars: a look by chance')} data-testid="sky-surprise" title="A look made up by chance: sky, stars, lines and names (again for another)">Surprise me</button>
-          {look.preset !== 'natural' && <button onClick={() => preset(SKY_PRESETS.some((p) => p.id === look.preset) ? look.preset : 'natural')} data-testid="sky-reset" title="Back to the look as its preset has it">Back to "{SKY_PRESETS.find((p) => p.id === look.preset)?.name.replace(/ \(.*\)$/, '') ?? 'Natural'}"</button>}
-        </div>
-
-        <h4 data-sky-part="seen">Seen as</h4>
-        <div className="seg sky-seen">
-          {/* (D498) Here it is the map's own (its shots and exports too); View › Chart is only how you see it. What was chosen there is let go. */}
-          <button className={!look.chart ? 'on' : ''} onClick={() => { s.forgetSpaceChart(space.id); set({ chart: false }); s.notify(); }} data-testid="sky-3d" title="Stars in their places in space, the view turning round them (for this map's shots and exports too)">In three dimensions</button>
-          <button className={look.chart ? 'on' : ''} onClick={() => { s.forgetSpaceChart(space.id); set({ chart: true }); s.notify(); }} data-testid="sky-chart" title="A flat map seen straight down on the plane: drag to move it, right-drag to turn it (for this map's shots and exports too)">As a flat chart</button>
-        </div>
-        {seenChart !== !!look.chart && <p className="muted small-note" data-testid="sky-seen-note">You are looking at it {seenChart ? 'as a flat chart' : 'in three dimensions'} (the View button): that is only how you see it. The choice here is the map's own, for its shots and exports too.</p>}
-        {(look.chart || seenChart) && <>
-          {choice('Grid', 'chartGrid', GRIDS, 'The chart\'s lines: rings round the middle, squares or numbered hexes')}
-          {look.chartGrid !== 'rings' && look.chartGrid !== 'none' && (
-            <label className="sky-row" title="Light-years between the lines (0: as the rings, every 10 light-years on a map of nearby stars)">Every (light-years)<NumberField value={look.chartSpacing} def={DEFAULT_SKY.chartSpacing} min={0} max={1e6} step={1} onCommit={(v) => set({ chartSpacing: v })} testId="sky-chartSpacing" /></label>
-          )}
-          {choice('Heights above the plane', 'heights', [['numbers', 'As numbers (light-years)'], ['symbols', 'As marks (filled: above)'], ['none', 'Not shown']], 'How far above or below the plane each star stands, beside it')}
-        </>}
-        {(!look.chart || !seenChart) && (
-          <label className="check"><input type="checkbox" checked={look.dropLines} onChange={(e) => set({ dropLines: e.target.checked })} data-testid="sky-dropLines" /> Lines down to the plane</label>
-        )}
-
+        {/* (space-57, D541) The planets' look first: the choice that matters most on our solar system. */}
         {settings.catalogue === 'solar' && !settings.own && <>
           <h4 data-sky-part="planets">Planets</h4>
           <label className="check" title="The Sun, the planets and the Moon drawn as spheres wrapped in pictures of them, lit from the Sun; Saturn with its rings"><input type="checkbox" checked={look.photo} onChange={(e) => set({ photo: e.target.checked })} data-testid="sky-photo" /> As photographed</label>
           {look.photo && <p className="muted small-note" data-testid="sky-photo-credit">{PHOTO_CREDIT}</p>}
           <label className="check" title="The Sun drawn as a telescope sees it from far off: a blazing point of light with rays, not a disc"><input type="checkbox" checked={look.sunAsStar} onChange={(e) => set({ sunAsStar: e.target.checked })} data-testid="sky-sunAsStar" /> The Sun as a star</label>
         </>}
+        {/* The looks by kind (D217): drawn for the story, illustrated charts, or as photographed. */}
+        {SKY_KINDS.map((k) => (
+          <section key={k.id} className="sky-kind" data-testid={`sky-kind-${k.id}`}>
+            <h4 title={k.hint}>{k.name}</h4>
+            {k.id === 'chart' && <p className="muted small-note" data-testid="sky-charts-note">These also show the map as a flat chart.</p>}
+            <div className="sky-presets">{SKY_PRESETS.filter((p) => p.kind === k.id).map(presetButton)}</div>
+          </section>
+        ))}
+        <div className="sky-actions">
+          <button onClick={() => save(randomLook(Math.random, look.chart), 'Stars: a look by chance')} data-testid="sky-surprise" title="A look made up by chance: sky, stars, lines and names (again for another)">Surprise me</button>
+          {changedFromPreset && <button onClick={() => preset(SKY_PRESETS.some((p) => p.id === look.preset) ? look.preset : 'natural')} data-testid="sky-reset" title="Back to the look as its preset has it">Back to "{SKY_PRESETS.find((p) => p.id === look.preset)?.name.replace(/ \(.*\)$/, '') ?? 'Natural'}"</button>}
+        </div>
+
+        {/* (space-59, D541) Side by side draws neither: hidden there, so nothing changes unseen. */}
+        {!sideBySide && <>
+        {/* (space-21, D545) The View button sees it in 3D or as a chart; the map's own way (for its shots and exports) is
+            folded here, open when the two differ. */}
+        <details data-sky-part="seen" className="sky-seen-more" open={seenChart !== !!look.chart} data-testid="sky-seen">
+        <summary>The map's own way, for shots and exports: {look.chart ? 'a flat chart' : 'three dimensions'}</summary>
+        <div className="seg sky-seen">
+          {/* (D498) Here it is the map's own (its shots and exports too); View › Chart is only how you see it. What was chosen there is let go. */}
+          <button className={!look.chart ? 'on' : ''} onClick={() => { s.forgetSpaceChart(space.id); set({ chart: false }); s.notify(); }} data-testid="sky-3d" title="Stars in their places in space, the view turning round them (for this map's shots and exports too)">In three dimensions</button>
+          <button className={look.chart ? 'on' : ''} onClick={() => { s.forgetSpaceChart(space.id); set({ chart: true }); s.notify(); }} data-testid="sky-chart" title="A flat map seen straight down on the plane: drag to move it, right-drag to turn it (for this map's shots and exports too)">As a flat chart</button>
+        </div>
+        {seenChart !== !!look.chart && <p className="muted small-note" data-testid="sky-seen-note">You are looking at it {seenChart ? 'as a flat chart' : 'in three dimensions'} (the View button): that is only how you see it. The choice here is the map's own, for its shots and exports too.</p>}
+        </details>
+        {(look.chart || seenChart) && <>
+          {choice('Grid', 'chartGrid', GRIDS, 'The chart\'s lines: rings round the middle, squares or numbered hexes')}
+          {look.chartGrid !== 'rings' && look.chartGrid !== 'none' && (
+            <label className="sky-row" title={solarHere ? 'Au between the lines (0: as the rings)' : 'Light-years between the lines (0: as the rings, every 10 light-years on a map of nearby stars)'}>{solarHere ? 'Every (au)' : 'Every (light-years)'}<NumberField value={look.chartSpacing} def={DEFAULT_SKY.chartSpacing} min={0} max={1e6} step={1} onCommit={(v) => set({ chartSpacing: v })} testId="sky-chartSpacing" /></label>
+          )}
+          {choice('Heights above the plane', 'heights', [['numbers', solarHere ? 'As numbers (au)' : 'As numbers (light-years)'], ['symbols', 'As marks (filled: above)'], ['none', 'Not shown']], 'How far above or below the plane each star stands, beside it')}
+        </>}
+        {(!look.chart || !seenChart) && (
+          <label className="check"><input type="checkbox" checked={look.dropLines} onChange={(e) => set({ dropLines: e.target.checked })} data-testid="sky-dropLines" /> Lines down to the plane</label>
+        )}
+        </>}
+
         <h4 data-sky-part="stars">Stars</h4>
         {choice('Colours', 'colours', COLOURINGS)}
         {look.colours === 'mono' && colour('Colour', 'tint')}
         {look.colours === 'owner' && colour('Stars no one holds', 'tint')}
         {look.colours === 'temperature' && <>{colour('Coolest', 'cool')}{colour('Hottest', 'hot')}</>}
         {look.colours !== 'mono' && look.colours !== 'owner' && <>
-          {colour('Tinted with', 'tint')}
           {slider('Tint', 'tintAmount', 0, 1, 0.05)}
+          {look.tintAmount > 0 && colour('Tinted with', 'tint')}
         </>}
         {choice('Shape', 'shape', SHAPES)}
         {slider('Size', 'size', 0.3, 3, 0.05)}
         {slider('Brighter, larger', 'sizeByBrightness', 0, 1, 0.05, pct, 'How much larger the brighter stars are drawn (0: all alike)')}
-        {slider('Glow', 'glow', 0, 4, 0.1, (v) => (v ? v.toFixed(1) : 'none'), 'How far each star\'s glow reaches')}
+        {slider('Glow', 'glow', 0, 4, 0.1, pct, 'How far each star\'s glow reaches')}
         {look.glow > 0 && slider('Glow strength', 'glowStrength', 0, 1, 0.05)}
         <label className="sky-row" title="Rays of light from the brighter stars, as telescopes see them">Spikes<select value={look.spikes} onChange={(e) => set({ spikes: Number(e.target.value) })} data-testid="sky-spikes">
           {[0, 2, 4, 6, 8].map((n) => <option key={n} value={n}>{n ? `${n} spikes` : 'None'}</option>)}
         </select></label>
         {look.spikes > 0 && <>
-          {slider('Spike length', 'spikeLength', 0.2, 4, 0.1, (v) => v.toFixed(1))}
+          {slider('Spike length', 'spikeLength', 0.2, 4, 0.1)}
           {slider('Spikes turned', 'spikeAngle', -90, 90, 5, (v) => `${v}°`)}
         </>}
-        {slider('Halo', 'halo', 0, 1, 0.05, (v) => (v ? pct(v) : 'none'), 'A thin ring round the brighter stars')}
-        {slider('Outline', 'outline', 0, 4, 0.1, (v) => (v ? v.toFixed(1) : 'none'), 'An edge round each star, as on a printed chart')}
+        {slider('Halo', 'halo', 0, 1, 0.05, pct, 'A thin ring round the brighter stars')}
+        {slider('Outline', 'outline', 0, 4, 0.1, pct, 'An edge round each star, as on a printed chart')}
         {look.outline > 0 && colour('Outline colour', 'outlineColour')}
-        {slider('Twinkle (in shots)', 'twinkle', 0, 1, 0.05, (v) => (v ? pct(v) : 'none'), 'Stars flicker, each at its own pace, as a shot plays and in its exports')}
+        {slider('Twinkle (in shots)', 'twinkle', 0, 1, 0.05, pct, 'Stars flicker, each at its own pace, as a shot plays and in its exports')}
 
         <h4 data-sky-part="sky">Sky</h4>
         {colour('Background', 'background')}
         <label className="check sky-row-check"><input type="checkbox" checked={!!look.backgroundGlow} onChange={(e) => set({ backgroundGlow: e.target.checked ? '#1a1430' : null })} data-testid="sky-glow-middle" /> A glow toward the middle
           {look.backgroundGlow && <input type="color" value={look.backgroundGlow} onChange={(e) => set({ backgroundGlow: e.target.value })} data-testid="sky-backgroundGlow" />}</label>
-        {slider('Nebulae', 'nebula', 0, 1, 0.05, (v) => (v ? pct(v) : 'none'), 'Soft clouds of colour across the sky (they turn with the view)')}
+        {slider('Nebulae', 'nebula', 0, 1, 0.05, pct, 'Soft clouds of colour across the sky (they turn with the view)')}
         {look.nebula > 0 && <>{colour('Nebula colour', 'nebulaA')}{colour('Second colour', 'nebulaB')}</>}
-        {slider('Far stars', 'farStars', 0, 2, 0.1, (v) => (v ? pct(v) : 'none'), 'The faint stars far beyond the map')}
+        {slider('Far stars', 'farStars', 0, 2, 0.1, pct, 'The faint stars far beyond the map')}
 
         <h4 data-sky-part="lines">Lines and names</h4>
         {colour('Lines', 'grid')}
@@ -177,14 +194,13 @@ export function SkyLookDialog({ inPanel }: { inPanel?: boolean } = {}) {
         {colour('Names', 'names')}
         {choice('Lettering', 'nameFont', FONTS)}
 
-        <h4 data-sky-part="realms">Realms</h4>
-        {choice('Drawn as', 'realms', REALMS, 'How the stars countries and factions hold are shown')}
+        <h4 data-sky-part="realms" title={look.realms === 'borders' ? 'Each held star reaches out round it; where realms meet, the border runs between their stars, and where two at war meet it is drawn as a front. A star changing hands is won over gradually in shots.' : undefined}>Realms</h4>
+        {choice('Drawn as', 'realms', REALMS, 'How the stars held by countries and factions are shown')}
         {look.realms !== 'none' && <>
           {slider('Fill', 'realmFill', 0, 1, 0.02)}
-          {look.realms === 'borders' && slider('Border', 'realmBorder', 0, 8, 0.1, (v) => (v ? v.toFixed(1) : 'none'))}
-          {look.realms === 'borders' && slider('Glow along the edges', 'realmGlow', 0, 2, 0.05, (v) => (v ? v.toFixed(2) : 'none'))}
+          {look.realms === 'borders' && slider('Border', 'realmBorder', 0, 8, 0.1, pct)}
+          {look.realms === 'borders' && slider('Glow along the edges', 'realmGlow', 0, 2, 0.05, pct)}
         </>}
-        {look.realms === 'borders' && <p className="muted small">Each held star reaches out round it; where realms meet, the border runs between their stars, and where two at war meet it is drawn as a front. A star changing hands is won over gradually in shots.</p>}
         {!inPanel && <div className="modal-actions"><button className="primary" onClick={close} data-testid="sky-close">Close</button></div>}
       </div>
     </div>

@@ -4466,7 +4466,7 @@ try {
     assert.ok(Math.hypot(sun[0] - middle[0], sun[1] - middle[1]) < 1, `the Sun in the middle (${sun} against ${middle})`);
     assert.match((await page.getByTestId('space-note').textContent()) ?? '', /\d{3} stars within 50 light-years/);
     const names = await page.evaluate(() => (window as any).__mapmaker.spaceNames() as string[]);
-    assert.ok(names.includes('Sirius') && names.includes('Sol'), `named stars written (${names.slice(0, 8).join(', ')}…)`);
+    assert.ok(names.includes('Sirius') && names.includes('Sun'), `named stars written (${names.slice(0, 8).join(', ')}…)`);
     // Planets of other stars (D118): counted on the map, found by name, listed in their star's panel.
     await page.waitForFunction(() => /\d+ with known planets/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''));
     await page.getByTestId('search').fill('proxima b');
@@ -4680,9 +4680,12 @@ try {
     await page.getByRole('button', { name: 'Create map' }).click();
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; const m = s.world.get('map_space', s.spaceId); return m?.kind === 'space' && JSON.parse(m.settings).space.catalogue === 'solar'; });
-    // A new solar system (D208): true to scale and as photographed.
+    // A new solar system (D208): as photographed; its distances compressed (space-84, D540), here seen true to scale
+    // (D540, mapstudio-131: a way to see it, kept on this computer).
     const made = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space; });
-    assert.equal(made.scale, 'true');
+    assert.equal(made.scale, 'compressed');
+    await (await h.quiet('solar-scale-true')).click();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return s.seenSpace(s.world.get('map_space', s.spaceId)).scale === 'true'; });
     assert.equal(made.look.photo, true);
     assert.equal(made.row.sizes, 'poster');
     await h.setDate('1 January 2030');
@@ -4718,8 +4721,8 @@ try {
     await h.screenshot('solar-true-scale-close');
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: 0 }); });
     await page.waitForTimeout(300);
-    await (await h.quiet('solar-scale')).click();
-    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.scale === 'compressed'; });
+    await (await h.quiet('solar-scale-compressed')).click();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return s.seenSpace(s.world.get('map_space', s.spaceId)).scale === 'compressed'; });
     await page.waitForTimeout(200);
     const marsCompressed = await hook<[number, number]>('starToPage', 4);
     assert.ok(Math.hypot(marsTrue[0] - middle[0], marsTrue[1] - middle[1]) < Math.hypot(marsCompressed[0] - middle[0], marsCompressed[1] - middle[1]) * 0.6, 'Mars nearer the Sun when true to scale');
@@ -4870,11 +4873,11 @@ try {
     await page.getByTestId('new-map-name').fill('The Reach');
     await page.getByRole('button', { name: 'Create map' }).click();
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
-    await page.waitForFunction(() => /150 invented stars within 50 light-years · seed 5/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''));
+    await page.waitForFunction(() => /150 invented stars within 50 light-years/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? '') && (document.querySelector('[data-testid=space-note]') as HTMLElement | null)?.dataset.seed === '5');
     await page.waitForFunction(() => !!(window as any).__mapmaker.starToPage(1));
     const first = (await page.evaluate(() => (window as any).__mapmaker.starToPage(1))) as [number, number];
     // Found by its name in the search box, chosen, the view turned round it.
-    const name = (await page.evaluate(() => (window as any).__mapmaker.spaceNames().find((n: string) => n !== 'Sol' && !/^KX-/.test(n)))) as string;
+    const name = (await page.evaluate(() => (window as any).__mapmaker.spaceNames().find((n: string) => n !== 'Sun' && n !== 'Sol' && !/^KX-/.test(n)))) as string;
     await page.getByTestId('search').fill(name);
     await page.getByTestId('search-result').filter({ hasText: name }).first().click();
     await page.getByTestId('star-panel').waitFor();
@@ -4889,7 +4892,7 @@ try {
     const before = (await page.evaluate(() => (window as any).__mapmaker.starToPage(1))) as [number, number];
     assert.ok(first, 'the first star drawn on History');
     await page.getByTestId('invented-again').click();
-    await page.waitForFunction(() => /seed 6/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''));
+    await page.waitForFunction(() => (document.querySelector('[data-testid=space-note]') as HTMLElement | null)?.dataset.seed === '6');
     await (await h.quiet('space-home')).click();
     await page.waitForTimeout(200);
     const other = (await page.evaluate(() => (window as any).__mapmaker.starToPage(1))) as [number, number];
@@ -4925,7 +4928,7 @@ try {
       await page.waitForFunction(() => !(window as any).__mapmaker.galaxyVolume()?.drawn?.done, undefined, { timeout: 10000, polling: 200 }).catch(() => undefined);
       await page.waitForFunction(() => !!(window as any).__mapmaker.galaxyVolume()?.drawn?.done, undefined, { timeout: 600000, polling: 1000 });
     };
-    await page.waitForFunction(() => /The Milky Way · 400 star systems and 33 places · rings every 10,000 ly/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''), undefined, slow);
+    await page.waitForFunction(() => /The Milky Way · 400 star systems and 33 places · rings every 10,000 light-years/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''), undefined, slow);
     // The galaxy in three dimensions (D434): drawn by the graphics card, a sample more each frame while the view rests.
     await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 6, undefined, slow);
     // (Without a graphics card the first frames at full size take half a minute, and a click then waits on them: so
@@ -5093,7 +5096,7 @@ try {
     // As a flat chart (D131), with the button on the map: the Sun in the middle, Alpha Centauri (3.1 light-years
     // toward the galactic centre, 3.0 the other way along the plane) to the right and as far down.
     // (D498, space-22: the chart is a way to see the map, kept on this computer; the map itself stays as it was.)
-    await (await h.quiet('space-chart')).click();
+    await (await h.quiet('quiet-view-chart')).click();
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store, m = s.world.get('map_space', s.spaceId); return s.seenSpace(m).look?.chart === true && !JSON.parse(m.settings).space.look?.chart; });
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: 1, rotation: 0, target: undefined }); });
     await page.waitForTimeout(200);
@@ -5133,7 +5136,7 @@ try {
     assert.ok(war > 8, `a front where they meet (${war} pixels)`);
     // The realms' names written over them.
     const names = await page.evaluate(() => (window as any).__mapmaker.spaceNames() as string[]);
-    assert.ok(names.includes('Sol'), 'star names still written');
+    assert.ok(names.includes('Sun'), 'star names still written');
     await h.screenshot('stars-chart-front');
     // Moved with a drag (on a chart a drag moves it); turned with a right-drag round its middle.
     await page.mouse.move(middle[0] + 120, middle[1] + 90);
@@ -5184,6 +5187,8 @@ try {
     await page.getByTestId('sky-twinkle').focus();
     await page.keyboard.press('End');
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look.twinkle === 1; });
+    // (D545, space-21: the map's own way is folded in the drawer.)
+    await page.getByTestId('sky-seen').evaluate((d) => { (d as HTMLDetailsElement).open = true; });
     await page.getByTestId('sky-3d').click();
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look.chart === false; });
     await h.screenshot('stars-look-dialog');
@@ -5499,6 +5504,8 @@ try {
     assert.equal(await page.getByTestId('studio-layer').inputValue(), 'satellite');
     assert.equal(await page.getByTestId('studio-simulate').count(), 0, 'nothing to press');
     // (A new planet's seed is drawn at random: one seed here, so that the test is of the same planet every time.)
+    // (D541, planets-34: the seed is in step 3.)
+    await page.getByTestId('studio-step-interior').click();
     await page.getByTestId('studio-seed').fill('7');
     // A preset, explained; what follows from it.
     await page.getByTestId('studio-preset-young-volcanic').click();
@@ -5521,7 +5528,7 @@ try {
     await page.getByTestId('studio-override-year-value').fill('400');
     assert.match(await text('studio-readout-year'), /^400\.0 days \(set by hand; Kepler's law gives [\d,]+\.\d\)$/);
     assert.match(await text('studio-override-year-natural'), /^the physics gives [\d,]+\.\d days$/);
-    assert.match(await text('studio-override-year'), /set by hand/);
+    assert.match(await text('studio-override-year'), /my own value/);
     await page.getByTestId('studio-override-year-on').uncheck();
     assert.equal(await text('studio-readout-year'), kepler);
     // A shorter history, for the test: 200 million years.
@@ -5603,7 +5610,7 @@ try {
     // (D295: an Earth-like planet's land is low, as the Earth's: a little more water drowns much of it, and 2.3 times
     // the Earth's water, as this step gave it before, all of it.)
     await page.getByTestId('studio-control-water').fill('630');
-    assert.equal(await text('studio-value-water'), '3.00');
+    assert.equal(await text('studio-value-water'), '1.15');
     await page.waitForFunction((was) => { const d = (document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement).dataset.drawn ?? ''; return d.startsWith('satellite:') && d !== was; }, first, { timeout: 120_000 });
     assert.equal(await page.getByTestId('studio-progress').count(), 0, 'no history made for the water');
     assert.equal(await page.getByTestId('studio-status').count(), 0);
@@ -5635,7 +5642,7 @@ try {
     await h.screenshot('planet-studio-dry');
     // The water it had: the history made before is at hand, and its picture.
     await page.getByTestId('studio-control-water').fill('523');
-    assert.equal(await text('studio-value-water'), '1.72');
+    assert.equal(await text('studio-value-water'), '0.66');
     await page.waitForFunction((was) => !document.querySelector('[data-testid=studio-status]') && (document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement).dataset.drawn === was, first, { timeout: 240_000 });
     // The other layers at every step: the relief of today, then the plates, then the plates 200 million years ago.
     await page.getByTestId('studio-layer').selectOption('elevation');
@@ -5735,7 +5742,7 @@ try {
     // Each with its consequences estimated in numbers from the history shown (D164).
     assert.equal(await page.getByTestId('studio-estimate').count(), 2);
     assert.match(await text('studio-pending'), /The plate there moves[\s\S]*Volcanic rockabout [\d,.]+( million)? km³[\s\S]*A basinabout [\d,]+ km across and [\d,]+ m deep at first/);
-    assert.match(await text('studio-stale'), /2 edits are waiting/);
+    assert.match(await text('studio-status'), /2 edits are waiting/);
     assert.equal(await page.getByTestId('studio-progress').count(), 0, 'nothing is worked out before the re-run');
     assert.match(await text('studio-rerun'), /these 2 edits/);
     await page.getByTestId('studio-rerun').click();
@@ -5806,7 +5813,7 @@ try {
     await page.getByTestId('open-planet-studio').click();
     await page.getByTestId('planet-studio').waitFor();
     await page.getByTestId('studio-step-air').click();
-    assert.equal(await text('studio-value-water'), '1.72');
+    assert.equal(await text('studio-value-water'), '0.66');
     await page.getByTestId('studio-close').click();
     await page.getByTestId('undo').click();
     await h.saved();
@@ -6020,7 +6027,7 @@ try {
     // Too strong a greenhouse (carbon dioxide at 4 % of the air): the seas gone though the sunlight is the Earth's.
     await page.getByTestId('studio-step-air').click();
     await page.getByTestId('studio-control-co2').fill('769');
-    assert.equal(await text('studio-value-co2'), '0.04016');
+    assert.equal(await text('studio-value-co2'), '40,160 parts in a million');
     await redrawn(back);
     const strong = await text('studio-fate');
     assert.match(strong, /^Too strong a greenhouse for seas: they have boiled away\. This air holds so much heat in already that a planet with seas under it can shed no more than (\d+) W\/m² as heat; with seas this one would take in (\d+) W\/m² of its star's light \(a runaway greenhouse\)\./);
@@ -6195,7 +6202,7 @@ try {
     await page.getByTestId('studio-control-distance').fill('630');
     await page.getByTestId('studio-step-air').click();
     await page.getByTestId('studio-control-pressure').fill('668');
-    assert.equal(await text('studio-value-pressure'), '1.0200');
+    assert.equal(await text('studio-value-pressure'), '1.02');
     assert.equal(await page.getByTestId('studio-air-note').count(), 0);
     await redrawn(caps);
     assert.equal(await page.getByTestId('studio-fate').count() + await page.getByTestId('studio-air-fate').count(), 0);
@@ -6282,7 +6289,7 @@ try {
     assert.equal(await page.getByTestId('studio-marks-text-clouds').count(), 0);
     // A clear sky: more light taken in, but more heat let out too; a hothouse with its seas, not a planet boiled dry.
     await page.getByTestId('studio-control-clouds').fill('0');
-    assert.equal(await text('studio-value-clouds'), '0.00');
+    assert.equal(await text('studio-value-clouds'), '0 %');
     await redrawn(first);
     assert.equal(await page.getByTestId('studio-fate').count(), 0, 'its seas stand');
     assert.ok((await seen()).sea > 0.4);
@@ -6310,7 +6317,7 @@ try {
     // cold land mostly bare; not a ball of ice.
     await page.getByTestId('studio-step-air').click();
     await page.getByTestId('studio-control-water').fill('200');
-    assert.equal(await text('studio-value-water'), '0.10');
+    assert.equal(await text('studio-value-water'), '0.04');
     await redrawn(first);
     assert.equal(await page.getByTestId('studio-fate').count(), 0);
     const little = await seen();
@@ -6678,7 +6685,7 @@ try {
       return { lines: Number(c.dataset.lines), points: Number(c.dataset.points), red, blue, orange, clear: clear / (d.length / 4) };
     });
     assert.ok(drawn.lines > 10 && drawn.points > 50 && drawn.red > 150 && drawn.blue > 150 && drawn.orange > 10 && drawn.clear > 0.8, JSON.stringify(drawn));
-    assert.match(await text('studio-plates-legend'), /^Today's plates: [\d,]+ km of spreading ridges, [\d,]+ km of trenches, [\d,]+ km of transform faults.*; [\d,]+ volcanoes along the arcs; \d+ hotspots? \(\d+ active\) and the [\d,]+ volcanoes they built, carried with their plates; \d+ lesser hotspots and the [\d,]+ seamounts and small islands they built on the sea floor\. Spreading ridges red/);
+    assert.match((await page.getByTestId('studio-plates-legend').getAttribute('title')) ?? '', /^Today's plates: [\d,]+ km of spreading ridges, [\d,]+ km of trenches, [\d,]+ km of transform faults.*; [\d,]+ volcanoes along the arcs; \d+ hotspots? \(\d+ active\) and the [\d,]+ volcanoes they built, carried with their plates; \d+ lesser hotspots and the [\d,]+ seamounts and small islands they built on the sea floor\./);
     await page.waitForFunction(() => ((document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement).dataset.drawn ?? '').startsWith('satellite:'), undefined, { timeout: 240_000 });
     await h.screenshot('studio-plates');
     // At an earlier moment of the history: today's plates alone, so not offered, and not drawn.
@@ -7203,7 +7210,7 @@ try {
     await page.getByTestId('new-map-flat').check();
     await page.getByTestId('new-map-width').waitFor();
     await page.getByTestId('new-map-newplanet').check();
-    assert.deepEqual(await page.getByTestId('new-map-group-newplanet').locator('.map-card-name').allTextContents(), ['Blank map', 'Generated map', 'Historically and scientifically generated']);
+    assert.deepEqual(await page.getByTestId('new-map-group-newplanet').locator('.map-card-name').allTextContents(), ['Blank map', 'Generated map', 'Planet Studio']);
     await page.getByTestId('new-map-galaxies').check();
     assert.deepEqual(await page.getByTestId('new-map-group-galaxies').locator('.map-card-name').allTextContents(), ['The Milky Way', 'Custom galaxyBeta ?']);
     assert.equal(await page.getByTestId('new-map-group-newplanet').count(), 0, 'one family open at a time');

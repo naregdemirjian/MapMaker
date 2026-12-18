@@ -1,4 +1,5 @@
 import { useStore } from '../store.ts';
+import { isSpaceMap } from '../../world-model/world-settings.ts';
 import { DialogFrame } from '../shell/DialogFrame.tsx';
 import { useHelp, setHelpTexts } from '../help.ts';
 import { PRESETS, presetOf, type PresetName, type ViewSettings } from '../view-settings.ts';
@@ -26,6 +27,8 @@ function Choice<T extends string | number>({ label, about, value, options, onCha
 export function SettingsDialog() {
   const s = useStore();
   const v = s.viewSettings;
+  // (space-116, D546) On a map of space only the sharpness does anything: the other choices are for maps of land.
+  const land = !isSpaceMap(s.world?.get('map_space', s.spaceId));
   const set = (patch: Partial<ViewSettings>) => s.setViewSettings({ ...v, ...patch });
   const preset = presetOf(v);
   const help = useHelp();
@@ -64,21 +67,21 @@ export function SettingsDialog() {
           ))}
         </div>
         <p className="muted small-text" data-testid="preset-current">{preset ? `Using: ${PRESETS[preset].name}.` : 'Using your own choices below.'}</p>
-        <Choice label="While the map moves" testId="setting-moving" value={v.whileMoving} onChange={(whileMoving) => set({ whileMoving })}
+        {land && <Choice label="While the map moves" testId="setting-moving" value={v.whileMoving} onChange={(whileMoving) => set({ whileMoving })}
           about="Moving the picture along is far faster on large projects; it is drawn afresh, sharp, a moment after the map stops."
-          options={[{ value: 'carry', name: 'Move the picture along, sharpen when it stops' }, { value: 'redraw', name: 'Draw everything again each time' }]} />
-        <Choice label="Country names while the map moves" testId="setting-names" value={v.names} onChange={(names) => set({ names })}
+          options={[{ value: 'carry', name: 'Move the picture along, sharpen when it stops' }, { value: 'redraw', name: 'Draw everything again each time' }]} />}
+        {land && <Choice label="Country names while the map moves" testId="setting-names" value={v.names} onChange={(names) => set({ names })}
           about="Finding the best place for every name takes time; names that stay put also read more calmly."
-          options={[{ value: 'hold', name: 'Stay where they are on the map' }, { value: 'place', name: 'Placed again for every movement' }, { value: 'hide', name: 'Hidden until the map stops' }]} />
+          options={[{ value: 'hold', name: 'Stay where they are on the map' }, { value: 'place', name: 'Placed again for every movement' }, { value: 'hide', name: 'Hidden until the map stops' }]} />}
         <Choice label="Sharpness" testId="setting-resolution" value={v.resolution} onChange={(resolution) => set({ resolution })}
           about="Fewer pixels to draw, shown at the same size. Helps most on very high resolution screens."
           options={[{ value: 1, name: 'Full (as sharp as the screen)' }, { value: 0.75, name: 'Three quarters' }, { value: 0.5, name: 'Half' }]} />
-        <Choice label="Outlines" testId="setting-detail" value={v.detail} onChange={(detail) => set({ detail })}
+        {land && <Choice label="Outlines" testId="setting-detail" value={v.detail} onChange={(detail) => set({ detail })}
           about="How closely borders and coasts on screen follow their true shape (differences are fractions of a pixel)."
-          options={[{ value: 'fine', name: 'Finest' }, { value: 'normal', name: 'Normal' }, { value: 'coarse', name: 'Simpler' }]} />
-        <Choice label="Coastlines close up" testId="setting-coast" value={v.coast} onChange={(coast) => set({ coast })}
+          options={[{ value: 'fine', name: 'Finest' }, { value: 'normal', name: 'Normal' }, { value: 'coarse', name: 'Simpler' }]} />}
+        {land && <Choice label="Coastlines close up" testId="setting-coast" value={v.coast} onChange={(coast) => set({ coast })}
           about="The most detailed coastlines take longer to draw when zoomed far in."
-          options={[{ value: 'full', name: 'Most detailed' }, { value: 'medium', name: 'Medium at every zoom' }]} />
+          options={[{ value: 'full', name: 'Most detailed' }, { value: 'medium', name: 'Medium at every zoom' }]} />}
         <label className="check setting-check"><input type="checkbox" checked={v.showSpeed} onChange={(e) => set({ showSpeed: e.target.checked })} data-testid="setting-speed" /> Show how long the map takes to draw, and the frames a second the screen gets (in a corner of the map)</label>
         {/* (D500, shell-42) The help texts: in full, or each one line with its ?, and the status line naming the tool only. */}
         <h4>Help texts</h4>
