@@ -481,7 +481,7 @@ export class AppStore {
   /** What the Shapes tool draws. */
   shapeKind: ShapeKind = 'rectangle';
   /** The line and fill a new drawing is made with (until one is chosen, whose own the tools then use). */
-  drawNew: { stroke: DrawStroke | null; fill: string | null } = keptSetting('mapmaker.drawNew', { stroke: NEW_DRAWING.stroke, fill: NEW_DRAWING.fill });
+  drawNew: { stroke: DrawStroke | null; fill: string | null } = keptSetting('mapmaker.drawNew', { stroke: { color: '#f4efe2', width: 3 }, fill: NEW_DRAWING.fill }); // (D534, looks-87: a first line that shows on the map)
   /** How the Text tool writes (D253): the size, font, weight and slant of the next text. */
   textStyle: { size: number; font: string; weight: number; italic: boolean } = keptSetting('mapmaker.textStyle', { size: NEW_TEXT.size, font: NEW_TEXT.font, weight: NEW_TEXT.weight, italic: NEW_TEXT.italic });
   timelineFind = '';

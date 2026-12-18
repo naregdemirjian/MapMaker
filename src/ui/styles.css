@@ -2000,3 +2000,21 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* looks-115: every field of an effect its name above its control, in an even grid. */
 .look-editor .effect-fields > label { display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin: 0; }
 .look-editor .effect-fields > label input[type=color] { width: 100%; height: 24px; }
+.country-label h4.with-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.label-preview { overflow-wrap: anywhere; }
+/* looks-102, -65: the fill shown as a sample, not a tick box; the fill's buttons one size. */
+.fill-now { display: flex; align-items: center; gap: 8px; }
+.fill-now .swatch { width: 30px; height: 18px; border-radius: 2px; flex: none; }
+.country-fill .buttons { display: flex; gap: 6px; }
+.country-fill .buttons > * { flex: 1 1 0; text-align: center; justify-content: center; }
+/* looks-39, -40: an effect one line, dragged by its grip. */
+.look-editor .effect-head { justify-content: flex-start; }
+.look-editor .effect-head .buttons { margin-left: auto; }
+.look-editor .effect-head label.check { margin: 0; }
+.effect-open { border: none; background: none; padding: 1px 2px; color: var(--text); font-weight: 600; text-align: left; }
+.effect-grip { cursor: grab; color: #7d8896; font-size: 11px; letter-spacing: -2px; }
+.effect-strength { font-size: 11px; }
+.look-editor .effect.dragged { opacity: 0.5; }
+/* looks-88: a dark colour still seen as a box on the dark panels. */
+input[type=color] { outline: 1px solid rgba(255, 255, 255, 0.28); outline-offset: -1px; }
+.swatch { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }

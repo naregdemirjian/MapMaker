@@ -151,7 +151,8 @@ export function CountryLabelSection({ id }: { id: string }) {
   const group = e?.group_id ? w.get('entity_group', e.group_id) : undefined;
   const fromGroup = group ? groupStyle(group).label : undefined;
   if (!e) return null;
-  return <LabelEditor own={own} fromGroup={fromGroup} groupName={group?.name} name={e.name} save={(next) => s.executeLooks((wd) => cmd.setEntityStyle(wd, id, { label: next }))} />;
+  // (D534, looks-78, scale-11: the preview on the country's colour, with its name at the date viewed.)
+  return <LabelEditor own={own} fromGroup={fromGroup} groupName={group?.name} name={s.engine?.nameAt(id, s.time) ?? e.name} background={e.color} save={(next) => s.executeLooks((wd) => cmd.setEntityStyle(wd, id, { label: next }))} />;
 }
 
 /** A group's label settings (D237): for every member's label, each setting a member has of its own winning. */
@@ -162,7 +163,7 @@ export function GroupLabelSection({ groupId }: { groupId: string }) {
   return <LabelEditor group own={groupStyle(g).label ?? {}} name={g.name} save={(next) => s.executeLooks((wd) => cmd.setGroupStyle(wd, groupId, { label: next }))} />;
 }
 
-function LabelEditor({ own, fromGroup, groupName, name, save, group }: { own: CountryLabel; fromGroup?: CountryLabel; groupName?: string; name: string; save: (next: CountryLabel) => void; group?: boolean }) {
+function LabelEditor({ own, fromGroup, groupName, name, save, group, background }: { own: CountryLabel; fromGroup?: CountryLabel; groupName?: string; name: string; save: (next: CountryLabel) => void; group?: boolean; background?: string }) {
   const s = useStore();
   const w = s.world!;
   const [text, setText] = useState(own.text ?? '');
@@ -174,19 +175,21 @@ function LabelEditor({ own, fromGroup, groupName, name, save, group }: { own: Co
   const groupKeys = Object.keys(fromGroup ?? {}).filter((k) => k !== 'hidden' && k !== 'text');
   return (
     <div className="country-label" data-testid={group ? 'group-label' : 'country-label'}>
-      <h4>{group ? 'Labels of its members' : 'Label'}</h4>
+      {/* (D534, looks-104) The look of all labels at hand, beside the heading: on the Looks page as a thing to design. */}
+      <h4 className="with-link">{group ? 'Labels of its members' : 'Label'}<button className="small link" onClick={() => (s.pageNow() === 'looks' ? s.set({ selection: null, multi: null, designAll: 'labels' }) : s.set({ dialog: 'label-style' }))} data-testid="label-all-link">Edit the look of all labels…</button></h4>
       <label className="check"><input type="checkbox" checked={!merged.hidden} onChange={(ev) => save({ ...own, hidden: ev.target.checked ? (fromGroup?.hidden ? false : undefined) : true })} data-testid="label-shown" /> {group ? 'Show their labels' : 'Show the label'}</label>
       {fromGroup?.hidden && !group && <p className="muted small-text">The group "{groupName}" hides its members' labels; this one {merged.hidden ? 'too' : 'is shown, by its own setting'}.</p>}
       {!merged.hidden && <>
-        {!group && <label>Label text<input value={text} placeholder={name} onChange={(ev) => setText(ev.target.value)} onBlur={() => text !== (own.text ?? '') && save({ ...own, text: text || undefined })} data-testid="label-text" /></label>}
-        <Preview style={effective} text={group ? labelText(name, effective) : labelText(name, effective, own)} />
+        {/* (D534, looks-25, -54) Enter takes the text; the preview follows the typing; what the text does said once. */}
+        {!group && <label>Label text<input value={text} placeholder={name} onChange={(ev) => setText(ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }} onBlur={() => text !== (own.text ?? '') && save({ ...own, text: text || undefined })} data-testid="label-text" /></label>}
+        {!group && <p className="muted small-text">Its own text replaces its name at every date, its names over time too. Empty: its name.</p>}
+        <Preview style={effective} background={group ? undefined : background} text={group ? labelText(name, effective) : labelText(name, effective, { ...own, text: text || undefined })} />
         {groupKeys.length > 0 && <p className="muted small-text">{groupKeys.length} setting{groupKeys.length === 1 ? '' : 's'} from the group "{groupName}"; a setting of its own wins.</p>}
         <details className="own-look" open={lookKeys.length > 0}>
           <summary>{group ? (lookKeys.length ? `Their look (${lookKeys.length} setting${lookKeys.length === 1 ? '' : 's'} differ from all labels)` : 'Their look (same as all labels)') : lookKeys.length ? `Own look (${lookKeys.length} setting${lookKeys.length === 1 ? '' : 's'} differ from all labels)` : 'Own look (same as all labels)'}</summary>
           <KeyPart path={['style', 'label']} label="Label" make><LabelStyleEditor value={effective} onChange={(patch) => save({ ...own, ...patch })} idPrefix={group ? 'group-label' : 'country-label'} /></KeyPart>
           <div className="buttons">
             <button className="small" disabled={!lookKeys.length} onClick={() => save({ hidden: own.hidden, text: own.text })} data-testid="label-reset">{group ? 'The look of all labels' : 'Use the look of all labels'}</button>
-            <button className="small" onClick={() => s.set({ dialog: 'label-style' })}>Edit the look of all labels…</button>
           </div>
         </details>
       </>}

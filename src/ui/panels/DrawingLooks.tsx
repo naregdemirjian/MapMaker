@@ -189,6 +189,8 @@ export function DrawToolOptions() {
         </span>
       )}
       {now && <label className="inline draw-field">This drawing is<ModeChoice owner={now.owner} d={now.drawing} testId="draw-mode" /></label>}
+      {/* (D534, looks-112) What the line and fill here change: the whole drawing, or the next one. */}
+      <span className="muted" data-testid="draw-applies">{now ? `Line and fill of all of "${now.drawing.name}":` : 'Line and fill of the next drawing:'}</span>
       {now ? (
         <LineAndFill stroke={now.drawing.stroke} fill={now.drawing.fill} prefix="draw"
           onStroke={(stroke) => s.executeLooks((wd) => cmd.updateDrawing(wd, now.owner, now.drawing.id, { stroke }))}

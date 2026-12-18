@@ -1,6 +1,7 @@
 // The look of countries beyond their colour (D181): a country's own, or the look of every country of a layer. Its
 // elevation (who casts shadows on whom), the strength of its fill, the layer's blend mode, and a stack of effects
 // (drop shadows, strokes…) added, turned on and off, reordered and set, as in a photo editor's layer styles.
+import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
@@ -85,6 +86,19 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath }: { valu
     [list[i], list[j]] = [list[j], list[i]];
     set({ effects: list });
   };
+  // (D534, looks-39: an effect is one line until opened; a short stack opens all, an effect just added opens.)
+  const [opened, setOpened] = useState<Record<number, boolean>>({});
+  const isOpen = (i: number) => opened[i] ?? value.effects.length <= 2;
+  // (D534, looks-40: an effect dragged to another place in the list.)
+  const [dragged, setDragged] = useState<number | null>(null);
+  const moveTo = (from: number, to: number) => {
+    if (from === to) return;
+    const list = [...value.effects];
+    const [x] = list.splice(from, 1);
+    list.splice(to, 0, x);
+    setOpened({});
+    set({ effects: list });
+  };
   // (The n-th effect of its kind: how a key finds it again, whatever is added or moved about it.)
   const nth = (i: number) => value.effects.slice(0, i).filter((x) => x.kind === value.effects[i].kind).length;
   const editor = (
@@ -104,22 +118,28 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath }: { valu
           </select>
         </label>
       )}
+      {/* (D534, looks-41) The effect drawn on top first, as Parts lists parts from the top down: ↑ brings one forward. */}
       <ul className="effects">
-        {value.effects.map((e, i) => (
-          <li key={i} className={`effect ${e.on ? '' : 'off'}`} data-testid={`${idPrefix}-effect`}>
+        {value.effects.map((e, i) => ({ e, i })).reverse().map(({ e, i }) => (
+          <li key={i} className={`effect ${e.on ? '' : 'off'} ${dragged === i ? 'dragged' : ''}`} data-testid={`${idPrefix}-effect`}
+            draggable onDragStart={(ev) => { setDragged(i); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/x-effect', String(i)); }}
+            onDragOver={(ev) => { if (dragged !== null) ev.preventDefault(); }} onDrop={(ev) => { ev.preventDefault(); if (dragged !== null) moveTo(dragged, i); setDragged(null); }} onDragEnd={() => setDragged(null)}>
             <div className="effect-head">
-              <label className="check"><input type="checkbox" checked={e.on} onChange={(ev) => setEffect(i, { on: ev.target.checked })} title="Turn this effect on or off" /> {EFFECT_NAMES[e.kind]}</label>
+              <span className="effect-grip" title="Drag to put it over or under the others" aria-hidden="true">⋮⋮</span>
+              <label className="check"><input type="checkbox" checked={e.on} onChange={(ev) => setEffect(i, { on: ev.target.checked })} title="Turn this effect on or off" /></label>
+              <button className="effect-open" onClick={() => setOpened({ ...opened, [i]: !isOpen(i) })} aria-expanded={isOpen(i)} title={isOpen(i) ? 'Fold its settings' : 'Show its settings'} data-testid={`${idPrefix}-effect-open`}>{isOpen(i) ? '▾' : '▸'} {EFFECT_NAMES[e.kind]}</button>
+              {'opacity' in e && <span className="muted effect-strength" title="Its strength">{Math.round((e.opacity as number) * 100)}%</span>}
               <span className="buttons">
-                <button className="small" disabled={i === 0} onClick={() => move(i, -1)} title="Drawn earlier (under the effects after it)">↑</button>
-                <button className="small" disabled={i === value.effects.length - 1} onClick={() => move(i, 1)} title="Drawn later (over the effects before it)">↓</button>
+                <button className="small" disabled={i === value.effects.length - 1} onClick={() => move(i, 1)} title="Bring forward (drawn over the effect above it)">↑</button>
+                <button className="small" disabled={i === 0} onClick={() => move(i, -1)} title="Send back (drawn under the effect below it)">↓</button>
                 <button className="small" onClick={() => set({ effects: [...value.effects.slice(0, i + 1), { ...e }, ...value.effects.slice(i + 1)] })} title="Another like it">⧉</button>
                 <button className="small danger" onClick={() => set({ effects: value.effects.filter((_, k) => k !== i) })} title="Remove this effect" data-testid={`${idPrefix}-effect-remove`}>✕</button>
               </span>
             </div>
-            {e.on && (
+            {e.on && isOpen(i) && (
               <KeyPart path={['effects', { where: { kind: e.kind }, nth: nth(i) }]} label={EFFECT_NAMES[e.kind]}>
               <div className="effect-fields">
-                {EFFECTS[e.kind].fields.map((f) => {
+                {EFFECTS[e.kind].fields.filter((f) => !(f.key === 'angle' && 'light' in e && e.light === 'map')).map((f) => {
                   const v = (e as unknown as Record<string, unknown>)[f.key];
                   const put = (x: unknown) => setEffect(i, { [f.key]: x } as Partial<Effect>);
                   const tid = `${idPrefix}-${e.kind}-${f.key}`;
@@ -137,19 +157,18 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath }: { valu
               </div>
               </KeyPart>
             )}
-            {e.on && e.kind === 'extrude' && (
+            {e.on && isOpen(i) && e.kind === 'extrude' && (
               <label className="slab-stat" title={'A statistic of this map: the slab is as tall as its share of the highest value. "{country}" stands for each country\'s name ("Population of {country}"), so one look raises every country by its own'}>Height from a statistic
                 <input list={`${idPrefix}-stats`} value={e.stat ?? ''} placeholder="(none: the height above)" onChange={(ev) => setEffect(i, { stat: ev.target.value || undefined } as Partial<Effect>)} data-testid={`${idPrefix}-extrude-stat`} />
                 <datalist id={`${idPrefix}-stats`}>{statNames.map((n) => <option key={n} value={n} />)}</datalist>
               </label>
             )}
-            {e.on && 'light' in e && e.light === 'map' && <p className="muted small-text">The map's light comes from {mapLightOf(space)}°.</p>}
-            {e.on && <EffectMotion e={e} onChange={(patch) => setEffect(i, patch)} idPrefix={`${idPrefix}-${i}`} />}
+            {e.on && isOpen(i) && <EffectMotion e={e} onChange={(patch) => setEffect(i, patch)} idPrefix={`${idPrefix}-${i}`} />}
           </li>
         ))}
       </ul>
       <label className="inline">Add an effect
-        <select value="" onChange={(ev) => { const k = ev.target.value as EffectKind; if (k) set({ effects: [...value.effects, { ...EFFECT_DEFAULTS[k], ...(takesMapLight(k) ? { light: 'map' } : {}) } as Effect] }); }} data-testid={`${idPrefix}-add-effect`}>
+        <select value="" onChange={(ev) => { const k = ev.target.value as EffectKind; if (k) { setOpened({ ...opened, [value.effects.length]: true }); set({ effects: [...value.effects, { ...EFFECT_DEFAULTS[k], ...(takesMapLight(k) ? { light: 'map' } : {}) } as Effect] }); } }} data-testid={`${idPrefix}-add-effect`}>
           <option value="">Choose…</option>
           {EFFECT_KINDS.map((k) => <option key={k} value={k}>{EFFECT_NAMES[k]}</option>)}
         </select>

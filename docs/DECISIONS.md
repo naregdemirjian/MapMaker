@@ -61,6 +61,35 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D534. The Looks screen, step 3d.2: effects one line each, top first; borders and labels said plainly (17 December 2026)
+
+**Why.** The review (D485) found a country's effects listed bottom first, every setting open at once, the map's light
+asked three times, borders two folds deep with tips for words, and a label's text taken only on leaving the box.
+
+**What.**
+- Effects (`LookEditor`): listed top first, ↑ brings one forward (looks-41); each one line (on, name, strength), its
+  settings opened by a click; a stack of one or two, or an effect just added, opens (looks-39); dragged into order
+  by a grip (looks-40); "Light from" hidden while the map's light is used, the map's light asked once below the
+  effects (looks-26, -34). The summary says "Effects: its own" or "same as its layer" (looks-38, -70: Parts too).
+- Borders: a layer's borders between countries open at once; "Along coasts and unclaimed land", "own style", "Plain
+  border again" (looks-109, -110); "Own" beside a border's colour, "as the layer" for a width of 0 (looks-111); a
+  country's neighbours at the date listed first in Special borders (looks-33); "A line all round it" gives the
+  country a Stroke among its effects (looks-14).
+- Label: Enter takes the text and the preview follows the typing (looks-25); a line says the text replaces its name
+  at every date (looks-54); "Edit the look of all labels…" beside the heading, All labels on the Looks page (looks-104);
+  the preview on the country's colour with its name at the date (looks-78, scale-11, landed early).
+- The fill's sample a swatch, the fill buttons one size (looks-102, -65); colour boxes edged so dark ones show
+  (looks-88); the first drawing's line light and 3 wide (looks-87); the drawing tools say whether their line and fill
+  change the whole drawing or the next one (looks-112).
+- A city's own look drawn by the renderer (`cityItems`, `cityLookOf`: dot, sizes, its colour; session-2, looks-8).
+
+**Checked.** Type check; the unit tests of looks, borders, stage and layouts (27 pass; a test of a city's own look
+added); e2e expectations moved to the Looks page where History now shows the quick looks (workflows, vertical slice).
+
+**Left.** Space maps without the country parts (looks-17): countries and factions do own planets there (D110), so
+which parts to drop needs a look at each kind of space map; an in-app colour picker (looks-56); the list tabs'
+names (looks-47) to the texts pass.
+
 ### D533. The Looks screen, step 3d.1: the stage frames anything, Parts holds everything, the panels sit together (17 December 2026)
 
 **Why.** The interface review (D485) found the Looks page hard to start on: the date could not be changed there, a

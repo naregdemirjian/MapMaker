@@ -1,12 +1,13 @@
 // How borders look (D183): the borders between countries and their edges against nobody, for a whole layer, and
 // special borders between two named countries (from a country's panel): colour, width, dashes, a double line, a
 // casing, ticks, a hand-drawn look, a soft edge, a glow and marching dashes.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
 import { NumberField } from '../inputs.tsx';
 import { Keyed, KeyPart, KeyThing } from './Keyed.tsx';
+import { EFFECT_DEFAULTS, countryLookOf, type Effect } from '../../render-engine/country-look.ts';
 import { DASHES, DASH_NAMES, DEFAULT_BORDER, layerBordersOf, pairKey, type BorderStyle, type DashKind, type LayerBorders } from '../../render-engine/border-look.ts';
 
 /** An editor of one border style. */
@@ -17,13 +18,15 @@ export function BorderStyleEditor({ value, onChange, idPrefix }: { value: Border
   );
   return (
     <div className="border-style effect-fields" data-testid={`${idPrefix}-style`}>
-      <label title="Its colour (untick: the map's border colour)">Colour
+      {/* (D534, looks-111) Said, not hidden in a tip: a colour of its own, or the map's border colour; a width of its own, or the layer's. */}
+      <label>Colour
         <span className="inline">
-          <input type="checkbox" checked={value.color !== null} onChange={(e) => set({ color: e.target.checked ? '#101820' : null })} />
+          <label className="check"><input type="checkbox" checked={value.color !== null} onChange={(e) => set({ color: e.target.checked ? '#101820' : null })} data-testid={`${idPrefix}-own-color`} /> Own</label>
+          {value.color === null && <span className="muted small-text">the map's border colour</span>}
           {value.color !== null && <Keyed path={['color']} value={value.color} label="Colour" testId={`${idPrefix}-color`}><input type="color" value={value.color} onChange={(e) => set({ color: e.target.value })} data-testid={`${idPrefix}-color`} /></Keyed>}
         </span>
       </label>
-      <label title="Width (empty: the layer's border width)">Width
+      <label title="Width (0: the layer's border width)">{value.width == null ? 'Width (as the layer)' : 'Width'}
         <Keyed path={['width']} value={value.width ?? undefined} label="Width" testId={`${idPrefix}-width`}><NumberField min={0} max={40} step={0.25} value={value.width ?? 0} def={DEFAULT_BORDER.width ?? 0} onCommit={(x) => set({ width: x > 0 ? x : null })} testId={`${idPrefix}-width`} /></Keyed>
       </label>
       <label>Strength (%)<Keyed path={['opacity']} value={value.opacity} label="Strength (%)" testId={`${idPrefix}-opacity`}><NumberField min={0} max={100} step={5} value={Math.round(value.opacity * 100)} def={Math.round(DEFAULT_BORDER.opacity * 100)} onCommit={(x) => set({ opacity: x / 100 })} /></Keyed></label>
@@ -57,23 +60,23 @@ export function LayerBordersSection({ layerId }: { layerId: string }) {
   const b = bordersOfLayer(l.style);
   const save = (next: LayerBorders) => s.executeLooks((w) => cmd.setLayerBorders(w, layerId, next));
   const part = (key: 'between' | 'coast', title: string) => (
-    <details>
-      <summary>{title}{b[key] ? ' (styled)' : ''}</summary>
+    <details open={key === 'between'}>
+      <summary>{title}{b[key] ? ' (own style)' : ''}</summary>
       {b[key] ? (
         <KeyPart path={['style', 'borders', key]} label={key === 'between' ? 'Borders between countries' : 'Borders against nobody'}>
           <BorderStyleEditor value={b[key]!} onChange={(v) => save({ ...b, [key]: v })} idPrefix={`border-${key}`} />
         </KeyPart>
       ) : <BorderStyleEditor value={DEFAULT_BORDER} onChange={(v) => save({ ...b, [key]: v })} idPrefix={`border-${key}`} />}
-      {b[key] && <button className="small" onClick={() => save({ ...b, [key]: null })}>Plain line again</button>}
+      {b[key] && <button className="small" onClick={() => save({ ...b, [key]: null })}>Plain border again</button>}
     </details>
   );
   return (
-    <details className="layer-option layer-borders" data-testid="layer-borders">
-      <summary>Borders{b.between || b.coast || b.pairs.length ? ' (styled)' : ''}</summary>
+    // (D534, looks-109, -110) The borders between countries open at once, in their own group; plain words.
+    <div className="layer-option layer-borders" data-testid="layer-borders">
       {part('between', 'Between countries')}
-      {part('coast', 'Against nobody (coasts, unclaimed land)')}
+      {part('coast', 'Along coasts and unclaimed land')}
       {b.pairs.length > 0 && <p className="muted">{b.pairs.length} special border{b.pairs.length === 1 ? '' : 's'} between two countries (in their panels).</p>}
-    </details>
+    </div>
   );
 }
 
@@ -83,11 +86,16 @@ export function CountryBordersSection({ id }: { id: string }) {
   const w = s.lookWorld!;
   const layer = w.get('layer', s.layerId);
   const [other, setOther] = useState('');
+  // (Worked out once for each date, country and change of the map: a big map has many borders.)
+  const nearIds = useMemo(() => (layer?.kind === 'partition' ? neighboursOf(s, layer.id, id) : []), [layer?.id, id, s.time.day, s.time.ms, w]);
   if (!layer || layer.kind !== 'partition') return null;
   const b = bordersOfLayer(layer.style);
   const mine = b.pairs.filter((p) => p.a === id || p.b === id);
   const others = w.all('entity').filter((e) => (e.type_id === 'polity' || e.type_id === 'faction') && e.id !== id && !mine.some((p) => p.a === e.id || p.b === e.id)).sort((x, y) => x.name.localeCompare(y.name));
   const save = (pairs: LayerBorders['pairs']) => s.executeLooks((wd) => cmd.setLayerBorders(wd, layer.id, { ...b, pairs }));
+  // (D534, looks-33) Its neighbours at the date viewed first.
+  const near = new Set(nearIds);
+  const nearOnes = others.filter((e) => near.has(e.id)), rest = others.filter((e) => !near.has(e.id));
   return (
     <details className="country-borders" open={mine.length > 0}>
       <summary>Special borders{mine.length ? ` (${mine.length})` : ''}</summary>
@@ -104,13 +112,49 @@ export function CountryBordersSection({ id }: { id: string }) {
           </div>
         );
       })}
+      {/* (D534, looks-14) A line all round the country: a stroke of its own look, set among its effects. */}
+      <OwnOutline id={id} />
       <label className="inline" title="A border of its own between this country and another, on the layer being drawn on: a ceasefire line, an empire's frontier">With
         <select value={other} onChange={(e) => setOther(e.target.value)} data-testid="pair-border-other">
           <option value="">Choose a country…</option>
-          {others.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+          {nearOnes.length > 0 && <optgroup label="Its neighbours">{nearOnes.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</optgroup>}
+          {(nearOnes.length ? <optgroup label="The others">{rest.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</optgroup> : rest.map((e) => <option key={e.id} value={e.id}>{e.name}</option>))}
         </select>
         <button className="small" disabled={!other} onClick={() => { save([...b.pairs, { a: id, b: other, style: { ...DEFAULT_BORDER, color: '#d62828', dash: 'dashed', width: 2.5 } }]); setOther(''); }} data-testid="pair-border-add">Add</button>
       </label>
     </details>
   );
+}
+
+/** The countries that share a border with this one at the date viewed (D534, looks-33). */
+function neighboursOf(s: ReturnType<typeof useStore>, layerId: string, id: string): string[] {
+  const eng = s.engine, w = s.lookWorld;
+  if (!eng || !w) return [];
+  try {
+    const arr = w.arrangement(s.spaceId);
+    const states = eng.partitionState(s.spaceId, layerId, s.time);
+    const owner = (f: number) => states.get(f)?.value ?? null;
+    const out = new Set<string>();
+    for (const seg of arr.segments.values()) {
+      const a = owner(seg.left_face), b = owner(seg.right_face);
+      if (a === id && b && b !== id) out.add(b);
+      else if (b === id && a && a !== id) out.add(a);
+    }
+    return [...out];
+  } catch { return []; }
+}
+
+/** A line all round a country (D534, looks-14): its own look given a stroke on the edge, or told where it is. */
+function OwnOutline({ id }: { id: string }) {
+  const s = useStore();
+  const e = s.lookWorld!.get('entity', id);
+  if (!e) return null;
+  const own = countryLookOf(cmd.entityStyle(e).look);
+  if (own?.effects.some((x) => x.kind === 'stroke')) return <p className="muted small-text" data-testid="own-outline-note">Its line all round is the Stroke among its effects (above).</p>;
+  const add = () => {
+    const base = own ?? { elevation: 0, opacity: 1, effects: [] };
+    const stroke = { ...EFFECT_DEFAULTS.stroke, color: '#101820', width: 2, position: 'center' } as Effect;
+    s.executeLooks((w) => cmd.setCountryLook(w, id, { ...base, effects: [...base.effects, stroke] }));
+  };
+  return <button className="small" onClick={add} data-testid="own-outline-add" title="A line of its own all round it: its colour and width set as a Stroke among its effects">A line all round it</button>;
 }
