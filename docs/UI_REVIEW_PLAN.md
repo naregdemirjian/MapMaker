@@ -80,6 +80,16 @@ The rest of the Galaxy Studio's own plan (steps 2b to 17) waits until the overha
   closes the Galaxy Studio after its inner things (galaxystudio-8), since its work is kept; the review's rule wins over
   D490's "never the studio".
 
+## Stage 1, done (D495 to D504)
+
+The ten shared parts are built: quiet maps (D495), work never dropped (D496), keys (D497), one Undo (D498),
+messages (D499), help that folds (D500), room for the work (D501), long jobs (D502), interface size (D503),
+gestures (D504). The whole browser test passes, 134 of 134. Left for later steps: see `CHECKLIST.md`; input-33
+(pen or touch) waits for the user.
+
+**Cheaper routine from 1.9 on (the user, 17 December)**: helpers at medium effort, high only for Undo, kept work
+and the worst faults; no picture sheets per step, one photo run per stage; simpler work to the cheaper model.
+
 ## How each step runs
 
 1. I lead and give the step to a helper on the model and effort in the table, with its points from `review.json`, its
