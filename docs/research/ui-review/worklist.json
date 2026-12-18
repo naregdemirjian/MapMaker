@@ -8314,8 +8314,8 @@
    "size": "small",
    "where": "Star map › timeline",
    "text": "Let the timeline fit the story by itself: when the map opens, when the date moves out of the part shown, and when a change is made outside it; with no changes yet, centre it on the map's date instead of the years 900 to 2100.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-4",
@@ -8326,8 +8326,8 @@
    "size": "small",
    "where": "Star map › keys (whole screen)",
    "text": "Let Space play and stop the history (and the shot in Shots), the left and right arrows step the date, and ',' and '.' jump to the previous and next change, as in the studios.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-5",
@@ -8350,8 +8350,8 @@
    "size": "medium",
    "where": "Star map › Stars › a drawn region (nebula, hazard, rift, zone)",
    "text": "Let a drawn region be reshaped by dragging its points, and moved by dragging its middle.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-7",
@@ -8362,8 +8362,8 @@
    "size": "small",
    "where": "Star map › map › hover card of a star (Stars and Territory)",
    "text": "Do not show a star's hover card while a brush, claim or wave tool is in use, or show it only after a short pause and further from the pointer.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-8",
@@ -8374,8 +8374,8 @@
    "size": "small",
    "where": "Star map › Territory › left list › + Power and + Zone",
    "text": "Make '+ Power' and '+ Zone' create the power or zone at once, with its name ready to type, as '+ Alliance', '+ Group' and Find's 'New power' already do. The kind can be changed later in its panel.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-9",
@@ -8434,8 +8434,8 @@
    "size": "medium",
    "where": "Star map › Stars › map (after Add star, Text, Place, Region, + Group, double-click, Rename…)",
    "text": "Let the name of a new thing be typed in a small box right next to it on the map; the name box is already ready to type in, but it sits in the far right panel.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-14",
@@ -8446,8 +8446,8 @@
    "size": "small",
    "where": "Star map › top bar",
    "text": "Remove the empty dark band under the top bar: the bar is squeezed to half the height of the row it sits in.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-15",
@@ -8458,8 +8458,8 @@
    "size": "medium",
    "where": "Star map › timeline (Stars and Style tabs, and a map with no changes yet)",
    "text": "Fold the timeline to a slim strip with the date ruler and Play where it has little to show: in Stars and Style, and while the map has no changes. Show it in full in Territory once changes exist, and keep Ghost, ± Gains, Count and the 'Who held …' band to Territory.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-16",
@@ -8470,8 +8470,8 @@
    "size": "medium",
    "where": "Star map › timeline (bottom band)",
    "text": "Let the timeline's height be changed by dragging its top edge.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-18",
@@ -8482,8 +8482,8 @@
    "size": "small",
    "where": "Star map › top bar › Versions, History Health, Projects",
    "text": "Put Versions, History Health and Projects behind one small ☰ in the top-right corner; History Health comes back into the bar by itself, with its count, when something needs fixing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-19",
@@ -8494,8 +8494,8 @@
    "size": "small",
    "where": "Star map › top bar › ☰ (new) and Find (Ctrl+K)",
    "text": "Give this screen a way to Settings, Keyboard shortcuts and Getting started: put them in the ☰ and let Find open them (Find already switches between the four tabs).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-20",
@@ -8506,8 +8506,8 @@
    "size": "small",
    "where": "Star map › top bar › Stars, Territory, Style, Shots tabs",
    "text": "Give the four tabs keys, for example Alt+1 to Alt+4 as the studios use for theirs, and show the key in each tab's tip.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-21",
@@ -8518,8 +8518,8 @@
    "size": "small",
    "where": "Star map › bar under the map › tool hint and 'Last change: … Undo'",
    "text": "Show 'Last change … Undo' only for a few seconds after a change, or keep it short without its own Undo button, so the tool's hint is no longer cut in the middle of a word.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-22",
@@ -8530,8 +8530,8 @@
    "size": "small",
    "where": "Star map › strip above the map and bar under it (every tool)",
    "text": "Say each tool's help once, in the bar under the map, and keep the strip above it for the tool's choices: now the two repeat each other (Move, Text, Place, Measure, Add star), and the Wave's 'click the star it starts from' shows four times at once.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-24",
@@ -8542,8 +8542,8 @@
    "size": "small",
    "where": "Star map › Territory › Borders panel (nothing selected) › How to work",
    "text": "Once the map has a power, fold the five 'How to work' steps behind a small '?' beside the heading.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-26",
@@ -8566,8 +8566,8 @@
    "size": "small",
    "where": "Star map › Territory › Borders panel with no powers yet",
    "text": "Until a power exists, show only a short 'Make a power to begin' with a + Power button, and fold away the border settings.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-28",
@@ -8578,8 +8578,8 @@
    "size": "small",
    "where": "Star map › Stars › left list › star rows",
    "text": "Right-clicking a star in the list should open the same quick menu as on the map.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-29",
@@ -8590,8 +8590,8 @@
    "size": "medium",
    "where": "Star map › Stars › a finished route",
    "text": "Let a stop be added in the middle of a finished route, by dragging its line onto a star or from its right-click menu.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-30",
@@ -8602,8 +8602,8 @@
    "size": "small",
    "where": "Star map › Stars › star panel",
    "text": "Move Notes up under the name and rank, and fold Type, Brightness and Position under 'More'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-31",
@@ -8614,8 +8614,8 @@
    "size": "small",
    "where": "Star map › map › red messages (bottom right)",
    "text": "Show short refusals such as 'That is outside the map…' or 'A route needs at least two stops' next to the pointer for a moment, not in the far corner.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-32",
@@ -8626,8 +8626,8 @@
    "size": "medium",
    "where": "Star map › Stars › Join stars with routes… window",
    "text": "Draw the new lanes faintly on the map while the window is open. Add stars and Centre and direction already show previews.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-33",
@@ -8638,8 +8638,8 @@
    "size": "small",
    "where": "Star map › Territory › Claim stars, with no powers yet",
    "text": "With no powers yet, offer '+ New power' inside the Claim tool's power list and in the right-click menu, instead of saying where the button is.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-34",
@@ -8650,8 +8650,8 @@
    "size": "medium",
    "where": "Star map › Territory › left list › Giving and taking stars",
    "text": "Turn the two big cards 'Set up / correct' and 'Change on …' into one small two-way switch, best next to the date in the top bar while in Territory, with their notes on hover; keep the yellow while changes are being made.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-35",
@@ -8662,8 +8662,8 @@
    "size": "small",
    "where": "Star map › Territory › left list › order of sections",
    "text": "Put Events right under Powers, with the rarer Neutral zones, Alliances, Treaty lines and Layers below them.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-36",
@@ -8674,8 +8674,8 @@
    "size": "small",
    "where": "Star map › Territory › left list › Layers",
    "text": "Fold the Layers section away while the map has only one layer.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-37",
@@ -8686,8 +8686,8 @@
    "size": "small",
    "where": "Star map › Territory › power panel",
    "text": "Fold 'Its border' (five sliders) and 'Beyond its border' under headings that open with a click. Keep 'Claim stars', 'Draw an area' and 'Change it over time' at the top.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-38",
@@ -8698,8 +8698,8 @@
    "size": "small",
    "where": "Star map › Delete buttons (power, zone, event, shot)",
    "text": "Delete at once and show a short 'Deleted … Undo' message, instead of the browser's 'Are you sure?' box, as the studios do.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-39",
@@ -8710,8 +8710,8 @@
    "size": "small",
    "where": "Star map › Territory › event panel",
    "text": "Fold Precedence, Annexation and Alternative versions under 'More' at the bottom of the event panel.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-40",
@@ -8722,8 +8722,8 @@
    "size": "small",
    "where": "Star map › Territory › event panel › Record into this event",
    "text": "When recording starts from the Select tool, pick Claim stars instead of the Area brush, which on a star map works only in the top view.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-41",
@@ -8734,8 +8734,8 @@
    "size": "small",
    "where": "Star map › timeline › Ghost and ± Gains",
    "text": "Compare with the previous change by default, so Ghost and ± Gains show something at once instead of first asking for the date to be moved.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-43",
@@ -8746,8 +8746,8 @@
    "size": "medium",
    "where": "Star map › timeline › event bars",
    "text": "Let an event's bar be dragged to move its date, and its end be dragged to change how long it lasts.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-44",
@@ -8758,8 +8758,8 @@
    "size": "small",
    "where": "Star map › Shots › + Shot",
    "text": "Make a new shot cover the whole story, from the first change to the last, instead of the map's date plus one year.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-45",
@@ -8770,8 +8770,8 @@
    "size": "small",
    "where": "Star map › Shots › shot panel",
    "text": "Move Frame rate, Resolution, Width and Height down into an 'Export' fold, and keep Name and Seconds at the top.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-46",
@@ -8782,8 +8782,8 @@
    "size": "medium",
    "where": "Star map › Shots › shot timeline › Camera and History keys, Cues",
    "text": "Let the camera keys, history keys and cue bars be dragged along the shot's timeline to change their timing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-47",
@@ -8794,8 +8794,8 @@
    "size": "medium",
    "where": "Map studios (to copy from the star map) › Search box",
    "text": "Let the studios' Search box (Ctrl+F) also find tools and commands by name, as the star map's Find does; now it finds only countries, places, events and stars.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-49",
@@ -8806,8 +8806,8 @@
    "size": "small",
    "where": "Star map › choice and search boxes (strip above the map, right panels, Add stars, Shots)",
    "text": "Many boxes cut their own words: in the strip ('A new group (made', 'As a lane does (from', 'Whoever holds wher'), the right panels ('Country or territo', 'Starts and ends g', the region's kind, a route's stop), the search boxes ('Search stars by any of their'), Add stars' Names and Shots ('Ease in/ou'); widen the boxes or shorten the words.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-50",
@@ -8818,8 +8818,8 @@
    "size": "medium",
    "where": "Star map › map › distance labels of routes and of a chosen star's neighbours",
    "text": "Distance labels pile on top of each other and on star names where routes meet ('8.8 6.6 ly', '6.4 Ikia'); move them apart or leave out the ones that collide.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-51",
@@ -8830,8 +8830,8 @@
    "size": "small",
    "where": "Star map › Shots › left list with no shots",
    "text": "The empty list says 'Select an event first', but Shots has no events to select; say 'Choose an event in Territory to base a shot on it, or press + Shot'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-52",
@@ -8842,8 +8842,8 @@
    "size": "small",
    "where": "Star map › Territory mode › right panel of a power › Change it over time",
    "text": "One action has four names: the button “Expand…” opens the tool “Wave”, whose panel is “Expansion wave” with a switch “Spread out”; likewise “Attack…” opens “War front”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-53",
@@ -8854,8 +8854,8 @@
    "size": "small",
    "where": "Star map › Import a star list, Centre and direction, Expansion wave › main buttons",
    "text": "A main button that cannot be pressed yet (“Add stars”, “Change the map”, “Accept”) still looks bright blue, only a little faded.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-54",
@@ -8866,8 +8866,8 @@
    "size": "small",
    "where": "Star map › Territory mode › map while “Change on …” is on",
    "text": "While changes are being written on a date only the button at the top left turns yellow; show a thin yellow edge or a label on the map too.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-55",
@@ -8878,8 +8878,8 @@
    "size": "small",
    "where": "Star map › bottom timeline",
    "text": "Add a small “Fit” button as on the studios' timeline; now the only way to see every change is a double-click nothing mentions, and moving along needs a right or middle drag.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-56",
@@ -8890,8 +8890,8 @@
    "size": "small",
    "where": "Star map › Shots › right panel › Cues (Camera, Focus, Callout)",
    "text": "The choice of what a click on the preview does (Camera, Focus or Callout) is buried in the Cues section far down the panel; put it above the preview.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-57",
@@ -8902,8 +8902,8 @@
    "size": "small",
    "where": "Star map › Shots › right panel › Camera keys › Turn and Tilt",
    "text": "Typing a Turn or Tilt only moves the preview; nothing on screen says the view must then be stored as a key, and the store buttons sit above these boxes.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-58",
@@ -8914,8 +8914,8 @@
    "size": "small",
    "where": "Star map › Style mode › Grid and guides › The map reaches (light-years)",
    "text": "How far the map reaches changes the map itself, not its look, yet it lives under Style; put it in the map's panel in Stars mode.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-59",
@@ -8926,8 +8926,8 @@
    "size": "small",
    "where": "Star map › Shots › top bar",
    "text": "Keep Find and the date in the top bar in Shots (the date greyed if it does not apply), so Find still works and the other buttons do not shift.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-60",
@@ -8938,8 +8938,8 @@
    "size": "small",
    "where": "Star map › top bar › + Map",
    "text": "When + Map is pressed on a star map, open the gallery with 'Star map' already chosen (or the kind used last), not a blank planet.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-61",
@@ -8950,8 +8950,8 @@
    "size": "small",
    "where": "Star map › Style › strip above the map, bar under it, Looks of their own",
    "text": "Say 'click a thing on the map to style it' once, in the strip above the map, not three times.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-62",
@@ -8962,8 +8962,8 @@
    "size": "small",
    "where": "Star map › Stars › left list › distances",
    "text": "Write 'ly' after the distances in the star list, as the route list already does.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-63",
@@ -8974,8 +8974,8 @@
    "size": "small",
    "where": "Star map › right panel › heading and Name box (star, power, event)",
    "text": "Show the name once: let the heading itself be the box that renames, instead of the same name again in a Name box just under it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-64",
@@ -8986,8 +8986,8 @@
    "size": "small",
    "where": "Star map › Stars › right panel with nothing selected › Title on the map, Subtitle",
    "text": "Keep 'Title on the map' and 'Subtitle' in one place, Style › Legend and titles, where the title's look is set; now they can be typed in two places.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-65",
@@ -8998,8 +8998,8 @@
    "size": "small",
    "where": "Star map › Stars › right panel with nothing selected › four big buttons",
    "text": "Once a map has stars, fold 'Generate or add stars…', 'Import a star list…', 'Centre and direction…' and 'Save the star list' into one 'Star list ▾' button.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-66",
@@ -9010,8 +9010,8 @@
    "size": "medium",
    "where": "Star map › Stars › Text tool",
    "text": "Let free text be placed in the margin outside the map's circle, for words like 'to the Core'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-67",
@@ -9022,8 +9022,8 @@
    "size": "small",
    "where": "Star map › Stars › right-click on empty space",
    "text": "Add 'Put a place here' and 'Start a region here' to the empty-space menu, which now offers only a star and text.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-68",
@@ -9034,8 +9034,8 @@
    "size": "small",
    "where": "Star map › Stars › right-click on a star",
    "text": "Put the rare items ('Make this the centre of the map…', 'Lay the map flat through these stars…') under 'More ▸' at the bottom of the menu.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-69",
@@ -9046,8 +9046,8 @@
    "size": "small",
    "where": "Star map › timeline › 'Who held …' strip",
    "text": "Show the 'Who held this star' strip only once the map has a power.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-70",
@@ -9058,8 +9058,8 @@
    "size": "small",
    "where": "Star map › map corner (+ − ⌂)",
    "text": "Give 'Show the whole map' a key, for example Home.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-71",
@@ -9070,8 +9070,8 @@
    "size": "small",
    "where": "Star map › tool rail (Stars and Territory) › key letters",
    "text": "Where possible, let a letter mean the same kind of tool in both tabs: T is Text or Treaty line, P is Place or Precise area, E is Region or Area points.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-74",
@@ -9082,8 +9082,8 @@
    "size": "medium",
    "where": "Star map › Territory › tool rail",
    "text": "Put the three area tools (Area brush, Precise area, Area points) under one rail button that shows the last one used.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-75",
@@ -9094,8 +9094,8 @@
    "size": "small",
    "where": "Star map › Territory › Delete key",
    "text": "Let the Delete key remove the chosen power, zone, alliance or event, as it already does for stars, handles and treaty lines.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-76",
@@ -9106,8 +9106,8 @@
    "size": "small",
    "where": "Star map › Territory › Events list and a power's History",
    "text": "Name a new change 'Border changes' without the date, since the list already shows the date above the name.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-77",
@@ -9118,8 +9118,8 @@
    "size": "small",
    "where": "Star map › Territory › event panel › Precedence, Annexation",
    "text": "Use plain words: 'Precedence' as 'Wins over other changes at the same moment', 'Annexation (keeps its intention)' as 'Take over everything another power holds', and 'Who annexes…' as 'Who takes over'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-78",
@@ -9130,8 +9130,8 @@
    "size": "small",
    "where": "Star map › timeline › Ghost and ± Gains",
    "text": "Turning on Ghost and then ± Gains shows the same message twice, stacked over the ruler ('… is marked. Move the date to compare with it.').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-79",
@@ -9142,8 +9142,8 @@
    "size": "small",
    "where": "Star map › timeline › Groups: All events",
    "text": "Until there are event groups, shrink 'Groups: All events' to a small 'Groups ▾'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-80",
@@ -9154,8 +9154,8 @@
    "size": "small",
    "where": "Star map › timeline › play speed",
    "text": "Start at a play speed that plays the whole story in about ten seconds.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-81",
@@ -9166,8 +9166,8 @@
    "size": "small",
    "where": "Star map › Find (Ctrl+K) with nothing typed",
    "text": "With nothing typed, list the things used last and the common ones first, instead of a long A to Z list.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-82",
@@ -9178,8 +9178,8 @@
    "size": "small",
    "where": "Star map › Style › Background (in the list and the panel heading)",
    "text": "The Background sign, a half-filled circle, shows as a small '‹', so the heading '‹ Background' looks like a back button; use a clearer sign (check on the user's computer, where the symbol may draw fuller).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-83",
@@ -9190,8 +9190,8 @@
    "size": "small",
    "where": "Star map › Style › left list › Data sources and credits",
    "text": "Move 'Data sources and credits' from the Style list into the ☰.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-84",
@@ -9202,8 +9202,8 @@
    "size": "small",
    "where": "Star map › Style › Stars and Star names panels",
    "text": "The note says 'select a group in Stars mode, then come back here', but 'Style a group' is right above the map. Point to that instead.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-86",
@@ -9214,8 +9214,8 @@
    "size": "small",
    "where": "Star map › Style › Motion",
    "text": "Rename 'Motion' to say what it holds (the war front's colour and glow), since how a change plays is chosen in Territory.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-87",
@@ -9226,8 +9226,8 @@
    "size": "small",
    "where": "Star map › Shots › right panel heading",
    "text": "The tab says 'Shots' but its panel is headed 'Presentation'; use one word for both.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-88",
@@ -9238,8 +9238,8 @@
    "size": "small",
    "where": "Star map › Shots › shot timeline › ⏮ ⏭",
    "text": "Give the jump-to-start and jump-to-end buttons tips that say what they do.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-89",
@@ -9262,8 +9262,8 @@
    "size": "small",
    "where": "Star map › Shots › left panel",
    "text": "Make the left panel narrow in Shots, where it holds only one line per shot, so the preview gets more room.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-93",
@@ -9274,8 +9274,8 @@
    "size": "small",
    "where": "Map studios (to copy from the star map) › bar under the map",
    "text": "Show 'Last change: … Undo' in the studios too; there the last change is named only in the Undo button's tip.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-94",
@@ -9298,8 +9298,8 @@
    "size": "small",
    "where": "Star map › Add stars dialog › The real stars",
    "text": "When no more real stars fit, the dialog sends the user to “Style mode, Grid and size”, but that section is called “Grid and guides”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-96",
@@ -9310,8 +9310,8 @@
    "size": "small",
    "where": "Star map › bottom timeline › Ghost, ± Gains, Count",
    "text": "When borders are off these three buttons go grey without saying why; say in their tips that borders are off and how to turn them on.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-97",
@@ -9322,8 +9322,8 @@
    "size": "small",
    "where": "Star map › Style mode › every setting row",
    "text": "The rows are cramped: labels wrap onto two or three lines ('Darkened corners', 'Stalks coloured by') and colour codes are cut ('#0e18…'); drop the codes, since the swatch shows the colour, and give the labels the room.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-98",
@@ -9334,8 +9334,8 @@
    "size": "small",
    "where": "Star map › Style mode › Depth › The map's layer",
    "text": "“Layer” means a slice of space under Style › Depth but a drawing layer (Political) in Territory mode; call the slice “Slice of space”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-100",
@@ -9346,8 +9346,8 @@
    "size": "small",
    "where": "Star map › Stars mode › adding many stars",
    "text": "One dialog has four names: “Generate or add stars…” (button), “Generate stars…” (Find), “Add stars” (dialog title) and “Many at once…” (Add star strip).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-101",
@@ -9358,8 +9358,8 @@
    "size": "small",
    "where": "Star map › Stars › star panel › Really nearby, and choosing stars within a distance",
    "text": "Say plainly which distance is meant: 'Really nearby' as 'Nearest in space', '(looks like 2.1)' as '2.1 on the flat map', and use one wording for choosing the stars within a distance (right-click menu, star panel, several stars).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-102",
@@ -9370,8 +9370,8 @@
    "size": "small",
    "where": "Star map › tool rail and Style sections › ◎",
    "text": "The same ◎ symbol stands for Group brush (Stars), Wave (Territory) and Grid and guides (Style).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-103",
@@ -9382,8 +9382,8 @@
    "size": "small",
    "where": "Star map › tool rail (left edge)",
    "text": "The tool names under the rail's icons are tiny (about 9 points) and the key letters smaller still; make them a little larger.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-104",
@@ -9394,8 +9394,8 @@
    "size": "medium",
    "where": "Star map › map › power names on territories",
    "text": "A power's name along its border runs across star names (VAERNISH CROWN over Caes and Yoxzamar), and a small territory gets a name too tiny to read (FREE WORLDS).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-105",
@@ -9406,8 +9406,8 @@
    "size": "small",
    "where": "Star map › map › grid ring labels",
    "text": "The ring labels (“10 ly”, “20 ly”) sit on top of star names in the middle of the map.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-106",
@@ -9418,8 +9418,8 @@
    "size": "small",
    "where": "Star map › Shots › Look for this shot and Export for Premiere",
    "text": "The same layers have different names in the two lists (“Colour of space” against “Background”, “Nebula, dust and grain” against “Nebula”, “Territory fill” against “Territory fills”).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-107",
@@ -9430,8 +9430,8 @@
    "size": "small",
    "where": "Star map › Shots › Look for this shot and Export for Premiere",
    "text": "Sixteen and nineteen tick boxes stand in ragged columns with wrapped labels; use even columns.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-108",
@@ -9442,8 +9442,8 @@
    "size": "small",
    "where": "Star map › Shots › right panel › Export and Still picture",
    "text": "Two bright blue main buttons (“Export” and “Make a still of this frame”) compete in one panel.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-109",
@@ -9454,8 +9454,8 @@
    "size": "small",
    "where": "Star map › Shots › Still picture › Shape",
    "text": "“Lying (wide)” and “Standing (tall)” read oddly; say “Wide” and “Tall”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-110",
@@ -9466,8 +9466,8 @@
    "size": "small",
    "where": "Star map › Shots › Look for this shot › Settings for this shot only",
    "text": "Changing one setting for a shot needs two choice boxes one after the other; one searchable list would do.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-111",
@@ -9478,8 +9478,8 @@
    "size": "small",
    "where": "Star map › Shots bottom bar and main bottom timeline › Play",
    "text": "Play reads “▶ Play” and “■ Stop” on the main timeline but “Play” and “Pause” in Shots.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-112",
@@ -9490,8 +9490,8 @@
    "size": "small",
    "where": "Star map › Style mode › Territory › Colours of the powers",
    "text": "“Give to the powers” is grey with no word why when there are no powers, its label wraps, and “Each power's own c…” is cut off.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-113",
@@ -9502,8 +9502,8 @@
    "size": "small",
    "where": "Star map › Style mode › Depth",
    "text": "Some depth labels are hard to follow: “Tilt button lays it back to 55”, “The table 50%”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-114",
@@ -9514,8 +9514,8 @@
    "size": "small",
    "where": "Star map › Style mode › look of one star, group or power",
    "text": "“← Back to the map's settings” sits at the bottom of long panels; put it at the top beside the heading.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-115",
@@ -9526,8 +9526,8 @@
    "size": "small",
    "where": "Star map › Style mode › look of one star › Copy look, Paste look, Reset",
    "text": "These three are grey with no hint why (nothing copied, nothing changed yet).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-116",
@@ -9538,8 +9538,8 @@
    "size": "small",
    "where": "Star map › Style mode › Grid and guides and Legend and titles",
    "text": "Two settings draw an arrow to the galactic centre, “Direction of the galactic centre” under Grid and “Compass” under Legend; say how they differ or keep one.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-117",
@@ -9550,8 +9550,8 @@
    "size": "small",
    "where": "Star map › whole screen › going back to the default",
    "text": "Going back to the default has eight wordings: ↺, Reset, Back to the theme, Reset these N, use the map's value, map's gap, Follow the map again, Back to the reach set with its sliders.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-118",
@@ -9562,8 +9562,8 @@
    "size": "small",
    "where": "Star map › map › Tilt view and Side view",
    "text": "“Tilt view” turns into “Top view” when pressed while “Side view” keeps its name; name both by what they show and mark the one in use.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-119",
@@ -9574,8 +9574,8 @@
    "size": "small",
    "where": "Star map › map (tilted) › Stalks",
    "text": "The map's “Stalks” choice is the same setting as “Heights and stalks for” in Style › Depth, under another name.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-121",
@@ -9586,8 +9586,8 @@
    "size": "small",
    "where": "Star map › top bar › ◀ ▶ beside the date",
    "text": "Grey the arrows beside the date when there is no earlier or later change; now they silently do nothing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-124",
@@ -9598,8 +9598,8 @@
    "size": "small",
    "where": "Star map › top bar › Projects",
    "text": "The Projects window shows “New project” twice and two close buttons, plus an unexplained “◦” button and a raw folder path.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-125",
@@ -9610,8 +9610,8 @@
    "size": "small",
    "where": "Star map › Add stars dialog › Generated stars",
    "text": "“Field no. 7504” and “Re-roll” are game jargon; say “Pattern 7504” and “Try another”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-126",
@@ -9622,8 +9622,8 @@
    "size": "small",
    "where": "Star map › Add stars dialog, Brush settings, Shots › Focus",
    "text": "Several sliders show no number (Flat to Thick, Even to Clustered, Smoothing, Irregularity, Detail, Fade the rest, Take colour away), so a look cannot be repeated exactly.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-127",
@@ -9634,8 +9634,8 @@
    "size": "small",
    "where": "Star map › Centre and direction dialog › Turn",
    "text": "'Turn (°)' in Centre and direction turns anticlockwise, while a text's 'Turn (degrees)' turns clockwise; turn the same way in both and say which.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-128",
@@ -9646,8 +9646,8 @@
    "size": "small",
    "where": "Star map › Stars mode › star list › Filter › Origin",
    "text": "The filter called “Origin” is jargon; say “Real or invented”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-129",
@@ -9658,8 +9658,8 @@
    "size": "small",
    "where": "Star map › Stars mode › right panel (several stars) › Grow the selection",
    "text": "The “Add the stars really within … ly  Add” row wraps over two lines, its box lacks the usual drag and arrows, and its “Add” looks like the group “Add” buttons above.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-130",
@@ -9670,8 +9670,8 @@
    "size": "small",
    "where": "Star map › Stars mode › right panel of a star › Brightness",
    "text": "Brightness is a bare number where lower means brighter; add “(lower is brighter)” on screen, not only on hover.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-131",
@@ -9682,8 +9682,8 @@
    "size": "small",
    "where": "Star map › Stars mode › right panel of a group › members",
    "text": "Every member row has its own “Remove”, a column of the same word; show a small × on hover instead.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-132",
@@ -9694,8 +9694,8 @@
    "size": "small",
    "where": "Star map › Stars mode › right panel of a route › Stops",
    "text": "The ↑ ↓ × buttons that reorder stops are very small and close together.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-133",
@@ -9706,8 +9706,8 @@
    "size": "small",
    "where": "Star map › Stars mode › Place tool strip",
    "text": "“Put down a” with “Anomaly” reads “Put down a Anomaly”; write “Put down:”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-134",
@@ -9718,8 +9718,8 @@
    "size": "small",
    "where": "Star map › Stars mode › list tabs › Places",
    "text": "The Places tab counts regions too (“Places 1” with only a region made); call it “Places and regions” or count them apart.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-135",
@@ -9730,8 +9730,8 @@
    "size": "small",
    "where": "Star map › Stars mode › Group brush strip",
    "text": "The strip offers a new group twice: “A new group (made when you paint)” in the box and a “+ New group” button beside it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-136",
@@ -9742,8 +9742,8 @@
    "size": "small",
    "where": "Star map › Stars mode › right panel › Title on the map",
    "text": "The faint example “e.g. The Reach” looks like a title already typed; leave the box empty.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-137",
@@ -9754,8 +9754,8 @@
    "size": "small",
    "where": "Star map › right panels (map, power) › action buttons",
    "text": "Action buttons have uneven widths and wrap in ragged rows (Generate or add stars…, Import a star list…; Expand…, Fall back…, Attack…, Split off stars…, Merge with…).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-138",
@@ -9766,8 +9766,8 @@
    "size": "small",
    "where": "Star map › Stars mode › Route strip",
    "text": "The route strip's “Finish” and “Cancel” show their keys (Enter, Esc) only on hover, while the Territory planner shows them on the buttons.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-139",
@@ -9778,8 +9778,8 @@
    "size": "small",
    "where": "Star map › Territory mode › how a change looks › Takes",
    "text": "“Takes 1 years”: the unit does not follow the number.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-140",
@@ -9790,8 +9790,8 @@
    "size": "small",
    "where": "Star map › Territory mode › power choice boxes",
    "text": "Power choices read “1  Vaernish Crown” and “2 Vaernish Crown”; the key number looks like a count, so show it as a small key mark after the name.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-141",
@@ -9802,8 +9802,8 @@
    "size": "small",
    "where": "Star map › Territory mode › right-click on empty space",
    "text": "The menu says “Pull Free Worlds's border out to here” and does not say the power is the one chosen in the list.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-143",
@@ -9814,8 +9814,8 @@
    "size": "small",
    "where": "Star map › Territory mode › Remove and Delete buttons",
    "text": "Handles and treaty lines are “removed”, alliances and stars “deleted”, and the power's button only says “Delete”; use one word and say what goes.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-144",
@@ -9826,8 +9826,8 @@
    "size": "small",
    "where": "Star map › Territory mode › border settings › Important stars reach further",
    "text": "“Major stars ×” and “Capitals ×” are wide bare boxes while every other border value has a slider and a unit.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-145",
@@ -9838,8 +9838,8 @@
    "size": "small",
    "where": "Star map › Territory mode › border settings › summary",
    "text": "The summary breaks the date across two lines (“1 January” / “2000”).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-146",
@@ -9850,8 +9850,8 @@
    "size": "small",
    "where": "Star map › Territory mode › Tidying",
    "text": "“sq ly” is a cryptic unit; say “square light-years” and explain Tidying as “drops pieces smaller than this”.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-147",
@@ -9862,8 +9862,8 @@
    "size": "small",
    "where": "Star map › Territory mode › right panel of a power › Neighbours",
    "text": "The neighbour's “Gap” box has no unit and no slider, unlike the map's Gap.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-148",
@@ -9874,8 +9874,8 @@
    "size": "small",
    "where": "Star map › Territory › left list › Treaty lines and handles",
    "text": "Add '+ Handle' beside '+ Line' (the section offers only lines; handles are now made with the H tool or by right-clicking empty space), and shorten the heading so it fits on one line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-149",
@@ -9886,8 +9886,8 @@
    "size": "small",
    "where": "Star map › Territory mode › How to work › step 5",
    "text": "Step 5 wraps so that a line starts with a comma (“, or the buttons…”).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-150",
@@ -9898,8 +9898,8 @@
    "size": "small",
    "where": "Star map › Territory mode › Expansion wave › Speed",
    "text": "The unit “ly a year” wraps over two lines beside the Speed box.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "starmap-151",
@@ -9910,8 +9910,8 @@
    "size": "small",
    "where": "Star map › bottom timeline › Groups: All events",
    "text": "Event groups are made from “Groups” at the far right of the timeline, far from the event panel that points to it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-152",
@@ -9922,8 +9922,8 @@
    "size": "small",
    "where": "Star map › right panels › headings",
    "text": "Small capital headings (“WHO HOLDS IT”, “CHANGE IT OVER TIME”) mix with normal ones (“Notes”, “Name”); plain capitalisation reads more easily.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "dialogs-121",
@@ -9934,8 +9934,8 @@
    "size": "small",
    "where": "Star map screen › top bar and Territory list, laptop size (1,440 × 900)",
    "text": "At laptop size (1,440 × 900), keep the star screen's top bar from breaking 'Map Maker' over two lines and cutting the project's name to 'Star to…': fold 'Versions' and 'History Health ✓' into a ☰ at the bar's right, its button showing the number of problems. Also keep the Events section from falling off the bottom of the Territory list.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "present-85",
@@ -9946,8 +9946,8 @@
    "size": "small",
    "where": "Star map › Shots › Shot panel (History keys, Camera, Cues, Export, Still picture)",
    "text": "In the star map's Shot panel, fold the long help paragraph that opens each section (History keys, Camera, Cues, Export, Still picture) behind a small '?' beside its heading.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "starmap-42",
@@ -9958,8 +9958,8 @@
    "size": "small",
    "where": "Star map › timeline › Ghost, ± Gains, Count",
    "text": "On the star map's timeline, give Ghost, ± Gains and Count plain names, for example 'Old border', 'Won and lost' and 'Stars held' (the strip Count opens is already called 'Stars held'), under one small 'Compare' label, the name History's time bar uses for the same idea.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-25",
@@ -9970,8 +9970,8 @@
    "size": "small",
    "where": "Star map › Territory › left list › Neutral zones, Alliances, Treaty lines and handles (while empty)",
    "text": "While Neutral zones, Alliances and Treaty lines and handles are empty, show only each one's heading and '+' button (at most one short line), with the full explanation on hover over the heading or in the tip of its + button.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.1"
   },
   {
    "pid": "dialogs-122",
@@ -9982,8 +9982,8 @@
    "size": "small",
    "where": "Star map › Style › Themes window",
    "text": "In the Themes window, show 'Save to a file' on a theme card only while the pointer rests on it (or in a small ⋯ menu on the card), instead of under all nine cards.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.3"
   },
   {
    "pid": "start-93",
@@ -9994,8 +9994,8 @@
    "size": "small",
    "where": "Star map screen › Stars list › search box",
    "text": "Shorten the cut-off grey hint in the star map's Stars search box ('Search stars by any of their…') to 'Search stars'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-99",
@@ -10006,8 +10006,8 @@
    "size": "small",
    "where": "Star map › top bar › Find… (Ctrl+K); the studios' top bar › Search… (Ctrl+F)",
    "text": "Make search work and read the same on both screens: let Ctrl+F open Find on the star map screen too (today only Ctrl+K works there, while the studios' search answers both keys), and label it the same way on both (now 'Search… (Ctrl+F)' in the studios, 'Find… Ctrl K' on the star screen).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "present-84",
@@ -10018,8 +10018,8 @@
    "size": "medium",
    "where": "Star map › Shots › Camera › Start and End keys",
    "text": "Show a small picture of each camera key's view, or at least plain words such as 'the whole map' and '3 times closer', instead of 'Start zoom 0.19 / End zoom 0.19'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-23",
@@ -10030,8 +10030,8 @@
    "size": "small",
    "where": "Star map › right panel, nothing selected › 'Working with stars' (Stars) and 'How to work' (Territory)",
    "text": "Once the star map has its first stars or powers, fold the step lists in the right panel ('Working with stars' and the note under it on Stars, 'How to work' on Territory) behind a small '?' or folded heading at the top of the panel.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.2"
   },
   {
    "pid": "starmap-72",
@@ -10042,8 +10042,8 @@
    "size": "small",
    "where": "Star map › Territory › strip above the map › 'Map date: …' (Select tool and Area brush)",
    "text": "Drop 'Map date: …' from the strip above the star map; the same date is in the top bar just above it, on the 'Change on' card and in the right panel.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in step 3g.4"
   },
   {
    "pid": "starmap-73",

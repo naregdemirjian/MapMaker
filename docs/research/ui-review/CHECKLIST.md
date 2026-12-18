@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**332 done, 1 not kept, 1684 to do** of 2017.
+**469 done, 1 not kept, 1547 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -47,10 +47,10 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 3f.5 | Space maps, planets and the Galaxy Studio | 31 | 0 |
 | 3f.6 | Space maps, planets and the Galaxy Studio | 31 | 0 |
 | 3f.7 | Space maps, planets and the Galaxy Studio | 30 | 0 |
-| 3g.1 | Star maps | 35 | 0 |
-| 3g.2 | Star maps | 35 | 0 |
-| 3g.3 | Star maps | 35 | 0 |
-| 3g.4 | Star maps | 34 | 0 |
+| 3g.1 | Star maps | 35 | 35 |
+| 3g.2 | Star maps | 35 | 33 |
+| 3g.3 | Star maps | 35 | 35 |
+| 3g.4 | Star maps | 34 | 34 |
 | 3h.1 | Flat maps, city maps, building a city | 31 | 13 |
 | 3h.2 | Flat maps, city maps, building a city | 30 | 19 |
 | 3h.3 | Flat maps, city maps, building a city | 31 | 20 |
@@ -1374,154 +1374,154 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 3g.1. Star maps
 
-- [ ] `starmap-3` P1 change: Let the timeline fit the story by itself: when the map opens, when the date moves out of the part shown, and w…
-- [ ] `starmap-4` P1 add: Let Space play and stop the history (and the shot in Shots), the left and right arrows step the date, and ',' …
-- [ ] `starmap-6` P1 add: Let a drawn region be reshaped by dragging its points, and moved by dragging its middle.
-- [ ] `starmap-7` P1 change: Do not show a star's hover card while a brush, claim or wave tool is in use, or show it only after a short pau…
-- [ ] `starmap-8` P1 change: Make '+ Power' and '+ Zone' create the power or zone at once, with its name ready to type, as '+ Alliance', '+…
-- [ ] `dialogs-121` P2 fault: At laptop size (1,440 × 900), keep the star screen's top bar from breaking 'Map Maker' over two lines and cutt…
-- [ ] `present-85` P2 hide: In the star map's Shot panel, fold the long help paragraph that opens each section (History keys, Camera, Cues…
-- [ ] `starmap-13` P2 change: Let the name of a new thing be typed in a small box right next to it on the map; the name box is already ready…
-- [ ] `starmap-21` P2 hide: Show 'Last change … Undo' only for a few seconds after a change, or keep it short without its own Undo button,…
-- [ ] `starmap-24` P2 hide: Once the map has a power, fold the five 'How to work' steps behind a small '?' beside the heading.
-- [ ] `starmap-25` P2 hide: While Neutral zones, Alliances and Treaty lines and handles are empty, show only each one's heading and '+' bu…
-- [ ] `starmap-27` P2 hide: Until a power exists, show only a short 'Make a power to begin' with a + Power button, and fold away the borde…
-- [ ] `starmap-28` P2 add: Right-clicking a star in the list should open the same quick menu as on the map.
-- [ ] `starmap-29` P2 add: Let a stop be added in the middle of a finished route, by dragging its line onto a star or from its right-clic…
-- [ ] `starmap-30` P2 move: Move Notes up under the name and rank, and fold Type, Brightness and Position under 'More'.
-- [ ] `starmap-32` P2 add: Draw the new lanes faintly on the map while the window is open. Add stars and Centre and direction already sho…
-- [ ] `starmap-33` P2 add: With no powers yet, offer '+ New power' inside the Claim tool's power list and in the right-click menu, instea…
-- [ ] `starmap-34` P2 move: Turn the two big cards 'Set up / correct' and 'Change on …' into one small two-way switch, best next to the da…
-- [ ] `starmap-35` P2 move: Put Events right under Powers, with the rarer Neutral zones, Alliances, Treaty lines and Layers below them.
-- [ ] `starmap-36` P2 hide: Fold the Layers section away while the map has only one layer.
-- [ ] `starmap-37` P2 hide: Fold 'Its border' (five sliders) and 'Beyond its border' under headings that open with a click. Keep 'Claim st…
-- [ ] `starmap-38` P2 change: Delete at once and show a short 'Deleted … Undo' message, instead of the browser's 'Are you sure?' box, as the…
-- [ ] `starmap-39` P2 hide: Fold Precedence, Annexation and Alternative versions under 'More' at the bottom of the event panel.
-- [ ] `starmap-40` P2 change: When recording starts from the Select tool, pick Claim stars instead of the Area brush, which on a star map wo…
-- [ ] `starmap-44` P2 change: Make a new shot cover the whole story, from the first change to the last, instead of the map's date plus one y…
-- [ ] `starmap-45` P2 move: Move Frame rate, Resolution, Width and Height down into an 'Export' fold, and keep Name and Seconds at the top…
-- [ ] `starmap-46` P2 add: Let the camera keys, history keys and cue bars be dragged along the shot's timeline to change their timing.
-- [ ] `starmap-47` P2 add: Let the studios' Search box (Ctrl+F) also find tools and commands by name, as the star map's Find does; now it…
-- [ ] `starmap-51` P2 words: The empty list says 'Select an event first', but Shots has no events to select; say 'Choose an event in Territ…
-- [ ] `starmap-52` P2 words: One action has four names: the button “Expand…” opens the tool “Wave”, whose panel is “Expansion wave” with a …
-- [ ] `starmap-53` P2 fault: A main button that cannot be pressed yet (“Add stars”, “Change the map”, “Accept”) still looks bright blue, on…
-- [ ] `starmap-54` P2 add: While changes are being written on a date only the button at the top left turns yellow; show a thin yellow edg…
-- [ ] `starmap-56` P2 move: The choice of what a click on the preview does (Camera, Focus or Callout) is buried in the Cues section far do…
-- [ ] `starmap-57` P2 fault: Typing a Turn or Tilt only moves the preview; nothing on screen says the view must then be stored as a key, an…
-- [ ] `starmap-58` P2 move: How far the map reaches changes the map itself, not its look, yet it lives under Style; put it in the map's pa…
+- [x] `starmap-3` P1 change: Let the timeline fit the story by itself: when the map opens, when the date moves out of the part shown, and w… — Done in step 3g.1
+- [x] `starmap-4` P1 add: Let Space play and stop the history (and the shot in Shots), the left and right arrows step the date, and ',' … — Done in step 3g.1
+- [x] `starmap-6` P1 add: Let a drawn region be reshaped by dragging its points, and moved by dragging its middle. — Done in step 3g.1
+- [x] `starmap-7` P1 change: Do not show a star's hover card while a brush, claim or wave tool is in use, or show it only after a short pau… — Done in step 3g.1
+- [x] `starmap-8` P1 change: Make '+ Power' and '+ Zone' create the power or zone at once, with its name ready to type, as '+ Alliance', '+… — Done in step 3g.1
+- [x] `dialogs-121` P2 fault: At laptop size (1,440 × 900), keep the star screen's top bar from breaking 'Map Maker' over two lines and cutt… — Done in step 3g.1
+- [x] `present-85` P2 hide: In the star map's Shot panel, fold the long help paragraph that opens each section (History keys, Camera, Cues… — Done in step 3g.1
+- [x] `starmap-13` P2 change: Let the name of a new thing be typed in a small box right next to it on the map; the name box is already ready… — Done in step 3g.1
+- [x] `starmap-21` P2 hide: Show 'Last change … Undo' only for a few seconds after a change, or keep it short without its own Undo button,… — Done in step 3g.1
+- [x] `starmap-24` P2 hide: Once the map has a power, fold the five 'How to work' steps behind a small '?' beside the heading. — Done in step 3g.1
+- [x] `starmap-25` P2 hide: While Neutral zones, Alliances and Treaty lines and handles are empty, show only each one's heading and '+' bu… — Done in step 3g.1
+- [x] `starmap-27` P2 hide: Until a power exists, show only a short 'Make a power to begin' with a + Power button, and fold away the borde… — Done in step 3g.1
+- [x] `starmap-28` P2 add: Right-clicking a star in the list should open the same quick menu as on the map. — Done in step 3g.1
+- [x] `starmap-29` P2 add: Let a stop be added in the middle of a finished route, by dragging its line onto a star or from its right-clic… — Done in step 3g.1
+- [x] `starmap-30` P2 move: Move Notes up under the name and rank, and fold Type, Brightness and Position under 'More'. — Done in step 3g.1
+- [x] `starmap-32` P2 add: Draw the new lanes faintly on the map while the window is open. Add stars and Centre and direction already sho… — Done in step 3g.1
+- [x] `starmap-33` P2 add: With no powers yet, offer '+ New power' inside the Claim tool's power list and in the right-click menu, instea… — Done in step 3g.1
+- [x] `starmap-34` P2 move: Turn the two big cards 'Set up / correct' and 'Change on …' into one small two-way switch, best next to the da… — Done in step 3g.1
+- [x] `starmap-35` P2 move: Put Events right under Powers, with the rarer Neutral zones, Alliances, Treaty lines and Layers below them. — Done in step 3g.1
+- [x] `starmap-36` P2 hide: Fold the Layers section away while the map has only one layer. — Done in step 3g.1
+- [x] `starmap-37` P2 hide: Fold 'Its border' (five sliders) and 'Beyond its border' under headings that open with a click. Keep 'Claim st… — Done in step 3g.1
+- [x] `starmap-38` P2 change: Delete at once and show a short 'Deleted … Undo' message, instead of the browser's 'Are you sure?' box, as the… — Done in step 3g.1
+- [x] `starmap-39` P2 hide: Fold Precedence, Annexation and Alternative versions under 'More' at the bottom of the event panel. — Done in step 3g.1
+- [x] `starmap-40` P2 change: When recording starts from the Select tool, pick Claim stars instead of the Area brush, which on a star map wo… — Done in step 3g.1
+- [x] `starmap-44` P2 change: Make a new shot cover the whole story, from the first change to the last, instead of the map's date plus one y… — Done in step 3g.1
+- [x] `starmap-45` P2 move: Move Frame rate, Resolution, Width and Height down into an 'Export' fold, and keep Name and Seconds at the top… — Done in step 3g.1
+- [x] `starmap-46` P2 add: Let the camera keys, history keys and cue bars be dragged along the shot's timeline to change their timing. — Done in step 3g.1
+- [x] `starmap-47` P2 add: Let the studios' Search box (Ctrl+F) also find tools and commands by name, as the star map's Find does; now it… — Done in step 3g.1
+- [x] `starmap-51` P2 words: The empty list says 'Select an event first', but Shots has no events to select; say 'Choose an event in Territ… — Done in step 3g.1
+- [x] `starmap-52` P2 words: One action has four names: the button “Expand…” opens the tool “Wave”, whose panel is “Expansion wave” with a … — Done in step 3g.1
+- [x] `starmap-53` P2 fault: A main button that cannot be pressed yet (“Add stars”, “Change the map”, “Accept”) still looks bright blue, on… — Done in step 3g.1
+- [x] `starmap-54` P2 add: While changes are being written on a date only the button at the top left turns yellow; show a thin yellow edg… — Done in step 3g.1
+- [x] `starmap-56` P2 move: The choice of what a click on the preview does (Camera, Focus or Callout) is buried in the Cues section far do… — Done in step 3g.1
+- [x] `starmap-57` P2 fault: Typing a Turn or Tilt only moves the preview; nothing on screen says the view must then be stored as a key, an… — Done in step 3g.1
+- [x] `starmap-58` P2 move: How far the map reaches changes the map itself, not its look, yet it lives under Style; put it in the map's pa… — Done in step 3g.1
 
 ## 3g.2. Star maps
 
-- [ ] `starmap-14` P2 fault: Remove the empty dark band under the top bar: the bar is squeezed to half the height of the row it sits in.
-- [ ] `starmap-15` P2 hide: Fold the timeline to a slim strip with the date ruler and Play where it has little to show: in Stars and Style…
-- [ ] `starmap-16` P2 change: Let the timeline's height be changed by dragging its top edge.
-- [ ] `starmap-18` P2 move: Put Versions, History Health and Projects behind one small ☰ in the top-right corner; History Health comes bac…
-- [ ] `starmap-19` P2 add: Give this screen a way to Settings, Keyboard shortcuts and Getting started: put them in the ☰ and let Find ope…
-- [ ] `starmap-20` P2 add: Give the four tabs keys, for example Alt+1 to Alt+4 as the studios use for theirs, and show the key in each ta…
-- [ ] `starmap-22` P2 change: Say each tool's help once, in the bar under the map, and keep the strip above it for the tool's choices: now t…
-- [ ] `starmap-23` P2 hide: Once the star map has its first stars or powers, fold the step lists in the right panel ('Working with stars' …
-- [ ] `starmap-31` P2 change: Show short refusals such as 'That is outside the map…' or 'A route needs at least two stops' next to the point…
-- [ ] `starmap-41` P2 change: Compare with the previous change by default, so Ghost and ± Gains show something at once instead of first aski…
-- [ ] `starmap-42` P2 words: On the star map's timeline, give Ghost, ± Gains and Count plain names, for example 'Old border', 'Won and lost…
-- [ ] `starmap-43` P2 add: Let an event's bar be dragged to move its date, and its end be dragged to change how long it lasts.
-- [ ] `starmap-49` P2 fault: Many boxes cut their own words: in the strip ('A new group (made', 'As a lane does (from', 'Whoever holds wher…
-- [ ] `starmap-50` P2 fault: Distance labels pile on top of each other and on star names where routes meet ('8.8 6.6 ly', '6.4 Ikia'); move…
-- [ ] `starmap-55` P2 add: Add a small “Fit” button as on the studios' timeline; now the only way to see every change is a double-click n…
-- [ ] `starmap-99` P2 change: Make search work and read the same on both screens: let Ctrl+F open Find on the star map screen too (today onl…
-- [ ] `present-84` P3 change: Show a small picture of each camera key's view, or at least plain words such as 'the whole map' and '3 times c…
-- [ ] `starmap-106` P3 words: The same layers have different names in the two lists (“Colour of space” against “Background”, “Nebula, dust a…
-- [ ] `starmap-107` P3 change: Sixteen and nineteen tick boxes stand in ragged columns with wrapped labels; use even columns.
-- [ ] `starmap-108` P3 change: Two bright blue main buttons (“Export” and “Make a still of this frame”) compete in one panel.
-- [ ] `starmap-109` P3 words: “Lying (wide)” and “Standing (tall)” read oddly; say “Wide” and “Tall”.
-- [ ] `starmap-110` P3 change: Changing one setting for a shot needs two choice boxes one after the other; one searchable list would do.
-- [ ] `starmap-111` P3 words: Play reads “▶ Play” and “■ Stop” on the main timeline but “Play” and “Pause” in Shots.
-- [ ] `starmap-125` P3 words: “Field no. 7504” and “Re-roll” are game jargon; say “Pattern 7504” and “Try another”.
-- [ ] `starmap-126` P3 change: Several sliders show no number (Flat to Thick, Even to Clustered, Smoothing, Irregularity, Detail, Fade the re…
-- [ ] `starmap-127` P3 words: 'Turn (°)' in Centre and direction turns anticlockwise, while a text's 'Turn (degrees)' turns clockwise; turn …
-- [ ] `starmap-81` P3 change: With nothing typed, list the things used last and the common ones first, instead of a long A to Z list.
-- [ ] `starmap-87` P3 words: The tab says 'Shots' but its panel is headed 'Presentation'; use one word for both.
-- [ ] `starmap-88` P3 words: Give the jump-to-start and jump-to-end buttons tips that say what they do.
+- [x] `starmap-14` P2 fault: Remove the empty dark band under the top bar: the bar is squeezed to half the height of the row it sits in. — Done in step 3g.2
+- [x] `starmap-15` P2 hide: Fold the timeline to a slim strip with the date ruler and Play where it has little to show: in Stars and Style… — Done in step 3g.2
+- [x] `starmap-16` P2 change: Let the timeline's height be changed by dragging its top edge. — Done in step 3g.2
+- [x] `starmap-18` P2 move: Put Versions, History Health and Projects behind one small ☰ in the top-right corner; History Health comes bac… — Done in step 3g.2
+- [x] `starmap-19` P2 add: Give this screen a way to Settings, Keyboard shortcuts and Getting started: put them in the ☰ and let Find ope… — Done in step 3g.2
+- [x] `starmap-20` P2 add: Give the four tabs keys, for example Alt+1 to Alt+4 as the studios use for theirs, and show the key in each ta… — Done in step 3g.2
+- [x] `starmap-22` P2 change: Say each tool's help once, in the bar under the map, and keep the strip above it for the tool's choices: now t… — Done in step 3g.2
+- [x] `starmap-23` P2 hide: Once the star map has its first stars or powers, fold the step lists in the right panel ('Working with stars' … — Done in step 3g.2
+- [x] `starmap-31` P2 change: Show short refusals such as 'That is outside the map…' or 'A route needs at least two stops' next to the point… — Done in step 3g.2
+- [x] `starmap-41` P2 change: Compare with the previous change by default, so Ghost and ± Gains show something at once instead of first aski… — Done in step 3g.2
+- [x] `starmap-42` P2 words: On the star map's timeline, give Ghost, ± Gains and Count plain names, for example 'Old border', 'Won and lost… — Done in step 3g.2
+- [x] `starmap-43` P2 add: Let an event's bar be dragged to move its date, and its end be dragged to change how long it lasts. — Done in step 3g.2
+- [x] `starmap-49` P2 fault: Many boxes cut their own words: in the strip ('A new group (made', 'As a lane does (from', 'Whoever holds wher… — Done in step 3g.2
+- [x] `starmap-50` P2 fault: Distance labels pile on top of each other and on star names where routes meet ('8.8 6.6 ly', '6.4 Ikia'); move… — Done in step 3g.2
+- [x] `starmap-55` P2 add: Add a small “Fit” button as on the studios' timeline; now the only way to see every change is a double-click n… — Done in step 3g.2
+- [x] `starmap-99` P2 change: Make search work and read the same on both screens: let Ctrl+F open Find on the star map screen too (today onl… — Done in step 3g.2
+- [x] `present-84` P3 change: Show a small picture of each camera key's view, or at least plain words such as 'the whole map' and '3 times c… — Done in step 3g.2
+- [x] `starmap-106` P3 words: The same layers have different names in the two lists (“Colour of space” against “Background”, “Nebula, dust a… — Done in step 3g.2
+- [x] `starmap-107` P3 change: Sixteen and nineteen tick boxes stand in ragged columns with wrapped labels; use even columns. — Done in step 3g.2
+- [x] `starmap-108` P3 change: Two bright blue main buttons (“Export” and “Make a still of this frame”) compete in one panel. — Done in step 3g.2
+- [x] `starmap-109` P3 words: “Lying (wide)” and “Standing (tall)” read oddly; say “Wide” and “Tall”. — Done in step 3g.2
+- [x] `starmap-110` P3 change: Changing one setting for a shot needs two choice boxes one after the other; one searchable list would do. — Done in step 3g.2
+- [x] `starmap-111` P3 words: Play reads “▶ Play” and “■ Stop” on the main timeline but “Play” and “Pause” in Shots. — Done in step 3g.2
+- [x] `starmap-125` P3 words: “Field no. 7504” and “Re-roll” are game jargon; say “Pattern 7504” and “Try another”. — Done in step 3g.2
+- [x] `starmap-126` P3 change: Several sliders show no number (Flat to Thick, Even to Clustered, Smoothing, Irregularity, Detail, Fade the re… — Done in step 3g.2
+- [x] `starmap-127` P3 words: 'Turn (°)' in Centre and direction turns anticlockwise, while a text's 'Turn (degrees)' turns clockwise; turn … — Done in step 3g.2
+- [x] `starmap-81` P3 change: With nothing typed, list the things used last and the common ones first, instead of a long A to Z list. — Done in step 3g.2
+- [x] `starmap-87` P3 words: The tab says 'Shots' but its panel is headed 'Presentation'; use one word for both. — Done in step 3g.2
+- [x] `starmap-88` P3 words: Give the jump-to-start and jump-to-end buttons tips that say what they do. — Done in step 3g.2
 - [ ] `starmap-89` P3 fault: The date stamp on the preview shows wide gaps between its words ('1   January   2010'); check it on the user's…
-- [ ] `starmap-92` P3 change: Make the left panel narrow in Shots, where it holds only one line per shot, so the preview gets more room.
-- [ ] `starmap-93` P3 add: Show 'Last change: … Undo' in the studios too; there the last change is named only in the Undo button's tip.
+- [x] `starmap-92` P3 change: Make the left panel narrow in Shots, where it holds only one line per shot, so the preview gets more room. — Done in step 3g.2
+- [x] `starmap-93` P3 add: Show 'Last change: … Undo' in the studios too; there the last change is named only in the Undo button's tip. — Done in step 3g.2
 - [ ] `starmap-94` P3 add: Add an example with a finished star map with borders (powers, a few changes, a shot), so a first visit shows w…
-- [ ] `starmap-95` P3 fault: When no more real stars fit, the dialog sends the user to “Style mode, Grid and size”, but that section is cal…
-- [ ] `start-93` P3 fault: Shorten the cut-off grey hint in the star map's Stars search box ('Search stars by any of their…') to 'Search …
+- [x] `starmap-95` P3 fault: When no more real stars fit, the dialog sends the user to “Style mode, Grid and size”, but that section is cal… — Done in step 3g.2
+- [x] `start-93` P3 fault: Shorten the cut-off grey hint in the star map's Stars search box ('Search stars by any of their…') to 'Search … — Done in step 3g.2
 
 ## 3g.3. Star maps
 
-- [ ] `dialogs-122` P3 hide: In the Themes window, show 'Save to a file' on a theme card only while the pointer rests on it (or in a small …
-- [ ] `starmap-100` P3 words: One dialog has four names: “Generate or add stars…” (button), “Generate stars…” (Find), “Add stars” (dialog ti…
-- [ ] `starmap-101` P3 words: Say plainly which distance is meant: 'Really nearby' as 'Nearest in space', '(looks like 2.1)' as '2.1 on the …
-- [ ] `starmap-112` P3 fault: “Give to the powers” is grey with no word why when there are no powers, its label wraps, and “Each power's own…
-- [ ] `starmap-113` P3 words: Some depth labels are hard to follow: “Tilt button lays it back to 55”, “The table 50%”.
-- [ ] `starmap-114` P3 move: “← Back to the map's settings” sits at the bottom of long panels; put it at the top beside the heading.
-- [ ] `starmap-115` P3 fault: These three are grey with no hint why (nothing copied, nothing changed yet).
-- [ ] `starmap-116` P3 words: Two settings draw an arrow to the galactic centre, “Direction of the galactic centre” under Grid and “Compass”…
-- [ ] `starmap-128` P3 words: The filter called “Origin” is jargon; say “Real or invented”.
-- [ ] `starmap-129` P3 fault: The “Add the stars really within … ly  Add” row wraps over two lines, its box lacks the usual drag and arrows,…
-- [ ] `starmap-130` P3 words: Brightness is a bare number where lower means brighter; add “(lower is brighter)” on screen, not only on hover…
-- [ ] `starmap-131` P3 change: Every member row has its own “Remove”, a column of the same word; show a small × on hover instead.
-- [ ] `starmap-132` P3 fault: The ↑ ↓ × buttons that reorder stops are very small and close together.
-- [ ] `starmap-133` P3 words: “Put down a” with “Anomaly” reads “Put down a Anomaly”; write “Put down:”.
-- [ ] `starmap-134` P3 words: The Places tab counts regions too (“Places 1” with only a region made); call it “Places and regions” or count …
-- [ ] `starmap-135` P3 remove: The strip offers a new group twice: “A new group (made when you paint)” in the box and a “+ New group” button …
-- [ ] `starmap-136` P3 words: The faint example “e.g. The Reach” looks like a title already typed; leave the box empty.
-- [ ] `starmap-138` P3 words: The route strip's “Finish” and “Cancel” show their keys (Enter, Esc) only on hover, while the Territory planne…
-- [ ] `starmap-143` P3 words: Handles and treaty lines are “removed”, alliances and stars “deleted”, and the power's button only says “Delet…
-- [ ] `starmap-149` P3 fault: Step 5 wraps so that a line starts with a comma (“, or the buttons…”).
-- [ ] `starmap-150` P3 fault: The unit “ly a year” wraps over two lines beside the Speed box.
-- [ ] `starmap-59` P3 change: Keep Find and the date in the top bar in Shots (the date greyed if it does not apply), so Find still works and…
-- [ ] `starmap-61` P3 change: Say 'click a thing on the map to style it' once, in the strip above the map, not three times.
-- [ ] `starmap-62` P3 words: Write 'ly' after the distances in the star list, as the route list already does.
-- [ ] `starmap-64` P3 move: Keep 'Title on the map' and 'Subtitle' in one place, Style › Legend and titles, where the title's look is set;…
-- [ ] `starmap-65` P3 hide: Once a map has stars, fold 'Generate or add stars…', 'Import a star list…', 'Centre and direction…' and 'Save …
-- [ ] `starmap-66` P3 add: Let free text be placed in the margin outside the map's circle, for words like 'to the Core'.
-- [ ] `starmap-67` P3 add: Add 'Put a place here' and 'Start a region here' to the empty-space menu, which now offers only a star and tex…
-- [ ] `starmap-68` P3 hide: Put the rare items ('Make this the centre of the map…', 'Lay the map flat through these stars…') under 'More ▸…
-- [ ] `starmap-82` P3 fault: The Background sign, a half-filled circle, shows as a small '‹', so the heading '‹ Background' looks like a ba…
-- [ ] `starmap-83` P3 move: Move 'Data sources and credits' from the Style list into the ☰.
-- [ ] `starmap-84` P3 words: The note says 'select a group in Stars mode, then come back here', but 'Style a group' is right above the map.…
-- [ ] `starmap-86` P3 words: Rename 'Motion' to say what it holds (the war front's colour and glow), since how a change plays is chosen in …
-- [ ] `starmap-97` P3 fault: The rows are cramped: labels wrap onto two or three lines ('Darkened corners', 'Stalks coloured by') and colou…
-- [ ] `starmap-98` P3 words: “Layer” means a slice of space under Style › Depth but a drawing layer (Political) in Territory mode; call the…
+- [x] `dialogs-122` P3 hide: In the Themes window, show 'Save to a file' on a theme card only while the pointer rests on it (or in a small … — Done in step 3g.3
+- [x] `starmap-100` P3 words: One dialog has four names: “Generate or add stars…” (button), “Generate stars…” (Find), “Add stars” (dialog ti… — Done in step 3g.3
+- [x] `starmap-101` P3 words: Say plainly which distance is meant: 'Really nearby' as 'Nearest in space', '(looks like 2.1)' as '2.1 on the … — Done in step 3g.3
+- [x] `starmap-112` P3 fault: “Give to the powers” is grey with no word why when there are no powers, its label wraps, and “Each power's own… — Done in step 3g.3
+- [x] `starmap-113` P3 words: Some depth labels are hard to follow: “Tilt button lays it back to 55”, “The table 50%”. — Done in step 3g.3
+- [x] `starmap-114` P3 move: “← Back to the map's settings” sits at the bottom of long panels; put it at the top beside the heading. — Done in step 3g.3
+- [x] `starmap-115` P3 fault: These three are grey with no hint why (nothing copied, nothing changed yet). — Done in step 3g.3
+- [x] `starmap-116` P3 words: Two settings draw an arrow to the galactic centre, “Direction of the galactic centre” under Grid and “Compass”… — Done in step 3g.3
+- [x] `starmap-128` P3 words: The filter called “Origin” is jargon; say “Real or invented”. — Done in step 3g.3
+- [x] `starmap-129` P3 fault: The “Add the stars really within … ly  Add” row wraps over two lines, its box lacks the usual drag and arrows,… — Done in step 3g.3
+- [x] `starmap-130` P3 words: Brightness is a bare number where lower means brighter; add “(lower is brighter)” on screen, not only on hover… — Done in step 3g.3
+- [x] `starmap-131` P3 change: Every member row has its own “Remove”, a column of the same word; show a small × on hover instead. — Done in step 3g.3
+- [x] `starmap-132` P3 fault: The ↑ ↓ × buttons that reorder stops are very small and close together. — Done in step 3g.3
+- [x] `starmap-133` P3 words: “Put down a” with “Anomaly” reads “Put down a Anomaly”; write “Put down:”. — Done in step 3g.3
+- [x] `starmap-134` P3 words: The Places tab counts regions too (“Places 1” with only a region made); call it “Places and regions” or count … — Done in step 3g.3
+- [x] `starmap-135` P3 remove: The strip offers a new group twice: “A new group (made when you paint)” in the box and a “+ New group” button … — Done in step 3g.3
+- [x] `starmap-136` P3 words: The faint example “e.g. The Reach” looks like a title already typed; leave the box empty. — Done in step 3g.3
+- [x] `starmap-138` P3 words: The route strip's “Finish” and “Cancel” show their keys (Enter, Esc) only on hover, while the Territory planne… — Done in step 3g.3
+- [x] `starmap-143` P3 words: Handles and treaty lines are “removed”, alliances and stars “deleted”, and the power's button only says “Delet… — Done in step 3g.3
+- [x] `starmap-149` P3 fault: Step 5 wraps so that a line starts with a comma (“, or the buttons…”). — Done in step 3g.3
+- [x] `starmap-150` P3 fault: The unit “ly a year” wraps over two lines beside the Speed box. — Done in step 3g.3
+- [x] `starmap-59` P3 change: Keep Find and the date in the top bar in Shots (the date greyed if it does not apply), so Find still works and… — Done in step 3g.3
+- [x] `starmap-61` P3 change: Say 'click a thing on the map to style it' once, in the strip above the map, not three times. — Done in step 3g.3
+- [x] `starmap-62` P3 words: Write 'ly' after the distances in the star list, as the route list already does. — Done in step 3g.3
+- [x] `starmap-64` P3 move: Keep 'Title on the map' and 'Subtitle' in one place, Style › Legend and titles, where the title's look is set;… — Done in step 3g.3
+- [x] `starmap-65` P3 hide: Once a map has stars, fold 'Generate or add stars…', 'Import a star list…', 'Centre and direction…' and 'Save … — Done in step 3g.3
+- [x] `starmap-66` P3 add: Let free text be placed in the margin outside the map's circle, for words like 'to the Core'. — Done in step 3g.3
+- [x] `starmap-67` P3 add: Add 'Put a place here' and 'Start a region here' to the empty-space menu, which now offers only a star and tex… — Done in step 3g.3
+- [x] `starmap-68` P3 hide: Put the rare items ('Make this the centre of the map…', 'Lay the map flat through these stars…') under 'More ▸… — Done in step 3g.3
+- [x] `starmap-82` P3 fault: The Background sign, a half-filled circle, shows as a small '‹', so the heading '‹ Background' looks like a ba… — Done in step 3g.3
+- [x] `starmap-83` P3 move: Move 'Data sources and credits' from the Style list into the ☰. — Done in step 3g.3
+- [x] `starmap-84` P3 words: The note says 'select a group in Stars mode, then come back here', but 'Style a group' is right above the map.… — Done in step 3g.3
+- [x] `starmap-86` P3 words: Rename 'Motion' to say what it holds (the war front's colour and glow), since how a change plays is chosen in … — Done in step 3g.3
+- [x] `starmap-97` P3 fault: The rows are cramped: labels wrap onto two or three lines ('Darkened corners', 'Stalks coloured by') and colou… — Done in step 3g.3
+- [x] `starmap-98` P3 words: “Layer” means a slice of space under Style › Depth but a drawing layer (Political) in Territory mode; call the… — Done in step 3g.3
 
 ## 3g.4. Star maps
 
-- [ ] `starmap-102` P3 change: The same ◎ symbol stands for Group brush (Stars), Wave (Territory) and Grid and guides (Style).
-- [ ] `starmap-103` P3 change: The tool names under the rail's icons are tiny (about 9 points) and the key letters smaller still; make them a…
-- [ ] `starmap-104` P3 fault: A power's name along its border runs across star names (VAERNISH CROWN over Caes and Yoxzamar), and a small te…
-- [ ] `starmap-105` P3 fault: The ring labels (“10 ly”, “20 ly”) sit on top of star names in the middle of the map.
-- [ ] `starmap-117` P3 words: Going back to the default has eight wordings: ↺, Reset, Back to the theme, Reset these N, use the map's value,…
-- [ ] `starmap-118` P3 words: “Tilt view” turns into “Top view” when pressed while “Side view” keeps its name; name both by what they show a…
-- [ ] `starmap-119` P3 words: The map's “Stalks” choice is the same setting as “Heights and stalks for” in Style › Depth, under another name…
-- [ ] `starmap-121` P3 change: Grey the arrows beside the date when there is no earlier or later change; now they silently do nothing.
-- [ ] `starmap-124` P3 remove: The Projects window shows “New project” twice and two close buttons, plus an unexplained “◦” button and a raw …
-- [ ] `starmap-137` P3 change: Action buttons have uneven widths and wrap in ragged rows (Generate or add stars…, Import a star list…; Expand…
-- [ ] `starmap-139` P3 words: “Takes 1 years”: the unit does not follow the number.
-- [ ] `starmap-140` P3 words: Power choices read “1  Vaernish Crown” and “2 Vaernish Crown”; the key number looks like a count, so show it a…
-- [ ] `starmap-141` P3 words: The menu says “Pull Free Worlds's border out to here” and does not say the power is the one chosen in the list…
-- [ ] `starmap-144` P3 change: “Major stars ×” and “Capitals ×” are wide bare boxes while every other border value has a slider and a unit.
-- [ ] `starmap-145` P3 fault: The summary breaks the date across two lines (“1 January” / “2000”).
-- [ ] `starmap-146` P3 words: “sq ly” is a cryptic unit; say “square light-years” and explain Tidying as “drops pieces smaller than this”.
-- [ ] `starmap-147` P3 change: The neighbour's “Gap” box has no unit and no slider, unlike the map's Gap.
-- [ ] `starmap-148` P3 add: Add '+ Handle' beside '+ Line' (the section offers only lines; handles are now made with the H tool or by righ…
-- [ ] `starmap-151` P3 move: Event groups are made from “Groups” at the far right of the timeline, far from the event panel that points to …
-- [ ] `starmap-152` P3 change: Small capital headings (“WHO HOLDS IT”, “CHANGE IT OVER TIME”) mix with normal ones (“Notes”, “Name”); plain c…
-- [ ] `starmap-60` P3 change: When + Map is pressed on a star map, open the gallery with 'Star map' already chosen (or the kind used last), …
-- [ ] `starmap-63` P3 change: Show the name once: let the heading itself be the box that renames, instead of the same name again in a Name b…
-- [ ] `starmap-69` P3 hide: Show the 'Who held this star' strip only once the map has a power.
-- [ ] `starmap-70` P3 add: Give 'Show the whole map' a key, for example Home.
-- [ ] `starmap-71` P3 change: Where possible, let a letter mean the same kind of tool in both tabs: T is Text or Treaty line, P is Place or …
-- [ ] `starmap-72` P3 remove: Drop 'Map date: …' from the strip above the star map; the same date is in the top bar just above it, on the 'C…
-- [ ] `starmap-74` P3 hide: Put the three area tools (Area brush, Precise area, Area points) under one rail button that shows the last one…
-- [ ] `starmap-75` P3 add: Let the Delete key remove the chosen power, zone, alliance or event, as it already does for stars, handles and…
-- [ ] `starmap-76` P3 words: Name a new change 'Border changes' without the date, since the list already shows the date above the name.
-- [ ] `starmap-77` P3 words: Use plain words: 'Precedence' as 'Wins over other changes at the same moment', 'Annexation (keeps its intentio…
-- [ ] `starmap-78` P3 fault: Turning on Ghost and then ± Gains shows the same message twice, stacked over the ruler ('… is marked. Move the…
-- [ ] `starmap-79` P3 change: Until there are event groups, shrink 'Groups: All events' to a small 'Groups ▾'.
-- [ ] `starmap-80` P3 change: Start at a play speed that plays the whole story in about ten seconds.
-- [ ] `starmap-96` P3 fault: When borders are off these three buttons go grey without saying why; say in their tips that borders are off an…
+- [x] `starmap-102` P3 change: The same ◎ symbol stands for Group brush (Stars), Wave (Territory) and Grid and guides (Style). — Done in step 3g.4
+- [x] `starmap-103` P3 change: The tool names under the rail's icons are tiny (about 9 points) and the key letters smaller still; make them a… — Done in step 3g.4
+- [x] `starmap-104` P3 fault: A power's name along its border runs across star names (VAERNISH CROWN over Caes and Yoxzamar), and a small te… — Done in step 3g.4
+- [x] `starmap-105` P3 fault: The ring labels (“10 ly”, “20 ly”) sit on top of star names in the middle of the map. — Done in step 3g.4
+- [x] `starmap-117` P3 words: Going back to the default has eight wordings: ↺, Reset, Back to the theme, Reset these N, use the map's value,… — Done in step 3g.4
+- [x] `starmap-118` P3 words: “Tilt view” turns into “Top view” when pressed while “Side view” keeps its name; name both by what they show a… — Done in step 3g.4
+- [x] `starmap-119` P3 words: The map's “Stalks” choice is the same setting as “Heights and stalks for” in Style › Depth, under another name… — Done in step 3g.4
+- [x] `starmap-121` P3 change: Grey the arrows beside the date when there is no earlier or later change; now they silently do nothing. — Done in step 3g.4
+- [x] `starmap-124` P3 remove: The Projects window shows “New project” twice and two close buttons, plus an unexplained “◦” button and a raw … — Done in step 3g.4
+- [x] `starmap-137` P3 change: Action buttons have uneven widths and wrap in ragged rows (Generate or add stars…, Import a star list…; Expand… — Done in step 3g.4
+- [x] `starmap-139` P3 words: “Takes 1 years”: the unit does not follow the number. — Done in step 3g.4
+- [x] `starmap-140` P3 words: Power choices read “1  Vaernish Crown” and “2 Vaernish Crown”; the key number looks like a count, so show it a… — Done in step 3g.4
+- [x] `starmap-141` P3 words: The menu says “Pull Free Worlds's border out to here” and does not say the power is the one chosen in the list… — Done in step 3g.4
+- [x] `starmap-144` P3 change: “Major stars ×” and “Capitals ×” are wide bare boxes while every other border value has a slider and a unit. — Done in step 3g.4
+- [x] `starmap-145` P3 fault: The summary breaks the date across two lines (“1 January” / “2000”). — Done in step 3g.4
+- [x] `starmap-146` P3 words: “sq ly” is a cryptic unit; say “square light-years” and explain Tidying as “drops pieces smaller than this”. — Done in step 3g.4
+- [x] `starmap-147` P3 change: The neighbour's “Gap” box has no unit and no slider, unlike the map's Gap. — Done in step 3g.4
+- [x] `starmap-148` P3 add: Add '+ Handle' beside '+ Line' (the section offers only lines; handles are now made with the H tool or by righ… — Done in step 3g.4
+- [x] `starmap-151` P3 move: Event groups are made from “Groups” at the far right of the timeline, far from the event panel that points to … — Done in step 3g.4
+- [x] `starmap-152` P3 change: Small capital headings (“WHO HOLDS IT”, “CHANGE IT OVER TIME”) mix with normal ones (“Notes”, “Name”); plain c… — Done in step 3g.4
+- [x] `starmap-60` P3 change: When + Map is pressed on a star map, open the gallery with 'Star map' already chosen (or the kind used last), … — Done in step 3g.4
+- [x] `starmap-63` P3 change: Show the name once: let the heading itself be the box that renames, instead of the same name again in a Name b… — Done in step 3g.4
+- [x] `starmap-69` P3 hide: Show the 'Who held this star' strip only once the map has a power. — Done in step 3g.4
+- [x] `starmap-70` P3 add: Give 'Show the whole map' a key, for example Home. — Done in step 3g.4
+- [x] `starmap-71` P3 change: Where possible, let a letter mean the same kind of tool in both tabs: T is Text or Treaty line, P is Place or … — Done in step 3g.4
+- [x] `starmap-72` P3 remove: Drop 'Map date: …' from the strip above the star map; the same date is in the top bar just above it, on the 'C… — Done in step 3g.4
+- [x] `starmap-74` P3 hide: Put the three area tools (Area brush, Precise area, Area points) under one rail button that shows the last one… — Done in step 3g.4
+- [x] `starmap-75` P3 add: Let the Delete key remove the chosen power, zone, alliance or event, as it already does for stars, handles and… — Done in step 3g.4
+- [x] `starmap-76` P3 words: Name a new change 'Border changes' without the date, since the list already shows the date above the name. — Done in step 3g.4
+- [x] `starmap-77` P3 words: Use plain words: 'Precedence' as 'Wins over other changes at the same moment', 'Annexation (keeps its intentio… — Done in step 3g.4
+- [x] `starmap-78` P3 fault: Turning on Ghost and then ± Gains shows the same message twice, stacked over the ruler ('… is marked. Move the… — Done in step 3g.4
+- [x] `starmap-79` P3 change: Until there are event groups, shrink 'Groups: All events' to a small 'Groups ▾'. — Done in step 3g.4
+- [x] `starmap-80` P3 change: Start at a play speed that plays the whole story in about ten seconds. — Done in step 3g.4
+- [x] `starmap-96` P3 fault: When borders are off these three buttons go grey without saying why; say in their tips that borders are off an… — Done in step 3g.4
 
 ## 3h.1. Flat maps, city maps, building a city
 
