@@ -1,5 +1,6 @@
 // The bars across the top (D196, D197, D203): the menu bar with the project's name, the map and branch chooser, and the
 // date viewed with its playing and comparing; the messages that come and go at the bottom (tidy stage, D213).
+import { mapTree } from '../../domain/links.ts';
 import { useStore, useLive } from '../store.ts';
 import { compare } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
@@ -44,7 +45,8 @@ export function MapChooser() {
   return (
     <span className="map-chooser">
       <select value={s.spaceId} onChange={(e) => switchSpace(e.target.value)} title="Which map you are looking at" data-testid="map-select">
-        {spaces.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
+        {/* (D551, views-101) Linked maps under their wider map, as in the Maps list. */}
+        {mapTree(w).map(({ space: sp, depth }) => <option key={sp.id} value={sp.id}>{depth ? `${'\u00a0\u00a0'.repeat(depth)}└ ${sp.name}` : sp.name}</option>)}
       </select>
       <MapCrumb />
       {s.mode === 'world' && <BranchSwitcher />}

@@ -1,3 +1,4 @@
+import { TILES_MISSING } from '../terrain/missing.ts';
 import { removeItems } from './story-state.ts';
 import { CalendarDialog } from './components/CalendarDialog.tsx';
 import { StatisticsDialog } from './components/StatisticsDialog.tsx';
@@ -50,7 +51,7 @@ import { MergeDialog } from './components/SplitMerge.tsx';
 import { GiveRegionsDialog } from './components/Regions.tsx';
 import { ZonesDialog } from './components/Reach.tsx';
 import { ProjectsPage } from './components/ProjectsPage.tsx';
-import { LinkDialog } from './components/Links.tsx';
+import { LinkDialog, goLinkBack } from './components/Links.tsx';
 import { OwnBodyDialog } from './components/OwnSystem.tsx';
 import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
@@ -135,6 +136,12 @@ function starSizeVars(s: typeof store): React.CSSProperties | undefined {
 
 export function App() {
   const s = useStore();
+  // (D548, feedback-45) Photographs or finer heights not downloaded: said once, on the bottom line.
+  useEffect(() => {
+    const said = () => store.toast('No internet, it seems: the map\'s photographs and finer heights wait until they can be downloaded; it shows what it has meanwhile.', 'info');
+    window.addEventListener(TILES_MISSING, said);
+    return () => window.removeEventListener(TILES_MISSING, said);
+  }, []);
   useEffect(() => {
     s.loadApp().catch((e: Error) => s.toast(`Cannot reach the Map Maker service: ${e.message}`, 'error'));
     // The app's say in the shared routing of keys (keys.ts, D497), which decides whose each key is: with a window, a
@@ -208,6 +215,20 @@ export function App() {
         }
         // A plain letter takes its tool in hand (while nothing is being drawn or asked, in a page that draws on the map).
         const page = store.pageNow();
+        // (D548, shell-32) 1, 2, 3…: the map's views in the View button's order; ` the next one. (Not on the Timeline
+        // page, whose small map has its views in its ☰.)
+        if (store.world && !mod && !e.altKey && !e.shiftKey && page !== 'timeline' && (/^[1-9]$/.test(e.key) || e.key === '`')) {
+          const views = store.viewsNow().filter((v) => !v.disabled);
+          const all = store.viewsNow(), now = all.findIndex((v) => v.on);
+          const want = e.key === '`' ? views[(views.indexOf(all[now]) + 1) % Math.max(1, views.length)] : all[Number(e.key) - 1];
+          if (want && !want.disabled && all.length > 1) { e.preventDefault(); store.chooseView(want.id); return; }
+        }
+        // (D551, views-102) Alt+←: back down the link last gone up.
+        if (e.key === 'ArrowLeft' && e.altKey && !mod && goLinkBack()) { e.preventDefault(); return; }
+        // (D547, properties-27) F2: the name of the thing chosen, ready for typing at the top of Properties.
+        if (e.key === 'F2' && !mod && store.selection && ['entity', 'event', 'layer', 'group'].includes(store.selection.kind)) {
+          e.preventDefault(); store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); return;
+        }
         // (input-26, D497) The story line's four tools have letters too: V Choose, N Note, T Words, L Line.
         if (page === 'timeline' && store.timelineView === 'story' && store.world && !mod && !e.altKey && STORY_KEYS[e.key.toLowerCase()]) {
           e.preventDefault();

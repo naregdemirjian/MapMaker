@@ -2,7 +2,7 @@
 // hand to place it there, the right-click menu of a thing. No drawing here (the panels are in components/Links.tsx).
 import { store, type MenuItem } from './store.ts';
 import { goToResult } from './components/Search.tsx';
-import { linkOf, linkThing, mapsOfThing, kindOfThing, mapSort, unlinkMap, renameMap, type LinkThing } from '../domain/links.ts';
+import { linkOf, linkThing, mapsOfThing, kindOfThing, mapSort, unlinkMap, renameMap, linkJoin, LINK_KIND_NAMES, type LinkThing } from '../domain/links.ts';
 import { deleteMap, copyMap, mapHoldings } from '../domain/map-ops.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import { spaceScene } from '../space/scene.ts';
@@ -47,6 +47,7 @@ export function openThingOf(closerId: string): void {
   const l = w ? linkOf(w, w.get('map_space', closerId)) : null;
   if (!w || !l) return;
   s.openMap(l.on.id);
+  s.set({ linkBack: { to: l.on.id, from: closerId, name: w.get('map_space', closerId)?.name ?? 'the map before' } });
   const thing = linkThing(w, l.link);
   if (thing?.entity) goToResult({ kind: 'entity', id: thing.entity, title: thing.name, what: '', context: '', score: 0 });
   else if (thing?.feature) goToResult({ kind: 'feature', id: thing.feature, title: thing.name, what: '', context: '', score: 0 });
@@ -88,7 +89,9 @@ export function thingMenuItems(thing: LinkThing): MenuItem[] {
   const maps = mapsOfThing(w, thing, on.id);
   return [
     'divider',
+    // (D551, views-99) Four at most in the menu; past four, the rest are named in its Properties, one click on.
     ...maps.slice(0, 4).map((m): MenuItem => ({ label: `Open its map: ${m.name}`, run: () => store.openMap(m.id), testId: `menu-thing-map-${m.name}` })),
+    ...(maps.length > 4 ? [{ label: `Its other ${maps.length - 4} maps…`, run: () => { store.set({ selection: 'entity' in thing ? { kind: 'entity', id: thing.entity } : 'feature' in thing ? { kind: 'feature', id: thing.feature } : store.selection }); store.openPanel('properties'); }, testId: 'menu-thing-map-more' } as MenuItem] : []),
     { label: 'Create a map of it…', run: () => store.askLink({ mode: 'create', thing, on: on.id }), testId: 'menu-thing-map-create' },
     { label: 'Link a map to it…', run: () => store.askLink({ mode: 'attach', thing, on: on.id }), testId: 'menu-thing-map-attach' },
   ];
@@ -126,7 +129,17 @@ export function deleteMapNow(spaceId: string): void {
   if (!s.execute((wd) => deleteMap(wd, spaceId))) return;
   if (open && !next) { s.validateSelection(); s.leaveGlobe(); s.openGallery(); }
   const parts = [had.changes ? `${had.changes.toLocaleString()} change${had.changes === 1 ? '' : 's'} of history` : '', had.things ? `${had.things.toLocaleString()} thing${had.things === 1 ? '' : 's'} drawn` : '', had.shots ? `${had.shots} shot${had.shots === 1 ? '' : 's'}` : ''].filter(Boolean);
-  s.result(`“${sp.name}” is deleted${parts.length ? `, with its ${parts.join(', ')}` : ''}. Undo (Ctrl+Z) brings it back.`);
+  // (D551, views-103) Undo on the note itself.
+  s.result(`“${sp.name}” is deleted${parts.length ? `, with its ${parts.join(', ')}` : ''}.`, { label: 'Undo', run: () => s.undo() });
+}
+
+/** (D551, views-90) What a linked map is, in words: "Karakorum, a city on Earth". */
+export function linkPlaceText(w: NonNullable<typeof store.world>, sp: MapSpaceRow): string {
+  const l = linkOf(w, sp);
+  if (!l) return '';
+  const thing = linkThing(w, l.link);
+  const what = l.link.kind === 'part' ? 'a place of its own in' : `${LINK_KIND_NAMES[l.link.kind]} ${linkJoin(l.link.kind)}`;
+  return `${thing?.name ? `${thing.name}, ` : !thing ? 'something no longer there, ' : ''}${what} ${l.on.name}`;
 }
 
 /** The right-click menu of a map in the Maps list: open, rename, copy; its link; delete. */
@@ -139,14 +152,16 @@ export function mapMenuItems(spaceId: string): MenuItem[] {
     { label: 'Rename…', run: () => void renameMapAsked(spaceId), testId: 'map-menu-rename' },
     { label: 'Make a copy', run: () => copyMapNow(spaceId), testId: 'map-menu-copy' },
     'divider',
-    { heading: l ? `Linked: ${linkThing(w, l.link)?.name || 'a place'} in ${l.on.name}` : 'Stands alone' },
-    { label: l ? 'Change the link…' : 'Link to another map…', run: () => s.askLink({ mode: 'map', spaceId }), disabled: !others, testId: 'map-menu-link' },
+    // (D551, views-90, views-34) The place in the same words as the crumb and Properties; linking by one name.
+    { heading: l ? linkPlaceText(w, sp) : 'Not linked' },
+    { label: l ? 'Change the link…' : 'Link this map to another…', run: () => s.askLink({ mode: 'map', spaceId }), disabled: !others, why: others ? undefined : 'There is no other map in this project yet', testId: 'map-menu-link' },
     ...(l ? [
-      { label: `Open ${l.on.name} there`, run: () => openThingOf(spaceId), testId: 'map-menu-open-wider' } as MenuItem,
+      // (D551, views-91) Where it opens, said.
+      { label: `Open ${l.on.name}${linkThing(w, l.link)?.name ? ` at ${linkThing(w, l.link)!.name}` : ''}`, run: () => openThingOf(spaceId), testId: 'map-menu-open-wider' } as MenuItem,
       { label: 'Unlink', run: () => { s.execute((wd) => unlinkMap(wd, spaceId)); }, testId: 'map-menu-unlink' } as MenuItem,
     ] : []),
+    // (D551, views-81) "New map…" is not about this map: + Map and Map › New map… have it.
     'divider',
-    { label: 'New map…', run: () => s.openGallery(), testId: 'map-menu-new' },
     { label: `Delete “${sp.name}”`, danger: true, run: () => deleteMapNow(spaceId), testId: 'map-menu-delete' },
   ];
 }

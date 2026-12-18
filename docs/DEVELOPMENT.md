@@ -76,6 +76,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 3h.5 (D517): makers `.idle` (Stamp, Repeat); Send to… choice in local storage; menus keep the tick room.
   Step 3h.6 (D525): `flat-tool.ts` `hoverNow` (lit before a click), `tell` (messages by the pointer), `takeStep` and `STEP_KEYS`, `selectDown` (Ctrl, side middles, turn and size handles, `flatThingsAt`), `chooseMade`.
   Step 3h.7 (D526): the building panels: template pictures and peeks, folds (Find's rules, Years, rare tools, Strip's bands), the kind window, the Library at the side, Search finds a flat map's names.
+- **Views, globe and Properties (stage 3i)**: step 3i.1 (D547): `panels/PropParts.tsx` (`NameInPlace`, `ColourSquare`,
+  `MoreSettings` ☰, `GrowText`); `store.propBack`; F2 names; `aboutKm2`, `momentText`, `nearCity` in `ChangePanel.tsx`.
+  Step 3i.2 (D548): the View button (keys 1–9 and `, hints, `menu-why` for disabled menu items); `Dock.tsx` pairs
+  Properties over Looks; `terrain/missing.ts` says once that tiles cannot be fetched. Step 3i.3 (D549): event panel
+  (`EventGroupTags`, "+ Renaming", "+ Annexation"), group members' ×, pictures dropped, disasters' `Compass`.
+  Step 3i.4 (D550): solar views gain `chart`; `galaxyRenderAsk`; star panel in folding groups. Step 3i.5 (D551): the
+  globe's "Go to ▾" and "Camera ▾"; `link-actions.ts` `linkPlaceText`; `store.linkBack` and `goLinkBack` (Alt+←).
 - **Timeline (stage 3a)**: step 3a.1 (D518): the preview's camera is `${spaceId}#preview` (`store.cameraKey`);
   `event-places.ts` (`eventsBox`, `cameraOn`, `boxInView`) frames events; `store.frameEvents`, `openInHistory`,
   `timelineLit`, `chooseShot`; `PreviewChoices`/`usePreviewFollow` in `QuietMenu.tsx`; an event's `apart` flag
