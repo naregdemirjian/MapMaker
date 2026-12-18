@@ -2174,7 +2174,8 @@ export class AppStore {
     this.setPage('map');
     // (D530, flatcity-85) A large window over the map, as on the star screen, closed after Create map; the old tab
     // beside the map is still opened by Window › New map (and comes to the front where a layout keeps it).
-    if (this.panelOpen('gallery')) this.openPanel('gallery');
+    // (dialogs-139) While the project has no map yet, the gallery is Map Studio's panel (there is no map to cover).
+    if (this.panelOpen('gallery') || !this.world?.all('map_space').length) this.openPanel('gallery');
     else this.set({ dialog: 'new-world' });
   }
 

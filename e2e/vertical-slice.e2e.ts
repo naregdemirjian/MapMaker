@@ -294,9 +294,10 @@ try {
     await page.locator('[data-testid^="map-row-"].sel').click(); // (the map itself in Properties)
     await page.getByTestId('reference-borders-toggle').check();
     await screenshot('present-day-borders-guide');
+    // (D530) The guide is a drawing aid: in History's Properties and View › Guides, not in Map Studio's setting-up.
+    await page.getByTestId('reference-borders-toggle').uncheck();
     await page.getByTestId('studio-map').click(); // (the map's setting-up is Map Studio's, D235)
     await page.locator('[data-testid^="map-row-"].sel').click(); // (the map itself in Properties)
-    await page.getByTestId('reference-borders-toggle').uncheck();
     await page.getByTestId('data-sources').click();
     await page.getByTestId('dataset-natural-earth').waitFor();
     assert.match(await page.getByTestId('dataset-natural-earth').innerText(), /Public domain/);
@@ -323,8 +324,10 @@ try {
     const { cx, cy } = await centre();
     await drawLasso(blob(cx - 120, cy, 110, 80));
     await page.getByTestId('choice-new').waitFor();
-    assert.match((await page.getByTestId('new-change-lasts').textContent()) ?? '', /Nothing later changes this area yet/);
-    assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /from 1 January 900 on, without making an event; earlier dates stay as they are/);
+    // (D539) How long the change lasts is said once, under the correction.
+    assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /Nothing later changes this area yet/);
+    assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /No event is made; earlier dates stay as they are/);
+    assert.match((await page.getByTestId('correct-words').textContent()) ?? '', /900/);
     await screenshot('what-does-this-drawing-mean');
     await page.getByTestId('choice-correct').click();
     await page.getByTestId('confirm-edit').click();
@@ -446,7 +449,7 @@ try {
     await page.getByTestId('tool-stack-territory').hover(); await page.getByTestId('tool-lasso').click();
     const c = await toPage(P.conq);
     await drawLasso(blob(c[0], c[1], 12, 10));
-    assert.match((await page.getByTestId('new-change-lasts').textContent()) ?? '', /until 1 January 1450, when “Test border war” changes it/);
+    assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /until 1 January 1450, when “Test border war” changes it/);
     await page.getByRole('button', { name: 'Cancel' }).click();
     assert.equal(await ownerAt(P.conq, '1300'), A, 'cancelling changes nothing');
     await page.getByTitle('Next change').click();
@@ -770,9 +773,11 @@ try {
     await page.getByTestId('studio-history').click().catch(() => undefined);
     await page.locator('.list-panel .row', { hasText: A }).click();
     await setDate('1451');
+    await page.getByTestId('dock-tab-looks').click(); // (D537: its looks in the Looks tab beside Properties in History)
     await page.getByTestId('label-shown').uncheck(); // the label would cover the point measured
     await page.waitForTimeout(150);
     const before = await canvasPixel(P.westA);
+    await page.getByTestId('group-head-entity:fill-history').click(); // (D533: folded while drawing history)
     await page.getByTestId('fill-picture-open').click();  // (D536: a flag, a picture or a video behind one button)
     await page.getByTestId('choose-flag').click();
     await page.getByTestId('flag-search').fill('France');
@@ -793,6 +798,7 @@ try {
     const back = await canvasPixel(P.westA);
     assert.ok(back[0] > back[2] + 40, `colour again (${back})`);
     await page.getByTestId('label-shown').check();
+    await page.getByTestId('dock-tab-properties').click();
   });
 
   await step("Add today's countries: all of Europe with their flags, as an event", async () => {
@@ -897,8 +903,7 @@ try {
     // Only the cities chosen.
     await page.getByTestId('cities-shown-only').check();
     await page.getByTestId('cities-shown-search').fill('Tbilisi');
-    await page.getByTestId('cities-shown-Tbilisi').check();
-    await page.locator('[data-testid=show-dialog] .modal-actions button').click();
+    await page.getByTestId('cities-shown-Tbilisi').check(); // (D530: in place in Properties, at once)
     await page.waitForTimeout(500);
     assert.deepEqual((await names()).filter((n) => made.includes(n)), ['Tbilisi'], 'only the city chosen');
     await screenshot('todays-cities');

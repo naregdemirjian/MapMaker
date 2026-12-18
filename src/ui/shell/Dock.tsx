@@ -183,7 +183,7 @@ function Edge({ node, index }: { node: DockSplit; index: number }) {
   return (
     <div className={`dock-edge ${row ? 'across' : 'down'} ${near ? 'fixed' : ''}`} onPointerDown={press} data-testid={`dock-edge-${node.id}-${index}`} title={near ? undefined : 'Drag to resize; double-click to put back its first size'}
       // (shell-62) A clumsy resize undone in one go: the two sides back to their sizes in the saved (else the first) layout.
-      onDoubleClick={() => { if (near) return; const p = store.pageNow(), saved = store.docks[p].saved; store.setDock(resetSizesAt(store.dockNow(), node.id, index, ...(saved ? [saved] : []), defaultDock(p), homeDock(p))); }}>
+      onDoubleClick={() => { if (near) return; const p = store.dockKey(), saved = store.docks[p].saved; store.setDock(resetSizesAt(store.dockNow(), node.id, index, ...(saved ? [saved] : []), defaultDock(p), homeDock(p))); }}>
       {fold && <button className={`dock-fold ${fold.side}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => store.foldColumn(fold.node.id, true)}
         aria-label={`Fold ${namesIn(fold.node)}`} title={`Fold this column to a thin strip (${namesIn(fold.node)}); a click on the strip opens it again`} data-testid={`dock-fold-${fold.node.id}`}>{fold.side === 'left' ? '‹' : '›'}</button>}
     </div>
