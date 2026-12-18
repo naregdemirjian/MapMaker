@@ -38,6 +38,8 @@ export function ContextMenu() {
         : 'heading' in it ? <div key={i} className="menu-heading">{it.heading}</div>
         : <button key={i} role="menuitem" className={it.danger ? 'danger' : ''} disabled={it.disabled} data-testid={it.testId} onClick={() => { store.set({ menu: null }); it.run(); }}>
             {(ticks || it.checked !== undefined) && <span className="menu-check">{it.checked ? '✓' : ''}</span>}{it.label}{it.shortcut && <span className="menu-key">{keyWords(it.shortcut)}</span>}
+            {/* (D551, views-76) A greyed item says why. */}
+            {it.disabled && it.why && <small className="menu-why">{it.why}</small>}
           </button>)}
     </div>
   );

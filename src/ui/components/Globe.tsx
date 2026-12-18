@@ -4,7 +4,8 @@
 // these only set and show (globe-state.ts).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, presetsFor, lampLit, type GlobeSettings, type Stats } from '../../globe3d/settings.ts';
-import { useStore, store } from '../store.ts';
+import { useStore, store, type MenuItem } from '../store.ts';
+import { Help } from './Help.tsx';
 import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
@@ -37,7 +38,7 @@ function whereText(alt: number, lon: number, lat: number, world: string): string
 /** (D448) The camera's paths: each started from where the camera is; the one running clicked again, or the camera moved, stops it. */
 const PATHS: Array<{ id: Exclude<PathKind, 'still'>; name: string; hint: string; earth?: boolean; far?: boolean }> = [
   { id: 'orbit', name: 'Round the world', hint: 'The camera goes round the world, one turn in 48 seconds (click again, or move the camera, to stop)' },
-  { id: 'station', name: 'Station’s orbit', hint: 'The camera rides a space station’s orbit from the place under it: 420 km up, round in 93 minutes by the clock, looking the way the camera looked (from further, ahead to the horizon; right-drag looks around without stopping it; the clock runs at a minute a second if it was stopped)' },
+  { id: 'station', name: 'Ride a station’s orbit', hint: 'The camera rides a space station’s orbit from the place under it: 420 km up, round in 93 minutes by the clock, looking the way the camera looked (from further, ahead to the horizon; right-drag looks around without stopping it; the clock runs at a minute a second if it was stopped)' },
   { id: 'shadow', name: 'Over the shadow', earth: true, hint: 'Over the Moon’s shadow, from 9,000 km, as it crosses the Earth by the clock (ten minutes a second if it was stopped): go to an eclipse of the Sun first' },
   { id: 'out', name: 'Out to the galaxy', far: true, hint: 'The camera goes out, ten times further every two seconds: past the Moon to the planets, the nearby stars and the whole Milky Way, half a minute away (scroll out to go there by hand)' },
 ];
@@ -50,7 +51,7 @@ const OUT: Record<Exclude<Reach, 'moon'>, { name: string; scroll: string; hint: 
   galaxy: { name: 'Out to the galaxy', scroll: 'out to the galaxy', hint: 'The camera goes out, ten times further every two seconds: past the Moon to the planets, the nearby stars and the whole Milky Way, half a minute away (scroll out to go there by hand)' },
 };
 
-const SHEET_KEY = 'mapmaker.globeSheet';
+const SHEET_KEY = 'mapmaker.globeSheet', HELP_KEY = 'mapmaker.globeHelpSeen';
 type Sheet = 'look' | 'films';
 function keptSheet(): Sheet | null {
   try { const v = localStorage.getItem(SHEET_KEY); return v === 'look' || v === 'films' ? v : null; } catch { return null; }
@@ -90,6 +91,9 @@ export function GlobePanel() {
   const out = OUT[g.reach === 'moon' ? 'galaxy' : g.reach];
   // (D495) On the Timeline the globe is a quiet preview: what is over it, and its clock, wait behind one faint ☰.
   const quiet = mapCalm(s.pageNow(), false, s.onStarMap).quiet;
+  const moveHelp = `Drag to turn · right-drag to look around · scroll to come closer${far ? ` (or ${out.scroll})` : ''} · W A S D to fly, R F up and down, Shift faster · Space runs the clock`;
+  const [helpFull] = useState(() => { try { const n = Number(localStorage.getItem(HELP_KEY)) || 0; localStorage.setItem(HELP_KEY, String(n + 1)); return n < 3; } catch { return true; } });
+  const openAt = (e: React.MouseEvent<HTMLElement>, items: MenuItem[]) => { const r = e.currentTarget.getBoundingClientRect(); store.set({ menu: { x: r.left, y: r.bottom + 2, items } }); };
   const hud = <>
           <div className="globe-hud globe-top-left">
             <div className="globe-presets" role="group" aria-label="What is shown">
@@ -100,35 +104,35 @@ export function GlobePanel() {
                 : <label className="globe-pick">Shown as <select value={g.settings.mapLook} onChange={(e) => setGlobe({ mapLook: e.target.value as GlobeSettings['mapLook'] })} data-testid="globe-look-quick" title={MAP_LOOKS.find((l) => l.id === g.settings.mapLook)?.hint}>
                     {MAP_LOOKS.map((l) => <option key={l.id} value={l.id} title={l.hint}>{LOOK_NAMES[l.id] ?? l.name}</option>)}
                   </select></label>}
-              {presetsFor(g.settings.world, g.settings.world === 'invented' ? g.invented.name || 'your planet' : undefined, g.settings.world === 'invented' ? g.invented.air : undefined).map((p) => <button key={p.id} className="small" title={p.hint} disabled={!g.ready} onClick={() => goToPreset(p.id)} data-testid={`globe-preset-${p.id}`}>{p.name}</button>)}
+              {/* (D547, planets-15) The places to go and the camera's paths in two small menus; the eclipses in words. */}
+              <button className="small globe-menu-button" disabled={!g.ready} onClick={(e) => openAt(e, [
+                ...presetsFor(g.settings.world, g.settings.world === 'invented' ? g.invented.name || 'your planet' : undefined, g.settings.world === 'invented' ? g.invented.air : undefined)
+                  .map((p): MenuItem => ({ label: p.name, run: () => goToPreset(p.id), testId: `globe-preset-${p.id}` })),
+                ...(earth && sunlit ? ['divider' as const,
+                  { label: 'Next eclipse of the Sun', run: () => void goToEclipse('solar', 1), testId: 'globe-eclipse-solar-next' },
+                  { label: 'Previous eclipse of the Sun', run: () => void goToEclipse('solar', -1), testId: 'globe-eclipse-solar-prev' },
+                  { label: 'Next eclipse of the Moon', run: () => void goToEclipse('lunar', 1), testId: 'globe-eclipse-lunar-next' },
+                  { label: 'Previous eclipse of the Moon', run: () => void goToEclipse('lunar', -1), testId: 'globe-eclipse-lunar-prev' }] : []),
+              ])} data-testid="globe-go-to" title="The places to see the planet from, and the eclipses">Go to ▾</button>
+              <button className={`small globe-menu-button ${g.path !== 'still' ? 'on' : ''}`} disabled={!g.ready} onClick={(e) => openAt(e, PATHS.filter((p) => (earth || !p.earth) && (!p.earth || sunlit) && (!p.far || far)).map((p): MenuItem => ({
+                label: p.id === 'out' ? out.name : p.id === 'station' && !earth ? 'Ride a low orbit' : p.name, checked: g.path === p.id, disabled: p.id === 'shadow' && g.eclipse?.kind !== 'solar', why: p.id === 'shadow' && g.eclipse?.kind !== 'solar' ? 'Go to an eclipse of the Sun first' : undefined,
+                run: () => setGlobePath(g.path === p.id ? 'still' : p.id), testId: `globe-path-${p.id}`,
+              })))} data-testid="globe-camera" title="The camera's paths: each starts from where the camera is; chosen again, or the camera moved, it stops">Camera ▾</button>
             </div>
-            <div className="globe-presets" role="group" aria-label="The camera's path">
-              <span className="globe-ecl-name">Camera</span>
-              {PATHS.filter((p) => (earth || !p.earth) && (!p.earth || sunlit) && (!p.far || far)).map((p) => (
-                <button key={p.id} className={`small ${g.path === p.id ? 'on' : ''}`} title={p.id === 'out' ? out.hint : p.hint} disabled={!g.ready || (p.id === 'shadow' && g.eclipse?.kind !== 'solar')}
-                  onClick={() => setGlobePath(g.path === p.id ? 'still' : p.id)} data-testid={`globe-path-${p.id}`}>{p.id === 'out' ? out.name : p.name}</button>
-              ))}
-            </div>
-            {earth && sunlit && <div className="globe-presets" role="group" aria-label="Eclipses">
-              <span className="globe-ecl-name">Eclipse of the Sun</span>
-              <button className="small" title="The eclipse of the Sun before the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('solar', -1)} data-testid="globe-eclipse-solar-prev">◀</button>
-              <button className="small" title="The next eclipse of the Sun after the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('solar', 1)} data-testid="globe-eclipse-solar-next">▶</button>
-              <span className="globe-ecl-name">of the Moon</span>
-              <button className="small" title="The eclipse of the Moon before the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('lunar', -1)} data-testid="globe-eclipse-lunar-prev">◀</button>
-              <button className="small" title="The next eclipse of the Moon after the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('lunar', 1)} data-testid="globe-eclipse-lunar-next">▶</button>
-            </div>}
             {earth && sunlit && g.eclipse && <EclipseNote e={g.eclipse} />}
             {earth && sunlit && g.eclipseNone && <div className="globe-hint">{g.eclipseNone}</div>}
             {!solar && g.settings.mapLook !== 'photo' && g.map.problem && <div className="globe-hint" data-testid="globe-map-problem">{g.map.problem}</div>}
             {g.settings.world === 'invented' && (g.invented.problem ?? g.invented.waiting) && <div className="globe-hint" data-testid="globe-invented-wait">{g.invented.problem ?? g.invented.waiting}</div>}
-            <div className="globe-hint">Drag to turn · right-drag to look around · scroll to come closer{far ? ` (or ${out.scroll})` : ''} · W A S D to fly, R F up and down, Shift faster · Space runs the clock</div>
+            {/* (D548, planets-14) The help line on the first few visits; then behind a small ?. */}
+            {helpFull ? <div className="globe-hint">{moveHelp}</div> : <Help label="How to move round the globe" className="globe-help">{moveHelp}</Help>}
           </div>
           <div className="globe-hud globe-top-right">
             <div className="globe-presets globe-sheet-buttons">
               <button className={`small ${sheet === 'look' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'look' ? null : 'look')} title="How the globe looks: your map on it, clouds, city lights, relief, the air, the stars, the camera" data-testid="globe-open-look">Look</button>
               <button className={`small ${sheet === 'films' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'films' ? null : 'films')} title="Pictures and films of the globe, how it is drawn, a test of its speed" data-testid="globe-open-films">Pictures and films</button>
             </div>
-            {st && g.ready && <div className="globe-where" data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world)}</div>}
+            {/* (D551, planets-64) Shown while the pointer is over the globe or it moves. */}
+            {st && g.ready && <div className={`globe-where ${st.kind === 'quick' ? 'moving' : ''}`} data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world)}</div>}
           </div>
   </>;
   return (
@@ -303,16 +307,13 @@ export function GlobeLookPanel() {
   return (
     <div className="globe-settings" data-testid="globe-look">
       {/* (D439) A planet map's globe is its own world; a solar system's shows one of its planets, chosen here. */}
-      {(scope === 'solar' || own) && <Section title={scope === 'solar' ? 'The planet' : 'Your planet'}>
-        {scope === 'solar' && <div className="globe-looks" role="group" aria-label="The world shown">
-          {GLOBE_WORLDS.map((w) => <button key={w.id} className={`small ${s.world === w.id ? 'on' : ''}`} title={w.id === 'earth' ? 'The Earth, from NASA’s pictures of the day and of the night' : `${w.name} where it really is for the date, turning as it does, lit by the Sun (Solar System Scope’s picture, from NASA’s)`} onClick={() => set({ world: w.id })} data-testid={`globe-world-${w.id}`}>{w.name}</button>)}
-        </div>}
+      {own && <Section title="Your planet">
+        {/* (D551, views-69) The planet is chosen with “Planet” over the globe: no second row of them here. */}
         {own && <div className="muted" data-testid="globe-invented-note">{invented.problem ?? invented.waiting ?? `${invented.name}: its land as the map shows it${map.date ? ` on ${map.date}` : ''}.`}</div>}
       </Section>}
       {scope !== 'solar' && (earth || own) && <Section title="Your map">
-        <div className="globe-looks" role="group" aria-label="How your map lies on the globe">
-          {MAP_LOOKS.map((l) => <button key={l.id} className={`small ${s.mapLook === l.id ? 'on' : ''}`} title={l.hint} onClick={() => set({ mapLook: l.id })} data-testid={`globe-look-${l.id}`}>{l.name}</button>)}
-        </div>
+        {/* (D551, views-69) How the map lies on the globe is chosen with "Shown as" over it: here only its strength and names. */}
+        {!onMap && <div className="muted">Choose how your map shows with “Shown as” over the globe.</div>}
         {onMap && <Range label="Strength" value={s.mapStrength} def={d.mapStrength} min={0} max={2} step={0.05} format={times} onChange={(v) => set({ mapStrength: v })} testId="globe-map-strength" hint="How strongly your map shows" />}
         {onMap && <Check label="Names" value={s.names} onChange={(v) => set({ names: v })} testId="globe-names-on" hint="Your map's country and city names, upright over the globe, placed so that none overlap" />}
         {onMap && <div className="muted" data-testid="globe-map-note">{map.problem ?? `Your map as on ${map.date}, the date History shows${map.drawing ? ' · drawing it…' : ''}`}</div>}
@@ -397,14 +398,14 @@ export function GlobeTimePanel() {
   const isoDate = `${String(d.getUTCFullYear()).padStart(4, '0')}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
   return (
     <div className="globe-time" data-testid="globe-time">
-      <button className={`small ${s.speed ? 'on' : ''}`} onClick={() => play(s.speed ? 0 : pick)} title={s.speed ? 'Stop the clock (Space on the globe)' : 'Run the clock (Space on the globe)'} data-testid="globe-play">{s.speed ? '❚❚' : '▶'}</button>
+      <button className={`small ${s.speed ? 'on' : ''}`} onClick={() => play(s.speed ? 0 : pick)} title={s.speed ? 'Stop the clock (Space on the globe)' : 'Run the clock (Space on the globe)'} data-testid="globe-play">{s.speed ? '❚❚ Stop the clock' : '▶ Run the clock'}</button>
       {SPEEDS.map((x) => <button key={x.v} className={`small ${s.speed === x.v ? 'on' : ''}`} title={x.hint} onClick={() => play(x.v)} data-testid={`globe-speed-${x.v}`}>{x.name}</button>)}
-      <span className="globe-date" data-testid="globe-date">{d.getUTCDate()} {MONTHS[d.getUTCMonth()]} {d.getUTCFullYear()} · {pad(d.getUTCHours())}:{pad(d.getUTCMinutes())} UTC</span>
+      <span className="globe-date" data-testid="globe-date">{d.getUTCDate()} {MONTHS[d.getUTCMonth()]} {d.getUTCFullYear()} · {pad(d.getUTCHours())}:{pad(d.getUTCMinutes())} world time</span>
       <input type="date" value={isoDate} onChange={(e) => {
         const m = /^(\d{4,})-(\d{2})-(\d{2})$/.exec(e.target.value);
         if (m) setGlobeTime(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + (s.time - dayStart));
-      }} title="The day (UTC)" data-testid="globe-day" />
-      <input className="globe-clock" type="range" min={0} max={1439} step={1} value={minutes} onChange={(e) => setGlobeTime(dayStart + Number(e.target.value) * 60000)} title="The time of day (UTC): drag to sweep day and night round the Earth" data-testid="globe-time-of-day" />
+      }} title="The day (world time, as at Greenwich)" data-testid="globe-day" />
+      <input className="globe-clock" type="range" min={0} max={1439} step={1} value={minutes} onChange={(e) => setGlobeTime(dayStart + Number(e.target.value) * 60000)} title="The time of day (world time, as at Greenwich): drag to sweep day and night round the Earth" data-testid="globe-time-of-day" />
       <button className="small" onClick={() => setGlobeTime(Date.now())} title="The moment now" data-testid="globe-now">Now</button>
       {stats && <span className="muted globe-sun">The Sun overhead at {place(stats.sunLon, stats.sunLat)}{Number.isFinite(stats.moonDays) ? ` · ${moonText(stats.moonDays)}` : ''}</span>}
     </div>
@@ -562,6 +563,8 @@ export function GlobeSpeedPanel() {
         }}>{g.saving ? 'Making the picture…' : 'Save a picture'}</button>
         <div className="muted">Drawn at full quality: four samples a pixel and the air followed closely.</div>
       </Section>
+      {/* (D551, views-68) The technical parts folded under one closed line. */}
+      <details className="globe-technical" data-testid="globe-technical"><summary>Technical</summary>
       <Section title="Drawing">
         <label className="globe-row">
           <span className="globe-row-name">Quality</span>
@@ -600,6 +603,7 @@ export function GlobeSpeedPanel() {
           The other planets and Saturn's rings: Solar System Scope (CC BY 4.0), from NASA's pictures.
         </div>
       </Section>
+      </details>
     </div>
   );
 }

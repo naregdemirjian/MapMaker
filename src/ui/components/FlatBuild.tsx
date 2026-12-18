@@ -700,7 +700,8 @@ export function FlatThingProperties({ id }: { id: string }) {
       {t.kind === 'area' && <>
         <label>Kind<select value={coverOf(t.props.cover).id} onChange={(e) => up({ cover: e.target.value }, 'Change the land')} data-testid="flat-area-cover">{kindOptions(s.world!, 'area', t.props.cover)}</select></label>
         <label>Spacing of its trees or pattern (m)<NumberField min={1} value={Number(t.props.spacing ?? coverOf(t.props.cover).spacing)} onCommit={(n) => up({ spacing: num(String(n), 1, 10000, 10) }, 'Change the spacing')} /></label>
-        <label>Seed<NumberField min={1} value={Number(t.props.seed ?? 1)} onCommit={(n) => up({ seed: Math.max(1, Math.round(n || 1)) }, 'Change the seed')} /></label>
+        {/* (D549, properties-114) "Seed" in plain words, with a Shuffle beside the number. */}
+        <label title="Which of the many ways the trees or the pattern are laid out">Arrangement<span className="row-inline"><NumberField min={1} value={Number(t.props.seed ?? 1)} onCommit={(n) => up({ seed: Math.max(1, Math.round(n || 1)) }, 'Change the arrangement')} /><button type="button" className="small" onClick={() => up({ seed: Number(t.props.seed ?? 1) + 1 }, 'Shuffle the arrangement')} title="Another arrangement" data-testid="flat-shuffle">Shuffle</button></span></label>
       </>}
       {t.kind === 'building' && <>
         <label>Kind<select value={buildingClass(t.props.cls).id} onChange={(e) => up({ cls: e.target.value }, 'Change the building')}>{kindOptions(s.world!, 'building', t.props.cls)}</select></label>

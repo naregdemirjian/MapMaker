@@ -61,6 +61,129 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D551. Views and links, step 3i.5: the View button plain, keyed and explained; a link named one way, with a way back (18 December 2026)
+
+**Why**: the review's 31 points on the View button, the globe's menus and links between maps (D485, `UI_REVIEW_PLAN.md` 3i.5).
+
+**What**:
+- The View button: drawn like the other buttons, one width (no shifting of the bar); a plain label when the map has one
+  view (views-44, which settles shell-31); arrow keys and Enter in its menu; hints on hover, a reason under a greyed
+  choice; keys 1 to 9 shown beside the views; its footer only the first three times; "saved with the map"; in
+  Presentation a line on where globe films are made; new icons for 3D and Chart.
+- Greyed menu items say why (views-76); "Prepare the Earth's heights…" moved to the File menu; the globe's Earth choice
+  says which planet. Choosing Globe while history plays says that it stopped. A galaxy's greyed Picture opens Render….
+- Links: one wording everywhere ("Karakorum, a city on Earth") in the crumb, Properties and the Maps list's menu; "Open
+  Earth at Karakorum"; an example in the hint; the link group one line until a link exists; "Its other N maps…" past
+  four; Undo in the note after deleting a map; "New map…" left out of a map's menu; the globe notes hidden.
+- After going up a link (the crumb), "← Back to {map}" beside the map's name, and Alt+← (views-102). The map chooser
+  at the top shows linked maps under their wider map (views-101). The small map's panel on the Timeline bears the
+  map's name (views-41). The ⌂ hint begins "Whole map" on every map (views-56).
+
+**Checked**: type check, unit tests, build; a look in the test browser at 1,916 × 1,118 (the View menu).
+views-74 (ragged menu edge) is already even: every item keeps the tick's room (D517).
+
+**Left**: views-60 (level planet names: a change to the drawing, stage 4), views-100 (linking by dragging: stage 4),
+views-88 (cut tab names: step 3j's tab work).
+
+### D550. Views and links, step 3i.4: solar systems, the globe's panels, the link window and the star panel (18 December 2026)
+
+**Why**: 31 points of the review (3i.4) on solar systems' buttons, the globe's Look and films, the link window, and
+several Properties panels.
+
+**What**:
+- Solar systems: Chart in the View menu (space-20); "Sizes and moons…" in the View menu under Side by side; the
+  caption that repeated the date and the distance switch is hidden (kept in the page, for tests and screen readers);
+  in Side by side, Chart is never lit (Side by side wins). Own systems: adding only in Map Studio, the top-left buttons
+  only once a star exists, "Add a moon…" says to add a planet first, au in plain words.
+- The globe: Drawing, Speed test and Credits folded under "Technical"; the Look panel no longer repeats "Shown as";
+  "world time" instead of UTC; the height readout only while the pointer is over the globe or it moves; places and
+  paths named apart ("At the Space Station's height", "Ride a station's orbit", "From a low orbit").
+- The link window: "On the map" first; one possible kind shown as plain text; the place box has its own suggestion
+  list (all names, not the first 2,000) with "+ New city “X”"; "Create" (stay) beside "Create and open";
+  "+ Map in the Maps list".
+- Properties: the Earth is "The Earth (a globe)"; "+ New event on {date}…" on the Timeline page; a change's
+  timing in plain words, × at the end of each change row, the event's groups as labels with "+ Group", its type's
+  colour beside its name; a line or area's panel in folding groups, Delete last, its steps in words; the star
+  panel's headings as folding groups; "Versions and backups" a link in Getting started.
+
+**Checked**: type check, unit tests, build; the event panel in the test browser.
+
+**Skipped**: views-107 (linking the Galactic Ages example's maps): examples, the user's wish.
+**Left**: views-58, views-59 (the sky Look window's cut sample name and the search under it: step 3j's window sizes).
+
+### D549. Views and links, step 3i.3: the thing panels in plain words (18 December 2026)
+
+**Why**: 31 points of the review (3i.3) on the panels of countries, cities, people, relations, events, points and
+the building tools.
+
+**What**:
+- Words: buttons say what they do ("Abandon it on…", "End it on…", "Rename from {date}…"); "Notes and pictures"
+  everywhere; "Where it is" and "Map of its own" named apart; one wording for maps of things; the layer kinds say
+  what they hold; the war hint names Looks › Front lines; disasters "Drawn the older way: …"; Seed is "Arrangement"
+  with a Shuffle; directions offer compass points beside the degrees; "How it happens" short names, the rest in the
+  hint; importance "Not set".
+- Numbers: areas rounded ("about 15.8 million km²"); times without 00:00 on maps that count in days; positions as
+  "47.20°N, 102.85°E"; a city's places with the country it lay in then.
+- Layout: groups divided by thin lines under plain headings; one-line rows; × to remove, the same everywhere; the
+  rarer Territory parts under "More"; the reset arrow only when a value differs; "Rename from this date" as ✎ beside
+  the name; the With list grouped by kind with a find box; group members with × and "+ Add the chosen"; pictures
+  can be dropped on the pictures part; "Put a city here…" for a clicked place; changes say what, how much and where
+  ("gains about 12,000 km² near Kiev").
+
+**Checked**: type check, unit tests, build; the country and event panels in the test browser.
+properties-89 (a faction's first group titled "Country") no longer arises: that group went with D547's ☰.
+
+### D548. Views and links, step 3i.2: views without clutter; Properties laid out to be read (18 December 2026)
+
+**Why**: 31 points of the review (3i.2) on the View button's place in each page, the map's own buttons, the globe's
+help and Properties' layout.
+
+**What**:
+- Views: shell-32's keys (1, 2, 3…, ` for the next); Presentation's View button reads "Shots show:" (views-17); the
+  globe's two plays named apart ("▶ Run the clock", "⏵ Play history"); the globe's help line in full for three
+  visits, then a ?; the status line keeps each page's help with the globe; the frame meter off at first; a blank
+  planet shows Terrain greyed with the reason. Side by side and Orbits only from the View button (views-21); the
+  galaxy's switch named "3D | Picture" as the View button (space-26, its second choice: kept on the map for the
+  render panel beside it); the preview with no shot on Presentation shows no Map Studio buttons (views-26).
+- Properties: the name, colour and Design… stay at the top while scrolling; the links group not on the Timeline page;
+  settings opened in place keep inside the panel, their headings no bigger than the group's; the group's Looks
+  paragraph one line; "Same look as its layer — change…"; the present-day borders tick also on a country's panel;
+  owners sorted by name; Getting started's words for flat maps. Properties and Looks share the column by what they
+  hold; under 1,000 pixels high they act as two tabs (flatcity-103 too).
+
+**Checked**: type check, unit tests, build; History at 1,916 × 1,118 with a country chosen.
+
+**Left**: views-10, views-11, views-12 (the Timeline's small map: its overlays, own framing, following an event: step
+3j with the preview's layout); views-39 (signs on places with maps: stage 4); mapstudio-94 (one corner for zoom
+buttons on every map: step 3j); mapstudio-20 (new maps open in Terrain: it changes the first look of every map and
+many tests: for the lead to place, recommended with 3j); properties-115 (the flat thing panel made like the others:
+step 3h's follow-up).
+
+### D547. Views and links, step 3i.1: Properties edited in place, with its rare settings behind one ☰ (18 December 2026)
+
+**Why**: 31 points of the review (3i.1): Properties cut off, names in boxes, rare settings on every country, removing
+done four ways (D485, `UI_REVIEW_PLAN.md` 3i.1).
+
+**What**:
+- New shared parts (`PropParts.tsx`): the name edited in place at the top (click, or F2; Enter keeps, Escape brings
+  back), the colour square that opens the colour picker, one ☰ for a thing's rare settings (type, locked, delete),
+  notes that grow with their text.
+- A country: its kinds only those that fit the map; "Go to its first/last date" when it has no land then; the five
+  changes nearest the date with "Show all (N)"; a change clicked opens its event with "← {country}" back.
+- Nothing chosen on History and the Timeline: the map's name, "Click a country, a city or an event to see it here",
+  the borders guide and the way to Map Studio (History) or the story in a few numbers (Timeline); the rest folded.
+  Getting started opens by itself only while the project is new; its brush step a link; "Versions and backups".
+- The speed of the working view only in Edit › Settings (dialogs-24, so properties-18 too). Precedence under "More",
+  "Wins over other events at the same moment". "Record into this event" moves the clock into the event. A group's
+  "Choose all" keeps the group shown. Deleting is a red button at the foot everywhere. The app says it is dark
+  (checkboxes, scroll bars). The globe's buttons in "Go to ▾" and "Camera ▾". The note when tiles cannot be fetched.
+
+**Checked**: type check, unit tests, build; in the test browser the country panel and its ☰. The workflow test's
+steps that used the moved parts were changed to match (the lead runs it).
+
+**Left**: properties-44's map outline on hover of a change (no outline drawing exists; stage 4). Leftovers done here:
+the CompareBar hint's "(D150)", the city map's "Countries" heading in Getting started, feedback-45.
+
 ### D539. History page, step 3b.3: right clicks, notes after a stroke, the Time bar's marks (17 December 2026)
 
 **Why**: stage 3b.3 (37 points): what the map can do was hidden in tools; a stroke changed things silently.

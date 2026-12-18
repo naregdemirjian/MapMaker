@@ -34,6 +34,10 @@ export interface Command {
   /** Whether it is in its menu at all now (a panel that cannot be opened in the page worked in is left out). */
   visible?: (s: AppStore) => boolean;
   checked?: (s: AppStore) => boolean;
+  /** (D551, views-76) Why it is greyed now, said under it in the menu. */
+  why?: (s: AppStore) => string | undefined;
+  /** (D548, shell-32) A key that depends on the map (a view's number), shown beside it. */
+  keyNow?: (s: AppStore) => string | undefined;
   run: (s: AppStore) => void;
 }
 
@@ -140,12 +144,16 @@ export const COMMANDS: Command[] = [
     // (D530, mapstudio-21) Map, Terrain and Globe by Ctrl+1, 2, 3, shown in the View button's list too.
     id: `view-${id}`, name, shortcut: VIEW_KEYS[id], visible: (s) => s.viewsNow().some((v) => v.id === id), enabled: (s) => s.viewsNow().some((v) => v.id === id && !v.disabled),
     checked: (s) => s.viewNow() === id, run: (s) => s.chooseView(id),
+    why: (s) => s.viewsNow().find((v) => v.id === id)?.disabled,
+    keyNow: (s) => { const i = s.viewsNow().findIndex((v) => v.id === id); return i >= 0 && i < 9 ? String(i + 1) : undefined; },
   })),
   // (D498, flatcity-5) A flat or city map's ticks: the close-up, the heights, the tilt. Ways to see it, no steps of Undo.
   ...FLAT_TICKS.map((t): Command => ({
     id: `flat-${t.id}`, name: t.name, visible: (s) => !!flatNow(s), checked: (s) => { const here = flatNow(s); return !!here && t.on(here.f); },
     run: (s) => { const here = flatNow(s); if (here) setFlatTick(t.id, !t.on(here.f), s); },
   })),
+  // (D550, views-52) A solar system seen side by side: its sizes and moons, under the views.
+  { id: 'solar-row', name: 'Side by side: sizes and moons…', visible: (s) => s.viewNow() === 'row', run: dialog('solar-row') },
   { id: 'show', name: 'What the map shows…', run: dialog('show') },
   // (D530, mapstudio-93) The map's setup in the Map menu: its terrain's look, sea level, calendar, what it shows.
   { id: 'terrain-look', name: 'Terrain look…', enabled: (s) => world(s) && !!space(s) && !!terrainSourceOf(space(s)), run: dialog('show') },
@@ -155,7 +163,8 @@ export const COMMANDS: Command[] = [
   { id: 'data-sources', name: 'Data sources and credits…', run: dialog('data-sources') },
   // (D358) The Earth's heights downloaded ahead: sharp at once, and offline.
   { id: 'prepare-heights', name: 'Prepare the Earth\'s heights…', enabled: (s) => earth(s), run: dialog('prepare-heights') },
-  { id: 'guide-countries', name: 'Guides: today\'s country borders', enabled: (s) => world(s) && earth(s), checked: (s) => s.referenceBorders, run: (s) => s.set({ referenceBorders: !s.referenceBorders }) },
+  // (D549, shell-107) The same name as in Properties.
+  { id: 'guide-countries', name: 'Guides: present-day borders', enabled: (s) => world(s) && earth(s), checked: (s) => s.referenceBorders, run: (s) => s.set({ referenceBorders: !s.referenceBorders }) },
   { id: 'guide-states', name: 'Guides: today\'s states and provinces', enabled: (s) => world(s) && !!space(s) && space(s)!.kind === 'sphere' && !isSpaceMap(space(s)), checked: (s) => s.guideStates, run: (s) => s.set({ guideStates: !s.guideStates }) },
   { id: 'compare', name: 'Compare two dates', enabled: world, checked: (s) => s.compare.on, run: (s) => s.set({ compare: { ...s.compare, on: !s.compare.on, time: s.compare.on ? s.compare.time : defaultCompareTime(s) } }) },
   // Map
@@ -163,7 +172,7 @@ export const COMMANDS: Command[] = [
   // (D450, D451) The map open: the same as its right-click menu in the Maps list.
   { id: 'rename-map', name: 'Rename this map…', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => void renameMapAsked(s.spaceId) },
   { id: 'copy-map', name: 'Make a copy of this map', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => copyMapNow(s.spaceId) },
-  { id: 'link-map', name: 'Link this map to another…', enabled: (s) => world(s) && s.world!.all('map_space').length > 1, run: (s) => s.askLink({ mode: 'map', spaceId: s.spaceId }) },
+  { id: 'link-map', name: 'Link this map to another…', enabled: (s) => world(s) && s.world!.all('map_space').length > 1, why: (s) => (s.world && s.world.all('map_space').length < 2 ? 'There is no other map in this project yet' : undefined), run: (s) => s.askLink({ mode: 'map', spaceId: s.spaceId }) },
   { id: 'delete-map', name: 'Delete this map', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => deleteMapNow(s.spaceId) },
   { id: 'new-layer', name: 'New layer…', enabled: world, run: dialog('new-layer') },
   // (flatcity-90) A flat map's library of kinds, stamps and templates: also here, not only in the Tools panel.
@@ -229,9 +238,10 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s: AppStore) => boolean }> = [
-  { id: 'file', name: 'File', items: ['projects', 'close-project', 'versions', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send'] },
+  // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
+  { id: 'file', name: 'File', items: ['projects', 'close-project', 'versions', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
-  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), ...FLAT_TICKS.map((t) => `flat-${t.id}`), '-', 'show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
+  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'compare', '-', 'guide-countries', 'guide-states'] },
   { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'terrain-look', 'sea-level', 'calendar', 'show', '-', 'new-layer', 'flat-library', '-', 'statistics'] },
   { id: 'history', name: 'History', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },
@@ -250,7 +260,8 @@ export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
     if (c.visible && !c.visible(s)) continue;
     // (present-71, D528) In Presentation the Map and History menus leave out what cannot be used there.
     if (s.mode === 'present' && (menu === 'map' || menu === 'history') && !canRun(c, s)) continue;
-    out.push({ label: c.name, run: () => c.run(store), testId: `command-${c.id}`, shortcut: c.shortcut, disabled: !canRun(c, s), checked: c.checked?.(s) });
+    const disabled = !canRun(c, s);
+    out.push({ label: c.name, run: () => c.run(store), testId: `command-${c.id}`, shortcut: c.keyNow?.(s) ?? c.shortcut, disabled, checked: c.checked?.(s), why: disabled ? c.why?.(s) : undefined });
   }
   if (out[out.length - 1] === 'divider') out.pop();
   return out;
@@ -266,6 +277,8 @@ export function commandForKey(e: KeyLike, s: AppStore = store): Command | null {
 
 /** Shortcuts that are not commands of the menus, for the list of shortcuts. */
 export const OTHER_SHORTCUTS: Array<[string, string]> = [
+  ['1 2 3', 'The map\'s views, in the View button\'s order (Map, Terrain, Globe; Orbits, Side by side, Globe…)'],
+  ['`', 'The next view of the map'],
   ['← →', 'The day before, the day after'],
   ['Ctrl+← →', 'A week back or on (with Shift a month, with Shift and Alt a year)'],
   ['Page Up, Page Down', 'A year back or on'],

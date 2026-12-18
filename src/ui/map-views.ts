@@ -64,7 +64,7 @@ export function globeScope(space: MapSpaceRow | null | undefined): 'earth' | 'in
 /** Why a planet map cannot be seen on the globe (null: it can). */
 export function globeProblem(space: MapSpaceRow | null | undefined): string | null {
   if (!space || globeScope(space)) return null;
-  return terrainSourceOf(space) === 'paleo' ? 'The globe does not show the Earth through time yet' : 'The globe shows the Earth and planets with land of their own';
+  return terrainSourceOf(space) === 'paleo' ? 'The globe does not show the Earth through time yet' : 'Only the Earth and planets the app made with land of their own have a globe: this planet has no land';
 }
 
 const MAP: ViewChoice = { id: 'map', name: 'Map', hint: 'The plain map: land, sea and what you drew' };
@@ -79,18 +79,23 @@ export function viewsOf(space: MapSpaceRow | null | undefined, presenting: boole
   if (!space) return [];
   if (space.kind === 'space') {
     const cat = spaceSettingsOf(space)?.catalogue;
-    if (cat === 'solar' && spaceSettingsOf(space)?.own) return [{ id: 'orbits', name: 'Orbits', hint: 'Your stars, planets and moons where they are, going round' }];
+    // (D548, space-20) A solar system's flat chart of the orbits is a view too, ours and the user's own.
+    const chart: ViewChoice = { id: 'chart', name: 'Chart', hint: 'A flat chart of the orbits, seen straight down' };
+    if (cat === 'solar' && spaceSettingsOf(space)?.own) return [{ id: 'orbits', name: 'Orbits', hint: 'Your stars, planets and moons where they are, going round' }, chart];
     if (cat === 'solar') {
       return [
         { id: 'orbits', name: 'Orbits', hint: 'The planets where they are, going round the Sun' },
+        chart,
         { id: 'row', name: 'Side by side', hint: 'The Sun and the planets in a row, their moons below them' },
-        ...(presenting ? [] : [{ id: 'globe' as const, name: 'Globe', hint: 'One of its planets as a globe in space' }]),
+        // (D551, views-73) Which planet, said.
+        ...(presenting ? [] : [{ id: 'globe' as const, name: 'Globe', hint: 'A planet as a globe (the Earth; choose another on the globe)' }]),
       ];
     }
     if (cat === 'galaxy') {
       return [
         { id: '3d', name: '3D', hint: 'The galaxy in three dimensions, to turn round it' },
-        { id: 'picture', name: 'Picture', hint: 'Its render, seen flat as the map', ...(rendered ? {} : { disabled: 'No picture yet: Render… on the map makes one' }) },
+        // (D551, views-49) Without a picture, choosing it opens the Render… choices (the store does it).
+        { id: 'picture', name: 'Picture', hint: rendered ? 'Its render, seen flat as the map' : 'No picture yet: choose this to make one (Render…)' },
       ];
     }
     return [
@@ -100,7 +105,9 @@ export function viewsOf(space: MapSpaceRow | null | undefined, presenting: boole
   }
   if (space.kind !== 'sphere') return [MAP];
   const out: ViewChoice[] = [MAP];
+  // (D548, planets-51) A planet without land of its own shows Terrain greyed too, with the reason.
   if (terrainSourceOf(space)) out.push(TERRAIN);
+  else out.push({ ...TERRAIN, disabled: 'Only the Earth and planets the app made with land of their own have heights: this planet has none' });
   if (!presenting) { const why = globeProblem(space); out.push(why ? { ...GLOBE, disabled: why } : GLOBE); }
   return out;
 }

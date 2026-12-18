@@ -15,12 +15,16 @@ const CHOICES: Array<{ key: string; kind: RelationKind; reverse: boolean; label:
   ? [{ key: k.id, kind: k.id, reverse: false, label: k.fromA }]
   : [{ key: k.id, kind: k.id, reverse: false, label: k.fromA }, { key: `${k.id}~`, kind: k.id, reverse: true, label: k.fromB }]));
 
+/** The kinds of things a relationship can be with, as the list groups them. */
+const KINDS: Array<[string, string]> = [['polity', 'Countries'], ['faction', 'Factions'], ['character', 'People'], ['settlement', 'Cities'], ['unit', 'Units'], ['other', 'Others']];
+
 export function RelationsSection({ id }: { id: string }) {
   const s = useStore();
   const w = s.world!, e = s.engine!;
   const [adding, setAdding] = useState(false);
   const [choice, setChoice] = useState(CHOICES[0].key);
   const [other, setOther] = useState('');
+  const [find, setFind] = useState('');
   const [when, setWhen] = useState<'change' | 'always' | 'event'>('change');
   const [eventId, setEventId] = useState('');
   const [until, setUntil] = useState<Instant | null>(null);
@@ -67,14 +71,14 @@ export function RelationsSection({ id }: { id: string }) {
             </div>
             <div className="effect-tools">
               {now
-                ? <button className="small" onClick={() => s.execute((wd) => cmd.endRelation(wd, { relation: r.id, mode: { kind: 'change', t: s.time } }))} data-testid="relation-end">Ends on {fmt(s.time)}</button>
-                : <button className="small" onClick={() => s.execute((wd) => cmd.resumeRelation(wd, { relation: r.id, mode: { kind: 'change', t: s.time } }))} data-testid="relation-resume">Again from {fmt(s.time)}</button>}
+                ? <button className="small" onClick={() => s.execute((wd) => cmd.endRelation(wd, { relation: r.id, mode: { kind: 'change', t: s.time } }))} data-testid="relation-end">End it on {fmt(s.time)}</button>
+                : <button className="small" onClick={() => s.execute((wd) => cmd.resumeRelation(wd, { relation: r.id, mode: { kind: 'change', t: s.time } }))} data-testid="relation-resume">Start it again on {fmt(s.time)}</button>}
               <button className="small danger" onClick={() => { if (s.did((wd) => cmd.deleteRelations(wd, [r.id]))) deletedNote('the relationship'); }}>Delete</button>
             </div>
           </div>
         );
       })}
-      {!rels.length && !adding && <div className="muted">None yet.</div>}
+      {!rels.length && !adding && <div className="muted none-yet">None yet.</div>}
       {adding ? (
         <div className="relation-form" data-testid="relation-form">
           <label>Relationship
@@ -83,10 +87,15 @@ export function RelationsSection({ id }: { id: string }) {
             </select>
           </label>
           <div className="muted small-note">{RELATION_KINDS.find((k) => k.id === CHOICES.find((c) => c.key === choice)?.kind)?.hint}</div>
+          {/* (D549, properties-36) Grouped by kind; any part of a name typed finds it. */}
           <label>With
+            <input value={find} placeholder="Type any part of a name…" onChange={(ev) => { setFind(ev.target.value); const low = ev.target.value.trim().toLowerCase(); const hit = low && others.find((x) => x.name.toLowerCase().includes(low)); if (hit) setOther(hit.id); }} data-testid="relation-find" />
             <select value={other} onChange={(ev) => setOther(ev.target.value)} data-testid="relation-other">
               <option value="">Choose…</option>
-              {others.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              {KINDS.map(([kind, label]) => {
+                const low = find.trim().toLowerCase(), these = others.filter((x) => (kind === 'other' ? !KINDS.some(([k]) => k === x.type_id) : x.type_id === kind) && (!low || x.name.toLowerCase().includes(low) || x.id === other));
+                return these.length ? <optgroup key={kind} label={label}>{these.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup> : null;
+              })}
             </select>
           </label>
           <label>When

@@ -17,7 +17,7 @@ export interface RelationKindInfo {
 }
 
 export const RELATION_KINDS: RelationKindInfo[] = [
-  { id: 'war', mutual: true, fromA: 'at war with', fromB: 'at war with', sentence: 'is at war with', hint: 'Hostility between two countries or factions (front lines will follow it, Stage 7).' },
+  { id: 'war', mutual: true, fromA: 'at war with', fromB: 'at war with', sentence: 'is at war with', hint: 'Hostility between two countries or factions. Its front lines are drawn where a layer has them on (the layer\'s Looks › Front lines).' },
   { id: 'alliance', mutual: true, fromA: 'allied with', fromB: 'allied with', sentence: 'is allied with', hint: 'An alliance, a treaty of friendship, a union of crowns.' },
   { id: 'part', mutual: false, fromA: 'part of', fromB: 'has as a part', sentence: 'is part of', hint: 'A province, a member state, a part of a larger whole.' },
   { id: 'vassal', mutual: false, fromA: 'vassal of', fromB: 'overlord of', sentence: 'is a vassal of', hint: 'A vassal, a client state, a protectorate, a puppet.' },

@@ -132,7 +132,7 @@ export type DialogName =
   | 'themes'
   | 'new-world';
 /** One line of a right-click menu: an action, a heading, or a divider. */
-export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean } | { heading: string } | 'divider';
+export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean; why?: string } | { heading: string } | 'divider';
 
 export type Tool = 'build' | 'select' | 'lasso' | 'polygon' | 'pen' | 'vertex' | 'place' | 'erase' | 'feature' | 'split' | 'regions' | 'reach' | 'sculpt' | 'field' | 'disaster' | 'systems' | 'lanes' | 'shape' | 'draw-pen' | 'draw-text' | 'draw-brush'
   // A star map's Territory mode (D452 on): who holds stars, border handles, treaty lines, waves, fronts, measuring.
@@ -737,7 +737,7 @@ export class AppStore {
       if (st?.catalogue === 'galaxy') return this.galaxyPicture() ? 'picture' : '3d';
       // (D498) While working, the view chosen on this computer; in Presentation, the map's own.
       const seen = this.seenSpace(space);
-      if (seen?.catalogue === 'solar') return seen.layout === 'side-by-side' ? 'row' : 'orbits';
+      if (seen?.catalogue === 'solar') return seen.layout === 'side-by-side' ? 'row' : seen.look?.chart ? 'chart' : 'orbits';
       return seen?.look?.chart ? 'chart' : '3d';
     }
     if (space.kind !== 'sphere') return 'map';
@@ -757,8 +757,10 @@ export class AppStore {
       if (presenting || !globeScope(space)) return;
       this.globeFor.add(space.id);
       this.globeFresh = true;
-      // (History stops playing: each of its dates would draw the map for the globe again.)
-      this.set(this.historyPlay.on ? { historyPlay: { ...this.historyPlay, on: false } } : {});
+      // (History stops playing: each of its dates would draw the map for the globe again. D551, views-72: said.)
+      const was = this.historyPlay.on;
+      this.set(was ? { historyPlay: { ...this.historyPlay, on: false } } : {});
+      if (was) this.toast('History stopped playing: the globe runs a clock of its own (Space on the globe).');
       return;
     }
     const hadGlobe = this.globeFor.delete(space.id);
@@ -766,8 +768,17 @@ export class AppStore {
       const st = spaceSettingsOf(space);
       // (D498) A view of a map of space is kept on this computer and is no step of Undo; only in Presentation, where
       // it is what the shots show, is it the map's own (a step there, as a planet map's Map or Terrain is).
+      // (D551, views-49) A galaxy without a picture: Picture opens the Render… choices.
+      if (st?.catalogue === 'galaxy' && id === 'picture' && !this.galaxyRenderOf(space.id)) { this.set({ galaxyRenderAsk: this.galaxyRenderAsk + 1 }); return; }
       if (st?.catalogue === 'galaxy' && (id === 'picture' || id === '3d')) this.setGalaxyMode(space.id, id);
-      else if (id === 'orbits' || id === 'row') {
+      else if (st?.catalogue === 'solar' && (id === 'orbits' || id === 'chart')) {
+        // (D548, space-20) Orbits and Chart: the orbits, in three dimensions or as a flat chart.
+        if (!presenting) { this.setSpaceLayout(space.id, 'orbits'); this.setSpaceChart(space.id, id === 'chart'); }
+        else {
+          if (st.layout === 'side-by-side') this.execute((w) => setSolarLayout(w, space.id, 'orbits'));
+          if (!!st.look?.chart !== (id === 'chart')) this.execute((w) => setSkyLook(w, space.id, { ...(st.look ?? DEFAULT_SKY), chart: id === 'chart' }, id === 'chart' ? 'The orbits as a flat chart' : 'The orbits in three dimensions'));
+        }
+      } else if (id === 'orbits' || id === 'row') {
         if (!presenting) this.setSpaceLayout(space.id, id);
         else if ((st?.layout === 'side-by-side') !== (id === 'row')) this.execute((w) => setSolarLayout(w, space.id, id === 'row' ? 'side-by-side' : 'orbits'));
       } else if (id === 'chart' || id === '3d') {
@@ -1073,6 +1084,12 @@ export class AppStore {
   contextMenu: ContextMenu | null = null;
   /** Counts up to ask the inspector to put the cursor in the name box (after a star or group is made). */
   focusName = 0;
+  /** (D547, properties-9) An event opened from a country's Territory: the way back to that country, at the top of Properties. */
+  propBack: { to: string; from: string; name: string } | null = null;
+  /** (D551, views-102) After going up a link to the wider map: the way back to the closer one (Alt+←). */
+  linkBack: { to: string; from: string; name: string } | null = null;
+  /** (D551, views-49) Counts up to ask a galaxy map to open its Render… choices. */
+  galaxyRenderAsk = 0;
   // ---- star maps, Territory mode
   /** What the Claim tool sets (who owns, occupies or disputes a star, or whose sphere it is in), whether it skips stars already held, and how wide it sweeps (pixels; 0: one star at a time). */
   claim: { slot: ClaimSlot; onlyFree: boolean; brush: number } = { slot: 'owner', onlyFree: false, brush: 0 };

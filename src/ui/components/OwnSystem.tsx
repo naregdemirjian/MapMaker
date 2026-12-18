@@ -222,24 +222,16 @@ export function OwnBar({ spaceId }: { spaceId: string }) {
   const s = useStore(), sys = ownSystemOn(s.world?.get('map_space', spaceId));
   if (!sys) return null;
   const planets = sys.bodies.some((b) => b.kind === 'planet');
-  // (D537, history-15) Building the system is Map Studio's: on History and the Timeline no bar of + Star, + Planet,
-  // + Moon; while it is empty only the middle card, with the way there. (The right-click menu stays on every page.)
-  const builds = s.pageNow() === 'map';
-  if (!builds) return sys.bodies.length ? null : (
-    <div className="own-empty" onPointerDown={(e) => e.stopPropagation()} data-testid="own-empty">
-      <b>This solar system is empty.</b>
-      <span className="muted">It holds only what you add: stars, planets and moons, each on the orbit you give it.</span>
-      <div className="own-empty-buttons"><button className="primary" onClick={() => s.jumpTo('map')} data-testid="own-build-in-studio">Build it in Map Studio ↗</button></div>
-    </div>
-  );
-  const buttons = (big: boolean) => <>
+  // (D550, views-62) Stars, planets and moons are added in Map Studio; elsewhere the empty system says where.
+  const studio = s.pageNow() === 'map';
+  const buttons = (big: boolean) => !studio ? (big ? <button className="primary" onClick={() => s.jumpTo('map')} data-testid="own-to-studio">Add them in Map Studio ↗</button> : null) : <>
     <button className={big ? 'primary' : 'galaxy-render-button'} onClick={() => s.askBody({ spaceId, kind: 'star' })} data-testid={big ? 'own-first-star' : 'own-add-star'} title="A star: in the middle of the system, or going round it">+ Star</button>
     <button className={big ? '' : 'galaxy-render-button'} onClick={() => s.askBody({ spaceId, kind: 'planet' })} data-testid={big ? 'own-first-planet' : 'own-add-planet'} title="A planet on the Earth's orbit, or on one of your own">+ Planet</button>
     {!big && <button className="galaxy-render-button" disabled={!planets} onClick={() => s.askBody({ spaceId, kind: 'moon', ...(s.selection?.kind === 'star' && sys.bodies.find((b) => b.id === (s.selection as { id: number }).id)?.kind === 'planet' ? { around: (s.selection as { id: number }).id } : {}) })} data-testid="own-add-moon" title={planets ? 'A moon round one of the planets (the planet chosen, if one is)' : 'A moon goes round a planet: add a planet first'}>+ Moon</button>}
   </>;
   return <>
-    {/* (mapstudio-87) While it is empty the add buttons are in one place: the card in the middle. */}
-    {sys.bodies.length > 0 && <div className="galaxy-bar own-bar" onPointerDown={(e) => e.stopPropagation()} data-testid="own-bar">{buttons(false)}</div>}
+    {/* (mapstudio-87, D550 views-61) While it is empty the add buttons are in one place: the card in the middle. */}
+    {studio && sys.bodies.length > 0 && <div className="galaxy-bar own-bar" onPointerDown={(e) => e.stopPropagation()} data-testid="own-bar">{buttons(false)}</div>}
     {!sys.bodies.length && <div className="own-empty" onPointerDown={(e) => e.stopPropagation()} data-testid="own-empty">
       <b>This solar system is empty.</b>
       <span className="muted">It holds only what you add: stars, planets and moons, each on the orbit you give it.</span>
@@ -261,7 +253,8 @@ export function OwnBodyFacts({ spaceId, id }: { spaceId: string; id: number }) {
       <table className="facts"><tbody>
         <tr><td>Kind</td><td data-testid="star-kind">{body.kind === 'star' ? starClassOf(body.star).name : body.kind === 'moon' ? `Moon of ${centre?.name ?? 'a planet'}` : 'Planet'}</td></tr>
         {body.orbit.au > 0 ? <>
-          <tr><td>Goes round</td><td data-testid="own-fact-around">{from}, {far(body.orbit.au)} away on average</td></tr>
+          {/* (D549, properties-96) The astronomers' unit said in plain words too. */}
+          <tr><td>Goes round</td><td data-testid="own-fact-around">{from}, {far(body.orbit.au)} away on average{body.kind !== 'moon' ? ` (${Number(body.orbit.au.toPrecision(2)).toLocaleString('en-GB')} times as far as the Earth from the Sun)` : ''}</td></tr>
           <tr><td>On {fmt(s.time)}</td><td data-testid="star-distance">{far(now)} from {from === 'the middle of the system' ? 'the middle' : 'it'}</td></tr>
           <tr><td>Once round in</td><td data-testid="own-fact-year">{timeWords(days)}{body.orbit.days ? ' (set by you)' : ''}</td></tr>
         </> : <tr><td>Where</td><td data-testid="own-fact-around">In the middle of the system</td></tr>}
@@ -271,8 +264,9 @@ export function OwnBodyFacts({ spaceId, id }: { spaceId: string; id: number }) {
       {s.pageNow() === 'map' && <div className="link-actions">
         <button className="link" onClick={() => s.askBody({ spaceId, kind: body.kind, id })} data-testid="own-body-change">Change…</button>
         {body.kind === 'planet' && <button className="link" onClick={() => s.askBody({ spaceId, kind: 'moon', around: id })} data-testid="own-body-add-moon">Add a moon…</button>}
-        <button className="link" onClick={() => removeBodyNow(spaceId, id)} data-testid="own-body-remove" title={body.kind === 'planet' ? 'The planet and its moons are removed (Undo brings them back); a map linked to it stays in the project' : 'Removed from the system (Undo brings it back)'}>Delete</button>
       </div>}
+      {/* (D547, properties-49) Removing looks as deleting does everywhere: a red button at the foot (in Map Studio, where the system is built). */}
+      {s.pageNow() === 'map' && <button className="danger" onClick={() => removeBodyNow(spaceId, id)} data-testid="own-body-remove" title={body.kind === 'planet' ? 'The planet and its moons are removed (Undo brings them back); a map linked to it stays in the project' : 'Removed from the system (Undo brings it back)'}>Remove {body.name}</button>}
     </>
   );
 }
@@ -295,8 +289,10 @@ export function OwnBodiesGroup() {
       {s.pageNow() === 'map' ? <div className="link-actions">
         <button className="link" onClick={() => s.askBody({ spaceId: sp.id, kind: 'star' })} data-testid="own-list-add-star">Add a star…</button>
         <button className="link" onClick={() => s.askBody({ spaceId: sp.id, kind: 'planet' })} data-testid="own-list-add-planet">Add a planet…</button>
-        <button className="link" disabled={!sys.bodies.some((b) => b.kind === 'planet')} onClick={() => s.askBody({ spaceId: sp.id, kind: 'moon' })} data-testid="own-list-add-moon">Add a moon…</button>
-      </div> : <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="own-list-in-studio">Add or change them in Map Studio ↗</button>}
+        {/* (D549, properties-86) Greyed with its reason. */}
+        <button className="link" disabled={!sys.bodies.some((b) => b.kind === 'planet')} title={sys.bodies.some((b) => b.kind === 'planet') ? undefined : 'A moon goes round a planet: add a planet first'} onClick={() => s.askBody({ spaceId: sp.id, kind: 'moon' })} data-testid="own-list-add-moon">Add a moon…</button>
+        {!sys.bodies.some((b) => b.kind === 'planet') && <span className="muted small-note">(add a planet first)</span>}
+      </div> : <button className="link" onClick={() => s.jumpTo('map')} data-testid="own-list-to-studio">Add stars, planets and moons in Map Studio ↗</button>}
     </PropGroup>
   );
 }

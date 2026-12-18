@@ -25,6 +25,17 @@ export function rampStrip(type: FieldType): string {
   return `linear-gradient(90deg, ${stops.map((r) => `rgba(${r[1]},${r[2]},${r[3]},${Math.max(0.5, r[4])}) ${Math.round(r[0] * 100)}%`).join(', ')})`;
 }
 
+/** (D549, properties-116) Compass points beside the degrees: the eight, and the degrees each stands for. */
+const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+function Compass({ deg, half, onPick }: { deg: number; half?: boolean; onPick: (d: number) => void }) {
+  const n = half ? 4 : 8, i = Math.round(((deg % 360) + 360) % 360 / 45) % n, exact = Math.abs((((deg % 360) + 360) % 360) - i * 45) < 0.5;
+  const names = half ? ['N–S', 'NE–SW', 'E–W', 'SE–NW'] : POINTS;
+  return <select className="compass" value={exact ? String(i) : ''} onChange={(e) => e.target.value !== '' && onPick(Number(e.target.value) * 45)} title="Or choose a compass point">
+    {!exact && <option value="">…</option>}
+    {names.map((p, k) => <option key={p} value={k}>{p}</option>)}
+  </select>;
+}
+
 const place = (at: [number, number]) => `${Math.abs(at[1]).toFixed(2)}° ${at[1] >= 0 ? 'N' : 'S'}, ${Math.abs(at[0]).toFixed(2)}° ${at[0] >= 0 ? 'E' : 'W'}`;
 
 export function DisasterPanel({ id }: { id: string }) {
@@ -42,7 +53,7 @@ export function DisasterPanel({ id }: { id: string }) {
     <div className="panel disaster-panel" data-testid="disaster-panel">
       <h3>{th.name}</h3>
       <p className="muted" data-testid="disaster-where">{place(th.at)}{th.t ? ` · ${fmt(th.t)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>
-      {!th.look && <p className="muted">Drawn the way before the new shapes: choosing a wind or where it lies below gives it a shape of its own.</p>}
+      {!th.look && <p className="muted">Drawn the older way: choose a wind or the ground below to give it a shape of its own.</p>}
       <PropGroup id="disaster:what" title="Size, place and moment">
         <label className="inline" title={`From ${t.size.min} to ${t.size.max}`}>{t.size.label}
           <NumberField min={t.size.min} max={t.size.max} step={t.size.step} value={th.size} onCommit={(v) => update({ size: v })} testId="disaster-sel-size" /> {t.size.unit}
@@ -62,7 +73,7 @@ export function DisasterPanel({ id }: { id: string }) {
         </>}
         {th.kind === 'earthquake' && (
           <label className="inline" title="The way the fault that broke runs: 0 north-south, 90 east-west">Fault runs
-            <NumberField min={0} max={179} step={15} value={th.windDeg % 180} onCommit={(v) => update({ windDeg: v })} testId="disaster-sel-fault" /> °
+            <NumberField min={0} max={179} step={15} value={th.windDeg % 180} onCommit={(v) => update({ windDeg: v })} testId="disaster-sel-fault" /> ° <Compass deg={th.windDeg % 180} half onPick={(v) => update({ windDeg: v })} />
           </label>
         )}
         {(th.kind === 'earthquake' || th.kind === 'meteor') && (
@@ -107,7 +118,7 @@ export function DisasterPanel({ id }: { id: string }) {
         )}
         {windy && look.wind !== 'none' && (
           <label className="inline" title="The direction the wind carries its plume: 0 north, 90 east, 180 south, 270 west">towards
-            <NumberField min={0} max={359} step={15} value={th.windDeg} onCommit={(v) => update({ windDeg: v })} testId="disaster-sel-wind" /> °
+            <NumberField min={0} max={359} step={15} value={th.windDeg} onCommit={(v) => update({ windDeg: v })} testId="disaster-sel-wind" /> ° <Compass deg={th.windDeg} onPick={(v) => update({ windDeg: v })} />
           </label>
         )}
         <div className="buttons">

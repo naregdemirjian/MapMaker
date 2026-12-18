@@ -12,6 +12,7 @@ export function PicturesSection({ holder }: { holder: cmd.PictureHolder }) {
   const [big, setBig] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const list = cmd.picturesOf(s.world!, holder);
+  const [over, setOver] = useState(false);
   const add = async (files: FileList | null) => {
     if (!files?.length || !s.projectId) return;
     setBusy(true);
@@ -29,7 +30,11 @@ export function PicturesSection({ holder }: { holder: cmd.PictureHolder }) {
     }
   };
   return (
-    <div className="pictures" data-testid="pictures">
+    // (D549, properties-59) Pictures can also be dropped here from the computer's folders.
+    <div className={`pictures ${over ? 'drop-over' : ''}`} data-testid="pictures"
+      onDragOver={(ev) => { if (ev.dataTransfer.types.includes('Files')) { ev.preventDefault(); setOver(true); } }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(ev) => { if (!ev.dataTransfer.files.length) return; ev.preventDefault(); setOver(false); void add(ev.dataTransfer.files); }}>
       {list.length > 0 && (
         <div className="picture-grid">
           {list.map((f, i) => (
@@ -40,7 +45,7 @@ export function PicturesSection({ holder }: { holder: cmd.PictureHolder }) {
           ))}
         </div>
       )}
-      <label className="file-button small">{busy ? 'Adding…' : 'Add pictures…'}<input type="file" accept="image/*" multiple onChange={(ev) => { void add(ev.target.files); ev.target.value = ''; }} data-testid="picture-upload" /></label>
+      <label className="file-button small">{busy ? 'Adding…' : 'Add pictures…'}<input type="file" accept="image/*" multiple onChange={(ev) => { void add(ev.target.files); ev.target.value = ''; }} data-testid="picture-upload" /></label> <span className="muted small-text">or drop them here</span>
       {big && (
         <div className="modal-back" onPointerDown={() => setBig(null)}>
           <img className="picture-large" src={assetUrl(big)} alt="" />

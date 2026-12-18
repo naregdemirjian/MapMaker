@@ -29,6 +29,32 @@ export function animationName(style: string | undefined): string {
   return (ANIMATIONS.find(([v]) => v === (style ?? 'instant'))?.[1] ?? 'Instant').replace(/ \(.*$/, '');
 }
 
+/** (D547, properties-60) An area in round figures: "about 15.8 million km²". */
+export function aboutKm2(km2: number): string {
+  if (km2 >= 1e6) return `about ${(km2 / 1e6).toFixed(km2 >= 1e7 ? 1 : 2).replace(/\.?0+$/, '')} million km²`;
+  if (km2 >= 1000) { const p = 10 ** (Math.floor(Math.log10(km2)) - 1); return `about ${(Math.round(km2 / p) * p).toLocaleString('en')} km²`; }
+  return `${Math.max(1, Math.round(km2)).toLocaleString('en')} km²`;
+}
+
+/** (D549, properties-73) A moment as the map counts: with the time of day only when it has one. */
+export const momentText = (t: Instant): string => fmt(t, t.ms ? 'minute' : 'day');
+
+/** (D547, properties-44) The city nearest the middle of a change's land, on its date, within 800 km (null: none). */
+function nearCity(s: S, f: EffectRow): string | null {
+  if (!f.space_id || !s.engine) return null;
+  const ev = s.world!.get('event', f.event_id);
+  const t = f.at_day !== null ? fromStore(f.at_day, f.at_ms ?? 0) : ev ? fromStore(ev.start_day, ev.start_ms) : s.time;
+  const [lon, lat] = regionCentre(s, f), r = Math.PI / 180;
+  let best: string | null = null, bestKm = 800;
+  const radius = (s.world!.get('map_space', f.space_id)?.radius_m ?? 6371000) / 1000;
+  for (const c of s.engine.charactersAt(f.space_id, t)) {
+    if (s.world!.get('entity', c.entity)?.type_id !== 'settlement') continue;
+    const d = Math.acos(Math.min(1, Math.sin(lat * r) * Math.sin(c.lat * r) + Math.cos(lat * r) * Math.cos(c.lat * r) * Math.cos((lon - c.lon) * r))) * radius;
+    if (d < bestKm) { bestKm = d; best = s.world!.get('entity', c.entity)?.name ?? null; }
+  }
+  return best;
+}
+
 /** One line saying what a change does. */
 export function describeEffect(s: S, f: EffectRow): string {
   const w = s.world!;
@@ -45,26 +71,30 @@ export function describeEffect(s: S, f: EffectRow): string {
     const i = parseJSON<{ relation: string; on?: boolean }>(f.intent, { relation: '' });
     const r = w.get('relation', i.relation);
     const what = r ? cmd.describeRelation(w, r) : '(a deleted relationship)';
-    return `${i.on ? 'Begins' : 'Ends'}: ${what}${f.at_day !== null ? ` (at ${fmt(fromStore(f.at_day, f.at_ms ?? 0), 'minute')})` : ''}`;
+    return `${i.on ? 'Begins' : 'Ends'}: ${what}${f.at_day !== null ? ` (at ${momentText(fromStore(f.at_day, f.at_ms ?? 0))})` : ''}`;
   }
   if (f.kind === 'shape') {
     const i = parseJSON<{ feature: string; off?: boolean }>(f.intent, { feature: '' });
     const ft = w.get('feature', i.feature);
     const what = ft ? `"${ft.name}"` : '(deleted)';
     const layer = f.layer_id ? w.get('layer', f.layer_id)?.name ?? '' : '';
-    return `${layer ? `${layer}: ` : ''}${i.off ? `${what} ends` : `${what} takes its shape`}${f.at_day !== null ? ` (at ${fmt(fromStore(f.at_day, f.at_ms ?? 0), 'minute')})` : ''}`;
+    return `${layer ? `${layer}: ` : ''}${i.off ? `${what} ends` : `${what} takes its shape`}${f.at_day !== null ? ` (at ${momentText(fromStore(f.at_day, f.at_ms ?? 0))})` : ''}`;
   }
   if (f.kind === 'place') {
     const i = parseJSON<{ entity: string; lon?: number; lat?: number; off?: boolean }>(f.intent, { entity: '' });
     return i.off ? `${name(i.entity)} leaves the map` : `${name(i.entity)} is at ${Math.abs(i.lat ?? 0).toFixed(2)}°${(i.lat ?? 0) >= 0 ? 'N' : 'S'}, ${Math.abs(i.lon ?? 0).toFixed(2)}°${(i.lon ?? 0) >= 0 ? 'E' : 'W'}`;
   }
   // (D505, history-55) Summed up per country: a starting map's change gives land to dozens, once per parcel.
-  const owners = changeOwners(s, f, false);
-  const parts = owners.length > 3
+  // (D547, properties-44) In words: who gains how much and where; the layer named only when the map has several.
+  const few = changeOwners(s, f, false).length <= 3;
+  const owners = changeOwners(s, f, few);
+  const city = few ? nearCity(s, f) : null;
+  const parts = !few
     ? [`${owners.length} countries (${owners.slice(0, 3).map((o) => o.name).join(', ')}, …)`]
-    : owners.map((o) => `${o.parcels} parcel${o.parcels === 1 ? '' : 's'} → ${o.name}`);
-  const layer = f.layer_id ? w.get('layer', f.layer_id)?.name : '';
-  return `${layer}: ${parts.join('; ')}${f.at_day !== null ? ` (at ${fmt(fromStore(f.at_day, f.at_ms ?? 0), 'minute')})` : ''}`;
+    : owners.map((o) => (o.id ? `${o.name} gains ${aboutKm2(o.km2)}` : `${aboutKm2(o.km2)} left to nobody`));
+  const several = !!f.space_id && w.all('layer').filter((l) => l.space_id === f.space_id && l.kind === 'partition').length > 1;
+  const layer = several && f.layer_id ? w.get('layer', f.layer_id)?.name : '';
+  return `${layer ? `${layer}: ` : ''}${parts.join('; ')}${city ? ` near ${city}` : ''}${f.at_day !== null ? ` (at ${momentText(fromStore(f.at_day, f.at_ms ?? 0))})` : ''}`;
 }
 
 /** (D505) Who a change of land gives land to, one line per owner: parcels and (if asked) area in km², largest first. */
@@ -184,8 +214,9 @@ export function ChangePanel({ id }: { id: string }) {
       {animatable && (
         <PropGroup id="change:animation" title="Animation">
           <label>How it happens
-            <select value={spec?.style ?? 'instant'} onChange={(e) => setChangeAnimation(s, f, e.target.value)} data-testid="transition-style">
-              {ANIMATIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+            <select value={spec?.style ?? 'instant'} onChange={(e) => setChangeAnimation(s, f, e.target.value)} data-testid="transition-style" title={ANIMATIONS.find(([v]) => v === (spec?.style ?? 'instant'))?.[1]}>
+              {/* (D549, properties-79) Short names; the explanation in the hint. */}
+              {ANIMATIONS.map(([v, label]) => <option key={v} value={v} title={label}>{label.replace(/ \(.*$/, '')}</option>)}
             </select>
           </label>
           <ChangeLength f={f} ev={ev} />

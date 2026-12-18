@@ -10,6 +10,7 @@ import { spaceScene } from '../../space/scene.ts';
 import { BODIES, MOONS, orbitalYears } from '../../space/solar.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { ThingMaps } from './Links.tsx';
+import { PropGroup } from '../shell/Group.tsx';
 import { OwnBodyFacts } from './OwnSystem.tsx';
 
 export function StarPanel({ id }: { id: number }) {
@@ -50,19 +51,18 @@ export function StarPanel({ id }: { id: number }) {
       </tbody></table>}
       {/* (D442) Its own map: a planet's map, a star's solar system, a star system's star map. */}
       <ThingMaps thing={{ body: id, name: st.name }} />
-      {known.length > 0 && <>
-        <h4>Known planets</h4>
+      {/* (D550, properties-87) One style: folding groups like "Its map" above. */}
+      {known.length > 0 && <PropGroup id="star:planets" title="Known planets">
         <div data-testid="star-planets">{known.map((p) => (
           <div key={p.name} className="row" data-testid="star-planet" title={p.year ? `Found in ${p.year}${p.method ? ` ${foundBy(p.method)}` : ''}` : ''}>
             <b>{p.name}</b> <span className="muted">· {p.days !== null ? (p.days < 2 ? `round its star in ${(p.days * 24).toFixed(1)} hours` : p.days < 1000 ? `round its star in ${p.days < 20 ? p.days.toFixed(1) : Math.round(p.days)} days` : `round its star in ${(p.days / 365.25).toFixed(1)} years`) : 'its year not known'}{p.au !== null ? `, ${p.au < 0.1 ? p.au.toFixed(3) : p.au.toFixed(2)} au out` : ''} · {planetSize(p)}{p.year ? ` · found ${p.year}` : ''}</span>
           </div>))}</div>
         <p className="muted">From the Open Exoplanet Catalogue (MIT licence).</p>
-      </>}
-      {system.length > 1 && <>
-        <h4>Its system</h4>
+      </PropGroup>}
+      {system.length > 1 && <PropGroup id="star:system" title="Its system">
         {system.map((x) => <div key={x.id} className={`row ${x.id === id ? 'sel' : ''}`} onClick={() => s.set({ selection: { kind: 'star', id: x.id } })}><span className="swatch" style={{ background: starColour(x.spect) }} />{x.name} <span className="muted">· {starKind(x.spect).toLowerCase()}</span></div>)}
-      </>}
-      <h4>Held by</h4>
+      </PropGroup>}
+      <PropGroup id="star:held" title="Held by">
       <div data-testid="star-holder">{holder ? <><span className="swatch" style={{ background: holder.color }} />{s.engine!.nameAt(holder.id, s.time) ?? holder.name} <span className="muted">on {fmt(s.time)}</span></> : <span className="muted">Nobody on {fmt(s.time)}</span>}</div>
       {steps.length > 0 && <div className="star-history">
         {steps.map((x) => { const e = x.entity ? s.world!.get('entity', x.entity) : null; const ev = s.world!.get('event', x.eventId); return (
@@ -70,21 +70,21 @@ export function StarPanel({ id }: { id: number }) {
             <span className="date">{x.t.day === -Infinity ? 'From the beginning' : fmt(x.t)}</span> {e ? <><span className="swatch" style={{ background: e.color }} />{e.name}</> : 'nobody'}{ev && !isBaseEvent(ev.id) ? <span className="muted"> · {ev.name}</span> : null}
             <span className="row-tools">
               {x.t.day !== -Infinity && <button className="small" onClick={() => s.setTime(x.t)}>Go to</button>}
-              <button className="small danger" title="Take this change back out" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, x.effectId))}>×</button>
+              <button className="remove-x" title="Take this change back out" aria-label="Take this change back out" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, x.effectId))}>×</button>
             </span>
           </div>
         ); })}
       </div>}
       <p className="muted">To give it to a country or faction, use the Star systems tool{solar ? ' (on this map, it gives planets)' : ''}.</p>
-      {lanes.length > 0 && <>
-        <h4>Lanes on {fmt(s.time)}</h4>
+      </PropGroup>
+      {lanes.length > 0 && <PropGroup id="star:lanes" title={`Lanes on ${fmt(s.time)}`}>
         {lanes.map((l) => { const other = cat.byId.get(l.a === id ? l.b : l.a); const e = l.entity ? s.world!.get('entity', l.entity) : null; return (
           <div key={l.effectId} className="row" data-testid="star-lane">
             <span className="swatch" style={{ background: e?.color ?? '#9fb8d6' }} />to {other?.name ?? '?'}{e ? <span className="muted"> · {e.name}</span> : null}{l.progress < 1 ? <span className="muted"> · on its way ({Math.round(l.progress * 100)}%)</span> : null}
-            <span className="row-tools"><button className="small" title="The lane is closed from the date viewed" onClick={() => s.execute((wd) => cmd.setLane(wd, { spaceId: s.spaceId, a: l.a, b: l.b, on: false, entity: '', mode: placementMode(), label: `the lane to ${other?.name ?? 'a star'}` }))} data-testid="star-lane-close">Closes on {fmt(s.time)}</button></span>
+            <span className="row-tools"><button className="small" title="The lane is closed from the date viewed" onClick={() => s.execute((wd) => cmd.setLane(wd, { spaceId: s.spaceId, a: l.a, b: l.b, on: false, entity: '', mode: placementMode(), label: `the lane to ${other?.name ?? 'a star'}` }))} data-testid="star-lane-close">Close it on {fmt(s.time)}</button></span>
           </div>
         ); })}
-      </>}
+      </PropGroup>}
       <div className="buttons">
         <button onClick={() => s.setCamera({ ...s.camera, target: [st.x, st.y, st.z] })} data-testid="star-centre" title={scene.own ? 'The view turns around it (⌂ goes back to the middle of the system)' : 'The view turns around this star (⌂ goes back to the Sun)'}>Turn the view around it</button>
       </div>
