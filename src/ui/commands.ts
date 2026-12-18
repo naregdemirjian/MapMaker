@@ -197,7 +197,7 @@ export const COMMANDS: Command[] = [
   // (D500) Every long help shown in full again, or all folded to their small ? (as in Settings).
   { id: 'help-texts', name: 'Show help texts', checked: () => helpTextsOn(), run: (s) => { setHelpTexts(!helpTextsOn()); s.set({}); } },
   // (D272) The Planet Studio's overhaul, step 9: what this computer can do for a planet's detailed map.
-  { id: 'detail-test', name: 'Test this computer for detailed planet maps…', run: dialog('detail-test') },
+  { id: 'detail-test', name: 'Troubleshooting: test this computer for detailed planet maps…', run: dialog('detail-test') },
 ];
 
 const BY_ID = new Map(COMMANDS.map((c) => [c.id, c]));
@@ -211,7 +211,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
   { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'new-layer', 'flat-library', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
   { id: 'history', name: 'History', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'map-alone', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout'] },
-  { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', 'detail-test'] },
+  { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'detail-test'] /* (dialogs-111, D556) apart, as troubleshooting */ },
 ];
 
 export const canRun = (c: Command, s: AppStore = store): boolean => !c.enabled || c.enabled(s);

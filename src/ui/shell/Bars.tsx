@@ -74,7 +74,8 @@ export function TopBar() {
       <div className="brand">Map Maker</div>
       <MenuBar />
       {one ? <StudioBar /> : <div className="spacer" />}
-      <div className="project-name" title={s.projectDir}>{s.projectId}</div>
+      {/* (start-43, D555) The project open, named plainly: a click opens the Projects window; its whole name on hover. */}
+      <button className="project-name" title={`${s.projectId}: the projects (Ctrl+O)`} onClick={() => s.showProjects()} data-testid="top-project-name">{s.projectId}</button>
     </header>
   );
 }

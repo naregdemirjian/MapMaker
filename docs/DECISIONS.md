@@ -61,6 +61,55 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D556. Menus and windows, step 3j.5: the smaller windows in order (18 December 2026)
+
+**Why.** Step 3j.5 of the interface plan (D486): the remaining windows' layout.
+**What.**
+- **Folded**: Import borders' colours, dated shapes and matching distance under More, open when used (dialogs-79);
+  Names and labels' pixel limits under More (dialogs-95).
+- **Said on screen**, a few words under each, not only on hover: Borders within, Export data's ticks, the cities'
+  settings, an era's "quiet" (dialogs-128); "the Territory brush is taken up" beside Record what I draw next
+  (dialogs-101); "kept" where the plain Event type has no Delete (dialogs-158); a new layer's box shows the name it
+  gets ("e.g. Territory", dialogs-89).
+- **The drawing's question**: the day without the time (dialogs-115); what both choices share said once under them
+  (dialogs-114); the window grows downward from a fixed top, so Apply no longer jumps (dialogs-167).
+- **Event types**: an empty length reads "at once", its unit greyed (dialogs-103); Copy and Delete level (dialogs-156).
+- **Help**: the detailed-map test apart, as "Troubleshooting: …" (dialogs-111), a usual width until there are
+  pictures, a Close before it starts (dialogs-112), and "closing does not stop the test" said while it runs
+  (dialogs-113: the × already let it go on, as its hover said); Getting started in the usual frame (dialogs-105).
+- **Small looks**: the cities' and characters' sizes as sliders (dialogs-150); the reset arrows plainer (dialogs-151);
+  colour squares apart from their words (dialogs-149); group colours as dots beside tick boxes (dialogs-154); the
+  gallery's icons level with the names, cards wider (dialogs-141); "Which city" without a ▼ (dialogs-169); a new
+  event starts on the day, not at the minute playing stopped (dialogs-155); Splits off on in line (dialogs-104).
+**Measured.** Type check clean; build; a scratch run (Getting started's ×, the test's width 600, Names and labels,
+New layer's "e.g. Territory", Event types' "kept"): no page errors; `npm test` 1,316 pass, 0 fail.
+**Not done.** dialogs-124 (one look for headings in windows) waits for the look pass: it touches every window.
+dialogs-170 was done in D553 (the greyed line says "Make a second map first").
+
+### D555. Menus and windows, step 3j.4: projects and versions, the poster window, settings folded (18 December 2026)
+
+**Why.** Step 3j.4 of the interface plan (D486): the start's projects, versions and the windows' buttons.
+**What.**
+- **Projects**: the open project can be renamed (closed, renamed, opened again; start-27); one click on a tile's Open
+  under the pointer opens it (start-22); the name in the top bar opens Projects (start-43); no folder paths in the
+  footer or the Delete window (dialogs-67; the folder still on hover); "Places" counts cities and things on layers,
+  not countries (start-31); the ⓘ only once there are projects (start-16).
+- **Versions** (dialogs-73, -75): moments as the app writes them ("Today, 10:32", "16 December 2026, 10:47"); a
+  version renamed (double-click or Rename) or deleted (asked in a note: its saved copy goes for good), the actions
+  shown on hover.
+- **Poster** (dialogs-59, -81, -82, -129 to -133): widths with commas, "Print resolution", the limit whole, sizes and
+  bytes under Details; the star map's shots alike. Settings' screen "Sharpness" is "Screen pixels drawn".
+- **Settings** (dialogs-60, -83, -84): the five detailed choices under Fine-tune (open while one's own choices are
+  used); "Using: …" said only then; the help one short line each.
+- **Buttons** (dialogs-63): "Done", not blue, where changes apply as made (What is shown, Sea level, the sky's and the
+  galaxy's look, Settings, Label style, Your library, theme gallery); Data sources a plain Close. Export data and Send
+  to keep their Close beside the action (the texts pass).
+- Event types' Copy and Delete, the calendar's month and era × , show on hover (dialogs-102, -117); Getting started
+  names its places as links that go there (dialogs-106); map names in curly quotes (dialogs-125).
+**Measured.** Type check clean; build; a scratch run in the test browser (Settings fold, a version saved, renamed,
+deleted, Getting started's Territory brush link, Event types' hidden actions): no page errors; `npm test` 1,316 pass, 0 fail.
+**Not done.** start-4, start-5: examples (the user's wish).
+
 ### D554. Menus and windows, step 3j.3: the bars quieter, keys for the projects, a gallery that makes at once (18 December 2026)
 
 **Why.** Step 3j.3 of the interface plan (D486; 33 points).

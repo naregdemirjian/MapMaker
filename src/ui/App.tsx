@@ -62,13 +62,14 @@ import { ReframeDialog } from './star/Reframe.tsx';
 import { NetworkDialog } from './star/Routes.tsx';
 import { ThemeGallery } from './star/Style.tsx';
 import { NewMapDialog } from './components/MapGallery.tsx';
+import { DialogFrame } from './shell/DialogFrame.tsx';
 import { spaceDown, spaceHeld, spaceUp } from './gestures.ts';
 
 /** Help › Getting started, as a window (Escape closes it, as every window, D497). */
 function GettingStarted() {
   const close = () => store.set({ dialog: null });
-  useEscapeCloses(close);
-  return <div className="modal-back" onClick={close}><div className="modal" role="dialog" aria-label="Getting started" data-testid="getting-started-dialog" onClick={(e) => e.stopPropagation()}><QuickStart /><div className="modal-actions"><button onClick={close}>Close</button></div></div></div>;
+  // (dialogs-105, D556) The usual frame: a × at the top right, the title in the head; Close at the bottom too.
+  return <DialogFrame title="Getting started" testId="getting-started-dialog" className="getting-started" onClose={close}><QuickStart /><div className="modal-actions"><button onClick={close}>Close</button></div></DialogFrame>;
 }
 
 /** The story line's tools by their letters (as written on their buttons). */

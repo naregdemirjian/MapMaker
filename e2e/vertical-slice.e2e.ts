@@ -303,7 +303,7 @@ try {
     await page.getByTestId('dataset-natural-earth').waitFor();
     assert.match(await page.getByTestId('dataset-natural-earth').innerText(), /Public domain/);
     await screenshot('data-sources');
-    await page.locator('.modal button.primary', { hasText: 'Close' }).click();
+    await page.getByTestId('data-sources-close').click(); // (D555, dialogs-63: Close is no longer the blue button)
     await page.locator('.modal').waitFor({ state: 'detached' });
     // The test countries are drawn over the Atlantic; their territory is kept over the sea until the
     // coastline clipping step switches clipping back on.

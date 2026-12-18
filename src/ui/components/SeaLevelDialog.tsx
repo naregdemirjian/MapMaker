@@ -39,7 +39,7 @@ export function SeaLevelDialog() {
   return (
     <DialogFrame title={'Sea level over time'} testId="sea-level-dialog" side onClose={close}>
         <HelpNote id="sea-level"><p className="muted">
-          The sea of "{space.name}" at the dates below, in metres above or below today's. Between them it rises or falls
+          The sea of “{space.name}” at the dates below, in metres above or below today's. Between them it rises or falls
           steadily; before the first and after the last it stays as it is there. At any other level than today's, the
           coasts are where Earth's terrain then meets the sea (heights about 10 km apart), and territory that ends at the
           coast ends there.
@@ -64,7 +64,7 @@ export function SeaLevelDialog() {
           <button onClick={iceAge} data-testid="sea-ice-age" title="About 130 m lower 21,000 years ago, near today's from about 4000 BCE (a usual reconstruction, rounded)">The end of the last ice age</button>
           {points.length > 0 && <button onClick={() => save([])} data-testid="sea-clear">Today's sea at all times</button>}
         </div>
-        <div className="modal-actions close-only"><button className="primary" onClick={close}>Close</button></div>
+        <div className="modal-actions close-only"><button onClick={close}>Done</button></div>
     </DialogFrame>
   );
 }

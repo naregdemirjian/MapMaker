@@ -285,7 +285,7 @@ export function DataExportDialog() {
     }
   };
   const box = (k: keyof typeof which, label: string, hint: string) => (
-    <label className="check" title={hint}><input type="checkbox" checked={which[k]} onChange={(ev) => setWhich({ ...which, [k]: ev.target.checked })} data-testid={`data-${k}`} /> {label}</label>
+    <label className="check" title={hint}><input type="checkbox" checked={which[k]} onChange={(ev) => setWhich({ ...which, [k]: ev.target.checked })} data-testid={`data-${k}`} /> {label}<span className="muted small-note check-why">{hint}</span></label>
   );
   useEscapeCloses(close);
   return (

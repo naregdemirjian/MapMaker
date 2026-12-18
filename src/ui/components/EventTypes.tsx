@@ -35,8 +35,8 @@ function LengthField({ value, onChange, testId }: { value: types.EventLength | n
   };
   return (
     <span className="type-length">
-      <input type="number" min={1} placeholder="–" title="Empty: a new event of the type happens at once" value={n} onChange={(e) => { setN(e.target.value); if (!(e.nativeEvent as Event & { inputType?: string }).inputType) commit(e.target.value, unit); }} onBlur={() => commit(n, unit)} onKeyDown={(e) => e.key === 'Enter' && commit(n, unit)} data-testid={`${testId}-n`} />
-      <select value={unit} onChange={(e) => commit(n, e.target.value as types.LengthUnit)} data-testid={`${testId}-unit`}>
+      <input type="number" min={1} placeholder="at once" title="Empty: a new event of the type happens at once (D556, dialogs-103)" value={n} onChange={(e) => { setN(e.target.value); if (!(e.nativeEvent as Event & { inputType?: string }).inputType) commit(e.target.value, unit); }} onBlur={() => commit(n, unit)} onKeyDown={(e) => e.key === 'Enter' && commit(n, unit)} data-testid={`${testId}-n`} />
+      <select value={unit} disabled={!String(n).trim()} onChange={(e) => commit(n, e.target.value as types.LengthUnit)} data-testid={`${testId}-unit`}>
         <option value="day">days</option><option value="month">months</option><option value="year">years</option>
       </select>
     </span>
@@ -83,6 +83,7 @@ export function EventTypesBody({ compact }: { compact?: boolean }) {
                   if (s.execute((wd) => types.deleteEventTypes(wd, [t.id])) === undefined) return;
                   if (n) s.result(`Deleted the type "${t.name}": its ${n === 1 ? 'event is now a plain event' : `${n} events are now plain events`}.`, { label: 'Undo', run: () => s.undo() });
                 }} data-testid={`type-delete-${t.name}`}>Delete</button>}
+                {fixed && <span className="muted small-note" title="Every event without a type of its own is a plain event, so this type cannot be deleted" data-testid={`type-kept-${t.name}`}>kept</span>}
               </span>
             </div>
           );

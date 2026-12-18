@@ -67,7 +67,7 @@ export function ShowDialog() {
           {terrainSourceOf(space) && <button className="link" onClick={() => goTo('terrain')} data-testid="show-part-terrain">Terrain</button>}
         </div>
         <h3 data-part="shown">What is shown</h3>
-        <HelpNote id="show"><p className="muted">On "{space.name}", while you work and in presentation and exports, each on its own: hiding something while you work keeps it in your exports.</p></HelpNote>
+        <HelpNote id="show"><p className="muted">On “{space.name}”, while you work and in presentation and exports, each on its own: hiding something while you work keeps it in your exports.</p></HelpNote>
         <table className="show-table">
           <thead><tr><th /><th>While working</th><th>In presentation and exports</th></tr></thead>
           <tbody>
@@ -91,7 +91,7 @@ export function ShowDialog() {
         )}
         {space.kind === 'sphere' && <div data-part="cities"><CitiesShownSection spaceId={space.id} /></div>}
         {terrainSourceOf(space) && <TerrainSection spaceId={space.id} look={look} earth={terrainSourceOf(space) === 'earth'} planet={terrainSourceOf(space) === 'planet'} />}
-        <div className="modal-actions close-only"><button className="primary" onClick={close}>Close</button></div>
+        <div className="modal-actions close-only"><button onClick={close}>Done</button></div>
     </DialogFrame>
   );
 }

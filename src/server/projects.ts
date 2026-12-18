@@ -255,7 +255,7 @@ export class ProjectRegistry {
       const span = spanOf(spaces[0] ? { settings: spaces[0].settings } as Pick<MapSpaceRow, 'settings'> : undefined, first, last);
       return {
         id, dir, created, modified: was.mtime.toISOString(), bytes: folderBytes(dir), maps, kind: spaces[0]?.kind ?? null, span,
-        events: count('SELECT count(*) AS n FROM event WHERE id != ?', BASE_EVENT_ID), places: count('SELECT count(*) AS n FROM entity'),
+        events: count('SELECT count(*) AS n FROM event WHERE id != ?', BASE_EVENT_ID), places: count("SELECT count(*) AS n FROM entity WHERE type_id = 'settlement'") + count('SELECT count(*) AS n FROM feature'),
         shots: count('SELECT count(*) AS n FROM sequence'), versions: count("SELECT count(*) AS n FROM version WHERE kind = 'named'"), backups: listBackups(dir).length,
       };
     } finally {

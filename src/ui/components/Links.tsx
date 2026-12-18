@@ -241,7 +241,7 @@ function LinkFromMap({ spaceId, close: shut }: { spaceId: string; close: () => v
           </>}
         </>}
         {!ownSys && <label>{part ? 'What it is there (if you wish to say)' : `Which ${word}`}
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} list="link-things" placeholder={part ? 'A rogue planet, a station, a realm…' : `The ${word}'s name`} data-testid="link-name" />
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} list="link-things" className="find-box" placeholder={part ? 'A rogue planet, a station, a realm…' : `The ${word}'s name`} data-testid="link-name" />
           <datalist id="link-things">{things.slice(0, 2000).map((t) => <option key={t.id} value={t.name} />)}</datalist>
         </label>}
         <p className="muted small-note" data-testid="link-note">

@@ -101,7 +101,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   const [infoOn, setInfoOn] = useState(() => { try { return localStorage.getItem('mapmaker.projectInfo') === '1'; } catch { return false; } });
   const [details, setDetails] = useState<ProjectDetails | null>(null);
   const [deleted, setDeleted] = useState<DeletedProject[]>([]);
-  // (start-42, D553) File › New project…: the New project window at once.
+  // (start-42, D554) File › New project…: the New project window at once.
   const [asking, setAsking] = useState<'new' | { del: ProjectInfo; backups: number } | { purge: DeletedProject } | { versions: ProjectInfo } | null>(() => { const n = store.projectsAsNew; store.projectsAsNew = false; return n ? 'new' : null; });
   const [examples, setExamples] = useState<Array<{ id: string; name: string; about: string }>>([]);
   const [building, setBuilding] = useState('');
@@ -147,11 +147,13 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   const open = (p: ProjectInfo) => { if (renaming !== p.id) void s.switchProject(p.id); };
   /** The open project's folder is in use: renamed or deleted only once it is closed. */
   const inUse = (p: ProjectInfo, what: string) => { if (p.id !== openId) return false; s.toast(`“${p.name}” is open. Close it first (File › Close project) to ${what} it.`); return true; };
-  const startRename = (p: ProjectInfo) => { setChosen(p.id); if (inUse(p, 'rename')) return; setRenaming(p.id); setNewName(p.name); };
+  // (start-27, D555) The open project is renamed too: closed, renamed and opened again (the window comes back over it).
+  const startRename = (p: ProjectInfo) => { setChosen(p.id); setRenaming(p.id); setNewName(p.name); };
   const finishRename = async (p: ProjectInfo, keep: boolean) => {
     setRenaming(null);
     const name = newName.trim();
     if (!keep || !name || name === p.name) return;
+    if (p.id === openId) { void s.renameOpenProject(name).then(() => s.showProjects()); return; }
     try { const r = await Api.renameProject(p.id, name); carryKept(p.id, r.id, 'moved'); await refresh(); setChosen(r.id); } catch (e) { fail(e); }
   };
   const duplicate = async (p: ProjectInfo) => {
@@ -211,7 +213,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     { label: p.id === openId ? 'Go back to it' : 'Open', shortcut: 'Enter', run: () => open(p), testId: 'pm-open' },
     ...(p.id === openId ? [{ label: 'Close project', run: () => void s.closeProjectAsked(), testId: 'pm-close' }] : []),
     'divider',
-    { label: 'Rename', shortcut: 'F2', disabled: p.id === openId, run: () => startRename(p), testId: 'pm-rename' },
+    { label: 'Rename', shortcut: 'F2', run: () => startRename(p), testId: 'pm-rename' },
     { label: 'Duplicate', shortcut: 'Ctrl+D', run: () => void duplicate(p), testId: 'pm-duplicate' },
     'divider',
     { label: 'Set thumbnail…', run: () => choosePicture(p), testId: 'pm-thumbnail' },
@@ -224,7 +226,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     // (D498, continuity-14) Information counts them; here they are, also of a project that is not open.
     { label: 'Versions and backups…', run: () => setAsking({ versions: p }), testId: 'pm-versions' },
     'divider',
-    { label: 'Delete…', shortcut: 'Del', danger: true, disabled: p.id === openId, run: () => void askDelete(p), testId: 'pm-delete' },
+    { label: p.id === openId ? 'Delete… (close it first)' : 'Delete…', shortcut: 'Del', danger: true, disabled: p.id === openId, run: () => void askDelete(p), testId: 'pm-delete' },
   ];
 
   // The keyboard on the tiles: arrows to choose, Enter to open, F2 to rename, Delete, Ctrl+D, Ctrl+I.
@@ -290,7 +292,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
           <div className="pp-bar">
             <h1>{heading}</h1>
             <label className="pp-filter">Filter<input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={`Filter ${heading.toLowerCase()}`} aria-label="Filter" data-testid="pp-filter" /></label>
-            {view === 'home' && (
+            {view === 'home' && s.projects.length > 0 && (
               <button className={`pp-icon${infoOn ? ' on' : ''}`} aria-label="Information" aria-pressed={infoOn} title={keyWords('Information (Ctrl+I)')} onClick={() => setInfoOn(!infoOn)} data-testid="pp-info-toggle">
                 <span className="pp-i" aria-hidden="true">i</span> Information
               </button>
@@ -326,6 +328,8 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
                       {p.id === openId ? <span className="pp-card-open" data-testid="pp-open-now">Open now</span> : <span className="pp-card-span">{d?.span ?? ''}</span>}
                     </div>
                     <Thumb p={p} stamp={s.thumbsAt} />
+                    {/* (start-22, D555) One click opens: an Open button on the tile under the pointer (a click elsewhere chooses it). */}
+                    {renaming !== p.id && <button className="pp-tile-open" onClick={(e) => { e.stopPropagation(); open(p); }} onDoubleClick={(e) => e.stopPropagation()} data-testid={`pp-tile-open-${p.id}`}>{p.id === openId ? 'Go back to it' : 'Open'}</button>}
                     <div className="pp-card-foot">
                       <div className="pp-card-text">
                         {renaming === p.id
@@ -358,7 +362,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             )}
             {view === 'deleted' && (
               <div className="pp-rows">
-                <p className="muted pp-note">Deleted projects are kept here for 30 days, then removed for good. They are in the folder “Recently deleted” inside your projects folder.</p>
+                <p className="muted pp-note">Deleted projects are kept here for 30 days, then removed for good.</p>
                 {!deleted.length && <div className="pp-empty">Nothing was deleted in the last 30 days.</div>}
                 {deleted.filter((d) => match(d.name)).map((d) => (
                   <div key={d.key} className="pp-row" data-testid={`deleted-${d.key}`}>
@@ -374,8 +378,9 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
           </div>
           <footer className="pp-foot">
             {/* (starmap-124) One New project (at the top), one close (×, Esc); a project's place is under Information. */}
-            <span className="muted pp-where" title={s.projectsDir}>{view === 'home' && current ? '' : s.projectsDir ? `Projects are stored in ${s.projectsDir}` : ''}</span>
-            <button className="pp-open" disabled={view !== 'home' || !current} onClick={() => current && open(current)} data-testid="pp-open">{current && current.id === openId ? 'Go back to it' : 'Open'}</button>
+            {/* (dialogs-67, D555) No folder path here (Projects folder… shows it on hover); (start-16) Open only when it can open. */}
+            <span className="pp-where" />
+            {view === 'home' && current && <button className="pp-open" onClick={() => open(current)} data-testid="pp-open">{current.id === openId ? 'Go back to it' : 'Open'}</button>}
           </footer>
         </main>
         {infoOn && view === 'home' && (
@@ -400,7 +405,6 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
         <Modal title="Delete project" onClose={() => setAsking(null)}>
           <p><b>Delete “{asking.del.name}”?</b></p>
           <p className="muted">It is kept in Recently deleted for 30 days{asking.backups ? `, with its ${asking.backups} ${asking.backups === 1 ? 'backup' : 'backups'},` : ''} and can be restored from there.</p>
-          <div className="pp-path">{asking.del.dir}</div>
           <div className="modal-actions"><button onClick={() => setAsking(null)}>Cancel</button><button className="pp-danger" autoFocus onClick={() => void remove(asking.del)} data-testid="pp-delete-ok">Delete</button></div>
         </Modal>
       )}

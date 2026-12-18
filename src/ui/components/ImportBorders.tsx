@@ -179,6 +179,10 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
             <label>Names from<select value={nameKey} onChange={(e) => setNameKey(e.target.value)} data-testid="import-borders-name">
               <option value="">(choose)</option>{keys.map((k) => <option key={k} value={k}>{k}</option>)}
             </select></label>
+          </div>
+          {/* (dialogs-79, D556) The rarer choices under More: colours from the file, dated shapes, the distance borders are matched within. */}
+          <details className="more-fold" open={dated || !!colorKey || matchKm !== 5 || undefined} data-testid="import-borders-more"><summary>More</summary>
+          <div className="two">
             <label>Colours from<select value={colorKey} onChange={(e) => setColorKey(e.target.value)} title="A property holding colours (#c0392b); otherwise each new country gets a colour of its own">
               <option value="">(colours of their own)</option>{keys.map((k) => <option key={k} value={k}>{k}</option>)}
             </select></label>
@@ -200,6 +204,8 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
           <label className="check"><input type="checkbox" checked={firstAsStart} onChange={(e) => setFirstAsStart(e.target.checked)} data-testid="import-borders-first-start" /> {dated ? 'The earliest shapes are the starting map (their countries exist from the beginning)' : 'The first map is the starting map (the countries exist from the beginning)'}</label>
           {!dated && <label className="check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} data-testid="import-borders-replace" /> Land a map does not show becomes nobody's at its date</label>}
           <label title="Two maps rarely draw a border along exactly the same line. A border this close to one already on the map is taken as the same border and follows it, so no slivers of land are left between the two. 0 keeps every line as the file draws it.">Borders within<input type="number" min={0} max={50} step={0.5} value={matchKm} onChange={(e) => setMatchKm(Math.max(0, Math.min(50, Number(e.target.value) || 0)))} data-testid="import-borders-match" style={{ width: '5em', margin: '0 0.4em' }} />km of one already on the map are the same border</label>
+          <p className="muted small-note">Two maps rarely draw a border on the same line: one this close follows the one already there, leaving no slivers (0: every line as drawn).</p>
+          </details>
           <p className="muted">{dated ? 'On the political layer of this map, one undo step for all of it: each shape is its country\'s land from its first date to its last, and land no shape of the time covers is nobody\'s.' : `On the political layer of this map, one undo step for each file. Files without a date take the date viewed (${fmt(s.time)}).`}</p>
         </>}
         {progress && <p className="muted" data-testid="import-borders-progress">{progress}</p>}

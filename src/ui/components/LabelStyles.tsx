@@ -49,10 +49,13 @@ export function LabelStyleEditor({ value, onChange, idPrefix }: { value: LabelSt
       </div>
       <label>Outline width<Keyed path={['haloWidth']} value={value.haloWidth} label="Outline width" testId={`${idPrefix}-halo-width`}><Slider value={value.haloWidth} def={DEFAULT_LABEL_STYLE.haloWidth} min={0} max={0.5} step={0.01} onCommit={(v) => onChange({ haloWidth: v })} format={(v) => (v === 0 ? 'none' : `${Math.round(v * 100)}% of the letter size`)} /></Keyed></label>
       <label>Size<Keyed path={['sizeScale']} value={value.sizeScale} label="Size" testId={`${idPrefix}-size`}><Slider value={value.sizeScale} def={DEFAULT_LABEL_STYLE.sizeScale} min={0.2} max={4} step={0.05} onCommit={(v) => onChange({ sizeScale: v })} format={(v) => `${Math.round(v * 100)}%`} testId={`${idPrefix}-size`} /></Keyed></label>
+      {/* (dialogs-95, D556) The pixel limits under More. */}
+      <details className="more-fold" data-testid={`${idPrefix}-more`}><summary>More</summary>
       <div className="two">
         <label>Smallest (px)<Keyed path={['minSize']} value={value.minSize} label="Smallest (px)" testId={`${idPrefix}-min-size`}><input type="number" min={2} max={400} value={value.minSize} onChange={(e) => Number(e.target.value) > 0 && onChange({ minSize: Number(e.target.value) })} /></Keyed></label>
         <label>Largest (px)<Keyed path={['maxSize']} value={value.maxSize} label="Largest (px)" testId={`${idPrefix}-max-size`}><input type="number" min={2} max={400} value={value.maxSize} onChange={(e) => Number(e.target.value) > 0 && onChange({ maxSize: Number(e.target.value) })} /></Keyed></label>
       </div>
+      </details>
       <p className="muted">Sizes are as on a full-HD picture; larger and smaller pictures scale them alike.</p>
     </div>
   );
@@ -89,13 +92,13 @@ export function LabelStyleDialog({ onClose }: { onClose: () => void }) {
         <h4>Cities</h4>
         <HelpNote id="label-cities"><p className="muted">As maps online draw them, unless changed here: a small dot (a ring round a dot for a country's capital) and the name beside it, larger and bolder for bigger and more important cities; zoomed out, only the most important show, more appearing as you close in. A city's importance comes from its people, or as rated in its panel; a city of your own not rated keeps its dot at every scale.</p></HelpNote>
         {/* (dialogs-29, D553) The cities' three sizes together: the size of all of them, and of their dots and names within it. */}
-        <CityStyleEditor all={<label title="Every city's dot and name together: the dot size and name size below are shares of this">Size of all cities (%)<NumberField min={25} max={400} step={5} value={Math.round(cmd.pointStyle(w).city * 100)} def={100} onCommit={(n) => s.execute((wd) => cmd.setPointStyle(wd, { city: n / 100 }))} testId="city-size" /></label>} />
+        <CityStyleEditor all={<label title="Every city's dot and name together: the dot size and name size below are shares of this">Size of all cities<Slider min={25} max={400} step={5} value={Math.round(cmd.pointStyle(w).city * 100)} def={100} format={(v) => `${v} %`} onCommit={(n) => s.execute((wd) => cmd.setPointStyle(wd, { city: n / 100 }))} testId="city-size" /></label>} />
         <h4>Characters</h4>
         <p className="muted">Characters grow as you zoom in and shrink as you zoom out; names too small to read are left out.</p>
-        <label>Size of all characters (%)<NumberField min={25} max={400} step={5} value={Math.round(cmd.pointStyle(w).character * 100)} def={100} onCommit={(n) => s.execute((wd) => cmd.setPointStyle(wd, { character: n / 100 }))} testId="character-size" /></label>
+        <label>Size of all characters<Slider min={25} max={400} step={5} value={Math.round(cmd.pointStyle(w).character * 100)} def={100} format={(v) => `${v} %`} onCommit={(n) => s.execute((wd) => cmd.setPointStyle(wd, { character: n / 100 }))} testId="character-size" /></label>
         <div className="modal-actions">
           <button onClick={() => s.execute((wd) => cmd.setGeneralLabelStyle(wd, Object.fromEntries(Object.keys(stored).map((k) => [k, null]))))} disabled={!Object.keys(stored).length}>Reset to default</button>
-          <button className="primary" onClick={onClose}>Done</button>
+          <button onClick={onClose}>Done</button>
         </div>
       </div>
     </div>
@@ -187,10 +190,10 @@ function CityStyleEditor({ all }: { all?: React.ReactNode }) {
         <label>Outline colour<input type="color" value={cs.haloColor} onChange={(e) => set({ haloColor: e.target.value })} data-testid="city-halo-color" /></label>
       </div>
       <label>Outline width<Slider value={cs.haloWidth} min={0} max={10} step={0.5} def={3} format={(v) => (v ? `${v} px` : 'none')} onCommit={(v) => set({ haloWidth: v })} testId="city-halo-width" /></label>
-      <label title="How much larger and bolder bigger and more important cities are drawn (0: all alike)">Bigger cities larger<Slider value={cs.byImportance} min={0} max={1.5} step={0.05} def={1} format={pct} onCommit={(v) => set({ byImportance: v })} testId="city-importance" /></label>
-      <label className="check" title="Zoomed out, only the most important cities show (capitals and the largest first); more appear as you close in"><input type="checkbox" checked={cs.fade} onChange={(e) => set({ fade: e.target.checked })} data-testid="city-fade" /> Fewer cities when zoomed out</label>
-      {cs.fade && <label title="How many cities show at a scale (×2: about as many again)">How many<Slider value={cs.density} min={0.2} max={5} step={0.1} def={1} format={(v) => `×${v.toFixed(1)}`} onCommit={(v) => set({ density: v })} testId="city-density" /></label>}
-      <label className="check" title="Dots and names growing as you close in (as before), instead of keeping their size on screen"><input type="checkbox" checked={cs.growWithZoom} onChange={(e) => set({ growWithZoom: e.target.checked })} data-testid="city-grow" /> Grow as the map is closed in on</label>
+      <label title="How much larger and bolder bigger and more important cities are drawn (0: all alike)">Bigger cities larger<Slider value={cs.byImportance} min={0} max={1.5} step={0.05} def={1} format={pct} onCommit={(v) => set({ byImportance: v })} testId="city-importance" /><span className="muted check-why">Capitals and large cities drawn larger (0: all alike)</span></label>
+      <label className="check" title="Zoomed out, only the most important cities show (capitals and the largest first); more appear as you close in"><input type="checkbox" checked={cs.fade} onChange={(e) => set({ fade: e.target.checked })} data-testid="city-fade" /> Fewer cities when zoomed out<span className="muted check-why">The most important first; more as you close in</span></label>
+      {cs.fade && <label title="How many cities show at a scale (×2: about as many again)">How many<Slider value={cs.density} min={0.2} max={5} step={0.1} def={1} format={(v) => `×${v.toFixed(1)}`} onCommit={(v) => set({ density: v })} testId="city-density" /><span className="muted check-why">×2: about as many again</span></label>}
+      <label className="check" title="Dots and names growing as you close in (as before), instead of keeping their size on screen"><input type="checkbox" checked={cs.growWithZoom} onChange={(e) => set({ growWithZoom: e.target.checked })} data-testid="city-grow" /> Grow as the map is closed in on<span className="muted check-why">Otherwise they keep their size on screen</span></label>
       <button className="link" onClick={() => set(DEFAULT_CITY_STYLE)} data-testid="city-style-reset">Back to the look of maps online</button>
     </div>
   );

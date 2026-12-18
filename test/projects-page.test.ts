@@ -98,7 +98,7 @@ test('details tell what a project holds, without a backup taken; its picture is 
   const a = made(reg, 'Atlas');
   reg.closeAll();
   const before = reg.details(a), bare = reg.details(reg.create('Bare').id);
-  assert.equal(before.places, bare.places + 1);
+  assert.equal(before.places, bare.places, 'a country is not a place: only cities and things on layers count (D555, start-31)');
   assert.equal(before.events, 1, 'the base world is not counted');
   assert.equal(before.backups, 1, 'only the first');
   assert.ok(before.created && before.bytes > 0);

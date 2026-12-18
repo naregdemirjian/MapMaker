@@ -104,7 +104,7 @@ export function GalaxyLookDialog({ onStars }: { onStars: () => void }) {
           {look.realms === 'borders' && slider('Border', 'realmBorder', 0, 8, 0.1, (v) => (v ? v.toFixed(1) : 'none'))}
           {look.realms === 'borders' && slider('Glow along the edges', 'realmGlow', 0, 2, 0.05, (v) => (v ? v.toFixed(2) : 'none'))}
         </>}
-        <div className="modal-actions"><button className="primary" onClick={close} data-testid="galaxy-look-close">Close</button></div>
+        <div className="modal-actions"><button onClick={close} data-testid="galaxy-look-close">Done</button></div>
       </div>
     </div>
   );

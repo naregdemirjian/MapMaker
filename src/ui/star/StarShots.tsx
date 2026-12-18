@@ -580,11 +580,11 @@ function ShotStill({ shot, name }: { shot: ShotSettings; name: string }) {
     <Fold id="still" title="Still picture" help={'One picture of the frame shown, at poster size. It is as wide as the shot’s view; a taller shape shows more above and below.'}>
       <label>Size<select value={size} onChange={(e) => setSize(e.target.value)} data-testid="still-size">{STILL_SIZES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
       <div className="two">
-        {size !== 'shot' && <label>Shape<select value={landscape ? 'wide' : 'tall'} onChange={(e) => setLandscape(e.target.value === 'wide')} data-testid="still-shape"><option value="wide">Wide</option><option value="tall">Tall</option></select></label>}
-        {paper && <label title="Pixels per inch for print">Print resolution<NumberField min={72} max={1200} step={50} value={dpi} onCommit={(n) => setDpi(Math.round(n))} testId="still-dpi" /></label>}
+        {size !== 'shot' && <label>Turned<select value={landscape ? 'wide' : 'tall'} onChange={(e) => setLandscape(e.target.value === 'wide')} data-testid="still-shape"><option value="wide">Lying across</option><option value="tall">Upright</option></select></label>}
+        {paper && <label title="Dots an inch on paper">Print resolution (dots an inch)<NumberField min={72} max={1200} step={50} value={dpi} onCommit={(n) => setDpi(Math.round(n))} testId="still-dpi" /></label>}
       </div>
       <label className="check"><input type="checkbox" checked={text} onChange={(e) => setText(e.target.checked)} /> With the shot’s text (date and title)</label>
-      <p className="muted" data-testid="still-pixels">{wPx} x {hPx} pixels ({((wPx * hPx) / 1e6).toFixed(1)} million){paper ? `, ${dpi} pixels per inch` : ''}.</p>
+      <p className="muted" data-testid="still-pixels">{wPx.toLocaleString('en')} × {hPx.toLocaleString('en')} pixels ({((wPx * hPx) / 1e6).toFixed(1)} million){paper ? `, at ${dpi} dots an inch` : ''}.</p>
       {progress ? (
         <JobBar share={progress.done / Math.max(1, progress.total)} words={stillWords(progress.done / Math.max(1, progress.total), started.current)} onStop={() => (cancel.current = true)} testId="still-progress" />
       ) : <button onClick={doStill} data-testid="export-still">Make a still of this frame</button>}

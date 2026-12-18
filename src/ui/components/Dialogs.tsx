@@ -173,10 +173,10 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     <Modal title={p.give ? 'What does this change mean?' : 'What does this drawing mean?'} onClose={aside} side={!!p.give} stay testId="paint-prompt">
       {p.give
         ? <p className="muted" data-testid="reach-what">{p.give.what} Looking at <b>{fmt(s.time, 'minute')}</b>.</p>
-        : <p className="muted">You drew an area for <b>{who}</b> while looking at <b>{fmt(s.time, 'minute')}</b>.</p>}
+        : <p className="muted">You drew an area for <b>{who}</b> while looking at <b>{fmt(s.time)}</b>.</p>}
       <div className={`choice ${choice === 'new' ? 'on' : ''}`} onClick={() => setChoice('new')} data-testid="choice-new">
         <b>A new change from {fmt(s.time)}</b>
-        <div className="muted" data-testid="new-change-lasts">History before this date stays as it is. {lasts}</div>
+        <div className="muted">History before this date stays as it is.</div>
         {choice === 'new' && (
           <div className="choice-body" onClick={(ev) => ev.stopPropagation()}>
             <label>Event
@@ -222,8 +222,10 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       </div>
       <div className={`choice ${choice === 'correct' ? 'on' : ''}`} onClick={() => setChoice('correct')} data-testid="choice-correct">
         <b>Correct this period ({fmt(s.time)} – {periodTo})</b>
-        <div className="muted" data-testid="correct-explained">Changes the map from {fmt(s.time)} on, without making an event; earlier dates stay as they are. {lasts}</div>
+        <div className="muted" data-testid="correct-explained">Changes the map from {fmt(s.time)} on, without making an event; earlier dates stay as they are.</div>
       </div>
+      {/* (dialogs-114, D556) What both choices share, said once under them. */}
+      <p className="muted small-note" data-testid="new-change-lasts">{lasts}</p>
       <HelpNote id="border-points-note" times={1}><div className="muted small-note">Correcting a border's shape for all time is done by dragging its points with the Border points tool.</div></HelpNote>
       <div className="modal-actions"><button onClick={close} data-testid="cancel-edit">Cancel</button><button className="primary" onClick={confirm} data-testid="confirm-edit">Apply <span className="key">Enter</span> <span className="key">Space</span></button></div>
     </Modal>
@@ -368,7 +370,7 @@ export function DataSourcesDialog() {
           </tbody></table>
         </div>
       ))}
-      <div className="modal-actions"><button className="primary" onClick={close}>Close</button></div>
+      <div className="modal-actions"><button onClick={close} data-testid="data-sources-close">Close</button></div>
     </Modal>
   );
 }
@@ -390,7 +392,7 @@ export function NewEventDialog() {
   const [name, setName] = useField(form, 'name', '');
   // (D518, timeline-39) The type used last.
   const [type, setType] = useField(form, 'type', w.get('event_type', s.lastEventType) ? s.lastEventType : 'general', (t) => !!w.get('event_type', t));
-  const [start, setStart] = useInstantField(form, 'start', () => s.time);
+  const [start, setStart] = useInstantField(form, 'start', () => (s.time.ms % 3_600_000 === 0 ? s.time : { day: s.time.day, ms: 0 })); // (dialogs-155, D556) the playhead stopped mid-day: the day itself
   const [end, setEnd] = useInstantField(form, 'end', null);
   // Until an end is typed in, it follows the type's usual length (D75).
   const [endTyped, setEndTyped] = useField(form, 'endTyped', false);
@@ -434,7 +436,7 @@ export function NewEventDialog() {
         <label>Description<textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="event-desc" /></label>
       </details>
       {/* (D523, timeline-98) Nothing is drawn on the Timeline page: "Create and draw in History ↗" does it there. */}
-      {s.pageNow() !== 'timeline' && <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event</label>}
+      {s.pageNow() !== 'timeline' && <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event{record && s.tool === 'select' && s.pageNow() === 'history' ? <span className="muted"> (the Territory brush is taken up)</span> : null}</label>}
       <div className="modal-actions"><button onClick={cancel} data-testid="event-cancel">Cancel</button>
         {s.pageNow() === 'timeline' && <button onClick={() => create(true)} title="Make the event, then draw its changes in History (its Territory brush in hand)" data-testid="event-create-draw">Create and draw in History ↗</button>}
         <button className="primary" onClick={() => create()} data-testid="event-create">Create event</button></div>
@@ -446,6 +448,15 @@ export function NewEventDialog() {
  * Versions and backups: of the project open, or (D498, continuity-14: from a project's ⋯ menu in the Projects window) of
  * another one, which is not opened for it: its versions and backups are read, made and restored where it is kept.
  */
+/** (dialogs-73, D555) A moment written as the rest of the app writes it: "Today, 10:32", "16 December 2026, 10:47". */
+export function stamp(iso: string): string {
+  const d = new Date(iso), now = new Date();
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return `Today, ${time}`;
+  if (d.toDateString() === new Date(now.getTime() - 86_400_000).toDateString()) return `Yesterday, ${time}`;
+  return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, ${time}`;
+}
+
 export function VersionsDialog({ project, onClose }: { project?: { id: string; name: string }; onClose?: () => void } = {}) {
   const s = useStore();
   const id = project?.id ?? s.projectId;
@@ -509,9 +520,20 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
     s.notify();
     await refresh();
   };
-  const restore = (v: VersionInfo) => applyRestore(`"${v.label}"`, () => Api.restoreVersion(id!, v.id));
+  const restore = (v: VersionInfo) => applyRestore(`“${v.label}”`, () => Api.restoreVersion(id!, v.id));
+  // (dialogs-75, D555) A version renamed in place, or removed (asked in a note: its saved copy goes for good).
+  const [renaming, setRenaming] = useState<{ id: number; label: string } | null>(null);
+  const rename = async () => {
+    if (!renaming) return;
+    const r = renaming; setRenaming(null);
+    if (!r.label.trim()) return;
+    try { setVersions(await Api.renameVersion(id!, r.id, r.label.trim())); } catch (e) { s.toast(`The version could not be renamed: ${why(e)}`, 'error'); }
+  };
+  const remove = (v: VersionInfo) => s.toast(`Delete the version “${v.label}”? Its saved copy goes for good; the project itself does not change.`, 'info', { label: 'Delete', run: () => void (async () => {
+    try { setVersions(await Api.deleteVersion(id!, v.id)); s.result(`Deleted the version “${v.label}”.`); } catch (e) { s.toast(`The version could not be deleted: ${why(e)}`, 'error'); }
+  })() });
   // (D498, continuity-24) The step is named with the time as written here, by this computer's clock: one backup, one time.
-  const restoreBackup = (b: BackupInfo) => { const when = new Date(b.created_at).toLocaleString(); return applyRestore(`the backup from ${when}`, () => Api.restoreBackup(id!, b.file.split(/[\\/]/).pop()!, when)); };
+  const restoreBackup = (b: BackupInfo) => { const when = stamp(b.created_at); return applyRestore(`the backup from ${when}`, () => Api.restoreBackup(id!, b.file.split(/[\\/]/).pop()!, when)); };
   return (
     <Modal title={other ? `Versions and backups of “${project!.name}”` : 'Versions and backups'} onClose={close} wide testId="versions">
       <p className="muted">Everything is saved automatically as you work. A version is a named restore point you can return to at any time.</p>
@@ -520,10 +542,12 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
         <button className="primary" onClick={save}>Save version</button>
       </div>
       <h4>Versions</h4>
-      <div className="list">{versions.map((v) => <div key={v.id} className="row"><span>{v.label}</span>{!v.label.startsWith('Version of ') && <span className="muted"> · {new Date(v.created_at).toLocaleString()}</span>}<button className="small" onClick={() => restore(v)}>Restore</button></div>)}{!versions.length && !unread && <div className="muted">No named versions yet.</div>}{unread && <div className="muted" data-testid="versions-unread">The versions could not be read: {unread}</div>}</div>
+      <div className="list">{versions.map((v) => <div key={v.id} className="row version-row" data-testid={`version-${v.id}`}>{renaming?.id === v.id
+        ? <input autoFocus value={renaming.label} onChange={(e) => setRenaming({ id: v.id, label: e.target.value })} onBlur={rename} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); void rename(); } if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }} data-testid="version-rename-box" />
+        : <span onDoubleClick={() => setRenaming({ id: v.id, label: v.label })} title="Double-click to rename">{v.label}</span>}{!v.label.startsWith('Version of ') && <span className="muted"> · {stamp(v.created_at)}</span>}<span className="row-hover-actions"><button className="small link" onClick={() => setRenaming({ id: v.id, label: v.label })} data-testid="version-rename">Rename</button><button className="small link" onClick={() => remove(v)} data-testid="version-delete">Delete</button></span><button className="small" onClick={() => restore(v)}>Restore</button></div>)}{!versions.length && !unread && <div className="muted">No named versions yet.</div>}{unread && <div className="muted" data-testid="versions-unread">The versions could not be read: {unread}</div>}</div>
       <h4>Automatic backups</h4>
       <HelpNote id="backups"><p className="muted">Taken automatically every hour while you work, and when the project is first opened after Map Maker starts (unless one was taken in the last five minutes). The newest 24 are kept, then one a day for 30 days and one a week for a year.</p></HelpNote>
-      <div className="list">{backups.map((b) => <div key={b.file} className="row"><span>{new Date(b.created_at).toLocaleString()}</span><span className="muted"> · {(b.bytes / 1024).toFixed(0)} KB</span><button className="small" onClick={() => restoreBackup(b)}>Restore</button></div>)}{!backups.length && !unread && <div className="muted">No backups yet.</div>}{unread && <div className="muted">The backups could not be read: {unread}</div>}</div>
+      <div className="list">{backups.map((b) => <div key={b.file} className="row"><span>{stamp(b.created_at)}</span><span className="muted"> · {(b.bytes / 1024).toFixed(0)} KB</span><button className="small" onClick={() => restoreBackup(b)}>Restore</button></div>)}{!backups.length && !unread && <div className="muted">No backups yet.</div>}{unread && <div className="muted">The backups could not be read: {unread}</div>}</div>
       <div className="modal-actions">
         <button onClick={backUp}>Back up now</button>
         <button onClick={showFolder}>Show project folder</button>

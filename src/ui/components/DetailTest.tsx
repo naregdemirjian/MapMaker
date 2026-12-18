@@ -84,7 +84,7 @@ export function DetailTestDialog() {
   const row = (name: string, now: React.ReactNode, was: React.ReactNode, testId?: string) => <tr><th>{name}</th><td data-testid={testId}>{now}</td>{before && <td className="muted">{was}</td>}</tr>;
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal detail-test" role="dialog" aria-label="Test this computer for detailed planet maps" data-testid="detail-test-dialog">
+      <div className={`modal detail-test${result ? ' has-result' : ''}`} role="dialog" aria-label="Test this computer for detailed planet maps" data-testid="detail-test-dialog">
         <div className="modal-head"><h2>Test this computer for detailed planet maps</h2><button className="close" onClick={close} aria-label="Close" title="Close (a test under way goes on; it is in the status bar)">×</button></div>
         <HelpNote id="detail-test"><p className="muted">
           This makes a test planet (the same on every computer), times the calculations the detailed map needs on this
@@ -92,10 +92,12 @@ export function DetailTestDialog() {
           can judge how they look. It takes a few minutes; you can close this window meanwhile. Nothing is kept but
           the results: your projects are not touched.
         </p></HelpNote>
-        {t.state !== 'running' && !result && <div className="modal-actions"><button className="primary" onClick={() => void startTest()} data-testid="detail-test-start">Start the test</button></div>}
+        {t.state !== 'running' && !result && <div className="modal-actions"><button onClick={close} data-testid="detail-test-close">Close</button><button className="primary" onClick={() => void startTest()} data-testid="detail-test-start">Start the test</button></div>}
         {t.state === 'running' && (
           <div data-testid="detail-test-running">
             {job ? <JobLine job={job} testId="detail-test-progress" stopTestId="detail-test-stop" /> : <p className="muted">Starting…</p>}
+            {/* (dialogs-113, D556) Closing does not end the test: said here, not only on the ×'s hover. */}
+            <p className="muted small-note">Closing this window does not stop the test: it goes on in the status bar.</p>
           </div>
         )}
         {t.state === 'failed' && <p className="error" data-testid="detail-test-error">The test stopped: {t.error} <button className="small" onClick={() => void startTest()} data-testid="detail-test-again">Try again</button></p>}

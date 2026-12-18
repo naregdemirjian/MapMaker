@@ -83,6 +83,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   (commands.ts) and `MenuItem.why`; `closeWithNote` (Dock.tsx); `defaultDock` narrower below 1,600 points.
   Step 3j.3 (D554): `SavedMark`, the Undo list (UndoButtons.tsx); `save-now`, `new-project` commands; `KindNote`
   (MapGallery.tsx); `globeShown` false on the Timeline page.
+  Step 3j.4 (D555): versions renamed and deleted (`renameVersion`, `deleteVersion`: PATCH and DELETE on
+  `versions/:id`); `stamp()` (Dialogs.tsx) writes moments as "Today, 10:32"; Settings' `settings-fine` fold; `Go`
+  links in Getting started (Properties.tsx); a project's places are its settlements and features (projects.ts).
+  Step 3j.5 (D556): `.check-why` (a setting's few words under it); `find-box` (a typed box with suggestions, no ▼);
+  Getting started in `DialogFrame`; the drawing's question fixed at its top (`paint-prompt`).
 - **Timeline (stage 3a)**: step 3a.1 (D518): the preview's camera is `${spaceId}#preview` (`store.cameraKey`);
   `event-places.ts` (`eventsBox`, `cameraOn`, `boxInView`) frames events; `store.frameEvents`, `openInHistory`,
   `timelineLit`, `chooseShot`; `PreviewChoices`/`usePreviewFollow` in `QuietMenu.tsx`; an event's `apart` flag

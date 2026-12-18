@@ -399,6 +399,13 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
         return send(res, 201, db.createVersion(body.label?.trim() || 'Saved version'));
       }
       if (parts[5] === 'restore' && method === 'POST') return send(res, 200, db.restoreVersion(Number(parts[4])));
+      // (dialogs-75, D555) Renamed or removed.
+      if (parts.length === 5 && method === 'PATCH') {
+        const body = await json<{ label: string }>(req);
+        if (body.label?.trim()) db.renameVersion(Number(parts[4]), body.label.trim());
+        return send(res, 200, db.versions());
+      }
+      if (parts.length === 5 && method === 'DELETE') { db.deleteVersion(Number(parts[4])); return send(res, 200, db.versions()); }
     }
     if (action === 'backups') {
       if (parts[4] === 'restore' && method === 'POST') return send(res, 200, db.restoreBackup(url.searchParams.get('name') ?? '', url.searchParams.get('when') ?? ''));

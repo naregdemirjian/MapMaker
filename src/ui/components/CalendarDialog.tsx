@@ -79,7 +79,7 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
                     <td><input value={m.short ?? ''} placeholder={m.name.slice(0, 3)} onChange={(e) => month(i, { short: e.target.value || undefined })} className="short" /></td>
                     <td><NumberField value={m.days} min={0} max={1000} step={1} onCommit={(n) => month(i, { days: Math.round(n) })} testId={`calendar-days-${i}`} /></td>
                     <td><NumberField value={m.leapDays ?? 0} min={0} max={100} step={1} onCommit={(n) => month(i, { leapDays: Math.round(n) || undefined })} testId={`calendar-leap-${i}`} /></td>
-                    <td><button className="small cal-remove" disabled={draft.months.length < 2} onClick={() => set({ months: draft.months.filter((_, j) => j !== i) })} title={`Remove ${m.name}`} aria-label={`Remove ${m.name}`}>{narrow ? '×' : 'Remove'}</button></td>
+                    <td><button className="small cal-remove" disabled={draft.months.length < 2} onClick={() => set({ months: draft.months.filter((_, j) => j !== i) })} title={`Remove ${m.name}`} aria-label={`Remove ${m.name}`}>×</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -123,8 +123,8 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
                 <input value={e.name} placeholder="Name" onChange={(ev) => era(i, { name: ev.target.value })} data-testid={`calendar-era-name-${i}`} />
                 <input className="short" value={e.abbr} placeholder="Abbr." onChange={(ev) => era(i, { abbr: ev.target.value })} data-testid={`calendar-era-abbr-${i}`} />
                 <span>from year</span><input className="short" value={String(e.start)} onChange={(ev) => era(i, { start: Math.round(Number(ev.target.value)) || 0 })} data-testid={`calendar-era-start-${i}`} />
-                <label className="check" title="Its years written without the abbreviation (as 1203 for 1203 CE)"><input type="checkbox" checked={!!e.quiet} onChange={(ev) => era(i, { quiet: ev.target.checked || undefined })} /> quiet</label>
-                <button className="link" onClick={() => set({ eras: draft.eras.filter((_, j) => j !== i) })}>Remove</button>
+                <label className="check" title="Its years written without the abbreviation (as 1203 for 1203 CE)"><input type="checkbox" checked={!!e.quiet} onChange={(ev) => era(i, { quiet: ev.target.checked || undefined })} /> quiet <span className="muted">(years without “{e.abbr || 'its abbreviation'}”)</span></label>
+                <button className="small cal-remove" onClick={() => set({ eras: draft.eras.filter((_, j) => j !== i) })} title={`Remove ${e.name}`} aria-label={`Remove ${e.name}`}>×</button>
               </div>
             ))}
             <button className="small" onClick={() => set({ eras: [...draft.eras, { name: 'A new era', abbr: 'NE', start: (draft.eras[draft.eras.length - 1]?.start ?? 0) + 100 }] })} data-testid="calendar-add-era">Add an era</button>

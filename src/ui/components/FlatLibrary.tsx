@@ -134,7 +134,7 @@ export function FlatLibraryDialog({ onClose }: { onClose?: () => void } = {}) {
         <div className="modal-actions">
           <label className="file-button" title="Kinds, stamps, layouts, Fill templates, lists of names and looks from a pack: new ones are added, ones this project has are brought up to date">Bring in a pack…<input type="file" accept=".json,application/json" onChange={(e) => { void bring(e.target.files?.[0]); e.target.value = ''; }} data-testid="library-bring" /></label>
           <button disabled={!own} onClick={() => void save()} title={own ? 'Your kinds (and the app\'s as you changed them), your stamps, your layouts, your Fill templates, your lists of names and your looks, in one file' : 'Nothing of your own to save yet'} data-testid="library-save">Save as a pack…</button>
-          <button className="primary" onClick={close}>Done</button>
+          <button onClick={close}>Done</button>
         </div>
       </div>
     </DialogFrame>

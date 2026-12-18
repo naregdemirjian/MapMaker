@@ -2458,6 +2458,7 @@ try {
     await page.waitForFunction((n) => (window as any).__mapmaker.store.renderer.lastLabels.length === n, still.labels, { timeout: 3000 });
     // One setting changed by hand; then back to how it was.
     await page.getByTestId('menu-edit').click(); await page.getByTestId('command-settings').click();
+    await page.getByTestId('settings-fine').locator('summary').click(); // (D555: the detailed choices under Fine-tune)
     await page.getByTestId('setting-names').selectOption('hold');
     assert.match(await page.getByTestId('preset-current').innerText(), /your own choices/);
     await page.getByTestId('preset-balanced').click();
@@ -6627,7 +6628,7 @@ try {
     for (const s of spread) assert.ok(s > 40, `a picture with something in it (${s})`);
     await h.screenshot('detail-test');
     // Nothing kept: the project has the maps it had.
-    await page.getByTestId('detail-test-dialog').getByRole('button', { name: 'Close' }).click();
+    await page.getByTestId('detail-test-dialog').getByRole('button', { name: 'Close' }).first().click(); // (D556: a Close at the bottom too before the test starts)
     await page.getByTestId('detail-test-dialog').waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').length), maps);
     await page.evaluate(() => { delete (window as any).__mapmakerDetailQuick; });
@@ -10238,9 +10239,9 @@ try {
     await page.getByTestId('menu-file').click();
     await page.getByRole('menuitem', { name: 'Projects…' }).click();
     await tile.waitFor();
-    // The open project's folder is in use: not renamed or deleted from here.
+    // The open project's folder is in use: not deleted from here (renamed it is, D555).
     await tile.click({ button: 'right' });
-    assert.equal(await page.getByTestId('pm-rename').isDisabled(), true);
+    assert.equal(await page.getByTestId('pm-rename').isDisabled(), false, 'renamed too: closed and opened again (D555)');
     assert.equal(await page.getByTestId('pm-delete').isDisabled(), true);
     await page.keyboard.press('Escape');
     // The picture: the working view, kept in the project's folder (fetched again once taken).

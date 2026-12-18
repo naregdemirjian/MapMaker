@@ -187,7 +187,7 @@ export function SkyLookDialog() {
           {look.realms === 'borders' && slider('Glow along the edges', 'realmGlow', 0, 2, 0.05, (v) => (v ? v.toFixed(2) : 'none'))}
         </>}
         {look.realms === 'borders' && <p className="muted small">Each held star reaches out round it; where realms meet, the border runs between their stars, and where two at war meet it is drawn as a front. A star changing hands is won over gradually in shots.</p>}
-        <div className="modal-actions"><button className="primary" onClick={close} data-testid="sky-close">Close</button></div>
+        <div className="modal-actions"><button onClick={close} data-testid="sky-close">Done</button></div>
       </div>
     </div>
   );
