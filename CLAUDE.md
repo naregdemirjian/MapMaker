@@ -92,9 +92,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
   Maps connect only by links the user makes, **any map to any map** (D450; a right click on a map: rename, copy,
   link, delete); the globe zooms out only as far as they lead. The projects are a popup at the start.
 - **Custom solar systems (D451)** start blank: the user adds stars, planets, moons.
-- **Galaxy maps (D434, D435, D487)**: 3D photographs. **Galaxy Studio** (D488,
-  `docs/research/galaxy-studio/`): steps 1, 2a done (D489–D491); paused until the interface overhaul is done, then
-  made to match it.
+- **Galaxy maps (D434, D435, D487)**: 3D photographs. **Galaxy Studio** (D488–D491,
+  `docs/research/galaxy-studio/`): overhauled in another session (18 December); leave it alone here.
 - **Star maps with borders (D452 to D482, `docs/STAR_MAPS_PLAN.md`)**: flat, in light-years, a screen of their own
   (`src/ui/star/`); beside the 3D star maps (D110). Which to keep is the user's to say.
 
@@ -107,7 +106,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
   ones not asked about.
 - Never remove or break a feature. Planets and maps kept in a project never change by themselves.
 - Ask only for decisions that are truly the user's; otherwise recommend and carry on. Do not stop early.
-- Answer a side question shortly and carry on.
+- Answer a side question shortly and carry on. No effort on the example projects (18 December).
 - Private: the user's name, email and project are never sent to outside services. No secrets in commits.
 
 ## What the user wants from planets
