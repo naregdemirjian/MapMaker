@@ -130,6 +130,8 @@ function DropMark() {
 // ---- sizes
 /** How wide a folded column's strip is. */
 const FOLDED_W = 22;
+/** How tall a folded group of a column is. */
+const FOLDED_H = 26;
 const leastOf = (n: DockNode, along: 'w' | 'h'): number => {
   if (n.kind === 'stack') return Math.max(...n.panels.map((p) => (along === 'w' ? panelInfo(p)?.minW ?? MIN_W : panelInfo(p)?.minH ?? MIN_H)));
   const kids = n.children.map((c) => leastOf(c, along));
@@ -194,11 +196,11 @@ function foldable(node: DockSplit, index: number): { node: DockNode; side: 'left
 const folded = (node: DockSplit, index: number) => !!(node.children[index].folded || node.children[index + 1].folded);
 
 /** (D501) A folded column: a thin strip with its panels' names; a click opens it again. */
-function FoldedStrip({ node, side }: { node: DockNode; side: 'left' | 'right' }) {
+function FoldedStrip({ node, side }: { node: DockNode; side: 'left' | 'right' | 'across' }) {
   const names = namesIn(node);
   return (
     <button className={`dock-folded ${side}`} onClick={() => store.foldColumn(node.id, false)} title={`Open again: ${names}`} aria-label={`Open ${names}`} data-testid={`dock-folded-${node.id}`}>
-      <span className="dock-folded-sign" aria-hidden="true">{side === 'left' ? '›' : '‹'}</span>
+      <span className="dock-folded-sign" aria-hidden="true">{side === 'left' ? '›' : side === 'right' ? '‹' : '▸'}</span>
       <span className="dock-folded-names">{names}</span>
     </button>
   );
@@ -212,14 +214,17 @@ function NodeView({ node, page, top }: { node: DockNode; page: Page; top: Set<st
   const least = (c: DockNode) => Math.max(leastOf(c, row ? 'w' : 'h'), row && wide && c.kind === 'stack' && c.active === 'tools' ? BUILD_TOOLS_W : 0);
   const viewer = node.children.findIndex((c) => holds(c, VIEWER));
   // (A folded column is a thin strip; one that has come to hold the map is never folded.)
-  const isFolded = (c: DockNode) => row && !!c.folded && !holds(c, VIEWER);
+  // (D528) In a column, a folded group is a thin bar with its names, one click opening it.
+  const isFolded = (c: DockNode) => !!c.folded && !holds(c, VIEWER);
   return (
     <div className={`dock-split ${row ? 'dock-row' : 'dock-col'}`}>
       {node.children.map((c, i) => (
         <Fragment key={c.id}>
           {i > 0 && <Edge node={node} index={i - 1} />}
           {isFolded(c)
-            ? <div className="dock-cell folded" data-least={FOLDED_W} style={{ flex: `0 0 ${FOLDED_W}px`, minWidth: FOLDED_W }}><FoldedStrip node={c} side={viewer >= 0 && viewer < i ? 'right' : 'left'} /></div>
+            ? row
+              ? <div className="dock-cell folded" data-least={FOLDED_W} style={{ flex: `0 0 ${FOLDED_W}px`, minWidth: FOLDED_W }}><FoldedStrip node={c} side={viewer >= 0 && viewer < i ? 'right' : 'left'} /></div>
+              : <div className="dock-cell folded across" data-least={FOLDED_H} style={{ flex: `0 0 ${FOLDED_H}px`, minHeight: FOLDED_H }}><FoldedStrip node={c} side="across" /></div>
             : <div className="dock-cell" data-least={least(c)}
               style={{ flex: c.size > 0 ? `0 0 ${Math.max(c.size, least(c))}px` : '1 1 0px', [row ? 'minWidth' : 'minHeight']: least(c) }}>
               <NodeView node={c} page={page} top={top} />

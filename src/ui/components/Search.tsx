@@ -22,9 +22,40 @@ import { exoplanetsNow, planetSize } from '../../space/exoplanets.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 import { COMMANDS, canRun, type Command } from '../commands.ts';
 
+function presentResult(r: SearchResult): void {
+  const s = store, w = s.world!, e = s.engine!;
+  const frameAt = (lon: number, lat: number) => {
+    const cam = s.presentCamera ?? s.camera;
+    s.set({ presentCamera: { ...cam, lon, lat, zoom: Math.max(cam.zoom, 2) }, playing: false });
+  };
+  if (r.kind === 'event') {
+    s.set({ selection: { kind: 'event', id: r.id } });
+    s.toast('Chosen: + Shot makes a shot of this event, from its first day to its last.');
+    return;
+  }
+  if (r.kind === 'entity' || r.kind === 'relation') {
+    const id = r.kind === 'entity' ? r.id : w.get('relation', r.id)?.a;
+    const at = id ? e.charactersAt(s.spaceId, s.time).find((c) => c.entity === id) : undefined;
+    if (at) frameAt(at.lon, at.lat);
+    else if (id) s.toast('Not on this map at this frame’s date.');
+    return;
+  }
+  if (r.kind === 'feature') {
+    const f = w.get('feature', r.id);
+    const shape = f ? e.featuresAt(f.layer_id, s.time).find((x) => x.feature === r.id)?.parts ?? null : null;
+    if (!shape?.[0]?.length) { s.toast('Not on this map at this frame’s date.'); return; }
+    let x = 0, y = 0, n = 0;
+    for (const p of shape) for (let i = 0; i + 1 < p.length; i += 2) { x += p[i]; y += p[i + 1]; n++; }
+    frameAt(((x / n + 540) % 360) - 180, y / n);
+  }
+}
+
 /** Go to what was found: choose it, and bring the date and the view to where it can be seen. */
 export function goToResult(r: SearchResult): void {
   const s = store, w = s.world!, e = s.engine!;
+  // (D528, present-30) On the Shots or Export page the search stays there: a place frames the preview, an event is
+  // chosen (+ Shot then takes its dates); nothing sends the user out to the History page.
+  if (s.mode === 'present') { presentResult(r); return; }
   if (r.kind === 'entity') {
     s.set({ selection: { kind: 'entity', id: r.id }, mode: 'world' });
     const ent = w.get('entity', r.id);

@@ -24,24 +24,35 @@ const groundText = (m: number) => (m >= 1000 ? `${(m / 1000).toLocaleString(unde
 /** (D375) Past this, a PNG is more than most programs open. */
 const PNG_OPENS = 500e6;
 
+// (D527, present-42) The last choices, kept on this computer: the dialog starts from them.
+const POSTER_CHOICES = 'mapmaker.posterChoices';
+type PosterChoices = { paperId?: string; dpi?: number; paperFormat?: PosterFormat; byPixels?: boolean; pixelFormat?: PosterFormat };
+function lastPosterChoices(): PosterChoices {
+  try { return JSON.parse(localStorage.getItem(POSTER_CHOICES) ?? '{}') as PosterChoices; } catch { return {}; }
+}
+
 export function PosterDialog() {
+  const last = useState(lastPosterChoices)[0];
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
-  const [paperId, setPaperId] = useState('a2');
+  const [paperId, setPaperId] = useState(() => (last.paperId && PAPERS.some((p) => p.id === last.paperId) ? last.paperId : 'a2'));
   const shown = shownMapView()?.view ?? null;
   const dpr = window.devicePixelRatio || 1;
   const screen: [number, number] = shown ? [Math.round(shown.width * dpr), Math.round(shown.height * dpr)] : [1600, 900];
   const [landscape, setLandscape] = useState(screen[0] >= screen[1]);
-  const [dpiAsked, setDpi] = useState<number>(300);
+  const [dpiAsked, setDpi] = useState<number>(last.dpi ?? 300);
   // (D375) The sharpness typed, or the pixels across typed and the sharpness worked out from them; each shows the other.
   const [dpiText, setDpiText] = useState<string | null>(null);
   const [acrossText, setAcrossText] = useState<string | null>(null);
-  const [paperFormat, setPaperFormat] = useState<PosterFormat>('pdf');
+  const [paperFormat, setPaperFormat] = useState<PosterFormat>(last.paperFormat ?? 'pdf');
   // (D375) Or a size in pixels: the width typed (the height the screen's shape), and its file a zoomable picture or a PNG.
-  const [byPixels, setByPixels] = useState(false);
+  const [byPixels, setByPixels] = useState(last.byPixels ?? false);
   const [pixelsAsked, setPixelsAsked] = useState(() => widthFor(1000, screen));
   const [widthText, setWidthText] = useState(String(pixelsAsked));
-  const [pixelFormat, setPixelFormat] = useState<PosterFormat>('tiles');
+  const [pixelFormat, setPixelFormat] = useState<PosterFormat>(last.pixelFormat ?? 'tiles');
+  useEffect(() => {
+    try { localStorage.setItem(POSTER_CHOICES, JSON.stringify({ paperId, dpi: dpiAsked, paperFormat, byPixels, pixelFormat })); } catch { /* full or closed: nothing kept */ }
+  }, [paperId, dpiAsked, paperFormat, byPixels, pixelFormat]);
   const [plan, setPlan] = useState<PosterPlan | null>(null);
   const [heights, setHeights] = useState<{ bytes: number; tiles: number; kept: number } | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number; started: number } | null>(null);
@@ -72,7 +83,7 @@ export function PosterDialog() {
         const p = await posterPlan(s.world!, req);
         if (gone) return;
         setPlan(p);
-        if (preview.current) await drawPosterPreview(preview.current, s.world!, s.engine!, p, 260);
+        if (preview.current) await drawPosterPreview(preview.current, s.world!, s.engine!, p, 400);
         // What the Earth's heights for the sheet would take to download (zooms finer than our own overview).
         setHeights(null);
         if (p.heightsZoom !== null && p.heightsZoom >= 7 && p.bounds) {
@@ -180,8 +191,9 @@ export function PosterDialog() {
           {format === 'png' && w * h > PNG_OPENS && <p className="muted" data-testid="poster-png-note">Few programs can open a PNG this large. The zoomable picture opens in any web browser.</p>}
           {heights && heights.bytes > 0 && <p className="muted" data-testid="poster-heights">The Earth's heights for this picture: about {sizeText(heights.bytes)} to download first ({heights.tiles.toLocaleString()} pieces{heights.kept ? `, ${heights.kept.toLocaleString()} already here` : ''}).</p>}
         </div>
-        <div style={{ width: 262, textAlign: 'center' }}>
-          <canvas ref={preview} width={260} height={180} style={{ maxWidth: 260, border: '1px solid rgba(128,128,128,0.4)', opacity: ready ? 1 : 0.5 }} data-testid="poster-preview" />
+        <div style={{ flex: '1 1 300px', minWidth: 262, textAlign: 'center' }}>
+          {/* (present-117) The preview fills the right column. */}
+          <canvas ref={preview} width={400} height={280} style={{ width: '100%', maxWidth: 400, border: '1px solid rgba(128,128,128,0.4)', opacity: ready ? 1 : 0.5 }} data-testid="poster-preview" />
         </div>
       </div>
       {/* (longwork-15) In the whole poster's words, not its pieces'. */}
@@ -189,7 +201,7 @@ export function PosterDialog() {
         <JobBar share={progress.done / Math.max(1, progress.total)} testId="poster-progress" stopTestId="poster-stop" onStop={() => void stopJob(jobId.current)} stopTitle="Stop (nothing is kept)"
           words={progress.done === 0 ? 'Starting…' : `About ${Math.floor((100 * progress.done) / Math.max(1, progress.total))} % drawn${left !== null ? `, about ${timeText(left)} left` : ''}`} />
       ) : (
-        <div className="modal-actions">{(() => { const g = guessSeconds('poster', (w * h) / 1e6); return g ? <span className="muted" data-testid="poster-guess">It takes {timeWords(g)} here.</span> : null; })()}<button className="primary" disabled={!ready || !s.projectId} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
+        <div className="modal-actions">{(() => { const g = guessSeconds('poster', (w * h) / 1e6); return g ? <span className="muted" data-testid="poster-guess">It takes {timeWords(g)} here.</span> : null; })()}<button onClick={close}>Close</button><button className="primary" disabled={!ready || !s.projectId} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
       )}
       {result && (
         <div className="ok-box" data-testid="poster-result">{/\.html$/.test(result.file) ? <>Saved the zoomable picture ({sizeText(result.bytes)}) in {timeText(result.seconds)}. Open this page in a web browser to see it:</> : <>Saved the poster ({sizeText(result.bytes)}) in {timeText(result.seconds)}.</>}<br />
@@ -200,7 +212,7 @@ export function PosterDialog() {
           <button onClick={() => void Api.openFile(s.projectId!, result.file).catch((e: Error) => s.toast(e.message, 'refusal'))} data-testid="poster-open">Open it</button></div>
       )}
       {error && <p className="error" data-testid="poster-error">{error}</p>}
-      <div className="modal-actions close-only"><button onClick={close} disabled={running}>Close</button></div>
+      {/* (dialogs-19) Close sits beside Export poster; while it is drawn, the bar's Stop is there instead. */}
     </DialogFrame>
   );
 }

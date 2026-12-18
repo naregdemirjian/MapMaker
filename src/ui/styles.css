@@ -1964,3 +1964,45 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .map-row-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lasts-field input[type=number] { width: 70px; }
 .shot-no { display: inline-block; min-width: 1.6em; margin-right: 6px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* (D527 to D529) Presentation: Shots and Export */
+.settings-group > summary { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.settings-group h4 { text-transform: none; letter-spacing: 0; }
+.two.aligned { align-items: end; }
+.shot-head { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.shot-head .name-box { width: 100%; resize: none; font: inherit; font-size: 13px; font-weight: 600; line-height: 18px; overflow: hidden; }
+.shot-from-event { align-self: flex-start; font-size: 11px; }
+.from-to { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
+.from-to > * { flex: 1 1 150px; min-width: 0; }
+.under-box { font-size: 11px; margin-top: -2px; }
+.shot-foot { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); }
+.export-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--panel); border-top: 1px solid var(--line); }
+.frame-picture { display: flex; flex-direction: column; gap: 6px; }
+.shot-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.shot-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.shot-pic { flex: none; width: 48px; height: 27px; object-fit: cover; border-radius: 2px; background: #2a2a2a; }
+.shot-row-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.shot-row-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shot-row-map, .shot-row-exported { font-size: 11px; }
+.shot-clip { container-type: inline-size; }
+@container (max-width: 100px) { .shot-clip-number ~ .shot-clip-title { display: none; } }
+.shot-clip { min-width: 72px; height: 38px; }
+.shot-clip.drop { box-shadow: inset 2px 0 0 var(--accent); }
+.shot-clip-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.28; pointer-events: none; }
+.shot-clip-name, .shot-clip-len { position: relative; }
+.shot-clip-number { display: inline-block; min-width: 14px; padding: 0 3px; border-radius: 2px; background: rgba(0, 0, 0, 0.45); text-align: center; }
+.shot-clip .frame-slider { position: absolute; inset: 0; width: 100% !important; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.clip-add { flex: none; align-self: stretch; }
+.present-pages { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; background: rgba(30, 30, 30, 0.88); border: 1px solid #474747; border-radius: 3px; }
+.present-pages .studio-page { border: none; border-radius: 0; background: none; color: var(--muted); padding: 4px 12px; border-bottom: 2px solid transparent; font-size: 12px; }
+.present-pages .studio-page.on { color: var(--text); border-bottom-color: var(--accent2); }
+.make-first-shot { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 6; padding: 8px 16px; }
+.preview-guides { position: absolute; top: 8px; right: 8px; z-index: 6; }
+.preview-guides-menu { position: absolute; right: 0; top: 100%; margin-top: 4px; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; white-space: nowrap; background: var(--panel); border: 1px solid #474747; border-radius: 3px; }
+.type-in-place { position: absolute; z-index: 7; resize: none; font: inherit; font-size: 14px; background: rgba(20, 20, 20, 0.9); color: var(--text); border: 1px solid var(--accent); }
+.dock-cell.folded.across > .dock-folded { flex-direction: row; justify-content: flex-start; padding: 0 10px; }
+.dock-cell.folded.across .dock-folded-names { writing-mode: horizontal-tb; }
+.looks-scope.everywhere { background: rgba(240, 180, 60, 0.08); }
+/* (D529, scale-29) A long name shows whole: the Name box grows to two lines. */
+textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px; overflow: hidden; }
+.full-path > summary { cursor: pointer; font-size: 11px; color: var(--muted); }

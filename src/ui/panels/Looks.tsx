@@ -30,10 +30,12 @@ export function DesignButton() {
 }
 
 function Hint() {
+  // (present-46, D527) On the Shots page, what can be chosen there: a country on the preview. (present-104) "A character", as the shot's Map look says.
+  const shots = useStore().pageNow() === 'shots';
   return (
     <div className="panel">
       <h3>Looks</h3>
-      <p className="muted">Choose a country, a person or a city, a group of them, a layer, an area, a line or a point, or an event: how it is drawn is set here (what it is, in Properties).</p>
+      <p className="muted" data-testid="looks-hint">{shots ? 'Click a country on the preview to change how it looks in the shots.' : 'Choose a country, a character or a city, a group of them, a layer, an area, a line or a point, or an event: how it is drawn is set here (what it is, in Properties).'}</p>
     </div>
   );
 }
@@ -249,7 +251,8 @@ function ScopeSwitch() {
   const keyed = target ? tracks.filter((t) => t.table === target.table && t.id === target.id).length : 0;
   const own = !!target && (restyled(restyle, target.table, target.id) || keysRow(tracks, target.table, target.id));
   return (
-    <div className="looks-scope" data-testid="looks-scope">
+    // (present-28, D527) Tinted while changes go everywhere, so a change meant for one shot is not made to all by mistake.
+    <div className={`looks-scope ${s.looksScope === 'everywhere' ? 'everywhere' : ''}`} data-testid="looks-scope">
       <span className="muted">Changes go</span>
       <span className="seg">
         <button className={`small ${s.looksScope === 'everywhere' ? 'on' : ''}`} onClick={() => s.set({ looksScope: 'everywhere' })} title="To the project: every shot, and the map worked on" data-testid="looks-scope-everywhere">Everywhere</button>

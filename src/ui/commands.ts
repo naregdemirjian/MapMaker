@@ -20,6 +20,7 @@ import { removeItems, chosenItem, orderItem, duplicateItem, lockItem } from './s
 const storyPlaced = (s: AppStore) => (s.world ? chosenItem(s.world) : null);
 const storyItemChosen = (s: AppStore) => s.pageNow() === 'timeline' && s.timelineView === 'story' && !s.selection && !s.multi && !!s.storyItem && !s.storyItem.startsWith('line:');
 import { canSize, offeredSizes, setUiSize, stepSize, uiSizeNow } from './ui-size.ts';
+import { createShot, wholeHistoryShot, duplicateShot, deleteShot, shotsInOrder, chooseShot } from './shot-actions.ts';
 
 export interface Command {
   id: string;
@@ -39,6 +40,8 @@ const world = (s: AppStore) => s.mode === 'world';
 const space = (s: AppStore) => s.world?.get('map_space', s.spaceId);
 const earth = (s: AppStore) => { const sp = space(s); return !!sp && basemapSourceOf(sp) === 'natural-earth'; };
 const dialog = (name: DialogName) => (s: AppStore) => s.set({ dialog: name });
+const presenting = (s: AppStore) => s.mode === 'present' && !!s.world;
+const shotOpen = (s: AppStore) => presenting(s) && !!s.shotId && !!s.world?.get('sequence', s.shotId);
 const politicalChosen = (s: AppStore) => s.chosen('entity').filter((id) => { const t = s.world?.get('entity', id)?.type_id; return t === 'polity' || t === 'faction'; });
 
 /** The date to compare with when comparing is switched on: the day before the last change (so the line shows what the map was before it), else a century earlier. */
@@ -101,8 +104,8 @@ export const COMMANDS: Command[] = [
   { id: 'data-export', name: 'Export data (GeoJSON, CSV)…', run: dialog('data-export') },
   // (D360) The map as seen now, printed on a chosen paper at any size.
   // (flatcity-18) A flat or city map's layers for Photoshop, Illustrator, Inkscape, After Effects: also in File.
-  { id: 'flat-send', name: 'Send to…', enabled: (s) => world(s) && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-send') },
-  { id: 'export-poster', name: 'Export a poster…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('poster') },
+  { id: 'flat-send', name: 'Send to…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-send') },
+  { id: 'export-poster', name: 'Export a poster…', enabled: (s) => !!s.world && !!space(s) && !isSpaceMap(space(s)), run: dialog('poster') },
   // Edit
   // The app's one Undo (D498): in a studio its own steps; while something is drawn, its last point (or the try shown);
   // else the project's last step. (With the Border pen in hand, undo takes back points of its drawing only, the user's
@@ -169,8 +172,22 @@ export const COMMANDS: Command[] = [
   { id: 'health', name: 'History Health…', run: dialog('health') },
   // (D522, session-26) As 'Make a shot of it ↗' does for an event.
   { id: 'whole-history-shot', name: 'Make a shot of the whole history ↗', enabled: (s) => world(s) && (s.engine?.changeInstants() ?? []).some((t) => Number.isFinite(t.day)), run: (s) => s.shotOfWholeHistory(true) },
+  // Shot (present-31, D527): the work of Presentation, with keys, as the other studios have menus for theirs.
+  { id: 'shot-new', name: 'New shot', shortcut: 'Ctrl+Shift+N', enabled: presenting, run: () => { createShot(); } },
+  { id: 'shot-whole', name: 'New shot of the whole history', enabled: (s) => presenting(s) && (s.engine?.changeInstants() ?? []).some((t) => Number.isFinite(t.day)), run: () => { wholeHistoryShot(); } },
+  { id: 'shot-duplicate', name: 'Duplicate the shot', shortcut: 'Ctrl+Shift+D', enabled: shotOpen, run: (s) => duplicateShot(s.shotId!) },
+  { id: 'shot-delete', name: 'Delete the shot', shortcut: 'Delete', keyedElsewhere: true, enabled: shotOpen, run: (s) => deleteShot(s.shotId!) },
+  { id: 'shot-play', name: 'Play or pause the shot', shortcut: 'Space', keyedElsewhere: true, enabled: shotOpen, run: (s) => s.set({ playing: !s.playing, playAll: false }) },
+  { id: 'shot-play-all', name: 'Play all the shots', enabled: (s) => presenting(s) && !!s.world?.all('sequence').length, run: (s) => { const first = shotsInOrder(s.world!)[0]?.id; if (first) chooseShot(first); s.set({ playAll: true, playing: true, shotFrame: 0 }); } },
+  { id: 'shot-export', name: 'Export the shot…', shortcut: 'Ctrl+Shift+X', enabled: shotOpen, run: (s) => s.setPage('export') },
+  { id: 'shot-frame', name: 'Save this frame as a picture…', enabled: shotOpen, run: (s) => {
+    s.setPage('export');
+    setTimeout(() => { const d = document.querySelector<HTMLDetailsElement>('[data-testid="frame-picture"]'); if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); } }, 60);
+  } },
   // Window
-  ...STUDIOS.map((st, i): Command => ({ id: `studio-${st.id}`, name: st.name, shortcut: `Alt+${i + 1}`, checked: (s) => s.studioNow() === st.id, run: (s) => s.setStudio(st.id) })),
+  // (present-86, D529) Alt+5 again, in Presentation: from Shots to Export and back.
+  ...STUDIOS.map((st, i): Command => ({ id: `studio-${st.id}`, name: st.name, shortcut: `Alt+${i + 1}`, checked: (s) => s.studioNow() === st.id,
+    run: (s) => { if (st.id === 'present' && s.studioNow() === 'present') s.setPage(s.pageNow() === 'shots' ? 'export' : 'shots'); else s.setStudio(st.id); } })),
   ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: `Presentation: ${p.name}`, checked: (s) => s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
   ...PANEL_COMMANDS,
   // (D501, shell-8) Every panel and bar out of sight but the map (in Presentation, the shot's preview), and back.
@@ -195,12 +212,13 @@ const BY_ID = new Map(COMMANDS.map((c) => [c.id, c]));
 export const command = (id: string): Command => { const c = BY_ID.get(id); if (!c) throw new Error(`No command ${id}`); return c; };
 
 /** The menus: ids of commands, '-' a line between them. */
-export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
+export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s: AppStore) => boolean }> = [
   { id: 'file', name: 'File', items: ['projects', 'close-project', 'versions', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), ...FLAT_TICKS.map((t) => `flat-${t.id}`), '-', 'show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
   { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'new-layer', 'flat-library', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
   { id: 'history', name: 'History', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
+  { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },
   { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'map-alone', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout'] },
   { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', 'detail-test'] },
 ];
@@ -214,6 +232,8 @@ export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
     if (id === '-') { if (out.length && out[out.length - 1] !== 'divider') out.push('divider'); continue; }
     const c = command(id);
     if (c.visible && !c.visible(s)) continue;
+    // (present-71, D528) In Presentation the Map and History menus leave out what cannot be used there.
+    if (s.mode === 'present' && (menu === 'map' || menu === 'history') && !canRun(c, s)) continue;
     out.push({ label: c.name, run: () => c.run(store), testId: `command-${c.id}`, shortcut: c.shortcut, disabled: !canRun(c, s), checked: c.checked?.(s) });
   }
   if (out[out.length - 1] === 'divider') out.pop();

@@ -12,7 +12,7 @@ export function MenuBar() {
   };
   return (
     <div className="menubar-menus" role="menubar">
-      {MENUS.map((m) => (
+      {MENUS.filter((m) => !m.when || m.when(s)).map((m) => (
         <button key={m.id} role="menuitem" aria-haspopup="menu" aria-expanded={s.menu?.bar === m.id} className={`menubar-menu ${s.menu?.bar === m.id ? 'open' : ''}`} data-testid={`menu-${m.id}`}
           onClick={(e) => { if (s.menu?.bar === m.id) store.set({ menu: null }); else open(m.id, e.currentTarget); }}
           // (With a menu open, the others open as the pointer passes over them.)

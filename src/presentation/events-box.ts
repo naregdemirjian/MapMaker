@@ -137,17 +137,20 @@ export function currentEvents(world: World, box: EventsBox, t: Instant, secondsS
 }
 
 /** A line of text shortened with "…" to fit `width`. */
+/** (present-111, D528) A text cut for "…": no full stop or comma left before it (never "out.…"). */
+const bare = (t: string) => t.replace(/[\s.,;:…]+$/, '');
+
 function ellipsize(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, text: string, width: number): string {
   if (ctx.measureText(text).width <= width) return text;
   let lo = 0, hi = text.length;
-  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (ctx.measureText(`${text.slice(0, mid).trimEnd()}…`).width <= width) lo = mid; else hi = mid - 1; }
-  return `${text.slice(0, lo).trimEnd()}…`;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (ctx.measureText(`${bare(text.slice(0, mid))}…`).width <= width) lo = mid; else hi = mid - 1; }
+  return `${bare(text.slice(0, lo))}…`;
 }
 
 /** A line of text ended with "…" (shortened to fit `width` with it). */
 function endWithEllipsis(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, text: string, width: number): string {
-  let t = text.replace(/…$/, '').trimEnd();
-  while (t && ctx.measureText(`${t}…`).width > width) t = t.slice(0, -1).trimEnd();
+  let t = bare(text);
+  while (t && ctx.measureText(`${t}…`).width > width) t = bare(t.slice(0, -1));
   return `${t}…`;
 }
 
@@ -161,7 +164,7 @@ function wrap(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
     else { lines.push(line); line = w; }
   }
   if (line) lines.push(line);
-  if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] += '…'; }
+  if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = `${bare(lines[maxLines - 1])}…`; }
   return lines;
 }
 

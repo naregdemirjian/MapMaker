@@ -145,7 +145,8 @@ export function ShotEditor() {
         </div>
         </>} />
         <ShotStill shot={shot} name={row.name} />
-        <button className="danger" onClick={() => deleteNow(row.name, (wd) => cmd.deleteSequence(wd, row.id), () => store.set({ shotId: null, cueId: null }))} data-testid="shot-delete">Delete shot</button>
+        {/* (D528, present-59) Delete shot stands apart from the export buttons. */}
+        <div className="shot-foot"><span className="spacer" /><button className="danger small" onClick={() => deleteNow(row.name, (wd) => cmd.deleteSequence(wd, row.id), () => store.set({ shotId: null, cueId: null }))} data-testid="shot-delete">Delete shot</button></div>
       </div>
     </aside>
   );
@@ -505,7 +506,8 @@ function ShotExport({ shot, name, format }: { shot: ShotSettings; name: string; 
   const passDefs = passDefsFor(w, shot);
   const [picked, setPicked] = useState<string[] | null>(null);
   const [mattes, setMattes] = useState(false);
-  const passes = picked ?? passDefs.map((d) => d.name);
+  // (D528, present-44) It starts with the full picture alone, as the main Export page does; 'Tick every layer' ticks them all.
+  const passes = picked ?? passDefs.filter((d) => d.name === 'all').map((d) => d.name);
   const chosen = passDefs.filter((d) => passes.includes(d.name)).length;
   const powers = mattes ? mattePowers(w, s.engine!, shot).length : 0;
   // (D502) A long job, as on the Export page: it runs on when another shot or mode is chosen.
@@ -520,14 +522,15 @@ function ShotExport({ shot, name, format }: { shot: ShotSettings; name: string; 
     });
   };
   return (
-    <Fold id="export" title="Export for Premiere" help={'Each layer is a picture sequence of its own; stacked in this order they give back the beauty pass.'}>
+    <Fold id="export" title="Export in layers for video editing" help={'Each layer is a picture sequence of its own; stacked in this order they give back the full picture.'}>
       {format}
       <div className="checks">
         {passDefs.map((d) => (
           <label key={d.name} className="check" title={d.note}><input type="checkbox" checked={passes.includes(d.name)} onChange={(e) => setPicked(e.target.checked ? [...passes, d.name] : passes.filter((p) => p !== d.name))} /> {d.label}</label>
         ))}
       </div>
-      <label className="check" title="A matte is white where one power holds territory and empty elsewhere: use it in Premiere or Resolve to grade a single territory"><input type="checkbox" checked={mattes} onChange={(e) => setMattes(e.target.checked)} data-testid="shot-mattes" /> One matte for each power{mattes ? ` (${powers})` : ''}</label>
+      <div className="buttons"><button className="small" onClick={() => setPicked(passDefs.map((d) => d.name))} data-testid="shot-passes-all">Tick every layer</button><button className="small" onClick={() => setPicked(passDefs.filter((d) => d.name === 'all').map((d) => d.name))}>The full picture only</button></div>
+      <label className="check" title="White where one power holds territory and empty elsewhere: use it in your video editor to change the colours of one territory alone"><input type="checkbox" checked={mattes} onChange={(e) => setMattes(e.target.checked)} data-testid="shot-mattes" /> A cut-out (mask) for each power{mattes ? ` (${powers})` : ''}</label>
       <p className="muted">{shot.frames} frames × {chosen + powers} passes at {shot.width} x {shot.height}, PNG with transparency.{exportGuessWords(exportUnits(shot.frames, chosen + powers, shot.width, shot.height))}</p>
       <ShotExportPlace shotId={s.shotId ?? ''}
         buttons={<div className="buttons">

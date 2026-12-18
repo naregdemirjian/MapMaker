@@ -1567,6 +1567,7 @@ try {
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('sequence')[0]?.settings.includes('"frames":6'));
     await h.saved();
     await h.screenshot('shots');
+    await page.getByTestId('shot-passes-all').click(); // (D528: the full picture alone at first)
     await page.getByTestId('export-preview').click();
     await page.getByTestId('export-result').waitFor({ timeout: 300000 });
     const dir = ((await page.locator('[data-testid=export-result] .path').textContent()) ?? '').trim();
@@ -1622,6 +1623,7 @@ try {
     await page.getByTestId('set-end-view').click();
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('sequence')[0]?.settings.includes('"tilt":50'));
     await h.saved();
+    await page.getByTestId('shot-passes-all').click();
     await page.getByTestId('export-preview').click();
     await page.getByTestId('export-result').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
     await page.getByTestId('export-result').waitFor({ timeout: 300000 });
@@ -1750,6 +1752,7 @@ try {
     await h.screenshot('shot-with-cues');
 
     // Export, with a matte for each power.
+    await page.getByTestId('shot-passes-all').click();
     await page.getByTestId('shot-mattes').check();
     await page.getByTestId('export-preview').click();
     await page.getByTestId('export-result').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);

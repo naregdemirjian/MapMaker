@@ -902,6 +902,16 @@ export class AppStore {
   /** The shot's cue being edited. */
   cueId: string | null = null;
   playing = false;
+  /** (present-33, D527) Play all: the shots one after another, as the film will play. */
+  playAll = false;
+  /** (present-72, D528) The shot played over and over while its look is tuned. */
+  playLoop = false;
+  /** (present-36, D527) A text, the date or the events box clicked on the preview: its settings brought forward in the Shot panel (n: each ask anew). */
+  shotFocus: { id: string; n: number } | null = null;
+  /** (present-77, D529) Guides drawn on the shot's preview: thirds, and the safe margin for titles. */
+  shotGuides: { thirds: boolean; safe: boolean } = { thirds: false, safe: false };
+  /** (present-37, D527) A text on the preview being typed in there: its overlay and where it is drawn (pixels of the preview). */
+  shotTyping: { id: string; x: number; y: number; w: number; h: number } | null = null;
   /**
    * Playing history in the world-building view: on or off, how fast (years of history a second) and whether it
    * goes round again from the start of the timeline at its end.
@@ -2005,10 +2015,10 @@ export class AppStore {
    * again, the shot of that name follows the history's dates now instead of a second one beside it; (session-16) it
    * opens on its last frame, where the countries stand; (session-26) the History menu makes it too.
    */
-  shotOfWholeHistory(openIt = false) {
+  shotOfWholeHistory(openIt = false, format?: ShotSettings['format']): string | null {
     const w = this.world;
     const times = (this.engine?.changeInstants() ?? []).filter((t) => Number.isFinite(t.day));
-    if (!w || !times.length) { this.toast('There is no history to show yet: draw or import some changes first.', 'refusal'); return; }
+    if (!w || !times.length) { this.toast('There is no history to show yet: draw or import some changes first.', 'refusal'); return null; }
     const first = times[0], last = times[times.length - 1];
     const span = Math.max(1, last.day - first.day), pad = Math.max(30, Math.round(span * 0.02));
     const start = add(first, -pad), end = add(last, pad);
@@ -2024,15 +2034,17 @@ export class AppStore {
     const precision = years > 30 ? 'year' : years > 2 ? 'month' : 'day';
     settings.overlays = settings.overlays.map((o) => (o.kind === 'date' ? { ...o, datePrecision: precision } : o));
     settings.transitions = { ...shotTransitions(settings), mode: 'all' };
+    if (format) settings.format = format;
     const oldRow = w.all('sequence').find((q) => q.name === 'Whole history' && parseJSON<ShotSettings | null>(q.settings, null)?.spaceId === this.spaceId);
     const old = oldRow ? { id: oldRow.id, settings: parseJSON<ShotSettings>(oldRow.settings, settings) } : null;
     const id = old
       ? (this.execute((wd) => ({ ...updateSequence(wd, old.id, { settings: { ...old.settings, time: settings.time, frames: settings.frames } }), label: 'Whole history: brought up to date' })), old.id)
       : this.execute((wd) => createSequence(wd, 'Whole history', settings));
-    if (!id) return;
+    if (!id) return null;
     if (openIt) this.jumpTo('shots');
     this.set({ shotId: id, shotFrame: Math.max(0, settings.frames - 1), presentCamera: null, playing: false });
     if (old) this.result('The "Whole history" shot now runs from the first change to the last');
+    return id;
   }
 
   shotOfEvents(ids: string[]) {

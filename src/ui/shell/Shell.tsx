@@ -31,13 +31,8 @@ export function StudioBar() {
             onClick={() => s.setStudio(st.id)} data-testid={`studio-${st.id}`}>{st.name}</button>
         ))}
       </div>
-      {studio === 'present' && (
-        <div className="studio-pages" role="tablist" aria-label="Pages of Presentation">
-          {PAGES.filter((p) => presents(p.id)).map((p) => (
-            <button key={p.id} role="tab" aria-selected={p.id === page} className={`studio-page ${p.id === page ? 'on' : ''}`} onClick={() => s.setPage(p.id)} data-testid={`present-page-${p.id}`}>{p.name}</button>
-          ))}
-        </div>
-      )}
+      {/* (shell-69, D529) Presentation's Shots | Export switch is at the top of its page, over the preview: the map chooser
+          and the buttons here stay where they are in every studio. (Window › Presentation: Shots and Presentation: Export.) */}
       {s.cameFrom && s.world && <button className="small back-jump" onClick={() => s.goBack()} data-testid="back-jump"
         title={`Back to where you came from, with the same thing chosen (${keyWords('Alt+←')}, or the mouse's Back button)`}>← Back to {PAGES.find((p) => p.id === s.cameFrom!.page)?.name ?? 'the page before'}</button>}
       <MapChooser />
@@ -83,7 +78,8 @@ function ViewButton() {
     <div className="view-box" ref={box}>
       <button className={`view-button ${open ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="view-button" data-view={now?.id ?? ''}
         title={(presenting ? 'How the shots show this map (kept with the map)' : 'The ways to see this map. Choosing one changes nothing of the map.') + (ticks.length ? ` Shown now: ${ticks.join(', ')}.` : '')}>
-        <span className={`view-icon view-icon-${now?.id ?? 'map'}`} />View: <b>{now?.name ?? 'Map'}</b>{marked > 0 && <span className="view-mark" data-testid="view-mark">+{marked}</span>}<span className="view-caret">▾</span>
+        {/* (present-29, D528) In Presentation it sets what this map's shots show, kept with the map. */}
+        <span className={`view-icon view-icon-${now?.id ?? 'map'}`} />{presenting ? 'Shots show' : 'View'}: <b>{now?.name ?? 'Map'}</b>{marked > 0 && <span className="view-mark" data-testid="view-mark">+{marked}</span>}<span className="view-caret">▾</span>
       </button>
       {open && (
         <div className="view-menu" role="menu" aria-label="Views of this map" data-testid="view-menu">
@@ -103,11 +99,19 @@ function ViewButton() {
               </label>
             ))}
           </div>}
-          <div className="view-note">{flat ? 'Only how you see the map: nothing on it changes, and none of these is a step of Undo. The ticks are kept with the map; its pictures and exports show the same.' : presenting ? 'What the shots and exports show of this map.' : 'Only how you see the map: nothing of it changes.'}</div>
+          <div className="view-note">{flat ? 'Only how you see the map: nothing on it changes, and none of these is a step of Undo. The ticks are kept with the map; its pictures and exports show the same.' : presenting ? 'What the shots and exports show of this map. For a globe, choose Globe as the Projection in the shot\'s Camera.' : 'Only how you see the map: nothing of it changes.'}</div>
         </div>
       )}
     </div>
   );
+}
+
+/** (present-70) How many times a shot's preview has been shown here: the framing hint steps aside after a few. */
+let framingCounted = false;
+function framingVisits(): number {
+  let n = 0;
+  try { n = Number(localStorage.getItem('mapmaker.framingHint') ?? 0) || 0; if (!framingCounted) { framingCounted = true; localStorage.setItem('mapmaker.framingHint', String(n + 1)); } } catch { /* (not kept) */ }
+  return n;
 }
 
 /** Along the bottom: what the tool in hand does (or the page, where there are no tools), and the state of the history. */
@@ -119,7 +123,8 @@ export function StatusBar() {
   // (D500, shell-42) With help texts off the line names the page or the tool in hand only; its hint waits behind a ?.
   const quiet = !useHelp().on;
   const hint = (
-        presents(page) ? 'Drag and scroll the preview to frame the shot; drag the date, the title and the boxes on it to place them.'
+        // (present-70, D529) With no shot chosen, how to choose one; the framing hint steps aside after a few visits.
+        presents(page) ? (!s.shotId ? 'Choose a shot on the left, or make one with + Shot.' : framingVisits() > 5 ? <><b>Presentation</b> · {page === 'shots' ? 'Shots' : 'Export'}</> : 'Drag and scroll the preview to frame the shot; drag the date, the title and the boxes on it to place them.')
           : s.globeShown() ? <><b>Globe view</b> · This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Map or Terrain (or take a tool in hand).</>
           : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' && s.timelineView === 'story' ? keyWords(storyHint(s.storyTool)) : page === 'timeline' ? keyWords(' Double-click empty time for a new event; drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.') : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
           // (input-20) Every drawing tool's help says how to move the map with the tool in hand (not Shift+drag, which

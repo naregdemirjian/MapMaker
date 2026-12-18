@@ -61,6 +61,102 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D529. Shots and Export, step 3e.3: pictures on the shots, renaming in place, plainer words, an export's own name (17 December 2026)
+
+**Why.** Step 3e.3 of the interface plan (D486), 36 points: shots found only by name, words in capitals or twice,
+seconds written two ways, export folders named by world time, a long name cut in the Name box.
+
+**What.**
+- **Shots**: a small picture of each shot (taken from the preview, kept on this computer) on its clip and in the
+  list; a double-click on a name renames it there; clips have a least width, the number before the name (left out
+  when the name starts with it), the name hidden on a very narrow clip; the list's heading gone; its width 250 on
+  both pages.
+- **+ Shot**: starts at the chosen event's dates, else where the last shot ends (not the hidden working date); a
+  hover hint says which.
+- **Pages**: Shots | Export over the preview, out of the studio bar (the map chooser no longer jumps); Alt+5 switches
+  them; with no shot chosen the status line says "Choose a shot on the left, or make one with + Shot"; guides on the
+  preview from a small ☰ (thirds, a safe margin for titles).
+- **Effects** on the Shots page open on Graphics and Transitions, the others folded; its note speaks of the preview.
+- **Words**: headings in normal letters; no "Size"/"Position" twice; "(seconds)" everywhere; "Show the date"; one
+  name, Pacing, for the same choice, in one order; the Sound note starts with "Not put into exported videos"; the
+  restyle tick says what it does; "My own colour"; "Which history"; "News banner"; braces' help once, above the
+  boxes; the Map look note names the other pages; the frame line shows the date to the shot's precision; ⏮ ⏭ hints.
+- **Export**: the folder is named with the computer's clock ("Shot 1, 16 December 2026, 12.43") and keeps every
+  letter; a video file takes the shot's name; the result says where in words and the file's name (the full path
+  folded under it); "No transparency or layers" said once.
+- **Name boxes** (a country, an event, a shot) grow to two lines for a long name.
+
+**Checked.** Type check; `npm test` (1,315; the Presentation layouts' expected sizes brought up to date); build;
+`vertical-slice.e2e.ts` (copy, port 4851); the scratch script (pictures on clips, the pages' switch, the export
+page) in three pictures.
+
+**Left.** None of the 36.
+
+### D528. Shots and Export, step 3e.2: shots reordered, copied and deleted in place; the panel for the shot alone (17 December 2026)
+
+**Why.** Step 3e.2 of the interface plan (D486), 36 points and one left from stage 2 (flatcity-18): shots could not be
+put in order or copied, Delete did nothing, the Shot panel shared its column, the star map's boxes cut their values.
+
+**What.**
+- **Shots as things**: dragged into a new order in the list or along the clips (one undo step); a right-click menu on
+  both (Rename…, Duplicate, Move up/down, Export…, Delete); Delete and Backspace delete the chosen shot (Undo brings it
+  back); each row says its map when there are several, and on the Export page when it was last exported.
+- **A new shot** takes size, frame rate, file and grid from the shot before; with none, a film (MP4) where this
+  computer can make one.
+- **The Shot panel** takes the whole right column; Looks and Effects folded at its foot open when a country is
+  clicked on the preview; the Shots list folded to a strip (the clips choose shots, "+ Shot" and "+ Whole history"
+  first among them); the shot timeline 96 high; the name and the history shown above five short tabs (All, Camera,
+  Map look, Text, Sound); a tab of one group shows it open.
+- **Play**: a Loop tick; ⏮ ⏭; "Fill the frame" beside Reset camera; the date keeps still but leaves room only for
+  the months and days the shot shows; an ellipsis after a cut word, never "….".
+- **Export page**: Width and Height only for a custom size ("Custom size…" in the list); the summary starts with
+  time ("60 seconds (1,801 pictures) at 1920 × 1080, about 4.6 GB"); "Quick test export (¼ size)"; "Show the export
+  folder" always beside Where; the result scrolled into view; with no shot, "Export data…" and "Export a poster…".
+- **Menus**: in Presentation the Map and History menus leave out what cannot be done there; the View button reads
+  "Shots show:"; its note names the Globe projection.
+- **Search** on the Shots or Export page stays there: a place frames the preview, an event is chosen for + Shot.
+- **Star maps' Shots**: the date and ease boxes take the room from their labels; the export starts with the full
+  picture alone ("Tick every layer" for all); Delete shot apart from the still's button.
+- **Send to…** (flat and city maps) on the Export page too (flatcity-18; the Sheet panel's button is stage 3h's).
+
+**Checked.** As D529 (the same run); `star-map.e2e.ts` ticks every layer before its export check.
+
+**Tried and not kept.** Nothing new.
+
+**Left.** None of the 36; flatcity-18's Sheet-panel button belongs to stage 3h.
+
+### D527. Shots and Export, step 3e.1: the export always in reach, groups in the order of the work, the preview to work on (17 December 2026)
+
+**Why.** Step 3e.1 of the interface plan (D486), 37 points and one left from stage 1 (input-15): the Export button
+scrolled away, twenty groups open at once, the shot's texts set only in the panel, cut-off choices.
+
+**What.**
+- **Export page**: the size estimate, "Quick test export" and Export pinned at the panel's foot; only the file's
+  settings and the export there (frame rate, format, motion blur left to it); the separate parts under one closed
+  line ("Each part on its own"); a map in space lists only its own layers; plain words ("your video editor",
+  "Land", "Texts (the date, title, text boxes and callouts)"); "This computer can make this video."
+- **Save this frame**: as a picture (1 to 3 times the shot's size, with or without texts), or as a poster; File ›
+  Export a poster… works in Presentation. The poster dialog starts from the last paper, sharpness and file; Close
+  beside Export poster; a larger preview.
+- **The Shot panel** opens on Camera; in All only Timing and Camera open; the groups in the order of the work
+  (Timing, Camera, Map look, Transitions, Text, Current events box, Sound, then the file); short names and notes
+  under the lists in place of long option names; "Use an event's dates"; "From the event …" as a link back; the
+  events box's styling folded under "Style…"; the name and a text's words change as typed.
+- **Delete shot** at once, Undo brings it back; on the Shots page apart from Export….
+- **Arriving** opens the last shot (kept on this computer), or the first.
+- **A Shot menu** (New shot Ctrl+Shift+N, Whole history, Duplicate Ctrl+Shift+D, Delete, Play Space, Play all,
+  Export Ctrl+Shift+X, Save this frame); arrows step a frame (Shift: a second), Home and End go to the ends.
+- **The preview**: dimmed outside the frame; a click on a text, the date or the events box opens its settings; a
+  double-click types in a text there; a callout's tip dragged; a right-click that did not move opens Choose this
+  country, Add a text here, Reset the camera (input-15); with no shots, "Make a shot of this view".
+- **One playhead**: the clips only (the chosen clip wider); Play all.
+- **Looks**: "Click a country on the preview…" here; "Everywhere" tinted.
+- **No decision numbers** in what the user reads (the Sound note, the history chooser).
+
+**Checked.** As D529 (the same run).
+
+**Left.** None of the 37. present-40 was already met by D502 (the export's bar and Stop in the status bar).
+
 ### D526. Building a city, step 3h.7: the panels show their choices as pictures and keep the rare ones folded (18 December 2026)
 
 **Why.** The second half of stage 3h's last 64 points: the building panels asked for words where a picture or a
@@ -358,6 +454,7 @@ the Event fold, the timeline sliding to a far event chosen.
 
 **Not done.** Turning nesting off for a whole group (scale-2's second half): the event-level choice covers the case
 met. The points D495 already met (the small map bare) were checked, not changed.
+
 
 ### D517. Building a city, step 3h.5: makers dim until they have something, plainer labels, a band moves down (18 December 2026)
 

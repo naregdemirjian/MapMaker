@@ -49,7 +49,7 @@ export const PANELS: PanelInfo[] = [
   { id: 'events', title: 'Events', pages: WORLD, hint: 'The events of the timeline being viewed' },
   { id: 'properties', title: 'Properties', pages: WORLD, hint: 'What is selected (with nothing selected, the map)' },
   { id: 'looks', title: 'Looks', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'How the thing chosen is drawn: its colour, fill, borders, label, marker (Design, Ctrl+D); in Shots, everywhere or this shot only', minW: 200 },
-  { id: 'effects', title: 'Effects', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'Every effect, in folders: drag one onto a country on the map, into the Looks panel or onto a row of the lists; double-click gives it to what is chosen', minW: 170 },
+  { id: 'effects', title: 'Effects', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'Every effect, in folders: drag one onto a country on the map (in Shots, the preview), into the Looks panel or onto a row of the lists; double-click gives it to what is chosen', minW: 170 },
   { id: 'timeline', title: 'Timeline', pages: WORLD, hint: 'The date viewed, playing history, and the events on their tracks' },
   // (History's compact time bar, D244: the full timeline is the Timeline studio's, and opened here from the Window menu.)
   { id: 'timebar', title: 'Time', pages: ['history'], hint: 'One line of time: the event drawn into, the date viewed and the changes near it, playing history; Open Timeline for the events themselves', minH: 84 },
@@ -91,10 +91,13 @@ export function defaultDock(page: Page): DockLayout {
       // (As drawn, D248: the thing's parts at the left, before the lists; the stage; its Looks over the Effects panel.)
       return { root: split('row', [stack(['tools'], 44), lists('parts', ['parts', 'countries', 'layers', 'places', 'areas'], 250), stack([VIEWER]), split('col', [stack(['looks']), stack(['effects'], 300)], 380)]), floats: [] };
     case 'shots':
-      // (The Looks and Effects panels beside the shot, under its settings, D239.)
-      return { root: split('col', [split('row', [stack(['shots'], 250), stack([VIEWER]), split('col', [stack(['shot']), stack(['looks', 'effects'])], 330)]), stack(['shot-timeline'], 150)]), floats: [] };
+      // (The Looks and Effects panels beside the shot, under its settings, D239.) (D528, present-26, -27, -76) The Shots
+      // list folded to a strip (the clips under the preview choose shots, "+ Shot" first among them); the Shot panel the
+      // whole column, Looks and Effects folded at its foot until a country is clicked; the timeline only as tall as it needs.
+      return { root: split('col', [split('row', [{ ...stack(['shots'], 250), folded: true }, stack([VIEWER]), split('col', [stack(['shot']), { ...stack(['looks', 'effects']), folded: true }], 330)]), stack(['shot-timeline'], 96)]), floats: [] };
     case 'export':
-      return { root: split('col', [split('row', [stack(['shots'], 230), stack([VIEWER]), stack(['export'], 380)]), stack(['shot-timeline'], 110)]), floats: [] };
+      // (present-108) The Shots list as wide as on the Shots page.
+      return { root: split('col', [split('row', [stack(['shots'], 250), stack([VIEWER]), stack(['export'], 380)]), stack(['shot-timeline'], 96)]), floats: [] };
   }
 }
 
@@ -133,10 +136,19 @@ export function homeDock(page: Page): DockLayout {
  * first one, so the fewer tabs reach those who never changed them. One arranged by hand is never changed.
  */
 const BEFORE_D501: Partial<Record<Page, () => DockLayout[]>> = {
+  // (D528) Presentation's first layouts before stage 3e: replaced only where they are still exactly as they were at first.
+  shots: () => [({ root: split('col', [split('row', [stack(['shots'], 250), stack([VIEWER]), split('col', [stack(['shot']), stack(['looks', 'effects'])], 330)]), stack(['shot-timeline'], 150)]), floats: [] })],
+  export: () => [({ root: split('col', [split('row', [stack(['shots'], 230), stack([VIEWER]), stack(['export'], 380)]), stack(['shot-timeline'], 110)]), floats: [] })],
   history: () => [ ({ root: split('col', [split('row', [stack(['tools'], 44), stack(['layers', 'countries', 'places', 'areas', 'events', 'maps', 'effects'], 250, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] })],
   // (D518) And the Timeline page's of D501, never arranged by hand: the new one.
   timeline: () => [timelineDockD501(['groups', 'types', 'branches', 'statistics', 'calendar']), timelineDockD501(['groups', 'types'])],
 };
+
+/** Two layouts alike in every part: their groups, sizes and folds (not the groups' own ids). */
+function sameExactly(a: DockLayout, b: DockLayout): boolean {
+  const sig = (n: DockLayout['root']): string => `${n.size}${n.folded ? 'f' : ''}` + (n.kind === 'stack' ? `[${n.panels.join(',')}:${n.active}]` : `${n.dir}(${n.children.map(sig).join(' ')})`);
+  return sig(a.root) === sig(b.root) && !a.floats.length && !b.floats.length;
+}
 
 /** A page's arrangement now, and the one saved for it (null: none saved; Reset returns to the first). */
 export interface PageDock { live: DockLayout; saved: DockLayout | null }
@@ -154,7 +166,9 @@ export function cleanDocks(raw: unknown): Docks {
     const required = [VIEWER];
     const saved = v.saved ? cleanLayout(v.saved, known, first, required) : null;
     const live = cleanLayout(v.live, known, saved ?? first, required), before = BEFORE_D501[id]?.() ?? [];
-    out[id] = { live: before.some((b) => sameShape(live, b)) && !live.floats.length ? first : live, saved };
+    // (Presentation's pages: only a layout still exactly as it was at first, its sizes too.)
+    const exact = id === 'shots' || id === 'export';
+    out[id] = { live: before.some((b) => (exact ? sameExactly(live, b) : sameShape(live, b))) && !live.floats.length ? first : live, saved };
   }
   return out;
 }

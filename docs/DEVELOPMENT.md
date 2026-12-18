@@ -68,6 +68,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 2.4 (D508): Properties shows `ManyChosen` over the last one clicked (the right-click menu's actions);
   `store.takeTool(patch)` opens History when the page lacks the tool; `selectHint(w, space, page)` fits the Select
   tool's line; `QuickStart` has steps per kind of map (own system, space, flat, round; the star screen its own).
+- **Shots and Export (stage 3e)**: step 3e.1 (D527): `src/ui/shot-actions.ts` (make, copy, delete, move, rename,
+  pictures, last shot, exported); `runFramePicture` (export-driver); `PreviewExtras`, `TypeInPlace` (Presentation).
+  Step 3e.2 (D528): `cmd.orderSequences`, `cmd.duplicateSequence`; `store.shotFocus`, `playAll`, `playLoop`; the Shot menu.
+  Step 3e.3 (D529): `dateShows` (room for the date); `plainName`, `localStamp` (writer.ts); `textarea.name-box`.
 - **Flat and city maps (stage 3h)**: step 3h.1 (D513): `components/MakerFoot.tsx` (every maker's Keep, ◀, Try another,
   Cancel; `useKeptFold` for "More numbers"); `flat-tool-state.ts` `rememberStep` (the tool per map; `store.mapChanged`).
   Step 3h.2 (D514): `STEP_HOW` (the status line), `flatEditKey` (Ctrl+C, Ctrl+V, arrows; from `App.tsx`), `CornerMenu`.

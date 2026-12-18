@@ -553,3 +553,7 @@
 .star-screen .panel:not(.shot-panel) .buttons:not(.column):not(.back-top):not(:has(> .link)) > button { width: 100%; white-space: normal; }
 /* The star list's menu sits at the right panel's left edge: open it rightwards, over the panel, not under the map. */
 .star-screen details.star-list-menu[open] > div { right: auto; left: 0; }
+/* (D528, present-43) The dates and the camera's ease are read whole: the boxes take the room, the labels less. */
+.star-screen .shot-panel .key-row, .star-screen .shot-panel .key-row.camera { grid-template-columns: 30px minmax(0, 1fr) 104px 14px; gap: 3px; }
+.star-screen .shot-panel .key-row input, .star-screen .shot-panel .key-row select { font-size: 12px; padding-left: 3px; padding-right: 3px; }
+.star-screen .shot-panel .key-row select.ease { padding-left: 3px; padding-right: 3px; }
