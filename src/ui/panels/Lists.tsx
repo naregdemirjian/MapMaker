@@ -29,7 +29,7 @@ import { fmt } from '../inputs.tsx';
 function Section({ title, onAdd, addLabel, children }: { title: string; onAdd?: () => void; addLabel?: string; children: React.ReactNode }) {
   return (
     <section className="section">
-      <div className="section-head"><span>{title}</span>{onAdd && <button className="small" onClick={onAdd} title={addLabel}>+ {addLabel ?? 'New'}</button>}</div>
+      <div className="section-head list-head"><span>{title}</span>{onAdd && <button className="small" onClick={onAdd} title={addLabel}>+ {addLabel ?? 'New'}</button>}</div>
       <div className="section-body">{children}</div>
     </section>
   );
@@ -243,9 +243,10 @@ export function ListPanel({ list }: { list: ListKind }) {
   const newEntityForm = (section: 'countries' | 'characters' | 'cities') => newEntity && sectionOf(newEntity.type) === section && (
     <div className="new-entity">
       <input autoFocus placeholder="Name" value={newEntity.name} onChange={(e) => setNewEntity({ ...newEntity, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && createEntity()} data-testid={section === 'characters' ? 'new-character-name' : section === 'cities' ? 'new-city-name' : 'new-entity-name'} />
-      {section === 'countries' && <select value={newEntity.type} onChange={(e) => setNewEntity({ ...newEntity, type: e.target.value })}>
+      {/* (D522, session-27) Labelled as Properties labels the same choice. */}
+      {section === 'countries' && <label className="new-entity-type">Type <select value={newEntity.type} onChange={(e) => setNewEntity({ ...newEntity, type: e.target.value })} data-testid="new-entity-type">
         {types.filter((t) => t.id !== 'body' && t.id !== 'character' && t.id !== 'settlement').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-      </select>}
+      </select></label>}
       <button onClick={createEntity} data-testid={section === 'characters' ? 'new-character-create' : section === 'cities' ? 'new-city-create' : 'new-entity-create'}>Create</button>
       <button onClick={() => setNewEntity(null)}>Cancel</button>
     </div>

@@ -1,7 +1,7 @@
 // The story line being viewed and changed (D379): which it is, its settings (as saved, or as a slider being dragged
 // shows them), its look, and the changes made to it, each one undo step.
 import { store } from './store.ts';
-import { storySettings, saveStory, storiesOf, type StorySettings, type StoryItem } from '../domain/story.ts';
+import { storySettings, saveStory, storiesOf, newItem, type StorySettings, type StoryItem } from '../domain/story.ts';
 import { THEMES, mergeStyle, type StoryStyle } from './story-style.ts';
 import type { World } from '../world-model/world.ts';
 
@@ -59,4 +59,20 @@ export function removeItems(ids: string[]): void {
   const gone = new Set(ids);
   changeStory((s) => ({ ...s, items: s.items.filter((i) => !gone.has(i.id) && !(i.kind === 'link' && ((('item' in i.from) && gone.has(i.from.item)) || (('item' in i.to) && gone.has(i.to.item))))) }), ids.length > 1 ? `Remove ${ids.length} things from the story line` : 'Remove from the story line');
   store.set({ storyItem: null });
+}
+
+/** (D522, storyline-28) What the item menu and the Edit menu both do to a placed thing. */
+export function orderItem(it: StoryItem, front: boolean): void {
+  changeStory((x) => ({ ...x, items: front ? [...x.items.filter((i) => i.id !== it.id), it] : [it, ...x.items.filter((i) => i.id !== it.id)] }), front ? 'Bring to the front' : 'Send to the back');
+}
+export function duplicateItem(it: StoryItem): void {
+  if (it.kind === 'link') return;
+  const copy = { ...it, id: newItem(it.kind, { t: 0, y: 0 }).id, y: it.y + 24 } as StoryItem;
+  changeStory((x) => ({ ...x, items: [...x.items, copy] }), 'Duplicate');
+  store.set({ storyItem: copy.id, selection: null, multi: null });
+}
+export function lockItem(it: StoryItem): void {
+  if (it.kind === 'link') return;
+  const locked = !!it.locked;
+  changeStory(setItem(it.id, { locked: !locked } as Partial<StoryItem>), locked ? 'Unlock' : 'Lock in place');
 }

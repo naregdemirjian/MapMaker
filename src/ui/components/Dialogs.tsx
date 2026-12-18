@@ -169,7 +169,15 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
             <label>Event
               <select value={target} onChange={(ev) => { setTarget(ev.target.value); typeChanged(ev.target.value, evType); }} data-testid="event-target">
                 <option value="new-event">A new event…</option>
-                {events.map((x) => <option key={x.id} value={x.id}>{fmt(fromStore(x.start_day, x.start_ms))} · {x.name}</option>)}
+                {(() => {
+                  // (D522, scale-31) With many events, those around the date viewed come first; then all in date order.
+                  const opt = (x: (typeof events)[number]) => <option key={x.id} value={x.id}>{fmt(fromStore(x.start_day, x.start_ms))} · {x.name}</option>;
+                  if (events.length <= 12) return events.map(opt);
+                  const head = events[0].id === s.lastPaintEvent ? [events[0]] : [];
+                  const near = events.filter((x) => !head.includes(x)).map((x) => ({ x, d: Math.abs(x.start_day - s.time.day) })).sort((a, b) => a.d - b.d).slice(0, 8).map((o) => o.x).sort((a, b) => a.start_day - b.start_day);
+                  const rest = events.filter((x) => !head.includes(x) && !near.includes(x));
+                  return <>{head.map(opt)}<optgroup label="Around the date viewed">{near.map(opt)}</optgroup><optgroup label="All the others">{rest.map(opt)}</optgroup></>;
+                })()}
               </select>
             </label>
             {target !== 'new-event' && (() => {
@@ -177,7 +185,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
               if (!ev) return null;
               const later = compare(s.time, fromStore(ev.start_day, ev.start_ms)) > 0;
               return <div className="muted small-note" data-testid="same-event-note">{later
-                ? `Added to “${ev.name}” on ${fmt(s.time)}: in shots, the current events box shows it again then, as if it happened anew.`
+                ? `This adds a change on ${fmt(s.time)} to “${ev.name}”, begun in ${fmt(fromStore(ev.start_day, ev.start_ms), 'year')}; in shots its name shows again then.`
                 : `Added to “${ev.name}” at its start.`}</div>;
             })()}
             {target === 'new-event' && <>

@@ -394,6 +394,8 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.25); flex: none; }
 .swatch.big { width: 18px; height: 18px; }
 .new-entity { display: grid; gap: 6px; padding: 6px 8px; }
+.new-entity-type { display: flex; align-items: center; gap: 6px; }
+.new-entity-type select { flex: 1; }
 .toolbar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 /* Options that need a second line lie over the top of the map (which keeps its size and place), and what the panels
    either side hold moves down below them, so that nothing of theirs is covered; the words of explanation keep to what
@@ -835,6 +837,9 @@ table.et tr.dim td { color: var(--muted); }
 table.et tbody tr:not(.et-chapter):hover td { background: var(--hover-bg); }
 table.et tr.sel:hover td { background: var(--sel); }
 table.et .et-chapter td { background: var(--panel); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+/* (D522, scale-22, scale-23) A list's heading with its + button, and a group's heading in the Table, stay while rows scroll. */
+.list-head { position: sticky; top: 0; z-index: 2; background: var(--panel); }
+table.et .et-chapter td { position: sticky; top: 25px; z-index: 1; }
 table.et .et-drawn { width: 18px; text-align: center; }
 table.et .et-yes { color: var(--ok); font-weight: 700; }
 table.et .et-planned { display: inline-block; width: 11px; height: 11px; border: 1.5px dashed var(--muted); border-radius: 2px; vertical-align: middle; }
@@ -1301,10 +1306,15 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .story-design .sd-colour { display: flex; gap: 4px; align-items: center; }
 .story-design .sd-colour input[type=color] { width: 34px; height: 22px; padding: 0; }
 .story-design .sd-colour input[type=range] { flex: 1; }
+.story-design .sd-colour-opacity { flex: 1; display: flex; align-items: center; gap: 4px; }
+.story-design .sd-colour-opacity::before { content: 'Opacity'; font-size: 11px; opacity: 0.7; }
+.story-design .sd-none { font-size: 11px; opacity: 0.75; }
 .story-design .sd-note { font-size: 12px; color: var(--muted); margin: 4px 0 8px; }
 .story-design .sd-list { display: grid; gap: 2px; }
 .story-design .sd-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 5px; cursor: pointer; font-size: 12px; }
 .story-design .sd-row:hover { background: rgba(255,255,255,0.05); }
+.story-design .sd-hidden-list { display: grid; gap: 1px; max-height: 160px; overflow: auto; margin: 0 0 6px; }
+.story-design .sd-hidden-list .sd-row span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .story-design .sd-row.on { background: rgba(79,155,217,0.18); }
 .story-design .sd-row span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .story-design .sd-add { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
@@ -1847,3 +1857,4 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (D521, scale-18) A map's long name in the Maps list ends in '…'. */
 .map-row-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lasts-field input[type=number] { width: 70px; }
+.shot-no { display: inline-block; min-width: 1.6em; margin-right: 6px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }

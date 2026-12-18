@@ -30,7 +30,9 @@ export function EventTablePanel() {
   const cal = calendarNow();
   const facts = eventFacts(w);
   const groups = sortedGroups(w);
-  const events = eventsHere().filter((e) => eventVisible(w, e.id) && (!find.trim() || nameMatches(e.name, find)));
+  // (D522, scale-13) The filter matches who takes part too: 'Kenya' lists every event Kenya is in.
+  const involvedMatch = (e: EventRow) => { const f = facts.get(e.id); return !!f && nameMatches(involvesText(w, f.involves, 999, (id) => s.engine?.nameAt(id, fromStore(e.start_day, e.start_ms))), find); };
+  const events = eventsHere().filter((e) => eventVisible(w, e.id) && (!find.trim() || nameMatches(e.name, find) || involvedMatch(e)));
   // (Each event's groups found once, in the groups' order: a table of thousands draws at once.)
   const order = new Map(groups.map((g, i) => [g.id, i]));
   const member = new Map<string, string[]>();
@@ -85,7 +87,7 @@ export function EventTablePanel() {
           <input type="file" accept=".csv,text/csv,text/plain" onChange={(ev) => { void importList(ev.target.files?.[0]); ev.target.value = ''; }} data-testid="et-import" />
         </label>
         <button className="small" onClick={exportList} disabled={!events.length} data-testid="et-export" title="The events listed here as a CSV file">Export the list</button>
-        <input type="search" className="et-find" placeholder="Filter by name" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setFind('')} data-testid="et-filter" aria-label="Filter the table by name" />
+        <input type="search" className="et-find" placeholder="Filter by name or who takes part" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setFind('')} data-testid="et-filter" aria-label="Filter the table by name or who takes part" />
       </div>
       {shift && (
         <div className="et-shift" data-testid="et-shift-form">

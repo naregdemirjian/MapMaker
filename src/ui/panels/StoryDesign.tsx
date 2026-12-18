@@ -8,7 +8,8 @@ import { useLive, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { assetUrl } from '../../render-engine/assets.ts';
 import * as cmd from '../../domain/commands.ts';
-import { storiesOf, createStory, renameStory, deleteStory, type StoryItem, type StorySettings, type EventLook, type LineLook } from '../../domain/story.ts';
+import { storiesOf, createStory, renameStory, deleteStory, type StoryItem, type StoryEnd, type StorySettings, type EventLook, type LineLook } from '../../domain/story.ts';
+import type { World } from '../../world-model/world.ts';
 import { storyNow, storyIdOf, styleOf, changeStory, previewStory, setStyle, setItem, removeItems, chosenItem } from '../story-state.ts';
 import { THEMES, STYLE_SECTIONS, FONTS, colour, type Field, type StoryStyle } from '../story-style.ts';
 import { PicturesSection } from '../components/Pictures.tsx';
@@ -47,7 +48,11 @@ function Colour({ value, onPreview, onCommit, testId }: { value: string; onPrevi
   return (
     <span className="sd-colour">
       <input ref={ref} type="color" value={rgb} onChange={(e) => onPreview(`${e.target.value}${hex(alpha)}`)} data-testid={testId} />
-      <Range value={Math.round(alpha * 100) / 100} min={0} max={1} step={0.05} onPreview={(a) => onPreview(`${rgb}${hex(a)}`)} onCommit={(a) => onCommit(`${rgb}${hex(a)}`)} testId={testId ? `${testId}-strength` : undefined} />
+      {/* (D522, storyline-52) The slider named; a colour seen through wholly says so. */}
+      <span className="sd-colour-opacity" title="Opacity">
+        <Range value={Math.round(alpha * 100) / 100} min={0} max={1} step={0.05} onPreview={(a) => onPreview(`${rgb}${hex(a)}`)} onCommit={(a) => onCommit(`${rgb}${hex(a)}`)} testId={testId ? `${testId}-strength` : undefined} />
+      </span>
+      {alpha === 0 && <span className="sd-none" data-testid={testId ? `${testId}-none` : undefined}>None</span>}
     </span>
   );
 }
@@ -118,8 +123,14 @@ function ThemeSwatch({ st }: { st: StoryStyle }) {
   );
 }
 
-const ITEM_NAMES: Record<StoryItem['kind'], string> = { picture: 'Picture', note: 'Note', text: 'Words', link: 'Line' };
-const itemName = (i: StoryItem) => (i.kind === 'picture' ? (i.caption || (i.reference ? 'Reference picture' : 'Picture')) : i.kind === 'note' ? (i.title || i.text || 'Note') : i.kind === 'text' ? i.text || 'Words' : i.label || 'Line');
+const ITEM_NAMES: Record<StoryItem['kind'], string> = { picture: 'Picture', note: 'Note', text: 'Words', link: 'Drawn line' };
+/** (D522, storyline-59) A picture by its caption or file, a line by its ends. */
+const endName = (w: World, items: StoryItem[], e: StoryEnd): string =>
+  'event' in e ? (w.get('event', e.event)?.name ?? 'an event') : 'item' in e ? (() => { const i = items.find((x) => x.id === e.item); return i && i.kind !== 'link' ? itemName(w, items, i) : 'a place'; })() : 'a place';
+const itemName = (w: World, items: StoryItem[], i: StoryItem): string => (i.kind === 'picture' ? (i.caption || i.name || (i.reference ? 'Reference picture' : 'Picture')) : i.kind === 'note' ? (i.title || i.text || 'Note') : i.kind === 'text' ? i.text || 'Words' : i.label || `${endName(w, items, i.from)} → ${endName(w, items, i.to)}`);
+
+/** (D522, storyline-50) A button's menu opens under it, not over the buttons beside it. */
+const below = (e: React.MouseEvent) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); return { clientX: r.left, clientY: r.bottom + 2, preventDefault: () => e.preventDefault() }; };
 
 export function StoryDesignPanel() {
   const s = useLive();
@@ -145,7 +156,7 @@ export function StoryDesignPanel() {
         const n = await store.askText('New story line', 'Name of the story line (for example "The war, for the book")', '', 'Create');
         if (n) { const made = store.execute((w) => createStory(w, n)); if (made) store.set({ storyId: made, storyItem: null }); }
       }} data-testid="sd-new">New</button>
-      <button className="small" title="Save the story line as a picture to publish (reference pictures are left out)" onClick={(e) => openMenu(e, [
+      <button className="small" title="Save the story line as a picture to publish (reference pictures are left out)" onClick={(e) => openMenu(below(e), [
         { label: 'As a picture (PNG)…', run: () => storyExport('png') },
         { label: 'As a drawing that stays sharp at any size (SVG)…', run: () => storyExport('svg') },
         // (D518, storyline-6) Crowded events printed by name, not as "2 events" (the gathering on screen stays).
@@ -153,7 +164,7 @@ export function StoryDesignPanel() {
         { label: 'As a picture (PNG), every event named…', testId: 'sd-export-named-png', run: () => storyExport('png', true) },
         { label: 'As a drawing (SVG), every event named…', run: () => storyExport('svg', true) },
       ])} data-testid="sd-export">Save as a picture…</button>
-      <button className="small" title="More: copy, rename, delete" onClick={(e) => openMenu(e, [
+      <button className="small" title="More: copy, rename, delete" onClick={(e) => openMenu(below(e), [
         { label: 'Copy this story line…', run: async () => { const n = await store.askText('Copy the story line', 'Name of the copy', `${all.find((x) => x.id === id)?.name ?? 'Story line'} (copy)`, 'Copy'); if (n) { const made = store.execute((w) => createStory(w, n, id)); if (made) store.set({ storyId: made }); } } },
         ...(id ? [{ label: 'Rename…', run: async () => { const n = await store.askText('Rename the story line', 'New name', all.find((x) => x.id === id)?.name ?? '', 'Rename'); if (n) store.execute((w) => renameStory(w, id, n)); } },
           { label: 'Delete this story line', run: () => { store.execute((w) => deleteStory(w, id)); store.set({ storyId: null, storyItem: null }); } }] : []),
@@ -163,7 +174,7 @@ export function StoryDesignPanel() {
 
   const tabs = (
     <div className="sd-tabs" role="tablist">
-      {([['look', 'Look'], ['chosen', item ? ITEM_NAMES[item.kind] : lineChosen ? 'Line' : event ? 'Event' : 'Chosen'], ['added', `Added${settings.items.length ? ` (${settings.items.length})` : ''}`]] as const).map(([k, n]) => (
+      {([['look', 'Look'], ['chosen', item ? (item.kind === 'link' ? 'Drawn line' : ITEM_NAMES[item.kind]) : lineChosen ? 'Group line' : event ? 'Event' : 'Chosen'], ['added', `Added${settings.items.length ? ` (${settings.items.length})` : ''}`]] as const).map(([k, n]) => (
         <button key={k} className={`small ${tab === k ? 'on' : ''}`} role="tab" aria-selected={tab === k} onClick={() => store.set({ storyTab: k })} data-testid={`sd-tab-${k}`}>{n}</button>
       ))}
     </div>
@@ -188,7 +199,7 @@ export function StoryDesignPanel() {
       <div className="sd-themes">
         {THEMES.map((t) => (
           <button key={t.id} className={`sd-theme ${settings.theme === t.id ? 'on' : ''}`} title={`${t.name}: every part of the look as this theme has it (your own changes go; undo brings them back)`}
-            onClick={() => changeStory((x) => ({ ...x, theme: t.id, style: {} }), `Story line theme: ${t.name}`)} data-testid={`sd-theme-${t.id}`}>
+            onClick={() => { const own = Object.keys(settings.style).length > 0; changeStory((x) => ({ ...x, theme: t.id, style: {} }), `Story line theme: ${t.name}`); if (own) store.result('Your own changes to the look were replaced', { label: 'Undo', run: () => store.undo() }); }} data-testid={`sd-theme-${t.id}`}>
             <ThemeSwatch st={t.style} /><span>{t.name}</span>
           </button>
         ))}
@@ -202,6 +213,10 @@ export function StoryDesignPanel() {
             <Row label="Spacing"><select value={settings.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Story line: spacing')} data-testid="sd-ruler"><option value="even">Even (in order)</option><option value="time">True to time</option></select></Row>
             <Row label="Other versions of events" tip="Events kept as other versions in alternative timelines (not the one in use)"><select value={settings.variants} onChange={(e) => changeStory((x) => ({ ...x, variants: e.target.value as 'hide' | 'faint' }), 'Story line: other versions')} data-testid="sd-variants"><option value="hide">Left out</option><option value="faint">Shown faint</option></select></Row>
             {hidden.length > 0 && <Row label={`${hidden.length} ${hidden.length === 1 ? 'event' : 'events'} hidden`}><button className="small" onClick={() => changeStory((x) => ({ ...x, looks: Object.fromEntries(Object.entries(x.looks).map(([k, l]) => [k, { ...l, hidden: undefined }])) }), 'Show the hidden events')} data-testid="sd-unhide">Show them again</button></Row>}
+            {/* (D522, storyline-64) Each hidden event by name, to show one again. */}
+            {hidden.length > 0 && <div className="sd-hidden-list" data-testid="sd-hidden-list">{hidden.map((k) => (
+              <div key={k} className="sd-row"><span>{world.get('event', k)?.name ?? 'An event'}</span><button className="small" onClick={() => changeStory((x) => ({ ...x, looks: { ...x.looks, [k]: { ...x.looks[k], hidden: undefined } } }), 'Show an event on the story line')}>Show</button></div>
+            ))}</div>}
             {hiddenLines.length > 0 && <Row label={`${hiddenLines.length} ${hiddenLines.length === 1 ? 'line' : 'lines'} hidden`}><button className="small" onClick={() => changeStory((x) => ({ ...x, lineLooks: Object.fromEntries(Object.entries(x.lineLooks).map(([k, l]) => [k, { ...l, hidden: undefined }])) }), 'Show the hidden lines')}>Show them again</button></Row>}
           </div>}
         </section>
@@ -232,6 +247,15 @@ export function StoryDesignPanel() {
       <Control f={f} value={(it as unknown as Record<string, unknown>)[key] || look} testId={`sd-item-${key}`} preview={(v) => previewStory(setItem(it.id, { [key]: v } as Partial<StoryItem>))} commit={(v) => changeStory(setItem(it.id, { [key]: v } as Partial<StoryItem>), `${ITEM_NAMES[it.kind]}: ${label.toLowerCase()}`)} />
     </Row>
   );
+  // (D522, storyline-30) A picture's width and height change together, keeping its shape, as its corner does.
+  const sizeField = (it: StoryItem & { kind: 'picture' }, label: string, key: 'w' | 'h') => {
+    const both = (v: number) => (key === 'w' ? { w: v, h: Math.max(1, Math.round(v * it.h / Math.max(1, it.w))) } : { h: v, w: Math.max(1, Math.round(v * it.w / Math.max(1, it.h))) });
+    return (
+      <Row key={key} label={label}>
+        <Control f={R(20, 2000, 1, 'px')} value={it[key]} testId={`sd-item-${key}`} preview={(v) => previewStory(setItem(it.id, both(Number(v)) as Partial<StoryItem>))} commit={(v) => changeStory(setItem(it.id, both(Number(v)) as Partial<StoryItem>), `Picture: ${label.toLowerCase()}`)} />
+      </Row>
+    );
+  };
   const words = (it: StoryItem, label: string, key: string, rows = 1) => (
     <Row key={key} label={label}>
       <Words value={String((it as unknown as Record<string, unknown>)[key] ?? '')} rows={rows} testId={`sd-item-${key}`} onPreview={(v) => previewStory(setItem(it.id, { [key]: v } as Partial<StoryItem>))} onCommit={(v) => changeStory(setItem(it.id, { [key]: v } as Partial<StoryItem>), `${ITEM_NAMES[it.kind]}: ${label.toLowerCase()}`)} />
@@ -247,8 +271,8 @@ export function StoryDesignPanel() {
         {itemField(it, 'Picture', 'file', P)}
         {words(it, 'Caption', 'caption')}
         {itemField(it, 'Only for reference', 'reference', { ...T, tip: 'Faint, behind everything, never exported' })}
-        {itemField(it, 'Strength', 'opacity', R(0.05, 1, 0.05))}
-        {itemField(it, 'Width', 'w', R(20, 2000, 1, 'px'))}{itemField(it, 'Height', 'h', R(20, 2000, 1, 'px'))}
+        {itemField(it, 'Opacity', 'opacity', R(0.05, 1, 0.05))}
+        {sizeField(it, 'Width', 'w')}{sizeField(it, 'Height', 'h')}
         {itemField(it, 'Corner roundness', 'radius', R(0, 60, 1, 'px'))}{itemField(it, 'Border', 'border', C)}
       </>}
       {it.kind === 'note' && <>
@@ -333,15 +357,15 @@ export function StoryDesignPanel() {
         <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'note' }))} title="Then click on the story line where it goes"><Icon d={STORY_ICONS.note} /> Note</button>
         <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'text' }))} title="Then click on the story line where they go"><Icon d={STORY_ICONS.text} /> Words</button>
         <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'link' }))} title="Then drag from an event, a picture or a note to another"><Icon d={STORY_ICONS.link} /> Line</button>
-        <button className={`small ${s.storyRefs ? 'on' : ''}`} onClick={() => store.set({ storyRefs: !s.storyRefs })} aria-pressed={s.storyRefs}><Icon d={STORY_ICONS.eye} /> Reference pictures</button>
+        <button className={`small ${s.storyRefs ? 'on' : ''}`} onClick={() => store.set({ storyRefs: !s.storyRefs })} aria-pressed={s.storyRefs}><Icon d={STORY_ICONS.eye} /> Show reference pictures</button>
       </div>
-      {!settings.items.length && <p className="sd-note">Nothing placed yet. Pictures (also pictures only for reference), notes with a picture and text, words, and lines drawn between events and what is placed.</p>}
+      {!settings.items.length && <p className="sd-note">Nothing added yet. Use the buttons above to add a picture, a note, words or a line.</p>}
       <div className="sd-list">
         {[...settings.items].reverse().map((it) => (
           <div key={it.id} className={`sd-row ${s.storyItem === it.id ? 'on' : ''}`} onClick={() => show(it)} onDoubleClick={() => store.set({ storyTab: 'chosen' })} data-testid="sd-item-row">
             <Icon d={STORY_ICONS[it.kind === 'picture' ? (it.reference ? 'reference' : 'picture') : it.kind]} size={14} />
-            <span>{itemName(it)}</span>
-            {it.kind !== 'link' && <button className={`small ${it.locked ? 'on' : ''}`} title={it.locked ? 'Unlock' : 'Lock in place'} onClick={(e) => { e.stopPropagation(); changeStory(setItem(it.id, { locked: !it.locked } as Partial<StoryItem>), it.locked ? 'Unlock' : 'Lock in place'); }}><Icon d={STORY_ICONS.lock} size={13} /></button>}
+            <span>{itemName(world, settings.items, it)}</span>
+            {it.kind !== 'link' && <button className={`small ${it.locked ? 'on' : ''}`} title={it.locked ? 'Unlock' : 'Lock in place'} onClick={(e) => { e.stopPropagation(); changeStory(setItem(it.id, { locked: !it.locked } as Partial<StoryItem>), it.locked ? 'Unlock' : 'Lock in place'); }}><Icon d={it.locked ? STORY_ICONS.lock : STORY_ICONS.unlock} size={13} /></button>}
             <button className="small" title="Delete" onClick={(e) => { e.stopPropagation(); removeItems([it.id]); }}>×</button>
           </div>
         ))}

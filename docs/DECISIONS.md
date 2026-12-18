@@ -61,6 +61,36 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D522. The story line's design panel in plain words; finding, filtering and shots made easier (17 December 2026)
+
+**Why.** Step 3a.5 of the interface plan (D486; 33 points). The design panel used words of its own (strands, stem,
+strength, collapsing), named both kinds of line "Line", and gave no way to bring back one hidden event; the Edit
+menu knew nothing of a placed thing; the whole-history shot opened on an empty map and doubled when made again.
+
+**What.**
+- Words: "Gathering", "Shape of the tips", "Thickness of side lines", "Room between side lines", "Tick to the name",
+  "Opacity" everywhere (the colour sliders named, "None" when wholly see-through), "Group line" and "Drawn line",
+  "Show reference pictures", a short empty "Added" text; undo names "A line per group", "Spacing by time".
+- A picture is listed by its file's name, a drawn line by its ends ("Battle → Note"); an unlocked thing shows an
+  open padlock; a picture's Width and Height keep its shape.
+- Edit menu: Duplicate, Bring to the front, Send to the back, Lock in place while a placed thing is chosen (the
+  same acts as its own menu). Esc with a menu open closes the menu only. Save as… and ⋯ menus open below.
+- Choosing a theme over own changes says so, with Undo. Hidden events listed by name, each with Show.
+- Shots: "+ Whole history" opens on its last frame; made again, the shot of that name follows the history's dates
+  instead of a second one; the History menu has "Make a shot of the whole history ↗"; shots numbered by place.
+- Find on the Timeline: "Only these" shows only the matches. The Table's filter matches who takes part. List
+  headings with "+ New" and the Table's group headings stay while rows scroll. "Type" labels the "+ New" kind.
+  The drawing dialog lists the events around the date viewed first (lists over 12). Its note reads "This adds a
+  change on … to …, begun in …; in shots its name shows again then."
+
+**Checked.** Type check; story, story line, event table and history view tests (21 pass); build; in the test
+browser (Mongols): "Battle" finds 18, "Only these" shows those alone; the Table's "Song" finds the event by who
+takes part; the History menu's shot opens Shots at frame 620 of 621, a second press keeps one "Whole history".
+
+**Left.** Side handles for notes (storyline-29), saving only the part in view (-48) and words as shapes in SVG
+(-51): each a new drawing path, for a later step with the story line's export. Year headings and a Groups filter in
+the History page's Events list (scale-25, -26): the list is shared with other pages; stage 4 (lists).
+
 ### D521. The Timeline's tracks follow time and groups; keys and menus for the frequent acts (17 December 2026)
 
 **Why.** Step 3a.4 of the interface plan (D486; 33 points). On the tracks the arrows moved a day with centuries in

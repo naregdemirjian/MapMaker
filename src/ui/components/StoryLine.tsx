@@ -13,7 +13,7 @@ import { typeColor } from '../../domain/event-types.ts';
 import { Api } from '../api.ts';
 import { assetUrl } from '../../render-engine/assets.ts';
 import { newItem, type StoryItem, type StoryEnd, type StorySettings } from '../../domain/story.ts';
-import { storyNow, styleOf, changeStory, previewStory, setItem, removeItems, storyIdOf } from '../story-state.ts';
+import { storyNow, styleOf, changeStory, previewStory, setItem, removeItems, storyIdOf, orderItem, duplicateItem, lockItem } from '../story-state.ts';
 import { linePath, linkPath, colour, FONTS, type StoryStyle, type FontId } from '../story-style.ts';
 import { textWidth, wrapText, fitText, fontsOf } from '../story-text.ts';
 import { wheelOf, wheelPixels, zoomFactor, spaceHeld, spaceUsed } from '../gestures.ts';
@@ -119,6 +119,8 @@ const ICONS: Record<string, string> = {
   design: 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8zM7.5 11.5a1 1 0 1 0 0-.01M10.5 7.5a1 1 0 1 0 0-.01M15 8a1 1 0 1 0 0-.01',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  // (D522, storyline-58) Open: the shackle lifted to one side.
+  unlock: 'M6 11h12v9H6zM8.5 11V7a3.5 3.5 0 0 1 7 0',
 };
 export const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
@@ -136,7 +138,7 @@ export async function addStoryPictures(files: FileList | File[], at: { t: number
       const a = await Api.uploadAsset(pid, file);
       const ratio = await new Promise<number>((done) => { const im = new Image(); im.onload = () => done(im.naturalHeight / Math.max(1, im.naturalWidth) || 0.7); im.onerror = () => done(0.7); im.src = assetUrl(a.file); });
       const w = reference ? 520 : 260;
-      made.push(newItem('picture', { t: at.t, y: at.y + dy }, { z: store.story.step, file: a.file, w, h: Math.round(w * ratio), reference, opacity: reference ? 0.5 : 1, caption: '' }));
+      made.push(newItem('picture', { t: at.t, y: at.y + dy }, { z: store.story.step, file: a.file, w, h: Math.round(w * ratio), reference, opacity: reference ? 0.5 : 1, caption: '', name: file.name.replace(/\.[^.]+$/, '') }));
       dy += 30;
     } catch (e) { store.toast((e as Error).message, 'error'); }
   }
@@ -214,7 +216,8 @@ export function StoryLine() {
     const save = (e: Event) => { const d = (e as CustomEvent<{ kind: 'png' | 'svg'; names: boolean }>).detail; setNamesAll(d.names); setExporting(d.kind); };
     window.addEventListener('mapmaker:story-export', save);
     // (Escape used, D497: only a press that gives nothing up here lets go of an event chosen, App.tsx.)
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && drag.current?.kind === 'link') { e.preventDefault(); drag.current = null; setLinking(null); return; } if (e.key === 'Escape' && (store.storyTool !== 'select' || store.storyItem)) { e.preventDefault(); store.set({ storyTool: 'select', storyItem: null }); } };
+    const esc = (e: KeyboardEvent) => { if (e.defaultPrevented || store.menu || document.querySelector('.context-menu')) return; // (D522, storyline-22) Esc closes an open menu only.
+    if (e.key === 'Escape' && drag.current?.kind === 'link') { e.preventDefault(); drag.current = null; setLinking(null); return; } if (e.key === 'Escape' && (store.storyTool !== 'select' || store.storyItem)) { e.preventDefault(); store.set({ storyTool: 'select', storyItem: null }); } };
     window.addEventListener('keydown', esc);
     // (D519, storyline-15) The arrows nudge the thing placed that is chosen (Shift: ten times as far), not the date.
     const nudge = (e: KeyboardEvent) => {
@@ -437,13 +440,12 @@ export function StoryLine() {
   function itemMenu(e: React.MouseEvent, it: StoryItem) {
     e.preventDefault(); e.stopPropagation();
     chooseItem(it.id);
-    const order = (front: boolean) => changeStory((x) => ({ ...x, items: front ? [...x.items.filter((i) => i.id !== it.id), it] : [it, ...x.items.filter((i) => i.id !== it.id)] }), front ? 'Bring to the front' : 'Send to the back');
     const locked = 'locked' in it && it.locked;
     openMenu(e, [
       { label: 'Change it…', run: () => { store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); } },
-      ...(it.kind !== 'link' ? [{ label: 'Draw a line from it', run: () => startLink({ item: it.id }, e) }, { label: locked ? 'Unlock' : 'Lock in place', run: () => changeStory(setItem(it.id, { locked: !locked } as Partial<StoryItem>), locked ? 'Unlock' : 'Lock in place') }] : []),
-      { label: 'Bring to the front', run: () => order(true) }, { label: 'Send to the back', run: () => order(false) },
-      ...(it.kind !== 'link' ? [{ label: 'Duplicate', run: () => { const copy = { ...it, id: newItem(it.kind, { t: 0, y: 0 }).id, y: it.y + 24 } as StoryItem; changeStory((x) => ({ ...x, items: [...x.items, copy] }), 'Duplicate'); chooseItem(copy.id); } }] : []),
+      ...(it.kind !== 'link' ? [{ label: 'Draw a line from it', run: () => startLink({ item: it.id }, e) }, { label: locked ? 'Unlock' : 'Lock in place', run: () => lockItem(it) }] : []),
+      { label: 'Bring to the front', run: () => orderItem(it, true) }, { label: 'Send to the back', run: () => orderItem(it, false) },
+      ...(it.kind !== 'link' ? [{ label: 'Duplicate', run: () => duplicateItem(it) }] : []),
       'divider',
       { label: 'Delete', run: () => removeItems([it.id]) },
     ], it.kind === 'picture' ? (it.reference ? 'Reference picture' : 'Picture') : it.kind === 'note' ? 'Note' : it.kind === 'text' ? 'Words' : 'Line');

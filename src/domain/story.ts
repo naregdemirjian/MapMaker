@@ -15,7 +15,7 @@ interface ItemBase {
   z?: number;
 }
 export type StoryItem =
-  | ItemBase & { kind: 'picture'; file: string; w: number; h: number; caption: string; reference: boolean; opacity: number; border: string; radius: number }
+  | ItemBase & { kind: 'picture'; file: string; w: number; h: number; caption: string; reference: boolean; opacity: number; border: string; radius: number; /** (D522) The file's name, for lists. */ name?: string }
   | ItemBase & { kind: 'note'; w: number; title: string; text: string; file: string; fill: string; border: string; color: string; size: number; radius: number }
   | ItemBase & { kind: 'text'; text: string; size: number; color: string; font: string; bold: boolean; italic: boolean; align: 'start' | 'middle' | 'end' }
   | { id: string; kind: 'link'; from: StoryEnd; to: StoryEnd; curve: number; color: string; width: number; dash: 'solid' | 'dashed' | 'dotted'; arrow: 'none' | 'end' | 'both'; label: string };

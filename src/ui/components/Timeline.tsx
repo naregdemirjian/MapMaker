@@ -303,6 +303,9 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   const otherH = otherOpen ? OTHER_OPEN : OTHER_FOLDED;
   const tracksH = Math.max(0, h - RULER - otherH);
   const find = s.timelineFind.trim();
+  // (D522, scale-12) Found events alone: the others leave the tracks, so the matches get the rows and show their names.
+  const [findOnly, setFindOnly] = useState(false);
+  const onlyFound = findOnly && !!find;
   const [headsW, setHeadsW] = useState(() => { try { const n = Number(localStorage.getItem('mapmaker.timeline.heads')); return n >= 90 && n <= 420 ? n : HEADS; } catch { return HEADS; } });
   const headsNow = useRef(headsW);
   headsNow.current = headsW;
@@ -313,7 +316,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     [find, world.serial, world.tableRevision('event'), s.eventFilter]);
 
   const layKey = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('event_group_member'), world.tableRevision('branch'), s.branch, s.spaceId,
-    (s.eventFilter ?? ['*']).join(','), s.collapsed.filter((k) => k.startsWith('tl:')).join(','), start, end, w, h, preview?.key ?? '', s.engine?.revision ?? 0].join('|');
+    (s.eventFilter ?? ['*']).join(','), s.collapsed.filter((k) => k.startsWith('tl:')).join(','), start, end, w, h, preview?.key ?? '', s.engine?.revision ?? 0, onlyFound ? find : ''].join('|');
   const lay = useMemo((): Laid => {
     const filter = eventFilterSet();
     const groups = sortedGroups(world), order = new Map(groups.map((g, i) => [g.id, i]));
@@ -321,6 +324,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     const evs: TLEvent[] = [], snaps: number[] = [];
     for (const e of world.all('event')) {
       if (!listedHere(e) || !cmd.eventShown(world, e.id, filter)) continue;
+      if (onlyFound && !nameMatches(e.name, find)) continue;
       // (D521, timeline-60, -61) An event lies on the track of each of its groups shown (before, the first alone,
       // also when hidden), so a track and the Groups tab count alike.
       const gs = cmd.groupsOfEvent(world, e.id).filter((g) => order.has(g) && (!filter || filter.has(g))).sort((x, y) => order.get(x)! - order.get(y)!);
@@ -1090,10 +1094,10 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             {all.length > 1 && <select value={id ?? ''} onChange={(e) => store.set({ storyId: e.target.value, storyDraft: null, storyItem: null })} title="The story line viewed: each has its own look, and its own pictures, notes and lines" aria-label="Story line" data-testid="story-which">
               {all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>}
-            <select value={st.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'Story line: what a line is')} title="What a line is: the whole story on one line, or a line for each group of events" aria-label="Lines" data-testid="story-lines">
+            <select value={st.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'A line per group')} title="What a line is: the whole story on one line, or a line for each group of events" aria-label="Lines" data-testid="story-lines">
               <option value="one">Lines: one story</option><option value="groups">Lines: groups</option>
             </select>
-            <select value={st.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Story line: spacing')} title="How time is laid out: in order with the same room for each moment (long gaps squeezed), or true to time" aria-label="Spacing" data-testid="story-ruler">
+            <select value={st.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Spacing by time')} title="How time is laid out: in order with the same room for each moment (long gaps squeezed), or true to time" aria-label="Spacing" data-testid="story-ruler">
               <option value="even">Spacing: even</option><option value="time">Spacing: by time</option>
             </select>
             <button className="small" onClick={() => storyFoldAll(!st.folded.length)} title="Longer events with events inside them: each folded to one stop, or all opened" data-testid="story-fold">{st.folded.length ? 'Open all' : 'Fold all'}</button>
@@ -1110,6 +1114,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
           onKeyDown={(e) => { if (e.key === 'Escape') store.set({ timelineFind: '' }); else if (e.key === 'Enter' && found.length) { e.preventDefault(); const i = (foundAt + (e.shiftKey ? found.length - 1 : 1)) % found.length; setFoundAt(i); store.set({ selection: { kind: 'event', id: found[i] }, multi: null }); } }}
           title="Events whose names hold what is typed stand out; the others are dimmed. Enter: the next one (Shift+Enter: the one before)" aria-label="Find an event on the timeline" data-testid="timeline-find" />
         {find && <span className="muted tl-found" data-testid="timeline-found">{found.length ? `${foundAt >= 0 ? `${foundAt + 1} of ` : ''}${found.length}` : 'none'}</span>}
+        {find && !story && <button className={`small ${findOnly ? 'on' : ''}`} onClick={() => setFindOnly((v) => !v)} aria-pressed={findOnly} title="Show only the events found, so they get the rows and their names" data-testid="timeline-find-only">Only these</button>}
         {!story && <><button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
           title="Snapping: the playhead and the events dragged are drawn to the starts and ends of events and the dates of changes nearby (hold Alt to go without)">Snap</button>
         <button className={`small ${s.timelineRipple ? 'on' : ''}`} onClick={() => store.set({ timelineRipple: !s.timelineRipple })} aria-pressed={s.timelineRipple} data-testid="timeline-ripple"

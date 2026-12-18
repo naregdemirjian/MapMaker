@@ -5355,9 +5355,10 @@ try {
       const s = (window as any).__mapmaker.store;
       const row = s.world.get('sequence', s.shotId), st = JSON.parse(row.settings);
       const times = s.engine.changeInstants().filter((t: any) => Number.isFinite(t.day));
-      return { name: row.name, from: st.time[0].at[0], to: st.time[st.time.length - 1].at[0], ease: [...new Set(st.time.map((k: any) => k.ease))], mode: st.transitions.mode, frames: st.frames, fps: st.fps, precision: st.overlays.find((o: any) => o.kind === 'date').datePrecision, first: times[0].day, last: times[times.length - 1].day };
+      return { name: row.name, from: st.time[0].at[0], to: st.time[st.time.length - 1].at[0], ease: [...new Set(st.time.map((k: any) => k.ease))], mode: st.transitions.mode, frames: st.frames, fps: st.fps, precision: st.overlays.find((o: any) => o.kind === 'date').datePrecision, first: times[0].day, last: times[times.length - 1].day, frame: s.shotFrame };
     });
     assert.equal(whole.name, 'Whole history');
+    assert.equal(whole.frame, whole.frames - 1, 'opens on its last frame, where the countries stand (D522)');
     assert.ok(whole.from < whole.first && whole.first - whole.from <= Math.max(30, (whole.last - whole.first) * 0.02) + 1, 'from just before the first change');
     assert.ok(whole.to > whole.last && whole.to - whole.last <= Math.max(30, (whole.last - whole.first) * 0.02) + 1, 'to just after the last');
     assert.deepEqual([whole.ease, whole.mode, whole.precision, whole.fps], [['linear'], 'all', 'year', 24]);

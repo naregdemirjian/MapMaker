@@ -11,7 +11,7 @@ import { Api, ApiError, type JournalState, type ProjectInfo, type BorderDraft } 
 import { flatten, anchorIndices, type Anchor } from './bezier-path.ts';
 import { World } from '../world-model/world.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
-import { defaultShot, type ShotSettings } from '../presentation/sequence.ts';
+import { defaultShot, shotTransitions, type ShotSettings, type Ease } from '../presentation/sequence.ts';
 import { takeLockedSkipped, lockedSkippedIds, updateSequence, createSequence, addDrawingShape, drawingsOfEntity, removeDrawing, type CommandResult } from '../domain/commands.ts';
 import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind, type LL as DrawLL } from '../domain/drawings.ts';
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
@@ -1972,6 +1972,42 @@ export class AppStore {
    * A shot of events (D243, D245: "Make a shot of these events"): from the first's start to the last's end (a month
    * after a moment), the map as viewed, named for them; Presentation in front with it chosen. One undo step.
    */
+  /**
+   * A timelapse of the whole history (improvement pass): from the first change to the last, at an even pace (a second
+   * for every eight years, 10 s to 2 min), the date shown to the year, every change animated. (D522, session-17) Made
+   * again, the shot of that name follows the history's dates now instead of a second one beside it; (session-16) it
+   * opens on its last frame, where the countries stand; (session-26) the History menu makes it too.
+   */
+  shotOfWholeHistory(openIt = false) {
+    const w = this.world;
+    const times = (this.engine?.changeInstants() ?? []).filter((t) => Number.isFinite(t.day));
+    if (!w || !times.length) { this.toast('There is no history to show yet: draw or import some changes first.', 'refusal'); return; }
+    const first = times[0], last = times[times.length - 1];
+    const span = Math.max(1, last.day - first.day), pad = Math.max(30, Math.round(span * 0.02));
+    const start = add(first, -pad), end = add(last, pad);
+    const years = (end.day - start.day) / 365.2425;
+    const seconds = Math.max(10, Math.min(120, years / 8));
+    // (D519, session-12) Framed on all the land that changes when it is not all in view; else as viewed.
+    let cam = this.camera;
+    const box = this.engine ? eventsBox(w, this.engine, [...new Set(w.all('effect').map((f) => f.event_id))], this.spaceId) : null;
+    if (box && !boxInView(cam, box, this.mapSize[0], this.mapSize[1])) cam = cameraOn(cam, box, this.mapSize[0], this.mapSize[1]) ?? cam;
+    const settings = defaultShot(this.spaceId, cam, start, end, 24, seconds);
+    if (this.branch !== MAIN_BRANCH) settings.branch = this.branch;
+    settings.time = settings.time.map((k) => ({ ...k, ease: 'linear' as Ease }));
+    const precision = years > 30 ? 'year' : years > 2 ? 'month' : 'day';
+    settings.overlays = settings.overlays.map((o) => (o.kind === 'date' ? { ...o, datePrecision: precision } : o));
+    settings.transitions = { ...shotTransitions(settings), mode: 'all' };
+    const oldRow = w.all('sequence').find((q) => q.name === 'Whole history' && parseJSON<ShotSettings | null>(q.settings, null)?.spaceId === this.spaceId);
+    const old = oldRow ? { id: oldRow.id, settings: parseJSON<ShotSettings>(oldRow.settings, settings) } : null;
+    const id = old
+      ? (this.execute((wd) => ({ ...updateSequence(wd, old.id, { settings: { ...old.settings, time: settings.time, frames: settings.frames } }), label: 'Whole history: brought up to date' })), old.id)
+      : this.execute((wd) => createSequence(wd, 'Whole history', settings));
+    if (!id) return;
+    if (openIt) this.jumpTo('shots');
+    this.set({ shotId: id, shotFrame: Math.max(0, settings.frames - 1), presentCamera: null, playing: false });
+    if (old) this.result('The "Whole history" shot now runs from the first change to the last');
+  }
+
   shotOfEvents(ids: string[]) {
     const w = this.world;
     const evs = (w ? ids.map((id) => w.get('event', id)).filter((e): e is EventRow => !!e) : []).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
