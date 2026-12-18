@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D903. The Galaxy Studio, step 4a: the judging kit; which measures plain noise must fail; the new measures; the honest gap sheet (18 December 2026)
+
+**Why.** The plan (D488), step 4's first part (beside the overhaul, PLAN §12). The look's bands hung on scale and crops,
+and grey noise passed 6 of 7 (review look-70, look-71): before the look is built (4b, 5), a yardstick noise cannot fool.
+
+**What** (`docs/research/galaxy-studio/kit/`; nothing in the app changes). Every picture cropped as recorded,
+resampled to a half-light radius of 220 px, one JPEG at 85 and read back; knots from 3 px; a band is the four twins'
+range, passed inside it widened by a quarter. Today's galaxies drawn face on by the app's own 3D in the test browser
+(`render.ts`, `shoot.mjs`: 1,280 px, 16 samples; 4 give the same figures). The twins kept at 1,280 px with credits
+(`refs/`, `twins.json`, `fetch.sh`). `run.py`: the measures, the controls, each measure's standing; `sheet.py`,
+`sheet.mjs`: the gap sheet. New measures: small-scale colour variety; pink and blue knots by hue contrast; the slope of
+knot sizes and the biggest over the typical; dust on the arms (darker and redder) and along them; arm contrast and order;
+the outskirts at 1.6–2.6 radii, point sources apart; the spectrum slope at the judging scale. Controls: a disc with the
+twins' light, grey or in their colours, times fractal noise (slope −2.5) or white grain at the twins' fine detail, two
+seeds; a measure any of the eight comes within (its range widened by half) only informs; at half and twice (16 more),
+how far it holds.
+
+**Measured.** The planning's bands come back to the digit (no JPEG, 2 px): fine 0.137–0.199, knots 73–192, largest
+5.2–13.1, dark 0.214–0.314, middle 0.82–0.90. **Gate** (4): the middle's colour (a colour: noise has none to test),
+small-scale colour variety 0.106–0.151, knot-size slope −1.27 to −1.09, biggest knot over typical 5.8–10.1. At the
+twins' texture noise misses all four clearly; at twice it reaches colour variety and comes to 0.06 of the biggest knot;
+no control, at any strength, passes more than one: none passes the gate. **Inform**: fine detail, the planning's knots
+and largest, dark share, spectrum slope (−2.39 to −2.59), outer colour, large-scale colour variety, pink and blue knots,
+both dust measures, arm contrast and order (noise at the twins' texture reaches each); the outskirts (the photographs
+show 29–67 % of them). Today's default spiral (the studio's, face on): inside 0 of 4 gates (middle 0.69, colour variety
+0.084, slope −0.91, biggest 4.2) and 7 of 17 informing ones (fine 0.055, blue knots 29 against 90–143, outskirts' light
+0.079 against 0.139–0.222, spectrum −3.00); today's other three alike (0 of 4).
+**Not kept** (three trials): dust's redness from pixel colours (one JPEG of plain coloured noise makes dark-red specks:
+0.118 of the arms, the twins 0.064–0.124), with the sky's colour in it, or smoothed over 2.5 px (noise 0.059: kept so,
+informing). Dust waits for step 5a's edge measure and the eye beside M51. Colour variety at a pixel's scale (grain
+came within).
+**Found:** the planning's figures for today's spirals (fine 0.040, dark 0.055) were of other views; face on, by its own
+measures, today's give fine 0.047–0.055, dark 0.09–0.18.
+
+**Checked:** type check; `npm test`; the build; browser: stills (9 identical), studio, keys, agree, drag, slices,
+face, ride; the kit's render script type-checked alone; pictures in `docs/research/galaxy-studio/step-4a/`.
+
 ### D902. The Galaxy Studio, step 3b: realms kept whole; star names that never change; arms from the bar's ends, reaching apart from the winding; every arm drawn; New random details; the Map step's logic (18 December 2026)
 
 **Why.** The plan (D488), step 3's second part (beside the overhaul, PLAN §12). On a kept map the arms, winding and

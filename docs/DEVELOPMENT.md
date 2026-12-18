@@ -1198,6 +1198,15 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   more (D141 and D146 withdrawn); close in the ground is the smooth surface through the heights with its exact
   slope, drawn as it is; relief fades where one cell of the heights fills the view; a generated planet's land cover
   changes by degrees with its warmth and moisture instead of in flat patches.
+- **The Galaxy Studio, step 4a, 18 December** (D903; beside the interface overhaul): the judging kit,
+  `docs/research/galaxy-studio/kit/` (nothing in the app changed). `render.ts` and `shoot.mjs` draw today's galaxies
+  face on by `GalaxyVolume.render` in the test browser (`jobs.json`); `measure.py` brings any picture to the judging
+  scale (half-light radius 220 px, one JPEG at 85, crop recorded) and measures it (the planning's measures, knots from
+  3 px, and the new ones); `controls.py` the plain-noise discs; `run.py` the twins (`twins.json`, `refs/`, `fetch.sh`),
+  today's renders and the controls, each measure's band and standing (gates when every control at the twins' texture
+  misses it clearly), `results/`; `sheet.py`, `sheet.mjs` the gap sheet. Four measures gate: the middle's colour,
+  small-scale colour variety, the knot sizes' slope and their biggest over the typical. Run it after any change to the
+  look (about 50 minutes without a graphics card); the plan's section 6 holds the bands.
 - **The Galaxy Studio, step 3b, 18 December** (D902; beside the interface overhaul): galaxies made from now on have the
   studio's shape, star systems and names (shape 1, systems 1, names 2; today's, step 3a's and older ones brought in keep
   theirs). `galaxy-shape.ts` `studioShape`: arms from the bar's ends, the rest between them (`armStarts`), all from one

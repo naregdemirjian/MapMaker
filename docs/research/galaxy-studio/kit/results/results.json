@@ -1,0 +1,3441 @@
+{
+ "twins": {
+  "M51": {
+   "source_px": [
+    921,
+    888
+   ],
+   "crop": [
+    0,
+    0,
+    0.72,
+    1
+   ],
+   "r_half_source_px": 280.7,
+   "scale": 0.7838,
+   "judged_px": [
+    722,
+    696
+   ],
+   "px": [
+    722,
+    696
+   ],
+   "sky": 0.054,
+   "q": 0.74,
+   "r_half_px": 220.0,
+   "fine0.02": 0.15,
+   "fine0.05": 0.184,
+   "fine0.15": 0.25,
+   "core_rgb": [
+    0.917,
+    0.836,
+    0.755
+   ],
+   "core_b/r": 0.82,
+   "arm_rgb": [
+    0.347,
+    0.323,
+    0.322
+   ],
+   "arm_b/r": 0.93,
+   "outer_rgb": [
+    0.21,
+    0.22,
+    0.236
+   ],
+   "outer_b/r": 1.12,
+   "b/r_spread": 0.214,
+   "knots": 934,
+   "knots_per_rh2": 126.67,
+   "knot_diam_med_rh": 0.0136,
+   "knot_diam_max_over_med": 9.1,
+   "dark_frac": 0.239,
+   "ps_slope": -2.48,
+   "colour_fine": 0.1515,
+   "pink_knots_per_rh2": 65.64,
+   "blue_knots_per_rh2": 143.36,
+   "knots_hue": 1517,
+   "knot_size_slope": -1.15,
+   "knot_hue_max_over_med": 10.1,
+   "dust_arm_frac": 0.116,
+   "dust_long_px": 13434,
+   "dust_aligned": 0.435,
+   "arm_contrast": 1.72,
+   "arm_m14": 0.766,
+   "arm_rings": 23,
+   "outskirts_seen": 0.29,
+   "outskirts_points_per_rh2": 86.49,
+   "outskirts_light": 0.222,
+   "outskirts_clumps": 0.852,
+   "outskirts_b/r": 1.09
+  },
+  "M101": {
+   "source_px": [
+    1280,
+    1001
+   ],
+   "crop": null,
+   "r_half_source_px": 278.1,
+   "scale": 0.7911,
+   "judged_px": [
+    1013,
+    792
+   ],
+   "px": [
+    1013,
+    792
+   ],
+   "sky": 0.037,
+   "q": 0.87,
+   "r_half_px": 219.9,
+   "fine0.02": 0.202,
+   "fine0.05": 0.24,
+   "fine0.15": 0.302,
+   "core_rgb": [
+    0.952,
+    0.891,
+    0.835
+   ],
+   "core_b/r": 0.88,
+   "arm_rgb": [
+    0.334,
+    0.316,
+    0.321
+   ],
+   "arm_b/r": 0.96,
+   "outer_rgb": [
+    0.207,
+    0.203,
+    0.218
+   ],
+   "outer_b/r": 1.05,
+   "b/r_spread": 0.158,
+   "knots": 493,
+   "knots_per_rh2": 55.95,
+   "knot_diam_med_rh": 0.0115,
+   "knot_diam_max_over_med": 6.0,
+   "dark_frac": 0.313,
+   "ps_slope": -2.39,
+   "colour_fine": 0.1369,
+   "pink_knots_per_rh2": 18.61,
+   "blue_knots_per_rh2": 104.87,
+   "knots_hue": 1077,
+   "knot_size_slope": -1.2,
+   "knot_hue_max_over_med": 5.8,
+   "dust_arm_frac": 0.124,
+   "dust_long_px": 12236,
+   "dust_aligned": 0.768,
+   "arm_contrast": 1.98,
+   "arm_m14": 0.747,
+   "arm_rings": 25,
+   "outskirts_seen": 0.6,
+   "outskirts_points_per_rh2": 188.39,
+   "outskirts_light": 0.172,
+   "outskirts_clumps": 0.958,
+   "outskirts_b/r": 1.09
+  },
+  "NGC 1300": {
+   "source_px": [
+    1280,
+    730
+   ],
+   "crop": null,
+   "r_half_source_px": 314.3,
+   "scale": 0.7,
+   "judged_px": [
+    896,
+    511
+   ],
+   "px": [
+    896,
+    511
+   ],
+   "sky": 0.039,
+   "q": 0.54,
+   "r_half_px": 219.7,
+   "fine0.02": 0.137,
+   "fine0.05": 0.172,
+   "fine0.15": 0.301,
+   "core_rgb": [
+    0.969,
+    0.856,
+    0.822
+   ],
+   "core_b/r": 0.85,
+   "arm_rgb": [
+    0.337,
+    0.327,
+    0.355
+   ],
+   "arm_b/r": 1.05,
+   "outer_rgb": [
+    0.201,
+    0.227,
+    0.272
+   ],
+   "outer_b/r": 1.35,
+   "b/r_spread": 0.221,
+   "knots": 336,
+   "knots_per_rh2": 64.9,
+   "knot_diam_med_rh": 0.0115,
+   "knot_diam_max_over_med": 10.3,
+   "dark_frac": 0.314,
+   "ps_slope": -2.59,
+   "colour_fine": 0.1057,
+   "pink_knots_per_rh2": 57.56,
+   "blue_knots_per_rh2": 89.62,
+   "knots_hue": 671,
+   "knot_size_slope": -1.27,
+   "knot_hue_max_over_med": 8.7,
+   "dust_arm_frac": 0.064,
+   "dust_long_px": 4989,
+   "dust_aligned": 0.681,
+   "arm_contrast": 3.84,
+   "arm_m14": 0.946,
+   "arm_rings": 24,
+   "outskirts_seen": 0.47,
+   "outskirts_points_per_rh2": 92.38,
+   "outskirts_light": 0.139,
+   "outskirts_clumps": 0.786,
+   "outskirts_b/r": 1.66
+  },
+  "NGC 4414": {
+   "source_px": [
+    1280,
+    1057
+   ],
+   "crop": null,
+   "r_half_source_px": 329.6,
+   "scale": 0.6675,
+   "judged_px": [
+    854,
+    706
+   ],
+   "px": [
+    854,
+    706
+   ],
+   "sky": 0.001,
+   "q": 0.56,
+   "r_half_px": 219.9,
+   "fine0.02": 0.146,
+   "fine0.05": 0.185,
+   "fine0.15": 0.227,
+   "core_rgb": [
+    0.983,
+    0.958,
+    0.883
+   ],
+   "core_b/r": 0.9,
+   "arm_rgb": [
+    0.404,
+    0.375,
+    0.292
+   ],
+   "arm_b/r": 0.72,
+   "outer_rgb": [
+    0.201,
+    0.196,
+    0.171
+   ],
+   "outer_b/r": 0.85,
+   "b/r_spread": 0.126,
+   "knots": 304,
+   "knots_per_rh2": 49.11,
+   "knot_diam_med_rh": 0.0136,
+   "knot_diam_max_over_med": 4.1,
+   "dark_frac": 0.212,
+   "ps_slope": -2.44,
+   "colour_fine": 0.124,
+   "pink_knots_per_rh2": 5.49,
+   "blue_knots_per_rh2": 112.6,
+   "knots_hue": 728,
+   "knot_size_slope": -1.09,
+   "knot_hue_max_over_med": 6.2,
+   "dust_arm_frac": 0.099,
+   "dust_long_px": 4442,
+   "dust_aligned": 0.418,
+   "arm_contrast": 1.44,
+   "arm_m14": 0.612,
+   "arm_rings": 25,
+   "outskirts_seen": 0.67,
+   "outskirts_points_per_rh2": 49.34,
+   "outskirts_light": 0.14,
+   "outskirts_clumps": 0.539,
+   "outskirts_b/r": 1.12
+  }
+ },
+ "today": {
+  "studio-default": {
+   "source_px": [
+    1280,
+    1280
+   ],
+   "crop": null,
+   "r_half_source_px": 305.8,
+   "scale": 0.7194,
+   "judged_px": [
+    921,
+    921
+   ],
+   "px": [
+    921,
+    921
+   ],
+   "sky": 0.0,
+   "q": 0.96,
+   "r_half_px": 220.0,
+   "fine0.02": 0.055,
+   "fine0.05": 0.092,
+   "fine0.15": 0.175,
+   "core_rgb": [
+    0.855,
+    0.739,
+    0.59
+   ],
+   "core_b/r": 0.69,
+   "arm_rgb": [
+    0.397,
+    0.399,
+    0.431
+   ],
+   "arm_b/r": 1.09,
+   "outer_rgb": [
+    0.239,
+    0.249,
+    0.277
+   ],
+   "outer_b/r": 1.16,
+   "b/r_spread": 0.13,
+   "knots": 161,
+   "knots_per_rh2": 17.86,
+   "knot_diam_med_rh": 0.0266,
+   "knot_diam_max_over_med": 3.0,
+   "dark_frac": 0.18,
+   "ps_slope": -3.0,
+   "colour_fine": 0.084,
+   "pink_knots_per_rh2": 15.75,
+   "blue_knots_per_rh2": 28.95,
+   "knots_hue": 403,
+   "knot_size_slope": -0.91,
+   "knot_hue_max_over_med": 4.2,
+   "dust_arm_frac": 0.052,
+   "dust_long_px": 39171,
+   "dust_aligned": 0.993,
+   "arm_contrast": 1.37,
+   "arm_m14": 0.838,
+   "arm_rings": 25,
+   "outskirts_seen": 0.55,
+   "outskirts_points_per_rh2": 8.13,
+   "outskirts_light": 0.079,
+   "outskirts_clumps": 0.623,
+   "outskirts_b/r": 1.17
+  },
+  "own-default": {
+   "source_px": [
+    1280,
+    1280
+   ],
+   "crop": null,
+   "r_half_source_px": 320.7,
+   "scale": 0.686,
+   "judged_px": [
+    878,
+    878
+   ],
+   "px": [
+    878,
+    878
+   ],
+   "sky": 0.0,
+   "q": 0.96,
+   "r_half_px": 219.9,
+   "fine0.02": 0.052,
+   "fine0.05": 0.085,
+   "fine0.15": 0.174,
+   "core_rgb": [
+    0.903,
+    0.788,
+    0.64
+   ],
+   "core_b/r": 0.71,
+   "arm_rgb": [
+    0.399,
+    0.396,
+    0.417
+   ],
+   "arm_b/r": 1.05,
+   "outer_rgb": [
+    0.244,
+    0.252,
+    0.277
+   ],
+   "outer_b/r": 1.14,
+   "b/r_spread": 0.146,
+   "knots": 174,
+   "knots_per_rh2": 20.1,
+   "knot_diam_med_rh": 0.0195,
+   "knot_diam_max_over_med": 4.0,
+   "dark_frac": 0.153,
+   "ps_slope": -3.02,
+   "colour_fine": 0.081,
+   "pink_knots_per_rh2": 12.82,
+   "blue_knots_per_rh2": 25.42,
+   "knots_hue": 331,
+   "knot_size_slope": -0.97,
+   "knot_hue_max_over_med": 3.6,
+   "dust_arm_frac": 0.051,
+   "dust_long_px": 7529,
+   "dust_aligned": 0.927,
+   "arm_contrast": 1.56,
+   "arm_m14": 0.9,
+   "arm_rings": 25,
+   "outskirts_seen": 0.46,
+   "outskirts_points_per_rh2": 8.29,
+   "outskirts_light": 0.075,
+   "outskirts_clumps": 0.691,
+   "outskirts_b/r": 1.2
+  },
+  "own-two-arms": {
+   "source_px": [
+    1280,
+    1280
+   ],
+   "crop": null,
+   "r_half_source_px": 324.6,
+   "scale": 0.6778,
+   "judged_px": [
+    868,
+    868
+   ],
+   "px": [
+    868,
+    868
+   ],
+   "sky": 0.0,
+   "q": 0.91,
+   "r_half_px": 220.1,
+   "fine0.02": 0.047,
+   "fine0.05": 0.077,
+   "fine0.15": 0.174,
+   "core_rgb": [
+    0.865,
+    0.719,
+    0.56
+   ],
+   "core_b/r": 0.65,
+   "arm_rgb": [
+    0.383,
+    0.376,
+    0.386
+   ],
+   "arm_b/r": 1.01,
+   "outer_rgb": [
+    0.237,
+    0.242,
+    0.261
+   ],
+   "outer_b/r": 1.1,
+   "b/r_spread": 0.163,
+   "knots": 90,
+   "knots_per_rh2": 10.8,
+   "knot_diam_med_rh": 0.0178,
+   "knot_diam_max_over_med": 5.0,
+   "dark_frac": 0.092,
+   "ps_slope": -3.0,
+   "colour_fine": 0.0721,
+   "pink_knots_per_rh2": 9.0,
+   "blue_knots_per_rh2": 16.8,
+   "knots_hue": 215,
+   "knot_size_slope": -0.97,
+   "knot_hue_max_over_med": 3.5,
+   "dust_arm_frac": 0.088,
+   "dust_long_px": 19668,
+   "dust_aligned": 0.996,
+   "arm_contrast": 1.9,
+   "arm_m14": 0.95,
+   "arm_rings": 25,
+   "outskirts_seen": 0.49,
+   "outskirts_points_per_rh2": 9.87,
+   "outskirts_light": 0.082,
+   "outskirts_clumps": 0.724,
+   "outskirts_b/r": 1.15
+  },
+  "milkyway": {
+   "source_px": [
+    1280,
+    1280
+   ],
+   "crop": null,
+   "r_half_source_px": 320.1,
+   "scale": 0.6873,
+   "judged_px": [
+    880,
+    880
+   ],
+   "px": [
+    880,
+    880
+   ],
+   "sky": 0.004,
+   "q": 0.97,
+   "r_half_px": 219.6,
+   "fine0.02": 0.056,
+   "fine0.05": 0.088,
+   "fine0.15": 0.146,
+   "core_rgb": [
+    0.945,
+    0.852,
+    0.718
+   ],
+   "core_b/r": 0.76,
+   "arm_rgb": [
+    0.413,
+    0.414,
+    0.444
+   ],
+   "arm_b/r": 1.08,
+   "outer_rgb": [
+    0.258,
+    0.269,
+    0.302
+   ],
+   "outer_b/r": 1.17,
+   "b/r_spread": 0.145,
+   "knots": 203,
+   "knots_per_rh2": 23.54,
+   "knot_diam_med_rh": 0.0206,
+   "knot_diam_max_over_med": 3.4,
+   "dark_frac": 0.127,
+   "ps_slope": -2.95,
+   "colour_fine": 0.0841,
+   "pink_knots_per_rh2": 16.58,
+   "blue_knots_per_rh2": 32.24,
+   "knots_hue": 421,
+   "knot_size_slope": -0.97,
+   "knot_hue_max_over_med": 3.3,
+   "dust_arm_frac": 0.038,
+   "dust_long_px": 18002,
+   "dust_aligned": 0.93,
+   "arm_contrast": 1.43,
+   "arm_m14": 0.891,
+   "arm_rings": 25,
+   "outskirts_seen": 0.46,
+   "outskirts_points_per_rh2": 6.36,
+   "outskirts_light": 0.057,
+   "outskirts_clumps": 0.772,
+   "outskirts_b/r": 1.25
+  },
+  "studio-default-s4": {
+   "source_px": [
+    1280,
+    1280
+   ],
+   "crop": null,
+   "r_half_source_px": 305.8,
+   "scale": 0.7194,
+   "judged_px": [
+    921,
+    921
+   ],
+   "px": [
+    921,
+    921
+   ],
+   "sky": 0.0,
+   "q": 0.96,
+   "r_half_px": 220.0,
+   "fine0.02": 0.055,
+   "fine0.05": 0.092,
+   "fine0.15": 0.175,
+   "core_rgb": [
+    0.854,
+    0.739,
+    0.59
+   ],
+   "core_b/r": 0.69,
+   "arm_rgb": [
+    0.397,
+    0.399,
+    0.431
+   ],
+   "arm_b/r": 1.09,
+   "outer_rgb": [
+    0.239,
+    0.249,
+    0.277
+   ],
+   "outer_b/r": 1.16,
+   "b/r_spread": 0.13,
+   "knots": 158,
+   "knots_per_rh2": 17.53,
+   "knot_diam_med_rh": 0.0283,
+   "knot_diam_max_over_med": 2.8,
+   "dark_frac": 0.181,
+   "ps_slope": -3.0,
+   "colour_fine": 0.0841,
+   "pink_knots_per_rh2": 15.97,
+   "blue_knots_per_rh2": 29.73,
+   "knots_hue": 412,
+   "knot_size_slope": -0.94,
+   "knot_hue_max_over_med": 4.3,
+   "dust_arm_frac": 0.052,
+   "dust_long_px": 46505,
+   "dust_aligned": 0.996,
+   "arm_contrast": 1.37,
+   "arm_m14": 0.838,
+   "arm_rings": 25,
+   "outskirts_seen": 0.55,
+   "outskirts_points_per_rh2": 8.41,
+   "outskirts_light": 0.079,
+   "outskirts_clumps": 0.623,
+   "outskirts_b/r": 1.17
+  }
+ },
+ "controls": {
+  "fractal-grey-x0.5-seed1": {
+   "kind": "fractal",
+   "colour": "grey",
+   "strength": 0.5,
+   "amplitude": 0.3362,
+   "seed": 1,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 233.5,
+   "scale": 0.9422,
+   "judged_px": [
+    1131,
+    1131
+   ],
+   "px": [
+    1131,
+    1131
+   ],
+   "sky": 0.024,
+   "q": 0.86,
+   "r_half_px": 220.0,
+   "fine0.02": 0.091,
+   "fine0.05": 0.126,
+   "fine0.15": 0.18,
+   "core_rgb": [
+    0.941,
+    0.941,
+    0.941
+   ],
+   "core_b/r": 1.0,
+   "arm_rgb": [
+    0.366,
+    0.366,
+    0.366
+   ],
+   "arm_b/r": 1.0,
+   "outer_rgb": [
+    0.207,
+    0.207,
+    0.207
+   ],
+   "outer_b/r": 1.0,
+   "b/r_spread": 0.0,
+   "knots": 0,
+   "knots_per_rh2": 0.0,
+   "dark_frac": 0.143,
+   "ps_slope": -2.68,
+   "colour_fine": 0.0,
+   "pink_knots_per_rh2": 0.0,
+   "blue_knots_per_rh2": 0.0,
+   "knots_hue": 0,
+   "dust_arm_frac": 0.0,
+   "dust_long_px": 0,
+   "dust_aligned": null,
+   "arm_contrast": 3.19,
+   "arm_m14": 0.921,
+   "arm_rings": 25,
+   "outskirts_seen": 0.96,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.114,
+   "outskirts_clumps": 0.843,
+   "outskirts_b/r": 1.0
+  },
+  "fractal-grey-x0.5-seed2": {
+   "kind": "fractal",
+   "colour": "grey",
+   "strength": 0.5,
+   "amplitude": 0.3362,
+   "seed": 2,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 243.5,
+   "scale": 0.9035,
+   "judged_px": [
+    1084,
+    1084
+   ],
+   "px": [
+    1084,
+    1084
+   ],
+   "sky": 0.024,
+   "q": 0.92,
+   "r_half_px": 219.7,
+   "fine0.02": 0.109,
+   "fine0.05": 0.149,
+   "fine0.15": 0.202,
+   "core_rgb": [
+    0.67,
+    0.67,
+    0.67
+   ],
+   "core_b/r": 1.0,
+   "arm_rgb": [
+    0.283,
+    0.283,
+    0.283
+   ],
+   "arm_b/r": 1.0,
+   "outer_rgb": [
+    0.183,
+    0.183,
+    0.183
+   ],
+   "outer_b/r": 1.0,
+   "b/r_spread": 0.0,
+   "knots": 0,
+   "knots_per_rh2": 0.0,
+   "dark_frac": 0.182,
+   "ps_slope": -2.66,
+   "colour_fine": 0.0,
+   "pink_knots_per_rh2": 0.0,
+   "blue_knots_per_rh2": 0.0,
+   "knots_hue": 0,
+   "dust_arm_frac": 0.0,
+   "dust_long_px": 0,
+   "dust_aligned": null,
+   "arm_contrast": 2.59,
+   "arm_m14": 0.856,
+   "arm_rings": 25,
+   "outskirts_seen": 0.88,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.108,
+   "outskirts_clumps": 0.828,
+   "outskirts_b/r": 1.0
+  },
+  "fractal-grey-x1-seed1": {
+   "kind": "fractal",
+   "colour": "grey",
+   "strength": 1.0,
+   "amplitude": 0.6724,
+   "seed": 1,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 204.7,
+   "scale": 1.0747,
+   "judged_px": [
+    1290,
+    1290
+   ],
+   "px": [
+    1290,
+    1290
+   ],
+   "sky": 0.024,
+   "q": 0.87,
+   "r_half_px": 220.3,
+   "fine0.02": 0.148,
+   "fine0.05": 0.2,
+   "fine0.15": 0.284,
+   "core_rgb": [
+    0.971,
+    0.971,
+    0.971
+   ],
+   "core_b/r": 1.0,
+   "arm_rgb": [
+    0.482,
+    0.482,
+    0.482
+   ],
+   "arm_b/r": 1.0,
+   "outer_rgb": [
+    0.229,
+    0.229,
+    0.229
+   ],
+   "outer_b/r": 1.0,
+   "b/r_spread": 0.0,
+   "knots": 0,
+   "knots_per_rh2": 0.0,
+   "dark_frac": 0.307,
+   "ps_slope": -2.58,
+   "colour_fine": 0.0,
+   "pink_knots_per_rh2": 0.0,
+   "blue_knots_per_rh2": 0.0,
+   "knots_hue": 0,
+   "dust_arm_frac": 0.0,
+   "dust_long_px": 0,
+   "dust_aligned": null,
+   "arm_contrast": 2.35,
+   "arm_m14": 0.614,
+   "arm_rings": 25,
+   "outskirts_seen": 0.98,
+   "outskirts_points_per_rh2": 1.07,
+   "outskirts_light": 0.136,
+   "outskirts_clumps": 0.882,
+   "outskirts_b/r": 1.0
+  },
+  "fractal-grey-x1-seed2": {
+   "kind": "fractal",
+   "colour": "grey",
+   "strength": 1.0,
+   "amplitude": 0.6724,
+   "seed": 2,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 305.1,
+   "scale": 0.7211,
+   "judged_px": [
+    865,
+    865
+   ],
+   "px": [
+    865,
+    865
+   ],
+   "sky": 0.024,
+   "q": 0.72,
+   "r_half_px": 219.4,
+   "fine0.02": 0.242,
+   "fine0.05": 0.328,
+   "fine0.15": 0.434,
+   "core_rgb": [
+    0.712,
+    0.712,
+    0.712
+   ],
+   "core_b/r": 1.0,
+   "arm_rgb": [
+    0.273,
+    0.273,
+    0.273
+   ],
+   "arm_b/r": 1.0,
+   "outer_rgb": [
+    0.189,
+    0.189,
+    0.189
+   ],
+   "outer_b/r": 1.0,
+   "b/r_spread": 0.0,
+   "knots": 0,
+   "knots_per_rh2": 0.0,
+   "dark_frac": 0.394,
+   "ps_slope": -2.55,
+   "colour_fine": 0.0,
+   "pink_knots_per_rh2": 0.0,
+   "blue_knots_per_rh2": 0.0,
+   "knots_hue": 0,
+   "dust_arm_frac": 0.0,
+   "dust_long_px": 0,
+   "dust_aligned": null,
+   "arm_contrast": 6.97,
+   "arm_m14": 0.782,
+   "arm_rings": 16,
+   "outskirts_seen": 0.63,
+   "outskirts_points_per_rh2": 11.5,
+   "outskirts_light": 0.147,
+   "outskirts_clumps": 0.975,
+   "outskirts_b/r": 1.0
+  },
+  "fractal-grey-x2-seed1": {
+   "kind": "fractal",
+   "colour": "grey",
+   "strength": 2.0,
+   "amplitude": 1.3447,
+   "seed": 1,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 245.9,
+   "scale": 0.8947,
+   "judged_px": [
+    1074,
+    1074
+   ],
+   "px": [
+    1074,
+    1074
+   ],
+   "sky": 0.02,
+   "q": 0.73,
+   "r_half_px": 221.0,
+   "fine0.02": 0.242,
+   "fine0.05": 0.325,
+   "fine0.15": 0.445,
+   "core_rgb": [
+    0.996,
+    0.996,
+    0.996
+   ],
+   "core_b/r": 1.0,
+   "arm_rgb": [
+    0.486,
+    0.486,
+    0.486
+   ],
+   "arm_b/r": 1.0,
+   "outer_rgb": [
+    0.313,
+    0.313,
+    0.313
+   ],
+   "outer_b/r": 1.0,
+   "b/r_spread": 0.0,
+   "knots": 0,
+   "knots_per_rh2": 0.0,
+   "dark_frac": 0.43,
+   "ps_slope": -2.55,
+   "colour_fine": 0.0,
+   "pink_knots_per_rh2": 0.0,
+   "blue_knots_per_rh2": 0.0,
+   "knots_hue": 0,
+   "dust_arm_frac": 0.0,
+   "dust_long_px": 0,
+   "dust_aligned": null,
+   "arm_contrast": 41.01,
+   "arm_m14": 0.872,
+   "arm_rings": 20,
+   "outskirts_seen": 0.73,
+   "outskirts_points_per_rh2": 90.47,
+   "outskirts_light": 0.104,
+   "outskirts_clumps": 0.923,
+   "outskirts_b/r": 1.0
+  },
+  "fractal-grey-x2-seed2": {
+   "kind": "fractal",
+   "colour": "grey",
+   "strength": 2.0,
+   "amplitude": 1.3447,
+   "seed": 2,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 424.9,
+   "scale": 0.5178,
+   "judged_px": [
+    621,
+    621
+   ],
+   "px": [
+    621,
+    621
+   ],
+   "sky": 0.02,
+   "q": 0.5,
+   "r_half_px": 219.7,
+   "fine0.02": 0.511,
+   "fine0.05": 0.671,
+   "fine0.15": 0.819,
+   "core_rgb": [
+    0.803,
+    0.803,
+    0.803
+   ],
+   "core_b/r": 1.0,
+   "arm_rgb": [
+    0.229,
+    0.229,
+    0.229
+   ],
+   "arm_b/r": 1.0,
+   "outer_rgb": [
+    0.186,
+    0.186,
+    0.186
+   ],
+   "outer_b/r": 1.0,
+   "b/r_spread": 0.0,
+   "knots": 0,
+   "knots_per_rh2": 0.0,
+   "dark_frac": 0.528,
+   "ps_slope": -2.48,
+   "colour_fine": 0.0,
+   "pink_knots_per_rh2": 0.0,
+   "blue_knots_per_rh2": 0.0,
+   "knots_hue": 0,
+   "dust_arm_frac": 0.0,
+   "dust_long_px": 0,
+   "dust_aligned": null,
+   "arm_contrast": 19.9,
+   "arm_m14": 0.754,
+   "arm_rings": 8,
+   "outskirts_seen": 0.42,
+   "outskirts_points_per_rh2": 103.62,
+   "outskirts_light": 0.088,
+   "outskirts_clumps": 0.905,
+   "outskirts_b/r": 1.0
+  },
+  "grain-grey-x0.5-seed1": {
+   "kind": "grain",
+   "colour": "grey",
+   "strength": 0.5,
+   "amplitude": 0.111,
+   "seed": 1,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 217.4,
+   "scale": 1.012,
+   "judged_px": [
+    1214,
+    1214
+   ],
+   "px": [
+    1214,
+    1214
+   ],
+   "sky": 0.024,
+   "q": 1.0,
+   "r_half_px": 220.0,
+   "fine0.02": 0.069,
+   "fine0.05": 0.07,
+   "fine0.15": 0.074,
+   "core_rgb": [
+    0.874,
+    0.88,
+    0.873
+   ],
+   "core_b/r": 1.0,
+   "arm_rgb": [
+    0.326,
+    0.326,
+    0.326
+   ],
+   "arm_b/r": 1.0,
+   "outer_rgb": [
+    0.183,
+    0.183,
+    0.183
+   ],
+   "outer_b/r": 1.0,
+   "b/r_spread": 0.028,
+   "knots": 0,
+   "knots_per_rh2": 0.0,
+   "dark_frac": 0.01,
+   "ps_slope": -2.82,
+   "colour_fine": 0.0238,
+   "pink_knots_per_rh2": 0.09,
+   "blue_knots_per_rh2": 0.09,
+   "knots_hue": 2,
+   "dust_arm_frac": 0.0,
+   "dust_long_px": 0,
+   "dust_aligned": null,
+   "arm_contrast": 1.01,
+   "arm_m14": 0.406,
+   "arm_rings": 25,
+   "outskirts_seen": 0.99,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.114,
+   "outskirts_clumps": 0.018,
+   "outskirts_b/r": 1.0
+  },
+  "grain-grey-x0.5-seed2": {
+   "kind": "grain",
+   "colour": "grey",
+   "strength": 0.5,
+   "amplitude": 0.111,
+   "seed": 2,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 217.4,
+   "scale": 1.012,
+   "judged_px": [
+    1214,
+    1214
+   ],
+   "px": [
+    1214,
+    1214
+   ],
+   "sky": 0.024,
+   "q": 1.0,
+   "r_half_px": 219.9,
+   "fine0.02": 0.068,
+   "fine0.05": 0.07,
+   "fine0.15": 0.074,
+   "core_rgb": [
+    0.876,
+    0.876,
+    0.876
+   ],
+   "core_b/r": 1.0,
+   "arm_rgb": [
+    0.326,
+    0.326,
+    0.326
+   ],
+   "arm_b/r": 1.0,
+   "outer_rgb": [
+    0.183,
+    0.183,
+    0.183
+   ],
+   "outer_b/r": 1.0,
+   "b/r_spread": 0.029,
+   "knots": 0,
+   "knots_per_rh2": 0.0,
+   "dark_frac": 0.01,
+   "ps_slope": -2.82,
+   "colour_fine": 0.0243,
+   "pink_knots_per_rh2": 0.09,
+   "blue_knots_per_rh2": 0.54,
+   "knots_hue": 7,
+   "dust_arm_frac": 0.0,
+   "dust_long_px": 0,
+   "dust_aligned": null,
+   "arm_contrast": 1.01,
+   "arm_m14": 0.472,
+   "arm_rings": 25,
+   "outskirts_seen": 0.99,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.114,
+   "outskirts_clumps": 0.018,
+   "outskirts_b/r": 1.0
+  },
+  "grain-grey-x1-seed1": {
+   "kind": "grain",
+   "colour": "grey",
+   "strength": 1.0,
+   "amplitude": 0.2219,
+   "seed": 1,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 217.6,
+   "scale": 1.011,
+   "judged_px": [
+    1213,
+    1213
+   ],
+   "px": [
+    1213,
+    1213
+   ],
+   "sky": 0.024,
+   "q": 1.0,
+   "r_half_px": 220.0,
+   "fine0.02": 0.148,
+   "fine0.05": 0.149,
+   "fine0.15": 0.151,
+   "core_rgb": [
+    0.839,
+    0.852,
+    0.841
+   ],
+   "core_b/r": 1.0,
+   "arm_rgb": [
+    0.326,
+    0.326,
+    0.326
+   ],
+   "arm_b/r": 1.0,
+   "outer_rgb": [
+    0.183,
+    0.183,
+    0.183
+   ],
+   "outer_b/r": 1.0,
+   "b/r_spread": 0.073,
+   "knots": 118,
+   "knots_per_rh2": 10.68,
+   "knot_diam_med_rh": 0.0089,
+   "knot_diam_max_over_med": 1.6,
+   "dark_frac": 0.134,
+   "ps_slope": -2.41,
+   "colour_fine": 0.0507,
+   "pink_knots_per_rh2": 44.27,
+   "blue_knots_per_rh2": 101.5,
+   "knots_hue": 1609,
+   "knot_size_slope": -3.29,
+   "knot_hue_max_over_med": 2.6,
+   "dust_arm_frac": 0.001,
+   "dust_long_px": 21,
+   "dust_aligned": null,
+   "arm_contrast": 1.02,
+   "arm_m14": 0.158,
+   "arm_rings": 25,
+   "outskirts_seen": 0.99,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.113,
+   "outskirts_clumps": 0.009,
+   "outskirts_b/r": 1.0
+  },
+  "grain-grey-x1-seed2": {
+   "kind": "grain",
+   "colour": "grey",
+   "strength": 1.0,
+   "amplitude": 0.2219,
+   "seed": 2,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 217.5,
+   "scale": 1.0115,
+   "judged_px": [
+    1214,
+    1214
+   ],
+   "px": [
+    1214,
+    1214
+   ],
+   "sky": 0.024,
+   "q": 1.0,
+   "r_half_px": 220.1,
+   "fine0.02": 0.149,
+   "fine0.05": 0.15,
+   "fine0.15": 0.152,
+   "core_rgb": [
+    0.844,
+    0.846,
+    0.845
+   ],
+   "core_b/r": 1.0,
+   "arm_rgb": [
+    0.326,
+    0.326,
+    0.326
+   ],
+   "arm_b/r": 1.0,
+   "outer_rgb": [
+    0.183,
+    0.183,
+    0.183
+   ],
+   "outer_b/r": 1.0,
+   "b/r_spread": 0.073,
+   "knots": 125,
+   "knots_per_rh2": 11.31,
+   "knot_diam_med_rh": 0.0089,
+   "knot_diam_max_over_med": 1.5,
+   "dark_frac": 0.133,
+   "ps_slope": -2.41,
+   "colour_fine": 0.0503,
+   "pink_knots_per_rh2": 41.16,
+   "blue_knots_per_rh2": 97.89,
+   "knots_hue": 1538,
+   "knot_size_slope": -3.2,
+   "knot_hue_max_over_med": 2.6,
+   "dust_arm_frac": 0.001,
+   "dust_long_px": 23,
+   "dust_aligned": null,
+   "arm_contrast": 1.02,
+   "arm_m14": 0.264,
+   "arm_rings": 25,
+   "outskirts_seen": 0.99,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.114,
+   "outskirts_clumps": 0.019,
+   "outskirts_b/r": 1.0
+  },
+  "grain-grey-x2-seed1": {
+   "kind": "grain",
+   "colour": "grey",
+   "strength": 2.0,
+   "amplitude": 0.4438,
+   "seed": 1,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 218.5,
+   "scale": 1.0069,
+   "judged_px": [
+    1208,
+    1208
+   ],
+   "px": [
+    1208,
+    1208
+   ],
+   "sky": 0.024,
+   "q": 1.0,
+   "r_half_px": 220.1,
+   "fine0.02": 0.289,
+   "fine0.05": 0.292,
+   "fine0.15": 0.293,
+   "core_rgb": [
+    0.766,
+    0.784,
+    0.769
+   ],
+   "core_b/r": 1.0,
+   "arm_rgb": [
+    0.325,
+    0.325,
+    0.324
+   ],
+   "arm_b/r": 1.0,
+   "outer_rgb": [
+    0.182,
+    0.182,
+    0.182
+   ],
+   "outer_b/r": 1.0,
+   "b/r_spread": 0.214,
+   "knots": 1212,
+   "knots_per_rh2": 110.76,
+   "knot_diam_med_rh": 0.0089,
+   "knot_diam_max_over_med": 2.2,
+   "dark_frac": 0.293,
+   "ps_slope": -1.84,
+   "colour_fine": 0.1043,
+   "pink_knots_per_rh2": 329.09,
+   "blue_knots_per_rh2": 464.16,
+   "knots_hue": 8414,
+   "knot_size_slope": -2.44,
+   "knot_hue_max_over_med": 3.5,
+   "dust_arm_frac": 0.025,
+   "dust_long_px": 1745,
+   "dust_aligned": 0.304,
+   "arm_contrast": 1.04,
+   "arm_m14": 0.353,
+   "arm_rings": 25,
+   "outskirts_seen": 0.98,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.111,
+   "outskirts_clumps": 0.046,
+   "outskirts_b/r": 1.0
+  },
+  "grain-grey-x2-seed2": {
+   "kind": "grain",
+   "colour": "grey",
+   "strength": 2.0,
+   "amplitude": 0.4438,
+   "seed": 2,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 218.4,
+   "scale": 1.0073,
+   "judged_px": [
+    1209,
+    1209
+   ],
+   "px": [
+    1209,
+    1209
+   ],
+   "sky": 0.024,
+   "q": 1.0,
+   "r_half_px": 220.2,
+   "fine0.02": 0.29,
+   "fine0.05": 0.292,
+   "fine0.15": 0.293,
+   "core_rgb": [
+    0.762,
+    0.768,
+    0.765
+   ],
+   "core_b/r": 1.0,
+   "arm_rgb": [
+    0.325,
+    0.325,
+    0.325
+   ],
+   "arm_b/r": 1.0,
+   "outer_rgb": [
+    0.182,
+    0.182,
+    0.182
+   ],
+   "outer_b/r": 1.0,
+   "b/r_spread": 0.21,
+   "knots": 1221,
+   "knots_per_rh2": 111.49,
+   "knot_diam_med_rh": 0.0089,
+   "knot_diam_max_over_med": 2.1,
+   "dark_frac": 0.292,
+   "ps_slope": -1.84,
+   "colour_fine": 0.1043,
+   "pink_knots_per_rh2": 325.43,
+   "blue_knots_per_rh2": 477.83,
+   "knots_hue": 8522,
+   "knot_size_slope": -2.42,
+   "knot_hue_max_over_med": 3.2,
+   "dust_arm_frac": 0.025,
+   "dust_long_px": 1969,
+   "dust_aligned": 0.365,
+   "arm_contrast": 1.04,
+   "arm_m14": 0.271,
+   "arm_rings": 25,
+   "outskirts_seen": 0.98,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.111,
+   "outskirts_clumps": 0.035,
+   "outskirts_b/r": 1.0
+  },
+  "fractal-colour-x0.5-seed1": {
+   "kind": "fractal",
+   "colour": "twins'",
+   "strength": 0.5,
+   "amplitude": 0.3435,
+   "seed": 1,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 233.9,
+   "scale": 0.9406,
+   "judged_px": [
+    1129,
+    1129
+   ],
+   "px": [
+    1129,
+    1129
+   ],
+   "sky": 0.026,
+   "q": 0.86,
+   "r_half_px": 220.0,
+   "fine0.02": 0.093,
+   "fine0.05": 0.128,
+   "fine0.15": 0.184,
+   "core_rgb": [
+    0.969,
+    0.933,
+    0.854
+   ],
+   "core_b/r": 0.88,
+   "arm_rgb": [
+    0.397,
+    0.363,
+    0.335
+   ],
+   "arm_b/r": 0.84,
+   "outer_rgb": [
+    0.214,
+    0.209,
+    0.208
+   ],
+   "outer_b/r": 0.97,
+   "b/r_spread": 0.082,
+   "knots": 533,
+   "knots_per_rh2": 58.43,
+   "knot_diam_med_rh": 0.0136,
+   "knot_diam_max_over_med": 11.3,
+   "dark_frac": 0.152,
+   "ps_slope": -2.68,
+   "colour_fine": 0.0199,
+   "pink_knots_per_rh2": 0.0,
+   "blue_knots_per_rh2": 1.64,
+   "knots_hue": 15,
+   "dust_arm_frac": 0.011,
+   "dust_long_px": 975,
+   "dust_aligned": 0.483,
+   "arm_contrast": 3.28,
+   "arm_m14": 0.92,
+   "arm_rings": 25,
+   "outskirts_seen": 0.96,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.11,
+   "outskirts_clumps": 0.898,
+   "outskirts_b/r": 1.21
+  },
+  "fractal-colour-x0.5-seed2": {
+   "kind": "fractal",
+   "colour": "twins'",
+   "strength": 0.5,
+   "amplitude": 0.3435,
+   "seed": 2,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 244.2,
+   "scale": 0.9009,
+   "judged_px": [
+    1081,
+    1081
+   ],
+   "px": [
+    1081,
+    1081
+   ],
+   "sky": 0.026,
+   "q": 0.92,
+   "r_half_px": 219.2,
+   "fine0.02": 0.113,
+   "fine0.05": 0.154,
+   "fine0.15": 0.208,
+   "core_rgb": [
+    0.752,
+    0.654,
+    0.572
+   ],
+   "core_b/r": 0.76,
+   "arm_rgb": [
+    0.303,
+    0.28,
+    0.263
+   ],
+   "arm_b/r": 0.87,
+   "outer_rgb": [
+    0.187,
+    0.185,
+    0.186
+   ],
+   "outer_b/r": 0.99,
+   "b/r_spread": 0.092,
+   "knots": 356,
+   "knots_per_rh2": 40.42,
+   "knot_diam_med_rh": 0.0146,
+   "knot_diam_max_over_med": 10.6,
+   "dark_frac": 0.191,
+   "ps_slope": -2.65,
+   "colour_fine": 0.0216,
+   "pink_knots_per_rh2": 0.0,
+   "blue_knots_per_rh2": 0.0,
+   "knots_hue": 0,
+   "dust_arm_frac": 0.01,
+   "dust_long_px": 912,
+   "dust_aligned": 0.418,
+   "arm_contrast": 2.64,
+   "arm_m14": 0.854,
+   "arm_rings": 25,
+   "outskirts_seen": 0.88,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.104,
+   "outskirts_clumps": 0.864,
+   "outskirts_b/r": 1.28
+  },
+  "fractal-colour-x1-seed1": {
+   "kind": "fractal",
+   "colour": "twins'",
+   "strength": 1.0,
+   "amplitude": 0.687,
+   "seed": 1,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 204.5,
+   "scale": 1.0758,
+   "judged_px": [
+    1291,
+    1291
+   ],
+   "px": [
+    1291,
+    1291
+   ],
+   "sky": 0.024,
+   "q": 0.87,
+   "r_half_px": 220.0,
+   "fine0.02": 0.147,
+   "fine0.05": 0.2,
+   "fine0.15": 0.285,
+   "core_rgb": [
+    0.983,
+    0.969,
+    0.934
+   ],
+   "core_b/r": 0.95,
+   "arm_rgb": [
+    0.512,
+    0.478,
+    0.448
+   ],
+   "arm_b/r": 0.88,
+   "outer_rgb": [
+    0.238,
+    0.228,
+    0.222
+   ],
+   "outer_b/r": 0.93,
+   "b/r_spread": 0.11,
+   "knots": 837,
+   "knots_per_rh2": 85.5,
+   "knot_diam_med_rh": 0.0126,
+   "knot_diam_max_over_med": 10.8,
+   "dark_frac": 0.31,
+   "ps_slope": -2.59,
+   "colour_fine": 0.0394,
+   "pink_knots_per_rh2": 0.0,
+   "blue_knots_per_rh2": 12.26,
+   "knots_hue": 120,
+   "knot_size_slope": -0.97,
+   "knot_hue_max_over_med": 3.5,
+   "dust_arm_frac": 0.057,
+   "dust_long_px": 4331,
+   "dust_aligned": 0.606,
+   "arm_contrast": 2.37,
+   "arm_m14": 0.604,
+   "arm_rings": 25,
+   "outskirts_seen": 0.98,
+   "outskirts_points_per_rh2": 2.05,
+   "outskirts_light": 0.135,
+   "outskirts_clumps": 0.885,
+   "outskirts_b/r": 1.07
+  },
+  "fractal-colour-x1-seed2": {
+   "kind": "fractal",
+   "colour": "twins'",
+   "strength": 1.0,
+   "amplitude": 0.687,
+   "seed": 2,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 305.7,
+   "scale": 0.7197,
+   "judged_px": [
+    864,
+    864
+   ],
+   "px": [
+    864,
+    864
+   ],
+   "sky": 0.024,
+   "q": 0.72,
+   "r_half_px": 220.3,
+   "fine0.02": 0.248,
+   "fine0.05": 0.335,
+   "fine0.15": 0.444,
+   "core_rgb": [
+    0.767,
+    0.708,
+    0.646
+   ],
+   "core_b/r": 0.84,
+   "arm_rgb": [
+    0.289,
+    0.268,
+    0.253
+   ],
+   "arm_b/r": 0.88,
+   "outer_rgb": [
+    0.193,
+    0.188,
+    0.188
+   ],
+   "outer_b/r": 0.97,
+   "b/r_spread": 0.112,
+   "knots": 103,
+   "knots_per_rh2": 19.4,
+   "knot_diam_med_rh": 0.0185,
+   "knot_diam_max_over_med": 8.6,
+   "dark_frac": 0.4,
+   "ps_slope": -2.54,
+   "colour_fine": 0.0316,
+   "pink_knots_per_rh2": 0.0,
+   "blue_knots_per_rh2": 7.72,
+   "knots_hue": 41,
+   "knot_size_slope": -2.3,
+   "knot_hue_max_over_med": 3.1,
+   "dust_arm_frac": 0.059,
+   "dust_long_px": 3389,
+   "dust_aligned": 0.252,
+   "arm_contrast": 5.31,
+   "arm_m14": 0.776,
+   "arm_rings": 15,
+   "outskirts_seen": 0.63,
+   "outskirts_points_per_rh2": 14.31,
+   "outskirts_light": 0.146,
+   "outskirts_clumps": 0.966,
+   "outskirts_b/r": 1.18
+  },
+  "fractal-colour-x2-seed1": {
+   "kind": "fractal",
+   "colour": "twins'",
+   "strength": 2.0,
+   "amplitude": 1.374,
+   "seed": 1,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 244.4,
+   "scale": 0.9002,
+   "judged_px": [
+    1080,
+    1080
+   ],
+   "px": [
+    1080,
+    1080
+   ],
+   "sky": 0.02,
+   "q": 0.73,
+   "r_half_px": 220.8,
+   "fine0.02": 0.244,
+   "fine0.05": 0.328,
+   "fine0.15": 0.449,
+   "core_rgb": [
+    0.996,
+    0.996,
+    0.994
+   ],
+   "core_b/r": 1.0,
+   "arm_rgb": [
+    0.502,
+    0.481,
+    0.462
+   ],
+   "arm_b/r": 0.92,
+   "outer_rgb": [
+    0.326,
+    0.311,
+    0.301
+   ],
+   "outer_b/r": 0.92,
+   "b/r_spread": 0.127,
+   "knots": 377,
+   "knots_per_rh2": 67.43,
+   "knot_diam_med_rh": 0.0125,
+   "knot_diam_max_over_med": 6.9,
+   "dark_frac": 0.432,
+   "ps_slope": -2.55,
+   "colour_fine": 0.0597,
+   "pink_knots_per_rh2": 0.36,
+   "blue_knots_per_rh2": 32.55,
+   "knots_hue": 184,
+   "knot_size_slope": -1.55,
+   "knot_hue_max_over_med": 5.2,
+   "dust_arm_frac": 0.189,
+   "dust_long_px": 7192,
+   "dust_aligned": 0.119,
+   "arm_contrast": 44.99,
+   "arm_m14": 0.866,
+   "arm_rings": 21,
+   "outskirts_seen": 0.73,
+   "outskirts_points_per_rh2": 95.56,
+   "outskirts_light": 0.104,
+   "outskirts_clumps": 0.928,
+   "outskirts_b/r": 1.04
+  },
+  "fractal-colour-x2-seed2": {
+   "kind": "fractal",
+   "colour": "twins'",
+   "strength": 2.0,
+   "amplitude": 1.374,
+   "seed": 2,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 424.3,
+   "scale": 0.5185,
+   "judged_px": [
+    622,
+    622
+   ],
+   "px": [
+    622,
+    622
+   ],
+   "sky": 0.02,
+   "q": 0.5,
+   "r_half_px": 220.2,
+   "fine0.02": 0.521,
+   "fine0.05": 0.684,
+   "fine0.15": 0.834,
+   "core_rgb": [
+    0.813,
+    0.803,
+    0.8
+   ],
+   "core_b/r": 0.98,
+   "arm_rgb": [
+    0.236,
+    0.225,
+    0.216
+   ],
+   "arm_b/r": 0.92,
+   "outer_rgb": [
+    0.187,
+    0.185,
+    0.186
+   ],
+   "outer_b/r": 0.99,
+   "b/r_spread": 0.145,
+   "knots": 30,
+   "knots_per_rh2": 13.01,
+   "knot_diam_med_rh": 0.0136,
+   "knot_diam_max_over_med": 3.8,
+   "dark_frac": 0.531,
+   "ps_slope": -2.48,
+   "colour_fine": 0.0544,
+   "pink_knots_per_rh2": 5.2,
+   "blue_knots_per_rh2": 68.09,
+   "knots_hue": 169,
+   "knot_size_slope": -1.98,
+   "knot_hue_max_over_med": 3.3,
+   "dust_arm_frac": 0.171,
+   "dust_long_px": 2760,
+   "dust_aligned": 0.325,
+   "arm_contrast": 19.27,
+   "arm_m14": 0.747,
+   "arm_rings": 8,
+   "outskirts_seen": 0.42,
+   "outskirts_points_per_rh2": 105.0,
+   "outskirts_light": 0.088,
+   "outskirts_clumps": 0.91,
+   "outskirts_b/r": 1.19
+  },
+  "grain-colour-x0.5-seed1": {
+   "kind": "grain",
+   "colour": "twins'",
+   "strength": 0.5,
+   "amplitude": 0.1095,
+   "seed": 1,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 217.4,
+   "scale": 1.012,
+   "judged_px": [
+    1214,
+    1214
+   ],
+   "px": [
+    1214,
+    1214
+   ],
+   "sky": 0.026,
+   "q": 1.0,
+   "r_half_px": 219.2,
+   "fine0.02": 0.068,
+   "fine0.05": 0.069,
+   "fine0.15": 0.073,
+   "core_rgb": [
+    0.923,
+    0.87,
+    0.797
+   ],
+   "core_b/r": 0.86,
+   "arm_rgb": [
+    0.353,
+    0.323,
+    0.3
+   ],
+   "arm_b/r": 0.85,
+   "outer_rgb": [
+    0.188,
+    0.184,
+    0.185
+   ],
+   "outer_b/r": 0.98,
+   "b/r_spread": 0.081,
+   "knots": 1383,
+   "knots_per_rh2": 125.27,
+   "knot_diam_med_rh": 0.0103,
+   "knot_diam_max_over_med": 2.3,
+   "dark_frac": 0.01,
+   "ps_slope": -2.82,
+   "colour_fine": 0.0265,
+   "pink_knots_per_rh2": 0.09,
+   "blue_knots_per_rh2": 0.72,
+   "knots_hue": 9,
+   "dust_arm_frac": 0.0,
+   "dust_long_px": 0,
+   "dust_aligned": null,
+   "arm_contrast": 1.01,
+   "arm_m14": 0.429,
+   "arm_rings": 25,
+   "outskirts_seen": 0.99,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.111,
+   "outskirts_clumps": 0.017,
+   "outskirts_b/r": 1.25
+  },
+  "grain-colour-x0.5-seed2": {
+   "kind": "grain",
+   "colour": "twins'",
+   "strength": 0.5,
+   "amplitude": 0.1095,
+   "seed": 2,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 217.4,
+   "scale": 1.012,
+   "judged_px": [
+    1214,
+    1214
+   ],
+   "px": [
+    1214,
+    1214
+   ],
+   "sky": 0.026,
+   "q": 1.0,
+   "r_half_px": 219.1,
+   "fine0.02": 0.068,
+   "fine0.05": 0.069,
+   "fine0.15": 0.073,
+   "core_rgb": [
+    0.924,
+    0.867,
+    0.8
+   ],
+   "core_b/r": 0.87,
+   "arm_rgb": [
+    0.353,
+    0.323,
+    0.3
+   ],
+   "arm_b/r": 0.85,
+   "outer_rgb": [
+    0.188,
+    0.184,
+    0.185
+   ],
+   "outer_b/r": 0.98,
+   "b/r_spread": 0.081,
+   "knots": 1401,
+   "knots_per_rh2": 126.87,
+   "knot_diam_med_rh": 0.0103,
+   "knot_diam_max_over_med": 3.0,
+   "dark_frac": 0.01,
+   "ps_slope": -2.82,
+   "colour_fine": 0.0264,
+   "pink_knots_per_rh2": 0.18,
+   "blue_knots_per_rh2": 0.54,
+   "knots_hue": 8,
+   "dust_arm_frac": 0.0,
+   "dust_long_px": 0,
+   "dust_aligned": null,
+   "arm_contrast": 1.01,
+   "arm_m14": 0.495,
+   "arm_rings": 25,
+   "outskirts_seen": 0.99,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.111,
+   "outskirts_clumps": 0.017,
+   "outskirts_b/r": 1.26
+  },
+  "grain-colour-x1-seed1": {
+   "kind": "grain",
+   "colour": "twins'",
+   "strength": 1.0,
+   "amplitude": 0.219,
+   "seed": 1,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 217.6,
+   "scale": 1.011,
+   "judged_px": [
+    1213,
+    1213
+   ],
+   "px": [
+    1213,
+    1213
+   ],
+   "sky": 0.026,
+   "q": 1.0,
+   "r_half_px": 219.2,
+   "fine0.02": 0.147,
+   "fine0.05": 0.148,
+   "fine0.15": 0.15,
+   "core_rgb": [
+    0.876,
+    0.845,
+    0.783
+   ],
+   "core_b/r": 0.89,
+   "arm_rgb": [
+    0.352,
+    0.323,
+    0.3
+   ],
+   "arm_b/r": 0.85,
+   "outer_rgb": [
+    0.188,
+    0.184,
+    0.185
+   ],
+   "outer_b/r": 0.98,
+   "b/r_spread": 0.098,
+   "knots": 2450,
+   "knots_per_rh2": 222.26,
+   "knot_diam_med_rh": 0.0103,
+   "knot_diam_max_over_med": 2.7,
+   "dark_frac": 0.133,
+   "ps_slope": -2.42,
+   "colour_fine": 0.0506,
+   "pink_knots_per_rh2": 36.56,
+   "blue_knots_per_rh2": 112.94,
+   "knots_hue": 1651,
+   "knot_size_slope": -3.15,
+   "knot_hue_max_over_med": 2.6,
+   "dust_arm_frac": 0.001,
+   "dust_long_px": 21,
+   "dust_aligned": null,
+   "arm_contrast": 1.02,
+   "arm_m14": 0.307,
+   "arm_rings": 25,
+   "outskirts_seen": 0.99,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.11,
+   "outskirts_clumps": 0.023,
+   "outskirts_b/r": 1.26
+  },
+  "grain-colour-x1-seed2": {
+   "kind": "grain",
+   "colour": "twins'",
+   "strength": 1.0,
+   "amplitude": 0.219,
+   "seed": 2,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 217.6,
+   "scale": 1.011,
+   "judged_px": [
+    1213,
+    1213
+   ],
+   "px": [
+    1213,
+    1213
+   ],
+   "sky": 0.026,
+   "q": 1.0,
+   "r_half_px": 219.2,
+   "fine0.02": 0.147,
+   "fine0.05": 0.149,
+   "fine0.15": 0.151,
+   "core_rgb": [
+    0.88,
+    0.839,
+    0.788
+   ],
+   "core_b/r": 0.9,
+   "arm_rgb": [
+    0.353,
+    0.323,
+    0.3
+   ],
+   "arm_b/r": 0.85,
+   "outer_rgb": [
+    0.188,
+    0.184,
+    0.185
+   ],
+   "outer_b/r": 0.98,
+   "b/r_spread": 0.098,
+   "knots": 2404,
+   "knots_per_rh2": 218.02,
+   "knot_diam_med_rh": 0.0103,
+   "knot_diam_max_over_med": 2.2,
+   "dark_frac": 0.134,
+   "ps_slope": -2.41,
+   "colour_fine": 0.0504,
+   "pink_knots_per_rh2": 34.1,
+   "blue_knots_per_rh2": 112.82,
+   "knots_hue": 1621,
+   "knot_size_slope": -3.16,
+   "knot_hue_max_over_med": 2.8,
+   "dust_arm_frac": 0.001,
+   "dust_long_px": 12,
+   "dust_aligned": null,
+   "arm_contrast": 1.02,
+   "arm_m14": 0.163,
+   "arm_rings": 25,
+   "outskirts_seen": 0.99,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.11,
+   "outskirts_clumps": 0.008,
+   "outskirts_b/r": 1.27
+  },
+  "grain-colour-x2-seed1": {
+   "kind": "grain",
+   "colour": "twins'",
+   "strength": 2.0,
+   "amplitude": 0.438,
+   "seed": 1,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 218.6,
+   "scale": 1.0064,
+   "judged_px": [
+    1208,
+    1208
+   ],
+   "px": [
+    1208,
+    1208
+   ],
+   "sky": 0.024,
+   "q": 1.0,
+   "r_half_px": 220.1,
+   "fine0.02": 0.286,
+   "fine0.05": 0.288,
+   "fine0.15": 0.29,
+   "core_rgb": [
+    0.792,
+    0.782,
+    0.732
+   ],
+   "core_b/r": 0.92,
+   "arm_rgb": [
+    0.349,
+    0.32,
+    0.298
+   ],
+   "arm_b/r": 0.85,
+   "outer_rgb": [
+    0.185,
+    0.181,
+    0.182
+   ],
+   "outer_b/r": 0.98,
+   "b/r_spread": 0.189,
+   "knots": 3893,
+   "knots_per_rh2": 355.81,
+   "knot_diam_med_rh": 0.0103,
+   "knot_diam_max_over_med": 2.7,
+   "dark_frac": 0.29,
+   "ps_slope": -1.85,
+   "colour_fine": 0.1033,
+   "pink_knots_per_rh2": 303.9,
+   "blue_knots_per_rh2": 477.46,
+   "knots_hue": 8280,
+   "knot_size_slope": -2.44,
+   "knot_hue_max_over_med": 4.1,
+   "dust_arm_frac": 0.022,
+   "dust_long_px": 1456,
+   "dust_aligned": 0.295,
+   "arm_contrast": 1.04,
+   "arm_m14": 0.359,
+   "arm_rings": 25,
+   "outskirts_seen": 0.98,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.112,
+   "outskirts_clumps": 0.048,
+   "outskirts_b/r": 1.3
+  },
+  "grain-colour-x2-seed2": {
+   "kind": "grain",
+   "colour": "twins'",
+   "strength": 2.0,
+   "amplitude": 0.438,
+   "seed": 2,
+   "source_px": [
+    1200,
+    1200
+   ],
+   "crop": null,
+   "r_half_source_px": 218.5,
+   "scale": 1.0069,
+   "judged_px": [
+    1208,
+    1208
+   ],
+   "px": [
+    1208,
+    1208
+   ],
+   "sky": 0.024,
+   "q": 1.0,
+   "r_half_px": 220.1,
+   "fine0.02": 0.286,
+   "fine0.05": 0.288,
+   "fine0.15": 0.29,
+   "core_rgb": [
+    0.798,
+    0.772,
+    0.734
+   ],
+   "core_b/r": 0.92,
+   "arm_rgb": [
+    0.349,
+    0.32,
+    0.298
+   ],
+   "arm_b/r": 0.85,
+   "outer_rgb": [
+    0.185,
+    0.181,
+    0.183
+   ],
+   "outer_b/r": 0.99,
+   "b/r_spread": 0.189,
+   "knots": 3955,
+   "knots_per_rh2": 361.3,
+   "knot_diam_med_rh": 0.0103,
+   "knot_diam_max_over_med": 3.2,
+   "dark_frac": 0.29,
+   "ps_slope": -1.85,
+   "colour_fine": 0.1031,
+   "pink_knots_per_rh2": 308.13,
+   "blue_knots_per_rh2": 482.8,
+   "knots_hue": 8411,
+   "knot_size_slope": -2.42,
+   "knot_hue_max_over_med": 3.9,
+   "dust_arm_frac": 0.021,
+   "dust_long_px": 1659,
+   "dust_aligned": 0.365,
+   "arm_contrast": 1.04,
+   "arm_m14": 0.173,
+   "arm_rings": 25,
+   "outskirts_seen": 0.98,
+   "outskirts_points_per_rh2": 0.0,
+   "outskirts_light": 0.112,
+   "outskirts_clumps": 0.023,
+   "outskirts_b/r": 1.31
+  }
+ },
+ "planning_repro": {
+  "M51": {
+   "fine0.02": 0.149,
+   "knots_per_rh2": 191.65,
+   "knot_diam_max_over_med": 11.6,
+   "dark_frac": 0.238,
+   "core_b/r": 0.82
+  },
+  "M101": {
+   "fine0.02": 0.199,
+   "knots_per_rh2": 81.53,
+   "knot_diam_max_over_med": 7.3,
+   "dark_frac": 0.313,
+   "core_b/r": 0.88
+  },
+  "NGC 1300": {
+   "fine0.02": 0.137,
+   "knots_per_rh2": 108.46,
+   "knot_diam_max_over_med": 13.1,
+   "dark_frac": 0.314,
+   "core_b/r": 0.85
+  },
+  "NGC 4414": {
+   "fine0.02": 0.147,
+   "knots_per_rh2": 73.19,
+   "knot_diam_max_over_med": 5.2,
+   "dark_frac": 0.214,
+   "core_b/r": 0.9
+  },
+  "studio-default": {
+   "fine0.02": 0.055,
+   "knots_per_rh2": 41.61,
+   "knot_diam_max_over_med": 5.6,
+   "dark_frac": 0.181,
+   "core_b/r": 0.69
+  },
+  "own-default": {
+   "fine0.02": 0.052,
+   "knots_per_rh2": 38.93,
+   "knot_diam_max_over_med": 5.2,
+   "dark_frac": 0.153,
+   "core_b/r": 0.71
+  },
+  "own-two-arms": {
+   "fine0.02": 0.047,
+   "knots_per_rh2": 22.67,
+   "knot_diam_max_over_med": 7.1,
+   "dark_frac": 0.092,
+   "core_b/r": 0.65
+  },
+  "milkyway": {
+   "fine0.02": 0.055,
+   "knots_per_rh2": 43.65,
+   "knot_diam_max_over_med": 5.4,
+   "dark_frac": 0.126,
+   "core_b/r": 0.76
+  },
+  "studio-default-s4": {
+   "fine0.02": 0.055,
+   "knots_per_rh2": 41.6,
+   "knot_diam_max_over_med": 5.6,
+   "dark_frac": 0.181,
+   "core_b/r": 0.69
+  }
+ },
+ "control_settings": {
+  "aim_fine0.02": 0.148,
+  "beta": 2.5,
+  "strengths": [
+   0.5,
+   1.0,
+   2.0
+  ],
+  "seeds": [
+   1,
+   2
+  ]
+ },
+ "gate": {
+  "measures": [
+   "core_b/r",
+   "colour_fine",
+   "knot_size_slope",
+   "knot_hue_max_over_med"
+  ],
+  "controls": {
+   "fractal-grey-x0.5-seed1": 0,
+   "fractal-grey-x0.5-seed2": 0,
+   "fractal-grey-x1-seed1": 0,
+   "fractal-grey-x1-seed2": 0,
+   "fractal-grey-x2-seed1": 0,
+   "fractal-grey-x2-seed2": 0,
+   "grain-grey-x0.5-seed1": 0,
+   "grain-grey-x0.5-seed2": 0,
+   "grain-grey-x1-seed1": 0,
+   "grain-grey-x1-seed2": 0,
+   "grain-grey-x2-seed1": 1,
+   "grain-grey-x2-seed2": 1,
+   "fractal-colour-x0.5-seed1": 1,
+   "fractal-colour-x0.5-seed2": 0,
+   "fractal-colour-x1-seed1": 0,
+   "fractal-colour-x1-seed2": 1,
+   "fractal-colour-x2-seed1": 0,
+   "fractal-colour-x2-seed2": 0,
+   "grain-colour-x0.5-seed1": 1,
+   "grain-colour-x0.5-seed2": 1,
+   "grain-colour-x1-seed1": 1,
+   "grain-colour-x1-seed2": 1,
+   "grain-colour-x2-seed1": 1,
+   "grain-colour-x2-seed2": 1
+  },
+  "today": {
+   "studio-default": 0,
+   "own-default": 0,
+   "own-two-arms": 0,
+   "milkyway": 0,
+   "studio-default-s4": 0
+  },
+  "any_control_passes": false
+ },
+ "measures": [
+  {
+   "key": "fine0.02",
+   "name": "Fine detail (light varying at 2 % of the half-light radius)",
+   "what": "texture",
+   "before": "gates",
+   "twins": [
+    0.15,
+    0.202,
+    0.137,
+    0.146
+   ],
+   "band": [
+    0.137,
+    0.202
+   ],
+   "widened": [
+    0.1289,
+    0.2101
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1",
+    "fractal-grey-x1-seed1",
+    "grain-colour-x1-seed1",
+    "grain-colour-x1-seed2",
+    "grain-grey-x1-seed1",
+    "grain-grey-x1-seed2"
+   ],
+   "sweep_passing": [],
+   "standing": "informs",
+   "why": "6 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    0.068,
+    0.521
+   ],
+   "today": {
+    "studio-default": 0.055,
+    "own-default": 0.052,
+    "own-two-arms": 0.047,
+    "milkyway": 0.056,
+    "studio-default-s4": 0.055
+   },
+   "today_in": {
+    "studio-default": false,
+    "own-default": false,
+    "own-two-arms": false,
+    "milkyway": false,
+    "studio-default-s4": false
+   }
+  },
+  {
+   "key": "knots_per_rh2",
+   "name": "Pink knots, the planning's (pinker than red by 0.07), per half-light radius squared",
+   "what": "texture",
+   "before": "gates",
+   "twins": [
+    126.67,
+    55.95,
+    64.9,
+    49.11
+   ],
+   "band": [
+    49.11,
+    126.67
+   ],
+   "widened": [
+    39.415,
+    136.365
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1"
+   ],
+   "sweep_passing": [
+    "fractal-colour-x0.5-seed1",
+    "fractal-colour-x0.5-seed2",
+    "fractal-colour-x2-seed1",
+    "grain-colour-x0.5-seed1",
+    "grain-colour-x0.5-seed2",
+    "grain-grey-x2-seed1",
+    "grain-grey-x2-seed2"
+   ],
+   "standing": "informs",
+   "why": "1 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    0.0,
+    361.3
+   ],
+   "today": {
+    "studio-default": 17.86,
+    "own-default": 20.1,
+    "own-two-arms": 10.8,
+    "milkyway": 23.54,
+    "studio-default-s4": 17.53
+   },
+   "today_in": {
+    "studio-default": false,
+    "own-default": false,
+    "own-two-arms": false,
+    "milkyway": false,
+    "studio-default-s4": false
+   }
+  },
+  {
+   "key": "knot_diam_max_over_med",
+   "name": "Largest of those knots over the median",
+   "what": "texture",
+   "before": "gates",
+   "twins": [
+    9.1,
+    6.0,
+    10.3,
+    4.1
+   ],
+   "band": [
+    4.1,
+    10.3
+   ],
+   "widened": [
+    3.325,
+    11.075
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1",
+    "fractal-colour-x1-seed2",
+    "grain-colour-x1-seed1"
+   ],
+   "sweep_passing": [
+    "fractal-colour-x0.5-seed2",
+    "fractal-colour-x2-seed1",
+    "fractal-colour-x2-seed2"
+   ],
+   "standing": "informs",
+   "why": "3 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    1.5,
+    11.3
+   ],
+   "today": {
+    "studio-default": 3.0,
+    "own-default": 4.0,
+    "own-two-arms": 5.0,
+    "milkyway": 3.4,
+    "studio-default-s4": 2.8
+   },
+   "today_in": {
+    "studio-default": false,
+    "own-default": true,
+    "own-two-arms": true,
+    "milkyway": true,
+    "studio-default-s4": false
+   }
+  },
+  {
+   "key": "dark_frac",
+   "name": "Dark share (darker than around)",
+   "what": "texture",
+   "before": "gates",
+   "twins": [
+    0.239,
+    0.313,
+    0.314,
+    0.212
+   ],
+   "band": [
+    0.212,
+    0.314
+   ],
+   "widened": [
+    0.1992,
+    0.3267
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1",
+    "fractal-grey-x1-seed1"
+   ],
+   "sweep_passing": [
+    "grain-colour-x2-seed1",
+    "grain-colour-x2-seed2",
+    "grain-grey-x2-seed1",
+    "grain-grey-x2-seed2"
+   ],
+   "standing": "informs",
+   "why": "2 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    0.01,
+    0.531
+   ],
+   "today": {
+    "studio-default": 0.18,
+    "own-default": 0.153,
+    "own-two-arms": 0.092,
+    "milkyway": 0.127,
+    "studio-default-s4": 0.181
+   },
+   "today_in": {
+    "studio-default": false,
+    "own-default": false,
+    "own-two-arms": false,
+    "milkyway": false,
+    "studio-default-s4": false
+   }
+  },
+  {
+   "key": "core_b/r",
+   "name": "Middle's colour, blue over red",
+   "what": "colour",
+   "before": "gates",
+   "twins": [
+    0.82,
+    0.88,
+    0.85,
+    0.9
+   ],
+   "band": [
+    0.82,
+    0.9
+   ],
+   "widened": [
+    0.81,
+    0.91
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed2",
+    "grain-colour-x1-seed1",
+    "grain-colour-x1-seed2"
+   ],
+   "sweep_passing": [
+    "fractal-colour-x0.5-seed1",
+    "grain-colour-x0.5-seed1",
+    "grain-colour-x0.5-seed2"
+   ],
+   "standing": "gates",
+   "why": "the colour of a region: plain noise has none of its own (the grey controls fail it, the coloured ones carry the twins')",
+   "controls_range": [
+    0.76,
+    1.0
+   ],
+   "today": {
+    "studio-default": 0.69,
+    "own-default": 0.71,
+    "own-two-arms": 0.65,
+    "milkyway": 0.76,
+    "studio-default-s4": 0.69
+   },
+   "today_in": {
+    "studio-default": false,
+    "own-default": false,
+    "own-two-arms": false,
+    "milkyway": false,
+    "studio-default-s4": false
+   }
+  },
+  {
+   "key": "ps_slope",
+   "name": "Spectrum slope, at the judging scale",
+   "what": "texture",
+   "before": "informs",
+   "twins": [
+    -2.48,
+    -2.39,
+    -2.59,
+    -2.44
+   ],
+   "band": [
+    -2.59,
+    -2.39
+   ],
+   "widened": [
+    -2.615,
+    -2.365
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1",
+    "fractal-colour-x1-seed2",
+    "fractal-grey-x1-seed1",
+    "fractal-grey-x1-seed2",
+    "grain-colour-x1-seed1",
+    "grain-colour-x1-seed2",
+    "grain-grey-x1-seed1",
+    "grain-grey-x1-seed2"
+   ],
+   "sweep_passing": [
+    "fractal-colour-x2-seed1",
+    "fractal-colour-x2-seed2",
+    "fractal-grey-x2-seed1",
+    "fractal-grey-x2-seed2"
+   ],
+   "standing": "informs",
+   "why": "8 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    -2.82,
+    -1.84
+   ],
+   "today": {
+    "studio-default": -3.0,
+    "own-default": -3.02,
+    "own-two-arms": -3.0,
+    "milkyway": -2.95,
+    "studio-default-s4": -3.0
+   },
+   "today_in": {
+    "studio-default": false,
+    "own-default": false,
+    "own-two-arms": false,
+    "milkyway": false,
+    "studio-default-s4": false
+   }
+  },
+  {
+   "key": "outer_b/r",
+   "name": "Outer colour, blue over red",
+   "what": "colour",
+   "before": "informs",
+   "twins": [
+    1.12,
+    1.05,
+    1.35,
+    0.85
+   ],
+   "band": [
+    0.85,
+    1.35
+   ],
+   "widened": [
+    0.7875,
+    1.4125
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1",
+    "fractal-colour-x1-seed2",
+    "fractal-grey-x1-seed1",
+    "fractal-grey-x1-seed2",
+    "grain-colour-x1-seed1",
+    "grain-colour-x1-seed2",
+    "grain-grey-x1-seed1",
+    "grain-grey-x1-seed2"
+   ],
+   "sweep_passing": [
+    "fractal-colour-x0.5-seed1",
+    "fractal-colour-x0.5-seed2",
+    "fractal-colour-x2-seed1",
+    "fractal-colour-x2-seed2",
+    "fractal-grey-x0.5-seed1",
+    "fractal-grey-x0.5-seed2",
+    "fractal-grey-x2-seed1",
+    "fractal-grey-x2-seed2",
+    "grain-colour-x0.5-seed1",
+    "grain-colour-x0.5-seed2",
+    "grain-colour-x2-seed1",
+    "grain-colour-x2-seed2",
+    "grain-grey-x0.5-seed1",
+    "grain-grey-x0.5-seed2",
+    "grain-grey-x2-seed1",
+    "grain-grey-x2-seed2"
+   ],
+   "standing": "informs",
+   "why": "the colour of a region: plain noise has none of its own (the grey controls fail it, the coloured ones carry the twins')",
+   "controls_range": [
+    0.92,
+    1.0
+   ],
+   "today": {
+    "studio-default": 1.16,
+    "own-default": 1.14,
+    "own-two-arms": 1.1,
+    "milkyway": 1.17,
+    "studio-default-s4": 1.16
+   },
+   "today_in": {
+    "studio-default": true,
+    "own-default": true,
+    "own-two-arms": true,
+    "milkyway": true,
+    "studio-default-s4": true
+   }
+  },
+  {
+   "key": "b/r_spread",
+   "name": "Large-scale colour variety",
+   "what": "texture",
+   "before": "informs",
+   "twins": [
+    0.214,
+    0.158,
+    0.221,
+    0.126
+   ],
+   "band": [
+    0.126,
+    0.221
+   ],
+   "widened": [
+    0.1141,
+    0.2329
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1",
+    "fractal-colour-x1-seed2"
+   ],
+   "sweep_passing": [
+    "fractal-colour-x2-seed1",
+    "fractal-colour-x2-seed2",
+    "grain-colour-x2-seed1",
+    "grain-colour-x2-seed2",
+    "grain-grey-x2-seed1",
+    "grain-grey-x2-seed2"
+   ],
+   "standing": "informs",
+   "why": "2 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    0.0,
+    0.214
+   ],
+   "today": {
+    "studio-default": 0.13,
+    "own-default": 0.146,
+    "own-two-arms": 0.163,
+    "milkyway": 0.145,
+    "studio-default-s4": 0.13
+   },
+   "today_in": {
+    "studio-default": true,
+    "own-default": true,
+    "own-two-arms": true,
+    "milkyway": true,
+    "studio-default-s4": true
+   }
+  },
+  {
+   "key": "colour_fine",
+   "name": "Small-scale colour variety: colour changing from place to place at a knot's size",
+   "what": "texture",
+   "before": "new",
+   "twins": [
+    0.1515,
+    0.1369,
+    0.1057,
+    0.124
+   ],
+   "band": [
+    0.1057,
+    0.1515
+   ],
+   "widened": [
+    0.1,
+    0.1572
+   ],
+   "controls_passing": [],
+   "sweep_passing": [
+    "grain-colour-x2-seed1",
+    "grain-colour-x2-seed2",
+    "grain-grey-x2-seed1",
+    "grain-grey-x2-seed2"
+   ],
+   "standing": "gates",
+   "why": "every control at the twins' texture fails it; at half or twice it 4 of 16 pass",
+   "controls_range": [
+    0.0,
+    0.1043
+   ],
+   "today": {
+    "studio-default": 0.084,
+    "own-default": 0.081,
+    "own-two-arms": 0.0721,
+    "milkyway": 0.0841,
+    "studio-default-s4": 0.0841
+   },
+   "today_in": {
+    "studio-default": false,
+    "own-default": false,
+    "own-two-arms": false,
+    "milkyway": false,
+    "studio-default-s4": false
+   }
+  },
+  {
+   "key": "pink_knots_per_rh2",
+   "name": "Pink knots by hue contrast, per half-light radius squared",
+   "what": "texture",
+   "before": "new",
+   "twins": [
+    65.64,
+    18.61,
+    57.56,
+    5.49
+   ],
+   "band": [
+    5.49,
+    65.64
+   ],
+   "widened": [
+    -2.0287,
+    73.1587
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1",
+    "fractal-colour-x1-seed2",
+    "fractal-grey-x1-seed1",
+    "fractal-grey-x1-seed2",
+    "grain-colour-x1-seed1",
+    "grain-colour-x1-seed2",
+    "grain-grey-x1-seed1",
+    "grain-grey-x1-seed2"
+   ],
+   "sweep_passing": [
+    "fractal-colour-x0.5-seed1",
+    "fractal-colour-x0.5-seed2",
+    "fractal-colour-x2-seed1",
+    "fractal-colour-x2-seed2",
+    "fractal-grey-x0.5-seed1",
+    "fractal-grey-x0.5-seed2",
+    "fractal-grey-x2-seed1",
+    "fractal-grey-x2-seed2",
+    "grain-colour-x0.5-seed1",
+    "grain-colour-x0.5-seed2",
+    "grain-grey-x0.5-seed1",
+    "grain-grey-x0.5-seed2"
+   ],
+   "standing": "informs",
+   "why": "8 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    0.0,
+    329.09
+   ],
+   "today": {
+    "studio-default": 15.75,
+    "own-default": 12.82,
+    "own-two-arms": 9.0,
+    "milkyway": 16.58,
+    "studio-default-s4": 15.97
+   },
+   "today_in": {
+    "studio-default": true,
+    "own-default": true,
+    "own-two-arms": true,
+    "milkyway": true,
+    "studio-default-s4": true
+   }
+  },
+  {
+   "key": "blue_knots_per_rh2",
+   "name": "Blue knots by hue contrast, per half-light radius squared",
+   "what": "texture",
+   "before": "new",
+   "twins": [
+    143.36,
+    104.87,
+    89.62,
+    112.6
+   ],
+   "band": [
+    89.62,
+    143.36
+   ],
+   "widened": [
+    82.9025,
+    150.0775
+   ],
+   "controls_passing": [
+    "grain-colour-x1-seed1",
+    "grain-colour-x1-seed2",
+    "grain-grey-x1-seed1",
+    "grain-grey-x1-seed2"
+   ],
+   "sweep_passing": [],
+   "standing": "informs",
+   "why": "4 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    0.0,
+    482.8
+   ],
+   "today": {
+    "studio-default": 28.95,
+    "own-default": 25.42,
+    "own-two-arms": 16.8,
+    "milkyway": 32.24,
+    "studio-default-s4": 29.73
+   },
+   "today_in": {
+    "studio-default": false,
+    "own-default": false,
+    "own-two-arms": false,
+    "milkyway": false,
+    "studio-default-s4": false
+   }
+  },
+  {
+   "key": "knot_size_slope",
+   "name": "Knot sizes: how fast bigger knots grow rarer (the slope)",
+   "what": "texture",
+   "before": "new",
+   "twins": [
+    -1.15,
+    -1.2,
+    -1.27,
+    -1.09
+   ],
+   "band": [
+    -1.27,
+    -1.09
+   ],
+   "widened": [
+    -1.2925,
+    -1.0675
+   ],
+   "controls_passing": [],
+   "sweep_passing": [],
+   "standing": "gates",
+   "why": "every control at the twins' texture fails it; at half and twice it too",
+   "controls_range": [
+    -3.29,
+    -0.97
+   ],
+   "today": {
+    "studio-default": -0.91,
+    "own-default": -0.97,
+    "own-two-arms": -0.97,
+    "milkyway": -0.97,
+    "studio-default-s4": -0.94
+   },
+   "today_in": {
+    "studio-default": false,
+    "own-default": false,
+    "own-two-arms": false,
+    "milkyway": false,
+    "studio-default-s4": false
+   }
+  },
+  {
+   "key": "knot_hue_max_over_med",
+   "name": "Knot sizes: the biggest pink or blue knot over the typical one (across)",
+   "what": "texture",
+   "before": "new",
+   "twins": [
+    10.1,
+    5.8,
+    8.7,
+    6.2
+   ],
+   "band": [
+    5.8,
+    10.1
+   ],
+   "widened": [
+    5.2625,
+    10.6375
+   ],
+   "controls_passing": [],
+   "sweep_passing": [],
+   "standing": "gates",
+   "why": "every control at the twins' texture fails it; at half and twice it too",
+   "controls_range": [
+    2.6,
+    5.2
+   ],
+   "today": {
+    "studio-default": 4.2,
+    "own-default": 3.6,
+    "own-two-arms": 3.5,
+    "milkyway": 3.3,
+    "studio-default-s4": 4.3
+   },
+   "today_in": {
+    "studio-default": false,
+    "own-default": false,
+    "own-two-arms": false,
+    "milkyway": false,
+    "studio-default-s4": false
+   }
+  },
+  {
+   "key": "dust_arm_frac",
+   "name": "Dust on the arms: darker and redder features, share of the arms",
+   "what": "texture",
+   "before": "new",
+   "twins": [
+    0.116,
+    0.124,
+    0.064,
+    0.099
+   ],
+   "band": [
+    0.064,
+    0.124
+   ],
+   "widened": [
+    0.0565,
+    0.1315
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1",
+    "fractal-colour-x1-seed2"
+   ],
+   "sweep_passing": [],
+   "standing": "informs",
+   "why": "2 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    0.0,
+    0.189
+   ],
+   "today": {
+    "studio-default": 0.052,
+    "own-default": 0.051,
+    "own-two-arms": 0.088,
+    "milkyway": 0.038,
+    "studio-default-s4": 0.052
+   },
+   "today_in": {
+    "studio-default": false,
+    "own-default": false,
+    "own-two-arms": true,
+    "milkyway": false,
+    "studio-default-s4": false
+   }
+  },
+  {
+   "key": "dust_aligned",
+   "name": "Dust along the arms: long dark-red features lying along them",
+   "what": "texture",
+   "before": "new",
+   "twins": [
+    0.435,
+    0.768,
+    0.681,
+    0.418
+   ],
+   "band": [
+    0.418,
+    0.768
+   ],
+   "widened": [
+    0.3742,
+    0.8117
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1"
+   ],
+   "sweep_passing": [
+    "fractal-colour-x0.5-seed1",
+    "fractal-colour-x0.5-seed2"
+   ],
+   "standing": "informs",
+   "why": "1 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    0.119,
+    0.606
+   ],
+   "today": {
+    "studio-default": 0.993,
+    "own-default": 0.927,
+    "own-two-arms": 0.996,
+    "milkyway": 0.93,
+    "studio-default-s4": 0.996
+   },
+   "today_in": {
+    "studio-default": false,
+    "own-default": false,
+    "own-two-arms": false,
+    "milkyway": false,
+    "studio-default-s4": false
+   }
+  },
+  {
+   "key": "arm_contrast",
+   "name": "Arm contrast: a ring's brightest tenth over its faintest",
+   "what": "texture",
+   "before": "new",
+   "twins": [
+    1.72,
+    1.98,
+    3.84,
+    1.44
+   ],
+   "band": [
+    1.44,
+    3.84
+   ],
+   "widened": [
+    1.14,
+    4.14
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1",
+    "fractal-grey-x1-seed1",
+    "grain-colour-x1-seed1",
+    "grain-colour-x1-seed2",
+    "grain-grey-x1-seed1",
+    "grain-grey-x1-seed2"
+   ],
+   "sweep_passing": [
+    "fractal-colour-x0.5-seed1",
+    "fractal-colour-x0.5-seed2",
+    "fractal-grey-x0.5-seed1",
+    "fractal-grey-x0.5-seed2"
+   ],
+   "standing": "informs",
+   "why": "6 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    1.01,
+    44.99
+   ],
+   "today": {
+    "studio-default": 1.37,
+    "own-default": 1.56,
+    "own-two-arms": 1.9,
+    "milkyway": 1.43,
+    "studio-default-s4": 1.37
+   },
+   "today_in": {
+    "studio-default": true,
+    "own-default": true,
+    "own-two-arms": true,
+    "milkyway": true,
+    "studio-default-s4": true
+   }
+  },
+  {
+   "key": "arm_m14",
+   "name": "Arm order: a ring's changes made by one to four arms",
+   "what": "texture",
+   "before": "new",
+   "twins": [
+    0.766,
+    0.747,
+    0.946,
+    0.612
+   ],
+   "band": [
+    0.612,
+    0.946
+   ],
+   "widened": [
+    0.5703,
+    0.9877
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1",
+    "fractal-colour-x1-seed2",
+    "fractal-grey-x1-seed1",
+    "fractal-grey-x1-seed2"
+   ],
+   "sweep_passing": [
+    "fractal-colour-x0.5-seed1",
+    "fractal-colour-x0.5-seed2",
+    "fractal-colour-x2-seed1",
+    "fractal-colour-x2-seed2",
+    "fractal-grey-x0.5-seed1",
+    "fractal-grey-x0.5-seed2",
+    "fractal-grey-x2-seed1",
+    "fractal-grey-x2-seed2"
+   ],
+   "standing": "informs",
+   "why": "4 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    0.158,
+    0.921
+   ],
+   "today": {
+    "studio-default": 0.838,
+    "own-default": 0.9,
+    "own-two-arms": 0.95,
+    "milkyway": 0.891,
+    "studio-default-s4": 0.838
+   },
+   "today_in": {
+    "studio-default": true,
+    "own-default": true,
+    "own-two-arms": true,
+    "milkyway": true,
+    "studio-default-s4": true
+   }
+  },
+  {
+   "key": "outskirts_light",
+   "name": "Outskirts (1.6\u20132.6 radii): their light beside the arms'",
+   "what": "outskirts",
+   "before": "new",
+   "twins": [
+    0.222,
+    0.172,
+    0.139,
+    0.14
+   ],
+   "band": [
+    0.139,
+    0.222
+   ],
+   "widened": [
+    0.1286,
+    0.2324
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1",
+    "fractal-colour-x1-seed2",
+    "fractal-grey-x1-seed1",
+    "fractal-grey-x1-seed2"
+   ],
+   "sweep_passing": [],
+   "standing": "informs",
+   "why": "4 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    0.088,
+    0.147
+   ],
+   "today": {
+    "studio-default": 0.079,
+    "own-default": 0.075,
+    "own-two-arms": 0.082,
+    "milkyway": 0.057,
+    "studio-default-s4": 0.079
+   },
+   "today_in": {
+    "studio-default": false,
+    "own-default": false,
+    "own-two-arms": false,
+    "milkyway": false,
+    "studio-default-s4": false
+   }
+  },
+  {
+   "key": "outskirts_clumps",
+   "name": "Outskirts: how clumpy round each ring",
+   "what": "outskirts",
+   "before": "new",
+   "twins": [
+    0.852,
+    0.958,
+    0.786,
+    0.539
+   ],
+   "band": [
+    0.539,
+    0.958
+   ],
+   "widened": [
+    0.4866,
+    1.0104
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1",
+    "fractal-colour-x1-seed2",
+    "fractal-grey-x1-seed1",
+    "fractal-grey-x1-seed2"
+   ],
+   "sweep_passing": [
+    "fractal-colour-x0.5-seed1",
+    "fractal-colour-x0.5-seed2",
+    "fractal-colour-x2-seed1",
+    "fractal-colour-x2-seed2",
+    "fractal-grey-x0.5-seed1",
+    "fractal-grey-x0.5-seed2",
+    "fractal-grey-x2-seed1",
+    "fractal-grey-x2-seed2"
+   ],
+   "standing": "informs",
+   "why": "4 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    0.008,
+    0.975
+   ],
+   "today": {
+    "studio-default": 0.623,
+    "own-default": 0.691,
+    "own-two-arms": 0.724,
+    "milkyway": 0.772,
+    "studio-default-s4": 0.623
+   },
+   "today_in": {
+    "studio-default": true,
+    "own-default": true,
+    "own-two-arms": true,
+    "milkyway": true,
+    "studio-default-s4": true
+   }
+  },
+  {
+   "key": "outskirts_b/r",
+   "name": "Outskirts: colour, blue over red",
+   "what": "outskirts",
+   "before": "new",
+   "twins": [
+    1.09,
+    1.09,
+    1.66,
+    1.12
+   ],
+   "band": [
+    1.09,
+    1.66
+   ],
+   "widened": [
+    1.0188,
+    1.7312
+   ],
+   "controls_passing": [
+    "fractal-colour-x1-seed1",
+    "fractal-colour-x1-seed2",
+    "fractal-grey-x1-seed1",
+    "fractal-grey-x1-seed2",
+    "grain-colour-x1-seed1",
+    "grain-colour-x1-seed2",
+    "grain-grey-x1-seed1",
+    "grain-grey-x1-seed2"
+   ],
+   "sweep_passing": [
+    "fractal-colour-x0.5-seed1",
+    "fractal-colour-x0.5-seed2",
+    "fractal-colour-x2-seed1",
+    "fractal-colour-x2-seed2",
+    "grain-colour-x0.5-seed1",
+    "grain-colour-x0.5-seed2",
+    "grain-colour-x2-seed1",
+    "grain-colour-x2-seed2"
+   ],
+   "standing": "informs",
+   "why": "8 of 8 controls at the twins' texture come within it",
+   "controls_range": [
+    1.0,
+    1.31
+   ],
+   "today": {
+    "studio-default": 1.17,
+    "own-default": 1.2,
+    "own-two-arms": 1.15,
+    "milkyway": 1.25,
+    "studio-default-s4": 1.17
+   },
+   "today_in": {
+    "studio-default": true,
+    "own-default": true,
+    "own-two-arms": true,
+    "milkyway": true,
+    "studio-default-s4": true
+   }
+  },
+  {
+   "key": "outskirts_points_per_rh2",
+   "name": "Outskirts: point sources per half-light radius squared",
+   "what": "outskirts",
+   "before": "new",
+   "twins": [
+    86.49,
+    188.39,
+    92.38,
+    49.34
+   ],
+   "band": [
+    49.34,
+    188.39
+   ],
+   "widened": [
+    31.9588,
+    205.7712
+   ],
+   "controls_passing": [],
+   "sweep_passing": [
+    "fractal-colour-x2-seed1",
+    "fractal-colour-x2-seed2",
+    "fractal-grey-x2-seed1",
+    "fractal-grey-x2-seed2"
+   ],
+   "standing": "informs",
+   "why": "the photographs show only 29% of the outskirts in the least of them",
+   "controls_range": [
+    0.0,
+    105.0
+   ],
+   "today": {
+    "studio-default": 8.13,
+    "own-default": 8.29,
+    "own-two-arms": 9.87,
+    "milkyway": 6.36,
+    "studio-default-s4": 8.41
+   },
+   "today_in": {
+    "studio-default": false,
+    "own-default": false,
+    "own-two-arms": false,
+    "milkyway": false,
+    "studio-default-s4": false
+   }
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+[
+ {"name": "M51", "galaxy": "M51, the Whirlpool", "file": "refs/heic0506a.jpg", "crop": [0, 0, 0.72, 1], "crop_why": "the left 72 %: its companion NGC 5195 left out",
+  "source": "https://esahubble.org/images/heic0506a/", "download": "https://cdn.esahubble.org/archives/images/screen/heic0506a.jpg", "sha256": "626f7d6ba30d186a87b834c089b449e3b77c8defce4fe85ab7edf2078e3633e2",
+  "credit": "NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA)", "licence": "CC BY 4.0 (ESA/Hubble)"},
+ {"name": "M101", "galaxy": "M101, the Pinwheel", "file": "refs/heic0602a.jpg", "crop": null, "crop_why": "whole",
+  "source": "https://esahubble.org/images/heic0602a/", "download": "https://cdn.esahubble.org/archives/images/screen/heic0602a.jpg", "sha256": "a9eb72f086a910bdea0848651034b947f2ab832a31a6b437bd66c6cc7ce4d60e",
+  "credit": "European Space Agency & NASA. Acknowledgements: K.D. Kuntz (GSFC), F. Bresolin (University of Hawaii), J. Trauger (JPL), J. Mould (NOAO), Y.-H. Chu (University of Illinois, Urbana); image processing Davide De Martin (ESA/Hubble); CFHT image: Canada-France-Hawaii Telescope/J.-C. Cuillandre/Coelum; NOAO image: George Jacoby, Bruce Bohannan, Mark Hanna/NOAO/AURA/NSF", "licence": "CC BY 4.0 (ESA/Hubble)"},
+ {"name": "NGC 1300", "galaxy": "NGC 1300, a barred spiral", "file": "refs/opo0501a.jpg", "crop": null, "crop_why": "whole",
+  "source": "https://esahubble.org/images/opo0501a/", "download": "https://cdn.esahubble.org/archives/images/screen/opo0501a.jpg", "sha256": "e13b4de1971bb6331bd80c0de34cd3ad9074784477a4a8f03b8b9a863fe0b9c2",
+  "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)", "licence": "NASA/STScI Hubble Heritage: not under copyright in the United States, credit asked; hosted by ESA/Hubble"},
+ {"name": "NGC 4414", "galaxy": "NGC 4414, a fleecy spiral", "file": "refs/opo9925a.jpg", "crop": null, "crop_why": "whole",
+  "source": "https://esahubble.org/images/opo9925a/", "download": "https://cdn.esahubble.org/archives/images/screen/opo9925a.jpg", "sha256": "aa703cd59200a78d891aa033f4092f2b5d76f3bd8a50e9318ca8cad9b4e94bf9",
+  "credit": "Hubble Heritage Team (AURA/STScI/NASA/ESA)", "licence": "NASA/STScI Hubble Heritage: not under copyright in the United States, credit asked; hosted by ESA/Hubble"}
+]

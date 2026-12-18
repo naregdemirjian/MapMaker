@@ -752,21 +752,26 @@ switch the page behind the studio). The draft is written on every change.
 ### Anchors and pass bands
 
 Every picture is resampled to a half-light radius of 220 px and passed through one JPEG (quality 85). Crops are
-recorded, and knots count from 3 px. The figures were *measured* by the planning's scripts (now in
-`docs/research/galaxy-studio/tools/`), run again here.
+recorded, and knots count from 3 px. Since step 4a (D903) the figures are *measured* by the judging kit
+(`docs/research/galaxy-studio/kit/`, its last run in `kit/results/`), today's galaxies face on; the planning's own figures
+(without the JPEG, knots from 2 px) come back from it to the digit. Each measure's standing is the controls' verdict.
 
-| Measure | Real spirals, same scale (M51, M101, NGC 1300, NGC 4414) | Today's spirals | Use |
+| Measure | Real spirals, same scale (M51, M101, NGC 1300, NGC 4414) | Today's spirals (the studio's default first) | Use |
 |---|---|---|---|
-| Fine detail (light varying at 2 % of the half-light radius) | 0.137–0.199 | 0.040 | gates |
-| Star-forming knots per half-light radius squared | 73–192 | 22–24 | gates |
-| Largest knot over the median | 5.2–13.1 | 4.1–5.0 | gates |
-| Dark share (dust) | 0.214–0.314 | 0.055 | gates |
-| Middle's colour, blue over red | 0.82–0.90 | 0.64–0.85 | gates |
-| Spectrum slope | −2.40 to −2.60 (1,280 px) | −3.00 to −3.12 | informs until recomputed |
-| Outer colour; large-scale colour variety | 0.85–1.35; 0.15–0.23 | 0.97–1.13; 0.15–0.16 | informs (today passes) |
-
-**New measures (step 4a)**: small-scale colour variety; pink and blue knots; the slope of knot sizes; dust as darker,
-redder features along the arms; arm contrast; the outskirts at 1.6–2.6 half-light radii, point sources apart.
+| Middle's colour, blue over red | 0.82–0.90 | 0.69 (0.65–0.76) | gates (a colour: noise has none to test) |
+| Small-scale colour variety (at a knot's size) | 0.106–0.151 | 0.084 (0.072–0.084) | gates |
+| Knot sizes: how fast bigger ones grow rarer (slope) | −1.27 to −1.09 | −0.91 (−0.97 each) | gates |
+| Knot sizes: the biggest over the typical (across) | 5.8–10.1 | 4.2 (3.3–3.6) | gates |
+| Fine detail (light varying at 2 % of the half-light radius) | 0.137–0.202 (the planning's 0.137–0.199) | 0.055 (0.047–0.056) | informs (noise passes) |
+| Star-forming knots per half-light radius squared (pinker than red by 0.07) | 49–127 (the planning's 73–192) | 18 (11–24) | informs |
+| Largest of those over the median | 4.1–10.3 (5.2–13.1) | 3.0 (3.4–5.0) | informs |
+| Dark share | 0.212–0.314 (0.214–0.314) | 0.18 (0.09–0.15) | informs |
+| Spectrum slope, at the judging scale | −2.59 to −2.39 | −3.00 (−3.02 to −2.95) | informs |
+| Outer colour; large-scale colour variety | 0.85–1.35; 0.126–0.221 | 1.16; 0.13 | informs |
+| Pink, blue knots by hue contrast (per half-light radius squared) | 5–66; 90–143 | 16; 29 | informs |
+| Dust on the arms (darker, redder); lying along them | 0.064–0.124; 0.42–0.77 | 0.052; 0.99 | informs (noise after a JPEG passes) |
+| Arm contrast; arm order (one to four arms) | 1.44–3.84; 0.61–0.95 | 1.37; 0.84 | informs |
+| Outskirts, 1.6–2.6 radii: light beside the arms'; point sources | 0.139–0.222; 49–188 | 0.079; 8 | informs (the photographs show 29–67 % of them) |
 
 **Per kind**:
 
@@ -777,7 +782,9 @@ redder features along the arms; arm contrast; the outskirts at 1.6–2.6 half-li
 Each kind needs at least four credited twins at 1,280 px or more.
 
 **Controls.** Fractal noise and white grain must fail every gating measure (grey noise passed 6 of 7 old bands,
-*measured*); a measure they pass only informs.
+*measured*); a measure they pass only informs. Since step 4a: a disc with the twins' light, grey or in their colours,
+times fractal noise (their slope) or white grain, at their fine detail, two seeds; a measure any comes within (its range
+widened by half) informs. No control, at half, once or twice that texture, passes more than one gate.
 
 **The rule.** A start passes when each gating measure lies within its twins' range widened by a quarter, at default
 settings, **and** your eye agrees on the contact sheet.
@@ -1094,7 +1101,8 @@ today's arms), 5 (grain), 5 and 13 (edge on) and 6 (exports).
 | 2b | Done, 18 December (D900) | the galaxy drawn in slices of about 40 ms (at most 100), each sent once the card has done the last; the first touch after rest answered in 0.12 s (was 2.7 s in the test browser); after a card's reset the studio keeps its picture and rebuilds, the map redraws, a render goes on from its tiles made; Help's computer test has a galaxy part ("about N s here"), its costs kept for the card. **Beside the overhaul:** one row of words added to the computer test's results ("Galaxies in 3D"; the dialog's title still names planets); the memory ladder with its one line waits until after it (the test records what was held). Without a graphics card, the first 3D pass over new maps has longer slices (0.15 to 1.5 s a slice: the software card preparing its reading of them). Pictures in `step-2b/` |
 | 3a | Done, 18 December (D901) | studio galaxies' own record (`v` 2 and its design beside the six fields, kept by every command that rewrites a galaxy: the fault of section 11 mended), checked and filled when read; the settings list (`galaxy-options.ts`), from which the keys, the commands' checks and the clamping now come; arm names from the names seed and the arm pattern's number (an older galaxy brought into the studio keeps today's); a face-on picture made at Use and Apply, which a computer without 3D lays on the plane (within 1.9 levels in 255 of the 3D from above). **Beside the overhaul:** one line of words while Use or Apply waits for the picture ("Keeping a picture of it from above, for computers without 3D…"); renaming an arm is kept in the record but has no control yet (the Map step, 3b, or after the overhaul). Not done here, for 3b: a held system that vanishes, star names that never change, a galaxy with no arms drawn (its names are none already). Pictures in `step-3a/` |
 | 3b | Done, 18 December (D902) | galaxies made from now on: the studio's shape (arms from the bar's ends, the rest between them at its radius, all reaching as far whatever the winding, holding their angles half way out; every arm drawn: 8 of 8 at 30°; no arms drawn too), star systems that ride it (each its own number on a carrier, drawn on the 3D's arms; named by number, never renamed but by Other names), realms kept whole as one piece each through every change (held ones kept past the count; a removed arm's realms stay and ride the nearest), New random details for the arms or the disc alone, the Map step's logic (where they lie, clear of the middle, Other star systems keeping held ones and numbering past every one used, Other names, home put anywhere). On a kept map made since, arms, winding and pattern open; Apply's line comes from the result ("half of them moving less than about 1,400 light-years, and every realm stays whole"). Measured: 88 % of neighbours kept for 1° of winding (85–97 % from 14° up; 70 % at 8°, 48 % at 5°); no held system cut off (17 changes, four galaxies); 500 random designs to the far ends, none broken. Today's galaxies and step 3a's unchanged (fingerprints, the 9 pictures). A legacy map is never left with fewer star systems than its highest held one. **Beside the overhaul:** no new controls: Where they start, How far they reach, Where they lie, Clear of the middle, Home, Other star systems, Other names, the three random numbers and New random details have their logic and tests but no controls yet (after the overhaul); realms are not drawn in the studio's picture while a kept map is edited (Apply's line says what moves). Pictures in `step-3b/` |
-| 4a–17 | Not started | each step gets its own row when it starts |
+| 4a | Done, 18 December (D903) | the judging kit (`kit/`): every picture at a half-light radius of 220 px through one JPEG at 85, crops recorded, knots from 3 px; today's galaxies drawn face on by the app's own 3D in the test browser; the four Hubble twins kept at 1,280 px with credits; the planning's bands come back to the digit. New measures: small-scale colour variety, pink and blue knots, knot sizes (slope, biggest), dust on and along the arms, arm contrast and order, the outskirts with point sources apart, the spectrum slope at the judging scale. Controls (fractal noise, white grain, at the twins' texture): **4 measures gate** (the middle's colour, small-scale colour variety, the two of knot sizes); the rest inform, fine detail, the knots' count and the dark share included (noise reaches them); dust waits for 5a's edge measure (three trials: a JPEG of plain noise looks as dusty as Hubble's). The honest gap: today's default spiral inside 0 of 4 gates and 7 of 17 informing measures. No look changed (the 9 pictures identical). **Beside the overhaul:** nothing of the screens touched. Pictures in `step-4a/` |
+| 4b–17 | Not started | each step gets its own row when it starts |
 
 **Beside the interface overhaul (the user, 18 December).** While the overhaul runs on `claude/new-features`, only
 the parts that change how the galaxy is drawn or stored go on, on `claude/epic-hawking-sii9jx`, in this order: 2b, 3a,

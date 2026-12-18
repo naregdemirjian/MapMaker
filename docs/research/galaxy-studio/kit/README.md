@@ -1,0 +1,72 @@
+# The judging kit (step 4a, D903)
+
+The Galaxy Studio's yardstick for the look (the plan, section 6): Hubble's photographs of four spirals and today's
+galaxies measured alike, plain noise as controls, and the honest gap sheet. It changes nothing in the app: today's
+galaxies are drawn by the app's own code in the test browser. The pictures of its last run are in `../step-4a/`, its
+figures in `results/`.
+
+## The rules
+
+- **The judging scale.** Every picture is cropped as recorded (`twins.json`: M51's left 72 %, its companion left out),
+  resampled (Lanczos) so its half-light radius is 220 px, saved once as a JPEG at quality 85 and read back. Then
+  measured, on its display values. Today's galaxies are drawn face on, 1,280 px square (half-light radius about 306 px),
+  16 samples (4 give the same figures).
+- **Knots count from 3 px.** The band of a measure is the four twins' range; a picture passes it inside the range
+  widened by a quarter (an eighth of its width each side).
+- **The controls** (`controls.py`): a round disc with the twins' mean light by radius, plain grey or in the twins' mean
+  colours by radius, with fractal noise (grey; its power falling as the scale's −2.5th power, the twins' own slope) or
+  white grain (each colour apart) as a factor on its light, at the strength that gives the twins' fine detail; two seeds:
+  eight pictures. A measure any of them comes within, even at the range widened by half (a quarter each side), only
+  informs: it cannot tell a galaxy from noise. At half and twice that strength (sixteen more) they show how far a gate
+  holds. The colour of a region (the middle's, the outer disc's) is not tested by them: plain noise has none of its
+  own. The outskirts inform while the photographs show under nine tenths of them.
+
+## The measures (`measure.py`)
+
+The planning's (`../tools/measlib.py`), kept as they were with knots from 3 px: fine detail at three scales, the
+middle's, the arms' and the outer colour, large-scale colour variety, pink knots (pinker than red by 0.07) and their
+largest over the median, the dark share, the spectrum slope. New: small-scale colour variety (blue over red at a knot's
+size against 0.1 radii round it); pink and blue knots by hue contrast (a tenth pinker or bluer than around, and brighter);
+the slope of knot sizes and the biggest over the typical one; dust on the arms (darker and redder features, from 3 px,
+on the brighter half of each ring) and how much of it lies along them; arm contrast and order (round rings of the
+galaxy's plane); the outskirts at 1.6 to 2.6 radii, point sources apart (their light, clumps, colour, point sources).
+The new measures read colours above the sky (each colour less its own).
+
+## Running it
+
+The renders of today's galaxies (about 40 minutes without a graphics card; `jobs.json`):
+
+```bash
+node docs/research/galaxy-studio/kit/shoot.mjs docs/research/galaxy-studio/kit/jobs.json <scratch>/renders
+```
+
+The measures, the controls, the bands and the table (about 8 minutes; Python 3 with numpy and Pillow):
+
+```bash
+python3 -I docs/research/galaxy-studio/kit/run.py <scratch>/renders <scratch>/out
+```
+
+The gap sheet (two pages, `<scratch>/out/sheet/pictures.jpg` and `measures.jpg`):
+
+```bash
+python3 -I docs/research/galaxy-studio/kit/sheet.py <scratch>/out
+```
+
+```bash
+node docs/research/galaxy-studio/kit/sheet.mjs <scratch>/out
+```
+
+One picture's measures alone: `python3 -I docs/research/galaxy-studio/kit/measure.py name=<picture>[@x0,y0,x1,y1]`.
+The photographs are kept in `refs/` (1,280 px, as published); `fetch.sh <folder>` downloads them again and checks them.
+
+## The photographs and their credits
+
+For measuring and the sheets only, never in the app. Each is ESA/Hubble's 1,280 px picture as published (`twins.json`
+holds its source, download, checksum and crop).
+
+| Galaxy | Picture | Credit | Licence |
+|---|---|---|---|
+| M51, the Whirlpool | `refs/heic0506a.jpg` (esahubble.org/images/heic0506a) | NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA) | CC BY 4.0 |
+| M101, the Pinwheel | `refs/heic0602a.jpg` (esahubble.org/images/heic0602a) | European Space Agency & NASA. Acknowledgements: K.D. Kuntz (GSFC), F. Bresolin (University of Hawaii), J. Trauger (JPL), J. Mould (NOAO), Y.-H. Chu (University of Illinois, Urbana); image processing Davide De Martin (ESA/Hubble); CFHT image: Canada-France-Hawaii Telescope/J.-C. Cuillandre/Coelum; NOAO image: George Jacoby, Bruce Bohannan, Mark Hanna/NOAO/AURA/NSF | CC BY 4.0 |
+| NGC 1300 | `refs/opo0501a.jpg` (esahubble.org/images/opo0501a) | NASA, ESA, and The Hubble Heritage Team (STScI/AURA) | Hubble Heritage (NASA/STScI): not under copyright in the United States, credit asked |
+| NGC 4414 | `refs/opo9925a.jpg` (esahubble.org/images/opo9925a) | Hubble Heritage Team (AURA/STScI/NASA/ESA) | Hubble Heritage (NASA/STScI): not under copyright in the United States, credit asked |

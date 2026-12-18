@@ -11,6 +11,8 @@ design, finding by finding, is `review-log.md`.
 | `fault-studio-undo.jpg` | A fault found on the way, in the test browser: Ctrl+Z pressed in the Planet Studio undid the map made before, behind the studio (mended in step 1) |
 | `step-1a/`, `step-1b/`, `step-2a/` | Pictures of each part as built (D489 to D491): 2a's dial dragged before and now, letting go, the quick picture against the 3D from four views, Brightness on the map, the star systems' words |
 | `step-2b/` | Step 2b (D900): how long a dial waited for the picture, before slices and now; the studio's picture while the graphics card is reset and after it rebuilt itself; the map's 3D back after a reset; the computer test's results with its galaxy row (its quick form, in the test browser) |
+| `kit/` | Step 4a's judging kit (D903): today's galaxies and Hubble's four spirals measured alike at the judging scale, plain noise as controls, the gap sheet; its photographs and their credits in `kit/README.md` |
+| `step-4a/` | Step 4a: today's default spiral beside Hubble's at the same scale with pieces one pixel to one and the two controls (`1-today-beside-hubble.jpg`); every measure with its band, where today's spirals fall and which gate (`2-gap-measure-by-measure.jpg`) |
 | `roadmap.jpg` | The 17 build steps in five phases, what each shows, its sessions, and the four places where your eye decides |
 | `screen-1-start.jpg` | Mock-up: the first visit, the 30 starting points in seven groups, the real twin and About this |
 | `screen-2-shape.jpg` | Mock-up: the Shape step, Bar set by hand (its band, tick, hatched end and tipping mark), what moved with it |
