@@ -4,6 +4,7 @@
 // and how realms are drawn. Docked at the side, so the map changes in view as the look does.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
+import { useEscapeCloses } from '../keys.ts';
 import * as cmd from '../../domain/commands.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { SKY_PRESETS, SKY_KINDS, DEFAULT_SKY, presetLook, randomLook, skyLookOf, type SkyLook, type StarColours, type StarShape, type ChartGrid, type NameFont, type RealmStyle } from '../../space/sky-look.ts';
@@ -68,6 +69,8 @@ export function SkyLookDialog() {
   // (A galaxy map has a look of its own, D434; its stars' look only when its places are drawn as stars.)
   const [stars, setStars] = useState(false);
   const close = () => s.set({ dialog: null });
+  // (space-75, D542) Escape closes it, as the app's other windows.
+  useEscapeCloses(close);
   if (!space || !settings) return null;
   if (settings.catalogue === 'galaxy' && !stars) return <GalaxyLookDialog onStars={() => setStars(true)} />;
   const look = settings.look ?? DEFAULT_SKY;

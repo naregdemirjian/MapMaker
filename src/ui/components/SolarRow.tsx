@@ -1,17 +1,30 @@
 // The solar system side by side, as chosen (D192): the bodies' sizes (as before, all alike, true to each other or
 // compressed), the spacing of the row (even, true to the distances from the Sun or compressed), and which moons.
+import { useEffect, useState } from 'react';
 import { useStore } from '../store.ts';
+import { useEscapeCloses } from '../keys.ts';
 import { RangeReset } from '../shell/Reset.tsx';
 import { shownSpace } from './SpaceView.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { BODIES, MOONS, DEFAULT_SOLAR_ROW, ROW_SCALE, ROW_GAP, fitRowGap, fitRowScale, solarRowOf, type SolarRow, type RowSizes, type RowSpacing } from '../../space/solar.ts';
 
+/** The page and map a window was opened on (to close it when they change). */
+function useOpenedOn(page: string, spaceId: string): string {
+  const [at] = useState(() => `${page}|${spaceId}`);
+  return at;
+}
+
 export function SolarRowDialog() {
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const settings = spaceSettingsOf(space);
   const close = () => s.set({ dialog: null });
+  // (space-75, -76, D542) Escape closes it; so does leaving Side by side, the map, or the page it was opened on.
+  useEscapeCloses(close);
+  const page = s.pageNow(), shown = !!space && s.seenSpace(space)?.layout === 'side-by-side' && !s.globeShown();
+  const openedOn = useOpenedOn(page, s.spaceId);
+  useEffect(() => { if (!shown || openedOn !== `${page}|${s.spaceId}`) close(); });
   if (!space || settings?.catalogue !== 'solar') return null;
   const row = solarRowOf(settings.row ?? DEFAULT_SOLAR_ROW);
   const set = (patch: Partial<SolarRow>) => s.execute((w) => cmd.setSolarRow(w, space.id, { ...row, ...patch }));

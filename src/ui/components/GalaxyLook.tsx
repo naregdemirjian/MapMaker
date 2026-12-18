@@ -3,6 +3,7 @@
 // symbols, its star systems and names, and its realms. Docked at the side, so the map changes in view as the look does.
 import { useLayoutEffect, useRef } from 'react';
 import { useStore } from '../store.ts';
+import { useEscapeCloses } from '../keys.ts';
 import * as cmd from '../../domain/commands.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { DEFAULT_SKY, NAME_FONTS, type SkyLook, type NameFont, type RealmStyle } from '../../space/sky-look.ts';
@@ -48,6 +49,8 @@ export function GalaxyLookDialog({ onStars }: { onStars: () => void }) {
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const settings = spaceSettingsOf(space);
+  // (space-75, D542) Escape closes it, as the app's other windows.
+  useEscapeCloses(() => s.set({ dialog: null }));
   if (!space || !settings?.galaxy) return null;
   const g = settings.galaxy;
   const look = settings.look ?? DEFAULT_SKY;

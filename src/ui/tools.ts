@@ -36,6 +36,23 @@ export const TOOLS: ToolInfo[] = [
   { id: 'systems', key: 'S', group: 'space', name: 'Star systems', hint: 'On a star map: click a star to give it to the country or faction chosen, from the date viewed (or in the event being recorded); hold Ctrl and drag a box to give every star in it. Their realm glows around the stars they hold.' },
 ];
 
+/**
+ * (history-76, D542) A tool in the words of the map it is used on: on a solar system, Star systems gives planets and
+ * Lanes join planets.
+ */
+export function toolSaid(t: ToolInfo, solar: boolean): ToolInfo {
+  if (!solar) return t;
+  if (t.id === 'systems') return { ...t, name: 'Planets', hint: 'On a solar system: click a planet to give it to the country or faction chosen, from the date viewed (or in the event being recorded); hold Ctrl and drag a box to give every planet in it. Their realm glows around the planets they hold.' };
+  if (t.id === 'lanes') return { ...t, hint: 'On a solar system: click a planet, then another: a lane between them (a route, a supply line) from the date viewed, belonging to the country or faction chosen. Recorded into an event with a length, it grows from the first planet to the second over the event.' };
+  return t;
+}
+/** Whether the map open is a solar system (its tools speak of planets). */
+export const solarMap = (w: World | null | undefined, spaceId: string): boolean => {
+  const m = w?.get('map_space', spaceId);
+  if (!m || !isSpaceMap(m)) return false;
+  try { return JSON.parse(m.settings || '{}')?.space?.catalogue === 'solar'; } catch { return false; }
+};
+
 /** The tools that work on a space map (D110); the others draw on the surface of a world. */
 export const SPACE_TOOLS: string[] = ['select', 'systems', 'lanes'];
 

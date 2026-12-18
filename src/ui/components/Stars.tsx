@@ -10,7 +10,22 @@ import { spaceScene } from '../../space/scene.ts';
 import { BODIES, MOONS, orbitalYears } from '../../space/solar.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { ThingMaps } from './Links.tsx';
+import { outlinerLists } from '../panels/Lists.tsx';
 import { OwnBodyFacts } from './OwnSystem.tsx';
+
+/** (properties-95) A star's brightness against the Sun's, in words. */
+function brightWords(absmag: number, sun: boolean): string {
+  if (sun) return 'The Sun itself';
+  if (!Number.isFinite(absmag)) return 'Not known';
+  const k = 10 ** ((4.83 - absmag) / 2.5);
+  const n = (v: number) => (v >= 100 ? Math.round(v).toLocaleString('en-GB') : v >= 10 ? v.toFixed(0) : v.toFixed(1));
+  return k >= 1.05 ? `About ${n(k)} times as bright as the Sun` : k > 0.95 ? 'About as bright as the Sun' : `About 1/${n(1 / k)} as bright as the Sun`;
+}
+/** (properties-95) Where it lies in the sky of the galaxy, in words. */
+function directionWords(l: number, b: number): string {
+  const toward = l < 22.5 || l >= 337.5 ? 'toward the middle of the galaxy' : l >= 157.5 && l < 202.5 ? 'away from the middle of the galaxy' : l < 180 ? 'ahead, the way the Sun goes round' : 'behind, where the Sun has come from';
+  return `${toward[0].toUpperCase()}${toward.slice(1)}${b > 30 ? ', well above the plane' : b < -30 ? ', well below the plane' : ''}`;
+}
 
 export function StarPanel({ id }: { id: number }) {
   const s = useStore();
@@ -44,9 +59,10 @@ export function StarPanel({ id }: { id: number }) {
         {moon && <tr><td colSpan={2} className="muted">Drawn round its planet far wider than it is.{moon.placed ? ' Where it is on this date, roughly.' : ' Where it is along its orbit is not its true place.'}</td></tr>}
       </tbody></table> : <table className="facts"><tbody>
         <tr><td>Distance</td><td data-testid="star-distance">{st.id === 0 ? 'Here: the Sun' : `${st.dist.toFixed(2)} light-years`}</td></tr>
-        <tr><td>Kind</td><td>{st.id === 0 ? 'Sun-like star' : starKind(st.spect)} ({st.spect || 'type unknown'})</td></tr>
-        <tr><td>Brightness</td><td>absolute magnitude {Number.isFinite(st.absmag) ? st.absmag.toFixed(2) : '?'} <span className="muted">(the Sun: 4.85; higher is fainter)</span></td></tr>
-        {st.id !== 0 && <tr><td>Direction</td><td>galactic longitude {g.l.toFixed(1)}°, latitude {g.b.toFixed(1)}°</td></tr>}
+        {/* (properties-95, D542) Plain words first; the astronomers' figures in the hints. */}
+        <tr><td>Kind</td><td title={st.spect ? `Spectral type ${st.spect}` : 'Spectral type not known'}>{st.id === 0 ? 'Sun-like star' : starKind(st.spect)}</td></tr>
+        <tr><td>Brightness</td><td title={Number.isFinite(st.absmag) ? `Absolute magnitude ${st.absmag.toFixed(2)} (the Sun: 4.85; higher is fainter)` : ''}>{brightWords(st.absmag, st.id === 0)}</td></tr>
+        {st.id !== 0 && <tr><td>Direction</td><td title={`Galactic longitude ${g.l.toFixed(1)}°, latitude ${g.b.toFixed(1)}°`}>{directionWords(g.l, g.b)}</td></tr>}
       </tbody></table>}
       {/* (D442) Its own map: a planet's map, a star's solar system, a star system's star map. */}
       <ThingMaps thing={{ body: id, name: st.name }} />
@@ -75,7 +91,14 @@ export function StarPanel({ id }: { id: number }) {
           </div>
         ); })}
       </div>}
-      <p className="muted">To give it to a country or faction, use the Star systems tool{solar ? ' (on this map, it gives planets)' : ''}.</p>
+      {/* (space-51, D542) Given here, as the Star systems tool gives it: from the date viewed, its whole system. */}
+      <label className="inline" title={`From ${fmt(s.time)}${s.recordEventId ? ' (in the event being recorded)' : ''}; the ${solar ? 'Planets' : 'Star systems'} tool gives several at once`}>Give to…
+        <select value="" onChange={(e) => { const v = e.target.value; if (v === '') return; const all = solar ? [id] : systemOf(cat, id); s.execute((w) => cmd.holdStars(w, { spaceId: s.spaceId, stars: all, entity: v === '-' ? '' : v, mode: placementMode(), label: st.name })); }} data-testid="star-give">
+          <option value="">Choose…</option>
+          {holder && <option value="-">Nobody (no longer held)</option>}
+          {outlinerLists(s).political.filter((o) => o.id !== holder?.id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+      </label>
       {lanes.length > 0 && <>
         <h4>Lanes on {fmt(s.time)}</h4>
         {lanes.map((l) => { const other = cat.byId.get(l.a === id ? l.b : l.a); const e = l.entity ? s.world!.get('entity', l.entity) : null; return (

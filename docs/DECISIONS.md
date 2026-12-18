@@ -61,6 +61,30 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D542. Space maps and planets, step 3f.3: space maps' windows, tools and stars in plain words (18 December 2026)
+
+**Why.** Remaking stars silently gave held stars to other stars; a new moon vanished in its planet's dot; the space
+windows ignored Escape; a solar system's tools spoke of stars; a star's facts were astronomers' figures.
+
+**What.**
+- Other stars / Another galaxy: the button says how many held stars will become other stars, and after it a message
+  with Undo (space-28). A new moon brings the view close to its planet (39). "Give to…" under Held by, as the tool
+  gives (51).
+- How the stars look, How the galaxy looks and Sizes and moons close with Escape (75); Sizes and moons closes when
+  Side by side, the map or the page changes (76). On a flat chart the caption's note says what the numbers by the
+  names are (90).
+- On a solar system the Star systems tool is "Planets", its options and the status bar say "Click a planet", Lanes'
+  hint speaks of planets (history-76).
+- A star's facts: "a white star", "about 22 times as bright as the Sun", "behind, where the Sun has come from"; the
+  figures in hints (properties-95).
+
+**Checked.** Type check, build; the test browser: Escape closes the look, the tool is Planets, Give to… shown,
+Sirius's facts in words.
+
+**Left.** space-103 (the Looks page's parts for space maps: a medium piece of its own); space-105, 106 (fold Effects,
+Layers and Areas on space maps: the dock's tabs are being reworked by the History stage meanwhile, so left for after
+it, not to clash).
+
 ### D541. Space maps and planets, step 3f.2: the Planet Studio speaks plainly and keeps its controls at hand (18 December 2026)
 
 **Why.** The studio's settings were textbook words, their values apart from their names, their why across the window,

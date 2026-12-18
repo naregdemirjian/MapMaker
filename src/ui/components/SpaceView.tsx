@@ -38,6 +38,9 @@ let shown: { view: View3; frame: { x: number; y: number; w: number; h: number };
 let overlayRects: OverlayRect[] = [];
 /** Where the stars were last drawn (page-independent: canvas pixels of the frame), for tests. */
 export function shownSpace() { return shown; }
+/** (space-39, D542) Brings the view of the space map open close to one of its bodies (as its right-click menu does). */
+let bringTo: ((id: number) => void) | null = null;
+export function bringSpaceViewTo(id: number): void { bringTo?.(id); }
 
 /** What a solar system of the user's own holds, in words: "1 star, 3 planets, 2 moons". */
 function countWords(stars: Array<{ kind?: string }>): string {
@@ -204,6 +207,7 @@ export function SpaceView() {
     }
     return closer ? cameraToStar(stored, p) : { ...camera, target: p };
   };
+  bringTo = (id: number) => { const st = cat?.byId.get(id); if (st) setCamera(centredOn([st.x, st.y, st.z], true)); };
   function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = local(e);
@@ -349,7 +353,10 @@ export function SpaceView() {
   // Properties); on the map only what helps at a glance, the date or the rings' spacing.
   const ring = scene.rings?.[0]?.label ?? '';
   const rowMoons = scene.row && settings?.row ? settings.row.moons !== 'none' : false;
-  const note = settings?.catalogue === 'galaxy' && settings.galaxy && cat ? galaxyNote(settings.galaxy, cat, ring) : settings?.catalogue === 'invented' && cat ? `${cat.stars.length} invented stars within ${cat.radiusLy} light-years · rings every ${ring}` : scene.own ? `${cat?.stars.length ? `${countWords(cat.stars)} on ${fmt(time)}` : 'Nothing in it yet'} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}` : scene.unit === 'au' ? (scene.row ? `The Sun and the planets${rowMoons ? ' with their large moons' : ''} side by side on ${fmt(time)}` : `The Sun and the planets on ${fmt(time)} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}`) : cat ? `${cat.stars.length} stars within ${cat.radiusLy} light-years${scene.planets ? ` · ${scene.planets.size} with known planets (dotted rings)` : ''} · rings every 10 light-years` : 'Loading the stars…';
+  const note0 = settings?.catalogue === 'galaxy' && settings.galaxy && cat ? galaxyNote(settings.galaxy, cat, ring) : settings?.catalogue === 'invented' && cat ? `${cat.stars.length} invented stars within ${cat.radiusLy} light-years · rings every ${ring}` : scene.own ? `${cat?.stars.length ? `${countWords(cat.stars)} on ${fmt(time)}` : 'Nothing in it yet'} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}` : scene.unit === 'au' ? (scene.row ? `The Sun and the planets${rowMoons ? ' with their large moons' : ''} side by side on ${fmt(time)}` : `The Sun and the planets on ${fmt(time)} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}`) : cat ? `${cat.stars.length} stars within ${cat.radiusLy} light-years${scene.planets ? ` · ${scene.planets.size} with known planets (dotted rings)` : ''} · rings every 10 light-years` : 'Loading the stars…';
+  // (space-90, D542) On a flat chart the numbers by the names are said once, in the caption's note.
+  const chartHeights = chart && !scene.row && scene.unit !== 'au' && (look ?? DEFAULT_SKY).heights !== 'none';
+  const note = chartHeights ? `${note0} · ${(look ?? DEFAULT_SKY).heights === 'symbols' ? 'marks by the names: above the plane (filled) or below it' : 'numbers by the names: light-years above (+) or below (−) the plane'}` : note0;
   const short = !cat ? note : scene.unit === 'au' ? (scene.own && !cat.stars.length ? 'Nothing in it yet' : fmt(time)) : ring ? `Rings every ${ring}` : note;
   const noteLine = <div className="scalebar space-note" data-testid="space-note" data-seed={settings?.invented?.seed ?? settings?.galaxy?.seed ?? ''}>{note}</div>;
   const caption = <div className="scalebar space-note" title={note} data-testid="space-caption">{short}</div>;
@@ -358,9 +365,14 @@ export function SpaceView() {
     <button title="Zoom out" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, frame.w, frame.h, -0.5) : { ...camera, zoom: camera.zoom - 0.5 })}>−</button>
     <button title="Whole map" onClick={() => store.setCamera(picture ? pictureCamera() : homeCamera(stored, chart))} data-testid="space-home">⌂</button>
   </div>;
+  // (space-28, D542) Held stars keep their numbers when the stars are made again, so other stars become theirs: said
+  // on the button before, and after with Undo at hand.
+  const held = calm.remakes && space && (settings?.catalogue === 'galaxy' || settings?.catalogue === 'invented') ? s.engine?.systemsAt(space.id, s.time).size ?? 0 : 0;
+  const heldWords = held ? `${held === 1 ? 'The star held' : `The ${held} stars held`} on ${fmt(s.time)} will be other stars (they keep their numbers).` : '';
+  const remade = () => { if (held) store.result(`${held === 1 ? 'One held star is' : `${held} held stars are`} other stars now.`, { label: 'Undo', run: () => store.undo() }); };
   const remake = calm.remakes && space ? <>
-    {settings?.catalogue === 'galaxy' && settings.galaxy && <button className="small space-scale" onClick={() => store.execute((w) => cmd.setGalaxy(w, space.id, { ...settings.galaxy!, seed: settings.galaxy!.seed + 1 }))} data-testid="galaxy-again" title={`${settings.galaxy.kind === 'milkyway' ? 'Star systems elsewhere along the arms' : 'Another galaxy'}, number ${settings.galaxy.seed + 1} (held systems and lanes keep their numbers)`}>{settings.galaxy.kind === 'milkyway' ? 'Other star systems' : 'Another galaxy'}</button>}
-    {settings?.catalogue === 'invented' && settings.invented && <button className="small space-scale" onClick={() => store.execute((w) => cmd.setInventedStars(w, space.id, { ...settings.invented!, seed: settings.invented!.seed + 1 }))} data-testid="invented-again" title={`Other stars, number ${settings.invented.seed + 1} (held stars and lanes keep their numbers)`}>Other stars</button>}
+    {settings?.catalogue === 'galaxy' && settings.galaxy && <button className="small space-scale" onClick={() => { store.execute((w) => cmd.setGalaxy(w, space.id, { ...settings.galaxy!, seed: settings.galaxy!.seed + 1 })); remade(); }} data-testid="galaxy-again" title={`${settings.galaxy.kind === 'milkyway' ? 'Star systems elsewhere along the arms' : 'Another galaxy'}, number ${settings.galaxy.seed + 1} (held systems and lanes keep their numbers)${heldWords ? `\n${heldWords}` : ''}`}>{settings.galaxy.kind === 'milkyway' ? 'Other star systems' : 'Another galaxy'}</button>}
+    {settings?.catalogue === 'invented' && settings.invented && <button className="small space-scale" onClick={() => { store.execute((w) => cmd.setInventedStars(w, space.id, { ...settings.invented!, seed: settings.invented!.seed + 1 })); remade(); }} data-testid="invented-again" title={`Other stars, number ${settings.invented.seed + 1} (held stars and lanes keep their numbers)${heldWords ? `\n${heldWords}` : ''}`}>Other stars{held ? <span className="space-held-note" data-testid="remake-held"> ({held} held)</span> : null}</button>}
     {galaxy?.kind === 'invented' && <div className="hud-buttons space-look-buttons"><button onClick={() => store.set({ dialog: 'galaxy-studio', studioSpaceId: space.id })} data-testid="galaxy-edit" title="Open this galaxy in the Galaxy Studio">Edit the galaxy…</button></div>}
   </> : null;
   // (space-34) An empty system of one's own shows only its card: nothing to find, scale or chart yet.

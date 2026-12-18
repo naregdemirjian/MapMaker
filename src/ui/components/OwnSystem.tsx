@@ -13,6 +13,7 @@ import {
   type OwnBody, type OwnKind, type OwnOrbit, type OwnSystem,
 } from '../../space/own-system.ts';
 import { AU_KM } from '../../space/solar.ts';
+import { bringSpaceViewTo } from './SpaceView.tsx';
 
 
 const KIND_WORD: Record<OwnKind, string> = { star: 'star', planet: 'planet', moon: 'moon' };
@@ -145,6 +146,8 @@ function BodyForm({ ask, sys, close }: { ask: OwnBodyAsk; sys: OwnSystem; close:
     const made = s.execute((w) => addOwnBody(w, ask.spaceId, given, { map: wantMap, seed: newSeed() }));
     if (!made) return;
     s.set({ selection: { kind: 'star', id: made.id } });
+    // (space-39, D542) A new moon is hidden in its planet's dot from afar: the view goes close to its planet.
+    if (kind === 'moon' && around) bringSpaceViewTo(around);
     if (made.map) { const mapId = made.map; s.result(`“${name.trim()}” has its own map now, made by the planet maker for this orbit and size.`, { label: 'Open its map', run: () => store.openMap(mapId) }); }
     close();
   };

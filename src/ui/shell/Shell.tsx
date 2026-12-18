@@ -11,7 +11,7 @@ import { useEscapeCloses, keyWords } from '../keys.ts';
 import { STUDIOS, PAGES, studioOf, hasTools, presents } from './studios.ts';
 import { SearchBox } from '../components/Search.tsx';
 import { MapChooser } from './Bars.tsx';
-import { TOOLS, selectHint } from '../tools.ts';
+import { TOOLS, selectHint, toolSaid, solarMap } from '../tools.ts';
 import { STEP_HOW } from '../flat-tool-state.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, flatOf } from '../../domain/flat.ts';
 import { FlatTop } from '../components/FlatBuild.tsx';
@@ -115,7 +115,7 @@ export function StatusBar() {
   const s = useStore();
   const problems = s.problemCount();
   const page = s.pageNow();
-  const tool = TOOLS.find((t) => t.id === s.tool);
+  const found = TOOLS.find((t) => t.id === s.tool), tool = found && toolSaid(found, solarMap(s.world, s.spaceId));
   // (D500, shell-42) With help texts off the line names the page or the tool in hand only; its hint waits behind a ?.
   const quiet = !useHelp().on;
   const hint = (
