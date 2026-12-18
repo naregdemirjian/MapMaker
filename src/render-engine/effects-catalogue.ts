@@ -17,7 +17,7 @@ export const FOLDERS: Array<{ id: FolderId; name: string; note: string }> = [
   { id: 'labels', name: 'Labels', note: 'Capitals, italics, outlines, sizes, old-map lettering: laid on the label of a country, or of a group\'s members' },
   { id: 'graphics', name: 'Graphics', note: 'Whole looks for a shot\'s events box: give them to a shot, in Presentation' },
   { id: 'transitions', name: 'Transitions', note: 'How changes of territory animate: for an event\'s changes, or a shot\'s' },
-  { id: 'saved', name: 'Saved by you', note: 'Looks kept under a name (Keep this look…, in a country\'s Looks): the whole look given at once' },
+  { id: 'saved', name: 'Saved looks', note: 'Looks saved under a name (Save this look…, in a country\'s Looks): the whole look given at once' },
 ];
 
 /** What an effect can be given to: a country (or faction), a group, a layer of territory, an event, or a shot. */

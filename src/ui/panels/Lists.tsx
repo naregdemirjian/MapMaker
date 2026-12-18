@@ -185,6 +185,7 @@ const EntityRows = memo(function EntityRows({ section, filter }: { sig: string; 
           openMenu(ev, entityMenu(s.world!, ids), ids.length === 1 ? e.name : `${ids.length} chosen`);
         }}>
         {it.cities > 0 && <span className="twisty" title={open ? 'Hide its cities' : 'Show its cities'} onClick={(ev) => { ev.stopPropagation(); s.toggleCollapsed(`open:${e.id}`); }} data-testid={`cities-of-${e.name}`}>{open ? '▾' : '▸'}</span>}
+        {it.cities === 0 && <span className="twisty blank" aria-hidden="true" />}
         <FillSwatch entity={lookedEntity(w, e)} /><span className="row-name">{e.name}{(() => { const at = s.engine?.nameAt(e.id, s.time); return at && at !== e.name ? <span className="muted" data-testid="name-at-date"> · {at}</span> : null; })()}{it.cities > 0 && <span className="muted"> · {it.cities} {it.cities === 1 ? 'city' : 'cities'}</span>}</span>
         {cmd.isLocked(w, e.id) && <LockMark testId={`locked-${e.name}`} />}
       </div>
@@ -222,6 +223,8 @@ export function ListPanel({ list }: { list: ListKind }) {
   const layers = w.all('layer').filter((l) => l.space_id === s.spaceId).sort((a, b) => a.sort_order - b.sort_order);
   const types = w.all('entity_type');
   const currentSpace = w.get('map_space', s.spaceId);
+  // (D533, looks-46) On the Looks page things are designed, not made: no making buttons there.
+  const looksPage = s.pageNow() === 'looks';
   const lists = outlinerLists(s);
   const { political, characters, others, looseOthers } = lists;
   // Long lists are drawn again only when what they show changes (see EntityRows and EventRows).
@@ -280,7 +283,7 @@ export function ListPanel({ list }: { list: ListKind }) {
         ))}
         <button className="link pad-link" onClick={() => s.set({ dialog: 'data-export' })} data-testid="open-data-export" title="The map at a date as GeoJSON; events, countries, relationships and features as CSV">Export data (GeoJSON, CSV)…</button>
       </Section>}
-      {on('layers') && <Section title="Layers" onAdd={() => s.set({ dialog: 'new-layer' })} addLabel="Layer">
+      {on('layers') && <Section title="Layers" onAdd={looksPage ? undefined : () => s.set({ dialog: 'new-layer' })} addLabel="Layer">
         {currentSpace?.kind === 'plane' && flatOf(currentSpace) && <FlatLayers />}
         {currentSpace?.kind === 'plane' && layers.length > 0 && <div className="flat-group-head flat-owners-head"><span className="flat-group-name">DISTRICTS AND OWNERS</span></div>}
         {layers.map((l) => {
@@ -288,43 +291,43 @@ export function ListPanel({ list }: { list: ListKind }) {
           const here = field ? s.tool === 'field' && s.fieldLayerId === l.id : feat ? s.tool === 'feature' && s.featureLayerId === l.id : l.id === s.layerId;
           const chosen = s.selection?.kind === 'layer' && s.selection.id === l.id;
           return (
-            <div key={l.id} className={`row ${chosen ? 'sel' : ''} ${here ? 'drawing' : ''}`} data-testid="layer-row" data-drop={`layer:${l.id}`} title={chosen ? 'Click again to stop showing it in Properties' : 'Draw on this layer, and show it in Properties'}
+            <div key={l.id} className={`row ${chosen ? 'sel' : ''} ${here ? 'drawing' : ''}`} data-testid="layer-row" data-drop={`layer:${l.id}`} title={looksPage ? (chosen ? 'Click again to let it go' : 'Design its looks') : chosen ? 'Click again to stop showing it in Properties' : 'Draw on this layer, and show it in Properties'}
               onClick={() => { if (chosen) { s.set({ selection: null }); return; } const pg = s.pageNow(); (field ? s.set({ selection: { kind: 'layer', id: l.id }, fieldLayerId: l.id, fieldSource: s.fieldLayerId === l.id ? s.fieldSource : {}, tool: toolIfHere('field', pg, s.tool) }) : feat ? s.set({ selection: { kind: 'layer', id: l.id }, featureLayerId: l.id, tool: toolIfHere('feature', pg, s.tool), reshapeId: null }) : s.set({ selection: { kind: 'layer', id: l.id }, layerId: l.id, tool: s.tool === 'feature' || s.tool === 'field' ? toolIfHere('lasso', pg, 'select') : s.tool })); }}>
               <input type="checkbox" checked={!!l.visible} title="Show or hide" onClick={(e) => e.stopPropagation()} onChange={(e) => s.execute((wd) => cmd.updateLayer(wd, l.id, { visible: e.target.checked ? 1 : 0 }))} />
               <span className="layer-name">{l.name}</span>
               {feat && <span className="muted"> · {l.kind === 'area' ? 'areas' : l.kind === 'line' ? 'lines' : 'points'}</span>}
               {field && <span className="muted"> · conditions</span>}
-              {here && <span className="muted"> · drawing here</span>}
+              {here && !looksPage && <span className="muted"> · drawing here</span>}
             </div>
           );
         })}
       </Section>}
-      {on('countries') && <Section title={currentSpace?.kind === 'plane' ? 'Districts and owners' : 'Countries and factions'} onAdd={() => setNewEntity({ name: '', type: 'polity' })} addLabel="New">
+      {on('countries') && <Section title={currentSpace?.kind === 'plane' ? 'Districts and owners' : 'Countries and factions'} onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'polity' })} addLabel="New">
         {newEntityForm('countries')}
         <EntityRows sig={entitySig} section="countries" filter={filter} />
-        <button className="link pad-link" onClick={async () => { const name = await s.askText('New group', 'Name of the group (for example "My nations" or "Europe")', '', 'Create group'); if (name) s.execute((wd) => cmd.createEntityGroup(wd, name, s.chosen('entity'))); }} data-testid="new-entity-group">New group{s.chosen('entity').length > 1 ? ` of the ${s.chosen('entity').length} chosen` : ''}…</button>
-        {political.length > 0 && <button className="link pad-link" onClick={() => s.set({ dialog: 'label-style' })} data-testid="open-label-style">Label style for all countries…</button>}
-        {currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' && <button className="link pad-link" onClick={() => s.set({ dialog: 'add-countries' })} data-testid="open-add-countries">Add today's countries…</button>}
-        {currentSpace && !isSpaceMap(currentSpace) && <button className="link pad-link" onClick={() => s.set({ dialog: 'import-borders' })} data-testid="open-import-borders" title="GeoJSON maps of borders, one for each date: their countries and how their land changed between them">Import borders from files…</button>}
-        {!political.length && !newEntity && <div className="muted pad">None yet.</div>}
+        {!looksPage && <button className="link pad-link" onClick={async () => { const name = await s.askText('New group', 'Name of the group (for example "My nations" or "Europe")', '', 'Create group'); if (name) s.execute((wd) => cmd.createEntityGroup(wd, name, s.chosen('entity'))); }} data-testid="new-entity-group">New group{s.chosen('entity').length > 1 ? ` of the ${s.chosen('entity').length} chosen` : ''}…</button>}
+        {political.length > 0 && <button className="link pad-link" onClick={() => (looksPage ? s.set({ selection: null, multi: null, designAll: 'labels' }) : s.set({ dialog: 'label-style' }))} data-testid="open-label-style">Label style for all countries…</button>}
+        {!looksPage && currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' && <button className="link pad-link" onClick={() => s.set({ dialog: 'add-countries' })} data-testid="open-add-countries">Add today's countries…</button>}
+        {!looksPage && currentSpace && !isSpaceMap(currentSpace) && <button className="link pad-link" onClick={() => s.set({ dialog: 'import-borders' })} data-testid="open-import-borders" title="GeoJSON maps of borders, one for each date: their countries and how their land changed between them">Import borders from files…</button>}
+        {!political.length && !newEntity && <div className="muted pad">None yet.{looksPage ? ' They are made in History.' : ''}</div>}
       </Section>}
-      {on('places') && <Section title="Characters" onAdd={() => setNewEntity({ name: '', type: 'character' })} addLabel="Character">
+      {on('places') && <Section title="Characters" onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'character' })} addLabel="Character">
         {newEntityForm('characters')}
         <EntityRows sig={entitySig} section="characters" filter={filter} />
-        {!characters.length && !(newEntity?.type === 'character') && <div className="muted pad">None yet. Characters are points on the map that move over time.</div>}
+        {!characters.length && !(newEntity?.type === 'character') && <div className="muted pad">None yet.{looksPage ? '' : ' Characters are points on the map that move over time.'}</div>}
       </Section>}
       {/* (flatcity-77) On a flat or city map a place is "+ Place". */}
-      {on('places') && <Section title="Cities and others" onAdd={() => setNewEntity({ name: '', type: 'settlement' })} addLabel={currentSpace?.kind === 'plane' ? 'Place' : 'City'}>
+      {on('places') && <Section title="Cities and others" onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'settlement' })} addLabel={currentSpace?.kind === 'plane' ? 'Place' : 'City'}>
         {newEntityForm('cities')}
         <EntityRows sig={entitySig} section="cities" filter={filter} />
-        {!others.length && newEntity?.type !== 'settlement' && <div className="muted pad">None yet. Cities are points on the map, founded and abandoned at dates.</div>}
+        {!others.length && newEntity?.type !== 'settlement' && <div className="muted pad">None yet.{looksPage ? '' : ' Cities are points on the map, founded and abandoned at dates.'}</div>}
         {others.length > looseOthers.length && <div className="muted small-hint">Cities in a country are listed under it.</div>}
-        {currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' && <button className="link pad-link" onClick={() => s.set({ dialog: 'add-cities' })} data-testid="open-add-cities" title="Present-day cities and capitals, chosen by their share of their country's people, size, capital or economic importance">Add today's cities…</button>}
+        {!looksPage && currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' && <button className="link pad-link" onClick={() => s.set({ dialog: 'add-cities' })} data-testid="open-add-cities" title="Present-day cities and capitals, chosen by their share of their country's people, size, capital or economic importance">Add today's cities…</button>}
       </Section>}
-      {on('areas') && <Section title="Areas, lines and points" onAdd={() => { if (!featureLayers(s).length) { s.set({ dialog: 'new-layer' }); return; } if (s.pageNow() !== 'history') s.jumpTo('history'); s.set({ tool: 'feature' }); }} addLabel={s.pageNow() === 'history' ? 'Draw' : 'Draw in History ↗'}>
+      {on('areas') && <Section title="Areas, lines and points" onAdd={looksPage ? undefined : () => { if (!featureLayers(s).length) { s.set({ dialog: 'new-layer' }); return; } if (s.pageNow() !== 'history') s.jumpTo('history'); s.set({ tool: 'feature' }); }} addLabel={s.pageNow() === 'history' ? 'Draw' : 'Draw in History ↗'}>
         <FeatureRows />
       </Section>}
-      {on('events') && <Section title="Events" onAdd={() => s.set({ dialog: 'new-event' })} addLabel="Event">
+      {on('events') && <Section title="Events" onAdd={looksPage ? undefined : () => s.set({ dialog: 'new-event' })} addLabel="Event">
         <EventRows sig={eventSig} filter={filter} />
         {!events.length && <div className="muted pad">No events yet.</div>}
         <button className="link pad-link" onClick={() => s.panelOrDialog('types', 'event-types')} data-testid="open-event-types">Event types…</button>

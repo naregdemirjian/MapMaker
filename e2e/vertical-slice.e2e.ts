@@ -766,6 +766,8 @@ try {
     await page.getByTestId('flag-search').fill('France');
     await page.getByTestId('flag-fr').click();
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('entity').some((e: any) => e.style.includes('data/flags/fr.svg')));
+    // (D533) The picker stays open beside the map while flags are tried; Done closes it.
+    await page.getByTestId('flag-done').click();
     await page.waitForTimeout(400); // the flag picture loads, then the map redraws
     const after = await canvasPixel(P.westA);
     assert.ok(before[0] > before[2] + 40, `A's own colour is red-orange (${before})`);

@@ -43,8 +43,8 @@ test('each page opens with its own layout, holding only panels it can hold, the 
     map: '(([tools]@44 | [maps*,layers]@230 | [viewer*,gallery] | [properties]@350) / [timeline]@130)',
     history: '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | ([properties] / [looks])@310) / [timebar]@84)',
     timeline: '(([viewer]@260 / [groups*,types])@290 | [timeline*,event-table,event-outline] | [properties*,looks,story-design]@320)',
-    looks: '([tools]@44 | [parts*,countries,layers,places,areas]@250 | [viewer] | ([looks] / [effects]@300)@380)',
-    shots: '(([shots]@250 | [viewer] | ([shot] / [looks*,effects])@330) / [shot-timeline]@150)',
+    looks: '([tools]@44 | [countries*,layers,places,areas,events]@230 | [viewer] | ([parts]@210 / [looks] / [effects]@260)@380)',
+    shots: '(([shots]@250 | [viewer] | ([shot]@220 / [looks] / [effects]@220)@330) / [shot-timeline]@150)',
     export: '(([shots]@230 | [viewer] | [export]@380) / [shot-timeline]@110)',
   };
   for (const { id } of PAGES) {

@@ -288,15 +288,15 @@ export function FeatureLookSection({ id }: { id: string }) {
           </label>}
         </>}
         {kind === 'line' && <>
-          <label className="inline" title="Marks moving along the line the way it was drawn, as a shot plays (still while world-building): for migrations, supply lines, trade and campaigns">Flowing
+          <label className="inline" title="Marks moving along the line the way it was drawn, as a shot plays (still while world-building): for migrations, supply lines, trade and campaigns">Marks moving along it
             <select value={st.flow ?? 'none'} onChange={(ev) => look({ flow: ev.target.value as FeatureStyle['flow'] })} data-testid="feature-flow">
-              <option value="none">Nothing</option><option value="dashes">Dashes</option><option value="chevrons">Chevrons</option><option value="dots">Dots</option>
+              <option value="none">None (a still line)</option><option value="dashes">Dashes</option><option value="chevrons">Chevrons</option><option value="dots">Dots</option>
             </select>
           </label>
           {st.flow && st.flow !== 'none' && <label className="inline" title="How fast the marks move (pixels a second in a 1920-wide frame)">at <input type="number" min={0} max={2000} step={5} value={st.flowSpeed ?? 40} onChange={(ev) => look({ flowSpeed: Math.max(0, Number(ev.target.value)) })} style={{ width: '4.5em' }} data-testid="feature-flow-speed" /> px/s</label>}
         </>}
         {kind === 'line' && !arrowLook && <>
-          <label className="inline" title="Teeth along the line: a front line facing that way">Front teeth
+          <label className="inline" title="Teeth along the line, as on a front line, pointing the way it faces">Teeth of a front line
             <select value={st.teeth ?? 'none'} onChange={(ev) => look({ teeth: ev.target.value as FeatureStyle['teeth'] })} data-testid="feature-teeth">
               <option value="none">None</option><option value="left">On the left</option><option value="right">On the right</option>
             </select>
@@ -400,8 +400,11 @@ export function FeatureRows() {
   const layers = featureLayers(s);
   // (flatcity-95) On a flat or city map this is a second, separate way to draw: the map's own roads, land and buildings are not in it.
   if (!layers.length) return <div className="muted pad">None yet. Make a layer of areas, lines or points (+ Layer), then draw with the <b>Areas, lines &amp; points</b> tool{s.pageNow() === 'history' ? '' : ' on the History page'}.{w.get('map_space', s.spaceId)?.kind === 'plane' ? ' On this map they are drawn apart from its own roads, land and buildings (Map Studio\'s building tools), which are not listed here.' : ''}</div>;
+  // (D535, looks-146) Said once above the list: dimmed rows are not there at the date viewed.
+  const someGone = layers.some((l) => { const here = new Set(e.featuresAt(l.id, s.time).map((x) => x.feature)); return w.all('feature').some((f) => f.layer_id === l.id && !here.has(f.id)); });
   return (
     <>
+      {someGone && <div className="muted small-hint" data-testid="features-dim-note">Dimmed: not there on {fmt(s.time)}.</div>}
       {layers.map((l) => {
         const here = new Set(e.featuresAt(l.id, s.time).map((x) => x.feature));
         const list = w.all('feature').filter((f) => f.layer_id === l.id).sort((a, b) => a.created_seq - b.created_seq);

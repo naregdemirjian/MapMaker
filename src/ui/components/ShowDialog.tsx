@@ -27,7 +27,12 @@ export const sliderToLake = (v: number) => {
   return Math.max(1, Math.round(km2 / step) * step);
 };
 
-export function ShowDialog() {
+/** (D533, looks-60) In a window, or in the Looks panel as "The map itself". */
+function Wrap({ inPanel, close, children }: { inPanel?: boolean; close: () => void; children: React.ReactNode }) {
+  return inPanel ? <div className="show-in-panel" data-testid="show-panel">{children}</div> : <DialogFrame title={'What is shown'} testId="show-dialog" onClose={close}>{children}</DialogFrame>;
+}
+
+export function ShowDialog({ inPanel }: { inPanel?: boolean } = {}) {
   const s = useStore();
   const w = s.world!;
   const space = w.get('map_space', s.spaceId);
@@ -56,7 +61,7 @@ export function ShowDialog() {
     // (D352) The land's fine pattern from space: a simulated planet's only.
     && (it.key !== 'grain' || !!sim));
   return (
-    <DialogFrame title={'What is shown'} testId="show-dialog" onClose={close}>
+    <Wrap inPanel={inPanel} close={close}>
         <HelpNote id="show"><p className="muted">On "{space.name}", while you work and in presentation and exports, each on its own: hiding something while you work keeps it in your exports.</p></HelpNote>
         <table className="show-table">
           <thead><tr><th /><th>While working</th><th>In presentation and exports</th></tr></thead>
@@ -81,8 +86,8 @@ export function ShowDialog() {
         )}
         {space.kind === 'sphere' && <CitiesShownSection spaceId={space.id} />}
         {terrainSourceOf(space) && <TerrainSection spaceId={space.id} look={look} earth={terrainSourceOf(space) === 'earth'} planet={terrainSourceOf(space) === 'planet'} />}
-        <div className="modal-actions close-only"><button className="primary" onClick={close}>Close</button></div>
-    </DialogFrame>
+        {!inPanel && <div className="modal-actions close-only"><button className="primary" onClick={close}>Close</button></div>}
+    </Wrap>
   );
 }
 

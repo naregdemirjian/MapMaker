@@ -327,6 +327,12 @@ export function DataSourcesDialog() {
           </tbody></table>
         </div>
       ))}
+      {/* (D535, looks-119) The flags' credit, here with the rest (no longer at the foot of the flag picker). */}
+      {records && <div className="dataset" data-testid="dataset-flags"><h4>Flags of today's nations</h4><table className="kv"><tbody>
+        <tr><th>Used for</th><td>A country filled with a flag (Looks, Colour and fill, Choose a flag…); optional, any picture of your own works too</td></tr>
+        <tr><th>Licence</th><td>MIT</td></tr>
+        <tr><th>Credit line</th><td>Flag drawings: flag-icons</td></tr>
+      </tbody></table></div>}
       <div className="modal-actions"><button className="primary" onClick={close}>Close</button></div>
     </Modal>
   );

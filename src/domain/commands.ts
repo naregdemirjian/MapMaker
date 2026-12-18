@@ -1881,6 +1881,23 @@ export interface EntityStyle {
   ownColor?: boolean;
   /** Drawings by hand (D251): parts of its design drawn in the Looks studio, fixed to the land. */
   drawings?: Drawing[];
+  /** (D534, looks-8, session-2) A city's own marker: its dot (as all cities' when unset), its sizes, and its colour shown. */
+  cityLook?: CityLook;
+}
+
+/** A city's own marker (D534): the dot's kind, the dot's and the name's sizes (1: as all cities), its colour drawn. */
+export interface CityLook { dot?: 'map' | 'filled' | 'ring' | 'square'; dotSize?: number; nameSize?: number; colored?: boolean }
+
+/** A city's own marker set (D534): unset parts are as all cities'. One undo step. */
+export function setCityLook(world: World, id: string, patch: Partial<CityLook>): CommandResult {
+  const e = world.get('entity', id);
+  if (!e) throw new Error('That city no longer exists.');
+  const st = entityStyle(e);
+  const next = Object.fromEntries(Object.entries({ ...(st.cityLook ?? {}), ...patch }).filter(([, v]) => v !== undefined && v !== null && v !== false)) as CityLook;
+  return run(world, `The marker of ${e.name}`, (tx) => {
+    const { cityLook: _c, ...rest } = st;
+    tx.patch('entity', id, { style: JSON.stringify(Object.keys(next).length ? { ...rest, cityLook: next } : rest) });
+  });
 }
 
 export function entityStyle(e: { style?: string } | null | undefined): EntityStyle {

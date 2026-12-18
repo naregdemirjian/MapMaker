@@ -40,8 +40,9 @@ function FlagPicker({ onPick, onClose, current }: { onPick: (code: string) => vo
   const shown = (flags ?? []).filter((f) => !q.trim() || f.name.toLowerCase().includes(q.trim().toLowerCase()) || f.code === q.trim().toLowerCase());
   useEscapeCloses(onClose);
   return (
-    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal wide" role="dialog" aria-label="Choose a flag" data-testid="flag-picker">
+    // (D533, looks-103) Beside the map, which is not dimmed: a flag clicked shows on the country at once; Done closes.
+    <div className="modal-back see-through at-left">
+      <div className="modal flag-picker-side" role="dialog" aria-label="Choose a flag" data-testid="flag-picker">
         <div className="modal-head"><h2>Flags of today's nations</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
         <input autoFocus placeholder="Search, e.g. Japan" value={q} onChange={(e) => setQ(e.target.value)} data-testid="flag-search" />
         <div className="flag-grid">
@@ -52,7 +53,7 @@ function FlagPicker({ onPick, onClose, current }: { onPick: (code: string) => vo
             </button>
           ))}
         </div>
-        <p className="muted">Flag drawings: flag-icons (MIT). Using them is optional; you can also use any picture of your own.</p>
+        <div className="modal-actions"><button className="primary" onClick={onClose} data-testid="flag-done">Done</button></div>
       </div>
     </div>
   );
@@ -139,7 +140,7 @@ function FillEditor({ fill, swatch, save, setShown, group }: { fill: cmd.Country
         </>}
         <p className="muted">{group ? 'A member with a fill of its own keeps it. Where' : 'Where'} a picture cannot be shown yet, the country's colour is used.</p>
       </>}
-      {picking && <FlagPicker current={fill?.asset} onClose={() => setPicking(false)} onPick={(code) => { save({ ...(fill?.kind === 'image' ? fill : {}), kind: 'image', asset: `data/flags/${code}.svg`, fit: fill?.kind === 'image' ? fill.fit ?? 'fill' : 'fill' }); setPicking(false); }} />}
+      {picking && <FlagPicker current={fill?.asset} onClose={() => setPicking(false)} onPick={(code) => { save({ ...(fill?.kind === 'image' ? fill : {}), kind: 'image', asset: `data/flags/${code}.svg`, fit: fill?.kind === 'image' ? fill.fit ?? 'fill' : 'fill' }); }} />}
     </div>
   );
 }

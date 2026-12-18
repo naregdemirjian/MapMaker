@@ -1961,3 +1961,42 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .map-row-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lasts-field input[type=number] { width: 70px; }
 .shot-no { display: inline-block; min-width: 1.6em; margin-right: 6px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* (D533, looks-31) The Text tool's words typed right on the map. */
+.type-on-map { position: absolute; z-index: 5; transform: translate(-2px, -50%); min-width: 180px; font-size: 15px; background: rgba(12, 16, 22, 0.82); border: 1px dashed var(--accent2); color: #fff; padding: 3px 6px; }
+/* (D533, looks-103) The flag picker beside the map, the map not dimmed. */
+.modal.flag-picker-side { width: 380px; display: flex; flex-direction: column; }
+.modal.flag-picker-side .flag-grid { flex: 1; overflow: auto; grid-template-columns: repeat(3, 1fr); }
+.modal-back.see-through.at-left { justify-content: flex-start; }
+/* The Looks screen (D533 to D536): the stage's date and frames, the effects' small pictures and notes, the parts' eyes. */
+.stage-date { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.stage-date input[type=range] { width: 120px; margin: 0; }
+.stage-date button { padding: 1px 6px; }
+.stage-frames { display: inline-flex; gap: 4px; }
+.fx-pic { flex: none; width: 22px; height: 14px; border-radius: 2px; border: 1px solid var(--line); }
+.effect-item .fx-name { white-space: nowrap; }
+.effect-item .fx-note { color: var(--muted, #8b96a3); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.effect-item.cannot { opacity: 0.45; cursor: not-allowed; }
+.part-li { display: flex; align-items: center; gap: 4px; }
+.part-li > .part-row { flex: 1; min-width: 0; }
+.part-eye { flex: none; width: 22px; padding: 0; border: none; background: none; color: #8b96a3; cursor: pointer; }
+.part-eye.on { color: var(--text); }
+.part-eye.none { display: inline-block; width: 22px; }
+.part-chip { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+.looks-studio-link { margin: 4px 0 8px; }
+.looks-hint { margin: 2px 0 8px; }
+.colour-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.colour-row input[type=color] { margin: 0; }
+.looks-fields { display: flex; flex-direction: column; gap: 4px; }
+.sky-look.in-panel { position: static; width: auto; max-height: none; box-shadow: none; border: none; padding: 0; }
+.paste-parts { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0; }
+.copy-look { display: flex; gap: 6px; margin: 8px 0; }
+/* looks-120, -143, -144, -145: group heads in plain case, quieter reset signs, swatches in line, list heads whole. */
+.looks-panel .prop-head, .look-parts .prop-head { text-transform: none; letter-spacing: 0; }
+.reset-default { color: #a9b6c4; }
+.reset-default:disabled { opacity: 0.4; }
+.looks-panel .swatch { vertical-align: middle; }
+.list-head > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; margin-right: 6px; }
+.twisty.blank { cursor: default; }
+/* looks-115: every field of an effect its name above its control, in an even grid. */
+.look-editor .effect-fields > label { display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin: 0; }
+.look-editor .effect-fields > label input[type=color] { width: 100%; height: 24px; }

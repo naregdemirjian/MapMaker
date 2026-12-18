@@ -51,6 +51,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `alt`, `shift`, `move`, `zoom`; a pinch is Ctrl without the Ctrl key down); `zoomFactor`, `turnBy` by distance;
   `touchpadOn()` (Settings); `spaceHeld()`/`spaceUsed()` for the hand (Space's play on key-up in `App.tsx`); a moved
   right press swallows the `contextmenu` event for every view.
+- **The Looks screen (stage 3d)**: step 3d.1 (D533): `src/ui/looks-stage.ts` (framing any thing with a date search,
+  `withinMap`, copy and paste of looks, `previewWorld`, `litWorld`, `looksMenu`, kept drawing settings); `keptBy` of
+  every kind (`stage.ts`); `store.fxPreview`, `designAll`, `partLit`; `EntityStyle.cityLook` drawn by `cityItems`.
 - **Star maps' screen (stage 3g)**: step 3g.1 (D509): `starKeys` in `App.tsx`; `store.starSizes` (columns dragged, `Grip` in
   `StarWorkspace.tsx`); `newPowerNow`, `WhenSwitch` (Territory), `deleteNow` (StarPanels); `NameBox` on the map.
   Step 3g.2 (D510): `starTimelineSlim`; `LastChange` (UndoButtons, both screens); `store.pointerNote` for refusals by the pointer.

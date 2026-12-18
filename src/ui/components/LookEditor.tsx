@@ -1,7 +1,7 @@
 // The look of countries beyond their colour (D181): a country's own, or the look of every country of a layer. Its
 // elevation (who casts shadows on whom), the strength of its fill, the layer's blend mode, and a stack of effects
 // (drop shadows, strokes…) added, turned on and off, reordered and set, as in a photo editor's layer styles.
-import { useStore } from '../store.ts';
+import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
 import { mapLightOf, statisticsOf } from '../../world-model/world-settings.ts';
@@ -168,24 +168,8 @@ function LookPresets({ current, onUse, useLabel, idPrefix }: { current: CountryL
   const presets = cmd.lookPresets(s.world!);
   const save = async () => {
     if (!current) return;
-    const name = await s.askText('Keep this look', 'Name of the look (for example "Raised, gold edge")', '', 'Keep');
+    const name = await s.askText('Save this look', 'Name of the look (for example "Raised, gold edge")', '', 'Save');
     if (name) s.execute((w) => cmd.saveLookPreset(w, name, current));
-  };
-  const download = () => {
-    const blob = new Blob([JSON.stringify({ kind: PRESET_FILE_KIND, presets: presets.map(({ name, look }) => ({ name, look })) }, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'looks.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-  };
-  const upload = async (file: File | undefined) => {
-    if (!file) return;
-    let json: unknown = null;
-    try { json = JSON.parse(await file.text()); } catch { s.toast('That file is not a file of looks.', 'error'); return; }
-    if (!lookPresetsOf(json).length) { s.toast('There are no looks in that file.', 'error'); return; }
-    const n = s.execute((w) => cmd.importLookPresets(w, json));
-    if (n) s.result(n === 1 ? 'One look added.' : `${n} looks added.`);
   };
   return (
     <div className="look-presets" data-testid={`${idPrefix}-presets`}>
@@ -196,24 +180,52 @@ function LookPresets({ current, onUse, useLabel, idPrefix }: { current: CountryL
             {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         )}
-        <button className="small" disabled={!current} onClick={save} data-testid={`${idPrefix}-preset-save`} title="Keep this look under a name, to give it to other countries">Keep this look…</button>
+        {/* (D534, looks-80) Shown once there is a look to save. */}
+        {current && <button className="small" onClick={save} data-testid={`${idPrefix}-preset-save`} title="Save this look under a name, to give it to other countries (in the Effects panel, Saved looks)">Save this look…</button>}
       </div>
       {presets.length > 0 && (
         <details>
-          <summary>Kept looks ({presets.length})</summary>
+          <summary>Saved looks ({presets.length})</summary>
           <ul className="presets">
             {presets.map((p) => (
               <li key={p.id}><span>{p.name}</span> <button className="small danger" onClick={() => s.execute((w) => cmd.deleteLookPreset(w, p.id))} title="Forget this look (countries keep theirs)">✕</button></li>
             ))}
           </ul>
-          <button className="small" onClick={download} data-testid={`${idPrefix}-preset-export`}>Save them to a file</button>
         </details>
       )}
-      <label className="small file-pick" title="Looks saved from another project">Add looks from a file
-        <input type="file" accept=".json,application/json" onChange={(ev) => { void upload(ev.target.files?.[0]); ev.target.value = ''; }} data-testid={`${idPrefix}-preset-import`} />
-      </label>
     </div>
   );
+}
+
+/** (D533, looks-36) The saved looks written to a file, to add to another project (the Effects panel's Saved looks menu). */
+export function downloadLooks(presets: Array<{ name: string; look: CountryLook }>) {
+  const blob = new Blob([JSON.stringify({ kind: PRESET_FILE_KIND, presets: presets.map(({ name, look }) => ({ name, look })) }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'looks.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
+/** (D533, looks-36) Saved looks added from a file (another project's), chosen in the computer's own file window. */
+export function pickLooksFile() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.setAttribute('data-testid', 'saved-import-file');
+  input.style.display = 'none';
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    input.remove();
+    if (!file) return;
+    let json: unknown = null;
+    try { json = JSON.parse(await file.text()); } catch { store.toast('That file is not a file of looks.', 'error'); return; }
+    if (!lookPresetsOf(json).length) { store.toast('There are no looks in that file.', 'error'); return; }
+    const n = store.execute((w) => cmd.importLookPresets(w, json));
+    if (n) store.result(n === 1 ? 'One look added, under Saved looks.' : `${n} looks added, under Saved looks.`);
+  };
+  document.body.appendChild(input);
+  input.click();
 }
 
 /** Where the map's one light comes from (D186): every shadow and bevel set to the map's light turns with it. */
@@ -243,7 +255,7 @@ export function CountryLookSection({ id }: { id: string }) {
       <LookEditor value={own ?? EMPTY} onChange={(next) => s.executeLooks((w) => cmd.setCountryLook(w, id, next))} idPrefix="country" keyPath={own ? ['style', 'look'] : undefined} />
       {own?.effects.some((x) => 'light' in x && x.light === 'map') && <MapLightField idPrefix="country" />}
       {own && <button className="small" onClick={() => s.executeLooks((w) => cmd.setCountryLook(w, id, null))} data-testid="country-look-reset">Look like its layer again</button>}
-      <LookPresets current={own} idPrefix="country" useLabel={targets.length > 1 ? `Give the ${targets.length} chosen a kept look` : 'Give it a kept look'}
+      <LookPresets current={own} idPrefix="country" useLabel={targets.length > 1 ? `Give the ${targets.length} chosen a saved look` : 'Give it a saved look'}
         onUse={(look, name) => s.executeLooks((w) => cmd.setCountriesLook(w, targets, look, `the look "${name}"`))} />
     </details>
   );
@@ -261,7 +273,7 @@ export function LayerLookSection({ layerId }: { layerId: string }) {
       <LookEditor value={look ?? { ...EMPTY, blend: 'normal' }} blend onChange={(next) => s.executeLooks((w) => cmd.setLayerEffects(w, layerId, next as LayerLook))} idPrefix="layer" keyPath={look ? ['style', 'look'] : undefined} />
       <MapLightField idPrefix="layer" />
       {look && <button className="small" onClick={() => s.executeLooks((w) => cmd.setLayerEffects(w, layerId, null))}>No look</button>}
-      <LookPresets current={look} idPrefix="layer" useLabel="Use a kept look" onUse={(kept) => s.executeLooks((w) => cmd.setLayerEffects(w, layerId, { ...kept, blend: look?.blend ?? 'normal' }))} />
+      <LookPresets current={look} idPrefix="layer" useLabel="Give it a saved look" onUse={(kept) => s.executeLooks((w) => cmd.setLayerEffects(w, layerId, { ...kept, blend: look?.blend ?? 'normal' }))} />
     </details>
   );
 }
@@ -281,7 +293,7 @@ export function GroupLookSection({ groupId }: { groupId: string }) {
       <LookEditor value={look ?? EMPTY} onChange={(next) => s.executeLooks((w) => cmd.setGroupStyle(w, groupId, { look: next }))} idPrefix="group" keyPath={look ? ['style', 'look'] : undefined} />
       {look?.effects.some((x) => 'light' in x && x.light === 'map') && <MapLightField idPrefix="group" />}
       {look && <button className="small" onClick={() => s.executeLooks((w) => cmd.setGroupStyle(w, groupId, { look: null }))} data-testid="group-look-reset">No look for the group</button>}
-      <LookPresets current={look} idPrefix="group" useLabel="Give the group a kept look" onUse={(kept) => s.executeLooks((w) => cmd.setGroupStyle(w, groupId, { look: kept }))} />
+      <LookPresets current={look} idPrefix="group" useLabel="Give the group a saved look" onUse={(kept) => s.executeLooks((w) => cmd.setGroupStyle(w, groupId, { look: kept }))} />
     </div>
   );
 }

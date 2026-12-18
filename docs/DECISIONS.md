@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D533. The Looks screen, step 3d.1: the stage frames anything, Parts holds everything, the panels sit together (17 December 2026)
+
+**Why.** The interface review (D485) found the Looks page hard to start on: the date could not be changed there, a
+thing chosen out of its time showed nothing, lists and Parts sat apart from the Looks panel, effects had no pictures,
+and the long help, the bright choice outline and the windows over the map got in the way.
+
+**What.**
+- The stage bar: ◀ date ▶ and a slider over the story (looks-1); a thing chosen out of its time moves the date to it,
+  with a message (looks-2); a choice is framed at once, the whole project on the first visit, never past the poles
+  (looks-3, -4); Alone, On the map, Far, Middle, Near only when the thing can be framed, as plain buttons (looks-29,
+  -62, -113); keys A (alone) and F (frame), ] and [ for the next thing (looks-90).
+- Any kind of thing can be designed: countries, people, cities, groups, layers, areas, events (`keptBy`, `looks-stage.ts`).
+  Alone mutes the rest in grey (looks-94, -147). The choice outline is faint on Looks and Shots (looks-5).
+- Layout (`looksDock`): the lists with Events among them at the left, folded below 1,600 pixels (looks-6, -100); Parts
+  above Looks above Effects at the right (looks-49, -51; the Shots page's column likewise, the Shot panel 220 high).
+- Parts: every part in the Looks panel's order, each with an eye, lit on the map while hovered (looks-58, -91); All
+  labels, All cities, The map as things to design instead of windows (looks-9, -16); recent things, its group, every
+  kind; what to do with nothing chosen (looks-97).
+- Looks panel: several chosen changed at once (looks-32); copy and paste a look, by parts, one undo step (looks-11,
+  -12); a city's own dot, sizes and colour, drawn by the renderer (looks-8, -10); a person's marker in one group
+  (looks-108); History and Timeline show the quick looks with "Open in the Looks studio" (looks-18); the Show window
+  and the sky and galaxy looks inside the panel (looks-60, -16).
+- Effects: a small picture and a note for each, previewed on the map after a short rest of the pointer (looks-13,
+  -44, -138); those that cannot take the chosen thing dimmed, the suiting folder opened (looks-42); graphics only in
+  Presentation (looks-43); the foot says what a double-click does (looks-22, -23, -82).
+- Design tools: with no country chosen a press chooses the one under it (looks-30); Text types on the map (looks-31);
+  the last tool and drawing settings are kept (looks-81, -86); the flag picker beside the panel with Done (looks-103).
+
+**Checked.** Type check; `npm test` (one layout expectation updated for the new docks); build; the Mongol example in
+the test browser at 1,916 × 1,118 (stage date and slider, effect pictures and preview, a country chosen, faint outline).
+
+**Not kept / left.** The line between Looks and Effects following their contents (looks-45): docks have fixed sizes; the
+user drags it. City-map roads and buildings in this panel (looks-52): city maps have their own Look panel (D387).
+Symbol and picture markers for cities (part of looks-8): left.
+
 ### D526. Building a city, step 3h.7: the panels show their choices as pictures and keep the rare ones folded (18 December 2026)
 
 **Why.** The second half of stage 3h's last 64 points: the building panels asked for words where a picture or a

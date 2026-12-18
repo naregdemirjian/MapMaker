@@ -44,7 +44,7 @@ function Legend({ background }: { background: string }) {
   return <canvas ref={ref} className="galaxy-legend" style={{ width: W, height: H }} data-testid="galaxy-legend" />;
 }
 
-export function GalaxyLookDialog({ onStars }: { onStars: () => void }) {
+export function GalaxyLookDialog({ onStars, inPanel }: { onStars: () => void; inPanel?: boolean }) {
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const settings = spaceSettingsOf(space);
@@ -69,9 +69,9 @@ export function GalaxyLookDialog({ onStars }: { onStars: () => void }) {
   );
   const stale = render && !sameAppearance(appearanceOf(render.appearance), app);
   return (
-    <div className="modal-back see-through">
-      <div className="modal sky-look" role="dialog" aria-label="How the galaxy looks" data-testid="galaxy-look-dialog">
-        <div className="modal-head"><h2>How the galaxy looks</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+    <div className={inPanel ? 'sky-look-panel' : 'modal-back see-through'}>
+      <div className={inPanel ? 'sky-look in-panel' : 'modal sky-look'} role={inPanel ? undefined : 'dialog'} aria-label="How the galaxy looks" data-testid={inPanel ? 'galaxy-look-panel' : 'galaxy-look-dialog'}>
+        {!inPanel && <div className="modal-head"><h2>How the galaxy looks</h2><button className="close" onClick={close} aria-label="Close">×</button></div>}
         <p className="muted">The galaxy as photographed, and the map drawn over it. The 3D view shows each change as you make it; a render keeps the look it was made with until it is rendered again.</p>
 
         <h4>The galaxy</h4>
@@ -101,7 +101,7 @@ export function GalaxyLookDialog({ onStars }: { onStars: () => void }) {
           {look.realms === 'borders' && slider('Border', 'realmBorder', 0, 8, 0.1, (v) => (v ? v.toFixed(1) : 'none'))}
           {look.realms === 'borders' && slider('Glow along the edges', 'realmGlow', 0, 2, 0.05, (v) => (v ? v.toFixed(2) : 'none'))}
         </>}
-        <div className="modal-actions"><button className="primary" onClick={close} data-testid="galaxy-look-close">Close</button></div>
+        {!inPanel && <div className="modal-actions"><button className="primary" onClick={close} data-testid="galaxy-look-close">Close</button></div>}
       </div>
     </div>
   );
