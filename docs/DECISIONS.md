@@ -61,6 +61,27 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D561. Stage 3 texts, list A: the flat and city map screens' words made shorter (18 December 2026)
+
+**Why.** The interface review (D485) found 252 texts on the flat and city map screens (the tool panels, kinds,
+library, strip, skyline and years) that were long, said things twice or explained what the control already shows.
+
+**What.** All 252 handled, in `Flat*.tsx`, `flat-tool.ts` and one hover in `Shell.tsx` (the shadow hour).
+- 204 *shorten*: the words replaced by the review's new ones (hovers, hints, number boxes). Where a string held
+  an escaped apostrophe it was matched so too; the one with quote marks uses curly ones.
+- 22 *first-time*, 18 *tip*, 2 *on-demand*: the short words stay, the longer ones sit in a `<Help>` ? beside
+  them (Select's many-at-once, Fill, Divide, Skyline, Years, Guides, Library's "None yet", the new-map form,
+  Layers, Levels, Find, Stamps). Where a panel's note was already a `HelpNote` (times 0) the ? went inside it.
+- 6 *remove*: Names' empty line, the Lots-areas hover, Fill's "click inside a block" line, the Locked line,
+  Looks' "Off: each kind shows its own colour" (both places).
+- Several ids share one string (e.g. T636/T637, T1085/T1086): done once, counted for each.
+
+**Kept as it was.** Nothing refused. One change of wording: a Help ? is used even where the review said
+first-time, so the long words are always one hover away, not only the first time.
+
+**Checked.** Type check, `npm test`, build; no e2e test looks for the old words (grepped). Not looked at in the
+app browser.
+
 ### D560. Stage 3j.9: the projects window and the gallery's forms made plainer (17 December 2026)
 
 **Why.** The last 32 points of stage 3j: the projects window and the New map gallery's forms said things twice,

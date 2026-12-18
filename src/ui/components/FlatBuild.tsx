@@ -37,7 +37,7 @@ import { NumberField } from '../inputs.tsx';
 import { calendarOfSpace } from '../../world-model/world-settings.ts';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
-import { HelpNote } from './Help.tsx';
+import { Help, HelpNote } from './Help.tsx';
 
 export const LOOKS = APP_LOOKS;
 
@@ -194,7 +194,7 @@ export function BuildTools() {
         {lib ? <div className="flat-options side flat-library-side" data-testid="flat-library"><b className="flat-step-name">Library</b><button className="small link library-close" onClick={() => setLib(false)} aria-label="Close the library" title="Close the library">×</button>
           <InlineDialog.Provider value={true}><FlatLibraryDialog onClose={() => setLib(false)} /></InlineDialog.Provider></div>
         : s.tool === 'build' ? <FlatToolOptions side /> : (
-          <div className="flat-options side"><b className="flat-step-name">Select</b><HelpNote id="tool-select" times={0}><span>Click a thing on the map to choose it: its settings are at the right. Drag a thing to move it; drag empty ground, or with the right button, to move the map; the wheel zooms.</span> <span data-testid="select-many-hint">Many at once: hold Shift and drag a box round them, or Shift and click them one by one. Then move, turn, copy or lock them together, or save them as a stamp.</span></HelpNote><SymmetryNote f={f} /></div>
+          <div className="flat-options side"><b className="flat-step-name">Select</b><HelpNote id="tool-select" times={0}><span>Click a thing on the map to choose it: its settings are at the right. Drag a thing to move it; drag empty ground, or with the right button, to move the map; the wheel zooms.</span> <span data-testid="select-many-hint">Several: Shift+drag a box or Shift+click. <Help text="Shift+drag a box or Shift+click several; then move, turn, copy, lock or stamp them together." /></span></HelpNote><SymmetryNote f={f} /></div>
         )}
       </div>
     </div>
@@ -297,15 +297,15 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
           {t.water.mode === 'river' && <><label className="inline" title="How wide it is at its source">Width at source <input type="number" min={0.5} max={5000} value={t.water.source} onChange={(e) => set('water', { source: num(e.target.value, 0.5, 5000, 2) })} /> m</label>
           <label className="inline" title="How wide it is at its mouth (it widens on the way)">At mouth <input type="number" min={0.5} max={20000} value={t.water.mouth} onChange={(e) => set('water', { mouth: num(e.target.value, 0.5, 20000, 20) })} data-testid="water-mouth" /> m</label></>}
           <label className="inline" title="How deep it cuts its valley into the ground (0: not at all)">Valley depth <input type="number" min={0} max={500} value={t.water.carve} onChange={(e) => set('water', { carve: num(e.target.value, 0, 500, 0) })} data-testid="water-carve" /> m</label>
-          <span className="muted">{t.water.follow === 'downhill' ? 'Click where it rises: it runs downhill to the sea or the edge.' : 'Click its points from source to mouth.'}</span>
+          <span className="muted">{t.water.follow === 'downhill' ? 'Click where it rises.' : 'Click its points from source to mouth.'}</span>
         </>}
-        {t.water.mode === 'lake' && <><label className="inline" title="How far the water rises above the place clicked">Rises <input type="number" min={0.1} max={1000} step={0.5} value={t.water.rise} onChange={(e) => set('water', { rise: num(e.target.value, 0.1, 1000, 3) })} data-testid="water-rise" /> m</label><span className="muted">Click in a hollow: the water fills it to that level.</span></>}
+        {t.water.mode === 'lake' && <><label className="inline" title="How far the water rises above the place clicked">Rises <input type="number" min={0.1} max={1000} step={0.5} value={t.water.rise} onChange={(e) => set('water', { rise: num(e.target.value, 0.1, 1000, 3) })} data-testid="water-rise" /> m</label><span className="muted">Click in a hollow.</span></>}
         {t.water.mode === 'draw-lake' && <span className="muted">Click round the lake's shore.</span>}
         {drafting}
       </>}
       {t.step === 'land' && <>
         <KindChooser block="area" value={t.land.cover} onChoose={(k) => set('land', { cover: k.id })} testId="land-cover" />
-        <span className="muted">{n ? '' : 'Click round the area; trees and patterns fill it, kept off roads, houses and water.'}</span>{drafting}
+        <span className="muted">{n ? '' : <>Click round the area. <Help text="Click round an area; its trees and pattern keep off roads, houses and water." /></>}</span>{drafting}
       </>}
       {t.step === 'roads' && <>
         {/* (citybuild-27) Switching between Draw and Street grid drops a half-drawn road's points. */}
@@ -322,9 +322,9 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
           <span className="muted when-to-use" data-testid="when-grid">For a few even streets in a place you choose. The main roads of a whole town: Layout. Blocks with houses in them: Fill.</span>
         </> : <>
           {meetsOf(roadClass(t.roads.cls)) === 'join'
-            ? <label className="check inline" title="Each point clicked near a line lands on it. Hold Alt to draw free of all help."><input type="checkbox" checked={t.roads.join} onChange={(e) => set('roads', { join: e.target.checked })} /> Joins roads it meets</label>
+            ? <label className="check inline" title="Points clicked near a line join it. Hold Alt to draw freely."><input type="checkbox" checked={t.roads.join} onChange={(e) => set('roads', { join: e.target.checked })} /> Joins roads it meets</label>
             : <span className="muted" data-testid="road-meets">Passes {meetsOf(roadClass(t.roads.cls))} the lines it meets (its kind says so).</span>}
-          {overWater(roadClass(t.roads.cls)) !== 'none' && <label className="check inline" title="Made by itself where the line crosses water, as its kind says"><input type="checkbox" checked={t.roads.bridges} onChange={(e) => set('roads', { bridges: e.target.checked })} data-testid="road-bridges" /> {overWater(roadClass(t.roads.cls)) === 'tunnel' ? 'Tunnels under water' : 'Bridges over water'}</label>}
+          {overWater(roadClass(t.roads.cls)) !== 'none' && <label className="check inline" title="Added wherever the line crosses water."><input type="checkbox" checked={t.roads.bridges} onChange={(e) => set('roads', { bridges: e.target.checked })} data-testid="road-bridges" /> {overWater(roadClass(t.roads.cls)) === 'tunnel' ? 'Tunnels under water' : 'Bridges over water'}</label>}
           <label className="check inline"><input type="checkbox" checked={t.roads.straight} onChange={(e) => set('roads', { straight: e.target.checked })} /> Straight</label>
           {drafting || <span className="muted">Click its points; double-click to finish. Hold Alt to draw free of all help; press I to pick up the kind under the mouse.</span>}
         </>}
@@ -341,7 +341,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
           <label className="inline" title="How deep the houses are">Deep <input type="number" min={2} max={200} value={t.buildings.depth} onChange={(e) => set('buildings', { depth: num(e.target.value, 2, 200, 11) })} /> m</label>
           <label className="inline" title="The gap between houses (0: a terrace)">Gaps <input type="number" min={0} max={200} value={t.buildings.gap} onChange={(e) => set('buildings', { gap: num(e.target.value, 0, 200, 3) })} /> m</label>
         </>}
-        <span className="muted">{t.buildings.mode === 'along' ? 'Click a road or street: houses along both sides.' : t.buildings.mode === 'block' ? (t.buildings.pick !== false ? 'Click in a block of streets: houses along its edges, yards behind.' : 'Click round the block; Enter or a double-click finishes.') : 'Drag out a building: it is squared to the nearest street. Or click its corners, for any outline; double-click finishes.'}</span>{drafting}
+        <span className="muted">{t.buildings.mode === 'along' ? 'Click a road or street.' : t.buildings.mode === 'block' ? (t.buildings.pick !== false ? 'Click in a block of streets: houses along its edges, yards behind.' : 'Click round the block; Enter or a double-click finishes.') : <>Drag out a building, or click its corners. <Help text="Drag: a building squared to the street. Or click corners for any shape; double-click ends." /></>}</span>{drafting}
       </>}
       {t.step === 'symbols' && <>
         <SymbolPicker value={t.symbols.sym} onChange={(sym) => { set('symbols', { sym }); rememberSymbol(sym); }} />
@@ -351,7 +351,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
       {t.step === 'names' && <>
         <KindChooser block="name" value={t.names.nk} onChoose={(k) => set('names', { nk: k.id })} testId="name-kind" />
         <label className="inline">Name <input value={t.names.text} placeholder="asked when you click" onChange={(e) => set('names', { text: e.target.value })} data-testid="name-text" /></label>
-        <span className="muted">Click to place it. Roads and rivers with a name carry it along them.</span>
+        <span className="muted">Click to place it. <Help text="Click to place a name. Named roads and rivers carry theirs along them." /></span>
         <NamesFromList f={f} spaceId={spaceId} />
       </>}
       {t.step === 'pictures' && <PictureOptions />}
@@ -398,7 +398,7 @@ function GroundYears({ spaceId, now, from }: { spaceId: string; now: number; fro
         <button className="small" onClick={() => s.execute((w) => groundYearGone(w, spaceId, y.year))} title={`Take the ground's changes from ${y.year} away (later years keep their own)`} data-testid={`ground-year-remove-${y.year}`}>×</button>
       </span>
     ))}
-    {from === null && years.length > 0 && <span className="muted" data-testid="ground-year-all">Not working in a year: a stroke changes the ground in every year alike.</span>}
+    {from === null && years.length > 0 && <span className="muted" data-testid="ground-year-all">A stroke changes all years alike.</span>}
   </>;
 }
 
@@ -406,7 +406,7 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   const s = useStore();
   const t = s.flatTool.ground;
   const set = (patch: Partial<FlatToolState['ground']>) => s.set({ flatTool: { ...s.flatTool, ground: { ...t, ...patch } } });
-  if (!f.ground) return <><span className="muted">This map has no ground of its own yet (a flat map made before).</span><button className="small primary" onClick={() => s.execute((w) => setFlat(w, spaceId, { ground: {}, look: f.look === 'plain' ? 'topographic' : f.look }, 'Give the map its ground'))} data-testid="ground-on">Give it ground</button></>;
+  if (!f.ground) return <><span className="muted">This map has no ground yet.</span><button className="small primary" onClick={() => s.execute((w) => setFlat(w, spaceId, { ground: {}, look: f.look === 'plain' ? 'topographic' : f.look }, 'Give the map its ground'))} data-testid="ground-on">Give it ground</button></>;
   const g = f.ground;
   const hs = heightsOf(s.world!, spaceId);
   // (flatcity-79) Relief starts from the map's size (60 m on a city, some hundreds of metres on a region) until typed.
@@ -519,7 +519,7 @@ function PictureOptions() {
     {t.file && <Thumb file={t.file} />}
     {t.mode !== 'pin' && <label className="inline">Opacity <input type="range" min={0} max={1} step={0.05} value={t.opacity} onChange={(e) => set({ opacity: Number(e.target.value) })} /> <span className="range-value">{Math.round(t.opacity * 100)} %</span></label>}
     {t.mode !== 'pin' && <label className="inline">Blend<select value={t.blend} onChange={(e) => set({ blend: e.target.value })}>{BLENDS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>}
-    <span className="muted">{t.mode === 'trace' && t.file ? 'Click the map to place the scan; then line it up (its properties: Line up by two points).' : t.file ? 'Click the map to place it.' : 'Photos, pictures, GIF or WebP animations, videos.'}{t.file && /\.(gif|webp|mp4|webm|mov)$/i.test(t.file) ? ' Animations and videos play in shots and exports (Presentation); here, their first frame.' : ''}</span>
+    <span className="muted">{t.mode === 'trace' && t.file ? <>Click the map to place the scan. <Help text="Then line it up: its properties › Line up by two points." /></> : t.file ? 'Click the map to place it.' : <Help text="Photos, pictures, GIF or WebP animations, videos." />}{t.file && /\.(gif|webp|mp4|webm|mov)$/i.test(t.file) ? ' It plays in shots and exports.' : ''}</span>
   </>;
 }
 
@@ -607,7 +607,7 @@ export function FlatLayers() {
           </div>
         );
       })}
-      <HelpNote id="tool-layers" times={0}>Layers are grouped by kind. The same groups and names are used in every export: Photoshop folders, Illustrator and Inkscape layers, After Effects layers.</HelpNote>
+      <Help text="Grouped by kind; exports to Photoshop, Illustrator, Inkscape and After Effects keep these names." />
       <LevelsSection f={f} spaceId={spaceId} />
     </div>
   );
@@ -684,7 +684,7 @@ export function FlatThingProperties({ id }: { id: string }) {
     <div className="flat-thing" data-testid="flat-thing">
       {/* (flatcity-129) A thing without a name: its kind once, not twice. */}
       <h3>{t.name || what} <span className="muted">{t.name ? `· ${what}` : ''}{size ? ` · ${size}` : ''}</span></h3>
-      {f.symmetry && typeof t.props.twin === 'string' && t.props.twin.startsWith(`${f.symmetry.run}:`) && <p className="muted" data-testid="flat-thing-parts">One part of a symmetry: what you change here changes in the other parts too.</p>}
+      {f.symmetry && typeof t.props.twin === 'string' && t.props.twin.startsWith(`${f.symmetry.run}:`) && <p className="muted" data-testid="flat-thing-parts">Symmetry: edits here change every part.</p>}
       <label>Name<input value={t.name} onChange={(e) => s.execute((w) => updateThing(w, t.id, { name: e.target.value }, 'Rename'))} data-testid="flat-thing-name" data-keep="" placeholder={t.kind === 'road' || t.kind === 'river' ? 'shown along it' : ''} /></label>
       {layers.length > 1 && <label>Layer<select value={t.layer} onChange={(e) => s.execute((w) => updateThing(w, t.id, { layer: e.target.value }, 'Move to another layer'))}>{layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
       {t.kind === 'road' && <>
@@ -700,7 +700,7 @@ export function FlatThingProperties({ id }: { id: string }) {
       </div>}
       {t.kind === 'area' && <>
         <label>Kind<select value={coverOf(t.props.cover).id} onChange={(e) => up({ cover: e.target.value }, 'Change the land')} data-testid="flat-area-cover">{kindOptions(s.world!, 'area', t.props.cover)}</select></label>
-        <label>Spacing of its trees or pattern (m)<NumberField min={1} value={Number(t.props.spacing ?? coverOf(t.props.cover).spacing)} onCommit={(n) => up({ spacing: num(String(n), 1, 10000, 10) }, 'Change the spacing')} /></label>
+        <label>Spacing (m) <Help text="How far apart its trees or pattern marks are." /><NumberField min={1} value={Number(t.props.spacing ?? coverOf(t.props.cover).spacing)} onCommit={(n) => up({ spacing: num(String(n), 1, 10000, 10) }, 'Change the spacing')} /></label>
         {/* (D549, properties-114) "Seed" in plain words, with a Shuffle beside the number. */}
         <label title="Which of the many ways the trees or the pattern are laid out">Arrangement<span className="row-inline"><NumberField min={1} value={Number(t.props.seed ?? 1)} onCommit={(n) => up({ seed: Math.max(1, Math.round(n || 1)) }, 'Change the arrangement')} /><button type="button" className="small" onClick={() => up({ seed: Number(t.props.seed ?? 1) + 1 }, 'Shuffle the arrangement')} title="Another arrangement" data-testid="flat-shuffle">Shuffle</button></span></label>
       </>}
@@ -710,7 +710,7 @@ export function FlatThingProperties({ id }: { id: string }) {
       </>}
       {t.kind === 'symbol' && <>
         <label>Symbol</label><SymbolPicker value={String(t.props.sym ?? 'marker')} onChange={(sym) => up({ sym }, 'Change the symbol')} />
-        <label title="A symbol keeps a readable size at every distance. A crown or a post is drawn from above, as large as it is on the ground, and is gone from far out">Drawn as<select value={t.props.plan === 'crown' || t.props.plan === 'post' ? String(t.props.plan) : ''} onChange={(e) => up({ plan: e.target.value || undefined }, 'Change how it is drawn')} data-testid="flat-symbol-plan"><option value="">Its symbol</option><option value="crown">A tree's crown, true to size</option><option value="post">A post, true to size</option></select></label>
+        <label title="Symbol: readable at any zoom. Crown or post: true size, hidden from far out.">Drawn as<select value={t.props.plan === 'crown' || t.props.plan === 'post' ? String(t.props.plan) : ''} onChange={(e) => up({ plan: e.target.value || undefined }, 'Change how it is drawn')} data-testid="flat-symbol-plan"><option value="">Its symbol</option><option value="crown">A tree's crown, true to size</option><option value="post">A post, true to size</option></select></label>
         <label>Size on the ground (m)<NumberField min={0.1} value={Number(t.props.size ?? 30)} onCommit={(n) => up({ size: num(String(n), 0.1, 1e6, 30) }, 'Change the size')} testId="flat-symbol-size" /></label>
         <label>Turned (°)<NumberField value={Number(t.props.rot ?? 0)} onCommit={(n) => up({ rot: num(String(n), -360, 360, 0) }, 'Turn the symbol')} /></label>
         <label>Colour<input type="color" value={String(t.props.colour ?? '#2b2620')} onChange={(e) => up({ colour: e.target.value }, 'Change the colour')} /></label>
@@ -749,10 +749,10 @@ export function FlatThingProperties({ id }: { id: string }) {
       {/* (flatcity-28) A copy of one thing, beside it and chosen (Ctrl+C, Ctrl+V do the same). */}
       <button className="small" onClick={() => pasteCopied([t.id])} title="A copy beside it, chosen: drag it where it belongs (Ctrl+C, then Ctrl+V)" data-testid="flat-thing-copy">Copy</button>
       {t.kind !== 'name' && t.kind !== 'symbol' && !(t.kind === 'picture' && t.props.on === 'screen') && t.geom.length >= 4 && <TurnSize ids={[t.id]} free={!locked} onDone={(now) => { if (now[0]) s.set({ selection: { kind: 'flat', id: now[0] } }); }} />}
-      {!(t.kind === 'picture' && t.props.on === 'screen') && <button className="small" onClick={() => void saveAsStamp([t.id], t.name)} title="Kept in this project; placed again with the Stamp tool, anywhere, turned and at any size" data-testid="flat-thing-stamp">Save as a stamp…</button>}
-      <label className="check" title="Locked: it cannot be moved, reshaped or deleted, by hand or by a maker, until it is unlocked"><input type="checkbox" checked={locked} onChange={(e) => up({ locked: e.target.checked ? true : undefined }, e.target.checked ? 'Lock' : 'Unlock')} data-testid="flat-thing-locked" /> Locked</label>
+      {!(t.kind === 'picture' && t.props.on === 'screen') && <button className="small" onClick={() => void saveAsStamp([t.id], t.name)} title="Place it again with the Stamp tool, anywhere, turned, at any size." data-testid="flat-thing-stamp">Save as a stamp…</button>}
+      <label className="check" title="Can't be moved, reshaped or deleted, by hand or by any tool."><input type="checkbox" checked={locked} onChange={(e) => up({ locked: e.target.checked ? true : undefined }, e.target.checked ? 'Lock' : 'Unlock')} data-testid="flat-thing-locked" /> Locked</label>
       <button className="small danger" disabled={locked} onClick={() => { deleteFlat([t.id]); s.set({ selection: null }); }} data-testid="flat-thing-delete">Delete</button>
-      <div className="muted small-hint">{locked ? 'Locked: it stays where it is, as it is, until unlocked.' : 'Drag it to move it; drag its points to reshape it (Alt+click a point takes it away). Delete key takes it away.'}</div>
+      <div className="muted small-hint">{locked ? null : <>Drag to move; drag its points to reshape. <Help text="Drag to move; drag points to reshape; Alt+click removes a point; Delete removes it." /></>}</div>
     </div>
   );
 }
@@ -787,8 +787,8 @@ export function NewFlatForm({ value, onChange }: { value: { width: string; heigh
         <label>Its name<input value={value.ownName} placeholder="e.g. league" onChange={(e) => onChange({ ...value, ownName: e.target.value })} data-testid="new-map-own-name" /></label>
         <label>Metres in one<input type="number" min={0.001} value={value.ownMetres} placeholder="e.g. 4800" onChange={(e) => onChange({ ...value, ownMetres: e.target.value })} data-testid="new-map-own-metres" /></label>
       </div>}
-      <label className="check"><input type="checkbox" checked={value.ground} onChange={(e) => onChange({ ...value, ground: e.target.checked })} data-testid="new-map-ground" /> Ground of its own (heights, contours, hill shading)</label>
-      <p className="muted">A map seen from above, drawn like a topographic map: build it step by step in Map Studio's build bar (ground, water, land, roads, buildings, symbols, names, your pictures, the sheet), then send it to Photoshop, Illustrator, Inkscape or After Effects in layers.</p>
+      <label className="check"><input type="checkbox" checked={value.ground} onChange={(e) => onChange({ ...value, ground: e.target.checked })} data-testid="new-map-ground" /> Ground of its own <Help text="Heights, contours and hill shading. Can be added later in the Ground tool." /></label>
+      <p className="muted"><Help text="Drawn like a topographic map; exports in layers to Photoshop, Illustrator, Inkscape, After Effects." /></p>
     </div>
   );
 }

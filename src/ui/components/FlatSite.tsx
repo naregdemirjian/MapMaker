@@ -49,15 +49,15 @@ export function SiteOptions() {
       </div>
       <HelpNote id="tool-site" times={0}><span data-testid="site-from">{asIs && tpl ? tpl.hint + '.' : tpl ? `Your own site (begun from ${tpl.name}).` : 'Your own site.'}</span></HelpNote>
       {made && <span className="muted" data-testid="site-made">{what.join(' · ')}</span>}
-      {place?.on && <span className="muted" data-testid="site-on-area">The area you clicked stays as it is; the rest is made on it.</span>}
+      {place?.on && <span className="muted" data-testid="site-on-area">The clicked area keeps its own ground.</span>}
       {!place ? <>
         <span className="seg" data-testid="site-way">
           {/* (flatcity-116) In the same order and words as Fill's and Buildings': a click first, then by hand. */}
-          <button className={`small ${t.pick ? 'on' : ''}`} onClick={() => set({ pick: true })} data-testid="site-pick" title="An area of land you made, or the land closed in by streets">Click a place</button>
+          <button className={`small ${t.pick ? 'on' : ''}`} onClick={() => set({ pick: true })} data-testid="site-pick" title="An area you made, or a block between streets">Click a place</button>
           <button className={`small ${!t.pick ? 'on' : ''}`} onClick={() => set({ pick: false })} data-testid="site-draw">Draw round it</button>
         </span>
         <span className="muted" data-testid="site-hint">{n ? `${n} point${n === 1 ? '' : 's'} · Enter or double-click closes it, Backspace takes one back, Esc gives up`
-          : t.pick ? 'Click an area of land on the map, or land closed in by streets.' : 'Click round the place; double-click the last point.'}</span>
+          : t.pick ? 'Click an area or a street block.' : 'Click round the place; double-click the last point.'}</span>
       </> : <>
         <MakerFoot id="site" onKeep={keepSite} keepOff={!made || (!made.areas.length && !made.lines.length && !made.buildings.length)} keepTitle="Put it on the map (Enter). One Undo takes it back." onAnother={() => set({ seed: t.seed + 1 })} anotherTitle="The same numbers, the paths and trees drawn by lot again" onBack={t.seed > 1 ? () => set({ seed: t.seed - 1 }) : null} onCancel={() => s.set({ flatSite: null })} cancelTitle="Give this place up (Esc); nothing is made" />
       </>}
@@ -66,9 +66,9 @@ export function SiteOptions() {
         {part('A line round it', !!r.edge, (v) => rec({ edge: v ? 'hedge' : '' }), 'edge', 'A wall, a hedge or a fence along the outline', <KindChooser block="road" value={r.edge} onChoose={(c) => rec({ edge: c.id })} testId="site-edge" tag="edge" />)}
         {part('Paths', r.paths > 0 || r.ring, (v) => rec(v ? { paths: 450, ring: true } : { paths: 0, ring: false }), 'paths', 'Paths inside the place', <>
           <KindChooser block="road" value={r.path} onChoose={(c) => rec({ path: c.id })} testId="site-path" tag="paths" />
-          {number('paths', 'Paths: m a hectare', 0, 3000, 'How many metres of path for each hectare of the place (real parks: 310 to 630 in small ones, 140 to 350 above 4 ha)', 10)}
+          {number('paths', 'Paths: m a hectare', 0, 3000, 'Path metres per hectare (real parks: 140 to 630)', 10)}
           <label className="check" title="A path all the way round, just inside the edge"><input type="checkbox" checked={r.ring} onChange={(e) => rec({ ring: e.target.checked })} data-testid="site-ring" /> One round</label>
-          <label className="check" title="Straight paths in a grid (a cemetery); off: winding from side to side (a park)"><input type="checkbox" checked={r.straight} onChange={(e) => rec({ straight: e.target.checked })} data-testid="site-straight" /> Straight, in a grid</label>
+          <label className="check" title="Grid of straight paths (cemetery); off: winding paths (park)"><input type="checkbox" checked={r.straight} onChange={(e) => rec({ straight: e.target.checked })} data-testid="site-straight" /> Straight, in a grid</label>
         </>)}
         {part('Trees', r.trees > 0, (v) => rec({ trees: v ? 15 : 0 }), 'trees', 'Trees in clumps, off the paths', <>
           <KindChooser block="area" value={r.tree} onChoose={(c) => rec({ tree: c.id })} testId="site-tree" tag="trees" />
@@ -77,7 +77,7 @@ export function SiteOptions() {
         {part('Pitches', r.pitches > 0, (v) => rec({ pitches: v ? 1 : 0 }), 'pitches', 'Pitches or courts, side by side', <>
           <KindChooser block="area" value={r.pitchCover} onChoose={(c) => rec({ pitchCover: c.id })} testId="site-pitchCover" tag="pitches" />
           {number('pitches', 'At most', 0, 60, 'How many: as many of them as fit are made')}
-          <label className="inline" title="Sizes to pick from; the measured ones are the middles of real pitches in eight cities">Size<select value={PITCH_SIZES.find((p) => p.long === r.pitchLong && p.short === r.pitchShort)?.name ?? ''} onChange={(e) => { const p = PITCH_SIZES.find((x) => x.name === e.target.value); if (p) rec({ pitchLong: p.long, pitchShort: p.short }); }} data-testid="site-pitch-size">
+          <label className="inline" title="Pitch sizes; the measured ones are typical of real cities">Size<select value={PITCH_SIZES.find((p) => p.long === r.pitchLong && p.short === r.pitchShort)?.name ?? ''} onChange={(e) => { const p = PITCH_SIZES.find((x) => x.name === e.target.value); if (p) rec({ pitchLong: p.long, pitchShort: p.short }); }} data-testid="site-pitch-size">
             <option value="">Your own</option>
             {PITCH_SIZES.map((p) => <option key={p.name} value={p.name}>{p.name} ({p.long} × {p.short}{p.measured ? '' : ', by the rules'})</option>)}
           </select></label>
@@ -86,17 +86,17 @@ export function SiteOptions() {
         </>)}
         {part('Buildings', r.built > 0, (v) => rec({ built: v ? 30 : 0 }), 'built', 'Buildings at one side of the place', <>
           <KindChooser block="building" value={r.building} onChoose={(c) => rec({ building: c.id })} testId="site-building" tag="buildings" />
-          {number('built', 'Built on %', 0, 90, 'The share of the ground the buildings stand on (real schools: 17 to 49)', 0.5)}
+          {number('built', 'Built on %', 0, 90, 'Share of ground built on (real schools: 17 to 49 %)', 0.5)}
           {number('buildings', 'In', 1, 40, 'How many buildings share it')}
         </>)}
         {part('Aisles', r.aisles > 0, (v) => rec({ aisles: v ? 17 : 0 }), 'aisles', 'The ways between the rows of a car park', <>
           <KindChooser block="road" value={r.aisle} onChoose={(c) => rec({ aisle: c.id })} testId="site-aisle" tag="aisles" />
-          {number('aisles', 'One every m', 0, 200, 'From one aisle to the next: two rows of cars and the way between (real car parks: 15 to 25 m)', 0.5)}
+          {number('aisles', 'One every m', 0, 200, 'Aisle to aisle: two rows of cars plus the lane (real: 15 to 25 m)', 0.5)}
         </>)}
-        {part('Stalls', r.stalls > 0, (v) => rec({ stalls: v ? 3 : 0 }), 'stalls', 'Market stalls in double rows (a guess: stalls are not on the maps measured)', <>
+        {part('Stalls', r.stalls > 0, (v) => rec({ stalls: v ? 3 : 0 }), 'stalls', 'Market stalls in double rows (sizes are a guess)', <>
           <KindChooser block="building" value={r.stall} onChoose={(c) => rec({ stall: c.id })} testId="site-stall" tag="stalls" />
           {number('stalls', 'Each m', 0, 30, 'A stall\'s width and depth', 0.5)}
-          {number('between', 'Rows apart m', 1, 30, 'The way between one double row and the next', 0.5)}
+          {number('between', 'Rows apart m', 1, 30, 'Walkway between double rows', 0.5)}
         </>)}
       </div>
     </div>

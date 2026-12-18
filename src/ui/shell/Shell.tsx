@@ -157,7 +157,7 @@ function ViewButton() {
               <label key={t.id} className="view-tick" title={t.hint}>
                 <input type="checkbox" checked={t.on(flat.f)} onChange={(e) => setFlatTick(t.id, e.target.checked)} data-testid={`flat-${t.id}`} />
                 <span className="view-text"><b>{t.name}</b></span>
-                {t.id === 'heights' && flat.f.heights && <span className="view-hour" title="The hour of the day the shadows are drawn at (a spring day; a guess of the app's to pick shadows by)">shadows at <select value={flat.f.hour} onChange={(e) => setShadowHour(Number(e.target.value))} data-testid="flat-hour">{SHADOW_HOURS.map((h) => <option key={h} value={h}>{h}:00</option>)}</select></span>}
+                {t.id === 'heights' && flat.f.heights && <span className="view-hour" title="The hour of the shadows (a spring day).">shadows at <select value={flat.f.hour} onChange={(e) => setShadowHour(Number(e.target.value))} data-testid="flat-hour">{SHADOW_HOURS.map((h) => <option key={h} value={h}>{h}:00</option>)}</select></span>}
               </label>
             ))}
           </div>}

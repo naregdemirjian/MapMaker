@@ -6,6 +6,7 @@ import { formatLength, type FlatSettings, type FlatKind } from '../../domain/fla
 import { transformThings, copyThings, lockThings, stampOf, saveStamp, myStamps, deleteStamp, boxOfThings } from '../../domain/flat-stamps.ts';
 import { flatManyThings, chooseFlat, deleteFlat } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
+import { Help } from './Help.tsx';
 import { ManyChange } from './FlatFind.tsx';
 import { ManyNames } from './FlatNames.tsx';
 import { MakeReal } from './FlatReal.tsx';
@@ -16,7 +17,7 @@ const WORDS: Record<FlatKind, [string, string]> = { road: ['line', 'lines'], are
 /** Keep things as a stamp under a name the user gives; the Stamp tool then holds it. */
 export async function saveAsStamp(ids: readonly string[], suggest = ''): Promise<void> {
   const s = store;
-  const name = await s.askText('Save as a stamp', 'Its name (these things as they lie together, kept in this project to place again)', suggest, 'Save');
+  const name = await s.askText('Save as a stamp', 'Name of the stamp', suggest, 'Save');
   if (!name?.trim()) return;
   const id = s.execute((w) => saveStamp(w, name, stampOf(w, ids)));
   if (id) { s.set({ flatTool: { ...s.flatTool, stamp: { ...s.flatTool.stamp, id } } }); s.result(`Kept as the stamp ${name.trim()}: place it with the Stamp tool, at the left.`, { label: 'Place it', run: () => store.set({ tool: 'build', flatTool: { ...store.flatTool, step: 'stamp', stamp: { ...store.flatTool.stamp, id } }, flatDraft: [] }) }); }
@@ -45,15 +46,15 @@ export function FlatManyProperties({ f, spaceId }: { f: FlatSettings; spaceId: s
       <TurnSize ids={ids} free={free > 0} onDone={chooseFlat} />
       <div className="many-buttons">
         <button className="small" onClick={copy} title="Copies beside them, chosen: drag them where they belong" data-testid="many-copy">Copy</button>
-        {free > 0 && <button className="small" onClick={() => s.execute((w) => lockThings(w, ids, true))} title="Locked: they cannot be moved, reshaped or deleted, by hand or by a maker, until unlocked" data-testid="many-lock">Lock</button>}
+        {free > 0 && <button className="small" onClick={() => s.execute((w) => lockThings(w, ids, true))} title="Locked, they can't be moved, reshaped or deleted, by hand or by any tool." data-testid="many-lock">Lock</button>}
         {locked > 0 && <button className="small" onClick={() => s.execute((w) => lockThings(w, ids, false))} data-testid="many-unlock">Unlock</button>}
         <button className="small danger" disabled={!free} onClick={() => { const keep = things.filter((t) => t.props.locked === true).map((t) => t.id); if (deleteFlat(ids)) chooseFlat(keep); }} data-testid="many-delete">Delete</button>
       </div>
       <ManyChange things={things} />
       <MakeReal things={things} />
       <ManyNames />
-      <button className="small" onClick={() => void saveAsStamp(ids)} title="Kept in this project as they lie together; placed again with the Stamp tool, anywhere, turned and at any size" data-testid="many-stamp">Save as a stamp…</button>
-      <div className="muted small-hint">Drag one of them to move them all. Shift and a click adds a thing or takes it out; Shift and a drag adds what a box touches. Esc lets them go; the Delete key takes them away.</div>
+      <button className="small" onClick={() => void saveAsStamp(ids)} title="Keep them as one stamp, to place again anywhere, turned or resized" data-testid="many-stamp">Save as a stamp…</button>
+      <div className="muted small-hint"><Help text="Drag one: all move. Shift+click: add or remove. Shift+drag: add a box. Esc: let go." /></div>
     </div>
   );
 }
@@ -66,7 +67,7 @@ export function StampOptions({ f }: { f: FlatSettings }) {
   const held = mine.find((m) => m.id === t.id);
   return (
     <div className="layout-options stamp-options" data-testid="stamp-options">
-      {mine.length === 0 && <span className="muted" data-testid="stamp-none">No stamps yet. With Select, hold Shift and drag a box round things (or Shift and click them), then "Save as a stamp" at the right.</span>}
+      {mine.length === 0 && <span className="muted" data-testid="stamp-none">No stamps yet: Shift+drag round things with Select, then "Save as a stamp".</span>}
       {mine.length > 0 && <div className="layout-list" role="listbox" aria-label="Stamps">
         {mine.map((m) => (
           <div key={m.id} className="stamp-line">
@@ -78,12 +79,12 @@ export function StampOptions({ f }: { f: FlatSettings }) {
         ))}
       </div>}
       {held && <>
-        <label className="inline" title="Turned to the right, in degrees (the R key turns it by 15; Shift+R back)">Turned <input type="number" min={0} max={359} value={t.turn} onChange={(e) => set({ turn: num(e.target.value, 0, 359, 0) })} data-testid="stamp-turn" /> °</label>
+        <label className="inline" title="Degrees clockwise. R turns 15° more, Shift+R back.">Turned <input type="number" min={0} max={359} value={t.turn} onChange={(e) => set({ turn: num(e.target.value, 0, 359, 0) })} data-testid="stamp-turn" /> °</label>
         <label className="inline" title="100: as large as it was made">Size <input type="number" min={1} max={10000} value={t.scale} onChange={(e) => set({ scale: num(e.target.value, 1, 10000, 100) })} data-testid="stamp-scale" /> %</label>
-        <label className="check" title="An end of one of its lines that stops close to a line on the map lands on it (hold Alt to place it free)"><input type="checkbox" checked={t.join} onChange={(e) => set({ join: e.target.checked })} data-testid="stamp-join" /> Joins the lines it meets</label>
+        <label className="check" title="Line ends near a map line snap onto it; hold Alt to place freely."><input type="checkbox" checked={t.join} onChange={(e) => set({ join: e.target.checked })} data-testid="stamp-join" /> Joins the lines it meets</label>
         <span className="muted">Click on the map: {held.name} is placed there, {formatLength(held.w * t.scale / 100, f.unit)} × {formatLength(held.h * t.scale / 100, f.unit)}. Each click places another.</span>
       </>}
-      {mine.length > 0 && !held && <span className="muted">Choose a stamp, then click on the map.</span>}
+      {mine.length > 0 && !held && <span className="muted">Choose a stamp.</span>}
     </div>
   );
 }

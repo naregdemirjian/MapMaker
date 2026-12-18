@@ -36,9 +36,9 @@ export function FlatLookDialog() {
   const one = (key: string, name: string, optional?: boolean, hint?: string) => {
     const now = pal[key] as string | undefined, was = (base as unknown as Record<string, string | undefined>)[key];
     return (
-      <div key={key} className="look-row" title={hint ?? (optional && !now ? 'Off: each kind shows its own colour' : undefined)}>
+      <div key={key} className="look-row" title={hint}>
         <span className="look-name">{name}</span>
-        {optional && !was && <input type="checkbox" checked={!!now} title="Off: each kind shows its own colour" onChange={(e) => set(key, e.target.checked ? '#888888' : null)} data-testid={`look-on-${key}`} />}
+        {optional && !was && <input type="checkbox" checked={!!now} onChange={(e) => set(key, e.target.checked ? '#888888' : null)} data-testid={`look-on-${key}`} />}
         {now ? <input type="color" value={hexOf(now)} onChange={(e) => set(key, withAlpha(e.target.value, now))} data-testid={`look-${key}`} /> : <span className="muted small">each kind's own</span>}
         {(!optional || !!was) && back(key)}
       </div>
@@ -62,7 +62,7 @@ export function FlatLookDialog() {
         {!mine && <>
           <p className="muted">{baseName} is one of the app's looks and stays as it is. To change its colours, make a look of your own from it: this map is then drawn in yours.</p>
           <div className="buttons"><button className="primary" onClick={() => void make()} data-testid="look-make">Make a look of my own from {baseName}…</button></div>
-          {myLooks(w).length > 0 && <p className="muted">Or choose one of yours under Look, at the top.</p>}
+          {myLooks(w).length > 0 && <p className="muted">Yours are under Look.</p>}
         </>}
         {mine && <>
           <label className="look-title">Name<input key={mine.id} defaultValue={mine.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== mine.name) s.execute((wd) => changeLook(wd, mine.id, { name: v })); e.target.value = myLook(s.world, mine.id)?.name ?? mine.name; }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} data-testid="look-name" /></label>

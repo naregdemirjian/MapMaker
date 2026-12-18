@@ -416,10 +416,10 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
   free = e.altKey;
   q = guided(q, view);
   const locked = here.f.layers.find((l) => l.group === groupOfStep(step))?.locked;
-  if (locked) { tell('That layer is locked: unlock it in Layers to draw on it.', 'info'); return true; }
+  if (locked) { tell('Layer locked: unlock it in Layers.', 'info'); return true; }
   switch (step) {
     case 'ground':
-      if (!here.f.ground) { tell('This map has no ground yet: switch it on under Ground.', 'info'); return true; }
+      if (!here.f.ground) { tell('No ground: press Give it ground.', 'info'); return true; }
       if (tool.ground.mode === 'brush') { drag = { kind: 'stroke', points: [q] }; redraw(); }
       return true;
     case 'water':
@@ -449,7 +449,7 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       return true;
     case 'stamp': {
       const st = stampById(store.world!, tool.stamp.id);
-      if (!st) { tell('No stamp is held: choose things with Select (Shift and a box round them), then "Save as a stamp".', 'info'); return true; }
+      if (!st) { tell('No stamp chosen: choose or save one.', 'info'); return true; }
       if (lockedFor(st.things.map((x) => x.kind))) return true;
       store.execute((w) => placeStamp(w, store.spaceId, st, q, { turn: tool.stamp.turn, scale: tool.stamp.scale / 100, join: tool.stamp.join && !e.altKey, onto: (things) => onLevel(w, things), name: store.world!.get('flat_kind', `stamp:${tool.stamp.id}`)?.name }));
       return true;
@@ -537,9 +537,9 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       // A line or an area on the map, clicked; or drawn, click by click.
       if (r.pick && !store.flatDraft.length) {
         const id = flatThingAt(view, p), t = id ? thingById(store.world!, id) : null;
-        if (r.where === 'line') { if (t && (t.kind === 'road' || t.kind === 'river')) { if (t.kind === 'road') repeatBesideRoad(t); setRepeatPlace({ line: t.kind === 'road' ? smoothRoad(t) : t.geom.slice() }); } else tell('Click a line or a river on the map: the things are placed along it.', 'info'); }
+        if (r.where === 'line') { if (t && (t.kind === 'road' || t.kind === 'river')) { if (t.kind === 'road') repeatBesideRoad(t); setRepeatPlace({ line: t.kind === 'road' ? smoothRoad(t) : t.geom.slice() }); } else tell('Not a line or a river.', 'info'); }
         else if (t && (t.kind === 'area' || t.kind === 'lake' || t.kind === 'building')) setRepeatPlace({ area: t.geom.slice() });
-        else tell('Click an area of land, a lake or a building on the map: the things are placed inside it.', 'info');
+        else tell('Not an area, lake or building.', 'info');
         redraw();
         return true;
       }
@@ -619,7 +619,7 @@ export function flatUp(view: View, p: Pt): boolean {
     free = false;
     const sd = store.flatSide;
     if (sd && Math.hypot(sd.line[2] - sd.line[0], sd.line[3] - sd.line[1]) >= 12 * metresPerPx(view)) store.set({ flatSide: { ...sd, drawing: false }, flatSideDraw: false });
-    else { store.set({ flatSide: null }); tell('Press where the side view begins and drag to where it ends.', 'info'); }
+    else { store.set({ flatSide: null }); tell('Drag from start to end.', 'info'); }
     redraw();
     return true;
   }
@@ -636,7 +636,7 @@ export function flatUp(view: View, p: Pt): boolean {
     const here = flatHere()!, g = guideFrom(d.from, d.to, metresPerPx(view));
     free = false;
     if (g) store.execute((w) => setFlat(w, store.spaceId, { guides: [...here.f.guides, g], guidesShown: true }, 'Add a guide'));
-    else tell('Press where it begins and drag: a line through two places, a circle from its centre, a grid from one crossing to the next.', 'info');
+    else tell('Drag to draw the guide.', 'info');
     redraw();
     return true;
   }
@@ -885,7 +885,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   if (del && store.selection?.kind === 'flat') {
     const id = store.selection.id;
     const t = thingById(store.world!, id);
-    if (t?.props.locked === true) { store.toast('It is locked: unlock it in its settings to delete it.', 'info'); return true; }
+    if (t?.props.locked === true) { store.toast('Locked: unlock it in its settings.', 'info'); return true; }
     if (t) { deleteFlat([id]); store.set({ selection: null }); return true; }
   }
   return false;
@@ -947,7 +947,7 @@ function finishDraft(): void {
       if (n < 3) return;
       if (tool.buildings.mode === 'block') {
         const made = fillBlock(store.world!, store.spaceId, g, { frontage: tool.buildings.frontage, depth: tool.buildings.depth, gap: tool.buildings.gap, seed: seedOf(g.join(',')) });
-        if (!made.length) { tell('No house fits in that block: draw it larger, or make the houses smaller.', 'info'); redraw(); return; }
+        if (!made.length) { tell('No house fits: bigger block or smaller houses.', 'info'); redraw(); return; }
         things.push(...made);
         label = `Fill a block with ${made.length} houses`;
       } else {
@@ -971,7 +971,7 @@ function pickUp(): boolean {
   const here = flatHere();
   if (!here || !pointer) return false;
   const id = flatThingAt(pointer.view, pointer.p), t = id ? thingById(store.world!, id) : null;
-  if (!t) { tell('Point at a thing on the map and press I: its kind is picked up.', 'info'); return true; }
+  if (!t) { tell('Point at a thing, then press I.', 'info'); return true; }
   const ft = store.flatTool;
   let next: typeof ft | null = null, name = '';
   if (t.kind === 'road') { const k = roadClass(t.props.cls); next = { ...ft, step: 'roads', roads: { ...ft.roads, mode: 'road', cls: k.id, width: Number(t.props.width ?? k.width), straight: !!t.props.straight, bridges: t.props.bridges !== false } }; name = k.name; }
@@ -1035,7 +1035,7 @@ export function layoutTried(): { made: LayoutMade; km: number } | null {
 export function keepLayout(): void {
   const here = flatHere(), place = layoutPlace(), t = layoutTried();
   if (!here || !place || !t) return;
-  if (here.f.layers.find((l) => l.group === 'roads')?.locked) { store.toast('The roads layer is locked: unlock it in Layers to lay roads on it.', 'info'); return; }
+  if (here.f.layers.find((l) => l.group === 'roads')?.locked) { store.toast('Roads layer locked: unlock it in Layers.', 'info'); return; }
   if (!t.made.roads.length && !t.made.greens.length) { store.toast(t.made.note || 'Nothing fits in that outline: draw it larger, or make the distances smaller.', 'info'); return; }
   const ask = layoutAsk(), replace = store.flatTool.layout.replace;
   const r = store.execute((w) => layOut(w, store.spaceId, place, ask, { replace, onto: (things) => onLevel(w, things) }));
@@ -1071,13 +1071,13 @@ export function connectTried(): ConnectWay | null {
 export function keepConnect(): void {
   const here = flatHere(), way = connectPlace() ? connectTried() : null;
   if (!here || !way) return;
-  if (here.f.layers.find((l) => l.group === 'roads')?.locked) { store.toast('The roads layer is locked: unlock it in Layers to lay a line on it.', 'info'); return; }
+  if (here.f.layers.find((l) => l.group === 'roads')?.locked) { store.toast('Roads layer locked: unlock it in Layers.', 'info'); return; }
   const c = store.flatTool.connect;
   const ids = store.execute((w) => connectOnMap(w, store.spaceId, way, c.cls, { width: c.width, onto: (things) => onLevel(w, things) }));
   if (!ids) return;
   store.set({ flatConnect: null });
   chooseMade(ids as readonly string[] | null);
-  store.result('Connected. It is an ordinary line now: choose it with Select to bend or delete it.');
+  store.result('Connected.');
   redraw();
 }
 
@@ -1117,7 +1117,7 @@ export function fillLike(outline: number[]): void {
   const here = flatHere(), w = store.world;
   if (!here || !w) return;
   const t = store.flatTool.fill, like = likeThere(w, store.spaceId, outline, t.recipe, (th) => shownThing(here.f, th));
-  if (!like.streets && !like.buildings) { tell('Nothing to measure there: no streets and no buildings inside. Click a block of a place you made, or draw round it.', 'info'); return; }
+  if (!like.streets && !like.buildings) { tell('Nothing to measure: no streets or buildings there.', 'info'); return; }
   store.set({ flatFill: null, flatFillOld: null, flatFillPeek: null, flatDraft: [], flatTool: { ...store.flatTool, fill: { ...t, like: false, template: 'like', recipe: like.recipe, seed: 1 } } });
   store.result(`Measured: ${like.streets.toLocaleString('en')} street${like.streets === 1 ? '' : 's'}, ${like.buildings.toLocaleString('en')} building${like.buildings === 1 ? '' : 's'}. The numbers in the panel are that place's now: change any, then give the place to fill.${like.missing.length ? ` Not found there, so left as it was: ${like.missing.join('; ')}.` : ''}`);
   redraw();
@@ -1200,7 +1200,7 @@ export function keepSkyline(): void {
   if (!n) return;
   store.set({ flatSkyline: null });
   chooseMade([] as readonly string[] | null);
-  store.result(`${made.rises.length.toLocaleString('en')} building${made.rises.length === 1 ? '' : 's'} given a height; the tallest ${made.tallest} m.${here.f.heights ? '' : ' The map shows heights now (the tick "Heights" at the top).'}`);
+  store.result(`${made.rises.length.toLocaleString('en')} building${made.rises.length === 1 ? '' : 's'} given a height; the tallest ${made.tallest} m.${here.f.heights ? '' : ' Heights switched on (top bar).'}`);
   redraw();
 }
 
@@ -1368,7 +1368,7 @@ function dividePick(view: View, p: Pt, q: Pt): void {
     break;
   }
   if (t && t.kind === 'area' && t.geom.length >= 6 && (!place || areaOfRing(t.geom) < areaOfRing(place.outline))) place = { outline: t.geom.slice(), of: t.id };
-  if (!place) { tell('Nothing to divide here: click an area of land, or land closed in by roads or water (up to some 2 km across).', 'info'); return; }
+  if (!place) { tell('Nothing to divide here (up to 2 km across).', 'info'); return; }
   store.set({ flatDivide: { space: store.spaceId, ...place } });
   redraw();
 }
@@ -1579,7 +1579,7 @@ export function repeatTried(): { list: Placement[]; cut: boolean; things: number
 export function keepRepeat(): void {
   const h = repeatHeld(), t = repeatTried();
   if (!h || !t) return;
-  if (!t.list.length) { store.toast('Nothing is placed there: make the distance smaller, or let it stand on water or on what is built.', 'info'); return; }
+  if (!t.list.length) { store.toast('Nothing fits: smaller distance, or untick Keeps off.', 'info'); return; }
   if (lockedFor([...new Set(t.stamps.flatMap((st) => st.things.map((x) => x.kind)))])) return;
   const made = store.execute((w) => repeatOnMap(w, store.spaceId, t.stamps, t.list, { onto: (things) => onLevel(w, things), name: t.name }));
   if (!made) return;
@@ -1614,19 +1614,19 @@ function addRiver(line: number[]): void {
 
 function makeRiverDownhill(q: Pt): void {
   const here = flatHere()!, hs = heightsOf(store.world!, store.spaceId);
-  if (!hs || !here.f.ground) { tell('Rivers find their way downhill on ground: give the map its ground first (Ground). Or draw it point by point ("Follows my line").', 'info'); return; }
+  if (!hs || !here.f.ground) { tell('No ground yet: Ground → Give it ground, or choose Follows my line.', 'info'); return; }
   const line = downhill(hs, q[0], q[1], here.f.ground.sea);
-  if (line.length < 4) { tell('The water has nowhere lower to run from here.', 'info'); return; }
+  if (line.length < 4) { tell('Nowhere downhill from here.', 'info'); return; }
   addRiver(line);
 }
 
 function makeLake(q: Pt): void {
   const here = flatHere()!, hs = heightsOf(store.world!, store.spaceId);
-  if (!hs || !here.f.ground) { tell('Lakes fill hollows in the ground: give the map its ground first, or draw a lake by hand.', 'info'); return; }
+  if (!hs || !here.f.ground) { tell('No ground yet: Ground → Give it ground, or use Draw a lake.', 'info'); return; }
   // The water rises as far as asked, or to the hollow's brim if that is lower (D382).
   const h0 = heightAt(hs, q[0], q[1]), level = Math.min(h0 + store.flatTool.water.rise, spillLevel(hs, q[0], q[1], store.flatTool.water.rise, here.f.ground.sea) - 0.02);
   const ring = level > h0 + 0.05 ? lakeOutline(hs, q[0], q[1], level) : null;
-  if (!ring || ring.length < 6) { tell('No hollow here: water would run away downhill. Click in a hollow (dig one with Ground → Brushes → Lower), or draw a lake by hand.', 'info'); return; }
+  if (!ring || ring.length < 6) { tell('No hollow: dig one (Ground → Lower brush) or use Draw a lake.', 'info'); return; }
   const ids = store.execute((w) => addOnLevel(w, [{ kind: 'lake', props: { level }, geom: ring }], 'Add a lake'));
   if (ids?.length) store.set({ selection: { kind: 'flat', id: ids[0] } });
 }
@@ -1636,7 +1636,7 @@ function fillBlockAt(q: Pt): boolean {
   if (!ring) return false;
   const b = store.flatTool.buildings;
   const made = fillBlock(store.world!, store.spaceId, ring, { frontage: b.frontage, depth: b.depth, gap: b.gap, seed: seedOf(ring.join(',')) });
-  if (!made.length) { tell('No house fits in that block: make the houses smaller.', 'info'); return true; }
+  if (!made.length) { tell('No house fits: make houses smaller.', 'info'); return true; }
   chooseMade(store.execute((w) => addOnLevel(w, ofKind(made), `Fill a block with ${made.length} houses`)));
   return true;
 }
@@ -1648,7 +1648,7 @@ function lineUpClick(q: Pt): void {
   if (pts.length < 8) { store.set({ flatLineup: { ...l, pts } }); redraw(); return; }
   store.set({ flatLineup: null });
   const n = lineUp({ x: t.geom[0], y: t.geom[1], w: Number(t.props.w ?? 100), h: Number(t.props.h ?? 100), rot: Number(t.props.rot ?? 0) }, [pts[0], pts[1]], [pts[4], pts[5]], [pts[2], pts[3]], [pts[6], pts[7]]);
-  if (!n) { tell('The two points must be apart: line it up again.', 'info'); redraw(); return; }
+  if (!n) { tell('Points too close: try again.', 'info'); redraw(); return; }
   store.execute((w) => updateThing(w, t.id, { geom: [n.x, n.y], props: { w: n.w, h: n.h, rot: n.rot } }, 'Line up the picture'));
   redraw();
 }
@@ -1658,7 +1658,7 @@ const ofKind = (made: NewThing[]): NewThing[] => { const cls = store.flatTool.bu
 function housesAlongNear(q: Pt, mpp: number): void {
   const near = Math.max(30, 20 * mpp);
   const road = thingsIn(store.world!, store.spaceId, [q[0] - near, q[1] - near, q[0] + near, q[1] + near]).filter((t) => t.kind === 'road').map((t) => ({ t, d: nearestOnLine(smoothRoad(t), q[0], q[1]).d })).sort((a, b) => a.d - b.d)[0];
-  if (!road || road.d > Math.max(30, 20 * mpp)) { tell('Click a road or street: houses are built along both sides of it.', 'info'); return; }
+  if (!road || road.d > Math.max(30, 20 * mpp)) { tell('Click a road or street.', 'info'); return; }
   const b = store.flatTool.buildings, k = roadClass(road.t.props.cls);
   const made = housesAlong(store.world!, store.spaceId, smoothRoad(road.t), { roadWidth: Number(road.t.props.width ?? k.width), frontage: b.frontage, depth: b.depth, gap: b.gap, setback: 1.5, sides: 'both', seed: seedOf(road.t.id) + store.world!.tableRevision('flat_thing'), skipId: road.t.id });
   if (!made.length) { tell('No room for houses along that road.', 'info'); return; }
