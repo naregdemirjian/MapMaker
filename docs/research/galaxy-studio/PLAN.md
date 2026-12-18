@@ -1091,5 +1091,12 @@ today's arms), 5 (grain), 5 and 13 (edge on) and 6 (exports).
 | 1a | Done, 16 December (D489) | today's galaxies fingerprinted and their code frozen in `src/space/legacy/` (identical after the move); the studio's layout with today's six settings, opened from the New map page, a custom galaxy map and its properties; "Beta ?" |
 | 1b | Done, 16 December (D490) | the studio's own undo; no key reaches the map behind either studio; Escape; work kept on × in both, with "Where you left off" and the note after closing; Use and Apply, never below a kept map's highest held star system. Step 1 ends: **the studio's layout confirmed by you, 16 December** (pictures in `step-1b/`) |
 | 2a | Done, 16 December (D491) | the quick picture without a graphics card (the face-on maps' layers summed through their height behind the dust, the middle along each ray), the 3D at low detail on a card; one cross-fade to the 3D after 5 samples; brightness and glow keep the light gathered. Measured: quick and 3D within 1.4 levels in 255 from four views, colour within 0.005; a dragged dial answered in 0.11–0.15 s in the test browser. "342 star systems on the map" was the design not yet applied: worded so (pictures in `step-2a/`) |
-| 2b | Paused (D492): after the interface overhaul | short slices; the card reset; the computer test (the first touch after rest still waits for the 3D's frame) |
+| 2b | Next (18 December): beside the interface overhaul, the drawing only | short slices; the card reset; the computer test (the first touch after rest still waits for the 3D's frame) |
 | 3–17 | Not started | each step gets its own row when it starts |
+
+**Beside the interface overhaul (the user, 18 December).** While the overhaul runs on `claude/new-features`, only
+the parts that change how the galaxy is drawn or stored go on, on `claude/epic-hawking-sii9jx`, in this order: 2b, 3a,
+3b, 4a, 4b, 5a, 5b, 5c; then the look waits for the user. The studio's screens are not changed (the overhaul owns
+them); a part that needs a new control leaves it for after the overhaul and notes it here. Each part takes in
+`claude/new-features` before it starts and before it pushes. Its decision entries are numbered from D900 up, so they
+never take the overhaul's numbers (D900, D901, …).
