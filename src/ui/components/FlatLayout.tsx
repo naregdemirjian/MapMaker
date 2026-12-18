@@ -56,8 +56,8 @@ export function LayoutOptions({ f }: { f: FlatSettings }) {
         <span className="muted" data-testid="layout-hint">{n ? `${n} point${n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up` : 'Click round the part of the map to lay out; double-click to finish.'}</span>
         <button className="small" onClick={layoutWholeMap} data-testid="layout-whole">The whole map</button>
       </> : <>
-        <KindChooser block="road" value={t.main} onChoose={(k) => set({ main: k.id })} testId="layout-main" label="Main" tag="-main" />
-        <KindChooser block="road" value={t.wide} onChoose={(k) => set({ wide: k.id })} testId="layout-wide" label="Wide" tag="-wide" />
+        <KindChooser block="road" value={t.main} onChoose={(k) => set({ main: k.id })} testId="layout-main" label="Its roads drawn as" tag="-main" />
+        <KindChooser block="road" value={t.wide} onChoose={(k) => set({ wide: k.id })} testId="layout-wide" label="Its wide roads as" tag="-wide" />
         {t.id === 'sectors' && <KindChooser block="area" value={t.cover} onChoose={(k) => set({ cover: k.id })} testId="layout-cover" label="Greens" />}
         {kind.fields.map((fd) => fd.check
           ? <label key={fd.key} className="check inline" title={fd.hint}><input type="checkbox" checked={!!N[fd.key]} onChange={(e) => setNumber(fd.key, e.target.checked ? 1 : 0)} data-testid={`layout-n-${fd.key}`} /> {fd.label}</label>

@@ -9,7 +9,7 @@ import { fillPlace, fillTried, keepFill, fillLast, changeLastFill, fillOld, chan
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
 import { paintOf, clearPaint } from '../../domain/flat-paint.ts';
-import { MakerFoot, useKeptFold, FoldLine } from './MakerFoot.tsx';
+import { MakerFoot, useKeptFold, FoldLine, CornerMenu } from './MakerFoot.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
@@ -38,6 +38,11 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
   const [more, setMore] = useKeptFold('fill-more');
   return (
     <div className="layout-options fill-options" data-testid="fill-options">
+      <CornerMenu testId="fill-menu" title="More: save as my template, like a place on the map, paint how dense">
+        <button className="small link" onClick={() => void save()} data-testid="fill-save" title="Keep this recipe with all its numbers and kinds under a name of yours, in this project: it stands first in this list, and goes with your library into a pack">Save as my template…</button>
+        <button className={`small ${t.like ? 'on' : ''}`} onClick={() => { s.set({ flatDraft: [], flatFill: null, flatFillOld: null }); set({ like: !t.like, paint: false }); }} data-testid="fill-like" title="Point at a place you made by hand: its streets and buildings are measured (how far apart, how big, how they stand), and those numbers become the recipe below. Nothing is made until you give a place to fill">Like a place on the map…</button>
+        <label className="check inline" title="A brush for the whole map, in broad strokes: where you paint, only so many lots in a hundred of those a recipe would build are built (100: all, as where nothing is painted; 0: none). Every fill made afterwards follows it; what is on the map already stays"><input type="checkbox" checked={t.paint} onChange={(e) => { s.set({ flatDraft: [] }); set({ paint: e.target.checked, like: false }); }} data-testid="fill-paint" /> Paint how dense</label>
+      </CornerMenu>
       <div className="layout-list" data-testid="fill-templates">
         {mine.map((m) => (
           <span key={m.id} className="layout-mine fill-mine" data-testid="fill-mine">
@@ -54,14 +59,11 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
         ))}
       </div>
       <span className="muted" data-testid="fill-from">{t.template === 'like' ? 'Measured from the place you pointed at. Every number below is yours to change.' : asIs && tpl ? (tpl.mine ? `${tpl.name}: a template of yours.` : `${tpl.name}, as measured. Every number below is yours to change.`) : tpl ? `Your own recipe (begun from ${tpl.name}).` : 'Your own recipe.'}{place ? ' Point at a template to see it here.' : ''}</span>
-      <button className="small link" onClick={() => void save()} data-testid="fill-save" title="Keep this recipe with all its numbers and kinds under a name of yours, in this project: it stands first in this list, and goes with your library into a pack">Save as my template…</button>
-      <button className={`small ${t.like ? 'on' : ''}`} onClick={() => { s.set({ flatDraft: [], flatFill: null, flatFillOld: null }); set({ like: !t.like, paint: false }); }} data-testid="fill-like" title="Point at a place you made by hand: its streets and buildings are measured (how far apart, how big, how they stand), and those numbers become the recipe below. Nothing is made until you give a place to fill">Like a place on the map…</button>
       {t.like && <span className="muted" data-testid="fill-like-hint">{t.pick ? 'Click a block of the place to measure' : 'Click round the place to measure; double-click the last point'}. Its numbers become the recipe; nothing is made.</span>}
       <span className="seg" data-testid="fill-where">
         <button className={`small ${t.pick ? 'on' : ''}`} onClick={() => { s.set({ flatDraft: [] }); set({ pick: true }); }} data-testid="fill-pick" title="Click inside a block closed in by roads or water, or on an area of land: it is filled">Click a block</button>
         <button className={`small ${t.pick ? '' : 'on'}`} onClick={() => set({ pick: false })} data-testid="fill-draw" title="Click round the area to fill; double-click the last point">Draw the area</button>
       </span>
-      <label className="check inline" title="A brush for the whole map, in broad strokes: where you paint, only so many lots in a hundred of those a recipe would build are built (100: all, as where nothing is painted; 0: none). Every fill made afterwards follows it; what is on the map already stays"><input type="checkbox" checked={t.paint} onChange={(e) => { s.set({ flatDraft: [] }); set({ paint: e.target.checked, like: false }); }} data-testid="fill-paint" /> Paint how dense</label>
       {t.paint && <>
         <label className="inline" title="So many lots in a hundred are built where you paint (100: as the recipe says; 0: none)">Built <input type="number" min={0} max={100} step={5} value={t.dense} onChange={(e) => set({ dense: num(e.target.value, 0, 100, t.dense) })} data-testid="fill-dense" /> %</label>
         <label className="inline" title={`The brush's radius. The paint is in broad strokes: its cells are ${paint ? Math.round(paint.cell).toLocaleString('en') : '?'} m on this map`}>Brush <input type="number" min={1} max={20000} step={10} value={t.brush} onChange={(e) => set({ brush: num(e.target.value, 1, 20000, t.brush) })} data-testid="fill-brush" /> m</label>

@@ -7,6 +7,7 @@ import { thingById, type FlatSettings, type Thing } from '../../domain/flat.ts';
 import { nameKind } from '../../domain/flat-kinds.ts';
 import { nameLists, namesFromText, saveNameList, deleteNameList, nameThings, namesInUse } from '../../domain/flat-names.ts';
 import { flatManyThings } from '../flat-tool.ts';
+import { useKeptFold, FoldLine } from './MakerFoot.tsx';
 
 const closed = (t: Thing) => t.kind === 'area' || t.kind === 'lake' || t.kind === 'building';
 
@@ -16,6 +17,8 @@ export function NamesFromList({ f, spaceId }: { f: FlatSettings; spaceId: string
   const lists = w ? nameLists(w) : [], kept = lists.find((l) => l.id === n.list);
   const [text, setText] = useState(kept ? kept.names.join('\n') : '');
   const [title, setTitle] = useState(kept?.name ?? '');
+  // (flatcity-34) Folded to one line until asked for (open by itself when several things come chosen from Properties).
+  const [open, setOpen] = useKeptFold('names-list');
   // (Another list chosen: its names and its name come into the boxes.)
   useEffect(() => { setText(kept ? kept.names.join('\n') : ''); setTitle(kept?.name ?? ''); }, [n.list]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!w) return null;
@@ -34,9 +37,10 @@ export function NamesFromList({ f, spaceId }: { f: FlatSettings; spaceId: string
     set({ seed: n.seed + 1 });
     s.result(`Named ${r.named.toLocaleString('en')}${r.shown ? `, ${r.shown.toLocaleString('en')} of the names put on the map` : ''}.${r.left ? ` ${r.left.toLocaleString('en')} ${r.left === 1 ? 'is' : 'are'} left without a name: the list ran out.` : ''}`);
   };
+  if (!open && s.flatMany.length < 2) return <FoldLine open={false} onToggle={setOpen} label="Many names from a list…" testId="names-list-open" />;
   return (
     <div className="layout-options names-list" data-testid="names-from-list">
-      <span className="muted names-head">Names from a list of yours</span>
+      <FoldLine open onToggle={setOpen} label="Names from a list of yours" testId="names-list-open" />
       <label className="inline">List<select value={kept ? n.list : ''} onChange={(e) => set({ list: e.target.value })} data-testid="names-list">
         <option value="">A new list</option>
         {lists.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.names.length.toLocaleString('en')})</option>)}

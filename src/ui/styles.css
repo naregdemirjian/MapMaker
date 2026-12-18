@@ -1804,3 +1804,19 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .maker-foot .maker-back { flex: none; padding: 0 6px; }
 .maker-foot kbd { font: inherit; font-size: 10px; opacity: .65; margin-left: 3px; }
 .flat-options:not(.side) .maker-foot { position: static; border: 0; padding: 0; background: none; }
+/* (flatcity-30) A tool's rarer actions behind a ☰ at its panel's corner. */
+.flat-options.side { position: relative; }
+.flat-options.side .corner-menu { position: absolute; top: 6px; right: 8px; width: auto; z-index: 3; }
+.corner-menu > button { font-size: 14px; padding: 0 4px; }
+.corner-menu-list { position: absolute; right: 0; top: 22px; width: 200px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+/* (flatcity-87) The tool column scrolls with a thin bar at laptop size; (flatcity-22) a long name takes two lines. */
+.build-col { scrollbar-width: thin; }
+.build-col .build-step .build-name { white-space: normal; line-height: 1.1; }
+/* (flatcity-80) Rows of choice buttons break evenly: two to a row in the narrow panel. */
+.flat-options.side .seg > button { flex: 1 1 40%; }
+/* (flatcity-48) Words and boxes are not cut at the panel's right edge: a label's words wrap. */
+.flat-options.side label.inline { white-space: normal; flex-wrap: wrap; }
+.flat-options.side label.inline > select { min-width: 120px; }
+.flat-options.side .sea-add { flex: none; align-self: flex-start; }
+/* (flatcity-96) The line on an empty flat map. */
+.empty-sheet-line { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 5px 12px; border-radius: 4px; background: rgba(20,20,20,.72); color: var(--text); font-size: 12.5px; pointer-events: none; white-space: nowrap; }

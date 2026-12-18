@@ -114,7 +114,7 @@ export const MAKE_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = 
 /** The helpers below the makers (D399): they put nothing on the map themselves. */
 export const HELP_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
   { id: 'guides', name: 'Guides', hint: 'Lines, circles, grids and ways round a centre that your pens land on; symmetry: what you draw in one part appears in the others, until you make them separate' },
-  { id: 'find', name: 'Find', hint: 'Ask by rule and see how many answer: of a kind, bigger than, taller than, built before, on steep ground, inside an area, near a kind, made by a fill or by hand. Choose what is found and change it together; keep a question as a counter of your own' },
+  { id: 'find', name: 'Choose by rule', hint: 'Ask by rule and see how many answer: of a kind, bigger than, taller than, built before, on steep ground, inside an area, near a kind, made by a fill or by hand. Choose what is found and change it together; keep a question as a counter of your own' },
 ];
 
 /**

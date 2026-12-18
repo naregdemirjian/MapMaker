@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D514. Building a city, step 3h.2: the status line per tool, copy and paste, a drag moves a thing at once (17 December 2026)
+
+**Why.** Step 3h.2 of the interface plan (D486), 30 points: the bottom line said the same for every building tool,
+things could not be copied one by one or nudged, the first drag on a thing moved the map, Ground repeated four
+switches of Layers, and the Tools column hid its last tools with no scroll bar.
+
+**What.**
+- **The status line** names the building tool in hand and its own how-to ("Roads · Click its points; double-click to
+  finish"; `STEP_HOW` in `flat-tool-state.ts`).
+- **Choose by rule** (was Find) stands under Select; Guides has a heading of its own ("Aids"). The bar along the top
+  (Tools panel closed) has Select and Library; the Library is also in the Map menu.
+- **Select**: a press on any thing chooses it and a drag moves it at once (a corner of the thing chosen comes first;
+  empty ground or the right button still moves the map). Ctrl+C and Ctrl+V copy what is chosen, beside it, chosen;
+  one thing has a Copy button. The arrows nudge what is chosen a pixel (Shift: ten); the date's arrows are as before
+  with nothing chosen. (The keys are heard by the app's own listener, `flatEditKey`: in the map's they never came.)
+- **Fill**: "Save as my template…", "Like a place on the map…" and "Paint how dense" behind a ☰ at the panel's
+  corner (`CornerMenu`). **Names**: "Names from a list" folds to one line "Many names from a list…" (open by itself
+  with several things chosen). **Roads**: "Width of the next road". **Layout**: "Its roads drawn as", "Its wide
+  roads as". **Buildings**: the Kind list for Along a road and Fill a block too.
+- **Ground**: its four ticks gone (Layers › Ground has them, by those names); "Sea level", and a small "+ Sea level
+  from a year…". **View**: "Building heights", "shadows at 13:00".
+- **Layout of the panel**: rows of choice buttons two to a row; labels wrap instead of being cut; the Tools column
+  scrolls with a thin bar at laptop size. **An empty flat map** says "Start with Ground at the left, or lay out the
+  streets with Layout or Roads." until something is made.
+- Already done before: Close-up, Heights and Tilted are no step of Undo (D498); Space held moves the map (D504).
+
+**Checked.** Type check; build; the scratch script (the status line, the order of the column, the Fill ☰, the names
+fold, a road clicked, nudged, copied and pasted, Delete); `city-maps.e2e.ts` (copy on port 4821). One picture.
+
+**Left.** One Copies tool for Stamp and Repeat (flatcity-21), the library's entries as tools (-23), "Houses round a
+block" from Fill's template (-31), typing names on the map and choosing inside Names (-35, -36), Strip's and Site's
+templates as pictures (-39), Find's rows added one by one (-40), the side view from more places (-41), a kind's
+settings beside the tools (-63), the kept roads' look seen whole (-89, the painter), "Work in 2000" moved and
+renamed (-17: the city test reads its words; for the texts pass).
+
 ### D513. Building a city, step 3h.1: the makers' buttons in one place, less standing help, a map's size in its unit (17 December 2026)
 
 **Why.** Step 3h.1 of the interface plan (D486): the worst of 31 points on flat and city maps. Keep, Try another and

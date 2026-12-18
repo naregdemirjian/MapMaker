@@ -75,3 +75,28 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
 const STEP_KEY = (spaceId: string) => `mapmaker.flatStep.${spaceId}`;
 export function rememberStep(spaceId: string, step: BuildStep): void { try { localStorage.setItem(STEP_KEY(spaceId), step); } catch { /* (no storage: not kept) */ } }
 export function rememberedStep(spaceId: string): BuildStep | null { try { return (localStorage.getItem(STEP_KEY(spaceId)) as BuildStep | null) || null; } catch { return null; } }
+
+/** (flatcity-13) Each building tool's own one-line how-to, for the status line. */
+export const STEP_HOW: Record<BuildStep, string> = {
+  ground: 'Choose a kind of land and make it, or switch to Brushes and drag over the map',
+  water: 'Click where a river rises: it runs downhill. Or click its points; double-click to finish',
+  land: 'Click round the area; double-click to finish',
+  roads: 'Click its points; double-click to finish. Alt: free of all help; I picks up the kind under the pointer',
+  buildings: 'Click a road, click inside a block, or drag out a building',
+  symbols: 'Click to place the symbol',
+  names: 'Click to place the name; a road or river with a name carries it along it',
+  pictures: 'Choose a picture, then click to place it',
+  sheet: 'Tick "Show the sheet", then give it a title and what it shows',
+  layout: 'Click round the part of the map to lay out; double-click the last point',
+  fill: 'Click inside a block, or click round an area; then Keep',
+  strip: 'Click along the line the strip follows; double-click the last point',
+  site: 'Click a place, or click round its outline; then Keep',
+  skyline: 'Click where the city peaks and drag outwards as far as the heights fall away',
+  years: 'Click round where the town\'s edge lay at a date; Enter closes it',
+  connect: 'Click two places or more; double-click the last: the line finds its way',
+  stamp: 'Click to place the stamp held; R turns it',
+  repeat: 'Choose what to repeat, then click along a line or round an area',
+  divide: 'Click a block or an area to cut into lots',
+  guides: 'Drag on the map to draw a guide',
+  find: 'Choose what to find; what answers is counted, then chosen',
+};

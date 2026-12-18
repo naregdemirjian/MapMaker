@@ -5,14 +5,14 @@ import { MAIN_BRANCH } from '../../world-model/schema.ts';
 import { branchName } from '../../temporal-engine/branches.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FrameMeter } from '../frame-meter.ts';
-import { useLive, store } from '../store.ts';
+import { useLive, useStore, store } from '../store.ts';
 import { controlsKey } from '../keys.ts';
 import {
   makeView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
 } from '../../render-engine/camera.ts';
 import { DEFAULT_STYLE, frontsMindLand, type PassName } from '../../render-engine/map-renderer.ts';
 import { FLAT_PASSES } from '../../render-engine/flat-draw.ts';
-import { flatOf, roundLength, flatFit, radiusOf } from '../../domain/flat.ts';
+import { flatOf, roundLength, flatFit, radiusOf, thingCount } from '../../domain/flat.ts';
 import { flatTakes, flatDown, flatMove, flatUp, flatDouble, flatKey, flatThingAt, drawFlatOverlay, setFlatRedraw, flatHoverCursor } from '../flat-tool.ts';
 import type { TerrainNest } from '../../render-engine/terrain-gl.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
@@ -2172,6 +2172,7 @@ export function MapView() {
       />
       {!presentation && <MapHud view={view} quiet={quiet} />}
       {!presentation && !quiet && <FlatSideView />}
+      {!presentation && !quiet && <EmptySheetLine />}
       {!presentation && !quiet && s.adjust && <SmartAdjustPanel />}
       {!presentation && !quiet && s.compare.on && s.mode === 'world' && <CompareBar />}
       {s.viewSettings.showSpeed && (
@@ -2345,4 +2346,12 @@ function drawAnchors(ctx: CanvasRenderingContext2D, anchors: Anchor[], project: 
     ctx.strokeRect(p[0] - r, p[1] - r, 2 * r, 2 * r);
   });
   ctx.restore();
+}
+
+/** (flatcity-96) One plain line on a new, empty flat map in Map Studio, until something is made. */
+function EmptySheetLine() {
+  const s = useStore();
+  const sp = s.world?.get('map_space', s.spaceId), f = flatOf(sp);
+  if (!f || s.pageNow() !== 'map' || f.ground || thingCount(s.world!, s.spaceId) > 0) return null;
+  return <div className="empty-sheet-line" data-testid="empty-sheet-line">Start with Ground at the left, or lay out the streets with Layout or Roads.</div>;
 }

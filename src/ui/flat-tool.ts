@@ -24,7 +24,7 @@ import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, 
 import { Tx } from '../world-model/world.ts';
 import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
 import { layoutNumbersFor } from './flat-tool-state.ts';
-import { thingsInBox, thingsByIds, transformThings, stampById, stampThings, placeStamp, stampOf, type Stamp } from '../domain/flat-stamps.ts';
+import { thingsInBox, thingsByIds, transformThings, copyThings, boxOfThings, stampById, stampThings, placeStamp, stampOf, type Stamp } from '../domain/flat-stamps.ts';
 import { repeatPlacements, repeatGround, repeatThings, repeatOnMap, stampRoom, stampSides, type Placement, type RepeatPlace, type RepeatAsk } from '../domain/flat-repeat.ts';
 import { KIND_GROUP, type FlatKind } from '../domain/flat.ts';
 import { connectGround, connectWay, connectBox, connectOnMap, type ConnectWay } from '../domain/flat-connect.ts';
@@ -226,7 +226,14 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       if (hit && many().set.has(hit)) { drag = { kind: 'move-many', from: q, to: q, moved: 0 }; return true; }
       return false;
     }
-    const t = chosen();
+    let t = chosen();
+    // (flatcity-29) A press on a thing not chosen chooses it, and a drag moves it at once; a corner of the thing
+    // already chosen comes first.
+    const onCorner = !!t && t.props.locked !== true && t.kind !== 'symbol' && t.kind !== 'name' && t.kind !== 'picture' && t.geom.some((_, i) => i % 2 === 0 && Math.hypot(t!.geom[i] - q![0], t!.geom[i + 1] - q![1]) <= 6 * mpp);
+    if (!onCorner) {
+      const hit = flatThingAt(view, p), ht = hit && hit !== t?.id ? thingById(store.world!, hit) : null;
+      if (ht) { store.set({ selection: { kind: 'flat', id: ht.id }, multi: null }); t = ht; }
+    }
     if (!t) return false;
     // (A locked thing, D395, is chosen as any other but stays where it is: the drag moves the map.)
     if (t.props.locked === true) return false;
@@ -553,6 +560,41 @@ export function flatTakeBack(doIt = true): boolean {
 }
 
 /** Enter finishes, Backspace takes the last point back, Escape gives up; Delete takes the chosen thing away. */
+/**
+ * (flatcity-28, flatcity-25) The editing keys of a flat map in Map Studio, heard by the app's own key listener (before
+ * the date's arrows): Ctrl+C keeps what is chosen, Ctrl+V puts copies of it beside it, chosen (each paste a step
+ * further); the arrows nudge what is chosen by a pixel of the screen, with Shift by ten.
+ */
+export function flatEditKey(e: KeyboardEvent): boolean {
+  if (!flatHere() || store.pageNow() !== 'map' || controlsKey(e)) return false;
+  // (flatcity-28) Ctrl+C keeps what is chosen; Ctrl+V puts copies of it beside it, chosen (each paste a step further).
+  // (flatcity-25) The arrow keys nudge what is chosen by a pixel of the screen, with Shift by ten.
+  const ids = store.flatMany.length ? [...store.flatMany] : store.selection?.kind === 'flat' ? [store.selection.id] : [];
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'c' || e.key === 'C') && ids.length) { copied = { space: store.spaceId, ids, n: 0 }; store.toast(`${ids.length === 1 ? 'One thing' : `${ids.length.toLocaleString('en')} things`} copied: Ctrl+V puts ${ids.length === 1 ? 'a copy' : 'copies'} beside ${ids.length === 1 ? 'it' : 'them'}.`, 'info'); return true; }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'v' || e.key === 'V') && copied && copied.space === store.spaceId) { pasteCopied(); return true; }
+  if (ids.length && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.startsWith('Arrow')) {
+    const step = (pointer ? metresPerPx(pointer.view) : 1) * (e.shiftKey ? 10 : 1);
+    const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, dy = e.key === 'ArrowDown' ? -step : e.key === 'ArrowUp' ? step : 0;
+    if (dx || dy) { store.execute((w) => transformThings(w, store.spaceId, ids, { dx, dy }, ids.length === 1 ? 'Nudge it' : 'Nudge them')); redraw(); return true; }
+  }
+  return false;
+}
+
+/** (flatcity-28) What Ctrl+C kept, and how many times it was pasted. */
+let copied: { space: string; ids: string[]; n: number } | null = null;
+/** Copies of what was copied, beside it (a tenth of its size away, further at each paste), chosen. */
+export function pasteCopied(ids?: string[]): void {
+  const c = ids ? { space: store.spaceId, ids, n: 0 } : copied;
+  if (!c || c.space !== store.spaceId) return;
+  const live = c.ids.filter((id) => thingById(store.world!, id));
+  if (!live.length) { store.toast('What was copied is no longer on the map.', 'info'); return; }
+  const box = boxOfThings(store.world!, live), d = (box ? Math.max(10, Math.min(box[2] - box[0], box[3] - box[1]) * 0.1) : 10) * (c.n + 1);
+  const made = store.execute((w) => copyThings(w, store.spaceId, live, d, -d));
+  if (!ids && copied) copied = { ...copied, n: copied.n + 1 };
+  if (made) { if (made.length === 1) store.set({ selection: { kind: 'flat', id: made[0] }, flatMany: [] }); else chooseFlat(made); }
+  redraw();
+}
+
 export function flatKey(e: KeyboardEvent): boolean {
   if (!flatHere() || store.pageNow() !== 'map') return false;
   // (A key typed into a box, or the own key of the control in hand, a tick box's Space: not the map's. keys.ts, D497.)
@@ -1332,7 +1374,7 @@ function fillBlockAt(q: Pt): boolean {
   const b = store.flatTool.buildings;
   const made = fillBlock(store.world!, store.spaceId, ring, { frontage: b.frontage, depth: b.depth, gap: b.gap, seed: seedOf(ring.join(',')) });
   if (!made.length) { store.toast('No house fits in that block: make the houses smaller.', 'info'); return true; }
-  store.execute((w) => addOnLevel(w, made, `Fill a block with ${made.length} houses`));
+  store.execute((w) => addOnLevel(w, ofKind(made), `Fill a block with ${made.length} houses`));
   return true;
 }
 
@@ -1348,6 +1390,8 @@ function lineUpClick(q: Pt): void {
   redraw();
 }
 
+/** (flatcity-32) The houses made along a road or round a block are of the kind chosen in Buildings. */
+const ofKind = (made: NewThing[]): NewThing[] => { const cls = store.flatTool.buildings.cls; return cls === 'house' ? made : made.map((t) => (t.kind === 'building' ? { ...t, props: { ...t.props, cls } } : t)); };
 function housesAlongNear(q: Pt, mpp: number): void {
   const near = Math.max(30, 20 * mpp);
   const road = thingsIn(store.world!, store.spaceId, [q[0] - near, q[1] - near, q[0] + near, q[1] + near]).filter((t) => t.kind === 'road').map((t) => ({ t, d: nearestOnLine(smoothRoad(t), q[0], q[1]).d })).sort((a, b) => a.d - b.d)[0];
@@ -1355,7 +1399,7 @@ function housesAlongNear(q: Pt, mpp: number): void {
   const b = store.flatTool.buildings, k = roadClass(road.t.props.cls);
   const made = housesAlong(store.world!, store.spaceId, smoothRoad(road.t), { roadWidth: Number(road.t.props.width ?? k.width), frontage: b.frontage, depth: b.depth, gap: b.gap, setback: 1.5, sides: 'both', seed: seedOf(road.t.id) + store.world!.tableRevision('flat_thing'), skipId: road.t.id });
   if (!made.length) { store.toast('No room for houses along that road.', 'info'); return; }
-  store.execute((w) => addOnLevel(w, made, `Build ${made.length} houses along ${road.t.name || 'the road'}`));
+  store.execute((w) => addOnLevel(w, ofKind(made), `Build ${made.length} houses along ${road.t.name || 'the road'}`));
 }
 
 function placeSymbol(q: Pt): void {

@@ -10,7 +10,7 @@ export interface FlatTick { id: FlatTickId; name: string; hint: string; on: (f: 
 
 export const FLAT_TICKS: FlatTick[] = [
   { id: 'close', name: 'Close-up', hint: 'Pavements, lane lines, trees and lamps, as each kind of line has them, drawn when you come near (from about 1 m to a pixel)', on: (f) => f.close > 0 },
-  { id: 'heights', name: 'Heights', hint: 'Every building coloured by how high it stands (the low ones as ever), with its shadow', on: (f) => f.heights },
+  { id: 'heights', name: 'Building heights', hint: 'Every building coloured by how high it stands (the low ones as ever), with its shadow', on: (f) => f.heights },
   { id: 'tilt', name: 'Tilted', hint: 'Every building whose height is known stands up from the plan; the plan under it stays true', on: (f) => f.tilt },
 ];
 /** The hours of the day the shadows can be drawn at. */

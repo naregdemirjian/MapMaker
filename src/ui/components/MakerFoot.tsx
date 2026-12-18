@@ -44,3 +44,14 @@ export function useKeptFold(key: string, open = false): [boolean, (v: boolean) =
 export function FoldLine({ open, onToggle, label, testId }: { open: boolean; onToggle: (v: boolean) => void; label: string; testId: string }) {
   return <button type="button" className="small link fold-line" aria-expanded={open} onClick={() => onToggle(!open)} data-testid={testId}>{open ? '▾' : '▸'} {label}</button>;
 }
+
+/** (flatcity-30) A small ☰ at the corner of a tool's panel, holding its rarer actions. */
+export function CornerMenu({ children, testId, title }: { children: React.ReactNode; testId: string; title: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="corner-menu">
+      <button type="button" className="small link" aria-expanded={open} aria-label={title} title={title} onClick={() => setOpen(!open)} data-testid={testId}>☰</button>
+      {open && <div className="corner-menu-list" data-testid={`${testId}-list`}>{children}</div>}
+    </div>
+  );
+}
