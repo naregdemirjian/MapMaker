@@ -54,7 +54,7 @@ export function stopGalaxyRender(): void { stopper?.abort(); }
 export async function renderGalaxy(o: { spaceId: string; galaxy: GalaxySettings; look: GalaxyAppearance; camera: Camera; w: number; h: number; radius: number; scale: number; samples: number }): Promise<boolean> {
   if (job) throw new Error('A render is already being made.');
   const vol = galaxyVolume();
-  if (!vol) throw new Error('This computer’s graphics card cannot draw the galaxy in three dimensions, so it cannot be rendered.');
+  if (!vol) throw new Error('This graphics card cannot render the galaxy.');
   const projectId = store.projectId;
   if (!projectId) throw new Error('No project is open.');
   // (The same framing as the view, larger: the camera's projection scales with the picture's size.)

@@ -5749,7 +5749,7 @@ try {
     assert.equal(await text('studio-value-water'), '0.00');
     await page.getByTestId('studio-status').waitFor();
     await settled(await drawnNow());
-    assert.equal(await text('studio-readout-sea'), 'none: all of the surface is land');
+    assert.equal(await text('studio-readout-sea'), 'none: all land');
     assert.match(await text('studio-readout-interior'), /a single rigid lid/);
     const dry = await page.evaluate(() => {
       const c = document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
@@ -6060,7 +6060,7 @@ try {
     await redrawn(first);
     assert.equal(await page.getByTestId('studio-progress').count(), 0, 'no history made');
     const fate = await text('studio-fate');
-    assert.match(fate, /^Too much sunlight for seas: they have boiled away\. With seas the planet would take in (\d+) W\/m² of its star's light; a planet with seas can shed no more than (\d+) W\/m² as heat \(a runaway greenhouse\)\. The water was lost to space/);
+    assert.match(fate, /^Sunlight boiled the seas\. With seas the planet would take in (\d+) W\/m² of its star's light; a planet with seas can shed no more than (\d+) W\/m² as heat \(a runaway greenhouse\)\. The water was lost to space/);
     // (More taken in than seas can stand: the limit near the 282 W/m² known for the Earth's air, D266.)
     const [, takes, sheds] = fate.match(/take in (\d+) W.*no more than (\d+) W/)!.map(Number);
     assert.ok(takes > sheds && sheds > 265 && sheds < 282, `${takes} against ${sheds} W/m²`);
@@ -6101,7 +6101,7 @@ try {
     const kept = await drawnNow();
     await page.getByTestId('studio-keep-water').uncheck();
     await redrawn(kept);
-    assert.match(await text('studio-fate'), /^Too much sunlight for seas/);
+    assert.match(await text('studio-fate'), /^Sunlight boiled the seas/);
     assert.ok((await seen()).sea < 0.005);
     // Closer (0.3 AU): scorched rock, dark, at some two hundred degrees.
     const before = await drawnNow();
@@ -6115,7 +6115,7 @@ try {
     // Its temperatures in colour: the legend says how the scale goes on past 50 °C.
     await page.getByTestId('studio-layer').selectOption('temperature');
     await page.waitForFunction(() => ((document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement).dataset.drawn ?? '').startsWith('temperature:'), undefined, { timeout: 120_000 });
-    assert.match(await text('studio-legend'), /^Temperature at the surface: -?[\d,]+ °C to \d+ °C \(above 50 °C: dark red, then purple and pink, white at 3,000 °C\)/);
+    assert.match(await text('studio-legend'), /^Temperature at the surface: -?[\d,]+ °C to \d+ °C \(over 50 °C: dark red → purple → pink → white at 3,000 °C\)/);
     const hot = await seen();
     assert.ok(hot.r > 120 && hot.b > 80 && hot.g < 90, `purples, not the reds of a warm Earth (${hot.r.toFixed(0)}, ${hot.g.toFixed(0)}, ${hot.b.toFixed(0)})`);
     await page.getByTestId('studio-layer').selectOption('satellite');
@@ -6151,7 +6151,7 @@ try {
     assert.match(await text('studio-value-co2'), /^40,1\d\d parts in a million$/);
     await redrawn(back);
     const strong = await text('studio-fate');
-    assert.match(strong, /^Too strong a greenhouse for seas: they have boiled away\. This air holds so much heat in already that a planet with seas under it can shed no more than (\d+) W\/m² as heat; with seas this one would take in (\d+) W\/m² of its star's light \(a runaway greenhouse\)\./);
+    assert.match(strong, /^Greenhouse heat boiled the seas\. This air holds so much heat in already that a planet with seas under it can shed no more than (\d+) W\/m² as heat; with seas this one would take in (\d+) W\/m² of its star's light \(a runaway greenhouse\)\./);
     const [, most, taken] = strong.match(/no more than (\d+) W.*take in (\d+) W/)!.map(Number);
     assert.ok(taken > most && most < 230 && taken < 250, `${taken} against ${most} W/m²`);
     assert.ok((await seen()).sea < 0.005);
@@ -6272,9 +6272,9 @@ try {
     assert.equal(await text('studio-air-note'), 'No air.');
     await redrawn(first);
     assert.equal(await page.getByTestId('studio-progress').count(), 0, 'no history made');
-    assert.match(await text('studio-fate'), /^Too little air for liquid water: the seas are gone\. Under less than 0\.006 bar of air water is ice or vapour, never liquid, and where the sun is high ice does not last here \(at the equator its year would be at -\d+ °C; ice lasts below -153 °C\)\. The water went into vapour; some was lost to space, and nowhere on the planet is cold enough to hold the rest as ice\./);
+    assert.match(await text('studio-fate'), /^Too little air for liquid water: the seas are gone\. Under less than 0\.006 bar of air water is ice or vapour, never liquid, and where the sun is high ice does not last here \(at the equator its year would be at -\d+ °C; ice lasts below -153 °C\)\. The water went into vapour; some was lost to space\./);
     assert.equal(await text('studio-readout-sea'), 'none: gone into vapour for want of air');
-    assert.equal(await text('studio-readout-winds'), 'none: the planet has no air');
+    assert.equal(await text('studio-readout-winds'), 'None (no air)');
     assert.equal(await text('studio-why-air'), 'Given no airNo air: nothing to hold heat or carry it');
     // (D262) With no air the ground follows the sun: its days and its nights, read from the model; a place says so.
     await page.waitForFunction(() => /its days reach/.test(document.querySelector('[data-testid=studio-readout-temperature]')?.textContent ?? ''), undefined, { timeout: 60_000 });
@@ -6343,9 +6343,9 @@ try {
     const lost = await text('studio-air-fate');
     assert.match(lost, /^The planet cannot hold its air: it has leaked away to space\. For the light it gets, a planet needs an escape speed of 5\.5 km\/s to hold air; this one has (\d\.\d) km\/s\. \(One line parts the worlds with air from those without across the Solar System/);
     assert.ok(Number(lost.match(/this one has (\d\.\d) km/)![1]) < 5.5);
-    assert.match(await text('studio-fate'), /^Too little air for liquid water: the seas are gone\. Under less than 0\.006 bar of air water is ice or vapour, never liquid \(and this planet has lost its air\)/);
+    assert.match(await text('studio-fate'), /^Too little air for liquid water: the seas are gone\. Under less than 0\.006 bar of air water is ice or vapour, never liquid\./);
     await page.getByTestId('studio-step-air').click();
-    assert.equal(await text('studio-air-note'), 'Lost: the planet cannot hold air (said under the picture).');
+    assert.equal(await text('studio-air-note'), 'Lost to space.');
     const small = await drawnNow();
     assert.ok((await seen()).sea < 0.005);
     // Its air kept by hand: said so, and its seas there again (open or frozen, as its climate has them).
@@ -6499,7 +6499,7 @@ try {
     await page.getByTestId('studio-preset-scorched').click();
     assert.match(await text('studio-explain'), /five times the sunlight/);
     await redrawn(was);
-    assert.match(await text('studio-fate'), /^Too much sunlight for seas/);
+    assert.match(await text('studio-fate'), /^Sunlight boiled the seas/);
     assert.match(await surface(/scorched rock everywhere/), /over 100 °C/);
     assert.ok((await seen()).sea < 0.005, 'no sea');
     await h.screenshot('planet-studio-scorched-world');
@@ -6611,7 +6611,7 @@ try {
       return !document.querySelector('[data-testid=studio-status]') && !document.querySelector('[data-testid=studio-progress]') && d.startsWith('satellite:');
     }, undefined, { timeout: 300_000 });
     await page.getByTestId('studio-step-explore').click();
-    assert.match(await text('studio-kept-note'), /^This map's planet was read from the project, as it was made: nothing was worked out again\. What is worked out for a planet at every point .* is kept in the project's folder/);
+    assert.match(await text('studio-kept-note'), /^Kept with the project\.\s+What is worked out for a planet at every point .* is kept in the project's folder/);
     const box = (await page.getByTestId('studio-canvas').boundingBox())!;
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
     await page.getByTestId('studio-card').waitFor({ timeout: 120_000 });

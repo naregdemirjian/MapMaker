@@ -130,7 +130,7 @@ export function FieldToolOptions() {
           </label>
         )}
         <span className="muted tool-hint" data-testid="field-hint">Click the map: {FIELD_TYPES[type].name.toLowerCase()} from {rec ? `"${rec.name}"` : fmt(s.time)}, gone after about {lengthText(lifespan(src))}.</span>
-        {count > 0 && <button className="link" onClick={() => s.execute((wd) => cmd.deleteFeatures(wd, wd.all('feature').filter((f) => f.layer_id === layer.id).map((f) => f.id)))} data-testid="field-clear" title="Take every source on this layer away (one step, which can be undone)">Remove all {count} source{count === 1 ? '' : 's'}</button>}
+        {count > 0 && <button className="link" onClick={() => s.execute((wd) => cmd.deleteFeatures(wd, wd.all('feature').filter((f) => f.layer_id === layer.id).map((f) => f.id)))} data-testid="field-clear" title="Take every source on this layer away">Remove all {count} source{count === 1 ? '' : 's'}</button>}
       </>}
     </div>
   );
@@ -220,7 +220,7 @@ export function DisasterToolOptions() {
       </label>}
       {!d.many && d.id === 'nuclear' && <>
         <span className="inline">{STRIKE_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${d.size === v ? 'on' : ''}`} onClick={() => set({ size: v })} title={hint} data-testid={`disaster-yield-${v}`}>{label}</button>)}</span>
-        <label className="inline" title="In the air: the blast spreads farthest, little fallout. On the ground: a crater, the blast reaches less far, heavy fallout downwind.">Burst
+        <label className="inline" title="Air: widest blast, little fallout. Ground: a crater, heavy fallout downwind.">Burst
           <select value={look.burst ?? 'air'} onChange={(e) => set({ burst: e.target.value as 'air' | 'ground' })} data-testid="disaster-burst">
             <option value="air">in the air</option><option value="ground">on the ground</option>
           </select>
@@ -243,10 +243,10 @@ export function DisasterToolOptions() {
         </label>
       )}
       {!d.many && (d.id === 'nuclear' || d.id === 'accident') && <>
-        <label className="check inline" title="A closed zone and a no-go zone round it, with the warning sign, staying on the map for years (an accident's for decades)">
+        <label className="check inline" title="Closed and no-go zones with warning signs, for years (accidents: decades).">
           <input type="checkbox" checked={!!look.zones} onChange={(e) => set({ zones: e.target.checked })} data-testid="disaster-zones" /> Danger zones
         </label>
-        <label className="check inline" title="A rare look: its radiation in the air too, drifting with the winds for days, thinning as it spreads">
+        <label className="check inline" title="Radiation drifting with the winds for days, thinning out.">
           <input type="checkbox" checked={!!look.air} onChange={(e) => set({ air: e.target.checked })} data-testid="disaster-air" /> Radiation in the air
         </label>
       </>}
@@ -270,13 +270,13 @@ export function DisasterToolOptions() {
       </>}
       {/* (D537, history-35) Ground and wind folded under one button. */}
       <FoldOut label="Settings ▾" title="Where it lies and the wind" testId="disaster-settings">
-      <label className="inline" title="Where it lies: over land and sea, on land only (it stops at the coast), or at sea only. Smoke, ash, dust and fallout in the air go over both.">Over
+      <label className="inline" title="Smoke, ash, dust and fallout in the air cross both anyway.">Over
         <select value={look.ground} onChange={(e) => set({ ground: e.target.value as DisasterLook['ground'] })} data-testid="disaster-ground">
           <option value="all">land and sea</option><option value="land">land only</option><option value="sea">sea only</option>
         </select>
       </label>
       {t.wind && (
-        <label className="inline" title={d.many ? 'No wind: their smoke, ash or fallout spreads round each as a cloud. Steady: carried one way (many at once are drawn with a steady wind, to draw fast enough).' : 'No wind: its smoke, ash or fallout spreads round it as a cloud. Steady: carried one way. Changing: a natural drift that wavers and bends.'}>Wind
+        <label className="inline" title={d.many ? 'No wind: their smoke, ash or fallout spreads round each as a cloud. Steady: carried one way (many at once are drawn with a steady wind, to draw fast enough).' : 'None: a cloud all round. Steady: one way. Changing: a wavering drift.'}>Wind
           <select value={d.many && look.wind === 'changing' ? 'steady' : look.wind} onChange={(e) => set({ wind: e.target.value as DisasterLook['wind'] })} data-testid="disaster-wind-kind">
             <option value="none">none</option><option value="steady">steady</option>{!d.many && <option value="changing">changing</option>}
           </select>
@@ -289,7 +289,7 @@ export function DisasterToolOptions() {
       )}
       </FoldOut>
       {/* (D538, history-69) Only once one is placed. */}
-      {last.length > 0 && <button className="link" disabled={!last.length} onClick={() => s.execute((wd) => cmd.reshapeSources(wd, last, 1 + Math.floor(Math.random() * 999_983)))} data-testid="disaster-reshape" title={last.length ? 'Give the disaster you placed last another shape of its own (one step, which can be undone)' : 'Place a disaster first: then this gives it another shape'}>Another shape</button>}
+      {last.length > 0 && <button className="link" disabled={!last.length} onClick={() => s.execute((wd) => cmd.reshapeSources(wd, last, 1 + Math.floor(Math.random() * 999_983)))} data-testid="disaster-reshape" title={last.length ? 'Give the disaster you placed last another shape of its own' : 'Place a disaster first: then this gives it another shape'}>Another shape</button>}
       {d.many
         ? <span className="muted tool-hint" data-testid="disaster-hint">Drag across the map (or click): {d.count.toLocaleString('en')} {t.name.toLowerCase()}{d.count === 1 ? '' : 's'} scattered within {d.brushKm} km of the stroke, {d.over > 0 ? `one by one over ${d.over} ${d.overUnit}` : 'all at once'}, {rec ? `in "${rec.name}"` : `as a new event from ${fmt(s.time)}`}; spreading conditions as circles, no craters; one undo takes it all back.</span>
         : <span className="muted tool-hint" data-testid="disaster-hint">{t.hint}. Click the map: {plan.name.toLowerCase()} {rec ? `in "${rec.name}"` : `as a new event from ${fmt(s.time)}`}{plan.crater && !terrain ? ' (no crater: this map has no terrain)' : ''}; one undo takes it all back.</span>}

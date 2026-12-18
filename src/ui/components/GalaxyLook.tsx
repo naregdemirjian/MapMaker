@@ -10,6 +10,7 @@ import { DEFAULT_SKY, NAME_FONTS, type SkyLook, type NameFont, type RealmStyle }
 import { APPEARANCE_PARTS, DEFAULT_APPEARANCE, appearanceOf, sameAppearance, currentRender, type GalaxyAppearance } from '../../space/galaxy-look.ts';
 import { placeMark, ATLAS_COLOURS } from '../../space/galaxy-marks.ts';
 import { Slider } from './LabelStyles.tsx';
+import { Help } from './Help.tsx';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const FONTS: Array<[NameFont, string]> = [['sans', 'Plain'], ['serif', 'Serif'], ['mono', 'Typewriter'], ['display', 'Rounded']];
@@ -75,7 +76,7 @@ export function GalaxyLookDialog({ onStars, inPanel }: { onStars: () => void; in
     <div className={inPanel ? 'sky-look-panel' : 'modal-back see-through'}>
       <div className={inPanel ? 'sky-look in-panel' : 'modal sky-look'} role={inPanel ? undefined : 'dialog'} aria-label="How the galaxy looks" data-testid={inPanel ? 'galaxy-look-panel' : 'galaxy-look-dialog'}>
         {!inPanel && <div className="modal-head"><h2>How the galaxy looks</h2><button className="close" onClick={close} aria-label="Close">×</button></div>}
-        <p className="muted">The galaxy as photographed, and the map drawn over it. The 3D view shows each change as you make it; a render keeps the look it was made with until it is rendered again.</p>
+        <p className="muted">The galaxy's look <Help text="Changes show at once in 3D; a render keeps its look until rendered again." /></p>
 
         <h4>The galaxy</h4>
         {APPEARANCE_PARTS.map((p) => (
@@ -83,11 +84,11 @@ export function GalaxyLookDialog({ onStars, inPanel }: { onStars: () => void; in
             <Slider value={app[p.key]} def={DEFAULT_APPEARANCE[p.key]} min={p.min} max={p.max} step={p.key === 'exposure' ? 0.05 : 0.05} onCommit={(v) => setApp({ [p.key]: v }, `Galaxy: ${p.label.toLowerCase()}`)} format={pct} testId={`galaxy-look-${p.key}`} />
           </label>
         ))}
-        {!sameAppearance(app, DEFAULT_APPEARANCE) && <div className="sky-actions"><button onClick={() => setApp({ ...DEFAULT_APPEARANCE }, 'Galaxy: as it looks at first')} data-testid="galaxy-look-reset" title="Every part of the galaxy's look as it is at first">As at first</button></div>}
-        {stale && <p className="muted small-note" data-testid="galaxy-look-stale">The render was made with another look: render again from the 3D view to see this one in it.</p>}
+        {!sameAppearance(app, DEFAULT_APPEARANCE) && <div className="sky-actions"><button onClick={() => setApp({ ...DEFAULT_APPEARANCE }, 'Galaxy look reset')} data-testid="galaxy-look-reset" title="Reset all the galaxy's sliders">As at first</button></div>}
+        {stale && <p className="muted small-note" data-testid="galaxy-look-stale">The render is out of date: render again from the 3D view.</p>}
 
         <h4>The map</h4>
-        {choice('Places drawn as', 'galaxyMarks', [['atlas', 'Symbols by kind'], ['stars', 'Stars']], 'Nebulae, clusters, the remains of supernovae, black holes and the rest each by its own symbol, or all as stars')}
+        {choice('Places drawn as', 'galaxyMarks', [['atlas', 'Symbols by kind'], ['stars', 'Stars']], 'Each kind its own symbol, or all as stars')}
         {look.galaxyMarks === 'atlas' && <Legend background={look.background} />}
         {look.galaxyMarks === 'stars' && <div className="sky-actions"><button onClick={onStars} data-testid="galaxy-look-stars" title="Their colours, shapes, glows and spikes">How the stars are drawn…</button></div>}
         {choice('Lines', 'galaxyGrid', [['atlas', 'Rings, and directions from the Sun'], ['rings', 'Rings round the middle'], ['none', 'None']], 'Rings round the middle every so many light-years; directions out from the Sun every 30° (galactic longitude: 0° toward the middle, the numbers round the rim)')}
@@ -95,10 +96,10 @@ export function GalaxyLookDialog({ onStars, inPanel }: { onStars: () => void; in
         {look.galaxyGrid !== 'none' && <>{colour('Lines\' colour', 'grid')}{slider('Lines\' strength', 'gridOpacity', 0, 1, 0.02)}</>}
         {colour('Names', 'names')}
         {choice('Lettering', 'nameFont', FONTS)}
-        {colour('Background', 'background', 'The colour round the galaxy where nothing is drawn (the render keeps its own)')}
+        {colour('Background', 'background', 'Background colour (a render keeps its own)')}
 
         <h4>Realms</h4>
-        {choice('Drawn as', 'realms', REALMS, 'How the star systems countries and factions hold are shown')}
+        {choice('Drawn as', 'realms', REALMS, "How countries' and factions' systems are shown")}
         {look.realms !== 'none' && <>
           {slider('Fill', 'realmFill', 0, 1, 0.02)}
           {look.realms === 'borders' && slider('Border', 'realmBorder', 0, 8, 0.1, (v) => (v ? v.toFixed(1) : 'none'))}

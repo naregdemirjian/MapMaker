@@ -13,6 +13,7 @@ import { ThingMaps } from './Links.tsx';
 import { PropGroup } from '../shell/Group.tsx';
 import { outlinerLists } from '../panels/Lists.tsx';
 import { OwnBodyFacts } from './OwnSystem.tsx';
+import { Help } from './Help.tsx';
 
 /** (properties-95) A star's brightness against the Sun's, in words. */
 function brightWords(absmag: number, sun: boolean): string {
@@ -58,7 +59,7 @@ export function StarPanel({ id }: { id: number }) {
         {(body || moon) && <tr><td>From the Sun</td><td data-testid="star-distance">{st.dist.toFixed(2)} au ({Math.round(st.dist * 149.598).toLocaleString()} million km) on {fmt(s.time)}</td></tr>}
         {body && <tr><td>Goes round in</td><td>{orbitalYears(body) < 2 ? `${Math.round(orbitalYears(body) * 365.25)} days` : `${orbitalYears(body).toFixed(1)} years`}</td></tr>}
         {moon && <tr><td>Goes round in</td><td>{moon.days < 2 ? `${(moon.days * 24).toFixed(1)} hours` : `${moon.days.toFixed(1)} days`}{moon.retrograde ? ' (the other way round)' : ''}</td></tr>}
-        {moon && <tr><td colSpan={2} className="muted">Drawn round its planet far wider than it is.{moon.placed ? ' Where it is on this date, roughly.' : ' Where it is along its orbit is not its true place.'}</td></tr>}
+        {moon && <tr><td colSpan={2} className="muted">Drawn round its planet far wider than it is.{' '}<Help text={moon.placed ? 'Its place on this date is rough.' : 'Its place along the orbit is not its true one.'} /></td></tr>}
       </tbody></table> : <table className="facts"><tbody>
         <tr><td>Distance</td><td data-testid="star-distance">{st.id === 0 ? 'Here: the Sun' : `${st.dist.toFixed(2)} light-years`}</td></tr>
         {/* (properties-95, D542) Plain words first; the astronomers' figures in the hints. */}
@@ -74,7 +75,7 @@ export function StarPanel({ id }: { id: number }) {
           <div key={p.name} className="row" data-testid="star-planet" title={p.year ? `Found in ${p.year}${p.method ? ` ${foundBy(p.method)}` : ''}` : ''}>
             <b>{p.name}</b> <span className="muted">· {p.days !== null ? (p.days < 2 ? `round its star in ${(p.days * 24).toFixed(1)} hours` : p.days < 1000 ? `round its star in ${p.days < 20 ? p.days.toFixed(1) : Math.round(p.days)} days` : `round its star in ${(p.days / 365.25).toFixed(1)} years`) : 'its year not known'}{p.au !== null ? `, ${p.au < 0.1 ? p.au.toFixed(3) : p.au.toFixed(2)} au out` : ''} · {planetSize(p)}{p.year ? ` · found ${p.year}` : ''}</span>
           </div>))}</div>
-        <p className="muted">From the Open Exoplanet Catalogue (MIT licence).</p>
+        <p className="muted">Source <Help text="Planets from the Open Exoplanet Catalogue (MIT licence)." /></p>
       </PropGroup>}
       {system.length > 1 && <PropGroup id="star:system" title="Its system">
         {system.map((x) => <div key={x.id} className={`row ${x.id === id ? 'sel' : ''}`} onClick={() => s.set({ selection: { kind: 'star', id: x.id } })}><span className="swatch" style={{ background: starColour(x.spect) }} />{x.name} <span className="muted">· {starKind(x.spect).toLowerCase()}</span></div>)}
@@ -110,10 +111,13 @@ export function StarPanel({ id }: { id: number }) {
         ); })}
       </PropGroup>}
       <div className="buttons">
-        <button onClick={() => s.setCamera({ ...s.camera, target: [st.x, st.y, st.z] })} data-testid="star-centre" title={scene.own ? 'The view turns around it (⌂ goes back to the middle of the system)' : 'The view turns around this star (⌂ goes back to the Sun)'}>Turn the view around it</button>
+        <button onClick={() => s.setCamera({ ...s.camera, target: [st.x, st.y, st.z] })} data-testid="star-centre" title={scene.own ? '⌂ brings back the whole map' : '⌂ brings back the whole map'}>Turn the view around it</button>
       </div>
       {/* (space-102, D546) The source folded to one word. */}
-      <details className="star-source muted"><summary>Source</summary>{galaxy ? (st.minor || spaceSettingsOf(s.world?.get('map_space', s.spaceId))?.galaxy?.kind === 'invented' ? 'A star system of this map\'s own, made from its seed.' : 'Placed from where it is seen from the Sun (rounded distances from the literature); the arms after Reid et al. (2014).') : scene.own ? 'Where it is on the date viewed, from the orbit you gave it.' : solar ? 'Positions from JPL\'s orbital elements of the planets (Standish), for the date viewed.' : 'Positions from the HYG database v4.1 (CC BY-SA 4.0).'}</details>
+      {(() => {
+        const src = galaxy ? (st.minor || spaceSettingsOf(s.world?.get('map_space', s.spaceId))?.galaxy?.kind === 'invented' ? 'Invented for this map from its seed; not a real star.' : 'Real position, rounded distance; spiral arms after Reid et al. (2014).') : scene.own ? null : solar ? 'Positions for the date viewed, from JPL orbital elements (Standish).' : 'Star positions: HYG database v4.1 (CC BY-SA 4.0).';
+        return src && <div className="star-source muted">Source <Help text={src} /></div>;
+      })()}
     </div>
   );
 }

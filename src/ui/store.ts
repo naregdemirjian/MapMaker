@@ -2171,7 +2171,7 @@ export class AppStore {
   shotOfWholeHistory(openIt = false, format?: ShotSettings['format']): string | null {
     const w = this.world;
     const times = (this.engine?.changeInstants() ?? []).filter((t) => Number.isFinite(t.day));
-    if (!w || !times.length) { this.toast('There is no history to show yet: draw or import some changes first.', 'refusal'); return null; }
+    if (!w || !times.length) { this.toast('No history yet: draw or import some.', 'refusal'); return null; }
     const first = times[0], last = times[times.length - 1];
     const span = Math.max(1, last.day - first.day), pad = Math.max(30, Math.round(span * 0.02));
     const start = add(first, -pad), end = add(last, pad);

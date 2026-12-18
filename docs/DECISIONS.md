@@ -61,6 +61,24 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D563. Stage 3 texts, list C: Planet Studio, globe, solar systems, stars, galaxy look, disasters, presentation (18 December 2026)
+
+**What.** 181 texts of the interface review (D486), list C, brought to the review's wording: 132 shortened, 22 moved
+into a faint ? (`Help`), 9 removed, 9 on demand, 5 first-time (`HelpNote`, once), 4 never seen.
+**Counts.** Changed or already done: 177 (some ids share one string, so a change served two or three). Kept as they
+were: 4 (T1858, T2470, T3219, T3221: never seen, the review gave no new words).
+**How.** Where the review gave a tip, the words now sit in a `Help` beside the control (the seas/air "keep anyway"
+boxes, the moons' notes, a star's source, the kept-with-the-project note, the globe's film note, the graphics-card
+note, the realms heading); the three event kinds (ice age, greenhouse, sea rise) keep their strength notes as option
+titles. The first-time notes (editing the planet, exploring, the galaxy look) are `HelpNote`s that show once.
+**Own decisions.** The two legends of squares (what made the crust, kinds of water) lost their colour words, so each
+square is now drawn in the colour it names (`LEGEND_SWATCHES`, `legendMarks`). The fate text of a frozen planet lost
+its "lost its air" and "nowhere cold enough" clauses; the sentence was re-made so it still reads whole. "Finding where
+the seas freeze over…" was only capitalised (it is a slider's busy line, not a place for a ?). A star's source for an
+own planet system is no longer shown (the review: remove). Tests that look for the old words (`e2e/workflows.e2e.ts`,
+`test/planet-hot.test.ts`) were updated.
+**Not done.** Nothing unmatched; all 181 ids were found in the code (nine under other quoting).
+
 ### D560. Stage 3j.9: the projects window and the gallery's forms made plainer (17 December 2026)
 
 **Why.** The last 32 points of stage 3j: the projects window and the New map gallery's forms said things twice,

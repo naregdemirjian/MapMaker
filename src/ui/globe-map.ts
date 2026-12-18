@@ -25,12 +25,12 @@ export const PICTURE_PASSES: Record<MapPicture, PassName[]> = {
 /** Why the project's map cannot be laid on the globe's world now (null: it can): the Earth, or (D447) the invented planet. */
 export function globeMapProblem(world: 'earth' | 'invented' = 'earth'): string | null {
   const w = store.world;
-  if (!w) return 'Open a project to lay its map on the globe.';
+  if (!w) return 'No project open.';
   const space = w.get('map_space', store.spaceId);
-  if (!space) return 'The project has no map open.';
-  if (world === 'invented') return isInventedMap(space) ? null : 'The map open is not of an invented planet: it goes on the Earth.';
+  if (!space) return 'No map open.';
+  if (world === 'invented') return isInventedMap(space) ? null : 'This map belongs on the Earth.';
   if (space.kind !== 'sphere' || terrainSourceOf(space) !== 'earth') {
-    return isInventedMap(space) ? 'The map open is of an invented planet: choose Your planet (The world, above) to see it on its own globe.' : 'The map open is not of a world the globe shows.';
+    return isInventedMap(space) ? 'This map is of its own planet.' : 'The globe cannot show this map.';
   }
   return null;
 }
