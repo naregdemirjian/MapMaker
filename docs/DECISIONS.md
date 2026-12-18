@@ -61,6 +61,28 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D546. Space maps and planets, step 3f.7: own solar systems and a star's panel, worded once (18 December 2026)
+
+**Why.** The last of stage 3f: an own solar system named one action four ways, repeated its choices in notes and
+hid why a link was grey; a star's panel and the speed settings showed what does not apply.
+
+**What.**
+- Own solar system: the planet's menu without the general "Add a moon…", the rest under one "Add" heading (space-40);
+  the dialog's button "Add a star", as the menus say (41); a grey "Add a moon…" says to add a planet first (42); star
+  kinds "Sun-like star · as heavy as the Sun" (43); no line repeating "in the middle of the system" (44); the map
+  note only once its box is ticked, the rest in the box's hint (45); "1 au: the Earth's distance from the Sun" said in
+  the orbit's line (46); Remove marked as a removal (48); a planet's row "Distance", the date in its hint (49); a
+  moon says whose it is once (properties-94).
+- A star's panel: Held by with Give to… there (space-50, via D542's 51); Kind and Direction in words with the codes
+  in hints (100, 101, D542); the source folded to "Source" (102). The speed settings on a space map show only
+  Sharpness (116). Lists: "light-years" (89's last place).
+- Done earlier in this stage: 11, 14 to 16, 18, 29, 83, 85, 88, 89, 91 to 93, 117 (D540).
+
+**Checked.** Type check, build; the test browser: star kinds' words, a planet named "Star 1 b", the distance asked
+at once and kept (2 au), no map note until ticked. `npm test` (the whole suite).
+
+**Left.** space-65 across the whole app (see D544). The Galaxy Studio's 29 points, reworked in another session.
+
 ### D545. Space maps and planets, step 3f.6: the looks' drawers and the tools' lists say what they do (18 December 2026)
 
 **Why.** The stars' look drawer offered a third copy of 3D or chart, "Back to…" before any change, "Chart:" on ten

@@ -94,8 +94,8 @@ export function OrbitFields({ kind, form, set, sys, body, extra }: { kind: OwnKi
       </div>}
       <p className="muted small-note own-year" data-testid="own-orbit-year">
         {!whole ? 'Give the orbit its numbers.'
-          : !(orbit.au > 0) ? `It stands in ${from}.`
-          : `${moon ? `${Math.round(orbit.au * AU_KM).toLocaleString('en-GB')} km` : `${show(orbit.au, 4)} au`} from ${from}; once round in ${own && form.byHand && Number.isFinite(num(form.days)) ? `${timeWords(num(form.days))} (set by you)` : timeWords(days)}.`}
+          : !(orbit.au > 0) ? ''
+          : `${moon ? `${Math.round(orbit.au * AU_KM).toLocaleString('en-GB')} km` : `${show(orbit.au, 4)} au (1 au: the Earth's distance from the Sun)`} from ${from}; once round in ${own && form.byHand && Number.isFinite(num(form.days)) ? `${timeWords(num(form.days))} (set by you)` : timeWords(days)}.`}
         {light && <span data-testid="own-orbit-light"> {moon ? 'With its planet it' : 'It'} gets {share(light.earths)} times the light the Earth gets{moon ? '.' : `; round this star, seas can stay liquid from about ${show(light.zone[0], 2)} to ${show(light.zone[1], 2)} au.`}</span>}
       </p>
     </>
@@ -157,7 +157,7 @@ function BodyForm({ ask, sys, close }: { ask: OwnBodyAsk; sys: OwnSystem; close:
         <label>Name<input autoFocus value={name} onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} data-testid="own-body-name" /></label>
         {kind === 'star' && <label>What kind of star
           <select value={cls} onChange={(e) => setCls(e.target.value)} data-testid="own-body-star">
-            {STAR_CLASSES.map((c) => <option key={c.id} value={c.id}>{c.name}{c.id === 'G' ? ' (as the Sun)' : ''} · {c.massSun} of the Sun’s mass</option>)}
+            {STAR_CLASSES.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.massSun === 1 ? 'as heavy as the Sun' : c.massSun < 1 ? `${Math.round(c.massSun * 100)}% as heavy as the Sun` : `${c.massSun} times as heavy as the Sun`}</option>)}
           </select>
         </label>}
         {kind === 'planet' && stars.length > 0 && (stars.length > 1 || stars[0].orbit.au > 0 || around !== 0) && <label>Goes round
@@ -179,13 +179,13 @@ function BodyForm({ ask, sys, close }: { ask: OwnBodyAsk; sys: OwnSystem; close:
           <label>Colour on this map<input type="color" value={color} onChange={(e) => setColor(e.target.value)} data-testid="own-body-colour" /></label>
         </div>}
         {!was && kind !== 'star' && <>
-          <label className="check" title="A planet map made by the planet maker: an Earth-like world of this size, lit by this system's star from this orbit. You can change it there afterwards.">
+          <label className="check" title="A planet map made by the planet maker: an Earth-like world of this size, lit by this system's star from this orbit. You can change it there afterwards. Without one for now, you can make or link its map later from its panel.">
             <input type="checkbox" checked={map && !noMap} disabled={!!noMap} onChange={(e) => setMap(e.target.checked)} data-testid="own-body-map" /> Make its map too
           </label>
-          <p className="muted small-note own-year" data-testid="own-body-map-note">{noMap ?? (map ? `A planet map called “${name.trim() || `New ${word}`}” is made with it by the planet maker, for this orbit, star and size, and linked to it.` : 'Without one for now: you can make or link its map later from its panel.')}</p>
+          {(noMap || map) && <p className="muted small-note own-year" data-testid="own-body-map-note">{noMap ?? (map ? `A planet map called “${name.trim() || `New ${word}`}” is made with it by the planet maker, for this orbit, star and size, and linked to it.` : 'Without one for now: you can make or link its map later from its panel.')}</p>}
         </>}
         {problem && <p className="muted small-note" data-testid="own-body-problem">{problem}</p>}
-        <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" disabled={!!problem} onClick={go} data-testid="own-body-ok">{was ? 'Change' : `Add ${word}`}</button></div>
+        <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" disabled={!!problem} onClick={go} data-testid="own-body-ok">{was ? 'Change' : `Add a ${word}`}</button></div>
       </div>
     </Modal>
   );
@@ -218,7 +218,7 @@ export function ownMenuItems(spaceId: string, id: number | null): MenuItem[] {
   const add: MenuItem[] = [
     { label: 'Add a star…', run: () => s.askBody({ spaceId, kind: 'star' }), testId: 'own-menu-add-star' },
     { label: 'Add a planet…', run: () => s.askBody({ spaceId, kind: 'planet' }), testId: 'own-menu-add-planet' },
-    { label: 'Add a moon…', run: () => s.askBody({ spaceId, kind: 'moon' }), disabled: !sys.bodies.some((b) => b.kind === 'planet'), testId: 'own-menu-add-moon' },
+    { label: sys.bodies.some((b) => b.kind === 'planet') ? 'Add a moon…' : 'Add a moon… (add a planet first)', run: () => s.askBody({ spaceId, kind: 'moon' }), disabled: !sys.bodies.some((b) => b.kind === 'planet'), testId: 'own-menu-add-moon' },
   ];
   if (!body) return add;
   const maps = mapsOfThing(w, { body: body.id, name: body.name }, spaceId);
@@ -231,7 +231,9 @@ export function ownMenuItems(spaceId: string, id: number | null): MenuItem[] {
       { label: 'Link a map to it…', run: () => s.askLink({ mode: 'attach', thing: { body: body.id, name: body.name }, on: spaceId }), testId: 'own-menu-link-map' } as MenuItem] : []),
     'divider',
     { label: `Remove ${body.name}`, run: () => removeBodyNow(spaceId, body.id), danger: true, testId: 'own-menu-remove' },
-    'divider', ...add,
+    // (space-40, D546) On a planet its own "Add a moon of …" above says it; the rest under one heading.
+    'divider', { heading: 'Add' }, ...add.slice(0, 2).map((m) => (typeof m === 'object' && 'label' in m ? { ...m, label: m.label.replace(/^Add a /, 'A ') } : m)),
+    ...(body.kind === 'planet' ? [] : [typeof add[2] === 'object' && 'label' in add[2] ? { ...add[2], label: 'A moon…' } : add[2]]),
   ];
 }
 
@@ -270,7 +272,7 @@ export function OwnBodyFacts({ spaceId, id }: { spaceId: string; id: number }) {
         <tr><td>Kind</td><td data-testid="star-kind">{body.kind === 'star' ? starClassOf(body.star).name : body.kind === 'moon' ? `Moon of ${centre?.name ?? 'a planet'}` : 'Planet'}</td></tr>
         {body.orbit.au > 0 ? <>
           <tr><td>Goes round</td><td data-testid="own-fact-around">{from}, {far(body.orbit.au)} away on average</td></tr>
-          <tr><td>On {fmt(s.time)}</td><td data-testid="star-distance">{far(now)} from {from === 'the middle of the system' ? 'the middle' : 'it'}</td></tr>
+          <tr><td title={`On ${fmt(s.time)}, the date viewed`}>Distance</td><td data-testid="star-distance">{far(now)} from {from === 'the middle of the system' ? 'the middle' : 'it'}</td></tr>
           <tr><td>Once round in</td><td data-testid="own-fact-year">{timeWords(days)}{body.orbit.days ? ' (set by you)' : ''}</td></tr>
         </> : <tr><td>Where</td><td data-testid="own-fact-around">In the middle of the system</td></tr>}
         {light && <tr><td>Light</td><td data-testid="own-fact-light">{light.earths >= 10 ? light.earths.toFixed(0) : light.earths >= 0.1 ? light.earths.toFixed(2) : light.earths.toPrecision(2)} times what the Earth gets</td></tr>}
@@ -279,7 +281,7 @@ export function OwnBodyFacts({ spaceId, id }: { spaceId: string; id: number }) {
       <div className="link-actions">
         <button className="link" onClick={() => s.askBody({ spaceId, kind: body.kind, id })} data-testid="own-body-change">Change…</button>
         {body.kind === 'planet' && <button className="link" onClick={() => s.askBody({ spaceId, kind: 'moon', around: id })} data-testid="own-body-add-moon">Add a moon…</button>}
-        <button className="link" onClick={() => removeBodyNow(spaceId, id)} data-testid="own-body-remove" title={body.kind === 'planet' ? 'The planet and its moons are removed (Undo brings them back); a map linked to it stays in the project' : 'Removed from the system (Undo brings it back)'}>Remove</button>
+        <button className="link danger" onClick={() => removeBodyNow(spaceId, id)} data-testid="own-body-remove" title={body.kind === 'planet' ? 'The planet and its moons are removed (Undo brings them back); a map linked to it stays in the project' : 'Removed from the system (Undo brings it back)'}>Remove</button>
       </div>
     </>
   );
@@ -303,7 +305,7 @@ export function OwnBodiesGroup() {
       <div className="link-actions">
         <button className="link" onClick={() => s.askBody({ spaceId: sp.id, kind: 'star' })} data-testid="own-list-add-star">Add a star…</button>
         <button className="link" onClick={() => s.askBody({ spaceId: sp.id, kind: 'planet' })} data-testid="own-list-add-planet">Add a planet…</button>
-        <button className="link" disabled={!sys.bodies.some((b) => b.kind === 'planet')} onClick={() => s.askBody({ spaceId: sp.id, kind: 'moon' })} data-testid="own-list-add-moon">Add a moon…</button>
+        <button className="link" disabled={!sys.bodies.some((b) => b.kind === 'planet')} title={sys.bodies.some((b) => b.kind === 'planet') ? undefined : 'Add a planet first: a moon goes round a planet'} onClick={() => s.askBody({ spaceId: sp.id, kind: 'moon' })} data-testid="own-list-add-moon">Add a moon…</button>
       </div>
     </PropGroup>
   );

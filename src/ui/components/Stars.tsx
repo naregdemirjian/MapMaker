@@ -46,7 +46,8 @@ export function StarPanel({ id }: { id: number }) {
   return (
     <div className="panel" data-testid="star-panel">
       <h3><span className="swatch big" style={{ background: st.color ?? (st.id === 0 ? '#fff1c9' : starColour(st.spect)) }} /> <span data-testid="star-name">{st.name}</span></h3>
-      {st.alt && <div className="muted">{st.alt}</div>}
+      {/* (properties-94, D546) A moon of one's own says whose it is once, in Kind. */}
+      {st.alt && !(scene.own && /^an? moon of /i.test(st.alt)) && <div className="muted">{st.alt}</div>}
       {galaxy ? <table className="facts"><tbody>
         <tr><td>Kind</td><td data-testid="star-kind">{st.kind ? st.kind[0].toUpperCase() + st.kind.slice(1) : 'Star system'}</td></tr>
         {st.id !== 0 && <tr><td>{spaceSettingsOf(s.world?.get('map_space', s.spaceId))?.galaxy?.kind === 'invented' ? 'From home' : 'From the Sun'}</td><td data-testid="star-distance">{Math.round(st.dist).toLocaleString('en-GB')} light-years</td></tr>}
@@ -111,7 +112,8 @@ export function StarPanel({ id }: { id: number }) {
       <div className="buttons">
         <button onClick={() => s.setCamera({ ...s.camera, target: [st.x, st.y, st.z] })} data-testid="star-centre" title={scene.own ? 'The view turns around it (⌂ goes back to the middle of the system)' : 'The view turns around this star (⌂ goes back to the Sun)'}>Turn the view around it</button>
       </div>
-      <p className="muted">{galaxy ? (st.minor || spaceSettingsOf(s.world?.get('map_space', s.spaceId))?.galaxy?.kind === 'invented' ? 'A star system of this map\'s own, made from its seed.' : 'Placed from where it is seen from the Sun (rounded distances from the literature); the arms after Reid et al. (2014).') : scene.own ? 'Where it is on the date viewed, from the orbit you gave it.' : solar ? 'Positions from JPL\'s orbital elements of the planets (Standish), for the date viewed.' : 'Positions from the HYG database v4.1 (CC BY-SA 4.0).'}</p>
+      {/* (space-102, D546) The source folded to one word. */}
+      <details className="star-source muted"><summary>Source</summary>{galaxy ? (st.minor || spaceSettingsOf(s.world?.get('map_space', s.spaceId))?.galaxy?.kind === 'invented' ? 'A star system of this map\'s own, made from its seed.' : 'Placed from where it is seen from the Sun (rounded distances from the literature); the arms after Reid et al. (2014).') : scene.own ? 'Where it is on the date viewed, from the orbit you gave it.' : solar ? 'Positions from JPL\'s orbital elements of the planets (Standish), for the date viewed.' : 'Positions from the HYG database v4.1 (CC BY-SA 4.0).'}</details>
     </div>
   );
 }
