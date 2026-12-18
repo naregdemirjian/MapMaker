@@ -41,7 +41,7 @@ test('every panel has a name and the pages it opens in; the viewer opens everywh
 test('each page opens with its own layout, holding only panels it can hold, the viewer among them', () => {
   const want: Record<Page, string> = {
     map: '(([tools]@44 | ([maps]@190 / [layers])@230 | [viewer] | [properties]@350) / [timebar]@84)',
-    history: '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | ([properties] / [looks])@310) / [timebar]@84)',
+    history: '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | [properties*,looks]@310) / [timebar]@84)',
     timeline: '(([viewer]@260 / [groups*,types])@290 | [timeline*,event-table,event-outline] | [properties*,looks,story-design]@320)',
     looks: '([tools]@44 | [countries*,layers,places,areas,events]@230 | [viewer] | ([parts]@210 / [looks] / [effects]@260)@380)',
     // (D527) the shots list and Looks/Effects folded; the strip of clips needs less height; (D536) Looks over Effects.
@@ -65,7 +65,7 @@ test('History\'s time bar (D244, D530): History\'s and Map Studio\'s; the timeli
   // Not in History's first layout: placed where homeDock puts it, not floating.
   const first = defaultDock('history');
   const opened = openPanel(first, 'timeline', homeDock('history'));
-  assert.equal(sig(opened.root), '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | ([properties] / [looks])@310) / [timeline]@190 / [timebar]@84)');
+  assert.equal(sig(opened.root), '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | [properties*,looks]@310) / [timeline]@190 / [timebar]@84)');
   assert.deepEqual(opened.floats, []);
   // The time bar closed and opened again: back under the map.
   const closed = removePanel(first, 'timebar');

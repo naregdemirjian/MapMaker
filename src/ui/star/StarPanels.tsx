@@ -96,9 +96,9 @@ export function TopBar() {
       {(s.mode === 'world' || star) && (
         <div className={`datebar${s.mode !== 'world' ? ' off' : ''}`} title={s.mode !== 'world' ? "A shot shows the dates of its own history keys; the map's date is set in Stars, Territory and Style" : undefined}>
           {/* (starmap-121) Grey when there is no earlier or later change. */}
-          <button onClick={() => stepChange(-1)} title={hasChange(-1) ? 'Previous change' : 'No earlier change'} disabled={s.mode !== 'world' || !hasChange(-1)}>◀</button>
+          <button onClick={() => stepChange(-1)} title={hasChange(-1) ? 'Previous change' : 'No earlier change'} disabled={s.mode !== 'world' || !hasChange(-1)}>|◀</button>
           <DateField value={s.time} onChange={(t) => t && s.mode === 'world' && s.setTime(t)} testId="current-date" />
-          <button onClick={() => stepChange(1)} title={hasChange(1) ? 'Next change' : 'No later change'} disabled={s.mode !== 'world' || !hasChange(1)}>▶</button>
+          <button onClick={() => stepChange(1)} title={hasChange(1) ? 'Next change' : 'No later change'} disabled={s.mode !== 'world' || !hasChange(1)}>▶|</button>
           {star && s.starMode === 'territory' && <WhenSwitch />}
         </div>
       )}

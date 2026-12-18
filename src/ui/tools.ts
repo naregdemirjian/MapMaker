@@ -15,7 +15,7 @@ export const stackOf = (id: Tool): string | null => Object.keys(STACKS).find((k)
 export const TOOLS: ToolInfo[] = [
   { id: 'build', key: 'B', group: 'land', name: 'Build', hint: 'Make a flat map with the building tools at the left, in any order: its ground, water, land, roads, buildings, symbols, names, pictures and sheet. Middle or right button drags the map; Enter finishes a line or an area, Backspace takes back its last point, Esc gives it up.' },
   { id: 'select', key: 'V', group: 'select', name: 'Select', hint: 'Click to inspect a place; drag to move the map; wheel to zoom. Several countries: Ctrl+click adds or removes one, Shift+drag a box round them, Ctrl+Shift+drag over them.' },
-  { id: 'lasso', key: 'B', group: 'draw', name: 'Territory brush', hint: 'Draw around an area freehand. It is given to the owner chosen on the right.' },
+  { id: 'lasso', key: 'B', group: 'draw', name: 'Territory brush', hint: 'Draw around an area freehand. It is given to the owner chosen in Give to, above the map (a click on a country in the Countries list chooses it too; Ctrl+Shift+click on the map picks up the owner under the pointer).' },
   { id: 'polygon', key: 'G', group: 'draw', name: 'Precise shape', hint: 'Click for a corner, press and drag for a curve; click the line to add a point; drag points and handles to reshape (Alt: one handle alone). Click the first point, double-click or Enter to finish; Esc to cancel.' },
   { id: 'pen', key: 'P', group: 'draw', name: 'Border pen', hint: 'Draw a border at your own pace, in curves (click for a corner, drag for a curve, click the line to add a point) or freehand; pan and zoom, carry on later. Enter finishes; Backspace takes back the last point. Drafts are kept with the project.' },
   { id: 'vertex', key: 'A', group: 'borders', name: 'Border points', hint: 'Drag a border point to correct the border shape for all time. Double-click a border to add a point; Delete removes the point under the cursor.' },
@@ -70,6 +70,9 @@ export function selectHint(w: World | null, spaceId: string, page: string): stri
 export function toolsFor(w: World, spaceId: string, page: ToolPage = 'history'): ToolInfo[] {
   const sp = w.get('map_space', spaceId), space = isSpaceMap(sp);
   return TOOLS.filter((t) => toolOnPage(t.id, page) && (t.id !== 'sculpt' || terrainSourceOf(sp)) && (t.id !== 'build' || sp?.kind === 'plane') && ((t.id !== 'field' && t.id !== 'disaster') || sp?.kind === 'sphere')
+    // (D538, history-42) Today's Earth regions only where the map is the Earth: not on invented planets, the ancient
+    // Earth, flat maps or city maps.
+    && (t.id !== 'regions' || (sp?.kind !== 'plane' && !['planet', 'sim', 'paleo'].includes(terrainSourceOf(sp) ?? '')))
     && (!space || SPACE_TOOLS.includes(t.id)) && ((t.id !== 'systems' && t.id !== 'lanes') || space));
 }
 

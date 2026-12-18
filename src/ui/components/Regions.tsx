@@ -43,12 +43,12 @@ export function RegionToolOptions() {
     <div className="toolbar sub" data-testid="region-options">
       <label className="inline">Pick
         <select value={s.regionLevel} onChange={(e) => s.set({ regionLevel: e.target.value as RegionLevel, regionPicks: [] })} data-testid="region-level">
-          <option value="regions">States and provinces of today</option>
-          <option value="countries">Countries of today</option>
+          <option value="regions">States</option>
+          <option value="countries">Countries</option>
         </select>
       </label>
       {!ix ? <span className="muted">Loading…</span>
-        : !picks.length ? <span className="muted">Click regions to choose them (click again to leave one out), or drag a box around several.</span>
+        : !picks.length ? <span className="muted tool-hint">Click regions to choose them (click again to leave one out), or drag a box around several.</span>
         : <>
           <span data-testid="region-count">{picks.length} chosen</span>
           <span className="muted">{names.join(', ')}{picks.length > names.length ? '…' : ''}</span>

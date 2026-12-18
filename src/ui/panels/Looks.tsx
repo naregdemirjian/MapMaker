@@ -29,6 +29,7 @@ import { SkyLookDialog } from '../components/SkyLook.tsx';
 import { ShowDialog } from '../components/ShowDialog.tsx';
 import { TransitionPreview } from '../components/TransitionLook.tsx';
 import { Help } from '../components/Help.tsx';
+import { visiblePanels } from '../shell/dock.ts';
 import { isSpaceMap } from '../../world-model/world-settings.ts';
 import { shotTransitions, withTransitionLook } from '../../presentation/sequence.ts';
 import { countryLookOf, EFFECT_KINDS, EFFECT_NAMES } from '../../render-engine/country-look.ts';
@@ -39,14 +40,23 @@ import { useState } from 'react';
 
 /** In a panel's heading: its looks, in the Looks panel (brought to the front; Ctrl+D). */
 export function DesignButton() {
-  return <button className="small design-button" onClick={() => store.design()} title={keyWords('How it is drawn: in the Looks panel (Ctrl+D)')} data-testid="open-looks">Design…</button>;
+  const s = useStore();
+  // (D538, history-82) Not while the Looks panel is in view beside it (it would seem to do nothing); in Map Studio,
+  // where it goes to the Looks page, it says so.
+  const page = s.pageNow();
+  if (page !== 'map' && s.mode === 'world' && visiblePanels(s.dockNow()).includes('looks')) return null;
+  return <button className="small design-button" onClick={() => store.design()} title={keyWords('How it is drawn: in the Looks panel (Ctrl+D)')} data-testid="open-looks">{page === 'map' ? 'Design in Looks ↗' : 'Design…'}</button>;
 }
 
 /** (D533, looks-82, -74, -121) Nothing chosen: one short line, said here only. */
 function Hint() {
   // (present-46, D527) On the Shots page, what can be chosen there: a country on the preview.
-  const shots = useStore().pageNow() === 'shots';
-  return <div className="panel"><p className="muted" data-testid="looks-hint">{shots ? 'Click a country on the preview to change how it looks in the shots.' : 'Choose something on the map or in the lists to design it.'}</p></div>;
+  const s = useStore();
+  const shots = s.pageNow() === 'shots';
+  // (D537, history-16) The long words behind a small ? once the map has a country.
+  const words = 'Choose a country, a person or a city, a group of them, a layer, an area, a line or a point, or an event: how it is drawn is set here (what it is, in Properties).';
+  const any = !!s.world?.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
+  return <div className="panel"><p className="muted" data-testid="looks-hint">{shots ? 'Click a country on the preview to change how it looks in the shots.' : <>Choose something on the map or in the lists to design it.{any && <> <Help label="What the Looks panel is">{words}</Help></>}</>}</p></div>;
 }
 
 /** (D533, looks-18) Outside the Looks page: the way to the whole of it. */
@@ -166,17 +176,22 @@ function EntityLooks({ id }: { id: string }) {
   if (!e) return <Hint />;
   const political = e.type_id === 'polity' || e.type_id === 'faction';
   const quick = quickPage(s);
+  const drawing = s.mode === 'world' && s.pageNow() === 'history';
   return (
     <KeyThing table="entity" id={id}>
     <div className="panel" data-testid="looks-entity">
       {/* (looks-136, -117) Its name once (on History and the Timeline, Properties above shows it), no square of its colour. */}
       {!quick && <h3>{e.name}</h3>}
       <GroupNote id={id} />
-      {/* (looks-101) In the order of the Parts panel: colour and fill, effects and borders, label. */}
-      {political && <PropGroup id="entity:fill" title="Colour and fill">
+      {/* (looks-101) In the order of the Parts panel: colour and fill, effects and borders, label. (D537, history-54) In
+          History, while drawing, the colour alone in sight; the fill folded. */}
+      {political && (drawing ? <>
+        <EntityColour id={id} />
+        <PropGroup id="entity:fill-history" title="Fill, flag or picture" folded><CountryFillSection id={id} /></PropGroup>
+      </> : <PropGroup id="entity:fill" title="Colour and fill">
         <EntityColour id={id} />
         <CountryFillSection id={id} />
-      </PropGroup>}
+      </PropGroup>)}
       {political && !quick && <PropGroup id="entity:look" title="Effects and borders"><CountryLookSection id={id} /><CountryBordersSection id={id} /></PropGroup>}
       {political && (quick ? <QuickLabel id={id} /> : <PropGroup id="entity:label" title="Label"><CountryLabelSection id={id} /></PropGroup>)}
       {political && !quick && <CopyPaste id={id} />}

@@ -1,6 +1,7 @@
 // The Conditions tool (Stage 9, D102): the field layer sources are placed on, and the settings of the
 // next source: its strength, size, shape (a circle, or a plume carried by the wind) and life (rising,
 // lasting, halving). A click on the map places one from the date viewed (in the event being recorded).
+import { FoldOut } from './FoldOut.tsx';
 import { useStore, store } from '../store.ts';
 import { gregorian } from '../../core-time/index.ts';
 import { disasterOfFeature } from '../../domain/disaster-things.ts';
@@ -51,7 +52,7 @@ export function FieldToolOptions() {
         <select value={layer?.id ?? ''} onChange={(e) => { if (e.target.value === '+') s.set({ dialog: 'new-layer', newLayerKind: 'field' }); else s.set({ fieldLayerId: e.target.value, fieldSource: {} }); }} data-testid="field-layer">
           {!layer && <option value="">Choose…</option>}
           {layers.map((l) => <option key={l.id} value={l.id}>{l.name} ({FIELD_TYPES[fieldLayerStyleOf(l.style).type].name.toLowerCase()})</option>)}
-          <option value="+">New field layer…</option>
+          <option value="+">New conditions layer…</option>
         </select>
       </label>
       {layer && style && type === 'heat' && (() => {
@@ -116,16 +117,19 @@ export function FieldToolOptions() {
           {num('Wind towards', 'windDeg', '°', 'The direction the wind carries it: 0 north, 90 east, 180 south, 270 west', 0, 15)}
           {num('at', 'windKmPerDay', 'km a day', 'How strong the wind is: how far it carries things in a day', 0, 10)}
         </>}
+        {/* (D537, history-38) The timing folded under one button: the strip stays one line. */}
+        <FoldOut label={`Timing: ${lengthText(lifespan(src))} ▾`} title="How fast it rises, how long it lasts, how fast it fades" testId="field-timing">
         {num(flood ? 'Rises over' : 'Rises over', 'rise', 'days', flood ? 'How long the water takes to rise' : 'How long it takes to reach its peak (each place, from when it arrives)', 0, 0.5)}
         {num('Lasts', 'hold', 'days', 'How long it stays at its peak', 0, 1)}
         {num(flood ? 'Recedes, halving every' : 'Halves every', 'decay', 'days', 'Then it fades, halving every so many days (0: gone at once)', 0, 1)}
         {!spreading && num('Grows over', 'grow', 'days', 'How long its edge takes to reach its full size (0: at once)', 0, 0.5)}
+        </FoldOut>
         {!spreading && (
           <label className="inline" title="How uneven a circle's edge is">Uneven edge
             <input type="range" min={0} max={1} step={0.05} value={src.noise} onChange={(e) => set({ noise: Number(e.target.value), seed: (src.seed % 9973) + 1 })} data-testid="field-noise" />
           </label>
         )}
-        <span className="muted" data-testid="field-hint">Click the map: {FIELD_TYPES[type].name.toLowerCase()} from {rec ? `"${rec.name}"` : fmt(s.time)}, gone after about {lengthText(lifespan(src))}.</span>
+        <span className="muted tool-hint" data-testid="field-hint">Click the map: {FIELD_TYPES[type].name.toLowerCase()} from {rec ? `"${rec.name}"` : fmt(s.time)}, gone after about {lengthText(lifespan(src))}.</span>
         {count > 0 && <button className="link" onClick={() => s.execute((wd) => cmd.deleteFeatures(wd, wd.all('feature').filter((f) => f.layer_id === layer.id).map((f) => f.id)))} data-testid="field-clear" title="Take every source on this layer away (one step, which can be undone)">Remove all {count} source{count === 1 ? '' : 's'}</button>}
       </>}
     </div>
@@ -264,6 +268,8 @@ export function DisasterToolOptions() {
           </select>
         </label>
       </>}
+      {/* (D537, history-35) Ground and wind folded under one button. */}
+      <FoldOut label="Settings ▾" title="Where it lies and the wind" testId="disaster-settings">
       <label className="inline" title="Where it lies: over land and sea, on land only (it stops at the coast), or at sea only. Smoke, ash, dust and fallout in the air go over both.">Over
         <select value={look.ground} onChange={(e) => set({ ground: e.target.value as DisasterLook['ground'] })} data-testid="disaster-ground">
           <option value="all">land and sea</option><option value="land">land only</option><option value="sea">sea only</option>
@@ -281,10 +287,12 @@ export function DisasterToolOptions() {
           <input type="number" min={0} max={359} step={15} value={d.windDeg} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) set({ windDeg: ((v % 360) + 360) % 360 }); }} data-testid="disaster-wind" /> °
         </label>
       )}
-      <button className="link" disabled={!last.length} onClick={() => s.execute((wd) => cmd.reshapeSources(wd, last, 1 + Math.floor(Math.random() * 999_983)))} data-testid="disaster-reshape" title={last.length ? 'Give the disaster you placed last another shape of its own (one step, which can be undone)' : 'Place a disaster first: then this gives it another shape'}>Another shape</button>
+      </FoldOut>
+      {/* (D538, history-69) Only once one is placed. */}
+      {last.length > 0 && <button className="link" disabled={!last.length} onClick={() => s.execute((wd) => cmd.reshapeSources(wd, last, 1 + Math.floor(Math.random() * 999_983)))} data-testid="disaster-reshape" title={last.length ? 'Give the disaster you placed last another shape of its own (one step, which can be undone)' : 'Place a disaster first: then this gives it another shape'}>Another shape</button>}
       {d.many
-        ? <span className="muted" data-testid="disaster-hint">Drag across the map (or click): {d.count.toLocaleString('en')} {t.name.toLowerCase()}{d.count === 1 ? '' : 's'} scattered within {d.brushKm} km of the stroke, {d.over > 0 ? `one by one over ${d.over} ${d.overUnit}` : 'all at once'}, {rec ? `in "${rec.name}"` : `as a new event from ${fmt(s.time)}`}; spreading conditions as circles, no craters; one undo takes it all back.</span>
-        : <span className="muted" data-testid="disaster-hint">{t.hint}. Click the map: {plan.name.toLowerCase()} {rec ? `in "${rec.name}"` : `as a new event from ${fmt(s.time)}`}{plan.crater && !terrain ? ' (no crater: this map has no terrain)' : ''}; one undo takes it all back.</span>}
+        ? <span className="muted tool-hint" data-testid="disaster-hint">Drag across the map (or click): {d.count.toLocaleString('en')} {t.name.toLowerCase()}{d.count === 1 ? '' : 's'} scattered within {d.brushKm} km of the stroke, {d.over > 0 ? `one by one over ${d.over} ${d.overUnit}` : 'all at once'}, {rec ? `in "${rec.name}"` : `as a new event from ${fmt(s.time)}`}; spreading conditions as circles, no craters; one undo takes it all back.</span>
+        : <span className="muted tool-hint" data-testid="disaster-hint">{t.hint}. Click the map: {plan.name.toLowerCase()} {rec ? `in "${rec.name}"` : `as a new event from ${fmt(s.time)}`}{plan.crater && !terrain ? ' (no crater: this map has no terrain)' : ''}; one undo takes it all back.</span>}
     </div>
   );
 }

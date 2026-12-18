@@ -1,7 +1,7 @@
 // The lists (D199), each a panel of its own (S1, D234): maps, layers, countries, people and places, areas, events; each
 // with its "+" button, and a filter where the list is long (tidy stage, D213: moved here from Panels.tsx).
 import { mapTree, linkOf, linkText, LINK_KIND_NAMES } from '../../domain/links.ts';
-import { useState, useRef, memo } from 'react';
+import { useState, useRef, useEffect, memo } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatLayers } from '../components/FlatBuild.tsx';
 import { useStore, store } from '../store.ts';
@@ -19,6 +19,8 @@ import { eventVisible } from '../components/EventGroups.tsx';
 import { FillSwatch } from '../components/CountryFill.tsx';
 import { lookedEntity } from '../../domain/group-looks.ts';
 import { openMenu, entityMenu, groupMenu, eventMenu } from '../components/ContextMenu.tsx';
+import { showOnMap } from '../go-there.ts';
+import type { MenuItem } from '../store.ts';
 import { mapMenuItems } from '../link-actions.ts';
 import { deleteWorldLayer, moveWorldLayer, orderMaps, layerHoldings, showLayers } from '../../domain/map-ops.ts';
 import { renameMap } from '../../domain/links.ts';
@@ -29,11 +31,16 @@ import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { nameMatches } from '../name-match.ts';
 import { fmt } from '../inputs.tsx';
 
-/** `quiet` (D530, mapstudio-97): no heading line where the panel's tab already names it; its + stays at the right. */
-function Section({ title, onAdd, addLabel, addOff, quiet, children }: { title: string; onAdd?: () => void; addLabel?: string; addOff?: string; quiet?: boolean; children: React.ReactNode }) {
+/**
+ * `quiet` (D530, mapstudio-97): no heading line where the panel's tab already names it; its + stays at the right.
+ * (D537, history-45) `menu`: the section's rarer actions in a small ▾ beside its + button.
+ */
+function Section({ title, onAdd, addLabel, addOff, addTestId, quiet, menu, menuTestId, children }: { title: string; onAdd?: () => void; addLabel?: string; addOff?: string; addTestId?: string; quiet?: boolean; menu?: () => MenuItem[]; menuTestId?: string; children: React.ReactNode }) {
   return (
     <section className="section">
-      <div className={`section-head list-head${quiet ? ' quiet' : ''}`}><span>{quiet ? '' : title}</span>{onAdd && <button className="small" onClick={onAdd} disabled={!!addOff} title={addOff ?? addLabel} data-testid={quiet ? `add-${title.toLowerCase()}` : undefined}>+ {addLabel ?? 'New'}</button>}</div>
+      {/* (D538, history-98) The heading on one line, cut with … where it must be (whole on hover). */}
+      <div className={`section-head list-head${quiet ? ' quiet' : ''}`}><span className="list-title" title={title}>{quiet ? '' : title}</span>{onAdd && <button className="small" onClick={onAdd} disabled={!!addOff} title={addOff ?? addLabel} data-testid={addTestId ?? (quiet ? `add-${title.toLowerCase()}` : undefined)}>+ {addLabel ?? 'New'}</button>}
+        {menu && <button className="small list-more" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => {} }, menu(), title); }} aria-haspopup="menu" title="More for this list" data-testid={menuTestId}>▾</button>}</div>
       <div className="section-body">{children}</div>
     </section>
   );
@@ -115,6 +122,9 @@ function buildOutlinerLists(w: World, cityIn: Map<string, string>, collapsed: st
   }
   for (const l of citiesOf.values()) l.sort(byName);
   const looseOthers = others.filter((e) => !(e.type_id === 'settlement' && cityIn.has(e.id) && w.get('entity', cityIn.get(e.id)!)));
+  // (D539, history-57) Places lists every city: those in no country first, then by their country (named in grey).
+  const countryName = (e: Ent) => { const c = e.type_id === 'settlement' ? cityIn.get(e.id) : undefined; return c ? w.get('entity', c)?.name ?? '' : ''; };
+  const placesOrder = [...others].sort((a, b) => countryName(a).localeCompare(countryName(b)) || (a.type_id === 'settlement' ? 0 : 1) - (b.type_id === 'settlement' ? 0 : 1) || byName(a, b));
   /** Rows for a section: its groups (with their members), then what is in no group. */
   const itemsFor = (members: Ent[], showEmptyGroups: boolean): OutlinerItem[] => {
     const out: OutlinerItem[] = [];
@@ -134,7 +144,7 @@ function buildOutlinerLists(w: World, cityIn: Map<string, string>, collapsed: st
     for (const e of members) if (!e.group_id || !w.get('entity_group', e.group_id)) add(e, 0);
     return out;
   };
-  return { sig, political, characters, others, looseOthers, items: { countries: itemsFor(political, true), characters: itemsFor(characters, false), cities: itemsFor(looseOthers, false) } };
+  return { sig, political, characters, others, looseOthers, items: { countries: itemsFor(political, true), characters: itemsFor(characters, false), cities: itemsFor(placesOrder, false) } };
 }
 
 /**
@@ -154,6 +164,7 @@ const EntityRows = memo(function EntityRows({ section, filter }: { sig: string; 
   const s = store, w = s.world!;
   // (With a filter the list is flat: the things whose names answer it, cities in countries among them, without the groups.)
   const lists = outlinerLists(s);
+  const cityIn = citiesInCountries(s);
   // (D518, scale-1) Every name a country, city or person has had answers the filter, as in the Search box.
   const named = (e: { id: string; name: string }) => nameMatches(e.name, filter) || (store.engine?.namesOf(e.id) ?? []).some((n) => nameMatches(n.name, filter));
   const flat = (): OutlinerItem[] => (section === 'countries' ? lists.political : section === 'characters' ? lists.characters : lists.others).filter(named).map((e) => ({ kind: 'entity', e, depth: 0, cities: 0 }));
@@ -180,8 +191,10 @@ const EntityRows = memo(function EntityRows({ section, filter }: { sig: string; 
     const e = it.e;
     const open = s.collapsed.includes(`open:${e.id}`);
     return (
-      <div key={e.id} className={`row ${chosen.has(e.id) ? 'sel' : ''}${land && !land.has(e.id) ? ' no-land' : ''}`} style={{ paddingLeft: 8 + it.depth * 14 }} data-testid={`entity-row-${e.name}`} data-drop={`entity:${e.id}`}
+      <div key={e.id} className={`row one-line ${chosen.has(e.id) ? 'sel' : ''}${land && !land.has(e.id) ? ' no-land' : ''}`} style={{ paddingLeft: 8 + it.depth * 14 }} data-testid={`entity-row-${e.name}`} data-drop={`entity:${e.id}`}
         onClick={(ev) => s.pick('entity', e.id, ev, order)}
+        // (D537, history-47) A double-click goes there, and to a date when it is there.
+        onDoubleClick={() => showOnMap('entity', e.id)}
         onContextMenu={(ev) => {
           const cur = s.chosen('entity');
           const ids = cur.includes(e.id) ? cur : [e.id];
@@ -190,7 +203,11 @@ const EntityRows = memo(function EntityRows({ section, filter }: { sig: string; 
         }}>
         {it.cities > 0 && <span className="twisty" title={open ? 'Hide its cities' : 'Show its cities'} onClick={(ev) => { ev.stopPropagation(); s.toggleCollapsed(`open:${e.id}`); }} data-testid={`cities-of-${e.name}`}>{open ? '▾' : '▸'}</span>}
         {it.cities === 0 && <span className="twisty blank" aria-hidden="true" />}
-        <FillSwatch entity={lookedEntity(w, e)} /><span className="row-name">{e.name}{(() => { const at = s.engine?.nameAt(e.id, s.time); return at && at !== e.name ? <span className="muted" data-testid="name-at-date"> · {at}</span> : null; })()}{it.cities > 0 && <span className="muted"> · {it.cities} {it.cities === 1 ? 'city' : 'cities'}</span>}</span>
+        {/* (D538, history-100) One line: the name cut with … (whole on hover), the count of cities in grey at the right;
+            (D539, history-57) in Places, a city's country in grey. */}
+        <FillSwatch entity={lookedEntity(w, e)} /><span className="row-name" title={e.name}>{e.name}{(() => { const at = s.engine?.nameAt(e.id, s.time); return at && at !== e.name ? <span className="muted" data-testid="name-at-date"> · {at}</span> : null; })()}</span>
+        {section === 'cities' && !filter.trim() && (() => { const c = cityIn.get(e.id), n = c ? s.engine?.nameAt(c, s.time) ?? w.get('entity', c)?.name : null; return n ? <span className="muted row-count" data-testid="city-country">{n}</span> : null; })()}
+        {it.cities > 0 && <span className="muted row-count">{it.cities} {it.cities === 1 ? 'city' : 'cities'}</span>}
         {cmd.isLocked(w, e.id) && <LockMark testId={`locked-${e.name}`} />}
       </div>
     );
@@ -203,18 +220,23 @@ const EventRows = memo(function EventRows({ filter }: { sig: string; filter: str
   const shown = sortedEvents(w).filter((e) => eventVisible(w, e.id) && (!filter.trim() || nameMatches(e.name, filter)));
   const order = shown.map((e) => e.id);
   const chosenEv = new Set(s.chosen('event'));
-  return <>{shown.map((e) => (
-    <div key={e.id} className={`row ${chosenEv.has(e.id) ? 'sel' : ''} ${e.variant_group && !e.variant_active ? 'dim' : ''}`} data-testid={`event-row-${e.name}`} data-drop={`event:${e.id}`}
+  // (D537, history-46) A thin red line where the date viewed falls among them (the list is scrolled there).
+  const after = shown.findIndex((e) => e.start_day > s.time.day || (e.start_day === s.time.day && e.start_ms > s.time.ms));
+  const nowLine = <div key="now-line" className="events-now-line" data-testid="events-now-line" title={`The date viewed: ${fmt(s.time)}`} />;
+  return <>{shown.map((e, i) => [i === after ? nowLine : null, (
+    <div key={e.id} className={`row one-line event-row ${chosenEv.has(e.id) ? 'sel' : ''} ${e.variant_group && !e.variant_active ? 'dim' : ''}`} data-testid={`event-row-${e.name}`} data-drop={`event:${e.id}`}
       onClick={(ev) => { s.pick('event', e.id, ev, order); if (!ev.ctrlKey && !ev.metaKey && !ev.shiftKey) s.setTime(fromStore(e.start_day, e.start_ms)); }}
+      onDoubleClick={() => showOnMap('event', e.id)}
       onContextMenu={(ev) => {
         const cur = s.chosen('event');
         const ids = cur.includes(e.id) ? cur : [e.id];
         if (!cur.includes(e.id)) s.pick('event', e.id, {}, order);
         openMenu(ev, eventMenu(s.world!, ids), ids.length === 1 ? e.name : `${ids.length} events`);
       }}>
-      <span className="date">{fmt(fromStore(e.start_day, e.start_ms), e.precision === 'year' ? 'year' : 'day')}</span> {(() => { const c = typeColor(w, e.type_id); return c ? <span className="swatch" style={{ background: c }} title={`Type: ${w.get('event_type', e.type_id)?.name ?? e.type_id}`} data-testid={`event-type-swatch-${e.name}`} /> : null; })()}{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}
+      {/* (D538, history-80) One line: the date in a column of its own, the name cut with … (whole on hover). */}
+      <span className="date">{fmt(fromStore(e.start_day, e.start_ms), e.precision === 'year' ? 'year' : 'day')}</span>{(() => { const c = typeColor(w, e.type_id); return c ? <span className="swatch" style={{ background: c }} title={`Type: ${w.get('event_type', e.type_id)?.name ?? e.type_id}`} data-testid={`event-type-swatch-${e.name}`} /> : null; })()}<span className="row-name" title={e.name}>{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}</span>
     </div>
-  ))}</>;
+  )])}{after < 0 && shown.length > 0 ? nowLine : null}</>;
 });
 
 export type ListKind = 'maps' | 'layers' | 'countries' | 'places' | 'areas' | 'events';
@@ -233,7 +255,7 @@ export function ListPanel({ list }: { list: ListKind }) {
   const { political, characters, others, looseOthers } = lists;
   // Long lists are drawn again only when what they show changes (see EntityRows and EventRows).
   const entitySig = `${lists.sig}|${s.time.day}|${s.engine?.revision ?? 0}|${s.chosen('entity').join(',')}|${s.selection?.kind === 'group' ? s.selection.id : ''}`;
-  const eventSig = [w.serial, w.tableRevision('event'), w.tableRevision('event_type'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), w.tableRevision('branch'), s.branch, (s.eventFilter ?? ['*']).join(','), s.chosen('event').join(',')].join('|');
+  const eventSig = [s.time.day, s.time.ms, w.serial, w.tableRevision('event'), w.tableRevision('event_type'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), w.tableRevision('branch'), s.branch, (s.eventFilter ?? ['*']).join(','), s.chosen('event').join(',')].join('|');
   const events = sortedEvents(w);
   const hiddenEvents = s.eventFilter ? events.reduce((n, e) => n + (eventVisible(w, e.id) ? 0 : 1), 0) : 0;
   const createEntity = () => {
@@ -241,7 +263,10 @@ export function ListPanel({ list }: { list: ListKind }) {
     const id = s.execute((wd) => cmd.createEntity(wd, { type_id: newEntity.type, name: newEntity.name }));
     if (id) {
       if (newEntity.type === 'character' || newEntity.type === 'settlement') s.set({ selection: { kind: 'entity', id }, placeValue: id, tool: 'place' });
-      else s.set({ selection: { kind: 'entity', id }, paintValue: newEntity.type === 'polity' || newEntity.type === 'faction' ? id : s.paintValue });
+      // (D537, history-32) A new country: the Territory brush in hand at once, to draw its land (as + City and
+      // + Character put their tool in hand); on a page without the brush, only chosen.
+      else if (newEntity.type === 'polity' || newEntity.type === 'faction') s.set({ selection: { kind: 'entity', id }, paintValue: id, tool: s.tool === 'lasso' || s.tool === 'polygon' || s.tool === 'pen' ? s.tool : toolIfHere('lasso', s.pageNow(), s.tool) });
+      else s.set({ selection: { kind: 'entity', id } });
     }
     setNewEntity(null);
   };
@@ -263,7 +288,22 @@ export function ListPanel({ list }: { list: ListKind }) {
   const listBox = useRef<HTMLDivElement>(null);
   useKeptScroll(`list:${s.pageNow()}:${list}`, listBox);
   const on = (...kinds: ListKind[]) => kinds.includes(list);
-  const filtered = list === 'countries' || list === 'places' || list === 'events';
+  // (D537, history-48) What is chosen on the map brought into view in its list; (history-46) the Events list kept at
+  // the date viewed (its red line).
+  const chosenKey = s.selection && 'id' in s.selection ? String(s.selection.id) : '';
+  useEffect(() => {
+    const box = listBox.current;
+    if (!box || !chosenKey) return;
+    const row = box.querySelector<HTMLElement>('.row.sel');
+    if (row) { const r = row.getBoundingClientRect(), b = box.getBoundingClientRect(); if (r.top < b.top + 30 || r.bottom > b.bottom) row.scrollIntoView({ block: 'center' }); }
+  }, [chosenKey]);
+  useEffect(() => {
+    const box = listBox.current;
+    if (!box || list !== 'events' || s.selection?.kind === 'event') return;
+    const line = box.querySelector<HTMLElement>('.events-now-line');
+    if (line) { const r = line.getBoundingClientRect(), b = box.getBoundingClientRect(); if (r.top < b.top + 30 || r.bottom > b.bottom - 10) line.scrollIntoView({ block: 'center' }); }
+  }, [list, s.time.day]);
+  const filtered = list === 'countries' || list === 'places' || list === 'events' || list === 'areas';
   const setFilter = (v: string) => s.set({ listFilters: { ...s.listFilters, [list]: v } });
   return (
     <div className="list-panel" data-list={list} ref={listBox}>
@@ -288,15 +328,28 @@ export function ListPanel({ list }: { list: ListKind }) {
         {currentSpace?.kind === 'plane' && layers.length > 0 && <div className="flat-group-head flat-owners-head"><span className="flat-group-name">Districts and owners</span></div>}
         {layers.map((l) => <LayerRow key={l.id} id={l.id} />)}
       </Section>}
-      {on('countries') && <Section title={currentSpace?.kind === 'plane' ? 'Districts and owners' : 'Countries and factions'} onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'polity' })} addLabel="New">
+      {on('countries') && (() => {
+        // (D538, history-77, -98, -99) One word for the list and its button: countries; powers on maps of space;
+        // districts on flat and city maps. (D537, history-45) Its rarer actions in a ▾ beside "+ Country".
+        // (D533) On the Looks page nothing is made here: only the label style of them all.
+        const space = isSpaceMap(currentSpace), plane = currentSpace?.kind === 'plane';
+        const word = plane ? 'District' : space ? 'Power' : 'Country';
+        const groupNew = async () => { const name = await s.askText('New group', 'Name of the group (for example "My nations" or "Europe")', '', 'Create group'); if (name) s.execute((wd) => cmd.createEntityGroup(wd, name, s.chosen('entity'))); };
+        const labelStyle = { label: `Label style for all ${plane ? 'districts' : space ? 'powers' : 'countries'}…`, testId: 'open-label-style', run: () => (looksPage ? s.set({ selection: null, multi: null, designAll: 'labels' }) : s.set({ dialog: 'label-style' })) };
+        const more = (): MenuItem[] => looksPage ? (political.length ? [labelStyle] : []) : [
+          { label: `New group${s.chosen('entity').length > 1 ? ` of the ${s.chosen('entity').length} chosen` : ''}…`, testId: 'new-entity-group', run: groupNew },
+          ...(political.length ? [labelStyle] : []),
+          ...(currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' ? [{ label: 'Add today\'s countries…', testId: 'open-add-countries', run: () => s.set({ dialog: 'add-countries' }) }] : []),
+          ...(currentSpace && !isSpaceMap(currentSpace) ? [{ label: 'Import borders from files…', testId: 'open-import-borders', run: () => s.set({ dialog: 'import-borders' }) }] : []),
+        ];
+        const add = () => setNewEntity({ name: '', type: 'polity' });
+        return <Section title={plane ? 'Districts and owners' : space ? 'Powers' : 'Countries'} onAdd={looksPage ? undefined : add} addLabel={word} addTestId="new-country" menu={looksPage && !political.length ? undefined : more} menuTestId="countries-more">
         {newEntityForm('countries')}
+        {/* (D538, history-79) Empty: "None yet" and one clear button first. */}
+        {!political.length && !newEntity && <div className="muted pad list-empty" data-testid="countries-empty">None yet.{looksPage ? ' They are made in History.' : <> <button className="small primary" onClick={add} data-testid="new-country-first">+ New {word.toLowerCase()}</button></>}</div>}
         <EntityRows sig={entitySig} section="countries" filter={filter} />
-        {!looksPage && <button className="link pad-link" onClick={async () => { const name = await s.askText('New group', 'Name of the group (for example "My nations" or "Europe")', '', 'Create group'); if (name) s.execute((wd) => cmd.createEntityGroup(wd, name, s.chosen('entity'))); }} data-testid="new-entity-group">New group{s.chosen('entity').length > 1 ? ` of the ${s.chosen('entity').length} chosen` : ''}…</button>}
-        {political.length > 0 && <button className="link pad-link" onClick={() => (looksPage ? s.set({ selection: null, multi: null, designAll: 'labels' }) : s.set({ dialog: 'label-style' }))} data-testid="open-label-style">Label style for all countries…</button>}
-        {!looksPage && currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' && <button className="link pad-link" onClick={() => s.set({ dialog: 'add-countries' })} data-testid="open-add-countries">Add today's countries…</button>}
-        {!looksPage && currentSpace && !isSpaceMap(currentSpace) && <button className="link pad-link" onClick={() => s.set({ dialog: 'import-borders' })} data-testid="open-import-borders" title="GeoJSON maps of borders, one for each date: their countries and how their land changed between them">Import borders from files…</button>}
-        {!political.length && !newEntity && <div className="muted pad">None yet.{looksPage ? ' They are made in History.' : ''}</div>}
-      </Section>}
+      </Section>;
+      })()}
       {on('places') && <Section title="Characters" onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'character' })} addLabel="Character">
         {newEntityForm('characters')}
         <EntityRows sig={entitySig} section="characters" filter={filter} />
@@ -307,13 +360,14 @@ export function ListPanel({ list }: { list: ListKind }) {
         {newEntityForm('cities')}
         <EntityRows sig={entitySig} section="cities" filter={filter} />
         {!others.length && newEntity?.type !== 'settlement' && <div className="muted pad">None yet.{looksPage ? '' : ' Cities are points on the map, founded and abandoned at dates.'}</div>}
-        {others.length > looseOthers.length && <div className="muted small-hint">Cities in a country are listed under it.</div>}
         {!looksPage && currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' && <button className="link pad-link" onClick={() => s.set({ dialog: 'add-cities' })} data-testid="open-add-cities" title="Present-day cities and capitals, chosen by their share of their country's people, size, capital or economic importance">Add today's cities…</button>}
       </Section>}
-      {on('areas') && <Section title="Areas, lines and points" onAdd={looksPage ? undefined : () => { if (!featureLayers(s).length) { s.set({ dialog: 'new-layer' }); return; } if (s.pageNow() !== 'history') s.jumpTo('history'); s.set({ tool: 'feature' }); }} addLabel={s.pageNow() === 'history' ? 'Draw' : 'Draw in History ↗'}>
-        <FeatureRows />
+      {on('areas') && <Section title="Areas, lines and points" onAdd={looksPage ? undefined : () => { if (!featureLayers(s).length) { s.set({ dialog: 'new-layer', newLayerKind: 'line' }); return; } if (s.pageNow() !== 'history') s.jumpTo('history'); s.set({ tool: 'feature' }); }} addLabel={s.pageNow() === 'history' ? 'Draw' : 'Draw in History ↗'}>
+        <FeatureRows filter={filter} />
       </Section>}
-      {on('events') && <Section title="Events" onAdd={looksPage ? undefined : () => s.set({ dialog: 'new-event' })} addLabel="Event">
+      {/* (D538, history-123) In History the Time bar has "+ Event": the list's own waits in its ▾ (elsewhere it keeps the button). */}
+      {on('events') && <Section title="Events" onAdd={looksPage || (s.pageNow() === 'history' && s.panelOpen('timebar')) ? undefined : () => s.set({ dialog: 'new-event' })} addLabel="Event"
+        menu={s.pageNow() === 'history' && s.panelOpen('timebar') ? () => [{ label: 'New event…', shortcut: 'Ctrl+E', testId: 'events-new', run: () => s.set({ dialog: 'new-event' }) }, { label: 'Event types…', run: () => s.panelOrDialog('types', 'event-types') }] : undefined} menuTestId="events-more">
         <EventRows sig={eventSig} filter={filter} />
         {!events.length && <div className="muted pad">No events yet.</div>}
         <button className="link pad-link" onClick={() => s.panelOrDialog('types', 'event-types')} data-testid="open-event-types">Event types…</button>
@@ -408,7 +462,10 @@ function LayerRow({ id }: { id: string }) {
   const here = history && (field ? s.tool === 'field' && s.fieldLayerId === l.id : feat ? s.tool === 'feature' && s.featureLayerId === l.id : l.id === s.layerId && TERRITORY_TOOLS.includes(s.tool));
   const chosen = s.selection?.kind === 'layer' && s.selection.id === l.id;
   const kind = feat ? (l.kind === 'area' ? 'areas' : l.kind === 'line' ? 'lines' : 'points') : field ? fieldKindWord(l.style) : 'territory';
-  const choose = () => { if (chosen) { s.set({ selection: null }); return; } const pg = s.pageNow(); (field ? s.set({ selection: { kind: 'layer', id: l.id }, fieldLayerId: l.id, fieldSource: s.fieldLayerId === l.id ? s.fieldSource : {}, tool: toolIfHere('field', pg, s.tool) }) : feat ? s.set({ selection: { kind: 'layer', id: l.id }, featureLayerId: l.id, tool: toolIfHere('feature', pg, s.tool), reshapeId: null }) : s.set({ selection: { kind: 'layer', id: l.id }, layerId: l.id, tool: s.tool === 'feature' || s.tool === 'field' ? toolIfHere('lasso', pg, 'select') : s.tool })); };
+  // (D538, history-104) A click only chooses the layer (and the one drawn on next); its drawing tool is taken up by the
+  // row's small "Draw" (History), so the next click on the map does not draw unasked. A double-click renames (D530).
+  const choose = () => { if (chosen) { s.set({ selection: null }); return; } (field ? s.set({ selection: { kind: 'layer', id: l.id }, fieldLayerId: l.id, fieldSource: s.fieldLayerId === l.id ? s.fieldSource : {} }) : feat ? s.set({ selection: { kind: 'layer', id: l.id }, featureLayerId: l.id, reshapeId: null }) : s.set({ selection: { kind: 'layer', id: l.id }, layerId: l.id, tool: s.tool === 'feature' || s.tool === 'field' ? 'select' : s.tool })); };
+  const drawOn = () => { const pg = s.pageNow(); if (field) s.set({ selection: { kind: 'layer', id: l.id }, fieldLayerId: l.id, fieldSource: s.fieldLayerId === l.id ? s.fieldSource : {}, tool: toolIfHere('field', pg, s.tool) }); else if (feat) s.set({ selection: { kind: 'layer', id: l.id }, featureLayerId: l.id, tool: toolIfHere('feature', pg, s.tool), reshapeId: null }); else s.set({ selection: { kind: 'layer', id: l.id }, layerId: l.id, tool: toolIfHere('lasso', pg, s.tool) }); };
   const solo = () => {
     const others = siblings.filter((x) => x.id !== l.id);
     // (Alone already: the others shown again; else this one alone.)
@@ -429,7 +486,7 @@ function LayerRow({ id }: { id: string }) {
     ], l.name);
   };
   return (
-    <div className={`row layer-row ${chosen ? 'sel' : ''} ${here ? 'drawing' : ''}`} data-testid="layer-row" data-drop={`layer:${l.id}`} title={s.pageNow() === 'looks' ? (chosen ? 'Click again to let it go' : 'Design its looks') : chosen ? 'Click again to stop showing it in Properties' : `${history ? 'Draw on this layer, and show' : 'Show'} it in Properties; a double-click renames it; right-click for more`}
+    <div className={`row layer-row ${chosen ? 'sel' : ''} ${here ? 'drawing' : ''}`} data-testid="layer-row" data-drop={`layer:${l.id}`} title={s.pageNow() === 'looks' ? (chosen ? 'Click again to let it go' : 'Design its looks') : chosen ? 'Click again to stop showing it in Properties' : `Choose this layer (shown in Properties)${history ? '; Draw to draw on it' : ''}; a double-click renames it; right-click for more`}
       onClick={() => { if (!editing) choose(); }} onContextMenu={menu} onDoubleClick={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') setEditing(true); }}>
       <input type="checkbox" checked={!!l.visible} title="Show or hide (Alt+click: this layer alone; again: the others back)" onClick={(e) => { e.stopPropagation(); if (e.altKey) { e.preventDefault(); solo(); } }} onChange={(e) => { if (!(e.nativeEvent as MouseEvent).altKey) s.execute((wd) => cmd.updateLayer(wd, l.id, { visible: e.target.checked ? 1 : 0 })); }} data-testid="layer-visible-box" />
       {editing
@@ -437,6 +494,7 @@ function LayerRow({ id }: { id: string }) {
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); else if (e.key === 'Escape') { (e.target as HTMLInputElement).value = l.name; (e.target as HTMLInputElement).blur(); } }}
             onBlur={(e) => { const v = e.target.value.trim(); setEditing(false); if (v && v !== l.name) s.execute((wd) => cmd.updateLayer(wd, l.id, { name: v })); }} />
         : <span className="layer-text"><span className="layer-name">{l.name}</span><span className="muted"> · {kind}{here ? ' · drawing here' : ''}</span></span>}
+      {history && !here && !editing && <button className="small layer-draw" onClick={(e) => { e.stopPropagation(); drawOn(); }} title="Take up its drawing tool" data-testid="layer-draw">Draw</button>}
     </div>
   );
 }

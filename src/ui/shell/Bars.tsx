@@ -14,7 +14,9 @@ import { DateField, yearSizer } from '../inputs.tsx';
 /** The date being viewed (follows the timeline as it is scrubbed). */
 function CurrentDate() {
   const s = useLive();
-  return <DateField value={s.time} onChange={(t) => t && s.setTime(t)} testId="current-date" live steady={{ yearSizer: yearSizer(s.timeline.start, s.timeline.end, calendarNow()), dayOnly: s.historyPlay.on }} />;
+  // (D539, history-119) The steady cells (day, month and year each in a cell as wide as its widest) only while history
+  // plays, where they keep the date from jumping; otherwise the date is written close together, as one date.
+  return <DateField value={s.time} onChange={(t) => t && s.setTime(t)} testId="current-date" live steady={s.historyPlay.on ? { yearSizer: yearSizer(s.timeline.start, s.timeline.end, calendarNow()), dayOnly: true } : undefined} />;
 }
 
 /** The date viewed, with the steps to the changes before and after it, and comparing two dates: in the timeline's head (D201). */
@@ -22,9 +24,10 @@ export function DateBar() {
   const s = useStore();
   return (
     <div className="datebar">
-          <button onClick={() => stepChange(-1)} title={s.pageNow() === 'timeline' ? 'To the event before' : 'Previous change'}>◀</button>
+          {/* (D539, history-25) |◀ and ▶|: steps to a change, not Play. */}
+          <button className="step-change" onClick={() => stepChange(-1)} title={s.pageNow() === 'timeline' ? 'To the event before' : 'Previous change (,)'} data-testid="step-change-back">|◀</button>
           <CurrentDate />
-          <button onClick={() => stepChange(1)} title={s.pageNow() === 'timeline' ? 'To the next event' : 'Next change'}>▶</button>
+          <button className="step-change" onClick={() => stepChange(1)} title={s.pageNow() === 'timeline' ? 'To the next event' : 'Next change (.)'} data-testid="step-change-on">▶|</button>
           {/* (D520, timeline-37) Not on the Timeline page: there it split the small map in two, its bar squeezed inside. */}
           {(s.pageNow() !== 'timeline' || s.compare.on) && <button className={s.compare.on ? 'on' : ''} onClick={() => command('compare').run(s)}
             title="Compare two dates: the date viewed on the left of a line across the map, another date on the right (drag the line)" data-testid="compare-toggle">Compare</button>}

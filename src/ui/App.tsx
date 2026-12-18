@@ -9,7 +9,7 @@ import { useEffect } from 'react';
 import { StudioBar, StatusBar } from './shell/Shell.tsx';
 import { DockArea } from './shell/Dock.tsx';
 import { hasTools } from './shell/studios.ts';
-import { arrowStep } from '../core-time/steps.ts';
+import { arrowStep, stepDate } from '../core-time/steps.ts';
 import { add, fromApproxYear, toApproxYear, instant, MS_PER_DAY } from '../core-time/index.ts';
 import { calendarNow } from './calendar-now.ts';
 import { useStore, store } from './store.ts';
@@ -269,6 +269,13 @@ export function App() {
             store.setTime(unit < 365 ? add(t, d * Math.round(unit)) : (() => { const y = fromApproxYear(toApproxYear(t) + d * unit / 365.2425); return instant(Math.round(y.day + y.ms / MS_PER_DAY)); })());
           } else store.setTime(arrowStep(t, e.key === 'ArrowRight' ? 1 : -1, e, calendarNow()));
         }
+      }
+      // (D539, history-93) Page Up and Page Down: a year back or on (a box being typed in keeps its own).
+      if ((e.key === 'PageUp' || e.key === 'PageDown') && store.mode === 'world' && !store.pending && !mod && !e.altKey && !e.shiftKey && Number.isFinite(store.time.day)) {
+        e.preventDefault();
+        if (store.historyPlay.on) store.set({ historyPlay: { ...store.historyPlay, on: false } });
+        store.setTime(stepDate(store.time, 'year', e.key === 'PageDown' ? 1 : -1, calendarNow()));
+        return;
       }
       // Delete: everything chosen in the lists (the Border points tool uses Delete for points). Backspace too
       // (input-11: a Mac laptop's delete key sends it), but for a drawing tool in hand, where it only takes back points.

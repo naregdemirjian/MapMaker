@@ -3,6 +3,7 @@
 // holds that both share (from the date viewed, as a correction, or in an event).
 import { SmartBrushControls } from './SmartBrush.tsx';
 import { useState } from 'react';
+import { lastAnswer, rememberAnswer } from '../answers.ts';
 import { useAnswerKeys } from '../keys.ts';
 import { useStore, type PendingEdit } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
@@ -21,11 +22,16 @@ export function useWhen(defaultName: string, defaultType = 'general') {
   const s = useStore();
   const w = s.world!;
   const recording = s.recordEventId && w.get('event', s.recordEventId) ? s.recordEventId : null;
-  return useState<When>(() => ({ choice: recording ? 'event' : 'change', target: recording ?? 'new-event', evName: defaultName, evType: defaultType, end: defaultEnd(w, defaultType, s.time) }));
+  // (D537, history-6) The choice made last (Split, Merge, Regions, Advance share it) is ticked again.
+  const last = lastAnswer('when');
+  const was = last && (last.choice === 'change' || last.choice === 'correct' || last.choice === 'event') ? last.choice as When['choice'] : null;
+  const lastTarget = last?.target && w.get('event', last.target) ? last.target : 'new-event';
+  return useState<When>(() => ({ choice: recording ? 'event' : was ?? 'change', target: recording ?? (was === 'event' ? lastTarget : 'new-event'), evName: defaultName, evType: defaultType, end: defaultEnd(w, defaultType, s.time) }));
 }
 
 /** The edit mode (and the event to make, if any) for a choice of when. */
 export function modeOf(when: When, t: Instant, world: ReturnType<typeof useStore>['world']): { mode: cmd.EditMode; newEvent?: cmd.EventInput } {
+  rememberAnswer('when', { choice: when.choice, target: when.choice === 'event' && when.target !== 'new-event' ? when.target : undefined });
   if (when.choice === 'change') return { mode: { kind: 'change', t } };
   if (when.choice === 'correct') return { mode: { kind: 'correct', t } };
   if (when.target === 'new-event') return { mode: { kind: 'change', t }, newEvent: { name: when.evName, type_id: when.evType, start: t, end: when.end } };
@@ -42,14 +48,16 @@ export function WhenChooser({ when, setWhen }: { when: When; setWhen: (w: When) 
   return <>
     <div className={`choice ${when.choice === 'change' ? 'on' : ''}`} onClick={() => set({ choice: 'change' })} data-testid="when-change">
       <b>From {fmt(s.time)} on</b>
-      <div className="muted">A change without an event; earlier dates stay as they are.</div>
+      <div className="muted">No event is made; earlier dates stay as they are.</div>
     </div>
     <div className={`choice ${when.choice === 'correct' ? 'on' : ''}`} onClick={() => set({ choice: 'correct' })} data-testid="when-correct">
-      <b>Correct this period</b>
-      <div className="muted">As if it had always been so in the period around {fmt(s.time)} (on the starting map, from the beginning).</div>
+      {/* (D537, history-7) The words every question of when shares: From … on, As if always so, In an event. */}
+      <b>As if always so</b>
+      <div className="muted">Earlier dates of this period change too, as if it had always been so (on the starting map: from the beginning).</div>
     </div>
     <div className={`choice ${when.choice === 'event' ? 'on' : ''}`} onClick={() => set({ choice: 'event' })} data-testid="when-event">
       <b>In an event</b>
+      <div className="muted">A change of an event (a new one or one already made), named in shots.</div>
       {when.choice === 'event' && (
         <div className="choice-body" onClick={(ev) => ev.stopPropagation()}>
           <label>Event
@@ -198,7 +206,7 @@ export function SplitToolOptions() {
     <div className="toolbar sub" data-testid="split-options">
       {s.splitLine
         ? <><span className="muted">Now click the part that changes hands.</span><button className="small" onClick={() => s.set({ splitLine: null })} data-testid="split-again">Draw the line again <span className="key">Esc</span></button></>
-        : <span className="muted">Drag a line right across a country (from outside it to outside it, or from border to border).</span>}
+        : <span className="muted tool-hint">Drag a line right across a country (from outside it to outside it, or from border to border).</span>}
       <SmartBrushControls />
     </div>
   );

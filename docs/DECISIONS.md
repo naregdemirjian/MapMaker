@@ -61,6 +61,60 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D539. History page, step 3b.3: right clicks, notes after a stroke, the Time bar's marks (17 December 2026)
+
+**Why**: stage 3b.3 (37 points): what the map can do was hidden in tools; a stroke changed things silently.
+**What**: a right click on the map in History offers what is under the pointer (draw its land, rename, colour,
+show) and "Put a city here…", "Start an event here…"; with the place tool and nothing chosen, a new city or person
+there. Ctrl+Shift+click with the brushes picks up the owner under the pointer. After a stroke a note "Given to X
+from date" with Undo; a new event is no longer chosen away from the drawing. The events' menu: "Record into this
+event" first. The Time bar's ticks softer, the date's line plain; the steady date only while playing. Characters'
+places in words ("in Country"). Planned events in History: "press Record into this event, then draw on the map".
+Annexation in plain words ("One takes all the other holds", the rest on hover).
+**Checked**: as D537.
+**Left for later**: history-59 (Guides toggle), 62, 63, 67 (tab strips and zoom buttons: shared with Map Studio,
+3c), 86 (parcels → km²), 96 (recent owners first), 97 (a Border pen icon), 107, 108, 110 (the rest of the panels),
+114, 115, 132 (brush folds and a flow speed slider).
+
+### D538. History page, step 3b.2: answers kept, deletes with Undo, plain words (17 December 2026)
+
+**Why**: stage 3b.2 (37 points): the drawing box asked every time; deletes asked to confirm; words of the engine.
+**What**: the drawing boxes (territory, border points, areas and lines, split) sit at the side, say "From X on" /
+"As if always so" / "In an event", remember the last answer, and offer "Use this answer until I change the date"
+(`answers.ts`), which answers them by itself. Deleting a country, event, layer item or relationship, and a draft,
+happens at once with a note and Undo. Properties: a country's Territory first, "Holds land from X to Y · go there",
+Getting started a line once a country exists; Looks in History short (colour, the rest folded). The lines tool
+offers "+ New layer" and a line kind. Words: Regions "States"/"Countries", Advance "Advance"/"Buffer zone"/"Zones of
+control", "Slowed by mountains and seas", "conditions layer", the cities' source on hover. Regions only on maps of
+the Earth (not invented planets, the ancient Earth, flat or city maps). "Another shape" only once one is placed.
+**Checked**: as D537 (same commit of code).
+**Left for later** (no time in this step, each small): history-18, 30 (the hint strip and tool names on hover),
+history-33 (Give to's first owner), 68 (Disaster's last kind), 70, 71, 75 (folds into the layer's menu and Drafts ▾),
+78 (a note on planets with no land), 105, dialogs-54.
+
+### D537. History page, step 3b.1: the Time bar, the lists, a column fewer (17 December 2026)
+
+**Why**: the review's History points (stage 3b.1, 37 points): the Time bar said little, the lists took room, the
+drawing tools' strips ran to three lines.
+**What**: the Time bar: "● Record into…" (the events near the date first, typing finds any word of a name), while
+recording "Recording into" with the change length in a ▾ and Stop; Play with speeds and loop in a ▾; the strip with
+faint years, softer ticks, a chosen country's own ticks in its colour (`country-changes.ts`), hover names the event
+and who gains land, a red arrow when the date lies off the strip, "whole history". |◀ ▶| step change to change;
+PageUp/PageDown a year. The recording banner shows once (the Time bar in History). The lists: "Countries" with
+"+ Country" and a ▾ (new group, label style, today's countries, import borders); one-line rows; double-click shows a
+thing on the map (`go-there.ts`); the chosen row and the date's line in the events scroll into view; cities sorted
+by country. Looks a tab behind Properties in History; the lists column folds on windows 1,500 px wide or less
+(history-11). A new round map opens on its land. Conditions' timing and Disasters' ground and wind in a ▾
+(`FoldOut.tsx`); tool hints on one line, all on hover; "+ Character" and "+ City" in the place strip.
+**Decided**: Start stays visible in New event (only Type, Description and Groups fold); native choosers kept (tests
+and keyboards rely on them) with any-word typing; a country's ticks are its gains, renames and annexations, not
+its losses. The code of 3b.1 to 3b.3 shares files, so it is in this one commit; D538 and D539 say what is theirs.
+**Checked**: type check; `npm test` 1,316 pass; build; a browser run at 1,916 × 1,118 (History empty, the drawing
+box, the Disasters strip with the Play menu): two faults found and mended (the strip's years were cut by the
+status line: the strip 28 px; years doubled when zoomed close: whole years only). e2e files changed where testids
+moved (+ Country, the ▾ menus, the Play ▾); `workflows.e2e.ts` not run (the brief).
+**Not kept**: an always-reserved room for the event part of the drawing box (it left a large empty box).
+
 ### D536. The Looks screen, step 3d.4: fewer squares and signs, one word for strength, city looks' leftovers (17 December 2026)
 
 **Why.** The review's last Looks points (D485) were small: buttons of signs only, three words for how strongly a

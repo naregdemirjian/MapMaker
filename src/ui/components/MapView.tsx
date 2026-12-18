@@ -1,3 +1,15 @@
+import { strokeNote } from './Dialogs.tsx';
+import { featureMenu } from './ContextMenu.tsx';
+
+/** (D537, history-41, history-51) A new city or person, named, placed where the map was clicked (from the date viewed). */
+async function newThingHere(type: 'settlement' | 'character', ll: [number, number]): Promise<void> {
+  const name = await store.askText(type === 'settlement' ? 'New city' : 'New character', 'Its name', '', 'Create');
+  if (!name?.trim()) return;
+  const id = store.execute((wd) => cmd.createEntity(wd, { type_id: type, name: name.trim() }));
+  if (!id) return;
+  store.execute((wd) => cmd.placeCharacter(wd, { spaceId: store.spaceId, entity: id, lon: ll[0], lat: ll[1], mode: placementMode() }));
+  store.set({ selection: { kind: 'entity', id }, multi: null, placeValue: id });
+}
 import { ownersInRect, ownersAlong, ownerAtScreen, type MapAt } from '../map-select.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { FlatSideView } from './FlatSide.tsx';
@@ -1256,9 +1268,9 @@ export function MapView() {
       const at = compare(store.time, start) > 0 ? store.time : null;
       // As long as the recording bar says (D86); an expansion spreads from where the drawing began.
       const transition = recordTransition(store.recordLength, origin);
-      store.execute((world, engine) => cmd.paintTerritory(world, engine, {
+      if (store.did((world, engine) => cmd.paintTerritory(world, engine, {
         spaceId: store.spaceId, layerId, rings, value: store.paintValue, snap: snapRadians(), mode: { kind: 'new', eventId: ev.id, at }, transition,
-      }));
+      }))) strokeNote(store.paintValue, ev.id);
       return;
     }
     store.set({ pending: { kind: 'paint', spaceId: store.spaceId, layerId, rings, value: store.paintValue, sample: sampleLL, origin, snap: snapRadians() } });
@@ -1426,6 +1438,14 @@ export function MapView() {
     if (lookOnly) { drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: p[0], startY: p[1] }; return; }
     // (D381) A flat map's Build tool, and Select on a thing chosen on it.
     if (!presentation && !side && flatTakes() && flatDown(view, p, e)) { force((n) => n + 1); return; }
+    // (D539, history-95) A territory tool in hand: Ctrl+Shift+click picks up the owner under the pointer for Give to
+    // (not Alt, which the smart brush uses).
+    if (!presentation && e.button === 0 && (s.tool === 'lasso' || s.tool === 'polygon' || s.tool === 'pen') && (e.ctrlKey || e.metaKey) && e.shiftKey && s.layerId) {
+      const who = ownerAtScreen(mapAt(), p[0], p[1]);
+      const ok = !who || isCountry(who);
+      if (ok) { store.set({ paintValue: who }); if (s.tool === 'pen' && s.draft) store.setDraftOwner(s.draft.id, who); store.toast(`Give to: ${who ? store.world!.get('entity', who)?.name ?? '?' : 'nobody'}`); }
+      return;
+    }
     // A disaster chosen (D363): its mark under the pointer is picked up, and the disaster moved to where it is let go.
     // (With Select or the Disasters tool: there a click anywhere else places another.)
     if (!presentation && e.button === 0 && (s.tool === 'select' || s.tool === 'disaster') && store.selection?.kind === 'disaster') {
@@ -1524,7 +1544,7 @@ export function MapView() {
       const ll = screenToLonLat(view, p[0], p[1]);
       if (!ll) return;
       const layer = s.world.get('layer', s.fieldLayerId);
-      if (!layer || layer.kind !== 'field' || layer.space_id !== s.spaceId) { store.toast('Choose or make a field layer first (+ Layer, Conditions).', 'refusal'); return; }
+      if (!layer || layer.kind !== 'field' || layer.space_id !== s.spaceId) { store.toast('Choose or make a conditions layer first (+ Layer, Conditions).', 'refusal'); return; }
       store.execute((wd) => cmd.addFieldSource(wd, { layerId: layer.id, name: '', at: ll, mode: placementMode(), source: { ...s.fieldSource, form: 2, seed: 1 + Math.floor(Math.random() * 999_983) } }));
       // (D362: each of the shapes of D362, a shape of its own.)
       return;
@@ -1546,7 +1566,8 @@ export function MapView() {
     if (!presentation && e.button === 0 && s.tool === 'place') {
       const ll = screenToLonLat(view, p[0], p[1]);
       if (!ll) return;
-      if (!s.placeValue) { store.toast('Choose the character to place first.', 'refusal'); return; }
+      // (D537, history-41) Nothing chosen to place: the click offers a new city or a new character there.
+      if (!s.placeValue) { openMenu(e, [{ label: 'New city here…', testId: 'place-new-city', run: () => void newThingHere('settlement', ll) }, { label: 'New character here…', testId: 'place-new-character', run: () => void newThingHere('character', ll) }], 'Nothing chosen to place'); return; }
       const who = s.placeValue;
       const made = store.execute((wd) => cmd.placeCharacter(wd, { spaceId: s.spaceId, entity: who, lon: ll[0], lat: ll[1], mode: placementMode() }));
       // (D519, session-10) A city that stood long before: placed from the beginning in one go.
@@ -1630,8 +1651,40 @@ export function MapView() {
     if (store.tool !== 'select' || presentation || side || lookOnly || !store.layerId || !store.engine || flatTakes()) return null;
     try { const who = ownerAtScreen(mapAt(), x, y); return who && isCountry(who) ? who : null; } catch { return null; }
   }
+  /**
+   * (D537, history-51) In History, a right-click on the map, whatever tool is in hand: the menu of what is under the
+   * pointer (a city or a person, an area, line or point, or a country: chosen, with its own menu), and "Put a city here"
+   * and "Start an event here". False where it does not apply (other pages keep their menus).
+   */
+  function historyMenu(e: React.MouseEvent<HTMLCanvasElement>): boolean {
+    if (store.pageNow() !== 'history' || presentation || side || lookOnly || flatTakes() || !store.engine || !store.world) return false;
+    const p = local(e), w = store.world, ll = screenToLonLat(view, p[0], p[1]);
+    const items: MenuItem[] = [];
+    let title: string | undefined;
+    const thing = [...store.renderer.lastCharacters, ...store.renderer.lastCities].find((c) => { const q = lonLatToScreen(view, c.lon, c.lat); return !!q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= 11; });
+    const [ux, uy] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+    const feature = thing ? null : store.renderer.featureAt(ux, uy);
+    let who: string | null = null;
+    if (!thing && !feature && store.layerId) { try { const o = ownerAtScreen(mapAt(), p[0], p[1]); who = o && isCountry(o) ? o : null; } catch { who = null; } }
+    if (thing) { store.set({ selection: { kind: 'entity', id: thing.entity }, multi: null }); items.push(...entityMenu(w, [thing.entity])); title = w.get('entity', thing.entity)?.name; }
+    else if (feature) { store.set({ selection: { kind: 'feature', id: feature } }); items.push(...featureMenu(w, feature)); title = w.get('feature', feature)?.name; }
+    else if (who) {
+      const cur = store.chosen('entity'), ids = cur.includes(who) ? cur : [who];
+      if (!cur.includes(who)) store.set({ multi: null, selection: { kind: 'entity', id: who } });
+      items.push(...entityMenu(w, ids));
+      title = ids.length === 1 ? w.get('entity', who)?.name : `${ids.length} chosen`;
+    }
+    if (ll) {
+      if (items.length) items.push('divider');
+      items.push({ label: 'Put a city here…', testId: 'map-menu-city', run: () => void newThingHere('settlement', ll) });
+      items.push({ label: 'Start an event here…', testId: 'map-menu-event', run: () => store.set({ dialog: 'new-event' }) });
+    }
+    if (items.length) openMenu(e, items, title);
+    return true;
+  }
   /** A right-click that did not move, on a country: chosen (unless among those chosen), and its menu, as in the lists. */
   function countryMenu(e: React.MouseEvent<HTMLCanvasElement>): void {
+    if (historyMenu(e)) return;
     const p = local(e), who = countryAt(p[0], p[1]);
     if (!who) return;
     const cur = store.chosen('entity'), ids = cur.includes(who) ? cur : [who];
@@ -1922,7 +1975,8 @@ export function MapView() {
     }
     // A right-click (without dragging) deselects everything.
     // (D504: on a country its menu opens instead, from the canvas's right-click.)
-    if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 2) { if (!countryAt(d.startX, d.startY)) store.set({ selection: null }); return; }
+    // (D537) In History the right-click's menu chooses what is under the pointer: nothing let go here.
+    if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 2) { if (store.pageNow() !== 'history' && !countryAt(d.startX, d.startY)) store.set({ selection: null }); return; }
     // Ctrl-click (D189): the country there added to those chosen, or taken out of them.
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0 && s.tool === 'select' && (e.ctrlKey || e.metaKey) && s.layerId) {
       const who = ownerAtScreen(mapAt(), d.startX, d.startY);

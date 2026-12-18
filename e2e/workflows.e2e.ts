@@ -3326,6 +3326,7 @@ try {
     await page.getByTestId('field-options').waitFor();
     assert.equal(await page.getByTestId('field-shape').inputValue(), 'spread', 'a fire spreads over the terrain to begin with');
     await page.getByTestId('field-radiusKm').fill('200');
+    await page.getByTestId('field-timing').click();
     await page.getByTestId('field-grow').fill('8');
     await page.getByTestId('field-hold').fill('10');
     const at = await h.toPage(site);
@@ -3411,6 +3412,7 @@ try {
     });
     await page.getByTestId('tool-disaster').click();
     await page.getByTestId('disaster-kind').selectOption('nuclear');
+    await page.getByTestId('disaster-settings').click();
     assert.equal(await page.getByTestId('disaster-wind-kind').inputValue(), 'changing', 'fallout: a changing wind unless chosen');
     assert.equal(await page.getByTestId('disaster-ground').inputValue(), 'all');
     await page.getByTestId('disaster-size').fill('500');
@@ -5285,7 +5287,7 @@ try {
     const year = () => page.evaluate(() => { const s = (window as any).__mapmaker.store; return s.time.day / 365.2425 + 1970; }) as Promise<number>;
     const was = await page.evaluate(() => (window as any).__mapmaker.store.time);
     await h.setDate('1 January 1800');
-    await page.getByTestId('history-speed').selectOption('100');
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, yearsPerSecond: 100 }, speedChosen: true }); }); // (D537: the speeds sit in the Play ▾ menu)
     await page.getByTestId('history-play').click();
     await page.waitForTimeout(600);
     const a = await year();
@@ -5307,11 +5309,11 @@ try {
     // Going round: from near the end of the timeline back to its beginning.
     const span = await page.evaluate(() => (window as any).__mapmaker.store.timeline) as { start: number; end: number };
     await page.evaluate((y) => { const s = (window as any).__mapmaker.store; s.setTime({ day: Math.round((y - 1970) * 365.2425), ms: 0 }); }, span.end - 5);
-    await page.getByTestId('history-loop').click();
+    await page.getByTestId('history-play-more').click(); await page.getByTestId('history-loop').click();
     await page.getByTestId('history-play').click();
     await page.waitForFunction((st) => { const s = (window as any).__mapmaker.store; const y = s.time.day / 365.2425 + 1970; return y < st + 60; }, span.start, { timeout: 5000 });
     await page.getByTestId('history-play').click();
-    await page.getByTestId('history-loop').click();
+    await page.getByTestId('history-play-more').click(); await page.getByTestId('history-loop').click();
     // The date shown stays still as it changes: the day's and the year's digits keep their places
     // (a short month and a long one, a one-digit day and a two-digit one), and while playing no time of day.
     const placed = async (date: string) => {
@@ -5341,6 +5343,7 @@ try {
     await page.getByTestId('studio-history').click();
     const box = (w: number, so: number, e: number, n: number) => [[w, so], [e, so], [e, n], [w, n], [w, so]];
     const map = (features: Array<[string, number[][]]>) => JSON.stringify({ type: 'FeatureCollection', features: features.map(([name, ring]) => ({ type: 'Feature', properties: { NAME: name, POP: 1 }, geometry: { type: 'Polygon', coordinates: [ring] } })) });
+    await page.getByTestId('countries-more').click();
     await page.getByTestId('open-import-borders').click();
     await page.getByTestId('import-borders').waitFor();
     await page.getByTestId('import-borders-files').setInputFiles([
@@ -5402,6 +5405,7 @@ try {
       ['Brief Norther', '1950', '1990', box(-150, -50, -130, -46)],
     ];
     const text = JSON.stringify({ type: 'FeatureCollection', features: shapes.map(([name, from, to, ring]) => ({ type: 'Feature', properties: { CNTRY_NAME: name, GWSDATE: from, GWEDATE: to }, geometry: { type: 'Polygon', coordinates: [ring] } })) });
+    await page.getByTestId('countries-more').click();
     await page.getByTestId('open-import-borders').click();
     await page.getByTestId('import-borders').waitFor();
     await page.getByTestId('import-borders-files').setInputFiles([{ name: 'cshapes-like.geojson', mimeType: 'application/geo+json', buffer: Buffer.from(text) }]);
@@ -7980,7 +7984,7 @@ try {
     assert.ok(cols.some(([r, g, b]) => r > 240 && Math.abs(g - 93) < 16 && Math.abs(b - 108) < 16), `the date's line: ${JSON.stringify(cols)}`);
     // History plays from the bar, the timeline closed (the app plays it, not the timeline).
     const speed = await store('s.historyPlay.yearsPerSecond') as number;
-    await page.getByTestId('history-speed').selectOption('1');
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, yearsPerSecond: 1 }, speedChosen: true }); }); // (D537: the speeds sit in the Play ▾ menu)
     const t0 = await store('s.time.day') as number;
     await page.getByTestId('history-play').click();
     await page.waitForFunction((d) => (window as any).__mapmaker.store.time.day > d + 30, t0, { timeout: 10_000 });
@@ -8999,10 +9003,13 @@ try {
       assert.ok(t0 !== t1 || t1 !== t2, 'the date steps from change to change');
     }
     // History plays as slowly as real time, and a day a second is among the speeds (it is the first chosen in a new session).
-    const speeds = await page.getByTestId('history-speed').locator('option').allTextContents();
-    // (D524, history-65: the speeds that suit the story come first, the rest below.)
-    assert.ok(speeds.includes('Real time (1 second/s)'), `real time among the speeds (${speeds.slice(0, 4).join(', ')}…)`);
-    assert.ok(speeds.includes('1 day/s'));
+    // (D537) The speeds sit in the Play ▾ menu, all of them under "Other speeds…".
+    await page.getByTestId('history-play-more').click();
+    if (await page.getByTestId('history-speed-more').count()) await page.getByTestId('history-speed-more').click();
+    const speeds = await page.locator('[data-testid="context-menu"] [role="menuitem"]').allTextContents();
+    assert.ok(speeds[0].includes('Real time (1 second/s)'), speeds.join(' | '));
+    assert.ok(speeds.some((x) => x.includes('1 day/s')));
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Control+e');
     assert.equal(await store('s.dialog'), 'new-event');
     await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: null }));
@@ -9111,12 +9118,12 @@ try {
     await page.getByTestId('studio-history').click();
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     // Every list open at once, each in a group of its own (as the steps before this one had them).
-    assert.deepEqual(await heads(), ['Maps', 'Layers', 'Countries and factions', 'Characters', 'Cities and others', 'Areas, lines and points', 'Events']);
+    assert.deepEqual(await heads(), ['Maps', 'Layers', 'Countries', 'Characters', 'Cities and others', 'Areas, lines and points', 'Events']);
     // As at first: the lists tabs of one group, one at a time.
     await page.getByTestId('menu-window').click();
     await page.getByTestId('command-original-layout').click();
     await page.getByTestId('dock-tab-countries').click();
-    assert.deepEqual(await heads(), ['Countries and factions']);
+    assert.deepEqual(await heads(), ['Countries']);
     await page.getByTestId(`entity-row-${A}`).waitFor();
     assert.equal(await page.getByTestId('layer-row').count(), 0);
     await page.getByTestId('dock-tab-places').click();
@@ -9158,7 +9165,7 @@ try {
     await page.mouse.move(group!.x + group!.width / 2, group!.y + group!.height - 12, { steps: 8 });
     await page.mouse.up();
     await page.getByTestId('dock-tab-countries').click();
-    assert.deepEqual(await heads(), ['Countries and factions', 'Events']);
+    assert.deepEqual(await heads(), ['Countries', 'Events']);
     await h.screenshot('lists-side-by-side');
     // (All lists again for the steps after this one.)
     await page.evaluate(() => (window as any).__mapmaker.allLists());

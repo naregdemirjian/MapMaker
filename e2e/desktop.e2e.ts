@@ -89,7 +89,7 @@ try {
     assert.ok(full.max || (full.size[0] >= full.area[0] - 8 && full.size[1] >= full.area[1] - 8), `the window made full once a project is open (${JSON.stringify(full)})`);
     await page.waitForFunction(() => (window as any).__mapmaker.store.basemap, null, { timeout: 20000 });
     await page.getByTestId('dock-tab-countries').click();
-    await page.getByRole('button', { name: '+ New' }).click();
+    await page.getByTestId('new-country').click();
     await page.getByTestId('new-entity-name').fill('Desktop Country');
     await page.getByTestId('new-entity-create').click();
     await page.getByTestId('entity-panel').waitFor();

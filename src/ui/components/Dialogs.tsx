@@ -22,7 +22,8 @@ import { useEscapeCloses, useAnswerKeys } from '../keys.ts';
 import { keptKind } from '../drafts.ts';
 import { useForm, useField, useInstantField, LeftOff } from './Kept.tsx';
 import { plainFailure } from '../messages.ts';
-import { HelpNote } from './Help.tsx';
+import { HelpNote, Help } from './Help.tsx';
+import { keptAnswer, lastAnswer, rememberAnswer, stopKeeping } from '../answers.ts';
 
 /**
  * A dialog over the app; `side`: at the right, the map left to be seen (what it asks about is drawn on the map, D222).
@@ -48,6 +49,17 @@ export function EditPrompt() {
   return p.kind === 'paint' ? <PaintPrompt p={p} /> : p.kind === 'feature' ? <FeaturePrompt p={p} /> : p.kind === 'split' ? <SplitPrompt p={p} /> : <VertexPrompt p={p} />;
 }
 
+/**
+ * (D537, history-52) What a stroke did, in a short note that goes by itself, with Undo: "Given to Golden Horde from
+ * 11 April 1241 · in “Battle of Mohi”".
+ */
+export function strokeNote(value: string | null, eventId: string | null): void {
+  const w = store.world;
+  if (!w) return;
+  const who = value ? w.get('entity', value)?.name ?? 'someone' : null, ev = eventId ? w.get('event', eventId) : null;
+  store.result(`${who ? `Given to ${who}` : 'Left to nobody'} from ${fmt(store.time)}${ev ? ` · in “${ev.name}”` : ''}`, { label: 'Undo', run: () => store.undo() });
+}
+
 function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   const s = useStore();
   const w = s.world!, e = s.engine!;
@@ -55,7 +67,10 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   // A correction is the most common meaning, so it is chosen; Enter applies. (session-7, D497) But with the date moved
   // on since the last drawing, a new change is meant: that is chosen, with a new event (or the one starting that day).
   const moved = !!s.lastPaintTime && compare(s.lastPaintTime, s.time) !== 0;
-  const [choice, setChoice] = useState<'new' | 'correct'>(moved ? 'new' : 'correct');
+  // (D537, history-6) The answer given last, at the same date (or kept until the date changes), is ticked again.
+  const q = p.give ? 'give' : 'paint', kept = keptAnswer(q), last = lastAnswer(q);
+  const [choice, setChoice] = useState<'new' | 'correct'>(() => kept ? kept.choice as 'new' | 'correct' : last && !moved ? last.choice as 'new' | 'correct' : moved ? 'new' : 'correct');
+  const [keep, setKeep] = useState(!!kept);
   // A new change goes into an existing event when there is an obvious one: the event the last drawing
   // went into, the selected event, or an event starting at the date being viewed.
   const [target, setTarget] = useState<string>(() => {
@@ -65,6 +80,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     // (D519, session-6) The event drawn into last only for a drawing at its own dates (else 'A new event…', with it
     // next in the list): years later, for another country, it was offered still.
     const atItsDates = (id: string) => { const x = w.get('event', id)!; return compare(fromStore(x.start_day, x.start_ms), s.time) === 0 || lasts(id); };
+    if (kept?.target && (kept.target === 'new-event' || ok(kept.target))) return kept.target;
     if (ok(s.lastPaintEvent) && atItsDates(s.lastPaintEvent!)) return s.lastPaintEvent!;
     if (s.selection?.kind === 'event' && ok(s.selection.id) && (!moved || lasts(s.selection.id))) return s.selection.id;
     const now = w.all('event').find((x) => listedHere(x) && compare(fromStore(x.start_day, x.start_ms), s.time) === 0);
@@ -85,7 +101,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   };
   const events = (() => { const l = eventsHere(), i = l.findIndex((x) => x.id === s.lastPaintEvent); return i > 0 ? [l[i], ...l.slice(0, i), ...l.slice(i + 1)] : l; })();
 
-  let periodTo = 'the end of time';
+  let periodTo: string | null = null;
   let lasts = 'Nothing later changes this area yet, so the change lasts until you record a later one.';
   if (p.sample) {
     const face = w.arrangement(p.spaceId).locate(lonLatToVec(p.sample[0], p.sample[1]));
@@ -100,6 +116,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   // (D496) × and Escape put the drawing aside (a note brings it back); a click beside does nothing; Cancel drops it.
   const aside = () => s.putAside();
   const confirm = () => {
+    rememberAnswer(q, { choice, target: choice === 'new' ? target : undefined }, keep);
     const transition: TransitionSpec | null = style === 'instant' ? null
       : style === 'border' ? { style: 'border', easing: 'smooth' }
       : style === 'advance' ? { style: 'advance', origin: p.origin, easing: 'smooth' }
@@ -110,12 +127,12 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     if (g) {
       const give = { spaceId: p.spaceId, layerId: p.layerId, polygons: g.polygons, value: p.value, onlyFrom: g.onlyFrom, label: g.label };
       // (D496) Refused (a locked country, an event since deleted): the question and the drawing stay, the reason in a message.
-      if (choice === 'correct') { if (!s.did((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'change', t: s.time } }))) return; }
+      if (choice === 'correct') { if (!s.did((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'change', t: s.time } }))) return; strokeNote(p.value, null); }
       else if (target === 'new-event') {
         if (end && compare(end, s.time) < 0) { s.toast('The event cannot end before it starts.', 'refusal'); return; }
         const r = s.execute((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'change', t: s.time }, newEvent: { name: evName, start: s.time, end, type_id: evType }, transition: end ? transition : null }));
         if (!r) return;
-        if (r.eventId) s.set({ selection: { kind: 'event', id: r.eventId }, lastPaintEvent: r.eventId });
+        if (r.eventId) { s.set({ lastPaintEvent: r.eventId }); rememberAnswer(q, { choice, target: r.eventId }, keep); strokeNote(p.value, r.eventId); }
       } else {
         const ev = w.get('event', target);
         if (!ev) { s.toast('That event no longer exists: choose another.', 'refusal'); return; }
@@ -123,6 +140,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
         const at = compare(s.time, start) > 0 ? s.time : null;
         if (!s.did((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'new', eventId: target, at }, transition: ev.end_day !== null ? transition : null }))) return;
         s.set({ lastPaintEvent: target });
+        strokeNote(p.value, target);
       }
       s.set({ lastPaintTime: s.time });
       close();
@@ -131,11 +149,16 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     if (choice === 'correct') {
       // From the date being viewed on, without an event (earlier dates stay as they are).
       if (!s.did((wd, en) => cmd.paintTerritory(wd, en, { ...base, mode: { kind: 'change', t: s.time } }))) return;
+      strokeNote(p.value, null);
     } else if (target === 'new-event') {
       if (end && compare(end, s.time) < 0) { s.toast('The event cannot end before it starts.', 'refusal'); return; }
       const r = s.execute((wd, en) => cmd.paintWithNewEvent(wd, en, { name: evName, start: s.time, end, type_id: evType }, { ...base, transition: end ? transition : null }));
       if (!r) return;
-      s.set({ selection: { kind: 'event', id: r.eventId }, lastPaintEvent: r.eventId });
+      // (D539, history-81) The country drawn for stays in Properties and Looks; the new event is named in the note.
+      s.set({ lastPaintEvent: r.eventId });
+      strokeNote(p.value, r.eventId);
+      // (A kept answer goes on into the event just made, not a new one for every stroke.)
+      rememberAnswer(q, { choice, target: r.eventId }, keep);
     } else {
       const ev = w.get('event', target);
       if (!ev) { s.toast('That event no longer exists: choose another.', 'refusal'); return; }
@@ -143,6 +166,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       const at = compare(s.time, start) > 0 ? s.time : null;
       if (!s.did((wd, en) => cmd.paintTerritory(wd, en, { ...base, mode: { kind: 'new', eventId: target, at }, transition: ev.end_day !== null ? transition : null }))) return;
       s.set({ lastPaintEvent: target });
+      strokeNote(p.value, target);
     }
     // A border-pen draft is done once it has been applied (and only then: a refused Apply keeps it, D496).
     if (p.draftId && !s.offline) s.discardDraft(p.draftId);
@@ -156,16 +180,30 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   const nameBox = useRef<HTMLInputElement>(null);
   const naming = choice === 'new' && target === 'new-event';
   useEffect(() => { if (naming) { nameBox.current?.focus(); nameBox.current?.select(); } }, [naming]);
+  // (D537, history-6) An answer kept for this date: applied at once, without the question.
+  const auto = useRef(!!kept);
+  useEffect(() => { if (auto.current) { auto.current = false; confirm(); } }, []);
+  if (auto.current) return null;
+  const at = fmt(s.time, s.time.ms ? 'minute' : 'day');
+  // (D537, history-7, history-128) The words every question of when shares: "From … on", "In an event"; the period
+  // written plainly: "From 11 April 1241 on", or "… until 1250" when a later change ends it.
+  const fromWords = `From ${fmt(s.time)} ${periodTo ? `until ${periodTo}` : 'on'}`;
   return (
-    <Modal title={p.give ? 'What does this change mean?' : 'What does this drawing mean?'} onClose={aside} side={!!p.give} stay testId="paint-prompt">
+    // (D537, history-4, dialogs-12) At the side of the map, the map left bright, as Advance's question is.
+    <Modal title={p.give ? 'What does this change mean?' : 'What does this drawing mean?'} onClose={aside} side stay testId="paint-prompt">
+      {/* (D539, history-127) No time of day when it is midnight. */}
       {p.give
-        ? <p className="muted" data-testid="reach-what">{p.give.what} Looking at <b>{fmt(s.time, 'minute')}</b>.</p>
-        : <p className="muted">You drew an area for <b>{who}</b> while looking at <b>{fmt(s.time, 'minute')}</b>.</p>}
+        ? <p className="muted" data-testid="reach-what">{p.give.what} Looking at <b>{at}</b>.</p>
+        : <p className="muted">You drew an area for <b>{who}</b> while looking at <b>{at}</b>.</p>}
+      <div className={`choice ${choice === 'correct' ? 'on' : ''}`} onClick={() => setChoice('correct')} data-testid="choice-correct">
+        <b data-testid="correct-words">{fromWords}</b>
+        <div className="muted" data-testid="correct-explained">No event is made; earlier dates stay as they are. {lasts}</div>
+      </div>
       <div className={`choice ${choice === 'new' ? 'on' : ''}`} onClick={() => setChoice('new')} data-testid="choice-new">
-        <b>A new change from {fmt(s.time)}</b>
-        <div className="muted" data-testid="new-change-lasts">History before this date stays as it is. {lasts}</div>
-        {choice === 'new' && (
-          <div className="choice-body" onClick={(ev) => ev.stopPropagation()}>
+        <b>In an event, from {fmt(s.time)}</b>
+        <div className="muted" data-testid="new-change-lasts">A change of an event (a new one or one already made), named in shots. History before this date stays as it is.</div>
+        {/* (D539, history-129) The event's choices keep their room when not chosen, so the box and its buttons stay put. */}
+          <div className={`choice-body${choice === 'new' ? '' : ' room-only'}`} aria-hidden={choice !== 'new'} onClick={(ev) => ev.stopPropagation()}>
             <label>Event
               <select value={target} onChange={(ev) => { setTarget(ev.target.value); typeChanged(ev.target.value, evType); }} data-testid="event-target">
                 <option value="new-event">A new event…</option>
@@ -205,14 +243,14 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
               </label>
             )}
           </div>
-        )}
       </div>
-      <div className={`choice ${choice === 'correct' ? 'on' : ''}`} onClick={() => setChoice('correct')} data-testid="choice-correct">
-        <b>Correct this period ({fmt(s.time)} – {periodTo})</b>
-        <div className="muted" data-testid="correct-explained">Changes the map from {fmt(s.time)} on, without making an event; earlier dates stay as they are. {lasts}</div>
-      </div>
-      <HelpNote id="border-points-note" times={1}><div className="muted small-note">Correcting a border's shape for all time is done by dragging its points with the Border points tool.</div></HelpNote>
-      <div className="modal-actions"><button onClick={close} data-testid="cancel-edit">Cancel</button><button className="primary" onClick={confirm} data-testid="confirm-edit">Apply <span className="key">Enter</span> <span className="key">Space</span></button></div>
+      {/* (D537, history-6) The answer kept for the next strokes at this date; recording skips the question altogether. */}
+      <label className="check keep-answer" title="The next drawings at this date go in the same way, without this question; changing the date asks again">
+        <input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); if (!e.target.checked) stopKeeping(q); }} data-testid="keep-answer" /> Use this answer until I change the date
+      </label>
+      <div className="muted small-note">Recording into an event (in the Time bar) puts what you draw into it without this question.</div>
+      {/* (D538, history-130) Behind a ?, not said every time; (dialogs-168) Apply shows Enter alone. */}
+      <div className="modal-actions"><Help label="Correcting for all time">Correcting a border's shape for all time is done by dragging its points with the Border points tool.</Help><span className="spacer" /><button onClick={close} data-testid="cancel-edit">Cancel</button><button className="primary" onClick={confirm} data-testid="confirm-edit">Apply <span className="key">Enter</span></button></div>
     </Modal>
   );
 }
@@ -221,9 +259,16 @@ function VertexPrompt({ p }: { p: Extract<PendingEdit, { kind: 'vertex' }> }) {
   const s = useStore();
   const close = () => s.set({ pending: null });
   // From a date when an event is being recorded or when a move for all time is not possible; else for all time (D77).
-  const [choice, setChoice] = useState<'all' | 'dated'>(s.recordEventId || p.blocked ? 'dated' : 'all');
+  // (D537, history-43) Away from the start of the history, a move from the date viewed is ticked: one for all time
+  // rewrites every earlier and later date too. (history-6) The answer given last is ticked again.
+  const first = s.engine?.changeInstants().find((t) => Number.isFinite(t.day));
+  const atStart = !first || compare(s.time, first) <= 0;
+  const kept = keptAnswer('vertex'), last = lastAnswer('vertex');
+  const [choice, setChoice] = useState<'all' | 'dated'>(() => s.recordEventId || p.blocked ? 'dated' : kept ? kept.choice as 'all' | 'dated' : last ? last.choice as 'all' | 'dated' : atStart ? 'all' : 'dated');
+  const [keep, setKeep] = useState(!!kept);
   const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null;
   const confirm = () => {
+    rememberAnswer('vertex', { choice }, keep);
     if (choice === 'all') {
       if (p.blocked) { s.toast(p.blocked, 'refusal'); return; }
       // (D496) Refused (a locked country beside it): the question and the moved point stay.
@@ -235,8 +280,11 @@ function VertexPrompt({ p }: { p: Extract<PendingEdit, { kind: 'vertex' }> }) {
     }
     close();
   };
+  const auto = useRef(!!kept && !p.blocked);
+  useEffect(() => { if (auto.current) { auto.current = false; confirm(); } }, []);
+  if (auto.current) return null;
   return (
-    <Modal title="Move this border point?" onClose={() => s.putAside()} stay testId="vertex-prompt">
+    <Modal title="Move this border point?" onClose={() => s.putAside()} side stay testId="vertex-prompt">
       <div className={`choice ${choice === 'all' ? 'on' : ''} ${p.blocked ? 'disabled' : ''}`} onClick={() => setChoice('all')} data-testid="vertex-choice-all">
         <b>Correct the border's shape for all time</b>
         <div className="muted">{p.blocked ? `Not possible here: ${p.blocked}` : 'Every date where this border exists shows the new position. Nothing else about history changes.'}</div>
@@ -245,6 +293,7 @@ function VertexPrompt({ p }: { p: Extract<PendingEdit, { kind: 'vertex' }> }) {
         <b>Move it from {fmt(s.time)} on{rec ? `, in “${rec.name}”` : ''}</b>
         <div className="muted">Before then the border runs as it did; from then on through the new place, and the land between changes hands. For a point on a border between two countries.</div>
       </div>
+      <label className="check keep-answer" title="The next points moved at this date go the same way, without this question"><input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); if (!e.target.checked) stopKeeping('vertex'); }} data-testid="vertex-keep-answer" /> Use this answer until I change the date</label>
       <div className="modal-actions">
         <button onClick={close}>Cancel</button>
         <button className="primary" data-testid="confirm-vertex" onClick={confirm}>{choice === 'all' ? 'Correct for all time' : `Move from ${fmt(s.time)}`}</button>
@@ -371,6 +420,8 @@ export function NewEventDialog() {
   const groups = groupsKept.filter((g) => !!w.get('event_group', g));
   const close = () => s.closeKept('new-event', s.spaceId, form.changed);
   const cancel = () => { form.done(); s.set({ dialog: null }); };
+  const [moreOpen, setMoreOpen] = useState(() => { try { return localStorage.getItem('mapmaker.newEventMore') === '1'; } catch { return false; } });
+  useEffect(() => { try { localStorage.setItem('mapmaker.newEventMore', moreOpen ? '1' : '0'); } catch { /* storage may be unavailable */ } }, [moreOpen]);
   const create = (draw = false) => {
     if (!start) { s.toast('Give the event a start date.', 'refusal'); return; }
     const id = s.execute((wd) => cmd.createEvent(wd, { name, type_id: type, start, end, description: desc, groups }));
@@ -385,12 +436,17 @@ export function NewEventDialog() {
   return (
     <Modal title="New event" onClose={close} testId="new-event-dialog">
       <LeftOff draft={form} />
-      <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Fall of the Northern March" data-testid="event-name" /></label>
-      <label>Type<span className="row-inline"><TypeDot typeId={type} /><TypeSelect value={type} onChange={(t) => { setType(t); follow(t, start); }} testId="event-type" /></span></label>
+      {/* (D537, history-29) Enter in the name makes the event. */}
+      <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); create(); } }} placeholder="e.g. Fall of the Northern March" data-testid="event-name" /></label>
       <label>Starts<DateField value={start} onChange={(t) => { setStart(t); follow(type, t); }} testId="event-start" /></label>
       <label>Ends (optional)<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="event-end" /></label>
-      <label>Description<textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="event-desc" /></label>
-      {w.all('event_group').length > 0 && <><h4>Groups</h4><GroupChecks value={groups} onChange={setGroups} /></>}
+      {/* (D538, history-66) The type, the words and the groups under "More" (open again once opened). */}
+      <details className="more-fold" open={moreOpen} onToggle={(e) => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="event-more">
+        <summary>More: {w.get('event_type', type)?.name ?? 'type'}{desc ? ', description' : ''}{groups.length ? `, ${groups.length} group${groups.length === 1 ? '' : 's'}` : ''}</summary>
+        <label>Type<span className="row-inline"><TypeDot typeId={type} /><TypeSelect value={type} onChange={(t) => { setType(t); follow(t, start); }} testId="event-type" /></span></label>
+        <label>Description<textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="event-desc" /></label>
+        {w.all('event_group').length > 0 && <><h4>Groups</h4><GroupChecks value={groups} onChange={setGroups} /></>}
+      </details>
       {/* (D523, timeline-98) Nothing is drawn on the Timeline page: "Create and draw in History ↗" does it there. */}
       {s.pageNow() !== 'timeline' && <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event</label>}
       <div className="modal-actions"><button onClick={cancel} data-testid="event-cancel">Cancel</button>
