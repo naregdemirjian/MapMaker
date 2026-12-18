@@ -6078,6 +6078,8 @@ export class MapRenderer {
       if (!e || e.type_id !== 'settlement') continue;
       const meta = placeMetaOf(e.style);
       if (!cityShown(c.entity, meta, this.cityFilter)) continue;
+      // (D534, looks-8: a city's own look, its dot, sizes and colour, over the look of all cities.)
+      const own = cityLookOf(e.style);
       // (Its importance: as rated, or from its people; a city of one's own not rated keeps its dot at every scale and
       // is named from the scale at which a city is.)
       const imp = cityImportance(meta, ratedImportance(e.style));
@@ -6092,7 +6094,7 @@ export class MapRenderer {
       const size = nameAt >= MIN_CITY_NAME && (always || imp !== null || UNRATED_CITY >= bar) ? nameAt * u : 0;
       // (A city just past the bar fades in rather than popping in, and all of them as the map is closed in on.)
       const alpha = always ? 1 : (imp === null || !cs.fade ? 1 : Math.min(1, 0.3 + (0.7 * (imp - bar)) / 0.12)) * shown;
-      out.push({ entity: c.entity, name: e.name, lon: c.lon, lat: c.lat, x: p[0], y: p[1], r: cs.dots ? dotAt * u : 0, size, tx: p[0], ty: p[1], align: 'left', drawn: false, weight: f >= 0.3 ? [700, 600, 500][cls] : 500, capital: meta?.capital === 'national', alpha, rank: always ? 100 + (imp ?? 0) : imp ?? 99 });
+      out.push({ entity: c.entity, name: e.name, lon: c.lon, lat: c.lat, x: p[0], y: p[1], r: cs.dots || own?.dot ? dotAt * (own?.dotSize ?? 1) * u : 0, size: size * (own?.nameSize ?? 1), dot: own?.dot, color: own?.colored ? e.color : undefined, tx: p[0], ty: p[1], align: 'left', drawn: false, weight: f >= 0.3 ? [700, 600, 500][cls] : 500, capital: meta?.capital === 'national', alpha, rank: always ? 100 + (imp ?? 0) : imp ?? 99 });
     }
     // The most important first (they are named first where names crowd), then a steady order (the same every frame).
     return out.sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name) || a.entity.localeCompare(b.entity));
@@ -6106,9 +6108,10 @@ export class MapRenderer {
     ctx.lineJoin = 'round';
     for (const c of items) {
       ctx.globalAlpha = c.alpha;
+      const ink = c.color ?? cs.color;
       if (c.r > 0) {
         ctx.beginPath();
-        switch (cs.dotStyle) {
+        switch (c.dot ?? cs.dotStyle) {
           case 'map': {
             // As maps online: a white dot edged in grey; a country's capital a white ring round a dark dot.
             ctx.arc(c.x, c.y, c.capital ? c.r * 1.3 : c.r, 0, Math.PI * 2);
@@ -6120,16 +6123,16 @@ export class MapRenderer {
           case 'ring':
             ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
             ctx.lineWidth = Math.max(1, 2.4 * u); ctx.strokeStyle = cs.haloColor; ctx.stroke();
-            ctx.lineWidth = Math.max(0.8, 1.3 * u); ctx.strokeStyle = cs.color; ctx.stroke();
+            ctx.lineWidth = Math.max(0.8, 1.3 * u); ctx.strokeStyle = ink; ctx.stroke();
             break;
           case 'square':
             ctx.rect(c.x - c.r * 0.9, c.y - c.r * 0.9, c.r * 1.8, c.r * 1.8);
-            ctx.fillStyle = cs.color; ctx.fill();
+            ctx.fillStyle = ink; ctx.fill();
             ctx.lineWidth = Math.max(0.8, 1.2 * u); ctx.strokeStyle = cs.haloColor; ctx.stroke();
             break;
           default:
             ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
-            ctx.fillStyle = cs.color; ctx.fill();
+            ctx.fillStyle = ink; ctx.fill();
             ctx.lineWidth = 1.6 * u; ctx.strokeStyle = cs.haloColor; ctx.stroke();
         }
       }
@@ -6138,7 +6141,7 @@ export class MapRenderer {
       ctx.textAlign = c.align;
       ctx.textBaseline = 'middle';
       if (cs.haloWidth > 0) { ctx.lineWidth = cs.haloWidth * u; ctx.strokeStyle = cs.haloColor; ctx.strokeText(c.name, c.tx, c.ty); }
-      ctx.fillStyle = cs.color;
+      ctx.fillStyle = ink;
       ctx.fillText(c.name, c.tx, c.ty);
     }
     ctx.restore();
@@ -6593,6 +6596,21 @@ interface CityItem {
   entity: string; name: string; lon: number; lat: number; x: number; y: number; r: number; size: number; tx: number; ty: number; align: CanvasTextAlign; drawn: boolean; box?: [number, number, number, number];
   /** How bold its name is, whether it is a country's capital, how opaque (fading in), and how important (D219). */
   weight: number; capital: boolean; alpha: number; rank: number;
+  /** Its own dot and colour (D534), over the look of all cities. */
+  dot?: string; color?: string;
+}
+
+const cityLooks = new Map<string, { dot?: string; dotSize?: number; nameSize?: number; colored?: boolean } | null>();
+/** A city's own look, from its style (D534; read once for each style text). */
+function cityLookOf(style: string | undefined): { dot?: string; dotSize?: number; nameSize?: number; colored?: boolean } | null {
+  if (!style) return null;
+  let v = cityLooks.get(style);
+  if (v === undefined) {
+    try { v = (JSON.parse(style) as { cityLook?: { dot?: string; dotSize?: number; nameSize?: number; colored?: boolean } }).cityLook ?? null; } catch { v = null; }
+    if (cityLooks.size > 4000) cityLooks.clear();
+    cityLooks.set(style, v);
+  }
+  return v;
 }
 
 /** The middle of the largest ring of an area on screen (its centroid), or null. */

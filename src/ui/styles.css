@@ -2084,3 +2084,78 @@ textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px;
 .layer-option .coast-border-label > select { display: block; width: 100%; margin-top: 3px; }
 .layer-option > label.check { display: flex; justify-content: flex-start; }
 .variation { display: flex; gap: 4px; align-items: center; } .variation > input { flex: 1 1 auto; min-width: 0; }
+/* (D533, looks-31) The Text tool's words typed right on the map. */
+.type-on-map { position: absolute; z-index: 5; transform: translate(-2px, -50%); min-width: 180px; font-size: 15px; background: rgba(12, 16, 22, 0.82); border: 1px dashed var(--accent2); color: #fff; padding: 3px 6px; }
+/* (D533, looks-103) The flag picker beside the map, the map not dimmed. */
+.modal.flag-picker-side { width: 380px; display: flex; flex-direction: column; }
+.modal.flag-picker-side .flag-grid { flex: 1; overflow: auto; grid-template-columns: repeat(3, 1fr); }
+.modal-back.see-through.at-left { justify-content: flex-start; }
+/* The Looks screen (D533 to D536): the stage's date and frames, the effects' small pictures and notes, the parts' eyes. */
+.stage-date { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.stage-date input[type=range] { width: 120px; margin: 0; }
+.stage-date button { padding: 1px 6px; }
+.stage-frames { display: inline-flex; gap: 4px; }
+.fx-pic { flex: none; width: 22px; height: 14px; border-radius: 2px; border: 1px solid var(--line); }
+.effect-item .fx-name { white-space: nowrap; }
+.effect-item .fx-note { color: var(--muted, #8b96a3); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.effect-item.cannot { opacity: 0.45; cursor: not-allowed; }
+.part-li { display: flex; align-items: center; gap: 4px; }
+.part-li > .part-row { flex: 1; min-width: 0; }
+.part-eye { flex: none; width: 22px; padding: 0; border: none; background: none; color: #8b96a3; cursor: pointer; }
+.part-eye.on { color: var(--text); }
+.part-eye.none { display: inline-block; width: 22px; }
+.part-chip { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+.looks-studio-link { margin: 4px 0 8px; }
+.looks-hint { margin: 2px 0 8px; }
+.colour-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.colour-row input[type=color] { margin: 0; }
+.looks-fields { display: flex; flex-direction: column; gap: 4px; }
+.sky-look.in-panel { position: static; width: auto; max-height: none; box-shadow: none; border: none; padding: 0; }
+.paste-parts { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0; }
+.copy-look { display: flex; gap: 6px; margin: 8px 0; }
+/* looks-120, -143, -144, -145: group heads in plain case, quieter reset signs, swatches in line, list heads whole. */
+.looks-panel .prop-head, .look-parts .prop-head { text-transform: none; letter-spacing: 0; }
+.reset-default { color: #a9b6c4; }
+.reset-default:disabled { opacity: 0.4; }
+.looks-panel .swatch { vertical-align: middle; }
+.list-head > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; margin-right: 6px; }
+.twisty.blank { cursor: default; }
+/* looks-115: every field of an effect its name above its control, in an even grid. */
+.look-editor .effect-fields > label { display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin: 0; }
+.look-editor .effect-fields > label input[type=color] { width: 100%; height: 24px; }
+.country-label h4.with-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.label-preview { overflow-wrap: anywhere; }
+/* looks-102, -65: the fill shown as a sample, not a tick box; the fill's buttons one size. */
+.fill-now { display: flex; align-items: center; gap: 8px; }
+.fill-now .swatch { width: 30px; height: 18px; border-radius: 2px; flex: none; }
+.country-fill .buttons { display: flex; gap: 6px; }
+.country-fill .buttons > * { flex: 1 1 0; text-align: center; justify-content: center; }
+/* looks-39, -40: an effect one line, dragged by its grip. */
+.look-editor .effect-head { justify-content: flex-start; }
+.look-editor .effect-head .buttons { margin-left: auto; }
+.look-editor .effect-head label.check { margin: 0; }
+.effect-open { border: none; background: none; padding: 1px 2px; color: var(--text); font-weight: 600; text-align: left; }
+.effect-grip { cursor: grab; color: #7d8896; font-size: 11px; letter-spacing: -2px; }
+.effect-strength { font-size: 11px; }
+.look-editor .effect.dragged { opacity: 0.5; }
+/* looks-88: a dark colour still seen as a box on the dark panels. */
+input[type=color] { outline: 1px solid rgba(255, 255, 255, 0.28); outline-offset: -1px; }
+.swatch { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.drop-while-dragging { display: none; }
+body.effect-dragging .drop-while-dragging { display: block; }
+/* looks-35: the foot of a country's look in one column, its buttons in line. */
+.country-look > .inline, .country-look > button, .country-look > .look-presets { display: flex; margin: 6px 0 0; }
+.country-look > .inline { align-items: center; gap: 8px; white-space: nowrap; }
+.look-more > summary { cursor: pointer; margin: 4px 0; }
+/* looks-127: a layer's fields from the same left edge as a country's. */
+.looks-panel .layer-option { margin-left: 0; padding-left: 0; }
+/* looks-128: an area's, line's or point's look in an even grid of name above control. */
+.looks-panel .look-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; align-items: end; }
+.looks-panel .look-grid > label.inline { display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin: 0; }
+.looks-panel .look-grid > label.inline > select, .looks-panel .look-grid > label.inline > input:not([type=checkbox]) { width: 100%; }
+/* looks-142: messages kept clear of the status line. */
+.toasts { bottom: 36px; }
+.look-chips { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; }
+.look-chips .swatch { width: 10px; height: 10px; }
+.modal-back[style] > .modal.flat-look { max-height: var(--modal-max, 90vh); overflow-y: auto; }
+button.part-eye, button.part-eye.on, button.part-eye:hover { background: none; border: none; box-shadow: none; }

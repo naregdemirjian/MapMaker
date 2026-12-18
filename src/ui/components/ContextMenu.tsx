@@ -5,6 +5,7 @@ import { thingMenuItems } from '../link-actions.ts';
 import { useEffect } from 'react';
 import { useEscapeCloses, keyWords } from '../keys.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
+import { lookMenuItems } from '../looks-stage.ts';
 import * as cmd from '../../domain/commands.ts';
 import { fromStore } from '../../core-time/index.ts';
 import type { World } from '../../world-model/world.ts';
@@ -58,6 +59,8 @@ export function entityMenu(w: World, ids: string[]): MenuItem[] {
   if (political.length) {
     const hidden = political.filter((e) => cmd.entityStyle(e).label?.hidden).length;
     const pids = political.map((e) => e.id);
+    // (D533, looks-11) The look copied, and pasted onto every country chosen.
+    items.push(...lookMenuItems(political[political.length - 1].id, political.map((e) => e.id)), 'divider');
     if (hidden < political.length) items.push({ label: 'Hide labels', run: () => store.execute((wd) => cmd.setLabelsHidden(wd, pids, true)), testId: 'menu-hide-labels' });
     if (hidden > 0) items.push({ label: 'Show labels', run: () => store.execute((wd) => cmd.setLabelsHidden(wd, pids, false)), testId: 'menu-show-labels' });
     const pictured = political.filter((e) => cmd.entityStyle(e).fill?.asset);

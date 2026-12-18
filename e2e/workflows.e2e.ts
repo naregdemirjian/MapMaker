@@ -2279,6 +2279,7 @@ try {
     writeFileSync(video, Buffer.from(b64, 'base64'));
     await page.getByTestId('studio-history').click();
     await page.locator('.list-panel .row', { hasText: A }).click();
+    await page.getByTestId('fill-picture-open').click();  // (D536: a flag, a picture or a video behind one button)
     await page.getByTestId('fill-upload-video').setInputFiles(video);
     await page.getByTestId('fill-play').waitFor();
     await page.getByTestId('fill-play').selectOption('once');
@@ -3984,7 +3985,7 @@ try {
     const tr = () => page.evaluate((id) => JSON.parse((window as any).__mapmaker.store.world.get('sequence', id).settings).transitions ?? null, shotId);
     // The clean look to start with, ten to choose from.
     assert.equal(await page.getByTestId('transition-look').inputValue(), 'clean');
-    assert.deepEqual(await page.getByTestId('transition-look').locator('option').allInnerTexts(), ['Clean', 'Minimal', 'Soft tide', 'Ink', 'Campaign', 'Blitz', 'Overland', 'In their colours', 'Dissolve', 'Fade', 'Custom (your own)']);
+    assert.deepEqual(await page.getByTestId('transition-look').locator('option').allInnerTexts(), ['Clean', 'Territory only', 'Soft tide', 'Ink', 'Campaign', 'Blitz', 'Overland', 'In their colours', 'Dissolve', 'Fade', 'Custom (your own)']);
     // Blitz: every part of it set at once.
     await page.getByTestId('transition-look').selectOption('blitz');
     await page.waitForFunction((id) => JSON.parse((window as any).__mapmaker.store.world.get('sequence', id).settings).transitions?.look === 'blitz', shotId);
@@ -4134,20 +4135,20 @@ try {
   });
 
   await h.step('Looks of countries (D181, D185): effects added in a country\'s panel, a light sweep that changes the frame as time on screen passes, a change through history, a look kept and given to a second country, an export with motion blur; undone', async () => {
-    await page.getByTestId('studio-history').click();
+    await page.getByTestId('studio-looks').click();  // (D533: the whole Looks panel is the Looks page's; History shows the quick looks)
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
     const before = await steps();
     const lookOf = (name: string) => page.evaluate((n) => { const e = (window as any).__mapmaker.store.world.all('entity').find((x: any) => x.name === n); return JSON.parse(e.style || '{}').look ?? null; }, name);
     // A drop shadow and a light sweep from the country's panel.
     await page.getByTestId(`entity-row-${A}`).click();
-    await page.locator('details.country-look > summary').click();
+    if (!(await page.locator('details.country-look').evaluate((d) => (d as HTMLDetailsElement).open))) await page.locator('details.country-look').locator('summary').click();  // (D535: open from the start)
     await page.getByTestId('country-add-effect').selectOption('shadow');
     await h.saved();
     await page.getByTestId('country-add-effect').selectOption('shine');
     await h.saved();
     assert.deepEqual((await lookOf(A)).effects.map((e: any) => e.kind), ['shadow', 'shine']);
     // The shadow's strength changing through history: from its value to another between two dates.
-    await page.getByTestId('country-effect').first().locator('details.effect-motion > summary').click();
+    await page.getByTestId('country-effect').last().locator('details.effect-motion > summary').click();  // (D534: the effect on top listed first)
     await page.getByTestId('country-0-add-motion').click();
     await h.saved();
     await page.getByTestId('country-0-motion-to').fill('10');
@@ -4161,7 +4162,7 @@ try {
     await page.getByTestId('ask-ok').click();
     await h.saved();
     await page.getByTestId(`entity-row-${B}`).click();
-    await page.locator('details.country-look > summary').click();
+    if (!(await page.locator('details.country-look').evaluate((d) => (d as HTMLDetailsElement).open))) await page.locator('details.country-look').locator('summary').click();  // (D535: open from the start)
     await page.getByTestId('country-preset-use').selectOption({ label: 'Shining' });
     await h.saved();
     assert.deepEqual((await lookOf(B)).effects.map((e: any) => e.kind), ['shadow', 'shine'], 'the kept look given to the second country');
@@ -7360,12 +7361,13 @@ try {
     assert.ok(v >= 80, `${B} in the group's colour again (${v}%)`);
     assert.equal(await store(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(B)}).color`), '#00cc44');
     // The group's effects at the same time as a member's own: a stroke for the group, a drop shadow for one of them alone.
+    await page.getByTestId('studio-looks').click();  // (D533: groups' effects and labels are designed on the Looks page)
     await page.getByTestId('looks-open-group').click();
     await page.getByTestId('looks-group').waitFor();
     await page.getByTestId('group-add-effect').selectOption('stroke');
     await h.saved();
     await page.getByTestId(`group-member-${A}`).click();
-    await page.getByTestId('looks-entity').locator('details.country-look > summary').click();
+    if (!(await page.getByTestId('looks-entity').locator('details.country-look').evaluate((d) => (d as HTMLDetailsElement).open))) await page.getByTestId('looks-entity').locator('details.country-look').locator('summary').click();  // (D535: open from the start)
     await page.getByTestId('country-add-effect').selectOption('shadow');
     await h.saved();
     const looks = () => page.evaluate(([a, b]) => { const s = (window as any).__mapmaker.store, id = (n: string) => s.world.all('entity').find((e: any) => e.name === n).id; return JSON.stringify([s.renderer.lastLooks[id(a)] ?? [], s.renderer.lastLooks[id(b)] ?? []]); }, [A, B]);
@@ -8371,7 +8373,7 @@ try {
     const choose = (id: string) => page.evaluate((x) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id: x }, multi: null }), id);
     await choose(idA);
     // With no effects of its own, nothing to save.
-    assert.equal(await page.getByTestId('parts-save-effect').isDisabled(), true);
+    assert.equal(await page.getByTestId('parts-save-effect').count(), 0);  // (D533: shown once there are effects)
     await page.getByTestId('effect-countries:shadow').dblclick();
     await h.saved();
     assert.equal(await page.getByTestId('parts-save-effect').isDisabled(), false);

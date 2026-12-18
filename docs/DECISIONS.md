@@ -61,6 +61,129 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D536. The Looks screen, step 3d.4: fewer squares and signs, one word for strength, city looks' leftovers (17 December 2026)
+
+**Why.** The review's last Looks points (D485) were small: buttons of signs only, three words for how strongly a
+thing shows, elevation always open, three fill buttons, a cramped foot, and two leftovers of city maps.
+
+**What.**
+- A look: Elevation and the fill's strength folded under "More", what elevation does said there (looks-66, -67);
+  "Strength of the fill (%)" beside the other strengths (looks-68); an effect's Copy and Remove in words
+  (looks-114); its changes over time in plain words: "Beat while the film plays", "How far", "One beat every
+  (seconds)", "Kind of beat", "How it speeds up" (looks-116); the foot in one column (looks-35).
+- Fill: a flag, a picture or a video behind one "Fill with a picture…" button (looks-64).
+- Fields from one left edge, an area's or line's controls in an even grid (looks-127, -128); messages kept clear of
+  the status line (looks-142); the parts' eyes without a button's fill.
+- Landed in 3d.1 and 3d.2: buttons shown only once usable (looks-80); one colour square at a country's head
+  (looks-117, -118); no repeated "Looks" heading (looks-121); "How its changes appear" for an event (looks-126); the
+  Label style window's preview a country of the project and resets named for what they reset (dialogs-94, -146);
+  "Not in this shot" on the Shots page (scale-28); Looks over Effects on the Shots page (looks-137); a drawing's part
+  named once (looks-132); sliders for the layer's strength (looks-69, in part).
+- City maps: the chosen look's colours as chips beside its name (flatcity-86; a picture per name in the list is not
+  possible in the computer's own list); the look's colours window kept within the map's height, never over the
+  timeline (flatcity-99).
+
+**Checked.** Type check; `npm test` 1,317 pass; build; the test browser on Looks and History (three effects, a press on
+the label opening Label, Fill with a picture). The vertical slice e2e stops at its fourth step, "Create a country",
+the same on the commit before this work: History's Countries panel is too short for the new country's form.
+
+**Left.** The label's font, size and colour outside Own look (looks-98); a size for the round marker (looks-124:
+the renderer); the status line's long tool help only at first (looks-96: with D500's help counts); the solar
+system's buttons and crowded names (looks-140, -141: the space map's own pass).
+
+### D535. The Looks screen, step 3d.3: the map answers, Parts says what is set, the words match (17 December 2026)
+
+**Why.** The review (D485) found Parts saying fixed phrases and colour codes, a person's marker named four ways, a
+drawing's mode in hard words, a drop box always showing, and the map not leading to a label's settings.
+
+**What.**
+- The stage (landed in 3d.1): no dark band past the poles (looks-4); keys A and F (looks-63); framings as buttons
+  (looks-113); Alone mutes the rest (looks-94, -147); ] and [ for the next thing (looks-90); a part lit on the map
+  while hovered (looks-91); the last design tool and drawing settings kept (looks-81, -86).
+- Parts (3d.1): a colour chip, not a code (looks-71); what is set now under each part (looks-72); the same names as
+  the Looks panel, a person's "Marker", a city's "Dot and name" (looks-73, -125); nothing chosen said plainly
+  (looks-74, -97); a group's note one line with a ? (looks-83); the panel's own name not repeated on History and the
+  Timeline (looks-136); the Effects panel's notes beside the names (looks-138); "making" buttons left out of the lists
+  on Looks (looks-75).
+- A press on the chosen country's label on the map brings its Label settings forward (looks-92; the border part
+  stays in Parts).
+- A country's effects open from the start, the summary "Effects: its own" or "same as its layer" (looks-38, -70).
+- Drawings: "The drawing" for Fundamentals (looks-130); "Fixed to the land, shown only inside the country" and
+  "Repeated over the whole country" (looks-131); the tools' line no longer says "fixed to the land" twice (looks-133);
+  "None: not filled" with what it means (looks-134); the drop box only while an effect is dragged (looks-79).
+- The ⑂ branches button hidden on the Looks page (looks-84); the Transitions' "Minimal" now "Territory only"
+  (looks-139); the label look's numbers in plain names and per cent (looks-123); the countries' swatches in line
+  and list headings on one line (looks-144, -145); the flag picker's credit to the Data sources window (looks-119).
+
+**Checked.** Type check; the unit tests of sequences and the stage; one e2e expectation for the new name.
+
+**Not kept.** Opening the border settings from a press on a border: a border is shared by two countries and the
+press already chooses one of them; left to the Border part.
+
+### D534. The Looks screen, step 3d.2: effects one line each, top first; borders and labels said plainly (17 December 2026)
+
+**Why.** The review (D485) found a country's effects listed bottom first, every setting open at once, the map's light
+asked three times, borders two folds deep with tips for words, and a label's text taken only on leaving the box.
+
+**What.**
+- Effects (`LookEditor`): listed top first, ↑ brings one forward (looks-41); each one line (on, name, strength), its
+  settings opened by a click; a stack of one or two, or an effect just added, opens (looks-39); dragged into order
+  by a grip (looks-40); "Light from" hidden while the map's light is used, the map's light asked once below the
+  effects (looks-26, -34). The summary says "Effects: its own" or "same as its layer" (looks-38, -70: Parts too).
+- Borders: a layer's borders between countries open at once; "Along coasts and unclaimed land", "own style", "Plain
+  border again" (looks-109, -110); "Own" beside a border's colour, "as the layer" for a width of 0 (looks-111); a
+  country's neighbours at the date listed first in Special borders (looks-33); "A line all round it" gives the
+  country a Stroke among its effects (looks-14).
+- Label: Enter takes the text and the preview follows the typing (looks-25); a line says the text replaces its name
+  at every date (looks-54); "Edit the look of all labels…" beside the heading, All labels on the Looks page (looks-104);
+  the preview on the country's colour with its name at the date (looks-78, scale-11, landed early).
+- The fill's sample a swatch, the fill buttons one size (looks-102, -65); colour boxes edged so dark ones show
+  (looks-88); the first drawing's line light and 3 wide (looks-87); the drawing tools say whether their line and fill
+  change the whole drawing or the next one (looks-112).
+- A city's own look drawn by the renderer (`cityItems`, `cityLookOf`: dot, sizes, its colour; session-2, looks-8).
+
+**Checked.** Type check; the unit tests of looks, borders, stage and layouts (27 pass; a test of a city's own look
+added); e2e expectations moved to the Looks page where History now shows the quick looks (workflows, vertical slice).
+
+**Left.** Space maps without the country parts (looks-17): countries and factions do own planets there (D110), so
+which parts to drop needs a look at each kind of space map; an in-app colour picker (looks-56); the list tabs'
+names (looks-47) to the texts pass.
+
+### D533. The Looks screen, step 3d.1: the stage frames anything, Parts holds everything, the panels sit together (17 December 2026)
+
+**Why.** The interface review (D485) found the Looks page hard to start on: the date could not be changed there, a
+thing chosen out of its time showed nothing, lists and Parts sat apart from the Looks panel, effects had no pictures,
+and the long help, the bright choice outline and the windows over the map got in the way.
+
+**What.**
+- The stage bar: ◀ date ▶ and a slider over the story (looks-1); a thing chosen out of its time moves the date to it,
+  with a message (looks-2); a choice is framed at once, the whole project on the first visit, never past the poles
+  (looks-3, -4); Alone, On the map, Far, Middle, Near only when the thing can be framed, as plain buttons (looks-29,
+  -62, -113); keys A (alone) and F (frame), ] and [ for the next thing (looks-90).
+- Any kind of thing can be designed: countries, people, cities, groups, layers, areas, events (`keptBy`, `looks-stage.ts`).
+  Alone mutes the rest in grey (looks-94, -147). The choice outline is faint on Looks and Shots (looks-5).
+- Layout (`looksDock`): the lists with Events among them at the left, folded below 1,600 pixels (looks-6, -100); Parts
+  above Looks above Effects at the right (looks-49, -51; the Shots page's column likewise, the Shot panel 220 high).
+- Parts: every part in the Looks panel's order, each with an eye, lit on the map while hovered (looks-58, -91); All
+  labels, All cities, The map as things to design instead of windows (looks-9, -16); recent things, its group, every
+  kind; what to do with nothing chosen (looks-97).
+- Looks panel: several chosen changed at once (looks-32); copy and paste a look, by parts, one undo step (looks-11,
+  -12); a city's own dot, sizes and colour, drawn by the renderer (looks-8, -10); a person's marker in one group
+  (looks-108); History and Timeline show the quick looks with "Open in the Looks studio" (looks-18); the Show window
+  and the sky and galaxy looks inside the panel (looks-60, -16).
+- Effects: a small picture and a note for each, previewed on the map after a short rest of the pointer (looks-13,
+  -44, -138); those that cannot take the chosen thing dimmed, the suiting folder opened (looks-42); graphics only in
+  Presentation (looks-43); the foot says what a double-click does (looks-22, -23, -82).
+- Design tools: with no country chosen a press chooses the one under it (looks-30); Text types on the map (looks-31);
+  the last tool and drawing settings are kept (looks-81, -86); the flag picker beside the panel with Done (looks-103).
+
+**Checked.** Type check; `npm test` (one layout expectation updated for the new docks); build; the Mongol example in
+the test browser at 1,916 × 1,118 (stage date and slider, effect pictures and preview, a country chosen, faint outline).
+
+**Not kept / left.** The line between Looks and Effects following their contents (looks-45): docks have fixed sizes; the
+user drags it. City-map roads and buildings in this panel (looks-52): city maps have their own Look panel (D387).
+Symbol and picture markers for cities (part of looks-8): left.
+
 ### D532. Map Studio, step 3c.3: less in the way, plainer words (18 December 2026)
 
 **Why.** Step 3c.3 of the interface plan (D486): small things that stood in the way in Map Studio.

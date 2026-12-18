@@ -28,6 +28,11 @@ import { planetTerrain } from '../terrain/planet-cache.ts';
 import { loadEarthCover, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
+import type { EffectItem } from '../render-engine/effects-catalogue.ts';
+/** (D533, looks-86) A setting of the drawing tools kept on this computer from one session to the next (the first if none, or unreadable). */
+function keptSetting<T extends object>(key: string, first: T): T {
+  try { const v = JSON.parse(localStorage.getItem(key) ?? 'null'); return v && typeof v === 'object' ? { ...first, ...v } : first; } catch { return first; }
+}
 import { defaultLook, type DisasterId, type DisasterWind, type DisasterGround } from '../domain/disasters.ts';
 import type { SculptTool, BrushTip } from '../terrain/sculpt.ts';
 import { ROUND_TIP } from '../terrain/sculpt.ts';
@@ -470,14 +475,22 @@ export class AppStore {
   timelineRipple = false;
   /** The Looks studio's stage (D249): the thing designed drawn alone, the other countries muted. */
   stageAlone = false;
+  /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
+  fxPreview: { item: EffectItem; ids: string[] } | null = null;
+  /** (D533, looks-9, -60) On the Looks page, a look of the whole map designed instead of a thing: all labels, all cities, the map itself. */
+  designAll: 'labels' | 'cities' | 'map' | null = null;
+  /** (D533, looks-91) The part of the thing designed lit on the map while the pointer rests on it in Parts. */
+  partLit: string | null = null;
+  /** (D533, looks-81) The design tool used last (a new drawing begins with it). */
+  lastDesignTool: 'shape' | 'draw-pen' | 'draw-brush' | 'draw-text' | null = null;
   /** The drawing designed (S8, D251): of the country chosen, the one chosen among its parts (null: the country itself). */
   drawingId: string | null = null;
   /** What the Shapes tool draws. */
   shapeKind: ShapeKind = 'rectangle';
   /** The line and fill a new drawing is made with (until one is chosen, whose own the tools then use). */
-  drawNew: { stroke: DrawStroke | null; fill: string | null } = { stroke: NEW_DRAWING.stroke, fill: NEW_DRAWING.fill };
+  drawNew: { stroke: DrawStroke | null; fill: string | null } = keptSetting('mapmaker.drawNew', { stroke: { color: '#f4efe2', width: 3 }, fill: NEW_DRAWING.fill }); // (D534, looks-87: a first line that shows on the map)
   /** How the Text tool writes (D253): the size, font, weight and slant of the next text. */
-  textStyle: { size: number; font: string; weight: number; italic: boolean } = { size: NEW_TEXT.size, font: NEW_TEXT.font, weight: NEW_TEXT.weight, italic: NEW_TEXT.italic };
+  textStyle: { size: number; font: string; weight: number; italic: boolean } = keptSetting('mapmaker.textStyle', { size: NEW_TEXT.size, font: NEW_TEXT.font, weight: NEW_TEXT.weight, italic: NEW_TEXT.italic });
   timelineFind = '';
   /** The timeline's tracks as last laid out (pixels from the left edge of its picture; `top`: where the first begins). Not watched. */
   timelineLaid: { tracks: TLTrack[]; top: number; span?: [number, number] | null } | null = null;
@@ -1734,6 +1747,8 @@ export class AppStore {
     return { ...defaultCamera(), projection: this.cameras.get(this.spaceId)?.projection ?? 'equirectangular' };
   }
   /** Show the whole of the current world, and keep showing all of it if the map's panel changes size. */
+  /** (D533) Whether the map viewed is still as it was first shown (no move or zoom since). */
+  cameraAtHome(): boolean { return this.atHome.has(this.spaceId); }
   goHome() { this.cameras.set(this.cameraKey(), this.homeCamera()); this.atHome.add(this.spaceId); this.notify(); }
   /** The map's panel reports its size, so that "the whole map" can mean the whole of this panel. */
   setMapSize(w: number, h: number) {
@@ -1948,6 +1963,13 @@ export class AppStore {
     const into = chosen ? chosen.id : null;
     const id = this.executeLooks((wd) => addDrawingShape(wd, e.id, into, shape, { stroke: this.drawNew.stroke, fill: this.drawNew.fill }));
     if (id !== undefined && id !== this.drawingId) this.set({ drawingId: id });
+  }
+  /** (D533) Whether the Text tool can write on a design now (a country chosen), else why not, said. */
+  writeTextCheck(): boolean {
+    const sel = this.selection, w = this.lookWorld ?? this.world;
+    const e = sel?.kind === 'entity' && w ? w.get('entity', sel.id) : null;
+    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country to write on its design: click it with Select, or choose it in the lists.'); return false; }
+    return true;
   }
   /** Words written at a place with the Text tool (D253), asked for, then drawn as a shape is. */
   async writeText(at: DrawLL) {

@@ -741,7 +741,10 @@ try {
     await page.getByTestId('label-style-dialog').getByRole('button', { name: 'Done' }).click();
     let ls = await labels();
     assert.ok(ls.length >= 1 && ls.every((l) => l.text === l.text.toUpperCase() && l.style.font === 'Georgia' && l.style.color === '#ffe08a'), `all labels follow the general style: ${JSON.stringify(ls)}`);
-    // Country A: its own text and colour. Country B: no label.
+    // Country A: its own text and colour. Country B: no label. (D533: on the Looks page, which frames what is chosen:
+    // the camera put back after, for the steps that measure the map.)
+    const cam = await page.evaluate(() => JSON.stringify((window as any).__mapmaker.store.camera));
+    await page.getByTestId('studio-looks').click();
     await page.locator('.list-panel .row', { hasText: A }).click();
     await page.getByTestId('label-text').fill('Republic of A');
     await page.getByTestId('label-text').press('Tab');
@@ -755,6 +758,8 @@ try {
     assert.equal(ls[0].style.color, '#ff4040', "A's own colour");
     assert.equal(ls[0].style.font, 'Georgia', 'other settings still come from the general style');
     await screenshot('label-looks');
+    await page.getByTestId('studio-history').click();
+    await page.evaluate((c) => { const s = (window as any).__mapmaker.store; s.setCamera(JSON.parse(c)); }, cam);
     // The look is saved with the project.
     await page.evaluate(() => (window as any).__mapmaker.store.flush());
   });
@@ -766,10 +771,13 @@ try {
     await page.getByTestId('label-shown').uncheck(); // the label would cover the point measured
     await page.waitForTimeout(150);
     const before = await canvasPixel(P.westA);
+    await page.getByTestId('fill-picture-open').click();  // (D536: a flag, a picture or a video behind one button)
     await page.getByTestId('choose-flag').click();
     await page.getByTestId('flag-search').fill('France');
     await page.getByTestId('flag-fr').click();
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('entity').some((e: any) => e.style.includes('data/flags/fr.svg')));
+    // (D533) The picker stays open beside the map while flags are tried; Done closes it.
+    await page.getByTestId('flag-done').click();
     await page.waitForTimeout(400); // the flag picture loads, then the map redraws
     const after = await canvasPixel(P.westA);
     assert.ok(before[0] > before[2] + 40, `A's own colour is red-orange (${before})`);

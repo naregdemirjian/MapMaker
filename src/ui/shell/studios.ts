@@ -112,13 +112,13 @@ export function defaultDock(page: DockKey): DockLayout {
       // (the ⑂ button), Statistics and Calendar open into the same group from its ≡ menu and the Window menu.
       return timelineDock(['groups', 'types']);
     case 'looks':
-      // (As drawn, D248: the thing's parts at the left, before the lists; the stage; its Looks over the Effects panel.)
-      return { root: split('row', [stack(['tools'], 44), lists('parts', ['parts', 'countries', 'layers', 'places', 'areas'], 250), stack([VIEWER]), split('col', [stack(['looks']), stack(['effects'], 300)], 380)]), floats: [] };
+      return looksDock();
     case 'shots':
       // (The Looks and Effects panels beside the shot, under its settings, D239.) (D528, present-26, -27, -76) The Shots
       // list folded to a strip (the clips under the preview choose shots, "+ Shot" first among them); the Shot panel the
       // whole column, Looks and Effects folded at its foot until a country is clicked; the timeline only as tall as it needs.
-      return { root: split('col', [split('row', [{ ...stack(['shots'], 250), folded: true }, stack([VIEWER]), split('col', [stack(['shot']), { ...stack(['looks', 'effects']), folded: true }], 330)]), stack(['shot-timeline'], 96)]), floats: [] };
+      // (D536, looks-137) Looks over Effects, one above the other, so an effect can be dragged into the Looks panel.
+      return { root: split('col', [split('row', [{ ...stack(['shots'], 250), folded: true }, stack([VIEWER]), split('col', [stack(['shot']), { ...stack(['looks']), folded: true }, { ...stack(['effects'], 220), folded: true }], 330)]), stack(['shot-timeline'], 96)]), floats: [] };
     case 'export':
       // (present-108) The Shots list as wide as on the Shots page.
       return { root: split('col', [split('row', [stack(['shots'], 250), stack([VIEWER]), stack(['export'], 380)]), stack(['shot-timeline'], 96)]), floats: [] };
@@ -138,6 +138,16 @@ function mapDock(narrow = false): DockLayout {
   const left = split('col', [stack(['maps'], 190), stack(['layers'])], 230), right = stack(['properties'], 350);
   if (narrow) { left.folded = true; right.folded = true; }
   return { root: split('col', [split('row', [stack(['tools'], 44), left, stack([VIEWER]), right]), stack(['timebar'], 84)]), floats: [] };
+}
+
+/**
+ * The Looks page (D248; D533): the lists at the left, Events among them (looks-6), folded to a strip on a laptop
+ * (looks-100); the stage; at the right the thing's Parts right over its Looks, over the Effects panel (looks-49).
+ */
+function looksDock(): DockLayout {
+  const narrow = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1600;
+  const lists = { ...stack(['countries', 'layers', 'places', 'areas', 'events'], 230, 'countries'), ...(narrow ? { folded: true } : {}) };
+  return { root: split('row', [stack(['tools'], 44), lists, stack([VIEWER]), split('col', [stack(['parts'], 210), stack(['looks']), stack(['effects'], 260)], 380)]), floats: [] };
 }
 
 function timelineDock(own: PanelId[]): DockLayout {
@@ -185,6 +195,8 @@ const BEFORE_D501: Partial<Record<DockKey, () => DockLayout[]>> = {
   history: () => [ ({ root: split('col', [split('row', [stack(['tools'], 44), stack(['layers', 'countries', 'places', 'areas', 'events', 'maps', 'effects'], 250, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] })],
   // (D518) And the Timeline page's of D501, never arranged by hand: the new one.
   timeline: () => [timelineDockD501(['groups', 'types', 'branches', 'statistics', 'calendar']), timelineDockD501(['groups', 'types'])],
+  // (D533) The Looks page's first one before D533.
+  looks: () => [{ root: split('row', [stack(['tools'], 44), stack(['parts', 'countries', 'layers', 'places', 'areas'], 250, 'parts'), stack([VIEWER]), split('col', [stack(['looks']), stack(['effects'], 300)], 380)]), floats: [] }],
 };
 
 /** Two layouts alike in every part: their groups, sizes and folds (not the groups' own ids). */

@@ -62,6 +62,8 @@ import { smartInputFor } from '../smart-input.ts';
 import { reachAt } from './Reach.tsx';
 import { SmartAdjustPanel } from './SmartBrush.tsx';
 import { aloneWorld, keptBy } from '../stage.ts';
+import { previewWorld, litWorld, looksMenu } from '../looks-stage.ts';
+import { focusPart, type Part } from '../panels/LookParts.tsx';
 import { boxShape, brushPath, screenPath, traceSegs, drawingAt, withoutRepeats, textBox, hitsShape, type LL as DrawLL, type Pt as DrawPt, type DrawAnchor, type TextShape } from '../../domain/drawings.ts';
 import { drawingNow } from '../panels/DrawingLooks.tsx';
 import { CompareBar } from './CompareBar.tsx';
@@ -399,6 +401,8 @@ export function MapView() {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
+  // (D533, looks-31) Words being typed on the map with the Text tool, where it was clicked.
+  const [typing, setTyping] = useState<{ x: number; y: number; at: [number, number] } | null>(null);
   const drag = useRef<Drag>({ kind: 'none' });
   /** (input-15) How far the last right-drag on a shot's preview moved (a right-click that did not move opens its menu). */
   const rightMoved = useRef(0);
@@ -631,8 +635,10 @@ export function MapView() {
     const overlaid = shot ? (s.presentOverlay ? moveOverlay(shot, s.presentOverlay.id, s.presentOverlay.dx, s.presentOverlay.dy, s.presentOverlay.from) : shot) : null;
     // (With the shot's own looks, and its keyed settings at the frame shown: D239, D240.)
     // (In the Looks studio, the thing designed alone on the stage, D249: the other countries muted.)
-    const kept = !shot && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection) : null;
-    const looked = shot ? shotLooksAt(s.world, shot, s.shotFrame) : kept ? aloneWorld(s.world, kept) : s.world;
+    const kept = !shot && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine) : null;
+    const looked0 = shot ? shotLooksAt(s.world, shot, s.shotFrame) : kept ? aloneWorld(s.world, kept) : s.world;
+    // (D533, looks-13) An effect shown on countries before it is given: its row rested on, or dragged over one.
+    const looked = s.fxPreview ? previewWorld(looked0, s.fxPreview) : !shot && s.partLit && s.pageNow() === 'looks' ? litWorld(looked0, s.selection, s.partLit) : looked0;
     const keepOut = overlaid && (namesOn || citiesOn) ? overlayKeepOut(looked, overlaid, s.shotFrame, time, frame.w, frame.h, view, s.engineFor(overlaid.branch)) : undefined;
     try {
       s.renderer.render(ctx, view, looked, shot ? s.engineFor(shot.branch) : s.engine, s.spaceId, time, { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : undefined, mediaSeconds: shot ? s.shotFrame / shot.fps : 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut });
@@ -802,7 +808,7 @@ export function MapView() {
       if (drawn.length) {
         ctx.save();
         if (v.rotation) { ctx.translate(v.width / 2, v.height / 2); ctx.rotate((v.rotation * Math.PI) / 180); ctx.translate(-v.width / 2, -v.height / 2); }
-        ctx.strokeStyle = '#ffd166'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        ctx.strokeStyle = (s.pageNow() === 'looks' || s.pageNow() === 'shots') ? 'rgba(255, 209, 102, 0.45)' : '#ffd166'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         for (const f of drawn) {
           if (f.kind === 'point') { ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 5, 0, Math.PI * 2); ctx.stroke(); continue; }
           ctx.lineWidth = 2;
@@ -839,7 +845,9 @@ export function MapView() {
         : s.multi?.kind === 'entity' && s.multi.ids.includes(sel.id) ? s.multi.ids : [sel.id]);
       const faces: number[] = [];
       for (const [f, st] of states) if (st.value && ids.has(st.value)) faces.push(f);
-      s.renderer.withFaces(ctx, v, arr, faces, (p, px) => { ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5 * px; ctx.setLineDash([6 * px, 4 * px]); ctx.stroke(p); });
+      // On the Looks page the outline is faint, so the look itself is seen (looks-5).
+      const faint = s.pageNow() === 'looks' || s.pageNow() === 'shots';
+      s.renderer.withFaces(ctx, v, arr, faces, (p, px) => { ctx.strokeStyle = faint ? 'rgba(255, 209, 102, 0.45)' : '#ffd166'; ctx.lineWidth = (faint ? 1.2 : 2.5) * px; ctx.setLineDash(faint ? [3 * px, 5 * px] : [6 * px, 4 * px]); ctx.stroke(p); });
     }
     // An effect dragged from the Effects panel (D238): the country it would be given to, lit and outlined.
     if (s.effectHover && s.layerId) {
@@ -1456,12 +1464,21 @@ export function MapView() {
       if (ll) { drag.current = { kind: 'sculpt', points: [ll], alt: e.altKey }; force((n) => n + 1); }
       return;
     }
+    // (D533, looks-30) With no country chosen, the first press of a design tool chooses the country under it, and draws there.
+    if (!presentation && e.button === 0 && (s.tool === 'draw-brush' || s.tool === 'draw-text' || s.tool === 'shape' || s.tool === 'draw-pen') && s.pageNow() === 'looks') {
+      const sel = s.selection, ent = sel?.kind === 'entity' ? s.world?.get('entity', sel.id) : null;
+      if (!ent || (ent.type_id !== 'polity' && ent.type_id !== 'faction')) {
+        const under = countryAtPage(e.clientX, e.clientY);
+        if (under) store.set({ selection: { kind: 'entity', id: under }, multi: null, drawingId: null });
+      }
+    }
     // The Brush (S8, D256): a stroke painted by hand, on the design of the country chosen.
     if (!presentation && e.button === 0 && s.tool === 'draw-brush') { drag.current = { kind: 'draw-stroke', points: [p] }; return; }
     // The Text tool (S8, D253): a click writes words there, on the design of the country chosen.
     if (!presentation && e.button === 0 && s.tool === 'draw-text') {
       const ll = screenToLonLat(view, p[0], p[1]);
-      if (ll) void store.writeText([ll[0], ll[1]]);
+      // (D533, looks-31) The words typed right where clicked, on the map (not in a box that dims it).
+      if (ll) { if (store.writeTextCheck()) setTyping({ x: p[0], y: p[1], at: [ll[0], ll[1]] }); }
       return;
     }
     // The Shapes tool (S8, D251): a box dragged out, a rectangle or an ellipse in it, into the design of the country chosen.
@@ -1562,6 +1579,13 @@ export function MapView() {
         drag.current = { kind: 'draw-edit', owner: dn.owner, drawingId: dn.drawing.id, shape: k, hit, start: anchors, now: anchors, closed: sh.kind === 'path' && sh.closed, ll0: (ll ?? [0, 0]) as Pt, from: p, moved: 0, alt: e.altKey, text: sh.kind === 'text' ? sh : null };
         return;
       }
+      // (D535, looks-92) A press on the chosen country's label brings its Label settings forward.
+      const chosenId = s.selection?.kind === 'entity' ? s.selection.id : null;
+      const lab = chosenId ? s.renderer.lastLabels.find((l) => l.entityId === chosenId) : undefined;
+      if (lab) {
+        const b = lab.box ?? [lab.x - lab.size * 2, lab.y - lab.size / 2, lab.x + lab.size * 2, lab.y + lab.size / 2];
+        if (lab.drawn !== false && p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]) focusPart({ id: 'label', name: 'Label', group: 'entity:label' } as Part);
+      }
     }
     // Select tool: a character's marker is picked up (dragged to move it, clicked to select it). (Not with Ctrl held:
     // Ctrl+click chooses the country there, D189, a city in it or not.)
@@ -1612,6 +1636,8 @@ export function MapView() {
     if (!who) return;
     const cur = store.chosen('entity'), ids = cur.includes(who) ? cur : [who];
     if (!cur.includes(who)) store.set({ multi: null, selection: { kind: 'entity', id: who } });
+    // (D533, looks-27) On the Looks page a short menu of designing: the rest of a country's menu is History's.
+    if (store.pageNow() === 'looks' && !presentation) { openMenu(e, looksMenu(who, ids), ids.length === 1 ? store.world!.get('entity', who)?.name : `${ids.length} chosen`); return; }
     openMenu(e, entityMenu(store.world!, ids), ids.length === 1 ? store.world!.get('entity', who)?.name : `${ids.length} chosen`);
   }
   /**
@@ -2313,6 +2339,7 @@ export function MapView() {
         onContextMenu={(e) => { e.preventDefault(); if (presentation) previewMenu(e); else countryMenu(e); }}
         data-testid="map-canvas"
       />
+      {typing && <TypeOnMap at={typing} onDone={(words) => { const t = typing; setTyping(null); if (words.trim()) store.drawShape({ kind: 'text', at: t.at, text: words, ...store.textStyle, angle: 0 }); }} />}
       {callout && <div className="pick-note" data-testid="callout-pick-note">Click the place the callout points to · Esc: not now</div>}
       {presentation && <PreviewExtras frame={frame} />}
       {!presentation && <MapHud view={view} quiet={quiet} />}
@@ -2327,6 +2354,19 @@ export function MapView() {
         </div>
       )}
     </div>
+  );
+}
+
+/** (D533, looks-31) A box for words right on the map where the Text tool clicked: Enter writes them, Escape gives them up. */
+function TypeOnMap({ at, onDone }: { at: { x: number; y: number }; onDone: (words: string) => void }) {
+  const [v, setV] = useState('');
+  const done = useRef(false);
+  const finish = (words: string) => { if (done.current) return; done.current = true; onDone(words); };
+  const ts = store.textStyle;
+  return (
+    <input className="type-on-map" autoFocus value={v} placeholder="Type the words, then Enter" style={{ left: at.x, top: at.y, fontFamily: ts.font, fontWeight: ts.weight, fontStyle: ts.italic ? 'italic' : undefined }}
+      onChange={(e) => setV(e.target.value)} onBlur={() => finish(v)} data-testid="type-on-map"
+      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); finish(v); } else if (e.key === 'Escape') { e.preventDefault(); finish(''); } }} />
   );
 }
 

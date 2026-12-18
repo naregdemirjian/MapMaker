@@ -27,7 +27,12 @@ export const sliderToLake = (v: number) => {
   return Math.max(1, Math.round(km2 / step) * step);
 };
 
-export function ShowDialog() {
+/** (D533, looks-60) In a window, or in the Looks panel as "The map itself". */
+function Wrap({ inPanel, close, children }: { inPanel?: boolean; close: () => void; children: React.ReactNode }) {
+  return inPanel ? <div className="show-in-panel" data-testid="show-panel">{children}</div> : <DialogFrame title={'What is shown'} testId="show-dialog" onClose={close} beside>{children}</DialogFrame>;
+}
+
+export function ShowDialog({ inPanel }: { inPanel?: boolean } = {}) {
   const s = useStore();
   const w = s.world!;
   const space = w.get('map_space', s.spaceId);
@@ -77,7 +82,7 @@ export function ShowDialog() {
   const ground = shownItems.filter((it) => GROUND_KEYS.includes(it.key)), history = shownItems.filter((it) => !GROUND_KEYS.includes(it.key));
   const head = <thead><tr><th /><th title="While you work: what you see here">{narrow ? 'Working' : 'While working'}</th><th title="In presentation and exports: shots, posters and files">{narrow ? 'Exports' : 'In presentation and exports'}</th></tr></thead>;
   return (
-    <DialogFrame title={'What is shown'} testId="show-dialog" onClose={close} beside>
+    <Wrap inPanel={inPanel} close={close}>
         <HelpNote id="show"><p className="muted">On "{space.name}", while you work and in presentation and exports, each on its own: hiding something while you work keeps it in your exports.</p></HelpNote>
         {/* (D530, mapstudio-116) The terrain's settings in a fold of their own, near the top. */}
         {terrainSourceOf(space) && <details className="show-fold" open data-testid="show-terrain-fold"><summary>Terrain</summary><TerrainSection spaceId={space.id} look={look} earth={terrainSourceOf(space) === 'earth'} planet={terrainSourceOf(space) === 'planet'} /></details>}
@@ -94,8 +99,8 @@ export function ShowDialog() {
           </label>
         )}
         {space.kind === 'sphere' && <CitiesShownSection spaceId={space.id} />}
-        {!narrow && <div className="modal-actions close-only"><button className="primary" onClick={close}>Close</button></div>}
-    </DialogFrame>
+        {!narrow && !inPanel && <div className="modal-actions close-only"><button className="primary" onClick={close}>Close</button></div>}
+    </Wrap>
   );
 }
 

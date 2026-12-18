@@ -43,8 +43,9 @@ test('each page opens with its own layout, holding only panels it can hold, the 
     map: '(([tools]@44 | ([maps]@190 / [layers])@230 | [viewer] | [properties]@350) / [timebar]@84)',
     history: '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | ([properties] / [looks])@310) / [timebar]@84)',
     timeline: '(([viewer]@260 / [groups*,types])@290 | [timeline*,event-table,event-outline] | [properties*,looks,story-design]@320)',
-    looks: '([tools]@44 | [parts*,countries,layers,places,areas]@250 | [viewer] | ([looks] / [effects]@300)@380)',
-    shots: '(([shots]@250 | [viewer] | ([shot] / [looks*,effects])@330) / [shot-timeline]@96)', // (D527) the shots list and Looks/Effects folded; the strip of clips needs less height,
+    looks: '([tools]@44 | [countries*,layers,places,areas,events]@230 | [viewer] | ([parts]@210 / [looks] / [effects]@260)@380)',
+    // (D527) the shots list and Looks/Effects folded; the strip of clips needs less height; (D536) Looks over Effects.
+    shots: '(([shots]@250 | [viewer] | ([shot] / [looks] / [effects]@220)@330) / [shot-timeline]@96)',
     export: '(([shots]@250 | [viewer] | [export]@380) / [shot-timeline]@96)',
   };
   for (const { id } of PAGES) {
