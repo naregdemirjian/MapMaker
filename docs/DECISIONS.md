@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D503. Interface size: the whole window 90 % to 150 %, Ctrl+Plus everywhere; words easier to read (17 December 2026)
+
+**Why.** Step 1.9 of the interface plan (D486; 16 points). There was no way to make the 11 to 13 pixel text larger,
+the words drawn on the Timeline and the strip were the smallest read every day, names inside bars were often below
+easy reading, and several marks (the chosen event, the event recorded into, an inactive alternative, a type) were told
+by colour alone.
+
+**What.**
+- **Interface size** (Edit › Settings…, renamed from "Settings: speed of the working view…"; a new first part):
+  90 % to 150 %, the desktop window's own zoom, so panels and the words the Timeline, the strip and the maps draw grow
+  alike and stay sharp; kept on this computer (`src/ui/ui-size.ts`). Only sizes the screen has room for are offered
+  (the least layout, 1,000 × 640, must still fit: a 1,440 × 900 laptop gets up to 130 %). The window's own buttons
+  grow with the top bar (`setTitleBarOverlay`). The page asks the window through a small sandboxed preload
+  (`src/desktop/preload.ts`, one call); in a web browser the browser's own zoom does it, and Settings says so.
+- **Ctrl+Plus, Ctrl+Minus, Ctrl+0** heard first of all (`keys.ts`): in a text box, in any window, on the star map.
+  Listed in the Window menu and Help › Keyboard shortcuts. Ctrl+wheel stays the Timeline's.
+- **Timeline and strip**: names and years 12 px (strip 11.5); letters inside a bar dark or light by its brightness
+  (`src/ui/ink.ts`); the chosen event a white outline and a faint band down every track at its dates; a ● before the
+  event recorded into; an inactive alternative a striped bar with its name at full strength.
+- **Lists**: the chosen row has a light blue bar at its left (lists, outline, table); "(inactive)" after an inactive
+  alternative (Events list, Outline, Table); the type named on hover over an event's colour square.
+- **Greys**: hint words in empty boxes, the star map's chosen "Set up / correct" line, project cards' years, clip
+  lengths (11 px), and the Enter signs on blue buttons (full strength, 11 px) lighter or larger.
+- **Animations off in the system** (prefers-reduced-motion): the fly-out's slide, the lit part's flash and the turning
+  busy signs are skipped.
+
+**Checked.** Type check; `npm test` (1,311, and five new for sizes, keys and letters' contrast); the desktop app's test
+in Electron with a new step (Ctrl+= in the search box zooms the window to 110 %, nothing typed; Ctrl+-, Ctrl+0); a
+scratch browser run (keys in a box and in Settings, the menu items, the Timeline picture with a chosen event).
+Not seen: the window buttons' height on Windows, the reduced-motion rule.
+
+**Not kept.** CSS `zoom` on the page in a browser: the canvases would be blurred and their pointer sums wrong.
+A middle blue bar allows at most 4.4 to 1 with either letters; dark ones are chosen there (light gave 3.5).
+
 ### D502. Long jobs: one quiet place at the right of the status bar (17 December 2026)
 
 **Why.** Step 1.8 of the interface plan (D486; 35 points, and continuity-7 from step 1.2). Each long job reported in

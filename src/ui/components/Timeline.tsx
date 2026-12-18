@@ -9,6 +9,7 @@ import { branchLine, branchStart } from '../../temporal-engine/branches.ts';
 import * as cmd from '../../domain/commands.ts';
 import { GroupFilter, eventFilterSet, sortedGroups } from './EventGroups.tsx';
 import { layoutTracks, barAt, snap, LANE, BAR, type TLEvent, type TLTrack } from '../timeline-layout.ts';
+import { inkOn, mixWhite } from '../ink.ts';
 import { openMenu, eventMenu } from './ContextMenu.tsx';
 import type { MenuItem } from '../store.ts';
 import { nameMatches } from '../name-match.ts';
@@ -184,7 +185,15 @@ function changeLabel(world: NonNullable<typeof store.world>, f: { id: string; ev
   const label = `${owner} · ${what || f.kind}`;
   return label.length > 70 ? `${label.slice(0, 68)}…` : label;
 }
-const FONT = '11px "Segoe UI", Inter, Arial, sans-serif';
+// (D503, comfort-3) 12 pixels, as the track names beside them.
+/** (D503, comfort-14) Diagonal stripes of a colour, for an inactive alternative's bar (clipped by the caller). */
+function stripes(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, colour: string): void {
+  ctx.strokeStyle = colour; ctx.globalAlpha *= 0.55; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let sx = x - h; sx < x + w; sx += 7) { ctx.moveTo(sx, y + h); ctx.lineTo(sx + h, y); }
+  ctx.stroke();
+}
+const FONT = '12px "Segoe UI", Inter, Arial, sans-serif';
 let measurer: CanvasRenderingContext2D | null = null;
 /** The width of a name on the timeline. */
 function nameWidth(label: string): number {
@@ -374,6 +383,15 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
         ctx.fillStyle = '#b0b0b0';
         ctx.fillText(tk.label, x + 4, 10);
       }
+      // (D503, timeline-24) The chosen events' dates: a faint band down the ruler and every track.
+      ctx.fillStyle = 'rgba(255,209,102,0.09)';
+      for (const id of chosenIds.slice(0, 50)) {
+        const yy = preview?.at.get(id) ?? yearsOf(id);
+        if (!yy) continue;
+        const x0 = xOf(yy.ys), x1 = yy.ye !== null ? xOf(yy.ye) : x0;
+        if (x1 < -2 || x0 > w + 2) continue;
+        ctx.fillRect(Math.min(x0, x1 - 1), 0, Math.max(3, x1 - x0), h - otherH);
+      }
       // The events, track by track, in the room between the ruler and the strip below.
       ctx.save();
       ctx.beginPath(); ctx.rect(0, RULER, w, tracksH); ctx.clip();
@@ -417,11 +435,16 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
           if (!e) continue;
           const inactive = !!e.variant_group && !e.variant_active;
           const selected = chosenSet.has(e.id);
-          ctx.globalAlpha = (inactive ? 0.4 : 1) * (find && !nameMatches(e.name, find) ? 0.25 : 1);
+          ctx.globalAlpha = find && !nameMatches(e.name, find) ? 0.25 : 1;
           // (D499, journeys-9) The event recorded into has a red edge, not a red fill: chosen, it still turns yellow.
           const colour = selected ? '#ffd166' : typeColor(world, e.type_id) ?? '#4f7ca8';
           const planned = !drawn.has(e.id);
-          if (planned) {
+          if (inactive) {
+            // (D503, comfort-14) An inactive alternative: a striped bar, its name at full strength.
+            ctx.fillStyle = '#242424';
+            ctx.beginPath(); ctx.roundRect(b.x0, y, b.x1 - b.x0, BAR, 3); ctx.fill();
+            ctx.save(); ctx.clip(); stripes(ctx, b.x0, y, b.x1 - b.x0, BAR, colour); ctx.restore();
+          } else if (planned) {
             ctx.fillStyle = 'rgba(14,14,14,0.7)';
             ctx.beginPath(); ctx.roundRect(b.x0, y, b.x1 - b.x0, BAR, 3); ctx.fill();
             ctx.save(); ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5; ctx.strokeStyle = colour;
@@ -433,15 +456,21 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
           if (s.recordEventId === e.id) {
             ctx.save(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#ff5a6e';
             ctx.beginPath(); ctx.roundRect(b.x0 - 1, y - 1, b.x1 - b.x0 + 2, BAR + 2, 4); ctx.stroke(); ctx.restore();
+          } else if (selected) {
+            // (D503, timeline-24) Chosen: a bright outline, as strong on a one-day or planned event as on a long one.
+            ctx.save(); ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff';
+            ctx.beginPath(); ctx.roundRect(b.x0 - 1.5, y - 1.5, Math.max(3, b.x1 - b.x0 + 3), BAR + 3, 4); ctx.stroke(); ctx.restore();
           }
           // The colours of its other groups, as stripes along the bar's top edge.
           const gs = cmd.groupsOfEvent(world, e.id).filter((g) => g !== t.id);
           gs.forEach((g, k) => { ctx.fillStyle = groupColor.get(g) ?? '#888'; const gw = (b.x1 - b.x0) / gs.length; ctx.fillRect(b.x0 + k * gw, y, gw, 3); });
           if (b.label) {
             // (Inside at its start where there is room before the first event within it; else after it.)
-            const label = inactive ? `${e.name} (inactive alternative)` : e.name, tw = nameWidth(label);
+            // (D503, comfort-11) The event recorded into: a ● before its name, not its red edge alone.
+            const label = `${s.recordEventId === e.id ? '● ' : ''}${inactive ? `${e.name} (inactive alternative)` : e.name}`, tw = nameWidth(label);
             const inside = (b.kids?.[0]?.x0 ?? b.x1) - b.x0 > tw + 8;
-            ctx.fillStyle = planned ? (selected ? '#ffd166' : '#e6e6e6') : selected && inside ? '#1d1603' : '#e6e6e6';
+            // (D503, comfort-4) Inside a bar: dark or light letters by how bright the bar is.
+            ctx.fillStyle = planned || inactive ? (selected ? '#ffd166' : '#f0f0f0') : inside ? inkOn(colour) : '#e6e6e6';
             ctx.fillText(label, inside ? Math.max(b.x0, 0) + 4 : b.x1 + 4, y + BAR / 2 + 1);
           }
           // The events inside it (D211): narrower bars within it, in their own colours, named where they fit.
@@ -449,12 +478,16 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             const ke = world.get('event', k.ids[0]);
             if (!ke || k.x1 < -2 || k.x0 > w + 2) continue;
             const kSel = chosenSet.has(ke.id);
-            ctx.globalAlpha = (ke.variant_group && !ke.variant_active ? 0.4 : 1) * (find && !nameMatches(ke.name, find) ? 0.25 : 1);
+            const kOff = !!ke.variant_group && !ke.variant_active;
+            ctx.globalAlpha = find && !nameMatches(ke.name, find) ? 0.25 : 1;
             ctx.fillStyle = 'rgba(14,14,14,0.55)';
             ctx.fillRect(k.x0, y + 3, k.x1 - k.x0, BAR - 5);
             const kColour = kSel ? '#ffd166' : typeColor(world, ke.type_id) ?? '#7aa0c8';
             const kPlanned = !drawn.has(ke.id);
-            if (kPlanned) {
+            if (kOff) {
+              ctx.fillStyle = '#242424'; ctx.fillRect(k.x0 + 1, y + 4, Math.max(1, k.x1 - k.x0 - 2), BAR - 7);
+              ctx.save(); ctx.beginPath(); ctx.rect(k.x0 + 1, y + 4, Math.max(1, k.x1 - k.x0 - 2), BAR - 7); ctx.clip(); stripes(ctx, k.x0, y + 4, k.x1 - k.x0, BAR - 7, kColour); ctx.restore();
+            } else if (kPlanned) {
               ctx.save(); ctx.setLineDash([3, 2]); ctx.lineWidth = 1; ctx.strokeStyle = kColour;
               ctx.strokeRect(k.x0 + 1.5, y + 4.5, Math.max(1, k.x1 - k.x0 - 3), BAR - 8); ctx.restore();
             } else {
@@ -463,7 +496,8 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
               if (!kSel) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(k.x0 + 1, y + 4, Math.max(1, k.x1 - k.x0 - 2), BAR - 7); }
             }
             if (s.recordEventId === ke.id) { ctx.save(); ctx.lineWidth = 2; ctx.strokeStyle = '#ff5a6e'; ctx.strokeRect(k.x0, y + 3, Math.max(2, k.x1 - k.x0), BAR - 5); ctx.restore(); }
-            if (k.label) { ctx.fillStyle = kSel && !kPlanned ? '#1d1603' : '#ffffff'; ctx.fillText(ke.name, k.x0 + 3, y + BAR / 2 + 1); }
+            else if (kSel) { ctx.save(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffffff'; ctx.strokeRect(k.x0 - 0.5, y + 2.5, Math.max(2, k.x1 - k.x0 + 1), BAR - 4); ctx.restore(); }
+            if (k.label) { ctx.fillStyle = kPlanned || kOff ? '#ffffff' : inkOn(kSel ? kColour : mixWhite(kColour, 0.22)); ctx.fillText(`${s.recordEventId === ke.id ? '● ' : ''}${ke.name}`, k.x0 + 3, y + BAR / 2 + 1); }
           }
           ctx.globalAlpha = 1;
         }

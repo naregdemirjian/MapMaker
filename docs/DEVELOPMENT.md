@@ -43,6 +43,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   from `ShotPlayer` in `App.tsx`, not from the Shot timeline panel. History starts with four list tabs, the Timeline
   with two (`studios.ts`; an untouched old first layout is replaced, `BEFORE_D501`); the others in the group's ≡ menu
   (`dock-menu-open-<panel>`). Table and outline chapters fold (`chapterKey`).
+- **Interface size (step 1.9, D503)**: `src/ui/ui-size.ts` (sizes offered by the screen's room, kept on this computer;
+  Ctrl+Plus/Minus/0 heard first in `keys.ts`), applied by the desktop window through `src/desktop/preload.ts`
+  (`mapMakerDesktop.setUiSize`, IPC `ui-size`: zoom factor and the title bar buttons' height). Letters on a coloured bar:
+  `inkOn(colour)` in `src/ui/ink.ts`.
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,

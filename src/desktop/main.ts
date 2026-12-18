@@ -3,7 +3,7 @@
 // the interface still talks to the service over HTTP on this computer only (127.0.0.1).
 //
 // Run in development:  node scripts/build.mjs && npx electron .
-import { app, BrowserWindow, shell, Menu, dialog, screen } from 'electron';
+import { app, BrowserWindow, shell, Menu, dialog, screen, ipcMain } from 'electron';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
@@ -91,7 +91,14 @@ if (!app.requestSingleInstanceLock()) {
       // three buttons at its left), and the bar leaves room for them.
       titleBarStyle: 'hidden',
       titleBarOverlay: process.platform === 'darwin' ? true : { color: '#232323', symbolColor: '#e0e0e0', height: 24 },
-      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
+      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, preload: join(dirname(fileURLToPath(import.meta.url)), 'preload.cjs') },
+    });
+    // (D503, comfort-1, comfort-8) The interface size the page asks for: the whole window zoomed, and the window's own
+    // buttons as tall as the top bar (24 pixels at 100 %).
+    ipcMain.on('ui-size', (ev, f: unknown) => {
+      if (!window || window.isDestroyed() || ev.sender !== window.webContents || typeof f !== 'number' || !(f >= 0.9 && f <= 1.5)) return;
+      window.webContents.setZoomFactor(f);
+      if (process.platform !== 'darwin') { try { window.setTitleBarOverlay({ color: '#232323', symbolColor: '#e0e0e0', height: Math.round(24 * f) }); } catch { /* not on this system */ } }
     });
     window.once('ready-to-show', () => { window?.show(); });
     // The window only ever shows Map Maker itself; any other address opens in the normal browser.

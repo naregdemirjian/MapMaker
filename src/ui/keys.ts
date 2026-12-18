@@ -15,6 +15,7 @@
 //     box: every key; a slider: its arrows; a tick box: Space; a button reached with Tab: Space and Enter) or has
 //     used it already. Escape backs out one step a press (`PageKeys`).
 import { useEffect, useRef } from 'react';
+import { sizeKey } from './ui-size.ts';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The rules (no page needed: test/keys.test.ts).
@@ -369,6 +370,9 @@ function toPage(e: KeyboardEvent): void {
 
 /** The first to hear a key (the window, on the way down): what is open now, before any control changes it. */
 function down(e: KeyboardEvent): void {
+  // (D503, comfort-2) Ctrl+Plus, Ctrl+Minus and Ctrl+0 size the interface everywhere: in a text box, with any window
+  // open, on the star map. (In a web browser they are left to the browser's own zoom.)
+  if (sizeKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
   const top = noteTop();
   snap = { e, layers: [...layers], top };
   const t = e.target as HTMLElement | null;

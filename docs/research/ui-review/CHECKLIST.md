@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**182 done, 0 not kept, 1835 to do** of 2017.
+**198 done, 0 not kept, 1819 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 1.6 | The small ? and first-day help that folds | 6 | 6 |
 | 1.7 | Room for the work: one key hides the panels; columns fold | 9 | 9 |
 | 1.8 | Long jobs in one place, with how far and Stop | 35 | 35 |
-| 1.9 | Interface size, contrast, focus outline | 16 | 0 |
+| 1.9 | Interface size, contrast, focus outline | 16 | 16 |
 | 1.10 | One rule for hands: pinch, Space-drag, right-drag | 8 | 0 |
 | 2.1 | The worst faults | 12 | 0 |
 | 2.2 | The worst faults | 10 | 0 |
@@ -302,22 +302,22 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 1.9. Interface size, contrast, focus outline
 
-- [ ] `comfort-1` P1 add: Add an 'Interface size' choice, 90 % to 150 %, that zooms the whole window at once, including the words the Ti…
-- [ ] `timeline-24` P1 change: Make the chosen event stand out strongly: a bright outline, and a faint band down all the tracks at its dates.…
-- [ ] `comfort-2` P2 add: Let Ctrl+Plus, Ctrl+Minus and Ctrl+0 make the interface larger, smaller and normal again everywhere: also whil…
-- [ ] `comfort-3` P2 change: Draw the Timeline's event names and years at 12 pixels, and the strip's event name and pointer date at 11.5, i…
-- [ ] `comfort-4` P2 fault: Choose dark or light letters by how bright the bar is: on the Timeline names are always light (contrast 1.8 to…
-- [ ] `comfort-11` P3 add: Put a small ● before the name on the bar of the event being recorded, on the Timeline and on the strip, as the…
-- [ ] `comfort-12` P3 add: Name the event's type when the pointer rests on its colour square; now its type is shown only by the square's …
-- [ ] `comfort-13` P3 change: Write '(inactive)' after the name of an inactive alternative, as the Timeline already does, instead of only gr…
-- [ ] `comfort-14` P3 change: Draw an inactive alternative as a striped bar with its name at full strength, instead of fading both to 40 %.
-- [ ] `comfort-19` P3 change: Make a few grey words a little lighter, because they fall just under easy reading: the hint words in empty sea…
-- [ ] `comfort-20` P3 change: Write each clip's length ('60 s') at 11 pixels in a lighter grey; at 10 pixels its contrast is 4.5 to 1, and 3…
-- [ ] `comfort-21` P3 change: Draw the small key signs ('Enter') on the blue buttons at full strength and 11 pixels; on the blue their contr…
-- [ ] `comfort-22` P3 change: Mark the chosen row with a light blue bar at its left edge as well as its dark blue tint, as the layer being d…
-- [ ] `comfort-24` P3 add: When Windows' animation effects are off, skip the app's own small animations too: the tool fly-out's slide, th…
-- [ ] `comfort-8` P3 change: When the interface size changes, make the window's own buttons change height with the top bar; today they are …
-- [ ] `comfort-9` P3 change: Offer only the sizes the window has room for. On a 1,440 × 900 laptop, sizes above about 130 % leave less room…
+- [x] `comfort-1` P1 add: Add an 'Interface size' choice, 90 % to 150 %, that zooms the whole window at once, including the words the Ti… — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `timeline-24` P1 change: Make the chosen event stand out strongly: a bright outline, and a faint band down all the tracks at its dates.… — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `comfort-2` P2 add: Let Ctrl+Plus, Ctrl+Minus and Ctrl+0 make the interface larger, smaller and normal again everywhere: also whil… — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `comfort-3` P2 change: Draw the Timeline's event names and years at 12 pixels, and the strip's event name and pointer date at 11.5, i… — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `comfort-4` P2 fault: Choose dark or light letters by how bright the bar is: on the Timeline names are always light (contrast 1.8 to… — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `comfort-11` P3 add: Put a small ● before the name on the bar of the event being recorded, on the Timeline and on the strip, as the… — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `comfort-12` P3 add: Name the event's type when the pointer rests on its colour square; now its type is shown only by the square's … — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `comfort-13` P3 change: Write '(inactive)' after the name of an inactive alternative, as the Timeline already does, instead of only gr… — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `comfort-14` P3 change: Draw an inactive alternative as a striped bar with its name at full strength, instead of fading both to 40 %. — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `comfort-19` P3 change: Make a few grey words a little lighter, because they fall just under easy reading: the hint words in empty sea… — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `comfort-20` P3 change: Write each clip's length ('60 s') at 11 pixels in a lighter grey; at 10 pixels its contrast is 4.5 to 1, and 3… — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `comfort-21` P3 change: Draw the small key signs ('Enter') on the blue buttons at full strength and 11 pixels; on the blue their contr… — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `comfort-22` P3 change: Mark the chosen row with a light blue bar at its left edge as well as its dark blue tint, as the layer being d… — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `comfort-24` P3 add: When Windows' animation effects are off, skip the app's own small animations too: the tool fly-out's slide, th… — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `comfort-8` P3 change: When the interface size changes, make the window's own buttons change height with the top bar; today they are … — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
+- [x] `comfort-9` P3 change: Offer only the sizes the window has room for. On a 1,440 × 900 laptop, sizes above about 130 % leave less room… — D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion
 
 ## 1.10. One rule for hands: pinch, Space-drag, right-drag
 

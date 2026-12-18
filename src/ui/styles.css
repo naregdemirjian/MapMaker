@@ -22,6 +22,8 @@ button.danger { color: var(--danger-text); border-color: #5a2a33; margin-top: 10
 button.warn { border-color: var(--accent2); color: var(--accent2); }
 button.small { padding: 2px 7px; font-size: 12px; }
 input, select, textarea { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: 2px; padding: 5px 7px; }
+/* (D503, comfort-19) The hint words in an empty box a little lighter (4.5 to 1 and more). */
+input::placeholder, textarea::placeholder { color: #949494; opacity: 1; }
 input[type=checkbox], input[type=radio] { width: auto; }
 input[type=range] { padding: 0; vertical-align: middle; width: 80px; }
 input[type=color] { padding: 1px; height: 28px; width: 60px; }
@@ -138,7 +140,9 @@ a { color: var(--accent-text); cursor: pointer; }
 .shot-clip:hover { background: #414141; }
 .shot-clip.on { background: #3d5069; border-color: var(--accent); cursor: ew-resize; }
 .shot-clip-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shot-clip-len { font-size: 10px; color: var(--muted); }
+/* (D503, comfort-20) A clip's length, read often while timing a film: 11 pixels, lighter. */
+.shot-clip-len { font-size: 11px; line-height: 13px; color: #c4c4c4; }
+.shot-clip.on .shot-clip-len { color: #e6eefa; }
 .shot-clip-head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #ff5c5c; pointer-events: none; }
 .shot-tabs { border-bottom: 1px solid var(--line); }
 .list-filter { flex: none; padding: 6px 8px; border-bottom: 1px solid var(--line); }
@@ -366,7 +370,8 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .section-body { padding: 0 4px 8px; }
 .row { padding: 5px 8px; border-radius: 2px; cursor: pointer; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .row:hover { background: var(--panel2); }
-.row.sel { background: var(--sel); }
+/* (D503, comfort-22) The chosen row: a light blue bar at its left edge as well as its tint. */
+.row.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent-text); }
 .row.dim { opacity: 0.5; }
 .row.drawing { box-shadow: inset 3px 0 0 var(--accent); }
 .row .date { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -588,6 +593,8 @@ p.error { color: #ff9aa8; white-space: pre-line; }
 .group-checks { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
 .group-checks label.check { margin: 0; }
 .key { font-size: 10px; opacity: 0.7; border: 1px solid currentColor; border-radius: 2px; padding: 0 3px; margin-left: 4px; }
+/* (D503, comfort-21) On a blue button the key's sign at full strength and 11 pixels. */
+button.primary .key { font-size: 11px; opacity: 1; }
 
 /* Grouped settings (shot and export panel) */
 .settings-group { border: 1px solid var(--line); border-radius: 2px; margin: 0 0 8px; background: var(--panel2); }
@@ -796,7 +803,7 @@ label.indent { margin-left: 24px; }
 .ol-chapter { padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1; }
 .ol-row { display: flex; align-items: center; gap: 6px; min-height: 24px; padding-right: 8px; cursor: default; white-space: nowrap; }
 .ol-row:hover { background: var(--hover-bg); }
-.ol-row.sel, .ol-row.sel:hover { background: var(--sel); }
+.ol-row.sel, .ol-row.sel:hover { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent-text); }
 .ol-row.dim { opacity: 0.55; }
 .ol-twisty { flex: none; width: 16px; padding: 0; border: none; background: transparent; color: var(--muted); font-size: 11px; text-align: center; }
 .ol-twisty:hover:not(:disabled) { background: transparent; color: var(--text); }
@@ -810,6 +817,7 @@ table.et { width: 100%; border-collapse: collapse; font-size: 12px; }
 table.et th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.et td { padding: 3px 8px; border-bottom: 1px solid var(--line2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; vertical-align: middle; }
 table.et tr.sel td { background: var(--sel); }
+table.et tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent-text); }
 table.et tr.dim td { color: var(--muted); }
 table.et tbody tr:not(.et-chapter):hover td { background: var(--hover-bg); }
 table.et tr.sel:hover td { background: var(--sel); }
@@ -1203,7 +1211,7 @@ button.pp-danger:hover:not(:disabled) { background: #c4485a; border-color: #c448
 .pp-card-head { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 12px; border-bottom: 1px solid #1a1a1a; color: #a8a8a8; font-size: 11px; min-width: 0; }
 .pp-card-head svg { flex: none; }
 .pp-card-kind { letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pp-card-span { margin-left: auto; color: #8a8a8a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 60%; }
+.pp-card-span { margin-left: auto; color: #a2a2a2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 60%; }
 .pp-thumb { aspect-ratio: 16 / 9; background: #1e1e1e; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .pp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.16); }
 .pp-thumb img.own { transform: none; }
@@ -1759,3 +1767,10 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .scalebar.link-note { cursor: pointer; font: inherit; font-size: 11px; text-align: left; background: none; border: none; padding: 0; color: var(--text2); }
 .scalebar.link-note:hover { text-decoration: underline; }
 .studio-job { display: inline-flex; flex: 1; min-width: 240px; } .studio-job .job-bar { flex: 1; margin: 0; }
+
+/* (D503, comfort-24) With the system's animations off (Windows: Show animations), the app's own small ones are skipped:
+   the tool fly-out's slide, the flash on a lit part, the turning busy signs. */
+@media (prefers-reduced-motion: reduce) {
+  .tool-flyout, .part-lit, .busy-spin, .studio-status.working::before, .job-track.busy > span { animation: none !important; }
+  .part-lit { box-shadow: 0 0 0 2px var(--accent2); }
+}

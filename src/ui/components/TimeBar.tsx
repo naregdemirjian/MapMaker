@@ -13,6 +13,7 @@ import { HistoryPlayControls } from './Timeline.tsx';
 import { eventsHere } from '../events-here.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { snap } from '../timeline-layout.ts';
+import { inkOn } from '../ink.ts';
 import { typeColor } from '../../domain/event-types.ts';
 import { eventFacts } from '../../domain/event-table.ts';
 import { toApproxYear, fromApproxYear, instant, fromStore, MS_PER_DAY, type Instant } from '../../core-time/index.ts';
@@ -34,7 +35,8 @@ function RecordChooser() {
   );
 }
 
-const FONT = '600 10.5px "Segoe UI", Inter, Arial, sans-serif';
+// (D503, comfort-3) 11.5 pixels (was 10.5).
+const FONT = '600 11.5px "Segoe UI", Inter, Arial, sans-serif';
 const H = 26;
 
 /** The strip: the changes near the date, the event recorded into (or chosen), the date. */
@@ -112,8 +114,9 @@ function TimeStrip() {
         if (room > 24) {
           ctx.save();
           ctx.beginPath(); ctx.rect(x0, 5, room, 16); ctx.clip();
-          ctx.fillStyle = planned ? '#e6e6e6' : '#06121e';
-          ctx.fillText(ev.name, x0, 13.5);
+          // (D503, comfort-4, comfort-11) Letters dark or light by the bar's brightness; a ● before the event recorded into.
+          ctx.fillStyle = planned ? '#e6e6e6' : inkOn(colour);
+          ctx.fillText(`${s.recordEventId === ev.id ? '● ' : ''}${ev.name}`, x0, 13.5);
           ctx.restore();
         }
       }

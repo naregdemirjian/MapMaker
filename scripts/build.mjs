@@ -94,6 +94,18 @@ await build({
   logLevel: 'warning',
 });
 
+// (D503) The desktop window's preload: the page's one call into it, the interface size (sandboxed: CommonJS).
+await build({
+  entryPoints: [join(root, 'src/desktop/preload.ts')],
+  bundle: true,
+  format: 'cjs',
+  platform: 'node',
+  target: 'node22',
+  outfile: join(out, 'desktop/preload.cjs'),
+  external: ['electron'],
+  logLevel: 'warning',
+});
+
 copyFileSync(join(root, 'src/ui/index.html'), join(out, 'ui/index.html'));
 copyFileSync(join(root, 'src/ui/styles.css'), join(out, 'ui/styles.css'));
 // (D482) The star map's screen has its style sheet of its own, kept inside that screen.

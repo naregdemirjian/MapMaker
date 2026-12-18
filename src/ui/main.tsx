@@ -13,6 +13,7 @@ import { spaceSettingsOf as galaxySettingsOf } from '../world-model/world-settin
 import { App } from './App.tsx';
 import { installNumberScrub } from './number-scrub.ts';
 import { installKeepTyped } from './keep-typed.ts';
+import { applyUiSize } from './ui-size.ts';
 import { windowClosing } from './api.ts';
 import { store } from './store.ts';
 import { guardWindow, jobsNow, resetJobs } from './jobs.ts';
@@ -297,4 +298,6 @@ watchThumbnails();
 // (D502, continuity-7) Closing the window while long jobs run asks first (the desktop app in its own words).
 guardWindow(() => store.appDesktop);
 watchHeights();
+// (D503) The interface size kept on this computer.
+applyUiSize();
 createRoot(document.getElementById('root')!).render(<App />);

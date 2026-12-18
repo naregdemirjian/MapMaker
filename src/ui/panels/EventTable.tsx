@@ -127,7 +127,7 @@ export function EventTablePanel() {
                         {edit('name')
                           ? <input autoFocus defaultValue={e.name} onBlur={(ev) => { const v = ev.target.value.trim(); if (v && v !== e.name) save(e.id, { name: v }); else setEditing(null); }}
                               onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); else if (ev.key === 'Escape') setEditing(null); }} data-testid="et-edit-name" />
-                          : e.name}
+                          : <>{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}</>}
                       </td>
                       <td className="et-type"><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, e.id, { type_id: t }))} testId={`et-type-${e.name}`} /></td>
                       <td className="et-groups">{groupsOf(e.id).map((g) => w.get('event_group', g)?.name).filter(Boolean).join(', ')}</td>

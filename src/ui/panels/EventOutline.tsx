@@ -115,7 +115,7 @@ export function EventOutlinePanel() {
                   {drawn.has(e.id) ? <span className="et-yes" title="Something is drawn into it">✓</span> : <span className="et-planned" title="Planned: nothing drawn into it yet" />}
                   {renaming === e.id
                     ? <input autoFocus defaultValue={e.name} onBlur={(ev) => rename(e, ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); else if (ev.key === 'Escape') setRenaming(null); }} data-testid="ol-rename" />
-                    : <span className="ol-name">{e.name}</span>}
+                    : <span className="ol-name">{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}</span>}
                   <span className="ol-date muted">{date(e)}</span>
                   {held > 0 && !open && <span className="ol-held muted" data-testid={`ol-held-${e.name}`}>{held} within</span>}
                 </div>

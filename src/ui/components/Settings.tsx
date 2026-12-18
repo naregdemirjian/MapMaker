@@ -3,6 +3,8 @@ import { DialogFrame } from '../shell/DialogFrame.tsx';
 import { useHelp, setHelpTexts } from '../help.ts';
 import { PRESETS, presetOf, type PresetName, type ViewSettings } from '../view-settings.ts';
 import { HelpNote } from './Help.tsx';
+import { useUiSize, setUiSize, offeredSizes, canSize, SIZES } from '../ui-size.ts';
+import { keyWords } from '../keys.ts';
 
 /** One setting: its name, a line saying what it trades, and its choices. */
 function Choice<T extends string | number>({ label, about, value, options, onChange, testId }: { label: string; about: string; value: T; options: Array<{ value: T; name: string }>; onChange: (v: T) => void; testId: string }) {
@@ -26,8 +28,21 @@ export function SettingsDialog() {
   const set = (patch: Partial<ViewSettings>) => s.setViewSettings({ ...v, ...patch });
   const preset = presetOf(v);
   const help = useHelp();
+  const size = useUiSize();
+  const room = offeredSizes();
   return (
     <DialogFrame title={'Settings'} testId="settings-dialog" wide onClose={() => s.set({ dialog: null })}>
+        {/* (D503, comfort-1, comfort-9) The whole window larger or smaller, kept on this computer; only the sizes the screen has room for. */}
+        <h4>Interface size</h4>
+        <div className="setting">
+          <div className="setting-text"><div>Size of everything: words, buttons, panels and the words drawn on the Timeline and the maps</div>
+            <div className="muted small-text">{canSize()
+              ? `${keyWords('Ctrl+Plus, Ctrl+Minus and Ctrl+0')} do the same anywhere. Larger sizes this screen has no room for are not offered.`
+              : 'In a web browser, use the browser\'s own zoom (Ctrl+Plus, Ctrl+Minus, Ctrl+0).'}</div></div>
+          <select value={String(size)} disabled={!canSize()} onChange={(e) => setUiSize(Number(e.target.value))} data-testid="setting-ui-size">
+            {SIZES.filter((f) => room.includes(f) || f === size).map((f) => <option key={f} value={String(f)}>{Math.round(f * 100)} %</option>)}
+          </select>
+        </div>
         <h4>Speed of the working view</h4>
         <HelpNote id="settings-speed"><p className="muted">
           How the map is drawn on this computer while you work. These settings never change what you can make, and never

@@ -104,6 +104,25 @@ try {
     await capture(page, join(OUT, '01-desktop-window.png'));
   });
 
+  // (D503, comfort-1, -2, -8) The interface size: the window zooms itself, its own buttons as tall as the top bar.
+  await step('Ctrl+Plus, Ctrl+Minus and Ctrl+0 size the whole window, also while typing; kept on this computer', async () => {
+    const zoom = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomFactor());
+    await page.getByTestId('search').click();
+    await page.keyboard.press('Control+=');
+    await page.waitForTimeout(300);
+    assert.ok(Math.abs(await zoom() - 1.1) < 0.001, `110 % (${await zoom()})`);
+    assert.equal(await page.getByTestId('search').inputValue(), '', 'nothing typed into the box');
+    await page.keyboard.press('Control+-');
+    await page.waitForTimeout(300);
+    assert.ok(Math.abs(await zoom() - 1) < 0.001, `100 % (${await zoom()})`);
+    await page.keyboard.press('Control+=');
+    await page.keyboard.press('Control+0');
+    await page.waitForTimeout(300);
+    assert.ok(Math.abs(await zoom() - 1) < 0.001, `Ctrl+0: 100 % (${await zoom()})`);
+    assert.equal(await page.evaluate(() => localStorage.getItem('mapmaker.uiSize')), '1');
+    await page.keyboard.press('Escape');
+  });
+
   await step('The app makes videos itself: half a second of the map as MP4 (H.264) and as WebM (VP9), written to the exports and played back', async () => {
     const made = await page.evaluate(async () => {
       const m = (window as any).__mapmaker, s = m.store, B = m.bench;
@@ -183,4 +202,4 @@ try {
 } finally {
   await app.close().catch(() => undefined);
 }
-console.log(`\n${passed} of 8 steps passed. Screenshots: ${OUT}`);
+console.log(`\n${passed} of 9 steps passed. Screenshots: ${OUT}`);

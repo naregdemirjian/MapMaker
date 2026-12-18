@@ -199,7 +199,7 @@ const EventRows = memo(function EventRows({ filter }: { sig: string; filter: str
         if (!cur.includes(e.id)) s.pick('event', e.id, {}, order);
         openMenu(ev, eventMenu(s.world!, ids), ids.length === 1 ? e.name : `${ids.length} events`);
       }}>
-      <span className="date">{fmt(fromStore(e.start_day, e.start_ms), e.precision === 'year' ? 'year' : 'day')}</span> {(() => { const c = typeColor(w, e.type_id); return c ? <span className="swatch" style={{ background: c }} /> : null; })()}{e.name}
+      <span className="date">{fmt(fromStore(e.start_day, e.start_ms), e.precision === 'year' ? 'year' : 'day')}</span> {(() => { const c = typeColor(w, e.type_id); return c ? <span className="swatch" style={{ background: c }} title={`Type: ${w.get('event_type', e.type_id)?.name ?? e.type_id}`} data-testid={`event-type-swatch-${e.name}`} /> : null; })()}{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}
     </div>
   ))}</>;
 });

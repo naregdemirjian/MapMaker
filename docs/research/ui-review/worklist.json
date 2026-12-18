@@ -178,8 +178,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab › the chosen event",
    "text": "Make the chosen event stand out strongly: a bright outline, and a faint band down all the tracks at its dates. Now it only turns pale yellow, and a chosen one-day or planned event is a thin dashed ring no bigger than the others.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "timeline-25",
@@ -23926,8 +23926,8 @@
    "size": "medium",
    "where": "Edit › Settings (a new first part, 'Interface size')",
    "text": "Add an 'Interface size' choice, 90 % to 150 %, that zooms the whole window at once, including the words the Timeline, the strip and the maps draw, and is remembered on this computer. Rename the menu item to plain 'Settings…' so people can find it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "comfort-2",
@@ -23938,8 +23938,8 @@
    "size": "small",
    "where": "Keyboard (everywhere); Window menu; Help › Keyboard shortcuts",
    "text": "Let Ctrl+Plus, Ctrl+Minus and Ctrl+0 make the interface larger, smaller and normal again everywhere: also while typing in a box, with the Projects window open and on the star map. List the three in the Window menu and in Help › Keyboard shortcuts.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "comfort-3",
@@ -23950,8 +23950,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab (event names, ruler years); History page › Time bar › strip of changes (event name, date under the pointer)",
    "text": "Draw the Timeline's event names and years at 12 pixels, and the strip's event name and pointer date at 11.5, instead of 11 and 10.5.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "comfort-4",
@@ -23962,8 +23962,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab and History page › strip of changes › names written inside event bars",
    "text": "Choose dark or light letters by how bright the bar is: on the Timeline names are always light (contrast 1.8 to 1 on mustard, 2.1 in nested events), on the strip always dark (2.8 on purple).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "comfort-5",
@@ -24010,8 +24010,8 @@
    "size": "small",
    "where": "Desktop window › the window's own buttons (minimise, maximise, close), once Interface size exists",
    "text": "When the interface size changes, make the window's own buttons change height with the top bar; today they are fixed at 24 pixels.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "comfort-9",
@@ -24022,8 +24022,8 @@
    "size": "small",
    "where": "Edit › Settings › Interface size, on a small screen such as a laptop",
    "text": "Offer only the sizes the window has room for. On a 1,440 × 900 laptop, sizes above about 130 % leave less room than the app's smallest layout (1,000 × 640), and at 125 % the map is already down to 536 × 492.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "comfort-10",
@@ -24046,8 +24046,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab and History page › strip of changes › the event being recorded",
    "text": "Put a small ● before the name on the bar of the event being recorded, on the Timeline and on the strip, as the Time bar's 'Recording into' chooser already has.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "comfort-12",
@@ -24058,8 +24058,8 @@
    "size": "small",
    "where": "History page › Events list › the small colour square of each event",
    "text": "Name the event's type when the pointer rests on its colour square; now its type is shown only by the square's colour.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "comfort-13",
@@ -24070,8 +24070,8 @@
    "size": "small",
    "where": "History page › Events list; Timeline page › Outline and Table tabs (inactive alternative versions of an event)",
    "text": "Write '(inactive)' after the name of an inactive alternative, as the Timeline already does, instead of only greying the row.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "comfort-14",
@@ -24082,8 +24082,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab › inactive alternative versions of an event",
    "text": "Draw an inactive alternative as a striped bar with its name at full strength, instead of fading both to 40 %.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "comfort-15",
@@ -24142,8 +24142,8 @@
    "size": "small",
    "where": "Empty search and filter boxes ('Search… (Ctrl+F)', 'Filter by name', 'Find an event', 'Find an effect', 'New group: …', the Projects window's filter, the star map's searches); Star map › Territory › the chosen 'Set up / correct' or 'Change on …' button; Projects window › the years on each card",
    "text": "Make a few grey words a little lighter, because they fall just under easy reading: the hint words in empty search and filter boxes (3.7 to 4.0 to 1), the small line on the star map's chosen 'Set up / correct' button (4.0) and the years on project cards (4.4).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "comfort-20",
@@ -24154,8 +24154,8 @@
    "size": "small",
    "where": "Presentation › Shots page › Shot timeline › the length under each clip",
    "text": "Write each clip's length ('60 s') at 11 pixels in a lighter grey; at 10 pixels its contrast is 4.5 to 1, and 3.2 on the chosen clip.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "comfort-21",
@@ -24166,8 +24166,8 @@
    "size": "small",
    "where": "Blue buttons that show their key: 'Use this line', 'Give them to…', 'Give', Split, Merge, Apply, Divide, Finish",
    "text": "Draw the small key signs ('Enter') on the blue buttons at full strength and 11 pixels; on the blue their contrast is 3.0 to 1 at 10 pixels.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "comfort-22",
@@ -24178,8 +24178,8 @@
    "size": "small",
    "where": "Lists (Countries, Events, Maps, Layers), the Outline and the Table › the chosen row",
    "text": "Mark the chosen row with a light blue bar at its left edge as well as its dark blue tint, as the layer being drawn on already has.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   },
   {
    "pid": "comfort-23",
@@ -24202,8 +24202,8 @@
    "size": "small",
    "where": "Whole app, when Windows' animation effects are turned off",
    "text": "When Windows' animation effects are off, skip the app's own small animations too: the tool fly-out's slide, the flash on a lit part and the turning busy sign.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D503: interface size 90-150 % (desktop zoom, Ctrl+Plus/Minus/0), Timeline/strip words larger and readable, chosen/recorded/inactive marked beyond colour, greys lighter, reduced motion"
   }
  ]
 }

@@ -15,6 +15,7 @@ import { calendarNow } from './calendar-now.ts';
 import { flatTakeBack } from './flat-tool.ts';
 import { FLAT_TICKS, flatNow, setFlatTick } from './flat-views.ts';
 import { helpTextsOn, setHelpTexts } from './help.ts';
+import { canSize, offeredSizes, setUiSize, stepSize, uiSizeNow } from './ui-size.ts';
 
 export interface Command {
   id: string;
@@ -109,7 +110,7 @@ export const COMMANDS: Command[] = [
     run: (s) => { const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); } },
   { id: 'merge', name: 'Merge the countries chosen into one…', enabled: (s) => world(s) && politicalChosen(s).length >= 2, run: (s) => s.set({ dialog: 'merge', mergeIds: politicalChosen(s) }) },
   { id: 'design', name: 'Design: the looks of what is chosen', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
-  { id: 'settings', name: 'Settings: speed of the working view…', run: dialog('settings') },
+  { id: 'settings', name: 'Settings…', run: dialog('settings') },
   // View
   // (D439) The views of the map open: the same choices as the View button's, only those the map offers.
   ...VIEW_NAMES.map(([id, name]): Command => ({
@@ -162,6 +163,10 @@ export const COMMANDS: Command[] = [
   { id: 'save-workspace', name: 'Keep this panel layout', run: (s) => s.saveWorkspace() },
   { id: 'reset-workspace', name: 'Reset workspace', run: (s) => s.resetWorkspace() },
   { id: 'original-layout', name: 'Original layout', run: (s) => s.resetWorkspace(true) },
+  // (D503, comfort-2) The interface size; the keys are heard first of all, in keys.ts (in a browser, its own zoom).
+  { id: 'ui-larger', name: 'Larger interface', shortcut: 'Ctrl++', keyedElsewhere: true, enabled: () => canSize(), run: () => setUiSize(stepSize(uiSizeNow(), 1, offeredSizes())) },
+  { id: 'ui-smaller', name: 'Smaller interface', shortcut: 'Ctrl+-', keyedElsewhere: true, enabled: () => canSize(), run: () => setUiSize(stepSize(uiSizeNow(), -1, offeredSizes())) },
+  { id: 'ui-normal', name: 'Interface at normal size', shortcut: 'Ctrl+0', keyedElsewhere: true, enabled: () => canSize(), run: () => setUiSize(1) },
   // Help
   { id: 'getting-started', name: 'Getting started', run: dialog('getting-started') },
   { id: 'shortcuts', name: 'Keyboard shortcuts', run: dialog('shortcuts') },
@@ -181,7 +186,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), ...FLAT_TICKS.map((t) => `flat-${t.id}`), '-', 'show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
   { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'new-layer', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
   { id: 'history', name: 'History', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'health'] },
-  { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'map-alone', '-', 'save-workspace', 'reset-workspace', 'original-layout'] },
+  { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'map-alone', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout'] },
   { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', 'detail-test'] },
 ];
 
