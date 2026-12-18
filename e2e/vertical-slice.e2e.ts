@@ -253,8 +253,8 @@ try {
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.pageNow()), 'map');
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').length), 0);
     await screenshot('gallery-first-map');
-    await page.getByTestId('dock-tab-viewer').click();
-    await page.getByTestId('viewer-empty').waitFor();
+    // (start-44, D552) Until the first map is made, Map Studio is the gallery alone, across the window.
+    assert.equal(await page.getByTestId('dock-tab-viewer').count(), 0, 'no panels beside the first gallery');
     await page.getByTestId('studio-history').click();
     await page.getByTestId('viewer-empty').waitFor();
     assert.equal(await page.getByTestId('map-select').count(), 0, 'no map to choose');
@@ -488,7 +488,7 @@ try {
     // Everything worked out from what was there before is also worked out afresh, and must be the same (see main.tsx).
     await page.waitForFunction(() => !!(window as any).__mapmaker);
     await page.evaluate(() => (window as any).__mapmaker.verify());
-    await page.getByText('Vertical Slice Test').dblclick();
+    await page.getByTestId('project-Vertical Slice Test').dblclick();
     await page.getByTestId('map-canvas').waitFor();
     const after = await worldSummary();
     assert.deepEqual(after, before, 'everything came back exactly as it was');
@@ -579,7 +579,7 @@ try {
 
   await step('Export the same shot again after reloading: identical pixels', async () => {
     await page.reload();
-    await page.getByText('Vertical Slice Test').dblclick();
+    await page.getByTestId('project-Vertical Slice Test').dblclick();
     await page.getByTestId('studio-present').click();
     await page.getByTestId('present-page-export').click();
     await page.locator('.shots-panel .row.shot-row').first().click(); // (D528: the shot is named after its event)
@@ -818,7 +818,7 @@ try {
     await page.getByTestId('country-search').fill('');
     await page.getByTestId('continent-Europe').click();
     // (dialogs-90, D552) Under the window's More fold.
-    if (await page.getByTestId('countries-more').getAttribute('open') === null) await page.getByTestId('countries-more').locator('summary').click();
+    if (await page.getByTestId('add-countries-more').getAttribute('open') === null) await page.getByTestId('add-countries-more').locator('summary').click();
     await page.getByTestId('countries-flags').check();
     await page.getByTestId('countries-as-event').check();
     const label = await page.getByTestId('add-countries-go').innerText();
@@ -862,6 +862,8 @@ try {
     await page.getByTestId('country-Greece').check();
     await page.getByTestId('countries-into').check();
     await page.getByTestId('countries-into-target').selectOption({ label: A });
+    // (dialogs-17, D552) The last answers are offered again: part of the starting map, this time.
+    await page.getByTestId('countries-as-start').check();
     assert.equal(await page.getByTestId('add-countries-go').innerText(), `Add to ${A}`);
     await screenshot('add-countries-into');
     const entitiesBefore = await page.evaluate(() => (window as any).__mapmaker.store.world.all('entity').length);
@@ -879,7 +881,7 @@ try {
     await page.getByTestId('add-countries').waitFor();
     for (const c of ['Armenia', 'Georgia']) { await page.getByTestId('country-search').fill(c); await page.getByTestId(`country-${c}`).check(); }
     // (dialogs-90, D552) Under the window's More fold.
-    if (await page.getByTestId('countries-more').getAttribute('open') === null) await page.getByTestId('countries-more').locator('summary').click();
+    if (await page.getByTestId('add-countries-more').getAttribute('open') === null) await page.getByTestId('add-countries-more').locator('summary').click();
     await page.getByTestId('countries-with-cities').check();
     await page.getByTestId('countries-cities-filter-capitals').selectOption('all');
     await page.getByTestId('add-countries-go').click();

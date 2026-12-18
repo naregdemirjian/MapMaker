@@ -1960,7 +1960,7 @@ try {
   await h.step('Close and reopen: both star maps are as they were left; Earth is untouched', async () => {
     await page.getByTestId('mode-stars').click();
     await page.reload();
-    await page.getByText('Star Map Test').dblclick(); // (D482: the projects window opens a project on a double click)
+    await page.getByTestId('project-Star Map Test').dblclick(); // (D482: the projects window opens a project on a double click)
     await page.getByTestId('map-canvas').waitFor();
     await page.getByTestId('world-select').selectOption({ label: 'Local space' });
     await page.getByTestId('tool-rail').waitFor();

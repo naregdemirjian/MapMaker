@@ -172,7 +172,7 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
             {owners.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select></label>}
           {/* (dialogs-90, dialogs-143, D552) How they look and their cities, each under its own heading, folded under More. */}
-          {target === 'own' && <details className="more-fold" data-testid="countries-more" open={flags || withCities || colours !== 'map'}>
+          {target === 'own' && <details className="more-fold" data-testid="add-countries-more" open={flags || withCities || colours !== 'map'}>
             <summary>More: how they look, their cities</summary>
             <h4>How they look</h4>
             <label>Colours<select value={colours} onChange={(e) => setColours(e.target.value as 'map' | 'distinct')}>
@@ -184,7 +184,7 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
             {withCities && <CityFilterControls value={cityFilter} onChange={setCityFilter} testId="countries-cities-filter" />}
           </details>}
           <h4>When</h4>
-          <label className="check"><input type="radio" name="when" checked={as === 'start'} onChange={() => setAs('start')} /> Part of the starting map (they exist from the beginning)</label>
+          <label className="check"><input type="radio" name="when" checked={as === 'start'} onChange={() => setAs('start')} data-testid="countries-as-start" /> Part of the starting map (they exist from the beginning)</label>
           <label className="check"><input type="radio" name="when" checked={as === 'change'} onChange={() => setAs('change')} data-testid="countries-as-change" /> From {fmt(s.time)} on, without an event</label>
           <label className="check"><input type="radio" name="when" checked={as === 'event'} onChange={() => setAs('event')} data-testid="countries-as-event" /> A change on {fmt(s.time)}, as a new event</label>
           {as === 'event' && <label>Event name<input value={eventName} onChange={(e) => setEventName(e.target.value)} placeholder={into ? `${chosen.size === 1 ? [...chosen][0] : 'Land'} joins ${into.name}` : 'Present-day borders'} /></label>}

@@ -2483,6 +2483,8 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 .dock-stack.single > .dock-tabs { position: absolute; top: 0; right: 0; z-index: 40; max-width: 60%; border: 1px solid var(--line); border-top: none; border-right: none; border-radius: 0 0 0 3px; opacity: 0; transition: opacity 0.12s; }
 .dock-stack.single:hover > .dock-tabs, .dock-stack.single > .dock-tabs:focus-within, body.dock-dragging .dock-stack.single > .dock-tabs { opacity: 1; }
 .dock-stack.single > .dock-tabs .dock-tab-close { opacity: 1; }
+/* (After the merge of D553 with the side view, D409) The hovering tab row would cover the side view's own bar (its Close). */
+.dock-stack.single:has(.flat-side) > .dock-tabs { display: none; }
 .dock-area.big-panel .dock-root > .dock-stack { flex: 1; }
 /* (dialogs-51, D553) The Information button's sign as a letter in a ring: drawn alike on every screen (the star screen's
    drew an empty circle). */
