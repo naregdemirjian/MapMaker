@@ -87,7 +87,7 @@ export function ShotsPanel() {
       <section className="section">
         {/* (present-65) The tab says "Shots": only the two buttons here. (present-80) On the Export page, none: what each was exported. */}
         {!exportPage && <div className="section-head shots-head"><span /><span>
-          <button className="small" onClick={() => wholeHistoryShot()} disabled={!hasHistory} title={hasHistory ? 'A shot of everything that happens: from the first change to the last, at an even pace, the year counting up, every change animated' : 'There is no history to show yet: draw or import some changes first.'} data-testid="list-new-shot-history">+ Whole history</button>{' '}
+          <button className="small" onClick={() => wholeHistoryShot()} disabled={!hasHistory} title={hasHistory ? 'One shot of the whole history, first change to last, every change animated.' : 'No history yet: draw or import some.'} data-testid="list-new-shot-history">+ Whole history</button>{' '}
           <button className="small" onClick={() => createShot()} title={NEW_SHOT_HINT} data-testid="list-new-shot">+ Shot</button>
         </span></div>}
         <div className="section-body" onDragOver={(e) => { if (dragged) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); if (dragged && !over) moveShotTo(dragged, null); setDragged(null); setOver(null); }}>
@@ -363,8 +363,8 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           <label>Screen time (seconds)<NumberField min={0.1} max={3600} step={0.5} value={shownSecs} onCommit={(n) => { if (n !== shownSecs) setFrames(shot.fps, n); }} testId="shot-seconds" /></label>
         </Group>
         {/* (D500, present-12) Framing is said by the status line; the rest behind the ?. (present-54) An older moving shot: only that it moves. */}
-        <Group title="Camera" help={cameraMoves(shot) ? undefined : spaceMap ? 'The view stays still for the whole shot. Drag the preview to turn the view, Shift-drag to move it, scroll to zoom; a double-click on a star turns the view round it.' : 'The view stays still for the whole shot.'}>
-          {cameraMoves(shot) && <p className="muted" data-testid="camera-moves">This shot's camera moves (it was made that way before). Framing the preview or resetting makes it still.</p>}
+        <Group title="Camera" help={cameraMoves(shot) ? undefined : spaceMap ? 'The view stays still for the whole shot. Drag turns, Shift-drag moves, scroll zooms; double-click a star to circle it.' : 'The view stays still for the whole shot.'}>
+          {cameraMoves(shot) && <p className="muted" data-testid="camera-moves">Moving camera: framing or resetting makes it still.</p>}
           <div className="buttons">
             <button onClick={() => setCamera(spaceMap ? spaceCamera() : resetCamera(shot))} data-testid="reset-camera" title={spaceMap ? 'All of it in view, from above at an angle' : 'The whole map, straight and centred'}>Reset camera</button>
             {!spaceMap && <button onClick={() => setCamera(fillCamera(shot, liveCamera))} data-testid="fill-frame" title="The map as large as fills the whole frame: no dark bands inside it">Fill the frame</button>}
@@ -377,7 +377,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           </>}
           <label>Rotation (degrees)<NumberField min={-360} max={360} step={1} value={Math.round(liveCamera.rotation)} def={0} onCommit={(n) => setCamera({ ...liveCamera, rotation: n })} testId="camera-rotation" /></label>
           {shot.camera[0].camera.projection === 'globe' && <>
-            <label>Turn the globe (degrees a second)<Help>The planet turns through the shot as the Earth does (west to east) at this speed; negative turns it the other way, 0 holds it still. 15 is one turn in 24 seconds.</Help><NumberField min={-120} max={120} step={1} value={shot.spin ?? 0} def={0} onCommit={(n) => update({ spin: n })} testId="globe-spin" /></label>
+            <label>Turn the globe (degrees a second)<Help>Below 0 turns backwards; 0 holds still; 15 is one turn in 24 s.</Help><NumberField min={-120} max={120} step={1} value={shot.spin ?? 0} def={0} onCommit={(n) => update({ spin: n })} testId="globe-spin" /></label>
           </>}
           {/* (present-13, D527) The frame's shape here; every other file setting on the Export page. */}
           {!exportPage && frameShape}
@@ -392,14 +392,14 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
             <label>Land colour<input type="color" value={colourParts(look.land).hex} onChange={(e) => setLook({ land: e.target.value })} data-testid="look-land" /></label>
             <label>Border colour<input type="color" value={colourParts(look.border).hex} onChange={(e) => setLook({ border: e.target.value })} data-testid="look-border" /></label>
             <label>Border width<NumberField min={0} max={20} step={0.1} value={look.borderWidth} def={LOOKS[look.id].look.borderWidth} onCommit={(n) => setLook({ borderWidth: n })} testId="look-border-width" /></label>
-            <label>Colour grade<Help>The grade, darker edges and paper are over the map in every exported layer, never over the texts; transparent parts stay transparent.</Help><select value={look.grade} onChange={(e) => setLook({ grade: e.target.value as GradeId })} data-testid="look-grade">
+            <label>Colour grade<Help>Grade, darker edges and paper cover the map in every layer, never the texts.</Help><select value={look.grade} onChange={(e) => setLook({ grade: e.target.value as GradeId })} data-testid="look-grade">
               {(Object.keys(GRADES) as GradeId[]).map((g) => <option key={g} value={g}>{GRADES[g].name}</option>)}
             </select></label>
             <label title="The frame's edges darkened, drawing the eye to the middle">Darker edges<input type="range" min={0} max={1} step={0.05} value={look.vignette} onChange={(e) => setLook({ vignette: Number(e.target.value) })} data-testid="look-vignette" /><RangeReset def={LOOKS[look.id].look.vignette} value={look.vignette} /></label>
             <label title="The fine grain of paper over the map">Paper grain<input type="range" min={0} max={1} step={0.05} value={look.grain} onChange={(e) => setLook({ grain: Number(e.target.value) })} data-testid="look-grain" /><RangeReset def={LOOKS[look.id].look.grain} value={look.grain} /></label>
           </div>
           <label className="check"><input type="checkbox" checked={look.blotches} onChange={(e) => setLook({ blotches: e.target.checked })} data-testid="look-blotches" /> Stains of old paper</label>
-          {shot.look && Object.keys(shot.look).length > 1 && <div className="buttons"><button className="small" onClick={() => update({ look: { id: look.id } })} data-testid="look-reset">Back to the look's own colours</button></div>}
+          {shot.look && Object.keys(shot.look).length > 1 && <div className="buttons"><button className="small" onClick={() => update({ look: { id: look.id } })} data-testid="look-reset">Reset to …</button></div>}
           <label className="check"><input type="checkbox" checked={shot.graticule} onChange={(e) => update({ graticule: e.target.checked })} /> Latitude and longitude grid</label>
           <label className="check"><input type="checkbox" checked={shot.labels} onChange={(e) => update({ labels: e.target.checked })} /> Country labels</label>
           <label className="check"><input type="checkbox" checked={shot.cities !== false} onChange={(e) => update({ cities: e.target.checked })} data-testid="shot-cities" /> Cities</label>
@@ -463,17 +463,17 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           {/* (present-105) The help about braces once, above the list. */}
           {shot.overlays.some((o) => o.box) && <p className="muted small-text">Write {'{date}'} for the date shown, and a statistic's name in braces (such as {'{GDP}'}, from the map's Statistics) for its value then; or use Insert.</p>}
           <div className="buttons">
-            <button className="small" onClick={() => update({ overlays: [...shot.overlays, newTextBox(shot, 'Your text')] })} data-testid="add-text-box" title="A box of text of your own: shown at times in the shot, or while history is between two dates">+ Text box</button>
-            <button className="small" onClick={() => { const o = newTextBox(shot, 'A place', [liveCamera.lon, liveCamera.lat]); update({ overlays: [...shot.overlays, o] }); s.set({ pickCallout: o.id }); }} data-testid="add-callout" title="A text box with a line pointing at a place: click the preview to choose the place">+ Callout</button>
+            <button className="small" onClick={() => update({ overlays: [...shot.overlays, newTextBox(shot, 'Your text')] })} data-testid="add-text-box" title="Your own text, shown at set times or between two dates.">+ Text box</button>
+            <button className="small" onClick={() => { const o = newTextBox(shot, 'A place', [liveCamera.lon, liveCamera.lat]); update({ overlays: [...shot.overlays, o] }); s.set({ pickCallout: o.id }); }} data-testid="add-callout" title="Text with a line pointing at a place; click the preview to choose it.">+ Callout</button>
           </div>
-          {s.pickCallout && <p className="muted" data-testid="callout-hint">Click the place on the preview that the callout points to.</p>}
+          {s.pickCallout && <p className="muted" data-testid="callout-hint">Click the preview where it should point.</p>}
           {shot.overlays.filter((o) => o.box).map((o) => <TextBoxEditor key={o.id} o={o} shot={shot} update={update} camera={liveCamera} heading={textHeading(fillStatistics(o.text.replace(/\{date\}/g, cal.format(timeAt(shot, s.shotFrame), o.datePrecision)), stats, timeAt(shot, s.shotFrame)))} statNames={stats.map((x) => x.name)} />)}
         </Group>
         <Group title="Current events box" open={box.show}>
-          <label className="check"><input type="checkbox" checked={box.show} onChange={(e) => setBox({ show: e.target.checked })} data-testid="events-box-show" /> Show the events happening on screen</label>
+          <label className="check"><input type="checkbox" checked={box.show} onChange={(e) => setBox({ show: e.target.checked })} data-testid="events-box-show" /> Show the box</label>
           {box.show && <>
             {/* (present-90) No heading over "Size" and "Position": their labels say it. */}
-            <label title="Fixed: the box keeps the size you give it, listing as many events as fit, the most recent first. Room for the events: as tall as the most events listed need. Grows: as tall as the events of the moment need.">Size<Help>Widths, heights and distances are in pixels of a frame 1920 wide (larger frames scale them).</Help><select value={sizingOf(box)} onChange={(e) => setBox(withSizing(box, e.target.value as EventsBoxSizing))} data-testid="events-box-size">
+            <label title="Fixed: as many as fit. Room: tall enough for the most. Grows: fits each moment.">Size<Help>Widths, heights and distances are in pixels of a frame 1920 wide (larger frames scale them).</Help><select value={sizingOf(box)} onChange={(e) => setBox(withSizing(box, e.target.value as EventsBoxSizing))} data-testid="events-box-size">
               <option value="fixed">Fixed size</option><option value="room">Room for the most events listed</option><option value="grow">Grows with the events</option>
             </select></label>
             {sizingOf(box) === 'fixed' && <label>Preset<select value={EVENTS_BOX_SIZES.find((z) => z.width === box.width && z.height === box.height)?.id ?? 'own'} onChange={(e) => { const z = EVENTS_BOX_SIZES.find((x) => x.id === e.target.value); if (z) setBox({ width: z.width, height: z.height }); }} data-testid="events-box-size-preset">
@@ -506,7 +506,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
             </div>
             <label>Fade in and out (seconds)<NumberField min={0} max={10} step={0.1} value={box.fade} def={DEFAULT_EVENTS_BOX.fade} onCommit={(n) => setBox({ fade: n })} /></label>
             <label className="check"><input type="checkbox" checked={box.showDescription} onChange={(e) => setBox({ showDescription: e.target.checked })} /> Show each event's description</label>
-            <label className="check"><input type="checkbox" checked={box.hideWhenEmpty} onChange={(e) => setBox({ hideWhenEmpty: e.target.checked })} data-testid="events-box-hide-empty" /> Hide the box while no event is listed</label>
+            <label className="check"><input type="checkbox" checked={box.hideWhenEmpty} onChange={(e) => setBox({ hideWhenEmpty: e.target.checked })} data-testid="events-box-hide-empty" /> Hide when empty</label>
             {w.all('event_group').length > 0 && <>
               <label className="check"><input type="checkbox" checked={box.groups === null} onChange={(e) => setBox({ groups: e.target.checked ? null : [] })} /> Events of every group</label>
               {box.groups !== null && w.all('event_group').map((g) => (
@@ -544,13 +544,13 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
               </select></label>
               <h4>Your own graphic</h4>
               <div className="buttons">
-                <label className="file-button">{box.image ? 'Replace the graphic…' : 'Use a picture of your own…'}<input type="file" accept="image/*" onChange={(e) => uploadBoxImage(e.target.files?.[0])} data-testid="events-box-image" /></label>
+                <label className="file-button">{box.image ? 'Replace the graphic…' : 'Choose a picture…'}<input type="file" accept="image/*" onChange={(e) => uploadBoxImage(e.target.files?.[0])} data-testid="events-box-image" /></label>
                 {box.image && <button className="small" onClick={() => setBox({ image: null })}>Remove</button>}
               </div>
               {box.image && <>
                 <label>Fit<Help>{box.imageFit === 'wrap'
-                  ? 'The box takes your graphic\'s shape; "Width" sets its size. Use "Inner spacing" to keep the text inside its frame.'
-                  : 'Tip: set the background opacity to 0 to show only your graphic.'}</Help><select value={box.imageFit} onChange={(e) => setBox({ imageFit: e.target.value as EventsBox['imageFit'] })} data-testid="events-box-fit">
+                  ? '“Width” sets its size; “Inner spacing” keeps the text inside the frame.'
+                  : 'Set the background opacity to 0 to show only your graphic.'}</Help><select value={box.imageFit} onChange={(e) => setBox({ imageFit: e.target.value as EventsBox['imageFit'] })} data-testid="events-box-fit">
                   <option value="wrap">Wrap the box around the graphic (the graphic is the box)</option>
                   <option value="cover">Cover the box</option><option value="contain">Fit inside the box</option><option value="stretch">Stretch to the box</option>
                 </select></label>
@@ -564,7 +564,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           {shot.audio ? <>
             <div className="row-inline"><span data-testid="shot-audio-name">♪ {shot.audio.name}</span>
               <button className="small" onClick={() => update({ audio: undefined })} data-testid="shot-audio-remove">Remove</button></div>
-            <label title="The second of the track heard at the shot's first frame">Track second at the first frame<NumberField min={0} max={36000} step={0.1} value={shot.audio.offset} onCommit={(n) => update({ audio: { ...shot.audio!, offset: Math.max(0, n) } })} testId="shot-audio-offset" /></label>
+            <label title="The second of the track heard at the shot's first frame">Play the track from (s)<NumberField min={0} max={36000} step={0.1} value={shot.audio.offset} onCommit={(n) => update({ audio: { ...shot.audio!, offset: Math.max(0, n) } })} testId="shot-audio-offset" /></label>
             <label>Volume (%)<span className="row-inline amount"><input type="range" min={0} max={100} step={5} value={Math.round(shot.audio.volume * 100)} onChange={(e) => update({ audio: { ...shot.audio!, volume: Number(e.target.value) / 100 } })} data-testid="shot-audio-volume" /><RangeReset def={100} value={Math.round(shot.audio.volume * 100)} /><span className="muted amount-value">{Math.round(shot.audio.volume * 100)}</span></span></label>
           </> : (
             <label className="file-button">Choose a sound file…<input type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.opus" data-testid="shot-audio-file" onChange={async (e) => {
@@ -584,10 +584,10 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           </select></label>
           <p className="muted" data-testid="export-format-note">{EXPORT_FORMATS.find((f) => f.id === (shot.format ?? 'png'))!.note}</p>
           <label className="check" title={video ? 'Videos have no transparency: the background is drawn' : ''}><input type="checkbox" checked={shot.transparent && !video} disabled={video} onChange={(e) => update({ transparent: e.target.checked })} data-testid="export-transparent" /> See-through background, to lay over other video (the whole picture's files{video ? '; not in films' : ''})</label>
-          <label title="Several pictures averaged into each exported frame, so what moves is smeared along its way as on film (exports take as many times longer)">Motion blur<select value={shot.motionBlur?.samples ?? 0} onChange={(e) => { const n = Number(e.target.value); update({ motionBlur: n > 1 ? { samples: n, shutter: shot.motionBlur?.shutter ?? 0.5 } : undefined }); }} data-testid="export-motion-blur">
+          <label title="Smears what moves, as on film; exports take 4 to 16 times longer.">Motion blur<select value={shot.motionBlur?.samples ?? 0} onChange={(e) => { const n = Number(e.target.value); update({ motionBlur: n > 1 ? { samples: n, shutter: shot.motionBlur?.shutter ?? 0.5 } : undefined }); }} data-testid="export-motion-blur">
             <option value={0}>None</option><option value={4}>Light (4 pictures a frame)</option><option value={8}>Film (8)</option><option value={16}>Smooth (16)</option>
           </select></label>
-          {shot.motionBlur && <label title="How much of the time between frames the pictures are spread over (half, as a film camera's shutter)">Length of the blur (% of a frame's time; shutter)<NumberField min={5} max={100} step={5} value={Math.round(shot.motionBlur.shutter * 100)} def={50} onCommit={(n) => update({ motionBlur: { ...shot.motionBlur!, shutter: n / 100 } })} testId="export-shutter" /></label>}
+          {shot.motionBlur && <label title="How long each frame's blur lasts; 50 % is like a film camera.">Length of the blur (% of a frame's time; shutter)<NumberField min={5} max={100} step={5} value={Math.round(shot.motionBlur.shutter * 100)} def={50} onCommit={(n) => update({ motionBlur: { ...shot.motionBlur!, shutter: n / 100 } })} testId="export-shutter" /></label>}
           {video && <>
             <label>Video quality<select value={shot.videoQuality ?? 'good'} onChange={(e) => update({ videoQuality: e.target.value as VideoQuality })} data-testid="export-video-quality">
               {VIDEO_QUALITIES.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
@@ -611,7 +611,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
               <label key={d.name} className="check" title={d.note ?? ''}><input type="checkbox" checked={passes.includes(d.name)} onChange={(e) => setPasses(e.target.checked ? [...passes, d.name] : passes.filter((p) => p !== d.name))} data-testid={`pass-${d.name}`} /> {d.label}</label>
             ))}
             {!spaceMap && layerPassDefs(w, shot).length > 1 && <>
-              <p className="muted">Or each layer on its own (its fills and borders, areas and lines, or conditions), to fade or colour a layer apart:</p>
+              <p className="muted">Or each map layer on its own:</p>
               {layerPassDefs(w, shot).map((d) => (
                 <label key={d.name} className="check" title={d.note ?? ''}><input type="checkbox" checked={passes.includes(d.name)} onChange={(e) => setPasses(e.target.checked ? [...passes, d.name] : passes.filter((p) => p !== d.name))} data-testid={`pass-layer-${d.label.slice(7)}`} /> {d.label}</label>
               ))}
@@ -628,7 +628,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           <div className="buttons"><button className="small" onClick={() => void Api.showFolder(s.projectId!, 'exports', shot.exportDir ?? undefined)} data-testid="show-export-folder">Show the export folder</button></div>
           <h4>One frame, for print or a drawing program</h4>
           <div className="buttons">
-            <button onClick={saveSvg} disabled={svgBusy} data-testid="export-svg" title="Territories, borders, areas, lines, cities, names and texts as shapes and text you can edit; the sea, land, terrain and conditions as pictures">{svgBusy ? 'Saving…' : `Save frame ${s.shotFrame + 1} as SVG`}</button>
+            <button onClick={saveSvg} disabled={svgBusy} data-testid="export-svg" title="For print or drawing programs: borders and names stay editable; land and sea are pictures.">{svgBusy ? 'Saving…' : `Save frame ${s.shotFrame + 1} as SVG`}</button>
             {s.world?.get('map_space', s.spaceId)?.kind === 'plane' && <button onClick={() => s.set({ dialog: 'flat-send' })} data-testid="export-flat-send" title="Photoshop, Illustrator, Inkscape, After Effects: the flat map's layers, by the same groups and names">Send to…</button>}
           </div>
           {svgSaved && <div className="ok-box" data-testid="svg-result">Saved <span className="path">{svgSaved}</span></div>}
@@ -813,7 +813,7 @@ function TextBoxEditor({ o, shot, update, camera, heading, statNames }: { o: Ove
         <label>Weight<select value={b.weight} onChange={(e) => set({}, { weight: Number(e.target.value) })}><option value={400}>Regular</option><option value={600}>Semibold</option><option value={700}>Bold</option><option value={800}>Heavy</option></select></label>
         <label>Align<select value={o.align} onChange={(e) => set({ align: e.target.value as Overlay['align'] })}><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
         <label>Colour<input type="color" value={o.color} onChange={(e) => set({ color: e.target.value })} data-testid="text-box-color" /></label>
-        <label title="Lines longer than this are wrapped (pixels of a 1920-wide frame; 0: only where you start a new line)">Wrap at<NumberField min={0} max={8000} step={10} value={b.wrap} onCommit={(n) => set({}, { wrap: n })} /></label>
+        <label title="Wrap width in pixels of a 1920-wide frame; 0 wraps only at line breaks.">Wrap at<NumberField min={0} max={8000} step={10} value={b.wrap} onCommit={(n) => set({}, { wrap: n })} /></label>
       </div>
       <label className="check"><input type="checkbox" checked={b.italic} onChange={(e) => set({}, { italic: e.target.checked })} /> Italic</label>
       <label className="check"><input type="checkbox" checked={!!o.background} onChange={(e) => set({ background: e.target.checked ? rgbaOf(bg.hex, bg.a) : null })} data-testid="text-box-background" /> A box behind the text</label>
@@ -850,7 +850,7 @@ function TextBoxEditor({ o, shot, update, camera, heading, statNames }: { o: Ove
       {b.anchor ? <>
         <p className="muted" data-testid="callout-place">Points to {lonLatText(b.anchor)}.</p>
         <div className="buttons">
-          <button className="small" onClick={() => s.set({ pickCallout: o.id })} data-testid="callout-pick">Choose the place on the preview</button>
+          <button className="small" onClick={() => s.set({ pickCallout: o.id })} data-testid="callout-pick">Pick the place</button>
           <button className="small" onClick={() => set({}, { anchor: null })}>No pointer</button>
         </div>
         <label>Pointer colour<input type="color" value={b.pointer || o.color} onChange={(e) => set({}, { pointer: e.target.value })} /></label>
@@ -1032,7 +1032,7 @@ function ShotClips() {
   return (
     <div className="shot-clips" data-testid="shot-clips">
       {s.pageNow() === 'shots' && <button className="small clip-add" onClick={() => createShot()} title={NEW_SHOT_HINT} data-testid="new-shot">+ Shot</button>}
-      {s.pageNow() === 'shots' && <button className="small clip-add" onClick={() => wholeHistoryShot()} disabled={!hasHistory} title={hasHistory ? 'A shot of everything that happens: from the first change to the last, at an even pace, the year counting up, every change animated' : 'There is no history to show yet: draw or import some changes first.'} data-testid="new-shot-history">+ Whole history</button>}
+      {s.pageNow() === 'shots' && <button className="small clip-add" onClick={() => wholeHistoryShot()} disabled={!hasHistory} title={hasHistory ? 'One shot of the whole history, first change to last, every change animated.' : 'No history yet: draw or import some.'} data-testid="new-shot-history">+ Whole history</button>}
       {clips.map(({ sh, st, secs }, i) => {
         const on = sh.id === s.shotId;
         // (The shot chosen never narrower than a fifth of the row, so it can be scrubbed.)

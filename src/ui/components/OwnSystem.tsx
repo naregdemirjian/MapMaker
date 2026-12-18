@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Modal, newSeed } from './Dialogs.tsx';
 import { PropGroup } from '../shell/Group.tsx';
+import { Help } from './Help.tsx';
 import { fmt } from '../inputs.tsx';
 import { addOwnBody, changeOwnBody, removeOwnBody, createBodyMap, ownSystemOn, bodyFrom, bodyProblem, mapProblem, lightOf, centreName, type NewBody, type OwnBodyAsk } from '../../domain/own-system.ts';
 import { mapsOfThing } from '../../domain/links.ts';
@@ -82,10 +83,10 @@ export function OrbitFields({ kind, form, set, sys, body, extra }: { kind: OwnKi
         <label title="Against the plane of the system. Over 90°: going round the other way">Tilt of the orbit, °
           <input type="number" min="0" max="180" step="any" value={form.tilt} onChange={(e) => set({ ...form, tilt: e.target.value })} data-testid="own-orbit-tilt" />
         </label>
-        <label title="Its place along the orbit at the start of the year 2000, in degrees round the system">Where it starts, °
+        <label title="Its place on the orbit on 1 January 2000, in degrees.">Where it starts, °
           <input type="number" min="0" max="360" step="any" value={form.start} onChange={(e) => set({ ...form, start: e.target.value })} data-testid="own-orbit-start" />
         </label>
-        <label className="check own-orbit-wide" title="Otherwise it follows from the orbit's size and what it goes round, as for real worlds">
+        <label className="check own-orbit-wide" title="Unticked, it follows from the orbit and what it goes round.">
           <input type="checkbox" checked={form.byHand} onChange={(e) => set({ ...form, byHand: e.target.checked, days: e.target.checked && !form.days && Number.isFinite(days) ? show(days, 5) : form.days })} data-testid="own-orbit-byhand" /> Set how long once round takes myself
         </label>
         {form.byHand && <label className="own-orbit-wide">Once round, days
@@ -179,10 +180,10 @@ function BodyForm({ ask, sys, close }: { ask: OwnBodyAsk; sys: OwnSystem; close:
           <label>Colour on this map<input type="color" value={color} onChange={(e) => setColor(e.target.value)} data-testid="own-body-colour" /></label>
         </div>}
         {!was && kind !== 'star' && <>
-          <label className="check" title="A planet map made by the planet maker: an Earth-like world of this size, lit by this system's star from this orbit. You can change it there afterwards. Without one for now, you can make or link its map later from its panel.">
+          <label className="check" title="Makes an Earth-like map for this size and orbit.">
             <input type="checkbox" checked={map && !noMap} disabled={!!noMap} onChange={(e) => setMap(e.target.checked)} data-testid="own-body-map" /> Make its map too
           </label>
-          {(noMap || map) && <p className="muted small-note own-year" data-testid="own-body-map-note">{noMap ?? (map ? `A planet map called “${name.trim() || `New ${word}`}” is made with it by the planet maker, for this orbit, star and size, and linked to it.` : 'Without one for now: you can make or link its map later from its panel.')}</p>}
+          {(noMap || map) && <p className="muted small-note own-year" data-testid="own-body-map-note">{noMap ?? (map ? `A planet map called “${name.trim() || `New ${word}`}” is made with it by the planet maker, for this orbit, star and size, and linked to it.` : <>Without one for now. <Help text="Or later, from its panel." /></>)}</p>}
         </>}
         {problem && <p className="muted small-note" data-testid="own-body-problem">{problem}</p>}
         <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" disabled={!!problem} onClick={go} data-testid="own-body-ok">{was ? 'Change' : `Add a ${word}`}</button></div>
@@ -254,7 +255,6 @@ export function OwnBar({ spaceId }: { spaceId: string }) {
     {studio && sys.bodies.length > 0 && <div className="galaxy-bar own-bar" onPointerDown={(e) => e.stopPropagation()} data-testid="own-bar">{buttons(false)}</div>}
     {!sys.bodies.length && <div className="own-empty" onPointerDown={(e) => e.stopPropagation()} data-testid="own-empty">
       <b>This solar system is empty.</b>
-      <span className="muted">It holds only what you add: stars, planets and moons, each on the orbit you give it.</span>
       <div className="own-empty-buttons">{buttons(true)}</div>
     </div>}
   </>;
@@ -286,7 +286,7 @@ export function OwnBodyFacts({ spaceId, id }: { spaceId: string; id: number }) {
         {body.kind === 'planet' && <button className="link" onClick={() => s.askBody({ spaceId, kind: 'moon', around: id })} data-testid="own-body-add-moon">Add a moon…</button>}
       </div>}
       {/* (D547, properties-49) Removing looks as deleting does everywhere: a red button at the foot (in Map Studio, where the system is built). */}
-      {s.pageNow() === 'map' && <button className="danger" onClick={() => removeBodyNow(spaceId, id)} data-testid="own-body-remove" title={body.kind === 'planet' ? 'The planet and its moons are removed (Undo brings them back); a map linked to it stays in the project' : 'Removed from the system (Undo brings it back)'}>Remove {body.name}</button>}
+      {s.pageNow() === 'map' && <button className="danger" onClick={() => removeBodyNow(spaceId, id)} data-testid="own-body-remove" title={body.kind === 'planet' ? 'Removes it and its moons; Undo brings them back. Its map is kept.' : 'Removed from the system (Undo brings it back)'}>Remove {body.name}</button>}
     </>
   );
 }
@@ -300,9 +300,9 @@ export function OwnBodiesGroup() {
   under(0, 0);
   return (
     <PropGroup id="map:own-system" title="Stars, planets and moons">
-      {!rows.length && <div className="muted">Nothing yet: this solar system holds only what you add.</div>}
+      {!rows.length && <div className="muted">Nothing yet.</div>}
       {rows.map(({ b, depth }) => (
-        <div key={b.id} className="row own-row" style={{ paddingLeft: 6 + 14 * depth }} onClick={() => s.set({ selection: { kind: 'star', id: b.id } })} data-testid={`own-row-${b.name}`} title="Choose it: its panel shows its orbit and what can be done with it">
+        <div key={b.id} className="row own-row" style={{ paddingLeft: 6 + 14 * depth }} onClick={() => s.set({ selection: { kind: 'star', id: b.id } })} data-testid={`own-row-${b.name}`}>
           <span className="swatch" style={{ background: b.color }} />{b.name}<span className="muted"> · {b.kind === 'star' ? starClassOf(b.star).name.toLowerCase() : b.kind}{b.orbit.au > 0 ? `, ${b.kind === 'moon' ? `${Math.round(b.orbit.au * AU_KM).toLocaleString('en-GB')} km` : `${Number(b.orbit.au.toPrecision(3))} au`}` : ''}</span>
         </div>
       ))}

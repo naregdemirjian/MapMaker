@@ -701,7 +701,7 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
     // this computer.)
     // (D442: only what the camera may reach: no galaxy for a film that stops among the planets or the stars.)
     if ((o.path === 'out' || tooFar(far0)) && (state.reach === 'stars' || state.reach === 'galaxy')) {
-      filmNote({ prep: state.reach === 'galaxy' ? 'Painting the galaxy in full detail first (once on this computer)…' : 'Reading the nearby stars first…' });
+      filmNote({ prep: state.reach === 'galaxy' ? 'Preparing the galaxy (first time only)…' : 'Reading the nearby stars first…' });
       await spaceReady(state.reach === 'galaxy');
       filmNote({ prep: null, started: performance.now() });
     }

@@ -107,6 +107,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   head's name and Use, `.studio-working`; `OwnSystem` names and distance at once; `SkyLook` Planets first.
   Step 3f.3 (D542): `tools.toolSaid`/`solarMap` (tools in a solar system's words); `bringSpaceViewTo`; `Stars.tsx` facts in words and Give to.
   Step 3f.4 (D543): `StudioKeys.other`; the studio's `lastPlace`; `BlankPlanetLine` (MapView); `.gallery-more`.
+  Texts pass, list C (D563): 181 texts of the studio, globe, stars, galaxy look, disasters and presentation in the review's words; legends of squares drawn in colour (`legendMarks`).
   Step 3f.5 (D544): the studio's `shortStatus`, `fromKind`, `landNotedOnce`; looks' amounts all `pct`.
   Step 3f.6 (D545): `SkyLook` `changedFromPreset`, `sky-seen` fold; Tools' `newOwner`; `SolarRow` words.
   Step 3f.7 (D546): `ownMenuItems` (an Add heading), `OwnBodyFacts` Distance; Settings' `land` (space maps: Sharpness only).

@@ -37,18 +37,18 @@ function whereText(alt: number, lon: number, lat: number, world: string): string
 
 /** (D448) The camera's paths: each started from where the camera is; the one running clicked again, or the camera moved, stops it. */
 const PATHS: Array<{ id: Exclude<PathKind, 'still'>; name: string; hint: string; earth?: boolean; far?: boolean }> = [
-  { id: 'orbit', name: 'Round the world', hint: 'The camera goes round the world, one turn in 48 seconds (click again, or move the camera, to stop)' },
-  { id: 'station', name: 'Ride a station’s orbit', hint: 'The camera rides a space station’s orbit from the place under it: 420 km up, round in 93 minutes by the clock, looking the way the camera looked (from further, ahead to the horizon; right-drag looks around without stopping it; the clock runs at a minute a second if it was stopped)' },
-  { id: 'shadow', name: 'Over the shadow', earth: true, hint: 'Over the Moon’s shadow, from 9,000 km, as it crosses the Earth by the clock (ten minutes a second if it was stopped): go to an eclipse of the Sun first' },
-  { id: 'out', name: 'Out to the galaxy', far: true, hint: 'The camera goes out, ten times further every two seconds: past the Moon to the planets, the nearby stars and the whole Milky Way, half a minute away (scroll out to go there by hand)' },
+  { id: 'orbit', name: 'Round the world', hint: 'One turn in 48 seconds. Click again or move the camera to stop.' },
+  { id: 'station', name: 'Ride a station’s orbit', hint: 'Flies a space station’s orbit, 420 km up; right-drag looks around. Click again to stop.' },
+  { id: 'shadow', name: 'Over the shadow', earth: true, hint: 'Follows the Moon’s shadow over the Earth. Go to an eclipse of the Sun first.' },
+  { id: 'out', name: 'Out to the galaxy', far: true, hint: 'Flies out past the planets and stars to the Milky Way in 30 seconds.' },
 ];
 /**
  * (D442) The way out by how far the map's links lead: its name, where it ends, and what would take it further.
  */
 const OUT: Record<Exclude<Reach, 'moon'>, { name: string; scroll: string; hint: string }> = {
-  solar: { name: 'Out to the solar system', scroll: 'out to the solar system', hint: 'The camera goes out, ten times further every two seconds: past the Moon to the whole solar system (scroll out to go there by hand). It stops there: link the solar system’s map to a map of the nearby stars to go on to the stars' },
-  stars: { name: 'Out to the stars', scroll: 'out to the stars', hint: 'The camera goes out, ten times further every two seconds: past the Moon to the planets and the nearby stars (scroll out to go there by hand). It stops there: link the star map to a map of the Milky Way to go on to the galaxy' },
-  galaxy: { name: 'Out to the galaxy', scroll: 'out to the galaxy', hint: 'The camera goes out, ten times further every two seconds: past the Moon to the planets, the nearby stars and the whole Milky Way, half a minute away (scroll out to go there by hand)' },
+  solar: { name: 'Out to the solar system', scroll: 'out to the solar system', hint: 'Stops at the solar system; link its map to the nearby stars to go on.' },
+  stars: { name: 'Out to the stars', scroll: 'out to the stars', hint: 'Stops at the nearby stars; link their map to the Milky Way to go on.' },
+  galaxy: { name: 'Out to the galaxy', scroll: 'out to the galaxy', hint: 'Flies out past the planets and stars to the Milky Way in 30 seconds.' },
 };
 
 const SHEET_KEY = 'mapmaker.globeSheet', HELP_KEY = 'mapmaker.globeHelpSeen';
@@ -98,7 +98,7 @@ export function GlobePanel() {
           <div className="globe-hud globe-top-left">
             <div className="globe-presets" role="group" aria-label="What is shown">
               {solar
-                ? <label className="globe-pick">Planet <select value={g.settings.world} onChange={(e) => setGlobe({ world: e.target.value as GlobeSettings['world'] })} data-testid="globe-world-quick" title="The planet of this solar system shown as a globe">
+                ? <label className="globe-pick">Planet <select value={g.settings.world} onChange={(e) => setGlobe({ world: e.target.value as GlobeSettings['world'] })} data-testid="globe-world-quick" title="Which planet the globe shows">
                     {GLOBE_WORLDS.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                   </select></label>
                 : sheet !== 'look' && <label className="globe-pick">Shown as <select value={g.settings.mapLook} onChange={(e) => setGlobe({ mapLook: e.target.value as GlobeSettings['mapLook'] })} data-testid="globe-look-quick" title={MAP_LOOKS.find((l) => l.id === g.settings.mapLook)?.hint}>
@@ -128,8 +128,8 @@ export function GlobePanel() {
           </div>
           <div className="globe-hud globe-top-right">
             <div className="globe-presets globe-sheet-buttons">
-              <button className={`small ${sheet === 'look' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'look' ? null : 'look')} title="How the globe looks: your map on it, clouds, city lights, relief, the air, the stars, the camera" data-testid="globe-open-look">Globe look…</button>
-              <button className={`small ${sheet === 'films' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'films' ? null : 'films')} title="Pictures and films of the globe, how it is drawn, a test of its speed" data-testid="globe-open-films">Pictures and films</button>
+              <button className={`small ${sheet === 'look' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'look' ? null : 'look')} title="The globe’s look: map, clouds, lights, relief, air, stars, camera" data-testid="globe-open-look">Globe look…</button>
+              <button className={`small ${sheet === 'films' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'films' ? null : 'films')} title="Save pictures and films; drawing quality; speed test" data-testid="globe-open-films">Pictures and films</button>
             </div>
             {/* (D551, planets-64) Shown while the pointer is over the globe or it moves. */}
             {st && g.ready && <div className={`globe-where ${st.kind === 'quick' ? 'moving' : ''}`} data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world)}</div>}
@@ -147,7 +147,7 @@ export function GlobePanel() {
             <div className="globe-loading" data-testid="globe-loading">
               <div>{g.progress.what}…</div>
               <div className="globe-bar"><div style={{ width: `${Math.round((100 * g.progress.done) / Math.max(1, g.progress.total))}%` }} /></div>
-              <div className="muted">The globe’s pictures (15 MB) are read once a visit; the app goes on meanwhile.</div>
+              <div className="muted">Loads once a visit; keep working meanwhile.</div>
             </div>
           )}
           {g.error && (
@@ -211,8 +211,8 @@ function Meter({ st }: { st: Stats }) {
   } else parts.push(st.kind === 'sharp' ? 'Still: the sharp frame' : 'Still');
   if (st.gpuMs !== null) parts.push(`card ${st.gpuMs.toFixed(1)} ms a frame`);
   return (
-    <div className={`globe-hud globe-meter ${good ? 'good' : fair ? 'fair' : 'slow'}`} data-testid="globe-meter" title="The frame meter: frames drawn a second while the globe moves (60 is the aim), the slowest of the last few, and the graphics card's own time for a frame where it keeps one. Nothing is drawn while nothing moves.">
-      <span className="dot" />{parts.join(' · ')}{st.software && ' · no graphics card in use: drawn in software, slowly'}
+    <div className={`globe-hud globe-meter ${good ? 'good' : fair ? 'fair' : 'slow'}`} data-testid="globe-meter" title="Frames a second while moving (60 is the aim) and the slowest frame.">
+      <span className="dot" />{parts.join(' · ')}{st.software && ' · no graphics card in use: slow'}
     </div>
   );
 }
@@ -279,7 +279,7 @@ function KeptLooks({ looks }: { looks: GlobeUi['looks'] }) {
       </div>}
       <div className="globe-keep">
         <input type="text" placeholder="A name for this look" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') keep(); }} data-testid="globe-keep-name" />
-        <button className="small" disabled={!name.trim()} onClick={keep} title="Keep the colours, rings, air and camera settings now under this name, for any of your planets" data-testid="globe-keep">Keep</button>
+        <button className="small" disabled={!name.trim()} onClick={keep} title="Keep this look by name, for any of your planets" data-testid="globe-keep">Keep</button>
       </div>
     </>
   );
@@ -320,11 +320,11 @@ export function GlobeLookPanel() {
         {/* (D551, views-69) How the map lies on the globe is chosen with "Shown as" over it: here only its strength and names. */}
         {!onMap && <div className="muted">Choose how your map shows with “Shown as” over the globe.</div>}
         {onMap && <Range label="Strength" value={s.mapStrength} def={d.mapStrength} min={0} max={2} step={0.05} format={times} onChange={(v) => set({ mapStrength: v })} testId="globe-map-strength" hint="How strongly your map shows" />}
-        {onMap && <Check label="Names" value={s.names} onChange={(v) => set({ names: v })} testId="globe-names-on" hint="Your map's country and city names, upright over the globe, placed so that none overlap" />}
+        {onMap && <Check label="Names" value={s.names} onChange={(v) => set({ names: v })} testId="globe-names-on" hint="Country and city names over the globe, never overlapping" />}
         {onMap && <div className="muted" data-testid="globe-map-note">{map.problem ?? `Your map as on ${map.date}, the date History shows${map.drawing ? ' · drawing it…' : ''}`}</div>}
       </Section>}
       {earth && <Section title="The Earth">
-        <Check label="Clouds" value={s.clouds} onChange={(v) => set({ clouds: v })} testId="globe-clouds" hint="A picture of the clouds above the ground (Solar System Scope, from NASA's pictures)" />
+        <Check label="Clouds" value={s.clouds} onChange={(v) => set({ clouds: v })} testId="globe-clouds" hint="A picture of clouds over the ground" />
         <Range label="Amount" value={s.cloudAmount} def={d.cloudAmount} min={0} max={1.5} step={0.05} format={pct} onChange={(v) => set({ cloudAmount: v })} testId="globe-cloud-amount" hint="How many clouds: fewer or more than in the picture" />
         <Check label="Clouds' shadows" value={s.cloudShadows} onChange={(v) => set({ cloudShadows: v })} testId="globe-cloud-shadows" hint="The clouds' shadows on the ground, moving with the Sun" />
         <Range label="City lights" value={s.lights} def={d.lights} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ lights: v })} testId="globe-lights" hint="The lights at night (NASA's Black Marble), coming on through dusk" />
@@ -334,12 +334,12 @@ export function GlobeLookPanel() {
       {own && <Section title="The ground">
         <Range label="Relief" value={s.relief} def={d.relief} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ relief: v })} testId="globe-relief" hint="The planet's mountains lit and shaded from its own heights" />
         <Check label="The Sun on the sea" value={s.sunOnSea} onChange={(v) => set({ sunOnSea: v })} testId="globe-glint" hint="The bright glint of the Sun on water; land does not shine" />
-        <Colour label="Sea" value={s.seaColour} def={d.seaColour} onChange={(v) => set({ seaColour: v })} testId="globe-sea-colour" hint="The sea in another colour, its depths still showing (the strength: none is the sea as made)"
+        <Colour label="Sea" value={s.seaColour} def={d.seaColour} onChange={(v) => set({ seaColour: v })} testId="globe-sea-colour" hint="Tints the sea; its depths still show. 0 %: the sea as made."
           amount={{ value: s.seaStrength, def: d.seaStrength, onChange: (v) => set({ seaStrength: v }), testId: 'globe-sea-strength' }} />
-        <Colour label="Land" value={s.landColour} def={d.landColour} onChange={(v) => set({ landColour: v })} testId="globe-land-colour" hint="The land in another colour, its light and shade still showing; snow and ice stay white (the strength: none is the land as made)"
+        <Colour label="Land" value={s.landColour} def={d.landColour} onChange={(v) => set({ landColour: v })} testId="globe-land-colour" hint="Tints the land; light, shade, snow and ice stay. 0 %: as made."
           amount={{ value: s.landStrength, def: d.landStrength, onChange: (v) => set({ landStrength: v }), testId: 'globe-land-strength' }} />
       </Section>}
-      {own && <Section title="Rings" check={{ value: s.rings, onChange: (v) => set({ rings: v }), testId: 'globe-rings', hint: "Rings round the planet's equator, their bands from Saturn's, casting their shadow on it and its shadow on them" }}>
+      {own && <Section title="Rings" check={{ value: s.rings, onChange: (v) => set({ rings: v }), testId: 'globe-rings', hint: "Saturn-like rings round the equator, casting shadows" }}>
         {s.rings && <>
           <Range label="Inner edge" value={s.ringInner} def={d.ringInner} min={1.05} max={3.5} step={0.05} format={times} onChange={(v) => set({ ringInner: v, ringOuter: Math.max(s.ringOuter, Math.min(4, v + 0.05)) })} testId="globe-ring-inner" hint="Where the rings begin, in the planet's radii from its centre" />
           <Range label="Outer edge" value={s.ringOuter} def={d.ringOuter} min={1.1} max={4} step={0.05} format={times} onChange={(v) => set({ ringOuter: v, ringInner: Math.min(s.ringInner, v - 0.05) })} testId="globe-ring-outer" hint="Where the rings end, in the planet's radii from its centre" />
@@ -350,8 +350,8 @@ export function GlobeLookPanel() {
       {hasAir && <Section title="The air" check={{ value: s.air, onChange: (v) => set({ air: v }), testId: 'globe-air', hint: 'The blue edge, red sunsets and the band of twilight, from how air scatters light' }}>
         <Range label="Thickness" value={s.airThickness} def={d.airThickness} min={0.25} max={3} step={0.05} format={times} onChange={(v) => set({ airThickness: v })} testId="globe-air-thickness" hint="How deep the air looks: a wider blue edge, longer twilight" />
         <Range label="Haze" value={s.haze} def={d.haze} min={0} max={4} step={0.05} format={times} onChange={(v) => set({ haze: v })} testId="globe-haze" hint="Dust and droplets in the air: a paler, whiter edge" />
-        {earth && <Check label="Glow of the upper air at night" value={s.airglow} onChange={(v) => set({ airglow: v })} testId="globe-airglow" hint="The faint green line about 95 km up, seen over the night side's edge" />}
-        {own && <Colour label="Sky" value={s.skyColour} def={d.skyColour} onChange={(v) => set({ skyColour: v })} testId="globe-sky-colour" hint="The colour the air scatters, which is the sky's and the rim's; the sunsets are its opposite (blue for a red sky, as on Mars)" />}
+        {earth && <Check label="Night glow" value={s.airglow} onChange={(v) => set({ airglow: v })} testId="globe-airglow" hint="The faint green line about 95 km up, seen over the night side's edge" />}
+        {own && <Colour label="Sky" value={s.skyColour} def={d.skyColour} onChange={(v) => set({ skyColour: v })} testId="globe-sky-colour" hint="Colour of the sky and rim; sunsets get the opposite (red sky, blue sunsets)" />}
       </Section>}
       <Section title="The sky">
         <Range label="Stars" value={s.stars} def={d.stars} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ stars: v })} testId="globe-stars" hint="The stars and the Milky Way (NASA's star map, from ESA's Gaia)" />
@@ -366,7 +366,7 @@ export function GlobeLookPanel() {
         <KeptLooks looks={looks} />
       </Section>}
       <div className="globe-foot">
-        <button className="small" disabled={atDefault} onClick={() => set({ ...d, time: s.time, speed: s.speed, quality: s.quality, world: s.world })} data-testid="globe-look-reset">{own ? 'Back to the planet as made' : 'Back to the photo’s look'}</button>
+        <button className="small" disabled={atDefault} onClick={() => set({ ...d, time: s.time, speed: s.speed, quality: s.quality, world: s.world })} data-testid="globe-look-reset">{own ? 'Reset the look' : 'Back to the photo’s look'}</button>
       </div>
     </div>
   );
@@ -538,7 +538,7 @@ function FilmSection() {
         </select>
       </label>
       {!f.running && <button className="primary" disabled={!g.ready || g.saving || noShadow} data-testid="globe-film-make"
-        title={noShadow ? 'Go to an eclipse of the Sun first' : 'Draws the film frame by frame at full quality from the camera and the moment shown, then saves it'}
+        title={noShadow ? 'Go to an eclipse of the Sun first' : 'Films from the camera and moment shown, at full quality; slower to make than watch.'}
         onClick={() => void makeFilm({ path, seconds, fps, speed: clock, size: FILM_SIZES.find((x) => x.id === size)!.size, format, quality })}>Make the film</button>}
       {f.running && <div className="globe-film-progress" data-testid="globe-film-progress">
         <div className="globe-bar"><div style={{ width: `${Math.round((100 * f.done) / Math.max(1, f.total))}%` }} /></div>
@@ -546,7 +546,7 @@ function FilmSection() {
         <button className="small" onClick={stopFilm} data-testid="globe-film-stop">Stop</button>
       </div>}
       {f.note && !f.running && <div className="muted" data-testid="globe-film-note">{f.note}</div>}
-      <div className="muted">From the camera and the moment shown{path === 'shadow' ? ' (the moment shown in the film’s middle)' : ''}. Each frame is drawn at full quality, so a film takes longer to make than to watch.</div>
+      <div className="muted">From the camera and the moment shown{path === 'shadow' && <> <Help text="Over the shadow, the moment shown is the film's middle." /></>}. Each frame is drawn at full quality, so a film takes longer to make than to watch.</div>
     </Section>
   );
 }
@@ -564,7 +564,7 @@ export function GlobeSpeedPanel() {
   const slowest = mine.length ? Math.max(...mine.map((r) => r.quickMs)) : 0;
   const verdict = !g.speed.running && mine.length
     ? (g.stats?.software
-      ? 'No graphics card is in use here: the browser draws in software, far more slowly than any card, so these times do not tell how your computer would do with its card.'
+      ? 'No graphics card in use: these times are far slower than with a card.'
       : slowest < FRAME_MS
       ? `At the size shown here (${shown}), every view moves at 60 frames a second (the slowest takes ${slowest.toFixed(1)} ms of the 16.7 a frame may take).`
       : `At the size shown here (${shown}), the slowest view takes ${slowest.toFixed(1)} ms while moving (60 frames a second needs under 16.7): it is drawn a little smaller while it moves, so that it stays smooth, and sharp again when still.`)
@@ -602,9 +602,9 @@ export function GlobeSpeedPanel() {
             <option value="sharp">Always sharp</option>
           </select>
         </label>
-        <Check label="The frame meter on the globe" value={g.meter} onChange={setMeter} testId="globe-meter-on" />
+        <Check label="Frame meter" value={g.meter} onChange={setMeter} testId="globe-meter-on" />
         {/* (planets-115) The graphics card's full name folded under Details. */}
-        {g.stats && <details className="muted globe-card"><summary>Details</summary>Graphics: {g.stats.card || 'not named by the browser'}{g.stats.software ? ' (software: no graphics card in use)' : ''}</details>}
+        {g.stats && <details className="muted globe-card"><summary>Details</summary>Graphics: {g.stats.card || 'not named by the browser'}{g.stats.software && <> <Help text="(no graphics card in use: slow)" /></>}</details>}
       </Section>
       <Section title="Speed test">
         <div className="muted" title="Each view at the size shown here, at 1,920 × 1,080 and at 2,560 × 1,440, quick (as while moving) and sharp (as when still). 16.7 ms or less a frame is 60 frames a second.">Times how fast the globe is drawn on this computer, at three sizes. Takes about half a minute.</div>

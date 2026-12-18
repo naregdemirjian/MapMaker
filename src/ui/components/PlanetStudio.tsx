@@ -4,7 +4,7 @@
 // planet used for a map whose land and sea follow its history on the map's time axis.
 // A planet always on screen (D257): seen from space from the moment the studio opens, its history made by itself
 // whenever what the land is made from changes, and what the picture waits for said over it.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../store.ts';
 import { definitionFromPreset, newDefinition, definitionProblems, PRESETS, WORLD_KINDS, EARTH_WATER_KM, type PlanetDefinition, type PresetId, type GeoEventKind, type GeoEvent } from '../../planet/model/definition.ts';
 import { derive, type Derived, type WaterFate } from '../../planet/model/physics.ts';
@@ -12,7 +12,7 @@ import { SIGMA } from '../../planet/model/units.ts';
 import { familyOf, figuresOf, settingsChanged, whatChanged, whyItLooksSo, type Figures, type ModelFacts, type SeaFacts, type SettingChange } from '../../planet/why.ts';
 import { RANGES, boundaryAsync, freezeGuess, settingInWords, tippingPoints, waterMarks, withSetting, type Mark, type MarkedSetting, type WaterTable } from '../../planet/tipping.ts';
 import { foundationState, planetPipeline, simParams } from '../planet-engine.ts';
-import { colourLayer, seenFromSpace } from '../planet-colors.ts';
+import { colourLayer, seenFromSpace, LEGEND_SWATCHES } from '../planet-colors.ts';
 import { drawFeatures, featuresInWords, type FeaturesData } from '../planet-features.ts';
 import { simOf } from '../../world-model/world-settings.ts';
 import type { LayerId as EngineLayer, ProductData } from '../../planet/pipeline/stages.ts';
@@ -33,6 +33,7 @@ import { dropDraft, targetOf } from '../drafts.ts';
 import { readStudioDraft, writeStudioDraft, applyPlanet } from '../studio-drafts.ts';
 import { emptyUndo, record, sealed, type UndoState } from '../undo.ts';
 import { UndoButtons, useUndoScope } from './UndoButtons.tsx';
+import { Help, HelpNote } from './Help.tsx';
 
 type StepId = 'star' | 'planet' | 'interior' | 'air' | 'life' | 'history' | 'explore' | 'edit';
 const STEPS: Array<[StepId, string]> = [['star', '1 Star and orbit'], ['planet', '2 Planet'], ['interior', '3 Interior and plates'], ['air', '4 Air and water'], ['life', '5 Life and biomes'], ['history', '6 History'], ['explore', '7 Explore and use'], ['edit', '8 Edit']];
@@ -55,16 +56,19 @@ const LAYER_GROUPS: Array<[string, LayerId[]]> = [
 const MONTHS = ['Month 1 (like January)', 'Month 2', 'Month 3', 'Month 4', 'Month 5', 'Month 6', 'Month 7 (like July)', 'Month 8', 'Month 9', 'Month 10', 'Month 11', 'Month 12'];
 const EVENT_KINDS: Array<[GeoEventKind, string]> = [
   ['supercontinent', 'Continents gather into a supercontinent'], ['breakup', 'A supercontinent breaks up'], ['rift', 'A rift opens'], ['collision', 'Continents collide'],
-  ['volcanic-period', 'A volcanic period'], ['lip', 'A flood basalt (large igneous province)'], ['hotspot', 'A new hotspot'], ['impact', 'An impact'], ['reorganisation', 'Plates change direction'],
-  ['ice-age', 'An ice age (half the carbon dioxide per unit of strength)'], ['greenhouse', 'A greenhouse period (more carbon dioxide)'], ['sea-level', 'The sea rises (50 m per unit of strength)'],
+  ['volcanic-period', 'A volcanic period'], ['lip', 'A flood basalt'], ['hotspot', 'A new hotspot'], ['impact', 'An impact'], ['reorganisation', 'Plates change direction'],
+  ['ice-age', 'An ice age'], ['greenhouse', 'A greenhouse period'], ['sea-level', 'The sea rises'],
 ];
+const EVENT_TIPS: Partial<Record<GeoEventKind, string>> = {
+  'ice-age': 'Each unit of strength halves the carbon dioxide.', 'greenhouse': 'Each unit of strength nearly triples the carbon dioxide.', 'sea-level': '50 m higher per unit of strength.',
+};
 /** Edits with their geological explanation (D161): the event placed, how long it lasts, what it does. */
 type EditKind = 'hotspot' | 'range' | 'rift' | 'plateau' | 'crater' | 'sea';
 const EDITS: Record<EditKind, { label: string; event: GeoEventKind; lasts: (when: number) => number; follows: string }> = {
-  hotspot: { label: 'Volcanic islands: a hotspot under the moving plate', event: 'hotspot', lasts: (w) => w, follows: 'Volcanoes grow where the plate passes over the plume: at sea a chain of islands ageing away from it, on land a volcanic province; rain on their windward slopes.' },
-  range: { label: 'A mountain range: continents pushed together here', event: 'collision', lasts: () => 60, follows: 'Continents near here move together and collide: the crust thickens into a range, with a rain shadow behind it, rivers turned aside and biomes shifted.' },
-  rift: { label: 'An inland sea or a new ocean: a rift opening here', event: 'rift', lasts: () => 40, follows: 'The plate splits here: a rift valley with lakes, and a sea between the parts as they drift apart.' },
-  plateau: { label: 'A volcanic plateau: a flood basalt', event: 'lip', lasts: () => 2, follows: 'Basalt several kilometres thick spreads about 800 km across; the land stands higher and wears down slowly.' },
+  hotspot: { label: 'Volcanic islands (hotspot)', event: 'hotspot', lasts: (w) => w, follows: 'Volcanoes grow where the plate passes over the plume: at sea a chain of islands ageing away from it, on land a volcanic province; rain on their windward slopes.' },
+  range: { label: 'A mountain range', event: 'collision', lasts: () => 60, follows: 'Continents near here move together and collide: the crust thickens into a range, with a rain shadow behind it, rivers turned aside and biomes shifted.' },
+  rift: { label: 'A new sea (rift)', event: 'rift', lasts: () => 40, follows: 'The plate splits here: a rift valley with lakes, and a sea between the parts as they drift apart.' },
+  plateau: { label: 'A volcanic plateau', event: 'lip', lasts: () => 2, follows: 'Basalt several kilometres thick spreads about 800 km across; the land stands higher and wears down slowly.' },
   crater: { label: 'A crater: an impact', event: 'impact', lasts: () => 0, follows: 'A basin with a raised rim, a lake in it if the climate fills it; worn and filled with time.' },
   sea: { label: 'The sea rises (everywhere)', event: 'sea-level', lasts: (w) => Math.min(30, w), follows: 'The sea stands 50 m higher while it lasts: lowlands and shelves flooded in those moments\' pictures.' },
 };
@@ -100,8 +104,15 @@ interface SeaState {
   water: WaterTable;
 }
 /** Why the seas are gone, or would be were they not kept by hand (D259, D261), with the numbers that decided. */
+/** A legend with ■ marks: each mark in the colour of the thing it names. */
+function legendMarks(text: string, layer: string): ReactNode {
+  const sw = LEGEND_SWATCHES[layer as keyof typeof LEGEND_SWATCHES];
+  if (!sw || !text.includes('■')) return text;
+  return text.split('■').map((part, i) => <span key={i}>{i > 0 && <span style={{ color: `rgb(${(sw[i - 1] ?? [128, 128, 128]).join(',')})` }}>■</span>}{part}</span>);
+}
+
 function fateReason(sea: SeaState): string {
-  const thin = `Under less than 0.006 bar of air water is ice or vapour, never liquid${sea.air === 'lost' ? ' (and this planet has lost its air)' : ''}.`;
+  const thin = `Under less than 0.006 bar of air water is ice or vapour, never liquid.`;
   const why = sea.cause === 'thin-air' ? thin
     : sea.cause === 'greenhouse'
       ? `This air holds so much heat in already that a planet with seas under it can shed no more than ${fmt(sea.limit)} W/m² as heat; with seas this one would take in ${fmt(sea.absorbed)} W/m² of its star's light (a runaway greenhouse).`
@@ -121,14 +132,14 @@ function statementsOf(sea: SeaState, model: { surfaceC: number; absorbed: number
   if (sea.air === 'kept') out.push({ key: 'air', tone: 'kept', headline: 'The air is kept by hand.', detail: `By the physics it would have leaked away to space. ${line}`, keep: 'air' });
   const ice = `${fmt(sea.iceK - 273.15)} °C; ice lasts below ${fmt(sea.iceLastsK - 273.15)} °C`;
   if (sea.kept) out.push({ key: 'water', tone: 'kept', headline: 'The seas are kept by hand.', detail: fateReason(sea), keep: 'water' });
-  else if (sea.fate === 'boiled') out.push({ key: 'water', tone: '', headline: sea.cause === 'greenhouse' ? 'Too strong a greenhouse for seas: they have boiled away.' : 'Too much sunlight for seas: they have boiled away.', detail: fateReason(sea), keep: 'water' });
+  else if (sea.fate === 'boiled') out.push({ key: 'water', tone: '', headline: sea.cause === 'greenhouse' ? 'Greenhouse heat boiled the seas.' : 'Sunlight boiled the seas.', detail: fateReason(sea), keep: 'water' });
   else if (sea.fate === 'frozen') out.push({
     key: 'water', tone: 'cold', headline: 'Too little air for liquid water: the seas stand frozen.', keep: 'water',
-    detail: `Under less than 0.006 bar of air water is ice or vapour, never liquid${sea.air === 'lost' ? ' (and this planet has lost its air)' : ''}. Here ice lasts even where the sun is highest (at the equator its year is at ${ice}), so the seas are ice where they stood, as on the icy moons of the giant planets.`,
+    detail: `Under less than 0.006 bar of air water is ice or vapour, never liquid. Here ice lasts even where the sun is highest (at the equator its year is at ${ice}), so the seas are ice where they stood, as on the icy moons of the giant planets.`,
   });
   else if (sea.fate === 'sublimed') out.push({
     key: 'water', tone: '', headline: 'Too little air for liquid water: the seas are gone.', keep: 'water',
-    detail: `Under less than 0.006 bar of air water is ice or vapour, never liquid${sea.air === 'lost' ? ' (and this planet has lost its air)' : ''}, and where the sun is high ice does not last here (at the equator its year would be at ${ice}). The water went into vapour; some was lost to space, and ${model && model.capShare >= 0.001 ? `the rest froze out where it is coldest: ice caps over ${fmt(100 * model.capShare, model.capShare < 0.1 ? 1 : 0)} % of the surface` : model ? 'nowhere on the planet is cold enough to hold the rest as ice' : 'the rest froze out wherever it is cold enough'}.`,
+    detail: `Under less than 0.006 bar of air water is ice or vapour, never liquid, and where the sun is high ice does not last here (at the equator its year would be at ${ice}). The water went into vapour; some was lost to space${model && model.capShare >= 0.001 ? `, and the rest froze out where it is coldest: ice caps over ${fmt(100 * model.capShare, model.capShare < 0.1 ? 1 : 0)} % of the surface` : ''}.`,
   });
   else if (model && sea.fate === 'liquid' && model.seaFrozen >= 0.995) out.push({
     key: 'water', tone: 'cold', headline: 'Too cold for open seas: they are frozen over.',
@@ -661,7 +672,7 @@ export function PlanetStudio() {
         if (!live) return;
         const pixels = seenFromSpace(r.data.pixels as Uint8Array, relief.data.raster as Float32Array, c.width, c.height);
         c.getContext('2d')!.putImageData(new ImageData(pixels as unknown as Uint8ClampedArray<ArrayBuffer>, c.width, c.height), 0, 0);
-        setLegend(`${ago ? `The land ${ago}` : "Today's land"} seen from space: its biomes, its plants coloured after its star's light${want.life.vegetation === 'red-dwarf' ? ' (a red dwarf: dark red)' : want.life.vegetation === 'blue-star' ? ' (a hot star: yellow to orange)' : want.life.vegetation === 'none' ? ' (no plants: bare ground)' : ''}`);
+        setLegend(`${ago ? `The land ${ago}` : "Today's land"} seen from space: its biomes, its plants coloured after its star's light${want.life.vegetation === 'red-dwarf' ? ' (a red dwarf: dark red)' : want.life.vegetation === 'blue-star' ? '' : want.life.vegetation === 'none' ? ' (no plants: bare ground)' : ''}`);
         c.dataset.drawn = `${layer}:${earlier}:${r.key}`;
       }, failed));
       return () => { live = false; };
@@ -787,7 +798,7 @@ export function PlanetStudio() {
   const control = (id: string, label: string, value: number, set: (v: number) => void, o: { min: number; max: number; step?: number; log?: boolean; curve?: number; unit?: string; digits?: number; scale?: number; hint?: string }) => {
     if (focus === id && EXPLAIN[id]) explainedHere.add(id);
     return <>
-      <Slider id={id} label={label} value={value} onChange={set} onFocus={() => setFocus(id)} land={LAND.has(id)} reserve={second && !run && (step === 'star' || step === 'air')} marks={marksOf(id)} seeking={seeking === id ? 'finding where the seas freeze over…' : undefined} {...o} />
+      <Slider id={id} label={label} value={value} onChange={set} onFocus={() => setFocus(id)} land={LAND.has(id)} reserve={second && !run && (step === 'star' || step === 'air')} marks={marksOf(id)} seeking={seeking === id ? 'Finding where the seas freeze over…' : undefined} {...o} />
       {focus === id && EXPLAIN[id] && <p className="studio-explain studio-explain-here" data-testid="studio-explain">{EXPLAIN[id]}</p>}
     </>;
   };
@@ -809,7 +820,7 @@ export function PlanetStudio() {
   const status = problems.length ? `These settings cannot be worked out: ${problems[0]}`
     : working ? (run ? `Working out the new land…${percent} Until then the picture is of the land before the change, with every other setting as it is now.` : `Working out the planet…${percent}`)
     : pending.count > 0 ? `${pending.count === 1 ? 'An edit is' : `${pending.count} edits are`} waiting: the picture is of the planet before ${pending.count === 1 ? 'it' : 'them'}.`
-    : remake ? (run ? 'The land has not been worked out for these settings: the picture is of the land before the change.' : 'The planet has not been worked out yet.')
+    : remake ? (run ? 'Old land shown; not worked out yet.' : 'Not worked out yet.')
     : '';
   /** (planets-74, D544) The status's first words shown; the rest kept in its text and hint. */
   const shortStatus: [string, string] = (() => { const m = /^(.*?(?:…|:))(\s[\s\S]*)$/.exec(status); return m ? [m[1], m[2]] : [status, '']; })();
@@ -857,7 +868,7 @@ export function PlanetStudio() {
             {control('day', 'Length of a day (hours)', def.body.dayHours, (v) => patch((d) => { d.body.dayHours = v; }), { min: 2, max: 6000, log: true, digits: 1, hint: 'Sidereal day: one turn against the stars. From noon to noon is shown under What follows' })}
             <label className="studio-slider"><span>Always one face to the star</span>
               <select value={String(def.body.tidallyLocked)} onChange={(e) => patch((d) => { d.body.tidallyLocked = e.target.value === 'auto' ? 'auto' : e.target.value === 'true'; })} data-testid="studio-control-locked">
-                <option value="auto">As the tides would have it</option><option value="true">Yes</option><option value="false">No</option>
+                <option value="auto">Let the tides decide</option><option value="true">Yes</option><option value="false">No</option>
               </select></label>
             {def.body.tidallyLocked !== 'auto' && <p className="muted" data-testid="studio-natural-locked">Left alone, the tides would {natural.tidallyLocked ? 'lock it' : 'leave it turning'}{natural.lockYears && Number.isFinite(natural.lockYears) ? ` (in about ${fmt(natural.lockYears / 1e9, 1)} billion years)` : ''}</p>}
             <SetByHand id="mass" label="The mass" natural={natural.massEarths} value={def.body.massEarths} unit="Earths" digits={2} min={0.001} max={30} onSet={(v) => patch((d) => { if (v === undefined) delete d.body.massEarths; else d.body.massEarths = v; })} />
@@ -878,19 +889,19 @@ export function PlanetStudio() {
           {step === 'air' && <>
             {/* (D261) Down to no air at all: the slider's lowest place. */}
             {control('pressure', 'Air at the surface (bar)', Math.max(1e-4, def.atmosphere.pressureBar), (v) => patch((d) => { d.atmosphere.pressureBar = v <= 1.05e-4 ? 0 : Number(v.toPrecision(3)); }), { min: 1e-4, max: 100, log: true, digits: 2, hint: 'Air pressure at the surface: the Earth\'s is 1.01 bar' })}
-            {second && (def.atmosphere.pressureBar <= 0 || (sea && run && sea.air === 'lost')) && <p className="muted" data-testid="studio-air-note">{def.atmosphere.pressureBar <= 0 ? 'No air.' : 'Lost: the planet cannot hold air (said under the picture).'}</p>}
+            {second && (def.atmosphere.pressureBar <= 0 || (sea && run && sea.air === 'lost')) && <p className="muted" data-testid="studio-air-note">{def.atmosphere.pressureBar <= 0 ? 'No air.' : 'Lost to space.'}</p>}
             {control('co2', 'Carbon dioxide', Math.max(1e-6, def.atmosphere.co2), (v) => patch((d) => { d.atmosphere.co2 = v; }), { min: 1e-6, max: 0.97, log: true, digits: 0, scale: 1e6, unit: 'parts in a million', hint: 'The Earth\'s air had 280 before industry and has about 420 now' })}
             {control('clouds', 'Cloud cover', def.atmosphere.clouds, (v) => patch((d) => { d.atmosphere.clouds = v; }), { min: 0, max: 1, digits: 0, scale: 100, unit: '%' })}
             {second
               ? control('water', 'Water (× the Earth\'s)', def.water.depthKm ?? 0, (v) => patch((d) => { d.water.depthKm = v < 0.005 ? 0 : Number(v.toPrecision(3)); }), { min: 0, max: WATER_MOST_KM, curve: 3, digits: 2, scale: 1 / EARTH_WATER_KM, hint: `How deep it would be spread over the whole planet: ${fmt(def.water.depthKm ?? 0, 2)} km (the Earth's: ${EARTH_WATER_KM} km)` })
               : control('ocean', 'Sea (share of the surface)', def.water.oceanFraction, (v) => patch((d) => { d.water.oceanFraction = v; }), { min: 0, max: 1, digits: 0, scale: 100, unit: '%' })}
-            {second && <p className="muted" data-testid="studio-water-note">{(def.water.depthKm ?? 0) > 0 ? '' : 'No water: a dry world, and no plates moving. '}{sea && run ? (sea.fate === 'boiled' ? 'Boiled away: all of the surface is land.' : sea.fate === 'sublimed' ? 'Gone into vapour for want of air: all of the surface is land.' : sea.fate === 'frozen' ? `Frozen where it stands, over ${fmt(100 * sea.share)} % of the surface.` : sea.dry ? 'All of the surface is land.' : `The sea covers ${fmt(100 * sea.share)} % of the surface${sea.kept ? ' (kept by hand)' : ''}.`) : ''}</p>}
+            {second && <p className="muted" data-testid="studio-water-note">{(def.water.depthKm ?? 0) > 0 ? '' : 'No water: plates stop. '}{sea && run ? (sea.fate === 'boiled' ? 'Boiled away: all land.' : sea.fate === 'sublimed' ? 'Vaporised (air too thin): all land.' : sea.fate === 'frozen' ? `Frozen where it stands, over ${fmt(100 * sea.share)} % of the surface.` : sea.dry ? 'All land.' : `The sea covers ${fmt(100 * sea.share)} % of the surface${sea.kept ? ' (kept by hand)' : ''}.`) : ''}</p>}
           </>}
           {step === 'life' && <>
             <label className="studio-slider"><span>Plants</span>
               <select value={def.life.vegetation} onChange={(e) => patch((d) => { d.life.vegetation = e.target.value as PlanetDefinition['life']['vegetation']; })} onFocus={() => setFocus('vegetation')} data-testid="studio-control-vegetation">
-                <option value="earth">Green, as under the Sun</option><option value="red-dwarf">Dark red to black (under a red dwarf)</option>
-                <option value="blue-star">Yellow to orange (under a hot white star)</option><option value="none">None: bare ground</option>
+                <option value="earth">Green, as under the Sun</option><option value="red-dwarf">Dark red (red dwarf)</option>
+                <option value="blue-star">Yellow-orange (hot star)</option><option value="none">None: bare ground</option>
               </select></label>
             <label className="studio-slider"><span>Biomes</span>
               <select value={def.life.biomeSet} onChange={(e) => patch((d) => { d.life.biomeSet = e.target.value as PlanetDefinition['life']['biomeSet']; })} onFocus={() => setFocus('biomes')} data-testid="studio-control-biomes">
@@ -916,12 +927,12 @@ export function PlanetStudio() {
             {control('span', 'Simulated (million years)', def.simulation.spanMyr ?? 500, (v) => patch((d) => { d.simulation.spanMyr = Math.round(v / 10) * 10; }), { min: 50, max: 1500, log: true })}
             {!second && <label className="studio-slider"><span>Detail<NewLand /></span>
               <select value={def.simulation.quality} onChange={(e) => patch((d) => { d.simulation.quality = e.target.value as PlanetDefinition['simulation']['quality']; })} data-testid="studio-control-quality">
-                <option value="preview">Preview (fast; cells about 240 km)</option><option value="standard">Standard (cells about 110 km; several times slower)</option>
+                <option value="preview">Preview (fast)</option><option value="standard">Standard (finer, slower)</option>
               </select></label>}
             <h4>What happened to the planet</h4>
             {def.history.events.map((e, i) => (
               <div key={e.id} className="studio-event" data-testid={`studio-event-${i}`}>
-                <select value={e.kind} onChange={(ev) => patch((d) => { d.history.events[i].kind = ev.target.value as GeoEventKind; })}>{EVENT_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                <select value={e.kind} onChange={(ev) => patch((d) => { d.history.events[i].kind = ev.target.value as GeoEventKind; })}>{EVENT_KINDS.map(([k, l]) => <option key={k} value={k} title={EVENT_TIPS[k]}>{l}</option>)}</select>
                 {/* (planets-48, D541) One sentence: when, how long, how strong; × at its end takes the whole event away. */}
                 <span className="studio-event-line">from <input type="number" value={e.startMa} min={0} onChange={(ev) => patch((d) => { d.history.events[i].startMa = Math.max(0, Number(ev.target.value) || 0); })} aria-label="Starts, million years ago" /> million years ago, for <input type="number" value={e.durationMyr} min={0} onChange={(ev) => patch((d) => { d.history.events[i].durationMyr = Math.max(0, Number(ev.target.value) || 0); })} aria-label="Lasts, million years" /> million years, strength <input type="number" step={0.1} value={e.strength} min={0} max={10} onChange={(ev) => patch((d) => { d.history.events[i].strength = Math.max(0, Number(ev.target.value) || 0); })} aria-label="Strength" /> <span className="muted">(1 = usual)</span></span>
                 <button className="small studio-event-remove" onClick={() => patch((d) => { d.history.events.splice(i, 1); })} title="Remove this event">×</button>
@@ -930,7 +941,7 @@ export function PlanetStudio() {
             <button className="small" data-testid="studio-add-event" onClick={() => patch((d) => { d.history.events.push({ id: `event-${Date.now().toString(36)}`, kind: 'rift', startMa: Math.min(200, (d.simulation.spanMyr ?? 500) / 2), durationMyr: 50, strength: 1 }); })}>+ Geological event</button>
           </>}
           {step === 'edit' && <>
-            <p className="muted">Click the planet to choose a place, then say what happened there: the engine places it in the history as the geological event that makes it. Add as many edits as you like; nothing is worked out until you re-run the history with all of them.</p>
+            <HelpNote id="planet-edit-intro" times={1}>Click the planet to choose a place, then pick what happened. <Help text="Click a place, pick what happened, add edits, then re-run once." /></HelpNote>
             <div data-testid="studio-edit-place">{place ? `Place: ${fmt(Math.abs(place.at[1]), 1)}° ${place.at[1] >= 0 ? 'N' : 'S'}, ${fmt(Math.abs(place.at[0]), 1)}° ${place.at[0] >= 0 ? 'E' : 'W'}, on the map of ${place.ma > 0 ? `${fmt(place.ma)} million years ago` : 'today'}` : 'No place chosen yet.'}</div>
             <label className="studio-slider"><span>What happened</span>
               <select value={editKind} onChange={(e) => setEditKind(e.target.value as EditKind)} data-testid="studio-edit-kind">
@@ -956,14 +967,14 @@ export function PlanetStudio() {
                 {pending.changed.map((e) => <li key={e.id}>Changed: {e.note ?? e.kind}, now from {fmt(e.startMa)} million years ago.{estimates.get(e.id) && <Figures rows={estimates.get(e.id)!.figures} testid="studio-estimate" />}</li>)}
                 {pending.removed.map((e) => <li key={e.id}>Taken away: {e.note ?? e.kind}, from {fmt(e.startMa)} million years ago.</li>)}
               </ul>
-              <details className="studio-help"><summary title="More about re-running">?</summary><p className="muted">The figures are estimates from the engine's own rules and the history shown; the re-run measures what each edit made. Add as many as you like. Re-running goes on from the history's last checkpoint (one every 50 million years) before the earliest of them: what came before is kept as it was. Then today's climate, water and life are worked out on the new land; the crust edits make is marked (layer "Simulated or edited").</p></details>
+              <details className="studio-help"><summary title="More about re-running">?</summary><p className="muted">Estimates only; the re-run measures them. History before the earliest edit is kept.</p></details>
               <button className="primary" onClick={() => simulate()} disabled={progress !== null} data-testid="studio-rerun">Re-run the history ({pending.count === 1 ? 'one edit' : `${pending.count} edits`})</button>
               <span className="muted"> Edits wait for this, since each changes the whole history and that takes a while; other settings re-run by themselves.</span>
             </div>}
             {resumed !== null && progress === null && pending.count === 0 && <p className="muted" data-testid="studio-resumed">The last re-run went on from {fmt(resumed)} million years ago, the checkpoint before the earliest edit.</p>}
             {measured === 'working' && <p className="muted" data-testid="studio-measuring">Measuring what the edits made…</p>}
             {measured && measured !== 'working' && <div className="studio-report" data-testid="studio-consequences">
-              <h4>What the last re-run made, against the history before it</h4>
+              <h4>What the edits made</h4>
               {measured.edits.map((m) => <div key={m.id} data-testid="studio-consequence">
                 <h5>{m.title}</h5>
                 <Figures rows={[...m.estimate.map((f) => ({ label: `${f.label} (estimated)`, value: f.value })), ...m.figures]} />
@@ -973,7 +984,7 @@ export function PlanetStudio() {
             </div>}
           </>}
           {step === 'explore' && <>
-            <p className="muted">The picture's layer is chosen over it, at every step. The planet's history is under the picture: drag its moment, or play it.</p>
+            <HelpNote id="planet-explore-intro" times={1}>Pick a layer above the picture; drag or play time below. <Help text="Choose a layer above the picture; drag or play the history below it." /></HelpNote>
             {/* (planets-45, D541) How the layers are worked out, and what is kept: behind a small ?. */}
             <details className="studio-help"><summary title="How these are worked out">?</summary>
             {['temperature', 'temperatureMonth', 'precipitation', 'precipitationMonth', 'currents', 'ice'].includes(layer) && <p className="muted">The climate of today over today's land and sea: a seasonal energy balance, winds from the circulation cells, rain carried by them and raised by mountains, the sea's currents.</p>}
@@ -982,13 +993,13 @@ export function PlanetStudio() {
               ? <p className="muted" data-testid="studio-past-note">At an earlier moment, the sea, the climate, the water and the life are that moment's own: the planet's water over the land as it stood then, and the same air and sunlight worked out over that land and sea. The crust's age, thickness and making are today's.</p>
               : ['temperature', 'precipitation', 'biome', 'satellite'].includes(layer) && <p className="muted" data-testid="studio-past-note">At an earlier moment, the temperature, rain and biomes are that moment's own: the same climate worked out over its own land and sea, starting from the climate the history had then (no lakes or wetlands, which need today's water). The other climate, water and life layers are today's.</p>}
             {['water', 'rivers', 'runoff', 'iceThickness'].includes(layer) && <p className="muted">Today's water: what the rain leaves after evaporation runs off; hollows fill until they spill or their lakes evaporate all they get (salt lakes); rivers by how much water they carry; ice sheets grown in today's climate.</p>}
-            <p className="muted">The map's land and sea follow the planet's simulated history on its timeline: today at the present, earlier dates further back.</p>
+            <p className="muted">The map follows the history <Help text="The map follows this history: today at the present, earlier dates further back." /></p>
             {/* (D269) What is worked out for the planet at every point is kept with the project. */}
             {second && (() => {
               const state = editing ? foundationState(editing) : null;
               return <p className="muted" data-testid="studio-kept-note">{state === 'kept'
-                ? 'This map\'s planet was read from the project, as it was made: nothing was worked out again. '
-                : state === 'made' ? 'This map\'s planet was worked out now and is kept with the project: next time it opens as it is. ' : ''}
+                ? <>Kept with the project. <Help text="Read from the project as it was made; nothing recomputed." /> </>
+                : state === 'made' ? <>Made now. <Help text="Worked out now and saved; it opens the same next time." /> </> : ''}
                 What is worked out for a planet at every point (its land through its history, where its sea stands, its temperatures and rain by month, its winds, ice, rivers and lakes, its kinds of surface) is kept in the project's folder once the planet is used for a map. The planet then stays as it is whatever is improved in Map Maker later, until its settings are changed here.</p>;
             })()}
             </details>
@@ -1027,16 +1038,16 @@ export function PlanetStudio() {
           </div>
           {compare && previous && <div className="studio-picture"><canvas ref={before} width={720} height={360} className="studio-canvas" data-testid="studio-canvas-before" /><span className="muted">Before the last re-run</span></div>}
         </div>
-        {previous && <label className="check"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} data-testid="studio-compare" /> Compare with the history before the last re-run</label>}
+        {previous && <label className="check"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} data-testid="studio-compare" /> Compare with before</label>}
         {second && run && sea && statementsOf(sea, model, x.insolation).map((st) => (
           <div key={st.key} className={`studio-fate ${st.tone}`} data-testid={st.key === 'air' ? 'studio-air-fate' : 'studio-fate'}>
             <b>{st.headline}</b>
             <span>{' '}{st.detail}</span>
-            {st.keep === 'water' && <label className="check"><input type="checkbox" checked={!!def.water.keep} onChange={(e) => patch((d) => { if (e.target.checked) d.water.keep = true; else delete d.water.keep; })} data-testid="studio-keep-water" /> Keep the seas anyway (for fiction: not what the physics gives)</label>}
-            {st.keep === 'air' && <label className="check"><input type="checkbox" checked={!!def.atmosphere.keep} onChange={(e) => patch((d) => { if (e.target.checked) d.atmosphere.keep = true; else delete d.atmosphere.keep; })} data-testid="studio-keep-air" /> Keep the air anyway (for fiction: not what the physics gives)</label>}
+            {st.keep === 'water' && <label className="check"><input type="checkbox" checked={!!def.water.keep} onChange={(e) => patch((d) => { if (e.target.checked) d.water.keep = true; else delete d.water.keep; })} data-testid="studio-keep-water" /> Keep the seas anyway <Help text="For fiction: keeps seas the physics would remove." /></label>}
+            {st.keep === 'air' && <label className="check"><input type="checkbox" checked={!!def.atmosphere.keep} onChange={(e) => patch((d) => { if (e.target.checked) d.atmosphere.keep = true; else delete d.atmosphere.keep; })} data-testid="studio-keep-air" /> Keep the air anyway <Help text="For fiction: keeps air the physics would lose." /></label>}
           </div>
         ))}
-        <div className="studio-legend muted" data-testid="studio-legend">{legend}{run && step !== 'edit' ? ' · click a place to ask why' : ''}</div>
+        <div className="studio-legend muted" data-testid="studio-legend">{legendMarks(legend, layer)}{run && step !== 'edit' ? ' · click a place to ask why' : ''}</div>
         {/* (planets-57, D541) A small key with swatches; the totals in its hint. */}
         {plates && platesText && <div className="studio-legend muted studio-key" title={platesText} data-testid="studio-plates-legend">
           {([['#e04040', 'Spreading ridges'], ['#f09030', 'Rifts'], ['#4a90e0', 'Trenches (teeth on the plate above)'], ['#e8d040', 'Collision belts'], ['#f0f0f0', 'Transform faults'], ['#e04040', 'Arc volcanoes', '▲'], ['#f09030', 'Hotspot volcanoes', '●'], ['#c0c0c0', 'Lesser hotspots', '·']] as Array<[string, string, string?]>).map(([c, l, g]) => <span key={l} className="studio-key-item">{g ? <b style={{ color: c }}>{g}</b> : <i style={{ background: c }} />}{l}</span>)}
@@ -1051,7 +1062,7 @@ export function PlanetStudio() {
           {/* The history is made by itself (D257); asked for by hand only for edits waiting, or after a run was stopped. */}
           {progress === null && (pending.count > 0 || (remake && halted)) && <button className="primary" onClick={() => simulate()} disabled={problems.length > 0} data-testid="studio-simulate">{run ? 'Re-run the history' : 'Simulate the history'}</button>}
           {!second && !stale && run && historyClimateDiffers(def) && progress === null && <span className="muted" data-testid="studio-climate-note">Today's climate, water and life follow the new settings; the history's erosion and ice still follow those it was simulated with. <button className="small" onClick={() => simulate({ ...def, history: { ...def.history, climate: undefined } })} data-testid="studio-rerun-climate">Re-run the history with this climate</button></span>}
-          <details className="studio-help"><summary title="How the planet is simulated">?</summary><span className="muted">Simulated with simplified models: plate tectonics, isostasy, erosion and sediment where each moment's climate rains, ice on land and the sea's level from its water.</span></details>
+          <details className="studio-help"><summary title="How the planet is simulated">?</summary><span className="muted">Simplified models: plates, erosion, sediment, ice on land, sea level.</span></details>
         </div>
       </main>
       <aside className="studio-side">
@@ -1072,7 +1083,7 @@ export function PlanetStudio() {
             <p className="studio-changed-what" data-testid="studio-changed-what">{changed.settings.map((c) => (c.before || c.after ? `${c.name}: ${c.before} → ${c.after}` : c.name)).join('; ')}</p>
             {changed.lines.length
               ? <ul>{changed.lines.map((l) => <li key={l}>{l}</li>)}</ul>
-              : <p className="muted" data-testid="studio-changed-nothing">Nothing you would see: the planet's temperature, seas, ice and cover are as they were.</p>}
+              : <p className="muted" data-testid="studio-changed-nothing">No visible change.</p>}
             <label className="check"><input type="checkbox" checked={where} onChange={(e) => setWhere(e.target.checked)} data-testid="studio-changed-where" /> Mark on the picture where the surface changed{where && whereShare !== null ? ` (${whereShare < 0.005 && whereShare > 0 ? 'under 1' : fmt(100 * whereShare)} % of the planet)` : ''}</label>
           </div>
         )}
@@ -1080,9 +1091,9 @@ export function PlanetStudio() {
         {step === 'star' && <OrbitDiagram def={def} x={x} />}
         <dl className="studio-readouts">
           <dt>Year</dt><dd data-testid="studio-readout-year">{fmt(x.yearDays, 1)} days{def.orbit.yearDays !== undefined ? ` (set by hand; Kepler's law gives ${fmt(x.keplerYearDays, 1)})` : ''}</dd>
-          <dt>Day</dt><dd data-testid="studio-readout-day">{x.tidallyLocked ? 'none: one side always faces the star' : `${fmt(x.solarDayHours, 1)} hours from noon to noon`}</dd>
+          <dt>Day</dt><dd data-testid="studio-readout-day">{x.tidallyLocked ? 'none (locked)' : `${fmt(x.solarDayHours, 1)} hours from noon to noon`}</dd>
           <dt>Gravity</dt><dd data-testid="studio-readout-gravity">{fmt(x.gravityEarth, 2)} g ({fmt(x.massEarths, 2)}&nbsp;Earth masses{def.body.massEarths !== undefined ? ', set by hand' : ''}, {fmt(x.densityKgM3 / 1000, 2)}&nbsp;t/m³)</dd>
-          {second && <><dt>Sea</dt><dd data-testid="studio-readout-sea">{!run || !sea ? 'where the water stands, once the land is made' : sea.fate === 'boiled' ? `none: boiled away (as seas the water would cover ${fmt(100 * sea.liquidShare)} % of the surface)` : sea.fate === 'sublimed' ? `none: gone into vapour for want of air${model && model.capShare >= 0.001 ? `; ice caps on ${fmt(100 * model.capShare, model.capShare < 0.1 ? 1 : 0)} % of the surface` : ''}` : sea.fate === 'frozen' ? `${fmt(100 * sea.share)} % of the surface, frozen where it stands (too little air for liquid water)` : sea.dry ? 'none: all of the surface is land' : sea.share >= 0.9995 ? 'over all of the surface: no land stands out of it' : `${fmt(100 * sea.share)} % of the surface under ${fmt(def.water.depthKm ?? 0, 2)} km of water (the Earth's: ${EARTH_WATER_KM} km)${model && model.seaFrozen >= 0.995 ? '; all of it frozen over' : model && model.seaFrozen >= 0.02 ? `; ${fmt(100 * model.seaFrozen)} % of it frozen over for most of the year` : ''}`}</dd></>}
+          {second && <><dt>Sea</dt><dd data-testid="studio-readout-sea">{!run || !sea ? 'once land is made' : sea.fate === 'boiled' ? `none: boiled away (as seas the water would cover ${fmt(100 * sea.liquidShare)} % of the surface)` : sea.fate === 'sublimed' ? `none: gone into vapour for want of air${model && model.capShare >= 0.001 ? `; ice caps on ${fmt(100 * model.capShare, model.capShare < 0.1 ? 1 : 0)} % of the surface` : ''}` : sea.fate === 'frozen' ? `${fmt(100 * sea.share)} % of the surface, frozen where it stands (too little air for liquid water)` : sea.dry ? 'none: all land' : sea.share >= 0.9995 ? 'everywhere: no land' : `${fmt(100 * sea.share)} % of the surface under ${fmt(def.water.depthKm ?? 0, 2)} km of water (the Earth's: ${EARTH_WATER_KM} km)${model && model.seaFrozen >= 0.995 ? '; all of it frozen over' : model && model.seaFrozen >= 0.02 ? `; ${fmt(100 * model.seaFrozen)} % of it frozen over for most of the year` : ''}`}</dd></>}
           {/* (D260) From the model the pictures are made with, once it is worked out: the surface's mean over the year. */}
           <dt>Temperature</dt><dd data-testid="studio-readout-temperature">{model
             ? (() => {
@@ -1102,15 +1113,15 @@ export function PlanetStudio() {
             // (D265) Where this planet's seas stay open around this star, by its own rules and climate.
             const boil = ruleMarks.distance?.find((m) => m.tone === 'hot')?.at, air = ruleMarks.distance?.find((m) => m.tone === 'air')?.at, inner = boil ?? air, outer = frozenFrom?.distance;
             if (inner === undefined && typeof outer !== 'number') return null;
-            return <><dt>Open seas</dt><dd data-testid="studio-readout-seas">{inner !== undefined ? `from ${settingInWords('distance', inner)} (inside it ${boil !== undefined ? 'they boil away' : 'the air is lost'})` : 'from close to the star'}{typeof outer === 'number' ? ` to ${settingInWords('distance', outer)} (beyond it they freeze over)` : outer === null ? ', and not frozen over anywhere farther out' : '; how far out is found at "Star and orbit"'}, with this air and water. The zone above is the textbook's, for air that adjusts.</dd></>;
+            return <><dt>Open seas</dt><dd data-testid="studio-readout-seas">{inner !== undefined ? `from ${settingInWords('distance', inner)} (inside it ${boil !== undefined ? 'they boil away' : 'the air is lost'})` : 'from close to the star'}{typeof outer === 'number' ? ` to ${settingInWords('distance', outer)} (beyond it they freeze over)` : outer === null ? 'and beyond' : '(outer edge: found in step 1)'}, with this air and water. The zone above is the textbook's, for air that adjusts.</dd></>;
           })()}
-          <dt>Winds</dt><dd data-testid="studio-readout-winds">{second && sea && run && sea.pressureBar <= 0 ? 'none: the planet has no air' : `${x.cellsPerHemisphere} circulation cell${x.cellsPerHemisphere > 1 ? 's' : ''} a hemisphere; the tropics' cells reach ${fmt(x.hadleyEdgeDeg)}°`}</dd>
+          <dt>Winds</dt><dd data-testid="studio-readout-winds">{second && sea && run && sea.pressureBar <= 0 ? 'None (no air)' : `${x.cellsPerHemisphere} circulation cell${x.cellsPerHemisphere > 1 ? 's' : ''} a hemisphere; the tropics' cells reach ${fmt(x.hadleyEdgeDeg)}°`}</dd>
           <dt>Interior</dt><dd data-testid="studio-readout-interior">heat flow {fmt(x.heatFlowEarth, 2)} × Earth's; {x.regime === 'mobile-lid' ? 'moving plates' : x.regime === 'stagnant-lid' ? 'a single rigid lid' : 'plates moving in bursts'}. {x.regimeReason}</dd>
         </dl></details>
         {x.notes.map((n) => <p key={n} className="studio-note" data-testid="studio-note">{n}</p>)}
         {problems.map((p) => <p key={p} className="studio-problem" data-testid="studio-problem">{p}</p>)}
         {!explainedHere.has(focus) && <div className="studio-explain" data-testid="studio-explain">
-          {focus.startsWith('preset:') ? PRESETS[focus.slice(7) as PresetId].about : EXPLAIN[focus] ?? 'Move a control to see what it changes, and why.'}
+          {focus.startsWith('preset:') ? PRESETS[focus.slice(7) as PresetId].about : EXPLAIN[focus] ?? <>Move a control to see what it changes. <Help text="Move any control: this box explains what it changes, and why." /></>}
         </div>}
       </aside>
     </div>
