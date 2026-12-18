@@ -401,7 +401,9 @@ export function NetworkDialog() {
   }, [stars, how, distance, count, type, things]);
   const fresh = freshPairs.length;
   // (starmap-32) The new lanes drawn faintly on the map while the window is open.
-  useEffect(() => { store.set({ networkPreview: freshPairs.map((p) => [p.a.id, p.b.id] as [string, string]) }); }, [freshPairs]);
+  // (Keyed by the pairs themselves: the lists round it are made afresh on every drawing.)
+  const previewKey = freshPairs.map((p) => `${p.a.id}-${p.b.id}`).join(',');
+  useEffect(() => { store.set({ networkPreview: freshPairs.map((p) => [p.a.id, p.b.id] as [string, string]) }); }, [previewKey]);
   useEffect(() => () => { store.set({ networkPreview: null }); }, []);
   if (!cfg) return null;
   const typeName = routeTypeName(types, type).toLowerCase();

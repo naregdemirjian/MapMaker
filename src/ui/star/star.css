@@ -550,3 +550,5 @@
 /* (starmap-137) Action buttons in even rows. */
 .star-screen .panel:not(.shot-panel) .buttons:not(.column):not(.back-top):not(:has(> .link)) { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .star-screen .panel:not(.shot-panel) .buttons:not(.column):not(.back-top):not(:has(> .link)) > button { width: 100%; white-space: normal; }
+/* The star list's menu sits at the right panel's left edge: open it rightwards, over the panel, not under the map. */
+.star-screen details.star-list-menu[open] > div { right: auto; left: 0; }

@@ -1259,6 +1259,10 @@ export function MapView() {
 
   // (starmap-7) No hover card while a brush, claim, wave or front is in hand: it would sit over the stars being worked.
   const busyTool = (starsMode && s.starTool === 'group') || (territoryMode && (tool === 'claim' || tool === 'wave' || tool === 'front' || tool === 'lasso'));
+  // (starmap-7) With such a tool the card waits until the pointer rests on the star a moment, so sweeping stays clear.
+  const [rested, setRested] = useState<string | null>(null);
+  const restingOn = hoverStar?.id ?? null;
+  useEffect(() => { setRested(null); if (!busyTool || !restingOn) return; const t = setTimeout(() => setRested(restingOn), 600); return () => clearTimeout(t); }, [restingOn, busyTool]);
   // (starmap-54) While changes are written on a date, the map has a thin yellow edge and says so.
   const changing = territoryMode && s.claimWhen === 'change' && !s.recordEventId;
   const starCursor = s.starTool === 'select' ? (hoverStar ? 'pointer' : 'grab') : s.starTool === 'add' ? (hoverStar ? 'pointer' : 'crosshair') : s.starTool === 'move' ? (hoverStar ? 'move' : 'grab')
@@ -1281,7 +1285,7 @@ export function MapView() {
         onPointerLeave={() => setHover(null)}
         data-testid="map-canvas"
       />
-      {hover && hoverStar && !hover.strip && drag.current.kind === 'none' && !s.contextMenu && !busyTool && <StarCard star={hoverStar} x={hover.x} y={hover.y} width={size.w} />}
+      {hover && hoverStar && !hover.strip && drag.current.kind === 'none' && !s.contextMenu && (!busyTool || rested === hoverStar.id) && <StarCard star={hoverStar} x={hover.x} y={hover.y} width={size.w} />}
       {spot && spot.x > -20 && spot.y > -20 && spot.x < size.w + 20 && spot.y < mapH + 20 && <NameBox key={`${naming!.kind}:${naming!.id}`} x={spot.x + frame.x} y={spot.y + frame.y} width={size.w} value={spot.name} words={spot.words} onSave={spot.save} onClose={() => setNaming(null)} />}
       {s.contextMenu && !presentation && (territoryMode ? <ClaimContextMenu /> : <StarContextMenu />)}
       {!presentation && <MapHud view={view} raise={stripOn ? STRIP_HEIGHT : 0} />}

@@ -123,6 +123,10 @@ const pointerAway = async () => { const { cx, cy } = await h.centre(); await h.p
 
 try {
   await h.open();
+  // (D509) The folds under "More" open by themselves the first time they appear: this test is about what is inside them.
+  const unfold = () => { new MutationObserver(() => document.querySelectorAll<HTMLDetailsElement>('details.more-fold:not([data-e2e])').forEach((d) => { d.open = true; d.dataset.e2e = '1'; })).observe(document, { subtree: true, childList: true }); };
+  await h.page.addInitScript(unfold);
+  await h.page.evaluate(unfold);
   const { page } = h;
 
   await h.step('An invented star field: choices, preview, re-roll, create', async () => {
@@ -310,7 +314,9 @@ try {
     await page.mouse.click(p[0], p[1]);
     await until('s.scene.stars.length === 61');
     await page.getByTestId('star-panel').waitFor();
-    assert.ok(await page.getByTestId('star-name').evaluate((e) => e === document.activeElement), 'the new star is ready to be named');
+    // (D509) Named in a small box beside it on the map.
+    await page.getByTestId('name-on-map').waitFor();
+    await until('document.activeElement?.dataset?.testid === "name-on-map"');
     await page.keyboard.type('Lighthouse');
     await page.keyboard.press('Enter');
     await until('s.scene.stars.some((x) => x.name === "Lighthouse")');
@@ -526,6 +532,7 @@ try {
     await page.getByTestId('place-kind').selectOption('station');
     await page.mouse.click(rr[0], rr[1]);
     await page.getByTestId('place-panel').waitFor();
+    await until('document.activeElement?.dataset?.testid === "name-on-map"');
     await page.keyboard.type('Gate Station');
     await page.keyboard.press('Enter');
     await until('s.world.all("star_place").some((x) => x.name === "Gate Station")');
@@ -560,6 +567,7 @@ try {
     await page.keyboard.press('Enter');
     await until('s.world.all("star_region").length === 1');
     await page.getByTestId('region-panel').waitFor();
+    await until('document.activeElement?.dataset?.testid === "name-on-map"');
     await page.keyboard.type('The Veil');
     await page.keyboard.press('Enter');
     await until('s.world.all("star_region").some((x) => x.name === "The Veil")');
@@ -642,7 +650,7 @@ try {
     await page.getByTestId('star-neighbour-range').fill('12');
     await page.getByTestId('star-neighbour-row').first().waitFor();
     const rows = await page.getByTestId('star-neighbour-row').allTextContents();
-    assert.ok(rows.length >= 2 && rows.every((r) => /\d+\.\d ly \(looks like \d+\.\d\)/.test(r)), rows.join(' | '));
+    assert.ok(rows.length >= 2 && rows.every((r) => /\d+\.\d ly \(\d+\.\d on the flat map\)/.test(r)), rows.join(' | '));
     // A locked star does not move until it is unlocked.
     const before = await star('Sirius');
     await page.getByTestId('star-tool-move').click();
@@ -681,7 +689,7 @@ try {
   await h.step('Territory mode: stars are claimed and the border draws itself round them', async () => {
     await page.getByTestId('mode-territory').click();
     assert.equal(await read('s.tool'), 'select');
-    assert.match(await text('tool-options'), /Map date/);
+    await page.getByTestId('when-setup').waitFor(); // (D512) the date is in the top bar only
     assert.match(await text('borders-summary'), /0 of 0 powers hold territory/);
     await newPower(UNION);
     await page.keyboard.press('1');

@@ -89,7 +89,9 @@ map labels and settings.
 - Headings in plain capitals; action buttons in even rows.
 
 **Checked.** Type check, `npm test`, build; `e2e/star-map.e2e.ts` (port 4396), brought up to date for D509 to
-D512 (the folds under More, naming in the heading, the menu's More, the slim timeline, Compare at once).
+D512 (the folds under More, naming in the heading, the menu's More, the slim timeline, Compare at once): 20 of 20 steps. It found three faults, now mended:
+the route network's preview looped without end (React's error 185); the Star list menu opened under the map; with
+the claim and paint tools the star's card never showed (now after a 0.6 s pause, as starmap-7 allows).
 
 **Tried and not kept.** Picking the ring labels' place from the stars' density: a fixed list of angles round the
 ring, the first free one taken, is enough.
