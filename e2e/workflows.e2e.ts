@@ -1497,7 +1497,9 @@ try {
     await page.getByTestId('event-name').fill('Western campaign');
     await page.getByTestId('event-start').fill('1960');
     await page.getByTestId('event-start').press('Enter');
-    await page.getByTestId('event-end').fill('1970');
+    // (The end follows the start by the type's usual length, the type used last since D518: filled again if that came
+    // in the middle of typing.)
+    for (let i = 0; i < 5; i++) { await page.getByTestId('event-end').fill('1970'); if ((await page.getByTestId('event-end').inputValue()) === '1970') break; await page.waitForTimeout(100); }
     await page.getByTestId('event-end').press('Enter');
     await page.getByRole('checkbox', { name: 'Record what I draw next into' }).check();
     await page.getByTestId('event-create').click();
@@ -7812,8 +7814,9 @@ try {
     assert.equal((await evOf('Peace of Sel'))!.start, await day('2 June 1356'));
     await h.screenshot('event-table');
     // The two chosen (a click, then Ctrl+click) and moved ten years later together, each keeping its length.
-    await page.getByTestId('et-row-Siege of Sel').locator('td.et-groups').click();
-    await page.getByTestId('et-row-Peace of Sel').locator('td.et-groups').click({ modifiers: ['Control'] });
+    // (A click on the Groups cell puts the event in groups since D523, timeline-146: the Changes cell is clicked.)
+    await page.getByTestId('et-row-Siege of Sel').locator('td.et-changes').click();
+    await page.getByTestId('et-row-Peace of Sel').locator('td.et-changes').click({ modifiers: ['Control'] });
     assert.equal(((await store('s.chosen("event")')) as string[]).length, 2);
     await page.getByTestId('et-shift').click();
     await page.getByTestId('et-shift-n').fill('10');
@@ -7866,7 +7869,8 @@ try {
     assert.equal(await page.getByTestId('record-event').count(), 0, 'no drawing here: Draw in History instead');
     await h.screenshot('planned-event');
     // Make a shot of it: Presentation, a shot named for it over its time. (D520, history-84: inside In presentations, folded.)
-    await page.getByTestId('group-head-event:presentations-folded').click();
+    const presentHead = page.getByTestId('group-head-event:presentations-folded');
+    if ((await presentHead.getAttribute('aria-expanded')) !== 'true') await presentHead.click();
     await page.getByTestId('make-shot').click();
     await h.saved();
     assert.equal(await store('s.pageNow()'), 'shots');
@@ -8989,7 +8993,8 @@ try {
     }
     // History plays as slowly as real time, and a day a second is among the speeds (it is the first chosen in a new session).
     const speeds = await page.getByTestId('history-speed').locator('option').allTextContents();
-    assert.equal(speeds[0], 'Real time (1 second/s)');
+    // (D524, history-65: the speeds that suit the story come first, the rest below.)
+    assert.ok(speeds.includes('Real time (1 second/s)'), `real time among the speeds (${speeds.slice(0, 4).join(', ')}…)`);
     assert.ok(speeds.includes('1 day/s'));
     await page.keyboard.press('Control+e');
     assert.equal(await store('s.dialog'), 'new-event');
@@ -9175,7 +9180,9 @@ try {
     // An event's too.
     const ev = (await page.locator('.list-panel [data-testid^="event-row-"]').first().getAttribute('data-testid'))!;
     await page.getByTestId(ev).click();
-    assert.deepEqual((await groups()).slice(0, 2), ['Event', 'In presentations']);
+    // (D520, history-84: on History "In presentations" comes folded, after the description.)
+    assert.equal((await groups())[0], 'Event');
+    assert.ok((await groups()).includes('In presentations'));
     assert.ok((await groups()).includes('Changes'));
     // A layer: clicking its name shows it in Properties, with what used to lie in the list under it.
     await page.locator('[data-testid="layer-row"]', { hasText: 'Political' }).locator('span').first().click();
@@ -9438,6 +9445,9 @@ try {
     const ev = await st<{ id: string; name: string; day: number }>(`(() => { const e = s.world.all('event').filter((e) => s.engine.lists(e) && !e.id.startsWith('evt_base')).sort((a, b) => a.start_day - b.start_day)[0]; return { id: e.id, name: e.name, day: e.start_day }; })()`);
     await page.getByTestId(`event-row-${ev.name}`).click();
     const testa = await st<string>(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(A)}).id`);
+    // (D518, timeline-87) On the Timeline page an event's Changes come folded.
+    const changesHead = page.getByTestId('group-head-event:changes-tl');
+    if ((await changesHead.getAttribute('aria-expanded')) !== 'true') await changesHead.click();
     await page.getByTestId('rename-event-who').selectOption({ label: A });
     assert.equal(await page.getByTestId('rename-event-name').inputValue(), A, 'starts from its name then');
     await page.getByTestId('rename-event-name').fill('Testan Empire');
