@@ -54,6 +54,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 - **Worst faults (stage 2)**: step 2.1 (D505): a project opens inside its story (`store.timeInStory`); a story line's
   placed things carry the zoom they were placed at (`z`, `itemScale`, `itemBox(…, step)`), and a double-click or
   right-click on them is routed by `itemUnder`; `changeOwners(s, f)` sums a change's land per country.
+  Step 2.2 (D506): settings opened in Properties read `useContext(InlineDialog)` for their narrow form (CSS under
+  `.inline-dialog`); a hidden terrain's look is `terrainHidden`; `toolIfHere(tool, page, now)` decides whether a
+  click puts a tool in hand; `overlaysAt(…, full)` draws texts fully while paused on the Shots page.
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,

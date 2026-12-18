@@ -8,6 +8,7 @@ import { SmartBrushControls } from './SmartBrush.tsx';
 import { useEffect, useState } from 'react';
 import { DesignButton } from '../panels/Looks.tsx';
 import { useStore, store, type PendingEdit } from '../store.ts';
+import { toolIfHere } from '../tools.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, compare, fromStore, NEG_INF } from '../../core-time/index.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
@@ -397,7 +398,7 @@ export function FeatureRows() {
   const s = useStore();
   const w = s.world!, e = s.engine!;
   const layers = featureLayers(s);
-  if (!layers.length) return <div className="muted pad">None yet. Make a layer of areas, lines or points (+ Layer), then draw with the <b>Areas, lines &amp; points</b> tool.</div>;
+  if (!layers.length) return <div className="muted pad">None yet. Make a layer of areas, lines or points (+ Layer), then draw with the <b>Areas, lines &amp; points</b> tool{s.pageNow() === 'history' ? '' : ' on the History page'}.</div>;
   return (
     <>
       {layers.map((l) => {
@@ -435,7 +436,7 @@ export function NewLayerDialog() {
     if (kind === 'field') {
       const id = s.execute((wd) => cmd.createFieldLayer(wd, s.spaceId, name, fieldType));
       if (!id) return;
-      s.set({ fieldLayerId: id, fieldSource: {}, tool: 'field' });
+      s.set({ fieldLayerId: id, fieldSource: {}, tool: toolIfHere('field', s.pageNow(), s.tool) });
       close();
       return;
     }
@@ -443,7 +444,7 @@ export function NewLayerDialog() {
     const id = s.execute((wd) => cmd.createLayer(wd, s.spaceId, n, kind));
     if (!id) return;
     if (kind === 'partition') s.set({ layerId: id });
-    else s.set({ featureLayerId: id, tool: 'feature', reshapeId: null });
+    else s.set({ featureLayerId: id, tool: toolIfHere('feature', s.pageNow(), s.tool), reshapeId: null });
     close();
   };
   const kinds: Array<{ id: 'partition' | FeatureKind | 'field'; name: string; hint: string }> = [

@@ -167,7 +167,7 @@ export function MapView() {
       console.error(e);
     }
     if (shot) {
-      drawOverlays(ctx, frame.w, frame.h, overlaysAt(shot, s.shotFrame, time), frame.w / 1920, DEFAULT_STYLE.font);
+      drawOverlays(ctx, frame.w, frame.h, overlaysAt(shot, s.shotFrame, time, undefined, undefined, s.pageNow() === 'shots' && !s.playing), frame.w / 1920, DEFAULT_STYLE.font);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.strokeStyle = 'rgba(255,255,255,0.35)';
       ctx.lineWidth = 1;

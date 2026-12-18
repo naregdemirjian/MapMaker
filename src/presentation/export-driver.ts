@@ -206,12 +206,12 @@ export function visibleLayers(world: World, shot: ShotSettings): string[] {
 }
 
 /** Text overlays and the current-events box of a shot frame (the same in the preview and exports). */
-export function drawShotOverlays(ctx: CanvasRenderingContext2D, width: number, height: number, world: World, shot: ShotSettings, frame: number, t: Instant, view?: View, engine?: Engine): OverlayRect[] {
+export function drawShotOverlays(ctx: CanvasRenderingContext2D, width: number, height: number, world: World, shot: ShotSettings, frame: number, t: Instant, view?: View, engine?: Engine, full = false): OverlayRect[] {
   // (Callouts point at places on the map: where the frame's view shows them, D107.)
   const project = view ? (lon: number, lat: number) => lonLatToScreen(view, lon, lat) as [number, number] | null : undefined;
   // (Dates in the calendar of the shot's map, D149.)
   const cal = calendarOfSpace(world.get('map_space', shot.spaceId));
-  const rects = drawOverlays(ctx, width, height, overlaysAt(shot, frame, t, cal, statisticsOf(world.get('map_space', shot.spaceId))), width / 1920, DEFAULT_STYLE.font, project);
+  const rects = drawOverlays(ctx, width, height, overlaysAt(shot, frame, t, cal, statisticsOf(world.get('map_space', shot.spaceId)), full), width / 1920, DEFAULT_STYLE.font, project);
   const box = eventsBoxOf(shot.eventsBox);
   if (!box.show) return rects;
   const groups = box.groups ? new Set(box.groups) : null;

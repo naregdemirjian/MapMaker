@@ -19,6 +19,8 @@ const copy = (d: CalendarDef): CalendarDef => JSON.parse(JSON.stringify(d)) as C
  * Timeline studio's Calendar panel (D246), where it stays open.
  */
 function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => void; onClose?: { current: (() => void) | null } }) {
+  // (D506, mapstudio-64) Opened in place in Properties: the narrow column's layout (a × for Remove).
+  const narrow = useContext(InlineDialog) || !onDone;
   const s = useStore();
   const space = s.world!.get('map_space', s.spaceId)!;
   const own = calendarDefOf(space);
@@ -69,7 +71,7 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
                     <td><input value={m.short ?? ''} placeholder={m.name.slice(0, 3)} onChange={(e) => month(i, { short: e.target.value || undefined })} className="short" /></td>
                     <td><NumberField value={m.days} min={0} max={1000} step={1} onCommit={(n) => month(i, { days: Math.round(n) })} testId={`calendar-days-${i}`} /></td>
                     <td><NumberField value={m.leapDays ?? 0} min={0} max={100} step={1} onCommit={(n) => month(i, { leapDays: Math.round(n) || undefined })} testId={`calendar-leap-${i}`} /></td>
-                    <td><button className="link" disabled={draft.months.length < 2} onClick={() => set({ months: draft.months.filter((_, j) => j !== i) })} title={`Remove ${m.name}`} aria-label={`Remove ${m.name}`}>{onDone ? 'Remove' : '×'}</button></td>
+                    <td><button className="link" disabled={draft.months.length < 2} onClick={() => set({ months: draft.months.filter((_, j) => j !== i) })} title={`Remove ${m.name}`} aria-label={`Remove ${m.name}`}>{narrow ? '×' : 'Remove'}</button></td>
                   </tr>
                 ))}
               </tbody>

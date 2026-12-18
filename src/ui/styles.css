@@ -732,16 +732,16 @@ label.indent { margin-left: 24px; }
 .groups-panel, .types-panel, .branches-panel, .statistics-panel, .calendar-panel { padding: 8px; overflow-y: auto; }
 /* The Timeline studio's Calendar panel (D246): the calendar's editor in a narrow column. */
 .calendar-panel-title { color: var(--muted); margin-bottom: 4px; }
-.calendar-panel .calendar-months { width: 100%; table-layout: fixed; }
-.calendar-panel .calendar-months th:nth-child(2) { width: 44px; }
-.calendar-panel .calendar-months th:nth-child(3) { width: 58px; }
-.calendar-panel .calendar-months th:nth-child(4) { width: 52px; }
-.calendar-panel .calendar-months th:nth-child(5) { width: 18px; }
-.calendar-panel .calendar-months td { padding: 1px 2px; }
-.calendar-panel .calendar-months input, .calendar-panel .calendar-months input.short, .calendar-panel .calendar-months input[type=number] { width: 100%; min-width: 0; }
-.calendar-panel .calendar-months .link { padding: 0 2px; }
-.calendar-panel .two { display: flex; flex-direction: column; gap: 0; }
-.calendar-panel .modal-actions { flex-wrap: wrap; justify-content: flex-start; }
+.calendar-panel .calendar-months, .inline-dialog.calendar-dialog .calendar-months { width: 100%; table-layout: fixed; }
+.calendar-panel .calendar-months th:nth-child(2), .inline-dialog.calendar-dialog .calendar-months th:nth-child(2) { width: 44px; }
+.calendar-panel .calendar-months th:nth-child(3), .inline-dialog.calendar-dialog .calendar-months th:nth-child(3) { width: 58px; }
+.calendar-panel .calendar-months th:nth-child(4), .inline-dialog.calendar-dialog .calendar-months th:nth-child(4) { width: 52px; }
+.calendar-panel .calendar-months th:nth-child(5), .inline-dialog.calendar-dialog .calendar-months th:nth-child(5) { width: 18px; }
+.calendar-panel .calendar-months td, .inline-dialog.calendar-dialog .calendar-months td { padding: 1px 2px; }
+.calendar-panel .calendar-months input, .inline-dialog.calendar-dialog .calendar-months input, .calendar-panel .calendar-months input.short, .inline-dialog.calendar-dialog .calendar-months input.short, .calendar-panel .calendar-months input[type=number], .inline-dialog.calendar-dialog .calendar-months input[type=number] { width: 100%; min-width: 0; }
+.calendar-panel .calendar-months .link, .inline-dialog.calendar-dialog .calendar-months .link { padding: 0 2px; }
+.calendar-panel .two, .inline-dialog.calendar-dialog .two { display: flex; flex-direction: column; gap: 0; }
+.calendar-panel .modal-actions, .inline-dialog.calendar-dialog .modal-actions { flex-wrap: wrap; justify-content: flex-start; }
 .gp-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 11.5px; }
 .gp-head .row-tools { margin-left: auto; display: inline-flex; gap: 4px; }
 .gp-row { display: flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 2px; border-radius: 2px; }
@@ -1791,3 +1791,19 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .change-owners table { width: 100%; border-collapse: collapse; }
 .change-owners td { padding: 1px 4px; overflow-wrap: anywhere; }
 .change-owners td.num { text-align: right; white-space: nowrap; color: var(--muted); }
+/* (D506) Settings opened in place in Properties (mapstudio-106, -107, -111, -64): one column, nothing past the edge. */
+.inline-dialog .setting { flex-direction: column; align-items: stretch; gap: 4px; }
+.inline-dialog .setting select { width: 100%; max-width: 100%; }
+.inline-dialog .preset-row { flex-wrap: wrap; }
+.inline-dialog.calendar-dialog .row-inline { flex-wrap: wrap; }
+.inline-dialog.calendar-dialog label.inline { white-space: nowrap; }
+.inline-dialog.calendar-dialog label.inline > select { min-width: 90px; }
+.inline-dialog.calendar-dialog .calendar-era input:not(.short) { flex: 1 1 100px; min-width: 0; }
+.inline-dialog .stat-keys, .inline-dialog .sea-keys { width: 100%; table-layout: fixed; }
+.inline-dialog .stat-keys td, .inline-dialog .sea-keys td, .inline-dialog .sea-keys th { padding: 1px 2px; }
+.inline-dialog .stat-keys td:first-child { width: 42%; }
+.inline-dialog .stat-keys td:nth-child(3) { display: none; }
+.inline-dialog .stat-keys td:last-child, .inline-dialog .sea-keys td:last-child, .inline-dialog .sea-keys th:last-child { width: 22px; }
+.inline-dialog .stat-keys input, .inline-dialog .stat-keys .date-field, .inline-dialog .sea-keys input, .inline-dialog .sea-keys .date-field { width: 100%; min-width: 0; }
+/* (D506, present-3) A note on the preview while a place is being chosen. */
+.pick-note { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 3px; background: rgba(20, 20, 20, 0.88); color: #fff; font-size: 12.5px; pointer-events: none; box-shadow: 0 1px 6px rgba(0,0,0,0.5); }

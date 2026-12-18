@@ -5,6 +5,7 @@ import { useState, memo } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatLayers } from '../components/FlatBuild.tsx';
 import { useStore, store } from '../store.ts';
+import { toolIfHere } from '../tools.ts';
 import * as cmd from '../../domain/commands.ts';
 import { fromStore, add } from '../../core-time/index.ts';
 import { listedHere } from '../events-here.ts';
@@ -272,7 +273,7 @@ export function ListPanel({ list }: { list: ListKind }) {
           const chosen = s.selection?.kind === 'layer' && s.selection.id === l.id;
           return (
             <div key={l.id} className={`row ${chosen ? 'sel' : ''} ${here ? 'drawing' : ''}`} data-testid="layer-row" data-drop={`layer:${l.id}`} title={chosen ? 'Click again to stop showing it in Properties' : 'Draw on this layer, and show it in Properties'}
-              onClick={() => { if (chosen) { s.set({ selection: null }); return; } (field ? s.set({ selection: { kind: 'layer', id: l.id }, fieldLayerId: l.id, fieldSource: s.fieldLayerId === l.id ? s.fieldSource : {}, tool: 'field' }) : feat ? s.set({ selection: { kind: 'layer', id: l.id }, featureLayerId: l.id, tool: 'feature', reshapeId: null }) : s.set({ selection: { kind: 'layer', id: l.id }, layerId: l.id, tool: s.tool === 'feature' || s.tool === 'field' ? 'lasso' : s.tool })); }}>
+              onClick={() => { if (chosen) { s.set({ selection: null }); return; } const pg = s.pageNow(); (field ? s.set({ selection: { kind: 'layer', id: l.id }, fieldLayerId: l.id, fieldSource: s.fieldLayerId === l.id ? s.fieldSource : {}, tool: toolIfHere('field', pg, s.tool) }) : feat ? s.set({ selection: { kind: 'layer', id: l.id }, featureLayerId: l.id, tool: toolIfHere('feature', pg, s.tool), reshapeId: null }) : s.set({ selection: { kind: 'layer', id: l.id }, layerId: l.id, tool: s.tool === 'feature' || s.tool === 'field' ? toolIfHere('lasso', pg, 'select') : s.tool })); }}>
               <input type="checkbox" checked={!!l.visible} title="Show or hide" onClick={(e) => e.stopPropagation()} onChange={(e) => s.execute((wd) => cmd.updateLayer(wd, l.id, { visible: e.target.checked ? 1 : 0 }))} />
               <span className="layer-name">{l.name}</span>
               {feat && <span className="muted"> · {l.kind === 'area' ? 'areas' : l.kind === 'line' ? 'lines' : 'points'}</span>}
@@ -303,7 +304,7 @@ export function ListPanel({ list }: { list: ListKind }) {
         {others.length > looseOthers.length && <div className="muted small-hint">Cities in a country are listed under it.</div>}
         {currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' && <button className="link pad-link" onClick={() => s.set({ dialog: 'add-cities' })} data-testid="open-add-cities" title="Present-day cities and capitals, chosen by their share of their country's people, size, capital or economic importance">Add today's cities…</button>}
       </Section>}
-      {on('areas') && <Section title="Areas, lines and points" onAdd={() => (featureLayers(s).length ? s.set({ tool: 'feature' }) : s.set({ dialog: 'new-layer' }))} addLabel="Draw">
+      {on('areas') && <Section title="Areas, lines and points" onAdd={() => { if (!featureLayers(s).length) { s.set({ dialog: 'new-layer' }); return; } if (s.pageNow() !== 'history') s.jumpTo('history'); s.set({ tool: 'feature' }); }} addLabel={s.pageNow() === 'history' ? 'Draw' : 'Draw in History ↗'}>
         <FeatureRows />
       </Section>}
       {on('events') && <Section title="Events" onAdd={() => s.set({ dialog: 'new-event' })} addLabel="Event">

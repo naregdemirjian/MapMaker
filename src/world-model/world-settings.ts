@@ -39,6 +39,8 @@ export interface WorldSettings {
   projection?: string; basemap?: BasemapSource; show?: ShowSettings;
   /** How the world's terrain is drawn (D95); absent: no terrain. */
   terrain?: TerrainLook;
+  /** (D506) The terrain's look while it is hidden: shown again as it was. */
+  terrainHidden?: TerrainLook;
   /** The sea level at dates (D96), in time order; absent: today's, always. */
   seaLevel?: SeaLevelPoint[];
   /** A generated planet's settings (D97): its terrain is made from them whenever the map is opened. */

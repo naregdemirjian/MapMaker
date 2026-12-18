@@ -671,19 +671,20 @@ export function cuesAt(shot: ShotSettings, frame: number): ShotEffects {
 export interface OverlayDraw { overlay: Overlay; text: string; alpha: number; enter?: number; exit?: number }
 
 /** The overlays at a frame, their {date} written in `cal` (the calendar of the shot's map, D149). */
-export function overlaysAt(shot: ShotSettings, frame: number, t: Instant, cal: Calendar = gregorian, stats: Statistic[] = []): OverlayDraw[] {
+/** `full` (D506, present-4): every text that is on at the frame drawn fully, not part way in or out (while editing). */
+export function overlaysAt(shot: ShotSettings, frame: number, t: Instant, cal: Calendar = gregorian, stats: Statistic[] = [], full = false): OverlayDraw[] {
   // ({date}, then each statistic's {name}, D171.)
   const write = (text: string, p: Precision) => fillStatistics(text.replace(/\{date\}/g, cal.format(t, p)), stats, t);
   const out: OverlayDraw[] = [];
   for (const o of shot.overlays) {
     if (o.box) {
       const box = textBoxOf(o.box), st = textBoxState(shot, box, frame, t);
-      if (st) out.push({ overlay: { ...o, box }, text: write(o.text, o.datePrecision), alpha: 1, enter: st.enter, exit: st.exit });
+      if (st) out.push({ overlay: { ...o, box }, text: write(o.text, o.datePrecision), alpha: 1, enter: full ? 1 : st.enter, exit: full ? 1 : st.exit });
       continue;
     }
     if (frame < o.inFrame || frame > o.outFrame) continue;
     let alpha = 1;
-    if (o.fade > 0) alpha = Math.min(1, (frame - o.inFrame + 1) / o.fade, (o.outFrame - frame + 1) / o.fade);
+    if (o.fade > 0 && !full) alpha = Math.min(1, (frame - o.inFrame + 1) / o.fade, (o.outFrame - frame + 1) / o.fade);
     out.push({ overlay: o, text: write(o.text, o.datePrecision), alpha });
   }
   return out;

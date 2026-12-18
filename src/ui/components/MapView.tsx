@@ -633,7 +633,8 @@ export function MapView() {
     if (shot) {
       if (shotLook?.finish) finishLook(ctx, frame.x * dpr, frame.y * dpr, frame.w * dpr, frame.h * dpr, shotLook.look, (frame.w * dpr) / 1920);
       const o = s.presentOverlay;
-      overlayRects = drawShotOverlays(ctx, frame.w, frame.h, looked, o ? moveOverlay(shot, o.id, o.dx, o.dy, o.from) : shot, s.shotFrame, time, view, s.engineFor(shot.branch));
+      // (D506, present-4) Paused on the Shots page, texts show fully, to be edited; playing and the export fade them.
+      overlayRects = drawShotOverlays(ctx, frame.w, frame.h, looked, o ? moveOverlay(shot, o.id, o.dx, o.dy, o.from) : shot, s.shotFrame, time, view, s.engineFor(shot.branch), s.pageNow() === 'shots' && !s.playing);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.strokeStyle = 'rgba(255,255,255,0.35)';
       ctx.lineWidth = 1;
@@ -1620,6 +1621,8 @@ export function MapView() {
     }
     if (d.kind === 'pan') {
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      // (D506, present-2) On a shot's preview a slip under four pixels is still a click: the shot is not reframed.
+      if (presentation && shot && d.moved === 0 && Math.abs(dx) + Math.abs(dy) < 4) return;
       d.x = e.clientX; d.y = e.clientY; d.moved += Math.abs(dx) + Math.abs(dy);
       const next = panCamera(camera, view, dx, dy);
       if (shot) store.setLive({ presentCamera: next }); else store.setCamera(next);
@@ -1694,7 +1697,7 @@ export function MapView() {
     if (!presentation && !side && flatTakes() && flatUp(view, p)) { force((n) => n + 1); return; }
     // Framing the shot: the view dragged to becomes the shot's camera (still for the whole shot).
     if (presentation && d.kind === 'pan') {
-      if (d.moved >= 1) { commitShotCamera(); return; }
+      if (d.moved >= 4) { commitShotCamera(); return; }
       // A click on the preview (D239): the country there at the frame shown chosen, its looks in the Looks panel
       // (the topmost of the shot's layers holding the place); nothing there, nothing chosen.
       const sh = currentShot(), ll = e.button === 0 ? screenToLonLat(view, p[0], p[1]) : null;
@@ -2051,9 +2054,9 @@ export function MapView() {
       if (e.key === 'Escape') {
         // (Something half-drawn given up uses the key, D497: Escape backs out one step a press, and only a press that
         // gives nothing up here lets go of what is chosen, then puts Select in hand, App.tsx.)
-        const busy = polygon.length > 0 || shape.current.length > 0 || drag.current.kind !== 'none' || (!!store.splitLine && !store.pending) || (store.tool === 'regions' && store.regionPicks.length > 0) || !!store.pickOrigin || (store.riverDraft.length > 0 && store.tool === 'sculpt');
+        const busy = polygon.length > 0 || shape.current.length > 0 || drag.current.kind !== 'none' || (!!store.splitLine && !store.pending) || (store.tool === 'regions' && store.regionPicks.length > 0) || !!store.pickOrigin || !!store.pickCallout || (store.riverDraft.length > 0 && store.tool === 'sculpt');
         if (busy) e.preventDefault();
-        setPolygon([]); shape.current = []; shapeShown = []; setCursor(null); drag.current = { kind: 'none' }; if (store.splitLine && !store.pending) store.set({ splitLine: null }); if (store.tool === 'regions' && !store.dialog && store.regionPicks.length) store.set({ regionPicks: [] }); if (store.pickOrigin) store.set({ pickOrigin: null }); force((n) => n + 1);
+        setPolygon([]); shape.current = []; shapeShown = []; setCursor(null); drag.current = { kind: 'none' }; if (store.splitLine && !store.pending) store.set({ splitLine: null }); if (store.tool === 'regions' && !store.dialog && store.regionPicks.length) store.set({ regionPicks: [] }); if (store.pickOrigin) store.set({ pickOrigin: null }); if (store.pickCallout) store.set({ pickCallout: null }); force((n) => n + 1);
       }
       if (e.key === 'Enter' && store.tool === 'regions' && !store.dialog && store.regionPicks.length) store.set({ dialog: 'give-regions' });
       if (e.key === 'Enter' && (polygon.length || (store.tool === 'polygon' && shape.current.length))) finishPolygon();
@@ -2150,7 +2153,9 @@ export function MapView() {
   }
 
   // (input-31, D497: a closed hand while the map is being moved, with any tool: the drag moves the map and draws nothing.)
-  const cursorStyle = drag.current.kind === 'pan' ? 'grabbing' : drag.current.kind === 'swipe' || (overSplit && s.compare.on && !presentation) ? 'ew-resize' : presentation || lookOnly ? (drag.current.kind === 'overlay' || overOverlay ? 'move' : 'grab') : s.tool === 'select' ? 'grab' : s.tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default') : bzHover === 'piece' ? 'copy' : bzHover === 'close' ? 'pointer' : bzHover ? 'move' : 'crosshair';
+  // (D506, present-3) Choosing a callout's place: a crosshair, and a note on the preview itself (Esc gives it up).
+  const callout = presentation && !!s.pickCallout;
+  const cursorStyle = callout ? 'crosshair' : drag.current.kind === 'pan' ? 'grabbing' : drag.current.kind === 'swipe' || (overSplit && s.compare.on && !presentation) ? 'ew-resize' : presentation || lookOnly ? (drag.current.kind === 'overlay' || overOverlay ? 'move' : 'grab') : s.tool === 'select' ? 'grab' : s.tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default') : bzHover === 'piece' ? 'copy' : bzHover === 'close' ? 'pointer' : bzHover ? 'move' : 'crosshair';
   return (
     <div className="map-wrap" ref={wrapRef}>
       <canvas
@@ -2164,6 +2169,7 @@ export function MapView() {
         onContextMenu={(e) => { e.preventDefault(); countryMenu(e); }}
         data-testid="map-canvas"
       />
+      {callout && <div className="pick-note" data-testid="callout-pick-note">Click the place the callout points to · Esc: not now</div>}
       {!presentation && <MapHud view={view} quiet={quiet} />}
       {!presentation && !quiet && <FlatSideView />}
       {!presentation && !quiet && s.adjust && <SmartAdjustPanel />}

@@ -1,6 +1,7 @@
 // Sea level over time (Stage 8, D96): a map's sea at given dates, rising or falling steadily between
 // them; the coasts, and territory that ends at the coast, follow it.
-import { DialogFrame } from '../shell/DialogFrame.tsx';
+import { DialogFrame, InlineDialog } from '../shell/DialogFrame.tsx';
+import { useContext } from 'react';
 import { calendarNow } from '../calendar-now.ts';
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
@@ -25,6 +26,7 @@ export const seaLevelText = (m: number) => {
 const ICE_AGE: Array<[string, number]> = [['19000 BCE', -130], ['14500 BCE', -110], ['12000 BCE', -80], ['9500 BCE', -60], ['7000 BCE', -30], ['5000 BCE', -5], ['4000 BCE', 0]];
 
 export function SeaLevelDialog() {
+  const narrow = useContext(InlineDialog);
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const close = () => s.set({ dialog: null });
@@ -44,14 +46,14 @@ export function SeaLevelDialog() {
         </p></HelpNote>
         <p data-testid="sea-level-now">On {calendarNow().format(s.time, 'day')}: <b>{seaLevelText(now)}</b></p>
         {points.length > 0 && (
-          <table className="sea-level-table">
+          <table className="sea-level-table sea-keys">
             <thead><tr><th>Date</th><th>Sea level (m)</th><th /></tr></thead>
             <tbody>
               {points.map((p, i) => (
                 <tr key={`${p.day}:${p.ms}`}>
                   <td><DateField value={at(p)} onChange={(t) => t && Number.isFinite(t.day) && change(i, { day: t.day, ms: t.ms })} testId={`sea-date-${i}`} /></td>
                   <td><NumberField value={p.m} min={SEA_LEVEL_MIN} max={SEA_LEVEL_MAX} step={1} onCommit={(m) => change(i, { m })} testId={`sea-metres-${i}`} title="Metres above today's sea level (below: negative)" /></td>
-                  <td><button className="link" onClick={() => save(points.filter((_, j) => j !== i))} data-testid={`sea-remove-${i}`}>Remove</button></td>
+                  <td><button className="link" onClick={() => save(points.filter((_, j) => j !== i))} data-testid={`sea-remove-${i}`} title="Remove this date" aria-label="Remove this date">{narrow ? '×' : 'Remove'}</button></td>
                 </tr>
               ))}
             </tbody>

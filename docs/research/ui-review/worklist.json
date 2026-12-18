@@ -4762,8 +4762,8 @@
    "size": "small",
    "where": "Properties › Speed of the working view (unfolded)",
    "text": "When this is unfolded in Properties, its layout breaks. Each setting's name and explanation are squeezed into a column one word wide, about twenty lines each, and the choice is cut off ('Move the picture along, sharpen w…').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot"
   },
   {
    "pid": "mapstudio-107",
@@ -4774,8 +4774,8 @@
    "size": "small",
    "where": "Properties › Statistics (unfolded)",
    "text": "The values are cut off at the panel's right edge ('1050000…') and their remove buttons are out of sight. Big numbers also have no thousands separators, while the setting above says '80.0 million'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot"
   },
   {
    "pid": "mapstudio-109",
@@ -4798,8 +4798,8 @@
    "size": "small",
    "where": "Properties › Sea level over time (unfolded)",
    "text": "The table is wider than the panel. The 'Sea level (m)' heading is cut off and the Remove buttons are out of sight.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot"
   },
   {
    "pid": "mapstudio-112",
@@ -5086,8 +5086,8 @@
    "size": "small",
    "where": "What is shown › Terrain › 'Show the terrain: the heights of the land and the depths of the sea' (the window and Map Studio's Properties)",
    "text": "Keep the map's terrain look (relief strength and shading, colours and palette, sea floor, relief over the countries, finer heights) while 'Show the terrain: …' is unticked, so ticking it again brings back the same look instead of the first settings.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot"
   },
   {
    "pid": "dialogs-118",
@@ -5290,8 +5290,8 @@
    "size": "small",
    "where": "Map Studio › Properties › Calendar (opened in place)",
    "text": "Make the Calendar fit the 350-pixel Properties panel when it opens in place: today the months table's Leap column and each month's Remove button are cut off at the right edge, the weekday box after 'Year 1 begins on a' is squeezed to one letter, and short labels such as 'Hours in a day' wrap over two to four lines.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot"
   },
   {
    "pid": "mapstudio-85",
@@ -5350,8 +5350,8 @@
    "size": "small",
    "where": "Map Studio and Looks › Layers list (a click on a layer of areas, lines, points or conditions; '+ Layer'); Looks › Areas list ('+ Draw', the empty list's advice)",
    "text": "On Map Studio and on Looks, let a click on a layer of areas, lines, points or conditions in the Layers list (or making one with '+ Layer', or the Areas list's '+ Draw') only choose that layer, not quietly put History's drawing tool in hand ('Areas, lines & points' with 'Smart brush'; after it a click on 'States' arms the Territory brush set to 'Nobody (clear territory)') with no tool lit on the page's tool strip, and let the empty Areas list's advice point to History.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot"
   },
   {
    "pid": "looks-1",
@@ -6982,8 +6982,8 @@
    "size": "small",
    "where": "Top bar › map chooser (Presentation, with a shot open)",
    "text": "Choosing another map in the top bar leaves the old shot open, so the preview draws that shot's title, date and frame over the new map while the Shot panel edits a shot that is not on screen; close the shot, or open the new map's first shot.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot"
   },
   {
    "pid": "present-2",
@@ -6994,8 +6994,8 @@
    "size": "small",
    "where": "Presentation › Shots page and Export page › Preview",
    "text": "A click on the preview that slips by one pixel reframes the shot, and on an older moving shot it wipes out the whole camera move.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot"
   },
   {
    "pid": "present-3",
@@ -7006,8 +7006,8 @@
    "size": "small",
    "where": "Presentation › Shots page › Shot panel › 'Graphics and text' › '+ Callout'",
    "text": "After '+ Callout' the next click anywhere on the preview sets where it points, even much later; show a crosshair and a note on the preview itself, and let Esc cancel.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot"
   },
   {
    "pid": "present-4",
@@ -7018,8 +7018,8 @@
    "size": "small",
    "where": "Presentation › Shots page › Preview (a shot's first frame)",
    "text": "At a shot's first frame, where every shot opens, a new text box is invisible and the title faint because both fade in; show texts fully while they are being edited.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot"
   },
   {
    "pid": "present-6",

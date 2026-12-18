@@ -92,9 +92,14 @@ test('terrain is turned on for a map of the Earth, changed, turned off and undon
   assert.deepEqual(terrainLook(space()), { ...DEFAULT_TERRAIN_LOOK, rich: true, overTerritories: true, palette: 'atlas' });
   const off = cmd.setWorldTerrain(world, spaceId, null);
   assert.equal(terrainLook(space()), null);
-  assert.equal(worldSettings(space()).terrain, undefined, 'nothing left behind');
+  assert.equal(worldSettings(space()).terrain, undefined, 'no terrain drawn');
   world.applyDiffs(invertDiffs(off.diffs));
   assert.equal(terrainLook(space())!.palette, 'atlas', 'turning it off is undone in one step');
+  // (D506, dialogs-3) Hidden and shown again: the look tuned before, not the first settings.
+  cmd.setWorldTerrain(world, spaceId, null);
+  cmd.setWorldTerrain(world, spaceId, {});
+  assert.deepEqual(terrainLook(space()), { ...DEFAULT_TERRAIN_LOOK, rich: true, overTerritories: true, palette: 'atlas' }, 'shown again as it was');
+  assert.equal(worldSettings(space()).terrainHidden, undefined, 'the look kept aside is taken back');
   assert.ok(on.diffs.length > 0);
   // Other settings are kept.
   cmd.setWorldShow(world, spaceId, { working: { names: false } });

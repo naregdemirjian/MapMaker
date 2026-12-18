@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**217 done, 0 not kept, 1800 to do** of 2017.
+**227 done, 0 not kept, 1790 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -17,7 +17,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 1.9 | Interface size, contrast, focus outline | 16 | 16 |
 | 1.10 | One rule for hands: pinch, Space-drag, right-drag | 8 | 7 |
 | 2.1 | The worst faults | 12 | 12 |
-| 2.2 | The worst faults | 10 | 0 |
+| 2.2 | The worst faults | 10 | 10 |
 | 2.3 | The worst faults | 11 | 0 |
 | 2.4 | The worst faults | 6 | 0 |
 | 3a.1 | Timeline and story line | 33 | 0 |
@@ -347,16 +347,16 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 2.2. The worst faults
 
-- [ ] `dialogs-3` P1 fault: Keep the map's terrain look (relief strength and shading, colours and palette, sea floor, relief over the coun…
-- [ ] `mapstudio-106` P1 fault: When this is unfolded in Properties, its layout breaks. Each setting's name and explanation are squeezed into …
-- [ ] `mapstudio-107` P1 fault: The values are cut off at the panel's right edge ('1050000…') and their remove buttons are out of sight. Big n…
-- [ ] `mapstudio-111` P1 fault: The table is wider than the panel. The 'Sea level (m)' heading is cut off and the Remove buttons are out of si…
-- [ ] `mapstudio-5` P1 fault: On Map Studio and on Looks, let a click on a layer of areas, lines, points or conditions in the Layers list (o…
-- [ ] `mapstudio-64` P1 fault: Make the Calendar fit the 350-pixel Properties panel when it opens in place: today the months table's Leap col…
-- [ ] `present-1` P1 fault: Choosing another map in the top bar leaves the old shot open, so the preview draws that shot's title, date and…
-- [ ] `present-2` P1 fault: A click on the preview that slips by one pixel reframes the shot, and on an older moving shot it wipes out the…
-- [ ] `present-3` P1 fault: After '+ Callout' the next click anywhere on the preview sets where it points, even much later; show a crossha…
-- [ ] `present-4` P1 fault: At a shot's first frame, where every shot opens, a new text box is invisible and the title faint because both …
+- [x] `dialogs-3` P1 fault: Keep the map's terrain look (relief strength and shading, colours and palette, sea floor, relief over the coun… — D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot
+- [x] `mapstudio-106` P1 fault: When this is unfolded in Properties, its layout breaks. Each setting's name and explanation are squeezed into … — D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot
+- [x] `mapstudio-107` P1 fault: The values are cut off at the panel's right edge ('1050000…') and their remove buttons are out of sight. Big n… — D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot
+- [x] `mapstudio-111` P1 fault: The table is wider than the panel. The 'Sea level (m)' heading is cut off and the Remove buttons are out of si… — D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot
+- [x] `mapstudio-5` P1 fault: On Map Studio and on Looks, let a click on a layer of areas, lines, points or conditions in the Layers list (o… — D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot
+- [x] `mapstudio-64` P1 fault: Make the Calendar fit the 350-pixel Properties panel when it opens in place: today the months table's Leap col… — D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot
+- [x] `present-1` P1 fault: Choosing another map in the top bar leaves the old shot open, so the preview draws that shot's title, date and… — D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot
+- [x] `present-2` P1 fault: A click on the preview that slips by one pixel reframes the shot, and on an older moving shot it wipes out the… — D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot
+- [x] `present-3` P1 fault: After '+ Callout' the next click anywhere on the preview sets where it points, even much later; show a crossha… — D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot
+- [x] `present-4` P1 fault: At a shot's first frame, where every shot opens, a new text box is invisible and the title faint because both … — D506: Properties settings fit; terrain look kept; layer click only chooses; preview slip, callout crosshair+Esc, texts full while paused, map change closes shot
 
 ## 2.3. The worst faults
 

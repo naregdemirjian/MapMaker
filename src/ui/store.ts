@@ -827,7 +827,11 @@ export class AppStore {
     const layer = w.all('layer').find((l) => l.space_id === id && l.kind === 'partition');
     const space = isSpaceMap(w.get('map_space', id));
     const before = this.spaceId;
-    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, ...(space !== SPACE_TOOLS.includes(this.tool) || this.tool === 'select' ? { tool: 'select' as const } : {}) });
+    // (D506, present-1) A shot of another map is not left open over this one: this map's first shot opens, or none.
+    const shotOf = (r: { settings: string }) => parseJSON<{ spaceId?: string } | null>(r.settings, null)?.spaceId;
+    const shotRow = this.shotId ? w.get('sequence', this.shotId) : null;
+    const shot = shotRow && shotOf(shotRow) !== id ? { shotId: w.all('sequence').filter((r) => shotOf(r) === id).sort((a, b) => a.created_seq - b.created_seq)[0]?.id ?? null, pickCallout: null } : {};
+    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, ...shot, ...(space !== SPACE_TOOLS.includes(this.tool) || this.tool === 'select' ? { tool: 'select' as const } : {}) });
     this.mapChanged(before);
   }
   /** The Advance and buffer zone tool (D222): what it makes, how far (km), and how much the land slows it (0 to 1). */
@@ -1130,6 +1134,8 @@ export class AppStore {
     if (compare(this.time, first) < 0 || compare(this.time, hi) > 0) this.time = first;
   }
   set(patch: Partial<AppStore>) {
+    // (D506, present-3) A callout's place is chosen by the next click on its own shot only, not later elsewhere.
+    if (this.pickCallout && ('shotId' in patch || 'page' in patch || 'mode' in patch) && !('pickCallout' in patch)) patch = { ...patch, pickCallout: null };
     // (D496) A new drawing asked about: the note of one put aside before goes.
     if (patch.pending && this.keptNote?.kind === 'drawing' && !('keptNote' in patch)) patch = { ...patch, keptNote: null };
     // Selecting one thing (on the map, from a panel) ends a choice of several, unless it is part of it.

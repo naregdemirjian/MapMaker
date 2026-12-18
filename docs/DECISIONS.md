@@ -61,6 +61,36 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D506. The worst faults of Map Studio's Properties and the Presentation preview (17 December 2026)
+
+**Why.** Step 2.2 of the interface plan (D486; 10 points). Four settings opened in Properties ran past its edge or
+squeezed their words to one per line; one click lost a tuned terrain look; a click on a layer put a History tool in
+hand on pages without it; on the shot's preview a click that slipped a pixel reframed the shot, a callout waited for
+any later click, new texts were invisible at the first frame, and another map kept the old shot over it.
+
+**What.**
+- **Properties, opened in place** (mapstudio-106, -107, -111, -64): settings stand in one column (name and words
+  above, the choice the full width); Statistics and Sea level over time fit their tables (a × for Remove; the written
+  amount, "1.60 million", left to the window); amounts with thousands separators ("1,050,000", read back as
+  before); the Calendar takes the narrow layout of the Timeline's Calendar panel (D246): months table to the width,
+  a ×, its rows wrapping, the weekday box readable.
+- **The terrain's look kept while hidden** (dialogs-3): unticking keeps it aside in the map's settings
+  (`terrainHidden`); ticking brings it back as it was. Undo as before.
+- **A layer chosen only chooses** (mapstudio-5): on Map Studio and Looks a click on a layer, a new layer or the Areas
+  list's + Draw puts no History tool in hand (`toolIfHere` in `tools.ts`); there + Draw reads "Draw in History ↗"
+  and opens History with the tool; the empty list's advice says the tool is on the History page. History as before.
+- **The preview** (present-1 to -4): a slip under four pixels is a click (the rest of the app's rule); + Callout shows
+  a crosshair and a note on the preview, Esc gives it up, and another shot or page forgets it; choosing another map
+  opens that map's first shot, or none; paused on the Shots page every text that is on shows fully (playing, the
+  Export page and the export itself still fade them in).
+
+**Checked.** Type check; `npm test` (one test changed: the terrain shown again as it was); build; a scratch browser
+run: the four groups measured (nothing past the edge, no words squeezed), Select stays in hand over four layer
+rows in Map Studio, a 2-pixel slip keeps the shot and a 20-pixel drag reframes it, the callout's note and Esc; a
+picture of the preview at frame 1 with a new text box and the title in full.
+
+**Not tried.** Another map chosen with a shot open (the Mongols have one map): read in the code only.
+
 ### D505. The worst faults of the Timeline, the story line and History (17 December 2026)
 
 **Why.** Step 2.1 of the interface plan (D486; 12 points). A project opened six centuries after its story; a click

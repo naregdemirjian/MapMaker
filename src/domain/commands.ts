@@ -1439,11 +1439,14 @@ export function setWorldTerrain(world: World, spaceId: string, patch: Partial<Te
   // (D359) The richer relief is the Earth's alone, and an Earth map's terrain is turned on with it (the user's choice
   // of 8 December 2026); a look kept before stays as it was.
   const earth = terrainSourceOf(space) === 'earth';
-  const next = patch ? terrainLookOf({ ...(cur ?? { ...DEFAULT_TERRAIN_LOOK, ...(earth ? { rich: true } : {}) }), ...patch }) : null;
+  // (D506, dialogs-3) Hidden, the look is kept aside; shown again, it comes back as it was, not as at first.
+  const hidden = terrainLookOf(settings.terrainHidden);
+  const next = patch ? terrainLookOf({ ...(cur ?? hidden ?? { ...DEFAULT_TERRAIN_LOOK, ...(earth ? { rich: true } : {}) }), ...patch }) : null;
   if (next?.rich && !earth) delete next.rich;
-  const { terrain: _old, ...rest } = settings;
+  const { terrain: _old, terrainHidden: _hidden, ...rest } = settings;
   const label = !patch ? `Hide the terrain of "${space.name}"` : cur ? `Change the terrain of "${space.name}"` : `Show the terrain of "${space.name}"`;
-  return run(world, label, (tx) => { tx.update('map_space', { ...space, settings: JSON.stringify(next ? { ...rest, terrain: next } : rest) }); });
+  const kept = !patch && (cur ?? hidden) ? { ...rest, terrainHidden: cur ?? hidden } : rest;
+  return run(world, label, (tx) => { tx.update('map_space', { ...space, settings: JSON.stringify(next ? { ...rest, terrain: next } : kept) }); });
 }
 
 /** Gives a map a calendar of its own (D149), or (null) the Gregorian again. Nothing stored is changed: only how its dates are written. */

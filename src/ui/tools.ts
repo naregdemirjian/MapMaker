@@ -45,6 +45,11 @@ export const GROUND_TOOLS: string[] = ['sculpt', 'build'];
 export const DESIGN_TOOLS: string[] = ['draw-pen', 'shape', 'draw-brush', 'draw-text'];
 /** The pages with tools to draw with, and which tools each has. */
 export type ToolPage = 'map' | 'history' | 'looks';
+/**
+ * (D506, mapstudio-5) The tool a list's click or a new layer puts in hand on a page: the asked one where the page has
+ * it (History's drawing tools on History), else the tool already in hand: there the click only chooses.
+ */
+export const toolIfHere = (id: Tool, page: string, now: Tool): Tool => ((page === 'map' || page === 'history' || page === 'looks') && toolOnPage(id, page) ? id : now);
 export const toolOnPage = (id: string, page: ToolPage): boolean =>
   id === 'select' || (DESIGN_TOOLS.includes(id) ? page === 'looks' : page !== 'looks' && (page === 'map') === GROUND_TOOLS.includes(id));
 

@@ -15,7 +15,8 @@ import { HelpNote } from './Help.tsx';
 function AmountField({ value, onCommit, testId }: { value: number; onCommit: (n: number) => void; testId?: string }) {
   const [text, setText] = useState<string | null>(null);
   const commit = () => { if (text === null) return; const n = parseAmount(text); if (n !== null) onCommit(n); setText(null); };
-  return <input value={text ?? String(value)} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()}
+  // (D506, mapstudio-107) Big numbers with thousands separators, as the setting above writes them.
+  return <input value={text ?? value.toLocaleString('en', { maximumFractionDigits: 6 })} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()}
     title='A number, or with a word: "72 billion", "1.2 trillion", "300k"' data-testid={testId} className={text !== null && parseAmount(text) === null ? 'bad' : ''} />;
 }
 
@@ -41,6 +42,7 @@ export function StatisticsDialog() {
 
 /** The statistics of the map viewed, edited and saved together: in the dialog (`onDone`), or the Statistics panel (D241). */
 export function StatisticsBody({ onDone, onClose = { current: null } }: { onDone?: () => void; onClose?: { current: (() => void) | null } }) {
+  const narrow = useContext(InlineDialog) || !onDone;
   const s = useStore();
   const space = s.world!.get('map_space', s.spaceId)!;
   const stored = statisticsOf(space);
@@ -85,7 +87,7 @@ export function StatisticsBody({ onDone, onClose = { current: null } }: { onDone
                   <td><DateField value={fromJSONValue(k.at)} onChange={(t) => t && put(i, { keys: st.keys.map((x, m) => (m === j ? { ...x, at: toJSONValue(t) as [number, number] } : x)).sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]) })} /></td>
                   <td><AmountField value={k.value} onCommit={(n) => put(i, { keys: st.keys.map((x, m) => (m === j ? { ...x, value: n } : x)) })} testId={`statistic-${i}-value-${j}`} /></td>
                   <td className="muted">{formatStatistic(k.value, st.format, st.decimals)}</td>
-                  <td><button className="link" onClick={() => put(i, { keys: st.keys.filter((_, m) => m !== j) })}>Remove</button></td>
+                  <td><button className="link" onClick={() => put(i, { keys: st.keys.filter((_, m) => m !== j) })} title="Remove this value" aria-label="Remove this value">{narrow ? '×' : 'Remove'}</button></td>
                 </tr>
               ))}
             </tbody></table>
