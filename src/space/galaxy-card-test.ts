@@ -6,13 +6,19 @@
 // The costs measured are kept for this card, so that the studio's first slices on it are the right size at once.
 import type { Camera } from '../render-engine/camera.ts';
 import { galaxyModel, type GalaxySettings } from './galaxy.ts';
+import { newDesign } from './galaxy-design.ts';
 import { DEFAULT_APPEARANCE } from './galaxy-content.ts';
 import { keepCosts, SLICE_MOST } from './galaxy-slices.ts';
 import { DETAIL, galaxyVolume, type GalaxyCardTimes } from './galaxy-volume.ts';
 import { makeSpaceView } from './space-view.ts';
 
-/** The galaxy and view timed: a new barred spiral of four arms, seen tilted, as the studio opens on it. */
-export const CARD_TEST_GALAXY: GalaxySettings = { kind: 'invented', seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
+/** The six of the galaxy timed. */
+const SIX: GalaxySettings = { kind: 'invented', seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
+/**
+ * The galaxy and view timed: a new barred spiral of four arms, seen tilted, as the studio opens on it (since step 4b, a
+ * studio galaxy drawn with look 2, its star clouds laid on its maps in slices of their own: D904).
+ */
+export const CARD_TEST_GALAXY: GalaxySettings = { ...SIX, v: 2, design: newDesign(SIX, 1) };
 export const CARD_TEST_CAMERA: Camera = { lon: -60, lat: 28, zoom: 0, rotation: 0, projection: 'equirectangular' } as Camera;
 /** The studio's picture at the user's window size, 1,916 × 1,118 (its left column and header aside; D491). */
 export const CARD_TEST_SIZE: [number, number] = [1252, 1013];

@@ -56,7 +56,8 @@ export const MAX_ARMS = 12;
  * (how much it dims light seen straight through the disc); alpha, how its old disc's light varies from place to
  * place. All from the place in light-years: a map of any size is the same galaxy, with less or more of its detail.
  */
-export const MAP_FS = /* glsl */ `#version 300 es
+/** The face-on maps' program up to their light (both looks: D904). */
+const MAP_HEAD = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 uniform vec2 u_size;
@@ -213,16 +214,42 @@ void main() {
   // (Close in, D435: the dust gathered into dark clouds, in places most of it.)
   float patchy = sm(0.12, 0.45, cloudy(sClose + 3u, vec2(wx - 5100.0 * S, wy + 2300.0 * S), 900.0, 2, false));
   tau *= max(0.0, 1.0 + (0.1 + 0.5 * patchy) * clumps(sClose, vec2(wx, wy), 90.0) + 0.15 * finer(sClose + 11u, vec2(wx, wy) + vec2(77.0, -41.0) * S, 150.0));
-  // Light: young blue-white stars along the arms, in clumps; glowing gas along the arms' inner edges, in ragged patches.
+`;
+/** Look 1's light (today's galaxies and those made before step 4b, D904): young stars in clumps of noise, glowing gas in ragged patches. */
+const MAP_LIGHT_1 = /* glsl */ `  // Light: young blue-white stars along the arms, in clumps; glowing gas along the arms' inner edges, in ragged patches.
   float young = (armLight * (0.3 + 0.9 * clump * clump) + armBroad * 0.05 * flock) * mid * 1.6 + mid * flock * flock * 0.03;
   young *= max(0.0, 1.0 + 0.35 * finer(sClose + 23u, vec2(wx, wy), 110.0));
   float pinkN = cloudy(sFine, vec2(wx - 9100.0 * S, wy + 4700.0 * S), 1700.0, 4, false);
   float pink = min(1.3, glowBand) * insideBar * pow(max(0.0, pinkN - 0.05), 3.0) * mid * 5.0;
-  // The old disc's own grain: brighter in its clouds and along the arms.
+`;
+/** The rest: the old disc's grain, and what the maps hold. */
+const MAP_TAIL = /* glsl */ `  // The old disc's own grain: brighter in its clouds and along the arms.
   float oldMod = (0.62 + 0.3 * puff + 0.2 * sA) * 0.95 + armBroad * 0.35;
   oldMod *= 1.0 + 0.06 * finer(sClose + 37u, vec2(wx, wy), 90.0);
   o = vec4(young, pink, tau, max(0.0, oldMod));
 }`;
+export const MAP_FS = MAP_HEAD + MAP_LIGHT_1 + MAP_TAIL;
+
+/**
+ * Look 2's numbers (D904; galaxy-clouds.ts lays its clouds by them): the share of the arms' young light the maps keep
+ * smooth (the clouds carry the rest); how much brighter a glowing region's white-blue heart is at its middle than its glow
+ * (a heart a quarter as wide holding a third of its light, a ring's a quarter); the faint even glow of gas along the arms'
+ * inner edges, between its regions.
+ */
+export const LOOK2 = { smooth: 0.3, heart: { glow: 5.83, ring: 4.03 }, glowBand: 0.02 } as const;
+/**
+ * Look 2's light (galaxies made in the studio from step 4b on, D904): the young stars' smooth share alone, a little
+ * clumpy (the star clouds laid on after carry the rest: galaxy-clouds.ts); the glowing gas a faint even glow along the
+ * arms' inner edges (its regions are laid on in chains). (The clumps' mean is about 0.85 here against look 1's 0.58.)
+ */
+const MAP_LIGHT_2 = /* glsl */ `  // Light (look 2): the young stars' smooth share; the glowing gas a faint even glow along the arms' inner edges.
+  float young = (armLight * (0.7 + 0.3 * clump) + armBroad * 0.05 * flock) * mid * 1.6 * ${(LOOK2.smooth * 0.68).toFixed(4)} + mid * flock * flock * 0.03;
+  young *= max(0.0, 1.0 + 0.35 * finer(sClose + 23u, vec2(wx, wy), 110.0));
+  float pinkN = cloudy(sFine, vec2(wx - 9100.0 * S, wy + 4700.0 * S), 1700.0, 2, false);
+  float pink = min(1.3, glowBand) * insideBar * mid * ${LOOK2.glowBand.toFixed(4)} * max(0.0, 0.7 + 0.6 * pinkN);
+`;
+/** The face-on maps of look 2 (D904). */
+export const MAP2_FS = MAP_HEAD + MAP_LIGHT_2 + MAP_TAIL;
 
 /**
  * Glowing clouds and young clusters laid onto the face-on maps (additively): each a soft ragged blob. Glowing gas
@@ -270,6 +297,53 @@ void main() {
   heart *= max(0.0, 1.0 + 1.2 * knots);
   // (Young stars, glowing gas: as the face-on maps hold them.)
   o = v_kind < 0.5 ? vec4(heart * 0.8 + v * 0.1, v * 0.5 + heart * 0.25, 0.0, 0.0) : vec4(v * 0.85 + heart * 0.7, 0.0, 0.0, 0.0);
+}`;
+
+/**
+ * Look 2's clouds (D904; galaxy-clouds.ts), laid onto the face-on maps additively: each an oval of young stars, a glowing
+ * region of gas with its white-blue heart, or a ring of glowing gas round a cavity with its heart within. As bright in
+ * all where it is smaller than a texel (its light spread over the texel), its heart too.
+ */
+export const CLOUD2_VS = /* glsl */ `#version 300 es
+in vec2 a_corner;
+in vec4 a_cloud;   // where (x, y, ly), its long and short half-axes (ly)
+in vec4 a_more;    // its peak light, its kind (0 young stars, 1 glowing gas, 2 a ring of it), its long axis' angle (radians), the turn of its ragged edge
+uniform float u_px;
+uniform vec4 u_rect;        // the square of the disc painted: its corner (x, y) and side (ly)
+out vec2 v_q, v_h;          // the place within it, in its half-axes and in its heart's
+flat out float v_lum, v_heart, v_kind, v_turn, v_big;
+void main() {
+  vec2 ab = max(a_cloud.zw, vec2(u_px * 0.6)), hb = max(a_cloud.zw * 0.245, vec2(u_px * 0.6));
+  vec2 local = a_corner * max(ab * 2.2, vec2(u_px * 1.5));
+  float c = cos(a_more.z), s = sin(a_more.z);
+  vec2 p = a_cloud.xy + vec2(local.x * c - local.y * s, local.x * s + local.y * c);
+  v_q = local / ab; v_h = local / hb;
+  float area = a_cloud.z * a_cloud.w;
+  v_lum = a_more.x * area / (ab.x * ab.y);
+  v_heart = a_more.x * (a_more.y < 0.5 ? 0.0 : a_more.y < 1.5 ? ${LOOK2.heart.glow.toFixed(3)} : ${LOOK2.heart.ring.toFixed(3)}) * area * 0.060025 / (hb.x * hb.y);
+  v_kind = a_more.y; v_turn = a_more.w; v_big = min(ab.x, ab.y) / u_px;
+  gl_Position = vec4((p - u_rect.xy) / u_rect.z * 2.0 - 1.0, 0.0, 1.0);
+}`;
+export const CLOUD2_FS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 v_q, v_h;
+flat in float v_lum, v_heart, v_kind, v_turn, v_big;
+uniform uint u_seed;
+out vec4 o;
+${NOISE}
+void main() {
+  // (Ragged: its edge pushed in and out, where it is wide enough to show it.)
+  float rag = v_big > 1.5 ? 1.0 + 0.3 * noise2(v_q * 1.6 + vec2(v_turn, -v_turn), u_seed * 7u + 4u) : 1.0;
+  float d2 = dot(v_q, v_q) / (rag * rag);
+  if (d2 > 8.0) discard;
+  if (v_kind < 0.5) { o = vec4(v_lum * exp(-2.0 * d2), 0.0, 0.0, 0.0); return; }
+  // (Young stars, glowing gas: as the face-on maps hold them. A ring: its gas round a cavity, a little within; brighter on
+  // one side, where it pushes into denser gas (as bright in all: 0.59 is the side's mean round it).)
+  float ring = (sqrt(d2) - 0.72) / 0.16;
+  float side = (0.3 + 0.7 * smoothstep(-0.4, 0.9, cos(atan(v_q.y, v_q.x) - v_turn * 2.39996))) / 0.59;
+  float gas = v_kind < 1.5 ? exp(-2.0 * d2) : exp(-ring * ring) * side + 0.15 * exp(-2.0 * d2);
+  o = vec4(v_heart * exp(-2.0 * dot(v_h, v_h)), v_lum * gas, 0.0, 0.0);
 }`;
 
 /** The camera's uniforms and how a pixel of the picture becomes a ray (the same as SpaceView's projection). */
@@ -818,6 +892,65 @@ uniform sampler2D u_src;
 uniform vec2 u_size;        // the target's size (px)
 out vec4 o;
 void main() { o = texture(u_src, gl_FragCoord.xy / u_size); }`;
+
+/**
+ * A program of look 2's made from look 1's (D904): each change made exactly where it is meant (an error at once if
+ * look 1's text has moved), so that look 1's programs stay as they are, to the letter.
+ */
+function lookTwo(src: string, edits: ReadonlyArray<readonly [string, string]>): string {
+  let out = src;
+  for (const [was, now] of edits) {
+    if (out.split(was).length !== 2) throw new Error(`galaxy look 2: not found once: ${was.trim().slice(0, 60)}`);
+    out = out.replace(was, now);
+  }
+  return out;
+}
+/**
+ * (Look 2's, D904.) The dust between heights `za` and `zb` (as `dustAt`'s, summed along the height: its profile's own
+ * share between them, its clumps as at `p`): the thin sheet dimmed by the dust truly in front of it, however the steps
+ * fall (look 1's sheet, dimmed by the dust before the step that crosses the plane and half that step's, is dimmed a
+ * little more at the working detail's longer steps than at a render's).
+ */
+const DUST_COLUMN = /* glsl */ `
+float dustColumn(vec3 p, float sigma, float detail, float za, float zb) {
+  if (sigma <= 0.0) return 0.0;
+  float n = texture(u_noise, p / u_dust.z).r;
+  if (detail > 0.5) n = n * 0.62 + texture(u_noise, p / (u_dust.z * 0.27) + 0.37).g * 0.38;
+  float clump = mix(1.0, max(0.0, 0.25 + 1.5 * n), u_dust.y);
+  float lifted = u_dust.w * smoothstep(0.55, 0.85, texture(u_noise, p / (u_dust.z * 2.3) + 0.71).g);
+  float h = u_h.w, H = u_h.w * 3.5;
+  float thin = abs(1.0 / (1.0 + exp(-2.0 * zb / h)) - 1.0 / (1.0 + exp(-2.0 * za / h)));
+  float lift = abs(1.0 / (1.0 + exp(-2.0 * zb / H)) - 1.0 / (1.0 + exp(-2.0 * za / H)));
+  return u_dust.x * sigma * (thin * clump + lift * lifted);
+}
+`;
+const DUST_AT_END = '  return u_dust.x * sigma * (sech2n(p.z, u_h.w) * clump + lifted);\n}\n';
+/**
+ * Look 2's 3D (D904): its young stars' and glowing gas's light all in the thin sheet where a slanted ray crosses the
+ * plane (look 1 keeps 0.7 of it there and the rest in layers read along the ray: a compact star cloud read so streaks
+ * along it, which the quick picture does not), the sheet dimmed by the dust truly in front of it (`DUST_COLUMN`: as
+ * much at any steps, so the quick picture, the working view and a render agree); the dust as look 1's.
+ */
+export const VOLUME2_FS = lookTwo(VOLUME_FS, [
+  [DUST_AT_END, DUST_AT_END + DUST_COLUMN],
+  ['    float sheet = meets ? 0.7 * sm(0.1, 0.3, rz) : 0.0;\n', '    float sheet = meets ? 0.7 * sm(0.1, 0.3, rz) : 0.0, sheetL = meets ? sm(0.1, 0.3, rz) : 0.0;\n'],
+  ['      e += u_cYoung * (m.r * sech2n(p.z, u_h.y) * u_gain.x * (1.0 - sheet));', '      e += u_cYoung * (m.r * sech2n(p.z, u_h.y) * u_gain.x * (1.0 - sheetL));'],
+  ['      e += u_cHii * (m.g * sech2n(p.z, u_h.z) * u_gain.y * (1.0 - sheet));', '      e += u_cHii * (m.g * sech2n(p.z, u_h.z) * u_gain.y * (1.0 - sheetL));'],
+  ['u_cHii * (mc.g * u_gain.y)) * (sheet / rz);', 'u_cHii * (mc.g * u_gain.y)) * (sheetL / rz);'],
+  ['        L += T * sqrt(Ts) * (eS', '        L += T * exp(-u_kappa * (dustColumn(p, m.b * (1.0 - sheet) + mc.b * sheet, u_detail, p0.z, 0.0) / rz)) * (eS'],
+]);
+/** Look 2's quick picture (D904): its young light and gas in the sheet as look 2's 3D has them, dimmed as its 3D dims them. */
+export const QUICK2_FS = lookTwo(QUICK_FS, [
+  [DUST_AT_END, DUST_AT_END + DUST_COLUMN],
+  ['        float sheet = 0.7 * sm(0.1, 0.3, rz);', '        float sheet = 0.7 * sm(0.1, 0.3, rz), sheetL = sm(0.1, 0.3, rz);'],
+  ['* yL * ((1.0 - sheet) / rz);', '* yL * ((1.0 - sheetL) / rz);'],
+  ['* (sheet / rz) * sheetDim(ro, rd, t0, t1, rz, dA, dB);', '* (sheetL / rz) * exp(-dustBefore(0.0, dA, dB));'],
+  ['      float sheet = meets ? 0.7 * sm(0.1, 0.3, rz) : 0.0;\n      float footC', '      float sheet = meets ? 0.7 * sm(0.1, 0.3, rz) : 0.0, sheetL = meets ? sm(0.1, 0.3, rz) : 0.0;\n      float footC'],
+  ['          e += u_cYoung * (m.r * sech2n(p.z, u_h.y) * u_gain.x * (1.0 - sheet));', '          e += u_cYoung * (m.r * sech2n(p.z, u_h.y) * u_gain.x * (1.0 - sheetL));'],
+  ['          e += u_cHii * (m.g * sech2n(p.z, u_h.z) * u_gain.y * (1.0 - sheet));', '          e += u_cHii * (m.g * sech2n(p.z, u_h.z) * u_gain.y * (1.0 - sheetL));'],
+  ['          Lm += Tm * sqrt(Ts) * (u_cYoung', '          Lm += Tm * exp(-u_kappa * (dustColumn(p, m.b * (1.0 - sheet) + mc.b * sheet, 0.0, p0.z, 0.0) / rz)) * (u_cYoung'],
+  ['u_cHii * (mc.g * u_gain.y)) * (sheet / rz);\n        }', 'u_cHii * (mc.g * u_gain.y)) * (sheetL / rz);\n        }'],
+]);
 
 /**
  * Single stars: points in space, each as bright as its light at the camera's distance spread over a pixel's patch

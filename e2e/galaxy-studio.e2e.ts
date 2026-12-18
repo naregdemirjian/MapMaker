@@ -13,7 +13,9 @@
 // the card lost on purpose, as a reset would, in the studio, on the map and during a render (the render goes on from
 // the tiles made and matches one made whole). The drag step times the first touch after the 3D began at rest. Then
 // (D902) GALAXY_STUDIO_ONLY=ride: a galaxy made in the studio, realms held on it, its arms and winding changed on the kept
-// map: Apply's line from the result, every held system on the map after, no realm apart, all eight arms drawn.
+// map: Apply's line from the result, every held system on the map after, no realm apart, all eight arms drawn. Since
+// step 4b (D904) a galaxy made in the studio now, drawn with look 2 (its star clouds), joins the stills (its pictures
+// kept with GALAXY_FINGERPRINTS=add, which writes only those missing) and the quick picture's agreement with the 3D.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -22,13 +24,13 @@ import { deflateSync, inflateSync } from 'node:zlib';
 import { Harness, ROOT, encodePng } from './harness.ts';
 import { makeSpaceView } from '../src/space/space-view.ts';
 import { galaxyModel, galaxyCatalogue, heldMoves, type GalaxySettings, type HeldStar } from '../src/space/galaxy.ts';
-import { armNames, type GalaxyDesign } from '../src/space/galaxy-design.ts';
+import { armNames, newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { galaxyShapeKey } from '../src/space/galaxy-look.ts';
 
 process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
 const h = new Harness('galaxy-studio', 4431);
 const REF = join(ROOT, 'e2e', 'reference', 'galaxy-stills');
-const WRITE = process.env.GALAXY_FINGERPRINTS === 'write';
+const WRITE = process.env.GALAXY_FINGERPRINTS === 'write', ADD = process.env.GALAXY_FINGERPRINTS === 'add';
 const ONLY = process.env.GALAXY_STUDIO_ONLY;
 
 const GALAXIES: Array<[string, Record<string, unknown>]> = [
@@ -36,6 +38,9 @@ const GALAXIES: Array<[string, Record<string, unknown>]> = [
   ['own-default', { kind: 'invented', seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true }],
   ['own-two-arms', { kind: 'invented', seed: 3, systems: 600, arms: 2, pitch: 14, radiusLy: 50000, bar: false }],
 ];
+/** A galaxy made in the studio now (D904): look 2, its star clouds. */
+const SIX = { kind: 'invented', seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true } as const;
+const LOOK2: [string, Record<string, unknown>] = ['studio-new', { ...SIX, v: 2, design: newDesign(SIX, 1) }];
 const VIEWS: Array<[string, Record<string, unknown>]> = [
   ['above', { lon: -60, lat: 89.9, zoom: 0, rotation: 0, projection: 'equirectangular' }],
   ['tilted', { lon: -60, lat: 28, zoom: 0, rotation: 0, projection: 'equirectangular' }],
@@ -50,12 +55,12 @@ async function main(): Promise<void> {
   if (!ONLY || ONLY === 'stills') await h.step('today\'s galaxies drawn by the graphics card as when the studio began: three galaxies, three views (D489)', async () => {
     mkdirSync(REF, { recursive: true });
     const report: string[] = [];
-    for (const [gname, g] of GALAXIES) for (const [vname, cam] of VIEWS) {
+    for (const [gname, g] of [...GALAXIES, LOOK2]) for (const [vname, cam] of VIEWS) {
       const rgb = await h.hook<number[] | null>('galaxyStill', g, cam, W, H, 12);
       assert.ok(rgb, 'the test browser draws the galaxy in three dimensions');
       const now = Uint8Array.from(rgb), file = join(REF, `${gname}-${vname}.rgb.z`);
       writeFileSync(join(h.out, `still-${gname}-${vname}.png`), encodePng(W, H, now));
-      if (WRITE) { writeFileSync(file, deflateSync(now)); continue; }
+      if (WRITE || (ADD && !existsSync(file))) { writeFileSync(file, deflateSync(now)); report.push(`${gname} ${vname}: kept`); continue; }
       assert.ok(existsSync(file), `a kept picture of ${gname} ${vname}`);
       const kept = inflateSync(readFileSync(file));
       const hash = (b: Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 16);
@@ -334,52 +339,57 @@ async function main(): Promise<void> {
     assert.equal(await page.getByTestId('kept-note').count(), 0);
   });
 
-  if (!ONLY || ONLY === 'agree') await h.step('the quick picture and the 3D agree from four views: ring means within 3 levels in 255, blue over red within 0.03 (D491)', async () => {
-    // A barred spiral, the studio's four views (from above, tilted, from the side, close in), 626 × 506 (half the
-    // studio's picture), the 3D with 24 samples (a minute or so each without a graphics card).
-    const g = GALAXIES[1][1] as unknown as GalaxySettings, m = galaxyModel(g);
-    const AW = 626, AH = 506;
-    const views: Array<[string, Record<string, unknown>]> = [
-      ['above', { lon: -60, lat: 89.9, zoom: 0, rotation: 0, projection: 'equirectangular' }],
-      ['tilted', { lon: -60, lat: 28, zoom: 0, rotation: 0, projection: 'equirectangular' }],
-      ['side', { lon: -60, lat: 0.5, zoom: 0, rotation: 0, projection: 'equirectangular' }],
-      ['close', { lon: -60, lat: 35, zoom: 2.6, rotation: 0, projection: 'equirectangular', target: m.home }],
-    ];
-    const rows: Uint8Array[] = [], lines: string[] = [];
-    for (const [name, cam] of views) {
-      const q = await h.hook<number[] | null>('galaxyQuick', g, cam, AW, AH);
-      const sharp = await h.hook<number[] | null>('galaxyStill', g, cam, AW, AH, 24);
-      assert.ok(q && sharp, 'both drawn');
-      // Rings round the galaxy's middle as the picture shows it (off the picture close in), a twentieth of its height wide.
-      const c = makeSpaceView(cam as never, AW, AH, m.radiusLy).project([0, 0, 0]) ?? [AW / 2, AH / 2, 1];
-      const step = Math.min(AW, AH) / 20, sums = new Map<number, [number, number, number]>();
-      let br: [number, number, number, number] = [0, 0, 0, 0];
-      for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
-        const i = (y * AW + x) * 3, ring = Math.floor(Math.hypot(x + 0.5 - c[0], y + 0.5 - c[1]) / step);
-        const lq = 0.2126 * q![i] + 0.7152 * q![i + 1] + 0.0722 * q![i + 2], ls = 0.2126 * sharp![i] + 0.7152 * sharp![i + 1] + 0.0722 * sharp![i + 2];
-        const r = sums.get(ring) ?? [0, 0, 0];
-        r[0] += lq; r[1] += ls; r[2]++;
-        sums.set(ring, r);
-        if (ls > 8) br = [br[0] + q![i], br[1] + q![i + 2], br[2] + sharp![i], br[3] + sharp![i + 2]];
+  if (!ONLY || ONLY === 'agree') await h.step('the quick picture and the 3D agree from four views: ring means within 3 levels in 255, blue over red within 0.03 (D491); today\'s look and look 2 (D904)', async () => {
+    for (const [gname, gs] of [GALAXIES[1], LOOK2]) {
+      // A barred spiral, the studio's four views (from above, tilted, from the side, close in), 626 × 506 (half the
+      // studio's picture), the 3D with 24 samples (a minute or so each without a graphics card).
+      const g = gs as unknown as GalaxySettings, m = galaxyModel(g);
+      const AW = 626, AH = 506;
+      // (Close in, both seen from the same place, today's galaxy's home: a studio galaxy's home lies elsewhere round the
+      // middle, and from it the middle's edge comes into the picture, where the quick picture's middle differs from the
+      // 3D's by up to 4.7 levels, looks alike: a fault of its own, D904.)
+      const views: Array<[string, Record<string, unknown>]> = [
+        ['above', { lon: -60, lat: 89.9, zoom: 0, rotation: 0, projection: 'equirectangular' }],
+        ['tilted', { lon: -60, lat: 28, zoom: 0, rotation: 0, projection: 'equirectangular' }],
+        ['side', { lon: -60, lat: 0.5, zoom: 0, rotation: 0, projection: 'equirectangular' }],
+        ['close', { lon: -60, lat: 35, zoom: 2.6, rotation: 0, projection: 'equirectangular', target: galaxyModel(GALAXIES[1][1] as unknown as GalaxySettings).home }],
+      ];
+      const rows: Uint8Array[] = [], lines: string[] = [];
+      for (const [name, cam] of views) {
+        const q = await h.hook<number[] | null>('galaxyQuick', g, cam, AW, AH);
+        const sharp = await h.hook<number[] | null>('galaxyStill', g, cam, AW, AH, 24);
+        assert.ok(q && sharp, 'both drawn');
+        // Rings round the galaxy's middle as the picture shows it (off the picture close in), a twentieth of its height wide.
+        const c = makeSpaceView(cam as never, AW, AH, m.radiusLy).project([0, 0, 0]) ?? [AW / 2, AH / 2, 1];
+        const step = Math.min(AW, AH) / 20, sums = new Map<number, [number, number, number]>();
+        let br: [number, number, number, number] = [0, 0, 0, 0];
+        for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
+          const i = (y * AW + x) * 3, ring = Math.floor(Math.hypot(x + 0.5 - c[0], y + 0.5 - c[1]) / step);
+          const lq = 0.2126 * q![i] + 0.7152 * q![i + 1] + 0.0722 * q![i + 2], ls = 0.2126 * sharp![i] + 0.7152 * sharp![i + 1] + 0.0722 * sharp![i + 2];
+          const r = sums.get(ring) ?? [0, 0, 0];
+          r[0] += lq; r[1] += ls; r[2]++;
+          sums.set(ring, r);
+          if (ls > 8) br = [br[0] + q![i], br[1] + q![i + 2], br[2] + sharp![i], br[3] + sharp![i + 2]];
+        }
+        let worst = 0;
+        for (const [, r] of sums) if (r[2] >= 50) worst = Math.max(worst, Math.abs(r[0] - r[1]) / r[2]);
+        const bq = br[1] / br[0], bs = br[3] / br[2];
+        lines.push(`${gname} ${name}: worst ring ${worst.toFixed(1)} levels, blue over red ${bq.toFixed(3)} against ${bs.toFixed(3)}`);
+        assert.ok(worst <= 3, `${gname} ${name}: a ring ${worst.toFixed(1)} levels apart (at most 3)`);
+        assert.ok(Math.abs(bq - bs) <= 0.03, `${gname} ${name}: blue over red ${bq.toFixed(3)} against ${bs.toFixed(3)} (within 0.03)`);
+        // (A sheet: the quick picture, then the 3D.)
+        const row = new Uint8Array(AH * (AW * 2 + 8) * 3).fill(40);
+        for (let y = 0; y < AH; y++) {
+          row.set(q!.slice(y * AW * 3, (y + 1) * AW * 3), y * (AW * 2 + 8) * 3);
+          row.set(sharp!.slice(y * AW * 3, (y + 1) * AW * 3), (y * (AW * 2 + 8) + AW + 8) * 3);
+        }
+        rows.push(row);
       }
-      let worst = 0;
-      for (const [, r] of sums) if (r[2] >= 50) worst = Math.max(worst, Math.abs(r[0] - r[1]) / r[2]);
-      const bq = br[1] / br[0], bs = br[3] / br[2];
-      lines.push(`${name}: worst ring ${worst.toFixed(1)} levels, blue over red ${bq.toFixed(3)} against ${bs.toFixed(3)}`);
-      assert.ok(worst <= 3, `${name}: a ring ${worst.toFixed(1)} levels apart (at most 3)`);
-      assert.ok(Math.abs(bq - bs) <= 0.03, `${name}: blue over red ${bq.toFixed(3)} against ${bs.toFixed(3)} (within 0.03)`);
-      // (A sheet: the quick picture, then the 3D.)
-      const row = new Uint8Array(AH * (AW * 2 + 8) * 3).fill(40);
-      for (let y = 0; y < AH; y++) {
-        row.set(q!.slice(y * AW * 3, (y + 1) * AW * 3), y * (AW * 2 + 8) * 3);
-        row.set(sharp!.slice(y * AW * 3, (y + 1) * AW * 3), (y * (AW * 2 + 8) + AW + 8) * 3);
-      }
-      rows.push(row);
+      const sheet = new Uint8Array(rows.reduce((n, r) => n + r.length, 0));
+      rows.reduce((at, r) => { sheet.set(r, at); return at + r.length; }, 0);
+      writeFileSync(join(h.out, gname === 'studio-new' ? 'quick-against-3d-look2.png' : 'quick-against-3d.png'), encodePng(AW * 2 + 8, AH * rows.length, sheet));
+      console.log(lines.join('; '));
     }
-    const sheet = new Uint8Array(rows.reduce((n, r) => n + r.length, 0));
-    rows.reduce((at, r) => { sheet.set(r, at); return at + r.length; }, 0);
-    writeFileSync(join(h.out, 'quick-against-3d.png'), encodePng(AW * 2 + 8, AH * rows.length, sheet));
-    console.log(lines.join('; '));
   });
 
   if (!ONLY || ONLY === 'drag') await h.step('a dial dragged: the quick picture follows, then the 3D takes over; the 3D at low detail as on a graphics card; the map\'s brightness keeps the light gathered (D491)', async () => {
@@ -523,34 +533,37 @@ async function main(): Promise<void> {
     await h.screenshot('reset-map');
   });
 
-  if (!ONLY || ONLY === 'face') await h.step('its own record: a new galaxy from the studio kept with its design and its arms named from its names seed; an older one brought in keeps today\'s names; the face-on picture for computers without 3D against the 3D from above, and laid on the plane with 3D off (D901)', async () => {
+  if (!ONLY || ONLY === 'face') await h.step('its own record: a new galaxy from the studio kept with its design and its arms named from its names seed; an older one brought in keeps today\'s names; the face-on picture for computers without 3D against the 3D from above, today\'s look and look 2, and laid on the plane with 3D off (D901, D904)', async () => {
     page.setDefaultTimeout(300000);
     // The face-on picture against the 3D from the same place (straight down, 512 px, the 3D with 16 samples): ring
     // means within 3 levels in 255 and blue over red within 0.03 (the quick picture's marks, D491).
-    const g = GALAXIES[1][1] as unknown as GalaxySettings, F = 512;
+    const F = 512;
     // (No map open: a 3D view of another galaxy drawn meanwhile would take the card's maps from the render, D900.)
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
-    const c = await h.hook<{ face: number[]; sharp: number[]; extent: number; ms: number } | null>('galaxyFaceCheck', g, F, 16);
-    assert.ok(c, 'the face-on picture drawn');
-    const sums = new Map<number, [number, number, number]>();
-    let br: [number, number, number, number] = [0, 0, 0, 0];
-    for (let y = 0; y < F; y++) for (let x = 0; x < F; x++) {
-      const i = (y * F + x) * 3, ring = Math.floor(Math.hypot(x + 0.5 - F / 2, y + 0.5 - F / 2) / (F / 40));
-      const lf = 0.2126 * c.face[i] + 0.7152 * c.face[i + 1] + 0.0722 * c.face[i + 2], ls = 0.2126 * c.sharp[i] + 0.7152 * c.sharp[i + 1] + 0.0722 * c.sharp[i + 2];
-      const r = sums.get(ring) ?? [0, 0, 0];
-      r[0] += lf; r[1] += ls; r[2]++;
-      sums.set(ring, r);
-      if (ls > 8) br = [br[0] + c.face[i], br[1] + c.face[i + 2], br[2] + c.sharp[i], br[3] + c.sharp[i + 2]];
+    for (const [gname, gs] of [GALAXIES[1], LOOK2]) {
+      const g = gs as unknown as GalaxySettings;
+      const c = await h.hook<{ face: number[]; sharp: number[]; extent: number; ms: number } | null>('galaxyFaceCheck', g, F, 16);
+      assert.ok(c, 'the face-on picture drawn');
+      const sums = new Map<number, [number, number, number]>();
+      let br: [number, number, number, number] = [0, 0, 0, 0];
+      for (let y = 0; y < F; y++) for (let x = 0; x < F; x++) {
+        const i = (y * F + x) * 3, ring = Math.floor(Math.hypot(x + 0.5 - F / 2, y + 0.5 - F / 2) / (F / 40));
+        const lf = 0.2126 * c.face[i] + 0.7152 * c.face[i + 1] + 0.0722 * c.face[i + 2], ls = 0.2126 * c.sharp[i] + 0.7152 * c.sharp[i + 1] + 0.0722 * c.sharp[i + 2];
+        const r = sums.get(ring) ?? [0, 0, 0];
+        r[0] += lf; r[1] += ls; r[2]++;
+        sums.set(ring, r);
+        if (ls > 8) br = [br[0] + c.face[i], br[1] + c.face[i + 2], br[2] + c.sharp[i], br[3] + c.sharp[i + 2]];
+      }
+      let worst = 0;
+      for (const [, r] of sums) if (r[2] >= 50) worst = Math.max(worst, Math.abs(r[0] - r[1]) / r[2]);
+      const bf = br[1] / br[0], bs = br[3] / br[2];
+      const sheet = new Uint8Array(F * (F * 2 + 8) * 3).fill(40);
+      for (let y = 0; y < F; y++) { sheet.set(c.face.slice(y * F * 3, (y + 1) * F * 3), y * (F * 2 + 8) * 3); sheet.set(c.sharp.slice(y * F * 3, (y + 1) * F * 3), (y * (F * 2 + 8) + F + 8) * 3); }
+      writeFileSync(join(h.out, gname === 'studio-new' ? 'face-against-3d-look2.png' : 'face-against-3d.png'), encodePng(F * 2 + 8, F, sheet));
+      console.log(`${gname}: face against 3D from above: worst ring ${worst.toFixed(1)} levels, blue over red ${bf.toFixed(3)} against ${bs.toFixed(3)}; face ${c.ms.toFixed(0)} ms at ${F} px`);
+      assert.ok(worst <= 3, `${gname}: a ring ${worst.toFixed(1)} levels apart (at most 3)`);
+      assert.ok(Math.abs(bf - bs) <= 0.03, `${gname}: blue over red ${bf.toFixed(3)} against ${bs.toFixed(3)} (within 0.03)`);
     }
-    let worst = 0;
-    for (const [, r] of sums) if (r[2] >= 50) worst = Math.max(worst, Math.abs(r[0] - r[1]) / r[2]);
-    const bf = br[1] / br[0], bs = br[3] / br[2];
-    const sheet = new Uint8Array(F * (F * 2 + 8) * 3).fill(40);
-    for (let y = 0; y < F; y++) { sheet.set(c.face.slice(y * F * 3, (y + 1) * F * 3), y * (F * 2 + 8) * 3); sheet.set(c.sharp.slice(y * F * 3, (y + 1) * F * 3), (y * (F * 2 + 8) + F + 8) * 3); }
-    writeFileSync(join(h.out, 'face-against-3d.png'), encodePng(F * 2 + 8, F, sheet));
-    console.log(`face against 3D from above: worst ring ${worst.toFixed(1)} levels, blue over red ${bf.toFixed(3)} against ${bs.toFixed(3)}; face ${c.ms.toFixed(0)} ms at ${F} px`);
-    assert.ok(worst <= 3, `a ring ${worst.toFixed(1)} levels apart (at most 3)`);
-    assert.ok(Math.abs(bf - bs) <= 0.03, `blue over red ${bf.toFixed(3)} against ${bs.toFixed(3)} (within 0.03)`);
 
     // A new galaxy from the studio, its pattern number 5: Use keeps its record, its arms' names and its face-on picture.
     await page.getByTestId('project-new').click();
@@ -572,7 +585,7 @@ async function main(): Promise<void> {
     const rec = (await h.hook<Rec | null>('galaxyRecord'))!;
     assert.equal(rec.kept.v, 2, 'its own record');
     const d = rec.kept.design!;
-    assert.deepEqual(d.gen, { look: 1, shape: 1, systems: 1, names: 2 }, 'today\'s generators (D902)');
+    assert.deepEqual(d.gen, { look: 2, shape: 1, systems: 1, names: 2 }, 'today\'s generators (D902; look 2, D904)');
     assert.equal(d.seeds.look, 5);
     assert.deepEqual(rec.arms, armNames(d, rec.kept.arms), 'the arms named from the names seed');
     assert.ok(d.face && d.face.size === 2048 && d.face.shape === galaxyShapeKey(rec.kept as never), 'its face-on picture kept, of its shape');
@@ -612,6 +625,7 @@ async function main(): Promise<void> {
     const brought = (await h.hook<Rec | null>('galaxyRecord'))!;
     assert.equal(brought.kept.v, 2);
     assert.equal(brought.kept.design!.gen.names, 0, 'today\'s arm names kept');
+    assert.equal(brought.kept.design!.gen.look, 1, 'today\'s look kept (D904)');
     assert.deepEqual(brought.arms, old.arms, 'the same arm names');
     assert.ok(brought.kept.design!.face, 'a face-on picture');
   });

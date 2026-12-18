@@ -46,10 +46,11 @@ The measures, the controls, the bands and the table (about 8 minutes; Python 3 w
 python3 -I docs/research/galaxy-studio/kit/run.py <scratch>/renders <scratch>/out
 ```
 
-The gap sheet (two pages, `<scratch>/out/sheet/pictures.jpg` and `measures.jpg`):
+The gap sheet (two pages, `<scratch>/out/sheet/pictures.jpg` and `measures.jpg`); given a render of the spiral as it was
+before a change (D904: step 4a's), both pages show it beside the spiral now:
 
 ```bash
-python3 -I docs/research/galaxy-studio/kit/sheet.py <scratch>/out
+python3 -I docs/research/galaxy-studio/kit/sheet.py <scratch>/out [<before.png> "Before (step 4a)"]
 ```
 
 ```bash

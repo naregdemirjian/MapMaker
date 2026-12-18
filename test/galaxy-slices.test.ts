@@ -56,20 +56,24 @@ test('the costs the computer test measured are kept for that card alone (D900)',
   const kept = new Map<string, string>();
   const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } };
   assert.equal(seedCosts('Card A', store), null);
-  const units = { work: 1e-4, render: 3e-4, map: 1e-5, stars: 2e-5, quick: 1e-5 };
+  const units = { work: 1e-4, render: 3e-4, map: 1e-5, stars: 2e-5, quick: 1e-5, clouds: 3e-6 };
   keepCosts('Card A', units, store);
   assert.deepEqual(seedCosts('Card A', store), units);
   assert.equal(seedCosts('Card B', store), null, 'not for another card');
   kept.set('mapmaker.galaxyCardCosts', JSON.stringify({ renderer: 'Card A', units: { ...units, work: -1 } }));
   assert.equal(seedCosts('Card A', store), null, 'not when spoilt');
+  // (Kept before look 2's clouds, D904: their cost taken from the maps'.)
+  const { clouds: _, ...before } = units;
+  kept.set('mapmaker.galaxyCardCosts', JSON.stringify({ renderer: 'Card A', units: before }));
+  assert.deepEqual(seedCosts('Card A', store), { ...before, clouds: before.map * 0.15 });
 });
 
 test('the computer test\'s times turned into the studio\'s: every slice within its time, about N s here (D900)', () => {
   const t = {
     renderer: 'Test card', soft: false, width: 1252, height: 1013, small: [384, 311] as [number, number], map: 2048, stars: 200000,
     firstUse: 900, program: 420, maps: [40, 40, 40, 20], firstPass: 60, firstSample: [40, 40, 60], sample: [40, 40, 40], smallSample: [10], render: [30, 30],
-    quick: 50, memory: { asked: 704, held: 704 }, units: { work: 1e-4, render: 3e-4, map: 1e-5, stars: 1e-5, quick: 1e-5 },
-    before: { work: 1e-4, render: 3e-4, map: 1e-5, stars: 1e-5, quick: 1e-5 },
+    quick: 50, memory: { asked: 704, held: 704 }, units: { work: 1e-4, render: 3e-4, map: 1e-5, stars: 1e-5, quick: 1e-5, clouds: 2e-6 },
+    before: { work: 1e-4, render: 3e-4, map: 1e-5, stars: 1e-5, quick: 1e-5, clouds: 2e-6 },
   };
   const e = estimates(t);
   assert.equal(e.newPart, 0.42);

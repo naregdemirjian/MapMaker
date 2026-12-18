@@ -1,7 +1,8 @@
-# The honest gap sheet (D903; the plan, step 4a): today's default spiral beside Hubble's four spirals at the same scale,
-# with 1:1 pieces at the judging scale and the two plain-noise controls; then every measure with its band, where today's
-# spirals fall and whether it gates. Two pages of HTML, photographed by sheet.mjs.
-#   python3 -I sheet.py <out folder of run.py>      (writes <out>/sheet/pictures.html and measures.html with their tiles)
+# The honest gap sheet (D903; the plan, step 4a): the studio's default spiral beside Hubble's four spirals at the same
+# scale, with 1:1 pieces at the judging scale and the two plain-noise controls; then every measure with its band, where
+# today's spirals fall and whether it gates. Two pages of HTML, photographed by sheet.mjs. Given a render of the spiral
+# as it was before (D904: step 4a's), both pages show it beside the spiral now.
+#   python3 -I sheet.py <out folder of run.py> [<before.png> <its label>]   (writes <out>/sheet/pictures.html and measures.html)
 import html, json, os, sys
 import numpy as np
 from PIL import Image
@@ -13,7 +14,7 @@ import measure as M
 # The sheet's colours (the dataviz skill's dark steps, checked with its validator): today's default spiral, fractal
 # noise, white grain; the twins in the secondary ink.
 INK, INK2, SURFACE, PLANE, GRID, BASE = '#efefef', '#9c9c9c', '#191919', '#0b0b0b', '#303030', '#474747'
-TODAY_C, FRACTAL_C, GRAIN_C = '#338ced', '#e76624', '#00a888'
+TODAY_C, FRACTAL_C, GRAIN_C, BEFORE_C = '#338ced', '#e76624', '#00a888', '#9c9c9c'
 TODAY_NAMES = {'studio-default': 'Today\'s default spiral (the studio: 4 arms, winding 14°, a bar)', 'own-default': 'today\'s custom galaxy, the same six settings', 'own-two-arms': 'two arms, no bar', 'milkyway': 'the Milky Way'}
 CSS = f'''
 * {{ box-sizing: border-box; }}
@@ -76,17 +77,19 @@ def crop_one_to_one(src, dst, g, at=0.85, side=300):
     im.crop((x0, y0, x0 + side, y0 + side)).save(dst, quality=92)
 
 
-def pictures_page(out, res, twins):
+def pictures_page(out, res, twins, before=None):
     sd = os.path.join(out, 'sheet')
     J = lambda n: os.path.join(out, 'judged', n)
-    tiles = [('today-studio-default.jpg', 'Today\'s default spiral', 'the studio\'s new galaxy, face on (4 arms, winding 14°, a bar)')]
+    tiles = [('before.jpg', before[1], 'the studio\'s new galaxy, face on, as it was')] if before else []
+    tiles += [('today-studio-default.jpg', 'Now' if before else 'Today\'s default spiral', 'the studio\'s new galaxy, face on (4 arms, winding 14°, a bar)')]
     tiles += [(f"twin-{t['name'].replace(' ', '')}.jpg", t['name'], f"{t['galaxy'].split(', ', 1)[1] if ', ' in t['galaxy'] else ''} · Hubble {t['source'].rstrip('/').split('/')[-1]}") for t in twins]
+    side = 280 if before else 344
     cells, pieces = [], []
     for f, name, small in tiles:
-        g = crop_same_scale(J(f), os.path.join(sd, 'whole-' + f), half=2.0, side=344)
-        crop_one_to_one(J(f), os.path.join(sd, 'piece-' + f), g, side=344)
-        cells.append(f'<div class="tile"><img src="whole-{f}" width="344" height="344"><div class="cap">{html.escape(name)}<small>{html.escape(small)}</small></div></div>')
-        pieces.append(f'<div class="tile"><img src="piece-{f}" width="344" height="344"><div class="cap">{html.escape(name)}<small>0.85 half-light radii out, one pixel to one</small></div></div>')
+        g = crop_same_scale(J(f), os.path.join(sd, 'whole-' + f), half=2.0, side=side)
+        crop_one_to_one(J(f), os.path.join(sd, 'piece-' + f), g, side=side)
+        cells.append(f'<div class="tile"><img src="whole-{f}" width="{side}" height="{side}"><div class="cap">{html.escape(name)}<small>{html.escape(small)}</small></div></div>')
+        pieces.append(f'<div class="tile"><img src="piece-{f}" width="{side}" height="{side}"><div class="cap">{html.escape(name)}<small>0.85 half-light radii out, one pixel to one</small></div></div>')
     ctrl = []
     for f, name, small in (('control-fractal-grey-x1-seed1.jpg', 'Plain fractal noise', 'grey, as much texture as Hubble\'s spirals: the gate must refuse it'), ('control-grain-colour-x1-seed1.jpg', 'Plain white grain', 'in each colour, as much texture: refused too')):
         g = crop_same_scale(J(f), os.path.join(sd, 'whole-' + f), half=2.0, side=200)
@@ -94,7 +97,7 @@ def pictures_page(out, res, twins):
         ctrl.append(f'<div class="tile" style="display:flex;gap:10px;align-items:center"><img src="whole-{f}" width="200" height="200"><img src="piece-{f}" width="200" height="200"><div class="cap" style="width:200px">{html.escape(name)}<small>{html.escape(small)}; left whole, right one pixel to one</small></div></div>')
     credits = ' · '.join(f"{t['name']}: {html.escape(t['credit'])} ({html.escape(t['licence'].split(';')[0].split(' (')[0])})" for t in twins)
     body = f'''<div class="page">
-<h1>Today's default spiral beside Hubble's, at the same scale</h1>
+<h1>{'The studio\'s default spiral, before and now, beside Hubble\'s' if before else 'Today\'s default spiral beside Hubble\'s'}, at the same scale</h1>
 <p class="sub">Every picture brought to the judging scale: its half-light radius 220 px, then one JPEG at quality 85, as the kit measures it. Whole galaxies at 0.39 of that scale; below, pieces one pixel to one.</p>
 <div class="row">{''.join(cells)}</div>
 <div class="label">Pieces at the judging scale, one pixel to one</div>
@@ -110,14 +113,14 @@ def pictures_page(out, res, twins):
 MARK = 7
 
 
-def dotplot(row, controls, width=860, height=38):
+def dotplot(row, controls, width=860, height=38, before=None):
     """One measure on its own scale: the twins' band (filled), widened (outline), the twins (ticks), the controls at the
     twins' texture (a line over their range, a mark at each kind's middle), today's other spirals (rings), the default (dot)."""
     lo, hi = row['band']
     wlo, whi = row['widened']
     today = [v for v in row['today'].values() if v is not None]
     cv = {k: [c[row['key']] for c in controls if c['kind'] == k and c.get(row['key']) is not None] for k in ('fractal', 'grain')}
-    vals = [wlo, whi] + today + cv['fractal'] + cv['grain']
+    vals = [wlo, whi] + today + cv['fractal'] + cv['grain'] + ([before] if before is not None else [])
     a, b = min(vals), max(vals)
     pad = (b - a) * 0.06 or 1
     a, b = a - pad, b + pad
@@ -141,13 +144,17 @@ def dotplot(row, controls, width=860, height=38):
         if n not in ('studio-default', 'studio-default-s4') and v is not None:
             s.append(f'<circle cx="{X(v):.1f}" cy="{y}" r="4" fill="none" stroke="{TODAY_C}" stroke-width="2"/>')
     v = row['today'].get('studio-default')
+    if before is not None:
+        if v is not None:
+            s.append(f'<line x1="{X(before):.1f}" y1="{y}" x2="{X(v):.1f}" y2="{y}" stroke="{BEFORE_C}" stroke-width="1.5" stroke-dasharray="2 3"/>')
+        s.append(f'<circle cx="{X(before):.1f}" cy="{y}" r="5" fill="{SURFACE}" stroke="{BEFORE_C}" stroke-width="2"/>')
     if v is not None:
         s.append(f'<circle cx="{X(v):.1f}" cy="{y}" r="{MARK}" fill="{TODAY_C}" stroke="{SURFACE}" stroke-width="2"/>')
     s.append('</svg>')
     return ''.join(s)
 
 
-def measures_page(out, res):
+def measures_page(out, res, before=None):
     sd = os.path.join(out, 'sheet')
     controls = [c for c in res['controls'].values() if c['strength'] == 1.0]
     rows = [r for r in res['measures'] if r.get('band')]
@@ -156,11 +163,16 @@ def measures_page(out, res):
     ins = lambda rs: sum(1 for r in rs if r.get('today_in', {}).get('studio-default'))
     head = (f"Today's default spiral lies inside the real range on {ins(gating)} of the {len(gating)} measures that gate, "
             f"and on {ins(informing)} of the {len(informing)} that inform.")
+    if before:
+        was = lambda rs: sum(1 for r in rs if before[0].get(r['key']) is not None and r['widened'][0] <= before[0][r['key']] <= r['widened'][1])
+        head = (f"The studio's default spiral now lies inside the real range on {ins(gating)} of the {len(gating)} measures that gate "
+                f"({was(gating)} before), and on {ins(informing)} of the {len(informing)} that inform ({was(informing)} before).")
     leg = (f'<div class="legend">'
            f'<span><svg width="36" height="18"><rect x="2" y="3" width="32" height="12" rx="3" fill="#3d3d3d"/></svg>Hubble\'s four spirals: their range</span>'
            f'<span><svg width="36" height="18"><rect x="1" y="1" width="34" height="16" rx="3" fill="none" stroke="#6a6a6a" stroke-dasharray="3 3"/></svg>widened by a quarter: the pass mark</span>'
            f'<span><svg width="14" height="18"><line x1="7" y1="2" x2="7" y2="16" stroke="{INK2}" stroke-width="2"/></svg>each Hubble spiral</span>'
-           f'<span><svg width="18" height="18"><circle cx="9" cy="9" r="7" fill="{TODAY_C}"/></svg>today\'s default spiral</span>'
+           f'<span><svg width="18" height="18"><circle cx="9" cy="9" r="7" fill="{TODAY_C}"/></svg>{"the studio\'s default spiral now" if before else "today\'s default spiral"}</span>'
+           + (f'<span><svg width="18" height="18"><circle cx="9" cy="9" r="5" fill="{SURFACE}" stroke="{BEFORE_C}" stroke-width="2"/></svg>{html.escape(before[1].lower())}</span>' if before else '') +
            f'<span><svg width="18" height="18"><circle cx="9" cy="9" r="4" fill="none" stroke="{TODAY_C}" stroke-width="2"/></svg>today\'s other spirals (the same six settings, two arms, the Milky Way)</span>'
            f'<span><svg width="30" height="18"><line x1="1" y1="9" x2="29" y2="9" stroke="{FRACTAL_C}" stroke-width="2"/><path d="M15,4 l5,8 l-10,0 z" fill="{FRACTAL_C}"/></svg>fractal noise (range, middle)</span>'
            f'<span><svg width="30" height="18"><line x1="1" y1="9" x2="29" y2="9" stroke="{GRAIN_C}" stroke-width="2"/><path d="M15,4 l5,5 l-5,5 l-5,-5 z" fill="{GRAIN_C}"/></svg>white grain (range, middle)</span>'
@@ -174,11 +186,11 @@ def measures_page(out, res):
             mark = '✓ inside' if inside else ('✗ below' if v is not None and v < r['widened'][0] else '✗ above' if v is not None else '–')
             why = r.get('why', '')
             trs.append(f'<tr class="m"><td style="width:520px">{html.escape(r["name"])}<div class="num" style="font-size:11.5px">{html.escape(why)}</div></td>'
-                       f'<td>{dotplot(r, controls)}</td>'
-                       f'<td class="num" style="width:190px">real {fmt(r["band"][0])} to {fmt(r["band"][1])}<br>today {fmt(v)}</td>'
+                       f'<td>{dotplot(r, controls, before=before[0].get(r["key"]) if before else None)}</td>'
+                       f'<td class="num" style="width:190px">real {fmt(r["band"][0])} to {fmt(r["band"][1])}<br>{"now" if before else "today"} {fmt(v)}' + (f' (before {fmt(before[0].get(r["key"]))})' if before else '') + '</td>'
                        f'<td class="in" style="width:96px">{mark}</td></tr>')
     body = f'''<div class="page">
-<h1>The honest gap: today's default spiral, measure by measure, against Hubble's</h1>
+<h1>{'The gap now: the studio\'s default spiral before and now' if before else 'The honest gap: today\'s default spiral'}, measure by measure, against Hubble's</h1>
 <p class="headline">{html.escape(head)}</p>
 <p class="sub">Every picture at the judging scale (half-light radius 220 px, one JPEG at quality 85), face on. The controls are plain noise with as much texture as the Hubble spirals; a measure they pass cannot tell a galaxy from noise, so it only informs.</p>
 {leg}
@@ -193,6 +205,10 @@ if __name__ == '__main__':
     os.makedirs(os.path.join(out, 'sheet'), exist_ok=True)
     res = json.load(open(os.path.join(out, 'results.json')))
     twins = json.load(open(os.path.join(KIT, 'twins.json')))
-    pictures_page(out, res, twins)
-    measures_page(out, res)
+    before = None
+    if len(sys.argv) > 3:
+        # (The spiral as it was: brought to the judging scale and measured as the rest.)
+        before = (M.judge(sys.argv[2], None, os.path.join(out, 'judged', 'before.jpg')), sys.argv[3])
+    pictures_page(out, res, twins, before)
+    measures_page(out, res, before)
     print('written', os.path.join(out, 'sheet'))

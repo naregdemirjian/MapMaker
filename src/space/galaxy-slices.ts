@@ -10,9 +10,11 @@
 export const SLICE_AIM = 40, SLICE_MOST = 100;
 
 /** The kinds of work, each with its own cost: a pixel of the 3D at working or render detail, a texel of the face-on
- * maps, a single star, a pixel of the quick picture. */
-export type SliceKind = 'work' | 'render' | 'map' | 'stars' | 'quick';
-export const SLICE_KINDS: readonly SliceKind[] = ['work', 'render', 'map', 'stars', 'quick'];
+ * maps, a single star, a pixel of the quick picture, a texel of look 2's clouds laid on the maps (D904). */
+export type SliceKind = 'work' | 'render' | 'map' | 'stars' | 'quick' | 'clouds';
+export const SLICE_KINDS: readonly SliceKind[] = ['work', 'render', 'map', 'stars', 'quick', 'clouds'];
+/** A texel of look 2's clouds against one of the maps (a guess, D904; measured as they are laid). */
+const CLOUDS_PER_MAP = 0.15;
 
 /**
  * A cautious first guess of each kind's cost (ms a unit) before anything is measured here: without a graphics card,
@@ -22,7 +24,7 @@ export const SLICE_KINDS: readonly SliceKind[] = ['work', 'render', 'map', 'star
  */
 export function guessCosts(soft: boolean): Record<SliceKind, number> {
   const f = soft ? 1.5 : 0.15;
-  return { work: 6.2e-3 * f, render: 1.6e-2 * f, map: 4.1e-4 * f, stars: 1.6e-3 * f, quick: 6.2e-4 * f };
+  return { work: 6.2e-3 * f, render: 1.6e-2 * f, map: 4.1e-4 * f, stars: 1.6e-3 * f, quick: 6.2e-4 * f, clouds: 4.1e-4 * CLOUDS_PER_MAP * f };
 }
 
 /**
@@ -98,7 +100,10 @@ const KEPT = 'mapmaker.galaxyCardCosts';
 export function keepCosts(renderer: string, units: Record<SliceKind, number>, store: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage): void {
   try { store?.setItem(KEPT, JSON.stringify({ renderer, units })); } catch { /* (not kept: the guess serves) */ }
 }
-/** The costs the computer test measured on this card (null: not tested here, or on another card). */
+/**
+ * The costs the computer test measured on this card (null: not tested here, or on another card). Kept before look 2's
+ * clouds (D904), without their cost: taken from the maps'.
+ */
 export function seedCosts(renderer: string, store: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Record<SliceKind, number> | null {
   try {
     const t = store?.getItem(KEPT);
@@ -106,7 +111,11 @@ export function seedCosts(renderer: string, store: Pick<Storage, 'getItem'> | un
     const k = JSON.parse(t) as { renderer?: string; units?: Partial<Record<SliceKind, number>> };
     if (k.renderer !== renderer || !k.units) return null;
     const out = {} as Record<SliceKind, number>;
-    for (const kind of SLICE_KINDS) { const v = k.units[kind]; if (!(typeof v === 'number' && v > 0 && Number.isFinite(v))) return null; out[kind] = v; }
+    for (const kind of SLICE_KINDS) {
+      const v = kind === 'clouds' && k.units.clouds === undefined && typeof k.units.map === 'number' ? k.units.map * CLOUDS_PER_MAP : k.units[kind];
+      if (!(typeof v === 'number' && v > 0 && Number.isFinite(v))) return null;
+      out[kind] = v;
+    }
     return out;
   } catch { return null; }
 }

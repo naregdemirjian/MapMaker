@@ -15,17 +15,21 @@
 //   far whatever their winding, every part's random details its own; star systems riding the galaxy, each from its own
 //   number and the star systems' seed, held ones kept whole realm by realm; each star system named from its own number
 //   and the names seed (arms as names 1).
+// - look 1: the look of today's galaxies (D434 to D487), for every galaxy made before step 4b, and today's; look 2 (step
+//   4b, D904; galaxy-clouds.ts, the maps' MAP2_FS): star clouds of every size in light-years, glowing regions in chains,
+//   the arms drawn as chains of clouds; for studio galaxies of shape 1 made from step 4b on. A design that does not say
+//   is look 1.
 import { seeded, nameMaker } from './legacy/frozen.ts';
 import { SYSTEM_ID_BASE } from './legacy/galaxy-v1.ts';
 import { clampOption, galaxyOption, legacyShapeKey, LOOK_OPTIONS, SUMMARY_OPTIONS, summaryClamped, type GalaxyOption, type GalaxySummary } from './galaxy-options.ts';
 import { keyOf } from '../planet/state/hash.ts';
 
 /** The generators a new design is made with now. */
-export const DESIGN_GEN = { look: 1, shape: 1, systems: 1, names: 2 } as const;
+export const DESIGN_GEN = { look: 2, shape: 1, systems: 1, names: 2 } as const;
 /** The generators of each version a design can be made with (`newDesign`): 0 an older galaxy brought in, 1 step 3a's, 2 now. */
 const GENS = [{ look: 1, shape: 0, systems: 0, names: 0 }, { look: 1, shape: 0, systems: 0, names: 1 }, DESIGN_GEN] as const;
 /** The generators known to this version of the app (a design made by a newer one is drawn from its six fields). */
-const KNOWN = { look: [1], shape: [0, 1], systems: [0, 1], names: [0, 1, 2] } as const;
+const KNOWN = { look: [1, 2], shape: [0, 1], systems: [0, 1], names: [0, 1, 2] } as const;
 /** The look the face-on pictures are drawn with now (the plan's decision 1: looks follow the app; a face drawn with an older one is made again at Apply). */
 export const FACE_LOOK = 1;
 
@@ -152,7 +156,8 @@ export function designOf(o: unknown, g: GalaxySummary): GalaxyDesign {
   const x = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>;
   const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
   const gen0 = obj(x.gen), whole = (v: unknown, d: number) => (fin(v) && v >= 0 ? Math.floor(v) : d);
-  const gen = { look: whole(gen0.look, DESIGN_GEN.look), shape: whole(gen0.shape, DESIGN_GEN.shape), systems: whole(gen0.systems, DESIGN_GEN.systems), names: whole(gen0.names, DESIGN_GEN.names) };
+  // (A design that does not say which look made it is look 1, the look before looks had versions: D904.)
+  const gen = { look: whole(gen0.look, 1), shape: whole(gen0.shape, DESIGN_GEN.shape), systems: whole(gen0.systems, DESIGN_GEN.systems), names: whole(gen0.names, DESIGN_GEN.names) };
   const dials0 = obj(x.dials), seeds0 = obj(x.seeds), map0 = obj(x.map);
   const dials = { bar: clampOption(opt('bar'), dials0.bar, g.bar ? 1 : 0), size: clampOption(opt('size'), dials0.size, clampOption(opt('size'), g.radiusLy)), winding: clampOption(opt('winding'), dials0.winding, clampOption(opt('winding'), g.pitch)) };
   const look = clampOption(opt('seed'), seeds0.look, clampOption(opt('seed'), g.seed));
@@ -353,8 +358,13 @@ export function liveDesign(g: Pick<KeyedGalaxy, 'kind' | 'v' | 'design'> & Parti
   return SUMMARY_OPTIONS.every((o) => had[o.summary] === six[o.summary]) ? d : designWith(d, six);
 }
 
-/** What a shape 1 galaxy's shape is made from (its maps, pictures and render are kept under it): all but names, home and the star systems. */
-const shapeOf1 = (d: GalaxyDesign) => ({ gen: d.gen.shape, dials: d.dials, look: d.seeds.look, parts: d.parts.map((p) => ({ id: p.id, type: p.type, values: p.values ?? {} })) });
+/**
+ * What a shape 1 galaxy's shape is made from (its maps, pictures and render are kept under it): all but names, home and
+ * the star systems; from look 2 on, the look that draws it too (its maps differ: D904; look 1's key is as it was).
+ */
+const shapeOf1 = (d: GalaxyDesign) => ({ gen: d.gen.shape, dials: d.dials, look: d.seeds.look, parts: d.parts.map((p) => ({ id: p.id, type: p.type, values: p.values ?? {} })), ...(lookOf(d) >= 2 ? { looks: lookOf(d) } : {}) });
+/** The look that draws a design (D904): look 2 for shape 1's made from step 4b on; else look 1. */
+export const lookOf = (d: GalaxyDesign | null | undefined): 1 | 2 => (d && d.gen.look >= 2 && d.gen.shape >= 1 ? 2 : 1);
 
 /** The key of a galaxy's shape alone (its maps on the graphics card, its pictures, its render are kept under it). */
 export function shapeKeyOf(g: Omit<KeyedGalaxy, 'systems'>): string {

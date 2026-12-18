@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D904. The Galaxy Studio, step 4b: star clouds of every size in light-years; glowing regions in chains; the arms drawn as chains of star clouds (18 December 2026)
+
+**Why.** The plan (D488), step 4's second part (beside the overhaul, PLAN §12). Young light was noise on a smooth band,
+its clouds growing with the galaxy; the gap sheet (D903) had the studio's default spiral inside 0 of 4 gates.
+
+**What** (galaxies made in the studio from now on: look 2, `gen.look` 2, with shape 1; today's galaxies and every one
+made before keep look 1, its programs unchanged to the letter, its keys as they were). `galaxy-clouds.ts`: the young
+light as clouds sized in light-years whatever the galaxy's size (none wider than a quarter of its radius). Complexes of
+1,000–6,000 (larger rarer as D^-1.8) strung along each arm as beads, each taking its stretch of arm's young light,
+sparser where the arm fades; in each about 18 groups of 140–1,000 round one to three centres; in each group one to five
+clusters of 10–100. Glowing regions of 30–3,000, as bright for their size, in clumps along the arms' inner side (0.42
+widths in; the dust lane's middle at 0.8) and by each complex; the larger a few knots in a faint glow or, one in five,
+an arc round a cavity; white-blue hearts with a third of their light. Spurs from three complexes in ten; strings of
+young patches between the arms, 20–50° more open; lone knots in the outer disc; a complex at each end of a bar. 30 % of
+the arms' young light stays smooth (`MAP2_FS`). Each complex has its own random numbers (1° more winding keeps 93 %);
+each cloud drawn where the 3D's push takes it. Laid on the maps in slices of their own (kind `clouds`); the draft maps
+leave out the smallest clusters. Look 2's 3D and quick picture keep all young light and glowing gas in the plane's thin
+sheet (look 1's 0.3 in layers, read along a slanted ray, streaked a compact cloud: quick and 3D 7 levels apart close
+in), dimmed by the dust truly in front of it whatever the steps (look 1's hangs on them: the face-on picture came 3.5
+levels and 2 % in colour off a render). The computer test times a studio galaxy.
+
+**Measured** (the kit, face on, 16 samples; the default spiral before → now; the pass mark the twins' range widened by a
+quarter). Gates: small-scale colour variety 0.084 → 0.106 (pass 0.100–0.157), biggest knot over typical 4.2 → 6.0
+(5.26–10.6), knot-size slope −0.91 → −1.06 (pass from −1.07: just short; another random draw gave −1.07), middle's
+colour 0.69 → 0.68 (the old stars' colour: step 5a). Informing, inside 7 → 13 of 17: fine detail 0.055 → 0.178, knots 18
+→ 51 per radius², dark share 0.18 → 0.29, outskirts' point sources 8 → 66. Outside still: blue knots 29 → 81 (pass from
+83), the spectrum slope −3.00 → −2.32 (now a little flat), the outskirts' light (step 14), dust along the arms (5a).
+Clouds made in 64 ms (35 for the draft maps); look 2's programs 1.9 s once a session (not learnt as a cost).
+
+**Checked.** Type check, `npm test`, the build, the studio's browser check whole: the 12 stills identical (today's 9;
+look 2's 3, new); the quick picture against the 3D, worst ring 1.2–1.7 levels in 255 for look 2, 0.4–1.4 for today's
+(the mark 3), close in both from today's galaxy's home (from a studio galaxy's own the middle's edge differs by up to
+4.7 in either look: step 8, PLAN §11); the face-on picture against a render 2.2 for look 2 (3.5 before its sheet's
+dust), 1.9 for today's; slices: none of 945 over 100 ms; look 2's clouds and programs fingerprinted.
+
+**Not kept** (13 renders, each measured): clouds on a narrow line (a dotted line in a broad band); evenly spaced glowing
+regions (a dotted line); round giant regions, even rings; patches scattered evenly between the arms (confetti). For the
+slope none moved it: single knots between the arms, sparser complexes, groups as bright for their size, smaller patches,
+bright points. Too many big knots (13 px and up: 625 against M101's 483), too few of 2–3 px: for step 5's look.
+
 ### D903. The Galaxy Studio, step 4a: the judging kit; which measures plain noise must fail; the new measures; the honest gap sheet (18 December 2026)
 
 **Why.** The plan (D488), step 4's first part (beside the overhaul, PLAN §12). The look's bands hung on scale and crops,

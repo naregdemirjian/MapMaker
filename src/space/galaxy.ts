@@ -14,7 +14,7 @@ import type { GalaxyAppearance, GalaxyRender } from './galaxy-look.ts';
 import type { StarCatalogue } from './catalogue.ts';
 import type { Vec3 } from './space-view.ts';
 import { galaxyModel as todaysModel, galaxyCatalogue as todaysCatalogue, galaxyDust as todaysDust, samplePoint, armLabels, type GalaxyDust, type GalaxyModel } from './legacy/galaxy-v1.ts';
-import { designArmNames, galaxyKeys, liveDesign, type GalaxyDesign } from './galaxy-design.ts';
+import { designArmNames, galaxyKeys, liveDesign, lookOf, type GalaxyDesign } from './galaxy-design.ts';
 import { studioShape, type StudioModel } from './galaxy-shape.ts';
 import { pinHeld, placeSystem, rideCatalogue, realmsOf, type HeldStar, type Placed } from './galaxy-ride.ts';
 import { seeded } from './legacy/frozen.ts';
@@ -92,6 +92,12 @@ export function galaxyCatalogue(g: GalaxySettings): StarCatalogue {
   if (d && d.gen.systems >= 1) return rideCatalogue(galaxyModel(g) as StudioModel, d);
   return todaysCatalogue(g);
 }
+
+/**
+ * The look that draws a galaxy (D904): look 2 (star clouds of every size in light-years, glowing regions in chains) for
+ * studio galaxies of shape 1 made from step 4b on; look 1 for today's and every other.
+ */
+export const galaxyLookOf = (g: GalaxySettings): 1 | 2 => lookOf(studioDesign(g));
 
 /** The seed of a galaxy's clouds, dust, single stars and the arms' push: today's from its pattern number; shape 1's its disc's (D902). */
 export function noiseSeedOf(g: GalaxySettings): number {
