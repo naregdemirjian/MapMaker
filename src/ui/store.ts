@@ -65,8 +65,8 @@ import type { CategoryId, LookValues } from '../star-look/fields.ts';
 import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model/routes.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
-import { type Page, type Studio, type Docks, PAGES, presents, studioOf, defaultDock, homeDock, panelOn, panelInfo, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
-import { openPanel, removePanel, holderOf, foldNode, unfoldFor, type DockLayout, type PanelId } from './shell/dock.ts';
+import { type Page, type Studio, type Docks, type DockKey, PAGES, presents, studioOf, defaultDock, homeDock, panelOn, panelFits, panelInfo, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
+import { openPanel, removePanel, holderOf, foldNode, unfoldFor, activate, VIEWER, type DockLayout, type PanelId } from './shell/dock.ts';
 import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
 import type { StorySettings } from '../domain/story.ts';
@@ -366,36 +366,39 @@ export class AppStore {
   /** A studio opened: its page (Presentation: the one of its two last used). */
   setStudio(st: Studio) { this.setPage(st === 'present' ? this.presentPage : st); }
   /** The arrangement of panels of the page worked in. */
-  dockNow(): DockLayout { return this.docks[this.pageNow()].live; }
+  dockNow(): DockLayout { return this.docks[this.dockKey()].live; }
+  /** (D530, mapstudio-88) Which arrangement is in use: the page's, or Map Studio's on a flat or city map. */
+  dockKey(page: Page = this.pageNow()): DockKey { return page === 'map' && this.world?.get('map_space', this.spaceId)?.kind === 'plane' ? 'map-flat' : page; }
   /** Changes the arrangement of the page worked in (kept on this computer). */
   setDock(layout: DockLayout, page: Page = this.pageNow()) {
-    this.docks = { ...this.docks, [page]: { ...this.docks[page], live: layout } };
+    const k = this.dockKey(page);
+    this.docks = { ...this.docks, [k]: { ...this.docks[k], live: layout } };
     saveDocks(this.docks);
     this.set({});
   }
   /** Save workspace: the page's arrangement now becomes the one Reset returns to. */
   saveWorkspace() {
-    const p = this.pageNow();
-    this.docks = { ...this.docks, [p]: { ...this.docks[p], saved: this.docks[p].live } };
+    const p = this.pageNow(), k = this.dockKey();
+    this.docks = { ...this.docks, [k]: { ...this.docks[k], saved: this.docks[k].live } };
     saveDocks(this.docks);
     this.toast(`The layout of ${PAGES.find((x) => x.id === p)!.name} is kept: Reset workspace returns to it.`);
     this.set({});
   }
   /** Reset workspace: back to the arrangement saved (or, with `original` or none saved, to the page's first). */
   resetWorkspace(original = false) {
-    const p = this.pageNow(), d = this.docks[p];
-    this.docks = { ...this.docks, [p]: { live: !original && d.saved ? d.saved : defaultDock(p), saved: original ? null : d.saved } };
+    const k = this.dockKey(), d = this.docks[k];
+    this.docks = { ...this.docks, [k]: { live: !original && d.saved ? d.saved : defaultDock(k), saved: original ? null : d.saved } };
     saveDocks(this.docks);
     this.set({});
   }
   /** A panel opened (or brought to the front) in the page worked in. */
   openPanel(id: PanelId) {
     const page = this.pageNow();
-    if (!panelOn(id, page)) return;
+    if (!panelOn(id, page) || !panelFits(id, page, this.world?.get('map_space', this.spaceId))) return;
     // (Where it lies at first, or where it goes in the page though not there at first: History's timeline, D244.)
-    const first = this.docks[page].saved ?? defaultDock(page);
+    const k = this.dockKey(page), first = this.docks[k].saved ?? defaultDock(k);
     // (A panel asked for is never left in a folded column, D501.)
-    this.setDock(unfoldFor(openPanel(this.dockNow(), id, holderOf(first, id) ? first : homeDock(page)), id));
+    this.setDock(unfoldFor(openPanel(this.dockNow(), id, holderOf(first, id) ? first : homeDock(k)), id));
   }
   /** (D501) A side column of the page worked in folded to a thin strip, or opened again (kept with the layout). */
   foldColumn(nodeId: string, folded: boolean) { this.setDock(foldNode(this.dockNow(), nodeId, folded)); }
@@ -404,6 +407,8 @@ export class AppStore {
    * same key (\) or "Show the panels" brings them back. Only how the screen is shown: nothing of the layout changes.
    */
   bare = false;
+  /** (D530, mapstudio-58) Map Studio's "Ground only": the history on the map out of sight while working there. */
+  groundOnly = false;
   toggleBare() { this.set({ bare: !this.bare }); }
   /** (D450) The map in front, where the gallery of new maps stood before it. */
   showMap() { if (this.panelOpen('gallery')) this.openPanel('viewer'); }
@@ -1950,7 +1955,10 @@ export class AppStore {
   /** Map Studio's gallery of maps in front (New map). */
   openGallery() {
     this.setPage('map');
-    this.openPanel('gallery');
+    // (D530, flatcity-85) A large window over the map, as on the star screen, closed after Create map; the old tab
+    // beside the map is still opened by Window › New map (and comes to the front where a layout keeps it).
+    if (this.panelOpen('gallery')) this.openPanel('gallery');
+    else this.set({ dialog: 'new-world' });
   }
 
   /**
@@ -2014,6 +2022,8 @@ export class AppStore {
       this.journal = data.journal;
       const spaces = this.world.all('map_space').sort((a, b) => a.sort_order - b.sort_order);
       this.spaceId = spaces[0]?.id ?? '';
+      // (D530, mapstudio-10) Map Studio opens on its map, whatever tab was left in front in the last project.
+      for (const k of ['map', 'map-flat'] as const) { const live = this.docks[k].live, h = holderOf(live, VIEWER); if (h) this.docks = { ...this.docks, [k]: { ...this.docks[k], live: activate(live, h.id, VIEWER) } }; }
       this.restoreView(id);
       this.drafts = [];
       this.draftId = null;

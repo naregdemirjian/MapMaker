@@ -76,6 +76,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 3h.5 (D517): makers `.idle` (Stamp, Repeat); Send to… choice in local storage; menus keep the tick room.
   Step 3h.6 (D525): `flat-tool.ts` `hoverNow` (lit before a click), `tell` (messages by the pointer), `takeStep` and `STEP_KEYS`, `selectDown` (Ctrl, side middles, turn and size handles, `flatThingsAt`), `chooseMade`.
   Step 3h.7 (D526): the building panels: template pictures and peeks, folds (Find's rules, Years, rare tools, Strip's bands), the kind window, the Library at the side, Search finds a flat map's names.
+- **Map Studio (stage 3c)**: step 3c.1 (D530): `studios.ts` `mapDock` (Maps over Layers, History's time bar, folded on small windows), `DockKey` `map-flat` (a flat map's own Map Studio layout), `panelFits` (a panel only on maps that can hold its things; `Dock.tsx` leaves the others out of sight); the gallery a window (`openGallery`); `DialogFrame` `beside`; Properties `MapPanel` by the page's work, `StudioSummary`, `GroundHere`, `GiveLand`; Lists `MapRows`, `LayerRow`; `map-ops.ts` `deleteWorldLayer`, `moveWorldLayer`, `orderMaps`, `showLayers`.
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,

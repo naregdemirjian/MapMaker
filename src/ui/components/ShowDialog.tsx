@@ -1,8 +1,8 @@
 // What the map shows (fifth feedback round, D84): while working, and in presentation and exports, each
 // chosen on its own; the smallest lake shown, so the thousands of small lakes can be left out; and the
 // terrain and how it is drawn (D95).
-import { DialogFrame } from '../shell/DialogFrame.tsx';
-import { useMemo, useState } from 'react';
+import { DialogFrame, InlineDialog } from '../shell/DialogFrame.tsx';
+import { useContext, useMemo, useState } from 'react';
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { SHOW_ITEMS, shown, minLakeKm2, basemapSourceOf, terrainLook, terrainSourceOf, simOf, type ShowSet } from '../../world-model/world-settings.ts';
@@ -11,7 +11,7 @@ import { terrainDrawable } from '../../render-engine/terrain-gl.ts';
 import { CitiesShownSection } from './Cities.tsx';
 import { exportTerrain } from '../map-views.ts';
 import { PALETTES, STRENGTH_MIN, STRENGTH_MAX, type TerrainLook, type TerrainPalette } from '../../terrain/look.ts';
-import { HelpNote } from './Help.tsx';
+import { HelpNote, Help } from './Help.tsx';
 
 // The relief strength slider: powers of two from a quarter to four times the usual.
 const strengthToSlider = (v: number) => Math.round(Math.log2(v) * 4);
@@ -55,35 +55,60 @@ export function ShowDialog() {
   const items = SHOW_ITEMS.filter((it) => (earth || (it.key !== 'coastline' && (it.key !== 'lakes' || simLakes) && (it.key !== 'rivers' || planet || !!sim))) && (it.key !== 'terrain' || !!look)
     // (D352) The land's fine pattern from space: a simulated planet's only.
     && (it.key !== 'grain' || !!sim));
+  // (D530, mapstudio-73) In the narrow panel, short row names and column heads, the long ones in hover hints.
+  const narrow = useContext(InlineDialog);
+  const flat = space.kind === 'plane';
+  const row = (it: (typeof SHOW_ITEMS)[number]) => {
+    const name = rowName(it.key, it.name, flat, narrow);
+    return (
+      <tr key={it.key}>
+        <td title={name !== it.name ? it.name : undefined}>{name}</td>
+        {/* (D439) The terrain while working is the View button's (Map or Terrain: kept on this computer, not in the map);
+            in presentation and exports it is kept with the map, with its first look where it had none. */}
+        <td><input type="checkbox" checked={it.key === 'terrain' ? s.flatView(space.id) === 'terrain' : shown(space, 'working', it.key)} onChange={(e) => (it.key === 'terrain' ? s.setFlatView(space.id, e.target.checked ? 'terrain' : 'map') : set('working', it.key, e.target.checked))} aria-label={`${name} while working`} title={it.key === 'terrain' ? 'The same as View › Terrain or Map: what you see here, not kept in the map' : undefined} data-testid={`show-working-${it.key}`} /></td>
+        <td><input type="checkbox" checked={it.key === 'terrain' ? exportTerrain(space) : shown(space, 'export', it.key)} onChange={(e) => (it.key === 'terrain' ? s.execute((wd) => cmd.setExportTerrain(wd, space.id, e.target.checked)) : set('export', it.key, e.target.checked))} aria-label={`${name} in presentation and exports`} title={it.key === 'terrain' ? 'The terrain in shots, posters and exports (kept with the map)' : undefined} data-testid={`show-export-${it.key}`} /></td>
+      </tr>
+    );
+  };
+  // (D530, mapstudio-68) In Map Studio the ground's rows first; the history's folded under "History on the map".
+  // (mapstudio-121) A flat map has no conditions.
+  const studio = s.pageNow() === 'map';
+  const shownItems = items.filter((it) => !(flat && it.key === 'fields'));
+  const ground = shownItems.filter((it) => GROUND_KEYS.includes(it.key)), history = shownItems.filter((it) => !GROUND_KEYS.includes(it.key));
+  const head = <thead><tr><th /><th title="While you work: what you see here">{narrow ? 'Working' : 'While working'}</th><th title="In presentation and exports: shots, posters and files">{narrow ? 'Exports' : 'In presentation and exports'}</th></tr></thead>;
   return (
-    <DialogFrame title={'What is shown'} testId="show-dialog" onClose={close}>
+    <DialogFrame title={'What is shown'} testId="show-dialog" onClose={close} beside>
         <HelpNote id="show"><p className="muted">On "{space.name}", while you work and in presentation and exports, each on its own: hiding something while you work keeps it in your exports.</p></HelpNote>
-        <table className="show-table">
-          <thead><tr><th /><th>While working</th><th>In presentation and exports</th></tr></thead>
-          <tbody>
-            {items.map((it) => (
-              <tr key={it.key}>
-                <td>{it.name}</td>
-                {/* (D439) The terrain while working is the View button's (Map or Terrain: kept on this computer, not in the map);
-                    in presentation and exports it is kept with the map, with its first look where it had none. */}
-                <td><input type="checkbox" checked={it.key === 'terrain' ? s.flatView(space.id) === 'terrain' : shown(space, 'working', it.key)} onChange={(e) => (it.key === 'terrain' ? s.setFlatView(space.id, e.target.checked ? 'terrain' : 'map') : set('working', it.key, e.target.checked))} aria-label={`${it.name} while working`} title={it.key === 'terrain' ? 'The same as View › Terrain or Map: what you see here, not kept in the map' : undefined} data-testid={`show-working-${it.key}`} /></td>
-                <td><input type="checkbox" checked={it.key === 'terrain' ? exportTerrain(space) : shown(space, 'export', it.key)} onChange={(e) => (it.key === 'terrain' ? s.execute((wd) => cmd.setExportTerrain(wd, space.id, e.target.checked)) : set('export', it.key, e.target.checked))} aria-label={`${it.name} in presentation and exports`} data-testid={`show-export-${it.key}`} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="muted">A shot's own choices (names, cities, characters, grid lines) still apply to it.</p>
+        {/* (D530, mapstudio-116) The terrain's settings in a fold of their own, near the top. */}
+        {terrainSourceOf(space) && <details className="show-fold" open data-testid="show-terrain-fold"><summary>Terrain</summary><TerrainSection spaceId={space.id} look={look} earth={terrainSourceOf(space) === 'earth'} planet={terrainSourceOf(space) === 'planet'} /></details>}
+        {studio ? <>
+          <table className="show-table">{head}<tbody>{ground.map(row)}</tbody></table>
+          {history.length > 0 && <details className="show-fold" data-testid="show-history-fold"><summary>History on the map</summary><table className="show-table">{head}<tbody>{history.map(row)}</tbody></table></details>}
+        </> : <table className="show-table">{head}<tbody>{[...history, ...ground].map(row)}</tbody></table>}
+        {/* (D530, mapstudio-35) The long notes behind a ?. */}
+        <p className="muted small-note">A shot's own choices still apply <Help label="About a shot's own choices">A shot's own choices (names, cities, characters, grid lines) still apply to it.</Help></p>
         {(earth || simLakes) && (
           <label className="range-row">Smallest lake shown: <b data-testid="lake-min-text">{min > 0 ? `${min.toLocaleString()} km² and larger` : 'every lake'}</b>
             <input type="range" min={0} max={100} step={1} value={drag ?? lakeToSlider(min)} onChange={(e) => lakes(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid="lake-min" />
-            <span className="muted">{counts ? `${counts.shown.toLocaleString()} of ${counts.total.toLocaleString()} lakes shown. ` : ''}{simLakes ? `${counts ? '' : 'This planet\'s lakes come with today\'s land in detail. '}Seen from afar, only lakes large enough to make out are drawn. ` : ''}For scale: Lake Geneva is about 580 km², Lake Titicaca 8,400 km², Lake Superior 82,000 km².</span>
+            <span className="muted">{counts ? `${counts.shown.toLocaleString()} of ${counts.total.toLocaleString()} lakes shown` : ''}<Help label="Lake sizes for scale">{simLakes ? `${counts ? '' : 'This planet\'s lakes come with today\'s land in detail. '}Seen from afar, only lakes large enough to make out are drawn. ` : ''}For scale: Lake Geneva is about 580 km², Lake Titicaca 8,400 km², Lake Superior 82,000 km².</Help></span>
           </label>
         )}
         {space.kind === 'sphere' && <CitiesShownSection spaceId={space.id} />}
-        {terrainSourceOf(space) && <TerrainSection spaceId={space.id} look={look} earth={terrainSourceOf(space) === 'earth'} planet={terrainSourceOf(space) === 'planet'} />}
-        <div className="modal-actions close-only"><button className="primary" onClick={close}>Close</button></div>
+        {!narrow && <div className="modal-actions close-only"><button className="primary" onClick={close}>Close</button></div>}
     </DialogFrame>
   );
+}
+
+/** (D530) The ground's rows of the table: Map Studio shows them first, the rest folded as the history on the map. */
+const GROUND_KEYS: Array<keyof ShowSet> = ['terrain', 'lakes', 'rivers', 'coastline', 'graticule', 'grain'];
+
+/** A row's name: short in the narrow panel (mapstudio-73), a flat map's own words (mapstudio-121). */
+function rowName(key: keyof ShowSet, name: string, flat: boolean, narrow: boolean): string {
+  if (flat && key === 'graticule') return 'Grid lines';
+  if (flat && key === 'names') return narrow ? 'District names' : 'District and owner names';
+  if (key === 'grain') return narrow ? 'Fine pattern' : 'The land\'s fine pattern from space';
+  if (!narrow) return key === 'fields' ? 'Conditions' : name;
+  return key === 'fields' ? 'Conditions' : key === 'graticule' ? 'Grid lines' : key === 'features' ? 'Areas, lines, points' : name;
 }
 
 /** The terrain of an Earth map (D95): on or off, and how it is drawn. */
@@ -98,14 +123,13 @@ function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: str
     if (look && v !== look.strength) change({ strength: v });
   };
   const commit = () => setDrag(null);
-  const box = (key: 'colours' | 'relief' | 'overTerritories' | 'seaFloor' | 'detail' | 'photo' | 'climate' | 'rich', label: string, testid: string) => look && (
-    <label className="check"><input type="checkbox" checked={!!look[key]} onChange={(e) => change({ [key]: e.target.checked })} data-testid={testid} /> {label}</label>
+  const box = (key: 'colours' | 'relief' | 'overTerritories' | 'seaFloor' | 'detail' | 'photo' | 'climate' | 'rich', label: string, testid: string, hint?: string) => look && (
+    <label className="check" title={hint}><input type="checkbox" checked={!!look[key]} onChange={(e) => change({ [key]: e.target.checked })} data-testid={testid} /> {label}</label>
   );
   return (
     <section className="terrain-section" data-testid="terrain-section">
-      <h3>Terrain</h3>
       {!terrainDrawable() && <p className="muted">Terrain is drawn by the graphics card (WebGL2), which this computer's browser does not offer: it cannot be shown here.</p>}
-      <label className="check"><input type="checkbox" checked={!!look} onChange={(e) => change(e.target.checked ? {} : null)} data-testid="terrain-on" /> Show the terrain: the heights of the land and the depths of the sea</label>
+      <label className="check" title="The heights of the land and the depths of the sea, with the look set here, kept with this map (in shots and exports too). The table's Terrain boxes: while working the same as View › Terrain; in presentation and exports, whether it is in them."><input type="checkbox" checked={!!look} onChange={(e) => change(e.target.checked ? {} : null)} data-testid="terrain-on" /> Keep the terrain in this map's look</label>
       {!look && s.flatView(spaceId) === 'terrain' && <p className="muted" data-testid="terrain-view-note">The terrain is in view now (View › Terrain), drawn with its first look. Tick this to keep it with the map: its look can then be set here.</p>}
       {look && (
         <div className="terrain-options">
@@ -122,14 +146,14 @@ function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: str
               {(Object.keys(PALETTES) as TerrainPalette[]).map((p) => <option key={p} value={p}>{PALETTES[p].name}</option>)}
             </select>
           </label>
-          {planet && PALETTES[look.palette].cover && box('climate', 'The land\'s colours from the climate models: the simulated planets\' seasons, winds and rain, rivers, lakes, ice and biomes worked out on this planet\'s own land and sea (a few seconds; its sculpting included)', 'terrain-climate')}
-          {earth && PALETTES[look.palette].cover && box('photo', 'The Earth as photographed from space: the whole planet, and close in the photographs of the place, to about 10 m, downloaded as needed (Sentinel-2 cloudless by EOX; kept on this computer)', 'terrain-photo')}
-          {earth && PALETTES[look.palette].cover && look.photo && <p className="muted">The photographs show the land, rivers, lakes and coasts as they are today (no rivers or coastline are drawn over them); land the sea has taken or left at another sea level, and sculpted land, keep the colours of their cover. Offline, close in: the picture of the whole planet. Credit the photographs where you publish them: see Data sources and credits.</p>}
-          {earth && box('detail', 'Finer heights close in, downloaded as needed (Terrain Tiles on AWS Open Data; kept on this computer)', 'terrain-detail')}
-          {earth && look.detail && <button className="link pad-link" onClick={() => s.set({ dialog: 'prepare-heights' })} data-testid="terrain-prepare-link">Prepare them ahead (sharp at once, and offline)…</button>}
-          {earth && <p className="muted">Earth's heights and depths, about 10 km apart (Mapzen terrain tiles; Greenland and Antarctica from the Copernicus DEM){look.detail ? ', and close in finer ones, to about 40 m, where they can be had (offline: the 10 km heights)' : ''}: see Data sources and credits.</p>}
+          {/* (D530, mapstudio-71) A few words each, the rest in the hover hint; (dialogs-57) the data's sources are in Data sources and credits. */}
+          {planet && PALETTES[look.palette].cover && box('climate', 'Colours from the climate', 'terrain-climate', 'The land\'s colours from the climate models: the simulated planets\' seasons, winds and rain, rivers, lakes, ice and biomes worked out on this planet\'s own land and sea (a few seconds; its sculpting included)')}
+          {earth && PALETTES[look.palette].cover && box('photo', 'Photographs from space', 'terrain-photo', 'The Earth as photographed from space: the whole planet, and close in the photographs of the place, to about 10 m, downloaded as needed and kept on this computer. They show the land, rivers, lakes and coasts as they are today; credit them where you publish them (Help › Data sources and credits).')}
+          {earth && box('detail', 'Sharper heights close in, downloaded and kept on this computer', 'terrain-detail', 'Close in, heights to about 40 m where they can be had (offline: the 10 km heights)')}
         </div>
       )}
+      {/* (D530, mapstudio-74) Prepare the Earth's heights with the terrain's settings. */}
+      {earth && <button className="link pad-link" onClick={() => s.set({ dialog: 'prepare-heights' })} data-testid="terrain-prepare-link" title="Download the sharper heights of an area ahead: sharp at once, and offline">Prepare the Earth's heights…</button>}
     </section>
   );
 }

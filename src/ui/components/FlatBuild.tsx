@@ -313,7 +313,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
         {t.roads.mode === 'grid'
           ? <KindChooser block="road" value={t.roads.gridCls ?? 'street'} onChoose={(k) => set('roads', { gridCls: k.id })} testId="road-grid-class" />
           : <KindChooser block="road" value={t.roads.cls} onChoose={(k) => set('roads', { cls: k.id, width: k.width })} testId="road-class" />}
-        {t.roads.mode !== 'grid' && <label className="inline" title="The width of the next road drawn (its kind's own width is under Change…)">Width of the next road <input type="number" min={0.5} max={200} step={0.5} value={t.roads.width} onChange={(e) => set('roads', { width: num(e.target.value, 0.5, 200, 8) })} data-testid="road-width" /> m</label>}
+        {t.roads.mode !== 'grid' && <label className="inline" title="The width of the next road drawn (its kind's own width is under Change…)">Width of the next road <span className="num-unit"><input type="number" min={0.5} max={200} step={0.5} value={t.roads.width} onChange={(e) => set('roads', { width: num(e.target.value, 0.5, 200, 8) })} data-testid="road-width" /> m</span></label>}
         {t.roads.mode === 'grid' ? <>
           <label className="inline" title="How far apart the streets are">Every <input type="number" min={10} max={5000} value={t.roads.spacing} onChange={(e) => set('roads', { spacing: num(e.target.value, 10, 5000, 70) })} /> m</label>
           <label className="inline" title="How the grid is turned">Turned <input type="number" min={-90} max={90} value={t.roads.angle} onChange={(e) => set('roads', { angle: num(e.target.value, -90, 90, 0) })} />°</label>

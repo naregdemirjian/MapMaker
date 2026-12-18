@@ -17,7 +17,8 @@ export type LinkThing = { entity: string } | { feature: string } | { body: numbe
  * What the link window is asked (D441): from the closer map ("this map is…"), or from a thing chosen on the wider
  * map `on`: a new map of it, or one that exists linked to it.
  */
-export type LinkAsk = { mode: 'map'; spaceId: string } | { mode: 'create' | 'attach'; thing: LinkThing; on: string };
+/** (D530, mapstudio-42) `onSpaceId`: the map to link it on, chosen already (a map row dragged onto another). */
+export type LinkAsk = { mode: 'map'; spaceId: string; onSpaceId?: string } | { mode: 'create' | 'attach'; thing: LinkThing; on: string };
 
 /** The kinds in words: "a city", "a country". */
 export const LINK_KIND_NAMES: Record<LinkKind, string> = { country: 'a country', city: 'a city', area: 'an area', body: 'a planet or moon', star: 'a star', system: 'a star system', part: 'a place of its own' };

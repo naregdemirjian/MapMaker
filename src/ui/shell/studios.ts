@@ -48,7 +48,8 @@ export const PANELS: PanelInfo[] = [
   { id: 'effects', title: 'Effects', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'Every effect, in folders: drag one onto a country on the map, into the Looks panel or onto a row of the lists; double-click gives it to what is chosen', minW: 170 },
   { id: 'timeline', title: 'Timeline', pages: WORLD, hint: 'The date viewed, playing history, and the events on their tracks' },
   // (History's compact time bar, D244: the full timeline is the Timeline studio's, and opened here from the Window menu.)
-  { id: 'timebar', title: 'Time', pages: ['history'], hint: 'One line of time: the event drawn into, the date viewed and the changes near it, playing history; Open Timeline for the events themselves', minH: 84 },
+  // (D530, mapstudio-1, shell-27) Map Studio has the same slim line of time: the ground needs only the date.
+  { id: 'timebar', title: 'Time', pages: ['map', 'history'], hint: 'One line of time: the event drawn into, the date viewed and the changes near it, playing history; Open Timeline for the events themselves', minH: 84 },
   // (The Timeline studio's own, D241.)
   { id: 'groups', title: 'Groups', pages: ['timeline'], hint: 'The groups of events: each a track of the timeline, shown or not, its colour, name and place', minW: 200 },
   { id: 'types', title: 'Types', pages: ['timeline'], hint: 'Event types: their colours, how territory drawn into their events spreads, how long a new one lasts', minW: 200 },
@@ -69,12 +70,35 @@ export const panelInfo = (id: PanelId): PanelInfo | undefined => PANELS.find((p)
 /** Whether a panel can be opened in a page. */
 export const panelOn = (id: PanelId, page: Page): boolean => !!panelInfo(id)?.pages.includes(page);
 
+/**
+ * (D530) Whether a panel's things can be on the map viewed: a panel shows only where they can. A flat or city map has
+ * no countries: its districts and owners are the Countries panel's there, worked on in History (and designed in Looks),
+ * so the panel is left out of Map Studio and the Timeline on such a map; nor has it statistics. Left out is only not
+ * drawn: the layout keeps the panel, and it is back on a map that can hold its things.
+ */
+export function panelFits(id: PanelId, page: Page, space: { kind: string } | null | undefined): boolean {
+  if (space?.kind !== 'plane') return true;
+  if (id === 'countries') return page === 'history' || page === 'looks';
+  return id !== 'statistics';
+}
+
+/**
+ * (D530, mapstudio-88) The arrangements kept: one for each page, and a second for Map Studio on a flat or city map,
+ * where only the tools stand left of the map and Maps and Layers are tabs above Properties at the right.
+ */
+export type DockKey = Page | 'map-flat';
+export const DOCK_KEYS: DockKey[] = [...PAGES.map((p) => p.id), 'map-flat'];
+/** The page an arrangement is of. */
+export const pageOfKey = (k: DockKey): Page => (k === 'map-flat' ? 'map' : k);
+
 /** Each page's first arrangement: what Reset workspace returns to until another is saved. */
-export function defaultDock(page: Page): DockLayout {
+export function defaultDock(page: DockKey): DockLayout {
   const lists = (front: PanelId, panels: PanelId[], width: number) => stack(panels, width, front);
   switch (page) {
+    case 'map-flat':
+      return { root: split('col', [split('row', [stack(['tools'], 44), stack([VIEWER]), split('col', [stack(['maps', 'layers'], 220, 'layers'), stack(['properties'])], 350)]), stack(['timebar'], 84)]), floats: [] };
     case 'map':
-      return { root: split('col', [split('row', [stack(['tools'], 44), lists('maps', ['maps', 'layers'], 230), stack([VIEWER, 'gallery']), stack(['properties'], 350)]), stack(['timeline'], 130)]), floats: [] };
+      return mapDock(narrowWindow());
     case 'history':
       // (One line of time under the map, D244: organising events is the Timeline studio's work.)
       return { root: split('col', [historyTop(), stack(['timebar'], 84)]), floats: [] };
@@ -92,6 +116,21 @@ export function defaultDock(page: Page): DockLayout {
     case 'export':
       return { root: split('col', [split('row', [stack(['shots'], 230), stack([VIEWER]), stack(['export'], 380)]), stack(['shot-timeline'], 110)]), floats: [] };
   }
+}
+
+/** (D530, mapstudio-12) A laptop's window or smaller: Map Studio's side columns start folded to slim edges. */
+const narrowWindow = (): boolean => typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1600;
+
+/**
+ * Map Studio's first arrangement (D530): the tools; Maps over Layers, one above the other (mapstudio-11); the map
+ * (the gallery of new maps is a window over it now, flatcity-85); Properties; under them History's slim line of time
+ * (mapstudio-1, shell-27; the full Timeline from its ≡ menu, the Window menu or the Timeline page). On a small window
+ * the two side columns start folded to slim edges that open with one click (mapstudio-12).
+ */
+function mapDock(narrow = false): DockLayout {
+  const left = split('col', [stack(['maps'], 190), stack(['layers'])], 230), right = stack(['properties'], 350);
+  if (narrow) { left.folded = true; right.folded = true; }
+  return { root: split('col', [split('row', [stack(['tools'], 44), left, stack([VIEWER]), right]), stack(['timebar'], 84)]), floats: [] };
 }
 
 function timelineDock(own: PanelId[]): DockLayout {
@@ -112,9 +151,11 @@ function historyTop(all = false) {
  * Where a panel goes when it is opened in a page whose first arrangement does not hold it (else it would float): in
  * History, the timeline under the map, over the time bar (D244). The page's first arrangement otherwise.
  */
-export function homeDock(page: Page): DockLayout {
+export function homeDock(page: DockKey): DockLayout {
   if (page === 'history') return { root: split('col', [historyTop(true), stack(['timeline'], 190), stack(['timebar'], 84)]), floats: [] };
   if (page === 'timeline') return timelineDock(['groups', 'types', 'branches', 'statistics', 'calendar']);
+  // (D530) In Map Studio the full Timeline goes over the line of time, as in History; the gallery beside the map.
+  if (page === 'map') { const d = mapDock(); return { root: split('col', [split('row', [stack(['tools'], 44), split('col', [stack(['maps'], 190), stack(['layers'])], 230), stack([VIEWER, 'gallery']), stack(['properties'], 350)]), stack(['timeline'], 190), stack(['timebar'], 84)]), floats: d.floats }; }
   return defaultDock(page);
 }
 
@@ -122,22 +163,24 @@ export function homeDock(page: Page): DockLayout {
  * The first layouts before D501, by page: a layout still as it was at first (never arranged by hand) becomes the new
  * first one, so the fewer tabs reach those who never changed them. One arranged by hand is never changed.
  */
-const BEFORE_D501: Partial<Record<Page, () => DockLayout>> = {
+const BEFORE_D501: Partial<Record<DockKey, () => DockLayout>> = {
+  // (D530) Map Studio's first layout before: Maps and Layers as two tabs, the gallery beside the map, the full Timeline.
+  map: () => ({ root: split('col', [split('row', [stack(['tools'], 44), stack(['maps', 'layers'], 230, 'maps'), stack([VIEWER, 'gallery']), stack(['properties'], 350)]), stack(['timeline'], 130)]), floats: [] }),
   history: () => ({ root: split('col', [split('row', [stack(['tools'], 44), stack(['layers', 'countries', 'places', 'areas', 'events', 'maps', 'effects'], 250, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] }),
   timeline: () => timelineDock(['groups', 'types', 'branches', 'statistics', 'calendar']),
 };
 
 /** A page's arrangement now, and the one saved for it (null: none saved; Reset returns to the first). */
 export interface PageDock { live: DockLayout; saved: DockLayout | null }
-export type Docks = Record<Page, PageDock>;
+export type Docks = Record<DockKey, PageDock>;
 
 /** Whatever was kept, made valid page by page. */
 export function cleanDocks(raw: unknown): Docks {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const out = {} as Docks;
-  for (const { id } of PAGES) {
+  for (const id of DOCK_KEYS) {
     const v = (r[id] && typeof r[id] === 'object' ? r[id] : {}) as Record<string, unknown>;
-    const known = (p: PanelId) => panelOn(p, id);
+    const known = (p: PanelId) => panelOn(p, pageOfKey(id));
     const first = defaultDock(id);
     // (Every page holds its viewer: the map.)
     const required = [VIEWER];

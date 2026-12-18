@@ -135,12 +135,14 @@ export function mapMenuItems(spaceId: string): MenuItem[] {
   if (!w || !sp) return [];
   const l = linkOf(w, sp), others = w.all('map_space').length > 1;
   return [
-    { label: 'Open', run: () => { s.openMap(spaceId); s.showMap(); }, testId: 'map-menu-open' },
+    // (D530, mapstudio-38) Not on the menu of the map open already.
+    ...(spaceId === s.spaceId ? [] : [{ label: 'Open', run: () => { s.openMap(spaceId); s.showMap(); }, testId: 'map-menu-open' } as MenuItem]),
     { label: 'Rename…', run: () => void renameMapAsked(spaceId), testId: 'map-menu-rename' },
     { label: 'Make a copy', run: () => copyMapNow(spaceId), testId: 'map-menu-copy' },
     'divider',
-    { heading: l ? `Linked: ${linkThing(w, l.link)?.name || 'a place'} in ${l.on.name}` : 'Stands alone' },
-    { label: l ? 'Change the link…' : 'Link to another map…', run: () => s.askLink({ mode: 'map', spaceId }), disabled: !others, testId: 'map-menu-link' },
+    // (D530, mapstudio-39) Plain words, and why the link is greyed.
+    { heading: l ? `Linked: ${linkThing(w, l.link)?.name || 'a place'} in ${l.on.name}` : 'Not linked yet' },
+    { label: l ? 'Change the link…' : others ? 'Link to another map…' : 'Link to another map (make a second map to link this one to)', run: () => s.askLink({ mode: 'map', spaceId }), disabled: !others, testId: 'map-menu-link' },
     ...(l ? [
       { label: `Open ${l.on.name} there`, run: () => openThingOf(spaceId), testId: 'map-menu-open-wider' } as MenuItem,
       { label: 'Unlink', run: () => { s.execute((wd) => unlinkMap(wd, spaceId)); }, testId: 'map-menu-unlink' } as MenuItem,

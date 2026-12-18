@@ -10,7 +10,7 @@ import * as cmd from '../../domain/commands.ts';
 import { calendarDefOf } from '../../world-model/world-settings.ts';
 import { gregorian, instant, calendarOf, calendarProblems, CALENDAR_TEMPLATES, type CalendarDef } from '../../core-time/index.ts';
 import { DateField, NumberField } from '../inputs.tsx';
-import { HelpNote } from './Help.tsx';
+import { Help } from './Help.tsx';
 
 const copy = (d: CalendarDef): CalendarDef => JSON.parse(JSON.stringify(d)) as CalendarDef;
 
@@ -50,8 +50,8 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
   return (
     <>
         <LeftOff draft={kept} text="Where you left off: your changes to the calendar from before, not used on the map yet." again="Discard them" testId="calendar-left-off" />
-        <HelpNote id={onDone ? 'calendar' : 'calendar-panel'} times={onDone ? 3 : 1}><p className="muted">Dates on this map are written, typed and chosen in its calendar: on the timeline, in every date field, in shots and exports. Nothing stored changes, only how the moments are written.</p></HelpNote>
-        <label>Start from
+        {/* (D530, mapstudio-35, -110) The explanation behind a ?; "Start from a known calendar" says what the choice gives. */}
+        <label>Start from a known calendar<Help label="About the calendar">Dates on this map are written, typed and chosen in its calendar: on the timeline, in every date field, in shots and exports. Nothing stored changes, only how the moments are written. A known calendar chosen here gives the map a calendar of its own made from it, to change as you like.</Help>
           <select value="" onChange={(e) => e.target.value && start(e.target.value)} data-testid="calendar-template">
             <option value="">Choose…</option>
             <option value="gregorian">The Gregorian calendar (the usual)</option>
@@ -63,7 +63,7 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
             <label>Name<input value={draft.name} onChange={(e) => set({ name: e.target.value })} data-testid="calendar-name" /></label>
             <h4>Months</h4>
             <table className="calendar-months">
-              <thead><tr><th>Name</th><th>Short</th><th>Days</th><th title="Days more in a leap year">Leap</th><th /></tr></thead>
+              <thead><tr><th>Name</th><th>Short</th><th>Days</th><th title="Days more in a leap year">{narrow ? 'Extra in a leap year' : 'Extra days in a leap year'}</th><th /></tr></thead>
               <tbody>
                 {draft.months.map((m, i) => (
                   <tr key={i}>
@@ -80,14 +80,15 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
             <h4>Leap years</h4>
             <label className="check"><input type="checkbox" checked={!!leap} onChange={(e) => set({ leap: e.target.checked ? { every: 4 } : null })} data-testid="calendar-leap-on" /> Leap years, with the extra days above</label>
             {leap && (
-              <div className="row-inline calendar-leap">
-                <span>Every</span><input className="short" value={num(leap.every)} onChange={(e) => set({ leap: { ...leap, every: Math.max(1, Math.round(Number(e.target.value)) || 1) } })} data-testid="calendar-leap-every" /><span>years, except every</span>
-                <input className="short" value={num(leap.except)} placeholder="–" onChange={(e) => set({ leap: { ...leap, except: optInt(e.target.value) } })} /><span>but every</span>
-                <input className="short" value={num(leap.but)} placeholder="–" onChange={(e) => set({ leap: { ...leap, but: optInt(e.target.value) } })} /><span>(counted from year</span>
-                <input className="short" value={num(leap.offset ?? 0)} onChange={(e) => set({ leap: { ...leap, offset: optInt(e.target.value) } })} /><span>)</span>
+              // (D530, dialogs-118) Each box its own short label, the sentence kept together line by line.
+              <div className="calendar-leap" data-testid="calendar-leap-rule">
+                <label className="inline">Every<input className="short" value={num(leap.every)} onChange={(e) => set({ leap: { ...leap, every: Math.max(1, Math.round(Number(e.target.value)) || 1) } })} data-testid="calendar-leap-every" />years</label>
+                <label className="inline">except every<input className="short" value={num(leap.except)} placeholder="–" onChange={(e) => set({ leap: { ...leap, except: optInt(e.target.value) } })} />years</label>
+                <label className="inline">but every<input className="short" value={num(leap.but)} placeholder="–" onChange={(e) => set({ leap: { ...leap, but: optInt(e.target.value) } })} />years</label>
+                <label className="inline">counted from year<input className="short" value={num(leap.offset ?? 0)} onChange={(e) => set({ leap: { ...leap, offset: optInt(e.target.value) } })} /></label>
               </div>
             )}
-            <h4>Its days</h4>
+            <h4>Days and weeks</h4>
             <div className="two">
               <label title="The day of the Gregorian calendar whose midnight begins year 1">Year 1 began on
                 <DateField cal={gregorian} value={instant(draft.epochDay)} onChange={(t) => t && Number.isFinite(t.day) && set({ epochDay: t.day })} testId="calendar-epoch" />
@@ -113,7 +114,7 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
                 <input value={e.name} placeholder="Name" onChange={(ev) => era(i, { name: ev.target.value })} data-testid={`calendar-era-name-${i}`} />
                 <input className="short" value={e.abbr} placeholder="Abbr." onChange={(ev) => era(i, { abbr: ev.target.value })} data-testid={`calendar-era-abbr-${i}`} />
                 <span>from year</span><input className="short" value={String(e.start)} onChange={(ev) => era(i, { start: Math.round(Number(ev.target.value)) || 0 })} data-testid={`calendar-era-start-${i}`} />
-                <label className="check" title="Its years written without the abbreviation (as 1203 for 1203 CE)"><input type="checkbox" checked={!!e.quiet} onChange={(ev) => era(i, { quiet: ev.target.checked || undefined })} /> quiet</label>
+                <label className="check" title="Its years written without the abbreviation (as 1203 for 1203 CE)"><input type="checkbox" checked={!!e.quiet} onChange={(ev) => era(i, { quiet: ev.target.checked || undefined })} /> Leave out {e.abbr.trim() || 'its short name'} after the year</label>
                 <button className="link" onClick={() => set({ eras: draft.eras.filter((_, j) => j !== i) })}>Remove</button>
               </div>
             ))}
@@ -130,7 +131,8 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
           </div>
         )}
         {changed && <p className="muted small-note" data-testid="calendar-not-used">Changed, not used yet: the map keeps its calendar until you press {draft ? '“Use this calendar”' : '“Use the Gregorian calendar”'}. Your changes stay here meanwhile.</p>}
-        <div className="modal-actions">
+        {/* (D530, mapstudio-109) Kept in sight at the foot of the window or panel: nothing changes until it is pressed. */}
+        <div className="modal-actions calendar-actions">
           {onDone && !inline && <button onClick={close} data-testid="calendar-close">Close</button>}
           {changed && <button onClick={kept.startAgain} data-testid="calendar-discard">Discard changes</button>}
           {own && <button onClick={() => use(null)} data-testid="calendar-use-gregorian">Use the Gregorian calendar</button>}

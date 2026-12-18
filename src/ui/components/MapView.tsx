@@ -339,6 +339,14 @@ function compareTerrain<T extends { grid: unknown; key: string; seaLevel?: numbe
 
 export function MapView() {
   const s = useLive();
+  // (D530, mapstudio-57) The Terrain tool taken in Map Studio while the view is Map: the Terrain view, to see the ground.
+  useEffect(() => {
+    const st = store, sp = st.world?.get('map_space', st.spaceId);
+    if (st.tool === 'sculpt' && st.pageNow() === 'map' && sp && terrainSourceOf(sp) && st.flatView(sp.id) === 'map' && st.viewsNow().some((v) => v.id === 'terrain' && !v.disabled)) {
+      st.setFlatView(sp.id, 'terrain');
+      st.toast('The Terrain view is on, to see the ground as it is shaped (View › Map goes back).');
+    }
+  }, [s.tool]);
   /** The view last drawn and when it last changed; the timer that sharpens the picture once it rests. */
   const motion = useRef({ sig: '', at: 0, timer: 0 });
   const fadeFrame = useRef(0);
@@ -473,9 +481,12 @@ export function MapView() {
     // What the map shows (D84): while working, or (the shot's preview) in exports.
     const space = s.world.get('map_space', s.spaceId);
     const where = shot ? 'export' as const : 'working' as const;
-    const on = (k: Parameters<typeof shown>[2]) => shown(space, where, k);
+    // (D530, mapstudio-58) Map Studio's "Ground only": countries, borders, names, cities and characters out of sight
+    // while working there (what the map shows is not changed).
+    const groundOnly = !shot && s.mode !== 'present' && s.groundOnly && s.pageNow() === 'map';
+    const on = (k: Parameters<typeof shown>[2]) => !(groundOnly && (k === 'borders' || k === 'names' || k === 'cities' || k === 'characters' || k === 'features' || k === 'fields')) && shown(space, where, k);
     const show = { lakes: on('lakes'), coastline: on('coastline'), rivers: on('rivers'), minLakeKm2: minLakeKm2(space) };
-    const passes = new Set<PassName>(['background', 'land', 'fills']);
+    const passes = new Set<PassName>(groundOnly ? ['background', 'land'] : ['background', 'land', 'fills']);
     // Terrain (D95), the sea level of the moment (D96) and generated planets (D97, whose land and sea
     // are their terrain's): Earth's heights loaded, a planet's made, on first use.
     // (D439) While working, the View button decides: the Terrain view draws it (with the map's own look, or the first),
@@ -1118,6 +1129,18 @@ export function MapView() {
       ctx.stroke();
       ctx.restore();
     }
+    // (D530, mapstudio-75) Prepare the Earth's heights open beside the map: the area it would prepare, outlined.
+    if (s.dialog === 'prepare-heights' && !presentation) {
+      ctx.save(); ctx.strokeStyle = 'rgba(255, 214, 102, 0.9)'; ctx.lineWidth = 2; ctx.setLineDash([8, 5]);
+      ctx.strokeRect(6, 6, v.width - 12, v.height - 12); ctx.restore();
+    }
+    // (D530, mapstudio-7) The terrain brush's circle at its true size on the ground, under the pointer before the stroke.
+    if (s.tool === 'sculpt' && !presentation && cursor && drag.current.kind === 'none' && !OUTLINE_TOOLS.includes(s.sculpt.tool) && !(s.sculpt.tool === 'river' && s.riverDraft.length)) {
+      const sp = s.world?.get('map_space', s.spaceId);
+      const px = Math.max(2, (s.sculpt.radiusKm / ((sp?.radius_m ?? 6371008.8) / 1000)) / radiansPerPixel(v));
+      ctx.save(); ctx.strokeStyle = 'rgba(255, 214, 102, 0.85)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]);
+      ctx.beginPath(); ctx.arc(cursor[0], cursor[1], px, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
     // The Disasters tool's brush (D233): its reach round the pointer, and the band of its stroke.
     if (s.tool === 'disaster' && s.disaster.many && !presentation) {
       const px = s.disaster.brushKm / 6371.0088 / radiansPerPixel(v);
@@ -1607,6 +1630,7 @@ export function MapView() {
       return;
     }
     if (s.tool === 'disaster' && s.disaster.many && !presentation) setCursor(p);
+    if (s.tool === 'sculpt' && !presentation && d.kind === 'none') setCursor(p);
     if (d.kind === 'erase' || d.kind === 'feature' || d.kind === 'cut' || d.kind === 'sculpt' || d.kind === 'scatter') {
       const ll = screenToLonLat(view, p[0], p[1]);
       const last = d.points[d.points.length - 1];

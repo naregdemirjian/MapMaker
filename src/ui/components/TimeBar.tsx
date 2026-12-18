@@ -193,15 +193,21 @@ function TimeStrip() {
 
 export function TimeBar() {
   const s = useStore();
+  // (D530, mapstudio-1) On Map Studio the date only: no recording into events (they are History's), and a small ▴ that
+  // unfolds the full Timeline over the line.
+  const studio = s.pageNow() === 'map';
   return (
     <div className="timebar" data-testid="timebar">
       <div className="tb-row">
-        <RecordChooser />
-        <button className="small" onClick={() => s.set({ dialog: 'new-event' })} title="A new event at the date viewed (recorded into, to draw its changes)" data-testid="timebar-new-event">+ Event</button>
-        <span className="vsep" />
+        {!studio && <>
+          <RecordChooser />
+          <button className="small" onClick={() => s.set({ dialog: 'new-event' })} title="A new event at the date viewed (recorded into, to draw its changes)" data-testid="timebar-new-event">+ Event</button>
+          <span className="vsep" />
+        </>}
         <DateBar />
         <HistoryPlayControls />
         <span className="spacer" />
+        {studio && !s.panelOpen('timeline') && <button className="small" onClick={() => s.openPanel('timeline')} title="Unfold the full Timeline here, over this line (its tracks, the story line, the events)" data-testid="unfold-timeline">▴ Timeline</button>}
         <button className="small" onClick={() => s.jumpTo('timeline')} title="Events in order, their groups and types, the table: the Timeline studio" data-testid="open-timeline">Open Timeline ↗</button>
       </div>
       <TimeStrip />

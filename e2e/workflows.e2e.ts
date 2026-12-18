@@ -7157,7 +7157,8 @@ try {
     await page.getByTestId('command-new-map').click();
     await page.getByTestId('map-gallery').waitFor();
     assert.equal(await store('s.pageNow()'), 'map');
-    assert.equal(await page.getByTestId('dock-tab-gallery').getAttribute('aria-selected'), 'true');
+    // (D530, flatcity-85) The gallery is a large window over the map.
+    assert.equal(await store('s.dialog'), 'new-world');
     assert.deepEqual(await page.locator('.map-gallery-section h4').allTextContents(), ['Planets', 'Flat', 'Space']);
     // (The user's layout, D354: families that open into choices of their own; planets in beta, said where the mouse rests.)
     assert.deepEqual(await page.locator('.map-gallery-section > .map-cards .map-card-name').allTextContents(),
@@ -9488,7 +9489,8 @@ try {
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
     const before = await steps();
     // Every one of today's cities of Turkey (any share of its people).
-    await page.getByTestId('menu-map').click();
+    // (D530, mapstudio-93) In the History menu now.
+    await page.getByTestId('menu-history').click();
     await page.getByTestId('command-add-cities').click();
     await page.getByTestId('add-cities').waitFor();
     await page.getByTestId('cities-scope-chosen').check();
@@ -9518,7 +9520,7 @@ try {
     await shown(35, 39, 1.4);
     await h.screenshot('cities-far');
     // Their look: every city whatever the scale, names a third larger; back as maps online.
-    await page.getByTestId('menu-map').click();
+    await page.getByTestId('menu-history').click();
     await page.getByTestId('command-label-style').click();
     await page.getByTestId('city-style').scrollIntoViewIfNeeded();
     await h.screenshot('city-style');
