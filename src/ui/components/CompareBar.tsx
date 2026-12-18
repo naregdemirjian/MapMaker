@@ -14,7 +14,7 @@ export function CompareBar() {
       <span className="muted">{c.side ? 'Beside it:' : 'Right of the line:'}</span>
       {w.all('branch').length > 0 && (
         <select className="compare-branch" value={c.branch ?? ''} data-testid="compare-branch"
-          title="Compare with another timeline (D150): the main timeline or a branch, at the same date unless you choose another"
+          title="Compare with another timeline: the main timeline or a branch, at the same date unless you choose another"
           onChange={(e) => { const b = e.target.value || undefined; set({ branch: b, same: !!b }); }}>
           <option value="">This timeline</option>
           {branchTree(w).filter((b) => b.id !== s.branch).map((b) => <option key={b.id} value={b.id}>{branchName(w, b.id)}</option>)}

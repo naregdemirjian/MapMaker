@@ -255,6 +255,8 @@ try {
     // Occupation of the west: West; Border treaty: West and Treaties (more than one group).
     for (const [event, groups] of [['Occupation of the west', ['West']], ['Border treaty', ['West', 'Treaties']]] as const) {
       await page.locator('.list-panel .row', { hasText: event }).first().click();
+      // (D548) The groups are behind "+ Group" in the event's panel.
+      await page.getByTestId('event-group-add').click();
       for (const g of groups) await page.getByTestId(`event-group-${g}`).check();
     }
     await h.saved();
@@ -2531,6 +2533,7 @@ try {
     assert.equal(await page.getByTestId('paint-owner').locator('option', { hasText: `${held} (locked)` }).evaluate((o) => (o as HTMLOptionElement).disabled), true);
     // Unlocked from its panel.
     await page.evaluate((id) => (window as any).__mapmaker.store.set({ tool: 'select', selection: { kind: 'entity', id } }), ids[0]);
+    await page.getByTestId('thing-more').click(); // (D547: behind the panel's ☰)
     await page.getByTestId('entity-locked').uncheck();
     await page.getByTestId(`locked-${held}`).waitFor({ state: 'detached' });
     assert.equal(await lockedCount(), 0);
@@ -4719,7 +4722,8 @@ try {
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: null }); s.setCamera({ ...s.camera, zoom: 0, rotation: 0, target: undefined }); });
     // (D498, space-22: a way to see the map, kept on this computer: the map itself is not touched, and it is no step of Undo.)
     const stepBeforeRow = await page.evaluate(() => (window as any).__mapmaker.store.journal.undoLabel as string | null);
-    await (await h.quiet('solar-layout')).click();
+    await page.getByTestId('view-button').click();
+    await page.getByTestId('view-row').click();
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store, m = s.world.get('map_space', s.spaceId); return s.seenSpace(m).layout === 'side-by-side' && JSON.parse(m.settings).space.layout !== 'side-by-side'; });
     await h.saved();
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.journal.undoLabel as string | null), stepBeforeRow, 'Side by side is no step of Undo');
@@ -4822,7 +4826,8 @@ try {
     assert.ok(sunStar > 0 && sunStar < sunDisc * 0.6, `the Sun a point of light (${sunStar.toFixed(1)} against ${sunDisc.toFixed(1)})`);
     await h.screenshot('solar-telescope');
     // Back to the orbits.
-    await (await h.quiet('solar-layout')).click();
+    await page.getByTestId('view-button').click();
+    await page.getByTestId('view-orbits').click();
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return s.seenSpace(s.world.get('map_space', s.spaceId)).layout !== 'side-by-side'; });
     await (await h.quiet('solar-scale')).waitFor();
     // Undone; back to Earth.
@@ -9262,16 +9267,20 @@ try {
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.pageNow()), 'map');
     await page.getByTestId('map-row-Earth').click();
     await page.getByTestId('map-setup').waitFor();
-    assert.deepEqual(await groups(), ['This map', 'Links to other maps', 'What is shown', 'Sea level over time', 'Calendar', 'Statistics', 'Speed of the working view', 'Getting started']);
+    assert.deepEqual(await groups(), ['This map', 'Links to other maps', 'What is shown', 'Sea level over time', 'Calendar', 'Statistics', 'Getting started']);
     await page.getByTestId('studio-history').click();
     // The map's settings in place (D209): folded at first; opened, the window's contents, without its frame.
     assert.equal(await page.getByTestId('settings-dialog-inline').count(), 0);
-    await page.getByTestId('group-head-map:speed').click();
-    await page.getByTestId('settings-dialog-inline').waitFor();
+    // (D547, dialogs-24: the speed of the working view is in Edit › Settings only; "What is shown" opened in place
+    // instead, under "About this map" on History, history-17.)
+    await page.getByTestId('group-head-map:about').click();
+    await page.getByTestId('group-head-map:show').click();
+    await page.locator('[data-testid="group-map:show"] .prop-body > *').first().waitFor();
     assert.equal(await page.locator('.modal').count(), 0, 'not a window over the map');
     await h.screenshot('properties-map-speed');
-    await page.getByTestId('group-head-map:speed').click();
-    assert.equal(await page.getByTestId('settings-dialog-inline').count(), 0);
+    await page.getByTestId('group-head-map:show').click();
+    assert.equal(await page.locator('[data-testid="group-map:show"] .prop-body').count(), 0);
+    await page.getByTestId('group-head-map:about').click();
     assert.equal(await page.locator('.list-panel [data-testid="open-calendar"]').count(), 0);
     assert.equal(await page.getByTestId('map-panel').getByTestId('open-calendar').count(), 0, 'the calendar is set up in Map Studio');
     await h.screenshot('properties-map');
@@ -9299,6 +9308,7 @@ try {
     await page.locator('.group-popover .close').click();
     for (const n of names.slice(0, 2)) {
       await page.getByTestId(`event-row-${n}`).click();
+      await page.getByTestId('event-group-add').click();
       await page.getByTestId('event-group-Track test').check();
       await h.saved();
     }
@@ -9425,6 +9435,7 @@ try {
     const ev = await st<{ id: string; name: string; day: number }>(`(() => { const e = s.world.all('event').filter((e) => s.engine.lists(e) && !e.id.startsWith('evt_base')).sort((a, b) => a.start_day - b.start_day)[0]; return { id: e.id, name: e.name, day: e.start_day }; })()`);
     await page.getByTestId(`event-row-${ev.name}`).click();
     const testa = await st<string>(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(A)}).id`);
+    await page.getByTestId('event-add-rename').click(); // (D548: the form opens from "+ Renaming")
     await page.getByTestId('rename-event-who').selectOption({ label: A });
     assert.equal(await page.getByTestId('rename-event-name').inputValue(), A, 'starts from its name then');
     await page.getByTestId('rename-event-name').fill('Testan Empire');
@@ -10163,7 +10174,7 @@ try {
     await page.getByTestId('link-ok').click();
     await page.getByTestId('map-link-now').waitFor();
     assert.equal(await page.getByTestId('map-link-now').textContent(), `This map is Linkton, a city on ${on}.`);
-    assert.match(await page.getByTestId('map-crumb').textContent() ?? '', new RegExp(`^a city on ${on.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    assert.match(await page.getByTestId('map-crumb').textContent() ?? '', new RegExp(`^Linkton, a city on ${on.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
     assert.match(await st(() => (window as any).__mapmaker.store.journal.undoLabel as string), /^Link "Linkton" as "Linkton", a city new on/);
     const city = await st(() => (window as any).__mapmaker.store.world.all('entity').find((e: any) => e.name === 'Linkton' && e.type_id === 'settlement')?.id as string);
     assert.ok(city, 'the city is in the project\'s lists at once');

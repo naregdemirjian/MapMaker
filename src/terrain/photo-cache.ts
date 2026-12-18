@@ -5,6 +5,7 @@
 // drawn. The working view draws with the last picture made meanwhile (or without one); an export waits for each
 // frame's.
 import { photoPlace, photoCovers, PHOTO_TILE, type Bounds, type PhotoNeed, type PhotoRegion } from './photo.ts';
+import { tilesMissing } from './missing.ts';
 
 export const EARTH_PHOTO_KEY = 'earth-photo-4096';
 let earth: Promise<ImageBitmap | null> | null = null;
@@ -50,7 +51,7 @@ function loadTile(level: number, row: number, col: number): Promise<ImageBitmap 
           const res = await fetch(`api/photo-tile/${level}/${row}/${col}`);
           if (res.ok) out = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
         } catch { out = null; }
-        if (out) failed.delete(key); else failed.set(key, Date.now());
+        if (out) failed.delete(key); else { failed.set(key, Date.now()); tilesMissing(); }
         if (failed.size > 4000) failed.clear();
         loading.delete(key);
         running--;

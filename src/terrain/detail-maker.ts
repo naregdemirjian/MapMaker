@@ -5,6 +5,7 @@
 // (detail-worker.ts, D357), so that the map is never held up by it; in tests and where no worker can be had, in place.
 import { detailBuilder, coarserNeed, ownTiles, tileXY, TILE, type DetailNeed, type DetailGrid } from './detail.ts';
 import type { ElevationGrid } from './grid.ts';
+import { tilesMissing } from './missing.ts';
 
 export type Base = { grid: ElevationGrid; key: string; touched?: Uint8Array | null; under?: ElevationGrid };
 
@@ -87,6 +88,7 @@ async function fetchBatch(z: number, batch: Pending[], own: boolean): Promise<vo
       pngs = batch.map((_, i) => { const n = dv.getUint32(4 * i, true), png = n ? all.subarray(at, at + n) : null; at += n; return png; });
     }
   } catch { /* offline: none of them */ }
+  if (pngs.every((x) => !x)) tilesMissing();
   for (let i = 0; i < batch.length; i++) {
     const p = batch[i], png = pngs[i];
     let out: Int16Array | null = null;

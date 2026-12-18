@@ -1964,3 +1964,86 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .map-row-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lasts-field input[type=number] { width: 70px; }
 .shot-no { display: inline-block; min-width: 1.6em; margin-right: 6px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* ---- Stage 3i (D547 to D551): views, the globe, Properties ---- */
+/* (properties-50) The pages are dark: tick boxes, scroll bars and opened lists drawn dark too. */
+:root { color-scheme: dark; }
+/* (properties-27) The name at the top, typed in place; (looks-20) its colour square picks a colour; (properties-43) ☰. */
+h3.name-top { gap: 6px; flex-wrap: wrap; }
+.name-in-place { flex: 1 1 8em; min-width: 0; font: inherit; font-weight: 600; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 2px; padding: 1px 4px; margin-left: -4px; }
+.name-in-place:hover { border-color: var(--line); }
+.name-in-place:focus { border-color: var(--accent); background: var(--input-bg); outline: none; }
+.swatch-pick { position: relative; cursor: pointer; overflow: hidden; }
+.swatch-pick input[type="color"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; padding: 0; border: none; }
+.more-settings { position: relative; flex: none; }
+.more-button { padding: 1px 6px; color: var(--muted); }
+.more-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; width: 260px; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--panel3); border: 1px solid rgba(255,255,255,0.14); border-radius: 2px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); font-size: 13px; font-weight: 400; }
+.more-pop label { margin: 0; }
+.more-pop button.danger { align-self: flex-start; }
+/* (properties-25) The top line stays in sight while the panel scrolls. */
+.properties-panel > .panel > h3.name-top, .properties-panel > .panel > h3:first-child { position: sticky; top: 0; z-index: 5; background: var(--panel); padding: 6px 0; margin-top: -6px; }
+/* (properties-32) Note boxes as tall as their text. */
+textarea.grow-text { width: 100%; resize: vertical; min-height: 28px; overflow: hidden; }
+/* (properties-88, views-86) Groups parted by a thin line; plain headings, not spaced capitals. */
+.prop-group { border: none; border-top: 1px solid var(--line); border-radius: 0; background: none; margin: 0; }
+.prop-head { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text2); padding: 8px 2px; }
+.prop-body { padding: 0 2px 12px; }
+.menu-heading, .context-menu .menu-heading { text-transform: none !important; letter-spacing: 0 !important; font-size: 12px !important; font-weight: 600; }
+/* (properties-101) The ↺ only once a value differs from its default. */
+.reset-default:disabled { visibility: hidden; }
+/* (properties-61, -34) One line a change; long names cut short. */
+.row.one-line { flex-wrap: nowrap; white-space: nowrap; }
+.row.one-line .date { flex: none; }
+.row.one-line .cut { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.more-fold { margin-top: 8px; }
+.more-fold > summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.more-fold[open] > summary { margin-bottom: 6px; }
+/* (properties-98, -54) Fact lines and links start where the rest does. */
+.stat { padding: 6px 0; background: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0; }
+.pad-link { padding-left: 0 !important; margin-left: 0 !important; }
+/* (properties-49, -76) Every remove: one small × at the end of its row. */
+button.remove-x { flex: none; border: none; background: none; color: var(--muted); padding: 0 5px; line-height: 18px; font-size: 15px; border-radius: 2px; }
+button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-bg); border: none; }
+.change-line { display: flex; align-items: flex-start; gap: 4px; }
+.change-line .change-row { flex: 1; min-width: 0; }
+.change-adds { margin-top: 8px; }
+/* (properties-103) The forms' boxes one width; a greyed button looks like one. */
+.rename-in-event select, .rename-in-event input { width: 100%; margin: 3px 0; }
+.rename-in-event button:disabled, .annex button:disabled { opacity: 0.5; border-color: var(--line); }
+.group-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.group-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 2px 1px 6px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; }
+.back-link { display: inline-block; margin: 0 0 6px; }
+.link-line { padding: 8px 2px; border-top: 1px solid var(--line); }
+.link-line button.link { margin: 0 4px; }
+.story-summary { margin: 6px 0 10px; display: flex; flex-direction: column; gap: 2px; }
+.map-brief { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 8px; }
+.link-kind-one { display: block; padding: 4px 0; color: var(--text); }
+.link-matches { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: -4px 0 8px; }
+/* (views-76) A greyed menu item says why, under it. */
+.context-menu button { flex-wrap: wrap; }
+.context-menu .menu-why { flex-basis: 100%; padding-left: 18px; color: var(--muted); font-size: 11.5px; white-space: normal; }
+.context-menu button:disabled:has(.menu-why) { opacity: 0.7; }
+/* (views-78, views-79) The View button drawn as the others, lit only while open; one width whatever the view's name. */
+.studio-bar button.view-button { border-color: var(--line); background: none; min-width: 168px; justify-content: flex-start; }
+.studio-bar button.view-button.on { background: rgba(20,115,230,0.3); border-color: var(--accent); }
+.studio-bar button.view-button:hover:not(.on) { background: var(--panel2); }
+.studio-bar button.view-button .view-caret { margin-left: auto; }
+.view-button.lone { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 4px; min-width: 168px; color: var(--text2); white-space: nowrap; }
+.view-key { margin-left: auto; flex: none; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 2px; padding: 0 5px; }
+.view-keys { border-top: none; margin-top: 0; padding-top: 0; }
+/* (views-77) 3D: stars round tilted rings; Chart: stars on a flat grid. */
+.view-icon-3d { background: radial-gradient(circle at 50% 50%, #ffd166 0 7%, transparent 8%), radial-gradient(ellipse 46% 22% at 50% 50%, transparent 88%, #8ab 90% 100%, transparent 101%), radial-gradient(ellipse 30% 13% at 50% 50%, transparent 85%, #8ab 88% 100%, transparent 101%), radial-gradient(circle at 18% 28%, #fff 0 4%, transparent 5%), radial-gradient(circle at 84% 72%, #9cf 0 4%, transparent 5%), #05080d; }
+.view-icon-chart { background: radial-gradient(circle at 30% 35%, #fff 0 6%, transparent 7%), radial-gradient(circle at 68% 62%, #fd9 0 6%, transparent 7%), radial-gradient(circle at 58% 25%, #9cf 0 5%, transparent 6%), repeating-linear-gradient(0deg, #0000 0 5px, #2a3a4c 5px 6px), repeating-linear-gradient(90deg, #0000 0 6px, #2a3a4c 6px 7px), #0b1520; }
+/* (planets-15) The globe's two menus; (planets-64) its readout while the pointer is over it or it moves. */
+.globe-menu-button { white-space: nowrap; }
+.globe-panel .globe-where { opacity: 0; transition: opacity 0.2s; }
+.globe-panel:hover .globe-where, .globe-panel .globe-where.moving { opacity: 1; }
+.globe-help { background: rgba(0,0,0,0.5); border-radius: 2px; padding: 0 4px; align-self: flex-start; }
+.globe-technical > summary { cursor: pointer; padding: 6px 0; color: var(--muted); }
+.none-yet + button, .none-yet + .small { margin-top: 6px; }
+/* (D548, properties-19, properties-93) Settings opened in place in Properties: boxes keep inside the panel, and the
+   headings inside are no bigger than the group's own. */
+.prop-body .prop-body table { width: 100%; table-layout: fixed; }
+.prop-body .prop-body input, .prop-body .prop-body select { max-width: 100%; min-width: 0; box-sizing: border-box; }
+.prop-body .prop-body h3, .prop-body .prop-body h4 { font-size: inherit; font-weight: 600; margin: 8px 0 4px; }
+.prop-body .muted { overflow-wrap: anywhere; }
+.pictures.drop-over { outline: 2px dashed var(--accent, #6aa0ff); outline-offset: 2px; }
