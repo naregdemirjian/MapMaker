@@ -305,7 +305,8 @@ export function App() {
         {!s.bare && !oneRow && <StudioBar />}
         {!s.bare && page === 'map' && !left && <BuildBar />}
         {/* (flatcity-108) Not a strip holding only the word Select: it shows when the tool in hand has options. */}
-        {!s.bare && hasTools(page) && (!left || s.recordEventId) && (s.tool !== 'select' || !!s.recordEventId) && <ToolOptions />}
+        {/* (looks-48, D553) Nor in the Globe view, where tools do not draw. */}
+        {!s.bare && hasTools(page) && !s.globeShown() && (!left || s.recordEventId) && (s.tool !== 'select' || !!s.recordEventId) && <ToolOptions />}
         <DockArea />
         {!s.bare && <StatusBar />}
         <HistoryPlayer />

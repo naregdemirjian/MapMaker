@@ -101,7 +101,8 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   const [infoOn, setInfoOn] = useState(() => { try { return localStorage.getItem('mapmaker.projectInfo') === '1'; } catch { return false; } });
   const [details, setDetails] = useState<ProjectDetails | null>(null);
   const [deleted, setDeleted] = useState<DeletedProject[]>([]);
-  const [asking, setAsking] = useState<'new' | { del: ProjectInfo; backups: number } | { purge: DeletedProject } | { versions: ProjectInfo } | null>(null);
+  // (start-42, D553) File › New project…: the New project window at once.
+  const [asking, setAsking] = useState<'new' | { del: ProjectInfo; backups: number } | { purge: DeletedProject } | { versions: ProjectInfo } | null>(() => { const n = store.projectsAsNew; store.projectsAsNew = false; return n ? 'new' : null; });
   const [examples, setExamples] = useState<Array<{ id: string; name: string; about: string }>>([]);
   const [building, setBuilding] = useState('');
   useJobs();

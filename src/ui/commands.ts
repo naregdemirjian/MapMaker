@@ -58,7 +58,9 @@ const panel = (id: string, name: string): Command => ({
   // (D501: one in a folded column, out of sight, opens its column.)
   run: (s) => { const h = holderOf(s.dockNow(), id); if (h && h.active === id && visiblePanels(s.dockNow()).includes(id)) s.closePanel(id); else s.openPanel(id); },
 });
-const PANEL_COMMANDS = PANELS.filter((p) => p.id !== VIEWER).map((p) => panel(p.id, p.title));
+// (shell-72, D553) In the Window menu the panels whose names are also studios' are called panels: Timeline, Looks, Time.
+const PANEL_MENU_NAMES: Record<string, string> = { timeline: 'Timeline panel', looks: 'Looks panel', timebar: 'Time bar' };
+const PANEL_COMMANDS = PANELS.filter((p) => p.id !== VIEWER).map((p) => panel(p.id, PANEL_MENU_NAMES[p.id] ?? p.title));
 
 /** (D439) The views there are, as the View menu names them. */
 const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Map'], ['terrain', 'Terrain'], ['globe', 'Globe'], ['orbits', 'Orbits'], ['row', 'Side by side'], ['3d', '3D'], ['chart', 'Chart'], ['picture', 'Picture']];
@@ -94,7 +96,11 @@ function typeTheYear(): void {
 export const COMMANDS: Command[] = [
   // File
   // (D440) The projects as a popup over the open project, which stays open until another is chosen.
-  { id: 'projects', name: 'Projects…', run: (s) => s.showProjects() },
+  // (start-42, D553) New project… in the File menu; New project, Projects… and New map… with keys of their own.
+  { id: 'new-project', name: 'New project…', shortcut: 'Ctrl+Alt+N', run: (s) => s.showProjects(true) },
+  { id: 'projects', name: 'Projects…', shortcut: 'Ctrl+O', run: (s) => s.showProjects() },
+  // (shell-49, D553) Everything is saved as it is made; Ctrl+S waits for the last change to be written and says so.
+  { id: 'save-now', name: 'Save now (saved as you work)', shortcut: 'Ctrl+S', enabled: world, run: (s) => { void s.flush().then(() => { if (!s.savingStopped) s.result('All saved.'); }); } },
   { id: 'close-project', name: 'Close project', run: (s) => void s.closeProjectAsked() },
   { id: 'versions', name: 'Versions and backups…', run: dialog('versions') },
   { id: 'import-borders', name: 'Import borders from files…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('import-borders') },
@@ -142,7 +148,7 @@ export const COMMANDS: Command[] = [
   { id: 'guide-states', name: 'Guides: today\'s states and provinces', enabled: (s) => world(s) && !!space(s) && space(s)!.kind === 'sphere' && !isSpaceMap(space(s)), checked: (s) => s.guideStates, run: (s) => s.set({ guideStates: !s.guideStates }) },
   { id: 'compare', name: 'Compare two dates', enabled: world, checked: (s) => s.compare.on, run: (s) => s.set({ compare: { ...s.compare, on: !s.compare.on, time: s.compare.on ? s.compare.time : defaultCompareTime(s) } }) },
   // Map
-  { id: 'new-map', name: 'New map…', run: (s) => s.openGallery() },
+  { id: 'new-map', name: 'New map…', shortcut: 'Ctrl+Alt+M', run: (s) => s.openGallery() },
   // (D450, D451) The map open: the same as its right-click menu in the Maps list.
   { id: 'rename-map', name: 'Rename this map…', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => void renameMapAsked(s.spaceId) },
   { id: 'copy-map', name: 'Make a copy of this map', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => copyMapNow(s.spaceId) },
@@ -178,8 +184,8 @@ export const COMMANDS: Command[] = [
   // (D501, shell-8) Every panel and bar out of sight but the map (in Presentation, the shot's preview), and back.
   { id: 'map-alone', name: 'Show the map alone', shortcut: '\\', checked: (s) => s.bare, run: (s) => s.toggleBare() },
   { id: 'save-workspace', name: 'Keep this panel layout', run: (s) => s.saveWorkspace() },
-  { id: 'reset-workspace', name: 'Reset workspace', run: (s) => s.resetWorkspace() },
-  { id: 'original-layout', name: 'Original layout', run: (s) => s.resetWorkspace(true) },
+  { id: 'reset-workspace', name: 'Back to my kept layout', run: (s) => s.resetWorkspace() },
+  { id: 'original-layout', name: 'Back to the first layout (forgets the kept one)', run: (s) => s.resetWorkspace(true) },
   // (D503, comfort-2) The interface size; the keys are heard first of all, in keys.ts (in a browser, its own zoom).
   { id: 'ui-larger', name: 'Larger interface', shortcut: 'Ctrl++', keyedElsewhere: true, enabled: () => canSize(), run: () => setUiSize(stepSize(uiSizeNow(), 1, offeredSizes())) },
   { id: 'ui-smaller', name: 'Smaller interface', shortcut: 'Ctrl+-', keyedElsewhere: true, enabled: () => canSize(), run: () => setUiSize(stepSize(uiSizeNow(), -1, offeredSizes())) },
@@ -199,7 +205,7 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
-  { id: 'file', name: 'File', items: ['projects', 'close-project', 'versions', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send'] },
+  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), ...FLAT_TICKS.map((t) => `flat-${t.id}`), '-', 'show', 'show-terrain', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
   { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'new-layer', 'flat-library', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },

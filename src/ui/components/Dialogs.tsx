@@ -291,7 +291,7 @@ function VertexPrompt({ p }: { p: Extract<PendingEdit, { kind: 'vertex' }> }) {
 export const newSeed = () => 1 + Math.floor(Math.random() * 999_999);
 
 /** The settings of a generated planet (D97), with a picture of it that follows them. */
-export function PlanetChooser({ value, onChange }: { value: PlanetParams; onChange: (p: PlanetParams) => void }) {
+export function PlanetChooser({ value, onChange, radius }: { value: PlanetParams; onChange: (p: PlanetParams) => void; radius?: React.ReactNode }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const set = (patch: Partial<PlanetParams>) => onChange(planetParamsOf({ ...value, ...patch })!);
   const choose = (preset: PlanetPreset) => onChange(planetParamsOf({ ...PLANET_PRESETS[preset].params, seed: value.seed, preset })!);
@@ -314,12 +314,17 @@ export function PlanetChooser({ value, onChange }: { value: PlanetParams; onChan
   );
   return (
     <div className="planet-chooser" data-testid="planet-chooser">
+      {/* (planets-68, D553) The kind of planet first, under its label; then the radius; the picture large, beside the sliders. */}
+      <div className="planet-type-label">Kind of planet</div>
       <div className="presets">
         {(Object.keys(PLANET_PRESETS) as PlanetPreset[]).map((p) => (
           <button key={p} className={`small ${value.preset === p ? 'on' : ''}`} title={PLANET_PRESETS[p].about} onClick={() => choose(p)} data-testid={`planet-preset-${p}`}>{PLANET_PRESETS[p].name}</button>
         ))}
       </div>
-      <canvas ref={canvas} width={360} height={180} className="planet-preview" data-testid="planet-preview" />
+      {radius}
+      <div className="planet-body">
+      <canvas ref={canvas} width={480} height={240} className="planet-preview" data-testid="planet-preview" />
+      <div className="planet-sliders">
       <div className="planet-seed">
         <label>Seed<input type="number" min={1} value={value.seed} onChange={(e) => Number.isFinite(Number(e.target.value)) && set({ seed: Number(e.target.value) })} data-testid="planet-seed" /></label>
         <button onClick={() => set({ seed: newSeed() })} data-testid="planet-another" title="Another planet with these settings">Another</button>
@@ -334,6 +339,8 @@ export function PlanetChooser({ value, onChange }: { value: PlanetParams; onChan
         {slider('ice', 'Ice caps', 1)}
       </>}
       {slider('roughness', gas ? 'Turbulence' : 'Roughness', 1)}
+      </div>
+      </div>
     </div>
   );
 }

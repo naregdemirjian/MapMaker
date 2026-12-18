@@ -2046,3 +2046,22 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (views-59, D553) A side window open at the right: the map's own finder moves out from under it. */
 body:has(.modal-back.see-through) .space-find { right: 420px; }
 .dock-area.big-panel .bare-back { top: auto; bottom: 10px; z-index: 45; }
+/* (start-49, D553) A card's text one short line; all of it on the card chosen (and on hover, its title). */
+.map-card:not(.on) .map-card-blurb { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* (start-70) A kind's note: one line, the rest under More…. */
+.kind-note > p { margin: 6px 0 0; }
+.kind-note .more-fold { margin: 2px 0 6px; }
+/* (dialogs-69, D553) Project names and their line wrap onto two lines on their tiles rather than being cut. */
+.pp-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.pp-meta { white-space: normal; }
+/* (flatcity-19, flatcity-49, D553) */
+.studio-bar button.layout-button { padding: 2px 8px; font-size: 14px; line-height: 1; }
+.status-bar .health-ok { color: var(--muted); padding: 1px 7px; }
+.status-bar .saved-mark { font-size: 12px; margin: 0 6px; }
+.undo-list { padding-left: 4px !important; padding-right: 4px !important; margin-left: -4px; }
+/* (planets-68, D553) The kind of planet first; the picture large beside the sliders where there is room. */
+.planet-type-label { font-size: 12px; color: var(--muted); }
+.planet-body { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.planet-body .planet-preview { flex: 1 1 360px; width: auto; max-width: 100%; height: auto; aspect-ratio: 2 / 1; align-self: flex-start; }
+.planet-sliders { flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.map-card { grid-template-columns: 34px minmax(0, 1fr); }

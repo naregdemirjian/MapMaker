@@ -13,11 +13,12 @@ import { SearchBox } from '../components/Search.tsx';
 import { MapChooser, CurrentDate } from './Bars.tsx';
 import { visiblePanels } from './dock.ts';
 import { firstMapOnly } from './Dock.tsx';
+import { openMenu } from '../components/ContextMenu.tsx';
 import { TOOLS, selectHint } from '../tools.ts';
 import { STEP_HOW } from '../flat-tool-state.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, flatOf } from '../../domain/flat.ts';
 import { FlatTop } from '../components/FlatBuild.tsx';
-import { UndoButtons, LastChange } from '../components/UndoButtons.tsx';
+import { UndoButtons, LastChange, SavedMark } from '../components/UndoButtons.tsx';
 import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour } from '../flat-views.ts';
 
 /** The studios, and what belongs to every one of them: the map viewed, search, undo and redo, the page's layout. */
@@ -44,18 +45,20 @@ export function StudioBar() {
         title={`Back to where you came from, with the same thing chosen (${keyWords('Alt+←')}, or the mouse's Back button)`}>← Back to {PAGES.find((p) => p.id === s.cameFrom!.page)?.name ?? 'the page before'}</button>}
       <MapChooser />
       {/* (shell-39, D553) Where no time bar or timeline shows the date (the Looks page), a small chip says it and changes it. */}
-      {s.mode === 'world' && s.world?.all('map_space').length && !visiblePanels(s.dockNow()).some((p) => p === 'timebar' || p === 'timeline' || p === 'shot-timeline')
+      {s.mode === 'world' && (s.world?.all('map_space').length ?? 0) > 0 && !visiblePanels(s.dockNow()).some((p) => p === 'timebar' || p === 'timeline' || p === 'shot-timeline')
         && <span className="date-chip" title="The date the map is shown at: type another to change it" data-testid="date-chip"><CurrentDate /></span>}
       <div className="spacer" />
       <FlatTop />
       <SearchBox />
       <UndoButtons />
-      {!firstMapOnly(s) && <span className="workspace-buttons">
-        <button className="small" onClick={() => s.saveWorkspace()} data-testid="save-workspace"
-          title={`Keep the layout of ${name}'s panels as it is now: Reset workspace returns to it`}>Keep this panel layout</button>
-        <button className="small" onClick={() => s.resetWorkspace()} data-testid="reset-workspace"
-          title={saved ? `Put ${name}'s panels back as they were saved (Window › Original layout: as they were at first)` : `Put ${name}'s panels back as they were at first`}>Reset workspace</button>
-      </span>}
+      {/* (flatcity-19, D553) The panel layout's three lines behind one small button (and in the Window menu), not two
+          buttons on every page's bar. */}
+      {!firstMapOnly(s) && <button className="small layout-button" aria-label="Panel layout" data-testid="layout-menu" title={`The layout of ${name}'s panels: keep it, or put it back`}
+        onClick={(e) => openMenu(e, [
+          { label: 'Keep this panel layout', run: () => s.saveWorkspace(), testId: 'save-workspace' },
+          { label: saved ? 'Back to my kept layout' : 'Back to the first layout', run: () => s.resetWorkspace(), testId: 'reset-workspace' },
+          ...(saved ? [{ label: 'Back to the first layout (forgets the kept one)', run: () => s.resetWorkspace(true), testId: 'original-layout-bar' }] : []),
+        ], `${name}'s panels`)}>▦</button>}
       <ViewButton />
     </nav>
   );
@@ -126,7 +129,7 @@ export function StatusBar() {
   const hint = (
         presents(page) ? 'Drag and scroll the preview to frame the shot; drag the date, the title and the boxes on it to place them.'
           : s.globeShown() ? <><b>Globe view</b> · This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Map or Terrain (or take a tool in hand).</>
-          : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' && s.timelineView === 'story' ? keyWords(storyHint(s.storyTool)) : page === 'timeline' ? keyWords(' Double-click empty time for a new event; drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.') : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
+          : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {page === 'timeline' ? '' : `${STUDIOS.find((st) => st.id === studioOf(page))!.hint}.`}{page === 'timeline' && s.timelineView === 'story' ? keyWords(storyHint(s.storyTool)) : page === 'timeline' ? keyWords(' Double-click empty time for a new event; drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.') : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
           // (input-20) Every drawing tool's help says how to move the map with the tool in hand (not Shift+drag, which
           // draws); on a Mac the hints write the Command sign for Ctrl (input-32).
           // (flatcity-13) A building tool of a flat map: its own name and how-to.
@@ -138,16 +141,19 @@ export function StatusBar() {
   const first = firstMapOnly(s);
   return (
     <div className="status-bar" data-testid="status-bar">
-      <span className="status-hint" data-testid="status-hint">
+      {/* (shell-13, D553) One line, cut with … where it does not fit; the whole of it on hover. */}
+      <span className="status-hint" data-testid="status-hint" onPointerEnter={(e) => { const el = e.currentTarget; el.title = el.scrollWidth > el.clientWidth ? el.textContent ?? '' : ''; }}>
         {first ? 'Choose the first map of this project.' : quiet && named ? <>{named}<Help label="What it does">{hint}</Help></> : hint}
       </span>
       <LastChange />
+      <SavedMark />
       {/* (D502) Long jobs under way, and the notes of those that ended elsewhere, at the right. */}
       <JobsPlace />
       <MessagesButton />
-      {!first && <button className={`small ${problems ? 'warn' : ''}`} onClick={() => s.set({ dialog: 'health' })} data-testid="health" title="Places where the history contradicts itself, and how to mend them">
-        History Health{problems ? ` (${problems})` : ' ✓'}
-      </button>}
+      {/* (flatcity-49, D553) History Health named only when something needs mending; else a small ✓ (none on a map with
+          no history yet, or in Presentation). History › History Health… always opens it. */}
+      {!first && (problems ? <button className="small warn" onClick={() => s.set({ dialog: 'health' })} data-testid="health" title="Places where the history contradicts itself, and how to mend them">History Health ({problems})</button>
+        : s.mode === 'world' && !presents(page) && ((s.world?.all('event').length ?? 0) > 1 || (s.world?.all('entity').length ?? 0) > 0) && <button className="small health-ok" onClick={() => s.set({ dialog: 'health' })} data-testid="health" aria-label="History Health: nothing to mend" title="History Health: nothing to mend">✓</button>)}
     </div>
   );
 }

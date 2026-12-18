@@ -22,6 +22,8 @@ import { cameraToStar } from '../../space/space-view.ts';
 import { exoplanetsNow, planetSize } from '../../space/exoplanets.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 import { COMMANDS, canRun, type Command } from '../commands.ts';
+import { toolsFor } from '../tools.ts';
+import type { AppStore } from '../store.ts';
 
 /** Go to what was found: choose it, and bring the date and the view to where it can be seen. */
 export function goToResult(r: SearchResult): void {
@@ -55,7 +57,8 @@ export function goToResult(r: SearchResult): void {
     if (shape?.[0]?.length) {
       let x = 0, y = 0, n = 0;
       for (const p of shape) for (let i = 0; i + 1 < p.length; i += 2) { x += p[i]; y += p[i + 1]; n++; }
-      s.setCamera({ ...s.camera, lon: ((x / n + 540) % 360) - 180, lat: y / n });
+      // (journeys-14, D553) Closed in on as well as brought to the middle.
+      s.setCamera({ ...s.camera, lon: ((x / n + 540) % 360) - 180, lat: y / n, zoom: Math.max(s.camera.zoom, 3) });
     }
     return;
   }
@@ -122,12 +125,19 @@ export function SearchBox() {
   const commands = useMemo(() => {
     const want = fold(q.trim()).split(/\s+/).filter(Boolean);
     if (!want.length) return [];
-    return COMMANDS.filter((c) => (!c.visible || c.visible(store)) && canRun(c) && want.every((wd) => fold(c.name).includes(wd))).slice(0, 6).map((c) => ({ cmd: c }));
+    const cmds = COMMANDS.filter((c) => (!c.visible || c.visible(store)) && canRun(c) && want.every((wd) => fold(c.name).includes(wd))).slice(0, 6);
+    // (shell-34, D553) The map's tools by name too ("terrain", "pen"): taken in hand, in History where they are History's.
+    const tools: Command[] = s.world && s.spaceId && s.mode === 'world' && !s.onStarMap
+      ? toolsFor(s.world, s.spaceId, 'history').concat(toolsFor(s.world, s.spaceId, 'map').filter((t) => !toolsFor(s.world!, s.spaceId, 'history').some((h) => h.id === t.id)))
+        .filter((t) => want.every((wd) => fold(t.name).includes(wd))).slice(0, 4)
+        .map((t) => ({ id: `tool-${t.id}`, name: t.name, shortcut: t.key, run: (st: AppStore) => st.takeTool({ tool: t.id }) }))
+      : [];
+    return [...cmds, ...tools].map((c) => ({ cmd: c }));
   }, [q, s.mode, s.spaceId]);
   const mixed: Array<{ r: SearchResult } | { thing: Thing } | { star: Star; title?: string; what: string; context: string } | { cmd: Command }> = [...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...stars, ...commands];
   // (shell-35, D553) Under a small heading by kind (countries, cities, points on layers, events…), the kind of the best
   // match first; within a kind, the best match first. A city and a battle point of one name are under their own headings.
-  const groupOf = (item: (typeof mixed)[number]): string => 'thing' in item ? 'On this map' : 'cmd' in item ? 'Commands' : 'star' in item ? 'In the sky'
+  const groupOf = (item: (typeof mixed)[number]): string => 'thing' in item ? 'On this map' : 'cmd' in item ? (item.cmd.id.startsWith('tool-') ? 'Tools' : 'Commands') : 'star' in item ? 'In the sky'
     : item.r.kind === 'event' ? 'Events' : item.r.kind === 'layer' ? 'Layers' : item.r.kind === 'relation' ? 'Relationships'
     : item.r.kind === 'feature' ? (item.r.what.replace(/^\w+ on /, 'On ').replace(/^On (.*)$/, 'On the layer $1'))
     : /^city|capital|town/i.test(item.r.what) ? 'Cities' : /^character/i.test(item.r.what) ? 'Characters' : /^countr|faction|state/i.test(item.r.what) ? 'Countries' : item.r.what;
@@ -197,7 +207,7 @@ export function SearchBox() {
             const head = i === 0 || groupOf(results[i - 1]) !== groupOf(item) ? groupOf(item) : null;
             const key = 'r' in item ? `${item.r.kind}:${item.r.id}` : 'thing' in item ? `thing:${item.thing.id}` : 'cmd' in item ? `cmd:${item.cmd.id}` : `star:${item.star.id}:${item.title ?? ''}`;
             const title = 'r' in item ? item.r.title : 'thing' in item ? item.thing.name : 'cmd' in item ? item.cmd.name.replace(/…$/, '') : item.title ?? item.star.name;
-            const what = 'r' in item ? item.r.what : 'thing' in item ? `On this map (${item.thing.kind})` : 'cmd' in item ? `Command${item.cmd.shortcut ? ` (${keyWords(item.cmd.shortcut)})` : ''}` : item.what;
+            const what = 'r' in item ? item.r.what : 'thing' in item ? `On this map (${item.thing.kind})` : 'cmd' in item ? `${item.cmd.id.startsWith('tool-') ? 'Tool' : 'Command'}${item.cmd.shortcut ? ` (${keyWords(item.cmd.shortcut)})` : ''}` : item.what;
             const context = 'r' in item ? item.r.context : 'thing' in item ? '' : 'cmd' in item ? '' : item.context;
             return (
               <Fragment key={key}>{head && <div className="search-group">{head}</div>}<div className={`search-result ${i === at ? 'on' : ''}`} onPointerDown={(e) => { e.preventDefault(); pick(item); }} onPointerMove={() => i !== at && setAt(i)} data-testid="search-result">

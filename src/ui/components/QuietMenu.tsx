@@ -80,7 +80,7 @@ export function QuietMenu({ children, title = 'This map’s own choices: how it 
 /** The map's views (Map, Terrain, Globe…) as the View button offers them, for a quiet map's ☰. Nothing of the map changes. */
 export function QuietViews() {
   const s = useStore();
-  const views = s.viewsNow();
+  const views = s.viewsNow().filter((v) => v.id !== 'globe' || s.pageNow() !== 'timeline');
   if (views.length < 2) return null;
   return (
     <div className="seg quiet-views" role="group" aria-label="How the map is seen">

@@ -28,8 +28,10 @@ export function BranchSwitcher() {
           {tree.map((b) => <option key={b.id} value={b.id}>{indent(b.depth)}{branchName(w, b.id)}</option>)}
         </select>
       )}
-      <button className="icon-button" onClick={() => s.panelOrDialog('branches', 'branches')} data-testid="open-branches" aria-label="Branches"
-        title="Branches: an alternative history that splits off at the date viewed, shares everything before it and has its own events after it">⑂</button>
+      {/* (dialogs-34, D553) Only once there is a second timeline, with its word; the first branch is made from History ›
+          Branches… or the Timeline page's Branches. Never on Map Studio, the page of the ground. */}
+      {tree.length > 1 && s.pageNow() !== 'map' && <button className="small" onClick={() => s.panelOrDialog('branches', 'branches')} data-testid="open-branches" aria-label="Branches"
+        title="Branches: an alternative history that splits off at the date viewed, shares everything before it and has its own events after it">⑂ Branches</button>}
     </span>
   );
 }

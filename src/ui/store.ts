@@ -409,6 +409,12 @@ export class AppStore {
     this.docks = { ...this.docks, [p]: { live: !original && d.saved ? d.saved : defaultDock(p), saved: original ? null : d.saved } };
     saveDocks(this.docks);
     this.set({});
+    // (shell-17, D553) Said, with Undo: the panels as they were (and the kept layout, which the first layout forgets).
+    this.toast(original ? (d.saved ? 'The first layout, and the kept one forgotten.' : 'The first layout.') : d.saved ? 'Back to your kept layout.' : 'The first layout.', 'info', { label: 'Undo', run: () => {
+      this.docks = { ...this.docks, [p]: d };
+      saveDocks(this.docks);
+      this.set({});
+    } });
   }
   /** A panel opened (or brought to the front) in the page worked in. */
   openPanel(id: PanelId) {
@@ -729,7 +735,8 @@ export class AppStore {
   /** How a map's terrain is drawn while working (null: the Map view, or a map without heights). */
   workingLook(space: MapSpaceRow | null | undefined): TerrainLook | null { return space && this.flatView(space.id) === 'terrain' ? viewLook(space) : null; }
   /** Whether the globe stands in the map's place (in the studios, never in Presentation). */
-  globeShown(spaceId = this.spaceId): boolean { return this.mode === 'world' && this.globeFor.has(spaceId) && !!globeScope(this.world?.get('map_space', spaceId)); }
+  // (shell-9, D553) Never on the Timeline page: its small map is a flat reference (Map or Terrain), not a globe with a clock.
+  globeShown(spaceId = this.spaceId): boolean { return this.mode === 'world' && this.globeFor.has(spaceId) && this.pageNow() !== 'timeline' && !!globeScope(this.world?.get('map_space', spaceId)); }
   /** The view of the map open now. */
   viewNow(): ViewId {
     const space = this.world?.get('map_space', this.spaceId);
@@ -1111,6 +1118,8 @@ export class AppStore {
   guideStates = false;
   private queue: Promise<unknown> = Promise.resolve();
   private halted = false;
+  /** Whether saving has stopped (a failure said in its own notice). */
+  get savingStopped(): boolean { return this.halted; }
   private toastSeq = 0;
   private viewTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -2137,11 +2146,14 @@ export class AppStore {
     await this.openOrRecover(id);
   }
   /** (D440) The projects popup over the open project (File › Projects…): its picture is taken afresh for its tile. */
-  showProjects() {
+  showProjects(asNew = false) {
     try { this.beforeClose?.(); } catch { /* the picture is not worth a fault */ }
     Api.projects().then((projects) => this.set({ projects }), () => undefined);
+    this.projectsAsNew = asNew;
     this.set({ dialog: 'projects' });
   }
+  /** (start-42) The Projects window opened by File › New project…: its New project window open at once. */
+  projectsAsNew = false;
 
   /** Open a project; if its file is damaged, offer to recover it from its newest healthy backup. */
   async openOrRecover(id: string) {
@@ -2640,6 +2652,8 @@ export class AppStore {
   drawingBack: ((doIt: boolean) => boolean) | null = null;
   /** What is open over the map with steps of its own (a studio), the innermost last: Undo and Redo are its own meanwhile. */
   private undoScopes: UndoScope[] = [];
+  /** Whether a studio's own steps are the Undo now. */
+  get inUndoScope(): boolean { return this.undoScopes.length > 0; }
   /** A studio opens (its steps become the app's Undo) until what is given back is called. */
   openUndoScope(scope: UndoScope): () => void {
     this.undoScopes.push(scope);

@@ -115,8 +115,9 @@ function firstDock(page: Page): DockLayout {
 
 function timelineDock(own: PanelId[]): DockLayout {
   // (D518, timeline-28) Properties has the whole right column, Looks and Story line design one tab away beside it;
-  // (timeline-95) the small map taller, nearer the Earth's shape, over the Groups tab.
-  return { root: split('row', [split('col', [stack([VIEWER], 260), stack(own, 0, 'groups')], 290), stack(['timeline', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };
+  // (timeline-95) the small map taller, nearer the Earth's shape, over the Groups tab; (shell-10, D553) a share of the
+  // column's height (half), not a fixed strip, and the column a little wider.
+  return { root: split('row', [split('col', [stack([VIEWER], 0), stack(own, 0, 'groups')], 320), stack(['timeline', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };
 }
 /** The Timeline page's arrangement before D518: Properties over Looks and Story line design. */
 function timelineDockD501(own: PanelId[]): DockLayout {

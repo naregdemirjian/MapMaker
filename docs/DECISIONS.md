@@ -61,6 +61,42 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D554. Menus and windows, step 3j.3: the bars quieter, keys for the projects, a gallery that makes at once (18 December 2026)
+
+**Why.** Step 3j.3 of the interface plan (D486; 33 points).
+**What.**
+- **Top bar**: "Keep this panel layout" and "Reset workspace" behind one small ▦ button (and the Window menu)
+  (flatcity-19); putting panels back says so, with Undo (shell-17); in the Window menu "Back to my kept layout" and
+  "Back to the first layout (forgets the kept one)" (present-114), and the panels called "Timeline panel", "Looks
+  panel", "Time bar" apart from the studios (shell-72). The ⑂ shows only once there is a second timeline, as
+  "⑂ Branches", never on Map Studio; the first branch from History › Branches… (dialogs-34). Under Undo a ▾ lists the
+  last steps by name, to go back several at once (shell-37; the names as made in this visit: the saved history keeps
+  only the next one's name). Search finds the map's tools too, under "Tools" (shell-34); a point or line found is
+  closed in on (journeys-14, partly: countries and events are not yet framed, the engine has no outline of a
+  territory to frame).
+- **Status line** (shell-13, -49, flatcity-49): one line, cut with … and whole on hover (on the Timeline page the
+  how-to only); a quiet "Saved" after each change is written; Ctrl+S (File › Save now) says "All saved."; History
+  Health named only with something to mend ("History Health (3)"), else a small ✓, nothing before any history.
+- **Keys** (start-42): File › New project… (Ctrl+Alt+N), Projects… (Ctrl+O), Map › New map… (Ctrl+Alt+M).
+- **Timeline page**: the small map half its column (shell-10); never a globe there, its ☰ offers Map and Terrain
+  (shell-9); at a laptop's size its right column narrower (shell-12, through D553's first layouts).
+- **Tool options row**: not in the Globe view (looks-48, partly: the row still takes its height, not laid over the map).
+- **New map gallery**: Enter in the Name box or on a card, or a double-click on a card, makes the map
+  (mapstudio-79); Earth, Moon, Mars… fill in the name only if it is empty or theirs, and another kind clears theirs
+  (mapstudio-77); each card one line until chosen, its own icon (region, city, a flat star map, a 3D one, own solar
+  system, own galaxy) (start-49); each kind's note one sentence, the rest under More… (start-70); the Blank map card
+  says it is plain sea whose ground cannot be shaped (start-73); the star map cards say which are flat with borders
+  and which 3D (start-61); no Cancel in the star map with borders' form (start-63); "Another" beside the Seed of a
+  custom galaxy and star map (start-59, partly: no preview); a generated planet's kind first under its label, then
+  its radius, then a picture a third larger (planets-68). Project names wrap onto two lines on their tiles (dialogs-69).
+**Not done, and why.** start-81 (a new Earth opening in History): kept in Map Studio in its Terrain view (D552,
+mapstudio-20), where its terrain, sea level and calendar are set; the note after it offers "Go to History". start-62
+(the star map with borders' four ways as cards): the form shows one way at a time already; left for a later pass.
+start-3, start-11: examples (the user's wish). start-13, start-48, mapstudio-78: done in D552.
+**Checked.** Type check; `npm test` (1,316 pass; the Timeline page's first layout in `studios.test.ts` brought up to date); build; a scratch run at 1,440 × 900: the gallery's planet form, Enter making the
+Earth, the ▦ menu and its note with Undo, no ⑂ with one timeline, Ctrl+S, the Undo list of three steps, search
+finding the Border pen under Tools, File › New project…, the Timeline page's half-column map (pictures).
+
 ### D553. Menus and windows, step 3j.2: one row of bars, panels that fold, fill the window and come back, notes instead of grey questions (18 December 2026)
 
 **Why.** Step 3j.2 of the interface plan (D486; 34 points, and views-58, -59, -88, history-62 sent here).
