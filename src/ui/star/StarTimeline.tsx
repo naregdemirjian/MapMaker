@@ -445,7 +445,7 @@ function TimeTools() {
   return (
     <div className="time-tools" data-testid="time-tools">
       <div className="line">
-        <button className={s.timePlaying ? 'on' : ''} onClick={() => s.togglePlay()} title="Run the map's date forward from where it stands, to watch the borders change. Click the timeline, or press Esc, to stop." data-testid="time-play">{s.timePlaying ? '■ Stop' : '▶ Play'}</button>
+        <button className={s.timePlaying ? 'on' : ''} onClick={() => s.togglePlay()} title="Plays history forward to watch borders change; click the timeline or press Esc to stop." data-testid="time-play">{s.timePlaying ? '■ Stop' : '▶ Play'}</button>
         <select value={s.playRate} onChange={(e) => s.set({ playRate: Number(e.target.value) })} title="How fast the date runs: years of story for each second" data-testid="time-rate">
           {PLAY_RATES.map((v) => <option key={v} value={v}>{v} {v === 1 ? 'year' : 'years'}/s</option>)}
         </select>
@@ -463,7 +463,7 @@ function TimeTools() {
       {(c.ghost || c.gains) && c.at && (
         <div className="marked" data-testid="time-marked">
           <span className="muted">Compared with</span> <b>{gregorian.format(c.at, 'day')}</b>
-          <button className="link" disabled={compare(c.at, s.time) === 0} onClick={() => s.set({ starCompare: { ...c, at: s.time } })} title="Compare with the date the map shows now instead. The flag on the timeline can also be dragged." data-testid="time-mark">Mark the map's date instead</button>
+          <button className="link" disabled={compare(c.at, s.time) === 0} onClick={() => s.set({ starCompare: { ...c, at: s.time } })} title="Compare with the map's current date instead (or drag the flag on the timeline)." data-testid="time-mark">Mark the map's date instead</button>
         </div>
       )}
     </div>

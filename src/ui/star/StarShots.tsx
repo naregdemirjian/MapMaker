@@ -110,7 +110,7 @@ export function ShotEditor() {
   const row = s.shotId ? w.get('sequence', s.shotId) : null;
   const [name, setName] = useState(row?.name ?? '');
   useEffect(() => setName(row?.name ?? ''), [s.shotId]);
-  if (!shot || !row) return <aside className="right"><div className="panel"><h3>Shots</h3><p className="muted">Create or pick a shot on the left. Its preview appears in the middle; drag and scroll there to frame the view, then store it as the start or end view.</p></div></aside>;
+  if (!shot || !row) return <aside className="right"><div className="panel"><h3>Shots</h3><p className="muted">Pick a shot on the left, or press + Shot.</p></div></aside>;
   const update = (patch: Partial<ShotSettings>) => saveShot(row.id, { ...shot, ...patch });
   const starMap = isStarMap(w.get('map_space', shot.spaceId));
   const seconds = shot.frames / shot.fps;
@@ -164,7 +164,7 @@ function HistoryKeys({ shot, id }: { shot: ShotSettings; id: string }) {
   const eases = new Set(keys.slice(0, last).map((k) => k.ease ?? 'glide'));
   const pace: Ease | '' = eases.size === 1 ? [...eases][0] : '';
   return (
-    <Fold id="history" title="History shown" help={'Keys set the moment shown at a point of the shot. Between keys history plays at the speed that gets it there; a hold stops it.'}>
+    <Fold id="history" title="History shown" help={'Each key fixes the date shown then; history runs between keys, a hold pauses it.'}>
       <label title="Sets how history moves between every pair of keys at once">Pacing
         <select value={pace} onChange={(e) => { if (e.target.value) setKeys(keys.map((k, i) => (i < last ? { ...k, ease: e.target.value as Ease } : k))); }} data-testid="time-pacing">
           {pace === '' && <option value="">Mixed</option>}
@@ -183,8 +183,8 @@ function HistoryKeys({ shot, id }: { shot: ShotSettings; id: string }) {
         ))}
       </div>
       <div className="buttons">
-        <button onClick={() => setKeys(withKey(keys, { frame: here, at: toJSONValue(timeAt(shot, here)) }))} disabled={here === 0 || here === shot.frames - 1} title="A key at the frame shown, holding the moment it shows now: change its date to speed history up or slow it down around it" data-testid="add-time-key">Add a key here</button>
-        <button onClick={() => setKeys(holdAt(shot, here, shot.fps))} disabled={here >= shot.frames - 2} title="History stops here for one second; the stretch after it plays faster to arrive on time" data-testid="hold-time">Hold here for 1 s</button>
+        <button onClick={() => setKeys(withKey(keys, { frame: here, at: toJSONValue(timeAt(shot, here)) }))} disabled={here === 0 || here === shot.frames - 1} title="Adds a key here; change its date to speed history up or slow it down." data-testid="add-time-key">Add a key here</button>
+        <button onClick={() => setKeys(holdAt(shot, here, shot.fps))} disabled={here >= shot.frames - 2} title="History pauses here 1 s; the rest plays faster to arrive on time." data-testid="hold-time">Hold here for 1 s</button>
       </div>
     </Fold>
   );
@@ -209,16 +209,16 @@ function CameraKeys({ shot, id, starMap }: { shot: ShotSettings; id: string; sta
   const setKeys = (camera: ShotSettings['camera']) => saveShot(id, { ...shot, camera });
   const store_ = (frame: number) => { setKeys(withKey(keys, { frame, camera: { ...live } })); s.set({ presentCamera: null, shotFrame: frame }); };
   return (
-    <Fold id="camera" title="Camera" help={<>Drag and scroll the preview to frame a view{starMap ? ' (middle button or Alt + right button to turn and tilt)' : ''}, then store it at a key. The camera moves from key to key: pan, zoom, turn{starMap ? ' and tilt' : ''}.</>}>
+    <Fold id="camera" title="Camera" help={<>Drag to pan, scroll to zoom{starMap ? '; middle button or Alt+right-drag turns and tilts' : ''}, then store it at a key. The camera moves from key to key: pan, zoom, turn{starMap ? ' and tilt' : ''}.</>}>
       {/* (starmap-57) Turn and tilt first, then the buttons that store them; a view not yet stored says so. */}
       <div className="two">
         <label>Turn (degrees)<input type="number" value={Math.round(live.rotation)} onChange={(e) => s.set({ presentCamera: { ...live, rotation: Number(e.target.value) } })} data-testid="shot-rotation" /></label>
-        {starMap && <label title="Lay the star map back like a table top, with each star at its real height: 0 is straight above. Store a different tilt or turn at another key and the shot moves between them.">Tilt (degrees)<input type="number" min={0} max={MAX_TILT} value={Math.round(tiltOf(live))} onChange={(e) => s.set({ presentCamera: { ...live, tilt: Math.max(0, Math.min(MAX_TILT, Number(e.target.value) || 0)) } })} data-testid="shot-tilt" /></label>}
+        {starMap && <label title="Lays the map back like a table top; 0 is straight above.">Tilt (degrees)<input type="number" min={0} max={MAX_TILT} value={Math.round(tiltOf(live))} onChange={(e) => s.set({ presentCamera: { ...live, tilt: Math.max(0, Math.min(MAX_TILT, Number(e.target.value) || 0)) } })} data-testid="shot-tilt" /></label>}
       </div>
       {s.presentCamera && <p className="hint unstored" data-testid="camera-unstored">This view is not stored yet: store it at a key below, or it is lost when the shot moves.</p>}
       <div className="buttons">
-        <button onClick={() => store_(0)} data-testid="set-start-view">Use this view at the start</button>
-        <button onClick={() => store_(shot.frames - 1)} data-testid="set-end-view">Use this view at the end</button>
+        <button onClick={() => store_(0)} data-testid="set-start-view">Set start view</button>
+        <button onClick={() => store_(shot.frames - 1)} data-testid="set-end-view">Set end view</button>
         <button onClick={() => store_(s.shotFrame)} disabled={s.shotFrame === 0 || s.shotFrame === shot.frames - 1} data-testid="add-camera-key">Add a key here</button>
       </div>
       <div className="keys">
@@ -263,7 +263,7 @@ function Cues({ shot, id }: { shot: ShotSettings; id: string }) {
   };
   const chosen = cues.find((c) => c.id === s.cueId) ?? null;
   return (
-    <Fold id="cues" title="Cues" help={'Cues bring things on at set moments: a spotlight on powers or stars, routes drawing themselves on, names arriving, callouts. Borders change in the style their own events set.'}>
+    <Fold id="cues" title="Cues" help={'Cues bring things on at set moments; border changes follow their own events.'}>
       <div className="buttons">
         <button className="small" onClick={() => addCue('focus')} data-testid="add-focus">+ Focus</button>
         <button className="small" onClick={() => addCue('draw')} data-testid="add-draw">+ Draw routes on</button>
@@ -300,7 +300,7 @@ function CueEditor({ shot, id, cue }: { shot: ShotSettings; id: string; cue: Cue
       {cue.kind === 'focus' && <FocusFields cue={cue} set={set} powers={powers} />}
       {cue.kind === 'draw' && (
         <div className="checks">
-          <p className="muted">Routes left unticked: every route draws on.</p>
+          <p className="muted">None ticked: all routes.</p>
           {w.all('star_route').filter((r) => r.space_id === shot.spaceId).map((r) => (
             <label key={r.id} className="check"><input type="checkbox" checked={(cue as DrawCue).routes.includes(r.id)} onChange={(e) => set({ routes: e.target.checked ? [...(cue as DrawCue).routes, r.id] : (cue as DrawCue).routes.filter((x) => x !== r.id) })} /> {r.name || 'Unnamed route'}</label>
           ))}
@@ -311,7 +311,7 @@ function CueEditor({ shot, id, cue }: { shot: ShotSettings; id: string; cue: Cue
           <label>Names<select value={(cue as NamesCue).which} onChange={(e) => set({ which: e.target.value as NamesCue['which'] })} data-testid="names-which">
             <option value="stars">Star names</option><option value="territory">Names of territories</option>
           </select></label>
-          {(cue as NamesCue).which === 'stars' && <><p className="muted">No star chosen: every star’s name arrives.</p><StarChooser ids={(cue as NamesCue).stars} onChange={(stars) => set({ stars })} testId="names-add-star" /></>}
+          {(cue as NamesCue).which === 'stars' && <><p className="muted">None chosen: all stars.</p><StarChooser ids={(cue as NamesCue).stars} onChange={(stars) => set({ stars })} testId="names-add-star" /></>}
         </>
       )}
       {cue.kind === 'callout' && <CalloutFields cue={cue} set={set} />}
@@ -322,7 +322,7 @@ function CueEditor({ shot, id, cue }: { shot: ShotSettings; id: string; cue: Cue
 function FocusFields({ cue, set, powers }: { cue: FocusCue; set: (p: Partial<FocusCue>) => void; powers: Array<{ id: string; name: string; color: string }> }) {
   return (
     <>
-      <p className="muted">With the Focus tool, click stars or territories on the preview to light them, or choose them here.</p>
+      <p className="muted">Choose below, or click stars and territories on the preview (Focus tool).</p>
       <div className="checks">
         {powers.map((p) => <label key={p.id} className="check"><input type="checkbox" checked={cue.powers.includes(p.id)} onChange={(e) => set({ powers: e.target.checked ? [...cue.powers, p.id] : cue.powers.filter((x) => x !== p.id) })} data-testid={`focus-power-${p.name}`} /> <span className="swatch" style={{ background: p.color }} /> {p.name}</label>)}
       </div>
@@ -350,7 +350,7 @@ function CalloutFields({ cue, set }: { cue: CalloutCue; set: (p: Partial<Callout
   return (
     <>
       <label>Text<textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text !== cue.text && set({ text })} data-testid="callout-text" data-keep="" /></label>
-      <label title="With the Callout tool, click a star or a place on the preview to point a new callout at it">Points at<select value={anchorValue} onChange={(e) => {
+      <label title="Choose here; clicking the preview (Callout tool) adds a new callout instead.">Points at<select value={anchorValue} onChange={(e) => {
         const v = e.target.value;
         if (v === 'point') return;
         const [kind, ref] = v.split(':');
@@ -361,7 +361,7 @@ function CalloutFields({ cue, set }: { cue: CalloutCue; set: (p: Partial<Callout
         {places.length > 0 && <optgroup label="Places">{places.map((p) => <option key={p.id} value={`place:${p.id}`}>{p.name || 'Unnamed place'}</option>)}</optgroup>}
       </select></label>
       <div className="three">
-        <label title="Where the text sits, sideways from what it points at (pixels of a 1920-wide frame; negative: to the left)">Across<NumberField min={-1500} max={1500} step={10} value={cue.dx} onCommit={(n) => set({ dx: n })} /></label>
+        <label title="Sideways offset in pixels (1920-wide frame); negative is left.">Across<NumberField min={-1500} max={1500} step={10} value={cue.dx} onCommit={(n) => set({ dx: n })} /></label>
         <label title="Where the text sits, up or down from what it points at (negative: above)">Down<NumberField min={-1000} max={1000} step={10} value={cue.dy} onCommit={(n) => set({ dy: n })} /></label>
         <label>Size<NumberField min={8} max={120} step={1} value={cue.size} onCommit={(n) => set({ size: n })} /></label>
       </div>
@@ -427,14 +427,14 @@ function ShotLook({ shot, id, starMap }: { shot: ShotSettings; id: string; starM
   return (
     <Fold id="look" title="Look for this shot">
       {starMap && (
-        <label title="A shot can be drawn with a theme of its own, whatever the map itself uses: an old chart for a prologue, a display for a briefing. What is set for single stars, groups and powers still applies.">Theme
+        <label title="A theme for this shot only; own looks of stars, groups and powers still apply.">Theme
           <select value={shot.theme && themes.some((t) => t.id === shot.theme) ? shot.theme : ''} onChange={(e) => update({ theme: e.target.value || undefined })} data-testid="shot-theme">
             <option value="">The map’s own look</option>
             {themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
       )}
-      <p className="muted">What this shot shows (the map itself is not changed):</p>
+      <p className="muted">Shown in this shot:</p>
       <div className="checks switches">
         {(starMap ? STAR_SWITCHES : PLANET_SWITCHES).map((x) => <label key={x.pass} className="check"><input type="checkbox" checked={on(x.pass)} onChange={(e) => flip(x.pass, e.target.checked)} data-testid={`switch-${x.pass}`} /> {x.name}</label>)}
       </div>
@@ -580,13 +580,13 @@ function ShotStill({ shot, name }: { shot: ShotSettings; name: string }) {
     setProgress(null);
   };
   return (
-    <Fold id="still" title="Still picture" help={'One picture of the frame shown, at poster size. It is as wide as the shot’s view; a taller shape shows more above and below.'}>
+    <Fold id="still" title="Still picture" help={'One poster-size picture of the frame shown; a taller shape shows more above and below.'}>
       <label>Size<select value={size} onChange={(e) => setSize(e.target.value)} data-testid="still-size">{STILL_SIZES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
       <div className="two">
         {size !== 'shot' && <label>Turned<select value={landscape ? 'wide' : 'tall'} onChange={(e) => setLandscape(e.target.value === 'wide')} data-testid="still-shape"><option value="wide">Lying across</option><option value="tall">Upright</option></select></label>}
         {paper && <label title="Dots an inch on paper">Print resolution (dots an inch)<NumberField min={72} max={1200} step={50} value={dpi} onCommit={(n) => setDpi(Math.round(n))} testId="still-dpi" /></label>}
       </div>
-      <label className="check"><input type="checkbox" checked={text} onChange={(e) => setText(e.target.checked)} /> With the shot’s text (date and title)</label>
+      <label className="check"><input type="checkbox" checked={text} onChange={(e) => setText(e.target.checked)} /> With date and title</label>
       <p className="muted" data-testid="still-pixels">{wPx.toLocaleString('en')} × {hPx.toLocaleString('en')} pixels ({((wPx * hPx) / 1e6).toFixed(1)} million){paper ? `, at ${dpi} dots an inch` : ''}.</p>
       {progress ? (
         <JobBar share={progress.done / Math.max(1, progress.total)} words={stillWords(progress.done / Math.max(1, progress.total), started.current)} onStop={() => (cancel.current = true)} testId="still-progress" />
@@ -607,7 +607,7 @@ export function ShotToolBar() {
       <div className="seg" title="What a click on the preview does" data-testid="shot-tools">
         {(['camera', 'focus', 'callout'] as const).map((t) => (
           <button key={t} className={s.shotTool === t ? 'on' : ''} onClick={() => s.set({ shotTool: t })} data-testid={`shot-tool-${t}`}
-            title={t === 'camera' ? 'Drag and scroll to frame the view' : t === 'focus' ? 'Click stars or territories to light them in the chosen focus cue' : 'Click a star or a place on the map to point a callout at it'}>
+            title={t === 'camera' ? 'Drag and scroll to frame the view' : t === 'focus' ? 'Click stars or territories to light them in the chosen focus cue' : 'Click a star or any spot to add a callout there.'}>
             {t === 'camera' ? 'Camera' : t === 'focus' ? 'Focus' : 'Callout'}
           </button>
         ))}

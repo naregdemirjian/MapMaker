@@ -2,6 +2,7 @@
 // preview of what each column was taken to mean; and saving a map's stars as a spreadsheet.
 import { useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
+import { Help } from '../components/Help.tsx';
 import { useEscapeCloses } from '../keys.ts';
 import { starMapSettings, STAR_MAP_MAX_RADIUS_LY, STAR_MAP_MIN_RADIUS_LY } from '../../world-model/star-map.ts';
 import { DEFAULT_FRAME, type StarMapFrame } from '../../world-model/star-frame.ts';
@@ -86,12 +87,12 @@ export function ListChoices({ reader, mapRadius, children }: { reader: ListReade
         <span className="muted">{reader.fileName ? `Read from “${reader.fileName}”.` : 'A CSV or Excel (.xlsx) file (or drop it here), or paste the cells below.'}</span>
         <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv" style={{ display: 'none' }} onChange={(e) => { void reader.readFile(e.target.files?.[0]); e.target.value = ''; }} data-testid="list-file" />
       </div>
-      <textarea rows={3} placeholder="…or copy the cells in your spreadsheet (headings too) and paste them here" value={paste}
+      <textarea rows={3} placeholder="…or paste cells here, headings too" value={paste}
         onChange={(e) => { setPaste(e.target.value); reader.readPaste(e.target.value); }} data-testid="list-paste" />
       {reader.problem && <p className="error" data-testid="list-problem">{reader.problem}</p>}
       {table && settings && <>
         <label className="check"><input type="checkbox" checked={settings.header} onChange={(e) => set({ header: e.target.checked })} data-testid="list-header" /> The first row holds headings</label>
-        <p className="muted small-note">Under each column, say what it holds. The guesses come from the headings; anything marked “(not used)” is left out.</p>
+        <p className="muted small-note"><Help text="Pick what each column holds (guessed from its heading); “(not used)” is skipped." label="About the columns" /></p>
         <div className="list-table-wrap">
           <table className="list-table" data-testid="list-table">
             <thead>
@@ -122,7 +123,7 @@ export function ListChoices({ reader, mapRadius, children }: { reader: ListReade
             <option value="degrees">degrees (0 to 360)</option>
           </select></label>
         )}
-        {settings.position !== 'map' && <p className="muted small-note">Positions measured from the Sun are placed the way this map faces, with its centre where it is.</p>}
+        {settings.position !== 'map' && <p className="muted small-note"><Help text="Positions from the Sun are fitted to this map's centre and direction." label="About positions" /></p>}
         <div className="generator">
           <div className="generator-form">
             {missing.length ? <p className="error" data-testid="list-summary">Say which column holds: {missing.join(', ')}.</p> : (

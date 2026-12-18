@@ -7,15 +7,15 @@ import { inventName } from '../../world-model/star-generator.ts';
 import * as cmd from '../../domain/commands.ts';
 
 export const STAR_TOOLS: Array<{ id: StarTool; name: string; key: string; icon: string; hint: string }> = [
-  { id: 'select', name: 'Select', key: 'V', icon: '➤', hint: 'Click a star to select it; Ctrl+click or Shift+click adds or removes one; Shift+drag selects many. Drag to move the map, wheel to zoom. Right-click a star for more.' },
-  { id: 'add', name: 'Add star', key: 'A', icon: '✦', hint: 'Click an empty place on the map to put a new star there, then type its name. Its height and type are set above the map.' },
-  { id: 'move', name: 'Move', key: 'M', icon: '✥', hint: 'Drag a star to a new place. Drag a selected star to move the whole selection. Real stars are locked in place until you unlock them.' },
-  { id: 'group', name: 'Group brush', key: 'G', icon: '⬡', hint: 'Click or drag across stars to put them in the group chosen above the map. A star already in the group is taken out; Alt always takes out.' },
-  { id: 'route', name: 'Route', key: 'L', icon: '⌒', hint: 'Click star after star (or empty places) to lay a route through them; double-click or press Enter to finish it, Backspace takes the last stop back, Esc lets it go. Its kind and how it travels are set above the map.' },
-  { id: 'place', name: 'Place', key: 'P', icon: '◆', hint: 'Click a star, or an empty place, to put a station, battle, fleet, anomaly, marker or range ring there. What it is is set above the map; name it in the panel on the right.' },
-  { id: 'text', name: 'Text', key: 'T', icon: 'T', hint: 'Click anywhere to write free text on the map. Type the words in the panel on the right, where it can also be turned and bent into a curve.' },
-  { id: 'region', name: 'Region', key: 'E', icon: '☁', hint: 'Draw a nebula, hazard, rift or zone: click point after point round it and double-click (or Enter) to close it. Or choose "Wrap round stars" above the map and click the stars it should hold.' },
-  { id: 'measure', name: 'Measure', key: 'R', icon: '⟷', hint: 'Click two stars or places to measure between them. Between stars you get the real distance in space as well as the distance on the map.' },
+  { id: 'select', name: 'Select', key: 'V', icon: '➤', hint: 'Click selects · Ctrl+click adds or removes · Shift+drag selects many · Right-click: more' },
+  { id: 'add', name: 'Add star', key: 'A', icon: '✦', hint: 'Click an empty place to add a star.' },
+  { id: 'move', name: 'Move', key: 'M', icon: '✥', hint: 'Drag stars to move them; real stars stay locked until you unlock them.' },
+  { id: 'group', name: 'Group brush', key: 'G', icon: '⬡', hint: 'Click or drag over stars to put them in or out · Alt: always out' },
+  { id: 'route', name: 'Route', key: 'L', icon: '⌒', hint: 'Lay a route through stars or empty places, stop by stop.' },
+  { id: 'place', name: 'Place', key: 'P', icon: '◆', hint: 'Put a station, battle, fleet, marker or range ring at a star or place.' },
+  { id: 'text', name: 'Text', key: 'T', icon: 'T', hint: 'Click to write words on the map; type, turn and curve them at right.' },
+  { id: 'region', name: 'Region', key: 'E', icon: '☁', hint: 'Draw a nebula, hazard, rift or zone point by point, or wrap it round stars.' },
+  { id: 'measure', name: 'Measure', key: 'R', icon: '⟷', hint: 'Click two stars or places to measure between them.' },
 ];
 
 /** The stars a filter lets through, in the scene's order (nearest the centre first). */
@@ -91,7 +91,7 @@ export function growSelection(range: number): number {
 /** Lay the route drawn so far with the Route tool (two stops or more), select it, and start afresh. */
 export function finishRoute(): string | undefined {
   const stops = store.routeDraft;
-  if (stops.length < 2) { store.toast('A route needs at least two stops: click another star or place.'); return undefined; }
+  if (stops.length < 2) { store.toast('A route needs a second stop.'); return undefined; }
   const { type, path } = store.newRoute;
   const id = store.execute((w) => cmd.addRoute(w, store.spaceId, { type, stops, ...(path !== 'auto' ? { path } : {}) }));
   store.set({ routeDraft: [] });

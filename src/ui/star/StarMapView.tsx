@@ -907,7 +907,7 @@ export function MapView() {
     const round = (v: number) => Math.round(v * 1000) / 1000;
     if (tool === 'measure') { measureClick(at); return; }
     if (tool === 'claim' || tool === 'front') return; // stars are claimed by pressing on them, a front is dragged; a click does nothing
-    if (tool === 'wave') { if (star) waveClick(star.id); else store.toast('Click a star: the one the wave starts from, or the one a retreat falls back towards.'); return; }
+    if (tool === 'wave') { if (star) waveClick(star.id); else store.toast('Click on a star, not empty space.'); return; }
     // While stars are being picked for a new power, a click on a star puts it in or takes it out.
     if (s.gen?.recipe.kind === 'split' && star) { const r = s.gen.recipe; store.patchGen({ stars: r.stars.includes(star.id) ? r.stars.filter((id) => id !== star.id) : [...r.stars, star.id] }); return; }
     if (tool === 'treaty') {
@@ -922,7 +922,7 @@ export function MapView() {
       if (!pl) { store.toast('That is outside the map.', 'refusal'); return; }
       const paint = s.paintValue ? s.world!.get('entity', s.paintValue) : null;
       const power = isPower(paint) ? paint!.id : null, kind = s.newHandle.kind;
-      if (kind === 'pull' && !power) { store.toast('Choose the power whose border the handle pulls: above the map, or press its number.', 'refusal'); return; }
+      if (kind === 'pull' && !power) { store.toast('Choose a power first: above the map, or 1–9.', 'refusal'); return; }
       const id = store.execute((w) => cmd.addHandle(w, store.layerId, { x: round(pl[0]), y: round(pl[1]), power, kind, radius: s.newHandle.radius }));
       if (id) store.set({ selection: { kind: 'handle', id } });
       return;
@@ -976,7 +976,7 @@ export function MapView() {
     if (t === 'place') {
       if (star) { placeAt({ starId: star.id }); return; }
       if (!pl) { store.toast('That is outside the map.', 'refusal'); return; }
-      if (s.newPlace.kind === 'range') { store.toast('A range ring is drawn round a star: click one.'); return; }
+      if (s.newPlace.kind === 'range') { store.toast('Click a star for a range ring.'); return; }
       placeAt({ x: pl[0], y: pl[1] });
       return;
     }
@@ -989,7 +989,7 @@ export function MapView() {
     }
     if (t === 'region') {
       if (s.newRegion.how === 'wrap') {
-        if (!star) { store.toast('Click the stars the region should wrap round, then press Enter (or double-click).'); return; }
+        if (!star) { store.toast('Click the stars to wrap, then Enter.'); return; }
         store.set({ regionStars: s.regionStars.includes(star.id) ? s.regionStars.filter((id) => id !== star.id) : [...s.regionStars, star.id] });
         return;
       }
@@ -1398,12 +1398,12 @@ function MapHud({ view, raise = 0 }: { view: View; raise?: number }) {
           <div className="row">
             <button
               className={tilt > 0 ? 'on' : ''} data-testid="tilt-toggle"
-              title={tilt > 0 ? 'Tilt view is on: press to see the map from straight above again' : 'Tilt view: lay the map back like a table top, with each star standing at its real height above or below it. Drag with the middle button (or Alt and the right button) to turn and tilt.'}
+              title={tilt > 0 ? 'Tilt view is on: press to see the map from straight above again' : 'Lay the map back to see star heights. Middle-drag (or Alt+right-drag) turns and tilts.'}
               onClick={() => s.setCamera({ ...s.camera, tilt: tilt > 0 ? 0 : tiltTo })}
             >{/* (starmap-118) Named by what it shows, marked when in use, like Side view. */}Tilt view</button>
             <button
               className={s.sideStrip ? 'on' : ''} data-testid="side-strip-toggle"
-              title="Side view: a narrow strip under the map that shows the same stars from the side, so their heights can be read. Never part of an export."
+              title="A strip under the map: star heights seen from the side. Not exported."
               onClick={() => s.set({ sideStrip: !s.sideStrip })}
             >Side view</button>
           </div>
