@@ -265,7 +265,8 @@ export function flatSizeText(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'nam
 export function flatFitZoom(f: Pick<FlatSettings, 'width' | 'height'>, w: number, h: number, box?: readonly [number, number, number, number]): number {
   const long = Math.max(f.width, f.height), across = 0.96 * w;
   const bw = box ? box[2] - box[0] : f.width, bh = box ? box[3] - box[1] : f.height;
-  const k = Math.min(box ? Infinity : 1, (0.94 * w) / (across * (bw / long)), (0.9 * h) / (across * (bh / long)));
+  // (flatcity-81) Clear of the zoom buttons at the map's lower left: at least some 46 px at either side.
+  const k = Math.min(box ? Infinity : 1, Math.min(0.94 * w, w - 92) / (across * (bw / long)), (0.9 * h) / (across * (bh / long)));
   return Math.log2(k);
 }
 

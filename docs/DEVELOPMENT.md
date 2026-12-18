@@ -69,6 +69,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 3h.3 (D515): the grid's kind `roads.gridCls`; `CITY_MAKERS` fold on regions; command `flat-send` in File.
   Step 3h.4 (D516): `ground.reliefSet`; Properties `map:more` fold on flat maps; layer rows `.row-hover`.
   Step 3h.5 (D517): makers `.idle` (Stamp, Repeat); Send to… choice in local storage; menus keep the tick room.
+  Step 3h.6 (D525): `flat-tool.ts` `hoverNow` (lit before a click), `tell` (messages by the pointer), `takeStep` and `STEP_KEYS`, `selectDown` (Ctrl, side middles, turn and size handles, `flatThingsAt`), `chooseMade`.
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,

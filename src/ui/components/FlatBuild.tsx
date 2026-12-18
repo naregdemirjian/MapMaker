@@ -9,11 +9,11 @@ import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoo
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
 import { assetUrl, imageNow, animationNow } from '../../render-engine/assets.ts';
-import { rememberStep, type FlatToolState } from '../flat-tool-state.ts';
-import { useKeptFold } from './MakerFoot.tsx';
+import { type FlatToolState } from '../flat-tool-state.ts';
+import { useKeptFold, CornerMenu } from './MakerFoot.tsx';
 import { packedCounts } from '../../domain/flat-chunks.ts';
 import { KindChooser, SaveAsKind, kindOptions } from './FlatKinds.tsx';
-import { LevelsSection, ThingStanding } from './FlatLevels.tsx';
+import { LevelsSection, ThingStanding, ThingLevel } from './FlatLevels.tsx';
 import { MakeReal } from './FlatReal.tsx';
 import { LayoutOptions } from './FlatLayout.tsx';
 import { DivideOptions } from './FlatDivide.tsx';
@@ -30,7 +30,9 @@ import { RepeatOptions } from './FlatRepeat.tsx';
 import { ConnectOptions } from './FlatConnect.tsx';
 import { FillOptions } from './FlatFill.tsx';
 import { GuideOptions, SymmetryNote } from './FlatGuides.tsx';
-import { enterRepeat, deleteFlat, pasteCopied } from '../flat-tool.ts';
+import { FlatLibraryDialog } from './FlatLibrary.tsx';
+import { InlineDialog } from '../shell/DialogFrame.tsx';
+import { enterRepeat, deleteFlat, pasteCopied, takeStep, STEP_KEYS } from '../flat-tool.ts';
 import { NumberField } from '../inputs.tsx';
 import { calendarOfSpace } from '../../world-model/world-settings.ts';
 import type { World } from '../../world-model/world.ts';
@@ -98,14 +100,7 @@ const Icon = ({ html }: { html: { __html: string } }) => <svg aria-hidden="true"
 function useSteps() {
   const s = useStore();
   const here = useFlat();
-  const go = (step: BuildStep) => {
-    // (citybuild-9) A click on the tool already in hand changes nothing: its try, its half-drawn line, what is chosen stay.
-    if (store.tool === 'build' && store.flatTool.step === step) return;
-    rememberStep(store.spaceId, step);
-    // (Repeat takes what is chosen with it: as the thing to repeat, and as the places to repeat on.)
-    if (step === 'repeat') enterRepeat();
-    store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatConnect: null, flatFill: null, flatFillPeek: null, flatFillOld: null, flatStrip: null, flatSite: null, flatSkyline: null, flatYears: null, flatDivide: null, flatMany: step === 'names' ? store.flatMany : [], ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : { flatRepeat: null }) });
-  };
+  const go = takeStep;
   return { s, here, go };
 }
 
@@ -113,12 +108,18 @@ function useSteps() {
  * The building tools at the left (D390): a column of them, each with its picture and name and a dot where the map
  * has something of it, and beside the column the chosen tool's choices. Any tool can be taken at any time.
  */
+const RARE_TOOLS: BuildStep[] = ['pictures', 'guides'];
 const CITY_MAKERS = new Set<BuildStep>(['layout', 'fill', 'strip', 'site', 'skyline', 'divide', 'years']);
 export function BuildTools() {
   const { s, here, go } = useSteps();
   // (flatcity-45) On a large region (50 km or more across) the city-sized makers fold under "More makers".
   const [moreMakers, setMoreMakers] = useKeptFold('more-makers');
+  const [moreTools, setMoreTools] = useKeptFold('more-tools');
+  const [lib, setLib] = useState(false);
+  const [pins, setPinsNow] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('mapmaker.pinnedTools') ?? '[]') as string[]; } catch { return []; } });
+  const setPins = (v: string[]) => { setPinsNow(v); try { localStorage.setItem('mapmaker.pinnedTools', JSON.stringify(v)); } catch { /* (not kept) */ } };
   if (!here) return null;
+  const folded = (id: BuildStep) => RARE_TOOLS.includes(id) && !pins.includes(id) && !(s.tool === 'build' && s.flatTool.step === id) && !(id === 'guides' ? here.f.guides.length > 0 : stepDone(id, here.f, here.spaceId));
   const region = Math.max(here.f.width, here.f.height) >= 50000;
   const { f, spaceId } = here;
   return (
@@ -138,10 +139,10 @@ export function BuildTools() {
         })}
         {/* (flatcity-57) The groups named by what differs: drawn by hand, or made for you from a few choices. */}
         <span className="build-title">By hand</span>
-        {BUILD_STEPS.map((st) => {
+        {BUILD_STEPS.filter((st) => !folded(st.id)).map((st) => {
           const on = s.tool === 'build' && s.flatTool.step === st.id, done = stepDone(st.id, f, spaceId);
           return (
-            <button key={st.id} className={`build-step ${on ? 'on' : ''} ${done ? 'done' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name}${done ? ' (the map has some)' : ''}\n${st.hint}`} data-testid={`build-${st.id}`}>
+            <button key={st.id} className={`build-step ${on ? 'on' : ''} ${done ? 'done' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name} (${STEP_KEYS[st.id]})${done ? ' (the map has some)' : ''}\n${st.hint}`} data-testid={`build-${st.id}`}>
               <Icon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>{done && <i className="build-dot" data-testid={`build-done-${st.id}`} />}
             </button>
           );
@@ -162,7 +163,7 @@ export function BuildTools() {
         })}
         {/* (flatcity-125) The aids to drawing have a heading of their own. */}
         <span className="build-title">Aids</span>
-        {HELP_STEPS.filter((st) => st.id !== 'find').map((st) => {
+        {HELP_STEPS.filter((st) => st.id !== 'find' && !folded(st.id)).map((st) => {
           const on = s.tool === 'build' && s.flatTool.step === st.id, done = f.guides.length > 0;
           return (
             <button key={st.id} className={`build-step ${on ? 'on' : ''} ${done ? 'done' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name}${f.symmetry ? ' (symmetry is on)' : done ? ' (the map has some)' : ''}\n${st.hint}`} data-testid={`build-${st.id}`}>
@@ -170,12 +171,29 @@ export function BuildTools() {
             </button>
           );
         })}
-        <button className="build-step build-library" onClick={() => s.set({ dialog: 'flat-library' })} title="Your library&#10;The kinds of this project in one place; saved as a pack (one file), brought into another project." data-testid="tool-library">
+        {/* (flatcity-54) Tools used rarely (Pictures, Guides) wait under "More" at the foot, until the map has some, the
+            tool is in hand, or it is pinned back into the list (📌, kept on this computer). */}
+        {RARE_TOOLS.some((id) => folded(id) || pins.includes(id)) && <>
+          <button className="build-step build-more" aria-expanded={moreTools} onClick={() => setMoreTools(!moreTools)} title="Tools used rarely: Pictures, Guides" data-testid="build-more-tools"><span className="build-name">{moreTools ? '▾' : '▸'} More</span></button>
+          {moreTools && [...BUILD_STEPS, ...HELP_STEPS].filter((st) => RARE_TOOLS.includes(st.id)).map((st) => (
+            <span key={st.id} className="build-pinrow">
+              {folded(st.id) && <button className="build-step" onClick={() => go(st.id)} title={`${st.name}\n${st.hint}`} data-testid={`build-${st.id}`}><Icon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span></button>}
+              {!folded(st.id) && <span className="build-name muted">{st.name}</span>}
+              <button className={`small link build-pin ${pins.includes(st.id) ? 'on' : ''}`} onClick={() => setPins(pins.includes(st.id) ? pins.filter((x) => x !== st.id) : [...pins, st.id])} title={pins.includes(st.id) ? 'Unpin: back under More' : 'Pin it in the list of tools'} data-testid={`build-pin-${st.id}`}>📌</button>
+            </span>
+          ))}
+        </>}
+        {/* (flatcity-126) The Library opens a window (↗); the dot beside a tool is explained in a line, not only on hover. */}
+        <button className={`build-step build-library ${lib ? 'on' : ''}`} aria-pressed={lib} onClick={() => setLib(!lib)} title="Your library, beside the tools&#10;The kinds, stamps, layouts, templates, lists of names and looks of this project; a click on one draws with it." data-testid="tool-library">
           <Icon html={LIBRARY_ICON} /><span className="build-name">Library</span>
         </button>
+        <span className="build-legend muted" data-testid="build-legend"><i className="build-dot" /> the map has some</span>
       </div>
       <div className="build-side" data-testid="build-side">
-        {s.tool === 'build' ? <FlatToolOptions side /> : (
+        {/* (flatcity-56) The Library opens beside the tools, not as a window over the map: browse and build at once. */}
+        {lib ? <div className="flat-options side flat-library-side" data-testid="flat-library"><b className="flat-step-name">Library</b><button className="small link library-close" onClick={() => setLib(false)} aria-label="Close the library" title="Close the library">×</button>
+          <InlineDialog.Provider value={true}><FlatLibraryDialog onClose={() => setLib(false)} /></InlineDialog.Provider></div>
+        : s.tool === 'build' ? <FlatToolOptions side /> : (
           <div className="flat-options side"><b className="flat-step-name">Select</b><HelpNote id="tool-select" times={0}><span>Click a thing on the map to choose it: its settings are at the right. Drag a thing to move it; drag empty ground, or with the right button, to move the map; the wheel zooms.</span> <span data-testid="select-many-hint">Many at once: hold Shift and drag a box round them, or Shift and click them one by one. Then move, turn, copy or lock them together, or save them as a stamp.</span></HelpNote><SymmetryNote f={f} /></div>
         )}
       </div>
@@ -196,7 +214,7 @@ export function BuildBar() {
       {BUILD_STEPS.map((st, i) => {
         const on = s.tool === 'build' && s.flatTool.step === st.id, done = stepDone(st.id, f, spaceId);
         return (
-          <button key={st.id} className={`build-step ${on ? 'on' : ''} ${done ? 'done' : ''}`} onClick={() => go(st.id)} title={st.hint} data-testid={`build-${st.id}`}>
+          <button key={st.id} className={`build-step ${on ? 'on' : ''} ${done ? 'done' : ''}`} onClick={() => go(st.id)} title={`${st.hint} (${STEP_KEYS[st.id]})`} data-testid={`build-${st.id}`}>
             <span className="build-num">{done ? '✓' : i + 1}</span>{st.name}
           </button>
         );
@@ -301,6 +319,8 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
           <label className="inline" title="How far apart the streets are">Every <input type="number" min={10} max={5000} value={t.roads.spacing} onChange={(e) => set('roads', { spacing: num(e.target.value, 10, 5000, 70) })} /> m</label>
           <label className="inline" title="How the grid is turned">Turned <input type="number" min={-90} max={90} value={t.roads.angle} onChange={(e) => set('roads', { angle: num(e.target.value, -90, 90, 0) })} />°</label>
           <span className="muted">Drag a rectangle: streets fill it.</span>
+          {/* (flatcity-62) Three ways make grids: when to use this one. */}
+          <span className="muted when-to-use" data-testid="when-grid">For a few even streets in a place you choose. The main roads of a whole town: Layout. Blocks with houses in them: Fill.</span>
         </> : <>
           {meetsOf(roadClass(t.roads.cls)) === 'join'
             ? <label className="check inline" title="Each point clicked near a line lands on it. Hold Alt to draw free of all help."><input type="checkbox" checked={t.roads.join} onChange={(e) => set('roads', { join: e.target.checked })} /> Joins roads it meets</label>
@@ -311,7 +331,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
         </>}
       </>}
       {t.step === 'buildings' && <>
-        <span className="seg">{([['along', 'Along a road'], ['block', 'Fill a block'], ['draw', 'Draw one']] as const).map(([id, name]) => <button key={id} className={`small ${t.buildings.mode === id ? 'on' : ''}`} onClick={() => { set('buildings', { mode: id }); s.set({ flatDraft: [] }); }} data-testid={`buildings-${id}`}>{name}</button>)}</span>
+        <span className="seg">{([['along', 'Along a road'], ['block', 'Houses round a block'], ['draw', 'Draw one']] as const).map(([id, name]) => <button key={id} className={`small ${t.buildings.mode === id ? 'on' : ''}`} title={id === 'block' ? 'Houses along the edges of a block, yards behind (to fill a block with streets and buildings by a template: Fill)' : undefined} onClick={() => { set('buildings', { mode: id, ...(id === 'block' ? fillNumbers(s.flatTool) : {}) }); s.set({ flatDraft: [] }); }} data-testid={`buildings-${id}`}>{name}</button>)}</span>
         {t.buildings.mode === 'block' && <span className="seg" data-testid="buildings-block-how">
           <button className={`small ${t.buildings.pick !== false ? 'on' : ''}`} onClick={() => { set('buildings', { pick: true }); s.set({ flatDraft: [] }); }} data-testid="buildings-block-pick" title="Click inside a block closed in by streets: houses along its edges">Click a block</button>
           <button className={`small ${t.buildings.pick === false ? 'on' : ''}`} onClick={() => set('buildings', { pick: false })} data-testid="buildings-block-draw" title="Click round any block by hand; Enter or a double-click finishes">Draw round it</button>
@@ -325,8 +345,8 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
         <span className="muted">{t.buildings.mode === 'along' ? 'Click a road or street: houses along both sides.' : t.buildings.mode === 'block' ? (t.buildings.pick !== false ? 'Click in a block of streets: houses along its edges, yards behind.' : 'Click round the block; Enter or a double-click finishes.') : 'Drag out a building: it is squared to the nearest street. Or click its corners, for any outline; double-click finishes.'}</span>{drafting}
       </>}
       {t.step === 'symbols' && <>
-        <SymbolPicker value={t.symbols.sym} onChange={(sym) => set('symbols', { sym })} />
-        <label className="inline" title="Its size on the ground (0: chosen for the map's size)">Size <input type="number" min={0} max={100000} value={t.symbols.size} onChange={(e) => set('symbols', { size: num(e.target.value, 0, 100000, 0) })} /> m</label>
+        <SymbolPicker value={t.symbols.sym} onChange={(sym) => { set('symbols', { sym }); rememberSymbol(sym); }} />
+        <label className="inline" title="Its size on the ground (Auto: chosen for the map's size)">Size <input type="number" min={0} max={100000} value={t.symbols.size || ''} placeholder="Auto" onChange={(e) => set('symbols', { size: num(e.target.value, 0, 100000, 0) })} data-testid="symbol-size" /> m</label>
         <span className="muted">Click to place it.</span>
       </>}
       {t.step === 'names' && <>
@@ -394,6 +414,7 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   const relief = t.reliefSet ? t.relief : Math.max(60, Math.min(3000, Math.round(Math.max(f.width, f.height) / 1000 / 10) * 10));
   // (Working in a year, what is made or brushed changes the ground from that year on, D426.)
   const sp = s.world?.get('map_space', spaceId), now = sp ? calendarOfSpace(sp).toCivil(s.time).year : 0, from = s.flatFromYear ? now : null;
+  const [pic, setPic] = useState<{ grey: Float32Array; w: number; h: number; url: string; low: number; high: number } | null>(null);
   const pick = async (file: File | undefined) => {
     if (!file) return;
     try {
@@ -402,9 +423,8 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       const cx = c.getContext('2d')!; cx.drawImage(bmp, 0, 0);
       const d = cx.getImageData(0, 0, bmp.width, bmp.height).data, grey = new Float32Array(bmp.width * bmp.height);
       for (let i = 0; i < grey.length; i++) grey[i] = (d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114) / 255;
-      const low = Number(await s.askText('Height picture', 'Height of black (metres)', '0', 'Next')), high = Number(await s.askText('Height picture', 'Height of white (metres)', String(relief), 'Use it'));
-      if (!Number.isFinite(low) || !Number.isFinite(high)) return;
-      s.execute((w) => heightsFromPicture(w, spaceId, grey, bmp.width, bmp.height, low, high, from));
+      // (flatcity-68) Its two heights asked in one small form beside the picture, not two windows in a row.
+      setPic({ grey, w: bmp.width, h: bmp.height, url: c.toDataURL('image/png'), low: 0, high: relief });
     } catch (e) { s.toast(`That picture could not be read: ${(e as Error).message}`, 'error'); }
   };
   return <>
@@ -417,6 +437,13 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       <button className="small seed-again" onClick={() => { const seed = 1 + Math.floor(Math.random() * 99999); set({ seed }); s.execute((w) => applyRecipe(w, spaceId, t.recipe, seed, relief, from)); }} title="Another variant of this land, made at once (one Undo takes it back)" data-testid="ground-another">Another one</button>
       <button className="small primary" onClick={() => s.execute((w) => applyRecipe(w, spaceId, t.recipe, t.seed, relief, from))} data-testid="ground-make" title={from === null ? undefined : `Working in ${now}: the ground is made anew from ${now} on; before, it stays as it was`}>{from === null ? 'Make the ground' : `Make the ground from ${now}`}</button>
       <label className="file-button small" title="A height picture: dark low, light high (PNG, JPEG)">Height picture…<input type="file" accept="image/*" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} data-testid="ground-picture" /></label>
+      {pic && <div className="height-picture" data-testid="ground-picture-form">
+        <img src={pic.url} alt="The height picture" />
+        <label className="inline">Black is <input type="number" value={pic.low} onChange={(e) => setPic({ ...pic, low: Number(e.target.value) })} data-testid="ground-picture-low" /> m</label>
+        <label className="inline">White is <input type="number" value={pic.high} onChange={(e) => setPic({ ...pic, high: Number(e.target.value) })} data-testid="ground-picture-high" /> m</label>
+        <span className="names-row"><button className="small primary" disabled={!Number.isFinite(pic.low) || !Number.isFinite(pic.high)} onClick={() => { s.execute((w) => heightsFromPicture(w, spaceId, pic.grey, pic.w, pic.h, pic.low, pic.high, from)); setPic(null); }} data-testid="ground-picture-use">Use it</button>
+          <button className="small" onClick={() => setPic(null)}>Cancel</button></span>
+      </div>}
     </> : <>
       <label className="inline">Brush <select value={t.brush} onChange={(e) => set({ brush: e.target.value as FlatToolState['ground']['brush'] })} data-testid="ground-brush" title={GROUND_BRUSHES.find((b) => b.id === t.brush)?.hint}>{GROUND_BRUSHES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
       <label className="inline">Size <input type="number" min={1} max={1e6} value={t.radius} onChange={(e) => set({ radius: num(e.target.value, 1, 1e6, 150) })} data-testid="ground-size" /> m</label>
@@ -444,6 +471,10 @@ function SymbolPicker({ value, onChange }: { value: string; onChange: (id: strin
       {open && (
         <div className="popover symbol-grid" data-testid="symbol-grid">
           <input autoFocus type="search" placeholder="Find a symbol" value={find} onChange={(e) => setFind(e.target.value)} />
+          {!find && recentSymbols().length > 0 && <div><div className="muted symbol-group">Used last</div><div className="symbol-cells" data-testid="symbol-recent">{recentSymbols().map((id) => (
+            <button key={id} className={`symbol-cell ${id === value ? 'on' : ''}`} title={symbolName(id)} onClick={() => { onChange(id); setOpen(false); }}>
+              <img src={`data:image/svg+xml;utf8,${encodeURIComponent(symbolSvg(id, '#e0e0e0'))}`} width={18} height={18} alt={symbolName(id)} />
+            </button>))}</div></div>}
           {groups.map((g) => (
             <div key={g.name}><div className="muted symbol-group">{g.name}</div>
               <div className="symbol-cells">{g.ids.map((id) => (
@@ -457,6 +488,18 @@ function SymbolPicker({ value, onChange }: { value: string; onChange: (id: strin
       )}
     </span>
   );
+}
+
+/** (flatcity-113) The ways a picture is laid over the map, in plain words (the drawing programs' names in brackets). */
+const BLENDS: Array<[string, string]> = [['source-over', 'Normal'], ['multiply', 'Darkens (Multiply)'], ['screen', 'Lightens (Screen)'], ['overlay', 'Stronger contrast (Overlay)'], ['soft-light', 'Soft contrast (Soft light)'], ['darken', 'Only the darker (Darken)'], ['lighten', 'Only the lighter (Lighten)']];
+/** (flatcity-65) The symbols used last, kept on this computer, first in the picker. */
+const RECENT_KEY = 'mapmaker.recentSymbols';
+const recentSymbols = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as string[]; } catch { return []; } };
+function rememberSymbol(id: string): void { try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recentSymbols().filter((x) => x !== id)].slice(0, 8))); } catch { /* (not kept) */ } }
+/** (flatcity-31) Houses round a block start from Fill's chosen template: its fronts and depth. */
+function fillNumbers(ft: FlatToolState): Partial<FlatToolState['buildings']> {
+  const r = ft.fill.recipe;
+  return r.width > 0 && r.depth > 0 ? { frontage: r.width, depth: r.depth, gap: Math.max(0, r.gap) } : {};
 }
 
 function PictureOptions() {
@@ -474,8 +517,8 @@ function PictureOptions() {
     <span className="seg">{([['ground', 'On the ground'], ['screen', 'On the screen'], ['pin', 'Photo pin'], ['trace', 'Scan to trace']] as const).map(([id, name]) => <button key={id} className={`small ${t.mode === id ? 'on' : ''}`} onClick={() => set({ mode: id })} data-testid={`pictures-${id}`}>{name}</button>)}</span>
     <label className="file-button small">{busy ? 'Adding…' : t.file ? 'Another picture…' : 'Add a picture…'}<input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} data-testid="flat-picture-upload" /></label>
     {t.file && <Thumb file={t.file} />}
-    {t.mode !== 'pin' && <label className="inline">Opacity <input type="range" min={0} max={1} step={0.05} value={t.opacity} onChange={(e) => set({ opacity: Number(e.target.value) })} /></label>}
-    {t.mode !== 'pin' && <label className="inline">Blend<select value={t.blend} onChange={(e) => set({ blend: e.target.value })}>{[['source-over', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['darken', 'Darken'], ['lighten', 'Lighten']].map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>}
+    {t.mode !== 'pin' && <label className="inline">Opacity <input type="range" min={0} max={1} step={0.05} value={t.opacity} onChange={(e) => set({ opacity: Number(e.target.value) })} /> <span className="range-value">{Math.round(t.opacity * 100)} %</span></label>}
+    {t.mode !== 'pin' && <label className="inline">Blend<select value={t.blend} onChange={(e) => set({ blend: e.target.value })}>{BLENDS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>}
     <span className="muted">{t.mode === 'trace' && t.file ? 'Click the map to place the scan; then line it up (its properties: Line up by two points).' : t.file ? 'Click the map to place it.' : 'Photos, pictures, GIF or WebP animations, videos.'}{t.file && /\.(gif|webp|mp4|webm|mov)$/i.test(t.file) ? ' Animations and videos play in shots and exports (Presentation); here, their first frame.' : ''}</span>
   </>;
 }
@@ -691,9 +734,13 @@ export function FlatThingProperties({ id }: { id: string }) {
         </>}
         {t.props.pin ? <label>Note<textarea value={String(t.props.note ?? '')} onChange={(e) => up({ note: e.target.value }, 'Change the note')} data-keep="" /></label> : null}
       </>}
-      <ThingStanding thing={t} />
-      <MakeReal things={[t]} />
-      <SaveAsKind thing={t} />
+      <ThingStanding thing={t} level={false} />
+      {/* (flatcity-72) The rarer actions behind a ☰: its close-up made real, saved as a kind, its level. */}
+      <CornerMenu testId="flat-thing-more" title="More: make its close-up real, save as a kind, its level">
+        <MakeReal things={[t]} />
+        <SaveAsKind thing={t} />
+        <ThingLevel thing={t} />
+      </CornerMenu>
       {/* (flatcity-44) Repeat this…: the Repeat tool, with this thing as what is repeated. */}
       {!(t.kind === 'picture' && t.props.on === 'screen') && <button className="small" onClick={() => { enterRepeat(); store.set({ tool: 'build', flatTool: { ...store.flatTool, step: 'repeat' }, flatDraft: [], selection: null }); }} title="Place it again and again: along a line, in an area, round a ring (the Repeat tool, with this ready)" data-testid="flat-thing-repeat">Repeat this…</button>}
       {/* (flatcity-28) A copy of one thing, beside it and chosen (Ctrl+C, Ctrl+V do the same). */}

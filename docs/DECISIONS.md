@@ -61,6 +61,47 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D525. Building a city, step 3h.6: the map shows what a click will do, and keeps what was made in hand (18 December 2026)
+
+**Why.** The rest of stage 3h (D513 to D517 left 64 points); this half is the map itself: a click took the wrong
+one of thousands of things, joined a road unseen, made 200 houses at once, or was answered in the far corner.
+
+**What.**
+- **Lit before the click** (citybuild-4, -5): with Select the thing under the pointer is outlined; with Along a road,
+  Repeat's "One on the map", Strip and Names the road under it; with Fill, Site, Divide and "Click a block" the block
+  or area a click would take, once the pointer rests (a sixth of a second: finding a block is work), or, where there
+  is none, a red ring and why ("the streets round it leave a gap, or it is more than 2 km across").
+- **Drawing shows the result** (citybuild-11, -12, -13): a green ring where the next point lands on a road (none with
+  Alt); the road being drawn and Connect's way at the kind's true width and colour, a little see-through; the street
+  grid's streets and their count while the rectangle is dragged.
+- **Keys by the pointer** (citybuild-15): a faint line while they apply (drawing, a stamp held, over a thing whose
+  kind I picks up); under what is chosen, its own keys. **1 to 9** take the tools by hand (flatcity-24; in their
+  tooltips and Help › Keyboard shortcuts).
+- **What was made is in hand** (citybuild-7): one thing made is chosen; many (a grid, houses, a maker's Keep) let go
+  of the earlier choice. Corner handles show only with Select (or Ctrl held).
+- **A try waits** (citybuild-9): taking another tool no longer drops a maker's try; it is there when the maker is
+  taken again (only the half-drawn line goes).
+- **Select** (citybuild-18, -22, -37, flatcity-43, -60): a dot in the middle of each side of a chosen line or outline
+  adds a point there when pressed and pulled; Alt over a corner shows the shape without it (red, dashed) before the
+  click; a second click on the same spot takes the next thing under it (house, lot, land); a turn handle above and a
+  size handle at the lower right of what is chosen (one or many), with the degrees or per cent shown while dragged;
+  Ctrl held in any drawing tool chooses and moves as Select does, the tool staying in hand.
+- **Along a road** (citybuild-23): a click lines both sides as before; a press beside the road and a drag along it
+  builds on that side, along that stretch only. **Repeat** along a road picked (citybuild-31) starts beside it, both
+  sides, off what is built. **Strip** (citybuild-19): a click on a road gives the line, band 1 left empty over it.
+- **Names** (citybuild-20, -38, flatcity-35, -36): a click on a road or river names it (the name runs along it; Alt or
+  elsewhere: a free label); a name is typed in a small box on the map, not in a window; Shift+click or a Shift box
+  chooses things to name inside Names; names from a list are a try with Keep, ◀, Try another, Cancel.
+- **Messages about a click** are said by the pointer for as long as they take to read, and kept in Messages
+  (flatcity-93). **The whole map's view** leaves room for the zoom buttons (flatcity-81).
+
+**Checked.** Type check; `npm test`; build; a scratch script (keys 1 to 9, a road chosen once drawn, a grid letting
+go, houses on one side of a stretch, a side's middle adding a point, a second click taking the area under a road,
+Ctrl+click in Roads, a road named by typing on it, a strip on a road kept while Roads is used). Two pictures.
+
+**Not kept.** The red ring does not yet point at the very gap a block leaks through (it would need the block search
+to say where it escaped); said in words instead.
+
 ### D517. Building a city, step 3h.5: makers dim until they have something, plainer labels, a band moves down (18 December 2026)
 
 **Why.** Step 3h.5 of the interface plan (D486), 29 points: tools that opened only to explain, labels with units
