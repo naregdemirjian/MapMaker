@@ -770,13 +770,15 @@ export function NewFlatForm({ value, onChange }: { value: { width: string; heigh
   const short = u ? (u.id === 'm' ? 'km' : u.id === 'ft' ? 'mi' : u.short) : value.ownName || 'units';
   return (
     <div className="new-flat" data-testid="new-flat">
-      <div className="two">
-        <label>Width ({short})<input type="number" min={0.001} value={value.width} onChange={(e) => onChange({ ...value, width: e.target.value })} data-testid="new-map-width" /></label>
-        <label>Height ({short})<input type="number" min={0.001} value={value.height} onChange={(e) => onChange({ ...value, height: e.target.value })} data-testid="new-map-height" /></label>
+      {/* (start-72) The unit a small choice beside the width and height, not a row of its own. */}
+      <div className="flat-size-row">
+        <label>Width<input type="number" min={0.001} value={value.width} onChange={(e) => onChange({ ...value, width: e.target.value })} data-testid="new-map-width" /></label>
+        <span className="flat-size-x">×</span>
+        <label>Height<input type="number" min={0.001} value={value.height} onChange={(e) => onChange({ ...value, height: e.target.value })} data-testid="new-map-height" /></label>
+        <label title={u ? `Measured in ${u.name.toLowerCase()}` : 'A unit of your own'}>Unit<select value={value.unit} onChange={(e) => onChange({ ...value, unit: e.target.value })} data-testid="new-map-unit">
+          {UNITS.map((x) => <option key={x.id} value={x.id}>{x.id === 'm' ? 'km' : x.id === 'ft' ? 'mi (feet)' : x.short}</option>)}<option value="own">{value.unit === 'own' ? short : 'Own…'}</option>
+        </select></label>
       </div>
-      <label>Measured in<select value={value.unit} onChange={(e) => onChange({ ...value, unit: e.target.value })} data-testid="new-map-unit">
-        {UNITS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}<option value="own">A unit of my own…</option>
-      </select></label>
       {value.unit === 'own' && <div className="two">
         <label>Its name<input value={value.ownName} placeholder="e.g. league" onChange={(e) => onChange({ ...value, ownName: e.target.value })} data-testid="new-map-own-name" /></label>
         <label>Metres in one<input type="number" min={0.001} value={value.ownMetres} placeholder="e.g. 4800" onChange={(e) => onChange({ ...value, ownMetres: e.target.value })} data-testid="new-map-own-metres" /></label>

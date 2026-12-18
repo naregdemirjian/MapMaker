@@ -219,7 +219,7 @@ try {
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByPlaceholder('e.g. Aster Prime').fill('Aster');
     await page.getByTestId('new-map-radius').fill('3000');
-    await page.getByRole('button', { name: 'Create map' }).click();
+    await page.getByTestId('new-map-create').click();
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.get('map_space', (window as any).__mapmaker.store.spaceId)?.name === 'Aster');
     assert.equal(await h.ownerAt(P.a, '1500'), null, 'Aster starts blank at the same coordinates');
@@ -1120,7 +1120,7 @@ try {
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByPlaceholder('e.g. Aster Prime').fill('Forks');
     await page.getByTestId('new-map-radius').fill('3000');
-    await page.getByRole('button', { name: 'Create map' }).click();
+    await page.getByTestId('new-map-create').click();
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.get('map_space', (window as any).__mapmaker.store.spaceId)?.name === 'Forks');
     const ids = await page.evaluate(() => {
@@ -2383,7 +2383,7 @@ try {
     await page.getByTestId('new-map-flat').check();
     await page.getByTestId('new-map-name').fill('Old Town');
     await page.getByTestId('new-map-width').fill('10');
-    await page.getByRole('button', { name: 'Create map' }).click();
+    await page.getByTestId('new-map-create').click();
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.get('map_space', (window as any).__mapmaker.store.spaceId)?.name === 'Old Town');
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.camera.projection), 'flat', 'seen in plan');
@@ -2736,14 +2736,16 @@ try {
     await page.getByTestId('terrain-prepare-link').click();
     await page.getByTestId('prepare-dialog').waitFor();
     const dialog = page.getByTestId('prepare-dialog');
-    assert.match(await dialog.innerText(), /16,384 pieces/);
+    // (dialogs-86) The pieces in the hover only.
+    assert.match(await page.getByTestId('prepare-world-size').getAttribute('title') ?? '', /16,384 pieces/);
+    assert.doesNotMatch(await dialog.innerText(), /pieces/);
     await page.getByTestId('prepare-zoom').waitFor();
     const options = await page.locator('[data-testid=prepare-zoom] option').allInnerTexts();
     assert.equal(options.length, 6, options.join(' | '));
     assert.ok(options.every((o) => /km: (about [\d.]+ [MG]B|all here already)/.test(o)), options.join(' | '));
     // The coarsest, prepared with no connection (the tests' service fetches nothing): said, nothing broken.
     await page.getByTestId('prepare-zoom').selectOption('7');
-    assert.match(await page.getByTestId('prepare-area-size').innerText(), /pieces.*about .* to download/);
+    assert.match(await page.getByTestId('prepare-area-size').innerText(), /^About .* to download/);
     await page.getByTestId('prepare-area').click();
     await page.getByTestId('prepare-last').waitFor({ timeout: 30000 });
     // (D502, longwork-17) Nothing came: said plainly, with Try again under the button that started it.
@@ -4443,7 +4445,7 @@ try {
     await page.getByTestId('new-map-stars').check();
     await page.getByTestId('new-map-stars-note').waitFor();
     await page.getByTestId('new-map-name').fill('Nearby stars');
-    await page.getByRole('button', { name: 'Create map' }).click();
+    await page.getByTestId('new-map-create').click();
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return s.world.get('map_space', s.spaceId)?.kind === 'space'; });
     // The stars drawn: the Sun in the middle, Alpha Centauri somewhere around it.
@@ -4597,7 +4599,7 @@ try {
     await page.getByTestId('new-map-starmap').check();
     await page.getByTestId('new-map-stars').check();
     await page.getByTestId('new-map-name').fill('Level stars');
-    await page.getByRole('button', { name: 'Create map' }).click();
+    await page.getByTestId('new-map-create').click();
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     await page.waitForFunction(() => !!(window as any).__mapmaker.starToPage(71456));
     // A turn left from the chart is not carried into three dimensions: Alpha Centauri stays where it was.
@@ -4665,7 +4667,7 @@ try {
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-solar').check();
     await page.getByTestId('new-map-solar-note').waitFor();
-    await page.getByRole('button', { name: 'Create map' }).click();
+    await page.getByTestId('new-map-create').click();
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; const m = s.world.get('map_space', s.spaceId); return m?.kind === 'space' && JSON.parse(m.settings).space.catalogue === 'solar'; });
     // A new solar system (D208): true to scale and as photographed.
@@ -4854,7 +4856,7 @@ try {
     await page.getByTestId('new-map-invented-count').fill('150');
     await page.getByTestId('new-map-invented-seed').fill('5');
     await page.getByTestId('new-map-name').fill('The Reach');
-    await page.getByRole('button', { name: 'Create map' }).click();
+    await page.getByTestId('new-map-create').click();
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     await page.waitForFunction(() => /150 invented stars within 50 light-years · seed 5/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''));
     await page.waitForFunction(() => !!(window as any).__mapmaker.starToPage(1));
@@ -4898,7 +4900,7 @@ try {
     await page.getByTestId('new-map-milkyway').check();
     assert.match((await page.getByTestId('new-map-galaxy-note').textContent()) ?? '', /33 places/);
     await page.getByTestId('new-map-galaxy-systems').fill('400');
-    await page.getByRole('button', { name: 'Create map' }).click();
+    await page.getByTestId('new-map-create').click();
     // (Made in Map Studio, D235; drawn on in History. Without a graphics card the galaxy's first frames there hold the
     // page for half a minute or more, and the click waits on them.)
     await page.getByTestId('studio-history').click({ timeout: 300000 });
@@ -5058,7 +5060,7 @@ try {
     await page.getByTestId('new-map-starmap').check();
     await page.getByTestId('new-map-stars').check();
     await page.getByTestId('new-map-name').fill('Looks');
-    await page.getByRole('button', { name: 'Create map' }).click();
+    await page.getByTestId('new-map-create').click();
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     await page.waitForFunction(() => !!(window as any).__mapmaker.starToPage(71456));
     const hook = <T,>(name: string, ...args: unknown[]) => page.evaluate(([n, a]) => (window as any).__mapmaker[n as string](...(a as unknown[])), [name, args] as const) as Promise<T>;
@@ -5207,7 +5209,7 @@ try {
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-paleo').check();
     assert.match((await page.getByTestId('new-map-paleo-note').textContent()) ?? '', /540 million years ago to today/);
-    await page.getByRole('button', { name: 'Create map' }).click();
+    await page.getByTestId('new-map-create').click();
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     // At Pangaea, its moment named; the timeline over all of deep time.
     await page.waitForFunction(() => /250 million years ago · Permo-Triassic Boundary/.test(document.querySelector('[data-testid=paleo-note]')?.textContent ?? ''));
@@ -7166,7 +7168,8 @@ try {
     await page.getByTestId('studio-map').click();
     assert.deepEqual(await tools(), ['tool-select', 'tool-sculpt']);
     await page.getByTestId('studio-history').click();
-    // Map › New map…: Map Studio, its gallery in front, the kinds of map by family.
+    // Map › New map… in Map Studio: its gallery in front, the kinds of map by family (dialogs-139: from another page, a window).
+    await page.getByTestId('studio-map').click();
     await page.getByTestId('menu-map').click();
     await page.getByTestId('command-new-map').click();
     await page.getByTestId('map-gallery').waitFor();
@@ -7175,9 +7178,13 @@ try {
     assert.deepEqual(await page.locator('.map-gallery-section h4').allTextContents(), ['Planets', 'Flat', 'Space']);
     // (The user's layout, D354: families that open into choices of their own; planets in beta, said where the mouse rests.)
     assert.deepEqual(await page.locator('.map-gallery-section > .map-cards .map-card-name').allTextContents(),
-      ['Earth', 'Create a new planet\u00a0›Beta ?', 'Earth through time', 'Blank flat map', 'Region', 'City', 'Our solar system', 'Custom solar system', 'Star map\u00a0›', 'Galaxies\u00a0›']);
+      ['Earth', 'Create a new planet\u00a0›', 'Earth through time', 'Blank flat map', 'Region', 'City', 'Our solar system', 'Custom solar system', 'Star map\u00a0›', 'Galaxies\u00a0›']);
     assert.match((await page.getByTestId('beta-newplanet').getAttribute('title'))!, /still being developed/);
-    assert.equal(await page.getByTestId('new-map-round').isChecked(), true, 'a blank planet chosen at first, its family open');
+    // (mapstudio-80) The kind of map made last is chosen at first.
+    const last = await page.evaluate(() => localStorage.getItem('mapmaker.lastMapKind'));
+    assert.equal(await page.getByTestId(`new-map-${last ?? 'round'}`).isChecked(), true, 'the kind made last chosen at first');
+    await page.getByTestId('new-map-newplanet').check();
+    await page.getByTestId('new-map-round').check();
     // A card chosen shows its own settings.
     await page.getByTestId('new-map-city').check();
     assert.equal(await page.getByTestId('new-map-width').inputValue(), '20');
@@ -7188,7 +7195,7 @@ try {
     await page.getByTestId('new-map-newplanet').check();
     assert.deepEqual(await page.getByTestId('new-map-group-newplanet').locator('.map-card-name').allTextContents(), ['Blank map', 'Generated map', 'Historically and scientifically generated']);
     await page.getByTestId('new-map-galaxies').check();
-    assert.deepEqual(await page.getByTestId('new-map-group-galaxies').locator('.map-card-name').allTextContents(), ['The Milky Way', 'Custom galaxyBeta ?']);
+    assert.deepEqual(await page.getByTestId('new-map-group-galaxies').locator('.map-card-name').allTextContents(), ['The Milky Way', 'Custom galaxy']);
     assert.equal(await page.getByTestId('new-map-group-newplanet').count(), 0, 'one family open at a time');
     await page.getByTestId('new-map-starmap').check();
     assert.deepEqual(await page.getByTestId('new-map-group-starmap').locator('.map-card-name').allTextContents(), ['Star map with borders', 'The stars around the Sun', 'Custom star map']);
@@ -9269,13 +9276,13 @@ try {
     await page.getByTestId('map-row-Earth').click();
     await page.getByTestId('map-panel').waitFor();
     // (D482: the map's links, D441, are a group of their own; this list was left without it when they came.)
-    assert.deepEqual(await groups(), ['This map', 'Links to other maps', 'What is shown', 'Statistics', 'Speed of the working view', 'Getting started']);
+    assert.deepEqual(await groups(), ['This map', 'Links to other maps', 'What is shown', 'Statistics', 'Drawing speed', 'Getting started']);
     assert.equal(await page.getByTestId('map-setup').count(), 0);
     await page.getByTestId('map-setup-in-studio').click();
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.pageNow()), 'map');
     await page.getByTestId('map-row-Earth').click();
     await page.getByTestId('map-setup').waitFor();
-    assert.deepEqual(await groups(), ['This map', 'Links to other maps', 'What is shown', 'Sea level over time', 'Calendar', 'Statistics', 'Speed of the working view', 'Getting started']);
+    assert.deepEqual(await groups(), ['This map', 'Links to other maps', 'What is shown', 'Sea level over time', 'Calendar', 'Statistics', 'Drawing speed', 'Getting started']);
     await page.getByTestId('studio-history').click();
     // The map's settings in place (D209): folded at first; opened, the window's contents, without its frame.
     assert.equal(await page.getByTestId('settings-dialog-inline').count(), 0);
@@ -10220,7 +10227,7 @@ try {
 
   await h.step('The projects page (D372): the project\'s picture taken as it closes; duplicated, renamed, its information and location; deleted to Recently deleted, restored, deleted for good', async () => {
     await page.getByTestId('menu-file').click();
-    await page.getByRole('menuitem', { name: 'Projects…' }).click();
+    await page.getByRole('menuitem', { name: 'Open or start a project…' }).click();
     const tile = page.locator('.project-row', { hasText: 'Workflows Test' });
     await tile.waitFor();
     // (D440) A popup over the open project, which stays open behind it and is marked; Escape closes it, nothing changed.
@@ -10231,7 +10238,7 @@ try {
     await page.getByTestId('projects-popup').waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.projectId), 'Workflows Test');
     await page.getByTestId('menu-file').click();
-    await page.getByRole('menuitem', { name: 'Projects…' }).click();
+    await page.getByRole('menuitem', { name: 'Open or start a project…' }).click();
     await tile.waitFor();
     // The open project's folder is in use: not renamed or deleted from here.
     await tile.click({ button: 'right' });

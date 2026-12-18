@@ -61,6 +61,87 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D560. Stage 3j.9: the projects window and the gallery's forms made plainer (17 December 2026)
+
+**Why.** The last 32 points of stage 3j: the projects window and the New map gallery's forms said things twice,
+showed empty parts and hid what could be done.
+
+**What.** The projects window: one name, 'Your projects'; the filter only for a long list (no 'Filter' word; its room
+kept, so nothing moves); bigger tiles with one or two projects; the first map's name in normal letters ('Earth and 1
+more map'); no zero counts; the tile menu without a title, 'Set thumbnail… (or drop a picture on the tile)'; the
+location broken at its slashes; its links real buttons; 'Back to the project'; 'Recently deleted' only when something
+is in it; after Restore, Home with that project chosen; 'Delete for good…' red and apart; the version in Help › About
+Map Maker…. A new project: its name filled in ('New project', unique) and 'Next you choose its first map.'; an empty
+name is said under the box. The gallery: pictures at the top of the cards, no hover repeating the card, small headings
+in normal letters, the line about shared events only once there are maps, Name first in every form, a grey example
+fitting each kind, a blank planet at 6,371 km, a flat map's unit beside Width × Height.
+
+**Checked.** Type check, `npm test` (1,316 pass), build; the test browser: a new project, the gallery, the menus.
+
+**Left.** start-40 (drop a received project): a project is a folder, there is no one-file form to drop. start-6, -7,
+-8: skipped, examples (the user's wish).
+
+### D559. Stage 3j.8: the top bar quieter, the map chooser and the gallery's choices clearer (17 December 2026)
+
+**Why.** The bar along the top drew the eye to rarely used buttons and hid keys and kinds.
+
+**What.** The View button as quiet as its neighbours, never bold when open (nothing beside it moves); the View menu
+lists the views in the View button's order. Undo and Redo as small arrows, the step named on hover. The map chooser:
+a small sign of the map's kind (◍ planet, ▭ flat, ✦ star map, ☉ space) beside it, '+ New map…' at the foot of its
+list, and with one map its name alone. While Alt is held the studio tabs show Alt+1…5. A tool's name and key show at
+once beside it on hover; the tools' ⋮⋮ grip says 'Drag to move the tools' and has the panels' menu on a right click.
+The Window menu has headings (Studios, Panels, Layout), Presentation once with Shots and Export under it; a ticked
+panel's line says whether choosing it closes it or brings it forward. The project's name opens the projects. Search
+is a small magnifier that widens; Escape and a × clear it. The gallery: beta marked alike, its '?' opens the note on a
+click; the Name box shows the name the map will get; Winding a slider Tight–Open; one count of real stars ('about
+980'); a form's words alike ('How many stars', 'Reach'); a Try-another number in its hover; Create star map waits for
+a list; a spreadsheet can be dropped on the list choice; each size says what it is for; after a map is made 'Made
+“…”' with Undo; a picture dropped on the gallery starts a flat map traced over it; the kind made last opens first.
+
+**Checked.** As D560; in the test browser the one map's name and sign, the Alt numbers, the tool's name on hover.
+
+**Left.** start-92 (names near the Sun overlapping in the Milky Way): needs placing labels in the 3D view, not small.
+start-97 (tab names cut): the tab strip is step 3j.2's. The kind sign is beside the map chooser, not on each line of
+its list: the list's lines are what the tests choose maps by. shell-66 was true already (D498: no Undo steps).
+
+### D558. Stage 3j.7: menus that work from the keyboard, panels that say where they go (17 December 2026)
+
+**Why.** Menus, panels and Search: keys told nowhere, names alike, lists too long.
+
+**What.** Alt+letter opens a menu of the bar (File F, Edit E, View V, Map M, Events N, Window W, Help H), the arrows
+move between menus. The History menu is called Events. File › 'Open or start a project…' (Ctrl+O), 'Keep a version
+now' (Ctrl+S), 'Export data for other programs…'. 'Delete this map' last in the Map menu, in red. Ctrl+M goes back to
+the last map; Ctrl+[ and Ctrl+] fold the left and right panels. Each page can keep named arrangements (Window › Keep
+this arrangement as…). A panel dragged by its tab says where it will land; Float puts it over the map; any tab shows
+its × under the pointer; the ≡ menu has no title and 'Close all these tabs' only for several. Search: ten results and
+'Show all', a solar system's own bodies first, the kinds named by their maps, where choosing goes, the last searches,
+the chosen line kept in view, what it looks through when nothing is found. Ctrl+K and Ctrl-drag to float in the list
+of keys; 'Comma' and 'Full stop' written out; the notes higher; the zoom buttons only over the map; no 'Map Maker' word.
+
+**Checked.** As D560; in the test browser Alt+F, Alt+W, Alt+V, Alt+M open their menus.
+
+**Tried and not kept.** The menus' letters worked out when the app loads: the menus' list is not ready yet then
+(an error at start); they are worked out when first asked.
+
+### D557. Stage 3j.6: windows that say less twice and keep the work in hand (17 December 2026)
+
+**Why.** The first 32 points of stage 3j's second half: windows with repeated buttons and words, numbers hard to
+read, and links that lost the window they came from.
+
+**What.** A double-click on a panel's edge puts back its first size. 'Drawing speed' named so, in the View menu. Sea
+level and Calendar in the Map menu. Prepare the Earth's heights: plain words, the piece counts in hovers, one blue
+button (the likely step), the free room kept on one line, and a note to zoom in when the whole world is in view. What
+is shown: its links return to it when the other window closes; slider values at the right end; 'In exports'. The
+cities offer one short line, 'Add them…', which opens Add cities with the rules filled in. The star screen's projects,
+versions and health windows look as elsewhere. Versions: the size in a hover, 'Show in folder' in a ⋯ menu; a key
+keeps a version at once. The projects popup sized to few projects; 'Earth and 1 more map'; Open only once a project
+is chosen; an empty name said under the box. New map from History or Timeline opens as a window, as on the star
+screen. Statistics: the written values on one line, the Remove words at one place, the hint in the empty box, a column
+pasted from a spreadsheet fills the values (with dates, when a line has one), 'between curly brackets'. New event:
+'Create and add another'. One name for the folder button: 'Show in folder'.
+
+**Checked.** As D560; in the test browser three values pasted into Statistics read 1,600,000, 2,500,000 and 300,000.
+
 ### D526. Building a city, step 3h.7: the panels show their choices as pictures and keep the rare ones folded (18 December 2026)
 
 **Why.** The second half of stage 3h's last 64 points: the building panels asked for words where a picture or a
