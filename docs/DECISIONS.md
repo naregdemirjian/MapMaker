@@ -61,6 +61,36 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D541. Space maps and planets, step 3f.2: the Planet Studio speaks plainly and keeps its controls at hand (18 December 2026)
+
+**Why.** The studio's settings were textbook words, their values apart from their names, their why across the window,
+its name and Use button only in step 7, and the work under way said twice, far apart.
+
+**What.**
+- Each value at the end of its label; a click on it types an exact number (planets-35). Plain names with the term in
+  the hint: How oval the orbit is, Length of a day, How the surface moves… (planets-53). Carbon dioxide in parts in a
+  million, clouds and sea in %, air in bar with two digits (planets-46).
+- A setting's explanation just under it while it is the one moved; the side's box keeps presets and the rest (36).
+- Name and "Use this planet for a new map" in the head, seen from every step; edits still waiting said there (planets-7,
+  longwork-27 first half). The steps as two columns of tabs (52). Seed once, in step 3, with Another (34); More
+  settings only in steps 1 to 3 (54).
+- The work under way once, over the picture, with its bar and Stop (37, 43 first half). Layers in five groups (39).
+  What follows: its main lines, the rest under More (40). One name, Re-run the history, with why edits wait (42).
+- Help paragraphs of steps 7 and 8 behind a "?", a waiting edit's text and figures folded (45); no D-numbers in its
+  texts (33). An event as one sentence with × at its end (48); a biome's warmth and rain named (50). The plates' key
+  as swatches, totals in its hint (57). The card's heading as written, its scroll seen (58).
+- Gallery: the card is "Planet Studio" (planets-32). Own solar system: a planet named after its star with b, c, d
+  (else "Planet 2"); moons' planets with their distance; the distance asked at once, filled in (space-36, 37). How the
+  stars look: Planets first (space-57); Seen as and Lines down hidden while side by side (space-59).
+
+**Checked.** Type check, build; the test browser: value typed 1.52, the why under Distance, Another seed, 420 parts
+in a million and 50 %, no More in step 4, the picture's work note (one picture).
+
+**Left.** planets-38 (a sharper, larger picture: the engine draws 720 px), 41 (edits marked on the picture), 44
+(kinds with pictures), 47 (the card's monthly chart), 55 (events and edits as one list), 59 (readouts' words), the
+new map's progress in its middle (longwork-27): each a medium piece of its own. planets-43's heights before the
+climate need the engine to hand them over earlier.
+
 ### D540. Space maps and planets, step 3f.1: space maps calm, findable and kept on this computer (18 December 2026)
 
 **Why.** Stage 3f of the interface plan (D486): the space maps and the planets. The space maps showed seeds, jargon and

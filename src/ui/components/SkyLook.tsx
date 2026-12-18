@@ -73,6 +73,7 @@ export function SkyLookDialog() {
   const look = settings.look ?? DEFAULT_SKY;
   // (D498) How it is looked at here (the View button), which may differ from the map's own: both ways' choices are offered then.
   const seenChart = !!s.seenSpace(space)?.look?.chart;
+  const sideBySide = settings.catalogue === 'solar' && (s.seenSpace(space) ?? settings).layout === 'side-by-side';
   const save = (next: SkyLook, label?: string) => s.execute((w) => cmd.setSkyLook(w, space.id, next, label));
   const set = (patch: Partial<SkyLook>) => save({ ...look, ...patch });
   // (A preset of a look keeps the map flat or not as it is; a chart's preset makes it a chart.)
@@ -100,6 +101,13 @@ export function SkyLookDialog() {
         <div className="modal-head"><h2>How the stars look</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
         {settings.catalogue === 'galaxy' && <div className="sky-actions"><button onClick={() => setStars(false)} data-testid="sky-to-galaxy" title="Back to how the galaxy looks">← How the galaxy looks</button></div>}
         <p className="muted">Start from a look, then change any part of it. The map shows each change as you make it; shots and exports of this map draw it the same way.</p>
+        {/* (space-57, D541) The planets' look first: the choice that matters most on our solar system. */}
+        {settings.catalogue === 'solar' && !settings.own && <>
+          <h4>Planets</h4>
+          <label className="check" title="The Sun, the planets and the Moon drawn as spheres wrapped in pictures of them, lit from the Sun; Saturn with its rings"><input type="checkbox" checked={look.photo} onChange={(e) => set({ photo: e.target.checked })} data-testid="sky-photo" /> As photographed</label>
+          {look.photo && <p className="muted small-note" data-testid="sky-photo-credit">{PHOTO_CREDIT}</p>}
+          <label className="check" title="The Sun drawn as a telescope sees it from far off: a blazing point of light with rays, not a disc"><input type="checkbox" checked={look.sunAsStar} onChange={(e) => set({ sunAsStar: e.target.checked })} data-testid="sky-sunAsStar" /> The Sun as a star</label>
+        </>}
         {/* The looks by kind (D217): drawn for the story, illustrated charts, or as photographed. */}
         {SKY_KINDS.map((k) => (
           <section key={k.id} className="sky-kind" data-testid={`sky-kind-${k.id}`}>
@@ -112,6 +120,8 @@ export function SkyLookDialog() {
           {look.preset !== 'natural' && <button onClick={() => preset(SKY_PRESETS.some((p) => p.id === look.preset) ? look.preset : 'natural')} data-testid="sky-reset" title="Back to the look as its preset has it">Back to "{SKY_PRESETS.find((p) => p.id === look.preset)?.name.replace(/ \(.*\)$/, '') ?? 'Natural'}"</button>}
         </div>
 
+        {/* (space-59, D541) Side by side draws neither: hidden there, so nothing changes unseen. */}
+        {!sideBySide && <>
         <h4>Seen as</h4>
         <div className="seg sky-seen">
           {/* (D498) Here it is the map's own (its shots and exports too); View › Chart is only how you see it. What was chosen there is let go. */}
@@ -129,13 +139,8 @@ export function SkyLookDialog() {
         {(!look.chart || !seenChart) && (
           <label className="check"><input type="checkbox" checked={look.dropLines} onChange={(e) => set({ dropLines: e.target.checked })} data-testid="sky-dropLines" /> Lines down to the plane</label>
         )}
-
-        {settings.catalogue === 'solar' && !settings.own && <>
-          <h4>Planets</h4>
-          <label className="check" title="The Sun, the planets and the Moon drawn as spheres wrapped in pictures of them, lit from the Sun; Saturn with its rings"><input type="checkbox" checked={look.photo} onChange={(e) => set({ photo: e.target.checked })} data-testid="sky-photo" /> As photographed</label>
-          {look.photo && <p className="muted small-note" data-testid="sky-photo-credit">{PHOTO_CREDIT}</p>}
-          <label className="check" title="The Sun drawn as a telescope sees it from far off: a blazing point of light with rays, not a disc"><input type="checkbox" checked={look.sunAsStar} onChange={(e) => set({ sunAsStar: e.target.checked })} data-testid="sky-sunAsStar" /> The Sun as a star</label>
         </>}
+
         <h4>Stars</h4>
         {choice('Colours', 'colours', COLOURINGS)}
         {look.colours === 'mono' && colour('Colour', 'tint')}

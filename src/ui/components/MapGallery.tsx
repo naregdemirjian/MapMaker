@@ -30,7 +30,7 @@ export const GROUPS: Record<GroupId, { title: string; kinds: KindCard[] }> = {
   newplanet: { title: 'Create a new planet: how to begin', kinds: [
     { id: 'round', name: 'Blank map', blurb: 'A planet or moon of any size with nothing on it yet', icon: 'blank' },
     { id: 'planet', name: 'Generated map', blurb: 'Continents, seas and mountains shaped by sliders and choices, to look as you want', icon: 'planet' },
-    { id: 'sim', name: 'Historically and scientifically generated', blurb: 'Its star, orbit, air and water described; its continents shaped over a history you can change (the Planet Studio)', icon: 'sim' },
+    { id: 'sim', name: 'Planet Studio', blurb: 'Its star, orbit, air and water described; its continents shaped over a history you can change', icon: 'sim' },
   ] },
   starmap: { title: 'Star map', kinds: [
     // (D482) The star maps of D452 to D481: flat, tiltable, with territories, routes, styles and shots of their own.
@@ -48,7 +48,7 @@ export const GROUPS: Record<GroupId, { title: string; kinds: KindCard[] }> = {
 export const GALLERY: Array<{ title: string; kinds: KindCard[] }> = [
   { title: 'Planets', kinds: [
     { id: 'earth', name: 'Earth', blurb: 'Today’s land, seas, lakes and rivers: a globe to draw history on', icon: 'earth' },
-    { id: 'newplanet', name: 'Create a new planet', blurb: 'Blank, generated from sliders, or generated from its history', icon: 'planet', beta: PLANET_BETA },
+    { id: 'newplanet', name: 'Create a new planet', blurb: 'Blank, generated from sliders, or made in the Planet Studio', icon: 'planet', beta: PLANET_BETA },
     { id: 'paleo', name: 'Earth through time', blurb: 'Its continents, seas and mountains from 540 million years ago to today. In beta.', icon: 'paleo' },
   ] },
   { title: 'Flat', kinds: [

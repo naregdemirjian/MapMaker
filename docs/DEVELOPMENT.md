@@ -79,6 +79,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 - **Space maps and planets (stage 3f)**: step 3f.1 (D540): `SpaceView.tsx` (`StarFinder`, `SolarScale`, `RenderChip`, the map's
   right-click menu, `.hud-corner`); a solar system's Distances kept on this computer (`KeptSpaceView.scale`,
   `store.chooseSolarScale`); `catalogue.solarKind`; `cmd.setPlanetLand` (Properties `PlanetLand`); globe `GlobeTimePanel`.
+  Step 3f.2 (D541): the Planet Studio's `Slider` (value typed, `scale`, `hint`), `explainedHere`, `LAYER_GROUPS`, the
+  head's name and Use, `.studio-working`; `OwnSystem` names and distance at once; `SkyLook` Planets first.
 - **Timeline (stage 3a)**: step 3a.1 (D518): the preview's camera is `${spaceId}#preview` (`store.cameraKey`);
   `event-places.ts` (`eventsBox`, `cameraOn`, `boxInView`) frames events; `store.frameEvents`, `openInHistory`,
   `timelineLit`, `chooseShot`; `PreviewChoices`/`usePreviewFollow` in `QuietMenu.tsx`; an event's `apart` flag

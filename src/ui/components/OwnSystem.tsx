@@ -55,6 +55,9 @@ export function OrbitFields({ kind, form, set, sys, body, extra }: { kind: OwnKi
   const light = whole && kind !== 'star' ? lightOf(sys, { ...body, orbit: orbitOf(orbit) }) : null;
   const share = (v: number) => (v >= 100 ? Math.round(v).toLocaleString('en-GB') : v >= 10 ? v.toFixed(0) : v >= 0.1 ? v.toFixed(2) : v.toPrecision(2));
   // (Taking the numbers in hand starts from the orbit chosen until then.)
+  // (space-37, D541) The distance, the number most changed, is at hand at once: typing one takes the orbit as one's own.
+  const distNow = moon ? Math.round(orbit.au * AU_KM) : Number(orbit.au.toPrecision(4));
+  const setDist = (v: string) => set({ ...orbitForm(kind, orbitOf(orbitFromForm(kind, form, extra))), choice: 'own', dist: v });
   const choose = (choice: string) => set(choice === 'own' ? { ...orbitForm(kind, orbitOf(orbitFromForm(kind, form, extra))), choice: 'own' } : { ...form, choice });
   return (
     <>
@@ -65,10 +68,13 @@ export function OrbitFields({ kind, form, set, sys, body, extra }: { kind: OwnKi
           <option value="own">{kind === 'star' ? 'Going round the middle…' : 'An orbit of my own…'}</option>
         </select>
       </label>
+      {kind !== 'star' && <label title={moon ? 'The Moon: 384,400 km' : 'The Earth: 1 au (150 million km); Mars 1.5; Jupiter 5.2; Neptune 30'}>{moon ? 'Distance from its planet, km' : 'Distance from its star, au'}
+        <input type="number" min="0" step="any" value={own ? form.dist : Number.isFinite(distNow) ? String(distNow) : ''} onChange={(e) => (own ? set({ ...form, dist: e.target.value }) : setDist(e.target.value))} data-testid="own-orbit-distance" />
+      </label>}
       {own && <div className="own-orbit" data-testid="own-orbit-fields">
-        <label title={moon ? 'The Moon: 384,400 km' : 'The Earth: 1 au (150 million km); Mars 1.5; Jupiter 5.2; Neptune 30'}>{moon ? 'Distance, km' : 'Distance, au'}
+        {kind === 'star' && <label title="From the middle of the system, in au">Distance, au
           <input type="number" min="0" step="any" value={form.dist} onChange={(e) => set({ ...form, dist: e.target.value })} data-testid="own-orbit-distance" />
-        </label>
+        </label>}
         <label title="0: a circle. The Earth: 0.017; Mars 0.09; Pluto 0.25; a comet 0.9">How stretched (0 to 0.95)
           <input type="number" min="0" max="0.95" step="0.01" value={form.e} onChange={(e) => set({ ...form, e: e.target.value })} data-testid="own-orbit-e" />
         </label>
@@ -111,7 +117,16 @@ function BodyForm({ ask, sys, close }: { ask: OwnBodyAsk; sys: OwnSystem; close:
   // (A new star where there is one already is offered a place away from the middle; a new moon, the planet asked for.)
   const start: OwnBody = was ?? { ...bodyFrom(sys, { kind, name: '', ...(ask.around !== undefined ? { around: ask.around } : {}) }), id: -1 };
   // (D507, space-35) A new body's first name is one no other body has.
-  const [name, setName] = useState(() => was?.name ?? (() => { const taken = new Set(sys.bodies.map((b) => b.name)); let n = 1, x = `New ${word}`; while (taken.has(x)) x = `New ${word} ${++n}`; return x; })());
+  // (space-36, D541) A planet round a named star is named after it with b, c, d (as astronomers do); else 'Planet 2'.
+  const [name, setName] = useState(() => was?.name ?? (() => {
+    const taken = new Set(sys.bodies.map((b) => b.name));
+    const star = kind === 'planet' ? sys.bodies.find((b) => b.kind === 'star' && (start.around ? b.id === start.around : true)) : undefined;
+    if (star && star.name.trim()) for (const c of 'bcdefghijklmnopqrstuvwxyz') { const x = `${star.name.trim()} ${c}`; if (!taken.has(x)) return x; }
+    const Word = word[0].toUpperCase() + word.slice(1);
+    let n = sys.bodies.filter((b) => b.kind === kind).length + 1, x = `${Word} ${n}`;
+    while (taken.has(x)) x = `${Word} ${++n}`;
+    return x;
+  })());
   const [around, setAround] = useState(start.around || (kind === 'moon' ? planets[0]?.id ?? 0 : 0));
   const [orbit, setOrbit] = useState(() => orbitForm(kind, start.orbit));
   const [radius, setRadius] = useState(show(start.radiusKm, 7));
@@ -150,7 +165,7 @@ function BodyForm({ ask, sys, close }: { ask: OwnBodyAsk; sys: OwnSystem; close:
         </label>}
         {kind === 'moon' && <label>Goes round the planet
           <select value={around} onChange={(e) => setAround(Number(e.target.value))} data-testid="own-body-around">
-            {planets.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            {planets.map((b) => <option key={b.id} value={b.id}>{b.name}{b.orbit.au > 0 ? `, ${show(b.orbit.au, 3)} au out` : ''}</option>)}
           </select>
         </label>}
         <OrbitFields kind={kind} form={orbit} set={setOrbit} sys={sys} body={body} />
@@ -228,7 +243,8 @@ export function OwnBar({ spaceId }: { spaceId: string }) {
     {!big && <button className="galaxy-render-button" disabled={!planets} onClick={() => s.askBody({ spaceId, kind: 'moon', ...(s.selection?.kind === 'star' && sys.bodies.find((b) => b.id === (s.selection as { id: number }).id)?.kind === 'planet' ? { around: (s.selection as { id: number }).id } : {}) })} data-testid="own-add-moon" title={planets ? 'A moon round one of the planets (the planet chosen, if one is)' : 'A moon goes round a planet: add a planet first'}>+ Moon</button>}
   </>;
   return <>
-    <div className="galaxy-bar own-bar" onPointerDown={(e) => e.stopPropagation()} data-testid="own-bar">{buttons(false)}</div>
+    {/* (space-34) While the system is empty only the card's buttons: nothing else to add to yet. */}
+    {sys.bodies.length > 0 && <div className="galaxy-bar own-bar" onPointerDown={(e) => e.stopPropagation()} data-testid="own-bar">{buttons(false)}</div>}
     {!sys.bodies.length && <div className="own-empty" onPointerDown={(e) => e.stopPropagation()} data-testid="own-empty">
       <b>This solar system is empty.</b>
       <span className="muted">It holds only what you add: stars, planets and moons, each on the orbit you give it.</span>
