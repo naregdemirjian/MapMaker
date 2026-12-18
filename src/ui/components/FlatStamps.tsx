@@ -106,8 +106,8 @@ export function TurnSize({ ids, free, onDone }: { ids: readonly string[]; free: 
   return <>
     <div className="many-row">
       <label className="inline">Turn by <input type="number" min={1} max={359} value={turn} style={{ width: 66, flex: 'none' }} onChange={(e) => setTurn(num(e.target.value, 1, 359, 15))} data-testid="many-turn" /> °</label>
-      <button className="small" disabled={!free} onClick={() => change({ turn: -turn }, one ? 'Turn it' : 'Turn them')} title={`Turn ${one ? 'it' : 'them'} to the left, about ${one ? 'its' : 'their'} middle`} data-testid="many-turn-left">↺</button>
-      <button className="small" disabled={!free} onClick={() => change({ turn }, one ? 'Turn it' : 'Turn them')} title={`Turn ${one ? 'it' : 'them'} to the right, about ${one ? 'its' : 'their'} middle`} data-testid="many-turn-right">↻</button>
+      <button className="small" disabled={!free} onClick={() => change({ turn: -turn }, one ? 'Turn it' : 'Turn them')} title={`Turn ${one ? 'it' : 'them'} to the left, about ${one ? 'its' : 'their'} middle`} data-testid="many-turn-left">↺ Left</button>
+      <button className="small" disabled={!free} onClick={() => change({ turn }, one ? 'Turn it' : 'Turn them')} title={`Turn ${one ? 'it' : 'them'} to the right, about ${one ? 'its' : 'their'} middle`} data-testid="many-turn-right">↻ Right</button>
     </div>
     <div className="many-row">
       <label className="inline">Size <input type="number" min={1} max={10000} value={size} style={{ width: 66, flex: 'none' }} onChange={(e) => setSize(num(e.target.value, 1, 10000, 100))} data-testid="many-size" /> %</label>

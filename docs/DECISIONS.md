@@ -61,6 +61,37 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D516. Building a city, step 3h.4: plainer words in the tools, a calmer Layers list, rarer settings folded (18 December 2026)
+
+**Why.** Step 3h.4 of the interface plan (D486), 31 points: words that said two things with one name ("Make",
+"Fronts", "Seed"), drop-downs without labels, a Layers list full of buttons, settings touched once above the map's
+own facts.
+
+**What.**
+- **Tools**: the groups are "By hand" and "Made for you" (Build and Make meant the same); Guides and Find under
+  "Aids" (3h.2).
+- **Ground**: "Whole land | Brushes"; labels Land, Brush, Its way (Water); "Variant" for Seed, and "Another one"
+  makes another land at once (as Try another in the makers); Relief starts from the map's size (60 m on a city,
+  some hundreds on a region) until typed; "Make the ground".
+- **Words**: Fill "Blocks: short side", "Long side", "Front to front, across the street" (Buildings: "House width":
+  one word was two measures); Divide "Lots … m deep"; Site "Paths: m a hectare"; Guides "Spokes"; Find "Ground
+  height", "m of something" until a sort is chosen; Fill's "Copy the numbers of a place you made…"; a new city's
+  Names start on District, not Town or city. Send to…: "Also opens in" lists only programs not in the name.
+- **Layers**: a row's ✎, lock, ↑ ↓ and delete show while the pointer is on it; ✎ and a double-click rename (its
+  tooltip says so); delete at once, with Undo in its message (no browser question). Headings line up.
+- **Properties on a flat map**: What is shown, Calendar and Speed under one folded "More" at the foot; the "What the
+  map shows…" link gone there (the fold and View › What the map shows… keep it); "This map is…" set off from the
+  sentence above. Many chosen: Delete set apart below Copy and Lock.
+
+**Checked.** Type check; build; the scratch script (Another one makes ground with Undo; More folded, opened shows
+Speed); `city-maps.e2e.ts` (copy, port 4821): 11 of 11. Two pictures; the Variant number had no room beside the
+button, so the button went under it.
+
+**Left.** The Library as a side panel (flatcity-56, medium) and a layout shown on hover (-61, medium): for a later
+step; the height picture's two questions as one form (-68); the Library's "Lines" and order (-97); the colours
+window covering the timeline (-99: not looked at); own layouts without pictures (-115); Library and the green dot
+explained (-126).
+
 ### D515. Building a city, step 3h.3: one Look control, Send to… in File, the street grid's own kind (17 December 2026)
 
 **Why.** Step 3h.3 of the interface plan (D486), 31 points, most of them small: things that happened without a

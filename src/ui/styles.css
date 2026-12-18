@@ -1825,3 +1825,13 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .sheet-parts.off { opacity: .5; }
 /* (flatcity-45) "More makers" on a large region. */
 .build-col .build-more { color: var(--muted); }
+/* (flatcity-74) A layer row's buttons show while the pointer is on the row (a locked layer's lock stays in view). */
+.flat-layer-row .row-hover { visibility: hidden; }
+.flat-layer-row:hover .row-hover, .flat-layer-row:focus-within .row-hover, .flat-layer-row .row-hover.on { visibility: visible; }
+/* (flatcity-102) The Districts and owners heading lines up with Layers and Levels. */
+.flat-owners-head { padding-left: 6px; }
+/* (flatcity-130) Delete set apart from Copy and Lock. */
+.many-buttons .danger, .flat-thing > .danger { margin-top: 8px; }
+/* (flatcity-69) "Variant" and its number on one line, "Another one" under them: side by side the number had no room. */
+.flat-options.side > label.seed { flex: 1 1 100%; }
+.flat-options.side > button.seed-again { flex: 1 1 100%; }

@@ -63,7 +63,7 @@ export function MapLinkGroup() {
       </>}
       {!l && <>
         <div className="muted">This map stands alone. Link it to say what it is on another map of this project: any map, as whatever you decide.</div>
-        <button className="link" disabled={!wider.length} onClick={() => s.askLink({ mode: 'map', spaceId: sp.id })} data-testid="map-link">This map is…</button>
+        <button className="link" disabled={!wider.length} onClick={() => s.askLink({ mode: 'map', spaceId: sp.id })} data-testid="map-link" style={{ marginTop: 6, display: 'inline-block' }}>This map is…</button>
         {!wider.length && <div className="muted small-note">There is no other map in this project to link it to yet.</div>}
       </>}
       {below.length > 0 && <>

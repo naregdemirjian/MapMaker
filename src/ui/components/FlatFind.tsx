@@ -45,11 +45,11 @@ export function FindOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }
       {(q.what === 'building' || q.what === 'any') && <div className="find-row" title="How high a building stands: its own height, its kind's, or three metres a floor"><span>High</span>{number('highMin', 'At least so high', 0)}<span>to</span>{number('highMax', 'At most so high', 0)}<span>m</span></div>}
       <div className="find-row" title="The year it was built (things without a year are not found by this rule)"><span>Built</span>{number('builtFrom', 'In this year or after')}<span>to before</span>{number('builtBefore', 'Before this year')}</div>
       {f.ground && <>
-        <div className="find-row" title="The height of the ground at its middle"><span>Ground</span>{number('groundMin', 'At least so high')}<span>to</span>{number('groundMax', 'At most so high')}<span>m</span></div>
+        <div className="find-row" title="The height of the ground at its middle"><span>Ground height</span>{number('groundMin', 'At least so high')}<span>to</span>{number('groundMax', 'At most so high')}<span>m</span></div>
         <div className="find-row" title="The slope of the ground at its middle: metres up in a hundred along"><span>Steeper than</span>{number('steeper', 'Per cent', 0)}<span>%</span></div>
       </>}
       <div className="find-row" title="Within so many metres of a thing of the sort (and kind) chosen"><span>Within</span>
-        <input type="number" min={0} value={q.near?.within ?? ''} placeholder="any" onChange={(e) => set({ near: e.target.value === '' ? undefined : { what: q.near?.what ?? 'road', kind: q.near?.kind, within: Math.max(0, Number(e.target.value) || 0) } })} data-testid="find-near-within" /><span>m of</span></div>
+        <input type="number" min={0} value={q.near?.within ?? ''} placeholder="any" onChange={(e) => set({ near: e.target.value === '' ? undefined : { what: q.near?.what ?? 'road', kind: q.near?.kind, within: Math.max(0, Number(e.target.value) || 0) } })} data-testid="find-near-within" /><span>{q.near ? 'm of' : 'm of something'}</span></div>
       {q.near && <div className="find-row">
         <select value={q.near.what} onChange={(e) => set({ near: { what: e.target.value as FlatKind, within: q.near!.within } })} data-testid="find-near-what">{FIND_WHAT.filter((x) => x.id !== 'any').map((x) => <option key={x.id} value={x.id}>{x.name.toLowerCase()}</option>)}</select>
         {hasKinds(q.near.what) && <select value={q.near.kind ?? ''} onChange={(e) => set({ near: { ...q.near!, kind: e.target.value || undefined } })} data-testid="find-near-kind"><option value="">of any kind</option>{kinds.listed(BLOCK[q.near.what], q.near.kind ?? '').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}

@@ -62,7 +62,7 @@ export function SiteOptions() {
         {part('A line round it', !!r.edge, (v) => rec({ edge: v ? 'hedge' : '' }), 'edge', 'A wall, a hedge or a fence along the outline', <KindChooser block="road" value={r.edge} onChoose={(c) => rec({ edge: c.id })} testId="site-edge" tag="edge" />)}
         {part('Paths', r.paths > 0 || r.ring, (v) => rec(v ? { paths: 450, ring: true } : { paths: 0, ring: false }), 'paths', 'Paths inside the place', <>
           <KindChooser block="road" value={r.path} onChoose={(c) => rec({ path: c.id })} testId="site-path" tag="paths" />
-          {number('paths', 'm a hectare', 0, 3000, 'How many metres of path for each hectare of the place (real parks: 310 to 630 in small ones, 140 to 350 above 4 ha)', 10)}
+          {number('paths', 'Paths: m a hectare', 0, 3000, 'How many metres of path for each hectare of the place (real parks: 310 to 630 in small ones, 140 to 350 above 4 ha)', 10)}
           <label className="check" title="A path all the way round, just inside the edge"><input type="checkbox" checked={r.ring} onChange={(e) => rec({ ring: e.target.checked })} data-testid="site-ring" /> One round</label>
           <label className="check" title="Straight paths in a grid (a cemetery); off: winding from side to side (a park)"><input type="checkbox" checked={r.straight} onChange={(e) => rec({ straight: e.target.checked })} data-testid="site-straight" /> Straight, in a grid</label>
         </>)}

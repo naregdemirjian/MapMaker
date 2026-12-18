@@ -64,7 +64,8 @@ export function FlatSendDialog() {
           {SEND_TARGETS.map((x) => (
             <label key={x.id} className={`send-target ${shownTarget === x.id ? 'on' : ''}`} data-testid={`send-${x.id}`}>
               <input type="radio" name="send-target" checked={shownTarget === x.id} disabled={!!job} onChange={() => setTarget(x.id)} />
-              <b>{x.name}</b><span className="muted">{x.what}</span><span className="muted small">Also: {x.apps}</span>
+              <b>{x.name}</b><span className="muted">{x.what}</span>{/* (dialogs-123) Only the programs not already in the choice's name. */}
+              {(() => { const also = x.apps.split(', ').filter((a) => !x.name.includes(a)); return also.length ? <span className="muted small">Also opens in {also.join(', ')}</span> : null; })()}
             </label>
           ))}
         </div>

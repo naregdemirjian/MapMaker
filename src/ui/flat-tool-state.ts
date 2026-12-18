@@ -11,7 +11,7 @@ import { FILL_TEMPLATES, type Recipe } from '../domain/flat-fill.ts';
 
 export interface FlatToolState {
   step: BuildStep;
-  ground: { mode: 'brush' | 'make'; brush: GroundBrush; radius: number; strength: number; recipe: GroundRecipe; seed: number; relief: number };
+  ground: { mode: 'brush' | 'make'; brush: GroundBrush; radius: number; strength: number; recipe: GroundRecipe; seed: number; relief: number; /** (flatcity-79) Typed by the user: else it follows the map's size. */ reliefSet?: boolean };
   water: { mode: 'river' | 'stream' | 'lake' | 'draw-lake'; follow: 'downhill' | 'line'; source: number; mouth: number; carve: number; rise: number };
   land: { cover: string };
   roads: { mode: 'road' | 'grid'; cls: string; width: number; straight: boolean; join: boolean; bridges: boolean; spacing: number; angle: number; /** (citybuild-26) The street grid's own kind (Street at first). */ gridCls?: string };

@@ -226,7 +226,8 @@ function MapPanel() {
         {studio ? <>
           {flatOf(sp) && <FlatMapProperties />}
           <div className="map-setup" data-testid="map-setup"><MapSetup /></div>
-          <button className="link" onClick={() => s.set({ dialog: 'show' })} data-testid="map-open-show" title="What the map shows while you work and in presentations and exports">What the map shows…</button>
+          {/* (flatcity-106) On a flat map the fold "What is shown" below (and View › What the map shows…) has it. */}
+          {!flatOf(sp) && <button className="link" onClick={() => s.set({ dialog: 'show' })} data-testid="map-open-show" title="What the map shows while you work and in presentations and exports">What the map shows…</button>}
         </> : <>
           {basemapSourceOf(sp) === 'natural-earth' && (
             <label className="check" title="Today's country borders as a drawing aid. Never exported.">
@@ -241,11 +242,20 @@ function MapPanel() {
       <OwnBodiesGroup />
       <MapLinkGroup />
       {/* The map's settings in place (D209), folded until opened; each also opens in its own window from the menus. */}
-      {!isSpaceMap(sp) && <InlineSettings id="map:show" title="What is shown" dialog="show"><ShowDialog /></InlineSettings>}
-      {studio && basemapSourceOf(sp) === 'natural-earth' && <InlineSettings id="map:sea" title="Sea level over time" dialog="sea-level"><SeaLevelDialog /></InlineSettings>}
-      {studio && !isSpaceMap(sp) && <InlineSettings id="map:calendar" title="Calendar" dialog="calendar"><CalendarDialog /></InlineSettings>}
-      {!isSpaceMap(sp) && sp.kind !== 'plane' && <InlineSettings id="map:statistics" title="Statistics" dialog="statistics"><StatisticsDialog /></InlineSettings>}
-      <InlineSettings id="map:speed" title="Speed of the working view" dialog="settings"><SettingsDialog /></InlineSettings>
+      {flatOf(sp) ? (
+        // (flatcity-50) On a flat map the three rarer settings wait under one "More" at the foot.
+        <PropGroup id="map:more" title="More" folded>
+          <InlineSettings id="map:show" title="What is shown" dialog="show"><ShowDialog /></InlineSettings>
+          {studio && <InlineSettings id="map:calendar" title="Calendar" dialog="calendar"><CalendarDialog /></InlineSettings>}
+          <InlineSettings id="map:speed" title="Speed of the working view" dialog="settings"><SettingsDialog /></InlineSettings>
+        </PropGroup>
+      ) : <>
+        {!isSpaceMap(sp) && <InlineSettings id="map:show" title="What is shown" dialog="show"><ShowDialog /></InlineSettings>}
+        {studio && basemapSourceOf(sp) === 'natural-earth' && <InlineSettings id="map:sea" title="Sea level over time" dialog="sea-level"><SeaLevelDialog /></InlineSettings>}
+        {studio && !isSpaceMap(sp) && <InlineSettings id="map:calendar" title="Calendar" dialog="calendar"><CalendarDialog /></InlineSettings>}
+        {!isSpaceMap(sp) && sp.kind !== 'plane' && <InlineSettings id="map:statistics" title="Statistics" dialog="statistics"><StatisticsDialog /></InlineSettings>}
+        <InlineSettings id="map:speed" title="Speed of the working view" dialog="settings"><SettingsDialog /></InlineSettings>
+      </>}
       <PropGroup id="map:start" title="Getting started"><QuickStart folds /></PropGroup>
     </div>
   );

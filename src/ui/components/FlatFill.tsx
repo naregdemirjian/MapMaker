@@ -40,7 +40,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
     <div className="layout-options fill-options" data-testid="fill-options">
       <CornerMenu testId="fill-menu" title="More: save as my template, like a place on the map, paint how dense">
         <button className="small link" onClick={() => void save()} data-testid="fill-save" title="Keep this recipe with all its numbers and kinds under a name of yours, in this project: it stands first in this list, and goes with your library into a pack">Save as my template…</button>
-        <button className={`small ${t.like ? 'on' : ''}`} onClick={() => { s.set({ flatDraft: [], flatFill: null, flatFillOld: null }); set({ like: !t.like, paint: false }); }} data-testid="fill-like" title="Point at a place you made by hand: its streets and buildings are measured (how far apart, how big, how they stand), and those numbers become the recipe below. Nothing is made until you give a place to fill">Like a place on the map…</button>
+        <button className={`small ${t.like ? 'on' : ''}`} onClick={() => { s.set({ flatDraft: [], flatFill: null, flatFillOld: null }); set({ like: !t.like, paint: false }); }} data-testid="fill-like" title="Point at a place you made by hand: its streets and buildings are measured (how far apart, how big, how they stand), and those numbers become the recipe below. Nothing is made until you give a place to fill">Copy the numbers of a place you made…</button>
         <label className="check inline" title="A brush for the whole map, in broad strokes: where you paint, only so many lots in a hundred of those a recipe would build are built (100: all, as where nothing is painted; 0: none). Every fill made afterwards follows it; what is on the map already stays"><input type="checkbox" checked={t.paint} onChange={(e) => { s.set({ flatDraft: [] }); set({ paint: e.target.checked, like: false }); }} data-testid="fill-paint" /> Paint how dense</label>
       </CornerMenu>
       <div className="layout-list" data-testid="fill-templates">
@@ -92,8 +92,8 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
       <label className="check inline"><input type="checkbox" checked={r.streets} onChange={(e) => rec({ streets: e.target.checked })} data-testid="fill-streets" /> Streets</label>
       {r.streets && <>
         <KindChooser block="road" value={r.street} onChoose={(k) => rec({ street: k.id })} testId="fill-street" />
-        {number('short', 'Blocks', 10, 2000, 'm', 'A block\'s short side, from the middle of one street to the middle of the next')}
-        {number('long', 'by', 10, 4000, 'm', 'A block\'s long side, from the middle of one street to the middle of the next')}
+        {number('short', 'Blocks: short side', 10, 2000, 'm', 'A block\'s short side, from the middle of one street to the middle of the next')}
+        {number('long', 'Long side', 10, 4000, 'm', 'A block\'s long side, from the middle of one street to the middle of the next')}
         {more && <>
         <label className="check inline" title="The blocks' long sides run along the area's own length"><input type="checkbox" checked={r.turn === null} onChange={(e) => rec({ turn: e.target.checked ? null : place ? lengthOf(place.outline) : 0 })} data-testid="fill-turn-auto" /> Along the area's length</label>
         {r.turn !== null && <label className="inline" title="Which way the blocks' long sides run: degrees clockwise from north">Long sides run <input type="number" min={0} max={180} value={r.turn} onChange={(e) => rec({ turn: num(e.target.value, 0, 180, 0) })} data-testid="fill-turn" /> °</label>}
@@ -117,7 +117,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
         <label className="inline" title={STANDS.find((x) => x.id === r.stand)?.hint}><select value={r.stand} onChange={(e) => rec({ stand: e.target.value as Stand })} data-testid="fill-stand">{STANDS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
         {number('width', 'Wide', 2, 400, 'm', 'A building\'s usual width along the street', 0.1)}
         {more && <>
-        {number('fronts', 'Fronts', 0, 400, 'm apart', r.stand === 'free' ? 'The least from the fronts on one side of a street to the fronts on the other: no building stands nearer the street\'s middle than half of this' : 'From the fronts on one side of a street to the fronts on the other: each front stands half of this from the street\'s middle', 0.5)}
+        {number('fronts', 'Front to front, across the street', 0, 400, 'm', r.stand === 'free' ? 'The least from the fronts on one side of a street to the fronts on the other: no building stands nearer the street\'s middle than half of this' : 'From the fronts on one side of a street to the fronts on the other: each front stands half of this from the street\'s middle', 0.5)}
         {r.stand === 'free' && number('cover', 'Built on', 1, 90, '%', 'So much of each block\'s ground is built on: buildings are placed until it is reached, or no more find room')}
         {number('depth', 'Deep', 2, 400, 'm', 'A building\'s usual depth, from its front to its back', 0.5)}
         {(r.stand === 'lot' || r.stand === 'free') && number('gap', 'Gap', 0.5, 200, 'm', r.stand === 'free' ? 'The least gap between one building and the next' : 'The usual gap between one house and the next', 0.5)}
