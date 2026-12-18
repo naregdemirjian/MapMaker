@@ -86,13 +86,20 @@ export function StarContextMenu() {
           Select the stars within {s.starNeighbourRange || 8} light-years
         </button>
         {!many && <button onClick={act(() => s.centreOn(star))}>Centre the view here</button>}
-        {!many && <button onClick={act(() => { toStars(); s.selectStars([star.id]); s.set({ dialog: 'reframe' }); })} title="Re-centre the whole map on this star: distances are then measured from it" data-testid="menu-make-centre">Make this the centre of the map…</button>}
-        {many && <button onClick={act(() => { toStars(); s.set({ dialog: 'reframe' }); })} title="Lay the map's plane through these stars, or re-centre it" data-testid="menu-reframe">Lay the map flat through these stars…</button>}
+        {/* (starmap-68) The rare ones under "More ▸" at the bottom. */}
+        <details className="ctx-more" data-testid="menu-more">
+          <summary>More ▸</summary>
+          {!many && <button onClick={act(() => { toStars(); s.selectStars([star.id]); s.set({ dialog: 'reframe' }); })} title="Re-centre the whole map on this star: distances are then measured from it" data-testid="menu-make-centre">Make this the centre of the map…</button>}
+          {many && <button onClick={act(() => { toStars(); s.set({ dialog: 'reframe' }); })} title="Lay the map's plane through these stars, or re-centre it" data-testid="menu-reframe">Lay the map flat through these stars…</button>}
+        </details>
         <div className="ctx-sep" />
         <button className="danger-item" onClick={act(() => s.execute((w) => cmd.deleteStars(w, ids)))} data-testid="menu-delete">Delete {many ? who : 'this star'}</button>
       </> : <>
         {m.at && <button onClick={act(() => { toStars(); addStarAt(m.at![0], m.at![1]); })} data-testid="menu-add">Add a star here</button>}
         {m.at && <button onClick={act(() => { toStars(); s.set({ starTool: 'text' }); textAt(m.at![0], m.at![1]); })} data-testid="menu-text">Write text here</button>}
+        {/* (starmap-67) A place or a region can be begun from empty space too. */}
+        {m.at && <button onClick={act(() => { toStars(); s.set({ starTool: 'place', measure: [], routeDraft: [] }); placeAt({ x: m.at![0], y: m.at![1] }); })} data-testid="menu-place-here">Put a place here</button>}
+        {m.at && <button onClick={act(() => { toStars(); s.set({ starTool: 'region', measure: [], routeDraft: [], regionStars: [], regionDraft: [[m.at![0], m.at![1]]] }); })} data-testid="menu-region-here">Start a region here</button>}
         <button onClick={act(() => { toStars(); s.selectStars(filterStars(scene, s.starFilter).filter((x) => x.visibility !== 2 || s.showHiddenStars).map((x) => x.id)); })}>Select every star in the list</button>
         {s.starIds.length > 0 && <button onClick={act(() => s.set({ selection: null }))}>Clear the selection</button>}
         <button onClick={act(() => s.goHome())}>Show the whole map</button>
@@ -126,7 +133,7 @@ function search(text: string): Found[] {
   for (const t of STAR_TOOLS) push({ key: `tool-${t.id}`, kind: 'Tool', title: t.name, detail: `Stars mode · key ${t.key}`, run: () => { s.setStarMode('stars'); s.set({ starTool: t.id as StarTool }); } }, score(t.name) || (q.length > 2 ? score(`tool ${t.name}`) : 0));
   for (const t of TERRITORY_TOOLS) push({ key: `ttool-${t.id}`, kind: 'Tool', title: t.name, detail: `Territory mode · key ${t.key}`, run: () => { s.setStarMode('territory'); s.set({ tool: t.id as Tool }); } }, t.id === 'select' || t.id === 'measure' ? 0 : score(t.name) || (q.length > 2 ? score(`tool ${t.name}`) : 0));
   const command = (key: string, title: string, run: () => void, words = '') => push({ key, kind: 'Command', title, run }, Math.max(score(title), ...words.split(',').map((x) => (x ? score(x.trim()) : 0))));
-  command('gen', 'Generate stars…', () => s.set({ dialog: 'add-stars' }), 'add stars,new stars,random,real stars');
+  command('gen', 'Add stars…', () => s.set({ dialog: 'add-stars' }), 'add stars,new stars,random,real stars');
   command('import', 'Import a star list…', () => s.set({ dialog: 'import-stars' }), 'spreadsheet,csv,excel,xlsx,import,list');
   command('reframe', 'Centre and direction…', () => s.set({ dialog: 'reframe' }), 're-centre,recentre,centre,center,turn,rotate,tilt,plane,orientation');
   command('save-list', 'Save the star list', () => saveStarList(w, s.spaceId, w.get('map_space', s.spaceId)?.name ?? 'Star map'), 'spreadsheet,csv,excel,export,save,list');

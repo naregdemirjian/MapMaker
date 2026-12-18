@@ -94,7 +94,7 @@ export function GenPanel() {
         <div className="stat" data-testid="plan-origin">{r.origin ? <>From <b>{starName(r.origin)}</b><span className="muted">click another star to change</span></> : <span className="muted">Click the star it starts from.</span>}</div>
         <Amount label="How far it spreads" title="Stars within this distance of the starting star are taken, nearest first" value={r.range} min={1} max={400} sliderMax={60} step={0.5} unit="ly" onChange={(v) => set({ range: v })} testId="plan-range" />
         <label className="check"><input type="radio" checked={r.timing === 'speed'} onChange={() => set({ timing: 'speed' })} data-testid="plan-timing-speed" /> At a speed</label>
-        {r.timing === 'speed' && <Amount label="Speed" value={r.speed} min={0.001} max={100} sliderMax={5} step={0.05} unit="ly a year" onChange={(v) => set({ speed: v })} testId="plan-speed" />}
+        {r.timing === 'speed' && <Amount label="Speed" value={r.speed} min={0.001} max={100} sliderMax={5} step={0.05} unit="ly/year" onChange={(v) => set({ speed: v })} testId="plan-speed" />}
         <label className="check"><input type="radio" checked={r.timing === 'end'} onChange={() => set({ timing: 'end', end: r.end ?? storedAt(fromStore(r.start[0] + 7305, r.start[1])) })} data-testid="plan-timing-end" /> Finishing by a date</label>
         {r.timing === 'end' && r.end && <label>Finishes by<DateField value={at(r.end)} onChange={(t) => t && set({ end: storedAt(t) })} testId="plan-end" /></label>}
         <Via value={r.via} onChange={(via) => set({ via })} />

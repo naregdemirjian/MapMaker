@@ -90,16 +90,17 @@ export function TopBar() {
         {spaces.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
       </select>
       {star && <button title="Add another map to this project: any kind (the gallery)" onClick={() => s.set({ dialog: 'new-world' })} data-testid="new-world">+ Map</button>}
-      {s.mode === 'world' && (
-        <div className="datebar">
-          <button onClick={() => stepChange(-1)} title="Previous change">◀</button>
-          <DateField value={s.time} onChange={(t) => t && s.setTime(t)} testId="current-date" />
-          <button onClick={() => stepChange(1)} title="Next change">▶</button>
+      {/* (starmap-59) In Shots the date stays, greyed (a shot keeps its own dates), so nothing shifts. */}
+      {(s.mode === 'world' || star) && (
+        <div className={`datebar${s.mode !== 'world' ? ' off' : ''}`} title={s.mode !== 'world' ? "A shot shows the dates of its own history keys; the map's date is set in Stars, Territory and Style" : undefined}>
+          <button onClick={() => stepChange(-1)} title="Previous change" disabled={s.mode !== 'world'}>◀</button>
+          <DateField value={s.time} onChange={(t) => t && s.mode === 'world' && s.setTime(t)} testId="current-date" />
+          <button onClick={() => stepChange(1)} title="Next change" disabled={s.mode !== 'world'}>▶</button>
           {star && s.starMode === 'territory' && <WhenSwitch />}
         </div>
       )}
       <div className="spacer" />
-      {star && s.mode === 'world' && <button title={keyWords('Find any star, group, power, tool or command (Ctrl+F or Ctrl+K)')} onClick={() => s.set({ palette: true })} data-testid="open-palette">{keyWords('Search… (Ctrl+F)')}</button>}
+      {star && <button title={keyWords('Find any star, group, power, tool or command (Ctrl+F or Ctrl+K)')} onClick={() => s.set({ palette: true })} data-testid="open-palette">{keyWords('Search… (Ctrl+F)')}</button>}
       <UndoButtons />
       {/* (starmap-18) History Health comes into the bar by itself, with its count, when something needs fixing. */}
       {conflicts.length > 0 && <button className="warn" onClick={() => s.set({ dialog: 'health' })} data-testid="health-bar">History Health ({conflicts.length})</button>}
@@ -117,6 +118,7 @@ export function TopBar() {
           <button onClick={() => s.set({ dialog: 'settings' })}>Settings…</button>
           <button onClick={() => s.set({ dialog: 'shortcuts' })}>Keyboard shortcuts</button>
           <button onClick={() => s.set({ dialog: 'getting-started' })}>Getting started</button>
+          <button onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources">Data sources and credits</button>
         </div>
       </details>
     </header>

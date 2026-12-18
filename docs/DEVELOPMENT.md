@@ -54,6 +54,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 - **Star maps' screen (stage 3g)**: step 3g.1 (D509): `starKeys` in `App.tsx`; `store.starSizes` (columns dragged, `Grip` in
   `StarWorkspace.tsx`); `newPowerNow`, `WhenSwitch` (Territory), `deleteNow` (StarPanels); `NameBox` on the map.
   Step 3g.2 (D510): `starTimelineSlim`; `LastChange` (UndoButtons, both screens); `store.pointerNote` for refusals by the pointer.
+  Step 3g.3 (D511): free text may stand up to `TEXT_MARGIN` (1.25) of the map's reach (`addPlace`, `updatePlace`).
 - **Worst faults (stage 2)**: step 2.1 (D505): a project opens inside its story (`store.timeInStory`); a story line's
   placed things carry the zoom they were placed at (`z`, `itemScale`, `itemBox(…, step)`), and a double-click or
   right-click on them is routed by `itemUnder`; `changeOwners(s, f)` sums a change's land per country.

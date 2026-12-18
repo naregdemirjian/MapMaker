@@ -68,6 +68,7 @@ export function StarShotsScreen() {
       <FoldEdge side="left" />
       <FoldEdge side="right" />
       <footer className="bottom"><ShotTimeline /></footer>
+      {s.palette && <Palette />}
     </>
   );
 }
@@ -184,7 +185,7 @@ function ToolOptions() {
             <option value="plain">"New star 1", "New star 2"…</option>
           </select>
         </label>
-        <button onClick={() => s.set({ dialog: 'add-stars' })} title="Make many stars at once, or add the real stars" data-testid="open-add-stars">Many at once…</button>
+        <button onClick={() => s.set({ dialog: 'add-stars' })} title="Make many stars at once, or add the real stars" data-testid="open-add-stars">Add many stars…</button>
       </>}
       {t === 'move' && (locked > 0
         ? <span>{locked === 1 ? 'The selected star is' : `${locked} of the selected stars are`} locked in place. <button className="small" onClick={() => s.execute((wd) => cmd.updateStars(wd, sel.filter((id) => scene.byId.get(id)?.locked), { locked: false }))} data-testid="unlock-selected">Unlock</button></span>
@@ -192,7 +193,7 @@ function ToolOptions() {
       {t === 'group' && <>
         <label className="inline">Paint stars into
           <select value={s.brushGroupId ?? ''} onChange={(e) => s.set({ brushGroupId: e.target.value || null })} data-testid="brush-group">
-            <option value="">{scene.groups.length ? 'Choose a group…' : 'A new group'}</option>
+            <option value="">{scene.groups.length ? 'Choose a group…' : 'No group yet: painting makes one'}</option>
             {scene.groups.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.members.size})</option>)}
           </select>
         </label>
@@ -216,7 +217,7 @@ function HintBar() {
   const s = useStore();
   const hint = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.hint
     : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).hint
-    : 'Click a star, route, place, region or territory to style that one thing; click empty space for the map’s own settings. Drag to move the map, wheel to zoom.';
+    : 'Drag to move the map, wheel to zoom; click empty space for the map’s own settings.';
   const quiet = !useHelp().on;
   const name = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.name : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).name : 'Style';
   return (
@@ -276,7 +277,7 @@ function StarLists() {
         <button className={tab === 'stars' ? 'on' : ''} onClick={() => s.set({ starList: 'stars' })} data-testid="list-stars">Stars <span className="count">{scene.stars.length.toLocaleString()}</span></button>
         <button className={tab === 'groups' ? 'on' : ''} onClick={() => s.set({ starList: 'groups' })} data-testid="list-groups">Groups <span className="count">{scene.groups.length}</span></button>
         <button className={tab === 'routes' ? 'on' : ''} onClick={() => s.set({ starList: 'routes' })} data-testid="list-routes">Routes <span className="count">{things.routes.length}</span></button>
-        <button className={tab === 'places' ? 'on' : ''} onClick={() => s.set({ starList: 'places' })} data-testid="list-places">Places <span className="count">{things.places.length + things.regions.length}</span></button>
+        <button className={tab === 'places' ? 'on' : ''} onClick={() => s.set({ starList: 'places' })} data-testid="list-places" title="Places, text and regions">Places, regions <span className="count">{things.places.length + things.regions.length}</span></button>
       </div>
       {tab === 'stars' && <StarList />}
       {tab === 'groups' && (
@@ -468,7 +469,7 @@ function StarList() {
           <label>Shown as<select value={String(f.visibility)} onChange={(e) => set({ visibility: pick<0 | 1 | 2>(e.target.value, true) })} data-testid="filter-visibility"><option value="any">Any</option>{STAR_VISIBILITY.map((r, i) => <option key={r} value={i}>{r}</option>)}</select></label>
           <label>Type<select value={f.cls} onChange={(e) => set({ cls: pick<StarClass>(e.target.value, false) })} data-testid="filter-type"><option value="any">Any</option>{classes.map((c) => <option key={c} value={c}>{STAR_CLASS_SHORT[c]}</option>)}</select></label>
           <label>Group<select value={f.group} onChange={(e) => set({ group: e.target.value })} data-testid="filter-group"><option value="any">Any</option><option value="none">In no group</option>{scene.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
-          <label>Origin<select value={f.source} onChange={(e) => set({ source: e.target.value as StarFilter['source'] })} data-testid="filter-source"><option value="any">Any</option><option value="real">Real stars</option><option value="gen">Generated</option><option value="own">Made by hand</option></select></label>
+          <label>Real or invented<select value={f.source} onChange={(e) => set({ source: e.target.value as StarFilter['source'] })} data-testid="filter-source"><option value="any">Any</option><option value="real">Real stars</option><option value="gen">Generated</option><option value="own">Made by hand</option></select></label>
         </div>
       )}
       <div className="list-count">
@@ -484,12 +485,12 @@ function StarList() {
           {star.rank > 0 && <span className="mark" title={STAR_RANKS[star.rank]}>{star.rank === 2 ? '★' : '◆'}</span>}
           {star.visibility > 0 && <span className="mark" title={STAR_VISIBILITY[star.visibility]}>{star.visibility === 2 ? '⦸' : '◌'}</span>}
           {(scene.groupsOf.get(star.id) ?? []).slice(0, 3).map((g) => <span key={g.id} className="pip" style={{ background: g.color }} title={g.name} />)}
-          <span className="muted dist">{star.distance.toFixed(1)}</span>
+          <span className="muted dist">{star.distance.toFixed(1)} ly</span>
         </div>
       )} />
       {!scene.stars.length && (
         <div className="muted pad">This map has no stars yet. Pick the <b>Add star</b> tool (A) and click the map, or make many at once.
-          <div className="buttons"><button onClick={() => s.set({ dialog: 'add-stars' })} data-testid="empty-add-stars">Generate or add stars…</button></div>
+          <div className="buttons"><button onClick={() => s.set({ dialog: 'add-stars' })} data-testid="empty-add-stars">Add stars…</button></div>
         </div>
       )}
       {scene.stars.length > 0 && !list.length && <div className="muted pad">No star matches. <button className="link" onClick={() => s.set({ starFilter: NO_STAR_FILTER })}>Clear the search</button></div>}

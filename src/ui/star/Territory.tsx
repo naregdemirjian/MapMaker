@@ -321,7 +321,7 @@ function BordersPanel() {
       <li>Pick <b>Claim stars</b> <span className="kbd">C</span>, press a power's number, and click or sweep across its stars. The border draws itself.</li>
       <li>Shape it with the sliders: here for every power, or in a power's own panel.</li>
       <li>To make history, move the date, choose <b>Change on this date</b> beside the date at the top, and claim again.</li>
-      <li>Or let a tool write it: <b>Wave</b> <span className="kbd">W</span>, <b>War front</b> <span className="kbd">F</span>, or the buttons in a power's panel.</li>
+      <li>Or let a tool write it: <span className="nowrap"><b>Wave</b> <span className="kbd">W</span>,</span> <span className="nowrap"><b>War front</b> <span className="kbd">F</span>,</span> or the buttons in a power's panel.</li>
     </ol>
   );
   // (starmap-27) Until a power exists: a short start, the settings folded away (they unfold with the first power).
@@ -484,7 +484,7 @@ function PowerPanel({ id }: { id: string }) {
       <h4>History</h4>
       <EventRows events={historyOf(w, id)} />
       <label>Notes<textarea rows={4} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} data-keep="" /></label>
-      <button className="danger" onClick={() => deleteNow(e.name, (wd) => cmd.deleteEntity(wd, id))} title="Its stars are released from that moment on; events that refer to it are flagged in History Health. Undo brings it back." data-testid="power-delete">Delete</button>
+      <button className="danger" onClick={() => deleteNow(e.name, (wd) => cmd.deleteEntity(wd, id))} title="Its stars are released from that moment on; events that refer to it are flagged in History Health. Undo brings it back." data-testid="power-delete">Delete this power</button>
     </div>
   );
 }
@@ -508,7 +508,7 @@ function ZonePanel({ id }: { id: string }) {
       <p className="muted">A neutral zone is an area nobody may hold: a demilitarised strip, a quarantine, a nebula. Draw it like any area; to remove part of it, draw over that part for “Nobody”. A neutral strip <i>between two powers</i> needs no drawing: open either power and tick “Neutral zone” beside its neighbour.</p>
       <h4>History</h4>
       <EventRows events={historyOf(w, id)} />
-      <button className="danger" onClick={() => deleteNow(e.name, (wd) => cmd.deleteEntity(wd, id))} data-testid="zone-delete">Delete</button>
+      <button className="danger" onClick={() => deleteNow(e.name, (wd) => cmd.deleteEntity(wd, id))} data-testid="zone-delete">Delete this zone</button>
     </div>
   );
 }
@@ -635,7 +635,7 @@ function HandlePanel({ id }: { id: string }) {
         <StoredDate label="Until" value={h.until} onChange={(v) => up({ until: v })} testId="handle-until" />
       </div>
       <div className="muted small-note">Leave both empty for a handle that always applies.</div>
-      <button className="danger" onClick={() => { s.execute((wd) => cmd.deleteHandle(wd, s.layerId, id)); }} data-testid="handle-delete">Remove this handle</button>
+      <button className="danger" onClick={() => { s.execute((wd) => cmd.deleteHandle(wd, s.layerId, id)); }} data-testid="handle-delete">Delete this handle</button>
     </div>
   );
 }
@@ -669,7 +669,7 @@ function TreatyPanel({ id }: { id: string }) {
       </div>
       <div className="muted small-note">A treaty signed in 2310 starts in 2310: before that date the borders ignore the line.</div>
       <div className="buttons"><button onClick={() => startCession(id)} title="Every star on one side of the line passes from one power to another on a date: a cession" data-testid="treaty-cede">Hand over the stars across this line…</button></div>
-      <button className="danger" onClick={() => { s.execute((wd) => cmd.deleteTreatyLine(wd, s.layerId, id)); }} data-testid="treaty-delete">Remove this line</button>
+      <button className="danger" onClick={() => { s.execute((wd) => cmd.deleteTreatyLine(wd, s.layerId, id)); }} data-testid="treaty-delete">Delete this treaty line</button>
     </div>
   );
 }

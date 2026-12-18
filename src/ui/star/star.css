@@ -506,3 +506,25 @@
 .app.star-screen.mode-present { --lw: 180px; }
 .app.star-screen.mode-present.fold-left { --lw: 22px; }
 .app.star-screen.mode-present.bare { --lw: 0px; }
+/* Stage 3g.3 (D511) */
+.star-screen .row .hover-x { visibility: hidden; padding: 0 6px; }
+.star-screen .row:hover .hover-x, .star-screen .row .hover-x:focus-visible { visibility: visible; }
+.star-screen button.stop-move { min-width: 24px; min-height: 22px; margin-left: 3px; }
+.star-screen .grow-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; white-space: nowrap; }
+.star-screen .grow-row input { width: 60px; }
+.star-screen summary.button-like { display: inline-block; padding: 4px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel2); }
+.star-screen .kbd { margin-left: 4px; }
+.star-screen .ctx-menu details.ctx-more > summary { cursor: pointer; padding: 4px 10px; color: var(--muted); list-style: none; } .star-screen .ctx-menu details.ctx-more[open] > summary { color: var(--text); }
+.star-screen .datebar.off { opacity: 0.45; pointer-events: none; }
+/* (starmap-97) The labels have the room. */
+.star-screen .look-row { grid-template-columns: 132px 1fr 40px 18px; }
+.star-screen .look-row.color { grid-template-columns: 132px 1fr 40px 18px; }
+.star-screen .row-form { display: flex; gap: 6px; align-items: center; }
+.star-screen .row-form select { flex: 1; min-width: 0; }
+.star-screen .row-form button { white-space: nowrap; flex: none; }
+.star-screen .buttons.back-top { margin: -4px 0 8px; }
+/* (dialogs-122) A theme card's own buttons while the pointer rests on it. */
+.star-screen .theme-card .theme-actions { opacity: 0; transition: opacity 0.12s; }
+.star-screen .theme-card:hover .theme-actions, .star-screen .theme-card:focus-within .theme-actions { opacity: 1; }
+.star-screen .nowrap { white-space: nowrap; }
+.star-screen .slide-row .unit { white-space: nowrap; flex: none; }

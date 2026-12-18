@@ -46,6 +46,8 @@ const newPower = async (name: string) => {
   await h.page.getByTestId('power-name').fill(name);
   await h.page.getByTestId('power-name').press('Enter');
 };
+/** Open the star list's ▾ (D511). */
+const openStarList = () => h.page.evaluate(() => document.querySelectorAll('details.star-list-menu').forEach((d) => ((d as HTMLDetailsElement).open = true)));
 /** Open the folds under "More" (D509) of the panel shown. */
 const openFolds = () => h.page.evaluate(() => document.querySelectorAll('details.more-fold').forEach((d) => ((d as HTMLDetailsElement).open = true)));
 
@@ -1542,8 +1544,9 @@ try {
     await blur();
     await page.keyboard.press('Escape');
     // A title, so the legend pass has its title block.
-    await page.getByTestId('map-title').fill('The Near Stars');
-    await page.getByTestId('map-title').press('Enter');
+    await page.getByTestId('map-title-link').click();
+    await page.getByTestId('legend-title-text').fill('The Near Stars');
+    await page.getByTestId('legend-title-text').press('Enter');
     await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.title === "The Near Stars"');
     await page.getByTestId('mode-shots').click();
     await page.getByTestId('new-shot').click();
@@ -1853,6 +1856,7 @@ try {
     assert.equal((await settings()).radiusLy, 30);
     assert.match(await text('map-reach'), /^Reaches 30 light-years from Vega; the galactic centre is at the top\.$/);
     // A star list pasted from a spreadsheet: columns guessed from the headings, a bad row left out, a star beyond the edge.
+    await openStarList();
     await page.getByTestId('import-stars').click();
     await page.getByTestId('import-stars-dialog').waitFor();
     await page.getByTestId('list-paste').fill([
@@ -1881,7 +1885,7 @@ try {
     // Saved as a spreadsheet: every star, nearest the centre first, in the form the importer reads.
     await page.keyboard.press('Escape');
     await page.getByTestId('map-panel').waitFor();
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-stars').click()]);
+    const [download] = await Promise.all([page.waitForEvent('download'), openStarList().then(() => page.getByTestId('export-stars').click())]);
     assert.equal(download.suggestedFilename(), 'Stars around Vega stars.csv');
     const lines = readFileSync(await download.path(), 'utf8').replace(/^﻿/, '').trim().split('\r\n');
     assert.equal(lines[0], 'Name,Catalogue name,X (ly),Y (ly),Height (ly),Type,Spectral type,Absolute magnitude,Rank,Visibility,Groups,Notes,System');
@@ -1893,6 +1897,7 @@ try {
     const before = await stars();
     const wp = await where('Waypoint One');
     await page.mouse.click(wp[0], wp[1], { button: 'right' });
+    await page.getByTestId('menu-more').click();
     await page.getByTestId('menu-make-centre').click();
     await page.getByTestId('reframe-dialog').waitFor();
     assert.equal(await page.getByTestId('reframe-star').inputValue(), 'Waypoint One');
@@ -1928,6 +1933,7 @@ try {
     await until('s.starIds.length === 3');
     const w2p = await where('Waypoint Two');
     await page.mouse.click(w2p[0], w2p[1], { button: 'right' });
+    await page.getByTestId('menu-more').click();
     await page.getByTestId('menu-reframe').click();
     await page.getByTestId('reframe-dialog').waitFor();
     assert.ok(await page.getByTestId('reframe-plane').isChecked(), 'with three stars selected, the plane through them is offered first');

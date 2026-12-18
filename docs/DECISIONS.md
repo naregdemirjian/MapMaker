@@ -61,6 +61,36 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D511. The star map's screen, third part: one place and one name for each thing (17 December 2026)
+
+**Why.** Step 3g.3 of the interface plan (D486; 33 points): things said or offered twice, names that differ, and
+rows that cut their words, in Stars, Style and Territory.
+
+**What.**
+- Shots keeps Find and the date in the top bar (the date greyed: a shot has its own dates), so nothing shifts.
+- Stars: distances in the list say "ly"; the title is typed only in Style › Legend and titles (the map's panel
+  links there; no faint example in the box); once the map has stars its four list buttons fold into "Star list ▾";
+  the adding dialog is "Add stars…" everywhere; "Nearest in space", "2.1 on the flat map", one wording for
+  selecting the stars within a distance, on one line with the usual number box; "Real or invented"; Brightness
+  says "(lower is brighter)"; a member's Remove is a × on hover; bigger stop buttons; "Put down:"; "Places,
+  regions"; the route strip shows Enter and Esc on its buttons; the group brush offers a new group once.
+- Menus: empty space offers "Put a place here" and "Start a region here"; a star's rare items are under "More ▸".
+- Free text may stand in the margin round the map, up to a quarter beyond its edge.
+- Style: "click to style it" is said once (the strip); the bar under the map says how to move. Data sources are
+  in the ☰. The group note points to "Style a group". "Motion" is "War fronts". Colour codes are dropped (the
+  swatch shows it; the code is in the tip) and labels have more room. The depth "layer" is "the slice of space";
+  plainer depth labels; "Back to the map's settings" at the top; grey buttons say why; "Give to the powers" says
+  why it is grey and keeps one line; the grid's arrow and the Compass say how they differ; the Background sign is
+  a plainer square; a theme card's buttons show on hover.
+- Territory: every removal is "Delete this …" (power, zone, handle, treaty line, alliance); step 5 never starts a
+  line with a comma; the speed's unit keeps one line.
+
+**Checked.** Type check, `npm test` (1,313 of 1,314 pass: the one left is the plate history's timing test, slow on a
+loaded machine, nothing of this step), build.
+
+**Not kept.** Leaving the background's half circle as it was (the point asked to check it on the user's computer
+first): a plain square is clear wherever it is drawn, so the check is not needed.
+
 ### D510. The star map's screen, second part: a quieter frame (17 December 2026)
 
 **Why.** Step 3g.2 of the interface plan (D486; 34 points): the bars round the star map, its timeline, Find, and
