@@ -7934,7 +7934,8 @@ try {
     await page.mouse.wheel(0, -100);
     await page.waitForFunction((v) => { const t = (window as any).__mapmaker.store.timeline; return t.end - t.start < v; }, s0);
     const s1 = await span();
-    assert.ok(Math.abs(s1 / s0 - 0.8) < 1e-6, `zoomed in: ${s1 / s0}`);
+    // (D504: zoomed by how far the wheel moved, a notch e^(-100/450).)
+    assert.ok(Math.abs(s1 / s0 - Math.exp(-100 / 450)) < 1e-6, `zoomed in: ${s1 / s0}`);
     await page.keyboard.down('Alt');
     await page.mouse.click(sb.x + sb.width * 0.25, sb.y + sb.height / 2);
     const d1 = await store('s.time.day') as number;
@@ -8946,7 +8947,14 @@ try {
     await page.getByTestId('command-guide-states').click();
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.guideStates), false);
     // The keyboard: studios, the next and the previous change, a new event.
+    // (D504: a right-click on a country, with Select, chooses it and opens its menu: closed, and the choice as it was.)
+    const sel0 = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return { selection: s.selection, multi: s.multi }; });
     await page.locator('.viewer-panel').click({ position: { x: 5, y: 5 }, button: 'right' }).catch(() => undefined);
+    if (await page.getByTestId('context-menu').count()) {
+      await page.keyboard.press('Escape');
+      await page.getByTestId('context-menu').waitFor({ state: 'detached' });
+      await page.evaluate((v) => (window as any).__mapmaker.store.set(v), sel0);
+    }
     await page.keyboard.press('Alt+3');
     assert.equal(await store('s.pageNow()'), 'timeline');
     await page.keyboard.press('Alt+2');
