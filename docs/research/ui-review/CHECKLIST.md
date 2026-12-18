@@ -2,13 +2,13 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**244 done, 0 not kept, 1773 to do** of 2017.
+**244 done, 1 not kept, 1772 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
 | 1.1 | Quiet maps: a preview shows only the picture, one faint ☰ | 10 | 10 |
 | 1.2 | Never drop work: a click beside, Esc, × keep it; drafts | 32 | 23 |
-| 1.3 | Keys go to the open window; after a click keys go back to the map | 43 | 42 |
+| 1.3 | Keys go to the open window; after a click keys go back to the map | 43 | 43 |
 | 1.4 | One Undo: named steps, a drag one step, views out of Undo | 15 | 14 |
 | 1.5 | Messages: × and one button, red only for failures, the last twenty kept | 53 | 39 |
 | 1.6 | The small ? and first-day help that folds | 6 | 6 |
@@ -163,7 +163,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `input-30` P3 add: The wheel does nothing over the Shot timeline; let it step through the chosen shot's frames (with Shift, a sec… — Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts
 - [x] `input-31` P3 change: While the map is being moved the hand stays open, and with a drawing tool the pointer stays a cross; show a cl… — Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts
 - [x] `input-32` P3 words: On a Mac, write the Command sign instead of Ctrl in menus, hints and the shortcuts list. There Ctrl+click is a… — Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts
-- [ ] `input-33` P3 add: If the user draws with a pen tablet or a touch screen (a question for the user now, not one the app should ask…
+- [-] `input-33` P3 add: If the user draws with a pen tablet or a touch screen (a question for the user now, not one the app should ask… — Touch screens: the user said not to worry about them (18 December); pen pressure only if the user asks
 - [x] `input-34` P3 add: Once there is a way back after a jump or a followed link, let the mouse's Back side button do it, and Forward … — Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts
 - [x] `session-19` P3 add: Add a key that puts the cursor in the date box's year, ready to type a new one, since going to another year st… — Done in D497 (step 1.3): one routing of keys for the whole app, src/ui/keys.ts
 

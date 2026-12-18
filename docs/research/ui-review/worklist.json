@@ -22258,8 +22258,8 @@
    "size": "medium",
    "where": "History, Map Studio and Looks › the brushes (Territory brush, Terrain brushes, the Looks Brush)",
    "text": "If the user draws with a pen tablet or a touch screen (a question for the user now, not one the app should ask), let pen pressure set a brush's size or strength, and let two fingers move and zoom the map.",
-   "state": "to do",
-   "note": ""
+   "state": "not kept",
+   "note": "Touch screens: the user said not to worry about them (18 December); pen pressure only if the user asks"
   },
   {
    "pid": "input-34",
