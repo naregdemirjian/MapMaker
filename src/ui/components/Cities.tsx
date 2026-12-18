@@ -40,7 +40,8 @@ export function CityFilterControls({ value, onChange, testId = 'city-filter' }: 
       <label>Always keep economic centres<select value={value.economic} onChange={(e) => onChange({ ...value, economic: Number(e.target.value) as CityFilter['economic'] })} data-testid={`${testId}-economic`}>
         {ECONOMIC_LEVELS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
       </select></label>
-      <p className="muted small-note">Populations are of the urban area (Natural Earth); world cities are those Natural Earth marks from the Globalization and World Cities ranking.</p>
+      <p className="muted small-note">Populations are of the urban area, from a public atlas of today's cities.</p>
+      <p className="muted small-note" title="Natural Earth; world cities are those it marks from the Globalization and World Cities ranking">Source: Natural Earth (hover for more).</p>
     </div>
   );
 }

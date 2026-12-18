@@ -232,6 +232,7 @@ export function commandForKey(e: KeyLike, s: AppStore = store): Command | null {
 export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['← →', 'The day before, the day after'],
   ['Ctrl+← →', 'A week back or on (with Shift a month, with Shift and Alt a year)'],
+  ['Page Up, Page Down', 'A year back or on'],
   ['Ctrl+F', 'Search (on the Timeline page: find an event)'],
   ['Ctrl+A', 'Choose everything: the Timeline\'s events, a flat map\'s things, a map\'s countries, a star map\'s stars'],
   ['Enter', 'Finish the shape or the border being drawn; in a window, press its blue button'],

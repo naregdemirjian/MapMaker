@@ -1,6 +1,7 @@
 // Relationships of a country, faction, character or city (Stage 4, D72): who it is at war or allied
 // with, part of, vassal of, member of, leads, succeeds, travels with; the periods each holds, and
 // adding, ending, resuming and deleting them.
+import { deletedNote } from './ContextMenu.tsx';
 import { useState } from 'react';
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
@@ -68,7 +69,7 @@ export function RelationsSection({ id }: { id: string }) {
               {now
                 ? <button className="small" onClick={() => s.execute((wd) => cmd.endRelation(wd, { relation: r.id, mode: { kind: 'change', t: s.time } }))} data-testid="relation-end">Ends on {fmt(s.time)}</button>
                 : <button className="small" onClick={() => s.execute((wd) => cmd.resumeRelation(wd, { relation: r.id, mode: { kind: 'change', t: s.time } }))} data-testid="relation-resume">Again from {fmt(s.time)}</button>}
-              <button className="small danger" onClick={() => { if (confirm('Delete this relationship and all its dates?')) s.execute((wd) => cmd.deleteRelations(wd, [r.id])); }}>Delete</button>
+              <button className="small danger" onClick={() => { if (s.did((wd) => cmd.deleteRelations(wd, [r.id]))) deletedNote('the relationship'); }}>Delete</button>
             </div>
           </div>
         );

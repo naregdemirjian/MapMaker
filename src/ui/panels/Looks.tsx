@@ -23,17 +23,28 @@ import { CharacterIconSection } from '../components/CharacterIcons.tsx';
 import { CityAlwaysShown } from '../components/Characters.tsx';
 import { FeatureLookSection } from '../components/Features.tsx';
 import { DrawingLooks, drawingNow } from './DrawingLooks.tsx';
+import { Help } from '../components/Help.tsx';
+import { visiblePanels } from '../shell/dock.ts';
 
 /** In a panel's heading: its looks, in the Looks panel (brought to the front; Ctrl+D). */
 export function DesignButton() {
-  return <button className="small design-button" onClick={() => store.design()} title={keyWords('How it is drawn: in the Looks panel (Ctrl+D)')} data-testid="open-looks">Design…</button>;
+  const s = useStore();
+  // (D538, history-82) Not while the Looks panel is in view beside it (it would seem to do nothing); in Map Studio,
+  // where it goes to the Looks page, it says so.
+  const page = s.pageNow();
+  if (page !== 'map' && s.mode === 'world' && visiblePanels(s.dockNow()).includes('looks')) return null;
+  return <button className="small design-button" onClick={() => store.design()} title={keyWords('How it is drawn: in the Looks panel (Ctrl+D)')} data-testid="open-looks">{page === 'map' ? 'Design in Looks ↗' : 'Design…'}</button>;
 }
 
 function Hint() {
+  const s = useStore();
+  const words = 'Choose a country, a person or a city, a group of them, a layer, an area, a line or a point, or an event: how it is drawn is set here (what it is, in Properties).';
+  // (D537, history-16) Said in full only while the map has no country yet; then behind a small ?.
+  const any = !!s.world?.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
   return (
     <div className="panel">
-      <h3>Looks</h3>
-      <p className="muted">Choose a country, a person or a city, a group of them, a layer, an area, a line or a point, or an event: how it is drawn is set here (what it is, in Properties).</p>
+      <h3>Looks{any && <Help label="What the Looks panel is">{words}</Help>}</h3>
+      {!any && <p className="muted" data-testid="looks-hint">{words}</p>}
     </div>
   );
 }
@@ -85,17 +96,22 @@ function EntityLooks({ id }: { id: string }) {
   const e = s.lookWorld!.get('entity', id);
   if (!e) return <Hint />;
   const political = e.type_id === 'polity' || e.type_id === 'faction';
+  const drawing = s.mode === 'world' && s.pageNow() === 'history';
   return (
     <KeyThing table="entity" id={id}>
     <div className="panel" data-testid="looks-entity">
       <h3><span className="swatch big" style={{ background: lookedEntity(s.lookWorld!, e).color }} /> {e.name}</h3>
       <GroupNote id={id} />
-      <PropGroup id="entity:fill" title={political ? 'Colour and fill' : 'Colour'}>
+      {/* (D537, history-54) In History, while drawing, the colour alone in sight; the fill, look, borders and label folded. */}
+      {political && drawing ? <>
+        <EntityColour id={id} />
+        <PropGroup id="entity:fill-history" title="Fill, flag or picture" folded><CountryFillSection id={id} /></PropGroup>
+      </> : <PropGroup id="entity:fill" title={political ? 'Colour and fill' : 'Colour'}>
         <EntityColour id={id} />
         {political && <CountryFillSection id={id} />}
-      </PropGroup>
-      {political && <PropGroup id="entity:look" title="Look and borders"><CountryLookSection id={id} /><CountryBordersSection id={id} /></PropGroup>}
-      {political && <PropGroup id="entity:label" title="Label"><CountryLabelSection id={id} /></PropGroup>}
+      </PropGroup>}
+      {political && <PropGroup id={drawing ? 'entity:look-history' : 'entity:look'} title="Look and borders" folded={drawing}><CountryLookSection id={id} /><CountryBordersSection id={id} /></PropGroup>}
+      {political && <PropGroup id={drawing ? 'entity:label-history' : 'entity:label'} title="Label" folded={drawing}><CountryLabelSection id={id} /></PropGroup>}
       {e.type_id === 'character' && <PropGroup id="entity:marker" title="Marker"><CharacterIconSection id={id} /></PropGroup>}
       {e.type_id === 'settlement' && <PropGroup id="entity:showing" title="Showing"><CityAlwaysShown id={id} /></PropGroup>}
     </div>

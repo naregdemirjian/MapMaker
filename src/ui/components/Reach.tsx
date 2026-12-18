@@ -40,9 +40,9 @@ export function ReachToolOptions() {
     <div className="toolbar sub" data-testid="reach-options">
       <label className="inline">Make
         <select value={r.mode} onChange={(e) => set({ mode: e.target.value as typeof r.mode })} data-testid="reach-mode">
-          <option value="advance">An advance into a neighbour</option>
-          <option value="buffer">A buffer zone along a border</option>
-          <option value="zones">Zones of control round a country's cities</option>
+          <option value="advance">Advance</option>
+          <option value="buffer">Buffer zone</option>
+          <option value="zones">Zones of control</option>
         </select>
       </label>
       {r.mode !== 'zones' && <>
@@ -59,12 +59,12 @@ export function ReachToolOptions() {
       </label>
       </>}
       {heights && (
-        <label className="inline" title="How much mountains, rough ground and water to cross slow the way: none, the distance as the crow flies over the land; all, a range or a sea holds it up">Minding the land
+        <label className="inline" title="How much mountains, rough ground and water to cross slow the way: none, the distance as the crow flies over the land; all, a range or a sea holds it up">Slowed by mountains and seas
           <input type="range" min={0} max={1} step={0.05} value={r.mind} onChange={(e) => set({ mind: Number(e.target.value) })} data-testid="reach-mind" />
           <RangeReset def={MIND_DEFAULT} value={r.mind} />
         </label>
       )}
-      <span className="muted" data-testid="reach-hint">{r.mode === 'advance'
+      <span className="muted tool-hint" data-testid="reach-hint">{r.mode === 'advance'
         ? who ? `Click the land of the country ${who} advances into.` : 'Choose who advances, then click the land of the neighbour.'
         : r.mode === 'buffer' ? 'Click on or beside a border between two countries.'
         : 'Click a country: its land divided among its cities, each taking the land nearest it by travel.'}</span>

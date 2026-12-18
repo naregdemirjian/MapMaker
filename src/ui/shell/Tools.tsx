@@ -2,7 +2,8 @@
 // (tidy stage, D213: moved here from Panels.tsx).
 import { useState, useEffect, useRef } from 'react';
 import { FlatToolOptions, BuildTools, buildToolsLeft } from '../components/FlatBuild.tsx';
-import { useStore, DEFAULT_STROKE, type Tool } from '../store.ts';
+import { useStore, store, DEFAULT_STROKE, type Tool } from '../store.ts';
+import { FoldOut } from '../components/FoldOut.tsx';
 import { keyWords } from '../keys.ts';
 import * as cmd from '../../domain/commands.ts';
 import { SCULPT_TOOLS, tipped } from '../../terrain/sculpt.ts';
@@ -46,7 +47,8 @@ function PenControls() {
         <button className="small" disabled={!d.pieces.length} onClick={() => s.penUndoPiece()} title={keyWords('Ctrl+Z or Backspace (with the pen, undo only touches the draft)')} data-testid="draft-undo">{d.curve?.length ? 'Take back last point' : 'Take back last piece'}</button>
         <button className="small" onClick={() => s.penRedoPiece()} title={keyWords('Ctrl+Y')} data-testid="draft-redo">Put back</button>
         <button className="small primary" disabled={d.points.length < 3} onClick={() => s.finishDraft()} data-testid="draft-finish">Finish <span className="key">Enter</span></button>
-        <button className="small danger" onClick={() => { if (confirm(`Discard "${d.name}"?`)) s.discardDraft(d.id); }} data-testid="draft-discard">Discard</button>
+        {/* (D537, history-90, D539 history-107) At once, with Undo in the note; called Delete, as everywhere. */}
+        <button className="small danger" onClick={() => { const copy = d; s.discardDraft(d.id); s.result(`Deleted “${copy.name}”`, { label: 'Undo', run: () => s.restoreDraft(copy) }); }} data-testid="draft-discard">Delete draft</button>
         <button className="small" onClick={() => s.newDraft()} title="Keep this draft and start another">New draft</button>
       </> : <span className="muted">{s.penCurves ? 'Click for a corner, press and drag for a curve; click the line to add a point. Carry on whenever you like.' : 'Press on the map to start a border. Let go and carry on whenever you like.'}</span>}
       {others.length > 0 && (
@@ -205,6 +207,8 @@ export function ToolOptions() {
           )}
         </div>
       )}
+    {/* (D537, history-43) Border points changes a border at every date (unless asked otherwise after a drag): said in its row. */}
+    {s.tool === 'vertex' && <div className="toolbar sub" data-testid="vertex-options"><span className="muted">Changes all dates: drag a border point (after the drag you can choose to move it from the date viewed instead).</span></div>}
     {s.tool === 'feature' && <FeatureToolOptions />}
     {(s.tool === 'shape' || s.tool === 'draw-pen' || s.tool === 'draw-text' || s.tool === 'draw-brush') && <DrawToolOptions />}
     {s.tool === 'sculpt' && <SculptToolOptions />}
@@ -226,18 +230,29 @@ export function ToolOptions() {
             ))}
           </select>
         </label>
+        {/* (D537, history-40) Make one here, then click the map to place it. */}
+        {(['character', 'settlement'] as const).map((type) => (
+          <button key={type} className="small" data-testid={`place-new-${type}`} onClick={async () => {
+            const name = await store.askText(type === 'settlement' ? 'New city' : 'New character', 'Its name', '', 'Create');
+            if (!name?.trim()) return;
+            const id = store.execute((wd) => cmd.createEntity(wd, { type_id: type, name: name.trim() }));
+            if (id) store.set({ placeValue: id, selection: { kind: 'entity', id }, multi: null });
+          }}>{type === 'settlement' ? '+ City' : '+ Character'}</button>
+        ))}
         {(() => { const city = s.placeValue ? w.get('entity', s.placeValue)?.type_id === 'settlement' : false; const start = city && s.placeFromStart && !s.recordEventId; return <>
           <span className="muted">{s.placeValue ? `Click the map to put ${w.get('entity', s.placeValue)?.name ?? 'them'} there ${start ? 'from the beginning' : `from ${fmt(s.time)} on`}.` : 'Choose a character or a city, or make one (+ Character, + City).'}</span>
           {city && !s.recordEventId && <label title="A city that stood before the history begins: there from the beginning (else from the date viewed)"><input type="checkbox" checked={s.placeFromStart} onChange={(e) => s.set({ placeFromStart: e.target.checked })} data-testid="place-from-start" /> From the beginning</label>}
         </>; })()}
       </div>
     )}
-    {rec && (
+    {/* (D537, history-44) In History the Time bar says it, with Stop: said once. Elsewhere one slim piece, the change
+        length in a ▾, the long explanation only the first time. */}
+    {rec && !(s.pageNow() === 'history' && s.panelOpen('timebar')) && (
       <div className="record-banner" data-testid="recording">
         {/* (D499, scale-19) The name first, all of it on hover; the explanation gives way. */}
         <span className="rec-text" title={`Recording into “${rec.name}”`}>● Recording into “{rec.name}”</span>
         <RecordWords rec={rec} />
-        <RecordLengthControls />
+        <FoldOut label="Each change ▾" title="How long each change you record takes" testId="record-length-more"><RecordLengthControls /></FoldOut>
         <button onClick={() => s.set({ recordEventId: null })} title={keyWords('Stop recording into this event (Ctrl+Shift+E)')} data-testid="record-stop">Stop <span className="key">{keyWords('Ctrl+Shift+E')}</span></button>
       </div>
     )}
@@ -330,9 +345,22 @@ function WrapsCoast() {
   const over = overSeaOf(owner.style);
   return (
     <label className="check inline" title={`Ticked: ${owner.name}'s land ends at the coast, its border wrapping round it. Unticked: its land and border carry on over the sea where drawn (a sea claim, waters of its own); for all of ${owner.name}'s land`}>
-      <input type="checkbox" checked={!over} onChange={(e) => s.execute((wd) => cmd.setEntityOverSea(wd, owner.id, !e.target.checked))} data-testid="paint-wraps-coast" /> Wraps round the coast
+      {/* (D537, history-34) Said as what it is: the country's own setting, for all its land at every date. */}
+      <input type="checkbox" checked={!over} onChange={(e) => s.execute((wd) => cmd.setEntityOverSea(wd, owner.id, !e.target.checked))} data-testid="paint-wraps-coast" /> {owner.name}’s land wraps round coasts (all dates)
     </label>
   );
+}
+
+/** (D537) Whether recording's long explanation has been shown already (once, in an earlier recording). */
+let wordsShownNow = '';
+function recordWordsSeen(): boolean {
+  const id = store.recordEventId ?? '';
+  try {
+    if (localStorage.getItem('mapmaker.recordWordsSeen') === '1') return wordsShownNow !== id;
+    localStorage.setItem('mapmaker.recordWordsSeen', '1');
+  } catch { /* storage may be unavailable */ }
+  wordsShownNow = id;
+  return false;
 }
 
 /**
@@ -353,5 +381,7 @@ function RecordWords({ rec }: { rec: { start_day: number; start_ms: number } }) 
     </span>
   );
   const words = `Everything you draw is added to this event${c > 0 ? `, as a change on ${fmt(s.time)}` : ''}.`;
+  // (D537, history-44) Said in full the first time only; then on hovering the name.
+  if (recordWordsSeen()) return null;
   return <span className="muted-red" title={words} data-testid="record-words">{words}</span>;
 }

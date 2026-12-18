@@ -56,6 +56,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 3g.2 (D510): `starTimelineSlim`; `LastChange` (UndoButtons, both screens); `store.pointerNote` for refusals by the pointer.
   Step 3g.3 (D511): free text may stand up to `TEXT_MARGIN` (1.25) of the map's reach (`addPlace`, `updatePlace`).
   Step 3g.4 (D512): `drawStarGrid(…, avoid)` places ring labels clear of stars; the rail's area stack (`AREA_TOOLS`).
+- **History page (stage 3b)**: step 3b.1 (D537): `TimeBar.tsx` (record chooser, strip with years and a country's own
+  ticks, `country-changes.ts`), `FoldOut.tsx`, `HistoryPlayControls({folded})`, lists' ▾ menus (`Lists.tsx`), Looks a
+  tab behind Properties (`studios.ts`, `historyD501`). Step 3b.2 (D538): `answers.ts` (kept answers in the drawing
+  boxes), `go-there.ts` (`showOnMap`), deletes with Undo (`deletedNote`). Step 3b.3 (D539): right-click menus on the
+  map in History (`historyMenu`), `strokeNote`, PageUp/PageDown a year.
 - **Worst faults (stage 2)**: step 2.1 (D505): a project opens inside its story (`store.timeInStory`); a story line's
   placed things carry the zoom they were placed at (`z`, `itemScale`, `itemBox(…, step)`), and a double-click or
   right-click on them is routed by `itemUnder`; `changeOwners(s, f)` sums a change's land per country.

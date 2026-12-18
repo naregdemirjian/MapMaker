@@ -312,7 +312,7 @@ try {
   });
 
   await step('Create a country and draw its territory', async () => {
-    await page.getByRole('button', { name: '+ New' }).click();
+    await page.getByTestId('new-country').click();
     await page.getByTestId('new-entity-name').fill(A);
     await page.getByTestId('new-entity-create').click();
     await page.getByTestId('entity-panel').waitFor();
@@ -342,7 +342,7 @@ try {
   });
 
   await step('Create a second country beside it; undo and redo', async () => {
-    await page.getByRole('button', { name: '+ New' }).click();
+    await page.getByTestId('new-country').click();
     await page.getByTestId('new-entity-name').fill(B);
     await page.getByTestId('new-entity-create').click();
     await page.getByTestId('tool-stack-territory').hover(); await page.getByTestId('tool-lasso').click();
@@ -728,6 +728,7 @@ try {
   await step('Label looks: one style for all labels, and a country with its own text and colour, another hidden', async () => {
     type L = { text: string; style: { color: string; uppercase: boolean; font: string } };
     const labels = () => page.evaluate(() => (window as any).__mapmaker.store.renderer.lastLabels.map((l: any) => ({ text: l.text, style: l.style }))) as Promise<L[]>;
+    await page.getByTestId('countries-more').click();
     await page.getByTestId('open-label-style').click();
     await page.getByTestId('label-style-dialog').waitFor();
     await page.getByTestId('general-label-uppercase').check();
@@ -784,6 +785,7 @@ try {
   await step("Add today's countries: all of Europe with their flags, as an event", async () => {
     await page.getByTestId('studio-history').click().catch(() => undefined);
     await setDate('1460');
+    await page.getByTestId('countries-more').click();
     await page.getByTestId('open-add-countries').click();
     await page.getByTestId('add-countries').waitFor();
     // Territories are countries of their own unless asked otherwise: Greenland is listed, with its flag.
@@ -830,6 +832,7 @@ try {
   });
 
   await step("Add today's countries into one of your own: Greece's land joins a country of the project", async () => {
+    await page.getByTestId('countries-more').click();
     await page.getByTestId('open-add-countries').click();
     await page.getByTestId('add-countries').waitFor();
     await page.getByTestId('country-search').fill('Greece');
@@ -848,6 +851,7 @@ try {
   });
 
   await step("Today's cities (D173): Armenia and Georgia added with their cities; the map shows only the city chosen", async () => {
+    await page.getByTestId('countries-more').click();
     await page.getByTestId('open-add-countries').click();
     await page.getByTestId('add-countries').waitFor();
     for (const c of ['Armenia', 'Georgia']) { await page.getByTestId('country-search').fill(c); await page.getByTestId(`country-${c}`).check(); }

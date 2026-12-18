@@ -115,7 +115,17 @@ function timelineDockD501(own: PanelId[]): DockLayout {
  */
 function historyTop(all = false) {
   const lists: PanelId[] = all ? ['countries', 'places', 'events', 'areas', 'layers', 'maps', 'effects'] : ['countries', 'places', 'events', 'areas'];
-  return split('row', [stack(['tools'], 44), stack(lists, 270, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]);
+  // (D537, history-10) Looks a tab behind Properties, which gets the whole height ("Design…" and Ctrl+D bring Looks
+  // forward). (history-11) On a small window (a laptop's 1,440 pixels or less) the lists start folded to a thin strip.
+  const listStack = stack(lists, 270, 'countries');
+  if (!all && smallWindow()) listStack.folded = true;
+  return split('row', [stack(['tools'], 44), listStack, stack([VIEWER]), stack(['properties', 'looks'], 310, 'properties')]);
+}
+/** (D537) A window of a laptop's size or smaller, when the first layouts are made. */
+const smallWindow = () => typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth <= 1500;
+/** History's arrangement of D501 (Properties over Looks), for an untouched layout to become the new one. */
+function historyD501() {
+  return { root: split('col', [split('row', [stack(['tools'], 44), stack(['countries', 'places', 'events', 'areas'], 270, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] } as DockLayout;
 }
 
 /**
@@ -133,7 +143,7 @@ export function homeDock(page: Page): DockLayout {
  * first one, so the fewer tabs reach those who never changed them. One arranged by hand is never changed.
  */
 const BEFORE_D501: Partial<Record<Page, () => DockLayout[]>> = {
-  history: () => [ ({ root: split('col', [split('row', [stack(['tools'], 44), stack(['layers', 'countries', 'places', 'areas', 'events', 'maps', 'effects'], 250, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] })],
+  history: () => [ ({ root: split('col', [split('row', [stack(['tools'], 44), stack(['layers', 'countries', 'places', 'areas', 'events', 'maps', 'effects'], 250, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] }), historyD501()],
   // (D518) And the Timeline page's of D501, never arranged by hand: the new one.
   timeline: () => [timelineDockD501(['groups', 'types', 'branches', 'statistics', 'calendar']), timelineDockD501(['groups', 'types'])],
 };

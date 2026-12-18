@@ -16,6 +16,7 @@ import { takeLockedSkipped, lockedSkippedIds, updateSequence, createSequence, ad
 import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind, type LL as DrawLL } from '../domain/drawings.ts';
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
 import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
+import { landBox } from './event-places.ts';
 import { type Camera, defaultCamera, flatCamera, defaultStarCamera, fitStarCamera, PROJECTIONS } from '../render-engine/camera.ts';
 import { MapRenderer, VIEW_QUALITY } from '../render-engine/map-renderer.ts';
 import { loadViewSettings, saveViewSettings, DETAIL_TOLERANCE, type ViewSettings } from './view-settings.ts';
@@ -1701,11 +1702,27 @@ export class AppStore {
       if (!c) {
         // (D381) A flat map of its own rectangle opens with the whole of it in view; (D434) a galaxy's render, as its picture.
         const sp = flat && !picture ? this.world?.get('map_space', this.spaceId) : null, f = flatOf(sp);
-        c = picture ? pictureCamera() : flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), this.mapSize[0], this.mapSize[1]) : {}) } : defaultCamera();
-        this.cameras.set(key, c);
+        // (D537, history-22) A round map with no view kept opens on the land its countries hold at the date viewed (the
+        // Mongols fill the view, not a corner of it); the whole world when none is held. Kept once the history is read.
+        const land = !picture && !flat ? this.landCamera() : null;
+        c = picture ? pictureCamera() : flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), this.mapSize[0], this.mapSize[1]) : {}) } : land ?? defaultCamera();
+        if (land !== undefined) this.cameras.set(key, c);
       }
     }
     return c;
+  }
+  /** (D537) A camera framing the land held at the date viewed; null for none held; undefined while the history is not read yet. */
+  landCamera(): Camera | null | undefined {
+    const w = this.world, e = this.engine, sp = w?.get('map_space', this.spaceId);
+    if (!w || !sp || sp.kind !== 'sphere' || isSpaceMap(sp)) return null;
+    if (!e || !this.layerId) return this.layerId ? undefined : null;
+    try {
+      const box = landBox(w, e, this.spaceId, this.layerId, this.time);
+      if (!box) return null;
+      // (Land round all the world: the whole world, as before.)
+      if (box.east - box.west > 300) return null;
+      return cameraOn(defaultCamera(), box, this.mapSize[0], this.mapSize[1], 0.85);
+    } catch { return null; }
   }
   setCamera(c: Camera) { this.cameras.set(this.cameraKey(), c); this.atHome.delete(this.spaceId); this.notifyLive(); }
   /** The working view's size in pixels when last drawn (a flat map's first view fits its rectangle to it). */
@@ -1916,6 +1933,13 @@ export class AppStore {
   design() {
     if (!panelOn('looks', this.pageNow())) this.jumpTo('looks');
     this.openPanel('looks');
+    // (D538, history-82) A short flash of the Looks panel, so a press with it already in view is seen to do something.
+    if (typeof document !== 'undefined') setTimeout(() => {
+      const h = document.querySelector<HTMLElement>('.dock-panel-host[data-panel=looks]');
+      if (!h) return;
+      h.classList.remove('flash'); void h.offsetWidth; h.classList.add('flash');
+      setTimeout(() => h.classList.remove('flash'), 900);
+    }, 30);
   }
   /**
    * A shape drawn with the Looks studio's tools (S8, D251): into the drawing chosen of the country designed, or into a
@@ -2275,6 +2299,8 @@ export class AppStore {
   private penRedoDraft: string | null = null;
 
   discardDraft(id: string) { this.changeDraft(id, () => null); }
+  /** (D537) A draft deleted brought back (the note's Undo). */
+  restoreDraft(d: BorderDraft) { if (this.drafts.some((x) => x.id === d.id)) return; this.drafts = [...this.drafts, d]; this.draftId = d.id; this.saveDraftsSoon(); this.notify(); }
   renameDraft(id: string, name: string) { this.changeDraft(id, (d) => ({ ...d, name })); }
   setDraftOwner(id: string, owner: string | null) { this.changeDraft(id, (d) => ({ ...d, owner })); }
 

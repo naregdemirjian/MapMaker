@@ -61,6 +61,29 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D537. History page, step 3b.1: the Time bar, the lists, a column fewer (17 December 2026)
+
+**Why**: the review's History points (stage 3b.1, 37 points): the Time bar said little, the lists took room, the
+drawing tools' strips ran to three lines.
+**What**: the Time bar: "● Record into…" (the events near the date first, typing finds any word of a name), while
+recording "Recording into" with the change length in a ▾ and Stop; Play with speeds and loop in a ▾; the strip with
+faint years, softer ticks, a chosen country's own ticks in its colour (`country-changes.ts`), hover names the event
+and who gains land, a red arrow when the date lies off the strip, "whole history". |◀ ▶| step change to change;
+PageUp/PageDown a year. The recording banner shows once (the Time bar in History). The lists: "Countries" with
+"+ Country" and a ▾ (new group, label style, today's countries, import borders); one-line rows; double-click shows a
+thing on the map (`go-there.ts`); the chosen row and the date's line in the events scroll into view; cities sorted
+by country. Looks a tab behind Properties in History; the lists column folds on windows 1,500 px wide or less
+(history-11). A new round map opens on its land. Conditions' timing and Disasters' ground and wind in a ▾
+(`FoldOut.tsx`); tool hints on one line, all on hover; "+ Character" and "+ City" in the place strip.
+**Decided**: Start stays visible in New event (only Type, Description and Groups fold); native choosers kept (tests
+and keyboards rely on them) with any-word typing; a country's ticks are its gains, renames and annexations, not
+its losses. The code of 3b.1 to 3b.3 shares files, so it is in this one commit; D538 and D539 say what is theirs.
+**Checked**: type check; `npm test` 1,316 pass; build; a browser run at 1,916 × 1,118 (History empty, the drawing
+box, the Disasters strip with the Play menu): two faults found and mended (the strip's years were cut by the
+status line: the strip 28 px; years doubled when zoomed close: whole years only). e2e files changed where testids
+moved (+ Country, the ▾ menus, the Play ▾); `workflows.e2e.ts` not run (the brief).
+**Not kept**: an always-reserved room for the event part of the drawing box (it left a large empty box).
+
 ### D526. Building a city, step 3h.7: the panels show their choices as pictures and keep the rare ones folded (18 December 2026)
 
 **Why.** The second half of stage 3h's last 64 points: the building panels asked for words where a picture or a

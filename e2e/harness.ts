@@ -255,7 +255,7 @@ export class Harness {
     await page.mouse.up();
   }
   async newCountry(name: string): Promise<void> {
-    await this.page.getByRole('button', { name: '+ New' }).click();
+    await this.page.getByTestId('new-country').click();
     await this.page.getByTestId('new-entity-name').fill(name);
     await this.page.getByTestId('new-entity-create').click();
     await this.page.getByTestId('entity-panel').waitFor();

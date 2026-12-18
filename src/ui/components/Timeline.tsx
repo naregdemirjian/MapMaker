@@ -1,3 +1,4 @@
+import { countryChangeTimes, chosenCountry } from '../country-changes.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, useLive, store } from '../store.ts';
 import {
@@ -1325,7 +1326,7 @@ export function storySpeed(): number | null {
   return best;
 }
 
-export function HistoryPlayControls() {
+export function HistoryPlayControls({ folded }: { folded?: boolean } = {}) {
   const s = useStore();
   const p = s.historyPlay;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1336,9 +1337,24 @@ export function HistoryPlayControls() {
     s.set({ historyPlay: { ...p, on: !p.on, ...(fit ? { yearsPerSecond: fit } : {}) } });
     if (p.on) s.setTime(s.time);
   };
+  const play = <button className={p.on ? 'on small' : 'small'} onClick={toggle} title={p.on ? 'Pause (Space)' : 'Play history from the date viewed (Space)'} data-testid="history-play">{p.on ? '⏸ Pause' : '⏵ Play'}</button>;
+  // (D537, history-27) In History's Time bar the speed and the loop wait in a small ▾ beside Play.
+  if (folded) {
+    const fit = fitSpeed, i = fit ? HISTORY_SPEEDS.findIndex((x) => x.yps === fit) : -1;
+    const near = i < 0 ? HISTORY_SPEEDS : HISTORY_SPEEDS.slice(Math.max(0, i - 3), i + 4);
+    const speed = HISTORY_SPEEDS.find((x) => x.yps === p.yearsPerSecond);
+    const open = (e: React.MouseEvent) => openMenu(e, [
+      { heading: i < 0 ? 'Speed' : 'Speed (for this story)' },
+      ...near.map((x) => ({ label: x.label, checked: x.yps === p.yearsPerSecond, testId: `history-speed-${x.yps}`, run: () => s.set({ historyPlay: { ...store.historyPlay, yearsPerSecond: x.yps }, speedChosen: true }) })),
+      ...(i < 0 ? [] : [{ label: 'Other speeds…', testId: 'history-speed-more', run: () => { const r = (ev: MouseEvent) => openMenu(ev, HISTORY_SPEEDS.map((x) => ({ label: x.label, checked: x.yps === store.historyPlay.yearsPerSecond, testId: `history-speed-${x.yps}`, run: () => store.set({ historyPlay: { ...store.historyPlay, yearsPerSecond: x.yps }, speedChosen: true }) })), 'Speed'); r(e.nativeEvent); } }]),
+      'divider',
+      { label: 'Play in a loop', checked: p.loop, testId: 'history-loop', run: () => s.set({ historyPlay: { ...store.historyPlay, loop: !store.historyPlay.loop } }) },
+    ]);
+    return <>{play}<button className="small tb-play-more" onClick={open} aria-haspopup="menu" title={`Speed: ${speed?.label ?? `${p.yearsPerSecond} years/s`}${p.loop ? ' · in a loop' : ''}`} data-testid="history-play-more">{p.loop ? '⟳ ' : ''}▾</button></>;
+  }
   return (
     <>
-      <button className={p.on ? 'on small' : 'small'} onClick={toggle} title={p.on ? 'Pause (Space)' : 'Play history from the date viewed (Space)'} data-testid="history-play">{p.on ? '⏸ Pause' : '⏵ Play'}</button>
+      {play}
       <select value={p.yearsPerSecond} onChange={(e) => s.set({ historyPlay: { ...p, yearsPerSecond: Number(e.target.value) }, speedChosen: true })} title="How fast history plays (years of history a second)" data-testid="history-speed">
         {(() => {
           // (D524, history-65) The speeds that suit this story first (three either side of the fitting one); the rest below.
@@ -1349,7 +1365,8 @@ export function HistoryPlayControls() {
           return <><optgroup label="For this story">{near.map(opt)}</optgroup><optgroup label="Others">{rest.map(opt)}</optgroup></>;
         })()}
       </select>
-      <button className={p.loop ? 'on small' : 'small'} onClick={() => s.set({ historyPlay: { ...p, loop: !p.loop } })} title="At the end of the timeline, start again from its beginning" data-testid="history-loop">⟳</button>
+      {/* (D539, history-118) Its word on it: a bare ⟳ read as 'reload'. */}
+      <button className={p.loop ? 'on small' : 'small'} onClick={() => s.set({ historyPlay: { ...p, loop: !p.loop } })} title="Play in a loop: at the end of the timeline, start again from its beginning" aria-pressed={p.loop} data-testid="history-loop">⟳ Loop</button>
     </>
   );
 }
@@ -1360,7 +1377,8 @@ export function stepChange(dir: 1 | -1) {
   // (D521, timeline-44) On the Timeline page: from event to event (their starts), not through every change.
   const times = store.pageNow() === 'timeline'
     ? [...new Set(w.all('event').filter((x) => !isBaseEvent(x.id) && listedHere(x) && cmd.eventShown(w, x.id, eventFilterSet())).map((x) => `${x.start_day}:${x.start_ms}`))].map((k) => { const [d, m] = k.split(':').map(Number); return fromStore(d, m); }).sort(compare)
-    : e.changeInstants();
+    // (D539, history-92) With one country chosen in History: its own changes.
+    : (() => { const c = store.pageNow() === 'history' ? chosenCountry() : null, own = c ? countryChangeTimes(w, c) : []; return own.length ? own : e.changeInstants(); })();
   const t = store.time;
   const next = dir > 0 ? times.find((x) => compare(x, t) > 0) : [...times].reverse().find((x) => compare(x, t) < 0);
   if (next) store.setTime(next);
