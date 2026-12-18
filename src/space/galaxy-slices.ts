@@ -31,11 +31,13 @@ export function guessCosts(soft: boolean): Record<SliceKind, number> {
  * later slice tiny (measured: the middle slice 4 ms, the studio sharp 40 % later). Slices are sized by cost, so most
  * measures are of the costly parts (a picture's middle takes many slices, its empty sky few). Until a slice nearly as
  * costly as the first guess is seen (or 64 slices), no less than the guess: a picture's first slices are its empty
- * sky, cheap, and the next would run into its middle too large (measured: 98 to 150 ms).
+ * sky, cheap, and the next would run into its middle too large (measured: 98 to 150 ms). And never less than half the
+ * costliest level seen here: a render's tiles of empty sky would otherwise leave the next tile's middle cut far too
+ * coarsely (measured: 0.4 to 0.6 s).
  */
 export class SliceCosts {
   private last = new Map<SliceKind, number[]>();
-  private seen = new Map<SliceKind, { n: number; costly: boolean }>();
+  private seen = new Map<SliceKind, { n: number; costly: boolean; best: number }>();
   private seed: Record<SliceKind, number>;
   constructor(seed: Record<SliceKind, number>) { this.seed = seed; }
   /** ms a unit of this kind. */
@@ -44,12 +46,13 @@ export class SliceCosts {
     if (!l || !l.length || !s) return seed;
     const sorted = [...l].sort((a, b) => a - b);
     const top = l.length < 8 ? sorted[sorted.length - 1] : sorted[Math.floor(sorted.length * 0.9)];
-    return !s.costly && s.n < 64 ? Math.max(top, seed) : top;
+    if (l.length >= 8) s.best = Math.max(s.best, top);
+    return Math.max(!s.costly && s.n < 64 ? Math.max(top, seed) : top, s.best * 0.5);
   }
   /** A slice of `units` of this kind took `ms`. */
   learn(kind: SliceKind, ms: number, units: number): void {
     if (!(units > 0) || !(ms >= 0)) return;
-    const v = ms / units, l = this.last.get(kind) ?? [], s = this.seen.get(kind) ?? { n: 0, costly: false };
+    const v = ms / units, l = this.last.get(kind) ?? [], s = this.seen.get(kind) ?? { n: 0, costly: false, best: 0 };
     l.push(v);
     if (l.length > 64) l.shift();
     s.n++;

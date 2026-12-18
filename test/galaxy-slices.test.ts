@@ -41,6 +41,9 @@ test('the costs learned: the costliest lately (the 90th percentile of the last 6
   // A costlier part, many slices of it: taken.
   for (let i = 0; i < 20; i++) c.learn('work', 90, 1000);
   assert.ok(Math.abs(c.unit('work') - 0.09) < 1e-9);
+  // A long stretch of empty sky after it: never less than half the costliest level seen.
+  for (let i = 0; i < 200; i++) c.learn('work', 2, 1000);
+  assert.ok(Math.abs(c.unit('work') - 0.045) < 1e-9, `half the costliest (${c.unit('work')})`);
   // (A card faster than the guess: after 64 slices, its own.)
   const fast = new SliceCosts(guessCosts(true));
   for (let i = 0; i < 64; i++) fast.learn('work', 1, 1000);
@@ -64,19 +67,20 @@ test('the costs the computer test measured are kept for that card alone (D900)',
 test('the computer test\'s times turned into the studio\'s: every slice within its time, about N s here (D900)', () => {
   const t = {
     renderer: 'Test card', soft: false, width: 1252, height: 1013, small: [384, 311] as [number, number], map: 2048, stars: 200000,
-    firstUse: 900, program: 420, maps: [40, 40, 40, 20], firstSample: [40, 40, 60], sample: [40, 40, 40], smallSample: [10], render: [30, 30],
+    firstUse: 900, program: 420, maps: [40, 40, 40, 20], firstPass: 60, firstSample: [40, 40, 60], sample: [40, 40, 40], smallSample: [10], render: [30, 30],
     quick: 50, memory: { asked: 704, held: 704 }, units: { work: 1e-4, render: 3e-4, map: 1e-5, stars: 1e-5, quick: 1e-5 },
+    before: { work: 1e-4, render: 3e-4, map: 1e-5, stars: 1e-5, quick: 1e-5 },
   };
   const e = estimates(t);
   assert.equal(e.newPart, 0.42);
-  assert.equal(e.newShape, 0.14);
+  assert.ok(Math.abs(e.newShape! - 0.2) < 1e-9, 'its maps and the first pass over them');
   assert.equal(e.sample, 0.12);
   assert.ok(e.slices!.within && e.slices!.most === 60 && e.slices!.others === 40 && e.slices!.count === 13);
-  // (Once after the app opens, the first slice through the galaxy is longer: said apart, not counted against the rest.)
+  // (The first sample over new maps may be longer, where the card prepares its reading of them: said apart.)
   const once = estimates({ ...t, firstSample: [40, 180, 60] }).slices!;
-  assert.ok(once.within && once.most === 180 && once.others === 60);
+  assert.ok(once.within && once.most === 180 && once.others === 40);
   // At rest: the maps, 40 samples, 24 of the small copy.
-  assert.ok(Math.abs(e.sharp! - (0.14 + 40 * 0.12 + 24 * 0.01)) < 1e-9);
+  assert.ok(Math.abs(e.sharp! - (0.2 + 40 * 0.12 + 24 * 0.01)) < 1e-9);
   assert.ok(!estimates({ ...t, render: [120] }).slices!.within, 'a slice over 100 ms is found');
   assert.ok(SLICE_AIM < 100);
 });

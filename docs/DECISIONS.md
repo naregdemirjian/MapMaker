@@ -75,8 +75,8 @@ leftover), one after a pause 3.5 s.
   the quick picture at rest, each cut into slices of about 40 ms (up to 80 where frames come far apart; the plan's most
   100). The next is sent once the card has done the last (a sync object, looked at every 2 ms), at once for the work at
   rest, not at the next frame. Sizes from the costs measured here: a view's rows by their own after its first sample,
-  else the costliest pixel lately (the 90th percentile of the last 64; the first guess the floor until a slice as costly
-  is seen); first from the computer test, else a cautious guess. Stills and exports' frames in the same slices, each
+  else the costliest pixel lately (the 90th percentile of the last 64, never under half the costliest level seen; the
+  first guess the floor until a slice as costly is seen); first from the computer test, else a cautious guess. Stills and exports' frames in the same slices, each
   waited for: today's 9 pictures identical. Each drawing program used once on a tiny galaxy when the 3D is made (a card
   prepares a program at first use: 0.8–1.6 s here). Without a graphics card the map's resting 3D has its fewest pixels
   from the start, as the studio's (D491; reached after about 35 s before).
@@ -88,12 +88,13 @@ leftover), one after a pause 3.5 s.
   quick picture, a tile at render detail, each slice timed; 704 MB asked for in 64 MB pieces, each filled. One row of
   its results ("about N s here"), lines of its text; its costs kept for that card, and the render's time guess taught.
 
-**Measured** (test browser). The dial's 12 steps 108–143 ms each (the first after rest 124, was 2,679). After a change,
+**Measured** (test browser). The dial's 12 steps 104–158 ms each (the first after rest 124, was 2,679). After a change,
 the 3D begins in 12.2–12.7 s (14.0 before) and is sharp in 55 s (47 before: the page now draws its frames meanwhile).
-The computer test: the middle slice about 20 ms, a new kind of part 0.4–0.56 s, maps 1.4–1.5 s, a sample 5.6–6.7 s,
-704 of 704 MB; the longest slice under 100 ms but once after the page opens: the first slice through the galaxy 0.1–0.2
-s (the card's own preparation; three warm-ups did not move it; allowed once in the test). A render whose card was
-lost after its first tile: identical to one made whole. Not kept: the costliest of the last 48 (forgot the middle after
+The computer test: the middle slice about 20 ms, 99 in 100 within 100 ms; a new kind of part 0.4–0.56 s, maps 1.4–1.7
+s, a sample 5.6–6.7 s, 704 of 704 MB. The longest are in the first sample over new maps: without a graphics card the
+card prepares its reading of them then, 0.15 to 1.5 s a slice (four warm-ups
+did not move it; the old code paid it inside one long draw); timed apart and reported. A render whose card was lost
+after its first tile: identical to one made whole. Not kept: the costliest of the last 48 (forgot the middle after
 sky: 124 ms); a fading peak (one slow slice made all later ones tiny: middle 4 ms, sharp in 65 s); learning from first
 uses and tiny slices; the next slice only at the next frame (sharp in 110–128 s); timing once a frame.
 

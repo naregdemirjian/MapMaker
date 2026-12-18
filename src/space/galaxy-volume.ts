@@ -194,13 +194,15 @@ export interface GalaxyCardTimes {
   /** What was left to wait for of the drawing programs' first use (made with the 3D, a cost once a session); a drawing program built anew and used for a few rows. */
   firstUse: number; program: number;
   /** The slices of: the maps of a new shape; a sample of the shot (the first, then with its rows' costs known); the small copy's sample; a 512² tile at render detail. */
-  maps: number[]; firstSample: number[]; sample: number[]; smallSample: number[]; render: number[];
+  maps: number[];
+  /** The first pass of the 3D over the new maps, at a quarter of the size each way (a cost once a shape where the card prepares new maps on first reading). */
+  firstPass: number; firstSample: number[]; sample: number[]; smallSample: number[]; render: number[];
   /** The quick picture of the shot, at once. */
   quick: number;
   /** MiB asked for and held. */
   memory: { asked: number; held: number };
-  /** Each kind's cost as measured (ms a unit), kept for this card. */
-  units: Record<SliceKind, number>;
+  /** Each kind's cost as measured (ms a unit), kept for this card; and as known before the test. */
+  units: Record<SliceKind, number>; before: Record<SliceKind, number>;
 }
 /** What the Galaxy Studio's picture shows (D491). */
 export interface DesignFrame {
@@ -964,14 +966,14 @@ export class GalaxyVolume {
    * A sample taken at once into an accumulator (D900; of what it shows, whatever `spec.key` says): a slice at a time all
    * the same, each waited for and timed. The slices' times (ms).
    */
-  private sampleAll(a: Accumulator, spec: SampleSpec): number[] {
+  private sampleAll(a: Accumulator, spec: SampleSpec, teach = true): number[] {
     const j: SampleJob = { ...spec, key: a.key, i: a.n + 1, row: 0, star: 0, began: 0, est: 0 }, times: number[] = [];
     a.job = null;
     for (let done = false; !done;) {
       const t0 = performance.now(), r = this.sampleParts(a, j, SLICE_AIM);
       waitFor(this.gl, a.sample.fb);
       const ms = performance.now() - t0;
-      this.learn(r.parts, ms);
+      if (teach) this.learn(r.parts, ms);
       times.push(ms);
       done = r.done;
     }
@@ -1507,6 +1509,8 @@ export class GalaxyVolume {
   cardTest(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, o: { map?: number; memory?: number } = {}): GalaxyCardTimes | null {
     if (!this.ok) return null;
     const gl = this.gl, size = o.map ?? DETAIL.work.map;
+    const before = {} as Record<SliceKind, number>;
+    for (const kind of ['work', 'render', 'map', 'stars', 'quick'] as const) before[kind] = this.costs.unit(kind);
     const p = this.makePrepared(g, size, STAR_COUNT);
     if (!p) return null;
     const shot = shotOf(view, k), ss = this.small(shot);
@@ -1530,6 +1534,14 @@ export class GalaxyVolume {
       gl.deleteProgram(built.p);
       // The maps of a new shape.
       const maps = this.paintAll(p, p);
+      // The first pass over new maps, at a quarter of the size each way (without a graphics card the card prepares maps it
+      // has painted the first time they are read: 0.15 to 3.5 s, measured, once a shape; not a slice's cost).
+      const q = this.accumulator(Math.max(1, shot.width >> 2), Math.max(1, shot.height >> 2), false);
+      q.key = 'first pass';
+      t0 = performance.now();
+      this.sampleAll(q, { key: q.key, p, look, shot: scaledShot(shot, 0.25), x0: 0, y0: 0, detail: 'work', background: true, close: null }, false);
+      const firstPass = performance.now() - t0;
+      this.freeAccumulator(q);
       // A sample, twice; its small copy.
       const firstSample = this.sampleAll(a, spec(a, shot, 'work'));
       const sample = this.sampleAll(a, spec(a, shot, 'work'));
@@ -1563,7 +1575,7 @@ export class GalaxyVolume {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       const units = {} as Record<SliceKind, number>;
       for (const kind of ['work', 'render', 'map', 'stars', 'quick'] as const) units[kind] = this.costs.unit(kind);
-      return { renderer: this.renderer, soft: this.soft, width: shot.width, height: shot.height, small: [ss.width, ss.height], map: size, stars: p.starCount, firstUse, program, maps, firstSample, sample, smallSample: small, quick, render, memory: { asked: want, held: mib }, units };
+      return { renderer: this.renderer, soft: this.soft, width: shot.width, height: shot.height, small: [ss.width, ss.height], map: size, stars: p.starCount, firstUse, program, maps, firstPass, firstSample, sample, smallSample: small, quick, render, memory: { asked: want, held: mib }, units, before };
     } finally {
       for (const t of held) this.free(t);
       this.freePrepared(p);

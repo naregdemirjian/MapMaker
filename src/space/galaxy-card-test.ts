@@ -26,12 +26,12 @@ export interface GalaxyCardResult {
   /** False where this computer cannot draw galaxies in 3D (then `why`). */
   ok: boolean; why?: string;
   times?: GalaxyCardTimes;
-  /** Seconds: a new kind of part; a new shape's maps; one 3D sample at the studio's size; the studio's picture from at rest to sharp. */
+  /** Seconds: a new kind of part; a new shape (its maps, and the 3D's first pass over them); one 3D sample at the studio's size; the studio's picture from at rest to sharp. */
   newPart?: number; newShape?: number; sample?: number; sharp?: number;
   /**
-   * The slices: how many were timed, the longest and the middle one (ms); the longest but the first sample's longest
-   * (once after the app opens, the first slice through a galaxy takes longer: the card's own preparation, D900); whether
-   * those kept within SLICE_MOST.
+   * The slices: how many were timed, the longest and the middle one (ms); the longest but those of the first sample
+   * over new maps (without a graphics card the card prepares its reading of new maps then, up to 1 s a slice: D900);
+   * whether those kept within SLICE_MOST.
    */
   slices?: { count: number; most: number; middle: number; others: number; within: boolean };
   /** A render's pace: seconds for a million pixels at one sample a pixel, at render detail (stars included). */
@@ -62,14 +62,14 @@ export function estimates(t: GalaxyCardTimes): Omit<GalaxyCardResult, 'ok' | 'wh
   const rest = t.soft ? SOFT_REST * SOFT_REST : 1;
   const starsShare = Math.min(1, (t.units.stars * t.stars) / 1000 / Math.max(sample, 1e-6));
   const restSample = sample * (starsShare + (1 - starsShare) * rest);
-  const sharp = sum(t.maps) / 1000 + DETAIL.work.samples * restSample + 24 * (sum(t.smallSample) / 1000);
+  const newShape = (sum(t.maps) + t.firstPass) / 1000;
+  const sharp = newShape + DETAIL.work.samples * restSample + 24 * (sum(t.smallSample) / 1000);
   const all = [...t.maps, ...t.firstSample, ...t.sample, ...t.smallSample, ...t.render].sort((a, b) => a - b);
-  const first = [...t.firstSample].sort((a, b) => b - a);
-  const others = Math.max(0, ...t.maps, ...first.slice(1), ...t.sample, ...t.smallSample, ...t.render);
+  const others = Math.max(0, ...t.maps, ...t.sample, ...t.smallSample, ...t.render);
   // (A render's tile: its pixels at render detail, and the stars over it each sample.)
   const renderPace = (sum(t.render) / 1000) / (512 * 512 / 1e6);
   return {
-    times: t, newPart: t.program / 1000, newShape: sum(t.maps) / 1000, sample, sharp,
+    times: t, newPart: t.program / 1000, newShape, sample, sharp,
     slices: { count: all.length, most: all[all.length - 1] ?? 0, middle: all[Math.floor(all.length / 2)] ?? 0, others, within: others <= SLICE_MOST },
     renderPace,
   };
@@ -91,12 +91,12 @@ export function galaxyCardText(r: GalaxyCardResult): string[] {
   return [
     `Galaxies in 3D, on ${t.renderer || 'an unknown card'}${t.soft ? ' (drawn by the processor)' : ''}:`,
     `  A new kind of part (a drawing program built and first used): ${say(r.newPart!)}`,
-    `  A new shape's maps (${t.map} x ${t.map}): ${say(r.newShape!)} in ${t.maps.length} slices`,
+    `  A new shape: its maps (${t.map} x ${t.map}) ${say(sum(t.maps) / 1000)} in ${t.maps.length} slices; the 3D's first pass over them ${say(t.firstPass / 1000)}`,
     `  One 3D sample at ${t.width} x ${t.height}: ${say(r.sample!)} in ${t.sample.length} slices (the first sample ${t.firstSample.length} slices)`,
     `  The quick picture at that size, at once: ${ms(t.quick)}`,
     `  The studio's picture, from at rest to sharp: about ${say(r.sharp!)}`,
     `  A render: about ${say(r.renderPace!)} for a million pixels at one sample each`,
-    `  Slices: ${s.count}, the middle one ${ms(s.middle)}, the longest ${ms(s.most)}${s.most > s.others ? ` (the first through the galaxy since the app opened; the others at most ${ms(s.others)})` : ''}: ${s.within ? `within ${SLICE_MOST} ms` : `some over ${SLICE_MOST} ms`}`,
+    `  Slices: ${s.count}, the middle one ${ms(s.middle)}, the longest ${ms(s.most)}${s.most > s.others ? ` (in the first sample over new maps; the others at most ${ms(s.others)})` : ''}: ${s.within ? `within ${SLICE_MOST} ms` : `some over ${SLICE_MOST} ms`}`,
     `  Memory: ${t.memory.held} of ${t.memory.asked} MB held${t.memory.held < t.memory.asked ? ' (the card could not give more)' : ''}`,
   ];
 }
