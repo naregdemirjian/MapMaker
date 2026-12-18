@@ -1,7 +1,8 @@
 // Links between maps (D441; the plan D438): the window that makes one, what a map's and a thing's Properties say of
 // them, and the crumb beside the map's name. One sentence everywhere: "this map is ⟨a thing⟩ on ⟨another map⟩".
 import { isStarMap } from '../../world-model/star-map.ts';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { flatOf } from '../../domain/flat.ts';
 import { useStore, store } from '../store.ts';
 import { Modal } from './Dialogs.tsx';
 import { keptKind } from '../drafts.ts';
@@ -122,7 +123,7 @@ export function LinkDialog() {
   const s = useStore();
   const ask = s.linkFor, close = () => s.set({ dialog: null, linkFor: null });
   if (!ask || !s.world) return null;
-  return ask.mode === 'map' ? <LinkFromMap spaceId={ask.spaceId} close={close} /> : ask.mode === 'create' ? <CreateMapOf thing={ask.thing} on={ask.on} close={close} /> : <AttachMapTo thing={ask.thing} on={ask.on} close={close} />;
+  return ask.mode === 'map' ? <LinkFromMap spaceId={ask.spaceId} onSpaceId={ask.onSpaceId} close={close} /> : ask.mode === 'create' ? <CreateMapOf thing={ask.thing} on={ask.on} close={close} /> : <AttachMapTo thing={ask.thing} on={ask.on} close={close} />;
 }
 
 /**
@@ -151,16 +152,34 @@ keptKind('link-map', {
   brief: true,
 });
 
-function LinkFromMap({ spaceId, close: shut }: { spaceId: string; close: () => void }) {
+/**
+ * (D530, dialogs-41) The answer that fits a map best: a planet is a planet of a solar system, a solar system a star of
+ * a star map, a star map a star system of a galaxy, a flat map a city on a planet (a large one a country).
+ */
+function likelyKind(sp: MapSpaceRow): { kind: LinkKind; on: MapSort } {
+  const sort = mapSort(sp);
+  if (sort === 'planet') return { kind: 'body', on: 'solar' };
+  if (sort === 'solar') return { kind: 'star', on: 'stars' };
+  if (sort === 'stars') return { kind: 'system', on: 'galaxy' };
+  if (sort === 'galaxy') return { kind: 'part', on: 'galaxy' };
+  const f = flatOf(sp);
+  return { kind: f && Math.max(f.width, f.height) > 100_000 ? 'country' : 'city', on: 'planet' };
+}
+
+function LinkFromMap({ spaceId, onSpaceId, close: shut }: { spaceId: string; onSpaceId?: string; close: () => void }) {
   const s = useStore(), w = s.world!;
   const sp = w.get('map_space', spaceId);
   const now = sp ? linkOf(w, sp) : null, nowThing = now ? linkThing(w, now.link) : null;
-  const wider = useMemo(() => (sp ? w.all('map_space').filter((o) => o.id !== sp.id && linkKindsFor(sp, o).length > 0 && !linkProblem(w, sp, o.id, { kind: 'area' })?.includes('linked under')).sort((a, b) => (mapSort(a) === 'planet' ? 0 : 1) - (mapSort(b) === 'planet' ? 0 : 1) || a.sort_order - b.sort_order) : []), [spaceId]);
+  const likely = sp ? likelyKind(sp) : null;
+  // (The likeliest map first: of the sort the map's likeliest link is on.)
+  const wider = useMemo(() => (sp ? w.all('map_space').filter((o) => o.id !== sp.id && linkKindsFor(sp, o).length > 0 && !linkProblem(w, sp, o.id, { kind: 'area' })?.includes('linked under')).sort((a, b) => (mapSort(a) === likely?.on ? 0 : 1) - (mapSort(b) === likely?.on ? 0 : 1) || (mapSort(a) === 'planet' ? 0 : 1) - (mapSort(b) === 'planet' ? 0 : 1) || a.sort_order - b.sort_order) : []), [spaceId]);
   // (D496) What is chosen and typed is kept as it is typed, for this map: ×, Escape and a click beside close the window
   // and lose nothing; only Cancel throws it away.
   const form = useForm('link-map', spaceId);
-  const [onId, setOnId] = useField(form, 'on', now?.on.id ?? wider[0]?.id ?? '', (id) => wider.some((o) => o.id === id));
-  const [kindAsked, setKind] = useField<LinkKind>(form, 'kind', now?.link.kind ?? 'city');
+  const [onId, setOnId] = useField(form, 'on', (onSpaceId && wider.some((o) => o.id === onSpaceId) ? onSpaceId : null) ?? now?.on.id ?? wider[0]?.id ?? '', (id) => wider.some((o) => o.id === id));
+  // (D530, mapstudio-42) A map dragged onto another: that one, whatever was kept from before.
+  useEffect(() => { if (onSpaceId && wider.some((o) => o.id === onSpaceId) && onId !== onSpaceId) setOnId(onSpaceId); }, [onSpaceId]);
+  const [kindAsked, setKind] = useField<LinkKind>(form, 'kind', now?.link.kind ?? likely?.kind ?? 'city');
   // (Null: nothing typed yet, the likeliest name stands there.)
   const [typed, setName] = useField<string | null>(form, 'name', nowThing?.name ?? null);
   // (D451) On a solar system of the user's own: one that is there, or a new planet or moon added with the link.
@@ -180,7 +199,8 @@ function LinkFromMap({ spaceId, close: shut }: { spaceId: string; close: () => v
   const guess = things.find((t) => same(t.name, sp.name))?.name
     ?? (kind === 'body' && globeScope(sp) === 'earth' ? things.find((t) => t.name === 'Earth')?.name : undefined)
     ?? (kind === 'star' || kind === 'system' ? things.find((t) => t.id === '0')?.name : undefined)
-    ?? (space || part ? '' : sp.name);
+    // (D530, dialogs-41) Else nothing typed: the places there are offered in the box's list, none made up.
+    ?? '';
   const name = typed ?? guess;
   const found = things.find((t) => same(t.name, name)) ?? null;
   const word = KIND_WORDS[kind];
@@ -254,7 +274,7 @@ function LinkFromMap({ spaceId, close: shut }: { spaceId: string; close: () => v
             : kind === 'area' ? `No area called “${name.trim()}” is drawn on ${on?.name}. Draw it there first (a layer of areas), then link it here.`
             : `“${name.trim()}” is new: it is added to your ${list} list, and you can place it on ${on?.name} when you wish.`}
         </p>
-        <div className="modal-actions"><button onClick={cancel} data-testid="link-cancel">Cancel</button><button className="primary" disabled={!can} onClick={go} data-testid="link-ok">Link</button></div>
+        <div className="modal-actions"><button onClick={cancel} data-testid="link-cancel">Cancel</button><button className="primary" disabled={!can} onClick={go} data-testid="link-ok">{!ownSys && !part && !space && kind !== 'area' && !found && name.trim() ? `Link and add the ${word} “${name.trim()}”` : 'Link'}</button></div>
       </div>
     </Modal>
   );

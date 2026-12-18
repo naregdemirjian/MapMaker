@@ -12,8 +12,8 @@ import { entityMenu, eventMenu, deleteChanges } from '../components/ContextMenu.
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
-import { isBaseEvent, MAIN_BRANCH, type EffectRow } from '../../world-model/schema.ts';
-import { basemapSourceOf, worldSettings, terrainSourceOf, isSpaceMap, isGeologicalMap, simOf, statisticsOf, spaceSettingsOf } from '../../world-model/world-settings.ts';
+import { isBaseEvent, MAIN_BRANCH, type EffectRow, type MapSpaceRow } from '../../world-model/schema.ts';
+import { seaLevelPoints, sculptOf, basemapSourceOf, worldSettings, terrainSourceOf, isSpaceMap, isGeologicalMap, simOf, statisticsOf, spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { parseJSON, isUntracked, resolutionOf, type TransitionSpec } from '../../temporal-engine/engine.ts';
 import type { World } from '../../world-model/world.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
@@ -42,6 +42,14 @@ import { DisasterPanel } from '../components/Disasters.tsx';
 import { disasterThings } from '../../domain/disaster-things.ts';
 import { coastBorderOf, overSeaOf, COAST_BORDERS, type CoastBorder } from '../../render-engine/border-look.ts';
 import { PropGroup } from '../shell/Group.tsx';
+import { sculpted } from '../../terrain/sculpt-cache.ts';
+import { stampsAt } from '../../terrain/sculpt.ts';
+import { heightAt } from '../../terrain/grid.ts';
+import { seaLevelAt } from '../../terrain/sea-level.ts';
+import { Modal, PlanetChooser, newSeed } from '../components/Dialogs.tsx';
+import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
+import { globeScope } from '../map-views.ts';
+import { renameMap } from '../../domain/links.ts';
 import { HelpNote } from '../components/Help.tsx';
 import { DesignButton } from './Looks.tsx';
 import { InlineDialog } from '../shell/DialogFrame.tsx';
@@ -57,12 +65,18 @@ import { listedHere } from '../events-here.ts';
 import { endAfter } from '../../domain/event-types.ts';
 
 /**
- * The setting-up of the map being viewed: its geography, terrain and lakes, sea level, calendar, statistics,
- * the look of its stars, its planet. In Properties with nothing selected (D202).
+ * The setting-up of the map being viewed, in Map Studio's Properties with nothing selected (D202): the look of its stars,
+ * its planet, its geography. (D530, mapstudio-22, -23, dialogs-25) The links that repeated the folded groups below
+ * (what the map shows, sea level, calendar, statistics) are gone: each group opens in its own window from its title.
+ * Present-day borders stay in View › Guides (mapstudio-30); the credits are in Help (mapstudio-29).
  */
 function MapSetup() {
   const s = useStore();
   const currentSpace = s.world!.get('map_space', s.spaceId);
+  const [giving, setGiving] = useState(false);
+  const source = terrainSourceOf(currentSpace);
+  // (D530, mapstudio-6) A blank planet: all sea, with a way to give it land of its own.
+  const blank = !!currentSpace && currentSpace.kind === 'sphere' && !isSpaceMap(currentSpace) && !source && !isGeologicalMap(currentSpace);
   return (
     <>
         {currentSpace && isSpaceMap(currentSpace) && (
@@ -74,27 +88,52 @@ function MapSetup() {
         {currentSpace && simOf(currentSpace) && (
           <button className="link pad-link" onClick={() => s.set({ dialog: 'planet-studio', studioSpaceId: currentSpace.id })} data-testid="open-planet-studio" title="The planet's star, orbit, interior, air, water and history: change them and simulate its history again">Open in the Planet Studio…</button>
         )}
-        {currentSpace && currentSpace.kind !== 'plane' && !isSpaceMap(currentSpace) && (
+        {/* (mapstudio-123) The Terrain tool named where the map is described, besides its icon and key T. */}
+        {currentSpace && source && currentSpace.kind === 'sphere' && !isSpaceMap(currentSpace) && !isGeologicalMap(currentSpace) && s.pageNow() === 'map' && s.tool !== 'sculpt' && (
+          <button className="link pad-link" onClick={() => s.set({ tool: 'sculpt' })} title="Raise and lower ground, draw ranges, valleys, rivers, paint land and sea (the Terrain tool, T)" data-testid="shape-terrain">Shape the terrain (T)</button>
+        )}
+        {blank && <div className="blank-land" data-testid="blank-land">
+          <p className="muted">This planet is all sea for now. Give it land of its own (continents from sliders and a seed, with a picture before), then shape it with the Terrain tool (T); or lay the real Earth's land on it below.</p>
+          <button className="small" onClick={() => setGiving(true)} data-testid="give-land">Give it land…</button>
+          {giving && currentSpace && <GiveLand spaceId={currentSpace.id} close={() => setGiving(false)} />}
+        </div>}
+        {currentSpace && currentSpace.kind !== 'plane' && !isSpaceMap(currentSpace) && !isGeologicalMap(currentSpace) && source !== 'planet' && source !== 'sim' && (
           <div className="world-options">
-            {!isGeologicalMap(currentSpace) && <label className="check" title="Land, lakes and coastlines from Natural Earth, drawn under the territories">
-              <input type="checkbox" data-testid="basemap-toggle" checked={basemapSourceOf(currentSpace) === 'natural-earth'}
-                onChange={(e) => s.execute((wd) => cmd.setWorldBasemap(wd, currentSpace.id, e.target.checked ? 'natural-earth' : 'none'))} /> Earth's geography
-            </label>}
-            {basemapSourceOf(currentSpace) === 'natural-earth' && (
-              <label className="check" title="Today's country borders as a drawing aid. Never exported.">
-                <input type="checkbox" data-testid="reference-borders-toggle" checked={s.referenceBorders} onChange={(e) => s.set({ referenceBorders: e.target.checked })} /> Present-day borders (guide)
-              </label>
-            )}
-            <button className="link" onClick={() => s.set({ dialog: 'show' })} data-testid="open-show-lakes" title="Terrain, which lakes are shown (from what size), coastlines, and the rest">Terrain, lakes and what is shown…</button>
-            {basemapSourceOf(currentSpace) === 'natural-earth' && (
-              <button className="link" onClick={() => s.set({ dialog: 'sea-level' })} data-testid="open-sea-level" title="The sea higher or lower than today's at dates you choose; the coasts follow it">Sea level over time…</button>
-            )}
-            <button className="link" onClick={() => s.panelOrDialog('calendar', 'calendar')} data-testid="open-calendar" title="The calendar this map's dates are written, typed and chosen in: the Gregorian, or one of its own">Calendar: {calendarNow().name}…</button>
-            <button className="link" onClick={() => s.panelOrDialog('statistics', 'statistics')} data-testid="open-statistics" title="Numbers kept over time (an economy, an army, the dead of a war), shown counting in shots' texts as {name}">Statistics ({statisticsOf(currentSpace).length})…</button>
-            <button className="link" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources">Data sources and credits</button>
+            <EarthLandBox space={currentSpace} />
           </div>
         )}
     </>
+  );
+}
+
+/**
+ * (D530, mapstudio-32) The box that lays Natural Earth's land, lakes and coasts on a map, named for what it does: on an
+ * Earth map the real Earth's own; elsewhere laying them on. On a generated planet (where ticking it shows the Earth's
+ * land and heights instead of its own) it waits under "More" at the foot.
+ */
+function EarthLandBox({ space }: { space: MapSpaceRow }) {
+  const s = useStore();
+  const sp = s.world!.get('map_space', space.id)!;
+  const on = basemapSourceOf(sp) === 'natural-earth';
+  const earthMap = on && globeScope(sp) === 'earth';
+  return (
+    <label className="check" title="Land, lakes and coastlines from Natural Earth, drawn under the territories; untick to leave them out (ticked again, they are back)">
+      <input type="checkbox" data-testid="basemap-toggle" checked={on}
+        onChange={(e) => s.execute((wd) => cmd.setWorldBasemap(wd, sp.id, e.target.checked ? 'natural-earth' : 'none'))} /> {earthMap ? 'The real Earth\'s land, lakes and coasts' : 'Lay the real Earth\'s land on this map'}
+    </label>
+  );
+}
+
+/** (D530, mapstudio-6) Land for a blank planet: the generated planet's sliders, seed and picture; one step of Undo. */
+function GiveLand({ spaceId, close }: { spaceId: string; close: () => void }) {
+  const s = useStore();
+  const [planet, setPlanet] = useState<PlanetParams>(() => planetParamsOf({ seed: newSeed(), preset: 'earthlike' })!);
+  const go = () => { if (s.execute((wd) => cmd.setWorldPlanet(wd, spaceId, planet)) !== undefined) { close(); s.toast('The planet has land of its own now: shape it with the Terrain tool (T). Undo takes it back.', 'done', { label: 'Undo', run: () => s.undo() }); } };
+  return (
+    <Modal title="Give the planet land" onClose={close} testId="give-land-dialog">
+      <PlanetChooser value={planet} onChange={setPlanet} />
+      <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" onClick={go} data-testid="give-land-go">Give it this land</button></div>
+    </Modal>
   );
 }
 
@@ -112,7 +151,9 @@ function LayerPanel({ id }: { id: string }) {
   const layers = feat || field ? [] : [layer];
   return (
     <div className="panel" data-testid="layer-panel">
-      <h3>{layer.name}{(layer.kind === 'partition' || isFeatureKind(layer.kind)) && <DesignButton />}</h3>
+      {/* (mapstudio-105) Back to the map's own settings; (mapstudio-103) its looks are History's and the Looks studio's, not Map Studio's. */}
+      {s.pageNow() === 'map' && currentSpace && <button className="link back-to-map" onClick={() => s.set({ selection: null })} title="Back to this map's settings" data-testid="layer-back-to-map">‹ {currentSpace.name}</button>}
+      <h3>{layer.name}{(layer.kind === 'partition' || isFeatureKind(layer.kind)) && s.pageNow() !== 'map' && <DesignButton />}</h3>
       <PropGroup id="layer:layer" title="Layer">
         <div className="muted">{field ? 'Conditions (radiation, fire, floods, heatmaps)' : feat ? (layer.kind === 'area' ? 'Areas' : layer.kind === 'line' ? 'Lines' : 'Points') : layer.kind === 'partition' ? 'Territory: each place held by one country at a time' : 'Territory'}</div>
         <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== layer.name && s.execute((wd) => cmd.updateLayer(wd, id, { name: name.trim() }))} data-testid="layer-name" data-keep="" /></label>
@@ -129,7 +170,7 @@ function LayerPanel({ id }: { id: string }) {
               </label>
               {/* How the borders meet the coast (D221): along the coastline, as drawn, or not at all. */}
               {st.clipToLand !== false && (
-                <label className="inline" title={COAST_BORDERS.find((m) => m.id === mode)!.hint}>Borders at the coast
+                <label className="coast-border-label" title={COAST_BORDERS.find((m) => m.id === mode)!.hint}>Borders at the coast
                   <select value={mode} onChange={(e) => s.execute((wd) => cmd.setLayerCoastBorder(wd, l.id, e.target.value as CoastBorder))} data-testid="coast-border">
                     {COAST_BORDERS.map((m) => <option key={m.id} value={m.id} title={m.hint}>{m.name}</option>)}
                   </select>
@@ -192,8 +233,10 @@ export function Inspector() {
     <div className="properties-panel" ref={box}>
       <ManyChosen />
       {!sel && !s.flatMany.length && (storyItemHere(s) ? <StoryItemPanel /> : <MapPanel />)}
-      {sel?.kind === 'entity' && <EntityPanel id={sel.id} />}
-      {sel?.kind === 'event' && <EventPanel id={sel.id} />}
+      {/* (D530, mapstudio-85) On Map Studio a country, city or event chosen is a short summary; its editors are History's. */}
+      {(sel?.kind === 'entity' || sel?.kind === 'event') && s.pageNow() === 'map' && <StudioSummary kind={sel.kind} id={sel.id} />}
+      {sel?.kind === 'entity' && s.pageNow() !== 'map' && <EntityPanel id={sel.id} />}
+      {sel?.kind === 'event' && s.pageNow() !== 'map' && <EventPanel id={sel.id} />}
       {sel?.kind === 'point' && <PointPanel lon={sel.lon} lat={sel.lat} />}
       {sel?.kind === 'feature' && <FeaturePanel id={sel.id} />}
       {sel?.kind === 'disaster' && <DisasterPanel id={sel.id} />}
@@ -221,6 +264,27 @@ function StoryItemPanel() {
       <h2>{kind}{words ? `: ${words.split('\n')[0].slice(0, 60)}` : ''}</h2>
       <p className="muted">On the story line. Its settings are in Story line design.</p>
       <button className="small" onClick={() => { store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); }} data-testid="story-item-settings">Its settings…</button>
+    </div>
+  );
+}
+
+/**
+ * (D530, mapstudio-85) A country, city or event chosen on Map Studio, in short: its name, kind, colour and dates, its
+ * own map ("Create a map…", "Link a map…"), and "Open in History ›" for the full panel (History's and the Timeline's).
+ */
+function StudioSummary({ kind, id }: { kind: 'entity' | 'event'; id: string }) {
+  const s = useStore();
+  const w = s.world!;
+  const e = kind === 'entity' ? w.get('entity', id) : null, ev = kind === 'event' ? w.get('event', id) : null;
+  if (!e && !ev) return null;
+  const type = e ? w.get('entity_type', e.type_id)?.name : ev ? w.get('event_type', ev.type_id)?.name : '';
+  const span = ev ? `${fmt(fromStore(ev.start_day, ev.start_ms), 'day')}${ev.end_day !== null && ev.end_day !== undefined ? ` – ${fmt(fromStore(ev.end_day, ev.end_ms ?? 0), 'day')}` : ''}` : '';
+  return (
+    <div className="panel studio-summary" data-testid="studio-summary">
+      <h3>{e ? <span className="swatch big" style={{ background: e.color }} /> : <TypeDot typeId={ev!.type_id} />} {e?.name ?? ev?.name}</h3>
+      <div className="muted">{type}{span ? ` · ${span}` : ''}</div>
+      {e && e.type_id !== 'body' && <ThingMaps thing={{ entity: id }} />}
+      <button className="primary small" onClick={() => s.jumpTo('history')} data-testid="open-in-history">Open in History ›</button>
     </div>
   );
 }
@@ -255,35 +319,69 @@ function ManyChosen() {
   );
 }
 
-/** A settings window shown in place in Properties (D209), folded at first; while the same window is open over everything, a note instead. */
-function InlineSettings({ id, title, dialog, children }: { id: string; title: string; dialog: DialogName; children: React.ReactNode }) {
+/**
+ * A settings window shown in place in Properties (D209), folded at first; while the same window is open over everything,
+ * a note instead. (D530, dialogs-25) A small ⧉ on its title opens it in its own window.
+ */
+function InlineSettings({ id, title, dialog, children, open }: { id: string; title: string; dialog: DialogName; children: React.ReactNode; open?: () => void }) {
   const s = useStore();
   return (
-    <PropGroup id={id} title={title} folded>
+    <PropGroup id={id} title={title} folded action={<button className="link prop-window" onClick={() => (open ? open() : s.set({ dialog }))} title={`Open ${title.replace(/:.*/, '')} in its own window`} aria-label={`Open ${title} in its own window`} data-testid={`window-${id.replace(':', '-')}`}>⧉</button>}>
       {s.dialog === dialog ? <p className="muted">Open in its own window.</p> : <InlineDialog.Provider value={true}>{children}</InlineDialog.Provider>}
     </PropGroup>
   );
 }
 
+/** (D530, mapstudio-122) What a map of space is, in words: "Our solar system, on the date viewed". */
+function spaceWords(sp: MapSpaceRow): string {
+  const st = spaceSettingsOf(sp);
+  if (!st) return 'A map of space';
+  if (st.catalogue === 'galaxy') return st.galaxy?.kind === 'invented' ? 'A galaxy of your own' : 'The Milky Way';
+  if (st.catalogue === 'solar') {
+    if (!st.own) return 'Our solar system, on the date viewed';
+    const own = ownSystemOn(sp), n = (k: string) => own?.bodies.filter((b) => b.kind === k).length ?? 0;
+    const part = (k: string, one: string, many: string) => (n(k) ? `${n(k)} ${n(k) === 1 ? one : many}` : '');
+    const said = [part('star', 'star', 'stars'), part('planet', 'planet', 'planets'), part('moon', 'moon', 'moons')].filter(Boolean).join(', ');
+    return `Your own solar system: ${said || 'empty yet'}`;
+  }
+  return `Stars within ${Math.round(st.radiusLy).toLocaleString()} light-years`;
+}
+
+/** (D530, mapstudio-28) A map's name at the top of Properties: a double-click renames it in place. */
+function MapTitle({ id, name }: { id: string; name: string }) {
+  const s = useStore();
+  const [editing, setEditing] = useState(false);
+  return editing
+    ? <h3><input className="row-rename" autoFocus defaultValue={name} data-testid="map-title-input" onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); else if (e.key === 'Escape') { (e.target as HTMLInputElement).value = name; (e.target as HTMLInputElement).blur(); } }}
+        onBlur={(e) => { const v = e.target.value.trim(); setEditing(false); if (v && v !== name) s.execute((wd) => renameMap(wd, id, v)); }} /></h3>
+    : <h3 onDoubleClick={() => setEditing(true)} title="Double-click to rename the map" data-testid="map-title">{name}</h3>;
+}
+
 /**
  * The map being viewed, in Properties when nothing is selected (D202): what it is, and in Map Studio its setting-up
  * (D235: its geography, terrain and lakes, sea level and calendar are set up there only; elsewhere a link leads there).
+ * (D530, mapstudio-31) In Map Studio by the page's work: the ground first (the map, its terrain and what it shows, its
+ * sea level), then its calendar and its links to other maps; its statistics are the Timeline's and Map › Statistics…
+ * (mapstudio-26); the credits a faint link at the foot (mapstudio-29).
  */
 function MapPanel() {
   const s = useStore();
   const sp = s.world!.get('map_space', s.spaceId);
   if (!sp) return <QuickStart />;
   const studio = s.pageNow() === 'map';
+  const source = terrainSourceOf(sp);
+  const generated = source === 'planet' || source === 'sim';
+  const kindLine = isSpaceMap(sp) ? spaceWords(sp) : sp.kind === 'plane' ? `A flat map, ${flatSizeText(sp)}` : `A globe, radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`;
+  const show = <InlineSettings id="map:show" title="What the map shows" dialog="show"><ShowDialog /></InlineSettings>;
+  const calendar = <InlineSettings id="map:calendar" title={`Calendar: ${calendarNow().name}`} dialog="calendar" open={() => s.panelOrDialog('calendar', 'calendar')}><CalendarDialog /></InlineSettings>;
   return (
     <div className="panel" data-testid="map-panel">
-      <h3>{sp.name}</h3>
+      {studio ? <MapTitle id={sp.id} name={sp.name} /> : <h3>{sp.name}</h3>}
       <PropGroup id="map:map" title="This map">
-        <div className="muted">{isSpaceMap(sp) ? 'A map of space' : sp.kind === 'plane' ? `A flat map, ${flatSizeText(sp)}` : `A globe, radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`}</div>
+        <div className="muted" data-testid="map-kind-line">{kindLine}</div>
         {studio ? <>
           {flatOf(sp) && <FlatMapProperties />}
           <div className="map-setup" data-testid="map-setup"><MapSetup /></div>
-          {/* (flatcity-106) On a flat map the fold "What is shown" below (and View › What the map shows…) has it. */}
-          {!flatOf(sp) && <button className="link" onClick={() => s.set({ dialog: 'show' })} data-testid="map-open-show" title="What the map shows while you work and in presentations and exports">What the map shows…</button>}
         </> : <>
           {basemapSourceOf(sp) === 'natural-earth' && (
             <label className="check" title="Today's country borders as a drawing aid. Never exported.">
@@ -293,27 +391,31 @@ function MapPanel() {
           <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio…</button>
         </>}
       </PropGroup>
-      {/* (D441) What this map is on another map, and the maps of its own places. */}
       {/* (D451) A solar system of the user's own: what it holds. */}
       <OwnBodiesGroup />
-      <MapLinkGroup />
-      {/* The map's settings in place (D209), folded until opened; each also opens in its own window from the menus. */}
+      {!studio && <MapLinkGroup />}
+      {/* The map's settings in place (D209), folded until opened; each also opens in its own window from its title and the menus. */}
       {flatOf(sp) ? (
         // (flatcity-50) On a flat map the three rarer settings wait under one "More" at the foot.
         <PropGroup id="map:more" title="More" folded>
-          <InlineSettings id="map:show" title="What is shown" dialog="show"><ShowDialog /></InlineSettings>
-          {studio && <InlineSettings id="map:calendar" title="Calendar" dialog="calendar"><CalendarDialog /></InlineSettings>}
+          {show}
+          {studio && calendar}
           <InlineSettings id="map:speed" title="Speed of the working view" dialog="settings"><SettingsDialog /></InlineSettings>
         </PropGroup>
       ) : <>
-        {!isSpaceMap(sp) && <InlineSettings id="map:show" title="What is shown" dialog="show"><ShowDialog /></InlineSettings>}
+        {!isSpaceMap(sp) && show}
         {studio && basemapSourceOf(sp) === 'natural-earth' && <InlineSettings id="map:sea" title="Sea level over time" dialog="sea-level"><SeaLevelDialog /></InlineSettings>}
-        {studio && !isSpaceMap(sp) && <InlineSettings id="map:calendar" title="Calendar" dialog="calendar"><CalendarDialog /></InlineSettings>}
+        {studio && !isSpaceMap(sp) && calendar}
         {/* (D520, properties-21) Not on the Timeline page: its Statistics tab beside Groups shows the same. */}
-        {!isSpaceMap(sp) && sp.kind !== 'plane' && s.pageNow() !== 'timeline' && <InlineSettings id="map:statistics" title="Statistics" dialog="statistics"><StatisticsDialog /></InlineSettings>}
-        <InlineSettings id="map:speed" title="Speed of the working view" dialog="settings"><SettingsDialog /></InlineSettings>
+        {!studio && !isSpaceMap(sp) && sp.kind !== 'plane' && s.pageNow() !== 'timeline' && <InlineSettings id="map:statistics" title="Statistics" dialog="statistics"><StatisticsDialog /></InlineSettings>}
       </>}
+      {/* (D441) What this map is on another map, and the maps of its own places. */}
+      {studio && <MapLinkGroup />}
+      {!flatOf(sp) && <InlineSettings id="map:speed" title="Speed of the working view" dialog="settings"><SettingsDialog /></InlineSettings>}
+      {/* (D530, mapstudio-32) On a generated planet the Earth's land, which would show instead of its own, waits here. */}
+      {studio && generated && <PropGroup id="map:earth-more" title="More" folded><div className="world-options"><EarthLandBox space={sp} /></div></PropGroup>}
       <PropGroup id="map:start" title="Getting started"><QuickStart folds /></PropGroup>
+      {studio && <button className="link faint-credits" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources" title="Where the map's data comes from (also Help › Data sources and credits…)">Credits</button>}
     </div>
   );
 }
@@ -329,7 +431,29 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
   // (D508, history-14) Each kind of map its own first steps: a solar system of the user's own is filled with bodies;
   // other space maps with powers, their star systems and lanes; flat and city maps with the building tools.
   const own = isSpaceMap(sp) && !!ownSystemOn(sp), space = isSpaceMap(sp) && !own;
-  const steps = own ? (
+  // (D530, dialogs-37) Before any map: choosing one; in Map Studio on a globe: the ground's own steps.
+  const ground = !!sp && !flat && !isSpaceMap(sp) && store.pageNow() === 'map';
+  const steps = !sp ? (
+    <div className="panel">
+      <h3>Getting started</h3>
+      <ol className="steps">
+        <li><b>Choose a first map</b> in the gallery: the Earth, a planet of your own, a city, the stars…</li>
+        <li>Set it up here in Map Studio, then draw its history in <b>History</b>.</li>
+      </ol>
+      <button className="small" onClick={() => store.openGallery()} data-testid="quick-start-gallery">Open the gallery</button>
+    </div>
+  ) : ground ? (
+    <div className="panel">
+      <h3>Getting started</h3>
+      <ol className="steps">
+        <li>Choose a map in <b>Maps</b>, or make another with <b>+ Map</b>.</li>
+        <li>Shape its ground with the <b>Terrain</b> tool (T), and its look in <b>What the map shows</b>.</li>
+        <li>Set its <b>sea level over time</b> and its <b>calendar</b>, if they are not the usual.</li>
+        <li>Then draw its history: <button className="link" onClick={() => store.jumpTo('history')} data-testid="quick-start-history">Go to History ›</button></li>
+      </ol>
+      <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')}</p>
+    </div>
+  ) : own ? (
     <div className="panel">
       <h3>Getting started</h3>
       <ol className="steps">
@@ -377,7 +501,7 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
       <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')} Use <b>Versions</b> to keep named restore points.</p>
     </div>
   );
-  return folds ? <HelpNote id={own ? 'start-own' : space ? 'start-space' : flat ? 'start-flat' : 'start'} times={1} testId="quick-start">{steps}</HelpNote> : steps;
+  return folds ? <HelpNote id={!sp ? 'start-none' : ground ? 'start-ground' : own ? 'start-own' : space ? 'start-space' : flat ? 'start-flat' : 'start'} times={1} testId="quick-start">{steps}</HelpNote> : steps;
 }
 
 /** A country's land carrying on over the sea where drawn (D221), where its layer otherwise ends at the coast. */
@@ -704,6 +828,26 @@ function RenameInEvent({ eventId, owners }: { eventId: string; owners: Array<{ i
   );
 }
 
+/**
+ * (D530, mapstudio-59) On Map Studio a click on a place shows its ground: land or sea, its height or depth (the map's
+ * terrain with its strokes, at the sea level of the date viewed).
+ */
+function GroundHere({ lon, lat }: { lon: number; lat: number }) {
+  const s = useStore();
+  const space = s.world!.get('map_space', s.spaceId);
+  const ground = terrainSourceOf(space) ? s.terrainOf(space, s.time) : null;
+  if (!ground) return terrainSourceOf(space) ? <div className="muted" data-testid="point-ground">Reading the ground…</div> : null;
+  const carved = sculpted(ground.grid, ground.key, stampsAt(sculptOf(space), s.time), (space?.radius_m ?? 6371008.8) / 1000);
+  const h = heightAt((carved ?? ground).grid, lon, lat), sea = seaLevelAt(seaLevelPoints(space), s.time), above = h - sea;
+  const m = (v: number) => `${Math.round(Math.abs(v)).toLocaleString()} m`;
+  return (
+    <div className="stat" data-testid="point-ground">
+      {above >= 0 ? <><b>Land</b>, {m(above)} above the sea</> : <><b>Sea</b>, {m(above)} deep</>}
+      {Math.abs(sea) > 0.5 && <span className="muted"> (the sea {m(sea)} {sea > 0 ? 'above' : 'below'} today's)</span>}
+    </div>
+  );
+}
+
 function PointPanel({ lon, lat }: { lon: number; lat: number }) {
   const s = useStore();
   const w = s.world!;
@@ -719,6 +863,7 @@ function PointPanel({ lon, lat }: { lon: number; lat: number }) {
     <div className="panel" data-testid="point-panel">
       <h3>Place</h3>
       <div className="muted">{lat.toFixed(4)}°, {lon.toFixed(4)}°</div>
+      {s.pageNow() === 'map' && <GroundHere lon={lon} lat={lat} />}
       <div className="stat" data-testid="point-owner">
         On {fmt(s.time, 'minute')}: {owner ? <><span className="swatch" style={{ background: owner.color }} /> <b>{owner.name}</b></> : <b>nobody</b>}
       </div>

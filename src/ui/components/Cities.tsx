@@ -26,14 +26,13 @@ export function CityFilterControls({ value, onChange, testId = 'city-filter' }: 
   const done = () => setShare(null);
   return (
     <div className="city-filter" data-testid={testId}>
-      <label className="range-row">Cities with at least <b data-testid={`${testId}-share-text`}>{v > 0 ? `${v.toFixed(v < 1 ? 1 : 0)} %` : 'any share'}</b> of their country's people
-        <input type="range" min={0} max={40} step={0.5} value={v} onChange={(e) => change(Number(e.target.value))} onPointerUp={done} onKeyUp={done} onBlur={done} data-testid={`${testId}-share`} />
-      </label>
-      <label>and of <select value={value.minPopulation} onChange={(e) => onChange({ ...value, minPopulation: Number(e.target.value) })} data-testid={`${testId}-population`}>
+      {/* (dialogs-85) The rule as one sentence on one line, the slider under it. */}
+      <div className="city-rule">Cities with at least <b data-testid={`${testId}-share-text`}>{v > 0 ? `${v.toFixed(v < 1 ? 1 : 0)} %` : 'any share'}</b> of their country's people, of <select aria-label="Size" value={value.minPopulation} onChange={(e) => onChange({ ...value, minPopulation: Number(e.target.value) })} data-testid={`${testId}-population`}>
         {POPULATIONS.map((n) => <option key={n} value={n}>{popName(n)}</option>)}
-      </select></label>
+      </select></div>
+      <input type="range" aria-label="Share of their country's people" min={0} max={40} step={0.5} value={v} onChange={(e) => change(Number(e.target.value))} onPointerUp={done} onKeyUp={done} onBlur={done} data-testid={`${testId}-share`} />
       <label>Always keep capitals<select value={value.capitals} onChange={(e) => onChange({ ...value, capitals: e.target.value as CityFilter['capitals'] })} data-testid={`${testId}-capitals`}>
-        <option value="none">No: only as the share and size say</option>
+        <option value="none">No</option>
         <option value="national">National capitals</option>
         <option value="all">National and regional capitals</option>
       </select></label>
@@ -61,7 +60,8 @@ export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
   // (D496) What is chosen is kept as it is chosen: ×, Escape and a click beside close the window and lose nothing;
   // only Cancel throws it away.
   const form = useForm('add-cities', s.spaceId);
-  const [filter, setFilter] = useField<CityFilter>(form, 'filter', { minSharePct: 5, capitals: 'national', economic: 2, minPopulation: 0, only: null });
+  const [filter, setFilter] = useField<CityFilter>(form, 'filter', () => s.citiesStart ?? { minSharePct: 5, capitals: 'national', economic: 2, minPopulation: 0, only: null });
+  useEffect(() => { if (s.citiesStart) s.set({ citiesStart: null }); }, []);
   const [scope, setScope] = useField<'all' | 'map' | 'chosen'>(form, 'scope', 'map');
   const [q, setQ] = useState('');
   const [chosenList, setChosenList] = useField<string[]>(form, 'chosen', []);
@@ -140,14 +140,6 @@ export function CitiesShownSection({ spaceId }: { spaceId: string }) {
   useEffect(() => { if (earth) loadPlaces().then(setAll, () => setAll([])); }, [earth]);
   const onMap = useMemo(() => new Set(w.all('entity').filter((e) => e.type_id === 'polity').map((e) => e.name)), [w, s.journal.head]);
   const missing = useMemo(() => (all && !f.only && onMap.size ? cmd.todaysCitiesMissing(w, spaceId, pickPlaces(all, onMap, f)) : []), [all, f, onMap, w, spaceId, s.journal.head]);
-  const addMissing = () => {
-    s.set({ busy: `Adding ${missing.length} cities…` });
-    setTimeout(() => {
-      const r = s.execute((wd) => cmd.addCities(wd, { spaceId, places: missing, mode: { kind: 'correct', t: NEG_INF } }));
-      s.set({ busy: null });
-      if (r) s.result(`Added ${r.length} ${r.length === 1 ? 'city' : 'cities'}.`);
-    }, 30);
-  };
   return (
     <section className="cities-shown" data-testid="cities-shown">
       <h3>Cities shown</h3>
@@ -157,7 +149,8 @@ export function CitiesShownSection({ spaceId }: { spaceId: string }) {
       {earth && !cities.length && <p className="muted" data-testid="cities-shown-none">There are no cities on this map yet: the rules choose among the cities added. <button className="link" onClick={() => s.set({ dialog: 'add-cities' })} data-testid="cities-shown-open-add">Add today's cities…</button></p>}
       {missing.length > 0 && cities.length > 0 && (
         <p className="cities-missing" data-testid="cities-shown-missing">{missing.length.toLocaleString()} more of today's cities of the countries on this map pass these rules but are not on it ({missing.slice(0, 5).map((p) => p.name).join(', ')}{missing.length > 5 ? '…' : ''}).
-          {' '}<button className="small" onClick={addMissing} data-testid="cities-shown-add-missing">Add {missing.length.toLocaleString()} {missing.length === 1 ? 'city' : 'cities'}</button></p>
+          {/* (mapstudio-119) Adding puts cities into the history: done in Add today's cities, opened with these rules. */}
+          {' '}<button className="link" onClick={() => s.set({ citiesStart: { ...f, only: null }, dialog: 'add-cities' })} data-testid="cities-shown-add-missing">Add them with Add today's cities…</button></p>
       )}
       {f.only && <>
         <input placeholder="Search cities" value={q} onChange={(e) => setQ(e.target.value)} data-testid="cities-shown-search" />

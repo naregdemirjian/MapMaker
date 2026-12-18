@@ -129,13 +129,13 @@ export function PrepareHeightsDialog() {
     return <p className={end.ok ? 'muted' : 'warn-text'} data-testid="prepare-last">{end.text}{!end.ok && <> <button className="small" onClick={() => start(againOf(job))} data-testid="prepare-again">Try again</button></>}</p>;
   };
   return (
-    <DialogFrame title="Prepare the Earth's heights" testId="prepare-dialog" onClose={close}>
-      <HelpNote id="prepare-heights"><p className="muted">Download the heights ahead, so the terrain is sharp at once and also works offline. They are kept on this computer (Terrain Tiles on AWS Open Data). You can go on working meanwhile, and close this window.</p></HelpNote>
+    <DialogFrame title="Prepare the Earth's heights" testId="prepare-dialog" onClose={close} beside>
+      <HelpNote id="prepare-heights"><p className="muted">Download the heights ahead, so the terrain is sharp at once and also works offline. They are kept on this computer. You can go on working meanwhile, and close this window.</p></HelpNote>
       {running && job && (
         <section data-testid="prepare-running">
           <h3>{job.kind === 'world' ? 'Preparing the whole Earth' : 'Preparing the area'}</h3>
           <JobBar share={job.phase === 'overview' ? job.made / Math.max(1, job.toMake) : job.done / Math.max(1, job.total)}
-            words={job.phase === 'overview' ? `Making the overview… ${Math.floor((100 * job.made) / Math.max(1, job.toMake))}%` : `${job.done.toLocaleString()} of ${job.total.toLocaleString()} pieces (${sizeText(job.bytes)})`}
+            words={job.phase === 'overview' ? `Making the overview… ${Math.floor((100 * job.made) / Math.max(1, job.toMake))}%` : `${job.done.toLocaleString()} of ${job.total.toLocaleString()} downloads (${sizeText(job.bytes)})`}
             onStop={() => void stopPreparing()} stopTitle="Stop (what is in is kept)" stopTestId="prepare-stop" />
           {job.failed > 0 && <p className="muted">{job.failed.toLocaleString()} could not be had so far (offline?).</p>}
         </section>
@@ -145,7 +145,7 @@ export function PrepareHeightsDialog() {
         {st?.overview
           ? <p data-testid="prepare-world-ready">Ready: every view wider than about {closest(7)} is drawn at once, also offline.</p>
           : <>
-            <p>About {sizeText(Math.max(0, worldLeft) * PIECE + OVERVIEW)} ({(st?.total ?? 16384).toLocaleString()} pieces{st && st.kept ? `, ${st.kept.toLocaleString()} already here` : ''}). Then every view wider than about {closest(7)} is drawn at once, also offline.</p>
+            <p>About {sizeText(Math.max(0, worldLeft) * PIECE + OVERVIEW)} ({(st?.total ?? 16384).toLocaleString()} downloads{st && st.kept ? `, ${st.kept.toLocaleString()} already here` : ''}). Then every view wider than about {closest(7)} is drawn at once, also offline.</p>
             <div className="modal-actions"><button className="primary" disabled={running || !st} onClick={() => start({ kind: 'world' })} data-testid="prepare-world">Prepare the whole Earth</button></div>
           </>}
         {lastLine('world')}
@@ -154,9 +154,10 @@ export function PrepareHeightsDialog() {
         <h3>This area in full detail</h3>
         {!area ? <p className="muted">Show the area on the map first.</p> : (
           <>
-            <p>The area in view, about {areaSize}.</p>
+            {/* (D530, mapstudio-75) The map stays free beside this window: the area is what is in view, outlined there. */}
+            <p data-testid="prepare-area-words">The area outlined on the map, about {areaSize}: move or zoom the map to choose another.</p>
             {!est ? <p className="muted">Working out the size…</p> : (
-              <label className="range-row">Down to views about this wide
+              <label className="range-row">Sharp down to views this wide
                 <select value={chosen ?? ''} onChange={(e) => setZmax(Number(e.target.value))} data-testid="prepare-zoom">
                   {options.map((o) => (
                     <option key={o.z} value={o.z} disabled={!!o.why}>
@@ -166,7 +167,7 @@ export function PrepareHeightsDialog() {
                 </select>
               </label>
             )}
-            {pick && <p className="muted" data-testid="prepare-area-size">{pick.tiles.toLocaleString()} pieces{pick.kept ? `, ${pick.kept.toLocaleString()} already here` : ''}; about {sizeText(pick.bytes)} to download.{free !== null ? ` Free on this computer: ${sizeText(free)}.` : ''}</p>}
+            {pick && <p className="muted" data-testid="prepare-area-size">{pick.tiles.toLocaleString()} downloads{pick.kept ? `, ${pick.kept.toLocaleString()} already here` : ''}; about {sizeText(pick.bytes)} to download.{free !== null ? ` Free on this computer: ${sizeText(free)}.` : ''}</p>}
             <div className="modal-actions"><button className="primary" disabled={running || !pick || !!pick.why || pick.bytes === 0} onClick={() => area && pick && start({ kind: 'area', area, zmax: pick.z })} data-testid="prepare-area">Prepare this area</button></div>
             {lastLine('area')}
           </>

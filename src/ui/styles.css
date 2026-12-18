@@ -38,7 +38,7 @@ label.check { display: flex; align-items: center; gap: 7px; color: var(--text); 
 h1 { font-size: 28px; margin: 0 0 4px; }
 h2 { font-size: 16px; margin: 0; }
 h3 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
-h4 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 16px 0 6px; }
+h4 { font-size: 12px; letter-spacing: 0.01em; color: var(--muted); margin: 16px 0 6px; }
 a { color: var(--accent-text); cursor: pointer; }
 .muted { color: var(--muted); }
 .pad { padding: 6px 8px; }
@@ -64,7 +64,7 @@ a { color: var(--accent-text); cursor: pointer; }
 .map-crumb:hover:not(:disabled) { background: none; border: none; color: var(--text); text-decoration: underline; }
 .link-now { line-height: 1.5; }
 .link-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 2px; }
-.link-below-head { margin: 10px 0 2px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+.link-below-head { margin: 10px 0 2px; font-size: 11px; letter-spacing: 0.01em; }
 .thing-map-row { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; }
 .thing-map-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link-form { display: flex; flex-direction: column; gap: 10px; min-width: 360px; }
@@ -122,7 +122,7 @@ a { color: var(--accent-text); cursor: pointer; }
 .tl-canvas canvas { position: absolute; left: 0; top: 0; }
 /* Properties in groups that fold (D200). */
 .prop-group { border: 1px solid var(--line); border-radius: 2px; margin: 0 0 8px; background: var(--panel2); }
-.prop-head { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; border: none; background: none; border-radius: 2px; padding: 7px 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; color: var(--muted); }
+.prop-head { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; border: none; background: none; border-radius: 2px; padding: 7px 10px; font-weight: 600; letter-spacing: 0.01em; font-size: 11px; color: var(--muted); }
 .prop-head:hover:not(:disabled) { background: none; color: var(--text); }
 .prop-body { padding: 0 10px 10px; }
 .prop-body > :first-child { margin-top: 0; }
@@ -332,8 +332,8 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .map-gallery { padding: 14px 16px 20px; }
 .map-gallery-head h3 { margin: 0 0 4px; font-size: 16px; }
 .map-gallery-head p { margin: 0 0 10px; }
-.map-gallery-section h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-.map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.map-gallery-section h4 { margin: 12px 0 6px; font-size: 11px; letter-spacing: 0.01em; color: var(--muted); }
+.map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
 .map-card { position: relative; display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto 1fr; column-gap: 8px; row-gap: 2px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel2); cursor: pointer; min-height: 66px; }
 .map-card:hover { border-color: rgba(255,255,255,0.28); }
 .map-card.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: rgba(76,138,220,0.12); }
@@ -341,7 +341,8 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .map-card input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .map-card-icon { grid-row: 1 / 3; align-self: center; color: var(--accent2, var(--accent)); }
 .map-card-name { font-weight: 600; font-size: 13px; }
-.map-card-blurb { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.map-card-blurb { font-size: 11.5px; color: var(--muted); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-card { min-height: 52px; }
 .map-card .map-card-more { color: var(--muted); }
 .map-card .beta { position: relative; z-index: 1; white-space: nowrap; display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 2px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #1a1300; background: #e9b949; cursor: help; }
 .map-card .beta-q { display: inline-block; width: 11px; height: 11px; line-height: 11px; border-radius: 50%; text-align: center; background: rgba(0,0,0,0.25); color: #fff; font-size: 9px; }
@@ -378,7 +379,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .datebar input { width: 210px; text-align: center; font-weight: 600; }
 .spacer { flex: 1; }
 .section { border-bottom: 1px solid var(--line); }
-.section-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.section-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px 4px; font-size: 12px; letter-spacing: 0.01em; color: var(--muted); }
 .section-head button { white-space: nowrap; flex: none; }
 .section-body { padding: 0 4px 8px; }
 .row { padding: 5px 8px; border-radius: 2px; cursor: pointer; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -465,6 +466,8 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 /* (D381) On a flat map's paper: dark ink on a pale chip, readable over the paper and the desk alike. */
 .scalebar.on-paper { color: #2b2620; text-shadow: none; background: rgba(244, 240, 228, 0.88); padding: 3px 6px 2px; border-radius: 2px; }
 .scalebar.on-paper div { border-color: #2b2620; }
+/* (mapstudio-95) The scale bar drawn alike on every map: a chip, dark over the globe, pale on a flat map's paper. */
+.scalebar:has(> div):not(.on-paper) { background: rgba(10, 14, 20, 0.6); padding: 3px 6px 2px; border-radius: 2px; text-shadow: none; }
 .panel { padding: 12px 14px; }
 .panel .row { padding: 4px 6px; }
 .steps { padding-left: 18px; line-height: 1.6; }
@@ -613,7 +616,7 @@ button.primary .key { font-size: 11px; opacity: 1; }
 
 /* Grouped settings (shot and export panel) */
 .settings-group { border: 1px solid var(--line); border-radius: 2px; margin: 0 0 8px; background: var(--panel2); }
-.settings-group > summary { cursor: pointer; padding: 7px 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; color: var(--muted); list-style: none; }
+.settings-group > summary { cursor: pointer; padding: 7px 10px; font-weight: 600; letter-spacing: 0.01em; font-size: 11px; color: var(--muted); list-style: none; }
 .settings-group > summary::before { content: '▸ '; }
 .settings-group[open] > summary::before { content: '▾ '; }
 .settings-group .settings-body { padding: 2px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
@@ -707,6 +710,10 @@ label.file-button.small { padding: 3px 8px; font-size: 12px; }
 /* Search (Search.tsx) */
 .search { position: relative; margin-right: 8px; flex: 0 1 220px; min-width: 90px; }
 .search input { width: 100%; }
+/* (D530, mapstudio-17) Map Studio's search: a magnifier until opened. */
+.search.small { flex: 0 0 auto; min-width: 0; }
+.search.small input { position: absolute; width: 1px; opacity: 0; pointer-events: none; }
+.search-glass { border: none; background: none; font-size: 17px; padding: 0 6px; color: var(--muted); }
 .search-results { position: absolute; top: 100%; right: 0; width: 360px; max-height: 60vh; overflow: auto; z-index: 50; background: #242424; border: 1px solid rgba(255,255,255,0.15); border-radius: 2px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); padding: 4px 0; }
 .search-result { padding: 6px 10px; cursor: pointer; }
 .search-result.on { background: rgba(255,209,102,0.12); }
@@ -899,7 +906,7 @@ table.et .et-shots { text-align: right; }
 .date-popover-hint { font-size: 11px; margin-top: 6px; }
 /* What is shown (D84) */
 .show-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
-.show-table th { font-size: 11px; font-weight: normal; color: var(--muted, var(--muted2)); text-transform: uppercase; letter-spacing: 0.04em; text-align: center; padding: 2px 4px; }
+.show-table th { font-size: 11px; font-weight: normal; color: var(--muted, var(--muted2)); letter-spacing: 0.01em; text-align: center; padding: 2px 4px; }
 .show-table td { padding: 3px 4px; border-top: 1px solid var(--line); }
 .show-table td:not(:first-child) { text-align: center; width: 120px; }
 .range-row { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
@@ -930,7 +937,7 @@ input.count { width: 56px; padding: 2px 4px; }
 .terrain-section h3 { margin: 0; font-size: 13px; }
 .terrain-options { display: flex; flex-direction: column; gap: 6px; padding-left: 22px; }
 .sea-level-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
-.sea-level-table th { font-size: 11px; font-weight: normal; color: var(--muted, var(--muted2)); text-transform: uppercase; letter-spacing: 0.04em; text-align: left; padding: 2px 4px; }
+.sea-level-table th { font-size: 11px; font-weight: normal; color: var(--muted, var(--muted2)); letter-spacing: 0.01em; text-align: left; padding: 2px 4px; }
 .sea-level-table td { padding: 3px 4px; border-top: 1px solid var(--line); }
 .sea-level-table input[type=number] { width: 90px; }
 .sea-level-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -1001,7 +1008,24 @@ p.small { font-size: 11.5px; }
 .calendar-months td, .calendar-months th { padding: 1px 4px; text-align: left; font-weight: normal; }
 .calendar-months input { width: 140px; }
 .calendar-editor input.short, .calendar-months input.short, .calendar-months input[type=number] { width: 64px; }
-.calendar-leap, .calendar-era { gap: 6px; flex-wrap: wrap; align-items: center; margin: 3px 0; }
+.calendar-era { gap: 6px; flex-wrap: wrap; align-items: center; margin: 3px 0; }
+/* (D530, dialogs-118) The leap-year rule: each box with its own words, never broken inside. */
+.calendar-leap { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 3px 0; }
+.calendar-leap label.inline { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-direction: row; }
+/* (D530, mapstudio-109) Use this calendar kept in sight at the foot. */
+.calendar-actions { position: sticky; bottom: -16px; background: var(--panel); padding: 8px 0; margin-bottom: -8px; z-index: 2; border-top: 1px solid var(--line); }
+.inline-dialog .calendar-actions { bottom: 0; }
+/* (D530) What is shown: the terrain's and the history's folds. */
+.show-fold { margin: 6px 0; border-top: 1px solid var(--line); padding-top: 4px; }
+.show-fold > summary { cursor: pointer; font-weight: 600; padding: 3px 0; }
+.show-fold .terrain-section { margin-top: 4px; padding-top: 0; border-top: none; }
+/* (D530, mapstudio-61) The sea level's curve. */
+.sea-curve { width: 100%; max-width: 360px; height: 96px; display: block; margin: 6px 0; background: var(--panel2); border-radius: 2px; touch-action: none; }
+.sea-curve-zero { stroke: var(--line); stroke-dasharray: 3 3; }
+.sea-curve-now { stroke: #d33; stroke-width: 1; opacity: 0.7; }
+.sea-curve-line { fill: none; stroke: #4a9eda; stroke-width: 2; }
+.sea-curve-point { fill: #4a9eda; stroke: var(--panel); stroke-width: 1.5; cursor: ns-resize; }
+.sea-curve-point:hover { fill: #8cc8f0; }
 .calendar-problems { color: #ff8a80; margin: 8px 0; }
 /* A shot's audio reference track (D151) */
 .shot-waveform { height: 28px; margin: 6px 14px 0; align-self: stretch; }
@@ -1374,6 +1398,10 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .flat-options.side label.inline > input:not([type=checkbox]):not([type=range]) { flex: 1 1 0; min-width: 0; width: auto; margin: 0 0 0 auto; display: block; }
 .flat-options.side label.inline > input[type=number] { flex: 0 0 76px; }
 .flat-options.side label.inline.site-num > input[type=number] { flex: 0 0 62px; }
+/* A number with its unit (the Roads width, D530): the box and its "m" stay together; the words may wrap before them. */
+.num-unit { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex: none; margin-left: auto; }
+.num-unit > input[type=number] { width: 76px; min-width: 76px; margin: 0; display: inline-block; }
+.flat-options.side label.inline:has(> .num-unit) { white-space: normal; }
 /* The side view (D420): a strip over the top of the map. */
 .flat-side { position: absolute; left: 0; right: 0; top: 0; z-index: 6; display: flex; flex-direction: column; background: var(--panel, #1e1e1e); border-bottom: 1px solid var(--line, #3a3a3a); box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
 .flat-side-head { flex: 0 0 26px; display: flex; align-items: center; gap: 10px; padding: 0 8px; font-size: 12px; white-space: nowrap; overflow: hidden; }
@@ -2006,3 +2034,53 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (D529, scale-29) A long name shows whole: the Name box grows to two lines. */
 textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px; overflow: hidden; }
 .full-path > summary { cursor: pointer; font-size: 11px; color: var(--muted); }
+/* (D530) Map Studio's Maps and Layers rows: one line each, cut with … (mapstudio-46); a ⋯ on the row under the pointer
+   and the chosen one (mapstudio-37); renamed in place; a map dragged above, below or onto another (mapstudio-41, -42). */
+.section-head.quiet { padding: 4px 8px 2px; min-height: 0; }
+.map-row, .layer-row { flex-wrap: nowrap; }
+.map-row-name, .layer-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .row-more { visibility: hidden; border: none; background: none; padding: 0 4px; margin-left: auto; font-size: 15px; line-height: 1; color: var(--muted); }
+.row:hover .row-more, .row.sel .row-more, .row .row-more:focus-visible { visibility: visible; }
+.row-rename { flex: 1 1 auto; min-width: 0; padding: 1px 4px; }
+.map-row.drop-above { box-shadow: inset 0 2px 0 var(--accent); }
+.map-row.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
+.map-row.drop-on { outline: 1px dashed var(--accent); outline-offset: -1px; }
+.view-key { margin-left: auto; font-size: 10.5px; color: var(--muted); font-family: inherit; padding-left: 8px; align-self: center; }
+.view-sub { display: block; padding: 2px 12px 6px 44px; font-size: 12px; text-align: left; }
+.modal-back.see-through.beside > .modal { box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
+/* (D530) Map Studio's Properties: a ⧉ on a fold's title opens it in its own window (dialogs-25); even spacing in This map
+   (mapstudio-33); a faint Credits link at the foot (mapstudio-29); a blank planet's way to land (mapstudio-6). */
+.prop-group { position: relative; }
+.prop-action { position: absolute; right: 6px; top: 4px; }
+.prop-action .prop-window { font-size: 13px; padding: 0 4px; color: var(--muted); text-decoration: none; }
+.prop-action .prop-window:hover { color: var(--text); }
+.map-setup .world-options { padding: 2px 0 4px; gap: 4px; }
+.map-setup button.link.pad-link { padding: 2px 0 4px; }
+.faint-credits { display: block; margin: 4px 10px 10px; font-size: 11px; opacity: 0.6; }
+.blank-land { margin: 6px 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.blank-land p { margin: 0; }
+.studio-summary .primary { margin-top: 10px; }
+.ground-only { display: inline-flex; align-items: center; gap: 4px; margin: 0 8px; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.ground-only.on { color: var(--text); }
+/* The Terrain bar (D531): the common brushes as a row of buttons, a small slider beside Size and Strength. */
+.sculpt-options .sculpt-brushes { display: inline-flex; flex-wrap: wrap; }
+.sculpt-options .sculpt-brushes button { border-radius: 0; margin: 0 -1px 0 0; }
+.sculpt-options select.on { border-color: var(--accent, #4a8fe0); }
+.toolbar.sub label.inline > input.brush-slider { width: 70px; display: inline-block; margin: 0; padding: 0; }
+.city-rule { display: block; line-height: 1.9; }
+.city-rule > select { display: inline-block; width: auto; margin: 0 0 0 2px; }
+.space-distances { display: inline-flex; align-items: center; gap: 0; }
+.space-distances .seg-label { margin-right: 6px; font-size: 12px; color: var(--muted); }
+/* (mapstudio-82) After the first visit: the gallery's sentence hidden, each kind's explanation two lines. */
+.map-gallery.brief .map-gallery-head > p.muted { display: none; }
+.map-gallery.brief .map-gallery-form p.muted { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.map-gallery .kind-more { font-size: 12px; font-weight: normal; margin-left: 10px; }
+.story-year > input[type=number] { width: 90px; display: inline-block; margin: 0 0 0 6px; }
+.sculpt-options select[data-testid=sculpt-brush] { width: auto; }
+/* (mapstudio-105) Back to the map from a layer's Properties. */
+.back-to-map { display: block; font-size: 12px; margin: 0 0 4px; }
+/* (mapstudio-49) The coast's settings: the label above its list, the tick in line with the ones above. */
+.layer-option .coast-border-label { display: block; margin-top: 6px; }
+.layer-option .coast-border-label > select { display: block; width: 100%; margin-top: 3px; }
+.layer-option > label.check { display: flex; justify-content: flex-start; }
+.variation { display: flex; gap: 4px; align-items: center; } .variation > input { flex: 1 1 auto; min-width: 0; }

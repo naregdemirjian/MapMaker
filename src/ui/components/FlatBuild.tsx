@@ -313,7 +313,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
         {t.roads.mode === 'grid'
           ? <KindChooser block="road" value={t.roads.gridCls ?? 'street'} onChoose={(k) => set('roads', { gridCls: k.id })} testId="road-grid-class" />
           : <KindChooser block="road" value={t.roads.cls} onChoose={(k) => set('roads', { cls: k.id, width: k.width })} testId="road-class" />}
-        {t.roads.mode !== 'grid' && <label className="inline" title="The width of the next road drawn (its kind's own width is under Change…)">Width of the next road <input type="number" min={0.5} max={200} step={0.5} value={t.roads.width} onChange={(e) => set('roads', { width: num(e.target.value, 0.5, 200, 8) })} data-testid="road-width" /> m</label>}
+        {t.roads.mode !== 'grid' && <label className="inline" title="The width of the next road drawn (its kind's own width is under Change…)">Width of the next road <span className="num-unit"><input type="number" min={0.5} max={200} step={0.5} value={t.roads.width} onChange={(e) => set('roads', { width: num(e.target.value, 0.5, 200, 8) })} data-testid="road-width" /> m</span></label>}
         {t.roads.mode === 'grid' ? <>
           <label className="inline" title="How far apart the streets are">Every <input type="number" min={10} max={5000} value={t.roads.spacing} onChange={(e) => set('roads', { spacing: num(e.target.value, 10, 5000, 70) })} /> m</label>
           <label className="inline" title="How the grid is turned">Turned <input type="number" min={-90} max={90} value={t.roads.angle} onChange={(e) => set('roads', { angle: num(e.target.value, -90, 90, 0) })} />°</label>
@@ -454,7 +454,8 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       <option value={0}>Auto{hs ? ` (${autoInterval(hs.max - Math.min(hs.min, g.sea))} m)` : ''}</option>{[1, 2, 5, 10, 25, 50, 100, 250, 500].map((v) => <option key={v} value={v}>every {v} m</option>)}
     </select></label>
     {/* (flatcity-37) The four switches are Layers › Ground's (Contours, Colours by height, Hill shading, Spot heights). */}
-    {hs && <span className="muted" data-testid="ground-range">{Math.round(hs.min)} to {Math.round(hs.max)} m · cells of {g.cell} m</span>}
+    {/* (flatcity-67) The ground's size in plain words. */}
+    {hs && <span className="muted" data-testid="ground-range">{Math.round(hs.min) === Math.round(hs.max) ? `Flat, at ${Math.round(hs.min)} m` : `${Math.round(hs.min)} to ${Math.round(hs.max)} m high`} · ground detail every {g.cell} m</span>}
   </>;
 }
 
@@ -643,7 +644,7 @@ export function FlatMapProperties() {
         {size('width', 'Width')}
         {size('height', 'Height')}
       </div>
-      <div className="muted" data-testid="flat-map-info">{f.ground ? `Ground in cells of ${f.ground.cell} m · ` : ''}<span className="nowrap">{things.length.toLocaleString('en')} {things.length === 1 ? 'thing' : 'things'}</span></div>
+      <div className="muted" data-testid="flat-map-info">{f.ground ? `Ground detail: ${f.ground.cell} m · ` : ''}<span className="nowrap">{things.length ? `${things.length.toLocaleString('en')} ${things.length === 1 ? 'thing' : 'things'}` : 'nothing drawn yet'}</span></div>
     </div>
   );
 }
@@ -680,7 +681,8 @@ export function FlatThingProperties({ id }: { id: string }) {
   const size = t.kind === 'road' ? formatLength(lineLength(smoothRoad(t)), f.unit) : t.kind === 'river' ? formatLength(lineLength(t.geom), f.unit) : t.kind === 'area' || t.kind === 'lake' || t.kind === 'building' ? `${Math.round(ringArea(t.geom)).toLocaleString('en')} m²` : '';
   return (
     <div className="flat-thing" data-testid="flat-thing">
-      <h3>{t.name || what} <span className="muted">· {what}{size ? ` · ${size}` : ''}</span></h3>
+      {/* (flatcity-129) A thing without a name: its kind once, not twice. */}
+      <h3>{t.name || what} <span className="muted">{t.name ? `· ${what}` : ''}{size ? ` · ${size}` : ''}</span></h3>
       {f.symmetry && typeof t.props.twin === 'string' && t.props.twin.startsWith(`${f.symmetry.run}:`) && <p className="muted" data-testid="flat-thing-parts">One part of a symmetry: what you change here changes in the other parts too.</p>}
       <label>Name<input value={t.name} onChange={(e) => s.execute((w) => updateThing(w, t.id, { name: e.target.value }, 'Rename'))} data-testid="flat-thing-name" data-keep="" placeholder={t.kind === 'road' || t.kind === 'river' ? 'shown along it' : ''} /></label>
       {layers.length > 1 && <label>Layer<select value={t.layer} onChange={(e) => s.execute((w) => updateThing(w, t.id, { layer: e.target.value }, 'Move to another layer'))}>{layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}

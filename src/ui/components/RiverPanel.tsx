@@ -24,8 +24,9 @@ function CommitRange({ value, onCommit, testId, title, label }: { value: number;
 export function RiverSettings({ value, onChange, idPrefix }: { value: RiverSpec; onChange: (patch: Partial<RiverSpec>) => void; idPrefix: string }) {
   return (
     <span className="inline river-settings">
-      <label className="inline" title="How wide its water is drawn at its mouth (×1: as usual); narrower upstream and in its tributaries">Width
-        <NumberField min={0.2} max={6} step={0.1} def={1} value={value.width} onCommit={(v) => onChange({ width: v })} testId={`${idPrefix}-width`} /> ×
+      {/* (mapstudio-124) "Width ×1": the × before the number, not after the reset arrow where it looks like a close button. */}
+      <label className="inline" title="How wide its water is drawn at its mouth (×1: as usual); narrower upstream and in its tributaries">Width ×
+        <NumberField min={0.2} max={6} step={0.1} def={1} value={value.width} onCommit={(v) => onChange({ width: v })} testId={`${idPrefix}-width`} />
       </label>
       <CommitRange label="Winding" value={value.meander} onCommit={(v) => onChange({ meander: v })} testId={`${idPrefix}-meander`} title="How much it winds, at every scale: most on flat ground, least in the mountains (0: smoothly through its points)" />
       <CommitRange label="Tributaries" value={value.tributaries} onCommit={(v) => onChange({ tributaries: v })} testId={`${idPrefix}-tributaries`} title="How many tributaries the heights around it give it, where their water gathers (0: none)" />
@@ -46,12 +47,13 @@ export function RiverPanel({ id, spaceId }: { id: string; spaceId: string }) {
   const n = st.path.length;
   return (
     <div className="river-panel" data-testid="river-panel">
-      <h3>River</h3>
-      <p className="muted">Worked out from its {n} points{st.river ? '' : ' (drawn before rivers kept their settings: change one to make it like the rivers drawn now)'}. With Select on the map, drag a point to move it, Alt+click one to take it away, double-click the line between two to put one in.</p>
+      {/* (mapstudio-126) How to change its points: in the title's hover hint. */}
+      <h3 title={`Worked out from its ${n} points. With Select on the map, drag a point to move it, Alt+click one to take it away, double-click the line between two to put one in.`} data-testid="river-title">River</h3>
+      {!st.river && <p className="muted">Drawn before rivers kept their settings: change one to make it like the rivers drawn now.</p>}
       <div className="river-sel">
         <RiverSettings value={spec} onChange={(patch) => update({ river: { ...spec, ...patch } })} idPrefix="river-sel" />
       </div>
-      <p className="muted" data-testid="river-sel-when">{st.from ? `From ${fmt(fromStore(st.from.day, st.from.ms))} on.` : 'In the base world (at every date).'}</p>
+      <p className="muted" data-testid="river-sel-when">{st.from ? `From ${fmt(fromStore(st.from.day, st.from.ms))} on.` : 'At every date.'}</p>
       <div className="buttons">
         <button onClick={() => update({ seed: 1 + Math.floor(Math.random() * 999_999) })} title="The same river winding and branching another way" data-testid="river-sel-reshape">Another shape</button>
         <button className="danger" onClick={() => { s.execute((wd) => cmd.removeTerrainStamp(wd, spaceId, id)); s.set({ selection: null }); }} data-testid="river-sel-delete">Remove the river</button>

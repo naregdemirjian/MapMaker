@@ -192,9 +192,12 @@ export function SearchBox() {
     }
     setOpen(false); setQ(''); (document.activeElement as HTMLElement | null)?.blur();
   };
+  // (D530, mapstudio-17) On Map Studio a small magnifier, opening into the box on a click or Ctrl+F.
+  const small = s.pageNow() === 'map' && !open && !q;
   return (
-    <div className="search" ref={box}>
-      <input value={q} placeholder={keyWords('Search… (Ctrl+F)')} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} data-testid="search"
+    <div className={`search${small ? ' small' : ''}`} ref={box}>
+      {small && <button className="search-glass" onClick={() => { setOpen(true); setTimeout(() => box.current?.querySelector('input')?.focus(), 0); }} title={keyWords('Search (Ctrl+F)')} aria-label="Search" data-testid="search-glass">⌕</button>}
+      <input value={q} placeholder={keyWords('Search… (Ctrl+F)')} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => { if (!q) setOpen(false); }} data-testid="search"
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i) => Math.min(results.length - 1, i + 1)); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }

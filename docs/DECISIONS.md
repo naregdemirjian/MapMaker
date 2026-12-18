@@ -61,6 +61,110 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D532. Map Studio, step 3c.3: less in the way, plainer words (18 December 2026)
+
+**Why.** Step 3c.3 of the interface plan (D486): small things that stood in the way in Map Studio.
+
+**What.**
+- **Tool strip** (mapstudio-13): left out of Map Studio where Select is the only tool (solar systems, star maps,
+  galaxies, blank planets); the options bar already hid with Select in hand.
+- **A layer's Properties** (mapstudio-103, -105, -49): "‹ <map>" at the top goes back to the map's settings; no
+  Design… in Map Studio (History and the Looks studio keep it); the coast's label above its list.
+- **River** (mapstudio-124, -126): "Width ×" before its number; the help on moving points in the title's hover.
+- **New map** (mapstudio-128, -129): cards at least 250 pixels wide, each description one line (the whole in the
+  hover); "Variation" with ⟳ for planets, invented stars and galaxies.
+- **Scale bar** (mapstudio-95): one chip on every map, dark over the globe, pale on a flat map's paper.
+- **Flat and city maps** (flatcity-67, flatcity-129 partly): "Flat, at 20 m · ground detail every 20 m"; "Ground
+  detail: 20 m · nothing drawn yet"; a thing without a name names its kind once.
+- Built with 3c.1 and 3c.2 (D530, D531): mapstudio-21, -29, -30, -39, -41, -55, -71, -76, -93, -96, -97, -98, -99,
+  -112, -113, -118, -122, -33, dialogs-57 (the data notes out of the working windows), -85, -119, -120, -164,
+  properties-57.
+
+**Checked.** Type check; `npm test` (1,315 pass); build; a scratch browser run (Earth and the solar system at 1,700 × 950): the
+tool strip there and gone, the layer's back link and no Design…, the gallery's cards; two pictures looked at.
+
+**Left.** mapstudio-43 (New map: "It is on [map] as …", linking as it is made: a form of the link window inside the
+gallery, medium); mapstudio-115 (one name and table for sea levels on flat maps and the Earth); flatcity-129's words
+for a road's height and "Make its close-up real", and the ticks' spacing (the texts pass).
+
+### D531. Map Studio, step 3c.2: the Terrain bar by hand, cities added in one place, a start year (18 December 2026)
+
+**Why.** Step 3c.2 of the interface plan (D486). The Terrain bar hid its brushes in a list of 16, forgot the user's
+strength when another brush was taken, and gave its help twice; What is shown added dozens of cities to the history;
+a new map always opened in 2000.
+
+**What.**
+- **Terrain** (mapstudio-19, -50, -51, -52, -53, -54, -55, -60, -123): the eight common brushes as buttons (keys 1 to
+  8), the rest under More… in groups (Shape, Even out, Land and sea); [ and ] change the size, Shift+[ and ] the
+  strength, and a small slider sits beside each box; each brush keeps its own size and strength while the app is open;
+  Alt reverses Raise and Lower; "Changes: at every date / from … on"; the help only in the hover and the status
+  line; "Remove all N strokes (with M drawn rivers)" in the bar's ⋯, with Undo; Paint a biome only on generated and
+  simulated planets; "Shape the terrain (T)" in This map.
+- **Cities** (mapstudio-118, -119, dialogs-85): the rule one sentence above its slider; "No" and "None"; the cities
+  the rules would show but the map lacks are added through Add today's cities, opened with those rules.
+- **New map** (session-14, mapstudio-82): "The story starts in [year]" for the Earth, flat, city and planet maps: the
+  map opens there, the time bar round it; after the first visit the gallery's texts are two lines with "More about
+  this kind".
+- **Solar systems** (mapstudio-131, space-23, mapstudio-87): "Distances: True | Compressed" shows which is on; the
+  Orbits button is no longer lit in Side by side; an empty own system offers + Star and + Planet in its card only.
+- Built with 3c.1 (D530): mapstudio-17, -35, -38, -42, -44, -46, -48, -63, -65, -66, -70, -75, -84, -100, -101, -121,
+  mapstudio-110, dialogs-26, -118, flatcity-85. Already so (D498, D515): mapstudio-89 (the flat map's look in one
+  chooser, Send to… in File).
+- e2e tests follow the moved controls (brush buttons, the ⧉ windows, File › Export data).
+
+**Checked.** Type check; `npm test` (1,315 pass); build; a scratch browser run (Earth at 1,700 × 950; the solar system): start
+year 1453 with the bar 1353 to 1553, the brush buttons, no biome on the Earth, strength kept, ] and 2, the words,
+the Distances switch and a plain Orbits button; two pictures looked at.
+
+**Left.** mapstudio-115 (one name and table for sea levels on flat maps and the Earth: a shared table, step 3c.3 or
+later); the Distances switch in the View menu and out of Undo (mapstudio-131, partly).
+
+### D530. Map Studio, step 3c.1: the ground first, a slim line of time, floating windows, maps and layers by hand (18 December 2026)
+
+**Why.** Step 3c.1 of the interface plan (D486; 37 points). Map Studio carried History's things (the full Timeline,
+countries' editors, statistics), repeated each setting as a link and a group, locked the map behind the windows whose
+effect is seen on it, and left maps and layers without renaming, order or a menu. Two faults found on city maps too.
+
+**What.**
+- **Layout** (mapstudio-1, -11, -12, -88, -10, shell-27, flatcity-85): Maps over Layers; History's slim time bar (no
+  recording on this page; "▴ Timeline" unfolds the full one over it); on windows under 1,600 pixels the side columns
+  start folded. A flat or city map has its own Map Studio layout (`map-flat`): only the tools left of the map, Maps and
+  Layers as tabs over Properties. The gallery is a large window over the map (Window › New map still opens its tab).
+  A project opens on the map. Old first layouts are replaced; ones arranged by hand stay.
+- **A panel only where its things can be** (the lead's fault): `panelFits`: on a flat map Countries holds districts
+  and owners, so it is "Districts" in History and Looks and left out of Map Studio and the Timeline (the layout keeps
+  it); no Statistics there. Drawn only: the Window menu and `openPanel` follow it.
+- **Windows beside the map** (mapstudio-2, -75): What the map shows, Sea level over time and Prepare the Earth's
+  heights float at the right without darkening or locking the map (`DialogFrame beside`); the area to prepare is
+  outlined on the map and follows it.
+- **Properties, nothing chosen** (mapstudio-22, -23, -26, -31, -32, -120, -6, dialogs-25, dialogs-37): This map,
+  What the map shows (its Terrain fold first), Sea level, "Calendar: Julian", Links, Speed; each fold a ⧉ to its own
+  window; no repeated links, no statistics (Map menu, Timeline), no credits (a faint link at the foot, Help menu). The
+  Earth box says what it does; on a generated planet it waits under More. A blank planet: "Give it land…" (the
+  generated planet's sliders, seed and picture; `setWorldPlanet`, one undo). Getting started fits the page.
+- **Chosen things** (mapstudio-85, -59): a country, city or event is a short summary with "Open in History ›"; a
+  clicked place says land or sea and its height or depth.
+- **What the map shows** (mapstudio-68, -73, -74, -116): the ground's rows first, the history's folded; short names
+  in the panel; the terrain's settings in a fold at the top with "Prepare the Earth's heights…".
+- **Sea level** (mapstudio-61, dialogs-116): a small curve whose points drag; replacing or clearing dates says Undo.
+- **Calendar** (mapstudio-108, -109): "Use this calendar" stays at the foot; Close was not shown in place already.
+- **Maps and Layers** (mapstudio-4, -28, -36, -37, -45, -47, -102): rename in place (double-click; the title too); a ⋯
+  menu; the grey note a word or none; a layer's menu (Rename, Move up and down, Delete saying what is on it, Undo);
+  "drawing here" on one layer only, with a territory tool, in History; + Layer greyed without a map.
+- **Terrain** (mapstudio-7, -57, -58): the brush's circle before the stroke; the Terrain tool turns the Terrain view
+  on; "Ground only" in the bar hides countries, borders, names, cities, characters while working here.
+- Shared with later steps and built here (same code): the magnifier search, no map chooser, the Map, History and Help
+  menus, View keys, headings in normal letters, the link window's defaults (dialogs-41), the city words on flat maps (D531, D532).
+- City maps' Roads (the lead's fault): the width's box keeps its "m" beside it; the words wrap above them.
+
+**Checked.** Type check; `npm test` (1,315; two layout tests brought to the new layout); build; a scratch browser run (Mongols, a city at 1,440 × 900): the layout's tabs,
+no chooser, the magnifier, the Properties' text, layer kinds and menu, a map renamed in place, the summary, the sea
+curve beside the map (pointer passes through), Countries left out on a city in Map Studio and "Districts" in History;
+three pictures looked at.
+
+**Not kept.** A render-time move of Maps and Layers into the right column on flat maps (clicks on its tabs would act on
+the real layout): a second kept layout instead. Lakes and rivers named at a clicked place: no cheap lookup; left out.
+
 ### D529. Shots and Export, step 3e.3: pictures on the shots, renaming in place, plainer words, an export's own name (17 December 2026)
 
 **Why.** Step 3e.3 of the interface plan (D486), 36 points: shots found only by name, words in capitals or twice,
@@ -156,6 +260,7 @@ scrolled away, twenty groups open at once, the shot's texts set only in the pane
 **Checked.** As D529 (the same run).
 
 **Left.** None of the 37. present-40 was already met by D502 (the export's bar and Stop in the status bar).
+
 
 ### D526. Building a city, step 3h.7: the panels show their choices as pictures and keep the rare ones folded (18 December 2026)
 

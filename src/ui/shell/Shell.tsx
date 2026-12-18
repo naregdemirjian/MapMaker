@@ -17,12 +17,14 @@ import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, flatOf } from '../../domain/flat.t
 import { FlatTop } from '../components/FlatBuild.tsx';
 import { UndoButtons, LastChange } from '../components/UndoButtons.tsx';
 import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour } from '../flat-views.ts';
+import { VIEW_KEYS } from '../commands.ts';
+import { terrainSourceOf } from '../../world-model/world-settings.ts';
 
 /** The studios, and what belongs to every one of them: the map viewed, search, undo and redo, the page's layout. */
 export function StudioBar() {
   const s = useStore();
   const page = s.pageNow(), studio = studioOf(page), name = PAGES.find((p) => p.id === page)!.name;
-  const saved = !!s.docks[page].saved;
+  const saved = !!s.docks[s.dockKey()].saved;
   return (
     <nav className={`studio-bar${flatNow(s) ? ' has-flat' : ''}`} data-testid="studio-bar">
       <div className="studios" role="tablist" aria-label="Studios">
@@ -35,7 +37,11 @@ export function StudioBar() {
           and the buttons here stay where they are in every studio. (Window › Presentation: Shots and Presentation: Export.) */}
       {s.cameFrom && s.world && <button className="small back-jump" onClick={() => s.goBack()} data-testid="back-jump"
         title={`Back to where you came from, with the same thing chosen (${keyWords('Alt+←')}, or the mouse's Back button)`}>← Back to {PAGES.find((p) => p.id === s.cameFrom!.page)?.name ?? 'the page before'}</button>}
-      <MapChooser />
+      {/* (D530, mapstudio-96) Not on Map Studio: its Maps list does the same. */}
+      {page !== 'map' && <MapChooser />}
+      {/* (D530, mapstudio-58) One click hides countries, names, cities and characters while the ground is worked on. */}
+      {page === 'map' && s.world && !s.onStarMap && <label className={`small ground-only${s.groundOnly ? ' on' : ''}`} title="Hide countries, borders, names, cities and characters while working here (What the map shows is not changed)" data-testid="ground-only">
+        <input type="checkbox" checked={s.groundOnly} onChange={(e) => s.set({ groundOnly: e.target.checked })} /> Ground only</label>}
       <div className="spacer" />
       <FlatTop />
       <SearchBox />
@@ -88,8 +94,11 @@ function ViewButton() {
               onClick={() => { s.chooseView(v.id); setOpen(false); }} data-testid={`view-${v.id}`}>
               <span className={`view-icon view-icon-${v.id}`} />
               <span className="view-text"><b>{v.name}</b><small>{v.disabled ?? v.hint}</small></span>
+              {VIEW_KEYS[v.id] && <kbd className="view-key">{keyWords(VIEW_KEYS[v.id]!)}</kbd>}
             </button>
-          ))}
+          )).flatMap((b, i) => (views[i].id === 'terrain' && !presenting && terrainSourceOf(s.world?.get('map_space', s.spaceId)) ? [b,
+            // (D530, mapstudio-70) The terrain's look, straight from its view.
+            <button key="terrain-look" className="view-sub link" onClick={() => { s.set({ dialog: 'show' }); setOpen(false); }} data-testid="view-terrain-look">Terrain look…</button>] : [b]))}
           {flat && <div className="view-ticks" data-testid="view-ticks">
             {FLAT_TICKS.map((t) => (
               <label key={t.id} className="view-tick" title={t.hint}>

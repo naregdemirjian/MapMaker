@@ -96,7 +96,7 @@ export function pickPlaces(places: TodayPlace[], countries: Set<string> | null, 
 }
 
 export const ECONOMIC_LEVELS = [
-  { id: 0, name: 'None kept for being economic centres' },
+  { id: 0, name: 'None' },
   { id: 3, name: 'World cities (global economic centres)' },
   { id: 2, name: 'World cities and each country\'s largest city' },
   { id: 1, name: 'World cities and each country\'s three largest' },

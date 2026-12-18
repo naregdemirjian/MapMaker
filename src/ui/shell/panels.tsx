@@ -1,6 +1,6 @@
 // What each panel holds (S1, D234): the panels of the studios, by their ids (studios.ts lists them). Each is drawn
 // once, wherever its tab is docked (Dock.tsx moves it there without drawing it again).
-import { useStore } from '../store.ts';
+import { useStore, store } from '../store.ts';
 import { isSpaceMap } from '../../world-model/world-settings.ts';
 import { MapView } from '../components/MapView.tsx';
 import { SpaceView } from '../components/SpaceView.tsx';
@@ -85,5 +85,7 @@ export function PanelContent({ id }: { id: PanelId }) {
 export function panelTitle(id: PanelId, page: Parameters<typeof presents>[0]): string {
   // (D524, timeline-92) On the Timeline page too the small map is a preview.
   if (id === VIEWER) return presents(page) || page === 'timeline' ? 'Preview' : 'Map';
+  // (D530) On a flat or city map the Countries panel holds its districts and owners.
+  if (id === 'countries' && store.world?.get('map_space', store.spaceId)?.kind === 'plane') return 'Districts';
   return panelInfo(id)?.title ?? id;
 }

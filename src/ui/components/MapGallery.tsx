@@ -1,7 +1,7 @@
 // The gallery of maps (D235): every kind of map there is, as cards by family (planets, flat maps, space; D354: families
 // that open into choices of their own); the one chosen shows its settings, and Create makes it. A panel of Map Studio (from the New map dialog it
 // replaces), in front when a project has no map yet; Map › New map… and the Maps list's "+ Map" open it.
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 // (start-47, D497: the number boxes here are the shared one, which waits for Enter or for the box to be left. Before,
 // emptying a box put its smallest value back at once, so 300 typed after it became 2,300.)
 import { NumberField } from '../inputs.tsx';
@@ -10,6 +10,7 @@ import { NewFlatForm, newFlatSize } from './FlatBuild.tsx';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { gregorian, PRESENT_YEAR } from '../../core-time/index.ts';
+import { isBaseEvent } from '../../world-model/schema.ts';
 import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
 import { spaceCamera } from '../../space/space-view.ts';
 import { PlanetChooser, newSeed, Modal } from './Dialogs.tsx';
@@ -96,12 +97,21 @@ function KindIcon({ icon }: { icon: string }) {
 }
 
 /** The gallery panel: the cards, the chosen kind's settings, and Create. */
+/** (session-14) The kinds of map a story is set on (not the sky's, nor the Earth through geological time, nor a designed planet). */
+const storyYear = (k: MapKind) => k === 'earth' || k === 'flat' || k === 'region' || k === 'city' || k === 'planet' || k === 'round';
+
 export function MapGallery() {
   const s = useStore();
   // (A project with a map already: a blank planet chosen, its family open; a new project: the Earth.)
   const [kind, setKind] = useState<MapKind>(() => (s.onStarMap ? 'starworld' : s.world?.all('map_space').length ? 'round' : 'earth')); // (starmap-60) from a star map: a star map
   const [group, setGroup] = useState<GroupId | null>(() => groupOf(kind));
   const [name, setName] = useState('');
+  // (mapstudio-82) After the first visit the explanations are short: two lines, with "More about this kind".
+  const [seen] = useState(() => { try { return localStorage.getItem('mapmaker.gallery-seen') === '1'; } catch { return false; } });
+  const [more, setMore] = useState(false);
+  // (session-14) Optional: the year the story starts in; the map opens there, the time bar around it.
+  const [startYear, setStartYear] = useState('');
+  useEffect(() => () => { try { localStorage.setItem('mapmaker.gallery-seen', '1'); } catch { /* (no storage) */ } }, []);
   const [km, setKm] = useState('6371');
   const [inv, setInv] = useState({ seed: newSeed(), count: 300, radiusLy: 50, shape: 'sphere' as 'sphere' | 'disc' });
   const [gal, setGal] = useState({ seed: newSeed(), systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true });
@@ -136,6 +146,13 @@ export function MapGallery() {
     if (space) s.setCamera(spaceCamera());
     // The Earth through geological time (D134): its timeline from 540 million years ago to today, at Pangaea.
     if (kind === 'paleo') { s.fitTimeline(); s.setTime(gregorian.fromCivil({ year: PRESENT_YEAR - 250_000_000 })); }
+    const y = Math.round(Number(startYear));
+    if (storyYear(kind) && startYear.trim() && Number.isFinite(y)) {
+      s.setTime(gregorian.fromCivil({ year: y }));
+      const tl = s.timeline, empty = !s.world!.all('event').some((e) => !isBaseEvent(e.id));
+      s.set({ timeline: empty ? { start: y - 100, end: y + 100 } : { start: Math.min(tl.start, y - 20), end: Math.max(tl.end, y + 20) } });
+    }
+    setStartYear('');
     setName('');
     if (s.dialog === 'new-world') s.set({ dialog: null });
     shown();
@@ -166,12 +183,12 @@ export function MapGallery() {
         <input type="radio" name={isGroup(k.id) ? 'map-group' : 'map-kind'} checked={on} onChange={() => (isGroup(k.id) ? open(k.id) : pick(k.id as MapKind))} data-testid={`new-map-${k.id}`} />
         <KindIcon icon={k.icon} />
         <span className="map-card-name">{k.name}{isGroup(k.id) && <span className="map-card-more" aria-hidden="true">{"\u00a0›"}</span>}{k.beta && <span className="beta" title={k.beta} data-testid={`beta-${k.id}`}>Beta <span className="beta-q">?</span></span>}</span>
-        <span className="map-card-blurb">{k.blurb}</span>
+        <span className="map-card-blurb" title={typeof k.blurb === 'string' ? k.blurb : undefined}>{k.blurb}</span>
       </label>
     );
   };
   return (
-    <div className="map-gallery" data-testid="map-gallery">
+    <div className={`map-gallery ${seen && !more ? 'brief' : ''}`} data-testid="map-gallery">
       <div className="map-gallery-head">
         <h3>{empty ? 'Choose the first map of this project' : 'A new map'}</h3>
         <p className="muted">Each map has its own ground, layers and territorial history; events and countries are shared by the whole project.</p>
@@ -189,9 +206,10 @@ export function MapGallery() {
         </section>
       ))}
       <div className="map-gallery-form" data-testid="map-gallery-form">
-        <h4>{ALL_KINDS.find((k) => k.id === kind)?.name}</h4>
+        <h4>{ALL_KINDS.find((k) => k.id === kind)?.name}{seen && <button className="link kind-more" onClick={() => setMore(!more)} data-testid="new-map-more-about">{more ? 'Less' : 'More about this kind'}</button>}</h4>
         {kind === 'starworld' ? <NewStarMapForm key="starworld" onDone={openStar} onCancel={() => pick('stars')} /> : <>
         <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'flat' || kind === 'city' ? 'e.g. Old Town' : kind === 'region' ? 'e.g. The Lowlands' : kind === 'earth' ? 'Earth' : kind === 'stars' ? 'e.g. Nearby stars' : kind === 'solar' || kind === 'customsolar' ? 'e.g. The solar system' : kind === 'invented' ? 'e.g. The Veyran Reach' : kind === 'milkyway' ? 'e.g. The Milky Way' : kind === 'galaxy' ? 'e.g. The Far Spiral' : 'e.g. Aster Prime'} data-testid="new-map-name" /></label>
+        {storyYear(kind) && <label className="inline story-year" title="Leave it empty to start in 2000; the date can be changed at any time on the time bar">The story starts in <input type="number" step={1} value={startYear} placeholder="2000" onChange={(e) => setStartYear(e.target.value)} data-testid="new-map-start-year" /></label>}
         {kind === 'milkyway' || kind === 'galaxy' ? <>
           {kind === 'galaxy' && <div className="galaxy-design" data-testid="new-map-galaxy-design">
             <button className="primary" onClick={() => s.set({ dialog: 'galaxy-studio', studioSpaceId: null, studioName: name.trim() })} data-testid="new-map-galaxy-studio">Design a galaxy…</button>
@@ -205,7 +223,7 @@ export function MapGallery() {
               <label>Arms<NumberField min={1} max={8} step={1} value={gal.arms} onCommit={(n) => setGal({ ...gal, arms: Math.round(n) })} testId="new-map-galaxy-arms" /></label>
               <label>Winding (degrees)<NumberField min={4} max={40} value={gal.pitch} onCommit={(n) => setGal({ ...gal, pitch: n })} title="How far the arms open out: small, tightly wound; large, open" testId="new-map-galaxy-pitch" /></label>
               <label>Radius (light-years)<NumberField min={1000} max={500000} step={1000} value={gal.radiusLy} onCommit={(n) => setGal({ ...gal, radiusLy: n })} testId="new-map-galaxy-radius" /></label>
-              <label>Seed<NumberField min={1} step={1} value={gal.seed} onCommit={(n) => setGal({ ...gal, seed: Math.round(n) })} testId="new-map-galaxy-seed" /></label>
+              <label title="The same variation and settings always make the same galaxy">Variation<span className="variation"><NumberField min={1} step={1} value={gal.seed} onCommit={(n) => setGal({ ...gal, seed: Math.round(n) })} testId="new-map-galaxy-seed" /><button type="button" className="small" onClick={() => setGal({ ...gal, seed: newSeed() })} title="Another variation" aria-label="Another variation" data-testid="new-map-galaxy-seed-again">⟳</button></span></label>
               <label className="check"><input type="checkbox" checked={gal.bar} onChange={(e) => setGal({ ...gal, bar: e.target.checked })} /> A bar across the middle</label>
             </>}
           </div>
@@ -216,7 +234,7 @@ export function MapGallery() {
           <div className="two">
             <label>Stars<NumberField min={2} max={3000} step={1} value={inv.count} onCommit={(n) => setInv({ ...inv, count: Math.round(n) })} testId="new-map-invented-count" /></label>
             <label>Reaching (light-years)<NumberField min={5} max={5000} value={inv.radiusLy} onCommit={(n) => setInv({ ...inv, radiusLy: n })} testId="new-map-invented-radius" /></label>
-            <label>Seed<NumberField min={1} step={1} value={inv.seed} onCommit={(n) => setInv({ ...inv, seed: Math.round(n) })} testId="new-map-invented-seed" /></label>
+            <label title="The same variation and settings always make the same stars">Variation<span className="variation"><NumberField min={1} step={1} value={inv.seed} onCommit={(n) => setInv({ ...inv, seed: Math.round(n) })} testId="new-map-invented-seed" /><button type="button" className="small" onClick={() => setInv({ ...inv, seed: newSeed() })} title="Another variation" aria-label="Another variation" data-testid="new-map-invented-seed-again">⟳</button></span></label>
             <label>Shape<select value={inv.shape} onChange={(e) => setInv({ ...inv, shape: e.target.value as 'sphere' | 'disc' })}><option value="sphere">A sphere round the home star</option><option value="disc">A flat disc</option></select></label>
           </div>
           <p className="muted" data-testid="new-map-invented-note">Stars round a home star, most of them red dwarfs as around the Sun, with names of their own (the faintest numbered). The same seed gives the same stars; held stars and lanes work as on the real map.</p>

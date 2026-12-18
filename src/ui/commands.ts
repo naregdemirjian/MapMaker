@@ -3,12 +3,12 @@
 // command has one home and one description.
 import type { ViewId } from './map-views.ts';
 import { store, type AppStore, type MenuItem, type DialogName } from './store.ts';
-import { STUDIOS, PAGES, PANELS, presents, panelOn } from './shell/studios.ts';
+import { STUDIOS, PAGES, PANELS, presents, panelOn, panelFits } from './shell/studios.ts';
 import { holderOf, visiblePanels, VIEWER } from './shell/dock.ts';
 import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
 import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
-import { basemapSourceOf, isSpaceMap } from '../world-model/world-settings.ts';
+import { basemapSourceOf, isSpaceMap, terrainSourceOf } from '../world-model/world-settings.ts';
 import { renameMapAsked, copyMapNow, deleteMapNow } from './link-actions.ts';
 import { add } from '../core-time/index.ts';
 import { calendarNow } from './calendar-now.ts';
@@ -57,13 +57,14 @@ export function defaultCompareTime(s: AppStore) {
  * was last, else floating), one behind another tab comes to the front, and one in front closes.
  */
 const panel = (id: string, name: string): Command => ({
-  id: `panel-${id}`, name, visible: (s) => panelOn(id, s.pageNow()), checked: (s) => s.panelOpen(id),
+  id: `panel-${id}`, name, visible: (s) => panelOn(id, s.pageNow()) && panelFits(id, s.pageNow(), space(s)), checked: (s) => s.panelOpen(id),
   // (D501: one in a folded column, out of sight, opens its column.)
   run: (s) => { const h = holderOf(s.dockNow(), id); if (h && h.active === id && visiblePanels(s.dockNow()).includes(id)) s.closePanel(id); else s.openPanel(id); },
 });
 const PANEL_COMMANDS = PANELS.filter((p) => p.id !== VIEWER).map((p) => panel(p.id, p.title));
 
 /** (D439) The views there are, as the View menu names them. */
+export const VIEW_KEYS: Partial<Record<ViewId, string>> = { map: 'Ctrl+1', terrain: 'Ctrl+2', globe: 'Ctrl+3' };
 const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Map'], ['terrain', 'Terrain'], ['globe', 'Globe'], ['orbits', 'Orbits'], ['row', 'Side by side'], ['3d', '3D'], ['chart', 'Chart'], ['picture', 'Picture']];
 
 /** The Border pen's drawing on the map viewed has something to take back (D496). */
@@ -128,7 +129,8 @@ export const COMMANDS: Command[] = [
   // View
   // (D439) The views of the map open: the same choices as the View button's, only those the map offers.
   ...VIEW_NAMES.map(([id, name]): Command => ({
-    id: `view-${id}`, name, visible: (s) => s.viewsNow().some((v) => v.id === id), enabled: (s) => s.viewsNow().some((v) => v.id === id && !v.disabled),
+    // (D530, mapstudio-21) Map, Terrain and Globe by Ctrl+1, 2, 3, shown in the View button's list too.
+    id: `view-${id}`, name, shortcut: VIEW_KEYS[id], visible: (s) => s.viewsNow().some((v) => v.id === id), enabled: (s) => s.viewsNow().some((v) => v.id === id && !v.disabled),
     checked: (s) => s.viewNow() === id, run: (s) => s.chooseView(id),
   })),
   // (D498, flatcity-5) A flat or city map's ticks: the close-up, the heights, the tilt. Ways to see it, no steps of Undo.
@@ -137,6 +139,12 @@ export const COMMANDS: Command[] = [
     run: (s) => { const here = flatNow(s); if (here) setFlatTick(t.id, !t.on(here.f), s); },
   })),
   { id: 'show', name: 'What the map shows…', run: dialog('show') },
+  // (D530, mapstudio-93) The map's setup in the Map menu: its terrain's look, sea level, calendar, what it shows.
+  { id: 'terrain-look', name: 'Terrain look…', enabled: (s) => world(s) && !!space(s) && !!terrainSourceOf(space(s)), run: dialog('show') },
+  { id: 'sea-level', name: 'Sea level over time…', enabled: (s) => world(s) && earth(s) && space(s)?.kind !== 'plane', run: dialog('sea-level') },
+  { id: 'calendar', name: 'Calendar…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: (s) => s.panelOrDialog('calendar', 'calendar') },
+  // (D530, mapstudio-29, properties-57) The data's sources for every kind of map, the stars' database among them.
+  { id: 'data-sources', name: 'Data sources and credits…', run: dialog('data-sources') },
   // (D358) The Earth's heights downloaded ahead: sharp at once, and offline.
   { id: 'prepare-heights', name: 'Prepare the Earth\'s heights…', enabled: (s) => earth(s), run: dialog('prepare-heights') },
   { id: 'guide-countries', name: 'Guides: today\'s country borders', enabled: (s) => world(s) && earth(s), checked: (s) => s.referenceBorders, run: (s) => s.set({ referenceBorders: !s.referenceBorders }) },
@@ -216,11 +224,11 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
   { id: 'file', name: 'File', items: ['projects', 'close-project', 'versions', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), ...FLAT_TICKS.map((t) => `flat-${t.id}`), '-', 'show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
-  { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'new-layer', 'flat-library', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
-  { id: 'history', name: 'History', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
+  { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'terrain-look', 'sea-level', 'calendar', 'show', '-', 'new-layer', 'flat-library', '-', 'statistics'] },
+  { id: 'history', name: 'History', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },
   { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'map-alone', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout'] },
-  { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', 'detail-test'] },
+  { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', 'detail-test'] },
 ];
 
 export const canRun = (c: Command, s: AppStore = store): boolean => !c.enabled || c.enabled(s);

@@ -20,16 +20,20 @@ import { FillSwatch } from '../components/CountryFill.tsx';
 import { lookedEntity } from '../../domain/group-looks.ts';
 import { openMenu, entityMenu, groupMenu, eventMenu } from '../components/ContextMenu.tsx';
 import { mapMenuItems } from '../link-actions.ts';
+import { deleteWorldLayer, moveWorldLayer, orderMaps, layerHoldings, showLayers } from '../../domain/map-ops.ts';
+import { renameMap } from '../../domain/links.ts';
+import { fieldLayerStyleOf, FIELD_TYPES } from '../../domain/fields.ts';
 import { FeatureRows, featureLayers } from '../components/Features.tsx';
 import { typeColor } from '../../domain/event-types.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { nameMatches } from '../name-match.ts';
 import { fmt } from '../inputs.tsx';
 
-function Section({ title, onAdd, addLabel, children }: { title: string; onAdd?: () => void; addLabel?: string; children: React.ReactNode }) {
+/** `quiet` (D530, mapstudio-97): no heading line where the panel's tab already names it; its + stays at the right. */
+function Section({ title, onAdd, addLabel, addOff, quiet, children }: { title: string; onAdd?: () => void; addLabel?: string; addOff?: string; quiet?: boolean; children: React.ReactNode }) {
   return (
     <section className="section">
-      <div className="section-head list-head"><span>{title}</span>{onAdd && <button className="small" onClick={onAdd} title={addLabel}>+ {addLabel ?? 'New'}</button>}</div>
+      <div className={`section-head list-head${quiet ? ' quiet' : ''}`}><span>{quiet ? '' : title}</span>{onAdd && <button className="small" onClick={onAdd} disabled={!!addOff} title={addOff ?? addLabel} data-testid={quiet ? `add-${title.toLowerCase()}` : undefined}>+ {addLabel ?? 'New'}</button>}</div>
       <div className="section-body">{children}</div>
     </section>
   );
@@ -270,34 +274,16 @@ export function ListPanel({ list }: { list: ListKind }) {
         <div className="muted pad" data-testid="events-hidden">{hiddenEvents} hidden by the group filter · <button className="link" onClick={() => s.set({ eventFilter: null })}>show all</button></div>
       )}
       <div className="lists">
-      {on('maps') && <Section title="Maps" onAdd={() => s.openGallery()} addLabel="Map">
+      {on('maps') && <Section title="Maps" onAdd={() => s.openGallery()} addLabel="Map" quiet>
         {/* (D441) Linked maps stand under the map they are on. */}
-        {mapTree(w).map(({ space: sp, depth }) => (
-          <div key={sp.id} className={`row ${sp.id === s.spaceId ? 'sel' : ''}${depth ? ' map-under' : ''}`} style={depth ? { paddingLeft: 10 + 14 * depth } : undefined} data-depth={depth} data-testid={`map-row-${sp.name}`} onContextMenu={(ev) => openMenu(ev, mapMenuItems(sp.id), sp.name)} title={linkOf(w, sp) ? `${sp.name} is ${linkText(w, sp)}. View this map, and show it in Properties` : `${sp.name}: view this map, and show it in Properties`} onClick={() => { const before = s.spaceId; s.set({ selection: null, spaceId: sp.id, layerId: w.all('layer').find((l) => l.space_id === sp.id && l.kind === 'partition')?.id ?? '' }); s.mapChanged(before); s.showMap(); }}>
-            {/* (D521, scale-18) A long name ends in '…', whole in the tip. */}
-            <span className="map-row-text">{depth > 0 && <span className="map-under-mark" aria-hidden="true">└ </span>}{sp.name}<span className="muted"> · {linkOf(w, sp) ? LINK_KIND_NAMES[linkOf(w, sp)!.link.kind] : mapKindNote(sp)}</span></span>
-          </div>
-        ))}
-        <button className="link pad-link" onClick={() => s.set({ dialog: 'data-export' })} data-testid="open-data-export" title="The map at a date as GeoJSON; events, countries, relationships and features as CSV">Export data (GeoJSON, CSV)…</button>
+        <MapRows />
+        {/* (D530, mapstudio-99) No map yet: said in the list. (dialogs-120) Export data is in the File menu only. */}
+        {!w.all('map_space').length && <div className="muted pad" data-testid="maps-none">No map yet: choose one in the gallery.</div>}
       </Section>}
-      {on('layers') && <Section title="Layers" onAdd={() => s.set({ dialog: 'new-layer' })} addLabel="Layer">
+      {on('layers') && <Section title="Layers" onAdd={() => s.set({ dialog: 'new-layer' })} addLabel="Layer" addOff={currentSpace ? undefined : 'Make a map first: a layer belongs to a map'} quiet>
         {currentSpace?.kind === 'plane' && flatOf(currentSpace) && <FlatLayers />}
-        {currentSpace?.kind === 'plane' && layers.length > 0 && <div className="flat-group-head flat-owners-head"><span className="flat-group-name">DISTRICTS AND OWNERS</span></div>}
-        {layers.map((l) => {
-          const feat = isFeatureKind(l.kind), field = l.kind === 'field';
-          const here = field ? s.tool === 'field' && s.fieldLayerId === l.id : feat ? s.tool === 'feature' && s.featureLayerId === l.id : l.id === s.layerId;
-          const chosen = s.selection?.kind === 'layer' && s.selection.id === l.id;
-          return (
-            <div key={l.id} className={`row ${chosen ? 'sel' : ''} ${here ? 'drawing' : ''}`} data-testid="layer-row" data-drop={`layer:${l.id}`} title={chosen ? 'Click again to stop showing it in Properties' : 'Draw on this layer, and show it in Properties'}
-              onClick={() => { if (chosen) { s.set({ selection: null }); return; } const pg = s.pageNow(); (field ? s.set({ selection: { kind: 'layer', id: l.id }, fieldLayerId: l.id, fieldSource: s.fieldLayerId === l.id ? s.fieldSource : {}, tool: toolIfHere('field', pg, s.tool) }) : feat ? s.set({ selection: { kind: 'layer', id: l.id }, featureLayerId: l.id, tool: toolIfHere('feature', pg, s.tool), reshapeId: null }) : s.set({ selection: { kind: 'layer', id: l.id }, layerId: l.id, tool: s.tool === 'feature' || s.tool === 'field' ? toolIfHere('lasso', pg, 'select') : s.tool })); }}>
-              <input type="checkbox" checked={!!l.visible} title="Show or hide" onClick={(e) => e.stopPropagation()} onChange={(e) => s.execute((wd) => cmd.updateLayer(wd, l.id, { visible: e.target.checked ? 1 : 0 }))} />
-              <span className="layer-name">{l.name}</span>
-              {feat && <span className="muted"> · {l.kind === 'area' ? 'areas' : l.kind === 'line' ? 'lines' : 'points'}</span>}
-              {field && <span className="muted"> · conditions</span>}
-              {here && <span className="muted"> · drawing here</span>}
-            </div>
-          );
-        })}
+        {currentSpace?.kind === 'plane' && layers.length > 0 && <div className="flat-group-head flat-owners-head"><span className="flat-group-name">Districts and owners</span></div>}
+        {layers.map((l) => <LayerRow key={l.id} id={l.id} />)}
       </Section>}
       {on('countries') && <Section title={currentSpace?.kind === 'plane' ? 'Districts and owners' : 'Countries and factions'} onAdd={() => setNewEntity({ name: '', type: 'polity' })} addLabel="New">
         {newEntityForm('countries')}
@@ -334,15 +320,120 @@ export function ListPanel({ list }: { list: ListKind }) {
   );
 }
 
-/** What kind of map a row of the Maps list is: a globe's radius, a flat map's width, or what a map of space shows. */
-function mapKindNote(sp: MapSpaceRow): string {
-  if (isStarMap(sp)) return 'a star map with borders';
-  if (sp.kind === 'plane') return `flat, ${flatSizeText(sp)}`;
+/**
+ * What kind of map a row of the Maps list is, in a few words (D530, mapstudio-36): its kind, and, on hover, more. Left
+ * out where the name says it already ('The solar system · the solar system').
+ */
+function mapKindNote(sp: MapSpaceRow): { short: string; long: string } {
+  const say = (short: string, long = short) => ({ short: sp.name.toLowerCase().includes(short.toLowerCase().replace(/^(a|the) /, '')) ? '' : short, long });
+  if (isStarMap(sp)) return say('star map', 'A star map with borders');
+  if (sp.kind === 'plane') return say(flatSizeText(sp), `A flat map, ${flatSizeText(sp)}`);
   const space = spaceSettingsOf(sp);
   if (space) {
-    if (space.catalogue === 'galaxy') return space.galaxy?.kind === 'invented' ? 'a galaxy of its own' : 'a galaxy';
-    if (space.catalogue === 'solar') return space.own ? 'a solar system of your own' : 'the solar system';
-    return `stars within ${Math.round(space.radiusLy).toLocaleString()} light years`;
+    if (space.catalogue === 'galaxy') return say('galaxy', space.galaxy?.kind === 'invented' ? 'A galaxy of its own' : 'A galaxy');
+    if (space.catalogue === 'solar') return say('solar system', space.own ? 'A solar system of your own' : 'The solar system');
+    return say('stars', `Stars within ${Math.round(space.radiusLy).toLocaleString()} light-years`);
   }
-  return `radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`;
+  return say('globe', `A globe, radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`);
+}
+
+/**
+ * The Maps list's rows (D530): a click views a map; a double-click renames it in place (mapstudio-28, dialogs-119); a
+ * small ⋯ on the row under the pointer and on the chosen one opens its menu (mapstudio-37); a row dragged above or
+ * below another puts the maps in that order (mapstudio-41), onto its middle links it there (mapstudio-42).
+ */
+function MapRows() {
+  const s = useStore();
+  const w = s.world!;
+  const [editing, setEditing] = useState<string | null>(null);
+  const [drag, setDrag] = useState<{ id: string; over: string | null; where: 'above' | 'below' | 'on' } | null>(null);
+  const rows = mapTree(w);
+  const view = (id: string) => { const before = s.spaceId; s.set({ selection: null, spaceId: id, layerId: w.all('layer').find((l) => l.space_id === id && l.kind === 'partition')?.id ?? '' }); s.mapChanged(before); s.showMap(); };
+  const drop = () => {
+    if (!drag?.over || drag.over === drag.id) { setDrag(null); return; }
+    if (drag.where === 'on') s.askLink({ mode: 'map', spaceId: drag.id, onSpaceId: drag.over });
+    else {
+      const order = rows.map((r) => r.space.id).filter((id) => id !== drag.id);
+      order.splice(order.indexOf(drag.over) + (drag.where === 'below' ? 1 : 0), 0, drag.id);
+      s.execute((wd) => orderMaps(wd, order));
+    }
+    setDrag(null);
+  };
+  return <>{rows.map(({ space: sp, depth }) => {
+    const note = linkOf(w, sp) ? { short: LINK_KIND_NAMES[linkOf(w, sp)!.link.kind], long: `${sp.name} is ${linkText(w, sp)}` } : mapKindNote(sp);
+    const over = drag && drag.over === sp.id && drag.id !== sp.id ? ` drop-${drag.where}` : '';
+    return (
+      <div key={sp.id} className={`row map-row ${sp.id === s.spaceId ? 'sel' : ''}${depth ? ' map-under' : ''}${over}`} style={depth ? { paddingLeft: 10 + 14 * depth } : undefined} data-depth={depth} data-testid={`map-row-${sp.name}`}
+        onContextMenu={(ev) => openMenu(ev, mapMenuItems(sp.id), sp.name)} title={`${note.long}. A click views it; a double-click renames it; drag it to put it in order, or onto another map to link it there`}
+        onClick={() => { if (editing !== sp.id) view(sp.id); }} onDoubleClick={() => setEditing(sp.id)}
+        draggable={editing !== sp.id} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', sp.name); setDrag({ id: sp.id, over: null, where: 'on' }); }}
+        onDragOver={(e) => { if (!drag) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(), f = (e.clientY - r.top) / r.height; const where = f < 0.3 ? 'above' : f > 0.7 ? 'below' : 'on'; if (drag.over !== sp.id || drag.where !== where) setDrag({ ...drag, over: sp.id, where }); }}
+        onDrop={(e) => { e.preventDefault(); drop(); }} onDragEnd={() => setDrag(null)}>
+        {depth > 0 && <span className="map-under-mark" aria-hidden="true">└ </span>}
+        {editing === sp.id
+          ? <input className="row-rename" autoFocus defaultValue={sp.name} onClick={(e) => e.stopPropagation()} data-testid="map-rename-input"
+              onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); else if (e.key === 'Escape') { (e.target as HTMLInputElement).value = sp.name; (e.target as HTMLInputElement).blur(); } }}
+              onBlur={(e) => { const v = e.target.value.trim(); setEditing(null); if (v && v !== sp.name) s.execute((wd) => renameMap(wd, sp.id, v)); }} />
+          : <span className="map-row-name">{sp.name}{note.short && <span className="muted"> · {note.short}</span>}</span>}
+        <button className="row-more" onClick={(e) => { e.stopPropagation(); openMenu(e, mapMenuItems(sp.id), sp.name); }} title="This map's menu: rename, copy, link, delete…" aria-label={`Menu of ${sp.name}`} data-testid={`map-more-${sp.name}`}>⋯</button>
+      </div>
+    );
+  })}</>;
+}
+
+/** Field layers' own kinds (D530, mapstudio-101): 'radiation', 'floods', 'heatmap'. */
+const fieldKindWord = (style: string): string => { const t = fieldLayerStyleOf(style).type; return (FIELD_TYPES[t]?.name ?? 'conditions').toLowerCase(); };
+/** The tools that draw territory: only with one in hand is a territory layer drawn on (mapstudio-45). */
+const TERRITORY_TOOLS = ['lasso', 'pen', 'polygon', 'vertex', 'split', 'regions'];
+
+/**
+ * A row of the Layers list (D530): its box (Alt+click: this layer alone, and again: the others back, mapstudio-48); its
+ * name (a double-click renames it in place, mapstudio-47) and kind ('territory', mapstudio-100; a condition layer's own
+ * kind, -101), cut with … where long (-46); '· drawing here' on the one layer drawn on now, in History only (-44, -45);
+ * its right-click menu: Rename, Move up, Move down, Delete (-4).
+ */
+function LayerRow({ id }: { id: string }) {
+  const s = useStore();
+  const w = s.world!;
+  const l = w.get('layer', id);
+  const [editing, setEditing] = useState(false);
+  if (!l) return null;
+  const sp = w.get('map_space', l.space_id);
+  const siblings = w.all('layer').filter((x) => x.space_id === l.space_id).sort((a, b) => a.sort_order - b.sort_order);
+  const feat = isFeatureKind(l.kind), field = l.kind === 'field';
+  const history = s.pageNow() === 'history' && !isStarMap(sp);
+  const here = history && (field ? s.tool === 'field' && s.fieldLayerId === l.id : feat ? s.tool === 'feature' && s.featureLayerId === l.id : l.id === s.layerId && TERRITORY_TOOLS.includes(s.tool));
+  const chosen = s.selection?.kind === 'layer' && s.selection.id === l.id;
+  const kind = feat ? (l.kind === 'area' ? 'areas' : l.kind === 'line' ? 'lines' : 'points') : field ? fieldKindWord(l.style) : 'territory';
+  const choose = () => { if (chosen) { s.set({ selection: null }); return; } const pg = s.pageNow(); (field ? s.set({ selection: { kind: 'layer', id: l.id }, fieldLayerId: l.id, fieldSource: s.fieldLayerId === l.id ? s.fieldSource : {}, tool: toolIfHere('field', pg, s.tool) }) : feat ? s.set({ selection: { kind: 'layer', id: l.id }, featureLayerId: l.id, tool: toolIfHere('feature', pg, s.tool), reshapeId: null }) : s.set({ selection: { kind: 'layer', id: l.id }, layerId: l.id, tool: s.tool === 'feature' || s.tool === 'field' ? toolIfHere('lasso', pg, 'select') : s.tool })); };
+  const solo = () => {
+    const others = siblings.filter((x) => x.id !== l.id);
+    // (Alone already: the others shown again; else this one alone.)
+    const alone = !!l.visible && others.every((x) => !x.visible);
+    s.execute((wd) => showLayers(wd, Object.fromEntries([[l.id, true], ...others.map((x) => [x.id, alone])])));
+  };
+  const menu = (e: React.MouseEvent) => {
+    const i = siblings.findIndex((x) => x.id === l.id), h = layerHoldings(w, l.id);
+    const what = [h.changes ? `${h.changes.toLocaleString()} ${h.changes === 1 ? 'change' : 'changes'} of history` : '', h.things ? `${h.things.toLocaleString()} ${h.things === 1 ? 'thing' : 'things'} drawn` : ''].filter(Boolean).join(' and ');
+    openMenu(e, [
+      { label: 'Rename…', run: () => setEditing(true), testId: 'layer-menu-rename' },
+      { label: 'Move up', run: () => s.execute((wd) => moveWorldLayer(wd, l.id, -1)), disabled: i === 0, testId: 'layer-menu-up' },
+      { label: 'Move down', run: () => s.execute((wd) => moveWorldLayer(wd, l.id, 1)), disabled: i === siblings.length - 1, testId: 'layer-menu-down' },
+      'divider',
+      { heading: what ? `On it: ${what}` : 'Nothing is drawn on it' },
+      { label: `Delete “${l.name}”${what ? ' and what is on it' : ''}`, danger: true, disabled: siblings.length < 2, testId: 'layer-menu-delete',
+        run: () => { if (s.execute((wd) => deleteWorldLayer(wd, l.id))) { if (s.layerId === l.id) s.set({ layerId: siblings.find((x) => x.id !== l.id && x.kind === 'partition')?.id ?? '' }); if (chosen) s.set({ selection: null }); s.toast(`The layer “${l.name}” is deleted${what ? `, with ${what}` : ''}.`, 'info', { label: 'Undo', run: () => s.undo() }); } } },
+    ], l.name);
+  };
+  return (
+    <div className={`row layer-row ${chosen ? 'sel' : ''} ${here ? 'drawing' : ''}`} data-testid="layer-row" data-drop={`layer:${l.id}`} title={chosen ? 'Click again to stop showing it in Properties' : `${history ? 'Draw on this layer, and show' : 'Show'} it in Properties; a double-click renames it; right-click for more`}
+      onClick={() => { if (!editing) choose(); }} onContextMenu={menu} onDoubleClick={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') setEditing(true); }}>
+      <input type="checkbox" checked={!!l.visible} title="Show or hide (Alt+click: this layer alone; again: the others back)" onClick={(e) => { e.stopPropagation(); if (e.altKey) { e.preventDefault(); solo(); } }} onChange={(e) => { if (!(e.nativeEvent as MouseEvent).altKey) s.execute((wd) => cmd.updateLayer(wd, l.id, { visible: e.target.checked ? 1 : 0 })); }} data-testid="layer-visible-box" />
+      {editing
+        ? <input className="row-rename" autoFocus defaultValue={l.name} onClick={(e) => e.stopPropagation()} data-testid="layer-rename-input"
+            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); else if (e.key === 'Escape') { (e.target as HTMLInputElement).value = l.name; (e.target as HTMLInputElement).blur(); } }}
+            onBlur={(e) => { const v = e.target.value.trim(); setEditing(false); if (v && v !== l.name) s.execute((wd) => cmd.updateLayer(wd, l.id, { name: v })); }} />
+        : <span className="layer-text"><span className="layer-name">{l.name}</span><span className="muted"> · {kind}{here ? ' · drawing here' : ''}</span></span>}
+    </div>
+  );
 }

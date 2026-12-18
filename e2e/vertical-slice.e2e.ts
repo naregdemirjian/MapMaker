@@ -871,9 +871,10 @@ try {
     const before = await count();
     await page.getByTestId('studio-map').click(); // (the map's setting-up is Map Studio's, D235)
     await page.locator('[data-testid^="map-row-"].sel').click(); // (the map itself in Properties)
-    await page.getByTestId('open-show-lakes').click();
+    await page.getByTestId('group-head-map:show').click(); // (D530: What the map shows, in place in Properties)
     await page.getByTestId('cities-shown-missing').waitFor({ timeout: 20000 });
-    await page.getByTestId('cities-shown-add-missing').click();
+    await page.getByTestId('cities-shown-add-missing').click(); // (D531: added in Add today's cities, opened with these rules)
+    await page.getByTestId('add-cities-go').click();
     await page.getByTestId('cities-shown-missing').waitFor({ state: 'detached', timeout: 30000 });
     const after = await count();
     assert.ok(after > before, `the cities the rules show added (${before} then ${after})`);

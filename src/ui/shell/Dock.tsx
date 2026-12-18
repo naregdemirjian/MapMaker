@@ -9,8 +9,9 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternal
 import { createPortal } from 'react-dom';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { BUILD_TOOLS_W, buildToolsLeft } from '../components/FlatBuild.tsx';
-import { dockPanel, floatPanel, placeFloat, resizeAt, activate, topStacks, visiblePanels, holds, holderOf, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
-import { panelInfo, panelOn, closableOn, homeDock, type Page } from './studios.ts';
+import { panelsOf, removePanel, dockPanel, floatPanel, placeFloat, resizeAt, activate, topStacks, visiblePanels, holds, holderOf, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
+import { panelInfo, panelOn, panelFits, closableOn, homeDock, type Page } from './studios.ts';
+import { toolsFor } from '../tools.ts';
 import { keyWords } from '../keys.ts';
 import { PanelContent, panelTitle } from './panels.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
@@ -273,7 +274,7 @@ function Tabs({ holder, page, onEmptyPress }: { holder: DockStack | DockFloat; p
     const p = holder.active;
     // (D501, history-9, timeline-74) The panels whose place is this group but which are closed now (History's Layers,
     // Maps and Effects; the Timeline's Branches, Statistics and Calendar): one click opens one here, in front.
-    const home = holderOf(homeDock(page), holder.panels.find((q) => holderOf(homeDock(page), q)) ?? '');
+    const hd = homeDock(store.dockKey(page)), home = holderOf(hd, holder.panels.find((q) => holderOf(hd, q)) ?? '');
     const more = (home?.panels ?? []).filter((q) => panelOn(q, page) && !holderOf(store.dockNow(), q));
     openMenu(e, [
       ...(holder.panels.length > 1 ? [
@@ -360,7 +361,11 @@ function FloatView({ f, page }: { f: DockFloat; page: Page }) {
 /** The panels of the page worked in, as arranged: the groups, the floating windows, and the panels' contents. */
 export function DockArea() {
   const s = useStore();
-  const page = s.pageNow(), layout = s.dockNow();
+  const page = s.pageNow(), sp = s.world?.get('map_space', s.spaceId);
+  // (D530) Panels whose things the map viewed cannot hold are left out of sight (the layout itself keeps them).
+  // (mapstudio-13) In Map Studio, where Select is the only tool (solar systems, star maps, galaxies, blank planets), no tool strip.
+  const onlySelect = page === 'map' && !!s.world && toolsFor(s.world, s.spaceId, 'map').every((t) => t.id === 'select');
+  const layout = panelsOf(s.dockNow()).reduce((l, p) => (panelFits(p, page, sp) && !(onlySelect && p === 'tools') ? l : removePanel(l, p)), s.dockNow());
   const top = topStacks(layout.root);
   // (D501) The map alone: its group only, filling the area, the map in front; the rest is as it was, out of sight. (The
   // panels' contents stay in the same place in the tree, so the map is not drawn again from nothing.)
