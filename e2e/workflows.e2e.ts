@@ -3970,7 +3970,7 @@ try {
     const tr = () => page.evaluate((id) => JSON.parse((window as any).__mapmaker.store.world.get('sequence', id).settings).transitions ?? null, shotId);
     // The clean look to start with, ten to choose from.
     assert.equal(await page.getByTestId('transition-look').inputValue(), 'clean');
-    assert.deepEqual(await page.getByTestId('transition-look').locator('option').allInnerTexts(), ['Clean', 'Minimal', 'Soft tide', 'Ink', 'Campaign', 'Blitz', 'Overland', 'In their colours', 'Dissolve', 'Fade', 'Custom (your own)']);
+    assert.deepEqual(await page.getByTestId('transition-look').locator('option').allInnerTexts(), ['Clean', 'Territory only', 'Soft tide', 'Ink', 'Campaign', 'Blitz', 'Overland', 'In their colours', 'Dissolve', 'Fade', 'Custom (your own)']);
     // Blitz: every part of it set at once.
     await page.getByTestId('transition-look').selectOption('blitz');
     await page.waitForFunction((id) => JSON.parse((window as any).__mapmaker.store.world.get('sequence', id).settings).transitions?.look === 'blitz', shotId);
@@ -4126,7 +4126,7 @@ try {
     const lookOf = (name: string) => page.evaluate((n) => { const e = (window as any).__mapmaker.store.world.all('entity').find((x: any) => x.name === n); return JSON.parse(e.style || '{}').look ?? null; }, name);
     // A drop shadow and a light sweep from the country's panel.
     await page.getByTestId(`entity-row-${A}`).click();
-    await page.locator('details.country-look > summary').click();
+    if (!(await page.locator('details.country-look').evaluate((d) => (d as HTMLDetailsElement).open))) await page.locator('details.country-look').locator('summary').click();  // (D535: open from the start)
     await page.getByTestId('country-add-effect').selectOption('shadow');
     await h.saved();
     await page.getByTestId('country-add-effect').selectOption('shine');
@@ -4147,7 +4147,7 @@ try {
     await page.getByTestId('ask-ok').click();
     await h.saved();
     await page.getByTestId(`entity-row-${B}`).click();
-    await page.locator('details.country-look > summary').click();
+    if (!(await page.locator('details.country-look').evaluate((d) => (d as HTMLDetailsElement).open))) await page.locator('details.country-look').locator('summary').click();  // (D535: open from the start)
     await page.getByTestId('country-preset-use').selectOption({ label: 'Shining' });
     await h.saved();
     assert.deepEqual((await lookOf(B)).effects.map((e: any) => e.kind), ['shadow', 'shine'], 'the kept look given to the second country');
@@ -7346,7 +7346,7 @@ try {
     await page.getByTestId('group-add-effect').selectOption('stroke');
     await h.saved();
     await page.getByTestId(`group-member-${A}`).click();
-    await page.getByTestId('looks-entity').locator('details.country-look > summary').click();
+    if (!(await page.getByTestId('looks-entity').locator('details.country-look').evaluate((d) => (d as HTMLDetailsElement).open))) await page.getByTestId('looks-entity').locator('details.country-look').locator('summary').click();  // (D535: open from the start)
     await page.getByTestId('country-add-effect').selectOption('shadow');
     await h.saved();
     const looks = () => page.evaluate(([a, b]) => { const s = (window as any).__mapmaker.store, id = (n: string) => s.world.all('entity').find((e: any) => e.name === n).id; return JSON.stringify([s.renderer.lastLooks[id(a)] ?? [], s.renderer.lastLooks[id(b)] ?? []]); }, [A, B]);

@@ -39,6 +39,7 @@ export function startEffectDrag(item: EffectItem, ev: ReactPointerEvent<HTMLElem
       ghost.className = 'effect-ghost';
       ghost.setAttribute('data-testid', 'effect-ghost');
       document.body.appendChild(ghost);
+      document.body.classList.add('effect-dragging');
     }
     ghost.style.left = `${e.clientX + 14}px`;
     ghost.style.top = `${e.clientY + 12}px`;
@@ -57,6 +58,7 @@ export function startEffectDrag(item: EffectItem, ev: ReactPointerEvent<HTMLElem
     try { src.releasePointerCapture(pid); } catch { /* already released */ }
     const dragged = !!ghost;
     ghost?.remove();
+    document.body.classList.remove('effect-dragging');
     mark(null);
     if (store.effectHover) store.set({ effectHover: null });
     if (!e || !dragged) return;

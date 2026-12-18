@@ -48,8 +48,8 @@ export function setDrawingMode(owner: string, d: Drawing, mode: 'land' | 'patter
 function ModeChoice({ owner, d, testId }: { owner: string; d: Drawing; testId: string }) {
   return (
     <select value={d.mode} onChange={(ev) => setDrawingMode(owner, d, ev.target.value as 'land' | 'pattern')} title="Fixed to the land: where it was drawn, cut by the borders. A pattern: repeated over all of the country's land, wherever it lies, going where the country goes." data-testid={testId}>
-      <option value="land">Fixed to the land</option>
-      <option value="pattern">A pattern that follows it</option>
+      <option value="land">Fixed to the land, shown only inside the country</option>
+      <option value="pattern">Repeated over the whole country</option>
     </select>
   );
 }
@@ -69,7 +69,7 @@ function LineAndFill({ stroke, fill, onStroke, onFill, prefix }: { stroke: DrawS
       </span>
       <span className="inline draw-field">
         <label className="check" title="Its closed shapes filled"><input type="checkbox" checked={!!fill} onChange={(e) => onFill(e.target.checked ? last('draw-fill', '#c9a227') : null)} data-testid={`${prefix}-fill-on`} /> Fill</label>
-        {fill ? <input type="color" value={fill} onChange={(e) => { keep('draw-fill', e.target.value); onFill(e.target.value); }} title="The fill's colour" data-testid={`${prefix}-fill-color`} /> : <span className="muted">None</span>}
+        {fill ? <input type="color" value={fill} onChange={(e) => { keep('draw-fill', e.target.value); onFill(e.target.value); }} title="The fill's colour" data-testid={`${prefix}-fill-color`} /> : <span className="muted" title="Closed shapes are left open; a text then takes the line's colour">None: not filled</span>}
       </span>
     </>
   );
@@ -119,7 +119,8 @@ function DrawingEffects({ owner, d }: { owner: string; d: Drawing }) {
       <div className="buttons">
         {DRAWING_EFFECTS.map((kind) => <button key={kind} className="small" onClick={() => put([...d.effects, { ...EFFECT_DEFAULTS[kind] }])} data-testid={`drawing-add-${kind}`}>+ {EFFECTS[kind].name}</button>)}
       </div>
-      <p className="drop-here muted small-text" data-testid="drawing-drop">Drag a drop shadow or an outer glow here from the Effects panel (or double-click it there).</p>
+      {/* (D535, looks-79) Shown only while an effect is dragged (the page's effect-dragging mark). */}
+      <p className="drop-here drop-while-dragging muted small-text" data-testid="drawing-drop">Drag a drop shadow or an outer glow here from the Effects panel (or double-click it there).</p>
     </PropGroup>
   );
 }
@@ -135,7 +136,7 @@ export function DrawingLooks({ owner, drawing: d }: { owner: string; drawing: Dr
     <div className="panel" data-testid="looks-drawing">
       <h3>{d.name}</h3>
       <p className="muted drawing-of">Drawing · part of <button className="small link" onClick={() => s.set({ drawingId: null })} title={`The looks of ${e.name}`} data-testid="drawing-owner">{e.name}</button></p>
-      <PropGroup id="drawing:fundamentals" title="Fundamentals">
+      <PropGroup id="drawing:fundamentals" title="The drawing">
         <label>Name<input defaultValue={d.name} key={d.name} onBlur={(ev) => { const v = ev.target.value.trim(); if (v && v !== d.name) set({ name: v }); }} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }} data-testid="drawing-name" /></label>
         <LineAndFill stroke={d.stroke} fill={d.fill} onStroke={(stroke) => set({ stroke })} onFill={(fill) => set({ fill })} prefix="drawing" />
         <label>Opacity
@@ -199,7 +200,7 @@ export function DrawToolOptions() {
         <LineAndFill stroke={s.drawNew.stroke} fill={s.drawNew.fill} prefix="draw" onStroke={(stroke) => s.set({ drawNew: { ...s.drawNew, stroke } })} onFill={(fill) => s.set({ drawNew: { ...s.drawNew, fill } })} />
       )}
       <span className="muted" data-testid="draw-into">
-        {!designable ? 'Choose a country to draw on its design.' : now?.drawing.mode === 'pattern' ? `"${now.drawing.name}" is a pattern that follows ${country!.name}: lay it on the land to draw into it.` : now ? `Into "${now.drawing.name}" of ${country!.name}, fixed to the land.` : `Into a new drawing of ${country!.name}, fixed to the land.`}
+        {!designable ? 'Choose a country to draw on its design.' : now?.drawing.mode === 'pattern' ? `"${now.drawing.name}" is a pattern that follows ${country!.name}: lay it on the land to draw into it.` : now ? `Into "${now.drawing.name}" of ${country!.name}.` : `Into a new drawing of ${country!.name}.`}
       </span>
     </div>
   );

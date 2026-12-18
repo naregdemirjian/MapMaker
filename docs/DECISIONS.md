@@ -61,6 +61,35 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D535. The Looks screen, step 3d.3: the map answers, Parts says what is set, the words match (17 December 2026)
+
+**Why.** The review (D485) found Parts saying fixed phrases and colour codes, a person's marker named four ways, a
+drawing's mode in hard words, a drop box always showing, and the map not leading to a label's settings.
+
+**What.**
+- The stage (landed in 3d.1): no dark band past the poles (looks-4); keys A and F (looks-63); framings as buttons
+  (looks-113); Alone mutes the rest (looks-94, -147); ] and [ for the next thing (looks-90); a part lit on the map
+  while hovered (looks-91); the last design tool and drawing settings kept (looks-81, -86).
+- Parts (3d.1): a colour chip, not a code (looks-71); what is set now under each part (looks-72); the same names as
+  the Looks panel, a person's "Marker", a city's "Dot and name" (looks-73, -125); nothing chosen said plainly
+  (looks-74, -97); a group's note one line with a ? (looks-83); the panel's own name not repeated on History and the
+  Timeline (looks-136); the Effects panel's notes beside the names (looks-138); "making" buttons left out of the lists
+  on Looks (looks-75).
+- A press on the chosen country's label on the map brings its Label settings forward (looks-92; the border part
+  stays in Parts).
+- A country's effects open from the start, the summary "Effects: its own" or "same as its layer" (looks-38, -70).
+- Drawings: "The drawing" for Fundamentals (looks-130); "Fixed to the land, shown only inside the country" and
+  "Repeated over the whole country" (looks-131); the tools' line no longer says "fixed to the land" twice (looks-133);
+  "None: not filled" with what it means (looks-134); the drop box only while an effect is dragged (looks-79).
+- The ⑂ branches button hidden on the Looks page (looks-84); the Transitions' "Minimal" now "Territory only"
+  (looks-139); the label look's numbers in plain names and per cent (looks-123); the countries' swatches in line
+  and list headings on one line (looks-144, -145); the flag picker's credit to the Data sources window (looks-119).
+
+**Checked.** Type check; the unit tests of sequences and the stage; one e2e expectation for the new name.
+
+**Not kept.** Opening the border settings from a press on a border: a border is shared by two countries and the
+press already chooses one of them; left to the Border part.
+
 ### D534. The Looks screen, step 3d.2: effects one line each, top first; borders and labels said plainly (17 December 2026)
 
 **Why.** The review (D485) found a country's effects listed bottom first, every setting open at once, the map's light

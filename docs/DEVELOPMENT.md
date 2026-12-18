@@ -56,6 +56,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   every kind (`stage.ts`); `store.fxPreview`, `designAll`, `partLit`; `EntityStyle.cityLook` drawn by `cityItems`.
   Step 3d.2 (D534): `LookEditor` lists effects top first, folded to one line, dragged in order; `neighboursOf` and
   `OwnOutline` in `BorderEditor.tsx`; the label's text taken on Enter.
+  Step 3d.3 (D535): `body.effect-dragging` while an effect is dragged; a press on the chosen label calls `focusPart`.
 - **Star maps' screen (stage 3g)**: step 3g.1 (D509): `starKeys` in `App.tsx`; `store.starSizes` (columns dragged, `Grip` in
   `StarWorkspace.tsx`); `newPowerNow`, `WhenSwitch` (Territory), `deleteNow` (StarPanels); `NameBox` on the map.
   Step 3g.2 (D510): `starTimelineSlim`; `LastChange` (UndoButtons, both screens); `store.pointerNote` for refusals by the pointer.

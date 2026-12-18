@@ -59,6 +59,7 @@ import { reachAt } from './Reach.tsx';
 import { SmartAdjustPanel } from './SmartBrush.tsx';
 import { aloneWorld, keptBy } from '../stage.ts';
 import { previewWorld, litWorld, looksMenu } from '../looks-stage.ts';
+import { focusPart, type Part } from '../panels/LookParts.tsx';
 import { boxShape, brushPath, screenPath, traceSegs, drawingAt, withoutRepeats, textBox, hitsShape, type LL as DrawLL, type Pt as DrawPt, type DrawAnchor, type TextShape } from '../../domain/drawings.ts';
 import { drawingNow } from '../panels/DrawingLooks.tsx';
 import { CompareBar } from './CompareBar.tsx';
@@ -1518,6 +1519,13 @@ export function MapView() {
         const ll = screenToLonLat(view, p[0], p[1]);
         drag.current = { kind: 'draw-edit', owner: dn.owner, drawingId: dn.drawing.id, shape: k, hit, start: anchors, now: anchors, closed: sh.kind === 'path' && sh.closed, ll0: (ll ?? [0, 0]) as Pt, from: p, moved: 0, alt: e.altKey, text: sh.kind === 'text' ? sh : null };
         return;
+      }
+      // (D535, looks-92) A press on the chosen country's label brings its Label settings forward.
+      const chosenId = s.selection?.kind === 'entity' ? s.selection.id : null;
+      const lab = chosenId ? s.renderer.lastLabels.find((l) => l.entityId === chosenId) : undefined;
+      if (lab) {
+        const b = lab.box ?? [lab.x - lab.size * 2, lab.y - lab.size / 2, lab.x + lab.size * 2, lab.y + lab.size / 2];
+        if (lab.drawn !== false && p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]) focusPart({ id: 'label', name: 'Label', group: 'entity:label' } as Part);
       }
     }
     // Select tool: a character's marker is picked up (dragged to move it, clicked to select it). (Not with Ctrl held:

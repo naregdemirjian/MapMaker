@@ -269,8 +269,9 @@ export function CountryLookSection({ id }: { id: string }) {
   const chosen = s.chosen('entity').filter((x) => { const t = s.lookWorld!.get('entity', x)?.type_id; return t === 'polity' || t === 'faction'; });
   const targets = chosen.includes(id) ? chosen : [id];
   return (
-    <details className="country-look" open={!!own}>
-      <summary>{own ? 'Look (its own)' : 'Look (as its layer)'}</summary>
+    // (D535, looks-38, -70) Open from the start: its effects and Add an effect seen at once; the summary says whose.
+    <details className="country-look" open>
+      <summary>{own ? 'Effects: its own' : 'Effects: same as its layer'}</summary>
       <LookEditor value={own ?? EMPTY} onChange={(next) => s.executeLooks((w) => cmd.setCountryLook(w, id, next))} idPrefix="country" keyPath={own ? ['style', 'look'] : undefined} />
       {own?.effects.some((x) => 'light' in x && x.light === 'map') && <MapLightField idPrefix="country" />}
       {own && <button className="small" onClick={() => s.executeLooks((w) => cmd.setCountryLook(w, id, null))} data-testid="country-look-reset">Look like its layer again</button>}

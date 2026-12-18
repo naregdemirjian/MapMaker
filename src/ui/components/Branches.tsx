@@ -28,8 +28,9 @@ export function BranchSwitcher() {
           {tree.map((b) => <option key={b.id} value={b.id}>{indent(b.depth)}{branchName(w, b.id)}</option>)}
         </select>
       )}
-      <button className="icon-button" onClick={() => s.panelOrDialog('branches', 'branches')} data-testid="open-branches" aria-label="Branches"
-        title="Branches: an alternative history that splits off at the date viewed, shares everything before it and has its own events after it">⑂</button>
+      {/* (D535, looks-84) Not on the Looks page, which designs looks, not history: the timeline chooser stays when there are branches. */}
+      {s.pageNow() !== 'looks' && <button className="icon-button" onClick={() => s.panelOrDialog('branches', 'branches')} data-testid="open-branches" aria-label="Branches"
+        title="Branches: an alternative history that splits off at the date viewed, shares everything before it and has its own events after it">⑂</button>}
     </span>
   );
 }
