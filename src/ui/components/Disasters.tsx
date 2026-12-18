@@ -9,6 +9,7 @@ import { disasterThings, disasterStages, disasterTemplate, spanText } from '../.
 import type { Instant } from '../../core-time/index.ts';
 import { compare } from '../../core-time/index.ts';
 import { PropGroup } from '../shell/Group.tsx';
+import { Help } from './Help.tsx';
 import { fmt, DateField, NumberField } from '../inputs.tsx';
 import { STRIKE_SIZES, ACCIDENT_SIZES } from './Fields.tsx';
 
@@ -42,7 +43,7 @@ export function DisasterPanel({ id }: { id: string }) {
   const s = useStore();
   const w = s.world!;
   const th = disasterThings(w).get(id);
-  if (!th) return <div className="panel" data-testid="disaster-panel"><h3>Disaster</h3><p className="muted">This disaster is no longer on the map.</p></div>;
+  if (!th) return <div className="panel" data-testid="disaster-panel"><h3>Disaster</h3><p className="muted">Gone from the map.</p></div>;
   const t = disasterTemplate(th.kind), look = th.look ?? oldLook(th.kind);
   const ev = th.eventId ? w.get('event', th.eventId) : undefined;
   const update = (patch: Parameters<typeof cmd.updateDisaster>[2]) => s.execute((wd) => cmd.updateDisaster(wd, id, patch));
@@ -60,12 +61,12 @@ export function DisasterPanel({ id }: { id: string }) {
         </label>
         {th.kind === 'nuclear' && <div className="buttons">{STRIKE_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${th.size === v ? 'on' : ''}`} onClick={() => update({ size: v })} title={hint} data-testid={`disaster-sel-yield-${v}`}>{label}</button>)}</div>}
         {th.kind === 'nuclear' && look.burst && <>
-          <label className="inline" title="In the air: the blast spreads farthest, little fallout. On the ground: a crater, the blast reaches less far, heavy fallout downwind.">Burst
+          <label className="inline" title="Air: widest blast, little fallout. Ground: a crater, heavy fallout downwind.">Burst
             <select value={look.burst} onChange={(e) => update({ burst: e.target.value as 'air' | 'ground' })} data-testid="disaster-sel-burst">
               <option value="air">in the air</option><option value="ground">on the ground</option>
             </select>
           </label>
-          <label className="inline" title="As it looks, each stage in its time; or as a map: rings for how far each effect reaches, with a legend (its fallout and smoke stay)">Look
+          <label className="inline" title="Realistic stages, or map rings of each effect's reach with a legend.">Look
             <select value={look.rings ? 'rings' : 'real'} onChange={(e) => update({ rings: e.target.value === 'rings' })} data-testid="disaster-sel-style">
               <option value="real">realistic</option><option value="rings">map rings</option>
             </select>
@@ -81,18 +82,18 @@ export function DisasterPanel({ id }: { id: string }) {
             <input type="checkbox" checked={!!th.look?.tsunami} onChange={(e) => update({ tsunami: e.target.checked })} data-testid="disaster-sel-tsunami" /> Tsunami
           </label>
         )}
-        {(th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano' || th.kind === 'wildfire' || th.kind === 'flood') && !th.look?.stages && <div className="buttons"><button className="small" onClick={() => update({ stages: true })} title={({ earthquake: 'Give it its fault, shaking, seismic waves and aftershocks', meteor: 'Give it its shock waves', volcano: 'Give it its eruption cloud, its ash on the ground and its shock waves', wildfire: 'Give it the burnt land it leaves', flood: 'Let its water stop along the lie of the land, not on a circle' } as Record<string, string>)[th.kind] + ' (one step, which can be undone)'} data-testid="disaster-sel-staged">Show it in stages</button></div>}
+        {(th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano' || th.kind === 'wildfire' || th.kind === 'flood') && !th.look?.stages && <div className="buttons"><button className="small" onClick={() => update({ stages: true })} title={({ earthquake: 'Give it its fault, shaking, seismic waves and aftershocks', meteor: 'Give it its shock waves', volcano: 'Give it its eruption cloud, its ash on the ground and its shock waves', wildfire: 'Give it the burnt land it leaves', flood: 'Let its water stop along the lie of the land, not on a circle' } as Record<string, string>)[th.kind] + ''} data-testid="disaster-sel-staged">Show it in stages</button></div>}
         {th.kind === 'accident' && <div className="buttons">{ACCIDENT_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${th.size === v ? 'on' : ''}`} onClick={() => update({ size: v })} title={hint} data-testid={`disaster-sel-release-${v}`}>{label}</button>)}</div>}
         {(th.kind === 'nuclear' || th.kind === 'accident') && <>
-          <label className="check inline" title="A closed zone and a no-go zone round it, with the warning sign, staying on the map for years (an accident's for decades)">
+          <label className="check inline" title="Closed and no-go zones with warning signs, for years (accidents: decades).">
             <input type="checkbox" checked={!!th.look?.zones} onChange={(e) => update({ zones: e.target.checked })} data-testid="disaster-sel-zones" /> Danger zones
           </label>
-          <label className="check inline" title="A rare look: its radiation in the air too, drifting with the winds for days, thinning as it spreads">
+          <label className="check inline" title="Radiation drifting with the winds for days, thinning out.">
             <input type="checkbox" checked={!!th.look?.air} disabled={!th.parts.some((p) => p.type === 'airborne') && !(th.kind === 'nuclear' && look.burst)} onChange={(e) => update({ air: e.target.checked })} data-testid="disaster-sel-air" /> Radiation in the air
           </label>
         </>}
-        {th.kind === 'nuclear' && !look.burst && <div className="buttons"><button className="small" onClick={() => update({ burst: 'air' })} title="Give it the flash, fireball, shock wave and mushroom cloud of a strike placed now, with its fires' smoke (one step, which can be undone)" data-testid="disaster-sel-stages">Show it in stages</button></div>}
-        <p className="muted">To move it, drag its mark on the map (with Select or the Disasters tool).</p>
+        {th.kind === 'nuclear' && !look.burst && <div className="buttons"><button className="small" onClick={() => update({ burst: 'air' })} title="Adds the flash, fireball, shock wave, mushroom cloud and fires' smoke." data-testid="disaster-sel-stages">Show it in stages</button></div>}
+        <p className="muted">How to move it <Help text="Drag its mark on the map to move it (Select or Disasters tool)." /></p>
         {th.t && (
           <label title={th.ownEvent ? 'When it strikes: its event starts then' : `When it strikes, within "${ev?.name ?? 'its event'}"`}>Strikes on
             <DateField value={th.t} onChange={(v) => { if (v && compare(v, th.t!) !== 0) s.execute((wd) => cmd.retimeDisaster(wd, id, v)); }} testId="disaster-sel-date" />
@@ -104,13 +105,13 @@ export function DisasterPanel({ id }: { id: string }) {
         </div>
       </PropGroup>
       <PropGroup id="disaster:look" title="Wind and ground">
-        <label className="inline" title="Land only: it stops at the coast. Smoke, ash, dust and fallout in the air go over both.">Over
+        <label className="inline" title="Smoke, ash, dust and fallout in the air cross both anyway.">Over
           <select value={look.ground} onChange={(e) => update({ ground: e.target.value as DisasterLook['ground'] })} data-testid="disaster-sel-ground">
             <option value="all">land and sea</option><option value="land">land only</option><option value="sea">sea only</option>
           </select>
         </label>
         {windy && (
-          <label className="inline" title="None: smoke and fallout spread round it. Steady: one way. Changing: wavers and bends.">Wind
+          <label className="inline" title="None: a cloud all round. Steady: one way. Changing: a wavering drift.">Wind
             <select value={look.wind} onChange={(e) => update({ wind: e.target.value as DisasterLook['wind'] })} data-testid="disaster-sel-wind-kind">
               <option value="none">none</option><option value="steady">steady</option><option value="changing">changing</option>
             </select>
@@ -122,7 +123,7 @@ export function DisasterPanel({ id }: { id: string }) {
           </label>
         )}
         <div className="buttons">
-          <button className="small" onClick={() => s.execute((wd) => cmd.reshapeSources(wd, th.parts.map((p) => p.featureId), 1 + Math.floor(Math.random() * 999_983)))} title="Another shape of its own (one step, which can be undone)" data-testid="disaster-sel-reshape">Another shape</button>
+          <button className="small" onClick={() => s.execute((wd) => cmd.reshapeSources(wd, th.parts.map((p) => p.featureId), 1 + Math.floor(Math.random() * 999_983)))} title="A new random shape." data-testid="disaster-sel-reshape">Another shape</button>
         </div>
       </PropGroup>
       <PropGroup id="disaster:shown" title="What is shown">
@@ -137,7 +138,7 @@ export function DisasterPanel({ id }: { id: string }) {
             </label>
           );
         })}
-        {th.crater && <p className="muted">Its crater stays in the terrain for good.</p>}
+        {th.crater && <p className="muted">Crater stays for good.</p>}
       </PropGroup>
       {th.t && (
         <PropGroup id="disaster:stages" title="Its stages in time">
@@ -150,10 +151,10 @@ export function DisasterPanel({ id }: { id: string }) {
               </div>
             );
           })}
-          <p className="muted" data-testid="disaster-sel-age">{!Number.isFinite(age) ? '' : age < 0 ? `The date viewed is ${spanText(-age)} before it strikes.` : age === 0 ? 'The date viewed is the moment it strikes.' : `The date viewed is ${spanText(age)} after it strikes.`}</p>
+          <p className="muted" data-testid="disaster-sel-age">{!Number.isFinite(age) ? '' : age < 0 ? `The date viewed is ${spanText(-age)} before it strikes.` : age === 0 ? "Date viewed: the strike's moment." : `The date viewed is ${spanText(age)} after it strikes.`}</p>
         </PropGroup>
       )}
-      <button className="danger" onClick={() => { s.execute((wd) => cmd.removeDisaster(wd, id)); s.set({ selection: null }); }} title={th.ownEvent ? 'Its conditions, its crater and its event (one step, which can be undone)' : 'Its conditions and its crater; the event it is part of stays (one step, which can be undone)'} data-testid="disaster-sel-remove">Remove the disaster</button>
+      <button className="danger" onClick={() => { s.execute((wd) => cmd.removeDisaster(wd, id)); s.set({ selection: null }); }} title={th.ownEvent ? 'Removes it, its crater and event.' : 'Removes it and its crater; its event stays.'} data-testid="disaster-sel-remove">Remove the disaster</button>
     </div>
   );
 }
