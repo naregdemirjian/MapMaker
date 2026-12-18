@@ -850,6 +850,9 @@ table.et tr.sel:hover td { background: var(--sel); }
 table.et .et-chapter td { background: var(--panel); padding: 6px 8px; border-bottom: 1px solid var(--line); }
 /* (D522, scale-22, scale-23) A list's heading with its + button, and a group's heading in the Table, stay while rows scroll. */
 .list-head { position: sticky; top: 0; z-index: 2; background: var(--panel); }
+/* In a panel only a row or two high the stuck heading would hide every row: there it scrolls with them. */
+.list-panel .lists { container-type: size; }
+@container (max-height: 110px) { .list-head { position: static; } }
 table.et .et-chapter td { position: sticky; top: 25px; z-index: 1; }
 table.et .et-drawn { width: 18px; text-align: center; }
 table.et .et-yes { color: var(--ok); font-weight: 700; }

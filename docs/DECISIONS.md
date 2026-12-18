@@ -221,6 +221,10 @@ menu knew nothing of a placed thing; the whole-history shot opened on an empty m
 browser (Mongols): "Battle" finds 18, "Only these" shows those alone; the Table's "Song" finds the event by who
 takes part; the History menu's shot opens Shots at frame 620 of 621, a second press keeps one "Whole history".
 
+**Mended after the merge (18 December).** In a panel a row or two high the stuck list heading hid every row
+(the vertical slice could not reach Create or an event): below 110 pixels the heading scrolls with the rows again
+(a container query on the list).
+
 **Left.** Side handles for notes (storyline-29), saving only the part in view (-48) and words as shapes in SVG
 (-51): each a new drawing path, for a later step with the story line's export. Year headings and a Groups filter in
 the History page's Events list (scale-25, -26): the list is shared with other pages; stage 4 (lists).
