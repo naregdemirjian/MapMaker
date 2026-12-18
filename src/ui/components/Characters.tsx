@@ -121,7 +121,7 @@ function CityImportance({ id }: { id: string }) {
   const choose = (v: string) => { const r = CITY_RANKS.find((x) => x.id === v); s.execute((wd) => cmd.setCityImportance(wd, id, r ? r.importance : null)); };
   return (
     // (D549, properties-69) Short names; the explanation in the hint.
-    <label className="city-rank" title={`How important the city is: the more important, the further out it is still shown, and the larger and bolder its name.${fromPeople === null ? ' Not set: its dot is shown until the map is seen far out.' : ' From its people: as today’s cities of its size.'}`}>Importance
+    <label className="city-rank" title={`More important: shown further out, with a bigger, bolder name. ${fromPeople === null ? ' Not set: its dot is shown until the map is seen far out.' : ' From its people: as today’s cities of its size.'}`}>Importance
       <select value={value} onChange={(e) => choose(e.target.value)} data-testid="city-importance-rank">
         <option value="auto">{fromPeople !== null ? `From its people (${rankName(fromPeople)})` : 'Not set'}</option>
         {CITY_RANKS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -138,7 +138,7 @@ export function CityAlwaysShown({ id }: { id: string }) {
   if (!ent) return null;
   const on = cmd.entityStyle(ent).alwaysShown === true;
   return (
-    <label className="inline" title="Seen far out, cities are left out and only countries named, as maps online do. A city always shown keeps its dot and name at every scale.">
+    <label className="inline" title="Keeps its dot and name at every zoom; other cities hide far out.">
       <input type="checkbox" checked={on} onChange={(e) => s.executeLooks((wd) => cmd.setCityAlwaysShown(wd, id, e.target.checked))} data-testid="city-always-shown" /> Always shown, however far out
     </label>
   );

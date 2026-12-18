@@ -87,7 +87,7 @@ export function CharacterIconSection({ id }: { id: string }) {
               </div>
             </div>
           ))}
-          <label className="file-button small" title="A picture of your own (PNG, JPEG, SVG, WebP): a portrait, a unit's emblem, a vehicle">
+          <label className="file-button small" title="PNG, JPEG, SVG, WebP or GIF: a portrait, an emblem, a vehicle">
             {busy ? 'Adding…' : 'A picture of your own…'}
             <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" onChange={(ev) => upload(ev.target.files?.[0])} disabled={busy} data-testid="icon-picture-input" />
           </label>
@@ -105,7 +105,7 @@ export function CharacterIconSection({ id }: { id: string }) {
           </Keyed>
         </label>
         <label>Faces where it travels<select value={icon.turn ?? 'auto'} onChange={(ev) => save({ ...icon, turn: ev.target.value as NonNullable<cmd.CharacterIcon['turn']> })} data-testid="icon-turn">
-          <option value="auto">{def ? (def.turn === 'rotate' ? 'Yes: turns to face the way it goes' : def.turn === 'mirror' ? 'Yes: faces east or west, the way it goes' : 'No (a sign stays upright)') : 'No'}</option>
+          <option value="auto">{def ? (def.turn === 'rotate' ? 'Auto: turns' : def.turn === 'mirror' ? 'Auto: flips east–west' : 'No (a sign stays upright)') : 'No'}</option>
           <option value="rotate">Turns to face the way it goes</option>
           <option value="mirror">Faces east or west, the way it goes</option>
           <option value="none">Never</option>
@@ -132,7 +132,7 @@ export function UnitSection({ id }: { id: string }) {
           {sides.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
       </label>
-      <label title="An arrow of advance runs from where its current journey began to where it is now">Its route
+      <label title="Trail: where it has been. Arrow: journey's start to now. Shots can show all trails.">Its route
         <select value={st.route ?? ''} onChange={(ev) => s.execute((wd) => cmd.setEntityStyle(wd, id, { route: (ev.target.value || null) as 'trail' | 'arrow' | null }))} data-testid="character-route">
           <option value="">Not shown (a shot can show every trail)</option>
           <option value="trail">A trail of where it has been</option>

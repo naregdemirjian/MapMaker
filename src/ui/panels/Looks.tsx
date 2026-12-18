@@ -54,7 +54,7 @@ function Hint() {
   const s = useStore();
   const shots = s.pageNow() === 'shots';
   // (D537, history-16) The long words behind a small ? once the map has a country.
-  const words = 'Choose a country, a person or a city, a group of them, a layer, an area, a line or a point, or an event: how it is drawn is set here (what it is, in Properties).';
+  const words = 'Choose a country, city, person, group, layer, area, line, point or event.';
   const any = !!s.world?.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
   return <div className="panel"><p className="muted" data-testid="looks-hint">{shots ? 'Click a country on the preview to change how it looks in the shots.' : <>Choose something on the map or in the lists to design it.{any && <> <Help label="What the Looks panel is">{words}</Help></>}</>}</p></div>;
 }
@@ -277,7 +277,7 @@ function GroupLooks({ id }: { id: string }) {
       <p className="muted" data-testid="group-looks-line">Its look is laid over the {members.length === 1 ? 'one' : members.length} in it; a setting of a member's own wins.<Help text="Its effects are added to each member's own; where a member has a setting of its own, that wins. Choose one of them to change it alone." /></p>
       <PropGroup id="group:fill" title={political ? 'Colour and fill' : 'Colour'}>
         <label>Colour<Keyed path={['color']} value={g.color} label="Colour" testId="group-color"><input type="color" value={g.color} onChange={(ev) => s.executeLooks((wd) => cmd.setEntityGroupColor(wd, id, ev.target.value))} data-testid="group-color" /></Keyed></label>
-        <label className="check" title="Those given a colour of their own (in their Looks) keep it">
+        <label className="check" title="Members with a colour of their own keep it">
           <input type="checkbox" checked={!!gs.colorMembers} onChange={(ev) => s.executeLooks((wd) => cmd.setGroupStyle(wd, id, { colorMembers: ev.target.checked }))} data-testid="group-color-members" /> Its members drawn in this colour
         </label>
         {political && <GroupFillSection groupId={id} />}
@@ -329,7 +329,7 @@ function LayerLooks({ id }: { id: string }) {
     <div className="panel looks-fields" data-testid="looks-layer">
       {!quickPage(s) && <h3>{l.name}</h3>}
       <PropGroup id="layer:fill" title="Fill and effects">
-        <label className="layer-option" title="Stripes or dots let the layers under this one show through: for occupation, control or influence over the political map">Fill
+        <label className="layer-option" title="Stripes or dots let layers below show through: occupation, control, influence">Fill
           <select value={st.fill ?? 'solid'} onChange={(e) => s.executeLooks((wd) => cmd.setLayerFill(wd, l.id, e.target.value as 'solid' | 'hatch' | 'cross' | 'dots'))} data-testid="layer-fill">
             <option value="solid">Solid</option>
             <option value="hatch">Stripes</option>
@@ -338,18 +338,18 @@ function LayerLooks({ id }: { id: string }) {
           </select>
         </label>
         {/* (D536, looks-68, -69) How strongly: "Strength", a slider as everywhere. */}
-        {partition && <label className="layer-option" title="How strongly the countries' colours cover the map under them, in shots and exports too">Strength<Keyed path={['style', 'fillOpacity']} value={st.fillOpacity ?? 0.78} label="Strength" testId="layer-opacity"><Slider value={st.fillOpacity ?? 0.78} min={0} max={1} step={0.05} def={l.export_pass === 'political' ? 0.78 : 0.6} format={(v) => `${Math.round(v * 100)}%`} onCommit={(v) => s.executeLooks((wd) => cmd.setLayerLook(wd, l.id, { fillOpacity: v }))} testId="layer-opacity" /></Keyed></label>}
+        {partition && <label className="layer-option" title="How strongly country colours cover the map, also in shots and exports">Strength<Keyed path={['style', 'fillOpacity']} value={st.fillOpacity ?? 0.78} label="Strength" testId="layer-opacity"><Slider value={st.fillOpacity ?? 0.78} min={0} max={1} step={0.05} def={l.export_pass === 'political' ? 0.78 : 0.6} format={(v) => `${Math.round(v * 100)}%`} onCommit={(v) => s.executeLooks((wd) => cmd.setLayerLook(wd, l.id, { fillOpacity: v }))} testId="layer-opacity" /></Keyed></label>}
         {partition && <LayerLookSection layerId={l.id} />}
       </PropGroup>
       {/* (looks-95, -109) Its border width with its borders; their settings open at once. */}
       <PropGroup id="layer:borders" title="Borders and front lines">
         {partition && <label className="layer-option" title="The width of the borders between countries on this layer (pixels at 1920 wide)">Border width<Keyed path={['style', 'borderWidth']} value={st.borderWidth ?? 1.3} label="Border width" testId="layer-border-width"><NumberField min={0} max={20} step={0.25} value={st.borderWidth ?? 1.3} def={l.export_pass === 'political' ? 1.4 : 1} onCommit={(n) => s.executeLooks((wd) => cmd.setLayerLook(wd, l.id, { borderWidth: n }))} testId="layer-border-width" /></Keyed></label>}
         {partition && <LayerBordersSection layerId={l.id} />}
-        <label className="layer-option" title="Where two countries are at war (Relationships, in a country's panel), the border between them on this layer is drawn as a front line while the war lasts">Front lines
+        <label className="layer-option" title="The border between two countries at war (see Relationships) becomes a front line">Front lines
           <select value={st.fronts ?? 'off'} onChange={(e) => s.executeLooks((wd) => cmd.setLayerFronts(wd, l.id, e.target.value === 'off' ? null : e.target.value as 'second' | 'first' | 'plain'))} data-testid="layer-fronts">
             <option value="off">None</option>
-            <option value="second" title="Where two countries are at war: teeth into the second of the war (as entered)">With teeth pointing into the second country at war</option>
-            <option value="first" title="Where two countries are at war: teeth into the first of the war">With teeth pointing into the first country at war</option>
+            <option value="second" title="Teeth point into the second country of the war, as entered">With teeth pointing into the second country at war</option>
+            <option value="first" title="Teeth point into the first country of the war">With teeth pointing into the first country at war</option>
             <option value="plain">A line without teeth</option>
           </select>
           {st.fronts && <Keyed path={['style', 'frontColor']} value={st.frontColor ?? '#d62828'} label="Front lines" testId="layer-front-color"><input type="color" value={st.frontColor ?? '#d62828'} onChange={(e) => s.executeLooks((wd) => cmd.setLayerFronts(wd, l.id, st.fronts!, e.target.value))} title="The colour of the front lines" data-testid="layer-front-color" /></Keyed>}
@@ -402,7 +402,7 @@ function EventLooks({ id }: { id: string }) {
   return (
     <div className="panel" data-testid="looks-event">
       {!quickPage(s) && <h3>{e.name}</h3>}
-      {s.mode === 'present' && s.looksScope === 'shot' && <p className="muted small-text">An event's look is the same in every shot (a shot's own way of animating changes is in its settings, Transitions).</p>}
+      {s.mode === 'present' && s.looksScope === 'shot' && <p className="muted small-text">Same in all shots; for one shot, use its Transitions.</p>}
       {/* (D536, looks-126) Plain words; (D533, looks-7) a moving preview and a note of the look. */}
       <PropGroup id="event:look" title="How its changes appear">
         <label className="event-look-row" title="How its changes look when they animate, here and in every shot: like the rest of the shot, or a look of their own (a blitz in a film otherwise clean)">

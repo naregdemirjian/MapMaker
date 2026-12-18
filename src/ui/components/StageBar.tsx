@@ -26,7 +26,7 @@ function chosenName(s: ReturnType<typeof useStore>): string | null {
   if (sel?.kind === 'entity') return w.get('entity', sel.id)?.name ?? null;
   if (sel?.kind === 'group') return w.get('entity_group', sel.id)?.name ?? null;
   if (sel?.kind === 'layer') { const l = w.get('layer', sel.id); return l ? `Layer: ${l.name}` : null; }
-  if (sel?.kind === 'feature') { const f = w.get('feature', sel.id); return f ? f.name || 'An area, a line or a point' : null; }
+  if (sel?.kind === 'feature') { const f = w.get('feature', sel.id); return f ? f.name || 'Unnamed' : null; }
   if (sel?.kind === 'event') { const e = w.get('event', sel.id); return e ? `Event: ${e.name}` : null; }
   return null;
 }

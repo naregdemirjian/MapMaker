@@ -1,5 +1,6 @@
 // The tool strip down the left edge and the options bar of the tool in hand (D198, D205); the options of each tool
 // (tidy stage, D213: moved here from Panels.tsx).
+import { Help } from '../components/Help.tsx';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { FlatToolOptions, BuildTools, buildToolsLeft } from '../components/FlatBuild.tsx';
@@ -41,7 +42,7 @@ function PenControls() {
   const others = s.drafts.filter((x) => x.id !== d?.id);
   return (
     <div className="pen-controls" data-testid="pen-controls">
-      <select value={s.penCurves ? 'curves' : 'freehand'} onChange={(e) => s.set({ penCurves: e.target.value === 'curves' })} title="Curves, as Photoshop's pen: click for a corner, press and drag for a curve, click the line to add a point, drag points and handles to reshape it (Alt: one handle alone). Freehand: drag or click, as a brush." data-testid="pen-mode">
+      <select value={s.penCurves ? 'curves' : 'freehand'} onChange={(e) => s.set({ penCurves: e.target.value === 'curves' })} title="Curves: like Photoshop's pen. Freehand: like a brush." data-testid="pen-mode">
         <option value="curves">Curves</option><option value="freehand">Freehand</option>
       </select>
       {d ? <>
@@ -53,7 +54,7 @@ function PenControls() {
         {/* (D537, history-90, D539 history-107) At once, with Undo in the note; called Delete, as everywhere. */}
         <button className="small danger" onClick={() => { const copy = d; s.discardDraft(d.id); s.result(`Deleted “${copy.name}”`, { label: 'Undo', run: () => s.restoreDraft(copy) }); }} data-testid="draft-discard">Delete draft</button>
         <button className="small" onClick={() => s.newDraft()} title="Keep this draft and start another">New draft</button>
-      </> : <span className="muted">{s.penCurves ? 'Click for a corner, press and drag for a curve; click the line to add a point. Carry on whenever you like.' : 'Press on the map to start a border. Let go and carry on whenever you like.'}</span>}
+      </> : <span className="muted">{s.penCurves ? 'Click for a corner, drag for a curve' : 'Press and drag to draw a border'}<Help text={s.penCurves ? 'Click: corner. Drag: curve. Click the line: add a point. Enter finishes.' : 'Drag to draw; let go and carry on any time; Enter finishes.'} /></span>}
       {others.length > 0 && (
         <select value="" onChange={(e) => e.target.value && s.resumeDraft(e.target.value)} title="Carry on with another draft" data-testid="draft-resume">
           <option value="">Other drafts ({others.length})…</option>
@@ -99,7 +100,7 @@ function ToolButton({ t: given, stacked, onPointerDown, holdsPen }: { t: ToolInf
   const [near, setNear] = useState<DOMRect | null>(null);
   return (<>
     {near && createPortal(<div className="tool-name-tip" style={{ left: near.right + 6, top: near.top + near.height / 2 }} data-testid="tool-name-tip">{t.name} <span className="key">{t.key}</span></div>, document.body)}
-    <button onPointerEnter={(e) => setNear(e.currentTarget.getBoundingClientRect())} onPointerLeave={() => setNear(null)} className={`tool ${s.tool === t.id ? 'on' : ''} ${stacked ? 'stacked' : ''} ${waiting ? 'waiting' : ''}`} title={`${t.name} (${t.key})${stacked ? ' · hold or rest the pointer on it for the others' : ''}\n${t.hint}${waiting ? `\n${waiting === 1 ? 'A border draft is waiting' : `${waiting} border drafts are waiting`}: the Border pen carries on with ${waiting === 1 ? 'it' : 'them'}.` : ''}`} aria-label={t.name} aria-pressed={s.tool === t.id}
+    <button onPointerEnter={(e) => setNear(e.currentTarget.getBoundingClientRect())} onPointerLeave={() => setNear(null)} className={`tool ${s.tool === t.id ? 'on' : ''} ${stacked ? 'stacked' : ''} ${waiting ? 'waiting' : ''}`} title={`${t.name} (${t.key})${stacked ? ' · hold for the others' : ''}\n${t.hint}${waiting ? `\n${waiting === 1 ? 'A border draft is waiting' : `${waiting} border drafts are waiting`}: the Border pen carries on with ${waiting === 1 ? 'it' : 'them'}.` : ''}`} aria-label={t.name} aria-pressed={s.tool === t.id}
       onClick={() => { s.leaveGlobe(); s.set({ tool: t.id }); }} onPointerDown={onPointerDown} data-testid={`tool-${t.id}`}><ToolIcon id={t.id} />{waiting > 0 && <span className="tool-waiting" data-testid="draft-waiting" />}</button>
   </>);
 }
@@ -197,7 +198,7 @@ export function ToolOptions() {
               <option value="__new">New country or faction…</option>
             </select>
           </label>
-          <span className="muted" data-testid="lanes-hint">{solar ? 'Click a planet' : 'Click a star'}, then another: a lane between them from {rec ? `"${rec.name}"${rec.end_day !== null ? ', growing from the first star to the second over the event' : ''}` : fmt(s.time)}.</span>
+          <span className="muted" data-testid="lanes-hint">{solar ? 'Click a planet' : 'Click a star'}, then another: a lane between them from {rec ? `"${rec.name}"` : fmt(s.time)}.{rec && rec.end_day !== null && <Help text="Click two stars: a lane growing from the first to the second over the event" />}</span>
         </div>
       )}
       {(s.tool === 'lasso' || s.tool === 'polygon' || s.tool === 'pen') && (
@@ -216,7 +217,7 @@ export function ToolOptions() {
               <summary title="How freehand outlines are cleaned up">Brush settings ▾</summary>
               <div className="popover">
                 <label title="Rounds the corners of your outline">Smoothing <input type="range" min={0} max={4} step={1} value={s.stroke.smoothness} onChange={(e) => s.set({ stroke: { ...s.stroke, smoothness: Number(e.target.value) } })} /><RangeReset def={DEFAULT_STROKE.smoothness} value={s.stroke.smoothness} /></label>
-                <label title="Adds natural-looking irregularity. It is fixed once drawn and never changes afterwards.">Irregularity <input type="range" min={0} max={20} step={1} value={s.stroke.irregularity} onChange={(e) => s.set({ stroke: { ...s.stroke, irregularity: Number(e.target.value), seed: (s.stroke.seed % 9973) + 1 } })} /><RangeReset def={DEFAULT_STROKE.irregularity} value={s.stroke.irregularity} /></label>
+                <label title="Natural-looking irregularity, fixed once drawn">Irregularity <input type="range" min={0} max={20} step={1} value={s.stroke.irregularity} onChange={(e) => s.set({ stroke: { ...s.stroke, irregularity: Number(e.target.value), seed: (s.stroke.seed % 9973) + 1 } })} /><RangeReset def={DEFAULT_STROKE.irregularity} value={s.stroke.irregularity} /></label>
                 <label title="Higher keeps more of the small wiggles in your outline">Detail <input type="range" min={0.3} max={6} step={0.1} value={7 - s.stroke.precision} onChange={(e) => s.set({ stroke: { ...s.stroke, precision: 7 - Number(e.target.value) } })} /><RangeReset def={7 - DEFAULT_STROKE.precision} value={7 - s.stroke.precision} /></label>
               </div>
             </details>
@@ -256,7 +257,7 @@ export function ToolOptions() {
           }}>{type === 'settlement' ? '+ City' : '+ Character'}</button>
         ))}
         {(() => { const city = s.placeValue ? w.get('entity', s.placeValue)?.type_id === 'settlement' : false; const start = city && s.placeFromStart && !s.recordEventId; return <>
-          <span className="muted">{s.placeValue ? `Click the map to put ${w.get('entity', s.placeValue)?.name ?? 'them'} there ${start ? 'from the beginning' : `from ${fmt(s.time)} on`}.` : 'Choose a character or a city, or make one (+ Character, + City).'}</span>
+          <span className="muted">{s.placeValue ? `Click the map to put ${w.get('entity', s.placeValue)?.name ?? 'them'} there ${start ? 'from the beginning' : `from ${fmt(s.time)} on`}.` : 'Or add one in Places'}</span>
           {city && !s.recordEventId && <label title="A city that stood before the history begins: there from the beginning (else from the date viewed)"><input type="checkbox" checked={s.placeFromStart} onChange={(e) => s.set({ placeFromStart: e.target.checked })} data-testid="place-from-start" /> From the beginning</label>}
         </>; })()}
       </div>
@@ -349,7 +350,7 @@ function RiverDrawOptions() {
     <span className="inline river-draw">
       <span className="seg" role="group" aria-label="Draw the river with">
         <button className={`small ${pen ? 'on' : ''}`} onClick={() => draw('pen')} title="Click its points one by one, from its source to its mouth" data-testid="river-draw-pen">Pen</button>
-        <button className={`small ${pen ? '' : 'on'}`} onClick={() => draw('brush')} title="Draw it in one stroke; it is kept as the points where it turns" data-testid="river-draw-brush">Brush</button>
+        <button className={`small ${pen ? '' : 'on'}`} onClick={() => draw('brush')} title="Draw it in one stroke" data-testid="river-draw-brush">Brush</button>
       </span>
       {pen && n > 0 && <>
         <span className="muted" data-testid="river-draft-count">{n} point{n === 1 ? '' : 's'}</span>

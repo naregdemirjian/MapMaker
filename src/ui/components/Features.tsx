@@ -98,7 +98,7 @@ export function FeatureToolOptions() {
       {reshaping
         ? <span className="muted" data-testid="reshaping">Drawing a new shape for “{reshaping.name}”. <button className="small" onClick={() => s.set({ reshapeId: null })}>Cancel</button></span>
         : <span className="muted">{!kind ? 'Make a layer of areas, lines or points first.'
-          : kind === 'point' ? 'Click the map to put a point there.'
+          : kind === 'point' ? 'Click to place a point.'
           : s.featureDraw === 'clicks' ? `Click the ${kind === 'area' ? 'corners' : 'points'}; double-click or Enter to finish; Esc to cancel.`
           : kind === 'area' ? 'Draw around an area.' : 'Draw the line.'}</span>}
     </div>
@@ -231,7 +231,7 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
         )}
         <div className={`choice ${choice === 'event' ? 'on' : ''}`} onClick={() => setChoice('event')} data-testid="feature-choice-event">
           <b>In an event</b>
-          <div className="muted">{feature ? 'The new shape comes with the event.' : `The ${what} appears with the event.`}</div>
+          {!feature && <div className="muted">{`The ${what} appears with the event.`}</div>}
           {choice === 'event' && (
             <div className="choice-body" onClick={(ev) => ev.stopPropagation()}>
               <label>Event
@@ -245,7 +245,7 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
                 <label>Ends (optional)<DateField value={end} allowEmpty suggest={s.time} onChange={setEnd} testId="feature-event-end" /></label>
               </>}
               {(target === 'new-event' ? !!end : w.get('event', target)?.end_day !== null) && (
-                <label>How it appears over the event
+                <label>Appears
                   <AnimSelect kind={kind} value={anim} onChange={setAnim} testId="feature-anim" />
                 </label>
               )}
@@ -265,7 +265,7 @@ function AnimSelect({ kind, value, onChange, testId }: { kind: FeatureKind; valu
   return (
     <select value={value} onChange={(ev) => onChange(ev.target.value as FeatureAnimStyle | '')} data-testid={testId}>
       <option value="">At once</option>
-      {kind !== 'point' && <option value="draw">{kind === 'line' ? 'Draws itself (an arrow\'s head travels)' : 'Its outline draws itself'}</option>}
+      {kind !== 'point' && <option value="draw">{kind === 'line' ? 'Draws itself' : 'Its outline draws itself'}</option>}
       <option value="grow">{kind === 'point' ? 'Grows' : 'Grows from its middle'}</option>
       <option value="fade">Fades in</option>
     </select>
@@ -296,7 +296,7 @@ export function FeatureLookSection({ id }: { id: string }) {
     <>
       <div className="look-grid">
         <label className="inline">Colour <Keyed path={['style', 'color']} value={own.color ?? color} label="Colour" testId="feature-color"><input type="color" value={own.color ?? color} onChange={(ev) => look({ color: ev.target.value })} data-testid="feature-color" /></Keyed></label>
-        {own.color && <button className="small" onClick={() => look({ color: undefined } as FeatureStyle)} title={ownerColor ? "Use the colour of the country it belongs to" : "Use the layer's colour"}>{ownerColor ? "Country's colour" : "Layer's colour"}</button>}
+        {own.color && <button className="small" onClick={() => look({ color: undefined } as FeatureStyle)} title={ownerColor ? "Back to its country's colour" : "Use the layer's colour"}>{ownerColor ? "Country's colour" : "Layer's colour"}</button>}
         {kind === 'area' && <>
           <label className="inline" title="0: outline only">Fill <Keyed path={['style', 'fillOpacity']} value={st.fillOpacity ?? 0.25} label="Fill" testId="feature-fill"><input type="range" min={0} max={1} step={0.05} value={st.fillOpacity ?? 0.25} onChange={(ev) => look({ fillOpacity: Number(ev.target.value) })} /></Keyed><RangeReset def={0.25} value={st.fillOpacity ?? 0.25} /></label>
           <label className="inline">Pattern
@@ -312,7 +312,7 @@ export function FeatureLookSection({ id }: { id: string }) {
           </label>
         </>}
         {kind === 'line' && (
-          <label className="inline" title="A campaign arrow is a broad arrow along the line, narrowing to its tail; drawn in an event with a length, it grows along its path. A missile is seen only while its line draws itself: a glowing head and trail flying along it, gone when it arrives">Drawn as
+          <label className="inline" title="Campaign arrow: broad, grows as the line draws itself. Missile: seen only while its line draws itself.">Drawn as
             <select value={st.look ?? 'line'} onChange={(ev) => { const v = ev.target.value as FeatureStyle['look']; look(v === 'arrow' && (st.width ?? 3) < 8 ? { look: v, width: 18 } : v === 'line' && (st.width ?? 3) > 20 ? { look: v, width: 3 } : { look: v }); }} data-testid="feature-look">
               <option value="line">A line</option><option value="arrow">A campaign arrow</option><option value="missile">A missile (seen only in flight)</option>
             </select>
@@ -327,7 +327,7 @@ export function FeatureLookSection({ id }: { id: string }) {
           </label>}
         </>}
         {kind === 'line' && <>
-          <label className="inline" title="Marks moving along the line the way it was drawn, as a shot plays (still while world-building): for migrations, supply lines, trade and campaigns">Marks moving along it
+          <label className="inline" title="Marks moving the way the line was drawn, when a shot plays (still while editing)">Marks moving along it
             <select value={st.flow ?? 'none'} onChange={(ev) => look({ flow: ev.target.value as FeatureStyle['flow'] })} data-testid="feature-flow">
               <option value="none">None (a still line)</option><option value="dashes">Dashes</option><option value="chevrons">Chevrons</option><option value="dots">Dots</option>
             </select>
@@ -511,11 +511,11 @@ export function NewLayerDialog() {
     close();
   };
   const kinds: Array<{ id: 'partition' | FeatureKind | 'field'; name: string; hint: string }> = [
-    { id: 'partition', name: 'Territory', hint: 'Each place has one holder at a time, with borders between them: religion, military control, language.' },
+    { id: 'partition', name: 'Territory', hint: 'One holder per place: religion, military control, language.' },
     { id: 'area', name: 'Areas', hint: `Shapes that may overlap: ${KIND_NAME.area.example}.` },
     { id: 'line', name: 'Lines', hint: `${KIND_NAME.line.example[0].toUpperCase()}${KIND_NAME.line.example.slice(1)}.` },
     { id: 'point', name: 'Points', hint: `${KIND_NAME.point.example[0].toUpperCase()}${KIND_NAME.point.example.slice(1)}.` },
-    ...(round ? [{ id: 'field' as const, name: 'Conditions', hint: 'Radiation, fire, smoke and ash, floods, destruction or a heatmap: sources that rise, last and fade by themselves, coloured by strength.' }] : []),
+    ...(round ? [{ id: 'field' as const, name: 'Conditions', hint: 'Radiation, fire, floods, heatmaps: rising and fading by themselves.' }] : []),
   ];
   useEscapeCloses(close);
   return (

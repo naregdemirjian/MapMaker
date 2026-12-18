@@ -1,6 +1,7 @@
 // "Changes over time": a selection mode for a country. The whole country is shown lightly; the land it
 // gained and lost during a chosen period (a day, a month, a year, several years) around the date
 // being viewed is shown strongly, with the changes that did it listed. Nothing is changed.
+import { Help } from './Help.tsx';
 import { calendarNow } from '../calendar-now.ts';
 import { useStore, store } from '../store.ts';
 import { countryPeriodChanges, periodAround, stepPeriod, periodLabel, type PeriodChanges, type PeriodSpec } from '../../domain/history-view.ts';
@@ -61,8 +62,8 @@ export function CountryHistorySection({ id }: { id: string }) {
               </div>
             );
           })}
-          {!pc.changes.length && <div className="muted">No changes to its land in this period.</div>}
-          <p className="muted">On the map: the whole country lightly, land gained in this period in green, land lost in red.</p>
+          {!pc.changes.length && <div className="muted">No changes this period.</div>}
+          <Help text="On the map: the country lightly, land gained green, land lost red." />
         </>}
       </>}
     </div>

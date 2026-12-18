@@ -151,7 +151,7 @@ export function EventTablePanel() {
             ))}
           </tbody>
         </table>
-        {!events.length && <p className="muted pad">{find ? 'No event of that name here.' : 'No events yet: “+ Event” or a double-click on the timeline makes one.'}</p>}
+        {!events.length && <p className="muted pad">{find ? 'No matching event.' : 'No events yet: “+ Event” or a double-click on the timeline makes one.'}</p>}
       </div>
     </div>
   );

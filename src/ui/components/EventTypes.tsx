@@ -35,7 +35,7 @@ function LengthField({ value, onChange, testId }: { value: types.EventLength | n
   };
   return (
     <span className="type-length">
-      <input type="number" min={1} placeholder="at once" title="Empty: a new event of the type happens at once (D556, dialogs-103)" value={n} onChange={(e) => { setN(e.target.value); if (!(e.nativeEvent as Event & { inputType?: string }).inputType) commit(e.target.value, unit); }} onBlur={() => commit(n, unit)} onKeyDown={(e) => e.key === 'Enter' && commit(n, unit)} data-testid={`${testId}-n`} />
+      <input type="number" min={1} placeholder="at once" title="How long its new events last; empty: a moment" value={n} onChange={(e) => { setN(e.target.value); if (!(e.nativeEvent as Event & { inputType?: string }).inputType) commit(e.target.value, unit); }} onBlur={() => commit(n, unit)} onKeyDown={(e) => e.key === 'Enter' && commit(n, unit)} data-testid={`${testId}-n`} />
       <select value={unit} disabled={!String(n).trim()} onChange={(e) => commit(n, e.target.value as types.LengthUnit)} data-testid={`${testId}-unit`}>
         <option value="day">days</option><option value="month">months</option><option value="year">years</option>
       </select>
@@ -90,7 +90,7 @@ export function EventTypesBody({ compact }: { compact?: boolean }) {
         })}
       </div>
       <div className="group-new">
-        <input placeholder="New type, e.g. Siege, Coronation, Plague" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="new-type-name" />
+        <input placeholder="New type, e.g. Siege" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="new-type-name" />
         <button className="small" onClick={create} disabled={!newName.trim()} data-testid="new-type-create">+ Type</button>
       </div>
     </>

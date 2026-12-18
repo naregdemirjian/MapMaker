@@ -161,12 +161,12 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
                 <input type="checkbox" checked={chosen.has(c.name)} onChange={(e) => toggle([c.name], e.target.checked)} data-testid={`country-${c.name}`} />
                 {c.flag ? <img src={`data/flags/${c.flag}.svg`} alt="" loading="lazy" /> : <span className="noflag" />}
                 <span>{c.name}</span>
-                <span className="muted">{c.continent}{target === 'own' && existing.has(c.name.toLowerCase()) ? ' · already in the project (it will be used)' : ''}</span>
+                <span className="muted">{c.continent}{target === 'own' && existing.has(c.name.toLowerCase()) ? ' · in project' : ''}</span>
               </label>
             ))}
           </div>
           <h4>Who gets the land</h4>
-          <label className="check"><input type="radio" name="target" checked={target === 'own'} onChange={() => setTarget('own')} /> Each becomes a country of its own</label>
+          <label className="check"><input type="radio" name="target" checked={target === 'own'} onChange={() => setTarget('own')} /> Separate countries</label>
           <label className="check"><input type="radio" name="target" checked={target === 'into'} onChange={() => setTarget('into')} disabled={!owners.length} data-testid="countries-into" /> Add the land to one of your countries{!owners.length ? ' (there are none yet)' : ''}</label>
           {target === 'into' && <label>Country<select value={intoId} onChange={(e) => setIntoId(e.target.value)} data-testid="countries-into-target">
             {owners.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
@@ -180,11 +180,11 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
             </select></label>
             <label className="check"><input type="checkbox" checked={flags} onChange={(e) => setFlags(e.target.checked)} data-testid="countries-flags" /> Fill each with its flag</label>
             <h4>Their cities</h4>
-            <label className="check"><input type="checkbox" checked={withCities} onChange={(e) => setWithCities(e.target.checked)} data-testid="countries-with-cities" /> Add their cities and capitals too</label>
+            <label className="check"><input type="checkbox" checked={withCities} onChange={(e) => setWithCities(e.target.checked)} data-testid="countries-with-cities" /> Add their cities too</label>
             {withCities && <CityFilterControls value={cityFilter} onChange={setCityFilter} testId="countries-cities-filter" />}
           </details>}
           <h4>When</h4>
-          <label className="check"><input type="radio" name="when" checked={as === 'start'} onChange={() => setAs('start')} data-testid="countries-as-start" /> Part of the starting map (they exist from the beginning)</label>
+          <label className="check"><input type="radio" name="when" checked={as === 'start'} onChange={() => setAs('start')} data-testid="countries-as-start" /> From the beginning</label>
           <label className="check"><input type="radio" name="when" checked={as === 'change'} onChange={() => setAs('change')} data-testid="countries-as-change" /> From {fmt(s.time)} on, without an event</label>
           <label className="check"><input type="radio" name="when" checked={as === 'event'} onChange={() => setAs('event')} data-testid="countries-as-event" /> A change on {fmt(s.time)}, as a new event</label>
           {as === 'event' && <label>Event name<input value={eventName} onChange={(e) => setEventName(e.target.value)} placeholder={into ? `${chosen.size === 1 ? [...chosen][0] : 'Land'} joins ${into.name}` : 'Present-day borders'} /></label>}

@@ -154,7 +154,7 @@ function buildOutlinerLists(w: World, cityIn: Map<string, string>, collapsed: st
 /** A locked country or group (D87). */
 function LockMark({ testId }: { testId?: string }) {
   return (
-    <span className="lock-mark" title="Locked: its land and borders stay as they are" data-testid={testId}>
+    <span className="lock-mark" title="Lock its land and borders" data-testid={testId}>
       <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7Zm2 0h4V5a2 2 0 0 0-4 0Z" fill="currentColor" /></svg>
     </span>
   );
@@ -180,7 +180,7 @@ const EntityRows = memo(function EntityRows({ section, filter }: { sig: string; 
       const folded = s.collapsed.includes(`grp:${it.g.id}`);
       return (
         <div key={`g-${it.g.id}`} className={`row group-head ${s.selection?.kind === 'group' && s.selection.id === it.g.id ? 'sel' : ''}`} data-testid={`entity-group-${it.g.name}`} data-drop={`group:${it.g.id}`}
-          title="The group: what it holds in Properties, its looks (laid over its members', each member's own winning) in the Looks panel"
+          title="The group: its members in Properties, its looks in the Looks panel"
           onClick={() => s.set({ selection: { kind: 'group', id: it.g.id }, multi: null })}
           onContextMenu={(ev) => openMenu(ev, groupMenu(w, it.g.id, it.members), it.g.name)}>
           <span className="twisty" title={folded ? 'Show its members' : 'Fold it away'} onClick={(ev) => { ev.stopPropagation(); s.toggleCollapsed(`grp:${it.g.id}`); }} data-testid={`entity-group-fold-${it.g.name}`}>{folded ? '▸' : '▾'}</span><span className="swatch" style={{ background: it.g.color }} /><b>{it.g.name}</b><span className="muted"> · {it.members.length}</span>
@@ -334,7 +334,7 @@ export function ListPanel({ list }: { list: ListKind }) {
         // (D533) On the Looks page nothing is made here: only the label style of them all.
         const space = isSpaceMap(currentSpace), plane = currentSpace?.kind === 'plane';
         const word = plane ? 'District' : space ? 'Power' : 'Country';
-        const groupNew = async () => { const name = await s.askText('New group', 'Name of the group (for example "My nations" or "Europe")', '', 'Create group'); if (name) s.execute((wd) => cmd.createEntityGroup(wd, name, s.chosen('entity'))); };
+        const groupNew = async () => { const name = await s.askText('New group', 'Name (e.g. Europe)', '', 'Create group'); if (name) s.execute((wd) => cmd.createEntityGroup(wd, name, s.chosen('entity'))); };
         const labelStyle = { label: `Label style for all ${plane ? 'districts' : space ? 'powers' : 'countries'}…`, testId: 'open-label-style', run: () => (looksPage ? s.set({ selection: null, multi: null, designAll: 'labels' }) : s.set({ dialog: 'label-style' })) };
         const more = (): MenuItem[] => looksPage ? (political.length ? [labelStyle] : []) : [
           { label: `New group${s.chosen('entity').length > 1 ? ` of the ${s.chosen('entity').length} chosen` : ''}…`, testId: 'new-entity-group', run: groupNew },
@@ -360,7 +360,7 @@ export function ListPanel({ list }: { list: ListKind }) {
         {newEntityForm('cities')}
         <EntityRows sig={entitySig} section="cities" filter={filter} />
         {!others.length && newEntity?.type !== 'settlement' && <div className="muted pad">None yet.{looksPage ? '' : ' Cities are points on the map, founded and abandoned at dates.'}</div>}
-        {!looksPage && currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' && <button className="link pad-link" onClick={() => s.set({ dialog: 'add-cities' })} data-testid="open-add-cities" title="Present-day cities and capitals, chosen by their share of their country's people, size, capital or economic importance">Add today's cities…</button>}
+        {!looksPage && currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' && <button className="link pad-link" onClick={() => s.set({ dialog: 'add-cities' })} data-testid="open-add-cities" title="Present-day cities and capitals, picked by size and importance">Add today's cities…</button>}
       </Section>}
       {on('areas') && <Section title="Areas, lines and points" onAdd={looksPage ? undefined : () => { if (!featureLayers(s).length) { s.set({ dialog: 'new-layer', newLayerKind: 'line' }); return; } if (s.pageNow() !== 'history') s.jumpTo('history'); s.set({ tool: 'feature' }); }} addLabel={s.pageNow() === 'history' ? 'Draw' : 'Draw in History ↗'}>
         <FeatureRows filter={filter} />
@@ -486,7 +486,7 @@ function LayerRow({ id }: { id: string }) {
     ], l.name);
   };
   return (
-    <div className={`row layer-row ${chosen ? 'sel' : ''} ${here ? 'drawing' : ''}`} data-testid="layer-row" data-drop={`layer:${l.id}`} title={s.pageNow() === 'looks' ? (chosen ? 'Click again to let it go' : 'Design its looks') : chosen ? 'Click again to stop showing it in Properties' : `Choose this layer (shown in Properties)${history ? '; Draw to draw on it' : ''}; a double-click renames it; right-click for more`}
+    <div className={`row layer-row ${chosen ? 'sel' : ''} ${here ? 'drawing' : ''}`} data-testid="layer-row" data-drop={`layer:${l.id}`} title={s.pageNow() === 'looks' ? (chosen ? 'Click again to let it go' : 'Design its looks') : chosen ? 'Click again to unselect' : `Choose this layer (shown in Properties)${history ? '; Draw to draw on it' : ''}; a double-click renames it; right-click for more`}
       onClick={() => { if (!editing) choose(); }} onContextMenu={menu} onDoubleClick={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') setEditing(true); }}>
       <input type="checkbox" checked={!!l.visible} title="Show or hide (Alt+click: this layer alone; again: the others back)" onClick={(e) => { e.stopPropagation(); if (e.altKey) { e.preventDefault(); solo(); } }} onChange={(e) => { if (!(e.nativeEvent as MouseEvent).altKey) s.execute((wd) => cmd.updateLayer(wd, l.id, { visible: e.target.checked ? 1 : 0 })); }} data-testid="layer-visible-box" />
       {editing

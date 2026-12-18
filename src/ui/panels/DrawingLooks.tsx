@@ -2,6 +2,7 @@
 // fundamentals: its line (width and colour), its fill, its opacity and blend; shown or hidden, moved over or under the
 // country's other drawings, taken away. And the options of the Looks studio's tools to draw with, in the options bar:
 // the shape to draw, and the line and fill of the drawing being drawn into (of a new one, before there is one).
+import { Help } from '../components/Help.tsx';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { BLEND_MODES, BLEND_NAMES, EFFECTS, EFFECT_DEFAULTS, type BlendMode, type Effect } from '../../render-engine/country-look.ts';
@@ -32,7 +33,7 @@ export function setDrawingMode(owner: string, d: Drawing, mode: 'land' | 'patter
   const v = makeView(s.camera, canvas?.clientWidth || 1200, canvas?.clientHeight || 800);
   if (mode === 'pattern') {
     const p = toPattern(d, (ll) => lonLatToScreen(v, ll[0], ll[1]) as Pt | null, v.unit);
-    if (!p) { s.toast('Draw something in it first, all of it on the map as seen: the pattern repeats it as it looks.'); return; }
+    if (!p) { s.toast('Draw in it first, all of it in view.'); return; }
     s.executeLooks((wd) => cmd.setDrawing(wd, owner, d.id, p, `Make the drawing "${d.name}" a pattern that follows ${e.name}`));
     return;
   }
@@ -47,7 +48,7 @@ export function setDrawingMode(owner: string, d: Drawing, mode: 'land' | 'patter
 /** Whether a drawing is fixed to the land or a pattern that follows the country (D254), as a choice. */
 function ModeChoice({ owner, d, testId }: { owner: string; d: Drawing; testId: string }) {
   return (
-    <select value={d.mode} onChange={(ev) => setDrawingMode(owner, d, ev.target.value as 'land' | 'pattern')} title="Fixed to the land: where it was drawn, cut by the borders. A pattern: repeated over all of the country's land, wherever it lies, going where the country goes." data-testid={testId}>
+    <select value={d.mode} onChange={(ev) => setDrawingMode(owner, d, ev.target.value as 'land' | 'pattern')} title="Fixed: stays where drawn, cut by borders. Pattern: repeats over all its land." data-testid={testId}>
       <option value="land">Fixed to the land, shown only inside the country</option>
       <option value="pattern">Repeated over the whole country</option>
     </select>
@@ -120,7 +121,7 @@ function DrawingEffects({ owner, d }: { owner: string; d: Drawing }) {
         {DRAWING_EFFECTS.map((kind) => <button key={kind} className="small" onClick={() => put([...d.effects, { ...EFFECT_DEFAULTS[kind] }])} data-testid={`drawing-add-${kind}`}>+ {EFFECTS[kind].name}</button>)}
       </div>
       {/* (D535, looks-79) Shown only while an effect is dragged (the page's effect-dragging mark). */}
-      <p className="drop-here drop-while-dragging muted small-text" data-testid="drawing-drop">Drag a drop shadow or an outer glow here from the Effects panel (or double-click it there).</p>
+      <p className="drop-here drop-while-dragging muted small-text" data-testid="drawing-drop">Or drag a shadow or glow here from the Effects panel.</p>
     </PropGroup>
   );
 }
@@ -160,7 +161,7 @@ export function DrawingLooks({ owner, drawing: d }: { owner: string; drawing: Dr
               <button className="small danger" onClick={() => s.executeLooks((wd) => cmd.removeDrawingShape(wd, owner, d.id, k))} title="Take this text away" data-testid={`drawing-text-${k}-remove`}>×</button>
             </div>
           ))}
-          <p className="muted small-text">In the fill's colour (the line's, with no fill), outlined by the line when there are both. With Select, drag a text to move it; double-click it to write it again.</p>
+          <Help text="Fill colour, outlined by the line. With Select: drag to move, double-click to edit." />
         </PropGroup>
       )}
       <div className="buttons">

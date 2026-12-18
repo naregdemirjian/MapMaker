@@ -69,7 +69,7 @@ export function bodyProblem(sys: OwnSystem, b: OwnBody): string | null {
 
 function systemFor(world: World, spaceId: string): { space: MapSpaceRow; sys: OwnSystem } {
   const space = world.get('map_space', spaceId), sys = ownSystemOn(space);
-  if (!space || !sys) throw new Error('Stars, planets and moons can be added only to a solar system of your own.');
+  if (!space || !sys) throw new Error('Stars, planets and moons can be added only to a custom solar system.');
   return { space, sys };
 }
 

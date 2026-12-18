@@ -134,8 +134,8 @@ export const STYLE_SECTIONS: Array<{ id: keyof StoryStyle; name: string; hint: s
     { key: 'stemShow', label: 'Tick to the name', type: 'toggle' },
     { key: 'stemColor', label: 'Tick colour', type: 'color', when: (s) => s.names.stemShow },
   ] },
-  { id: 'cards', name: 'Cards', hint: 'picture and description under a name', fields: [
-    { key: 'show', label: 'Show cards for', type: 'choice', options: [['off', 'No event'], ['pictures', 'Events with pictures'], ['all', 'Every event with a picture or description']], tip: 'An event\'s pictures and description are added in its Properties; one event can also be set on its own' },
+  { id: 'cards', name: 'Cards', hint: 'picture and description', fields: [
+    { key: 'show', label: 'Show cards for', type: 'choice', options: [['off', 'No event'], ['pictures', 'Events with pictures'], ['all', 'Pictures or text']], tip: 'Add pictures and descriptions in an event\'s Properties; set one event\'s card under Chosen.' },
     { key: 'width', label: 'Width', type: 'range', min: 100, max: 420, step: 5, unit: 'px' },
     { key: 'lines', label: 'Lines of description', type: 'range', min: 0, max: 12, step: 1 },
     { key: 'textSize', label: 'Text size', type: 'range', min: 8, max: 20, step: 0.5, unit: 'px' },
@@ -144,7 +144,7 @@ export const STYLE_SECTIONS: Array<{ id: keyof StoryStyle; name: string; hint: s
     { key: 'border', label: 'Border', type: 'color' },
     { key: 'radius', label: 'Corner roundness', type: 'range', min: 0, max: 24, step: 1, unit: 'px' },
   ] },
-  { id: 'grounds', name: 'Longer events', hint: 'the box around what happens inside one', fields: [
+  { id: 'grounds', name: 'Longer events', hint: 'the box round each', fields: [
     { key: 'show', label: 'Show the box', type: 'toggle' },
     { key: 'fill', label: 'Fill', type: 'color', when: (s) => s.grounds.show },
     { key: 'opacity', label: 'Fill opacity', type: 'range', min: 0, max: 0.5, step: 0.01, when: (s) => s.grounds.show },
@@ -155,7 +155,7 @@ export const STYLE_SECTIONS: Array<{ id: keyof StoryStyle; name: string; hint: s
     { key: 'titleColor', label: 'Title colour', type: 'color' },
     { key: 'pad', label: 'Room inside', type: 'range', min: 4, max: 60, step: 1, unit: 'px' },
   ] },
-  { id: 'layout', name: 'Layout', hint: 'where names go, room between lines', fields: [
+  { id: 'layout', name: 'Layout', hint: 'where names go, spacing', fields: [
     { key: 'place', label: 'Names', type: 'choice', options: [['alternate', 'Above and below in turn'], ['above', 'All above'], ['below', 'All below']] },
     { key: 'bendLength', label: 'Length of a bend', type: 'range', min: 8, max: 200, step: 1, unit: 'px' },
     { key: 'laneGap', label: 'Room between side lines', type: 'range', min: 0, max: 120, step: 1, unit: 'px' },

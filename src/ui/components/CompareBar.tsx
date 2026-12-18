@@ -21,11 +21,11 @@ export function CompareBar() {
         </select>
       )}
       {c.same
-        ? <button onClick={() => set({ same: false, time: s.time })} title="The other side shows the date viewed, as it moves: click to choose another date" data-testid="compare-same">Same date</button>
+        ? <button onClick={() => set({ same: false, time: s.time })} title="Follows the date viewed; click to pick another." data-testid="compare-same">Same date</button>
         : <DateField value={c.time} onChange={(t) => t && set({ time: t })} testId="compare-date" />}
       {!c.same && <button onClick={() => { const a = s.time; s.setTime(c.time); set({ time: a }); }} title="Swap the two dates" data-testid="compare-swap">⇄</button>}
       <button className={c.side ? 'on' : ''} onClick={() => set({ side: !c.side })} aria-label={c.side ? 'Side by side' : 'Across a line'}
-        title={c.side ? 'Side by side: the same place twice, next to each other. Click to compare across a line instead' : 'Across a line you drag. Click to see the two side by side instead'} data-testid="compare-side">{c.side ? '◫ Side by side' : '⇹ Across a line'}</button>
+        title={c.side ? 'Click to compare across a line instead.' : 'Across a line you drag. Click to see the two side by side instead'} data-testid="compare-side">{c.side ? '◫ Side by side' : '⇹ Across a line'}</button>
       <button className="close" onClick={() => set({ on: false })} aria-label="Stop comparing" title="Stop comparing">×</button>
     </div>
   );

@@ -170,7 +170,7 @@ function sculptStroke(points: Pt[], alt = false): void {
   const tool = alt && b.tool === 'raise' ? 'lower' : alt && b.tool === 'lower' ? 'raise' : b.tool;
   if (!points.length || !s.world) return;
   // (An outline needs three points to enclose anything; a river two, from its source to its mouth: D169.)
-  if ((OUTLINE_TOOLS.includes(b.tool) && points.length < 3) || (b.tool === 'river' && points.length < 2)) { s.toast(b.tool === 'river' ? 'Draw the river from its source to its mouth.' : 'Draw round the shape to make it land or sea.', 'info'); return; }
+  if ((OUTLINE_TOOLS.includes(b.tool) && points.length < 3) || (b.tool === 'river' && points.length < 2)) { s.toast(b.tool === 'river' ? 'Draw from source to mouth.' : 'Draw round the area.', 'info'); return; }
   if (b.tool === 'river') {
     // (A river, D220: kept as the points where the stroke turns, to within a quarter of its valley's width.)
     const R = (s.world.get('map_space', s.spaceId)?.radius_m ?? 6371008.8) / 1000;
@@ -189,7 +189,7 @@ function sculptStroke(points: Pt[], alt = false): void {
 /** A river through these points (D220), from its source, with the settings in the options bar; then chosen. */
 function addRiver(path: Array<[number, number]>, drawn: 'pen' | 'brush'): void {
   const s = store, b = s.sculpt;
-  if (path.length < 2 || !s.world) { s.toast('Draw the river from its source to its mouth.', 'info'); return; }
+  if (path.length < 2 || !s.world) { s.toast('Draw from source to mouth.', 'info'); return; }
   const id = s.execute((wd) => cmd.addTerrainStamp(wd, s.spaceId, {
     tool: 'river', path, radiusKm: b.radiusKm, strength: b.strength, river: { ...b.river, drawn },
     seed: 1 + Math.floor(Math.random() * 999_999), from: b.dated && Number.isFinite(s.time.day) ? { day: s.time.day, ms: s.time.ms } : null,
@@ -1255,10 +1255,10 @@ export function MapView() {
     const rings: ReturnType<typeof lonLatToVec>[][] = [];
     for (const r of screenRings) {
       const ll = r.map((p) => screenToLonLat(view, p[0], p[1]));
-      if (ll.some((x) => !x)) { store.toast('Part of the shape is outside the map. Draw inside the map area.', 'refusal'); return; }
+      if (ll.some((x) => !x)) { store.toast('Draw inside the map.', 'refusal'); return; }
       rings.push((ll as [number, number][]).map(([lo, la]) => lonLatToVec(lo, la)));
     }
-    if (!rings.length) { store.toast('The shape is too small. Zoom in or draw a larger area.', 'refusal'); return; }
+    if (!rings.length) { store.toast('Too small: zoom in or draw larger.', 'refusal'); return; }
     const origin = screenToLonLat(view, originScreen[0], originScreen[1]) ?? [0, 0];
     const sample = interiorSample(screenRings[0]);
     const sampleLL = sample ? screenToLonLat(view, sample[0], sample[1]) : null;
@@ -1470,7 +1470,7 @@ export function MapView() {
       const at = river.path.findIndex(([lon, lat]) => { const q = lonLatToScreen(view, lon, lat); return !!q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= 8; });
       if (at >= 0 && e.altKey) {
         if (river.path.length > 2) store.execute((wd) => cmd.updateTerrainStamp(wd, s.spaceId, river.id, { path: river.path.filter((_, i) => i !== at) }));
-        else store.toast('A river needs two points at least: its source and its mouth.', 'info');
+        else store.toast('A river needs two points.', 'info');
         return;
       }
       if (at >= 0) { drag.current = { kind: 'river-point', id: river.id, index: at, path: river.path.map(([x, y]) => [x, y] as [number, number]), x: p[0], y: p[1], moved: 0 }; return; }
@@ -2110,7 +2110,7 @@ export function MapView() {
         if (screen.length < 4) return;
         const loops = processLasso(screen, store.stroke);
         const parts = loops.map(back).filter((r) => r.length >= 3);
-        if (!parts.length) { store.toast('The shape is too small. Zoom in or draw a larger area.', 'refusal'); return; }
+        if (!parts.length) { store.toast('Too small: zoom in or draw larger.', 'refusal'); return; }
         startAdjust('feature', parts.map((r) => ({ stroke: r, closed: true })), (lines) => { if (lines) finishFeatureDrawing(layer.id, lines.filter((r) => r.length >= 3)); });
       } else {
         const line = simplify(smooth(dedupe(screen, 1), Math.min(2, store.stroke.smoothness), false), 0.6);
@@ -2456,7 +2456,7 @@ function TerrainLoading() {
     return () => window.clearInterval(id);
   }, []);
   return <>
-    {shown && <div className="scalebar space-note" data-testid="terrain-loading" title="The Earth's heights for this view at the screen's own sharpness, downloaded once and kept on this computer (Terrain Tiles on AWS Open Data).">{shown}</div>}
+    {shown && <div className="scalebar space-note" data-testid="terrain-loading" title="Sharper heights for this view; downloaded once, then kept on this computer.">{shown}</div>}
     {/* (D502, longwork-1) It can be clicked: View › Prepare the Earth's heights, where its full progress and Stop are. */}
     {ahead && <button className="scalebar space-note link-note" onClick={() => store.set({ dialog: 'prepare-heights' })} data-testid="terrain-preparing" title="View → Prepare the Earth's heights: what it is doing, and Stop (the map can be used meanwhile).">{ahead}</button>}
   </>;
@@ -2491,7 +2491,7 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
   // (D345) Made finer after the relief at 5 km was made this session, it is refined from that; else that is made first.
   const made = relief === 'ready' ? lastMaking() : null;
   const fromKept = !!sim && relief === 'ready' && quality === 'standard' && finerFromKept(sim), highSeconds = reliefSeconds('high', workers, fromKept);
-  const highTip = `Works out the planet's relief at about 2.5 km: ${fromKept ? 'each place refined from the relief at about 5 km' : 'first at about 5 km, then each place refined from it'} (the same land, valleys, coasts and lakes, with the finer valleys and ridges the finer cells can hold). ${sayMinutes(highSeconds)} here with its colours, by what this computer has shown; a file of about 45 MB kept with the project; drawn closer in before it gets smooth.`;
+  const highTip = `Works out the planet's relief at about 2.5 km: (the same land, valleys, coasts and lakes, with the finer valleys and ridges the finer cells can hold). ${sayMinutes(highSeconds)} here with its colours, by what this computer has shown; a file of about 45 MB kept with the project; drawn closer in before it gets smooth.`;
   // The Earth as photographed (D138): whose photographs they are.
   const hudLook = s.mode === 'present' ? terrainLook(space) : s.workingLook(space);
   const photographed = !!hudLook?.colours && hudLook.photo && !!PALETTES[hudLook.palette].cover && terrainSourceOf(space) === 'earth' && (s.mode !== 'present' || shown(space, 'export', 'terrain'));
@@ -2533,10 +2533,10 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
         {/* (longwork-24) Asked for while another planet's is made: it waits, and says so. */}
         {waiting && <span data-testid="relief-waiting">{relief === 'ready' ? ' · ' : ''}Waits for the land of {s.reliefWho?.name ?? 'another planet'}{otherJob?.share != null ? ` (${Math.floor(otherJob.share * 100)}%)` : ''}, then is made · <button className="link" onClick={() => s.dropReliefNext()} data-testid="relief-dont-wait">Don't wait</button>{otherJob?.stop && <> · <button className="link" onClick={() => void stopJob(otherJob.id)} data-testid="relief-stop-other">Stop that one</button></>}</span>}
         {relief === 'ready' && quality === 'standard' && !making && !waiting && <> · <button className="link" onClick={() => s.makeReliefFor(sim!, 'high')} title={highTip} data-testid="relief-finer">Make it finer (High, about 2.5 km, {sayMinutes(highSeconds)})</button></>}
-        {relief === 'ready' && closing && <span title="Closer in than the planet's map, the land in view is made finer where you look: its rivers cutting smaller valleys at each step (to about 150 m), kept on this computer for next time." data-testid="closeup-making" data-level={closing.level}> · Making a close-up ({closeLevelWords(closing.level, sim!.body.radiusKm)}{closing.level === 5 ? ', Extreme' : ''})… {Math.round(closing.share * 100)}%</span>}
+        {relief === 'ready' && closing && <span title="Finer land where you look, to about 150 m; kept on this computer." data-testid="closeup-making" data-level={closing.level}> · Making a close-up ({closeLevelWords(closing.level, sim!.body.radiusKm)}{closing.level === 5 ? ', Extreme' : ''})… {Math.round(closing.share * 100)}%</span>}
         {relief === 'none' && !making && !waiting && <>Make the land in detail: <button className="small" onClick={() => s.makeReliefFor(sim!, 'standard')} title={`Works out the planet's relief at about 5 km in the background: its rivers cutting valleys and filling plains over the uplift its plates make today, its coasts, shelves and volcanoes. ${sayMinutes(reliefSeconds('standard', workers))} here, a file of about 20 MB kept with the project.`} data-testid="relief-make">Standard (about 5 km, {sayMinutes(reliefSeconds('standard', workers))})</button> <button className="small" onClick={() => s.makeReliefFor(sim!, 'high')} title={highTip} data-testid="relief-make-high">High (about 2.5 km, {sayMinutes(highSeconds)})</button> · <button className="link" onClick={() => s.set({ dialog: 'detail-test' })} title="Checks how long detailed planets take on this computer, so the times said here are its own" data-testid="relief-test">Test this computer…</button></>}
       </div>}
-      {photographed && <div className="scalebar space-note photo-credit" data-testid="photo-credit" title="The satellite look's photographs (Creative Commons Attribution 4.0): credit them where you publish pictures of them. See Data sources and credits.">{PHOTO_CREDIT}</div>}
+      {photographed && <div className="scalebar space-note photo-credit" data-testid="photo-credit" title="Credit these photographs when you publish (Creative Commons Attribution 4.0); see Data sources and credits.">{PHOTO_CREDIT}</div>}
     </div>
   </>);
 }

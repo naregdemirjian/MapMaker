@@ -640,7 +640,7 @@ try {
     };
     const below = await passAt();
     assert.ok(below > cy + 10, `pulled onto your side: the line passes below the town (${(below - cy).toFixed(1)} px below the stroke)`);
-    assert.match(await page.getByTestId('smart-side').innerText(), /left of the line as you drew it/);
+    assert.match(await page.getByTestId('smart-side').innerText(), /left \(as drawn\)/);
     await h.screenshot('smart-brush-strategic');
     // Your side the right (below), where the town already is: the line as drawn.
     await page.getByTestId('smart-swap').click();
@@ -1723,7 +1723,7 @@ try {
     assert.equal(await page.getByTestId('paint-owner').inputValue(), zoomland, 'the brush gives land to the country selected');
     await page.getByTestId('tool-regions').click();
     await page.getByTestId('region-level').selectOption('regions');
-    await page.getByText('Click regions to choose them').waitFor({ timeout: 20000 });
+    await page.getByText('Click regions, or drag a box').waitFor({ timeout: 20000 });
     const click = async (ll: LL) => { const q = await h.toPage(ll); await page.mouse.click(q[0], q[1]); };
     const picked = () => page.evaluate(() => { const s = (window as any).__mapmaker.store; return s.regionPicks.length as number; });
     await click([11.5, 48.8]); // Bayern
@@ -5031,7 +5031,8 @@ try {
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-galaxies').check();
     await page.getByTestId('new-map-milkyway').check();
-    assert.match((await page.getByTestId('new-map-galaxy-note').textContent()) ?? '', /33 places/);
+    await page.getByTestId('new-map-galaxy-note').getByTestId('help-q').hover();
+    assert.match((await page.getByTestId('help-pop').innerText()) ?? '', /33 famous places/);
     await page.getByTestId('new-map-galaxy-systems').fill('400');
     await page.getByTestId('new-map-create').click();
     // (Made in Map Studio, D235; drawn on in History. Without a graphics card the galaxy's first frames there hold the
@@ -5613,7 +5614,7 @@ try {
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-newplanet').check();
     await page.getByTestId('new-map-sim').check();
-    assert.match((await page.getByTestId('new-map-sim-note').textContent()) ?? '', /Planet Studio opens/);
+    assert.match((await page.getByTestId('new-map-sim-note').textContent()) ?? '', /Pick a starting world/);
     await page.getByTestId('new-map-name').fill('Testa Prime');
     await page.getByTestId('new-map-create').click();
     await page.getByTestId('planet-studio').waitFor();

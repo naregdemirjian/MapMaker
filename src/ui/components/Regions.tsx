@@ -48,7 +48,7 @@ export function RegionToolOptions() {
         </select>
       </label>
       {!ix ? <span className="muted">Loading…</span>
-        : !picks.length ? <span className="muted tool-hint">Click regions to choose them (click again to leave one out), or drag a box around several.</span>
+        : !picks.length ? <span className="muted tool-hint">Click regions, or drag a box.</span>
         : <>
           <span data-testid="region-count">{picks.length} chosen</span>
           <span className="muted">{names.join(', ')}{picks.length > names.length ? '…' : ''}</span>

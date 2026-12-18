@@ -2080,7 +2080,7 @@ export class AppStore {
   drawShape(shape: DrawShape) {
     const sel = this.selection, w = this.lookWorld ?? this.world;
     const e = sel?.kind === 'entity' && w ? w.get('entity', sel.id) : null;
-    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country to draw on its design: click it with Select, or choose it in the lists.'); return; }
+    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country first: click it with Select.'); return; }
     const chosen = this.drawingId ? drawingsOfEntity(e).find((d) => d.id === this.drawingId) ?? null : null;
     // (A pattern, D254, holds a tile, not the land: laid on the land again to be drawn into.)
     if (chosen?.mode === 'pattern') { this.toast(`"${chosen.name}" is a pattern that follows ${e.name}: lay it on the land (in its Looks) to draw into it.`); return; }
@@ -2092,14 +2092,14 @@ export class AppStore {
   writeTextCheck(): boolean {
     const sel = this.selection, w = this.lookWorld ?? this.world;
     const e = sel?.kind === 'entity' && w ? w.get('entity', sel.id) : null;
-    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country to write on its design: click it with Select, or choose it in the lists.'); return false; }
+    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country first: click it with Select.'); return false; }
     return true;
   }
   /** Words written at a place with the Text tool (D253), asked for, then drawn as a shape is. */
   async writeText(at: DrawLL) {
     const sel = this.selection, w = this.lookWorld ?? this.world;
     const e = sel?.kind === 'entity' && w ? w.get('entity', sel.id) : null;
-    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country to write on its design: click it with Select, or choose it in the lists.'); return; }
+    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country first: click it with Select.'); return; }
     const words = await this.askText('Text', `The words, written on the design of ${e.name}`, '', 'Write');
     if (words) this.drawShape({ kind: 'text', at, text: words, ...this.textStyle, angle: 0 });
   }

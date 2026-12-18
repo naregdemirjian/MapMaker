@@ -61,6 +61,27 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D564. Texts pass, list D: Earth maps, history, dialogs, panels, shell, commands, tools (18 December 2026)
+
+**Why.** Plan D486, stage 3's texts: the interface review chose shorter words (`texts-D.json`, 386 texts).
+
+**What.** Each text in the list was found by its words and changed as its verdict said. 238 short strings were
+replaced where they stood (toasts, labels, titles, tool and view hints); 45 explanations moved into a faint `?`
+(`Help`) beside their control: country fill, history of a country, history health, event groups, the timeline's group
+panel, the projects page's examples note, calendar, branches, the new-map gallery's kind notes (a `KindNote` now takes
+a `tip`), the pen and lanes tools' lines, the link window's globe notes (`globeTip`), cities, import of borders,
+smart brush, split and merge, poster, the terrain boxes (`box` gets a `?` instead of a title). 12 words left the
+screen (the gallery's empty-project line, the transition look's own-look line, the 'new shape' line, the view menu's
+footer for plain maps, the 'Whole history' tip, the ice age's data). The first-day notes became a short line with a
+`?`, not a `HelpNote`, where the review gave a short new text.
+**Kept, and why.** The eight not-shown texts (aria-labels, a font, an icon path, the status hint after a click on the
+map) were left as they are. The detail test's report lines (T2745, T2752) stay: they are the text a user copies
+out, not the screen. T3053 was already 'Delete group only'. 'Not rated: hidden far out' (T213) was left out, as
+the city's dot is shown until far out; the code's own sentence stays.
+**Faults seen.** The worktree began on an old commit (the architecture copy); it was moved to `claude/new-features`.
+**Tests.** Four e2e words updated (a region hint, the smart brush's 'left (as drawn)', the 'Lasts until a later
+change' note, the gallery's galaxy and planet notes, now behind the `?`). Type check, `npm test`, build.
+
 ### D560. Stage 3j.9: the projects window and the gallery's forms made plainer (17 December 2026)
 
 **Why.** The last 32 points of stage 3j: the projects window and the New map gallery's forms said things twice,

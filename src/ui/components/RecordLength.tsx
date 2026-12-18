@@ -2,6 +2,7 @@
 // recorded does (at once, spreads until the next one recorded, until the event ends, or over a set
 // time) and how it spreads; kept on this computer. In the event's panel: how long each of its changes
 // takes (until the event ends, until a date, or for a time from its own date).
+import { Help } from './Help.tsx';
 import { useEffect, useState } from 'react';
 import { useStore } from '../store.ts';
 import { saveRecordLength, type RecordLength, type RecordWhen, type LengthUnit } from '../record-length.ts';
@@ -33,7 +34,7 @@ export function RecordLengthControls() {
     <span className="record-length" data-testid="record-length">
       <label className="inline">Each change
         <select value={r.when} onChange={(e) => set({ when: e.target.value as RecordWhen })} data-testid="record-when"
-          title="How long each change you record takes: at once, or spreading until the next change you record, until the event ends, or over a set time">
+          title="How long each recorded change takes to spread.">
           <option value="instant">happens at once</option>
           <option value="next">spreads until the next one I record</option>
           <option value="event">spreads until the event ends</option>
@@ -56,7 +57,7 @@ export function RecordLengthControls() {
           </select>
         </label>
       )}
-      {noEnd && (r.when === 'event' || r.when === 'next') && <span className="muted-red" title="Give the event an end date in its panel">{r.when === 'event' ? 'The event has no end: changes happen at once.' : 'The event has no end: the last change happens at once.'}</span>}
+      {noEnd && (r.when === 'event' || r.when === 'next') && <span className="muted-red"><Help text={r.when === 'event' ? 'Changes happen at once; give the event an end date in its panel.' : 'The last change happens at once; give the event an end date in its panel.'} /></span>}
     </span>
   );
 }

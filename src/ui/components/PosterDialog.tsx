@@ -14,7 +14,7 @@ import { sizeText } from './PrepareHeights.tsx';
 import { PAPERS, PRINT_DPI, PIXEL_SIZES, clampDpi, dpiForAcross, mostDpi, LEAST_DPI, sheetMm, posterPlan, drawPosterPreview, makePoster, requestPixels, widthFor, clampWidth, type PosterFormat, type PosterPlan, type PosterRequest } from '../../presentation/poster.ts';
 import { posterBytesGuess } from '../../export/poster-size.ts';
 import { estimatePreparing } from '../../terrain/prepared.ts';
-import { HelpNote } from './Help.tsx';
+import { Help } from './Help.tsx';
 import { startJob, guessSeconds, learnPace, timeWords, stopJob, jobFor, type JobHandle } from '../jobs.ts';
 import { JobBar } from './Jobs.tsx';
 
@@ -139,7 +139,7 @@ export function PosterDialog() {
     // (dialogs-20, D552) At the side, the map left clear: it can be moved and zoomed with the window open, and the
     // sheet's picture follows it.
     <DialogFrame title="Export a poster" testId="poster-dialog" onClose={close} wide side className="poster-dialog">
-      <HelpNote id="poster"><p className="muted">The map as you see it now, at the date shown: the picture alone, nothing added to it. All of what you see is in it; a sheet of another shape shows more around it. Drawn in pieces, so even the largest sizes work.</p></HelpNote>
+      <p className="muted">The map as shown now, at this date: the picture alone.<Help text="Another sheet shape shows more around the view; drawn in pieces, so any size works." /></p>
       <div className="poster-body" style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
         <div style={{ flex: 1, minWidth: 260 }}>
           <div className="range-row">Size
@@ -198,7 +198,7 @@ export function PosterDialog() {
           {plan?.metresPerPixel && ready && <p className="muted" data-testid="poster-ground">A pixel shows about {groundText(plan.metresPerPixel)} of ground (at the middle).</p>}
           <p className="muted" data-testid="poster-bytes">The {format === 'tiles' ? 'folder' : 'file'}: up to about {sizeText(posterBytesGuess(w, h, format))}.</p>
           </details>
-          {format === 'png' && w * h > PNG_OPENS && <p className="muted" data-testid="poster-png-note">Few programs can open a PNG this large. The zoomable picture opens in any web browser.</p>}
+          {format === 'png' && w * h > PNG_OPENS && <p className="muted" data-testid="poster-png-note">Too large for most programs: choose … instead.</p>}
           {heights && heights.bytes > 0 && <p className="muted" data-testid="poster-heights">The Earth's heights for this picture: about {sizeText(heights.bytes)} to download first ({heights.tiles.toLocaleString()} pieces{heights.kept ? `, ${heights.kept.toLocaleString()} already here` : ''}).</p>}
         </div>
         <div className="poster-preview-side">
@@ -217,7 +217,7 @@ export function PosterDialog() {
         <div className="ok-box" data-testid="poster-result">{/\.html$/.test(result.file) ? <>Saved the zoomable picture ({sizeText(result.bytes)}) in {timeText(result.seconds)}. Open this page in a web browser to see it:</> : <>Saved the poster ({sizeText(result.bytes)}) in {timeText(result.seconds)}.</>}<br />
           {/* (dialogs-82, D555) The path not written out: Show in folder opens the place. */}
           <span className="path" hidden data-testid="poster-file">{result.file}</span>
-          {result.credits && <><br /><span className="muted">The data's credits are in a text file beside it.</span></>}<br />
+          {result.credits && <><br /><span className="muted">Credits file saved beside it.</span></>}<br />
           <button onClick={() => void Api.showFolder(s.projectId!, 'exports', folderOf(result.file))}>Show in folder</button>
           {/* (longwork-16) The result looked at: the poster, or the zoomable picture's page, in the computer's own program. */}
           <button onClick={() => void Api.openFile(s.projectId!, result.file).catch((e: Error) => s.toast(e.message, 'refusal'))} data-testid="poster-open">Open it</button></div>

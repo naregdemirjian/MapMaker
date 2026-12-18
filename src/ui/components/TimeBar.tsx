@@ -42,7 +42,7 @@ function RecordChooser() {
   const near = all.length > 12 ? all.map((x) => ({ x, d: Math.abs(x.start_day - s.time.day) })).sort((a, b) => a.d - b.d).slice(0, 8).map((o) => o.x).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms) : [];
   const opt = (e: (typeof all)[number]) => <option key={e.id} value={e.id}>{e.name} · {cal.format(fromStore(e.start_day, e.start_ms), 'year')}</option>;
   return (
-    <span className={`tb-record ${rec ? 'on' : ''}`} title={rec ? `What you draw goes into "${rec.name}", without asking` : 'Choose an event to draw into: what you draw then goes into it without asking (type any word of its name)'}>
+    <span className={`tb-record ${rec ? 'on' : ''}`} title={rec ? `What you draw goes into "${rec.name}", without asking` : 'Choose an event: what you draw goes into it (type any word of its name)'}>
       <span className="tb-rec-dot" aria-hidden="true">●</span>
       {rec && <span className="tb-rec-label">Recording into</span>}
       <select value={rec?.id ?? ''} onChange={(e) => s.recordInto(e.target.value || null)} onKeyDown={(e) => findByAnyWord(e, (v) => s.recordInto(v || null))} aria-label="The event what you draw goes into" data-testid="timebar-record">
@@ -327,7 +327,7 @@ export function TimeBar() {
       <div className="tb-row">
         {!studio && <>
           <RecordChooser />
-          <button className="small" onClick={() => s.set({ dialog: 'new-event' })} title="A new event at the date viewed (recorded into, to draw its changes)" data-testid="timebar-new-event">+ Event</button>
+          <button className="small" onClick={() => s.set({ dialog: 'new-event' })} title="New event at this date, recording what you draw" data-testid="timebar-new-event">+ Event</button>
         </>}
         {!full && <>
         {!studio && <span className="vsep" />}

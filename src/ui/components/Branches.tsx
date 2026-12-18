@@ -10,7 +10,7 @@ import { fromStore, type Instant } from '../../core-time/index.ts';
 import { DateField } from '../inputs.tsx';
 import { calendarNow } from '../calendar-now.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
-import { HelpNote } from './Help.tsx';
+import { Help, HelpNote } from './Help.tsx';
 
 const indent = (depth: number) => '   '.repeat(depth);
 
@@ -24,7 +24,7 @@ export function BranchSwitcher() {
     <span className="branch-switch" data-testid="branch-switch">
       {tree.length > 1 && (
         <select value={s.branch} onChange={(e) => s.setBranch(e.target.value)} style={row ? { borderLeft: `4px solid ${row.color}` } : undefined}
-          title="Which timeline you are looking at and drawing in: the main timeline or one of its branches (alternative histories)" data-testid="branch-select">
+          title="The timeline you view and draw in: main or a branch" data-testid="branch-select">
           {tree.map((b) => <option key={b.id} value={b.id}>{indent(b.depth)}{branchName(w, b.id)}</option>)}
         </select>
       )}
@@ -32,7 +32,7 @@ export function BranchSwitcher() {
           Branches… or the Timeline page's Branches. Never on Map Studio, the page of the ground, (D535, looks-84) nor
           on the Looks page, which designs looks, not history. */}
       {tree.length > 1 && s.pageNow() !== 'map' && s.pageNow() !== 'looks' && <button className="small" onClick={() => s.panelOrDialog('branches', 'branches')} data-testid="open-branches" aria-label="Branches"
-        title="Branches: an alternative history that splits off at the date viewed, shares everything before it and has its own events after it">⑂ Branches</button>}
+        title="Branches: alternative histories that split off at a date">⑂ Branches</button>}
     </span>
   );
 }
@@ -73,7 +73,7 @@ export function BranchesBody({ onDone }: { onDone?: () => void }) {
   const own = (id: string) => w.all('event').filter((e) => e.branch_id === id && !isBaseEvent(e.id)).length;
   return (
     <>
-        <HelpNote id={onDone ? 'branches' : 'branches-panel'} times={onDone ? 3 : 1}><p className="muted">A branch is an alternative history. It splits off at a date: everything before then it shares with the timeline it comes from, live (fixing early history fixes both), and after it, it has events of its own. Countries, cities and characters are shared by every branch.</p></HelpNote>
+        <p className="muted">A branch is an alternative history from a date on.<Help text="Shares all before its date, live; own events after. Countries, cities and characters are shared." /></p>
         <div className="branch-list">
           {tree.map((b) => {
             const r = b.row;
@@ -84,7 +84,7 @@ export function BranchesBody({ onDone }: { onDone?: () => void }) {
                   <span style={{ paddingLeft: `${b.depth * 16}px` }} />
                   <span className={`swatch ${r ? '' : 'swatch-main'}`} style={{ background: r ? r.color : '#9aa7b4' }} />
                   <b>{branchName(w, b.id)}</b>
-                  <span className="muted">{r ? ` · splits from ${branchName(w, r.parent_id)} on ${cal.format(branchStart(r), 'day')} · ${own(b.id)} event${own(b.id) === 1 ? '' : 's'} of its own` : ' · the history every branch starts from'}</span>
+                  <span className="muted">{r ? ` · splits from ${branchName(w, r.parent_id)} on ${cal.format(branchStart(r), 'day')} · ${own(b.id)} event${own(b.id) === 1 ? '' : 's'} of its own` : ''}</span>
                   <span className="row-tools">
                     {!sel && <button className="small" onClick={() => { s.setBranch(b.id); done(); }} data-testid={`branch-view-${branchName(w, b.id)}`}>View</button>}
                     {sel && <span className="muted">viewing</span>}
@@ -115,14 +115,14 @@ export function BranchesBody({ onDone }: { onDone?: () => void }) {
               {tree.map((b) => <option key={b.id} value={b.id}>{indent(b.depth)}{branchName(w, b.id)}</option>)}
             </select>
           </label>
-          <label title="Everything up to and including this moment is shared; from it on, the branch has its own history">Splits off on
+          <label title="Shared up to this moment; its own history after">Splits off on
             <DateField value={from} onChange={(t) => t && setFrom(t)} testId="new-branch-date" />
           </label>
         </div>
         <div className={onDone ? 'modal-actions' : 'buttons'}>
           {onDone && <button onClick={done}>Close</button>}
           {!onDone && <button onClick={() => setNewOpen(false)}>Cancel</button>}
-          <button className="primary" onClick={make} data-testid="new-branch-make">Make the branch and view it</button>
+          <button className="primary" onClick={make} data-testid="new-branch-make">Make branch</button>
         </div>
         </>}
     </>
@@ -148,7 +148,7 @@ function BranchEditor({ id, onDone }: { id: string; onDone: () => void }) {
         <label>Name<input value={name} onChange={(e) => setName(e.target.value)} data-testid="branch-name-edit" /></label>
         <label>Colour<input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
       </div>
-      <label title="Moving it changes what the branch shares with the timeline it comes from, at once">Splits off on
+      <label title="Moving it changes what the branch shares, at once">Splits off on
         <DateField value={from} onChange={(t) => t && setFrom(t)} testId="branch-date-edit" />
       </label>
       <label>Notes<textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>

@@ -64,12 +64,12 @@ export function globeScope(space: MapSpaceRow | null | undefined): 'earth' | 'in
 /** Why a planet map cannot be seen on the globe (null: it can). */
 export function globeProblem(space: MapSpaceRow | null | undefined): string | null {
   if (!space || globeScope(space)) return null;
-  return terrainSourceOf(space) === 'paleo' ? 'The globe does not show the Earth through time yet' : 'Only the Earth and planets the app made with land of their own have a globe: this planet has no land';
+  return terrainSourceOf(space) === 'paleo' ? 'Earth through time: not yet.' : 'Only the Earth and planets the app made with land of their own have a globe: this planet has no land';
 }
 
-const MAP: ViewChoice = { id: 'map', name: 'Map', hint: 'The plain map: land, sea and what you drew' };
-const TERRAIN: ViewChoice = { id: 'terrain', name: 'Terrain', hint: 'The same map, with the heights of the land and the depths of the sea' };
-const GLOBE: ViewChoice = { id: 'globe', name: 'Globe', hint: 'The same map, on a globe in space' };
+const MAP: ViewChoice = { id: 'map', name: 'Map', hint: 'Land, sea and what you drew.' };
+const TERRAIN: ViewChoice = { id: 'terrain', name: 'Terrain', hint: 'With heights of the land and depths of the sea.' };
+const GLOBE: ViewChoice = { id: 'globe', name: 'Globe', hint: 'The same map on a globe in space.' };
 
 /**
  * The views a map offers: in the studios (`presenting` false) every way to see it; in Presentation, what its shots
@@ -81,26 +81,26 @@ export function viewsOf(space: MapSpaceRow | null | undefined, presenting: boole
     const cat = spaceSettingsOf(space)?.catalogue;
     // (D548, space-20) A solar system's flat chart of the orbits is a view too, ours and the user's own.
     const chart: ViewChoice = { id: 'chart', name: 'Chart', hint: 'A flat chart of the orbits, seen straight down' };
-    if (cat === 'solar' && spaceSettingsOf(space)?.own) return [{ id: 'orbits', name: 'Orbits', hint: 'Your stars, planets and moons where they are, going round' }, chart];
+    if (cat === 'solar' && spaceSettingsOf(space)?.own) return [{ id: 'orbits', name: 'Orbits', hint: 'Your stars, planets and moons moving in their orbits.' }, chart];
     if (cat === 'solar') {
       return [
-        { id: 'orbits', name: 'Orbits', hint: 'The planets where they are, going round the Sun' },
+        { id: 'orbits', name: 'Orbits', hint: 'The planets where they are, going round the Sun.' },
         chart,
-        { id: 'row', name: 'Side by side', hint: 'The Sun and the planets in a row, their moons below them' },
+        { id: 'row', name: 'Side by side', hint: 'Sun and planets in a row, their moons below.' },
         // (D551, views-73) Which planet, said.
         ...(presenting ? [] : [{ id: 'globe' as const, name: 'Globe', hint: 'A planet as a globe (the Earth; choose another on the globe)' }]),
       ];
     }
     if (cat === 'galaxy') {
       return [
-        { id: '3d', name: '3D', hint: 'The galaxy in three dimensions, to turn round it' },
+        { id: '3d', name: '3D', hint: 'The galaxy in 3D, to turn around.' },
         // (D551, views-49) Without a picture, choosing it opens the Render… choices (the store does it).
-        { id: 'picture', name: 'Picture', hint: rendered ? 'Its render, seen flat as the map' : 'No picture yet: choose this to make one (Render…)' },
+        { id: 'picture', name: 'Picture', hint: rendered ? 'Your render, shown flat.' : 'No picture yet: choose this to make one (Render…)' },
       ];
     }
     return [
       { id: '3d', name: '3D', hint: 'The stars in three dimensions' },
-      { id: 'chart', name: 'Chart', hint: 'A flat chart: the map seen straight down on its plane' },
+      { id: 'chart', name: 'Chart', hint: 'A flat chart, seen straight from above.' },
     ];
   }
   if (space.kind !== 'sphere') return [MAP];

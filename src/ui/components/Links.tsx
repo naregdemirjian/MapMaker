@@ -1,5 +1,6 @@
 // Links between maps (D441; the plan D438): the window that makes one, what a map's and a thing's Properties say of
 // them, and the crumb beside the map's name. One sentence everywhere: "this map is ⟨a thing⟩ on ⟨another map⟩".
+import { Help } from './Help.tsx';
 import { isStarMap } from '../../world-model/star-map.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { flatOf } from '../../domain/flat.ts';
@@ -118,7 +119,7 @@ export function ThingMaps({ thing }: { thing: LinkThing }) {
   const noMap = ownSys && ownBody ? mapProblem(ownSys, ownBody) : null;
   // (D549, properties-112) One wording for every thing: "Create a map of it…", "Link a map to it…".
   const actions = <>
-      {ownBody && !maps.length && <button className="link" disabled={!!noMap} onClick={() => makeBodyMapNow(on.id, ownBody.id)} data-testid="thing-map-make" title={noMap ?? 'A planet map made by the planet maker: an Earth-like world of this size, lit by this system’s star from this orbit, linked to it. You can change it there afterwards.'}>Create a map of it</button>}
+      {ownBody && !maps.length && <button className="link" disabled={!!noMap} onClick={() => makeBodyMapNow(on.id, ownBody.id)} data-testid="thing-map-make" title={noMap ?? 'Makes an Earth-like map for this size and orbit.'}>Create a map of it</button>}
       {!space && <button className="link" onClick={() => s.askLink({ mode: 'create', thing, on: on.id })} data-testid="thing-map-create" title="A new flat map named after it, linked to it">Create a map of it…</button>}
       <button className="link" onClick={() => s.askLink({ mode: 'attach', thing, on: on.id })} data-testid="thing-map-attach" title={space ? `A map of this project that exists already: ${kind === 'body' ? 'a planet map' : kind === 'star' ? 'a solar system' : 'a star map'}` : 'A flat map of this project that exists already'}>Link a map to it…</button>
   </>;
@@ -286,7 +287,7 @@ function LinkFromMap({ spaceId, onSpaceId, close: shut }: { spaceId: string; onS
             <OrbitFields kind={freshKind} form={orbitF} set={setNewOrbit} sys={ownSys} body={freshWhole} extra={extra} />
           </>}
         </>}
-        {!ownSys && <label>{part ? 'What it is there (if you wish to say)' : `Which ${word}`}
+        {!ownSys && <label>{part ? 'What it is there (optional)' : `Which ${word}`}
           {/* (D548, views-38; D550, views-95, views-96) A box to type in, with the names that hold what is typed (all of
               them searched) and a new one as a choice of its own; Enter takes the first that matches. */}
           <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { if (!found && matches.length) setName(matches[0].name); else go(); } }} placeholder={part ? 'A rogue planet, a station, a realm…' : `The ${word}'s name`} data-testid="link-name" />
@@ -304,6 +305,7 @@ function LinkFromMap({ spaceId, onSpaceId, close: shut }: { spaceId: string; onS
             : found ? (kind === 'area' ? `“${found.name}” is an area drawn on ${on?.name}: this map is linked to it.` : `“${found.name}” is in your ${list} list: this map is linked to it.`)
             : kind === 'area' ? `No area called “${name.trim()}” is drawn on ${on?.name}. Draw it there first (a layer of areas), then link it here.`
             : `“${name.trim()}” is new: it is added to your ${list} list, and you can place it on ${on?.name} when you wish.`}
+          {!ownSys && (part ? (on ? globeTip(w, sp, on) : null) : space && found ? globeTip(w, sp, on ?? null) : null)}
         </p>
         <div className="modal-actions"><button onClick={cancel} data-testid="link-cancel">Cancel</button><button className="primary" disabled={!can} onClick={go} data-testid="link-ok">{!ownSys && !part && !space && kind !== 'area' && !found && name.trim() ? `Link and add the ${word} “${name.trim()}”` : 'Link'}</button></div>
       </div>
@@ -315,11 +317,20 @@ function LinkFromMap({ spaceId, onSpaceId, close: shut }: { spaceId: string; onS
 function globeNote(w: NonNullable<typeof store.world>, sp: MapSpaceRow, on: MapSpaceRow | null): string {
   if (!on) return '';
   const to = globeReach(w, on), st = spaceSettingsOf(on);
-  if (mapSort(sp) === 'planet' && globeScope(sp) === 'invented') return to === 'moon' ? '' : ' (The globe of a planet of your own does not go out past its sky yet.)';
+  if (mapSort(sp) === 'planet' && globeScope(sp) === 'invented') return '';
   if (to !== 'moon' && widerReach(globeReach(w, sp), to) !== globeReach(w, sp)) return ` ${mapSort(sp) === 'planet' ? 'Its globe' : 'The globes under it'} can then go ${REACH_WORDS[to]}.`;
-  if (mapSort(on) === 'stars' && st?.catalogue !== 'nearby') return ' (Globes show the real stars far out, so they do not go on to a star map of your own.)';
-  if (mapSort(on) === 'galaxy' && (st?.galaxy?.kind ?? 'milkyway') !== 'milkyway') return ' (Globes show the real Milky Way far out, so they do not go on to a galaxy of your own.)';
   return '';
+}
+
+/** (D564) What a link cannot do for the globes, in a "?" beside the note (it was a bracket in the note itself). */
+function globeTip(w: NonNullable<typeof store.world>, sp: MapSpaceRow, on: MapSpaceRow | null) {
+  if (!on) return null;
+  const to = globeReach(w, on), st = spaceSettingsOf(on);
+  const words = mapSort(sp) === 'planet' && globeScope(sp) === 'invented' ? (to === 'moon' ? '' : "An invented planet's globe can't zoom out past its sky yet.")
+    : to !== 'moon' && widerReach(globeReach(w, sp), to) !== globeReach(w, sp) ? ''
+    : mapSort(on) === 'stars' && st?.catalogue !== 'nearby' ? 'Globes show the real stars far out, not your own star map.'
+    : mapSort(on) === 'galaxy' && (st?.galaxy?.kind ?? 'milkyway') !== 'milkyway' ? 'Globes show the real Milky Way far out, not your own galaxy.' : '';
+  return words ? <Help text={words} /> : null;
 }
 
 const SIZES: Array<{ id: string; name: string; km: [number, number] | null }> = [
@@ -395,7 +406,7 @@ function AttachMapTo({ thing, on, close }: { thing: LinkThing; on: string; close
               {maps.map((m) => <option key={m.id} value={m.id}>{m.name} · {mapWords(m)}{linkOf(w, m) ? ' · linked already' : ''}</option>)}
             </select>
           </label>
-          <p className="muted small-note" data-testid="link-attach-note">{chosen ? <>“{chosen.name}” becomes {LINK_KIND_NAMES[kind]} {space ? 'of' : 'on'} {onSp.name}: <b>{named}</b>.{had ? ` Its link now (${linkText(w, chosen)}) is replaced.` : ''}{space ? globeNote(w, chosen, onSp) : ''}</> : null}</p>
+          <p className="muted small-note" data-testid="link-attach-note">{chosen ? <>“{chosen.name}” becomes {LINK_KIND_NAMES[kind]} {space ? 'of' : 'on'} {onSp.name}: <b>{named}</b>.{had ? ` Its link now (${linkText(w, chosen)}) is replaced.` : ''}{space ? globeNote(w, chosen, onSp) : ''}{space && globeTip(w, chosen, onSp)}</> : null}</p>
         </> : <p className="muted" data-testid="link-attach-none">No {sort} of this project can be linked to it. {space ? 'Make one first (+ Map in the Maps list), then link it here.' : 'Create a map instead.'}</p>}
         <div className="modal-actions">
           <button onClick={close}>Cancel</button>

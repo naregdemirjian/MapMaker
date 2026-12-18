@@ -55,7 +55,7 @@ export function DateBar() {
           <button className="step-change" onClick={() => stepChange(1)} title={s.pageNow() === 'timeline' ? 'To the next event' : 'Next change (.)'} data-testid="step-change-on">▶|</button>
           {/* (D520, timeline-37) Not on the Timeline page: there it split the small map in two, its bar squeezed inside. */}
           {(s.pageNow() !== 'timeline' || s.compare.on) && <button className={s.compare.on ? 'on' : ''} onClick={() => command('compare').run(s)}
-            title="Compare two dates: the date viewed on the left of a line across the map, another date on the right (drag the line)" data-testid="compare-toggle">Compare</button>}
+            title="Compare two dates, one each side of a line you drag" data-testid="compare-toggle">Compare</button>}
 
         </div>
   );

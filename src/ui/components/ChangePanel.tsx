@@ -18,7 +18,7 @@ type S = ReturnType<typeof useStore>;
 /** How a change can happen, as offered in its Animation group. */
 export const ANIMATIONS: Array<[string, string]> = [
   ['instant', 'Instant'],
-  ['border', 'Advancing front (through the land from the border)'],
+  ['border', 'Advancing front (from the border)'],
   ['advance', 'Expansion (from where it was drawn)'],
   ['dissolve', 'Dissolve (in patches)'],
   ['fade', 'Fade'],
@@ -200,7 +200,7 @@ export function ChangePanel({ id }: { id: string }) {
   const choose = (g: EffectRow | undefined) => g && s.set({ selection: { kind: 'change', id: g.id } });
   return (
     <div className="panel" data-testid="change-panel">
-      <button className="link back" onClick={() => s.set({ selection: { kind: 'event', id: ev.id } })} data-testid="change-back">← {base ? 'Starting map and changes without an event' : ev.name}</button>
+      <button className="link back" onClick={() => s.set({ selection: { kind: 'event', id: ev.id } })} title={base ? 'The map before any event, plus changes made without an event.' : undefined} data-testid="change-back">← {base ? 'Starting map' : ev.name}</button>
       <h3 data-testid="change-title">{describeEffect(s, f)}</h3>
       <PropGroup id="change:change" title="Change">
         <div className="muted" data-testid="change-when">{i >= 0 ? `Change ${i + 1} of ${list.length}` : 'A change'}{at ? ` · ${fmt(at)}` : ''}</div>

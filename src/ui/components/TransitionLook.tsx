@@ -111,7 +111,7 @@ export function TransitionPreview({ tr }: { tr: ShotTransitions }) {
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, []);
-  return <canvas ref={ref} className="transition-preview" data-testid="transition-preview" title="A sample change in this look: West takes East's land, round the bay and across to the island (the marks: mountains, when the look minds the land)" />;
+  return <canvas ref={ref} className="transition-preview" data-testid="transition-preview" title="Sample: West takes East's land; the marks are mountains" />;
 }
 
 /** A setting from 0 to 1 as a slider (0 to 100): shown at once while dragged, kept when let go. */
@@ -159,14 +159,14 @@ export function TransitionLookControls({ tr, onChange }: { tr: ShotTransitions; 
           <option value="custom" disabled={!!known}>Custom (your own)</option>
         </select>
       </label>
-      <p className="muted" data-testid="transition-look-note">{known ? known.note : 'Your own look: change any part of it below, or choose a look to start again.'}</p>
+      <p className="muted" data-testid="transition-look-note">{known ? known.note : ''}</p>
       <TransitionPreview tr={draft ? { ...tr, ...draft } : tr} />
       <details className="own-look" data-testid="transition-adjust">
         <summary>Adjust the look</summary>
-        <Amount label="Ragged edge" hint="0: a clean front; higher: the front advances in fingers and bays, the same way each time" testId="transition-roughness" {...amount('roughness')} />
+        <Amount label="Ragged edge" hint="0: a clean front; higher: fingers and bays" testId="transition-roughness" {...amount('roughness')} />
         <Amount label="Soft edge" hint="0: a sharp edge; higher: the new colour runs softly ahead of the front" testId="transition-soft" {...amount('soft')} />
         <Amount label="Glow behind the front" hint="0: none; higher: the land just taken glows, fading behind the front" testId="transition-wake" {...amount('wake')} />
-        <Amount label="Slowed by mountains and water" hint="0: the land makes no difference; higher: fronts are slower over mountains and over water to cross, and go round them where that is quicker (on maps with heights: the Earth and generated planets)" testId="transition-terrain" {...amount('terrain')} />
+        <Amount label="Slowed by mountains and water" hint="Higher: fronts slow over mountains and water (maps with heights only)" testId="transition-terrain" {...amount('terrain')} />
         <label className="check"><input type="checkbox" checked={front.show} onChange={(e) => own({ front: { ...front, show: e.target.checked } })} data-testid="transition-front-show" /> A line along the front</label>
         {(front.show || (tr.wake ?? 0) > 0) && (
           <label>{front.show ? 'Colour of the line and glow' : 'Colour of the glow'}
