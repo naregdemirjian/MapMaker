@@ -5,6 +5,8 @@ import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { fromStore, compare } from '../../core-time/index.ts';
 import { fmt } from '../inputs.tsx';
+import { Help } from './Help.tsx';
+import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { UnitSection } from './CharacterIcons.tsx';
 import { isBaseEvent } from '../../world-model/schema.ts';
 import { placeMetaOf } from '../../domain/places.ts';
@@ -25,8 +27,17 @@ export function CharacterSection({ id }: { id: string }) {
   if (!ent) return null;
   const city = ent.type_id === 'settlement';
   const track = e.characterTrack(s.spaceId, id);
+  // The country a place lay in on its date (the layer of territory viewed).
+  const holderAt = (wp: (typeof track)[number]): string | null => {
+    if (!s.layerId || !Number.isFinite(wp.t.day)) return null;
+    const v = e.valueAtPoint(s.spaceId, s.layerId, lonLatToVec(wp.lon, wp.lat), wp.t);
+    return v ? w.get('entity', v)?.name ?? null : null;
+  };
   const now = e.charactersAt(s.spaceId, s.time).find((c) => c.entity === id) ?? null;
   const when = (t: (typeof track)[number]['t']) => (t.day === -Infinity ? 'From the beginning' : fmt(t));
+  const help = city
+    ? <>A city is a point, with no borders. Click the map with the Characters &amp; cities tool to found {ent.name} there on the date being viewed, or use “From the beginning” below; with Select, drag it to move it from that date.</>
+    : <>A character is a point, with no borders. Click the map with the Characters &amp; cities tool to put {ent.name} there from the date being viewed; with Select, drag the marker to move it. Between two places {ent.name} travels, unless set to appear.</>;
   return (
     <div className="character-section" data-testid="character-panel">
       <h4>On the map</h4>
@@ -35,18 +46,24 @@ export function CharacterSection({ id }: { id: string }) {
       </div>
       <div className="buttons">
         <button onClick={() => s.takeTool({ tool: 'place', placeValue: id })} title={s.pageNow() === 'history' ? undefined : 'History, with the tool to place it in hand'} data-testid="place-character-button">Place on the map…{s.pageNow() === 'history' ? '' : ' ↗'}</button>
-        {now && <button onClick={() => s.execute((wd) => cmd.characterLeaves(wd, { spaceId: s.spaceId, entity: id, mode: placementMode() }))} data-testid="character-leaves">{city ? 'Abandoned' : 'Leaves the map'} on {fmt(s.time)}</button>}
+        {now && <button onClick={() => s.execute((wd) => cmd.characterLeaves(wd, { spaceId: s.spaceId, entity: id, mode: placementMode() }))} data-testid="character-leaves">{city ? 'Abandon it' : 'Take it off the map'} on {fmt(s.time)}</button>}
+        {/* (D549, properties-38) The help in full only while it is not on the map; after, behind a ?. */}
+        {track.length > 0 && <Help label="How it is placed">{help}</Help>}
       </div>
-      <p className="muted">{city
-        ? <>A city is a point, with no borders. Click the map with the Characters &amp; cities tool to found {ent.name} there on the date being viewed, or use “From the beginning” below; with Select, drag it to move it from that date.</>
-        : <>A character is a point, with no borders. Click the map with the Characters &amp; cities tool to put {ent.name} there from the date being viewed; with Select, drag the marker to move it. Between two places {ent.name} travels, unless set to appear.</>}</p>
+      {!track.length && <p className="muted">{help}</p>}
       {city && <CityImportance id={id} />}
       <h4>Places</h4>
       {track.map((wp, i) => {
         const prev = track[i - 1];
         return (
           <div key={wp.effectId} className="effect" data-testid="character-place">
-            <div><span className="date">{when(wp.t)}</span> · {wp.off ? (city ? 'abandoned' : 'leaves the map') : <>{Math.abs(wp.lat).toFixed(2)}°{wp.lat >= 0 ? 'N' : 'S'}, {Math.abs(wp.lon).toFixed(2)}°{wp.lon >= 0 ? 'E' : 'W'}</>}{wp.eventId !== 'evt_base' ? <span className="muted"> · {w.get('event', wp.eventId)?.name}</span> : null}</div>
+            {/* (D549, properties-104, -105) One row: its date and the country it lay in, the position in small print;
+                Go to and its × at the end. */}
+            <div className="change-line">
+              <span className="change-row"><span className="date">{when(wp.t)}</span> · {wp.off ? (city ? 'abandoned' : 'leaves the map') : <>{holderAt(wp) ?? ''} <small className="muted">{Math.abs(wp.lat).toFixed(2)}°{wp.lat >= 0 ? 'N' : 'S'}, {Math.abs(wp.lon).toFixed(2)}°{wp.lon >= 0 ? 'E' : 'W'}</small></>}{wp.eventId !== 'evt_base' ? <span className="muted"> · {w.get('event', wp.eventId)?.name}</span> : null}</span>
+              {wp.t.day !== -Infinity && <button className="small" onClick={() => s.setTime(wp.t)}>Go to</button>}
+              <button className="remove-x" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, wp.effectId))} title="Remove this place" aria-label="Remove this place">×</button>
+            </div>
             <div className="effect-tools">
               {!city && !wp.off && prev && !prev.off && (
                 <select value={wp.arrive} onChange={(ev) => s.execute((wd) => cmd.setPlacementArrival(wd, wp.effectId, ev.target.value as 'travel' | 'jump'))} data-testid="character-arrive">
@@ -55,8 +72,6 @@ export function CharacterSection({ id }: { id: string }) {
                 </select>
               )}
               {i === 0 && wp.t.day !== -Infinity && isBaseEvent(wp.eventId) && <button className="small" onClick={() => s.execute((wd) => cmd.placementFromBeginning(wd, wp.effectId))} title="On the starting map: there before any history" data-testid="place-from-beginning">From the beginning</button>}
-              {wp.t.day !== -Infinity && <button className="small" onClick={() => s.setTime(wp.t)}>Go to</button>}
-              <button className="small danger" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, wp.effectId))}>Remove</button>
             </div>
           </div>
         );
@@ -84,9 +99,10 @@ function CityImportance({ id }: { id: string }) {
   const value = typeof rated === 'number' ? (CITY_RANKS.find((r) => Math.abs(r.importance - rated) < 0.05)?.id ?? 'rated') : 'auto';
   const choose = (v: string) => { const r = CITY_RANKS.find((x) => x.id === v); s.execute((wd) => cmd.setCityImportance(wd, id, r ? r.importance : null)); };
   return (
-    <label className="city-rank" title="How important the city is: the more important, the further out it is still shown, and the larger and bolder its name">Importance
+    // (D549, properties-69) Short names; the explanation in the hint.
+    <label className="city-rank" title={`How important the city is: the more important, the further out it is still shown, and the larger and bolder its name.${fromPeople === null ? ' Not set: its dot is shown until the map is seen far out.' : ' From its people: as today’s cities of its size.'}`}>Importance
       <select value={value} onChange={(e) => choose(e.target.value)} data-testid="city-importance-rank">
-        <option value="auto">{fromPeople !== null ? `From its people (${rankName(fromPeople)})` : 'Not rated (its dot shown until seen far out)'}</option>
+        <option value="auto">{fromPeople !== null ? `From its people (${rankName(fromPeople)})` : 'Not set'}</option>
         {CITY_RANKS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         {value === 'rated' && <option value="rated">As rated</option>}
       </select>
