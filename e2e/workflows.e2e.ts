@@ -265,7 +265,7 @@ try {
     let rows = await listed();
     assert.ok(has(rows, 'Border treaty') && !has(rows, 'Occupation of the west') && !has(rows, 'Union'), `only the Treaties group is listed: ${rows}`);
     assert.match(await page.getByTestId('events-hidden').innerText(), /hidden by the group filter/);
-    assert.match(await groupsOn.innerText(), /1 of 3 groups/);
+    assert.match(await groupsOn.innerText(), /1 of 2 groups/);
     // A new event made while filtering joins the shown group, so it stays visible.
     await page.locator('.group-popover .close').click();
     await page.getByRole('button', { name: '+ Event' }).click();
@@ -468,6 +468,8 @@ try {
       return { near: bd, line: best, all: near };
     });
     assert.ok(rhine.near < 0.02, `the Rhine found (${rhine.near.toFixed(3)}° from its bank)`);
+    // (The brush in hand first: its options bar shows over the map and moves it down, flatcity-108.)
+    await h.chooseTool('lasso');
     const along = rhine.line.filter((p) => p[1] > 48.3 && p[1] < 49.0);
     const onPage: Array<[number, number]> = [];
     for (const p of along) onPage.push(await h.toPage([p[0], p[1]]));
@@ -488,7 +490,6 @@ try {
     const distToRhine = distTo([rhine.line]), distToRiver = distTo(rhine.all);
     // (The side drawn beside the river: what lies near it, away from the corners.)
     const eastSide = (line: number[][]) => line.filter((p) => p[1] > 48.45 && p[1] < 48.85 && distToRhine(p) < 0.12);
-    await h.chooseTool('lasso');
     await page.getByTestId('paint-owner').selectOption({ label: A });
     assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Smart brush ▾');
     await page.getByTestId('smart-brush').locator('summary').click();
@@ -1795,7 +1796,9 @@ try {
     assert.equal(await h.ownerAt(P.b, '1900'), A, 'the land under them is untouched');
     // With Select, a click on the battle chooses it.
     await page.getByTestId('tool-select').click();
-    await page.mouse.click(pb[0] - 40, pb[1] + 10);
+    // (With Select in hand the tool's options bar goes and the map moves up (flatcity-108): the place found again.)
+    const pbSel = await h.toPage(P.b);
+    await page.mouse.click(pbSel[0] - 40, pbSel[1] + 10);
     // (The claim's panel is open already: wait for the battle's to replace it.)
     await page.waitForFunction(() => (document.querySelector('[data-testid="feature-panel-name"]') as HTMLInputElement | null)?.value === 'Battle of the Ford', undefined, { timeout: 5000 }).catch(() => {});
     assert.equal(await page.getByTestId('feature-panel-name').inputValue(), 'Battle of the Ford');
@@ -2013,6 +2016,9 @@ try {
     colours = await page.evaluate((names) => Object.fromEntries(names.map((n) => [n, (window as any).__mapmaker.store.world.all('entity').find((e: any) => e.name === n).color])), [A, B]);
     await page.locator('.list-panel .row', { hasText: 'Union' }).click();
     // Out of sync with the clock (D92): the union, an instant of 1900, takes 0.4 s on screen in presentations.
+    // (D520, history-84) On History "In presentations" starts folded: opened once, it stays open.
+    const presentHead = page.getByTestId('group-head-event:presentations-folded');
+    if (await presentHead.count() && (await presentHead.getAttribute('aria-expanded')) !== 'true') await presentHead.click();
     await page.getByTestId('event-screen').selectOption('own');
     await page.getByTestId('event-screen-seconds').fill('0.4');
     await page.getByTestId('event-screen-seconds').press('Enter');
@@ -3440,7 +3446,9 @@ try {
     const away = await h.toPage([52, 50]);
     await page.mouse.click(away[0], away[1]);
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.selection?.kind), 'point');
-    await page.mouse.click(to[0], to[1]);
+    // (With Select in hand the tool's options bar goes and the map moves up (flatcity-108): its mark found again.)
+    const toSel = await h.toPage(site2);
+    await page.mouse.click(toSel[0], toSel[1]);
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.selection?.kind), 'disaster', 'chosen by a click on it');
     await page.getByTestId('disaster-sel-event').click();
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.selection?.kind), 'event');
@@ -4441,7 +4449,8 @@ try {
     // The stars drawn: the Sun in the middle, Alpha Centauri somewhere around it.
     await page.waitForFunction(() => !!(window as any).__mapmaker.starToPage(71456));
     const hook = <T,>(name: string, ...args: unknown[]) => page.evaluate(([n, a]) => (window as any).__mapmaker[n as string](...(a as unknown[])), [name, args] as const) as Promise<T>;
-    const sun = await hook<[number, number]>('starToPage', 0), middle = await hook<[number, number]>('spaceMiddle');
+    const sun = await hook<[number, number]>('starToPage', 0);
+    let middle = await hook<[number, number]>('spaceMiddle');
     assert.ok(Math.hypot(sun[0] - middle[0], sun[1] - middle[1]) < 1, `the Sun in the middle (${sun} against ${middle})`);
     assert.match((await page.getByTestId('space-note').textContent()) ?? '', /\d{3} stars within 50 light-years/);
     const names = await page.evaluate(() => (window as any).__mapmaker.spaceNames() as string[]);
@@ -4463,6 +4472,8 @@ try {
     assert.match((await page.getByTestId('star-distance').textContent()) ?? '', /^4\.3\d light-years$/);
     await h.screenshot('star-map');
     // Dragged: the view turns around the Sun (it stays in the middle; Alpha Centauri moves).
+    // (The middle found again: the tool's options bar over the map comes and goes with the tool, flatcity-108.)
+    middle = await hook<[number, number]>('spaceMiddle');
     await page.mouse.move(middle[0] + 150, middle[1] + 120);
     await page.mouse.down();
     await page.mouse.move(middle[0] + 250, middle[1] + 160, { steps: 6 });
@@ -4756,7 +4767,9 @@ try {
     const mars2 = await page.evaluate(() => (window as any).__mapmaker.store.world.all('entity').find((e: any) => e.name === 'Martian Republic').id as string);
     await page.getByTestId('tool-systems').click();
     await page.getByTestId('systems-owner').selectOption(mars2);
-    await page.mouse.click(row[4][0], row[4][1]);
+    // (Mars found again: the tool's options bar shows over the map with the tool in hand and moves it, flatcity-108.)
+    const marsAt = await hook<[number, number]>('starToPage', 4);
+    await page.mouse.click(marsAt[0], marsAt[1]);
     await page.waitForFunction(([id]) => { const s = (window as any).__mapmaker.store; return s.engine.systemsAt(s.spaceId, s.time).get(4) === id; }, [mars2] as const);
     await page.getByTestId('tool-select').click();
     await page.waitForFunction(() => { const n = (window as any).__mapmaker.spaceNames() as string[]; return n.includes('MARTIAN REPUBLIC') && n.includes('since 2030'); });
