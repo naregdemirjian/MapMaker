@@ -7102,7 +7102,7 @@ try {
     await page.locator('.list-panel[data-list="places"]').waitFor();
     await page.getByTestId('menu-window').click();
     await page.getByTestId('command-panel-places').click();
-    assert.equal(await sig(), `(([tools] | [layers,countries,areas,events,maps,effects] | [viewer] | ([properties] / [looks])) / [timebar])`);
+    assert.equal(await sig(), `(([tools] | [countries,events,areas] | [viewer] | ([properties] / [looks])) / [timebar])`, 'the four list tabs of D501, Places closed');
     await page.getByTestId('menu-window').click();
     await page.getByTestId('command-panel-places').click();
     assert.equal(await sig(), FIRST, 'back with the lists it was with');
