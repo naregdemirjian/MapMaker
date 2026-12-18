@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { settled } from '../keep-typed.ts';
 import { useStore } from '../store.ts';
 import { NumberField } from './StarPanels.tsx';
-import { starMapSettings } from '../../world-model/star-map.ts';
+import { keyWords } from '../keys.ts';
+import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY } from '../../world-model/star-map.ts';
 import { isGalacticOrientation } from '../../world-model/star-frame.ts';
 import { saveStarList } from './ImportStars.tsx';
 import { STAR_CLASSES, STAR_CLASS_NAMES, STAR_CLASS_SHORT, STAR_RANKS, STAR_VISIBILITY, neighboursOf, starDistance, distanceFromCentreText, centreName, type Star, type StarGroup } from '../../world-model/stars.ts';
@@ -82,8 +83,8 @@ function StarPanel({ star }: { star: Star }) {
   const renamed = !!star.original && star.original !== star.name;
   return (
     <div className="panel" data-testid="star-panel">
-      <h3><span className="dot big" style={{ background: STAR_COLOURS[star.cls] }} /> {star.name}</h3>
-      <label>Name<TextField key={star.id} value={star.name} onCommit={(name) => up({ name })} testId="star-name" focusKey={focusKey} /></label>
+      {/* (starmap-63) The heading is the box that renames. */}
+      <h3 className="name-head" title="Click to rename"><span className="dot big" style={{ background: STAR_COLOURS[star.cls] }} /><TextField key={star.id} value={star.name} onCommit={(name) => up({ name })} testId="star-name" focusKey={focusKey} /></h3>
       {(renamed || star.designation) && (
         <div className="muted small-note" data-testid="star-original">
           {renamed && <>Came as <b>{star.original}</b> · <button className="link" onClick={() => s.execute((w) => cmd.restoreStarName(w, star.id))} data-testid="star-restore-name">give that name back</button></>}
@@ -94,6 +95,8 @@ function StarPanel({ star }: { star: Star }) {
       <Choice options={STAR_RANKS} value={star.rank} onPick={(rank) => up({ rank })} testId="star-rank" />
       <label title="Shown: drawn and named. Dimmed: a small, unnamed background dot. Hidden: not on the map at all.">Show as</label>
       <Choice options={STAR_VISIBILITY} value={star.visibility} onPick={(visibility) => up({ visibility })} testId="star-vis" />
+      {/* (starmap-30) Notes near the top, under the name and rank. */}
+      <label>Notes<textarea rows={4} value={notes} placeholder="Anything worth remembering. Shown on the star's hover card." onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== star.notes && up({ notes })} data-testid="star-notes" data-keep="" /></label>
       <div className="stat column" data-testid="star-facts">
         <div>{distanceFromCentreText(scene, star).replace(/ ly /, ' light-years ')}</div>
         <div>{st.owner ? <>Held by <span className="swatch" style={{ background: st.owner.color }} /> <b>{st.owner.name}</b></> : st.inside ? <>Not claimed; inside the territory of <span className="swatch" style={{ background: st.inside.color }} /> <b>{st.inside.name}</b></> : <>Held by <b>nobody</b></>} on the map's date</div>
@@ -105,10 +108,12 @@ function StarPanel({ star }: { star: Star }) {
         ))}
         <button className="link" onClick={() => newGroup([star.id])} data-testid="star-new-group">+ New group with this star</button>
       </div>
-      <h4>The star itself</h4>
+      {/* (starmap-30) Type, brightness and position, seldom changed, under More. */}
+      <details className="more-fold" data-testid="star-more">
+      <summary>More: type, brightness, position</summary>
       <div className="two">
         <label>Type<select value={star.cls} onChange={(e) => up({ cls: e.target.value })} title={STAR_CLASS_NAMES[star.cls]} data-testid="star-type">{STAR_CLASSES.map((c) => <option key={c} value={c}>{STAR_CLASS_SHORT[c]}</option>)}</select></label>
-        <label title="Absolute magnitude: how bright the star really is. Lower is brighter; the Sun is 4.8. It sets the size of the star on the map.">Brightness<NumberField value={Math.round(star.absMag * 100) / 100} step={0.5} min={-10} max={25} onCommit={(n) => up({ abs_mag: n })} testId="star-brightness" /></label>
+        <label title="Absolute magnitude: how bright the star really is. Lower is brighter; the Sun is 4.8. It sets the size of the star on the map.">Brightness <span className="muted small">(lower is brighter)</span><NumberField value={Math.round(star.absMag * 100) / 100} step={0.5} min={-10} max={25} onCommit={(n) => up({ abs_mag: n })} testId="star-brightness" /></label>
       </div>
       <h4>Position (light-years)</h4>
       <div className="three">
@@ -119,6 +124,7 @@ function StarPanel({ star }: { star: Star }) {
       <label className="check" title="A locked star cannot be dragged or given a new place. The real stars start locked, so an accurate map stays accurate.">
         <input type="checkbox" checked={star.locked} onChange={(e) => up({ locked: e.target.checked })} data-testid="star-locked" /> Locked in place{star.source.startsWith('hyg:') ? ' (a real star, at its measured position)' : ''}
       </label>
+      </details>
       {through.length > 0 && <>
         <h4>Routes through {star.name}</h4>
         {through.slice(0, 40).map((r) => (
@@ -140,20 +146,19 @@ function StarPanel({ star }: { star: Star }) {
         <button className="small" onClick={() => s.set({ starTool: 'route', routeDraft: [{ star: star.id }], selection: null })} title="Pick the Route tool with this star as the first stop" data-testid="star-start-route">Start a route here</button>
         <button className="small" onClick={() => { s.set({ starTool: 'place', measure: [], routeDraft: [] }); placeAt({ starId: star.id }); }} title="A place at this star, at once (as in its right-click menu); the Place tool stays in hand for more" data-testid="star-add-place">Put a place here</button>
       </div>
-      <h4>Really nearby</h4>
+      <h4>Nearest in space</h4>
       <label title="The map is flat, so stars that look close can be far apart in depth. This lists the stars truly within this distance, and draws a dashed arc to each (never exported). + Lane joins it with a plain two-star route.">Within (light-years)
         <input type="number" min={0} max={50} step={1} value={s.starNeighbourRange} data-testid="star-neighbour-range" onChange={(e) => s.set({ starNeighbourRange: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })} />
       </label>
       {near.slice(0, 40).map((n) => (
         <div key={n.star.id} className="row" data-testid="star-neighbour-row" onClick={() => s.selectStars([n.star.id])}>
-          {n.star.name}<span className="muted"> · {n.distance.toFixed(1)} ly (looks like {n.onMap.toFixed(1)})</span>
+          {n.star.name}<span className="muted"> · {n.distance.toFixed(1)} ly ({n.onMap.toFixed(1)} on the flat map)</span>
           <button className="small" onClick={(e) => { e.stopPropagation(); toggleLane(n.star); }}>{hasLane(n.star.id) ? 'Remove lane' : '+ Lane'}</button>
         </div>
       ))}
       {s.starNeighbourRange > 0 && !near.length && <div className="muted">No other star is that near.</div>}
       {near.length > 40 && <div className="muted">…and {near.length - 40} more.</div>}
       {near.length > 0 && <button className="link" onClick={() => growSelection(s.starNeighbourRange)} data-testid="star-select-near">Select these {near.length} too</button>}
-      <label>Notes<textarea rows={4} value={notes} placeholder="Anything worth remembering. Shown on the star's hover card." onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== star.notes && up({ notes })} data-testid="star-notes" data-keep="" /></label>
       <button className="danger" onClick={() => s.execute((w) => cmd.deleteStars(w, [star.id]))} data-testid="star-delete">Delete this star</button>
     </div>
   );
@@ -195,10 +200,11 @@ function BulkPanel({ stars }: { stars: Star[] }) {
         <button disabled={locked === 0} onClick={() => up({ locked: false })} data-testid="bulk-unlock">Unlock{locked ? ` (${locked})` : ''}</button>
       </div>
       <h4>Grow the selection</h4>
-      <div className="row plain">
-        <span className="grow">Add the stars really within</span>
-        <input type="number" min={1} max={100} step={1} value={range} onChange={(e) => setRange(Math.max(1, Math.min(100, Number(e.target.value) || 1)))} style={{ width: 60 }} data-testid="grow-range" /> ly
-        <button className="small" onClick={() => { const n = growSelection(range); s.toast(n ? `${n} more ${n === 1 ? 'star' : 'stars'} selected.` : `No other star lies within ${range} light-years of the selection.`); }} data-testid="grow-selection">Add</button>
+      {/* (starmap-129, -101) One line, the usual number box, and the same words as the menu's. */}
+      <div className="row plain grow-row">
+        <span className="grow">Select the stars within</span>
+        <NumberField min={1} max={100} step={1} value={range} onCommit={(n) => setRange(Math.max(1, Math.min(100, Math.round(n))))} testId="grow-range" /> ly
+        <button onClick={() => { const n = growSelection(range); s.toast(n ? `${n} more ${n === 1 ? 'star' : 'stars'} selected.` : `No other star lies within ${range} light-years of the selection.`); }} data-testid="grow-selection">Select</button>
       </div>
       <button className="danger" onClick={() => s.execute((w) => cmd.deleteStars(w, ids))} data-testid="bulk-delete">Delete these {stars.length} stars</button>
     </div>
@@ -232,7 +238,7 @@ function GroupPanel({ group }: { group: StarGroup }) {
         {members.slice(0, 200).map((x) => (
           <div key={x.id} className="row" onClick={() => s.selectStars([x.id])} data-testid="group-member">
             <span className="dot" style={{ background: STAR_COLOURS[x.cls] }} />{x.name}
-            <button className="small" title="Take this star out of the group" onClick={(e) => { e.stopPropagation(); s.execute((w) => cmd.setStarGroupMembers(w, group.id, [x.id], false)); }}>Remove</button>
+            <button className="small hover-x" title="Take this star out of the group" aria-label="Remove" onClick={(e) => { e.stopPropagation(); s.execute((w) => cmd.setStarGroupMembers(w, group.id, [x.id], false)); }}>×</button>
           </div>
         ))}
         {members.length > 200 && <div className="muted pad">…and {members.length - 200} more.</div>}
@@ -262,23 +268,32 @@ function MapPanel() {
         <div>{things.routes.length} {things.routes.length === 1 ? 'route' : 'routes'} · {things.places.length} {things.places.length === 1 ? 'place' : 'places'} · {things.regions.length} {things.regions.length === 1 ? 'region' : 'regions'}</div>
         <div className="muted" data-testid="map-reach">Reaches {cfg.radiusLy} light-years from {scene.centre ? centreName(scene) : 'its centre'}{isGalacticOrientation(cfg.frame) ? (scene.hasReal ? '; the galactic centre is at the top' : '') : `; turned${scene.hasReal ? ', so the compass shows the way to the galactic centre' : ''}`}.</div>
       </div>
-      <div className="buttons">
-        <button onClick={() => s.set({ dialog: 'add-stars' })} data-testid="add-stars">Generate or add stars…</button>
-        <button onClick={() => s.set({ dialog: 'import-stars' })} title="Stars from a spreadsheet: a CSV or Excel file, or cells copied from one" data-testid="import-stars">Import a star list…</button>
-        <button onClick={() => s.set({ dialog: 'reframe' })} title="Put another star at the centre, or turn and tilt the map's plane" data-testid="reframe">Centre and direction…</button>
-        <button onClick={() => saveStarList(s.world!, s.spaceId, space.name)} title="Every star of this map as a spreadsheet (CSV), in the form the importer reads" data-testid="export-stars">Save the star list</button>
-      </div>
-      <h4>Title</h4>
-      <label title="Written in the title block on the map (its look is set in Style mode, Legend and titles). Empty: no title block.">Title on the map<TextField value={cfg.title} allowEmpty placeholder={`e.g. ${space.name}`} onCommit={(title) => s.execute((w) => cmd.setStarMapOptions(w, space.id, { title }, 'Change the title on the map'))} testId="map-title" /></label>
-      <label title="A second line under the title: a date, a place, a subject">Subtitle<TextField value={cfg.subtitle} allowEmpty placeholder="e.g. The Inner Marches, 2240" onCommit={(subtitle) => s.execute((w) => cmd.setStarMapOptions(w, space.id, { subtitle }, 'Change the subtitle on the map'))} testId="map-subtitle" /></label>
-      <h4>Working with stars</h4>
-      <ol className="steps">
-        <li><b>Click</b> a star to select it; its name, rank, groups and notes open here.</li>
-        <li><b>Shift+drag</b> across the map, or use the list's search and filters, to select many and change them together.</li>
-        <li><b>Right-click</b> a star for the quick menu.</li>
-        <li>Press <span className="kbd">Ctrl K</span> to find any star, group, power or tool by name.</li>
-      </ol>
-      <p className="muted">Stars are the same on every date. Who holds them, and how that changes, is drawn in <b>Territory</b> mode.</p>
+      {/* (starmap-65) Once the map has stars, its list's four buttons fold into one "Star list ▾". */}
+      <details className="list-menu star-list-menu" open={scene.stars.length === 0 || undefined} data-testid="star-list-menu">
+        <summary className="button-like">Star list ▾</summary>
+        <div className="popover column">
+          <button onClick={() => s.set({ dialog: 'add-stars' })} data-testid="add-stars">Add stars…</button>
+          <button onClick={() => s.set({ dialog: 'import-stars' })} title="Stars from a spreadsheet: a CSV or Excel file, or cells copied from one" data-testid="import-stars">Import a star list…</button>
+          <button onClick={() => s.set({ dialog: 'reframe' })} title="Put another star at the centre, or turn and tilt the map's plane" data-testid="reframe">Centre and direction…</button>
+          <button onClick={() => saveStarList(s.world!, s.spaceId, space.name)} title="Every star of this map as a spreadsheet (CSV), in the form the importer reads" data-testid="export-stars">Save the star list</button>
+        </div>
+      </details>
+      <label title={`How far the map reaches from its centre, from ${STAR_MAP_MIN_RADIUS_LY} to ${STAR_MAP_MAX_RADIUS_LY} light-years. It cannot be smaller than its furthest star.`}>The map reaches (light-years)
+        <NumberField value={cfg.radiusLy} min={STAR_MAP_MIN_RADIUS_LY} max={STAR_MAP_MAX_RADIUS_LY} step={5} onCommit={(n) => s.execute((w) => cmd.setStarMapOptions(w, space.id, { radiusLy: n }))} testId="star-radius" />
+      </label>
+      {/* (starmap-64) The title is typed in one place, where its look is set. */}
+      <button className="link" onClick={() => { s.setStarMode('style'); s.set({ selection: null, styleCat: 'legend' }); }} data-testid="map-title-link">{cfg.title ? <>Title “{cfg.title}”: change it in Style ›</> : 'Give the map a title: Style › Legend and titles ›'}</button>
+      {/* (starmap-23) Once the map has stars, the steps fold behind their heading. */}
+      <details className="more-fold" open={scene.stars.length === 0 || undefined} data-testid="stars-how">
+        <summary>Working with stars</summary>
+        <ol className="steps">
+          <li><b>Click</b> a star to select it; its name, rank, groups and notes open here.</li>
+          <li><b>Shift+drag</b> across the map, or use the list's search and filters, to select many and change them together.</li>
+          <li><b>Right-click</b> a star for the quick menu.</li>
+          <li>Press <span className="kbd">{keyWords('Ctrl+F')}</span> to find any star, group, power, tool or command by name.</li>
+        </ol>
+        <p className="muted">Stars are the same on every date. Who holds them, and how that changes, is drawn in <b>Territory</b> mode.</p>
+      </details>
     </div>
   );
 }

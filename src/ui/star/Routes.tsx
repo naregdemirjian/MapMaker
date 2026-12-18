@@ -85,8 +85,8 @@ export function RouteOptions() {
       {draft.length > 0
         ? <span data-testid="route-draft">
           {draft.length} {draft.length === 1 ? 'stop' : 'stops'}{length > 0 ? `, ${length.toFixed(1)} light-years` : ''}: from <b>{stopName(draft[0], scene.byId)}</b>
-          {' '}<button className="small" disabled={draft.length < 2} onClick={() => finishRoute()} title="Lay the route (Enter, or double-click the last stop)" data-testid="route-finish">Finish</button>
-          {' '}<button className="small" onClick={() => s.set({ routeDraft: [] })} title="Let it go (Esc)" data-testid="route-cancel">Cancel</button>
+          {' '}<button className="small" disabled={draft.length < 2} onClick={() => finishRoute()} title="Lay the route (Enter, or double-click the last stop)" data-testid="route-finish">Finish <span className="kbd">Enter</span></button>
+          {' '}<button className="small" onClick={() => s.set({ routeDraft: [] })} title="Let it go (Esc)" data-testid="route-cancel">Cancel <span className="kbd">Esc</span></button>
         </span>
         : <span className="muted">Click the first stop.</span>}
     </>
@@ -98,7 +98,7 @@ export function PlaceOptions() {
   const p = s.newPlace;
   return (
     <>
-      <label className="inline">Put down a
+      <label className="inline">Put down:
         <select value={p.kind} onChange={(e) => s.set({ newPlace: { ...p, kind: e.target.value as typeof p.kind } })} data-testid="place-kind">
           {PLACE_KINDS.filter((k) => k[0] !== 'text').map((k) => <option key={k[0]} value={k[0]}>{k[1]}</option>)}
         </select>
@@ -220,9 +220,9 @@ export function RoutePanel({ route }: { route: Route }) {
           <div key={i} className="row nowrap" data-testid="route-stop">
             <span className="grow ellipsis" onClick={() => 'star' in st && scene.byId.get(st.star) && s.centreOn(scene.byId.get(st.star)!)} title="Click to bring it to the middle of the map">{i + 1}. {stopName(st, scene.byId)}</span>
             {i > 0 && <span className="muted">{legs[i - 1].toFixed(1)} ly</span>}
-            <button className="small" disabled={i === 0} title="Earlier" onClick={() => moveStop(i, -1)}>↑</button>
-            <button className="small" disabled={i === route.stops.length - 1} title="Later" onClick={() => moveStop(i, 1)}>↓</button>
-            <button className="small" disabled={route.stops.length <= 2} title="Take this stop out" onClick={() => setStops(route.stops.filter((_, j) => j !== i))} data-testid="route-stop-remove">×</button>
+            <button className="small stop-move" disabled={i === 0} title="Earlier" onClick={() => moveStop(i, -1)}>↑</button>
+            <button className="small stop-move" disabled={i === route.stops.length - 1} title="Later" onClick={() => moveStop(i, 1)}>↓</button>
+            <button className="small stop-move" disabled={route.stops.length <= 2} title="Take this stop out" onClick={() => setStops(route.stops.filter((_, j) => j !== i))} data-testid="route-stop-remove">×</button>
           </div>
         ))}
       </div>
@@ -355,7 +355,7 @@ export function RegionPanel({ region }: { region: Region }) {
         <div className="list">
           {members.slice(0, 100).map((x) => (
             <div key={x.id} className="row" data-testid="region-member">{x.name}
-              <button className="small" disabled={members.length <= 1} title="Take this star out of the region" onClick={() => up({ stars: (region.stars ?? []).filter((id) => id !== x.id) })}>Remove</button>
+              <button className="small hover-x" disabled={members.length <= 1} title="Take this star out of the region" aria-label="Remove" onClick={() => up({ stars: (region.stars ?? []).filter((id) => id !== x.id) })}>×</button>
             </div>
           ))}
         </div>
@@ -396,12 +396,18 @@ export function NetworkDialog() {
   useEscapeCloses(close);
   const stars = useMemo(() => (which === 'selected' ? s.starIds.map((id) => scene.byId.get(id)).filter((x): x is Star => !!x) : cfg ? shownStars(scene, cfg) : []), [which, s.starIds, scene, cfg]);
   const rule: NetworkHow = how === 'within' ? { kind: 'within', distance } : how === 'nearest' ? { kind: 'nearest', count } : { kind: 'web' };
-  const fresh = useMemo(() => {
-    if (stars.length < 2) return 0;
+  const freshPairs = useMemo(() => {
+    if (stars.length < 2) return [];
     const have = new Set(things.routes.filter((r) => r.type === type && r.stops.length === 2 && 'star' in r.stops[0] && 'star' in r.stops[1])
       .map((r) => pairOf((r.stops[0] as { star: string }).star, (r.stops[1] as { star: string }).star)));
-    return networkPairs(stars, rule).filter((p) => !have.has(pairOf(p.a.id, p.b.id))).length;
+    return networkPairs(stars, rule).filter((p) => !have.has(pairOf(p.a.id, p.b.id)));
   }, [stars, how, distance, count, type, things]);
+  const fresh = freshPairs.length;
+  // (starmap-32) The new lanes drawn faintly on the map while the window is open.
+  // (Keyed by the pairs themselves: the lists round it are made afresh on every drawing.)
+  const previewKey = freshPairs.map((p) => `${p.a.id}-${p.b.id}`).join(',');
+  useEffect(() => { store.set({ networkPreview: freshPairs.map((p) => [p.a.id, p.b.id] as [string, string]) }); }, [previewKey]);
+  useEffect(() => () => { store.set({ networkPreview: null }); }, []);
   if (!cfg) return null;
   const typeName = routeTypeName(types, type).toLowerCase();
   const make = () => {

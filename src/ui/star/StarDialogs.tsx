@@ -33,10 +33,10 @@ function GeneratorForm({ options, onChange, seeds, fixedRadius }: { options: Sta
           <label title="How far from the centre the stars reach">Reach (light-years)<input type="number" min={STAR_MAP_MIN_RADIUS_LY} max={fixedRadius ?? STAR_MAP_MAX_RADIUS_LY} value={options.radiusLy} onChange={(e) => set({ radiusLy: num(e.target.value, 1, fixedRadius ?? STAR_MAP_MAX_RADIUS_LY, options.radiusLy) })} data-testid="gen-radius" /></label>
         </div>
         <label className="slider" title="Flat keeps every star on the map's plane. Thick spreads them far above and below it, so stars that look close can be far apart.">
-          <span>Flat</span><input type="range" min={0} max={1} step={0.05} value={options.thickness} onChange={(e) => set({ thickness: Number(e.target.value) })} data-testid="gen-thickness" /><span>Thick</span>
+          <span>Flat</span><input type="range" min={0} max={1} step={0.05} value={options.thickness} onChange={(e) => set({ thickness: Number(e.target.value) })} data-testid="gen-thickness" /><span>Thick</span><output className="slider-num">{Math.round(options.thickness * 100)} %</output>
         </label>
         <label className="slider" title="Even spreads the stars out. Clustered gathers them into dense knots with empty space between: natural borders.">
-          <span>Even</span><input type="range" min={0} max={1} step={0.05} value={options.clustering} onChange={(e) => set({ clustering: Number(e.target.value) })} data-testid="gen-clustering" /><span>Clustered</span>
+          <span>Even</span><input type="range" min={0} max={1} step={0.05} value={options.clustering} onChange={(e) => set({ clustering: Number(e.target.value) })} data-testid="gen-clustering" /><span>Clustered</span><output className="slider-num">{Math.round(options.clustering * 100)} %</output>
         </label>
         <label>Kinds of star<select value={options.mix} onChange={(e) => set({ mix: e.target.value as StarMix })} data-testid="gen-mix">
           <option value="realistic">Like the real sky: mostly dim red dwarfs</option>
@@ -53,8 +53,8 @@ function GeneratorForm({ options, onChange, seeds, fixedRadius }: { options: Sta
       <div className="generator-preview">
         <FieldPreview seeds={seeds} radiusLy={Math.max(1, options.radiusLy)} />
         <div className="buttons">
-          <button onClick={() => set({ seed: options.seed + 1 })} title="Another field from the same choices" data-testid="gen-reroll">Re-roll</button>
-          <span className="muted">Field no. {options.seed}</span>
+          <button onClick={() => set({ seed: options.seed + 1 })} title="Another pattern from the same choices" data-testid="gen-reroll">Try another</button>
+          <span className="muted">Pattern {options.seed}</span>
         </div>
         {names && <div className="muted small-note" data-testid="gen-names">Names like {names}…</div>}
       </div>
@@ -201,7 +201,7 @@ export function AddStarsDialog() {
   useEscapeCloses(close);
   if (!cfg) return null;
   const centre = scene.centre ? centreName(scene) : 'the centre of the map';
-  const realBlocked = !real ? 'Loading the catalogue…' : real.length === 0 ? `Every catalogued star within ${cfg.radiusLy} light-years of ${centre} is on the map already. To take in more, make the map reach further first (Style mode, Grid and size); the catalogue goes ${CATALOGUE_REACH_LY} light-years from the Sun.` : '';
+  const realBlocked = !real ? 'Loading the catalogue…' : real.length === 0 ? `Every catalogued star within ${cfg.radiusLy} light-years of ${centre} is on the map already. To take in more, make the map reach further first (Stars, the map's panel: “The map reaches”); the catalogue goes ${CATALOGUE_REACH_LY} light-years from the Sun.` : '';
   const add = async () => {
     setBusy(true);
     try {

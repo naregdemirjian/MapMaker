@@ -40,11 +40,16 @@ const blur = () => h.page.evaluate(() => (document.activeElement as HTMLElement 
 const setNumber = async (testId: string, value: string) => { const f = h.page.getByTestId(testId); await f.fill(value); await f.press('Enter'); await blur(); };
 const setDate = async (date: string) => { await h.setDate(date); await blur(); };
 const newPower = async (name: string) => {
+  // (D509) + Power makes the power at once, its name ready to type.
   await h.page.getByTestId('new-power').click();
-  await h.page.getByTestId('new-entity-name').fill(name);
-  await h.page.getByTestId('new-entity-create').click();
   await h.page.getByTestId('entity-panel').waitFor();
+  await h.page.getByTestId('power-name').fill(name);
+  await h.page.getByTestId('power-name').press('Enter');
 };
+/** Open the star list's ▾ (D511). */
+const openStarList = () => h.page.evaluate(() => document.querySelectorAll('details.star-list-menu').forEach((d) => ((d as HTMLDetailsElement).open = true)));
+/** Open the folds under "More" (D509) of the panel shown. */
+const openFolds = () => h.page.evaluate(() => document.querySelectorAll('details.more-fold').forEach((d) => ((d as HTMLDetailsElement).open = true)));
 
 /** Brightest colour channel of the map canvas at a page position. */
 async function canvasLight(p: Pt): Promise<number> {
@@ -118,6 +123,10 @@ const pointerAway = async () => { const { cx, cy } = await h.centre(); await h.p
 
 try {
   await h.open();
+  // (D509) The folds under "More" open by themselves the first time they appear: this test is about what is inside them.
+  const unfold = () => { new MutationObserver(() => document.querySelectorAll<HTMLDetailsElement>('details.more-fold:not([data-e2e])').forEach((d) => { d.open = true; d.dataset.e2e = '1'; })).observe(document, { subtree: true, childList: true }); };
+  await h.page.addInitScript(unfold);
+  await h.page.evaluate(unfold);
   const { page } = h;
 
   await h.step('An invented star field: choices, preview, re-roll, create', async () => {
@@ -305,7 +314,9 @@ try {
     await page.mouse.click(p[0], p[1]);
     await until('s.scene.stars.length === 61');
     await page.getByTestId('star-panel').waitFor();
-    assert.ok(await page.getByTestId('star-name').evaluate((e) => e === document.activeElement), 'the new star is ready to be named');
+    // (D509) Named in a small box beside it on the map.
+    await page.getByTestId('name-on-map').waitFor();
+    await until('document.activeElement?.dataset?.testid === "name-on-map"');
     await page.keyboard.type('Lighthouse');
     await page.keyboard.press('Enter');
     await until('s.scene.stars.some((x) => x.name === "Lighthouse")');
@@ -327,6 +338,7 @@ try {
     await until(`Math.abs(s.scene.stars.find((x) => x.name === "Lighthouse").x - ${made.x}) > 1`);
     const moved = await star('Lighthouse'), p2 = await h.toPage([moved.lon, moved.lat]);
     assert.ok(Math.hypot(p2[0] - (p[0] + 30), p2[1] - (p[1] - 20)) < 1.5, 'the star went where it was dropped');
+    await openFolds();
     assert.equal(Number(await page.getByTestId('star-x').inputValue()), Math.round(moved.x * 1000) / 1000);
     // Typing a place outside the map is refused, in words, and nothing changes.
     await page.getByTestId('star-x').fill('70');
@@ -520,6 +532,7 @@ try {
     await page.getByTestId('place-kind').selectOption('station');
     await page.mouse.click(rr[0], rr[1]);
     await page.getByTestId('place-panel').waitFor();
+    await until('document.activeElement?.dataset?.testid === "name-on-map"');
     await page.keyboard.type('Gate Station');
     await page.keyboard.press('Enter');
     await until('s.world.all("star_place").some((x) => x.name === "Gate Station")');
@@ -554,6 +567,7 @@ try {
     await page.keyboard.press('Enter');
     await until('s.world.all("star_region").length === 1');
     await page.getByTestId('region-panel').waitFor();
+    await until('document.activeElement?.dataset?.testid === "name-on-map"');
     await page.keyboard.type('The Veil');
     await page.keyboard.press('Enter');
     await until('s.world.all("star_region").some((x) => x.name === "The Veil")');
@@ -636,7 +650,7 @@ try {
     await page.getByTestId('star-neighbour-range').fill('12');
     await page.getByTestId('star-neighbour-row').first().waitFor();
     const rows = await page.getByTestId('star-neighbour-row').allTextContents();
-    assert.ok(rows.length >= 2 && rows.every((r) => /\d+\.\d ly \(looks like \d+\.\d\)/.test(r)), rows.join(' | '));
+    assert.ok(rows.length >= 2 && rows.every((r) => /\d+\.\d ly \(\d+\.\d on the flat map\)/.test(r)), rows.join(' | '));
     // A locked star does not move until it is unlocked.
     const before = await star('Sirius');
     await page.getByTestId('star-tool-move').click();
@@ -675,7 +689,7 @@ try {
   await h.step('Territory mode: stars are claimed and the border draws itself round them', async () => {
     await page.getByTestId('mode-territory').click();
     assert.equal(await read('s.tool'), 'select');
-    assert.match(await text('tool-options'), /Map date/);
+    await page.getByTestId('when-setup').waitFor(); // (D512) the date is in the top bar only
     assert.match(await text('borders-summary'), /0 of 0 powers hold territory/);
     await newPower(UNION);
     await page.keyboard.press('1');
@@ -802,7 +816,7 @@ try {
     await until('s.borderSettings.handles.length === 1');
     assert.equal(await ground(q[0], q[1], '2200'), UNION);
     // A treaty line: clicked point by point, finished with Enter, named.
-    await page.keyboard.press('t');
+    await page.keyboard.press('l');
     const line: Array<[number, number]> = [[q[0] * 1.5 - 4, q[1] * 1.5], [q[0] * 1.5, q[1] * 1.5 + 4], [q[0] * 1.5 + 4, q[1] * 1.5]];
     for (const p of line) { const pp = await h.toPage(at(...p)); await page.mouse.click(pp[0], pp[1]); await page.waitForTimeout(60); }
     assert.match(await text('treaty-draft'), /3 points/);
@@ -815,8 +829,8 @@ try {
     assert.match((await page.getByTestId('treaty-row').textContent()) ?? '', /Armistice line/);
     // A neutral zone drawn inside the Union: nobody's ground, whatever stars are near.
     await page.getByTestId('new-zone').click();
-    await page.getByTestId('new-entity-name').fill('Quarantine');
-    await page.getByTestId('new-entity-create').click();
+    await page.getByTestId('zone-name').fill('Quarantine');
+    await page.getByTestId('zone-name').press('Enter');
     await page.getByTestId('zone-panel').waitFor();
     assert.equal(await read('s.tool'), 'lasso');
     const sunAt = await h.toPage(at(0, 0));
@@ -901,6 +915,7 @@ try {
     await h.screenshot('territory-2380');
     // The League's sphere of influence, and an alliance of the two.
     await page.getByTestId('entity-row').filter({ hasText: LEAGUE }).click();
+    await openFolds();
     await setNumber('power-sphere-number', '8');
     await until('Object.values(s.borderSettings.powers).some((p) => p.sphere === 8)');
     await page.getByTestId('new-alliance').click();
@@ -998,7 +1013,9 @@ try {
     await page.getByTestId('time-ghost').click();
     await page.getByTestId('time-gains').click();
     await page.getByTestId('time-count').click();
-    assert.match(await text('time-marked'), /Compared with\s*1 January 2500/);
+    // (D510) Compared at once with the map before the last change.
+    assert.match(await text('time-marked'), /Compared with\s*\d+ \w+ \d+/);
+    assert.equal(await read('s.starCompare.at.day < s.time.day'), true);
     await setDate('2560');
     assert.deepEqual(await read('[s.starCompare.ghost, s.starCompare.gains, s.starCount, s.starCompare.at.day < s.time.day]'), [true, true, true, true]);
     await page.keyboard.press('v');
@@ -1118,6 +1135,7 @@ try {
     await h.screenshot('bright-stars-with-heights');
     // The map cannot be made smaller than its furthest star; it can be made larger.
     await page.getByTestId('style-cat-grid').click();
+    await page.getByTestId('style-radius-link').click();
     await page.getByTestId('star-radius').fill('20');
     await page.getByTestId('star-radius').press('Enter');
     await page.locator('.toast.refusal').last().waitFor();
@@ -1130,6 +1148,7 @@ try {
     assert.equal(await bright(), all, 'undo brings every star and name back, exactly as it was');
     assert.equal((await settings()).radiusLy, 50);
     assert.equal((await claim('Vega', '2400'))?.owner, UNION, 'the territory was not undone');
+    await page.getByTestId('mode-style').click();
     // A setting of the look: changed for this map, marked as changed, and handed back to the theme.
     await page.getByTestId('style-cat-territory').click();
     assert.equal(await page.getByTestId('look-territory.fill-reset').count(), 0, 'a value that comes from the theme has nothing to hand back');
@@ -1336,7 +1355,8 @@ try {
     await page.getByTestId('tilt-toggle').click();
     await until('s.camera.tilt === 55');
     await redrawn(topPicture, 'the map was laid back');
-    assert.equal(await text('tilt-toggle'), 'Top view');
+    assert.equal(await text('tilt-toggle'), 'Tilt view');
+    assert.match((await page.getByTestId('tilt-toggle').getAttribute('class')) ?? '', /on/);
     const o = await h.toPage(at(0, 0)), e = await h.toPage(at(10, 0)), n = await h.toPage(at(0, 10));
     assert.ok(Math.abs((e[0] - o[0]) / 10 - pxPerLy) < 0.01, 'left to right the scale is unchanged');
     assert.ok(Math.abs((o[1] - n[1]) / 10 - pxPerLy * Math.cos(55 * deg)) < 0.01, 'up the map it is squashed by the tilt, evenly everywhere');
@@ -1533,8 +1553,9 @@ try {
     await blur();
     await page.keyboard.press('Escape');
     // A title, so the legend pass has its title block.
-    await page.getByTestId('map-title').fill('The Near Stars');
-    await page.getByTestId('map-title').press('Enter');
+    await page.getByTestId('map-title-link').click();
+    await page.getByTestId('legend-title-text').fill('The Near Stars');
+    await page.getByTestId('legend-title-text').press('Enter');
     await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.title === "The Near Stars"');
     await page.getByTestId('mode-shots').click();
     await page.getByTestId('new-shot').click();
@@ -1717,8 +1738,7 @@ try {
     // The look for this shot: no legend, and a red middle to space, without touching the map.
     const mapSettings = await read<string>('s.world.get("map_space", s.spaceId).settings');
     await page.getByTestId('switch-legend').uncheck();
-    await page.getByTestId('shot-setting-cat').selectOption('background');
-    await page.getByTestId('shot-setting-field').selectOption('background.colour');
+    await page.getByTestId('shot-setting-find').fill('background.colour');
     await page.getByTestId('shot-look-background.colour').fill('#6a1010');
     await page.waitForFunction(() => { const all = (window as any).__mapmaker.store.world.all('sequence').sort((a: any, b: any) => a.created_seq - b.created_seq); const x = JSON.parse(all[1].settings); return x.hide?.includes('legend') && x.lookSet?.['background.colour'] === '#6a1010'; });
     assert.equal(await read<string>('s.world.get("map_space", s.spaceId).settings'), mapSettings, 'the map itself is not changed');
@@ -1845,6 +1865,7 @@ try {
     assert.equal((await settings()).radiusLy, 30);
     assert.match(await text('map-reach'), /^Reaches 30 light-years from Vega; the galactic centre is at the top\.$/);
     // A star list pasted from a spreadsheet: columns guessed from the headings, a bad row left out, a star beyond the edge.
+    await openStarList();
     await page.getByTestId('import-stars').click();
     await page.getByTestId('import-stars-dialog').waitFor();
     await page.getByTestId('list-paste').fill([
@@ -1873,7 +1894,7 @@ try {
     // Saved as a spreadsheet: every star, nearest the centre first, in the form the importer reads.
     await page.keyboard.press('Escape');
     await page.getByTestId('map-panel').waitFor();
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-stars').click()]);
+    const [download] = await Promise.all([page.waitForEvent('download'), openStarList().then(() => page.getByTestId('export-stars').click())]);
     assert.equal(download.suggestedFilename(), 'Stars around Vega stars.csv');
     const lines = readFileSync(await download.path(), 'utf8').replace(/^﻿/, '').trim().split('\r\n');
     assert.equal(lines[0], 'Name,Catalogue name,X (ly),Y (ly),Height (ly),Type,Spectral type,Absolute magnitude,Rank,Visibility,Groups,Notes,System');
@@ -1885,13 +1906,14 @@ try {
     const before = await stars();
     const wp = await where('Waypoint One');
     await page.mouse.click(wp[0], wp[1], { button: 'right' });
+    await page.getByTestId('menu-more').click();
     await page.getByTestId('menu-make-centre').click();
     await page.getByTestId('reframe-dialog').waitFor();
     assert.equal(await page.getByTestId('reframe-star').inputValue(), 'Waypoint One');
     assert.match(await text('reframe-summary'), /^The map will be centred on Waypoint One\. The furthest star will be \d+\.\d light-years from the centre; the map reaches 30\.$/);
     await page.getByTestId('reframe-free').check();
     await page.getByTestId('reframe-turn').fill('30');
-    await page.getByTestId('reframe-summary').filter({ hasText: 'centred on Waypoint One and turned 30° anticlockwise' }).waitFor();
+    await page.getByTestId('reframe-summary').filter({ hasText: 'centred on Waypoint One and turned 30° clockwise' }).waitFor();
     assert.ok(await page.getByTestId('reframe-grow').isChecked(), 'stars that would lie beyond the edge stay, and the map grows');
     await h.screenshot('centre-and-direction');
     await page.getByTestId('reframe-apply').click();
@@ -1920,6 +1942,7 @@ try {
     await until('s.starIds.length === 3');
     const w2p = await where('Waypoint Two');
     await page.mouse.click(w2p[0], w2p[1], { button: 'right' });
+    await page.getByTestId('menu-more').click();
     await page.getByTestId('menu-reframe').click();
     await page.getByTestId('reframe-dialog').waitFor();
     assert.ok(await page.getByTestId('reframe-plane').isChecked(), 'with three stars selected, the plane through them is offered first');

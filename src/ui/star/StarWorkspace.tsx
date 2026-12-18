@@ -7,11 +7,12 @@ import { keyWords } from '../keys.ts';
 import { Help } from '../components/Help.tsx';
 import { useHelp } from '../help.ts';
 import { useEffect, useRef, useState } from 'react';
+import { LastChange } from '../components/UndoButtons.tsx';
 import { useStore, store, NO_STAR_FILTER, type StarFilter } from '../store.ts';
 import { TopBar, NumberField } from './StarPanels.tsx';
 import { MapView } from './StarMapView.tsx';
 import { Timeline } from './StarTimeline.tsx';
-import { ShotsPanel, ShotEditor, ShotTimeline } from './StarShots.tsx';
+import { ShotsPanel, ShotEditor, ShotTimeline, ShotToolBar } from './StarShots.tsx';
 import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY } from '../../world-model/star-map.ts';
 import { STAR_CLASSES, STAR_CLASS_SHORT, STAR_RANKS, STAR_VISIBILITY, starDistance, type Star, type StarClass } from '../../world-model/stars.ts';
 import { STAR_COLOURS, shownStars } from '../../render-engine/stars.ts';
@@ -62,11 +63,12 @@ export function StarShotsScreen() {
     <>
       <TopBar />
       {s.starFold.left ? <FoldStrip side="left" names="Shots" /> : <ShotsPanel />}
-      <main className="center"><MapView /><BareBack /></main>
+      <main className="center"><ShotToolBar /><MapView /><BareBack /></main>
       {s.starFold.right ? <FoldStrip side="right" names="Shot" /> : <ShotEditor />}
       <FoldEdge side="left" />
       <FoldEdge side="right" />
       <footer className="bottom"><ShotTimeline /></footer>
+      {s.palette && <Palette />}
     </>
   );
 }
@@ -77,8 +79,34 @@ export const starFoldClass = (f: { left: boolean; right: boolean }): string => `
 /** (D501, starmap-1) The small button on a side panel's edge: it folds the panel to a thin strip. */
 function FoldEdge({ side }: { side: 'left' | 'right' }) {
   const s = useStore();
-  if (s.starFold[side]) return null;
-  return <button className={`star-fold-edge ${side}`} onClick={() => s.setStarFold(side, true)} title="Fold this panel to a thin strip; a click on the strip opens it again" aria-label={`Fold the ${side} panel`} data-testid={`star-fold-${side}`}>{side === 'left' ? '‹' : '›'}</button>;
+  if (s.starFold[side]) return side === 'left' ? <Grip side="bottom" /> : null;
+  return <><Grip side={side} />{side === 'left' && <Grip side="bottom" />}<button className={`star-fold-edge ${side}`} onClick={() => s.setStarFold(side, true)} title="Fold this panel to a thin strip; a click on the strip opens it again" aria-label={`Fold the ${side} panel`} data-testid={`star-fold-${side}`}>{side === 'left' ? '‹' : '›'}</button></>;
+}
+
+/** (starmap-1) A side column's edge, or the timeline's top edge, dragged to make it wider or narrower (kept between
+ *  visits); a double click gives the width it had at first. */
+function Grip({ side }: { side: 'left' | 'right' | 'bottom' }) {
+  const s = useStore();
+  const key = side === 'bottom' ? 'bh' : side === 'right' ? 'rw' : s.mode !== 'world' ? 'plw' : s.starMode === 'style' ? 'slw' : 'lw';
+  const [lo, hi] = side === 'bottom' ? [60, 420] : side === 'right' ? [220, 640] : [180, 620];
+  const down = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const app = (e.currentTarget as HTMLElement).parentElement!, cs = getComputedStyle(app);
+    const px = (v: string) => v.split(' ').map((x) => parseFloat(x));
+    const cols = px(cs.gridTemplateColumns), rows = px(cs.gridTemplateRows);
+    const start = side === 'bottom' ? rows[rows.length - 1] : side === 'right' ? cols[cols.length - 1] : cols[cols.length - 3];
+    const x0 = e.clientX, y0 = e.clientY;
+    if (side === 'bottom' && !store.starTimelineOpen) store.set({ starTimelineOpen: true }); // a slim strip dragged opens in full
+    const move = (m: PointerEvent) => {
+      const d = side === 'bottom' ? y0 - m.clientY : side === 'right' ? x0 - m.clientX : m.clientX - x0;
+      store.setStarSize(key, Math.max(lo, Math.min(hi, start + d)));
+    };
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.dispatchEvent(new Event('resize')); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  };
+  return <div className={side === 'bottom' ? 'row-grip' : `col-grip ${side}`} onPointerDown={down} onDoubleClick={() => store.setStarSize(key, undefined)}
+    title={side === 'bottom' ? 'Drag to make the timeline taller or lower; double-click for its first height' : 'Drag to make this column wider or narrower; double-click for its first width'} data-testid={`star-grip-${side}`} />;
 }
 
 /** A side panel folded: a thin strip, opened again with a click. */
@@ -102,18 +130,33 @@ function ToolRail() {
   const s = useStore();
   const tools = s.starMode === 'stars' ? STAR_TOOLS : s.starMode === 'territory' ? TERRITORY_TOOLS : [];
   const current = s.starMode === 'stars' ? s.starTool : s.tool;
+  if (s.starMode === 'territory' && AREA_TOOLS.includes(current)) areaLast = current;
+  const areaShown = areaLast;
   return (
     <nav className="rail" data-testid="tool-rail">
-      {tools.map((t) => (
-        <button key={t.id} className={current === t.id ? 'on' : ''} title={keyWords(`${t.name} (${t.key})\n${t.hint}`)}
-          onClick={() => (s.starMode === 'stars' ? s.set({ starTool: t.id as typeof s.starTool, routeDraft: [], regionDraft: [], regionStars: [], measure: [] }) : s.set({ tool: t.id as typeof s.tool, treatyDraft: [], measure: [] }))}
-          data-testid={s.starMode === 'stars' ? `star-tool-${t.id}` : `tool-${t.id}`}>
-          <span className="icon">{t.icon}</span><span className="name">{t.name}</span><span className="kbd">{t.key}</span>
-        </button>
-      ))}
+      {tools.filter((t) => !AREA_TOOLS.includes(t.id) || t.id === areaShown).map((t) => {
+        const pick = (id: string) => (s.starMode === 'stars' ? s.set({ starTool: id as typeof s.starTool, routeDraft: [], regionDraft: [], regionStars: [], measure: [] }) : s.set({ tool: id as typeof s.tool, treatyDraft: [], measure: [] }));
+        const button = (x: typeof t) => (
+          <button key={x.id} className={current === x.id ? 'on' : ''} title={keyWords(`${x.name} (${x.key})\n${x.hint}`)} onClick={() => pick(x.id)}
+            data-testid={s.starMode === 'stars' ? `star-tool-${x.id}` : `tool-${x.id}`}>
+            <span className="icon">{x.icon}</span><span className="name">{x.name}</span><span className="kbd">{x.key}</span>
+          </button>
+        );
+        if (!AREA_TOOLS.includes(t.id)) return button(t);
+        // (starmap-74) The three area tools under one button that shows the last one used; the others on hover.
+        return (
+          <div key="areas" className="rail-stack" data-testid="tool-stack-area">
+            {button(t)}
+            <div className="rail-flyout">{tools.filter((x) => AREA_TOOLS.includes(x.id) && x.id !== t.id).map(button)}</div>
+          </div>
+        );
+      })}
     </nav>
   );
 }
+
+const AREA_TOOLS: string[] = ['lasso', 'polygon', 'vertex'];
+let areaLast = 'lasso';
 
 /** The settings of the tool in hand, in a strip above the map. */
 function ToolOptions() {
@@ -157,15 +200,15 @@ function ToolOptions() {
             <option value="plain">"New star 1", "New star 2"…</option>
           </select>
         </label>
-        <button onClick={() => s.set({ dialog: 'add-stars' })} title="Make many stars at once, or add the real stars" data-testid="open-add-stars">Many at once…</button>
+        <button onClick={() => s.set({ dialog: 'add-stars' })} title="Make many stars at once, or add the real stars" data-testid="open-add-stars">Add many stars…</button>
       </>}
       {t === 'move' && (locked > 0
         ? <span>{locked === 1 ? 'The selected star is' : `${locked} of the selected stars are`} locked in place. <button className="small" onClick={() => s.execute((wd) => cmd.updateStars(wd, sel.filter((id) => scene.byId.get(id)?.locked), { locked: false }))} data-testid="unlock-selected">Unlock</button></span>
-        : <span className="muted">{sel.length > 1 ? `Drag any of the ${sel.length} selected stars to move them together.` : 'Drag a star to move it. Its height is set in the panel on the right.'}</span>)}
+        : sel.length > 1 && <span className="muted">{sel.length} stars move together.</span>)}
       {t === 'group' && <>
         <label className="inline">Paint stars into
           <select value={s.brushGroupId ?? ''} onChange={(e) => s.set({ brushGroupId: e.target.value || null })} data-testid="brush-group">
-            <option value="">{scene.groups.length ? 'Choose a group…' : 'A new group (made when you paint)'}</option>
+            <option value="">{scene.groups.length ? 'Choose a group…' : 'No group yet: painting makes one'}</option>
             {scene.groups.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.members.size})</option>)}
           </select>
         </label>
@@ -174,11 +217,10 @@ function ToolOptions() {
       </>}
       {t === 'route' && <RouteOptions />}
       {t === 'place' && <PlaceOptions />}
-      {t === 'text' && <span className="muted">Click where the words should go. Type them in the panel on the right, where they can also be turned and curved.</span>}
       {t === 'region' && <RegionOptions />}
       {t === 'measure' && (a && b
         ? <span data-testid="measure-result">{a.name} to {b.name}: {a.star && b.star ? <><b>{starDistance(a.star, b.star).toFixed(2)} light-years</b> in space · </> : null}{Math.hypot(a.x - b.x, a.y - b.y).toFixed(2)} light-years on the map <button className="small" onClick={() => s.set({ measure: [] })}>Clear</button></span>
-        : <span className="muted">{a ? `From ${a.name}: click where to measure to.` : 'Click a star or a place to measure from.'}</span>)}
+        : a && <span className="muted">From {a.name}</span>)}
       <span className="spacer" />
       {sel.length > 0 && <span className="chip" data-testid="selection-count">{sel.length} {sel.length === 1 ? 'star' : 'stars'} selected <button className="x" title="Clear the selection (Esc)" onClick={() => s.set({ selection: null })}>×</button></span>}
     </div>
@@ -190,14 +232,14 @@ function HintBar() {
   const s = useStore();
   const hint = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.hint
     : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).hint
-    : 'Click a star, route, place, region or territory to style that one thing; click empty space for the map’s own settings. Drag to move the map, wheel to zoom.';
+    : 'Drag to move the map, wheel to zoom; click empty space for the map’s own settings.';
   const quiet = !useHelp().on;
   const name = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.name : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).name : 'Style';
   return (
     <div className="hintbar" data-testid="hintbar">
       {/* (D500) With help texts off, the tool's name and its hint behind a ?. */}
       <span className="hint" data-testid="hint">{quiet ? <><b>{name}</b><Help label="What it does">{keyWords(hint)}</Help></> : keyWords(hint)}</span>
-      {s.journal.undoLabel && <span className="last" data-testid="last-change">Last change: {s.journal.undoLabel} <button className="small" onClick={() => s.undo()} data-testid="hint-undo">Undo</button></span>}
+      <LastChange />
       <JobsPlace />
       <MessagesButton />
     </div>
@@ -250,7 +292,7 @@ function StarLists() {
         <button className={tab === 'stars' ? 'on' : ''} onClick={() => s.set({ starList: 'stars' })} data-testid="list-stars">Stars <span className="count">{scene.stars.length.toLocaleString()}</span></button>
         <button className={tab === 'groups' ? 'on' : ''} onClick={() => s.set({ starList: 'groups' })} data-testid="list-groups">Groups <span className="count">{scene.groups.length}</span></button>
         <button className={tab === 'routes' ? 'on' : ''} onClick={() => s.set({ starList: 'routes' })} data-testid="list-routes">Routes <span className="count">{things.routes.length}</span></button>
-        <button className={tab === 'places' ? 'on' : ''} onClick={() => s.set({ starList: 'places' })} data-testid="list-places">Places <span className="count">{things.places.length + things.regions.length}</span></button>
+        <button className={tab === 'places' ? 'on' : ''} onClick={() => s.set({ starList: 'places' })} data-testid="list-places" title="Places, text and regions">Places, regions <span className="count">{things.places.length + things.regions.length}</span></button>
       </div>
       {tab === 'stars' && <StarList />}
       {tab === 'groups' && (
@@ -400,6 +442,16 @@ function PlaceList() {
   );
 }
 
+/** (starmap-28) A right-click on a star in the list opens the map's quick menu for it, at the map's edge beside the row. */
+function starRowMenu(e: React.MouseEvent, star: Star): void {
+  e.preventDefault();
+  const wrap = document.querySelector('.star-screen .map-wrap');
+  if (!wrap) return;
+  const r = wrap.getBoundingClientRect();
+  if (!store.starIds.includes(star.id)) store.selectStars([star.id]);
+  store.set({ contextMenu: { x: Math.max(4, e.clientX - r.left), y: Math.max(4, Math.min(r.height - 40, e.clientY - r.top)), starId: star.id, at: [star.x, star.y] } });
+}
+
 function StarList() {
   const s = useStore();
   const scene = s.scene;
@@ -423,7 +475,7 @@ function StarList() {
   return (
     <>
       <div className="list-search">
-        <input value={f.text} placeholder="Search stars by any of their names" onChange={(e) => set({ text: e.target.value })} data-testid="star-search" />
+        <input value={f.text} placeholder="Search stars" title="Any of a star's names finds it" onChange={(e) => set({ text: e.target.value })} data-testid="star-search" />
         <button className={on && !f.text.trim() || open ? 'on' : ''} title="Narrow the list by rank, visibility, type, group or origin" onClick={() => setOpen(!open)} data-testid="star-filters-toggle">Filter</button>
       </div>
       {open && (
@@ -432,7 +484,7 @@ function StarList() {
           <label>Shown as<select value={String(f.visibility)} onChange={(e) => set({ visibility: pick<0 | 1 | 2>(e.target.value, true) })} data-testid="filter-visibility"><option value="any">Any</option>{STAR_VISIBILITY.map((r, i) => <option key={r} value={i}>{r}</option>)}</select></label>
           <label>Type<select value={f.cls} onChange={(e) => set({ cls: pick<StarClass>(e.target.value, false) })} data-testid="filter-type"><option value="any">Any</option>{classes.map((c) => <option key={c} value={c}>{STAR_CLASS_SHORT[c]}</option>)}</select></label>
           <label>Group<select value={f.group} onChange={(e) => set({ group: e.target.value })} data-testid="filter-group"><option value="any">Any</option><option value="none">In no group</option>{scene.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
-          <label>Origin<select value={f.source} onChange={(e) => set({ source: e.target.value as StarFilter['source'] })} data-testid="filter-source"><option value="any">Any</option><option value="real">Real stars</option><option value="gen">Generated</option><option value="own">Made by hand</option></select></label>
+          <label>Real or invented<select value={f.source} onChange={(e) => set({ source: e.target.value as StarFilter['source'] })} data-testid="filter-source"><option value="any">Any</option><option value="real">Real stars</option><option value="gen">Generated</option><option value="own">Made by hand</option></select></label>
         </div>
       )}
       <div className="list-count">
@@ -442,18 +494,18 @@ function StarList() {
         <button className="small" disabled={!list.length} title={keyWords('Select every star in this list (Ctrl+A)')} onClick={() => s.selectStars(list.map((x) => x.id))} data-testid="star-select-all">Select all</button>
       </div>
       <VirtualList items={list} rowHeight={26} keyOf={(x) => x.id} scrollTo={single} testId="star-list" render={(star, i) => (
-        <div className={`row star-row ${selected.has(star.id) ? 'sel' : ''} ${star.visibility === 2 ? 'hidden-star' : star.visibility === 1 ? 'dim' : ''}`} onClick={(e) => click(star, i, e)} onDoubleClick={() => s.centreOn(star, 1.5)} title="Click to select; double-click to bring it to the middle of the map" data-testid="star-row">
+        <div className={`row star-row ${selected.has(star.id) ? 'sel' : ''} ${star.visibility === 2 ? 'hidden-star' : star.visibility === 1 ? 'dim' : ''}`} onClick={(e) => click(star, i, e)} onDoubleClick={() => s.centreOn(star, 1.5)} onContextMenu={(e) => starRowMenu(e, star)} title="Click to select; double-click to bring it to the middle of the map; right-click for its quick menu" data-testid="star-row">
           <span className="dot" style={{ background: STAR_COLOURS[star.cls] }} />
           <span className="grow name">{star.name}</span>
           {star.rank > 0 && <span className="mark" title={STAR_RANKS[star.rank]}>{star.rank === 2 ? '★' : '◆'}</span>}
           {star.visibility > 0 && <span className="mark" title={STAR_VISIBILITY[star.visibility]}>{star.visibility === 2 ? '⦸' : '◌'}</span>}
           {(scene.groupsOf.get(star.id) ?? []).slice(0, 3).map((g) => <span key={g.id} className="pip" style={{ background: g.color }} title={g.name} />)}
-          <span className="muted dist">{star.distance.toFixed(1)}</span>
+          <span className="muted dist">{star.distance.toFixed(1)} ly</span>
         </div>
       )} />
       {!scene.stars.length && (
         <div className="muted pad">This map has no stars yet. Pick the <b>Add star</b> tool (A) and click the map, or make many at once.
-          <div className="buttons"><button onClick={() => s.set({ dialog: 'add-stars' })} data-testid="empty-add-stars">Generate or add stars…</button></div>
+          <div className="buttons"><button onClick={() => s.set({ dialog: 'add-stars' })} data-testid="empty-add-stars">Add stars…</button></div>
         </div>
       )}
       {scene.stars.length > 0 && !list.length && <div className="muted pad">No star matches. <button className="link" onClick={() => s.set({ starFilter: NO_STAR_FILTER })}>Clear the search</button></div>}

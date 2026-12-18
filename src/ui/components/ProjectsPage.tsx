@@ -287,7 +287,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             <label className="pp-filter">Filter<input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={`Filter ${heading.toLowerCase()}`} aria-label="Filter" data-testid="pp-filter" /></label>
             {view === 'home' && (
               <button className={`pp-icon${infoOn ? ' on' : ''}`} aria-label="Information" aria-pressed={infoOn} title={keyWords('Information (Ctrl+I)')} onClick={() => setInfoOn(!infoOn)} data-testid="pp-info-toggle">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg> Information
               </button>
             )}
           </div>
@@ -362,9 +362,8 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             )}
           </div>
           <footer className="pp-foot">
-            <span className="muted pp-where" title={s.projectsDir}>{view === 'home' && current ? current.dir : s.projectsDir ? `Projects are stored in ${s.projectsDir}` : ''}</span>
-            <button onClick={() => setAsking('new')}>New project</button>
-            {over && <button onClick={close} data-testid="pp-cancel">Close</button>}
+            {/* (starmap-124) One New project (at the top), one close (×, Esc); a project's place is under Information. */}
+            <span className="muted pp-where" title={s.projectsDir}>{view === 'home' && current ? '' : s.projectsDir ? `Projects are stored in ${s.projectsDir}` : ''}</span>
             <button className="pp-open" disabled={view !== 'home' || !current} onClick={() => current && open(current)} data-testid="pp-open">{current && current.id === openId ? 'Go back to it' : 'Open'}</button>
           </footer>
         </main>

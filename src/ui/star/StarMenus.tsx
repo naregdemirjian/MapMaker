@@ -36,6 +36,22 @@ export function StarContextMenu() {
   const act = (fn: () => void) => () => { fn(); close(); };
   const toStars = () => { if (s.starMode !== 'stars') s.setStarMode('stars'); };
   const stars = ids.map((id) => scene.byId.get(id)).filter((x): x is Star => !!x);
+  // (starmap-29) With a finished route chosen, a star is put in as a stop in the middle of it (where it adds least).
+  const routeSel = s.selection?.kind === 'route' ? routeScene(s.world!, s.spaceId).routeById.get(s.selection.id) : undefined;
+  const addStop = star && routeSel && routeSel.stops.length >= 2 && !routeSel.stops.some((st) => 'star' in st && st.star === star.id) ? {
+    name: routeTitle(routeSel, scene.byId),
+    run: () => {
+      const pts = routeSel.stops.map((st) => ('star' in st ? scene.byId.get(st.star) ?? { x: 0, y: 0 } : st));
+      let best = 1, cost = Infinity;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const c = Math.hypot(star.x - a.x, star.y - a.y) + Math.hypot(star.x - b.x, star.y - b.y) - Math.hypot(b.x - a.x, b.y - a.y);
+        if (c < cost) { cost = c; best = i; }
+      }
+      const stops = [...routeSel.stops.slice(0, best), { star: star.id }, ...routeSel.stops.slice(best)];
+      s.execute((w) => cmd.updateRoute(w, routeSel.id, { stops }));
+    },
+  } : null;
   const all = <K extends 'rank' | 'visibility'>(k: K, v: number) => stars.length > 0 && stars.every((x) => x[k] === v);
   return (
     <div className="ctx-menu" ref={ref} style={{ left: m.x, top: m.y }} data-testid="star-menu" onContextMenu={(e) => e.preventDefault()}>
@@ -62,6 +78,7 @@ export function StarContextMenu() {
         <div className="ctx-sep" />
         {!many && <button onClick={act(() => { toStars(); s.set({ starTool: 'route', routeDraft: [{ star: star.id }], measure: [] }); })} data-testid="menu-route">Start a route here</button>}
         {!many && <button onClick={act(() => { toStars(); s.set({ starTool: 'place', measure: [], routeDraft: [] }); placeAt({ starId: star.id }); })} data-testid="menu-place">Put a place here</button>}
+        {!many && addStop && <button onClick={act(addStop.run)} title="The star goes in where it lengthens the route least" data-testid="menu-route-stop">Add as a stop of “{addStop.name}”</button>}
         {!many && <button onClick={act(() => { toStars(); s.set({ starTool: 'measure', measure: [{ starId: star.id }], routeDraft: [] }); })}>Measure from here</button>}
         {many && <button onClick={act(() => { toStars(); s.set({ dialog: 'network' }); })} data-testid="menu-network">Join these stars with routes…</button>}
         {many && <button onClick={act(() => { toStars(); wrapRegion(ids); })} data-testid="menu-wrap">Make a region round these stars</button>}
@@ -69,13 +86,20 @@ export function StarContextMenu() {
           Select the stars within {s.starNeighbourRange || 8} light-years
         </button>
         {!many && <button onClick={act(() => s.centreOn(star))}>Centre the view here</button>}
-        {!many && <button onClick={act(() => { toStars(); s.selectStars([star.id]); s.set({ dialog: 'reframe' }); })} title="Re-centre the whole map on this star: distances are then measured from it" data-testid="menu-make-centre">Make this the centre of the map…</button>}
-        {many && <button onClick={act(() => { toStars(); s.set({ dialog: 'reframe' }); })} title="Lay the map's plane through these stars, or re-centre it" data-testid="menu-reframe">Lay the map flat through these stars…</button>}
+        {/* (starmap-68) The rare ones under "More ▸" at the bottom. */}
+        <details className="ctx-more" data-testid="menu-more">
+          <summary>More ▸</summary>
+          {!many && <button onClick={act(() => { toStars(); s.selectStars([star.id]); s.set({ dialog: 'reframe' }); })} title="Re-centre the whole map on this star: distances are then measured from it" data-testid="menu-make-centre">Make this the centre of the map…</button>}
+          {many && <button onClick={act(() => { toStars(); s.set({ dialog: 'reframe' }); })} title="Lay the map's plane through these stars, or re-centre it" data-testid="menu-reframe">Lay the map flat through these stars…</button>}
+        </details>
         <div className="ctx-sep" />
         <button className="danger-item" onClick={act(() => s.execute((w) => cmd.deleteStars(w, ids)))} data-testid="menu-delete">Delete {many ? who : 'this star'}</button>
       </> : <>
         {m.at && <button onClick={act(() => { toStars(); addStarAt(m.at![0], m.at![1]); })} data-testid="menu-add">Add a star here</button>}
         {m.at && <button onClick={act(() => { toStars(); s.set({ starTool: 'text' }); textAt(m.at![0], m.at![1]); })} data-testid="menu-text">Write text here</button>}
+        {/* (starmap-67) A place or a region can be begun from empty space too. */}
+        {m.at && <button onClick={act(() => { toStars(); s.set({ starTool: 'place', measure: [], routeDraft: [] }); placeAt({ x: m.at![0], y: m.at![1] }); })} data-testid="menu-place-here">Put a place here</button>}
+        {m.at && <button onClick={act(() => { toStars(); s.set({ starTool: 'region', measure: [], routeDraft: [], regionStars: [], regionDraft: [[m.at![0], m.at![1]]] }); })} data-testid="menu-region-here">Start a region here</button>}
         <button onClick={act(() => { toStars(); s.selectStars(filterStars(scene, s.starFilter).filter((x) => x.visibility !== 2 || s.showHiddenStars).map((x) => x.id)); })}>Select every star in the list</button>
         {s.starIds.length > 0 && <button onClick={act(() => s.set({ selection: null }))}>Clear the selection</button>}
         <button onClick={act(() => s.goHome())}>Show the whole map</button>
@@ -109,7 +133,7 @@ function search(text: string): Found[] {
   for (const t of STAR_TOOLS) push({ key: `tool-${t.id}`, kind: 'Tool', title: t.name, detail: `Stars mode · key ${t.key}`, run: () => { s.setStarMode('stars'); s.set({ starTool: t.id as StarTool }); } }, score(t.name) || (q.length > 2 ? score(`tool ${t.name}`) : 0));
   for (const t of TERRITORY_TOOLS) push({ key: `ttool-${t.id}`, kind: 'Tool', title: t.name, detail: `Territory mode · key ${t.key}`, run: () => { s.setStarMode('territory'); s.set({ tool: t.id as Tool }); } }, t.id === 'select' || t.id === 'measure' ? 0 : score(t.name) || (q.length > 2 ? score(`tool ${t.name}`) : 0));
   const command = (key: string, title: string, run: () => void, words = '') => push({ key, kind: 'Command', title, run }, Math.max(score(title), ...words.split(',').map((x) => (x ? score(x.trim()) : 0))));
-  command('gen', 'Generate stars…', () => s.set({ dialog: 'add-stars' }), 'add stars,new stars,random,real stars');
+  command('gen', 'Add stars…', () => s.set({ dialog: 'add-stars' }), 'add stars,new stars,random,real stars');
   command('import', 'Import a star list…', () => s.set({ dialog: 'import-stars' }), 'spreadsheet,csv,excel,xlsx,import,list');
   command('reframe', 'Centre and direction…', () => s.set({ dialog: 'reframe' }), 're-centre,recentre,centre,center,turn,rotate,tilt,plane,orientation');
   command('save-list', 'Save the star list', () => saveStarList(w, s.spaceId, w.get('map_space', s.spaceId)?.name ?? 'Star map'), 'spreadsheet,csv,excel,export,save,list');
@@ -133,6 +157,10 @@ function search(text: string): Found[] {
   command('world', 'New world or star map…', () => s.set({ dialog: 'new-world' }), 'new map');
   // (D500, starmap-26) The switch for every help text: on, all shown in full again; off, each folded to its small ?.
   command('help-texts', helpTextsOn() ? 'Fold the help texts (each to its ?)' : 'Show help texts', () => { setHelpTexts(!helpTextsOn()); s.set({}); }, 'help,hints,explanations,tips');
+  // (starmap-19) The app's own windows, as in the studios' menus.
+  command('settings', 'Settings…', () => s.set({ dialog: 'settings' }), 'preferences,options');
+  command('shortcuts', 'Keyboard shortcuts', () => s.set({ dialog: 'shortcuts' }), 'keys,keyboard,hotkeys');
+  command('getting-started', 'Getting started', () => s.set({ dialog: 'getting-started' }), 'help,tour,first steps,how to');
   command('sources', 'Data sources and credits', () => s.set({ dialog: 'data-sources' }), 'credits,licence');
   for (const g of scene.groups) push({ key: g.id, kind: 'Group', title: g.name, detail: `${g.members.size} ${g.members.size === 1 ? 'star' : 'stars'}`, swatch: g.color, run: () => { s.setStarMode('stars'); s.set({ selection: { kind: 'starGroup', id: g.id }, starList: 'groups' }); } }, score(g.name) + 2);
   for (const e of powersOf(w)) push({ key: e.id, kind: 'Power', title: e.name, swatch: e.color, run: () => { s.setStarMode('territory'); s.set({ selection: { kind: 'entity', id: e.id }, paintValue: e.id }); } }, score(e.name) + 2);
@@ -163,8 +191,21 @@ function search(text: string): Found[] {
       });
     }
   }
+  // (starmap-81) With nothing typed: what was used last first, then the common things, not a long A to Z list.
+  if (!q) {
+    const used = usedLast();
+    for (const f of out) {
+      const i = used.indexOf(f.key);
+      f.score = i >= 0 ? 200 - i : COMMON.has(f.key) ? 50 : f.kind === 'Power' || f.kind === 'Group' ? 5 : 1;
+    }
+  }
   return out.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, 14);
 }
+
+const COMMON = new Set(['gen', 'network', 'mode-stars', 'mode-territory', 'mode-style', 'mode-shots', 'home', 'tool-add', 'ttool-claim', 'reframe']);
+const USED_KEY = 'mapmaker.starFindUsed';
+function usedLast(): string[] { try { const v = JSON.parse(localStorage.getItem(USED_KEY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
+function noteUsed(key: string): void { try { localStorage.setItem(USED_KEY, JSON.stringify([key, ...usedLast().filter((k) => k !== key)].slice(0, 6))); } catch { /* storage may be unavailable */ } }
 
 /** The search box: type a few letters of anything, press Enter. */
 export function Palette() {
@@ -174,7 +215,7 @@ export function Palette() {
   // Searching reads the project as it is now; the box is open only briefly, so once per keystroke is plenty.
   const found = useMemo(() => search(text), [text, s.world?.revision]);
   const close = () => s.set({ palette: false });
-  const run = (f: Found | undefined) => { if (!f) return; close(); f.run(); };
+  const run = (f: Found | undefined) => { if (!f) return; noteUsed(f.key); close(); f.run(); };
   useEffect(() => setAt(0), [text]);
   return (
     <div className="palette-back" onMouseDown={(e) => e.target === e.currentTarget && close()} data-testid="palette">
@@ -183,7 +224,7 @@ export function Palette() {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             // (Ctrl+K, which opened the finder, shuts it too: while it is open the keys are its own, D497.)
-            if (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); close(); }
+            if (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'f'))) { e.preventDefault(); close(); }
             if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i) => Math.min(found.length - 1, i + 1)); }
             if (e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }
             if (e.key === 'Enter') { e.preventDefault(); run(found[at]); }

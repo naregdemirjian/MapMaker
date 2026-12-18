@@ -17,7 +17,8 @@ import { StarContextMenu } from './StarMenus.tsx';
 import { ClaimContextMenu, finishTreatyLine } from './Territory.tsx';
 import { isPower } from '../../star-borders/settings.ts';
 import { insideRings, type Ring } from '../../star-borders/grid.ts';
-import { powerKeys } from './StarPanels.tsx';
+import { powersOf, powerKeys, deleteNow } from './StarPanels.tsx';
+import { BASE_EVENT_ID } from '../../world-model/schema.ts';
 import type { PassName } from '../../render-engine/map-renderer.ts';
 import { DEFAULT_STAR_STYLE as DEFAULT_STYLE, STAR_PASSES as ALL_PASSES } from '../../render-engine/star-map-renderer.ts';
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, type Pt, dedupe } from '../../render-engine/stroke.ts';
@@ -28,9 +29,10 @@ import { saveShot, powerAt } from '../shot-edit.ts';
 import { mapLook, findTheme, themeLibrary } from '../../star-look/look.ts';
 import { luminance } from '../../star-look/colour.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
-import { compare, fromStore } from '../../core-time/index.ts';
+import { compare, fromStore, gregorian } from '../../core-time/index.ts';
 import { basemapSourceOf } from '../../world-model/world-settings.ts';
 import * as cmd from '../../domain/commands.ts';
+import { keyWords } from '../keys.ts';
 import { routeScene, type RouteStop } from '../../world-model/routes.ts';
 import { scaleBarReach } from '../../render-engine/star-routes.ts';
 import { wheelPixels, turnBy, touchpadOn } from '../gestures.ts';
@@ -55,7 +57,12 @@ type Drag =
   /** The Front tool: an arrow being dragged, in light-years on the map. */
   | { kind: 'arrow'; from: [number, number]; to: [number, number]; moved: number; add: boolean }
   /** Stars mode, Move tool: a place being dragged to a new spot (light-years on the map). */
-  | { kind: 'placeMove'; id: string; x: number; y: number; moved: number };
+  | { kind: 'placeMove'; id: string; x: number; y: number; moved: number }
+  /** (starmap-6) Stars mode: one point of the selected drawn region dragged, or the whole region by its middle (light-years). */
+  | { kind: 'regionPoint'; id: string; index: number; x: number; y: number; moved: number }
+  | { kind: 'regionMove'; id: string; from: [number, number]; dx: number; dy: number; moved: number };
+
+const fmtDay = (t: Parameters<typeof gregorian.format>[0]) => gregorian.format(t, 'day');
 
 export function currentShot(): ShotSettings | null {
   const w = store.world;
@@ -94,6 +101,9 @@ export function MapView() {
   const [cursor, setCursor] = useState<Pt | null>(null);
   const [hoverVertex, setHoverVertex] = useState<number | null>(null);
   const [hover, setHover] = useState<{ id: string; x: number; y: number; strip?: boolean } | null>(null);
+  // (starmap-13) A thing just made, or asked to be renamed, has its name typed in a small box beside it on the map.
+  const [naming, setNaming] = useState<{ kind: string; id: string } | null>(null);
+  const askedName = useRef(s.focusName);
   const [, force] = useState(0);
   const presentation = s.mode === 'present';
   const shot = presentation ? currentShot() : null;
@@ -250,6 +260,8 @@ export function MapView() {
       if (d.kind === 'starSelect') selectionOutline(ctx, d);
       if (hoverStar && d.kind === 'none' && !s.starIds.includes(hoverStar.id)) ring(ctx, v, hoverStar, 'rgba(255,255,255,0.7)', 1.2);
     }
+    // (starmap-32) The lanes the Join stars window would lay, drawn faintly while it is open.
+    if (s.networkPreview) for (const [a, b] of s.networkPreview.slice(0, 600)) { const p = scene.byId.get(a), q = scene.byId.get(b); if (p && q) overlayLane(ctx, v, p, q, 'rgba(143,208,255,0.55)', true, false); }
     // A star pointed at in the side strip is ringed on the map, whatever the mode.
     if (hoverStar && hover?.strip) ring(ctx, v, hoverStar, '#ffffff', 2, 9);
     // What is selected among routes, places and regions, outlined over the picture.
@@ -267,6 +279,19 @@ export function MapView() {
         const rg = s.renderer.lastRegions.find((x) => x.id === sel.id);
         if (rg) { ctx.beginPath(); rg.ring.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.stroke(); }
       }
+      ctx.restore();
+    }
+    // (starmap-6) The selected drawn region's points, to be dragged; while dragged, its new outline.
+    const rg = drawnRegion();
+    if (rg) {
+      const scr = rg.points.map((q) => lonLatToScreen(v, ...planeToLonLat(q[0], q[1]))).filter((q): q is [number, number] => !!q);
+      ctx.save();
+      if (d.kind === 'regionPoint' || d.kind === 'regionMove') {
+        ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); scr.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+      }
+      ctx.fillStyle = '#0a1016'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5;
+      for (const q of scr) { ctx.beginPath(); ctx.rect(q[0] - 3.5, q[1] - 3.5, 7, 7); ctx.fill(); ctx.stroke(); }
       ctx.restore();
     }
     // A route being laid: its stops so far, and the next stretch to the pointer.
@@ -499,6 +524,47 @@ export function MapView() {
     }
   }
 
+  useEffect(() => {
+    if (s.focusName === askedName.current) return;
+    askedName.current = s.focusName;
+    const sel = s.selection;
+    if (!starsMode || !sel) { setNaming(null); return; }
+    if (sel.kind === 'stars' && sel.ids.length === 1) setNaming({ kind: 'star', id: sel.ids[0] });
+    else if (sel.kind === 'place' || sel.kind === 'region' || sel.kind === 'starGroup') setNaming({ kind: sel.kind, id: sel.id });
+    else setNaming(null);
+  });
+  /** Where the name box of the thing being named sits on the map, its name, and how a new name is saved. */
+  function nameSpot(): { x: number; y: number; name: string; save: (v: string) => void; words: boolean } | null {
+    if (!naming || !s.world || !starsMode) return null;
+    const sel = s.selection;
+    const still = sel && (naming.kind === 'star' ? sel.kind === 'stars' && sel.ids.length === 1 && sel.ids[0] === naming.id : sel.kind === naming.kind && 'id' in sel && sel.id === naming.id);
+    if (!still) return null;
+    const things = routeScene(s.world, s.spaceId);
+    if (naming.kind === 'star') {
+      const st = scene.byId.get(naming.id), q = st ? starPoint(view, st) : null;
+      return st && q ? { x: q[0], y: q[1], name: st.name, words: false, save: (name) => store.execute((w) => cmd.updateStars(w, [st.id], { name })) } : null;
+    }
+    if (naming.kind === 'place') {
+      const pl = things.placeById.get(naming.id), q = s.renderer.lastPlaces.find((x) => x.id === naming.id);
+      if (!pl || !q) return null;
+      return pl.kind === 'text'
+        ? { x: q.x, y: q.y, name: pl.text, words: true, save: (text) => store.execute((w) => cmd.updatePlace(w, pl.id, { text })) }
+        : { x: q.x, y: q.y, name: pl.name, words: false, save: (name) => store.execute((w) => cmd.updatePlace(w, pl.id, { name })) };
+    }
+    if (naming.kind === 'region') {
+      const rg = things.regionById.get(naming.id), q = s.renderer.lastRegions.find((x) => x.id === naming.id);
+      if (!rg || !q || !q.ring.length) return null;
+      const cx = q.ring.reduce((a, p) => a + p[0], 0) / q.ring.length, cy = q.ring.reduce((a, p) => a + p[1], 0) / q.ring.length;
+      return { x: cx, y: cy, name: rg.name, words: false, save: (name) => store.execute((w) => cmd.updateRegion(w, rg.id, { name })) };
+    }
+    const g = scene.groupById.get(naming.id);
+    if (!g) return null;
+    const pts = [...g.members].slice(0, 60).map((id) => scene.byId.get(id)).map((st) => (st ? starPoint(view, st) : null)).filter((q): q is [number, number] => !!q);
+    if (!pts.length) return null;
+    return { x: pts.reduce((a, p) => a + p[0], 0) / pts.length, y: Math.min(...pts.map((p) => p[1])), name: g.name, words: false, save: (name) => store.execute((w) => cmd.updateStarGroup(w, g.id, { name })) };
+  }
+  const spot = nameSpot();
+
   const local = (e: { clientX: number; clientY: number }): Pt => {
     const r = canvasRef.current!.getBoundingClientRect();
     return [e.clientX - r.left - frame.x, e.clientY - r.top - frame.y];
@@ -605,6 +671,18 @@ export function MapView() {
     return null;
   }
 
+  /** (starmap-6) The selected region drawn by hand (not wrapped round stars), with its points as they are being dragged. */
+  function drawnRegion(): { id: string; points: Array<[number, number]> } | null {
+    const sel = s.selection;
+    if (!starsMode || sel?.kind !== 'region' || !s.world) return null;
+    const r = routeScene(s.world, s.spaceId).regionById.get(sel.id);
+    if (!r?.points || r.points.length < 3) return null;
+    const d = drag.current;
+    if (d.kind === 'regionPoint' && d.id === r.id) return { id: r.id, points: r.points.map((q, i) => (i === d.index ? [d.x, d.y] : q)) };
+    if (d.kind === 'regionMove' && d.id === r.id) return { id: r.id, points: r.points.map((q) => [q[0] + d.dx, q[1] + d.dy]) };
+    return { id: r.id, points: r.points };
+  }
+
   /** The stars the Claim tool takes at a screen point: the one under the pointer, or all within its sweep. */
   function starsUnder(p: Pt): string[] {
     const one = starAt(p);
@@ -668,6 +746,15 @@ export function MapView() {
         const th = thingAt(p), at = planeAt(p);
         if (th?.kind === 'place' && at) { store.set({ selection: th }); drag.current = { kind: 'placeMove', id: th.id, x: at[0], y: at[1], moved: 0 }; return; }
       }
+      // (starmap-6) The selected drawn region: a point is dragged to reshape it, its middle to move it.
+      const rg = (s.starTool === 'select' || s.starTool === 'move') ? drawnRegion() : null;
+      const at0 = planeAt(p);
+      if (rg && at0) {
+        const scr = rg.points.map((q) => lonLatToScreen(view, ...planeToLonLat(q[0], q[1])));
+        const i = scr.findIndex((q) => !!q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= 8);
+        if (i >= 0) { drag.current = { kind: 'regionPoint', id: rg.id, index: i, x: rg.points[i][0], y: rg.points[i][1], moved: 0 }; return; }
+        if (!star && scr.every((q) => !!q) && pointIn(scr as Pt[], p)) { drag.current = { kind: 'regionMove', id: rg.id, from: at0, dx: 0, dy: 0, moved: 0 }; return; }
+      }
       if (s.starTool === 'group' && star) {
         const g = s.brushGroupId ? scene.groupById.get(s.brushGroupId) : null;
         drag.current = { kind: 'groupPaint', ids: new Set([star.id]), member: e.altKey ? false : !(g?.members.has(star.id)) };
@@ -698,7 +785,7 @@ export function MapView() {
     const wantsPan = e.button === 1 || e.button === 2 || presentation || tool === 'select' || e.shiftKey;
     // Areas are drawn by hand in the top view only: on a tilted map the pointer slides the map instead.
     if (!presentation && e.button === 0 && view.tilt && (tool === 'vertex' || tool === 'lasso' || tool === 'polygon')) {
-      store.toast('Areas are drawn by hand in the top view. Press “Top view” beside the zoom buttons to lay the map flat again.');
+      store.toast('Areas are drawn by hand in the top view. Press “Tilt view” beside the zoom buttons to lay the map flat again.');
       drag.current = pan();
       return;
     }
@@ -759,6 +846,16 @@ export function MapView() {
     if (d.kind === 'placeMove') {
       const at = planeAt(p);
       if (at) { d.x = at[0]; d.y = at[1]; d.moved += 1; force((n) => n + 1); }
+      return;
+    }
+    if (d.kind === 'regionPoint') {
+      const at = planeAt(p);
+      if (at) { d.x = at[0]; d.y = at[1]; d.moved += 1; force((n) => n + 1); }
+      return;
+    }
+    if (d.kind === 'regionMove') {
+      const at = planeAt(p);
+      if (at) { d.dx = at[0] - d.from[0]; d.dy = at[1] - d.from[1]; d.moved += 1; force((n) => n + 1); }
       return;
     }
     if (d.kind === 'claimPaint') {
@@ -959,6 +1056,16 @@ export function MapView() {
       if (ids.length) store.selectStars(ids, 'add'); else force((n) => n + 1);
       return;
     }
+    if (d.kind === 'regionPoint' || d.kind === 'regionMove') {
+      const r = s.world ? routeScene(s.world, s.spaceId).regionById.get(d.id) : null;
+      if (d.moved < 2 || !r?.points) { force((n) => n + 1); return; }
+      const round = (v: number) => Math.round(v * 1000) / 1000;
+      const points = r.points.map((q, i): [number, number] => (d.kind === 'regionPoint' ? (i === d.index ? [round(d.x), round(d.y)] : q) : [round(q[0] + d.dx), round(q[1] + d.dy)]));
+      const label = d.kind === 'regionPoint' ? 'Reshape the region' : 'Move the region';
+      store.execute((w) => ({ ...cmd.updateRegion(w, d.id, { points }), label }));
+      force((n) => n + 1);
+      return;
+    }
     if (d.kind === 'placeMove') {
       if (d.moved < 2) { force((n) => n + 1); return; }
       const round = (v: number) => Math.round(v * 1000) / 1000;
@@ -1106,6 +1213,14 @@ export function MapView() {
         const sel = store.selection;
         if (sel?.kind === 'handle') { e.preventDefault(); store.execute((w) => cmd.deleteHandle(w, store.layerId, sel.id)); }
         if (sel?.kind === 'treaty') { e.preventDefault(); store.execute((w) => cmd.deleteTreatyLine(w, store.layerId, sel.id)); }
+        // (starmap-75) And the chosen power, zone, alliance or event, with "Deleted … Undo".
+        if (sel?.kind === 'alliance') { e.preventDefault(); const a = store.borderSettings.alliances.find((x) => x.id === sel.id); deleteNow(a?.name ?? 'the alliance', (w) => cmd.deleteAlliance(w, store.layerId, sel.id)); }
+        if (sel?.kind === 'entity') { e.preventDefault(); const en = store.world!.get('entity', sel.id); if (en) deleteNow(en.name, (w) => cmd.deleteEntity(w, sel.id)); }
+        if (sel?.kind === 'event' && sel.id !== BASE_EVENT_ID) {
+          e.preventDefault();
+          const ev = store.world!.get('event', sel.id), id = sel.id;
+          if (ev) deleteNow(ev.name, (w) => cmd.deleteEvent(w, id), () => { if (store.recordEventId === id) store.set({ recordEventId: null }); });
+        }
       }
       if (starsMode && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); store.selectStars(filterStars(store.scene, store.starFilter).filter((x) => x.visibility !== 2 || store.showHiddenStars).map((x) => x.id)); }
       if (starsMode && e.key === 'Enter' && store.starTool === 'route' && store.routeDraft.length) { e.preventDefault(); finishRoute(); }
@@ -1150,12 +1265,22 @@ export function MapView() {
     }
   }
 
+  // (starmap-7) No hover card while a brush, claim, wave or front is in hand: it would sit over the stars being worked.
+  const busyTool = (starsMode && s.starTool === 'group') || (territoryMode && (tool === 'claim' || tool === 'wave' || tool === 'front' || tool === 'lasso'));
+  // (starmap-7) With such a tool the card waits until the pointer rests on the star a moment, so sweeping stays clear.
+  const [rested, setRested] = useState<string | null>(null);
+  const restingOn = hoverStar?.id ?? null;
+  useEffect(() => { setRested(null); if (!busyTool || !restingOn) return; const t = setTimeout(() => setRested(restingOn), 600); return () => clearTimeout(t); }, [restingOn, busyTool]);
+  // (starmap-54) While changes are written on a date, the map has a thin yellow edge and says so.
+  const changing = territoryMode && s.claimWhen === 'change' && !s.recordEventId;
   const starCursor = s.starTool === 'select' ? (hoverStar ? 'pointer' : 'grab') : s.starTool === 'add' ? (hoverStar ? 'pointer' : 'crosshair') : s.starTool === 'move' ? (hoverStar ? 'move' : 'grab')
     : s.starTool === 'group' ? (hoverStar ? 'cell' : 'grab') : s.starTool === 'text' ? 'text' : s.starTool === 'region' && s.newRegion.how === 'wrap' ? (hoverStar ? 'cell' : 'default') : 'crosshair';
   const cursorStyle = presentation ? (s.shotTool === 'camera' || !starCfg ? 'grab' : 'crosshair') : starsMode ? starCursor : tool === 'select' ? (hoverStar ? 'pointer' : 'grab') : tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default')
     : tool === 'claim' ? (hoverStar || s.claim.brush > 0 ? 'cell' : 'grab') : 'crosshair';
   return (
-    <div className="map-wrap" ref={wrapRef}>
+    <div className={`map-wrap${changing ? ' changing' : ''}`} ref={wrapRef} onPointerDownCapture={(e) => { store.mapPointer = { x: e.clientX, y: e.clientY, at: Date.now() }; }}>
+      {s.pointerNote && <div className="pointer-note toast refusal" style={{ left: s.pointerNote.x + 14, top: s.pointerNote.y + 14 }} role="status" data-testid="pointer-note">{s.pointerNote.text}</div>}
+      {changing && <div className="changing-label" data-testid="map-changing">Changes on {fmtDay(s.time)}</div>}
       <canvas
         ref={canvasRef}
         className="map-canvas"
@@ -1168,7 +1293,8 @@ export function MapView() {
         onPointerLeave={() => setHover(null)}
         data-testid="map-canvas"
       />
-      {hover && hoverStar && !hover.strip && drag.current.kind === 'none' && !s.contextMenu && <StarCard star={hoverStar} x={hover.x} y={hover.y} width={size.w} />}
+      {hover && hoverStar && !hover.strip && drag.current.kind === 'none' && !s.contextMenu && (!busyTool || rested === hoverStar.id) && <StarCard star={hoverStar} x={hover.x} y={hover.y} width={size.w} />}
+      {spot && spot.x > -20 && spot.y > -20 && spot.x < size.w + 20 && spot.y < mapH + 20 && <NameBox key={`${naming!.kind}:${naming!.id}`} x={spot.x + frame.x} y={spot.y + frame.y} width={size.w} value={spot.name} words={spot.words} onSave={spot.save} onClose={() => setNaming(null)} />}
       {s.contextMenu && !presentation && (territoryMode ? <ClaimContextMenu /> : <StarContextMenu />)}
       {!presentation && <MapHud view={view} raise={stripOn ? STRIP_HEIGHT : 0} />}
       {stripOn && starCfg && (
@@ -1184,6 +1310,28 @@ export function MapView() {
         />
       )}
     </div>
+  );
+}
+
+/** (starmap-13) The small name box beside a thing on the map: Enter or a click elsewhere keeps the name, Escape leaves it. */
+function NameBox({ x, y, width, value, words, onSave, onClose }: { x: number; y: number; width: number; value: string; words: boolean; onSave: (v: string) => void; onClose: () => void }) {
+  const [text, setText] = useState(value);
+  const ref = useRef<HTMLInputElement | null>(null);
+  const done = useRef(false);
+  // (After the panel's own name box has asked for the cursor: this one, beside the thing, takes it.)
+  useEffect(() => { const t = setTimeout(() => { ref.current?.focus(); ref.current?.select(); }, 0); return () => clearTimeout(t); }, []);
+  const finish = (keep: boolean) => {
+    if (done.current) return;
+    done.current = true;
+    const t = text.trim();
+    if (keep && (t || !words) && t !== value) onSave(t);
+    onClose();
+  };
+  const left = Math.max(4, Math.min(width - 190, x + 12));
+  return (
+    <input ref={ref} className="name-on-map" style={{ left, top: y - 12 }} value={text} placeholder={words ? 'Words on the map' : 'Its name'}
+      onChange={(e) => setText(e.target.value)} onBlur={() => finish(true)} data-testid="name-on-map"
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } if (e.key === 'Escape') { e.preventDefault(); finish(false); } }} />
   );
 }
 
@@ -1243,16 +1391,16 @@ function MapHud({ view, raise = 0 }: { view: View; raise?: number }) {
       <div className="hud-buttons">
         <button title="Zoom in" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, 0.5) : { ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>
         <button title="Zoom out" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, -0.5) : { ...s.camera, zoom: s.camera.zoom - 0.5 })}>−</button>
-        <button title={star ? 'The whole map' : 'Whole world'} onClick={() => (star ? s.goHome() : s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, rotation: 0 }))} data-testid="home-view">⌂</button>
+        <button title={star ? keyWords('The whole map (Home)') : 'Whole world'} onClick={() => (star ? s.goHome() : s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, rotation: 0 }))} data-testid="home-view">⌂</button>
       </div>
       {star && (
         <div className="hud-depth" data-testid="hud-depth">
           <div className="row">
             <button
               className={tilt > 0 ? 'on' : ''} data-testid="tilt-toggle"
-              title={tilt > 0 ? 'Back to the top view: the map seen from straight above' : 'Tilt view: lay the map back like a table top, with each star standing at its real height above or below it. Drag with the middle button (or Alt and the right button) to turn and tilt.'}
+              title={tilt > 0 ? 'Tilt view is on: press to see the map from straight above again' : 'Tilt view: lay the map back like a table top, with each star standing at its real height above or below it. Drag with the middle button (or Alt and the right button) to turn and tilt.'}
               onClick={() => s.setCamera({ ...s.camera, tilt: tilt > 0 ? 0 : tiltTo })}
-            >{tilt > 0 ? 'Top view' : 'Tilt view'}</button>
+            >{/* (starmap-118) Named by what it shows, marked when in use, like Side view. */}Tilt view</button>
             <button
               className={s.sideStrip ? 'on' : ''} data-testid="side-strip-toggle"
               title="Side view: a narrow strip under the map that shows the same stars from the side, so their heights can be read. Never part of an export."
@@ -1271,7 +1419,7 @@ function MapHud({ view, raise = 0 }: { view: View; raise?: number }) {
               </label>
               {turn !== 0 && <button title="Turn the map back so its top is at the top" onClick={() => s.setCamera({ ...s.camera, rotation: 0 })} data-testid="turn-reset">Straighten</button>}
               {tilt > 0 && cfg && (
-                <label title="Which stars are joined to the map by a stalk. On a crowded map, stalks for the major stars and capitals alone read best. (Also in Style, under Depth.)">Stalks
+                <label title="Which stars are joined to the map by a stalk. On a crowded map, stalks for the major stars and capitals alone read best. (The same setting as Style › Depth.)">Heights and stalks for
                   <select value={cfg.depthFor} onChange={(e) => s.execute((w) => cmd.setStarMapOptions(w, space!.id, { depthFor: e.target.value }, 'Change which stars have stalks'))} data-testid="tilt-stalks-for">
                     {DEPTH_FOR.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                     {s.scene.groups.map((g) => <option key={g.id} value={g.id}>Only “{g.name}”</option>)}

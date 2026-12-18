@@ -1,10 +1,26 @@
 // The app's Undo and Redo buttons (D498): the same two wherever they stand (the bar at the top, the star maps' bar, a
 // studio's head), acting on whatever is worked in (the store's `undoNow`). Hovering names the step, and where it is
 // when that is another map or another date.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { store, useStore } from '../store.ts';
 import { keyWords } from '../keys.ts';
 import { undoStep, redoStep, undoWords, type UndoState, type UndoEntry } from '../undo.ts';
+
+/** (starmap-21, -93) "Last change: … Undo" for a few seconds after a change, in the star map's bar and the studios'. */
+export function LastChange() {
+  const s = useStore();
+  const [shown, setShown] = useState(false);
+  const head = useRef(s.journal.head);
+  useEffect(() => {
+    if (s.journal.head === head.current) return;
+    head.current = s.journal.head;
+    setShown(true);
+    const t = setTimeout(() => setShown(false), 6000);
+    return () => clearTimeout(t);
+  }, [s.journal.head]);
+  if (!s.journal.undoLabel || !shown) return null;
+  return <span className="last" data-testid="last-change">Last change: {s.journal.undoLabel} <button className="small" onClick={() => s.undo()} data-testid="hint-undo">Undo</button></span>;
+}
 
 export function UndoButtons({ ids = ['undo', 'redo'], className, arrows = false }: { ids?: [string, string]; className?: string; arrows?: boolean }) {
   const s = useStore();

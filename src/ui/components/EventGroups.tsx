@@ -36,10 +36,12 @@ export function GroupFilter() {
     if (id) { setNewName(''); if (s.eventFilter) s.set({ eventFilter: [...s.eventFilter, id] }); }
   };
   const summary = !s.eventFilter ? 'All events' : `${s.eventFilter.length} of ${all.length} groups`;
+  // (starmap-79) Until there are groups, a small "Groups ▾".
+  const label = groups.length || s.eventFilter ? `Groups: ${summary} ▾` : 'Groups ▾';
   return (
     <div className={`group-filter ${open ? 'open' : ''}`} data-testid="group-filter">
       <button className={`small ${s.eventFilter ? 'on' : ''}`} onClick={() => setOpen(!open)} title="Choose which groups of events the timeline shows" data-testid="group-filter-button">
-        Groups: {summary} ▾
+        {label}
       </button>
       {open && <GroupPopover>
           <div className="group-actions">
@@ -96,7 +98,20 @@ export function GroupChecks({ eventId, value, onChange }: { eventId?: string; va
     if (eventId) s.execute((wd) => cmd.setEventGroups(wd, eventId, ids));
     else onChange?.(ids);
   };
-  if (!groups.length) return <div className="muted">No groups yet. Make them with “Groups” on the timeline.</div>;
+  // (starmap-151) A group is made here too, beside the event, and the event put in it.
+  const [newName, setNewName] = useState('');
+  const make = () => {
+    if (!newName.trim()) return;
+    const id = s.execute((wd) => cmd.createEventGroup(wd, newName));
+    if (id) { setNewName(''); set([...current, id]); }
+  };
+  const maker = (
+    <div className="row-form group-new">
+      <input value={newName} placeholder="New group…" onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') make(); }} data-testid="event-new-group" />
+      <button className="small" disabled={!newName.trim()} onClick={make} title={newName.trim() ? 'Make the group and put this event in it' : 'Type a name for the group first'}>+ Group</button>
+    </div>
+  );
+  if (!groups.length) return <div data-testid="event-groups">{maker}</div>;
   return (
     <div className="group-checks" data-testid="event-groups">
       {groups.map((g) => (
@@ -106,6 +121,7 @@ export function GroupChecks({ eventId, value, onChange }: { eventId?: string; va
           <span className="swatch" style={{ background: g.color }} />{g.name}
         </label>
       ))}
+      {maker}
     </div>
   );
 }

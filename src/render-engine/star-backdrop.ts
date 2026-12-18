@@ -221,7 +221,7 @@ export function columnName(i: number): string {
  * direction of the galactic centre is marked beyond the edge: `towards` is that direction on the map
  * ([right, up]; the top unless the map has been turned).
  */
-export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, galactic = false, towards: [number, number] | null = [0, 1]): void {
+export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, galactic = false, towards: [number, number] | null = [0, 1], avoid: Array<[number, number]> = []): void {
   const u = view.unit;
   const pxPerLy = 1 / lightYearsPerPixel(view);
   const o = view.projection([0, 0]);
@@ -252,7 +252,17 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
       const major = Math.abs(ly / (gap * 5) - Math.round(ly / (gap * 5))) < 1e-6;
       ctx.lineWidth = (major ? 1.4 : 0.9) * wide * u;
       ctx.beginPath(); ctx.arc(o[0], o[1], r, 0, Math.PI * 2); ctx.stroke();
-      if (labels && (major || gap >= 10)) ctx.fillText(text(ly), o[0] + 4 * u, o[1] - r - 2 * u);
+      if (labels && (major || gap >= 10)) {
+        // (starmap-105) Round the ring to where no star (and its name, to its right) is under the label.
+        const t = text(ly), tw = ctx.measureText(t).width, h = 14 * u;
+        const free = (x: number, y: number) => !avoid.some(([sx, sy]) => sx > x - 70 * u && sx < x + tw + 6 * u && sy > y - h - 8 * u && sy < y + 8 * u);
+        let at: [number, number] = [o[0] + 4 * u, o[1] - r - 2 * u];
+        for (const deg of [0, 25, -25, 50, -50, 75, -75, 180]) {
+          const a = (deg * Math.PI) / 180, x = o[0] + r * Math.sin(a) + 4 * u, y = o[1] - r * Math.cos(a) - 2 * u;
+          if (free(x, y)) { at = [x, y]; break; }
+        }
+        ctx.fillText(t, at[0], at[1]);
+      }
     }
     if (look.on('grid.spokes')) {
       ctx.lineWidth = 0.9 * wide * u;

@@ -1,7 +1,7 @@
 import { keyWords } from '../keys.ts';
 import { useState, useEffect } from 'react';
 import { settled } from '../keep-typed.ts';
-import { useStore, type Tool, type StarMode } from '../store.ts';
+import { useStore, store, type Tool, type StarMode } from '../store.ts';
 import type { World } from '../../world-model/world.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, gregorian, fromStore, formatYear, compare, NEG_INF } from '../../core-time/index.ts';
@@ -16,6 +16,21 @@ import { stepChange } from './StarTimeline.tsx';
 import { GroupChecks, eventVisible } from '../components/EventGroups.tsx';
 import { NumberField } from '../inputs.tsx';
 import { UndoButtons } from '../components/UndoButtons.tsx';
+import { Help } from '../components/Help.tsx';
+import { WhenSwitch } from './Territory.tsx';
+
+/**
+ * (starmap-38) Delete at once, with a short "Deleted … Undo" message, as the studios do (no "Are you sure?" box).
+ * `then` runs after (the selection let go, the recording stopped).
+ */
+export function deleteNow(name: string, run: Parameters<typeof store.execute>[0], then?: () => void): void {
+  let ok = false;
+  store.execute((w, e) => { const r = run(w, e); ok = true; return r; });
+  if (!ok) return;
+  store.set({ selection: null });
+  then?.();
+  store.result(`Deleted “${name}”.`, { label: 'Undo', run: () => store.undo() });
+}
 
 export const fmt = (t: Instant, precision: 'year' | 'day' | 'minute' = 'day') => gregorian.format(t, precision);
 
@@ -53,6 +68,8 @@ export function TopBar() {
   const conflicts = s.engine!.conflicts;
   const spaces = w.all('map_space').sort((a, b) => a.sort_order - b.sort_order);
   const star = s.onStarMap;
+  const changes = s.engine!.changeInstants();
+  const hasChange = (dir: 1 | -1) => (dir > 0 ? changes.some((x) => compare(x, s.time) > 0) : changes.some((x) => compare(x, s.time) < 0));
   return (
     <header className="topbar">
       <div className="brand">Map Maker</div>
@@ -60,10 +77,10 @@ export function TopBar() {
       {star ? (
         // A star map has four modes; each shows only the tools for that kind of work.
         <div className="seg modes" data-testid="star-modes">
-          {STAR_MODES.map((m) => (
-            <button key={m.id} className={s.mode === 'world' && s.starMode === m.id ? 'on' : ''} title={m.hint} onClick={() => s.setStarMode(m.id)} data-testid={`mode-${m.id}`}>{m.name}</button>
+          {STAR_MODES.map((m, i) => (
+            <button key={m.id} className={s.mode === 'world' && s.starMode === m.id ? 'on' : ''} title={keyWords(`${m.hint} (Alt+${i + 1})`)} onClick={() => s.setStarMode(m.id)} data-testid={`mode-${m.id}`}>{m.name}</button>
           ))}
-          <button className={s.mode === 'present' ? 'on' : ''} title="Shots: camera moves, animation and export" onClick={() => s.set({ mode: 'present', contextMenu: null })} data-testid="mode-shots">Shots</button>
+          <button className={s.mode === 'present' ? 'on' : ''} title={keyWords('Shots: camera moves, animation and export (Alt+4)')} onClick={() => s.set({ mode: 'present', contextMenu: null })} data-testid="mode-shots">Shots</button>
         </div>
       ) : (
         <div className="seg">
@@ -75,21 +92,38 @@ export function TopBar() {
         {spaces.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
       </select>
       {star && <button title="Add another map to this project: any kind (the gallery)" onClick={() => s.set({ dialog: 'new-world' })} data-testid="new-world">+ Map</button>}
-      {s.mode === 'world' && (
-        <div className="datebar">
-          <button onClick={() => stepChange(-1)} title="Previous change">◀</button>
-          <DateField value={s.time} onChange={(t) => t && s.setTime(t)} testId="current-date" />
-          <button onClick={() => stepChange(1)} title="Next change">▶</button>
+      {/* (starmap-59) In Shots the date stays, greyed (a shot keeps its own dates), so nothing shifts. */}
+      {(s.mode === 'world' || star) && (
+        <div className={`datebar${s.mode !== 'world' ? ' off' : ''}`} title={s.mode !== 'world' ? "A shot shows the dates of its own history keys; the map's date is set in Stars, Territory and Style" : undefined}>
+          {/* (starmap-121) Grey when there is no earlier or later change. */}
+          <button onClick={() => stepChange(-1)} title={hasChange(-1) ? 'Previous change' : 'No earlier change'} disabled={s.mode !== 'world' || !hasChange(-1)}>◀</button>
+          <DateField value={s.time} onChange={(t) => t && s.mode === 'world' && s.setTime(t)} testId="current-date" />
+          <button onClick={() => stepChange(1)} title={hasChange(1) ? 'Next change' : 'No later change'} disabled={s.mode !== 'world' || !hasChange(1)}>▶</button>
+          {star && s.starMode === 'territory' && <WhenSwitch />}
         </div>
       )}
       <div className="spacer" />
-      {star && s.mode === 'world' && <button title={keyWords('Find any star, group, power or tool (Ctrl+K)')} onClick={() => s.set({ palette: true })} data-testid="open-palette">Find… <span className="kbd">Ctrl K</span></button>}
+      {star && <button title={keyWords('Find any star, group, power, tool or command (Ctrl+F or Ctrl+K)')} onClick={() => s.set({ palette: true })} data-testid="open-palette">{keyWords('Search… (Ctrl+F)')}</button>}
       <UndoButtons />
-      <button onClick={() => s.set({ dialog: 'versions' })} title="Save a named version, restore versions and backups">Versions</button>
-      <button className={conflicts.length ? 'warn' : ''} onClick={() => s.set({ dialog: 'health' })} data-testid="health">
-        History Health{conflicts.length ? ` (${conflicts.length})` : ' ✓'}
-      </button>
-      <button onClick={() => s.showProjects()} title="The projects: open another, or make one">Projects</button>
+      {/* (starmap-18) History Health comes into the bar by itself, with its count, when something needs fixing. */}
+      {conflicts.length > 0 && <button className="warn" onClick={() => s.set({ dialog: 'health' })} data-testid="health-bar">History Health ({conflicts.length})</button>}
+      {/* (dialogs-121, starmap-18, -19) Versions, History Health, Projects, Settings, the keys and Getting started in a ☰ at
+          the right, so the bar fits a laptop. */}
+      <details className={`list-menu top-menu${conflicts.length ? ' warn' : ''}`} data-testid="top-menu">
+        <summary title={conflicts.length ? `${conflicts.length} problems in the history; Versions` : 'Versions and History Health'}>☰{conflicts.length ? ` ${conflicts.length}` : ''}</summary>
+        <div className="popover column" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).open = false}>
+          <button onClick={() => s.set({ dialog: 'versions' })} title="Save a named version, restore versions and backups">Versions</button>
+          <button className={conflicts.length ? 'warn' : ''} onClick={() => s.set({ dialog: 'health' })} data-testid="health">
+            History Health{conflicts.length ? ` (${conflicts.length})` : ' ✓'}
+          </button>
+          <button onClick={() => s.showProjects()} title="The projects: open another, or make one" data-testid="top-projects">Projects</button>
+          <hr />
+          <button onClick={() => s.set({ dialog: 'settings' })}>Settings…</button>
+          <button onClick={() => s.set({ dialog: 'shortcuts' })}>Keyboard shortcuts</button>
+          <button onClick={() => s.set({ dialog: 'getting-started' })}>Getting started</button>
+          <button onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources">Data sources and credits</button>
+        </div>
+      </details>
     </header>
   );
 }
@@ -160,9 +194,9 @@ export function BrushSettings() {
     <details className="brush-settings">
       <summary title="How freehand outlines are cleaned up">Brush settings ▾</summary>
       <div className="popover">
-        <label title="Rounds the corners of your outline">Smoothing <input type="range" min={0} max={4} step={1} value={s.stroke.smoothness} onChange={(e) => s.set({ stroke: { ...s.stroke, smoothness: Number(e.target.value) } })} /></label>
-        <label title="Adds natural-looking irregularity. It is fixed once drawn and never changes afterwards.">Irregularity <input type="range" min={0} max={20} step={1} value={s.stroke.irregularity} onChange={(e) => s.set({ stroke: { ...s.stroke, irregularity: Number(e.target.value), seed: (s.stroke.seed % 9973) + 1 } })} /></label>
-        <label title="Higher keeps more of the small wiggles in your outline">Detail <input type="range" min={0.3} max={6} step={0.1} value={7 - s.stroke.precision} onChange={(e) => s.set({ stroke: { ...s.stroke, precision: 7 - Number(e.target.value) } })} /></label>
+        <label title="Rounds the corners of your outline">Smoothing <input type="range" min={0} max={4} step={1} value={s.stroke.smoothness} onChange={(e) => s.set({ stroke: { ...s.stroke, smoothness: Number(e.target.value) } })} /><output className="slider-num">{s.stroke.smoothness}</output></label>
+        <label title="Adds natural-looking irregularity. It is fixed once drawn and never changes afterwards.">Irregularity <input type="range" min={0} max={20} step={1} value={s.stroke.irregularity} onChange={(e) => s.set({ stroke: { ...s.stroke, irregularity: Number(e.target.value), seed: (s.stroke.seed % 9973) + 1 } })} /><output className="slider-num">{s.stroke.irregularity}</output></label>
+        <label title="Higher keeps more of the small wiggles in your outline">Detail <input type="range" min={0.3} max={6} step={0.1} value={7 - s.stroke.precision} onChange={(e) => s.set({ stroke: { ...s.stroke, precision: 7 - Number(e.target.value) } })} /><output className="slider-num">{(7 - s.stroke.precision).toFixed(1)}</output></label>
       </div>
     </details>
   );
@@ -181,10 +215,11 @@ export function RecordBanner() {
   );
 }
 
-export function Section({ title, onAdd, addLabel, addTestId, children }: { title: string; onAdd?: () => void; addLabel?: string; addTestId?: string; children: React.ReactNode }) {
+export function Section({ title, onAdd, addLabel, addTestId, help, children, testId, extra }: { extra?: React.ReactNode; title: string; onAdd?: () => void; addLabel?: string; addTestId?: string; help?: string; children?: React.ReactNode; testId?: string }) {
+  // (starmap-25) A section's explanation is on hover over its heading and its + button, and behind its ?.
   return (
-    <section className="section">
-      <div className="section-head"><span>{title}</span>{onAdd && <button className="small" onClick={onAdd} title={addLabel} data-testid={addTestId}>+ {addLabel ?? 'New'}</button>}</div>
+    <section className="section" data-testid={testId}>
+      <div className="section-head"><span title={help}>{title}{help && <Help label={`About ${title}`}>{help}</Help>}</span>{extra}{onAdd && <button className="small" onClick={onAdd} title={help ? `${addLabel}: ${help}` : addLabel} data-testid={addTestId}>+ {addLabel ?? 'New'}</button>}</div>
       <div className="section-body">{children}</div>
     </section>
   );
@@ -369,7 +404,7 @@ export function EntityPanel({ id }: { id: string }) {
         </div>
       ))}
       {!changes.length && <div className="muted">None yet.</div>}
-      <button className="danger" onClick={() => { if (confirm(`Delete ${e.name}? Events that refer to it will be flagged in History Health.`)) { s.execute((wd) => cmd.deleteEntity(wd, id)); s.set({ selection: null }); } }}>Delete</button>
+      <button className="danger" onClick={() => deleteNow(e.name, (wd) => cmd.deleteEntity(wd, id))} title="Events that refer to it are flagged in History Health; Undo brings it back">Delete</button>
     </div>
   );
 }
@@ -442,20 +477,18 @@ export function EventPanel({ id, extra }: { id: string; extra?: React.ReactNode 
   };
   return (
     <div className="panel" data-testid="event-panel">
-      <h3>{base ? 'Base world' : e.name}</h3>
+      {base ? <h3>Base world</h3> : <h3 className="name-head" title="Click to rename"><input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} data-keep="" /></h3>}
       {!base && <>
-        <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} data-keep="" /></label>
         <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: ev.target.value }))}>{w.all('event_type').filter((t) => t.id !== 'base').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
         <label>Starts<DateField value={start} onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
         <label>Ends<DateField value={end} allowEmpty placeholder="(instantaneous)" onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>
-        <label title="When two events change the same place at the same instant, the higher precedence wins">Precedence<NumberField value={e.precedence} step={1} onCommit={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { precedence: Math.round(n) }))} /></label>
         <label>Description<textarea rows={4} value={desc} onChange={(ev) => setDesc(ev.target.value)} onBlur={() => desc !== e.description && s.execute((wd) => cmd.updateEvent(wd, id, { description: desc }))} data-keep="" /></label>
         <h4>Groups</h4>
         <GroupChecks eventId={id} />
         <div className="buttons">
           {s.recordEventId === id
             ? <button onClick={() => s.set({ recordEventId: null })}>Stop recording</button>
-            : <button onClick={() => s.set({ recordEventId: id, time: compare(s.time, start) < 0 ? start : s.time, tool: s.tool === 'select' ? 'lasso' : s.tool })} title="Every territory you draw goes into this event, without asking" data-testid="record-event">Record into this event</button>}
+            : <button onClick={() => s.set({ recordEventId: id, time: compare(s.time, start) < 0 ? start : s.time, tool: s.tool === 'select' ? (s.onStarMap ? 'claim' : 'lasso') : s.tool })} title="Every territory you draw goes into this event, without asking" data-testid="record-event">Record into this event</button>}
           <button onClick={() => s.setTime(start)}>Go to start</button>
           {end && <button onClick={() => s.setTime(end)}>Go to end</button>}
         </div>
@@ -481,15 +514,17 @@ export function EventPanel({ id, extra }: { id: string; extra?: React.ReactNode 
         </div>
       ))}
       {!effects.length && <div className="muted">No changes yet. Use “Record into this event” and draw on the map.</div>}
-      {!base && owners.length >= 2 && (
+      {/* (starmap-39) Precedence, Annexation and Alternative versions, seldom used, under More at the bottom. */}
+      {!base && <details className="more-fold" data-testid="event-more"><summary>More: precedence, annexation, alternative versions</summary>
+        <label title="When two events change the same place at the same instant, the higher number wins">Wins over other changes at the same moment<NumberField value={e.precedence} step={1} onCommit={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { precedence: Math.round(n) }))} /></label>
+      {owners.length >= 2 && (
         <div className="annex">
-          <h4>Annexation (keeps its intention)</h4>
-          <select value={annexTo} onChange={(ev) => setAnnexTo(ev.target.value)}><option value="">Who annexes…</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+          <h4>Take over everything another power holds</h4>
+          <select value={annexTo} onChange={(ev) => setAnnexTo(ev.target.value)}><option value="">Who takes over…</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
           <select value={annexFrom} onChange={(ev) => setAnnexFrom(ev.target.value)}><option value="">…everything held by</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
           <button disabled={!annexFrom || !annexTo || annexFrom === annexTo} onClick={() => s.execute((wd, en) => cmd.annex(wd, en, { spaceId: s.spaceId, layerId: s.layerId, eventId: id, from: annexFrom, to: annexTo }))}>Add annexation</button>
         </div>
       )}
-      {!base && <>
         <h4>Alternative versions</h4>
         {variants.map((v) => (
           <div key={v.id} className={`row ${v.id === id ? 'sel' : ''}`}>
@@ -498,8 +533,8 @@ export function EventPanel({ id, extra }: { id: string; extra?: React.ReactNode 
           </div>
         ))}
         <button onClick={async () => { const n = await s.askText('Alternative version', 'Name of the alternative version', `${e.name} (alternative)`, 'Create'); if (n?.trim()) { const nid = s.execute((wd) => cmd.createVariant(wd, id, n.trim())); if (nid) s.set({ selection: { kind: 'event', id: nid } }); } }}>Create alternative version</button>
-        <button className="danger" onClick={() => { if (confirm(`Delete the event "${e.name}" and its changes?`)) { s.execute((wd) => cmd.deleteEvent(wd, id)); s.set({ selection: null, recordEventId: s.recordEventId === id ? null : s.recordEventId }); } }}>Delete event</button>
-      </>}
+      </details>}
+      {!base && <button className="danger" onClick={() => deleteNow(e.name, (wd) => cmd.deleteEvent(wd, id), () => { if (store.recordEventId === id) store.set({ recordEventId: null }); })} title="The event and its changes go; Undo brings them back" data-testid="event-delete">Delete event</button>}
     </div>
   );
 }

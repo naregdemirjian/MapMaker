@@ -736,7 +736,7 @@ export function addStars(world: World, spaceId: string, seeds: StarSeed[], label
   if (!seeds.length) throw new Error('There are no stars to add.');
   const have = world.all('star').filter((s) => s.space_id === spaceId).length;
   if (have + seeds.length > MAX_STARS) throw new Error(`A star map can hold at most ${MAX_STARS.toLocaleString('en')} stars.`);
-  for (const s of seeds) if (Math.hypot(s.x, s.y) > cfg.radiusLy + 1e-6) throw new Error(`That is outside the map, which reaches ${cfg.radiusLy} light-years from its centre. Make the map larger first, in Style mode under "The map reaches".`);
+  for (const s of seeds) if (Math.hypot(s.x, s.y) > cfg.radiusLy + 1e-6) throw new Error(`That is outside the map, which reaches ${cfg.radiusLy} light-years from its centre. Make the map larger first, in Stars mode under "The map reaches".`);
   const what = seeds.length === 1 ? (seeds[0].name?.trim() ? `Add the star "${seeds[0].name.trim()}"` : 'Add a star') : `Add ${seeds.length} stars`;
   return run(world, label ?? what, (tx) => insertStars(tx, spaceId, seeds));
 }
@@ -1130,6 +1130,9 @@ function placeWords(r: StarPlaceRow): string {
 }
 
 /** Put a place on the map: at a star, or in open space. Returns its id. */
+/** (starmap-66) Free text may stand in the margin round the map's circle ("to the Core"), up to a quarter beyond it. */
+const TEXT_MARGIN = 1.25;
+
 export function addPlace(world: World, spaceId: string, input: PlaceInput): CommandResult<string> {
   const { cfg } = starMapOf(world, spaceId);
   if (!PLACE_KIND_IDS.has(input.kind)) throw new Error('There is no such kind of place.');
@@ -1142,7 +1145,7 @@ export function addPlace(world: World, spaceId: string, input: PlaceInput): Comm
   } else {
     if (input.kind === 'range') throw new Error('A range ring is drawn round a star.');
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('A place needs a position.');
-    if (Math.hypot(x, y) > cfg.radiusLy + 1e-6) throw new Error(`That is outside the map, which reaches ${cfg.radiusLy} light-years from its centre.`);
+    if (Math.hypot(x, y) > cfg.radiusLy * (input.kind === 'text' ? TEXT_MARGIN : 1) + 1e-6) throw new Error(`That is outside the map, which reaches ${cfg.radiusLy} light-years from its centre.`);
   }
   checkDates(input.opens ?? null, input.closes ?? null);
   const data = placeData(input.kind, { symbol: input.kind === 'marker' ? input.symbol ?? 'diamond' : input.symbol, text: input.text, size: input.size, angle: input.angle, bend: input.bend, radius: input.radius });
@@ -1175,7 +1178,7 @@ export function updatePlace(world: World, id: string, patch: PlacePatch): Comman
   } else if (patch.x !== undefined || patch.y !== undefined || patch.starId === '') {
     const x = patch.x ?? r.x, y = patch.y ?? r.y;
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('A place needs a position.');
-    if (Math.hypot(x, y) > cfg.radiusLy + 1e-6) throw new Error(`That is outside the map, which reaches ${cfg.radiusLy} light-years from its centre.`);
+    if (Math.hypot(x, y) > cfg.radiusLy * (r.kind === 'text' ? TEXT_MARGIN : 1) + 1e-6) throw new Error(`That is outside the map, which reaches ${cfg.radiusLy} light-years from its centre.`);
     next.star_id = ''; next.x = Math.round(x * 1000) / 1000; next.y = Math.round(y * 1000) / 1000;
   }
   if (next.kind === 'range' && !next.star_id) throw new Error('A range ring is drawn round a star.');
@@ -4856,7 +4859,7 @@ function autoClaimEvent(tx: Tx, t: Instant): string {
   const [day, ms] = toStore(t);
   const found = tx.world.all('event').find((e) => e.fields === AUTO_CLAIM_FIELDS && e.start_day === day && e.start_ms === ms && e.end_day === null && (!e.variant_group || e.variant_active === 1));
   if (found) return found.id;
-  const id = insertEventIn(tx, { name: `Border changes, ${gregorian.format(t, t.ms ? 'minute' : 'day')}`, start: t });
+  const id = insertEventIn(tx, { name: 'Border changes', start: t });
   tx.patch('event', id, { fields: AUTO_CLAIM_FIELDS });
   return id;
 }

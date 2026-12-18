@@ -20,6 +20,7 @@ import { findStars, type Star } from '../../space/catalogue.ts';
 import { cameraToStar } from '../../space/space-view.ts';
 import { exoplanetsNow, planetSize } from '../../space/exoplanets.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
+import { COMMANDS, canRun, type Command } from '../commands.ts';
 
 /** Go to what was found: choose it, and bring the date and the view to where it can be seen. */
 export function goToResult(r: SearchResult): void {
@@ -106,7 +107,13 @@ export function SearchBox() {
     }
     return out;
   }, [q, s.spaceId, settings?.catalogue, s.time.day]);
-  const results: Array<{ r: SearchResult } | { star: Star; title?: string; what: string; context: string }> = [...found.map((r) => ({ r })), ...stars];
+  // (starmap-47) Tools and commands by name too, as the star map's Find does: after the map's own things.
+  const commands = useMemo(() => {
+    const want = fold(q.trim()).split(/\s+/).filter(Boolean);
+    if (!want.length) return [];
+    return COMMANDS.filter((c) => (!c.visible || c.visible(store)) && canRun(c) && want.every((wd) => fold(c.name).includes(wd))).slice(0, 6).map((c) => ({ cmd: c }));
+  }, [q, s.mode, s.spaceId]);
+  const results: Array<{ r: SearchResult } | { star: Star; title?: string; what: string; context: string } | { cmd: Command }> = [...found.map((r) => ({ r })), ...stars, ...commands];
   useEffect(() => setAt(0), [q]);
   useEffect(() => {
     const away = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
@@ -123,6 +130,7 @@ export function SearchBox() {
   }, []);
   const pick = (item: (typeof results)[number]) => {
     if ('r' in item) goToResult(item.r);
+    else if ('cmd' in item) { setOpen(false); setQ(''); (document.activeElement as HTMLElement | null)?.blur(); item.cmd.run(store); return; }
     else {
       // A star or planet: chosen, and the view brought to it (D215).
       const st = item.star;
@@ -143,8 +151,10 @@ export function SearchBox() {
       {open && q.trim() && (
         <div className="search-results" data-testid="search-results">
           {results.map((item, i) => {
-            const key = 'r' in item ? `${item.r.kind}:${item.r.id}` : `star:${item.star.id}:${item.title ?? ''}`;
-            const title = 'r' in item ? item.r.title : item.title ?? item.star.name, what = 'r' in item ? item.r.what : item.what, context = 'r' in item ? item.r.context : item.context;
+            const key = 'r' in item ? `${item.r.kind}:${item.r.id}` : 'cmd' in item ? `cmd:${item.cmd.id}` : `star:${item.star.id}:${item.title ?? ''}`;
+            const title = 'r' in item ? item.r.title : 'cmd' in item ? item.cmd.name.replace(/…$/, '') : item.title ?? item.star.name;
+            const what = 'r' in item ? item.r.what : 'cmd' in item ? `Command${item.cmd.shortcut ? ` (${keyWords(item.cmd.shortcut)})` : ''}` : item.what;
+            const context = 'r' in item ? item.r.context : 'cmd' in item ? '' : item.context;
             return (
               <div key={key} className={`search-result ${i === at ? 'on' : ''}`} onPointerDown={(e) => { e.preventDefault(); pick(item); }} onPointerMove={() => i !== at && setAt(i)} data-testid="search-result">
                 <div><b>{title}</b> <span className="muted">· {what}</span></div>

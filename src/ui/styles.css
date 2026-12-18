@@ -1860,3 +1860,5 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .flat-options.side label.inline.sky-num > span.unit { flex: none; }
 /* (flatcity-53) A maker with nothing to work on yet: dim, still opens. */
 .build-col .build-step.idle:not(.on) { opacity: 0.5; }
+.status-bar .last { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.pp-icon[data-testid="pp-info-toggle"] { width: auto; gap: 5px; padding: 0 8px; font-size: 12px; }

@@ -23,7 +23,7 @@ const STYLE_WORDS: Record<ChangeStyle, { name: string; says: string }> = {
   cut: { name: 'Cut', says: 'The border changes at once.' },
 };
 const EASE_WORDS: Record<ChangeEase, string> = { smooth: 'Starts and ends gently', linear: 'At a steady pace', in: 'Starts gently', out: 'Ends gently' };
-const TITLES: Record<Recipe['kind'], string> = { wave: 'Expansion wave', retreat: 'Retreat', front: 'War front', cession: 'Hand over stars', split: 'Break away', merge: 'Merge two powers', reach: 'Change of reach' };
+const TITLES: Record<Recipe['kind'], string> = { wave: 'Expand (wave)', retreat: 'Retreat', front: 'Attack (war front)', cession: 'Hand over stars', split: 'Break away', merge: 'Merge two powers', reach: 'Change of reach' };
 
 const at = (v: StoredAt): Instant => fromStore(v[0], v[1]);
 
@@ -94,7 +94,7 @@ export function GenPanel() {
         <div className="stat" data-testid="plan-origin">{r.origin ? <>From <b>{starName(r.origin)}</b><span className="muted">click another star to change</span></> : <span className="muted">Click the star it starts from.</span>}</div>
         <Amount label="How far it spreads" title="Stars within this distance of the starting star are taken, nearest first" value={r.range} min={1} max={400} sliderMax={60} step={0.5} unit="ly" onChange={(v) => set({ range: v })} testId="plan-range" />
         <label className="check"><input type="radio" checked={r.timing === 'speed'} onChange={() => set({ timing: 'speed' })} data-testid="plan-timing-speed" /> At a speed</label>
-        {r.timing === 'speed' && <Amount label="Speed" value={r.speed} min={0.001} max={100} sliderMax={5} step={0.05} unit="ly a year" onChange={(v) => set({ speed: v })} testId="plan-speed" />}
+        {r.timing === 'speed' && <Amount label="Speed" value={r.speed} min={0.001} max={100} sliderMax={5} step={0.05} unit="ly/year" onChange={(v) => set({ speed: v })} testId="plan-speed" />}
         <label className="check"><input type="radio" checked={r.timing === 'end'} onChange={() => set({ timing: 'end', end: r.end ?? storedAt(fromStore(r.start[0] + 7305, r.start[1])) })} data-testid="plan-timing-end" /> Finishing by a date</label>
         {r.timing === 'end' && r.end && <label>Finishes by<DateField value={at(r.end)} onChange={(t) => t && set({ end: storedAt(t) })} testId="plan-end" /></label>}
         <Via value={r.via} onChange={(via) => set({ via })} />
@@ -158,7 +158,7 @@ export function GenPanel() {
       {r.kind === 'reach' && <>
         <label>Power<Powers value={r.power || null} onChange={(id) => set({ power: id ?? '' })} testId="plan-power" /></label>
         {r.reach !== null && <Amount label="Its reach from this date" title="How far its control extends round each star it holds. No star changes hands: the border swells or shrinks." value={r.reach} min={LIMITS.reach[0]} max={LIMITS.reach[1]} sliderMax={15} step={0.1} unit="ly" onChange={(v) => set({ reach: v })} testId="plan-reach" />}
-        <label className="check"><input type="checkbox" checked={r.reach === null} onChange={(e) => set({ reach: e.target.checked ? null : store.borderSettings.powers[r.power]?.reach ?? store.borderSettings.defaults.reach })} data-testid="plan-reach-back" /> Back to the reach set with its sliders</label>
+        <label className="check"><input type="checkbox" checked={r.reach === null} onChange={(e) => set({ reach: e.target.checked ? null : store.borderSettings.powers[r.power]?.reach ?? store.borderSettings.defaults.reach })} data-testid="plan-reach-back" /> Reset to the reach set with the sliders</label>
       </>}
 
       {plan.problem
@@ -186,7 +186,7 @@ function Duration({ days, onCommit, testId }: { days: number; onCommit: (days: n
   return (
     <span className="duration">
       <NumberField value={Number((days / per).toFixed(unit === 'years' ? 2 : 0))} min={0} step={unit === 'years' ? 0.5 : 1} onCommit={(v) => onCommit(Math.round(v * per * 100) / 100)} testId={testId} />
-      <select value={unit} onChange={(e) => setUnit(e.target.value as 'years' | 'days')} data-testid={`${testId}-unit`}><option value="years">years</option><option value="days">days</option></select>
+      <select value={unit} onChange={(e) => setUnit(e.target.value as 'years' | 'days')} data-testid={`${testId}-unit`}><option value="years">{days > 0 && Math.abs(days / 365.25 - 1) < 0.005 ? 'year' : 'years'}</option><option value="days">{days === 1 ? 'day' : 'days'}</option></select>
     </span>
   );
 }
@@ -262,7 +262,7 @@ export function EventChanges({ id }: { id: string }) {
           </select>
         </label>
       </div>}
-      {(own.days !== undefined || own.style !== undefined || own.ease !== undefined) && <button className="link" onClick={() => set({ style: null, days: null, ease: null })} data-testid="event-change-reset">Follow the map again</button>}
+      {(own.days !== undefined || own.style !== undefined || own.ease !== undefined) && <button className="link" onClick={() => set({ style: null, days: null, ease: null })} data-testid="event-change-reset" title="Reset: back to how the map plays its changes">↺ Reset</button>}
       {recipe && (
         <div className="buttons"><button onClick={() => { if (!s.rerun(id)) s.toast('The tool that wrote this event cannot be opened again.', 'refusal'); }} title="Open the tool that wrote this event, with the same settings, to change them and write the event again" data-testid="event-rerun">Run the tool again…</button></div>
       )}

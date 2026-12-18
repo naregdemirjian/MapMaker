@@ -15,7 +15,7 @@ import { TOOLS, selectHint } from '../tools.ts';
 import { STEP_HOW } from '../flat-tool-state.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, flatOf } from '../../domain/flat.ts';
 import { FlatTop } from '../components/FlatBuild.tsx';
-import { UndoButtons } from '../components/UndoButtons.tsx';
+import { UndoButtons, LastChange } from '../components/UndoButtons.tsx';
 import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour } from '../flat-views.ts';
 
 /** The studios, and what belongs to every one of them: the map viewed, search, undo and redo, the page's layout. */
@@ -133,6 +133,7 @@ export function StatusBar() {
       <span className="status-hint" data-testid="status-hint">
         {quiet && named ? <>{named}<Help label="What it does">{hint}</Help></> : hint}
       </span>
+      <LastChange />
       {/* (D502) Long jobs under way, and the notes of those that ended elsewhere, at the right. */}
       <JobsPlace />
       <MessagesButton />

@@ -122,7 +122,7 @@ test('a change on a date is kept in an event made for that date, and history sho
   const take = s.claim([s.anvil], s.B, { mode: { kind: 'auto', t: Y(2400) } });
   assert.equal(take.label, 'Give Anvil to Vegan League');
   assert.equal(events().length, 1);
-  assert.equal(events()[0].name, 'Border changes, 1 January 2400');
+  assert.equal(events()[0].name, 'Border changes');
   assert.equal(take.result.eventId, events()[0].id);
   assert.deepEqual([s.of(s.anvil, 2399).owner, s.of(s.anvil, 2400).owner, s.of(s.anvil, 2500).owner], [s.A, s.B, s.B]);
   // more changes on the same date join the same event and the same record

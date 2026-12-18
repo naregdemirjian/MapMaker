@@ -88,7 +88,7 @@ function Control({ field, scopes, star }: ControlProps) {
   const from = shown.own ? (scope.level === 'map' ? 'Changed for this map. ' : 'Set here. ') : scope.level === 'map' ? '' : `${FROM_WORDS[shown.from]}. `;
   const title = `${field.hint}.${from ? `\n${from.trim()}` : ''}`;
   const reset = shown.own
-    ? <button className="look-reset" title={scope.level === 'map' ? 'Back to the theme’s value' : 'Back to what it would be without this'} onClick={() => write(undefined)} data-testid={`${id}-reset`}>↺</button>
+    ? <button className="look-reset" title={scope.level === 'map' ? 'Reset: back to the theme’s value' : 'Reset: back to what it would be without this'} onClick={() => write(undefined)} data-testid={`${id}-reset`}>↺</button>
     : <span className="look-reset none" />;
   let body: React.ReactNode;
   if (field.type === 'num') {
@@ -113,7 +113,8 @@ function Control({ field, scopes, star }: ControlProps) {
     body = (
       <>
         <input type="color" className={empty ? 'unset' : ''} value={empty ? '#888888' : String(v)} onChange={(e) => { const c = e.target.value; tryIt(c); pickColour(c); }} data-testid={id} />
-        <span className="look-value">{empty ? 'By rule' : String(v)}</span>
+        {/* (starmap-97) The swatch shows the colour: its code only in the tip. */}
+        <span className="look-value" title={empty ? undefined : String(v)}>{empty ? 'By rule' : ''}</span>
       </>
     );
   } else if (field.type === 'font') {
@@ -292,7 +293,7 @@ function ThemeCard() {
         {changes > 0 && (
           <div className="small" data-testid="theme-changes">
             <span className="look-dot" /> {changes === 1 ? 'One setting changed' : `${changes} settings changed`} on this map ·{' '}
-            <button className="link" onClick={() => s.execute((w) => cmd.applyTheme(w, s.spaceId, saved.theme))} title="Take back every change made to the theme on this map" data-testid="theme-reset">Back to the theme</button>
+            <button className="link" onClick={() => s.execute((w) => cmd.applyTheme(w, s.spaceId, saved.theme))} title="Take back every change made to the theme on this map" data-testid="theme-reset">↺ Reset to the theme</button>
           </div>
         )}
         <div className="buttons">
@@ -366,7 +367,6 @@ export function StyleLists() {
       </section>
       <OwnLooks />
       <section className="section"><div className="world-options">
-        <button className="link" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources">Data sources and credits</button>
       </div></section>
     </aside>
   );
@@ -386,9 +386,8 @@ function CategoryHead({ cat }: { cat: CategoryId }) {
   if (cat === 'grid') return (
     <div className="look-group">
       <label className="check" title="The grid: rings of equal distance from the centre, or squares or hexagons"><input type="checkbox" data-testid="star-grid-toggle" checked={cfg.grid} onChange={(e) => opt({ grid: e.target.checked })} /> Show the grid</label>
-      <label title={`How far the map reaches from its centre, from ${STAR_MAP_MIN_RADIUS_LY} to ${STAR_MAP_MAX_RADIUS_LY} light-years. It cannot be smaller than its furthest star.`}>The map reaches (light-years)
-        <NumberField value={cfg.radiusLy} min={STAR_MAP_MIN_RADIUS_LY} max={STAR_MAP_MAX_RADIUS_LY} step={5} onCommit={(n) => opt({ radiusLy: n })} testId="star-radius" />
-      </label>
+      {/* (starmap-58) How far the map reaches is the map's own size, not a look: it is set in Stars, beside the map's other facts. */}
+      <button className="link" onClick={() => { s.setStarMode('stars'); s.set({ selection: null }); }} data-testid="style-radius-link" title="How far the map reaches is set with the map's facts, in Stars">The map reaches {cfg.radiusLy} light-years: change it in Stars ›</button>
     </div>
   );
   if (cat === 'stars') return (
@@ -410,11 +409,11 @@ function CategoryHead({ cat }: { cat: CategoryId }) {
     </div>
   );
   if (cat === 'routes') return <p className="muted small">These are for every route. Each kind of route (trade lanes, patrol lines, journeys…) can change any of them for itself: choose it above. Click a route on the map to change that one route.</p>;
-  if (cat === 'places') return <p className="muted small">Click a place, a piece of text or a region on the map to change that one thing. Places, text and regions are made in Stars mode, with the Place (P), Text (T) and Region (E) tools.</p>;
+  if (cat === 'places') return <p className="muted small">Places, text and regions are made in Stars mode, with the Place (P), Text (T) and Region (E) tools.</p>;
   if (cat === 'legend') return (
     <div className="look-group">
-      <label title="Written in the title block. Empty: no title block.">Title<TextField value={cfg.title} allowEmpty placeholder={`e.g. ${space.name}`} onCommit={(title) => opt({ title }, 'Change the title on the map')} testId="legend-title-text" /></label>
-      <label title="A second line under the title">Subtitle<TextField value={cfg.subtitle} allowEmpty placeholder="e.g. The Inner Marches, 2240" onCommit={(subtitle) => opt({ subtitle }, 'Change the subtitle on the map')} testId="legend-subtitle-text" /></label>
+      <label title="Written in the title block. Empty: no title block.">Title<TextField value={cfg.title} allowEmpty onCommit={(title) => opt({ title }, 'Change the title on the map')} testId="legend-title-text" /></label>
+      <label title="A second line under the title">Subtitle<TextField value={cfg.subtitle} allowEmpty onCommit={(subtitle) => opt({ subtitle }, 'Change the subtitle on the map')} testId="legend-subtitle-text" /></label>
     </div>
   );
   if (cat === 'depth') return (
@@ -429,20 +428,20 @@ function CategoryHead({ cat }: { cat: CategoryId }) {
         {DEPTH_FOR.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         {scene.groups.map((g) => <option key={g.id} value={g.id}>Only “{g.name}” ({g.members.size})</option>)}
       </select></label>
-      <h4>The map’s layer</h4>
+      <h4>The slice of space</h4>
       <p className="muted small">A slice of space round a height you choose. It can thin the map down to the stars in it, and it can make the borders count only those stars.</p>
-      <label title="Show every star, or only the stars inside the layer: the others can be dimmed or left out altogether (their names and the routes to them go with them)">Stars outside the layer<select data-testid="star-slab" value={cfg.slab} onChange={(e) => opt({ slab: e.target.value as StarMapSettings['slab'] }, 'Change which stars the layer shows')}>
+      <label title="Show every star, or only the stars inside the slice: the others can be dimmed or left out altogether (their names and the routes to them go with them)">Stars outside the slice<select data-testid="star-slab" value={cfg.slab} onChange={(e) => opt({ slab: e.target.value as StarMapSettings['slab'] }, 'Change which stars the slice shows')}>
         <option value="off">Shown as ever</option>
         <option value="faint">Dimmed</option>
         <option value="hide">Left out</option>
       </select></label>
-      <label className="check" title="Borders are normally worked out from every held star, wherever it lies in depth (the footprint). With this on, only held stars inside the layer claim space. Every held star keeps its ring in its holder’s colour.">
-        <input type="checkbox" data-testid="star-slice-toggle" checked={cfg.slice} onChange={(e) => opt({ slice: e.target.checked }, e.target.checked ? 'Borders count only the stars in the layer' : 'Borders count every held star')} /> Borders count only the stars in the layer
+      <label className="check" title="Borders are normally worked out from every held star, wherever it lies in depth (the footprint). With this on, only held stars inside the slice claim space. Every held star keeps its ring in its holder’s colour.">
+        <input type="checkbox" data-testid="star-slice-toggle" checked={cfg.slice} onChange={(e) => opt({ slice: e.target.checked }, e.target.checked ? 'Borders count only the stars in the slice' : 'Borders count every held star')} /> Borders count only the stars in the slice
       </label>
       {(cfg.slab !== 'off' || cfg.slice) && (
         <>
-          <LayerSlider label="Height of the layer" hint="Where the middle of the layer lies: 0 is the map itself, above it is up, below it is down" value={cfg.slabHeight} min={-Math.max(10, cfg.radiusLy)} max={Math.max(10, cfg.radiusLy)} hardMin={-SLAB_MAX_HEIGHT} hardMax={SLAB_MAX_HEIGHT} step={0.5} onCommit={(n) => opt({ slabHeight: n }, 'Move the layer')} testId="star-slab-height" />
-          <LayerSlider label="It reaches above and below" hint="How far the layer reaches above and below its height, in light-years" value={cfg.slabReach} min={SLAB_MIN_REACH} max={Math.max(20, cfg.radiusLy)} hardMin={SLAB_MIN_REACH} hardMax={SLAB_MAX_REACH} step={0.5} onCommit={(n) => opt({ slabReach: n }, 'Change how thick the layer is')} testId="star-slab-reach" />
+          <LayerSlider label="Height of the slice" hint="Where the middle of the slice lies: 0 is the map itself, above it is up, below it is down" value={cfg.slabHeight} min={-Math.max(10, cfg.radiusLy)} max={Math.max(10, cfg.radiusLy)} hardMin={-SLAB_MAX_HEIGHT} hardMax={SLAB_MAX_HEIGHT} step={0.5} onCommit={(n) => opt({ slabHeight: n }, 'Move the slice of space')} testId="star-slab-height" />
+          <LayerSlider label="It reaches above and below" hint="How far the slice reaches above and below its height, in light-years" value={cfg.slabReach} min={SLAB_MIN_REACH} max={Math.max(20, cfg.radiusLy)} hardMin={SLAB_MIN_REACH} hardMax={SLAB_MAX_REACH} step={0.5} onCommit={(n) => opt({ slabReach: n }, 'Change how thick the slice is')} testId="star-slab-reach" />
           <p className="muted small" data-testid="star-slab-count">{scene.stars.filter((x) => x.visibility !== 2 && Math.abs(x.height - cfg.slabHeight) <= cfg.slabReach + 1e-9).length} of {scene.stars.filter((x) => x.visibility !== 2).length} stars lie in the layer. Turn on Side view on the map to see it from the side.</p>
         </>
       )}
@@ -488,7 +487,7 @@ function PowerColours() {
         <select value={pick} onChange={(e) => setPick(e.target.value)} title={palette.note} data-testid="palette-pick">
           {PALETTES.map((p) => <option key={p.id} value={p.id}>{p.name}{theme.palette === p.id ? ' (suits this theme)' : ''}</option>)}
         </select>
-        <button disabled={!powers.length} onClick={() => s.execute((w) => cmd.applyPalette(w, palette.id, powers.map((p) => p.id)))} title="Give every power a colour from this palette, in the order the powers are listed. This changes the powers' own colours, as one step you can undo." data-testid="palette-apply">Give to the powers</button>
+        <button disabled={!powers.length} onClick={() => s.execute((w) => cmd.applyPalette(w, palette.id, powers.map((p) => p.id)))} title={!powers.length ? 'No powers yet: make one in Territory' : "Give every power a colour from this palette, in the order the powers are listed. This changes the powers' own colours, as one step you can undo."} data-testid="palette-apply">Give to the powers</button>
       </div>
       <div className="chips">{paletteColours(palette, Math.max(powers.length, palette.colours.length)).slice(0, 14).map((c, i) => <span key={i} className="swatch" style={{ background: c }} />)}</div>
       <div className="muted small">{palette.note}.</div>
@@ -536,7 +535,7 @@ function CategoryPanel() {
       {kind === 'all' && cat.id === 'territory' && <PowerColours />}
       <Controls fields={fields} scopes={[scope]} more={s.styleMore} />
       <MoreButton fields={fields} />
-      {kind === 'all' && (cat.id === 'stars' || cat.id === 'names') && <p className="muted small">Click a star on the map to change that one star; select a group in Stars mode, then come back here, to change a group.</p>}
+      {kind === 'all' && (cat.id === 'stars' || cat.id === 'names') && <p className="muted small">To style a group, use “Style a group” above the map.</p>}
     </div>
   );
 }
@@ -549,9 +548,10 @@ function ItemActions({ scopes, sort }: { scopes: LookScope[]; sort: LookSort }) 
   const clip = s.lookClip?.sort === sort ? s.lookClip : null;
   return (
     <div className="buttons">
-      <button disabled={!n} onClick={() => { const clip = { sort, values: { ...own } }, rev = s.world?.revision; s.set({ lookClip: clip }); s.toast('Copied. Select another and choose Paste look.', 'info', undefined, { while: () => store.lookClip === clip && store.world?.revision === rev }); }} title="Copy what this one sets for itself" data-testid="look-copy">Copy look</button>
-      <button disabled={!clip} onClick={() => clip && s.execute((w) => cmd.pasteLook(w, s.spaceId, clip.values, scopes))} title="Give this the look that was copied" data-testid="look-paste">Paste look</button>
-      <button disabled={!scopes.some((sc) => countOwn(saved, sc))} onClick={() => s.execute((w) => cmd.clearLook(w, s.spaceId, scopes))} title="Take away everything set here" data-testid="look-clear">Reset</button>
+      {/* (starmap-115) A grey button says why. */}
+      <button disabled={!n} title={n ? 'Copy what this one sets for itself' : 'Nothing is set here yet to copy'} onClick={() => { const clip = { sort, values: { ...own } }, rev = s.world?.revision; s.set({ lookClip: clip }); s.toast('Copied. Select another and choose Paste look.', 'info', undefined, { while: () => store.lookClip === clip && store.world?.revision === rev }); }} data-testid="look-copy">Copy look</button>
+      <button disabled={!clip} onClick={() => clip && s.execute((w) => cmd.pasteLook(w, s.spaceId, clip.values, scopes))} title={clip ? 'Give this the look that was copied' : 'Nothing copied yet: Copy look on another first'} data-testid="look-paste">Paste look</button>
+      <button disabled={!scopes.some((sc) => countOwn(saved, sc))} onClick={() => s.execute((w) => cmd.clearLook(w, s.spaceId, scopes))} title={scopes.some((sc) => countOwn(saved, sc)) ? 'Take away everything set here' : 'Nothing is changed here yet'} data-testid="look-clear">Reset</button>
     </div>
   );
 }
@@ -566,11 +566,11 @@ function StarsLookPanel({ stars }: { stars: Star[] }) {
   return (
     <div className="panel style-panel" data-testid="star-look-panel">
       <h3>{stars.length === 1 ? `The look of ${first.name}` : `The look of ${stars.length} stars`}</h3>
+      <div className="buttons back-top"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
       <p className="muted small">{stars.length === 1 ? 'What this one star changes for itself. Everything else it takes from its groups, its rank and the map.' : `Whatever you change here is set for each of the ${stars.length} stars, as one step. The values shown are those of ${first.name}.`}</p>
       <ItemActions scopes={scopes} sort="star" />
       <Controls fields={fields} scopes={scopes} star={{ rank: first.rank, groups }} more={s.styleMore} />
       <MoreButton fields={fields} />
-      <div className="buttons"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
     </div>
   );
 }
@@ -584,6 +584,7 @@ function GroupLookPanel({ id }: { id: string }) {
   return (
     <div className="panel style-panel" data-testid="group-look-panel">
       <h3><span className="swatch big" style={{ background: g.color }} /> The look of “{g.name}”</h3>
+      <div className="buttons back-top"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
       <p className="muted small">What the {g.members.size} {g.members.size === 1 ? 'star' : 'stars'} of this group change. A group wins over a star’s rank; a single star’s own look wins over its groups.</p>
       <ItemActions scopes={[scope]} sort="star" />
       <div className="look-group">
@@ -594,7 +595,6 @@ function GroupLookPanel({ id }: { id: string }) {
       </div>
       <Controls fields={fields} scopes={[scope]} more={s.styleMore} />
       <MoreButton fields={fields} />
-      <div className="buttons"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
     </div>
   );
 }
@@ -608,6 +608,7 @@ function PowerLookPanel({ id }: { id: string }) {
   return (
     <div className="panel style-panel" data-testid="power-look-panel">
       <h3><span className="swatch big" style={{ background: e.color }} /> The look of {e.name}</h3>
+      <div className="buttons back-top"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
       <p className="muted small">What this one power changes for itself on this map. Everything else it takes from the map’s settings.</p>
       <ItemActions scopes={[scope]} sort="power" />
       <div className="look-group">
@@ -621,7 +622,6 @@ function PowerLookPanel({ id }: { id: string }) {
       </div>
       <Controls fields={fields} scopes={[scope]} more={s.styleMore} />
       <MoreButton fields={fields} />
-      <div className="buttons"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
     </div>
   );
 }
@@ -644,12 +644,12 @@ function ThingLookPanel({ thing }: { thing: { kind: 'route' | 'place' | 'region'
   return (
     <div className="panel style-panel" data-testid="thing-look-panel">
       <h3>The look of {name}</h3>
+      <div className="buttons back-top"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
       <p className="muted small">{note}</p>
       <ItemActions scopes={[scope]} sort={thing.kind} />
       {route && <div className="buttons"><button className="link" onClick={() => s.set({ selection: null, styleCat: 'routes', styleRouteKind: route.type })} data-testid="style-route-kind-link">Style every {kindName} instead</button></div>}
       <Controls fields={fields} scopes={[scope]} star={route ? { type: route.type } : undefined} more={s.styleMore} />
       <MoreButton fields={fields} />
-      <div className="buttons"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
     </div>
   );
 }

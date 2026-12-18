@@ -12,7 +12,7 @@ export interface Category { id: CategoryId; name: string; icon: string; note: st
 
 /** The categories of Style mode, in the order they are listed. */
 export const CATEGORIES: Category[] = [
-  { id: 'background', name: 'Background', icon: '◐', note: 'Colours, nebula clouds, dust, darkened corners, paper grain' },
+  { id: 'background', name: 'Background', icon: '▧', note: 'Colours, nebula clouds, dust, darkened corners, paper grain' },
   { id: 'grid', name: 'Grid and guides', icon: '◎', note: 'Distance rings or a square or hexagon grid, its labels, the compass' },
   { id: 'stars', name: 'Stars', icon: '✦', note: 'Size, colour, glow and symbols; which stars show' },
   { id: 'names', name: 'Star names', icon: 'Aa', note: 'Typeface, size, outline; which names show and where they sit' },
@@ -21,7 +21,7 @@ export const CATEGORIES: Category[] = [
   { id: 'places', name: 'Places and regions', icon: '◆', note: 'Symbols of places, free text, range rings, the clouds and edges of regions' },
   { id: 'legend', name: 'Legend and titles', icon: '▤', note: 'Title block, legend, scale bar, compass, date stamp' },
   { id: 'depth', name: 'Depth', icon: '⇅', note: 'Heights, stalks, tilt view' },
-  { id: 'motion', name: 'Motion', icon: '▶', note: 'How a change of border plays' },
+  { id: 'motion', name: 'War fronts', icon: '▶', note: 'The colour and glow of a sweeping war front (how a change plays is chosen in Territory)' },
 ];
 
 export type FieldType = 'color' | 'num' | 'bool' | 'pick' | 'font';
@@ -111,7 +111,7 @@ export const FIELDS: LookField[] = [
   { key: 'grid.labels', cat: 'grid', group: 'Labels', label: 'Distances written on the grid', hint: 'Light-years from the centre, on the rings; or column and row names, on squares and hexagons', type: 'bool' },
   { key: 'grid.textColour', cat: 'grid', group: 'Labels', label: 'Label colour', hint: 'The colour of the writing on the grid', type: 'color', more: true },
   { key: 'grid.font', cat: 'grid', group: 'Labels', label: 'Typeface', hint: 'The typeface of grid labels and sector names', type: 'font', more: true },
-  { key: 'grid.compass', cat: 'grid', group: 'Labels', label: 'Direction of the galactic centre', hint: 'On a map of the real stars: an arrow at the top, towards the centre of the galaxy', type: 'bool', more: true },
+  { key: 'grid.compass', cat: 'grid', group: 'Labels', label: 'Arrow to the galactic centre (at the edge)', hint: 'On a map of the real stars: a fixed arrow at the top edge of the grid, towards the centre of the galaxy. The Compass (Legend and titles) is a corner badge that turns with the camera', type: 'bool', more: true },
   { key: 'grid.sectors', cat: 'grid', group: 'Sectors', label: 'Sector names', hint: 'A name written in every square or hexagon (C4), or in every piece between two rings and two spokes (B 3). Sectors are named from the top left, or from the top going clockwise', type: 'bool' },
   { key: 'grid.sectorSize', cat: 'grid', group: 'Sectors', label: 'Size of sector names', hint: 'How large sector names are written', type: 'num', min: 0.5, max: 3, step: 0.05, when: ['grid.sectors', []] },
   { key: 'grid.sectorOpacity', cat: 'grid', group: 'Sectors', label: 'Strength of sector names', hint: 'How strongly sector names show', type: 'num', ...pc, more: true, when: ['grid.sectors', []] },
@@ -257,7 +257,7 @@ export const FIELDS: LookField[] = [
   { key: 'legend.places', cat: 'legend', group: 'Legend', label: 'Places and regions', hint: 'Each kind of place and region on the map', type: 'bool', when: ['legend.key', []] },
   { key: 'legend.scale', cat: 'legend', group: 'Scale and direction', label: 'Scale bar', hint: 'A bar of a round number of light-years, kept true at every zoom', type: 'bool' },
   { key: 'legend.scalePos', cat: 'legend', group: 'Scale and direction', label: 'Scale bar sits', hint: 'Which corner the scale bar sits in', type: 'pick', options: CORNERS, when: ['legend.scale', []] },
-  { key: 'legend.compass', cat: 'legend', group: 'Scale and direction', label: 'Compass', hint: 'An arrow towards the galactic centre (on a map of invented stars: towards the top of the map, “coreward”), turning with the camera', type: 'bool' },
+  { key: 'legend.compass', cat: 'legend', group: 'Scale and direction', label: 'Compass (corner badge)', hint: 'A badge in a corner, unlike the grid’s fixed arrow at the edge: an arrow towards the galactic centre (on a map of invented stars: towards the top of the map, “coreward”), turning with the camera', type: 'bool' },
   { key: 'legend.date', cat: 'legend', group: 'Date stamp', label: 'Date stamp', hint: 'The date shown, in the project’s calendar, kept up to date as a shot plays', type: 'bool' },
   { key: 'legend.datePos', cat: 'legend', group: 'Date stamp', label: 'Sits', hint: 'Which corner the date stamp sits in', type: 'pick', options: CORNERS, when: ['legend.date', []] },
   { key: 'legend.dateSize', cat: 'legend', group: 'Date stamp', label: 'Size', hint: 'How large the date is written', type: 'num', min: 0.5, max: 4, step: 0.05, when: ['legend.date', []] },
@@ -278,8 +278,8 @@ export const FIELDS: LookField[] = [
   { key: 'depth.restStalks', cat: 'depth', group: 'Stalks', label: 'Stalks of the other stars', hint: 'In the tilt view: how strongly the stars not chosen above show a stalk. At 0 they have none', type: 'num', ...pc, more: true },
   { key: 'depth.tint', cat: 'depth', group: 'Depth tint', label: 'Strength', hint: 'Stars above the map are drawn larger and brighter, stars below it smaller and dimmer. At 0 height changes nothing', type: 'num', ...pc },
   { key: 'depth.tintReach', cat: 'depth', group: 'Depth tint', label: 'Full effect at', hint: 'A star this far above or below the map shows the whole effect; nearer ones show less', type: 'num', min: 2, max: 200, step: 1, unit: 'ly', when: ['depth.tint', []] },
-  { key: 'depth.tiltAngle', cat: 'depth', group: 'Tilt view', label: 'Tilt button lays it back to', hint: 'How far the Tilt button lays the map back, in degrees. 0 is straight above', type: 'num', min: 15, max: 75, step: 1 },
-  { key: 'depth.floor', cat: 'depth', group: 'Tilt view', label: 'The table', hint: 'In the tilt view: how strongly the table the map lies on shows. At 0 there is none', type: 'num', ...pc },
+  { key: 'depth.tiltAngle', cat: 'depth', group: 'Tilt view', label: 'Tilt button’s angle (degrees)', hint: 'How far the Tilt button lays the map back, in degrees. 0 is straight above', type: 'num', min: 15, max: 75, step: 1 },
+  { key: 'depth.floor', cat: 'depth', group: 'Tilt view', label: 'Table under the map', hint: 'In the tilt view: how strongly the table the map lies on shows. At 0 there is none', type: 'num', ...pc },
 
   // ---- Motion
   { key: 'motion.frontColour', cat: 'motion', group: 'A sweeping front', label: 'Colour of the line', hint: 'The bright line of the "Front line" change style: the colour of the power that is winning, or one colour', type: 'pick', options: [['power', 'The winning power’s'], ['one', 'One colour']] },

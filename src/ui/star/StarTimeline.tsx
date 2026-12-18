@@ -22,6 +22,7 @@ const PLAY_RATES = [0.1, 0.5, 1, 5, 20, 100, 500];
 function ribbonStar(): Star | null {
   const st = store, sel = st.selection;
   if (!st.world || !st.onStarMap || !st.layerId || !st.borderSettings.on || !sel) return null;
+  if (!st.world.all('entity').some(isPower)) return null; // (starmap-69) only once the map has a power
   if (sel.kind === 'stars') return sel.ids.length === 1 ? st.scene.byId.get(sel.ids[0]) ?? null : null;
   if (sel.kind !== 'point') return null;
   const cfg = starMapSettings(st.world.get('map_space', st.spaceId));
@@ -93,14 +94,22 @@ function ticks(start: number, end: number, u: Unit): Array<{ t: number; label: s
   return out;
 }
 
+/** (starmap-15) The star map's timeline is a slim strip (ruler and Play) where it has little to show: in Stars and
+ *  Style, and while the map has no changes; in full in Territory once changes exist, or when opened by hand. */
+export function starTimelineSlim(s: typeof store): boolean {
+  if (!s.onStarMap || s.mode !== 'world' || s.starTimelineOpen) return false;
+  return s.starMode !== 'territory' || !(s.engine?.changeInstants().length);
+}
+
 export function Timeline() {
   const s = useStore();
   const ref = useRef<HTMLCanvasElement | null>(null);
   const wrap = useRef<HTMLDivElement | null>(null);
   const [w, setW] = useState(800);
   const [h, setH] = useState(150);
-  const drag = useRef<null | { kind: 'scrub' } | { kind: 'mark' } | { kind: 'pan'; x: number; start: number; end: number }>(null);
-  const bars = useRef<Array<{ id: string; x0: number; x1: number; y: number }>>([]);
+  const drag = useRef<null | { kind: 'scrub' } | { kind: 'mark' } | { kind: 'pan'; x: number; start: number; end: number }
+    | { kind: 'bar'; id: string; edge: 'move' | 'end'; x: number; from: Instant; to: Instant | null; days: number; moved: boolean }>(null);
+  const bars = useRef<Array<{ id: string; x0: number; x1: number; end: number | null; y: number }>>([]);
   const lanesTop = useRef(RULER);
 
   useEffect(() => {
@@ -109,6 +118,47 @@ export function Timeline() {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // (starmap-80) On opening a map, a play speed that plays its whole story in about ten seconds.
+  useEffect(() => {
+    if (!store.onStarMap || !store.engine) return;
+    const times = store.engine.changeInstants();
+    if (times.length < 2) return;
+    const span = toApproxYear(times[times.length - 1]) - toApproxYear(times[0]);
+    const want = span / 10;
+    const rate = PLAY_RATES.reduce((a, b) => (Math.abs(Math.log(b / want)) < Math.abs(Math.log(a / want)) ? b : a));
+    if (rate !== store.playRate) store.set({ playRate: rate });
+  }, [s.spaceId]);
+
+  // (starmap-3) The timeline keeps the story in sight by itself: when the date moves out of the part shown it slides
+  // along, and a change made outside it widens it to take the change in.
+  const dateYear = toApproxYear(s.time);
+  useEffect(() => {
+    if (!store.onStarMap || !Number.isFinite(dateYear)) return;
+    const { start: a, end: b } = store.timeline;
+    if (dateYear < a || dateYear > b) { const half = (b - a) / 2; store.set({ timeline: { start: dateYear - half, end: dateYear + half } }); }
+  }, [dateYear]);
+  const known = useRef<Set<string> | null>(null);
+  const eventIds = s.world ? s.world.all('event').map((e) => e.id) : [];
+  useEffect(() => {
+    const w = store.world;
+    if (!w) return;
+    const now = new Set(eventIds);
+    const before = known.current;
+    known.current = now;
+    if (!before || !store.onStarMap) return;
+    let lo = Infinity, hi = -Infinity;
+    for (const id of now) {
+      if (before.has(id) || id === BASE_EVENT_ID) continue;
+      const e = w.get('event', id);
+      if (!e) continue;
+      const a = toApproxYear(fromStore(e.start_day, e.start_ms)), b = e.end_day !== null ? toApproxYear(fromStore(e.end_day, e.end_ms ?? 0)) : a;
+      lo = Math.min(lo, a); hi = Math.max(hi, b);
+    }
+    if (!Number.isFinite(lo)) return;
+    const { start: a, end: b } = store.timeline, pad = (b - a) * 0.05;
+    if (lo < a + pad || hi > b - pad) store.set({ timeline: { start: Math.min(a, lo - pad * 2), end: Math.max(b, hi + pad * 2) } });
+  }, [eventIds.join('|')]);
 
   const { start, end } = s.timeline;
   const xOf = (y: number) => ((y - start) / (end - start)) * w;
@@ -243,7 +293,7 @@ export function Timeline() {
       ctx.fillStyle = '#e8eef4';
       ctx.fillText(label, Math.max(x0, 0) + (x1 - x0 > tw + 8 ? 4 : x1 - x0 + 4), y + (LANE - 6) / 2);
       ctx.globalAlpha = 1;
-      bars.current.push({ id: e.id, x0, x1: Math.max(x1, x0 + tw + 8), y });
+      bars.current.push({ id: e.id, x0, x1: Math.max(x1, x0 + tw + 8), end: e.end_day !== null ? x1 : null, y });
     }
     // The date the map is compared with (ghost, gains and losses).
     if ((s.starCompare.ghost || s.starCompare.gains) && s.starCompare.at && s.onStarMap) {
@@ -288,7 +338,10 @@ export function Timeline() {
     const hit = bars.current.find((b) => x >= b.x0 && x <= b.x1 && y >= b.y && y <= b.y + LANE - 6);
     if (hit) {
       const ev = store.world!.get('event', hit.id)!;
-      store.set({ selection: { kind: 'event', id: hit.id }, time: fromStore(ev.start_day, ev.start_ms) });
+      const from = fromStore(ev.start_day, ev.start_ms), to = ev.end_day !== null ? fromStore(ev.end_day, ev.end_ms ?? 0) : null;
+      store.set({ selection: { kind: 'event', id: hit.id }, time: from });
+      // (starmap-43) Dragged, the bar moves the event's date; its end, dragged, changes how long it lasts.
+      if (ev.id !== BASE_EVENT_ID && !e.altKey) drag.current = { kind: 'bar', id: hit.id, edge: hit.end !== null && Math.abs(x - hit.end) < 5 ? 'end' : 'move', x, from, to, days: 0, moved: false };
       return;
     }
     drag.current = { kind: 'scrub' };
@@ -305,6 +358,13 @@ export function Timeline() {
     e.currentTarget.style.cursor = d?.kind === 'pan' ? 'grabbing' : d ? 'col-resize' : mark ? 'col-resize' : bars.current.some((b) => px >= b.x0 && px <= b.x1 && py >= b.y && py <= b.y + LANE - 6) ? 'pointer' : 'default';
     if (!d) return;
     const x = localX(e);
+    if (d.kind === 'bar') {
+      if (!d.moved && Math.abs(x - d.x) < 4) return;
+      d.moved = true;
+      d.days = timeAtX(x).day - timeAtX(d.x).day;
+      store.setTime(d.edge === 'end' && d.to ? add(d.to, d.days) : add(d.from, d.days));
+      return;
+    }
     if (d.kind === 'scrub') store.setTime(timeAtX(x));
     else if (d.kind === 'mark') store.set({ starCompare: { ...store.starCompare, at: timeAtX(x) } });
     else {
@@ -336,7 +396,7 @@ export function Timeline() {
   });
 
   return (
-    <div className="timeline">
+    <div className={`timeline${starTimelineSlim(s) ? ' slim' : ''}`} data-testid="star-timeline">
       {s.onStarMap && <TimeTools />}
       <div className="timeline-canvas" ref={wrap}>
         <canvas
@@ -344,7 +404,15 @@ export function Timeline() {
           style={{ width: w, height: h }}
           onPointerDown={onDown}
           onPointerMove={onMove}
-          onPointerUp={() => (drag.current = null)}
+          onPointerUp={() => {
+            const d = drag.current;
+            drag.current = null;
+            if (d?.kind !== 'bar' || !d.moved || !d.days) return;
+            const ok = d.edge === 'end' && d.to
+              ? store.execute((wd) => cmd.updateEvent(wd, d.id, { end: compare(add(d.to!, d.days), d.from) < 0 ? d.from : add(d.to!, d.days) }))
+              : store.execute((wd) => cmd.updateEvent(wd, d.id, { start: add(d.from, d.days), ...(d.to ? { end: add(d.to, d.days) } : {}) }));
+            if (ok !== undefined) store.setTime(d.edge === 'end' && d.to ? d.from : add(d.from, d.days));
+          }}
           onDoubleClick={() => { store.fitTimeline(); store.notify(); }}
           onContextMenu={(e) => e.preventDefault()}
           data-testid="timeline"
@@ -355,6 +423,9 @@ export function Timeline() {
   );
 }
 
+/** (starmap-96) Why the Compare buttons are grey. */
+const OFF = 'Borders are off: turn them on in Territory, in the Borders panel (click empty map, nothing chosen)';
+
 /** Beside a star map's timeline: play the history, and see change while you work. */
 function TimeTools() {
   const s = useStore();
@@ -362,8 +433,14 @@ function TimeTools() {
   const borders = s.borderSettings.on && !!s.layerId;
   const flip = (key: 'ghost' | 'gains') => {
     const on = !c[key];
-    s.set({ starCompare: { ...c, [key]: on, at: c.at ?? s.time } });
-    if (on && (!c.at || compare(c.at, s.time) === 0)) s.toast(`${gregorian.format(c.at ?? s.time, 'day')} is marked. Move the date to compare with it.`);
+    // (starmap-41) Compared at once with the map before the last change up to the date shown (the day before it).
+    let at = c.at ?? s.time;
+    if (on && compare(at, s.time) >= 0) {
+      const last = [...(s.engine?.changeInstants() ?? [])].reverse().find((x) => compare(x, s.time) <= 0);
+      if (last) at = add(last, -1);
+    }
+    s.set({ starCompare: { ...c, [key]: on, at } });
+    if (on && !c.ghost && !c.gains && compare(at, s.time) === 0) s.toast(`${gregorian.format(at, 'day')} is marked. Move the date to compare with it.`);
   };
   return (
     <div className="time-tools" data-testid="time-tools">
@@ -372,12 +449,17 @@ function TimeTools() {
         <select value={s.playRate} onChange={(e) => s.set({ playRate: Number(e.target.value) })} title="How fast the date runs: years of story for each second" data-testid="time-rate">
           {PLAY_RATES.map((v) => <option key={v} value={v}>{v} {v === 1 ? 'year' : 'years'}/s</option>)}
         </select>
+        {/* (starmap-55) As on the studios' timeline: every change in view. */}
+        <button onClick={() => { s.fitTimeline(); s.notify(); }} title="Show every change on the timeline (a double-click on it does the same)" data-testid="time-fit">Fit</button>
+        <button className="fold-tl" onClick={() => s.set({ starTimelineOpen: !s.starTimelineOpen })} title={starTimelineSlim(s) ? 'Open the timeline in full, with its events' : 'Fold the timeline to a slim strip'} data-testid="time-open">{starTimelineSlim(s) ? '▴' : '▾'}</button>
       </div>
-      <div className="line">
-        <button className={c.ghost ? 'on' : ''} disabled={!borders} onClick={() => flip('ghost')} title="Ghost: the border of the marked date, as a faint outline over today's" data-testid="time-ghost">Ghost</button>
-        <button className={c.gains ? 'on' : ''} disabled={!borders} onClick={() => flip('gains')} title="Gains and losses: space won since the marked date is tinted green, space lost red. With a power selected, only its own." data-testid="time-gains">± Gains</button>
-        <button className={s.starCount ? 'on' : ''} disabled={!borders} onClick={() => s.set({ starCount: !s.starCount })} title="Star count: a graph of how many stars each power holds, year by year" data-testid="time-count">Count</button>
-      </div>
+      {/* (starmap-42) Plain names, under one "Compare" as on History's time bar; (starmap-15) only where borders change. */}
+      {s.starMode === 'territory' && <div className="line compare">
+        <span className="muted small-label">Compare</span>
+        <button className={c.ghost ? 'on' : ''} disabled={!borders} onClick={() => flip('ghost')} title={borders ? "Old border: the border of the marked date, as a faint outline over today's" : OFF} data-testid="time-ghost">Old border</button>
+        <button className={c.gains ? 'on' : ''} disabled={!borders} onClick={() => flip('gains')} title={borders ? 'Won and lost: space won since the marked date is tinted green, space lost red. With a power selected, only its own.' : OFF} data-testid="time-gains">Won and lost</button>
+        <button className={s.starCount ? 'on' : ''} disabled={!borders} onClick={() => s.set({ starCount: !s.starCount })} title={borders ? 'Stars held: a graph of how many stars each power holds, year by year' : OFF} data-testid="time-count">Stars held</button>
+      </div>}
       {(c.ghost || c.gains) && c.at && (
         <div className="marked" data-testid="time-marked">
           <span className="muted">Compared with</span> <b>{gregorian.format(c.at, 'day')}</b>

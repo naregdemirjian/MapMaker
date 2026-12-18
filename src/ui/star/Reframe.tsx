@@ -62,7 +62,8 @@ export function ReframeDialog() {
       rotation = layFlat(normal);
       note = `The ${points.length.toLocaleString()} selected ${points.length === 1 ? 'star lies' : 'stars lie'} within ${furthestFromPlane(points, normal).toFixed(1)} light-years of the new plane.`;
     }
-    if (facing === 'free') rotation = freeTurn(numberOr(turn), numberOr(tipUp), numberOr(tipRight));
+    if (facing === 'free') rotation = freeTurn(-numberOr(turn), // (starmap-127) typed clockwise, as a text's Turn
+      numberOr(tipUp), numberOr(tipRight));
     const rf: Reframe = { centre: c, rotation };
     if (reframeTiltDeg(rf) > MAX_TILT_DEG + 1e-6) return { rf: null, problem: `That tilts the map's plane by ${reframeTiltDeg(rf).toFixed(0)}°; ${MAX_TILT_DEG}° is the most, or what is drawn on the map would be squashed flat.`, note };
     return { rf, problem: '', note };
@@ -117,7 +118,7 @@ export function ReframeDialog() {
             <label className="check"><input type="radio" name="reframe-facing" checked={facing === 'free'} onChange={() => setFacing('free')} data-testid="reframe-free" /> Turn and tip it freely</label>
             {facing === 'free' && (
               <div className="three">
-                <label title="Turn the map in its plane, anticlockwise as you see it">Turn (°)<input type="number" step={5} value={turn} onChange={(e) => setTurn(e.target.value)} data-testid="reframe-turn" /></label>
+                <label title="Turn the map in its plane, clockwise as you see it (as a text's Turn); a minus turns it anticlockwise">Turn (degrees, clockwise)<input type="number" step={5} value={turn} onChange={(e) => setTurn(e.target.value)} data-testid="reframe-turn" /></label>
                 <label title="Tip the top of the map towards you (negative: away)">Tip the top (°)<input type="number" step={5} min={-MAX_TILT_DEG} max={MAX_TILT_DEG} value={tipUp} onChange={(e) => setTipUp(e.target.value)} data-testid="reframe-tip-up" /></label>
                 <label title="Tip the right side of the map towards you (negative: away)">Tip the right side (°)<input type="number" step={5} min={-MAX_TILT_DEG} max={MAX_TILT_DEG} value={tipRight} onChange={(e) => setTipRight(e.target.value)} data-testid="reframe-tip-right" /></label>
               </div>

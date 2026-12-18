@@ -816,7 +816,8 @@ export class StarBorderPainter {
             const size = Math.min(most, 1.5 * sp.room * m.k, (0.9 * L) / (sum + spacing * gaps));
             if (!best || size > best.size * 1.03) best = { size, from: sp.from, to: sp.to, length: L };
           }
-          if (best && best.size >= 10 * u) {
+          // (starmap-104) A name bent along a small territory only when it can be read; else the plain label.
+          if (best && best.size >= 13 * u) {
             const size = best.size;
             // Letters are spread to span the territory, up to a point.
             const natural = size * (sum + spacing * gaps);
