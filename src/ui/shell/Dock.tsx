@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { BUILD_TOOLS_W, buildToolsLeft } from '../components/FlatBuild.tsx';
 import { dockPanel, floatPanel, placeFloat, resizeAt, activate, topStacks, visiblePanels, holds, holderOf, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
-import { panelInfo, panelOn, homeDock, type Page } from './studios.ts';
+import { panelInfo, panelOn, closableOn, homeDock, type Page } from './studios.ts';
 import { keyWords } from '../keys.ts';
 import { PanelContent, panelTitle } from './panels.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
@@ -280,8 +280,8 @@ function Tabs({ holder, page, onEmptyPress }: { holder: DockStack | DockFloat; p
         'divider' as const,
       ] : []),
       { label: `Float ${panelTitle(p, page)}`, run: () => { const r = (e.target as HTMLElement).closest('[data-dock-holder]')!.getBoundingClientRect(), area = document.querySelector('.dock-area')!.getBoundingClientRect(); store.setDock(floatPanel(store.dockNow(), p, { x: Math.round(r.left - area.left + 30), y: Math.round(r.top - area.top + 30), w: Math.max(260, Math.min(420, r.width)), h: Math.max(200, Math.min(520, r.height)) })); }, testId: 'dock-menu-float' },
-      { label: `Close ${panelTitle(p, page)}`, run: () => store.closePanel(p), disabled: panelInfo(p)?.closable === false, testId: 'dock-menu-close' },
-      { label: 'Close the group', run: () => { for (const q of holder.panels) store.closePanel(q); }, disabled: holder.panels.some((q) => panelInfo(q)?.closable === false), testId: 'dock-menu-close-group' },
+      { label: `Close ${panelTitle(p, page)}`, run: () => store.closePanel(p), disabled: !closableOn(p, page), testId: 'dock-menu-close' },
+      { label: 'Close the group', run: () => { for (const q of holder.panels) store.closePanel(q); }, disabled: holder.panels.some((q) => !closableOn(q, page)), testId: 'dock-menu-close-group' },
     ], panelTitle(p, page));
   };
   const empty = (e: React.PointerEvent<HTMLDivElement>) => { if (e.target === e.currentTarget || e.target === strip.current) onEmptyPress?.(e); };
@@ -295,7 +295,7 @@ function Tabs({ holder, page, onEmptyPress }: { holder: DockStack | DockFloat; p
             <div key={p} role="tab" tabIndex={0} aria-selected={on} className={`dock-tab ${on ? 'on' : ''}`} title={panelInfo(p)?.hint ?? title} data-testid={`dock-tab-${p}`}
               onPointerDown={(e) => pressTab(e, p, holder.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') store.setDock(activate(store.dockNow(), holder.id, p)); }}>
               <span className="dock-tab-name">{lone ? '⋮⋮' : title}</span>
-              {!lone && on && panelInfo(p)?.closable !== false && <button className="dock-tab-close" aria-label={`Close ${title}`} title={`Close ${title}`} data-testid={`dock-close-${p}`}
+              {!lone && on && closableOn(p, page) && <button className="dock-tab-close" aria-label={`Close ${title}`} title={`Close ${title}`} data-testid={`dock-close-${p}`}
                 onPointerDown={(e) => e.stopPropagation()} onClick={() => store.closePanel(p)}>×</button>}
             </div>
           );

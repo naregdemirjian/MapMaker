@@ -6,7 +6,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useEscapeCloses } from '../keys.ts';
 import { createPortal } from 'react-dom';
-import { useStore } from '../store.ts';
+import { useStore, store } from '../store.ts';
+import { isBaseEvent } from '../../world-model/schema.ts';
+import { listedHere } from '../events-here.ts';
 import { drawsOn, type Page } from '../shell/studios.ts';
 
 /** How a map's own controls are shown on the page in hand. */
@@ -85,4 +87,40 @@ export function QuietViews() {
       {views.map((v) => <button key={v.id} className={v.on ? 'on' : ''} disabled={!!v.disabled} title={v.disabled ?? v.hint} onClick={() => s.chooseView(v.id)} data-testid={`quiet-view-${v.id}`}>{v.name}</button>)}
     </div>
   );
+}
+
+/**
+ * (D518, timeline-15, planets-2) The Timeline's small map in its ☰: it follows the chosen event (on at first), and
+ * opens History at the date and the place it shows.
+ */
+export function PreviewChoices() {
+  const s = useStore();
+  if (s.pageNow() !== 'timeline' || s.mode !== 'world') return null;
+  return (
+    <div className="quiet-preview">
+      <label className="check" title="When an event is chosen, the small map moves to the land and places it changes"><input type="checkbox" checked={s.previewFollow} onChange={(e) => s.set({ previewFollow: e.target.checked })} data-testid="preview-follow" /> Follow the chosen event</label>
+      <button className="small" onClick={() => s.openInHistory()} title="History at this date and this place (a double-click on the small map does the same)" data-testid="preview-open-history">Open in History ↗</button>
+    </div>
+  );
+}
+
+/**
+ * (D518, timeline-15) The Timeline's small map framed on the story's own region when it is first shown (where its
+ * events change the map), and on the chosen event's places while "Follow the chosen event" is on.
+ */
+export function usePreviewFollow(on: boolean) {
+  const s = useStore();
+  const ev = s.selection?.kind === 'event' ? s.selection.id : null;
+  const first = on && !s.hasCamera();
+  useEffect(() => {
+    if (!on) return;
+    const w = store.world;
+    if (!w) return;
+    // (Once the panel has its size: a frame worked out for another size would be off.)
+    const t = setTimeout(() => {
+      if (ev && store.previewFollow && !isBaseEvent(ev)) { store.frameEvents([ev]); return; }
+      if (first) store.frameEvents(w.all('event').filter((e) => !isBaseEvent(e.id) && listedHere(e)).map((e) => e.id));
+    }, 60);
+    return () => clearTimeout(t);
+  }, [on, ev, s.spaceId, s.previewFollow, first]);
 }

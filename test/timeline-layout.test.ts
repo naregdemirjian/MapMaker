@@ -20,13 +20,26 @@ test('timeline: too many for its lanes, a track drops names, then runs events to
   assert.ok(bare.lanes <= MAX_LANES);
   assert.equal(bare.bars.length, 12);
   assert.equal(bare.bars.filter((b) => b.label).length, 1, 'only the last has room for its name');
-  // Three hundred on top of one another: blocks, each saying how many it holds, and a lone event far off as itself.
+  // Three hundred on top of one another: (D518, scale-5) the track keeps its lanes, only the events that find no lane
+  // free run together into blocks saying how many they hold; a lone event far off stays itself.
   const many = [...Array.from({ length: 300 }, (_, i) => ev(`m${i}`, 100 + (i % 150), 100 + (i % 150) + 40)), ev('far', 900, 940)];
   const run = layoutTrack(many);
-  assert.equal(run.lanes, 1);
-  assert.deepEqual(run.bars.map((b) => b.ids.length), [300, 1]);
-  assert.equal(run.bars[0].x0, 100);
-  assert.equal(run.bars[1].ids[0], 'far');
+  assert.equal(run.lanes, MAX_LANES);
+  assert.equal(run.bars.reduce((n, b) => n + b.ids.length, 0), 301, 'every event counted once');
+  assert.ok(run.bars.some((b) => b.ids.length > 1));
+  assert.equal(Math.min(...run.bars.map((b) => b.x0)), 100);
+  assert.deepEqual(run.bars.find((b) => b.ids.includes('far'))!.ids, ['far']);
+  // With room under the tracks, a crowded track takes more lanes, so fewer run together.
+  const roomy = layoutTracks(many.map((e) => ({ ...e, track: 't' })), [{ id: 't', folded: false }], 0, 40 * LANE);
+  assert.ok(roomy.tracks[0].bars.length > run.bars.length && roomy.height <= 40 * LANE);
+});
+
+test('timeline: an event taken out of a longer one (D518, scale-2) stands on a lane of its own', () => {
+  const war = { ...ev('war', 0, 300, 40), span: [0, 300] as [number, number] }, battle = { ...ev('b', 20, 60, 40), span: [20, 60] as [number, number] };
+  assert.equal(layoutTrack([war, battle]).bars.length, 1);
+  const apart = layoutTrack([war, { ...battle, apart: true }]);
+  assert.equal(apart.bars.length, 2);
+  assert.ok(!apart.bars[0].kids && !apart.bars[1].kids);
 });
 
 test('timeline: tracks lie one under another; a folded one is a thin line of marks; bars are found by place', () => {
@@ -81,7 +94,7 @@ test('timeline: an event inside a longer one of its track is drawn within it, no
   assert.equal(held.bars[0].kids!.length, 300);
   // Run together into a block, the events inside are counted in it.
   const run = layoutTrack([...Array.from({ length: 300 }, (_, i) => m(i)), { ...ev('k', 110, 115), span: [110, 115] as [number, number] }]);
-  assert.deepEqual(run.bars.map((b) => b.ids.length), [301]);
+  assert.equal(run.bars.reduce((n, b) => n + b.ids.length, 0), 301);
 });
 
 test('timeline: a value snaps to the nearest of some values within reach, else stays', () => {

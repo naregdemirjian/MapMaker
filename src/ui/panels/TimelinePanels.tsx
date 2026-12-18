@@ -78,7 +78,7 @@ export function GroupsPanel() {
       <div className={`gp-row ${chosen.has(cmd.UNGROUPED) ? '' : 'off'}`} data-testid="gp-row-ungrouped">
         <input type="checkbox" checked={chosen.has(cmd.UNGROUPED)} onChange={(e) => toggle(cmd.UNGROUPED, e.target.checked)} title="Events in no group, shown or not" data-testid="gp-show-ungrouped" />
         <span className="swatch" style={{ background: '#4f7ca8' }} />
-        <span className="gp-name muted">Not in a group</span>
+        <span className="gp-name muted">Other events (in no group)</span>
         <span className="muted gp-count">{loose}</span>
       </div>
       <div className="group-new">

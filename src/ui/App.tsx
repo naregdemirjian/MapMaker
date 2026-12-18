@@ -10,6 +10,7 @@ import { StudioBar, StatusBar } from './shell/Shell.tsx';
 import { DockArea } from './shell/Dock.tsx';
 import { hasTools } from './shell/studios.ts';
 import { arrowStep } from '../core-time/steps.ts';
+import { add, fromApproxYear, toApproxYear, instant, MS_PER_DAY } from '../core-time/index.ts';
 import { calendarNow } from './calendar-now.ts';
 import { useStore, store } from './store.ts';
 import { stepChange as stepStarChange, starTimelineSlim } from './star/StarTimeline.tsx';
@@ -239,7 +240,15 @@ export function App() {
         if (Number.isFinite(t.day)) {
           e.preventDefault();
           if (store.historyPlay.on) store.set({ historyPlay: { ...store.historyPlay, on: false } });
-          store.setTime(arrowStep(t, e.key === 'ArrowRight' ? 1 : -1, e, calendarNow()));
+          // (D521, timeline-45) On the Timeline page a plain arrow steps by a small mark of the ruler (a fiftieth of the
+          // years in view, rounded): a day barely moved the playhead with centuries in view. The keys with Ctrl as before.
+          const plain = !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
+          if (plain && store.pageNow() === 'timeline' && store.timelineView === 'tracks') {
+            const span = (store.timeline.end - store.timeline.start) / 50, d = e.key === 'ArrowRight' ? 1 : -1;
+            const days = span * 365.2425;
+            const unit = [1, 7, 30.436875, 91.3, 365.2425, 5 * 365.2425, 10 * 365.2425, 25 * 365.2425, 50 * 365.2425, 100 * 365.2425, 500 * 365.2425, 1000 * 365.2425].find((u) => u >= days * 0.7) ?? days;
+            store.setTime(unit < 365 ? add(t, d * Math.round(unit)) : (() => { const y = fromApproxYear(toApproxYear(t) + d * unit / 365.2425); return instant(Math.round(y.day + y.ms / MS_PER_DAY)); })());
+          } else store.setTime(arrowStep(t, e.key === 'ArrowRight' ? 1 : -1, e, calendarNow()));
         }
       }
       // Delete: everything chosen in the lists (the Border points tool uses Delete for points). Backspace too

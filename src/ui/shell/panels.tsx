@@ -83,6 +83,7 @@ export function PanelContent({ id }: { id: PanelId }) {
 
 /** The name on a panel's tab (the viewer is the map, or in Presentation the shot's preview). */
 export function panelTitle(id: PanelId, page: Parameters<typeof presents>[0]): string {
-  if (id === VIEWER) return presents(page) ? 'Preview' : 'Map';
+  // (D524, timeline-92) On the Timeline page too the small map is a preview.
+  if (id === VIEWER) return presents(page) || page === 'timeline' ? 'Preview' : 'Map';
   return panelInfo(id)?.title ?? id;
 }

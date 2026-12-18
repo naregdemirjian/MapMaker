@@ -71,7 +71,7 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
                     <td><input value={m.short ?? ''} placeholder={m.name.slice(0, 3)} onChange={(e) => month(i, { short: e.target.value || undefined })} className="short" /></td>
                     <td><NumberField value={m.days} min={0} max={1000} step={1} onCommit={(n) => month(i, { days: Math.round(n) })} testId={`calendar-days-${i}`} /></td>
                     <td><NumberField value={m.leapDays ?? 0} min={0} max={100} step={1} onCommit={(n) => month(i, { leapDays: Math.round(n) || undefined })} testId={`calendar-leap-${i}`} /></td>
-                    <td><button className="link" disabled={draft.months.length < 2} onClick={() => set({ months: draft.months.filter((_, j) => j !== i) })} title={`Remove ${m.name}`} aria-label={`Remove ${m.name}`}>{narrow ? '×' : 'Remove'}</button></td>
+                    <td><button className="small cal-remove" disabled={draft.months.length < 2} onClick={() => set({ months: draft.months.filter((_, j) => j !== i) })} title={`Remove ${m.name}`} aria-label={`Remove ${m.name}`}>{narrow ? '×' : 'Remove'}</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -83,14 +83,16 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
               <div className="row-inline calendar-leap">
                 <span>Every</span><input className="short" value={num(leap.every)} onChange={(e) => set({ leap: { ...leap, every: Math.max(1, Math.round(Number(e.target.value)) || 1) } })} data-testid="calendar-leap-every" /><span>years, except every</span>
                 <input className="short" value={num(leap.except)} placeholder="–" onChange={(e) => set({ leap: { ...leap, except: optInt(e.target.value) } })} /><span>but every</span>
-                <input className="short" value={num(leap.but)} placeholder="–" onChange={(e) => set({ leap: { ...leap, but: optInt(e.target.value) } })} /><span>(counted from year</span>
-                <input className="short" value={num(leap.offset ?? 0)} onChange={(e) => set({ leap: { ...leap, offset: optInt(e.target.value) } })} /><span>)</span>
+                <input className="short" value={num(leap.but)} placeholder="–" onChange={(e) => set({ leap: { ...leap, but: optInt(e.target.value) } })} /><span>counted from year</span>
+                <input className="short" value={num(leap.offset ?? 0)} onChange={(e) => set({ leap: { ...leap, offset: optInt(e.target.value) } })} />
               </div>
             )}
             <h4>Its days</h4>
             <div className="two">
               <label title="The day of the Gregorian calendar whose midnight begins year 1">Year 1 began on
                 <DateField cal={gregorian} value={instant(draft.epochDay)} onChange={(t) => t && Number.isFinite(t.day) && set({ epochDay: t.day })} testId="calendar-epoch" />
+                {/* (D520, dialogs-166) What the date is asked for, and in which calendar. */}
+                <span className="muted small-text">A date in our usual calendar: the day this calendar's year 1 begins, which ties its dates to the history's.</span>
               </label>
               <label title="Hours in its day: a world turning faster or slower than the Earth">Hours in a day
                 <NumberField value={draft.dayHours ?? 24} min={1} max={1000} step={1} onCommit={(n) => set({ dayHours: n === 24 ? undefined : n })} testId="calendar-hours" />
@@ -100,7 +102,7 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
               <input value={(draft.weekdays ?? []).join(', ')} onChange={(e) => { const w = e.target.value.split(',').map((x) => x.trim()).filter(Boolean); set({ weekdays: w.length ? w : undefined }); }} data-testid="calendar-weekdays" />
             </label>
             {!!draft.weekdays?.length && (
-              <div className="row-inline">
+              <div className="calendar-week">
                 <label className="check"><input type="checkbox" checked={!!draft.weeksByMonth} onChange={(e) => set({ weeksByMonth: e.target.checked || undefined })} /> The week begins again with each month</label>
                 <label className="inline">Year 1 begins on a
                   <select value={draft.firstWeekday ?? 0} onChange={(e) => set({ firstWeekday: Number(e.target.value) })}>{draft.weekdays.map((d, i) => <option key={i} value={i}>{d}</option>)}</select>

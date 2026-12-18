@@ -1,4 +1,5 @@
 import { GraphicStyleEditor } from './GraphicStyleEditor.tsx';
+import { eventsBox, cameraOn, boxInView } from '../event-places.ts';
 import { settled } from '../keep-typed.ts';
 import { RangeReset } from '../shell/Reset.tsx';
 import { ANIMS_IN, ANIMS_OUT, ANIM_NAMES } from '../../presentation/graphic-style.ts';
@@ -56,27 +57,10 @@ export function ShotsPanel() {
   const s = useStore();
   const w = s.world!;
   const shots = w.all('sequence').sort((a, b) => a.created_seq - b.created_seq);
-  // A timelapse of the whole history (improvement pass): from the first change to the last, at an even pace
-  // (a second for every eight years, 10 s to 2 min), the date shown to the year, every change animated.
+  // A timelapse of the whole history: made by the store (D522), as the History menu makes it too.
   // (D499, session-18) With no dated change it is grey, its reason on hover, so "+ Shot" is the clear choice.
   const hasHistory = (s.engine?.changeInstants() ?? []).some((t) => Number.isFinite(t.day));
-  const wholeHistory = () => {
-    const times = (s.engine?.changeInstants() ?? []).filter((t) => Number.isFinite(t.day));
-    if (!times.length) { s.toast('There is no history to show yet: draw or import some changes first.', 'refusal'); return; }
-    const first = times[0], last = times[times.length - 1];
-    const span = Math.max(1, last.day - first.day), pad = Math.max(30, Math.round(span * 0.02));
-    const start = add(first, -pad), end = add(last, pad);
-    const years = (end.day - start.day) / 365.2425;
-    const seconds = Math.max(10, Math.min(120, years / 8));
-    const settings = defaultShot(s.spaceId, s.camera, start, end, 24, seconds);
-    if (s.branch !== MAIN_BRANCH) settings.branch = s.branch;
-    settings.time = settings.time.map((k) => ({ ...k, ease: 'linear' as Ease }));
-    const precision: Precision = years > 30 ? 'year' : years > 2 ? 'month' : 'day';
-    settings.overlays = settings.overlays.map((o) => (o.kind === 'date' ? { ...o, datePrecision: precision } : o));
-    settings.transitions = { ...shotTransitions(settings), mode: 'all' };
-    const id = s.execute((wd) => cmd.createSequence(wd, 'Whole history', settings));
-    if (id) s.set({ shotId: id, shotFrame: 0, presentCamera: null });
-  };
+  const wholeHistory = () => s.shotOfWholeHistory();
   const create = () => {
     let start: Instant = s.time, end: Instant = add(s.time, 365);
     if (s.selection?.kind === 'event') {
@@ -97,8 +81,9 @@ export function ShotsPanel() {
       <section className="section">
         <div className="section-head"><span>Shots</span><span><button className="small" onClick={wholeHistory} disabled={!hasHistory} title={hasHistory ? 'A shot of everything that happens: from the first change to the last, at an even pace, the year counting up, every change animated' : 'There is no history to show yet: draw or import some changes first.'} data-testid="new-shot-history">+ Whole history</button> <button className="small" onClick={create} data-testid="new-shot">+ Shot</button></span></div>
         <div className="section-body">
-          {shots.map((sh) => (
-            <div key={sh.id} className={`row ${s.shotId === sh.id ? 'sel' : ''}`} onClick={() => s.set({ shotId: sh.id, shotFrame: 0, presentCamera: null, spaceId: parseJSON<ShotSettings | null>(sh.settings, null)?.spaceId ?? s.spaceId })}>{sh.name}</div>
+          {/* (D522, scale-27) Numbered by their place, apart from their names. */}
+          {shots.map((sh, i) => (
+            <div key={sh.id} className={`row ${s.shotId === sh.id ? 'sel' : ''}`} onClick={() => s.chooseShot(sh.id, parseJSON<ShotSettings | null>(sh.settings, null)?.spaceId)}><span className="shot-no">{i + 1}</span>{sh.name}</div>
           ))}
           {!shots.length && <div className="muted pad">No shots yet. A shot turns a stretch of history into a camera move you can export. Select an event first to base the shot on its dates.</div>}
         </div>
@@ -721,7 +706,7 @@ function ShotClips() {
         return (
           <div key={sh.id} className={`shot-clip ${on ? 'on' : ''}`} style={{ flexGrow: secs }} data-testid="shot-clip" data-shot={sh.id} title={on ? 'Click or drag to move through the shot' : `Choose “${sh.name}”`}
             onPointerDown={(e) => {
-              if (!on || !st) { store.set({ shotId: sh.id, shotFrame: 0, presentCamera: null, playing: false, spaceId: st?.spaceId ?? store.spaceId }); return; }
+              if (!on || !st) { store.chooseShot(sh.id, st?.spaceId, { playing: false }); return; }
               e.currentTarget.setPointerCapture(e.pointerId);
               drag.current = true;
               store.setLive({ shotFrame: frameAt(e.currentTarget, e.clientX, st.frames), presentCamera: null, playing: false });

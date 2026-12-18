@@ -3,7 +3,7 @@
 // chapter by chapter (the groups of events, as in the table; those in none last).
 
 /** An event as the outline sees it: when it starts and ends, as numbers that compare (days; null: a moment). */
-export interface OutlineEvent { id: string; name: string; start: number; end: number | null }
+export interface OutlineEvent { id: string; name: string; start: number; end: number | null; /** (D518, scale-2) Never under a longer event that only holds it by its dates. */ apart?: boolean }
 /** An event in the outline, with those it holds. */
 export interface OutlineNode { id: string; depth: number; kids: OutlineNode[] }
 
@@ -19,7 +19,7 @@ export function outline(events: OutlineEvent[]): OutlineNode[] {
   const placed: OutlineEvent[] = [];
   for (const e of order) {
     let holder: OutlineEvent | null = null;
-    for (const c of placed) {
+    for (const c of e.apart ? [] : placed) {
       if (len(c) > len(e) && lo(c) <= lo(e) && hi(e) <= hi(c) && (!holder || len(c) < len(holder))) holder = c;
     }
     const node: OutlineNode = { id: e.id, depth: 0, kids: [] };

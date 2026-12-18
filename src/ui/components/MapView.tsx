@@ -1,7 +1,7 @@
 import { ownersInRect, ownersAlong, ownerAtScreen, type MapAt } from '../map-select.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { FlatSideView } from './FlatSide.tsx';
-import { MAIN_BRANCH } from '../../world-model/schema.ts';
+import { MAIN_BRANCH, isBaseEvent } from '../../world-model/schema.ts';
 import { branchName } from '../../temporal-engine/branches.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FrameMeter } from '../frame-meter.ts';
@@ -61,7 +61,7 @@ import { aloneWorld, keptBy } from '../stage.ts';
 import { boxShape, brushPath, screenPath, traceSegs, drawingAt, withoutRepeats, textBox, hitsShape, type LL as DrawLL, type Pt as DrawPt, type DrawAnchor, type TextShape } from '../../domain/drawings.ts';
 import { drawingNow } from '../panels/DrawingLooks.tsx';
 import { CompareBar } from './CompareBar.tsx';
-import { QuietMenu, QuietViews, mapCalm } from './QuietMenu.tsx';
+import { QuietMenu, QuietViews, mapCalm, PreviewChoices, usePreviewFollow } from './QuietMenu.tsx';
 import type { AdjustState } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { flatten, hitTest, splitPiece, moveAnchor, moveHandle, mirror, type Anchor, type Hit } from '../bezier-path.ts';
@@ -415,6 +415,8 @@ export function MapView() {
   // (D495) On the Timeline the map is a quiet preview: the picture alone, its choices behind one faint ☰, and clicks and
   // drags only move and zoom it, whatever tool is in hand.
   const calm = mapCalm(s.pageNow(), false, s.onStarMap), quiet = !presentation && calm.quiet, lookOnly = !presentation && calm.lookOnly;
+  // (D518) The Timeline's small map: framed on its story, then following the chosen event.
+  usePreviewFollow(lookOnly && s.mode === 'world');
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -593,7 +595,8 @@ export function MapView() {
     const fillAround = fl.due && !moving && !shot;
     fl.due = false;
     const namesHidden = moving && vs.names === 'hide';
-    const namesOn = (!shot || shot.labels) && on('names'), citiesOn = (!shot || shot.cities !== false) && on('cities');
+    // (D523, timeline-96) The Timeline's small map draws countries' names but no places' (they crowd it).
+    const namesOn = (!shot || shot.labels) && on('names'), citiesOn = (!shot || shot.cities !== false) && on('cities') && !lookOnly;
     if (namesOn && !namesHidden) passes.add('labels');
     if ((!shot || shot.characters !== false) && on('characters')) passes.add('characters');
     if (citiesOn) passes.add('cities');
@@ -1469,7 +1472,10 @@ export function MapView() {
       if (!ll) return;
       if (!s.placeValue) { store.toast('Choose the character to place first.', 'refusal'); return; }
       const who = s.placeValue;
-      store.execute((wd) => cmd.placeCharacter(wd, { spaceId: s.spaceId, entity: who, lon: ll[0], lat: ll[1], mode: placementMode() }));
+      const made = store.execute((wd) => cmd.placeCharacter(wd, { spaceId: s.spaceId, entity: who, lon: ll[0], lat: ll[1], mode: placementMode() }));
+      // (D519, session-10) A city that stood long before: placed from the beginning in one go.
+      const ef = made && s.placeFromStart && s.world!.get('entity', who)?.type_id === 'settlement' ? s.world!.get('effect', made) : undefined;
+      if (ef && isBaseEvent(ef.event_id)) store.execute((wd) => cmd.placementFromBeginning(wd, made!));
       store.set({ selection: { kind: 'entity', id: who } });
       return;
     }
@@ -1793,6 +1799,13 @@ export function MapView() {
       store.pick('entity', who, { ctrlKey: true }, []);
       return;
     }
+    // (D518, shell-3) The Timeline's small map: a click leaves what is chosen alone (the event in Properties); a country
+    // clicked has its events lit on the timeline, the sea none. Choosing stays on the History and Map Studio maps.
+    if (d.kind === 'pan' && d.moved < 4 && lookOnly && e.button === 0) {
+      const who = store.layerId ? ownerAtScreen(mapAt(), d.startX, d.startY) : null;
+      store.set({ timelineLit: who && who !== store.timelineLit ? who : null });
+      return;
+    }
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0) {
       // An area, line or point under the pointer is chosen (the topmost drawn).
       const [ux, uy] = rotatePoint(d.startX, d.startY, view.width / 2, view.height / 2, -view.rotation);
@@ -2108,6 +2121,13 @@ export function MapView() {
   });
 
   function onDoubleClick(e: React.MouseEvent<HTMLCanvasElement>) {
+    // (D518, timeline-35) The Timeline's small map: History at this date, centred where the double-click was.
+    if (lookOnly && !presentation) {
+      const p = local(e), ll = screenToLonLat(view, p[0], p[1]);
+      if (ll) store.setCamera({ ...store.camera, lon: ll[0], lat: ll[1] });
+      store.openInHistory();
+      return;
+    }
     if (presentation || lookOnly) return;
     if (!side && flatTakes() && flatDouble()) { force((n) => n + 1); return; }
     if (s.tool === 'sculpt' && store.riverDraft.length >= 2) { finishRiver(); return; }
@@ -2260,6 +2280,7 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
       {photographed && <div className="space-note photo-credit" data-testid="photo-credit">{PHOTO_CREDIT}</div>}
       <QuietViews />
       {zoom}
+      <PreviewChoices />
       {s.compare.on && s.mode === 'world' && <CompareBar />}
     </QuietMenu>
   );

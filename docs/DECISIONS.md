@@ -131,6 +131,230 @@ Ctrl+click in Roads, a road named by typing on it, a strip on a road kept while 
 **Not kept.** The red ring does not yet point at the very gap a block leaks through (it would need the block search
 to say where it escaped); said in words instead.
 
+### D524. The Timeline page's last rough edges: tabs, tracks, Table, speeds (17 December 2026)
+
+**Why.** Step 3a.7 of the interface plan (D486; 32 points), the last of stage 3a: small things that each cost a
+slip or a doubt on the Timeline page.
+
+**What.**
+- The small map's tab reads "Preview"; the Timeline tab has no × on its own page (nor Close in its ≡ menu).
+- Tracks: the arrow folds a track (a folded one opens with any click); a double-click on its name renames the
+  group; no "6 tracks" over the names. Shift+click on an event adds it to those chosen (Shift elsewhere still drags
+  the view). The strip of changes names a change of no event by itself and drops coordinates; its Branches row
+  shows only once a branch exists. Far-future years on the ruler read "year 1,000,000".
+- "Groups: 1 of 2 groups" counts groups only ("Other events" is named when shown with a filter).
+- The timeline's zoom is kept with the project's view and comes back on opening (on the same map).
+- Story line design: sections open folded (Themes above them always shown); deleting a story line says so, Undo.
+- Properties on the Timeline page: no "Go to start" (a click on the bar does it); Enter saves an event's name.
+  The menus' "Go to its start" and "Go to the date clicked" are named apart.
+- Table: Import and Export behind its ☰, with a Columns choice where Shots is off at first. "+ Type" is grey until
+  a name is typed. One "no events yet" sentence in the Table, Outline and Story line.
+- The play speeds that suit the story (three either side of the fitting one) come first, the others below.
+- Met before: the squarer small map (timeline-95, D518) and "Save as a picture…" (timeline-118, D518).
+
+**Checked.** Type check; story, story line, event table, branches, timeline layout and studio tests (50 pass);
+build; in the test browser (Mongols): no × on the Timeline tab, a "Preview" tab; speeds 7 for the story, 15
+others; a click on a track's name leaves it open, its arrow folds it; the zoom 1250 to 1260 kept in the view
+record; the Table's ☰ holds Import, Export and Columns › Shots.
+
+**Left.** One find text for Timeline, Table and Outline (timeline-103), a key for the "nothing drawn" marks (-109),
+bars coloured by group (-110), bigger stretch handles (-111), Table sorting, type cells, change counts (-126 to
+-128), Find's place in the bar (-132) and four views in one row of tabs (-136): each changes how a view is built,
+for stage 4 with the lists and tables. The date's wide gaps (-133): its cells keep the date still while it changes
+(a test holds it); kept.
+
+### D523. The Timeline's tabs and the story line's tools made plainer (17 December 2026)
+
+**Why.** Step 3a.6 of the interface plan (D486; 33 points): the same settings worded two ways, forms always open,
+tools that looked chosen when they were not, and small faults in the story line's drawing and choosing.
+
+**What.**
+- Same words: the story bar's lists read "A line for: …" and "Spacing: even, in order / true to time" as in the
+  design tab; "Fold long events" and "Open all" are two buttons, as in the Outline; going into a gathered stop is
+  "Closer in on these N events" everywhere; adding reads "+ Type" and "+ Branch" beside "+ Group", "+ Statistic".
+- Forms: "+ Branch" opens the new-branch form in the panel (the dialog stays open); the main timeline's mark is a
+  dot, and "viewing" stays on its row. "Shift dates…" says why it is grey, and asks "later" or "earlier". Under a
+  group's heading the Table's Groups column shows only the other groups. The event's "In presentations" field
+  drops its repeated label. The new-event form leaves out "Record what I draw next" on the Timeline page.
+- Ctrl+F on the Timeline page goes to "Find an event" (Ctrl+K to the search box). The Calendar tab fits its width:
+  month names whole, the leap rule wraps as words (no lone bracket), the week's two settings stacked, a plain ×.
+- Story line: the tool strip has a line between the tools kept in hand and the two picture buttons; the reference
+  eye is an on/off switch below them; the design icon is gone (the Design button does it). Shift keeps the note and
+  words tools in hand. A click on empty space or Esc lets go of a chosen event. Adding a picture brings its design
+  page to the front. A drawn line's end handles are rings (the arrow shows). The date line is drawn behind names
+  and notes. A gathered stop in one year shows it once; its menu lists its events by name. A locked thing lets
+  clicks through (chosen from the Added list it takes them again). Chosen words have a corner handle for their size.
+  Sizes in the design tab are plain numbers (no "px"). The small map draws countries' names, not places'.
+
+**Checked.** Type check; story, story line, event table, branches and calendar tests (31 pass); build; in the test
+browser: Ctrl+F lands in Find; the gathered menu lists 9 events by name; Esc after choosing a stop leaves none;
+the Calendar tab of Orrun shows "the Long Night" whole (picture looked at).
+
+**Left.** Headings in capitals (timeline-144): an app-wide style of the shared parts, not this screen's alone. The
+small map's shape and folding (timeline-93, -94): the dock and the map's zoom limits, with the map work of stage 4.
+A line from an event starting beside its name (storyline-32), scroll bars (-67) and guide lines (-68) on the story
+line: new drawing work, for the story line's next step.
+
+### D522. The story line's design panel in plain words; finding, filtering and shots made easier (17 December 2026)
+
+**Why.** Step 3a.5 of the interface plan (D486; 33 points). The design panel used words of its own (strands, stem,
+strength, collapsing), named both kinds of line "Line", and gave no way to bring back one hidden event; the Edit
+menu knew nothing of a placed thing; the whole-history shot opened on an empty map and doubled when made again.
+
+**What.**
+- Words: "Gathering", "Shape of the tips", "Thickness of side lines", "Room between side lines", "Tick to the name",
+  "Opacity" everywhere (the colour sliders named, "None" when wholly see-through), "Group line" and "Drawn line",
+  "Show reference pictures", a short empty "Added" text; undo names "A line per group", "Spacing by time".
+- A picture is listed by its file's name, a drawn line by its ends ("Battle → Note"); an unlocked thing shows an
+  open padlock; a picture's Width and Height keep its shape.
+- Edit menu: Duplicate, Bring to the front, Send to the back, Lock in place while a placed thing is chosen (the
+  same acts as its own menu). Esc with a menu open closes the menu only. Save as… and ⋯ menus open below.
+- Choosing a theme over own changes says so, with Undo. Hidden events listed by name, each with Show.
+- Shots: "+ Whole history" opens on its last frame; made again, the shot of that name follows the history's dates
+  instead of a second one; the History menu has "Make a shot of the whole history ↗"; shots numbered by place.
+- Find on the Timeline: "Only these" shows only the matches. The Table's filter matches who takes part. List
+  headings with "+ New" and the Table's group headings stay while rows scroll. "Type" labels the "+ New" kind.
+  The drawing dialog lists the events around the date viewed first (lists over 12). Its note reads "This adds a
+  change on … to …, begun in …; in shots its name shows again then."
+
+**Checked.** Type check; story, story line, event table and history view tests (21 pass); build; in the test
+browser (Mongols): "Battle" finds 18, "Only these" shows those alone; the Table's "Song" finds the event by who
+takes part; the History menu's shot opens Shots at frame 620 of 621, a second press keeps one "Whole history".
+
+**Left.** Side handles for notes (storyline-29), saving only the part in view (-48) and words as shapes in SVG
+(-51): each a new drawing path, for a later step with the story line's export. Year headings and a Groups filter in
+the History page's Events list (scale-25, -26): the list is shared with other pages; stage 4 (lists).
+
+### D521. The Timeline's tracks follow time and groups; keys and menus for the frequent acts (17 December 2026)
+
+**Why.** Step 3a.4 of the interface plan (D486; 33 points). On the tracks the arrows moved a day with centuries in
+view, ◀ ▶ walked through 1,312 changes, Play stopped at the view's edge, an event in two groups showed on one
+track (a hidden group's track stayed), a new group had no track, and the menus lacked the common acts.
+
+**What.**
+- Moving in time: on the Timeline page ◀ ▶ step from event to event; a plain arrow steps by a small mark of the
+  ruler (a fiftieth of the years in view, rounded: 5 years for the Mongols); Play runs to the end of the history
+  (last event or dated change) and slides the years to keep the playhead in sight; a playhead out of view has an
+  arrow with its date under the ruler's edge, a click brings it in.
+- Keys and buttons: F (and "To chosen" beside Fit, and "Zoom to it" in the menu) shows the chosen; Home the whole
+  history; F2 the chosen event's name ready for typing. The status line is short and right (the right or middle
+  button, or Shift, moves along).
+- Tracks: an event lies on the track of each of its groups shown; a hidden group's track goes; a new group has its
+  (empty) track at once. Events in no group are "Other events" everywhere (the Groups tab and menu: "Other events
+  (in no group)").
+- Menus: an event's has Rename, Draw in History ↗, Zoom to it, its groups ticked (a click adds or takes out) and
+  "New group from these…"; a track's has New event in this group, Rename, Colour, Delete. The Table's Groups cell
+  opens the same ticked groups. Properties: "Or lasts [n] [days / months / years]" beside Ends; an event's empty
+  Changes no longer names a button that is not there. Switching to the story line brings Story line design to the
+  front (Tracks, Properties). Long map names end in "…" in the Maps list, whole in the tip.
+
+**Checked.** Type check, build, unit tests (44 related pass); in the test browser: the tracks, F and Home, the
+arrow's 5-year step, the event menu, the off-view arrow.
+
+**Already met.** The country's events lit (timeline-83, D518), the note after a shot of another map (journeys-22,
+D518), a new Health problem said at once (journeys-24, D499).
+
+**Left.** The bar's regrouping and its ☰ of display choices (timeline-48, -50, -51, with timeline-49); names inside
+bars overlapping (-63); several dragged to another track at once (-65); a one-day event's handle (-66); the Types
+tab on one line a type, and the spread setting's words (-78, dialogs-157); the small map's captions (-31).
+
+### D520. The Timeline's bar, menus and panels made plain (17 December 2026)
+
+**Why.** Step 3a.3 of the interface plan (D486; 33 points). The Timeline's bar held Compare (it split the small map),
+two switches that read like orders, a Find with no way to step through; double-clicks did the unexpected; menus
+opened off screen; names were cut; Properties showed map work first on a page about time.
+
+**What.**
+- Bar: Compare is off the Timeline page; "Move later events too" (lit when on, like Snap); Find steps with Enter
+  (Shift+Enter back) and says "3 of 18"; "Story design…" for the story line's own Design button; the Groups menu
+  opens downward, tall enough for its New group box.
+- Tracks: a double-click on a bar puts its name ready for typing in Properties; a drag over empty time that catches no
+  event offers "New event from … to …" (its name typed in place); the names column is widened by dragging its edge;
+  the strip of all changes shows ticks only, the change under the pointer named in its tip.
+- Story line: opens fitted to the whole story the first time; the chosen mark is deep amber on light themes; a
+  double-click beside a group's line ticks that group in New event; a new picture lands in free room above the line;
+  the reference picture's icon is a sheet behind another.
+- Properties: "In presentations" folded on History and the Timeline, with Make a shot inside; no Statistics fold on
+  the Timeline page; a country or city chosen there lists its events first, its map parts folded; an event without
+  an end says "no end (one day)" (also in New event and What does this drawing mean?).
+- Elsewhere: the new branch's date follows the date viewed until typed; the ready-made event types each have a colour
+  of their own (changeable); a group's buttons show only under the pointer; Statistics: "Remove this statistic"
+  beside its name, a × for each value, inside the panel's width; deleting a group from the Groups menu or events from
+  their menu is done at once with an Undo note, as elsewhere; "Year 1 began on" says it asks for a date in our usual
+  calendar and why.
+
+**Checked.** Type check, build, unit tests (41 related pass); in the test browser: Compare gone, Find "1 of 18",
+the name ready after a double-click, the span offer, the Groups menu under its button, the story line fitted.
+
+**Left.** The bar at a laptop's width (timeline-49: needs the bar's controls regrouped, a later pass); the small map's
+own view, outlines of the chosen event and its cut captions (timeline-30, -32, -34: the map's drawing); line names
+pinned over their lines (storyline-40).
+
+### D519. The story line's placed things handled like things, and the history's years follow what is drawn (17 December 2026)
+
+**Why.** Step 3a.2 of the interface plan (D486; 33 points). Notes, words and pictures on the story line could not be
+nudged, copied or dropped in; new lines were pale yellow on every theme; menus for several events changed one; the
+saved zoom and the Tracks or Story line choice leaked between story lines and pages. In History, the years shown,
+a new change's event and a placed city ignored what had been drawn.
+
+**What.**
+- Story line: a new line takes the theme's text colour; the arrows nudge the thing chosen (Shift ten times); Ctrl+C,
+  Ctrl+V copy it, also to another story line; pictures dropped from the computer land where dropped; Edit › Delete
+  takes it; Properties names it with a button to its settings; "Draw a line from it" starts the line at once; menus
+  with several events chosen act on all; an event can be taken out of a longer one's box on this story line; the
+  Story line design's add buttons show the story line first; a gathered stop is named "First event + 3"; a little
+  room between stops that meet; it scrolls as far as things placed reach; each story line keeps its zoom; each page
+  keeps its own Tracks or Story line. The status line says the story line's own moves and tools.
+- Typing in a placed note works: the box took the keyboard before the press that placed it had ended (a fault of
+  D518 found here).
+- History: Fit and the strip count changes made without an event; after an edit the years fitted before are fitted
+  again (years the user set are left); "+ Whole history" frames all the land that changes when it is out of view; a
+  new change starts on the last event only at its dates; the Characters & cities tool is put down on leaving the
+  page; "From the beginning" for cities in the tool's bar.
+- Lists: countries with no land on the date are dimmed; a country called otherwise at the date has that name in
+  grey, in the list and Properties' heading; the Table's Involves uses the names at the event's date; the note of
+  events hidden by the group filter stands under the filter box.
+
+**Checked.** Type check, build, unit tests (1,316 pass); in the test browser: a line's colour, a note typed in place,
+nudged, copied and pasted, Tracks kept on Map Studio while the Timeline shows the story line.
+
+**Left.** Choosing several placed things (storyline-16), names crossing ticks and bends (-39), the saved picture's
+size with a preview (-47), names of the map at world zoom (scale-10, the label placer), city years as changes
+(session-5, city maps), country lists in an event's Properties at its date (the rest of scale-4).
+
+### D518. The Timeline page: its own small map, new events where clicked, room for crowded tracks (17 December 2026)
+
+**Why.** Step 3a.1 of the interface plan (D486; 33 points and the leftover journeys-13). The Timeline is the user's
+own first complaint: its small map moved History's map, showed the whole world, and a click on it dropped the chosen
+event; making an event took a form; crowded tracks ran their events together though room lay empty below.
+
+**What.**
+- The small map: its own place and zoom (History's stays put); it frames the story's events, and follows the chosen
+  event (on by default; "Follow the chosen event" and "Open in History ↗" in its ☰); a click lights up that
+  country's events on the tracks and leaves Properties alone; a double-click opens History there. No View button on
+  the page (its views stay in the ☰). Framing a single place keeps some 12 degrees round it.
+- Making events: "+ Event" on the toolbar; a double-click on empty time puts a name box there (Enter keeps it, Escape
+  drops it); the form remembers the last type and has "Create and draw in History ↗"; "Draw in History ↗" and new
+  shots frame the event's land when it is out of view; "No events yet…" on an empty timeline.
+- Layout: Properties has the whole right column (Looks, Story line design beside it); an event's groups sit in the
+  Event fold after its dates, its description next, its changes folded (shown first while recording into it);
+  "Now recording into …" warns when another event is being recorded. The changes strip starts folded here.
+- Tracks: a crowded track takes spare rows from the empty room below, keeps six, and joins only what still does not
+  fit; a right click takes an event out of a longer one it sits inside by dates alone ("Not inside …", undoable).
+- Play starts at a speed that plays the span in about half a minute until a speed is chosen.
+- The timeline follows: on arrival or a jump of the date its years slide to the red line; a newly chosen event out
+  of view is brought in, years and tracks (journeys-13). Lists and tracks keep their scroll between pages.
+- Story line: a note's or words' text is typed in place (double-click; right after placing, the default selected);
+  Save offers pictures with every event named.
+- Shots of another map switch maps fully, with a "Back to …" note; the country filter finds every name of a country.
+
+**Checked.** Type check, build, unit tests; in the test browser on the Mongols example at 1,916 × 1,118: the
+preview's camera apart from History's, follow, the name box, the lit country, Play at 5 years a second, Groups in
+the Event fold, the timeline sliding to a far event chosen.
+
+**Not done.** Turning nesting off for a whole group (scale-2's second half): the event-level choice covers the case
+met. The points D495 already met (the small map bare) were checked, not changed.
+
 ### D517. Building a city, step 3h.5: makers dim until they have something, plainer labels, a band moves down (18 December 2026)
 
 **Why.** Step 3h.5 of the interface plan (D486), 29 points: tools that opened only to explain, labels with units

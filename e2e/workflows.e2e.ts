@@ -285,11 +285,11 @@ try {
     await page.reload();
     await page.locator('.project-row').first().dblclick();
     await page.getByTestId('map-canvas').waitFor();
-    await page.waitForFunction(() => /1 of 3 groups/.test(document.querySelector('[data-testid=group-filter-button]')?.textContent ?? ''), null, { timeout: 5000 })
+    await page.waitForFunction(() => /1 of 2 groups/.test(document.querySelector('[data-testid=group-filter-button]')?.textContent ?? ''), null, { timeout: 5000 })
       .catch(async () => assert.fail(`the filter is remembered after reloading (button: "${await page.getByTestId('group-filter-button').textContent()}")`));
     // Deleting a group keeps its events; show everything again.
     await page.getByTestId('group-filter-button').click();
-    page.once('dialog', (d) => d.accept());
+    // (D520, timeline-53) Deleted at once, with an Undo note (no question).
     await page.locator('.group-row', { hasText: 'West' }).getByRole('button', { name: 'Delete' }).click();
     await page.locator('.group-popover').getByRole('button', { name: 'Show all' }).click();
     await page.locator('.group-popover .close').click();
@@ -1360,7 +1360,7 @@ try {
     const union = () => page.evaluate(() => (window as any).__mapmaker.store.world.all('event').find((e: any) => e.name === 'Union'));
     await page.getByTestId('event-row-Union').click();
     const end = page.getByTestId('event-panel-end');
-    assert.equal(await end.getAttribute('placeholder'), '1 January 1900', 'an instantaneous event\'s end shows its start');
+    assert.equal(await end.getAttribute('placeholder'), 'no end (one day)', 'an instantaneous event\'s end says it has none (D520, dialogs-99)');
     await end.focus();
     await end.press('Tab');
     assert.equal((await union()).end_day, null, 'left untouched, the event stays instantaneous');
@@ -5355,9 +5355,10 @@ try {
       const s = (window as any).__mapmaker.store;
       const row = s.world.get('sequence', s.shotId), st = JSON.parse(row.settings);
       const times = s.engine.changeInstants().filter((t: any) => Number.isFinite(t.day));
-      return { name: row.name, from: st.time[0].at[0], to: st.time[st.time.length - 1].at[0], ease: [...new Set(st.time.map((k: any) => k.ease))], mode: st.transitions.mode, frames: st.frames, fps: st.fps, precision: st.overlays.find((o: any) => o.kind === 'date').datePrecision, first: times[0].day, last: times[times.length - 1].day };
+      return { name: row.name, from: st.time[0].at[0], to: st.time[st.time.length - 1].at[0], ease: [...new Set(st.time.map((k: any) => k.ease))], mode: st.transitions.mode, frames: st.frames, fps: st.fps, precision: st.overlays.find((o: any) => o.kind === 'date').datePrecision, first: times[0].day, last: times[times.length - 1].day, frame: s.shotFrame };
     });
     assert.equal(whole.name, 'Whole history');
+    assert.equal(whole.frame, whole.frames - 1, 'opens on its last frame, where the countries stand (D522)');
     assert.ok(whole.from < whole.first && whole.first - whole.from <= Math.max(30, (whole.last - whole.first) * 0.02) + 1, 'from just before the first change');
     assert.ok(whole.to > whole.last && whole.to - whole.last <= Math.max(30, (whole.last - whole.first) * 0.02) + 1, 'to just after the last');
     assert.deepEqual([whole.ease, whole.mode, whole.precision, whole.fps], [['linear'], 'all', 'year', 24]);
@@ -7009,7 +7010,7 @@ try {
     await page.getByTestId('studio-timeline').click();
     await page.getByTestId('reset-workspace').click();
     assert.equal(await store('s.pageNow()'), 'timeline');
-    assert.equal(Math.round((await box('[data-testid="dock-stack-viewer"]')).height), 200);
+    assert.equal(Math.round((await box('[data-testid="dock-stack-viewer"]')).height), 260, 'the small map taller, nearer the shape of the map (D518)');
     assert.ok((await box('[data-testid="dock-stack-timeline-event-table-event-outline"]')).height > 2 * (await box('[data-testid="dock-stack-viewer"]')).height, 'the timeline (with the table, D242) takes the room');
     assert.equal(await page.getByTestId('tool-strip').count(), 0);
     assert.equal(await page.getByTestId('options-bar').count(), 0);
@@ -7741,6 +7742,7 @@ try {
     // (D501, timeline-74) Branches opens into the group from its ≡ menu (or the ⑂ button, the Window menu).
     await page.getByTestId('dock-menu-types').click();
     await page.getByTestId('dock-menu-open-branches').click();
+    await page.getByTestId('branches-panel').getByTestId('new-branch-open').click(); // (D523, timeline-122)
     await page.getByTestId('branches-panel').getByTestId('new-branch-name').fill('What if');
     await page.getByTestId('branches-panel').getByTestId('new-branch-make').click();
     await h.saved();
@@ -7809,6 +7811,7 @@ try {
     assert.equal((await evOf('Peace of Sel'))!.end, await day('24 June 1366'));
     // The table written as a CSV file: read back, it holds them.
     await page.evaluate(() => { const w = window as any; w.__urlOf = URL.createObjectURL; URL.createObjectURL = (b: Blob) => { w.__lastBlob = b; return w.__urlOf(b); }; });
+    await page.getByTestId('et-more').click(); // (D524, timeline-129) behind the Table's ☰
     await page.getByTestId('et-export').click();
     const csv = await page.evaluate(async () => { const w = window as any; URL.createObjectURL = w.__urlOf; return (await w.__lastBlob.text()) as string; });
     assert.match(csv, /^Name,Starts,Ends,Type,Groups\n/);
@@ -7837,10 +7840,11 @@ try {
     // A double-click on empty time, under the tracks: a new event there, planned (nothing recorded into it here).
     const tb = (await page.getByTestId('timeline').boundingBox())!;
     await page.mouse.dblclick(tb.x + tb.width / 2, tb.y + tb.height - 69 - 18);
-    await page.getByTestId('event-name').waitFor();
+    // (D518, timeline-19) Named right where the double-click was; Enter keeps it.
+    await page.getByTestId('timeline-new-name').waitFor();
     const at = await store('s.time.day') as number;
-    await page.getByTestId('event-name').fill('Siege of Sel');
-    await page.getByTestId('event-create').click();
+    await page.getByTestId('timeline-new-name').fill('Siege of Sel');
+    await page.getByTestId('timeline-new-name').press('Enter');
     await h.saved();
     const id = await store(`s.world.all('event').find((e) => e.name === 'Siege of Sel').id`) as string;
     assert.equal(await store(`s.world.get('event', ${JSON.stringify(id)}).start_day`), at, 'at the date double-clicked');
@@ -7848,7 +7852,8 @@ try {
     await page.getByTestId('event-planned').waitFor();
     assert.equal(await page.getByTestId('record-event').count(), 0, 'no drawing here: Draw in History instead');
     await h.screenshot('planned-event');
-    // Make a shot of it: Presentation, a shot named for it over its time.
+    // Make a shot of it: Presentation, a shot named for it over its time. (D520, history-84: inside In presentations, folded.)
+    await page.getByTestId('group-head-event:presentations-folded').click();
     await page.getByTestId('make-shot').click();
     await h.saved();
     assert.equal(await store('s.pageNow()'), 'shots');
@@ -8070,7 +8075,7 @@ try {
     await page.mouse.click(pa.x, pa.y);
     assert.deepEqual(await chosen(), [A]);
     await page.getByTestId('timeline-ripple').click();
-    assert.match((await page.getByTestId('timeline-ripple').textContent())!, /on/);
+    assert.equal(await page.getByTestId('timeline-ripple').getAttribute('aria-pressed'), 'true');
     await drag(pa, 40);
     const d = (await dates(A))[0] - a0[0];
     assert.ok(d > 0);
@@ -9279,7 +9284,8 @@ try {
     await page.getByTestId('map-select').selectOption({ label: 'Earth' });
     await page.getByTestId('timeline-fit').click();
     // The head: play, the date viewed and comparing, finding, snapping, the groups, zoom.
-    for (const id of ['history-play', 'current-date', 'compare-toggle', 'timeline-find', 'timeline-snap', 'timeline-zoom-in', 'timeline-zoom-out', 'timeline-fit'])
+    // (D520, timeline-37: Compare is not on the Timeline page.)
+    for (const id of ['history-play', 'current-date', 'timeline-find', 'timeline-snap', 'timeline-zoom-in', 'timeline-zoom-out', 'timeline-fit'])
       assert.equal(await page.getByTestId('timeline-head').getByTestId(id).count(), 1, id);
     // Two events put in a group of their own: a track for it, the rest on "Other events".
     const names = await st<string[]>(`s.world.all('event').filter((e) => s.engine.lists(e) && !e.id.startsWith('evt_base')).sort((a, b) => a.start_day - b.start_day).map((e) => e.name)`);
@@ -9309,15 +9315,17 @@ try {
     let mine = (await laid()).tracks.find((t) => t.id === gid)!;
     assert.equal(onTrack(mine), 2, 'its two events lie on it');
     await h.screenshot('timeline-tracks');
-    // Folded: a thin line of marks; opened again.
-    await head.click();
+    // Folded by its arrow (D524): a thin line of marks; opened again (a folded track opens with a click anywhere).
+    await page.getByTestId('track-fold-Track test').click();
     mine = (await laid()).tracks.find((t) => t.id === gid)!;
     assert.ok(mine.folded && mine.height <= 12 && mine.marks.length === 2, JSON.stringify(mine));
     assert.equal(await head.getAttribute('aria-expanded'), 'false');
     await head.click();
     mine = (await laid()).tracks.find((t) => t.id === gid)!;
     assert.equal(mine.folded, false);
-    // Under the events: the strip of every change and branches, open at first (D376), folded and opened again.
+    // Under the events: the strip of every change and branches, folded at first in the Timeline studio (D518), opened and folded again.
+    assert.equal(await page.getByTestId('track-other').getAttribute('aria-expanded'), 'false');
+    await page.getByTestId('track-other').click();
     assert.equal(await page.getByTestId('track-other').getAttribute('aria-expanded'), 'true');
     await h.screenshot('timeline-other-open');
     await page.getByTestId('track-other').click();
@@ -9371,7 +9379,7 @@ try {
     const b2 = mine.bars[0];
     await page.mouse.click(canvas.x + b2.x0 + 3, canvas.y + l2.top + mine.y + 3 + b2.lane * 20 + 7, { button: 'right' });
     await page.getByTestId('context-menu').waitFor();
-    assert.ok((await page.getByTestId('context-menu').textContent())!.includes('Go to its date'));
+    assert.ok((await page.getByTestId('context-menu').textContent())!.includes('Go to its start'));
     await page.keyboard.press('Escape');
     await page.mouse.click(canvas.x + canvas.width - 30, canvas.y + l2.top + mine.y + mine.height - 2, { button: 'right' });
     await page.getByTestId('timeline-new-event').click();

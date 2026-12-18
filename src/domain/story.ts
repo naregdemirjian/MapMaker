@@ -15,14 +15,14 @@ interface ItemBase {
   z?: number;
 }
 export type StoryItem =
-  | ItemBase & { kind: 'picture'; file: string; w: number; h: number; caption: string; reference: boolean; opacity: number; border: string; radius: number }
+  | ItemBase & { kind: 'picture'; file: string; w: number; h: number; caption: string; reference: boolean; opacity: number; border: string; radius: number; /** (D522) The file's name, for lists. */ name?: string }
   | ItemBase & { kind: 'note'; w: number; title: string; text: string; file: string; fill: string; border: string; color: string; size: number; radius: number }
   | ItemBase & { kind: 'text'; text: string; size: number; color: string; font: string; bold: boolean; italic: boolean; align: 'start' | 'middle' | 'end' }
   | { id: string; kind: 'link'; from: StoryEnd; to: StoryEnd; curve: number; color: string; width: number; dash: 'solid' | 'dashed' | 'dotted'; arrow: 'none' | 'end' | 'both'; label: string };
 export type StoryItemKind = StoryItem['kind'];
 
 /** One event's look of its own in a story line. Anything left out follows the story line's look. */
-export interface EventLook { color?: string; shape?: string; size?: number; hidden?: boolean; name?: string; card?: 'on' | 'off'; side?: 'above' | 'below'; nameColor?: string }
+export interface EventLook { color?: string; shape?: string; size?: number; hidden?: boolean; name?: string; card?: 'on' | 'off'; side?: 'above' | 'below'; nameColor?: string; apart?: boolean }
 /** One line's look of its own (a group's, or the single line). */
 export interface LineLook { color?: string; width?: number; dash?: 'solid' | 'dashed' | 'dotted'; hidden?: boolean }
 
@@ -110,7 +110,7 @@ export function newItem(kind: StoryItemKind, at: { t: number; y: number }, extra
   const made: StoryItem = kind === 'picture' ? { ...base, kind, file: '', w: 260, h: 180, caption: '', reference: false, opacity: 1, border: '#00000000', radius: 4 }
     : kind === 'note' ? { ...base, kind, w: 220, title: 'A note', text: '', file: '', fill: '', border: '', color: '', size: 13, radius: 8 }
     : kind === 'text' ? { ...base, kind, text: 'A title', size: 28, color: '', font: 'serif', bold: true, italic: false, align: 'start' }
-    : { id, kind: 'link', from: at, to: { t: at.t, y: at.y + 60 }, curve: 0.2, color: '#ffd166', width: 2, dash: 'dashed', arrow: 'end', label: '' };
+    : { id, kind: 'link', from: at, to: { t: at.t, y: at.y + 60 }, curve: 0.2, color: '', width: 2, dash: 'dashed', arrow: 'end', label: '' };
   return { ...made, ...extra } as StoryItem;
 }
 
