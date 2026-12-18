@@ -15,7 +15,7 @@ import { spaceCamera } from '../space/space-view.ts';
 import { definitionProblems, type PlanetDefinition } from '../planet/model/definition.ts';
 import { gregorian, PRESENT_YEAR } from '../core-time/index.ts';
 import { VIEWER } from './shell/dock.ts';
-import { heldSystems, type HeldSystems } from './galaxy-studio-model.ts';
+import { heldSystems, ridesGalaxy, type HeldSystems } from './galaxy-studio-model.ts';
 import type { UndoState } from './undo.ts';
 import { readDraft, writeDraft, dropDraft, keptKind, type Draft } from './drafts.ts';
 
@@ -86,11 +86,14 @@ export function heldMeanRadius(g: GalaxySettings, held: HeldSystems): number {
 export function galaxyToUse(work: GalaxySettings, spaceId: string | null): { g: GalaxySettings; raised: number | null } {
   let g = galaxyCore({ ...work, kind: 'invented' }), raised: number | null = null;
   if (spaceId) {
-    // (Until star systems ride the galaxy, step 3, a kept map's arms, winding and pattern number are its own.)
+    // (Where its star systems do not ride the galaxy (made before step 3b, D902), a kept map's arms, winding and pattern
+    // number are its own, and its star systems never fewer than its highest held one; where they ride, all can change:
+    // its realms are kept whole when applied.)
     const k = keptGalaxy(spaceId);
-    if (k) g = { ...g, arms: k.arms, pitch: k.pitch, seed: k.seed, ...(!g.design && k.design ? { v: 2 as const, design: k.design } : {}) };
+    if (k && !ridesGalaxy(k)) g = { ...g, arms: k.arms, pitch: k.pitch, seed: k.seed, ...(!g.design && k.design ? { v: 2 as const, design: k.design } : {}) };
+    else if (k && !g.design && k.design) g = { ...g, v: 2, design: k.design };
     const held = galaxyHeld(spaceId);
-    if (g.systems < held.least) { raised = held.least; g.systems = held.least; }
+    if (!ridesGalaxy(k) && g.systems < held.least) { raised = held.least; g.systems = held.least; }
     if (!g.design) g = { ...g, v: 2, design: newDesign(k ?? g, k?.seed ?? g.seed, k ? 0 : 1) };
   } else if (!g.design) g = { ...g, v: 2, design: newDesign(g, newSeed()) };
   return { g, raised };

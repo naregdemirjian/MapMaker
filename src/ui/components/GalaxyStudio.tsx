@@ -10,7 +10,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
-import { galaxyModel, galaxyCatalogue, type GalaxySettings } from '../../space/galaxy.ts';
+import { galaxyModel, galaxyCatalogue, heldMoves, keepRealms, type GalaxySettings } from '../../space/galaxy.ts';
+import { heldStarsOf } from '../../domain/commands.ts';
 import { galaxyVolume, designDraft, DETAIL } from '../../space/galaxy-volume.ts';
 import { appearanceOf } from '../../space/galaxy-look.ts';
 import { makeSpaceView, orbitCamera, spaceCamera } from '../../space/space-view.ts';
@@ -19,7 +20,7 @@ import { newSeed } from './Dialogs.tsx';
 import { useStudioKeys, keyWords } from '../keys.ts';
 import { emptyUndo, record, sealed, type UndoState } from '../undo.ts';
 import { UndoButtons, useUndoScope } from './UndoButtons.tsx';
-import { galaxyDifferences, designLabel, designSteps, leastWhy, applyLine, systemsLine, type GalaxyDesign } from '../galaxy-studio-model.ts';
+import { galaxyDifferences, designLabel, designSteps, leastWhy, applyLine, systemsLine, ridesGalaxy, type GalaxyDesign } from '../galaxy-studio-model.ts';
 import { dropDraft, targetOf } from '../drafts.ts';
 import { readStudioDraft, writeStudioDraft, galaxyCore, galaxyHeld, heldMeanRadius, finishGalaxy, newStudioGalaxy, type StudioDraft } from '../studio-drafts.ts';
 
@@ -86,15 +87,15 @@ export function GalaxyStudio() {
   const kept = keptNow ? galaxyCore(keptNow) : null;
   const target = targetOf(spaceId);
   const held = useMemo(() => galaxyHeld(spaceId), [spaceId, s.engine]);
-  // Where it begins (read once): the draft kept from before, else the map's galaxy, else a new one. On a kept map the
-  // arms, winding and pattern number are always the map's (fixed until step 3), and the star systems never below its
-  // highest held one.
+  // Where it begins (read once): the draft kept from before, else the map's galaxy, else a new one. On a kept map whose
+  // star systems do not ride the galaxy (made before step 3b, D902) the arms, winding and pattern number are always the
+  // map's, and the star systems never below its highest held one.
   const [start] = useState(() => {
     const d = readStudioDraft<GalaxySettings>('galaxy', target);
     const fresh = kept ? { ...kept } : newGalaxy();
     if (!d) return { g: fresh, base: fresh, name: space?.name ?? s.studioName ?? '', undo: emptyUndo<GalaxyDesign>(), step: 'shape' as StepId, resumed: null as null | { count: number; meanwhile: string[] } };
     let g = galaxyCore(d.work);
-    if (kept) g = { ...g, kind: kept.kind, arms: kept.arms, pitch: kept.pitch, seed: kept.seed, systems: Math.max(held.least, g.systems) };
+    if (kept && !ridesGalaxy(kept)) g = { ...g, kind: kept.kind, arms: kept.arms, pitch: kept.pitch, seed: kept.seed, systems: Math.max(held.least, g.systems) };
     const meanwhile = kept ? galaxyDifferences(galaxyCore(d.base), kept) : [];
     const name = d.name || space?.name || s.studioName || '';
     const count = galaxyDifferences(kept ?? galaxyCore(d.base), g).length + (kept && name.trim() && name.trim() !== space?.name ? 1 : 0);
@@ -105,19 +106,24 @@ export function GalaxyStudio() {
   const [resumed, setResumed] = useState(start.resumed);
   const [name, setName] = useState(start.name);
   const [step, setStep] = useState<StepId>(start.step);
-  const model = useMemo(() => galaxyModel(g), [g.kind, g.seed, g.arms, g.pitch, g.radiusLy, g.bar]);
+  const model = useMemo(() => galaxyModel(g), [g.kind, g.seed, g.arms, g.pitch, g.radiusLy, g.bar, g.design]);
   const [view, setView] = useState<ViewId | null>('tilted');
   const [camera, setCamera] = useState<Camera>(() => viewCamera('tilted', model.home));
   const [whole, setWhole] = useState(false);
   const vol = galaxyVolume();
-  // (On a kept map, until the star systems ride the galaxy (the plan's step 3), the arms, their winding and the pattern
-  // number stay as they are: changing them would cut its realms apart.)
-  const fixed = kept ? 'On a kept map these three stay as they are for now: changing them would cut its realms apart. They open up when star systems follow the galaxy (a later step).' : undefined;
-  const least = kept ? held.least : 0;
+  // (On a kept map whose star systems do not ride the galaxy, the arms, their winding and the pattern number stay as
+  // they are: changing them would cut its realms apart. Where they ride (D902), all can change, and fewer star systems
+  // leave out only those nobody holds.)
+  const rides = ridesGalaxy(kept);
+  const fixed = kept && !rides ? 'On a kept map these three stay as they are for now: changing them would cut its realms apart. They open up when star systems follow the galaxy (a later step).' : undefined;
+  const least = kept && !rides ? held.least : 0;
   const keptKey = kept ? JSON.stringify(kept) : '';
   // (The held system's name as the map has it now; the held systems' mean distance from the middle, for Apply's line.)
-  const why = useMemo(() => (kept ? leastWhy(held, (id) => galaxyCatalogue(kept).byId.get(id)?.name) : null), [held, keptKey]);
+  const why = useMemo(() => (kept && !rides ? leastWhy(held, (id) => galaxyCatalogue(kept).byId.get(id)?.name) : null), [held, keptKey]);
   const meanR = useMemo(() => (kept ? heldMeanRadius(kept, held) : 0), [held, keptKey]);
+  // (D902) Where the star systems ride, Apply's line comes from the result: the held systems kept whole as Apply keeps them.
+  const realmsHeld = useMemo(() => (kept && rides && spaceId && s.world ? heldStarsOf(s.world, spaceId) : []), [held, keptKey]);
+  const moves = useMemo(() => (kept && rides && realmsHeld.length ? heldMoves(kept, keepRealms(kept, g, realmsHeld), realmsHeld) : null), [realmsHeld, keptKey, g]);
   // What is not on the map yet: the settings that differ from the map's (or, for a new galaxy, from where it began), and the name.
   const differs = galaxyDifferences(kept ?? start.base, g);
   const renamed = !!kept && !!name.trim() && name.trim() !== space?.name;
@@ -165,7 +171,7 @@ export function GalaxyStudio() {
   const startAgain = () => { change('start', kept ? { ...kept } : newGalaxy(), kept ? space?.name ?? '' : undefined); setResumed(null); };
   // (Escape: the whole screen first, then the studio itself, as × does: its work is kept, D497, galaxystudio-8.)
   useStudioKeys({ undo: () => store.undo(), redo: () => store.redo(), escape: () => { if (whole) { setWhole(false); return true; } return false; }, close });
-  const finishLine = kept ? applyLine(held, kept, g, meanR) + (renamed && !differs.length ? ` Renamed "${name.trim()}".` : '')
+  const finishLine = kept ? applyLine(held, kept, g, meanR, moves) + (renamed && !differs.length ? ` Renamed "${name.trim()}".` : '')
     : `Makes a new galaxy map${name.trim() ? `, "${name.trim()}"` : ''}, with ${num(g.systems)} star systems to give to countries and factions (one step: Undo takes it back).`;
   const set = (key: string) => (patch: Partial<GalaxySettings>) => change(key, patch);
 
@@ -254,7 +260,7 @@ export function GalaxyStudio() {
           <li>A spiral with {g.arms} {g.arms === 1 ? 'arm' : 'arms'}, wound {windingWord(g.pitch)} ({Math.round(g.pitch)}°), {g.bar ? 'with a bar of old stars across the middle' : 'without a bar'}.</li>
           <li>Its size: {sizeWord(g.radiusLy)}.</li>
           <li>{num(g.systems)} star systems along the arms and in the disc, to give to countries and factions.</li>
-          {kept && <li>This map's arms, winding and pattern stay as they are for now, so that its realms stay whole.</li>}
+          {fixed && <li>This map's arms, winding and pattern stay as they are for now, so that its realms stay whole.</li>}
           <li>Drag the picture to turn it, the wheel to zoom; the views above it show it from fixed places.</li>
           <li>More settings, starting points, kinds of galaxy and finished pictures come in later steps.</li>
         </ol>

@@ -150,7 +150,9 @@ void main() {
   for (int k = 0; k < ${MAX_ARMS}; k++) {
     if (k >= u_nArms) break;
     vec4 A = u_armA[k], B = u_armB[k];
-    for (int turn = -1; turn <= 1; turn++) {
+    // (Six turns of the circle, D902: a studio galaxy's tightly wound arms go round up to four times; today's arms lie
+    // within the last three, so the others add nothing to them.)
+    for (int turn = -4; turn <= 1; turn++) {
       float b = beta + 360.0 * float(turn);
       if (b < B.x - 25.0 || b > B.y + 25.0) continue;
       float lnRa = A.x - (b - A.y) * RAD * A.z;

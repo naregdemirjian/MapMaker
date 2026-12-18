@@ -16,7 +16,7 @@ export interface GalaxyOption {
   /** A number (whole when `whole`), a choice of two (kept as 1 or 0), or a pattern number. */
   type: 'number' | 'choice' | 'seed';
   /** Where it is kept: in the design (D901), in the map's look (the Look… window's, D434). */
-  at: 'dials.bar' | 'dials.size' | 'dials.winding' | 'arms.count' | 'seeds.look' | 'map.systems' | `look.${string}`;
+  at: 'dials.bar' | 'dials.size' | 'dials.winding' | 'arms.count' | 'arms.start' | 'arms.reach' | 'seeds.look' | 'map.systems' | 'map.lie' | 'map.clear' | `look.${string}`;
   /** The field of the six a galaxy map has always kept (kept for older readers, and read by today's generators), if any. */
   summary?: 'bar' | 'radiusLy' | 'pitch' | 'arms' | 'seed' | 'systems';
   /** Its place in today's key of a galaxy's shape ("own|seed|arms|pitch|radiusLy|bar"), which never changes. */
@@ -46,7 +46,13 @@ export const GALAXY_OPTIONS: readonly GalaxyOption[] = [
   { key: 'arms', name: 'Arms', ends: ['one', 'eight'], type: 'number', at: 'arms.count', summary: 'arms', legacyKey: 2, min: 1, max: 8, whole: true, default: 4, band: [0, 12], past: [0, 24], tiers: ['shape', 'systems', 'names'], step: 'arms', first: true, build: '1 (new maps only); 3; 9', tip: 'How many arms: most spirals have two to four' },
   { key: 'winding', name: 'Winding', ends: ['tight', 'open'], type: 'number', at: 'dials.winding', summary: 'pitch', legacyKey: 3, min: 4, max: 40, default: 14, band: [4, 40], past: [1, 70], tiers: ['shape', 'systems'], step: 'arms', first: true, build: '1 (new maps only); 3', tip: 'How far the arms open out as they go round (degrees)' },
   { key: 'seed', name: 'Pattern number', ends: ['', ''], type: 'seed', at: 'seeds.look', summary: 'seed', legacyKey: 1, min: 1, max: 1e9, whole: true, default: 1, past: 'a number, not an amount: no band', tiers: ['shape', 'systems'], step: 'arms', first: true, build: '1 (new maps only); 3', tip: 'Where each arm starts and how it wanders: the same number, the same galaxy' },
+  // Step 3b (D902): the arms' course, read by the studio's shape (shape 1) alone; their controls come after the overhaul.
+  { key: 'start', name: 'Where they start', ends: ['the middle', 'far out'], type: 'number', at: 'arms.start', min: 0.03, max: 0.6, default: 0.15, band: [0.03, 0.6], past: [0.01, 0.8], tiers: ['shape', 'systems'], step: 'arms', first: false, build: '3', tip: 'How far out the arms begin, as a share of the size (with a bar they begin at its ends)' },
+  { key: 'reach', name: 'How far they reach', ends: ['short', 'far'], type: 'number', at: 'arms.reach', min: 0.4, max: 1.4, default: 1.1, band: [0.4, 1.4], past: [0.3, 2], tiers: ['shape', 'systems'], step: 'arms', first: false, build: '3', tip: 'How far out the arms go, as a share of the size, however tightly they are wound' },
   { key: 'systems', name: 'Star systems', ends: ['none', '5,000'], type: 'number', at: 'map.systems', summary: 'systems', min: 0, max: 5000, whole: true, default: 600, past: 'no natural range: as many as the map is to hold', tiers: ['systems'], step: 'map', first: true, build: '1', tip: 'Star systems to give to countries and factions and join with lanes' },
+  // Step 3b (D902): where the star systems lie (systems 1 alone); their controls come after the overhaul.
+  { key: 'lie', name: 'Where they lie', ends: ['on the arms', 'everywhere'], type: 'number', at: 'map.lie', min: 0, max: 1, default: 0.4, past: 'a share, 0 to 1: no band', tiers: ['systems'], step: 'map', first: false, build: '3', tip: 'How many star systems lie on the arms, and how many in the disc between them' },
+  { key: 'clear', name: 'Clear of the middle', ends: ['into the middle', 'clear of it'], type: 'number', at: 'map.clear', min: 0, max: 1, default: 1, past: 'a share, 0 to 1: no band', tiers: ['systems'], step: 'map', first: false, build: '3', tip: 'Whether star systems keep out of the crowded middle and the bar, or lie there too' },
   // The map's look (D434; the Look… window, until the studio's Photograph step).
   { key: 'exposure', name: 'Brightness', ends: ['dark', 'bright'], type: 'number', at: 'look.exposure', min: 0.1, max: 8, log: true, default: 1, past: 'over the automatic exposure: no band', tiers: ['display'], step: 'look', first: true, build: '1', tip: 'How bright the whole picture is, on top of the exposure set from its light' },
   { key: 'dust', name: 'Dust', ends: ['none', 'much'], type: 'number', at: 'look.dust', min: 0, max: 4, default: 1, band: [0, 4], past: [0, 10], tiers: ['light'], step: 'look', first: true, build: '1; 5', tip: 'How much the dust dims and reddens the light behind it' },
@@ -91,3 +97,5 @@ export function legacyShapeKey(g: GalaxySummary): string {
     .map((o) => (o.type === 'choice' ? (g[o.summary] ? 1 : 0) : g[o.summary] as number));
   return `own|${parts.join('|')}`;
 }
+/** The settings kept in a design that are neither of the six nor of the look (step 3b, D902: the arms' course, where the star systems lie). */
+export const COURSE_OPTIONS: readonly GalaxyOption[] = GALAXY_OPTIONS.filter((o) => !o.summary && !o.at.startsWith('look.'));

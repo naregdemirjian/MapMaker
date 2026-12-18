@@ -2,7 +2,8 @@
 // in-memory world and returns the exact row diffs to save (and to undo). Commands never draw anything.
 import { appearanceOf, galaxyRenderOf, galaxyShapeKey, type GalaxyAppearance, type GalaxyRender } from '../space/galaxy-look.ts';
 import { galaxyOption, onTrack, summaryClamped } from '../space/galaxy-options.ts';
-import { designOf, designKnown, designWith, type GalaxyDesign } from '../space/galaxy-design.ts';
+import { designOf, designKnown, designWith, liveDesign, type GalaxyDesign } from '../space/galaxy-design.ts';
+import { keepRealms, SYSTEM_ID_BASE, type GalaxySettings, type HeldStar } from '../space/galaxy.ts';
 import { layerBordersOf, COAST_BORDERS, type LayerBorders, type CoastBorder } from '../render-engine/border-look.ts';
 import { countryLookOf, layerLookOf, lookPresetsOf, type CountryLook, type LayerLook, type LookPreset } from '../render-engine/country-look.ts';
 import { calendarProblems, type CalendarDef } from '../core-time/index.ts';
@@ -379,7 +380,17 @@ export function setGalaxy(world: World, spaceId: string, galaxy: GalaxyChoice, n
   checkGalaxy(galaxy);
   const before = (o.space.galaxy ?? {}) as Record<string, unknown>;
   const kept = before.v === 2 && before.design && typeof before.design === 'object' ? designOf(before.design, summaryClamped(before)) : null;
-  const next = galaxyRecord(galaxy, kept);
+  let next = galaxyRecord(galaxy, kept);
+  const held = heldStarsOf(world, spaceId);
+  if (liveDesign(next as unknown as GalaxySettings)?.gen.systems) {
+    // (D902: star systems that ride the galaxy keep their realms whole, the held ones kept past the count.)
+    next = keepRealms(before as unknown as GalaxySettings, next as unknown as GalaxySettings, held) as unknown as Record<string, unknown>;
+  } else {
+    // (Today's star systems are their numbers in order: never fewer than the highest held, or it would leave the map
+    // without a word, as the studio already keeps them, D490.)
+    const top = Math.max(-1, ...held.map((h) => h.id).filter((id) => id >= SYSTEM_ID_BASE));
+    if (top >= 0 && (next.systems as number) < top - SYSTEM_ID_BASE + 1) next = galaxyRecord({ ...galaxy, systems: Math.min(galaxyOption('systems')!.max, top - SYSTEM_ID_BASE + 1) }, kept);
+  }
   // (Its look in three dimensions stays; its render too while it still shows the galaxy's shape, D434.)
   if (before.appearance) next.appearance = before.appearance;
   const render = galaxyRenderOf(before.render);
@@ -387,6 +398,27 @@ export function setGalaxy(world: World, spaceId: string, galaxy: GalaxyChoice, n
   // (Renamed in the same step when a name is given: the Galaxy Studio's Apply is one step, D490.)
   const named = name?.trim() ? name.trim() : space.name;
   return run(world, named !== space.name ? `Make the galaxy again, as "${named}"` : 'Make the galaxy again', (tx) => tx.update('map_space', { ...space, name: named, settings: JSON.stringify({ ...o, space: { ...o.space, radiusLy: galaxy.kind === 'milkyway' ? 60000 : Math.round(galaxy.radiusLy * 1.2), galaxy: next } }) }));
+}
+
+/**
+ * The star systems of a space map ever held or touched by a lane (D902), each with the realm it belongs to: the holder
+ * it was given to last (by the event's time), or the lane's owner for one only on a lane.
+ */
+export function heldStarsOf(world: World, spaceId: string): HeldStar[] {
+  const last = new Map<number, { realm: string; t: number }>(), laned = new Map<number, string>();
+  for (const ef of world.all('effect')) {
+    if (ef.space_id !== spaceId || (ef.kind !== 'system' && ef.kind !== 'lane')) continue;
+    const it = parseJSON<{ star?: number; entity?: string; a?: number; b?: number } | null>(ef.intent, null);
+    if (!it) continue;
+    const ev = world.get('event', ef.event_id), t = ev ? ev.start_day * 1e9 + (ev.start_ms ?? 0) / 1e3 + ef.ordinal * 1e-3 : -Infinity;
+    if (ef.kind === 'system' && Number.isInteger(it.star)) {
+      const was = last.get(it.star!);
+      if (!was || t >= was.t) last.set(it.star!, { realm: it.entity || was?.realm || '', t });
+    } else if (ef.kind === 'lane') for (const s of [it.a, it.b]) if (Number.isInteger(s) && !laned.has(s!)) laned.set(s!, it.entity ?? '');
+  }
+  const out: HeldStar[] = [...last].map(([id, x]) => ({ id, realm: x.realm }));
+  for (const [id, realm] of laned) if (!last.has(id)) out.push({ id, realm });
+  return out.sort((a, b) => a.id - b.id);
 }
 
 /** A galaxy map's settings as kept, or an error for any other map. */

@@ -6,7 +6,7 @@
 // pixel, so the same galaxy painted small (while working) and large (baked) is the same picture, only
 // with more or less of its fine detail. Pure arithmetic: the same bytes in Node, the browser and a worker.
 import { seeded } from '../presentation/looks.ts';
-import { samplePoint, type GalaxyArm, type GalaxyModel } from './galaxy.ts';
+import { samplePointOf, type GalaxyArm, type GalaxyModel } from './galaxy.ts';
 
 const RAD = Math.PI / 180;
 
@@ -103,7 +103,8 @@ export function cloudsOf(m: GalaxyModel, seed: number): Cloud[] {
   for (const a of all) total += a.weight * (a.to - a.from);
   const inner = m.bar ? m.bar.half * 0.85 : m.bulge * 2.5;
   const count = Math.round(430 * Math.min(2, Math.max(0.5, total / 1100)));
-  for (let i = 0; i < count; i++) {
+  // (A galaxy without arms has no clouds along them, D902.)
+  for (let i = 0; all.length && i < count; i++) {
     let pick = rnd() * total, arm = all[0];
     for (const a of all) { pick -= a.weight * (a.to - a.from); if (pick <= 0) { arm = a; break; } }
     // (In clumps along the arm: several clouds near one another.)
@@ -147,7 +148,7 @@ function brightStars(m: GalaxyModel, seed: number): Float32Array {
   const S = m.radiusLy / 60000, count = 60000;
   const out = new Float32Array(count * 6);
   for (let i = 0; i < count; i++) {
-    const { p, part } = samplePoint(m, rnd, { bulge: 0.08, arms: 0.6 });
+    const { p, part } = samplePointOf(m, rnd, { bulge: 0.08, arms: 0.6 });
     const b = Math.pow(rnd(), 7) * 1.5 + 0.06, t = rnd();
     // (Arms: mostly blue-white; the middle: yellow and orange; anywhere: now and then a red giant.)
     const warm = part === 0 ? 0.75 : part === 1 ? 0.18 : 0.4;
@@ -223,7 +224,9 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
         let armLight = 0, armBroad = 0, lane = 0, glowBand = 0;
         for (const pa of arms) {
           const a = pa.a;
-          for (let turn = -1; turn <= 1; turn++) {
+          // (Six turns of the circle, D902: a studio galaxy's tightly wound arms go round up to four times; today's arms
+          // lie within the last three, so the others add nothing to them.)
+          for (let turn = -4; turn <= 1; turn++) {
             const b = beta + 360 * turn;
             if (b < a.from - 25 || b > a.to + 25) continue;
             const lnRa = pa.lnRef - (b - a.betaRef) * RAD * pa.tan;

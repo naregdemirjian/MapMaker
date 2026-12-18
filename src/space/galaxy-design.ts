@@ -10,22 +10,46 @@
 //   number, and the star systems are placed from it too (their own seed is used from systems 1 on, step 3b);
 // - names 0: today's arm names (from the pattern number), kept by older galaxies brought into the studio;
 // - names 1: each arm named from the names seed and its arm pattern's number (`armNames`), so that a new pattern number,
-//   size, bar or winding renames nothing, and more or fewer arms keep the others' names.
+//   size, bar or winding renames nothing, and more or fewer arms keep the others' names;
+// - shape 1, systems 1, names 2 (step 3b, D902; galaxy-shape.ts, galaxy-ride.ts): arms from the bar's ends reaching as
+//   far whatever their winding, every part's random details its own; star systems riding the galaxy, each from its own
+//   number and the star systems' seed, held ones kept whole realm by realm; each star system named from its own number
+//   and the names seed (arms as names 1).
 import { seeded, nameMaker } from './legacy/frozen.ts';
-import { clampOption, galaxyOption, legacyShapeKey, LOOK_OPTIONS, SUMMARY_OPTIONS, type GalaxySummary } from './galaxy-options.ts';
+import { SYSTEM_ID_BASE } from './legacy/galaxy-v1.ts';
+import { clampOption, galaxyOption, legacyShapeKey, LOOK_OPTIONS, SUMMARY_OPTIONS, summaryClamped, type GalaxyOption, type GalaxySummary } from './galaxy-options.ts';
 import { keyOf } from '../planet/state/hash.ts';
 
 /** The generators a new design is made with now. */
-export const DESIGN_GEN = { look: 1, shape: 0, systems: 0, names: 1 } as const;
+export const DESIGN_GEN = { look: 1, shape: 1, systems: 1, names: 2 } as const;
+/** The generators of each version a design can be made with (`newDesign`): 0 an older galaxy brought in, 1 step 3a's, 2 now. */
+const GENS = [{ look: 1, shape: 0, systems: 0, names: 0 }, { look: 1, shape: 0, systems: 0, names: 1 }, DESIGN_GEN] as const;
 /** The generators known to this version of the app (a design made by a newer one is drawn from its six fields). */
-const KNOWN = { look: [1], shape: [0], systems: [0], names: [0, 1] } as const;
+const KNOWN = { look: [1], shape: [0, 1], systems: [0, 1], names: [0, 1, 2] } as const;
 /** The look the face-on pictures are drawn with now (the plan's decision 1: looks follow the app; a face drawn with an older one is made again at Apply). */
 export const FACE_LOOK = 1;
 
 export type GalaxyPartType = 'middle' | 'disc' | 'bar' | 'arms';
 const PART_TYPES: readonly GalaxyPartType[] = ['middle', 'disc', 'bar', 'arms'];
-/** A part of a design: its number (never reused), its kind, its own values and, for an arm pattern, its arms' names as renamed (by arm, from 0). */
+/**
+ * A part of a design: its number (never reused), its kind, its own values and, for an arm pattern, its arms' names as
+ * renamed (by arm, from 0). With shape 1 an arm pattern's values are its count, where its arms start and how far they
+ * reach; any part's `roll` is how many times New random details was asked of it (none: 0).
+ */
 export interface GalaxyPart { id: number; type: GalaxyPartType; values?: Record<string, number>; names?: Record<string, string> }
+
+/**
+ * Where a held star system (or home) rides (systems 1, D902): its carrier's key ("d2" the disc, "a3.1" the arm pattern
+ * 3's second arm, "b4" a bar, "m1" the middle) alone, where its own random numbers place it on that carrier; the key
+ * with its place on it (along, across, up); or, in a realm of several, the realm's number (in `map.realms`) and where it
+ * lies from the realm's anchor, along and across the anchor's carrier (in the galaxy's size) and up (in the disc's
+ * thickness), so that a realm rides its carrier as one piece.
+ */
+export type PinEntry = string | [string, number, number, number] | [number, number, number, number];
+/** A realm's anchor: its carrier's key and its place on it. */
+export type RealmAnchor = [string, number, number, number];
+/** A carrier's key, as kept. */
+export const CARRIER_KEY = /^[admb]\d{1,9}(\.\d{1,2})?$/;
 
 /**
  * The face-on picture (the plan, section 4, "What is stored"): the galaxy seen straight down, drawn by the graphics card
@@ -42,7 +66,12 @@ export interface GalaxyDesign {
   dials: { bar: number; size: number; winding: number };
   parts: GalaxyPart[];
   seeds: { look: number; systems: number; names: number };
-  map: { systems: number };
+  /**
+   * The Map step: how many star systems; with systems 1 also where they lie (0 on the arms, 1 everywhere), how clear of
+   * the middle, the first one's number (numbers are never reused: Other star systems starts past every number used),
+   * home's place if moved, and held systems' places (`pins`, by number), kept whole when the galaxy changes.
+   */
+  map: { systems: number; lie?: number; clear?: number; first?: number; home?: PinEntry; pins?: Record<string, PinEntry>; realms?: RealmAnchor[] };
   /** Settings set by hand (links, step 7a, never move them) and locked. */
   hand: string[]; locked: string[];
   face?: GalaxyFace;
@@ -60,18 +89,29 @@ export function summaryOf(d: GalaxyDesign): GalaxySummary {
 /** Its arm pattern, if it has one (a smooth galaxy has none). */
 export const armsPart = (d: GalaxyDesign): GalaxyPart | undefined => d.parts.find((p) => p.type === 'arms');
 
-/** A new design from the six fields (the studio's new galaxy, D901), its names from `namesSeed`; `names` 0: today's arm names (an older galaxy brought in). */
-export function newDesign(g: GalaxySummary, namesSeed: number, names: 0 | 1 = DESIGN_GEN.names): GalaxyDesign {
-  const parts: GalaxyPart[] = [{ id: 1, type: 'middle' }, { id: 2, type: 'disc' }, { id: 3, type: 'arms', values: { count: clampOption(opt('arms'), g.arms) } }];
+/**
+ * A new design from the six fields (the studio's new galaxy), its names from `namesSeed`. `version`: 2, today's
+ * generators (D902); 1, step 3a's (today's shape and star systems, arms named from the names seed); 0, an older galaxy
+ * brought into the studio (everything as it was, today's arm names too).
+ */
+export function newDesign(g: GalaxySummary, namesSeed: number, version: 0 | 1 | 2 = 2): GalaxyDesign {
+  const gen = { ...GENS[version] };
+  const arms: Record<string, number> = { count: clampOption(opt('arms'), g.arms) };
+  if (gen.shape >= 1) { arms.start = opt('start').default; arms.reach = opt('reach').default; }
+  const parts: GalaxyPart[] = [{ id: 1, type: 'middle' }, { id: 2, type: 'disc' }, { id: 3, type: 'arms', values: arms }];
   if (g.bar) parts.push({ id: 4, type: 'bar' });
-  const seed = clampOption(opt('seed'), g.seed);
+  const seed = clampOption(opt('seed'), g.seed), names = Math.max(1, Math.round(namesSeed) >>> 0 || 1);
   return {
-    gen: { ...DESIGN_GEN, names }, start: 'spiral',
+    gen, start: 'spiral',
     dials: { bar: g.bar ? 1 : 0, size: clampOption(opt('size'), g.radiusLy), winding: clampOption(opt('winding'), g.pitch) },
-    parts, seeds: { look: seed, systems: seed, names: Math.max(1, Math.round(namesSeed) >>> 0 || 1) },
-    map: { systems: clampOption(opt('systems'), g.systems) }, hand: [], locked: [], nextId: g.bar ? 5 : 4,
+    parts, seeds: { look: seed, systems: gen.systems === 0 ? seed : systemsSeedFrom(names), names },
+    map: gen.systems === 0 ? { systems: clampOption(opt('systems'), g.systems) } : { systems: clampOption(opt('systems'), g.systems), lie: opt('lie').default, clear: opt('clear').default, first: SYSTEM_ID_BASE },
+    hand: [], locked: [], nextId: g.bar ? 5 : 4,
   };
 }
+
+/** A star systems' seed of its own for a new design (from its names seed: both drawn at random when it is made). */
+const systemsSeedFrom = (names: number): number => 1 + (Math.imul((names ^ 0x5bd1e995) >>> 0, 0x2c1b3c6d) >>> 0) % 999_999;
 
 /**
  * The six fields set on a design (the studio's controls; a command given only the six): what moved is marked as set by
@@ -80,7 +120,7 @@ export function newDesign(g: GalaxySummary, namesSeed: number, names: 0 | 1 = DE
  */
 export function designWith(d: GalaxyDesign, g: GalaxySummary): GalaxyDesign {
   const was = summaryOf(d), hand = new Set(d.hand);
-  const next: GalaxyDesign = { ...d, gen: { ...d.gen }, dials: { ...d.dials }, seeds: { ...d.seeds }, map: { ...d.map }, parts: d.parts.map((p) => ({ ...p, ...(p.values ? { values: { ...p.values } } : {}), ...(p.names ? { names: { ...p.names } } : {}) })) };
+  const next = copyDesign(d);
   for (const o of SUMMARY_OPTIONS) if (was[o.summary] !== g[o.summary]) hand.add(o.key);
   next.dials.bar = g.bar ? 1 : 0;
   next.dials.size = clampOption(opt('size'), g.radiusLy);
@@ -117,7 +157,26 @@ export function designOf(o: unknown, g: GalaxySummary): GalaxyDesign {
   const dials = { bar: clampOption(opt('bar'), dials0.bar, g.bar ? 1 : 0), size: clampOption(opt('size'), dials0.size, clampOption(opt('size'), g.radiusLy)), winding: clampOption(opt('winding'), dials0.winding, clampOption(opt('winding'), g.pitch)) };
   const look = clampOption(opt('seed'), seeds0.look, clampOption(opt('seed'), g.seed));
   const seeds = { look, systems: gen.systems === 0 ? look : clampOption(opt('seed'), seeds0.systems, look), names: fin(seeds0.names) && seeds0.names >= 1 ? Math.floor(seeds0.names) >>> 0 || 1 : 1 };
-  const map = { systems: clampOption(opt('systems'), map0.systems, clampOption(opt('systems'), g.systems)) };
+  const map: GalaxyDesign['map'] = { systems: clampOption(opt('systems'), map0.systems, clampOption(opt('systems'), g.systems)) };
+  if (gen.systems >= 1) {
+    // (Systems 1, D902: where they lie, the first number, home and the held systems' places.)
+    map.lie = clampOption(opt('lie'), map0.lie);
+    map.clear = clampOption(opt('clear'), map0.clear);
+    map.first = fin(map0.first) && map0.first >= SYSTEM_ID_BASE && map0.first < 2e9 ? Math.floor(map0.first) : SYSTEM_ID_BASE;
+    const realms: RealmAnchor[] = [];
+    for (const r of Array.isArray(map0.realms) ? map0.realms.slice(0, 50000) : []) { const a = pinOf(r); realms.push(a && Array.isArray(a) && typeof a[0] === 'string' ? a as RealmAnchor : ['d2', 0.5, 0, 0]); }
+    const inRealm = (p: PinEntry | null) => !p || !Array.isArray(p) || typeof p[0] === 'string' || (Number.isInteger(p[0]) && p[0] >= 0 && p[0] < realms.length) ? p : null;
+    const home = inRealm(pinOf(map0.home));
+    if (home && typeof home !== 'string') map.home = home;
+    const pins: Record<string, PinEntry> = {};
+    let n = 0;
+    for (const [k, v] of Object.entries(obj(map0.pins))) {
+      const p = inRealm(pinOf(v));
+      if (p && /^\d{4,10}$/.test(k) && Number(k) >= SYSTEM_ID_BASE && n++ < 50000) pins[String(Number(k))] = p;
+    }
+    if (Object.keys(pins).length) map.pins = pins;
+    if (realms.length) map.realms = realms;
+  }
   // The parts: known kinds, numbers unique.
   const seen = new Set<number>(), parts: GalaxyPart[] = [];
   for (const p0 of Array.isArray(x.parts) ? x.parts : []) {
@@ -129,6 +188,9 @@ export function designOf(o: unknown, g: GalaxySummary): GalaxyDesign {
     const part: GalaxyPart = { id, type };
     const vals = obj(p.values);
     if (type === 'arms') part.values = { count: clampOption(opt('arms'), vals.count, clampOption(opt('arms'), g.arms)) };
+    if (type === 'arms' && gen.shape >= 1) Object.assign(part.values!, { start: clampOption(opt('start'), vals.start), reach: clampOption(opt('reach'), vals.reach) });
+    // (New random details asked of it: shape 1's arm patterns and discs.)
+    if (gen.shape >= 1 && (type === 'arms' || type === 'disc') && fin(vals.roll) && vals.roll >= 1) part.values = { ...part.values, roll: Math.min(1e9, Math.floor(vals.roll)) };
     const names = obj(p.names), kept: Record<string, string> = {};
     for (const [k, v] of Object.entries(names)) if (/^\d{1,2}$/.test(k) && typeof v === 'string' && v.trim()) kept[k] = v.trim().slice(0, 80);
     if (type === 'arms' && Object.keys(kept).length) part.names = kept;
@@ -138,13 +200,23 @@ export function designOf(o: unknown, g: GalaxySummary): GalaxyDesign {
   const add = (type: GalaxyPartType, values?: Record<string, number>) => { parts.push({ id: nextId++, type, ...(values ? { values } : {}) }); };
   if (!parts.some((p) => p.type === 'middle')) add('middle');
   if (!parts.some((p) => p.type === 'disc')) add('disc');
-  // (Today's shape has one to eight arms: its arm pattern is always there.)
-  if (gen.shape === 0 && !parts.some((p) => p.type === 'arms')) add('arms', { count: clampOption(opt('arms'), g.arms) });
+  // (Today's shape has one to eight arms: its arm pattern is always there. Shape 1 draws a galaxy without one too, but
+  // a design with no parts at all is made from the six.)
+  if ((gen.shape === 0 || !Array.isArray(x.parts)) && !parts.some((p) => p.type === 'arms') && g.arms > 0) add('arms', { count: clampOption(opt('arms'), g.arms), ...(gen.shape >= 1 ? { start: opt('start').default, reach: opt('reach').default } : {}) });
   const options = new Set(SUMMARY_OPTIONS.map((s) => s.key));
   const keys = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).filter((k): k is string => typeof k === 'string' && options.has(k)))];
   const face = faceOf(x.face);
   const d: GalaxyDesign = { gen, start: typeof x.start === 'string' && x.start ? x.start.slice(0, 40) : 'spiral', dials, parts, seeds, map, hand: keys(x.hand), locked: keys(x.locked), ...(face ? { face } : {}), nextId };
   return withBar(d);
+}
+
+/** A held system's place as kept, checked (null if it is not one). */
+export function pinOf(v: unknown): PinEntry | null {
+  if (typeof v === 'string') return CARRIER_KEY.test(v) ? v : null;
+  if (!Array.isArray(v) || v.length !== 4 || !v.slice(1).every((x) => fin(x) && Math.abs(x as number) < 1e6)) return null;
+  if (typeof v[0] === 'string' && CARRIER_KEY.test(v[0])) return [v[0], v[1] as number, v[2] as number, v[3] as number];
+  if (typeof v[0] === 'number' && Number.isInteger(v[0]) && v[0] >= 0) return [v[0], v[1] as number, v[2] as number, v[3] as number];
+  return null;
 }
 
 /** A face-on picture as kept, checked (null if it is not one). */
@@ -167,8 +239,66 @@ export function designProblems(o: unknown, g: GalaxySummary): string[] {
   return out;
 }
 
-/** Whether a design can be drawn by this version's generators (else its six fields are drawn, as today's). */
-export const designKnown = (d: GalaxyDesign): boolean => (Object.keys(KNOWN) as Array<keyof typeof KNOWN>).every((k) => (KNOWN[k] as readonly number[]).includes(d.gen[k]));
+/** Whether a design can be drawn by this version's generators (else its six fields are drawn, as today's); riding star systems need the shape they ride. */
+export const designKnown = (d: GalaxyDesign): boolean => (Object.keys(KNOWN) as Array<keyof typeof KNOWN>).every((k) => (KNOWN[k] as readonly number[]).includes(d.gen[k])) && (d.gen.systems === 0 || d.gen.shape >= 1);
+
+// ---------- The studio's changes of a design (D902) ----------
+
+/** A setting set on a design where the settings list keeps it (marked as set by hand): the six, the arms' course, where the star systems lie. */
+export function designSet(d: GalaxyDesign, key: string, v: number): GalaxyDesign {
+  const o = galaxyOption(key);
+  if (!o || o.at.startsWith('look.')) return d;
+  if (o.summary) {
+    const six = summaryOf(d) as unknown as Record<string, number | boolean>;
+    six[o.summary] = o.type === 'choice' ? v > 0 : v;
+    return designWith(d, six as unknown as GalaxySummary);
+  }
+  const next = copyDesign(d), x = clampOption(o, v);
+  if (o.at === 'arms.start' || o.at === 'arms.reach') {
+    const arms = armsPart(next);
+    if (!arms || next.gen.shape < 1) return d;
+    arms.values = { ...arms.values, [o.at.slice(5)]: x };
+  } else if (o.at === 'map.lie' || o.at === 'map.clear') {
+    if (next.gen.systems < 1) return d;
+    next.map[o.at.slice(4) as 'lie' | 'clear'] = x;
+  } else return d;
+  if (!next.hand.includes(o.key)) next.hand = [...next.hand, o.key];
+  return next;
+}
+/** A setting's value as a design holds it (its default where it holds none). */
+export function designValue(d: GalaxyDesign, o: GalaxyOption): number {
+  if (o.summary) { const v = summaryOf(d)[o.summary]; return typeof v === 'boolean' ? (v ? 1 : 0) : v; }
+  if (o.at === 'arms.start' || o.at === 'arms.reach') return armsPart(d)?.values?.[o.at.slice(5)] ?? o.default;
+  if (o.at === 'map.lie' || o.at === 'map.clear') return d.map[o.at.slice(4) as 'lie' | 'clear'] ?? o.default;
+  return o.default;
+}
+
+/**
+ * New random details for one part (the plan, section 4: each part's pattern comes from the look seed and its number,
+ * so only that part changes): its arms' wander, its disc's clouds, dust and single stars. Shape 1 alone; a part with no
+ * random details of its own yet (the middle; a bar, which lies where its arms begin) is left as it is.
+ */
+export function newRandomDetails(d: GalaxyDesign, partId: number): GalaxyDesign {
+  const p = d.parts.find((x) => x.id === partId);
+  if (!p || d.gen.shape < 1 || p.type === 'middle' || p.type === 'bar') return d;
+  const next = copyDesign(d), q = next.parts.find((x) => x.id === partId)!;
+  q.values = { ...q.values, roll: (q.values?.roll ?? 0) + 1 };
+  return next;
+}
+/** The parts New random details can be asked of (shape 1: the arm pattern, the disc). */
+export const detailParts = (d: GalaxyDesign): GalaxyPart[] => (d.gen.shape < 1 ? [] : d.parts.filter((p) => p.type === 'arms' || p.type === 'disc'));
+
+/** Other names (the Map step): another names seed, so every arm and star system is named anew; renamed arms keep their names. */
+export const otherNames = (d: GalaxyDesign, seed: number): GalaxyDesign => ({ ...copyDesign(d), seeds: { ...d.seeds, names: Math.max(1, Math.round(seed) >>> 0 || 1) } });
+
+/** A deep copy of a design (its parts, their values and names, the map's places). */
+export function copyDesign(d: GalaxyDesign): GalaxyDesign {
+  const map: GalaxyDesign['map'] = { ...d.map };
+  if (d.map.home) map.home = typeof d.map.home === 'string' ? d.map.home : [...d.map.home] as PinEntry;
+  if (d.map.pins) map.pins = Object.fromEntries(Object.entries(d.map.pins).map(([k, v]) => [k, typeof v === 'string' ? v : [...v] as PinEntry]));
+  if (d.map.realms) map.realms = d.map.realms.map((r) => [...r] as RealmAnchor);
+  return { ...d, gen: { ...d.gen }, dials: { ...d.dials }, seeds: { ...d.seeds }, map, hand: [...d.hand], locked: [...d.locked], parts: d.parts.map((p) => ({ ...p, ...(p.values ? { values: { ...p.values } } : {}), ...(p.names ? { names: { ...p.names } } : {}) })) };
+}
 
 // ---------- Names ----------
 
@@ -211,11 +341,25 @@ export function designArmNames(d: GalaxyDesign, legacy: string[]): string[] {
 /** A galaxy as its keys read it: the six fields it is drawn from, its design if a studio galaxy, its look. */
 export interface KeyedGalaxy extends GalaxySummary { kind: 'milkyway' | 'invented'; v?: 2; design?: GalaxyDesign; appearance?: object }
 
-const keyedDesign = (g: Pick<KeyedGalaxy, 'kind' | 'v' | 'design'>): GalaxyDesign | null => (g.kind === 'invented' && g.v === 2 && g.design && designKnown(g.design) ? g.design : null);
+const keyedDesign = (g: Pick<KeyedGalaxy, 'kind' | 'v' | 'design'> & Partial<GalaxySummary>): GalaxyDesign | null => (g.kind === 'invented' && g.v === 2 && g.design && designKnown(g.design) ? liveDesign(g as KeyedGalaxy) : null);
+
+/**
+ * A studio galaxy's design as it is drawn: the six fields kept beside it set on it (the studio's dials and a command
+ * given only the six move them, D901), its own for all else. Null for today's galaxies and a newer version's.
+ */
+export function liveDesign(g: Pick<KeyedGalaxy, 'kind' | 'v' | 'design'> & Partial<GalaxySummary>): GalaxyDesign | null {
+  if (g.kind !== 'invented' || g.v !== 2 || !g.design || !designKnown(g.design)) return null;
+  const d = g.design, six = summaryClamped(g), had = summaryOf(d);
+  return SUMMARY_OPTIONS.every((o) => had[o.summary] === six[o.summary]) ? d : designWith(d, six);
+}
+
+/** What a shape 1 galaxy's shape is made from (its maps, pictures and render are kept under it): all but names, home and the star systems. */
+const shapeOf1 = (d: GalaxyDesign) => ({ gen: d.gen.shape, dials: d.dials, look: d.seeds.look, parts: d.parts.map((p) => ({ id: p.id, type: p.type, values: p.values ?? {} })) });
+
 /** The key of a galaxy's shape alone (its maps on the graphics card, its pictures, its render are kept under it). */
 export function shapeKeyOf(g: Omit<KeyedGalaxy, 'systems'>): string {
   const d = keyedDesign(g);
-  return g.kind === 'milkyway' ? 'milkyway' : !d || d.gen.shape === 0 ? legacyShapeKey({ ...g, systems: 0 }) : `v2|${keyOf({ gen: d.gen.shape, g: summaryOf(d) })}`;
+  return g.kind === 'milkyway' ? 'milkyway' : !d || d.gen.shape === 0 ? legacyShapeKey({ ...g, systems: 0 }) : `v2|${keyOf(shapeOf1(d))}`;
 }
 
 /**
@@ -230,7 +374,7 @@ export function galaxyKeys(g: KeyedGalaxy): Record<'shape' | 'systems' | 'names'
   const part = d ? armsPart(d) : undefined;
   return {
     shape,
-    systems: keyOf({ shape, gen: d?.gen.systems ?? 0, seed: g.seed, n: g.systems }),
+    systems: d && d.gen.systems >= 1 ? keyOf({ shape, gen: d.gen.systems, seed: d.seeds.systems, map: d.map }) : keyOf({ shape, gen: d?.gen.systems ?? 0, seed: g.seed, n: g.systems }),
     names: g.kind === 'milkyway' ? 'milkyway' : keyOf(!d || d.gen.names === 0 ? { gen: 0, seed: g.seed, n: g.arms, renamed: part?.names ?? {} } : { gen: d.gen.names, seed: d.seeds.names, part: part?.id ?? 0, n: g.arms, renamed: part?.names ?? {} }),
     light: keyOf({ ...look, exposure: 0, glow: 0 }),
     display: keyOf({ exposure: look.exposure, glow: look.glow }),

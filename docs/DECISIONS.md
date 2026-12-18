@@ -61,6 +61,45 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D902. The Galaxy Studio, step 3b: realms kept whole; star names that never change; arms from the bar's ends, reaching apart from the winding; every arm drawn; New random details; the Map step's logic (18 December 2026)
+
+**Why.** The plan (D488), step 3's second part (beside the overhaul, PLAN §12). On a kept map the arms, winding and
+pattern were fixed: today's star systems are drawn in order from one stream, so one degree more winding moves a typical
+one 27,900 ly. Today's arms ran over a fixed angle from a fixed start: their reach followed the winding and the last of
+many arms began far out or not at all. A held system past the count left the map without a word; no arms broke it.
+
+**What** (for galaxies made from now on; today's, step 3a's and older ones brought in keep their generators, D901).
+- **Shape 1** (`galaxy-shape.ts`): with a bar two arms start at its ends and the rest between them, alternately in each
+  half (`armStarts`), all at its radius; without, at "Where they start". All reach "How far they reach" whatever the
+  winding (two settings kept in the design; the 3D's arm loop goes round six turns: today's arms lie in the last three,
+  identical). The arms hold their angles half way out and the bar turns to meet them, so a change of winding twists the
+  galaxy about its middle. Each part's random details from the look seed, its number and its New random details: the
+  arms' wander, the disc's clouds, dust, stars and the arms' push (`newRandomDetails`; the middle and the bar have none
+  yet). No arms is drawn (`samplePointOf`, `galaxyDust`, the clouds).
+- **Systems 1, names 2** (`galaxy-ride.ts`): each system from its own number and the systems' seed; a carrier (disc,
+  each arm, bar, middle) by weighted rendezvous ("Where they lie", "Clear of the middle"); its place on it (along,
+  across, up); drawn where the 3D's push (`noise2` ported) takes it onto the arm. Names by number from the names seed
+  (today's syllables, frozen), never a smaller number's.
+- **Realms kept whole** (`pinHeld`, in `setGalaxy` for every change, `heldStarsOf` from the project's records): a
+  holder's systems ride one carrier as one piece from an anchor, turned as the carrier is there; a removed carrier's
+  realms stay and ride the nearest of its kind; held ones stay past the count (`map.realms`, `map.pins`). A legacy map
+  is never left with fewer star systems than its highest held one.
+- **The studio**: on a kept map whose systems ride, arms, winding and pattern open; Apply's line from the result
+  (`heldMoves`). The Map step's logic: `designSet` (lie, clear, start, reach), `otherSystems` (held kept, numbers past
+  every one used), `otherNames`, `homeAt`. **Beside the overhaul**: their controls, and New random details', wait.
+
+**Measured** (`tools/ride-measure.ts`). One degree of winding: 88 % of the five nearest kept on the default galaxy, 85 to
+97 % at 14° to 39°, 70 % at 8°, 48 % at 5° (a degree is a large step there); held systems move 4,400 ly (median).
+Twelve realms of 28 through 17 changes on four galaxies, then 7° more: none cut off (realms.mjs's rule and the map's).
+500 random designs to the far ends: none broken, all 2,280 arms inside the 3D's turns. Browser, 4 arms at 14° to 8
+at 24° with three realms of 24: none apart; half moved under 1,400 ly in one run, 19,700 in another (far-out realms turn
+further). Fingerprints and the 9 pictures identical.
+**Not kept**: the disc turning about another radius than the arms (57 % of neighbours); across an arm as a radial step
+(realms split between turns); a realm bent along its arm (worse); realms rigid before the push (pushed apart, 3,000 ly).
+
+**Checked:** type check; `npm test` (1,333, six new: `test/galaxy-ride.test.ts`); the build; browser: stills, studio, keys, agree,
+drag, slices, face, ride (new); pictures in `docs/research/galaxy-studio/step-3b/`.
+
 ### D901. The Galaxy Studio, step 3a: its own record and settings list; arm names; a face-on picture for computers without 3D (18 December 2026)
 
 **Why.** The plan (D488), step 3's first part (beside the overhaul, PLAN §12). A galaxy's settings were rebuilt field

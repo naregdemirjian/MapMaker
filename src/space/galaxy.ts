@@ -13,11 +13,31 @@
 import type { GalaxyAppearance, GalaxyRender } from './galaxy-look.ts';
 import type { StarCatalogue } from './catalogue.ts';
 import type { Vec3 } from './space-view.ts';
-import { galaxyModel as todaysModel, galaxyCatalogue as todaysCatalogue, galaxyDust, armLabels, type GalaxyDust, type GalaxyModel } from './legacy/galaxy-v1.ts';
-import { designArmNames, designKnown, galaxyKeys, type GalaxyDesign } from './galaxy-design.ts';
+import { galaxyModel as todaysModel, galaxyCatalogue as todaysCatalogue, galaxyDust as todaysDust, samplePoint, armLabels, type GalaxyDust, type GalaxyModel } from './legacy/galaxy-v1.ts';
+import { designArmNames, galaxyKeys, liveDesign, type GalaxyDesign } from './galaxy-design.ts';
+import { studioShape, type StudioModel } from './galaxy-shape.ts';
+import { pinHeld, placeSystem, rideCatalogue, realmsOf, type HeldStar, type Placed } from './galaxy-ride.ts';
+import { seeded } from './legacy/frozen.ts';
 
 // (Today's galaxies, D489: made by the frozen code in legacy/, used from here as before.)
-export { SUN_FROM_CENTRE_LY, SYSTEM_ID_BASE, placeAt, armPoint, samplePoint, galaxyDust, armLabels, type GalaxyArm, type GalaxyModel, type GalaxyDust } from './legacy/galaxy-v1.ts';
+export { SUN_FROM_CENTRE_LY, SYSTEM_ID_BASE, placeAt, armPoint, armLabels, type GalaxyArm, type GalaxyModel, type GalaxyDust } from './legacy/galaxy-v1.ts';
+import { SYSTEM_ID_BASE } from './legacy/galaxy-v1.ts';
+export type { StudioModel } from './galaxy-shape.ts';
+
+/**
+ * A point of the galaxy drawn at random as its stars lie (today's, D116), for any galaxy: one without arms (shape 1's
+ * smooth ones, D902) has their share in its disc, where today's would break.
+ */
+export function samplePointOf(m: GalaxyModel, rnd: () => number, parts = { bulge: 0.13, arms: 0.55 }): ReturnType<typeof samplePoint> {
+  return samplePoint(m, rnd, m.arms.length ? parts : { bulge: parts.bulge, arms: 0 });
+}
+/** The galaxy's glow (today's, D116), for any galaxy: one without arms has it in its disc (D902). */
+export function galaxyDust(m: GalaxyModel, count = 18000, seed = 11): GalaxyDust {
+  if (m.arms.length) return todaysDust(m, count, seed);
+  const rnd = seeded(seed), points = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) { const { p, part } = samplePointOf(m, rnd); points.set([p[0], p[1], p[2], part], i * 4); }
+  return { points, count, colors: ['#ffcf94', '#9dbcff', '#c9d2ee', '#ff8fc0'], size: m.radiusLy / 190 };
+}
 
 /** A galaxy map's settings: the Milky Way, or one of the user's own; how many star systems; and for one's own its shape. */
 export interface GalaxySettings {
@@ -42,25 +62,43 @@ export interface GalaxySettings {
 }
 export const DEFAULT_GALAXY: GalaxySettings = { kind: 'milkyway', seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
 
-/** A studio galaxy's design (D901), if this version of the app can draw it; null for today's galaxies. */
-export function studioDesign(g: Pick<GalaxySettings, 'kind' | 'v' | 'design'>): GalaxyDesign | null {
-  return g.kind === 'invented' && g.v === 2 && g.design && designKnown(g.design) ? g.design : null;
+/** A studio galaxy's design as drawn (D901; the six kept beside it set on it, D902), if this version of the app can draw it; null for today's galaxies. */
+export function studioDesign(g: Pick<GalaxySettings, 'kind' | 'v' | 'design'> & Partial<GalaxySettings>): GalaxyDesign | null {
+  return liveDesign(g);
 }
 
 /**
  * The model of a galaxy map: the Milky Way, or one's own made from its six settings by today's shape (D116, frozen); a
  * studio galaxy's arms named by its design (D901: from its names seed and its arm pattern's number, or today's names
- * for an older galaxy brought into the studio; renames kept).
+ * for an older galaxy brought into the studio; renames kept); a galaxy made since step 3b by the studio's shape (D902:
+ * arms from the bar's ends, reaching as far whatever their winding), its home where its star systems put it.
  */
 export function galaxyModel(g: GalaxySettings): GalaxyModel {
-  const m = todaysModel(g), d = studioDesign(g);
+  const d = studioDesign(g);
+  if (d && d.gen.shape >= 1) {
+    const m = studioShape(d), names = designArmNames(d, m.arms.map(() => ''));
+    const named: StudioModel = { ...m, arms: m.arms.map((a, k) => ({ ...a, name: names[k] })) };
+    return { ...named, home: placeSystem(named, d, 0).p };
+  }
+  const m = todaysModel(g);
   if (!d) return m;
   const names = designArmNames(d, m.arms.map((a) => a.name));
   return { ...m, arms: m.arms.map((a, k) => ({ ...a, name: names[k] })) };
 }
 
-/** The places and star systems of a galaxy map (today's: a studio galaxy's are placed and named as today's until step 3b). */
-export const galaxyCatalogue = (g: GalaxySettings): StarCatalogue => todaysCatalogue(g);
+/** The places and star systems of a galaxy map: today's; a galaxy made since step 3b's riding it, each named by its number (D902). */
+export function galaxyCatalogue(g: GalaxySettings): StarCatalogue {
+  const d = studioDesign(g);
+  if (d && d.gen.systems >= 1) return rideCatalogue(galaxyModel(g) as StudioModel, d);
+  return todaysCatalogue(g);
+}
+
+/** The seed of a galaxy's clouds, dust, single stars and the arms' push: today's from its pattern number; shape 1's its disc's (D902). */
+export function noiseSeedOf(g: GalaxySettings): number {
+  if (g.kind === 'milkyway') return 11;
+  const d = studioDesign(g);
+  return d && d.gen.shape >= 1 ? studioShape(d).ride.noise + 11 : g.seed + 11;
+}
 
 /** Galaxy catalogues once made (by their settings). */
 const made = new Map<string, { cat: StarCatalogue; dust: GalaxyDust; arms: Array<{ name: string; at: Vec3; path: Vec3[] }>; model: GalaxyModel }>();
@@ -70,9 +108,65 @@ export function galaxyCached(g: GalaxySettings): { cat: StarCatalogue; dust: Gal
   let c = made.get(key);
   if (!c) {
     const model = galaxyModel(g);
-    c = { cat: galaxyCatalogue(g), dust: galaxyDust(model, 18000, g.kind === 'milkyway' ? 11 : g.seed + 11), arms: armLabels(model), model };
+    c = { cat: galaxyCatalogue(g), dust: galaxyDust(model, 18000, noiseSeedOf(g)), arms: armLabels(model), model };
     made.set(key, c);
     if (made.size > 6) made.delete(made.keys().next().value!);
   }
   return c;
 }
+
+/**
+ * A studio galaxy changed with its held (and laned) star systems kept whole (D902; systems 1): `after` with their places
+ * pinned (galaxy-ride.ts `pinHeld`); today's galaxies, and those whose systems do not ride, as they are.
+ */
+export function keepRealms(before: GalaxySettings, after: GalaxySettings, held: HeldStar[]): GalaxySettings {
+  const bd = studioDesign(before), ad = studioDesign(after);
+  if (!bd || !ad || bd.gen.systems < 1 || ad.gen.systems < 1) return after;
+  const design = pinHeld(bd, galaxyModel(before) as StudioModel, ad, galaxyModel(after) as StudioModel, held);
+  return { ...after, design };
+}
+
+/** What a change does to the held star systems (D902): how far each moves (light-years), how many end apart from their realm, how many lie past the count. */
+export interface HeldMoves { moved: number[]; apart: number; beyond: number }
+/**
+ * How the held (and laned) systems move from `before` to `after` (`after` as `keepRealms` gives it): Apply's line says it
+ * before it is pressed. A member is apart when it is no longer joined to its realm's largest piece as the map draws
+ * realms (each reaching about half way to its neighbours), and was before.
+ */
+export function heldMoves(before: GalaxySettings, after: GalaxySettings, held: HeldStar[]): HeldMoves {
+  const ids = [...new Set(held.map((h) => h.id))];
+  const at = (g: GalaxySettings): Map<number, Placed> => {
+    const d = studioDesign(g);
+    if (d && d.gen.systems >= 1) { const m = galaxyModel(g) as StudioModel; return new Map(ids.map((id) => [id, placeSystem(m, d, id)])); }
+    const cat = galaxyCatalogue(g), out = new Map<number, Placed>();
+    for (const id of ids) { const s = cat.byId.get(id); if (s) out.set(id, { id, key: '', at: [0, 0, 0], place: [s.x, s.y, s.z], p: [s.x, s.y, s.z] }); }
+    return out;
+  };
+  const a = at(before), b = at(after), moved: number[] = [];
+  for (const id of ids) { const x = a.get(id), y = b.get(id); if (x && y) moved.push(Math.hypot(x.p[0] - y.p[0], x.p[1] - y.p[1], x.p[2] - y.p[2])); }
+  const reach = (g: GalaxySettings) => { const m = galaxyModel(g); return Math.max(m.radiusLy / 200, (0.9 * m.radiusLy) / Math.sqrt(Math.max(1, g.systems))); };
+  const ra = reach(before), rb = reach(after);
+  let apart = 0;
+  for (const g of realmsOf(a, held.filter((h) => a.has(h.id) && b.has(h.id)), Infinity)) apart += Math.max(0, outside(b, g, rb * 1.25) - outside(a, g, ra));
+  const ad = studioDesign(after), first = ad?.map.first ?? SYSTEM_ID_BASE;
+  return { moved: moved.sort((x, y) => x - y), apart, beyond: ad && ad.gen.systems >= 1 ? ids.filter((id) => id >= first + after.systems).length : 0 };
+}
+/** How many of a realm's members lie outside its largest piece (joined where they lie within twice `reach`). */
+function outside(at: Map<number, Placed>, g: number[], reach: number): number {
+  const seen = new Set<number>();
+  let best = 0;
+  for (const s0 of g) {
+    if (seen.has(s0)) continue;
+    let n = 0;
+    const q = [s0];
+    seen.add(s0);
+    while (q.length) {
+      const p = at.get(q.pop()!)!.p;
+      n++;
+      for (const j of g) if (!seen.has(j)) { const o = at.get(j)!.p; if (Math.hypot(p[0] - o[0], p[1] - o[1]) <= 2 * reach) { seen.add(j); q.push(j); } }
+    }
+    best = Math.max(best, n);
+  }
+  return g.length - best;
+}
+export type { HeldStar } from './galaxy-ride.ts';

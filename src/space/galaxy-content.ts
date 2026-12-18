@@ -3,7 +3,7 @@
 // how bright each of its parts is, and a block of noise that makes its dust clumpy. Pure arithmetic from a seed: the
 // same in Node and the browser.
 import { seeded } from '../presentation/looks.ts';
-import { samplePoint, type GalaxyModel } from './galaxy.ts';
+import { samplePointOf, type GalaxyModel } from './galaxy.ts';
 import { cloudsOf, pictureExtent } from './galaxy-picture.ts';
 import { MAX_ARMS } from './galaxy-glsl.ts';
 import { DEFAULT_APPEARANCE, type GalaxyAppearance } from './galaxy-look.ts';
@@ -52,7 +52,7 @@ export function starData(m: GalaxyModel, seed: number, count: number): Float32Ar
   // (60,000 stars of about 33 light-years' light each were the painted picture's; more stars share as much light.)
   const share = (60000 / count) * 1.31 * (33 * S) ** 2;
   for (let i = 0; i < count; i++) {
-    const { p, part } = samplePoint(m, rnd, { bulge: 0.08, arms: 0.6 });
+    const { p, part } = samplePointOf(m, rnd, { bulge: 0.08, arms: 0.6 });
     const b = Math.pow(rnd(), 7) * 1.5 + 0.06, t = rnd();
     const warm = part === 0 ? 0.75 : part === 1 ? 0.18 : 0.4;
     const col = t < warm * 0.25 ? [1, 0.55, 0.38] : t < warm ? [1, 0.86, 0.62] : t < warm + 0.25 ? [1, 0.98, 0.95] : [0.72, 0.82, 1];

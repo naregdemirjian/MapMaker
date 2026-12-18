@@ -1,8 +1,8 @@
 // The Galaxy Studio's words and limits (D490): what differs between two designs, named as a person would; how many
 // star systems a kept map must keep (until star systems ride the galaxy, the plan's step 3, a system is its number,
 // so fewer would take held ones off the map); and what Apply does to the realms, said before it is pressed.
-import type { GalaxySettings } from '../space/galaxy.ts';
-import { SYSTEM_ID_BASE } from '../space/galaxy.ts';
+import type { GalaxySettings, HeldMoves } from '../space/galaxy.ts';
+import { SYSTEM_ID_BASE, studioDesign } from '../space/galaxy.ts';
 import { SUMMARY_OPTIONS } from '../space/galaxy-options.ts';
 
 const num = (n: number) => Math.round(n).toLocaleString('en-GB');
@@ -72,6 +72,9 @@ export function heldSystems(engine: { systemStars(s: string): number[]; systemSt
   return { kept: list, holders: holders.size, least: list.length ? list[list.length - 1] - SYSTEM_ID_BASE + 1 : 0 };
 }
 
+/** Whether a galaxy's star systems ride it (D902: made since step 3b), so that its arms, winding and pattern can change on a kept map. */
+export const ridesGalaxy = (g: GalaxySettings | null | undefined): boolean => !!g && (studioDesign(g)?.gen.systems ?? 0) >= 1;
+
 /** Why the star systems cannot go lower on this map (null when nothing holds them back). */
 export function leastWhy(held: HeldSystems, nameOf: (id: number) => string | undefined): string | null {
   if (!held.least) return null;
@@ -83,8 +86,9 @@ export function leastWhy(held: HeldSystems, nameOf: (id: number) => string | und
  * What Apply does, said before it: the realms and lanes, which stay where they are in the galaxy (moved out or in with
  * its size), and how far the held systems move on average (`meanR`: their mean distance from the middle, light-years).
  */
-export function applyLine(held: HeldSystems, from: GalaxySettings, to: GalaxySettings, meanR: number): string {
+export function applyLine(held: HeldSystems, from: GalaxySettings, to: GalaxySettings, meanR: number, moves?: HeldMoves | null): string {
   const diffs = galaxyDifferences(from, to);
+  if (moves && diffs.length && held.kept.length) return rideLine(held, moves);
   if (!diffs.length) return 'Nothing to apply: the map already has this galaxy.';
   const n = held.kept.length;
   if (!n) return `Applies ${diffs.length === 1 ? 'one change' : `${diffs.length} changes`} as one step (Undo takes it back). No star system is held or on a lane yet.`;
@@ -92,4 +96,17 @@ export function applyLine(held: HeldSystems, from: GalaxySettings, to: GalaxySet
   const moved = Math.abs(k - 1) * meanR;
   const where = Math.abs(k - 1) < 1e-9 ? 'they stay where they are' : `they move ${k > 1 ? 'out' : 'in'} with the galaxy's size, about ${num(Math.round(moved / 100) * 100)} light-years on average, and stay whole`;
   return `${held.holders === 1 ? 'One holder holds' : `${num(held.holders)} holders hold`} ${n === 1 ? 'one star system' : `${num(n)} star systems`} (held at some time or on a lane): ${where}. One step: Undo takes it back.`;
+}
+
+/**
+ * Apply's line for a galaxy whose star systems ride it (D902), from the result: how far the held systems move (half of
+ * them less), whether every realm stays whole, and those kept past the count.
+ */
+export function rideLine(held: HeldSystems, moves: HeldMoves): string {
+  const n = held.kept.length, mid = moves.moved.length ? moves.moved[moves.moved.length >> 1] : 0;
+  const who = `${held.holders === 1 ? 'One holder holds' : held.holders ? `${num(held.holders)} holders hold` : 'Lanes join'} ${n === 1 ? 'one star system' : `${num(n)} star systems`} (held at some time or on a lane)`;
+  const how = mid < 50 ? 'they stay where they are' : `they ride the galaxy, half of them moving less than about ${num(Math.max(100, Math.round(mid / 100) * 100))} light-years`;
+  const whole = moves.apart ? `; ${moves.apart === 1 ? 'one of them would end' : `${num(moves.apart)} of them would end`} apart from its realm` : ', and every realm stays whole';
+  const beyond = moves.beyond ? ` The map keeps the ${moves.beyond === 1 ? 'one' : num(moves.beyond)} held past its count of star systems.` : '';
+  return `${who}: ${how}${whole}.${beyond} One step: Undo takes it back.`;
 }

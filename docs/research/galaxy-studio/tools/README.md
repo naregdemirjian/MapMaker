@@ -8,6 +8,7 @@ app's code by absolute paths (`/home/user/MapMaker/src/...`); run the TypeScript
 | `ride.ts` | The prototype of star systems riding the galaxy: each system placed from its own random numbers in the galaxy's own frame (share of the radius, its arm chosen by weighted rendezvous, its offset in arm widths), against today's rule on the same edits |
 | `move.ts` | How far today's star systems move, and how many keep their names, when one setting changes (the 27,900 light-years) |
 | `time.ts` | Today's catalogue of 5,000 systems, the dust and 200,000 single stars, timed in Node |
+| `ride-measure.ts` | Step 3b's measures (D902): neighbours kept for 1° of winding over many galaxies and windings; twelve realms of 28 held through every change the studio makes, then 7° more (none cut off, by realms.mjs's rule and the map's); 500 random designs to the settings' far ends (everything finite, every arm drawn, every system placed and named once, realms whole after a random change). `node ride-measure.ts [designs]` |
 | `realms.mjs` | Whether realms (a held system and its nearest neighbours) stay whole with `ride.ts`'s rule when arms or rings are added |
 | `chorus.py` | Surprise me's variety: how many different pictures a family-at-equal-chance rule gives |
 | `measlib.py` | The look's measures of a picture: fine structure at three scales, colour by region, red knots, dark detail |

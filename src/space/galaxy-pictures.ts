@@ -4,7 +4,7 @@
 // (IndexedDB), so that it is made once and is from then on just a picture to draw. Exports always use the
 // baked picture. The picture depends only on the galaxy's shape (never on its star systems), so the Milky
 // Way's is the same in every project.
-import { galaxyModel, studioDesign, type GalaxySettings } from './galaxy.ts';
+import { galaxyModel, noiseSeedOf, studioDesign, type GalaxySettings } from './galaxy.ts';
 import type { GalaxyFace } from './galaxy-design.ts';
 import { assetUrl } from '../render-engine/assets.ts';
 import { galaxyPainter, pictureExtent, type GalaxyPictureSpec } from './galaxy-picture.ts';
@@ -69,7 +69,7 @@ export function pictureKey(g: GalaxySettings): string {
   return `v${PAINTER_VERSION}|${galaxyShapeKey(g)}`;
 }
 export function pictureSpec(g: GalaxySettings, size: number): GalaxyPictureSpec {
-  return { model: galaxyModel(g), seed: g.kind === 'milkyway' ? 11 : g.seed + 11, size };
+  return { model: galaxyModel(g), seed: noiseSeedOf(g), size };
 }
 
 const canDraw = (): boolean => typeof OffscreenCanvas !== 'undefined' && typeof ImageData !== 'undefined';

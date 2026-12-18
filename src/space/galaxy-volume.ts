@@ -7,7 +7,7 @@
 // that a close view is as sharp as a far one. Where WebGL2 or float targets are missing there is no volume (the
 // caller draws the galaxy's flat picture instead).
 import type { SpaceView, Vec3 } from './space-view.ts';
-import { galaxyModel, type GalaxyModel, type GalaxySettings } from './galaxy.ts';
+import { galaxyModel, noiseSeedOf, type GalaxyModel, type GalaxySettings } from './galaxy.ts';
 import * as GLSL from './galaxy-glsl.ts';
 import { galaxyShapeKey } from './galaxy-look.ts';
 import { pictureExtent } from './galaxy-picture.ts';
@@ -148,7 +148,7 @@ const closeHolds = (c: Painted, want: { rect: [number, number, number]; texel: n
 /** What a galaxy's look in three dimensions depends on: its shape (not its star systems). */
 export const volumeKey = (g: GalaxySettings): string => galaxyShapeKey(g);
 /** The seed of a galaxy's clouds and stars (as its flat picture's). */
-const seedOf = (g: GalaxySettings): number => (g.kind === 'milkyway' ? 11 : g.seed + 11);
+const seedOf = (g: GalaxySettings): number => noiseSeedOf(g);
 
 interface Prog { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null }
 interface Target { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number }

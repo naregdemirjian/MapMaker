@@ -11,7 +11,9 @@
 // 3D at low detail as on a graphics card, and the map's Brightness changed without its light gathered again. Then
 // (D900) GALAXY_STUDIO_ONLY=slices: the computer test's galaxy part (every slice within its time, the memory held);
 // the card lost on purpose, as a reset would, in the studio, on the map and during a render (the render goes on from
-// the tiles made and matches one made whole). The drag step times the first touch after the 3D began at rest.
+// the tiles made and matches one made whole). The drag step times the first touch after the 3D began at rest. Then
+// (D902) GALAXY_STUDIO_ONLY=ride: a galaxy made in the studio, realms held on it, its arms and winding changed on the kept
+// map: Apply's line from the result, every held system on the map after, no realm apart, all eight arms drawn.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -19,7 +21,7 @@ import { join } from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { Harness, ROOT, encodePng } from './harness.ts';
 import { makeSpaceView } from '../src/space/space-view.ts';
-import { galaxyModel, type GalaxySettings } from '../src/space/galaxy.ts';
+import { galaxyModel, galaxyCatalogue, heldMoves, type GalaxySettings, type HeldStar } from '../src/space/galaxy.ts';
 import { armNames, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { galaxyShapeKey } from '../src/space/galaxy-look.ts';
 
@@ -570,7 +572,7 @@ async function main(): Promise<void> {
     const rec = (await h.hook<Rec | null>('galaxyRecord'))!;
     assert.equal(rec.kept.v, 2, 'its own record');
     const d = rec.kept.design!;
-    assert.deepEqual(d.gen, { look: 1, shape: 0, systems: 0, names: 1 });
+    assert.deepEqual(d.gen, { look: 1, shape: 1, systems: 1, names: 2 }, 'today\'s generators (D902)');
     assert.equal(d.seeds.look, 5);
     assert.deepEqual(rec.arms, armNames(d, rec.kept.arms), 'the arms named from the names seed');
     assert.ok(d.face && d.face.size === 2048 && d.face.shape === galaxyShapeKey(rec.kept as never), 'its face-on picture kept, of its shape');
@@ -613,6 +615,76 @@ async function main(): Promise<void> {
     assert.deepEqual(brought.arms, old.arms, 'the same arm names');
     assert.ok(brought.kept.design!.face, 'a face-on picture');
   });
+
+  if (!ONLY || ONLY === 'ride') await h.step('star systems ride the galaxy: on a kept map made in the studio the arms, winding and pattern open; Apply says what moves; realms twist and stay whole; all 8 arms drawn (D902)', async () => {
+    page.setDefaultTimeout(300000);
+    const settings = () => page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy; }) as Promise<GalaxySettings>;
+    const sharpMap = (n: number) => page.waitForFunction((k) => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= k, n, { polling: 500 });
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Realms');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').check();
+    await page.getByTestId('new-map-name').fill('The Riding Spiral');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    await page.getByTestId('gs-step-arms').click();
+    await page.getByTestId('gs-control-seed').fill('5');
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
+    const made = await settings();
+    // Three realms of the 24 systems nearest an arm system far out, as the map gives them.
+    const cat = galaxyCatalogue(made), list = cat.stars.filter((x) => x.id >= 1000), taken = new Set<number>(), realms: number[][] = [];
+    for (const c of list.filter((x) => Math.hypot(x.x, x.y) > 0.45 * made.radiusLy)) {
+      if (realms.length === 3) break;
+      if (taken.has(c.id) || realms.some((r) => r.some((id) => Math.hypot(cat.byId.get(id)!.x - c.x, cat.byId.get(id)!.y - c.y) < 0.4 * made.radiusLy))) continue;
+      const r = list.filter((x) => !taken.has(x.id)).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y)).slice(0, 24).map((x) => x.id);
+      r.forEach((id) => taken.add(id));
+      realms.push(r);
+    }
+    const ids = await page.evaluate((rs) => {
+      const s = (window as any).__mapmaker.store, c = (window as any).__mapmaker.bench.commands, colours = ['#d84a3a', '#3a8fd8', '#e0b040'];
+      return rs.map((stars: number[], k: number) => { const id = s.execute((w: any) => c.createEntity(w, { type_id: 'polity', name: ['Veyra', 'Ostrel', 'Caddan'][k], color: colours[k] })); s.execute((w: any) => c.holdStars(w, { spaceId: s.spaceId, stars, entity: id, mode: { kind: 'change', t: s.time } })); return id as string; });
+    }, realms);
+    const held: HeldStar[] = realms.flatMap((r, k) => r.map((id) => ({ id, realm: ids[k] })));
+    const camera = await page.evaluate(() => (window as any).__mapmaker.store.camera);
+    const above = { ...camera, lat: 89.9, zoom: 0.25, rotation: 0 };
+    await page.evaluate((cam) => (window as any).__mapmaker.store.setCamera(cam), above);
+    await sharpMap(8);
+    await h.screenshot('ride-1-realms-before');
+    // The studio: the arms, the winding and the pattern open on this kept map; Apply's line from the result.
+    await page.getByTestId('galaxy-edit').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    await page.getByTestId('gs-step-arms').click();
+    assert.equal(await page.getByTestId('gs-fixed').count(), 0, 'nothing fixed: its star systems ride it');
+    for (const id of ['gs-control-arms', 'gs-control-winding', 'gs-control-seed']) assert.equal(await page.getByTestId(id).isDisabled(), false, `${id} open`);
+    await page.getByTestId('gs-control-winding').fill('24');
+    await page.getByTestId('gs-control-arms').fill('8');
+    const line = (await page.getByTestId('gs-finish-line').textContent())!;
+    console.log(`  Apply's line: ${line}`);
+    assert.match(line, /^3 holders hold 72 star systems \(held at some time or on a lane\): they ride the galaxy, half of them moving less than about [\d,]+ light-years, and every realm stays whole\. One step/);
+    await sharp();
+    await h.screenshot('ride-2-studio-eight-arms');
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
+    const after = await settings();
+    assert.equal(after.arms, 8);
+    assert.equal(after.pitch, 24);
+    const moves = heldMoves(made, after, held), catAfter = galaxyCatalogue(after);
+    assert.ok(held.every((x) => catAfter.byId.has(x.id)), 'every held system still on the map');
+    assert.equal(moves.apart, 0, 'no realm comes apart');
+    console.log(`  held moved: half less than ${Math.round(moves.moved[moves.moved.length >> 1])} ly, at most ${Math.round(moves.moved[moves.moved.length - 1])} ly; apart ${moves.apart}`);
+    // All eight arms drawn: each starts at the bar's ends' radius, inside the galaxy, and reaches out as far.
+    const m = galaxyModel(after) as GalaxyModelWithRide;
+    assert.equal(m.arms.length, 8);
+    assert.ok(m.ride.arms.every((r) => r.r0 < r.r1 && r.r1 > 0.9 * after.radiusLy && r.r0 < 0.3 * after.radiusLy), 'every arm from the middle out');
+    await page.evaluate((cam) => (window as any).__mapmaker.store.setCamera(cam), above);
+    await sharpMap(8);
+    await h.screenshot('ride-3-realms-after');
+  });
 }
+type GalaxyModelWithRide = ReturnType<typeof galaxyModel> & { ride: { arms: Array<{ r0: number; r1: number }> } };
 
 main().then(() => h.finish(), (e) => h.finish(e));

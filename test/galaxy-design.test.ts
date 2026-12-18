@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { galaxyModel, galaxyCatalogue, armLabels, galaxyCached, type GalaxySettings } from '../src/space/galaxy.ts';
 import { GALAXY_OPTIONS, GALAXY_TIERS, SUMMARY_OPTIONS, clampOption, legacyShapeKey, summaryClamped } from '../src/space/galaxy-options.ts';
-import { newDesign, designOf, designProblems, designWith, designKnown, summaryOf, armNames, armsPart, galaxyKeys, type GalaxyDesign } from '../src/space/galaxy-design.ts';
+import { newDesign, designOf, designProblems, designWith, designKnown, designSet, summaryOf, armNames, armsPart, galaxyKeys, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { galaxyShapeKey, APPEARANCE_PARTS } from '../src/space/galaxy-look.ts';
 import { pictureKey } from '../src/space/galaxy-pictures.ts';
 import { World } from '../src/world-model/world.ts';
@@ -56,7 +56,9 @@ test('each setting changes exactly its tiers\' keys (the plan, section 9)', () =
     if (o.summary) {
       const v = moved[o.summary];
       (moved as Record<string, unknown>)[o.summary] = typeof v === 'boolean' ? !v : clampOption(o, (v as number) + (o.whole ? 1 : (o.max - o.min) / 7));
-    } else (moved.appearance as Record<string, number>)[o.key] = clampOption(o, o.default + (o.max - o.min) / 5);
+    } else if (o.at.startsWith('look.')) (moved.appearance as Record<string, number>)[o.key] = clampOption(o, o.default + (o.max - o.min) / 5);
+    // (The arms' course and where the star systems lie, D902: kept in the design alone.)
+    else moved.design = designSet(moved.design!, o.key, o.default + (o.default >= o.max ? -1 : 1) * (o.max - o.min) / 5);
     const after = galaxyKeys(moved), changed = GALAXY_TIERS.filter((t) => after[t] !== before[t]);
     assert.deepEqual(changed, GALAXY_TIERS.filter((t) => o.tiers.includes(t)), `${o.key} changes ${changed.join(', ')}`);
   }
@@ -175,9 +177,11 @@ test('arm names (names 1): from the names seed and the arm pattern\'s number; no
   const smooth: GalaxyDesign = { ...g.design!, parts: g.design!.parts.filter((p) => p.type !== 'arms') };
   assert.deepEqual(armNames(smooth, 4), []);
   assert.deepEqual(armLabels({ ...galaxyModel(SIX), arms: [] }), []);
-  // Shapes, star systems and their names stay today's (until step 3b).
-  assert.deepEqual(galaxyCatalogue(g), galaxyCatalogue({ ...SIX, arms: 6 }));
-  assert.deepEqual(galaxyModel(g).arms.map((a) => ({ ...a, name: '' })), galaxyModel({ ...SIX, arms: 6 }).arms.map((a) => ({ ...a, name: '' })));
+  // Step 3a's galaxies (version 1): shapes, star systems and their names stay today's, as made (D902).
+  const g3a: GalaxySettings = { ...SIX, arms: 6, v: 2, design: newDesign({ ...SIX, arms: 6 }, 777, 1) };
+  assert.deepEqual(galaxyModel(g3a).arms.map((a) => a.name), names, 'the same arm names as made since');
+  assert.deepEqual(galaxyCatalogue(g3a), galaxyCatalogue({ ...SIX, arms: 6 }));
+  assert.deepEqual(galaxyModel(g3a).arms.map((a) => ({ ...a, name: '' })), galaxyModel({ ...SIX, arms: 6 }).arms.map((a) => ({ ...a, name: '' })));
 });
 
 test('an older galaxy brought into the studio (names 0): everything as today, its arm names too, renames on top (D901)', () => {
