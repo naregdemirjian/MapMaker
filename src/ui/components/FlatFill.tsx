@@ -9,6 +9,7 @@ import { fillPlace, fillTried, keepFill, fillLast, changeLastFill, fillOld, chan
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
 import { paintOf, clearPaint } from '../../domain/flat-paint.ts';
+import { MakerFoot, useKeptFold, FoldLine } from './MakerFoot.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
@@ -33,6 +34,8 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
   );
   const hectares = made ? made.area / 10000 : 0, paint = s.world ? paintOf(s.world, s.spaceId) : null;
   const old = !place && !n ? fillOld() : null;
+  // (flatcity-7) The template sets the numbers: the few that matter most show, the rest fold under "More numbers".
+  const [more, setMore] = useKeptFold('fill-more');
   return (
     <div className="layout-options fill-options" data-testid="fill-options">
       <div className="layout-list" data-testid="fill-templates">
@@ -80,11 +83,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
         <span className="muted" data-testid="fill-hint">{n ? `${n} point${n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up`
           : t.pick ? 'Click inside a block closed in by roads or water, or on an area of land.' : 'Click round the area to fill; double-click the last point.'}</span>
       ) : <>
-        <button className="small primary" onClick={keepFill} disabled={!made || (!made.streets.length && !made.buildings.length)} data-testid="fill-keep" title="Put these streets and buildings on the map (Enter). One Undo takes them back.">Keep</button>
-        <div className="layout-buttons">
-          <button className="small" onClick={() => set({ seed: t.seed + 1 })} data-testid="fill-another" title="The same recipe, drawn by lot again: other sizes, other lots left open">Try another</button>
-          <button className="small" onClick={cancelFill} data-testid="fill-cancel" title="Give this area up (Esc); nothing is made, nothing changed">Cancel</button>
-        </div>
+        <MakerFoot id="fill" onKeep={keepFill} keepOff={!made || (!made.streets.length && !made.buildings.length)} keepTitle="Put these streets and buildings on the map (Enter). One Undo takes them back." onAnother={() => set({ seed: t.seed + 1 })} anotherTitle="The same recipe, drawn by lot again: other sizes, other lots left open" onBack={t.seed > 1 ? () => set({ seed: t.seed - 1 }) : null} onCancel={cancelFill} cancelTitle="Give this area up (Esc); nothing is made, nothing changed" />
         {place.again && <span className="muted" data-testid="fill-again">Changing the fill made here before: on Keep it goes and this comes, in one step. What you locked or changed by hand stays.</span>}
         <span className="muted">Streets stop at water and at buildings; buildings keep off water and off what is on the map{paint?.any ? ', and are fewer where less is painted' : ''}.</span>
       </>}
@@ -93,11 +92,13 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
         <KindChooser block="road" value={r.street} onChoose={(k) => rec({ street: k.id })} testId="fill-street" />
         {number('short', 'Blocks', 10, 2000, 'm', 'A block\'s short side, from the middle of one street to the middle of the next')}
         {number('long', 'by', 10, 4000, 'm', 'A block\'s long side, from the middle of one street to the middle of the next')}
+        {more && <>
         <label className="check inline" title="The blocks' long sides run along the area's own length"><input type="checkbox" checked={r.turn === null} onChange={(e) => rec({ turn: e.target.checked ? null : place ? lengthOf(place.outline) : 0 })} data-testid="fill-turn-auto" /> Along the area's length</label>
         {r.turn !== null && <label className="inline" title="Which way the blocks' long sides run: degrees clockwise from north">Long sides run <input type="number" min={0} max={180} value={r.turn} onChange={(e) => rec({ turn: num(e.target.value, 0, 180, 0) })} data-testid="fill-turn" /> °</label>}
         {number('bent', 'Bent', 0, 100, '%', 'Streets bent by lot: each crossing is moved by up to so much of a third of its block (0: straight). Try another bends them another way')}
         {number('closes', 'Dead ends', 0, 100, '%', 'Closes: so many stretches in a hundred of the streets along the blocks\' long sides stop short of the street they would meet (0: every street runs through). A house stands across the end where houses stand on the short ends too')}
         <label className="check inline" title="A street along the area's outline too: for an area in open land (a block between streets has them already)"><input type="checkbox" checked={r.edge} onChange={(e) => rec({ edge: e.target.checked })} data-testid="fill-edge" /> A street round the edge</label>
+        </>}
       </>}
       <label className="check inline" title="A wall where the area's outline runs: a line of the kind you choose, the streets and buildings a little inside it"><input type="checkbox" checked={!!r.wall} onChange={(e) => rec(e.target.checked ? { wall: 'wall', gates: r.gates ?? 4 } : { wall: undefined, gateAt: undefined })} data-testid="fill-wall" /> A wall round it</label>
       {r.wall && <>
@@ -112,9 +113,10 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
       {r.buildings && <>
         <KindChooser block="building" value={r.kind} onChoose={(k) => rec({ kind: k.id })} testId="fill-kind" />
         <label className="inline" title={STANDS.find((x) => x.id === r.stand)?.hint}><select value={r.stand} onChange={(e) => rec({ stand: e.target.value as Stand })} data-testid="fill-stand">{STANDS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+        {number('width', 'Wide', 2, 400, 'm', 'A building\'s usual width along the street', 0.1)}
+        {more && <>
         {number('fronts', 'Fronts', 0, 400, 'm apart', r.stand === 'free' ? 'The least from the fronts on one side of a street to the fronts on the other: no building stands nearer the street\'s middle than half of this' : 'From the fronts on one side of a street to the fronts on the other: each front stands half of this from the street\'s middle', 0.5)}
         {r.stand === 'free' && number('cover', 'Built on', 1, 90, '%', 'So much of each block\'s ground is built on: buildings are placed until it is reached, or no more find room')}
-        {number('width', 'Wide', 2, 400, 'm', 'A building\'s usual width along the street', 0.1)}
         {number('depth', 'Deep', 2, 400, 'm', 'A building\'s usual depth, from its front to its back', 0.5)}
         {(r.stand === 'lot' || r.stand === 'free') && number('gap', 'Gap', 0.5, 200, 'm', r.stand === 'free' ? 'The least gap between one building and the next' : 'The usual gap between one house and the next', 0.5)}
         {number('unequal', 'Big against small', 1, 30, '×', 'How unequal the buildings are: the footprints of the biggest tenth against those of the smallest tenth (1: all alike)', 0.1)}
@@ -124,7 +126,9 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
         {number('askew', 'Off square', 0, 45, '°', r.stand === 'free' ? 'Each building stands along its block or across it, turned off that by lot, by up to so many degrees' : r.stand === 'lot' ? 'Each house is turned off its street by lot, by up to so many degrees (0: square to it)' : 'The side walls of a block lean by lot, by up to so many degrees, as lots laid out askew of their streets (0: square)')}
         {r.stand !== 'free' && number('open', 'Lots left open', 0, 95, '%', 'So many lots in a hundred stay empty, drawn by lot')}
         {r.stand !== 'free' && <label className="check inline" title="Buildings along a block's short ends too"><input type="checkbox" checked={r.ends} onChange={(e) => rec({ ends: e.target.checked })} data-testid="fill-ends" /> On the short ends too</label>}
+        </>}
       </>}
+      {(r.streets || r.buildings) && <FoldLine open={more} onToggle={setMore} label={more ? 'Fewer numbers' : 'More numbers'} testId="fill-more" />}
     </div>
   );
 }

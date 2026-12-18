@@ -1791,3 +1791,16 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .change-owners table { width: 100%; border-collapse: collapse; }
 .change-owners td { padding: 1px 4px; overflow-wrap: anywhere; }
 .change-owners td.num { text-align: right; white-space: nowrap; color: var(--muted); }
+
+/* (D513) Flat maps, city maps and building a city: stage 3h of the interface plan. */
+.flat-map-props .with-unit { display: flex; align-items: center; gap: 4px; }
+.flat-map-props .with-unit input { min-width: 0; flex: 1; }
+.nowrap { white-space: nowrap; }
+/* (flatcity-6) A maker's Keep, Try another and Cancel: at the foot of its panel, held in view while tuning. */
+.maker-foot { order: 99; position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 5px; padding: 7px 0 4px; margin-top: 2px; background: var(--panel); border-top: 1px solid var(--line); }
+.maker-foot > button { flex: 1 1 auto; }
+.maker-foot .maker-tries { display: flex; gap: 2px; flex: 1 1 auto; }
+.maker-foot .maker-tries button:last-child { flex: 1 1 auto; }
+.maker-foot .maker-back { flex: none; padding: 0 6px; }
+.maker-foot kbd { font: inherit; font-size: 10px; opacity: .65; margin-left: 3px; }
+.flat-options:not(.side) .maker-foot { position: static; border: 0; padding: 0; background: none; }

@@ -130,8 +130,8 @@ export function MapGallery() {
     const space = isSpaceKind(kind);
     const flat = kind === 'flat' || kind === 'region' || kind === 'city';
     s.set({ spaceId: id, layerId: s.world!.all('layer').find((l) => l.space_id === id && l.kind === 'partition')?.id ?? s.world!.all('layer').find((l) => l.space_id === id)?.id ?? '', selection: null, ...(space ? { tool: 'select' as const } : {}),
-      // (D381) A new flat map opens on the build bar's first step.
-      ...(flat ? { tool: 'build' as const, flatTool: { ...s.flatTool, step: 'ground' as const }, flatDraft: [] } : {}) });
+      // (D381) A new flat map opens on the build bar's first step; (flatcity-27) a new city on Layout, its streets first.
+      ...(flat ? { tool: 'build' as const, flatTool: { ...s.flatTool, step: kind === 'city' ? 'layout' as const : 'ground' as const }, flatDraft: [] } : {}) });
     // A map of space opens looking down at its plane at an angle, all of it in view.
     if (space) s.setCamera(spaceCamera());
     // The Earth through geological time (D134): its timeline from 540 million years ago to today, at Pangaea.

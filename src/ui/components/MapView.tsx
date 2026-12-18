@@ -13,7 +13,7 @@ import {
 import { DEFAULT_STYLE, frontsMindLand, type PassName } from '../../render-engine/map-renderer.ts';
 import { FLAT_PASSES } from '../../render-engine/flat-draw.ts';
 import { flatOf, roundLength, flatFit, radiusOf } from '../../domain/flat.ts';
-import { flatTakes, flatDown, flatMove, flatUp, flatDouble, flatKey, flatThingAt, drawFlatOverlay, setFlatRedraw } from '../flat-tool.ts';
+import { flatTakes, flatDown, flatMove, flatUp, flatDouble, flatKey, flatThingAt, drawFlatOverlay, setFlatRedraw, flatHoverCursor } from '../flat-tool.ts';
 import type { TerrainNest } from '../../render-engine/terrain-gl.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { finishFeatureDrawing } from './Features.tsx';
@@ -1575,6 +1575,9 @@ export function MapView() {
     const p = local(e);
     const d = drag.current;
     if (!presentation && !side && flatTakes() && flatMove(view, p)) return;
+    // (citybuild-10) With Select over a chosen thing of a flat map: a move pointer where a drag moves it, a cross where
+    // it pulls a corner; elsewhere the hand that moves the map.
+    if (!presentation && !side && d.kind === 'none' && s.tool === 'select' && flatTakes()) { const c = flatHoverCursor(view, p); e.currentTarget.style.cursor = c ?? 'grab'; }
     if (d.kind === 'swipe') { store.setLive({ compare: { ...store.compare, split: Math.max(0.02, Math.min(0.98, p[0] / frame.w)) } }); return; }
     if (d.kind === 'overlay') {
       store.setLive({ presentOverlay: { id: d.id, dx: (p[0] - d.x) / frame.w, dy: (p[1] - d.y) / frame.h, from: d.from } });
@@ -1800,6 +1803,9 @@ export function MapView() {
       // (A river drawn on the map, D220: its water under the pointer, a few pixels either side.)
       const hitRiver = s.tool === 'select' ? riverAt(d.startX, d.startY) : null;
       if (hitRiver) { store.set({ selection: { kind: 'river', id: hitRiver, spaceId: store.spaceId } }); return; }
+      // (citybuild-16) Empty ground of a flat or city map in Map Studio: what was chosen is let go, and Properties shows
+      // the map's own settings (not the Earth's place card, in degrees; History still shows who holds a place).
+      if (s.tool === 'select' && flatTakes()) { store.set({ selection: null, multi: null }); return; }
       // (A disaster, D363: one whose conditions are seen under the pointer at the date viewed, or whose place is.)
       if (s.tool === 'select' && store.pageNow() !== 'looks') {
         const at = screenToLonLat(view, d.startX, d.startY), R = (store.world!.get('map_space', store.spaceId)?.radius_m ?? 6371008.8) / 1000;

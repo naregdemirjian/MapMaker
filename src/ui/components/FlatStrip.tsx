@@ -7,6 +7,8 @@ import { STRIP_TEMPLATES, BAND_NAMES, bandRoom, stripRoom, type Band } from '../
 import { stripPlace, stripTried, stripSideNow, stripMoved, keepStrip } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
+import { MakerFoot } from './MakerFoot.tsx';
+import { HelpNote } from './Help.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const NEW: Record<Band['what'], Band> = {
@@ -40,11 +42,7 @@ export function StripOptions({ f: _f }: { f: FlatSettings }) {
         <span className="muted" data-testid="strip-hint">{n ? `${n} point${n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up`
           : 'Click along the shore, the bank or the road the strip is to follow; double-click the last point. The bands lie beside it, the first one next to it.'}</span>
       ) : <>
-        <button className="small primary" onClick={keepStrip} disabled={!made || (!made.areas.length && !made.lines.length && !made.buildings.length)} data-testid="strip-keep" title="Put these bands on the map (Enter). One Undo takes them back.">Keep</button>
-        <div className="layout-buttons">
-          <button className="small" onClick={() => set({ seed: t.seed + 1 })} data-testid="strip-another" title="The same bands, the buildings' sizes drawn by lot again">Try another</button>
-          <button className="small" onClick={() => s.set({ flatStrip: null })} data-testid="strip-cancel" title="Give this line up (Esc); nothing is made">Cancel</button>
-        </div>
+        <MakerFoot id="strip" onKeep={keepStrip} keepOff={!made || (!made.areas.length && !made.lines.length && !made.buildings.length)} keepTitle="Put these bands on the map (Enter). One Undo takes them back." onAnother={() => set({ seed: t.seed + 1 })} anotherTitle="The same bands, the buildings' sizes drawn by lot again" onBack={t.seed > 1 ? () => set({ seed: t.seed - 1 }) : null} onCancel={() => s.set({ flatStrip: null })} cancelTitle="Give this line up (Esc); nothing is made" />
       </>}
       <span className="seg" data-testid="strip-side" title="Which side of the line the bands lie on, seen the way the line was drawn. At first: the drier side (away from the water)">
         <button className={`small ${t.side === 0 ? 'on' : ''}`} onClick={() => set({ side: 0 })} data-testid="strip-side-dry">Dry side</button>
@@ -53,7 +51,7 @@ export function StripOptions({ f: _f }: { f: FlatSettings }) {
         <button className={`small ${both ? 'on' : ''}`} onClick={() => set({ side: 2 })} data-testid="strip-side-both" title="At both sides of the line, for a road and what stands along it: the first band lies on the line itself (a road along it, or land half at either side), the others at either side of it">Both</button>
       </span>
       {place && t.side === 0 && <span className="muted" data-testid="strip-side-now">The bands lie to the {side === 1 ? 'left' : 'right'} of the line as drawn.</span>}
-      {both && <span className="muted" data-testid="strip-both-now">Band 1 lies on the line itself; the others at both sides of it. Along a road that is on the map already, make band 1 Empty.</span>}
+      {both && <HelpNote id="tool-strip-both" times={0}><span data-testid="strip-both-now">Band 1 lies on the line itself; the others at both sides of it. Along a road that is on the map already, make band 1 Empty.</span></HelpNote>}
       {!both && <label className="inline" title="Where the line you draw runs within 80 m of water (the sea, a lake, a river), it is moved onto the water's edge, so the first band begins at the water. Untick to keep the line exactly as drawn"><input type="checkbox" checked={t.shore} onChange={(e) => set({ shore: e.target.checked })} data-testid="strip-shore" /> Follow the shore</label>}
       {place && !both && t.shore && moved > 0 && <span className="muted" data-testid="strip-shore-now">The line was moved onto the water's edge.</span>}
       <div className="strip-bands" data-testid="strip-bands">

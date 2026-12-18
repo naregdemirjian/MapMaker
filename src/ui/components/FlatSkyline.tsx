@@ -4,6 +4,8 @@
 import { useStore } from '../store.ts';
 import { skylinePlace, skylineTried, skylineDragged, keepSkyline } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
+import { MakerFoot } from './MakerFoot.tsx';
+import { HelpNote } from './Help.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) && v.trim() !== '' ? Math.max(lo, Math.min(hi, n)) : d; };
 const count = (n: number, one: string, many = one + 's') => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
@@ -20,9 +22,9 @@ export function SkylineOptions() {
   const changes = made ? made.rises.length + made.back.length : 0;
   return (
     <div className="layout-options strip-options" data-testid="skyline-options">
-      <span className="muted" data-testid="skyline-hint">{place
+      <HelpNote id="tool-skyline" times={0}><span data-testid="skyline-hint">{place
         ? 'Click for another peak. Drag a peak to move it, its ring to say how far the heights fall away.'
-        : 'Click where the city peaks, and drag outwards as far as the heights fall away. The buildings there get heights; none is made.'}</span>
+        : 'Click where the city peaks, and drag outwards as far as the heights fall away. The buildings there get heights; none is made.'}</span></HelpNote>
       <div className="strip-band">
         <b>A new peak</b>
         <label className="inline sky-num" title="How high the tallest building stands at a peak you place next"><span>High m</span> <input type="number" min={3} max={2000} value={t.height} onChange={(e) => set({ height: num(e.target.value, 3, 2000, t.height) })} data-testid="skyline-height" /></label>
@@ -54,11 +56,7 @@ export function SkylineOptions() {
           : 'No building stands inside: place a peak on buildings.'}
       </span>}
       {place && <>
-        <button className="small primary" onClick={keepSkyline} disabled={!changes} data-testid="skyline-keep" title="Give the buildings these heights (Enter). One Undo takes it back.">Keep</button>
-        <div className="layout-buttons">
-          <button className="small" onClick={() => set({ seed: t.seed + 1 })} data-testid="skyline-another" title="The same peaks and numbers, drawn by lot again">Try another</button>
-          <button className="small" onClick={() => s.set({ flatSkyline: null })} data-testid="skyline-cancel" title="Give the peaks up (Esc); nothing is changed">Cancel</button>
-        </div>
+        <MakerFoot id="skyline" onKeep={keepSkyline} keepOff={!changes} keepTitle="Give the buildings these heights (Enter). One Undo takes it back." onAnother={() => set({ seed: t.seed + 1 })} anotherTitle="The same peaks and numbers, drawn by lot again" onBack={t.seed > 1 ? () => set({ seed: t.seed - 1 }) : null} onCancel={() => s.set({ flatSkyline: null })} cancelTitle="Give the peaks up (Esc); nothing is changed" />
       </>}
     </div>
   );

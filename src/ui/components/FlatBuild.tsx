@@ -9,7 +9,7 @@ import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoo
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
 import { assetUrl, imageNow, animationNow } from '../../render-engine/assets.ts';
-import type { FlatToolState } from '../flat-tool-state.ts';
+import { rememberStep, type FlatToolState } from '../flat-tool-state.ts';
 import { packedCounts } from '../../domain/flat-chunks.ts';
 import { KindChooser, SaveAsKind, kindOptions } from './FlatKinds.tsx';
 import { LevelsSection, ThingStanding } from './FlatLevels.tsx';
@@ -23,7 +23,7 @@ import { LookChooser, APP_LOOKS } from './FlatLooks.tsx';
 import { SiteOptions } from './FlatSite.tsx';
 import { SkylineOptions } from './FlatSkyline.tsx';
 import { YearsOptions } from './FlatYears.tsx';
-import { StampOptions, FlatManyProperties, saveAsStamp } from './FlatStamps.tsx';
+import { StampOptions, FlatManyProperties, saveAsStamp, TurnSize } from './FlatStamps.tsx';
 import { RepeatOptions } from './FlatRepeat.tsx';
 import { ConnectOptions } from './FlatConnect.tsx';
 import { FillOptions } from './FlatFill.tsx';
@@ -33,6 +33,7 @@ import { NumberField } from '../inputs.tsx';
 import { calendarOfSpace } from '../../world-model/world-settings.ts';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
+import { HelpNote } from './Help.tsx';
 
 export const LOOKS = APP_LOOKS;
 
@@ -96,6 +97,9 @@ function useSteps() {
   const s = useStore();
   const here = useFlat();
   const go = (step: BuildStep) => {
+    // (citybuild-9) A click on the tool already in hand changes nothing: its try, its half-drawn line, what is chosen stay.
+    if (store.tool === 'build' && store.flatTool.step === step) return;
+    rememberStep(store.spaceId, step);
     // (Repeat takes what is chosen with it: as the thing to repeat, and as the places to repeat on.)
     if (step === 'repeat') enterRepeat();
     store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatConnect: null, flatFill: null, flatFillPeek: null, flatFillOld: null, flatStrip: null, flatSite: null, flatSkyline: null, flatYears: null, flatDivide: null, flatMany: step === 'names' ? store.flatMany : [], ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : { flatRepeat: null }) });
@@ -150,7 +154,7 @@ export function BuildTools() {
       </div>
       <div className="build-side" data-testid="build-side">
         {s.tool === 'build' ? <FlatToolOptions side /> : (
-          <div className="flat-options side"><b className="flat-step-name">Select</b><span className="muted">Click a thing on the map to choose it: its settings are at the right. Drag to move the map; the wheel zooms.</span><span className="muted" data-testid="select-many-hint">Many at once: hold Shift and drag a box round them, or Shift and click them one by one. Then move, turn, copy or lock them together, or save them as a stamp.</span><SymmetryNote f={f} /></div>
+          <div className="flat-options side"><b className="flat-step-name">Select</b><HelpNote id="tool-select" times={0}><span>Click a thing on the map to choose it: its settings are at the right. Drag to move the map; the wheel zooms.</span> <span data-testid="select-many-hint">Many at once: hold Shift and drag a box round them, or Shift and click them one by one. Then move, turn, copy or lock them together, or save them as a stamp.</span></HelpNote><SymmetryNote f={f} /></div>
         )}
       </div>
     </div>
@@ -280,12 +284,16 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
       </>}
       {t.step === 'buildings' && <>
         <span className="seg">{([['along', 'Along a road'], ['block', 'Fill a block'], ['draw', 'Draw one']] as const).map(([id, name]) => <button key={id} className={`small ${t.buildings.mode === id ? 'on' : ''}`} onClick={() => { set('buildings', { mode: id }); s.set({ flatDraft: [] }); }} data-testid={`buildings-${id}`}>{name}</button>)}</span>
+        {t.buildings.mode === 'block' && <span className="seg" data-testid="buildings-block-how">
+          <button className={`small ${t.buildings.pick !== false ? 'on' : ''}`} onClick={() => { set('buildings', { pick: true }); s.set({ flatDraft: [] }); }} data-testid="buildings-block-pick" title="Click inside a block closed in by streets: houses along its edges">Click a block</button>
+          <button className={`small ${t.buildings.pick === false ? 'on' : ''}`} onClick={() => set('buildings', { pick: false })} data-testid="buildings-block-draw" title="Click round any block by hand; Enter or a double-click finishes">Draw round it</button>
+        </span>}
         {t.buildings.mode === 'draw' ? <KindChooser block="building" value={t.buildings.cls} onChoose={(k) => set('buildings', { cls: k.id })} testId="building-class" /> : <>
           <label className="inline" title="How wide each house's front is (varied a little)">Fronts <input type="number" min={2} max={200} value={t.buildings.frontage} onChange={(e) => set('buildings', { frontage: num(e.target.value, 2, 200, 9) })} /> m</label>
           <label className="inline" title="How deep the houses are">Deep <input type="number" min={2} max={200} value={t.buildings.depth} onChange={(e) => set('buildings', { depth: num(e.target.value, 2, 200, 11) })} /> m</label>
           <label className="inline" title="The gap between houses (0: a terrace)">Gaps <input type="number" min={0} max={200} value={t.buildings.gap} onChange={(e) => set('buildings', { gap: num(e.target.value, 0, 200, 3) })} /> m</label>
         </>}
-        <span className="muted">{t.buildings.mode === 'along' ? 'Click a road or street: houses along both sides.' : t.buildings.mode === 'block' ? 'Click in a block of streets: houses along its edges, yards behind. Or click round any block, Enter to finish.' : 'Drag out a building: it is squared to the nearest street. Or click its corners, for any outline; double-click finishes.'}</span>{drafting}
+        <span className="muted">{t.buildings.mode === 'along' ? 'Click a road or street: houses along both sides.' : t.buildings.mode === 'block' ? (t.buildings.pick !== false ? 'Click in a block of streets: houses along its edges, yards behind.' : 'Click round the block; Enter or a double-click finishes.') : 'Drag out a building: it is squared to the nearest street. Or click its corners, for any outline; double-click finishes.'}</span>{drafting}
       </>}
       {t.step === 'symbols' && <>
         <SymbolPicker value={t.symbols.sym} onChange={(sym) => set('symbols', { sym })} />
@@ -476,7 +484,8 @@ export function FlatLayers() {
   const toggleGroup = (g: FlatGroup) => s.execute((w) => setFlat(w, spaceId, { hidden: f.hidden.includes(g) ? f.hidden.filter((x) => x !== g) : [...f.hidden, g] }, `${f.hidden.includes(g) ? 'Show' : 'Hide'} ${GROUPS.find((x) => x.id === g)!.name}`));
   return (
     <div className="flat-layers" data-testid="flat-layers">
-      {GROUPS.map((g) => {
+      {/* (flatcity-101) Listed as drawn: the Sheet, on top of everything, first. */}
+      {[...GROUPS.filter((g) => g.id === 'sheet'), ...GROUPS.filter((g) => g.id !== 'sheet')].map((g) => {
         const layers = f.layers.filter((l) => l.group === g.id), shown = !f.hidden.includes(g.id), isOpen = open[g.id] ?? (g.id === s.flatTool.step);
         const total = layers.reduce((n, l) => n + count(l.id), 0);
         const fixed = g.id === 'ground' || g.id === 'sheet';
@@ -484,9 +493,12 @@ export function FlatLayers() {
           <div key={g.id} className="flat-group" data-testid={`flat-group-${g.id}`}>
             <div className="flat-group-head">
               <button className="link twisty" onClick={() => setOpen({ ...open, [g.id]: !isOpen })}>{isOpen ? '▾' : '▸'}</button>
-              <input type="checkbox" checked={shown} onChange={() => toggleGroup(g.id)} title="Show or hide the whole group" data-testid={`flat-group-show-${g.id}`} />
+              {/* (flatcity-88) The Sheet's tick is its real switch, "Show the sheet". */}
+              {g.id === 'sheet'
+                ? <input type="checkbox" checked={shown && f.sheet.on} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { sheet: { on: e.target.checked }, ...(e.target.checked && !shown ? { hidden: f.hidden.filter((x) => x !== 'sheet') } : {}) }, e.target.checked ? 'Show the sheet' : 'Hide the sheet'))} title="Show the sheet (as in the Sheet tool)" data-testid={`flat-group-show-${g.id}`} />
+                : <input type="checkbox" checked={shown} onChange={() => toggleGroup(g.id)} title="Show or hide the whole group" data-testid={`flat-group-show-${g.id}`} />}
               <span className="flat-group-name">{g.name.toUpperCase()}</span>
-              <span className="muted">{g.id === 'ground' ? (f.ground ? '' : 'none') : g.id === 'sheet' ? (f.sheet.on ? 'on' : 'off') : total.toLocaleString('en')}</span>
+              <span className="muted">{g.id === 'ground' ? (f.ground ? '' : 'none') : g.id === 'sheet' ? (shown && f.sheet.on ? 'on' : 'off') : total.toLocaleString('en')}</span>
               {!fixed && <button className="small link" title={`A new layer in ${g.name}`} onClick={async () => { const n = await s.askText('New layer', `Name of the new layer in ${g.name}`, '', 'Create'); if (n) s.execute((w) => addLayer(w, spaceId, g.id, n)); }} data-testid={`flat-layer-add-${g.id}`}>+</button>}
             </div>
             {isOpen && g.id === 'ground' && f.ground && (
@@ -514,7 +526,7 @@ export function FlatLayers() {
           </div>
         );
       })}
-      <div className="muted small-hint">Layers are grouped by kind. The same groups and names are used in every export: Photoshop folders, Illustrator and Inkscape layers, After Effects layers.</div>
+      <HelpNote id="tool-layers" times={0}>Layers are grouped by kind. The same groups and names are used in every export: Photoshop folders, Illustrator and Inkscape layers, After Effects layers.</HelpNote>
       <LevelsSection f={f} spaceId={spaceId} />
     </div>
   );
@@ -531,18 +543,27 @@ export function FlatMapProperties() {
   const { f, spaceId } = here;
   const u = f.unit;
   const things = { length: thingCount(s.world!, spaceId) };
+  // (flatcity-91) The size in the map's own unit, written beside the boxes, in km or miles once that large; the
+  // boxes stop at the largest the map can be (its hidden sphere, D44), so a refused number never stays in them.
+  const big = Math.max(f.width, f.height);
+  const shown = u.id === 'm' && big >= 1000 ? { metres: 1000, short: 'km' } : u.id === 'ft' && big >= 1609.344 ? { metres: 1609.344, short: 'mi' } : { metres: u.metres, short: u.short };
+  const sp = s.world!.get('map_space', spaceId);
+  const most = Math.floor((2 * Math.tan(5 * Math.PI / 180) * (sp?.radius_m ?? 0)) / shown.metres * 100) / 100;
+  const size = (key: 'width' | 'height', label: string) => (
+    <label>{label}<span className="with-unit"><NumberField min={0.01} max={most > 0 ? most : undefined} value={Math.round(f[key] / shown.metres * 100) / 100} onCommit={(n) => { const v = n * shown.metres; if (v > 0) s.execute((w) => setFlat(w, spaceId, { [key]: v }, key === 'width' ? 'Change the width' : 'Change the height')); }} testId={`flat-${key}`} title={most > 0 ? `At most ${most.toLocaleString('en')} ${shown.short}` : undefined} /> {shown.short}</span></label>
+  );
   return (
     <div className="flat-map-props" data-testid="flat-map-props">
-      <div className="two">
-        <label>Width<NumberField min={1} value={Math.round(f.width / u.metres * 100) / 100} onCommit={(n) => { const v = n * u.metres; if (v > 0) s.execute((w) => setFlat(w, spaceId, { width: v }, 'Change the width')); }} testId="flat-width" /></label>
-        <label>Height<NumberField min={1} value={Math.round(f.height / u.metres * 100) / 100} onCommit={(n) => { const v = n * u.metres; if (v > 0) s.execute((w) => setFlat(w, spaceId, { height: v }, 'Change the height')); }} testId="flat-height" /></label>
-      </div>
       <label>Measured in<select value={u.id} onChange={(e) => { if (e.target.value === 'own') { setOwn({ name: '', metres: '' }); return; } s.execute((w) => setFlat(w, spaceId, { unit: UNITS.find((x) => x.id === e.target.value)! }, 'Change the unit')); }} data-testid="flat-unit">
         {UNITS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         <option value="own">{u.id === 'own' ? `${u.name} (${formatLength(u.metres, UNITS[0])})` : 'A unit of my own…'}</option>
       </select></label>
       {own && <OwnUnit value={own} onChange={setOwn} onDone={(unit) => { setOwn(null); if (unit) s.execute((w) => setFlat(w, spaceId, { unit }, `Measure in ${unit.name}`)); }} />}
-      <div className="muted">{formatLength(f.width, u)} × {formatLength(f.height, u)}{f.ground ? ` · ground in cells of ${f.ground.cell} m` : ''} · {things.length.toLocaleString('en')} {things.length === 1 ? 'thing' : 'things'}</div>
+      <div className="two">
+        {size('width', 'Width')}
+        {size('height', 'Height')}
+      </div>
+      <div className="muted" data-testid="flat-map-info">{f.ground ? `Ground in cells of ${f.ground.cell} m · ` : ''}<span className="nowrap">{things.length.toLocaleString('en')} {things.length === 1 ? 'thing' : 'things'}</span></div>
     </div>
   );
 }
@@ -635,6 +656,7 @@ export function FlatThingProperties({ id }: { id: string }) {
       <ThingStanding thing={t} />
       <MakeReal things={[t]} />
       <SaveAsKind thing={t} />
+      {t.kind !== 'name' && t.kind !== 'symbol' && !(t.kind === 'picture' && t.props.on === 'screen') && t.geom.length >= 4 && <TurnSize ids={[t.id]} free={!locked} onDone={(now) => { if (now[0]) s.set({ selection: { kind: 'flat', id: now[0] } }); }} />}
       {!(t.kind === 'picture' && t.props.on === 'screen') && <button className="small" onClick={() => void saveAsStamp([t.id], t.name)} title="Kept in this project; placed again with the Stamp tool, anywhere, turned and at any size" data-testid="flat-thing-stamp">Save as a stamp…</button>}
       <label className="check" title="Locked: it cannot be moved, reshaped or deleted, by hand or by a maker, until it is unlocked"><input type="checkbox" checked={locked} onChange={(e) => up({ locked: e.target.checked ? true : undefined }, e.target.checked ? 'Lock' : 'Unlock')} data-testid="flat-thing-locked" /> Locked</label>
       <button className="small danger" disabled={locked} onClick={() => { deleteFlat([t.id]); s.set({ selection: null }); }} data-testid="flat-thing-delete">Delete</button>

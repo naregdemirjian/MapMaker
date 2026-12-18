@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D513. Building a city, step 3h.1: the makers' buttons in one place, less standing help, a map's size in its unit (17 December 2026)
+
+**Why.** Step 3h.1 of the interface plan (D486): the worst of 31 points on flat and city maps. Keep, Try another and
+Cancel sat mid-panel in some makers and at the foot in others, and scrolled away while tuning; help stood on every
+panel; a click with Select on empty ground opened the Earth's place card in degrees; a city's width took a number it
+then refused and left it in the box (the known fault).
+
+**What.**
+- **The makers' foot** (`components/MakerFoot.tsx`): Keep (Enter), ◀ (the try before), Try another, Cancel (Esc) in
+  one bar held at the foot of the panel in all nine makers (Layout, Fill, Connect, Divide, Site, Strip, Skyline, Years,
+  Repeat). The ◀ steps the lot back one, so a liked try is never lost. Test ids as before.
+- **Fill**: the template's few numbers (blocks, street kind, building kind, how they stand, width) show; the other
+  numbers fold under "More numbers", kept open or shut on this computer.
+- **Standing help to one line with its ?** (D500's `HelpNote`, folded from the start): Select, Find, Guides and
+  symmetry, Layout, Strip's both sides, Site, Years, Skyline, Layers. Levels without one shows only "+ Level"; its
+  sentence is in its tooltip.
+- **A new city opens on Layout**; a flat map **reopens on the tool last used on it** (kept on this computer), with its
+  settings while the app stays open. A click on the tool in hand changes nothing (its try, line and choice stay).
+- **This map**: "Measured in" first, then Width and Height with their unit beside them (2 km, not 2000) and at most
+  as large as the map can be: a larger number becomes the largest, no refusal. The size once; one line for the
+  ground's cells and the number of things.
+- **Select**: Esc lets go of one chosen thing too; a click on empty ground of a flat map lets go and shows the map
+  (History still shows who holds a place); a move pointer over the chosen thing, a cross over its corners; one thing
+  chosen has Turn by and Size, as many have.
+- **Buildings › Fill a block**: "Click a block" or "Draw round it"; a click that finds no block says so and starts
+  no outline. **Layers**: the Sheet's tick is its real switch, and the Sheet is listed first, as it is drawn on top.
+
+**Checked.** Type check; tests; build; `e2e/city-maps.e2e.ts` 11 of 11 (run on a copy with port 4821: the file's
+own port 4399 may clash with other runs); a scratch script (new city on Layout, the width clamped with no refusal,
+the foot with ◀ after a second try, Fill's fold, "no block" with no outline, Turn by for one road, Esc). One picture.
+
+**Left.** The try waiting while another tool is used (citybuild-9's second half: the tries are kept per tool and
+drawn by step; it needs each maker's try kept apart). Lighting what a click would take (citybuild-4, -5), drawing at
+true width (-12), the street grid's streets while dragging (-13), keys by the pointer (-15), adding points (-18), a
+strip on a road (-19), names along a road (-20), choosing what was made (-7), the slim year bar (flatcity-4), keys
+for the tools (-24), Layers as a tab (-14), colours shown at once (-8, -12), units in every tool (-92), the city's
+own words (-76): each is a piece of work of its own, for a later round of this stage.
+
 ### D505. The worst faults of the Timeline, the story line and History (17 December 2026)
 
 **Why.** Step 2.1 of the interface plan (D486; 12 points). A project opened six centuries after its story; a click

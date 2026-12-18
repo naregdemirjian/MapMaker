@@ -4,6 +4,8 @@
 import { useStore } from '../store.ts';
 import { yearsPlace, yearsTried, keepYears, nextYear, YEAR_RAMP } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
+import { MakerFoot } from './MakerFoot.tsx';
+import { HelpNote } from './Help.tsx';
 
 const count = (n: number, one: string, many = one + 's') => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 const yearOf = (v: string, d: number) => { const n = Number(v); return Number.isFinite(n) && v.trim() !== '' ? Math.round(Math.max(-99999, Math.min(99999, n))) : d; };
@@ -20,9 +22,9 @@ export function YearsOptions() {
   const drawing = s.flatDraft.length > 0;
   return (
     <div className="layout-options strip-options" data-testid="years-options">
-      <span className="muted" data-testid="years-hint">{place
+      <HelpNote id="tool-years" times={0}><span data-testid="years-hint">{place
         ? 'Draw another outline for another date, or change a date below. Between two outlines the years are spread from edge to edge.'
-        : 'Draw where the town\'s edge lay at a date: click its corners, Enter closes it. Everything inside gets that year; with more outlines, the years between are spread. Nothing is made or moved.'}</span>
+        : 'Draw where the town\'s edge lay at a date: click its corners, Enter closes it. Everything inside gets that year; with more outlines, the years between are spread. Nothing is made or moved.'}</span></HelpNote>
       <div className="strip-band">
         <b>The next outline</b>
         <label className="inline sky-num" title="The date of the outline you draw next: any year of your own. Empty: the year the timeline shows"><span>Its year</span> <input type="number" value={t.year ?? ''} placeholder={String(nextYear())} onChange={(e) => set({ year: e.target.value.trim() === '' ? null : yearOf(e.target.value, nextYear()) })} data-testid="years-year" /></label>
@@ -53,10 +55,7 @@ export function YearsOptions() {
         <span>{made.from}</span>{YEAR_RAMP.map((c) => <i key={c} style={{ background: c }} />)}<span>{made.to}</span>
       </div>}
       {place && <>
-        <button className="small primary" onClick={keepYears} disabled={!made?.gives.length || drawing} data-testid="years-keep" title="Give the things inside these years (Enter). One Undo takes it back.">Keep</button>
-        <div className="layout-buttons">
-          <button className="small" onClick={() => s.set({ flatYears: null, flatDraft: [] })} data-testid="years-cancel" title="Give the outlines up (Esc); nothing is changed">Cancel</button>
-        </div>
+        <MakerFoot id="years" onKeep={keepYears} keepOff={!made?.gives.length || drawing} keepTitle="Give the things inside these years (Enter). One Undo takes it back." onCancel={() => s.set({ flatYears: null, flatDraft: [] })} cancelTitle="Give the outlines up (Esc); nothing is changed" />
       </>}
     </div>
   );

@@ -9,6 +9,7 @@ import { fillsOf } from '../../domain/flat-fill.ts';
 import { changeThings } from '../../domain/flat-stamps.ts';
 import { FIND_WHAT, hasKinds, findThings, ruleCount, keptQuestions, keepQuestion, dropQuestion, type Question } from '../../domain/flat-find.ts';
 import { chooseFlat, flatManyThings } from '../flat-tool.ts';
+import { HelpNote } from './Help.tsx';
 
 const BLOCK: Record<string, KindBlock> = { building: 'building', road: 'road', area: 'area' };
 const closed = (k: string) => k === 'building' || k === 'area' || k === 'lake';
@@ -37,7 +38,7 @@ export function FindOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }
   const unit = what.size === 'length' ? 'm' : 'm²';
   return (
     <div className="layout-options find-options" data-testid="find-options">
-      <span className="muted">Ask by rule; every rule you give must hold. What is found can be chosen, and then moved, changed, locked, copied or deleted together.</span>
+      <HelpNote id="tool-find" times={0}>Ask by rule; every rule you give must hold. What is found can be chosen, and then moved, changed, locked, copied or deleted together.</HelpNote>
       <label className="inline">What<select value={q.what} onChange={(e) => set({ what: e.target.value as Question['what'], kind: undefined })} data-testid="find-what">{FIND_WHAT.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
       {hasKinds(q.what) && <label className="inline">Kind<select value={q.kind ?? ''} onChange={(e) => set({ kind: e.target.value || undefined })} data-testid="find-kind"><option value="">any</option>{kinds.listed(BLOCK[q.what], q.kind ?? '').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
       {what.size && <div className="find-row" title={what.size === 'length' ? 'Its length' : 'The ground it covers'}><span>Size</span>{number('sizeMin', 'At least so big', 0)}<span>to</span>{number('sizeMax', 'At most so big', 0)}<span>{unit}</span></div>}

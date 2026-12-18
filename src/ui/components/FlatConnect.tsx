@@ -6,6 +6,7 @@ import { roadClass, overWater, meetsOf } from '../../domain/flat-kinds.ts';
 import { connectPlace, connectTried, keepConnect } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
+import { MakerFoot } from './MakerFoot.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
@@ -27,11 +28,7 @@ export function ConnectOptions({ f }: { f: FlatSettings }) {
         <span className="muted" data-testid="connect-hint">{n ? `${n} place${n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up`
           : `Click two places or more on the map; double-click the last. The line finds its way between them.${meetsOf(k) === 'join' ? ' A click near a line lands on it (Alt: free).' : ''}`}</span>
       ) : <>
-        <button className="small primary" onClick={keepConnect} data-testid="connect-keep" title="Lay this line on the map (Enter). One Undo takes it back.">Keep</button>
-        <div className="layout-buttons">
-          <button className="small" onClick={() => s.set({ flatTool: { ...s.flatTool, connect: { ...t, alt: (t.alt + 1) % 5 } } })} data-testid="connect-another" title="Another way between the same places, away from the ways shown so far (after five it starts again with the first)">Another way</button>
-          <button className="small" onClick={() => s.set({ flatConnect: null })} data-testid="connect-cancel" title="Give these places up (Esc); nothing is laid">Cancel</button>
-        </div>
+        <MakerFoot id="connect" onKeep={keepConnect} keepTitle="Lay this line on the map (Enter). One Undo takes it back." onAnother={() => s.set({ flatTool: { ...s.flatTool, connect: { ...t, alt: (t.alt + 1) % 5 } } })} anotherTitle="Another way between the same places, away from the ways shown so far (after five it starts again with the first)" anotherLabel="Another way" onBack={t.alt > 0 ? () => s.set({ flatTool: { ...s.flatTool, connect: { ...t, alt: t.alt - 1 } } }) : null} onCancel={() => s.set({ flatConnect: null })} cancelTitle="Give these places up (Esc); nothing is laid" />
       </>}
     </div>
   );

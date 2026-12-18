@@ -270,8 +270,9 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
     case 'buildings':
       if (tool.buildings.mode === 'draw') { drag = { kind: 'box', from: q, to: q }; return true; }
       if (tool.buildings.mode === 'along') { housesAlongNear(q, mpp); return true; }
-      // A click inside a block of streets fills it at once (D385); elsewhere the block is clicked round.
-      if (!store.flatDraft.length && fillBlockAt(q)) return true;
+      // A click inside a block of streets fills it at once (D385); (citybuild-6) or, with "Draw round it", the block
+      // is clicked round. A click that finds no block says so, and starts no outline.
+      if (tool.buildings.pick !== false) { if (!fillBlockAt(q)) store.toast('No block here: click inside streets that close all round, or choose "Draw round it".', 'info'); return true; }
       addDraftPoint(q);
       return true;
     case 'stamp': {
@@ -372,6 +373,20 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
     case 'pictures': void placePicture(view, p, q); return true;
     default: return true;
   }
+}
+
+/** (citybuild-10) With Select: 'move' over a thing a drag would move, 'crosshair' over a corner a drag would pull. */
+export function flatHoverCursor(view: View, p: Pt): string | null {
+  const q = toPlan(view, p);
+  if (!q || !flatHere()) return null;
+  const mpp = metresPerPx(view);
+  if (store.flatMany.length) { const hit = flatThingAt(view, p); return hit && many().set.has(hit) ? 'move' : null; }
+  const t = chosen();
+  if (!t || t.props.locked === true) return null;
+  if (t.kind !== 'symbol' && t.kind !== 'name' && t.kind !== 'picture' && t.geom.length >= 4) {
+    for (let i = 0; i < t.geom.length; i += 2) if (Math.hypot(t.geom[i] - q[0], t.geom[i + 1] - q[1]) <= 6 * mpp) return 'crosshair';
+  }
+  return flatThingAt(view, p) === t.id ? 'move' : null;
 }
 
 export function flatMove(view: View, p: Pt): boolean {
@@ -607,6 +622,8 @@ export function flatKey(e: KeyboardEvent): boolean {
       return true;
     }
   }
+  // (citybuild-8) Esc lets go of one thing chosen, as of many.
+  if (e.key === 'Escape' && store.selection?.kind === 'flat') { store.set({ selection: null }); redraw(); return true; }
   if (del && store.selection?.kind === 'flat') {
     const id = store.selection.id;
     const t = thingById(store.world!, id);

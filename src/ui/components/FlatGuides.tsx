@@ -5,6 +5,7 @@ import { useStore } from '../store.ts';
 import { setFlat, formatLength, type FlatSettings, type Guide } from '../../domain/flat.ts';
 import { guideName, partsOf } from '../../domain/flat-guides.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
+import { HelpNote } from './Help.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const DRAW: Array<[FlatToolState['guides']['draw'], string, string]> = [
@@ -39,7 +40,7 @@ export function GuideOptions({ f, spaceId }: { f: FlatSettings; spaceId: string 
     <div className="layout-options guide-options" data-testid="guide-options">
       <span className="seg">{DRAW.map(([id, name]) => <button key={id} className={`small ${t.draw === id ? 'on' : ''}`} aria-pressed={t.draw === id} onClick={() => set({ draw: id })} data-testid={`guide-draw-${id}`}>{name}</button>)}</span>
       {t.draw === 'ways' && <label className="inline" title="How many ways go out from the centre, evenly round it">Ways <input type="number" min={1} max={72} value={t.n} onChange={(e) => set({ n: Math.round(num(e.target.value, 1, 72, 8)) })} data-testid="guide-n" /></label>}
-      <span className="muted" data-testid="guide-hint">{DRAW.find((d) => d[0] === t.draw)![2]} Guides are drawn over the map only: they are never part of it.</span>
+      <HelpNote id="tool-guides" times={0}><span data-testid="guide-hint">{DRAW.find((d) => d[0] === t.draw)![2]} Guides are drawn over the map only: they are never part of it.</span></HelpNote>
       <label className="check inline"><input type="checkbox" checked={f.guidesShown} onChange={(e) => save({ guidesShown: e.target.checked }, e.target.checked ? 'Show the guides' : 'Hide the guides')} data-testid="guides-shown" /> Show the guides</label>
       <label className="check inline" title="A place clicked near a guide lands on it: first where two guides cross or at a centre. Hold Alt to draw free of them."><input type="checkbox" checked={f.snap} disabled={!f.guidesShown} onChange={(e) => save({ snap: e.target.checked }, e.target.checked ? 'Pens land on the guides' : 'Pens free of the guides')} data-testid="guides-snap" /> Pens land on them</label>
       {f.guides.length > 0 && (
@@ -70,7 +71,7 @@ export function GuideOptions({ f, spaceId }: { f: FlatSettings; spaceId: string 
           })}
         </div>
       )}
-      {on ? <SymmetryNote f={f} full /> : <span className="muted">Symmetry: draw ways round a centre, or a line as a mirror, and press its "Symmetry". What you then draw in one part appears in the others, until you make them separate.</span>}
+      {on ? <SymmetryNote f={f} full /> : <HelpNote id="tool-symmetry" times={0}><span>Symmetry: draw ways round a centre, or a line as a mirror, and press its "Symmetry". What you then draw in one part appears in the others, until you make them separate.</span></HelpNote>}
     </div>
   );
 }

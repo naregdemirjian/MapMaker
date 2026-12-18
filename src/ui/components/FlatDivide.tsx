@@ -8,6 +8,7 @@ import { coverOf } from '../../domain/flat-things.ts';
 import { dividePlace, divideTried, keepDivide } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
+import { MakerFoot } from './MakerFoot.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
@@ -32,11 +33,7 @@ export function DivideOptions({ f: _f }: { f: FlatSettings }) {
       ) : <>
         {made && <span className="muted" data-testid="divide-made">{made.lots.length.toLocaleString('en')} lot{made.lots.length === 1 ? '' : 's'}{made.lots.length ? ` · usually ${Math.round(made.usual).toLocaleString('en')} m²` : ''} · {made.lines.length.toLocaleString('en')} line{made.lines.length === 1 ? '' : 's'} between</span>}
         {!place ? <span className="muted" data-testid="divide-hint">Click an area of land, or inside a block closed in by roads or water.</span> : <>
-          <button className="small primary" onClick={keepDivide} disabled={!made || !made.lots.length || (!t.areas && !t.lines)} data-testid="divide-keep" title="Put the lots on the map (Enter). One Undo takes them back.">Keep</button>
-          <div className="layout-buttons">
-            <button className="small" onClick={() => set({ seed: t.seed + 1 })} data-testid="divide-another" title="The same numbers, the widths drawn by lot again">Try another</button>
-            <button className="small" onClick={() => s.set({ flatDivide: null })} data-testid="divide-cancel" title="Give this area up (Esc); nothing is made">Cancel</button>
-          </div>
+          <MakerFoot id="divide" onKeep={keepDivide} keepOff={!made || !made.lots.length || (!t.areas && !t.lines)} keepTitle="Put the lots on the map (Enter). One Undo takes them back." onAnother={() => set({ seed: t.seed + 1 })} anotherTitle="The same numbers, the widths drawn by lot again" onBack={t.seed > 1 ? () => set({ seed: t.seed - 1 }) : null} onCancel={() => s.set({ flatDivide: null })} cancelTitle="Give this area up (Esc); nothing is made" />
         </>}
         {number('wide', 'Lots', 1, 2000, 'm wide', 'A lot\'s usual width along the street')}
         {(!t.back || t.ends) && number('deep', t.back ? 'End lots' : 'and', 1, 2000, 'm deep', t.back ? 'How deep the lots across the short ends are' : 'A lot\'s depth from the street. What lies behind the rows stays one piece; where the block is no deeper than two lots, the rows meet in its middle')}

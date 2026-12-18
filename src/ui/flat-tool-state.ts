@@ -15,7 +15,7 @@ export interface FlatToolState {
   water: { mode: 'river' | 'stream' | 'lake' | 'draw-lake'; follow: 'downhill' | 'line'; source: number; mouth: number; carve: number; rise: number };
   land: { cover: string };
   roads: { mode: 'road' | 'grid'; cls: string; width: number; straight: boolean; join: boolean; bridges: boolean; spacing: number; angle: number };
-  buildings: { mode: 'draw' | 'block' | 'along'; cls: string; frontage: number; depth: number; gap: number };
+  buildings: { mode: 'draw' | 'block' | 'along'; cls: string; frontage: number; depth: number; gap: number; /** (citybuild-6) Fill a block: a block clicked, or drawn round by hand. */ pick?: boolean };
   symbols: { sym: string; size: number };
   /** Names: the kind and text of a name placed by a click; and naming from a list (D412): the list, and how. */
   names: { nk: string; text: string; list: string; lot: boolean; again: boolean; more: boolean; show: boolean; seed: number };
@@ -70,3 +70,8 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   guides: { draw: 'ways', n: 8 },
   layout: { id: 'grid', numbers: layoutNumbersFor(16000), main: 'road', wide: 'main', cover: 'park', steep: 12, seed: 1, replace: false, fitted: 0 },
 };
+
+/** (flatcity-26) The tool last taken on each flat map, kept on this computer: a map reopens on it. */
+const STEP_KEY = (spaceId: string) => `mapmaker.flatStep.${spaceId}`;
+export function rememberStep(spaceId: string, step: BuildStep): void { try { localStorage.setItem(STEP_KEY(spaceId), step); } catch { /* (no storage: not kept) */ } }
+export function rememberedStep(spaceId: string): BuildStep | null { try { return (localStorage.getItem(STEP_KEY(spaceId)) as BuildStep | null) || null; } catch { return null; } }
