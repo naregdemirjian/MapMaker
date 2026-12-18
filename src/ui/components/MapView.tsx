@@ -1501,6 +1501,8 @@ export function MapView() {
     if (!presentation && e.button === 0 && s.tool === 'draw-text') {
       const ll = screenToLonLat(view, p[0], p[1]);
       // (D533, looks-31) The words typed right where clicked, on the map (not in a box that dims it).
+      // (The press's own focus change would take the cursor from the box just opened, closing it at once.)
+      e.preventDefault();
       if (ll) { if (store.writeTextCheck()) setTyping({ x: p[0], y: p[1], at: [ll[0], ll[1]] }); }
       return;
     }

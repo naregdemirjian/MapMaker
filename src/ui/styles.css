@@ -2064,6 +2064,8 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .build-col .build-step.idle:not(.on) { opacity: 0.5; }
 .status-bar .last { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
 .pp-icon[data-testid="pp-info-toggle"] { width: auto; gap: 5px; padding: 0 8px; font-size: 12px; }
+/* (The Information panel opens over the right of the page: its button stays above it, to close it again.) */
+.pp-icon[data-testid="pp-info-toggle"] { position: relative; z-index: 3; }
 /* (flatcity-35, D525) A name typed right on the map where it was clicked. */
 .flat-type-here { position: fixed; z-index: 60; width: 220px; padding: 4px 7px; font-size: 13px; border: 1px solid var(--accent, #1a73e8); border-radius: 3px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
 /* (flatcity-72) A chosen thing's ☰ of rarer actions, in its settings: at the right of its own row. */

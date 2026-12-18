@@ -11,6 +11,7 @@ import { useEscapeCloses, keyWords } from '../keys.ts';
 import { STUDIOS, PAGES, studioOf, hasTools, presents } from './studios.ts';
 import { SearchBox } from '../components/Search.tsx';
 import { MapChooser, CurrentDate } from './Bars.tsx';
+import { MapCrumb } from '../components/Links.tsx';
 import { visiblePanels } from './dock.ts';
 import { firstMapOnly } from './Dock.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
@@ -43,6 +44,8 @@ export function StudioBar() {
         title={`Back to where you came from, with the same thing chosen (${keyWords('Alt+←')}, or the mouse's Back button)`}>← Back to {PAGES.find((p) => p.id === s.cameFrom!.page)?.name ?? 'the page before'}</button>}
       {/* (D530, mapstudio-96) Not on Map Studio: its Maps list does the same. */}
       {page !== 'map' && <MapChooser />}
+      {/* (D551) What a linked map is on, one click from there: in Map Studio too, where the chooser is left out. */}
+      {page === 'map' && s.world && <MapCrumb />}
       {/* (D530, mapstudio-58) One click hides countries, names, cities and characters while the ground is worked on. */}
       {page === 'map' && s.world && !s.onStarMap && <label className={`small ground-only${s.groundOnly ? ' on' : ''}`} title="Hide countries, borders, names, cities and characters while working here (What the map shows is not changed)" data-testid="ground-only">
         <input type="checkbox" checked={s.groundOnly} onChange={(e) => s.set({ groundOnly: e.target.checked })} /> Ground only</label>}

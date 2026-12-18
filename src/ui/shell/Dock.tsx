@@ -415,7 +415,9 @@ function StackView({ s, page, top, inCol = false }: { s: DockStack; page: Page; 
   // row (name, ≡, ×) only while the pointer is over it, laid over its top, unless folded.
   const canShut = inCol && !s.panels.includes(VIEWER);
   const shut = canShut ? store.groupShut(s.panels[0]) : null;
-  const single = s.panels.length === 1 && !shut && (panelInfo(s.panels[0])?.minW ?? MIN_W) >= 80;
+  // (shell-30, D553) Only the map alone in its group shows its tab row under the pointer: over a list or Properties the
+  // row would cover their own buttons at the top right (+ Map, + Layer, ☰), so they keep their row.
+  const single = s.panels.length === 1 && s.panels[0] === VIEWER && !shut && (panelInfo(s.panels[0])?.minW ?? MIN_W) >= 80;
   return (
     <div className={`dock-stack ${top ? 'top' : ''} ${s.panels.includes(VIEWER) ? 'viewer-stack' : ''}${shut ? ' shut' : ''}${single ? ' single' : ''}`} data-dock-holder={s.id} data-testid={`dock-stack-${s.panels.join('-')}`}>
       <Tabs holder={s} page={page} shut={shut} />

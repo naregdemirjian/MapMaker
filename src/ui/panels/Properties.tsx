@@ -966,7 +966,7 @@ function EventPanel({ id }: { id: string }) {
         {/* (D521, timeline-86) Or how long it lasts: its end set from its start. */}
         <LastsField start={start} onEnd={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} />
         {/* (D518, timeline-27) In the order the timeline uses them: name, type, dates, groups; the rest after. */}
-        {w.all('event_group').length > 0 && <EventGroupTags eventId={id} />}
+        {w.all('event_group').length > 0 && <EventGroupTags key={id} eventId={id} />}
         {/* Planned (D243): nothing drawn into it yet, as the table and the timeline's dashed bar say. */}
         {!eventFacts(s.world!).has(id) && <p className="muted small-text" data-testid="event-planned">{s.pageNow() === 'history' ? 'Planned: press Record into this event, then draw on the map.' : 'Planned: nothing is drawn into it yet. Draw its changes in History.'}</p>}
         <div className="buttons">

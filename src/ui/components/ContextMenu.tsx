@@ -30,9 +30,11 @@ export function ContextMenu() {
   // Kept inside the window.
   // (flatcity-100) Where some items have a tick, all keep its room, so their words line up.
   const ticks = m.items.some((it) => it !== 'divider' && !('heading' in it) && it.checked !== undefined);
-  const x = Math.min(m.x, window.innerWidth - 260), y = Math.min(m.y, window.innerHeight - 30 - m.items.length * 28);
+  // (A menu of the menu bar stays under its name, never over the bar: one too long for the window scrolls.)
+  const bar = !!m.bar;
+  const x = Math.min(m.x, window.innerWidth - 260), y = bar ? m.y : Math.min(m.y, window.innerHeight - 30 - m.items.length * 28);
   return (
-    <div className="context-menu" style={{ left: x, top: Math.max(4, y) }} role="menu" data-testid="context-menu" onContextMenu={(e) => e.preventDefault()}>
+    <div className="context-menu" style={{ left: x, top: Math.max(4, y), ...(bar ? { maxHeight: window.innerHeight - m.y - 8, overflowY: 'auto' } : {}) }} role="menu" data-testid="context-menu" onContextMenu={(e) => e.preventDefault()}>
       {m.title && <div className="menu-title">{m.title}</div>}
       {m.items.map((it, i) => it === 'divider' ? <hr key={i} />
         : 'heading' in it ? <div key={i} className="menu-heading">{it.heading}</div>

@@ -153,7 +153,13 @@ export class Harness {
     return p;
   }
 
+  private reached = false;
   async step(name: string, fn: () => Promise<void>): Promise<void> {
+    // (MAPMAKER_E2E_FROM: start at the first step whose name begins so, for a quick rerun; steps before are skipped, but for the first and those
+    // beginning as MAPMAKER_E2E_ALSO says, | between them.)
+    const from = process.env.MAPMAKER_E2E_FROM;
+    const also = (process.env.MAPMAKER_E2E_ALSO ?? '').split('|').filter(Boolean);
+    if (from && !this.reached && this.results.length && !also.some((a) => name.startsWith(a))) { if (!name.startsWith(from)) return; this.reached = true; }
     const t0 = Date.now();
     process.stdout.write(`• ${name} … `);
     try {
@@ -165,7 +171,17 @@ export class Harness {
       console.log('FAILED');
       await this.page?.screenshot({ path: join(this.out, 'FAILED.png') }).catch(() => undefined);
       // (MAPMAKER_E2E_KEEP_GOING: for looking at every step a change breaks in one run; the run still fails.)
-      if (process.env.MAPMAKER_E2E_KEEP_GOING) { console.log(String((e as Error)?.message ?? e).slice(0, 700)); process.exitCode = 1; return; }
+      if (process.env.MAPMAKER_E2E_KEEP_GOING) {
+        await this.page?.screenshot({ path: join(this.out, `failed-${this.results.length}.png`) }).catch(() => undefined);
+        console.log(String((e as Error)?.message ?? e).slice(0, 700));
+        const at = String((e as Error)?.stack ?? '').match(/\w+\.e2e\.ts:\d+/g);
+        if (at) console.log(`  at ${at.slice(0, 3).join(', ')}`);
+        // (So one failure does not fail the steps after it: a window or menu it left open is closed.)
+        await this.page?.keyboard.press('Escape').catch(() => undefined);
+        await this.page?.evaluate(() => (window as any).__mapmaker?.store?.set({ dialog: null })).catch(() => undefined);
+        process.exitCode = 1;
+        return;
+      }
       throw e;
     }
   }
@@ -254,10 +270,20 @@ export class Harness {
     await page.mouse.move(pts[0][0], pts[0][1], { steps: 3 });
     await page.mouse.up();
   }
+  /** (D530) A map viewed: by the map chooser at the top, or in Map Studio (which has none) by its row in the Maps list. */
+  async chooseMap(name: string, options?: { timeout?: number }): Promise<void> {
+    const sel = this.page.getByTestId('map-select');
+    if (await sel.isVisible()) { await sel.selectOption({ label: name }, options); return; }
+    await this.page.getByTestId(`map-row-${name}`).first().click(options);
+  }
+
   async newCountry(name: string): Promise<void> {
     await this.page.getByTestId('new-country').click();
     await this.page.getByTestId('new-entity-name').fill(name);
     await this.page.getByTestId('new-entity-create').click();
+    // (D537: Looks a tab behind Properties; a step before may have left it in front.)
+    const props = this.page.getByTestId('dock-tab-properties');
+    if (!(await this.page.getByTestId('entity-panel').isVisible()) && await props.count()) await props.first().click();
     await this.page.getByTestId('entity-panel').waitFor();
   }
 }

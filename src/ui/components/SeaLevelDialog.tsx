@@ -36,7 +36,8 @@ export function SeaLevelDialog() {
   const points = seaLevelPoints(space);
   const now = seaLevelAt(points, s.time);
   const save = (next: SeaLevelPoint[]) => s.execute((wd) => cmd.setWorldSeaLevel(wd, space.id, next));
-  const change = (i: number, patch: Partial<SeaLevelPoint>) => save(points.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  // (A date box left as it was, as when the cursor leaves it, is no step to undo.)
+  const change = (i: number, patch: Partial<SeaLevelPoint>) => { const next = points.map((p, j) => (j === i ? { ...p, ...patch } : p)); if (JSON.stringify(next) !== JSON.stringify(points)) save(next); };
   // (D530, dialogs-116) Dates of the user's own replaced or cleared: said, with Undo one click away.
   const replaced = (what: string) => { if (points.length) s.toast(`${what} The ${points.length} ${points.length === 1 ? 'date' : 'dates'} before: Undo brings them back.`, 'info', { label: 'Undo', run: () => s.undo() }); };
   const iceAge = () => { save(ICE_AGE.map(([text, m]) => { const t = gregorian.parse(text)!.instant; return { day: t.day, ms: t.ms, m }; })); replaced('The end of the last ice age replaced the dates set.'); };
