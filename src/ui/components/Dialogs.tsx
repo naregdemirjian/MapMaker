@@ -62,7 +62,10 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     const ok = (id: string | null | undefined) => { const e = id ? w.get('event', id) : undefined; return !!e && listedHere(e); };
     // (With the date moved on, only an event that lasts over the date viewed: a war's borders drawn year by year.)
     const lasts = (id: string) => { const x = w.get('event', id)!; return x.end_day !== null && compare(fromStore(x.start_day, x.start_ms), s.time) <= 0 && compare(s.time, fromStore(x.end_day, x.end_ms ?? 0)) <= 0; };
-    if (ok(s.lastPaintEvent) && (!moved || lasts(s.lastPaintEvent!))) return s.lastPaintEvent!;
+    // (D519, session-6) The event drawn into last only for a drawing at its own dates (else 'A new event…', with it
+    // next in the list): years later, for another country, it was offered still.
+    const atItsDates = (id: string) => { const x = w.get('event', id)!; return compare(fromStore(x.start_day, x.start_ms), s.time) === 0 || lasts(id); };
+    if (ok(s.lastPaintEvent) && atItsDates(s.lastPaintEvent!)) return s.lastPaintEvent!;
     if (s.selection?.kind === 'event' && ok(s.selection.id) && (!moved || lasts(s.selection.id))) return s.selection.id;
     const now = w.all('event').find((x) => listedHere(x) && compare(fromStore(x.start_day, x.start_ms), s.time) === 0);
     return now?.id ?? 'new-event';
@@ -80,7 +83,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     if (!styleChosen) setStyle(typeSettings(w.get('event_type', id)).spread ?? 'instant');
     if (tgt === 'new-event' && !endTyped) setEnd(defaultEnd(w, ty, s.time));
   };
-  const events = eventsHere();
+  const events = (() => { const l = eventsHere(), i = l.findIndex((x) => x.id === s.lastPaintEvent); return i > 0 ? [l[i], ...l.slice(0, i), ...l.slice(i + 1)] : l; })();
 
   let periodTo = 'the end of time';
   let lasts = 'Nothing later changes this area yet, so the change lasts until you record a later one.';

@@ -61,8 +61,9 @@ export function changesText(changes: Array<[string, number]>): string {
 }
 
 /** The names of those an event involves (the first few, then how many more). */
-export function involvesText(world: World, ids: string[], most = 3): string {
-  const names = ids.map((id) => world.get('entity', id)?.name).filter((n): n is string => !!n).sort((a, b) => a.localeCompare(b));
+export function involvesText(world: World, ids: string[], most = 3, nameAt?: (id: string) => string | null | undefined): string {
+  // (D519, scale-4) Named as they were called at the event's date, when a way to know it is given.
+  const names = ids.map((id) => nameAt?.(id) || world.get('entity', id)?.name).filter((n): n is string => !!n).sort((a, b) => a.localeCompare(b));
   return names.length <= most ? names.join(', ') : `${names.slice(0, most).join(', ')} and ${names.length - most} more`;
 }
 

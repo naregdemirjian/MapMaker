@@ -226,7 +226,10 @@ export function ToolOptions() {
             ))}
           </select>
         </label>
-        <span className="muted">{s.placeValue ? `Click the map to put ${w.get('entity', s.placeValue)?.name ?? 'them'} there from ${fmt(s.time)} on.` : 'Choose a character or a city, or make one (+ Character, + City).'}</span>
+        {(() => { const city = s.placeValue ? w.get('entity', s.placeValue)?.type_id === 'settlement' : false; const start = city && s.placeFromStart && !s.recordEventId; return <>
+          <span className="muted">{s.placeValue ? `Click the map to put ${w.get('entity', s.placeValue)?.name ?? 'them'} there ${start ? 'from the beginning' : `from ${fmt(s.time)} on`}.` : 'Choose a character or a city, or make one (+ Character, + City).'}</span>
+          {city && !s.recordEventId && <label title="A city that stood before the history begins: there from the beginning (else from the date viewed)"><input type="checkbox" checked={s.placeFromStart} onChange={(e) => s.set({ placeFromStart: e.target.checked })} data-testid="place-from-start" /> From the beginning</label>}
+        </>; })()}
       </div>
     )}
     {rec && (

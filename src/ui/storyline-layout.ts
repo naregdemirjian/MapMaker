@@ -18,6 +18,8 @@ export interface SLEvent {
   side?: -1 | 1;
   /** What it belongs to (its groups): it lies inside a longer event only if they share one, or either has none. */
   kin?: string[];
+  /** (D519, storyline-41) Never drawn inside a longer event that holds it by its dates alone. */
+  apart?: boolean;
 }
 
 /** The sizes the look gives (D379): every distance the layout keeps. */
@@ -108,7 +110,7 @@ export function nestEvents(events: SLEvent[]): Node[] {
   const top: Node[] = [];
   for (const n of nodes) {
     const len = n.end - n.e.t0;
-    const holder = byLength.find((c) => c !== n && c.end - c.e.t0 > len && c.e.t0 <= n.e.t0 && n.end <= c.end && together(c.e, n.e));
+    const holder = n.e.apart ? undefined : byLength.find((c) => c !== n && c.end - c.e.t0 > len && c.e.t0 <= n.e.t0 && n.end <= c.end && together(c.e, n.e));
     if (holder) holder.kids.push(n); else top.push(n);
   }
   const order = (l: Node[]) => { l.sort((a, b) => a.e.t0 - b.e.t0 || (b.end - b.e.t0) - (a.end - a.e.t0) || (a.e.id < b.e.id ? -1 : 1)); l.forEach((n) => order(n.kids)); };

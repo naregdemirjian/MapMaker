@@ -6,7 +6,8 @@ import { settled } from '../keep-typed.ts';
 import { useState, useEffect, useRef } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../components/FlatBuild.tsx';
-import { useStore, store, type DialogName, type MenuItem } from '../store.ts';
+import { useStore, store, type DialogName, type MenuItem, type AppStore } from '../store.ts';
+import { storyNow } from '../story-state.ts';
 import { entityMenu, eventMenu, deleteChanges } from '../components/ContextMenu.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
@@ -188,7 +189,7 @@ export function Inspector() {
   return (
     <div className="properties-panel" ref={box}>
       <ManyChosen />
-      {!sel && !s.flatMany.length && <MapPanel />}
+      {!sel && !s.flatMany.length && (storyItemHere(s) ? <StoryItemPanel /> : <MapPanel />)}
       {sel?.kind === 'entity' && <EntityPanel id={sel.id} />}
       {sel?.kind === 'event' && <EventPanel id={sel.id} />}
       {sel?.kind === 'point' && <PointPanel lon={sel.lon} lat={sel.lat} />}
@@ -201,6 +202,23 @@ export function Inspector() {
       {sel?.kind === 'group' && <GroupPanel id={sel.id} />}
       {s.flatMany.length > 0 && <div className="panel"><FlatManyPanel /></div>}
       {sel?.kind === 'flat' && <div className="panel"><FlatThingProperties id={sel.id} /></div>}
+    </div>
+  );
+}
+
+/** (D519, storyline-18) A thing placed on the story line is what is chosen (the story line seen, nothing else chosen). */
+const storyItemHere = (s: AppStore) => s.pageNow() === 'timeline' && s.timelineView === 'story' && !!s.storyItem && !s.storyItem.startsWith('line:') && !!s.world && storyNow(s.world).items.some((i) => i.id === s.storyItem);
+function StoryItemPanel() {
+  const s = useStore();
+  const it = storyNow(s.world!).items.find((i) => i.id === s.storyItem);
+  if (!it) return null;
+  const kind = it.kind === 'picture' ? (it.reference ? 'Reference picture' : 'Picture') : it.kind === 'note' ? 'Note' : it.kind === 'text' ? 'Words' : 'Line';
+  const words = it.kind === 'note' ? it.title || it.text : it.kind === 'text' ? it.text : it.kind === 'link' ? it.label : it.caption;
+  return (
+    <div className="panel" data-testid="story-item-panel">
+      <h2>{kind}{words ? `: ${words.split('\n')[0].slice(0, 60)}` : ''}</h2>
+      <p className="muted">On the story line. Its settings are in Story line design.</p>
+      <button className="small" onClick={() => { store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); }} data-testid="story-item-settings">Its settings…</button>
     </div>
   );
 }
@@ -382,7 +400,7 @@ function EntityPanel({ id }: { id: string }) {
   const political = e.type_id === 'polity' || e.type_id === 'faction';
   return (
     <div className="panel" data-testid="entity-panel">
-      <h3><span className="swatch big" style={{ background: e.color }} /> {e.name}<DesignButton /></h3>
+      <h3><span className="swatch big" style={{ background: e.color }} /> {e.name}{(() => { const at = s.engine?.nameAt(id, s.time); return at && at !== e.name ? <span className="muted" title="Its name on the date viewed" data-testid="entity-name-at"> · {at}</span> : null; })()}<DesignButton /></h3>
       <PropGroup id="entity:identity" title={political ? 'Country' : e.type_id === 'character' ? 'Character' : e.type_id === 'settlement' ? 'City' : 'Identity'}>
       <label>Name<input ref={nameBox} value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEntity(wd, id, { name: name.trim() }))} data-testid="entity-name" data-keep="" /></label>
       <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { type_id: ev.target.value }))}>{w.all('entity_type').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>

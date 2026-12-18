@@ -1,4 +1,5 @@
 import { GraphicStyleEditor } from './GraphicStyleEditor.tsx';
+import { eventsBox, cameraOn, boxInView } from '../event-places.ts';
 import { settled } from '../keep-typed.ts';
 import { RangeReset } from '../shell/Reset.tsx';
 import { ANIMS_IN, ANIMS_OUT, ANIM_NAMES } from '../../presentation/graphic-style.ts';
@@ -68,7 +69,11 @@ export function ShotsPanel() {
     const start = add(first, -pad), end = add(last, pad);
     const years = (end.day - start.day) / 365.2425;
     const seconds = Math.max(10, Math.min(120, years / 8));
-    const settings = defaultShot(s.spaceId, s.camera, start, end, 24, seconds);
+    // (D519, session-12) Framed on all the land that changes when it is not all in view; else as viewed.
+    let cam = s.camera;
+    const box = s.engine ? eventsBox(w, s.engine, [...new Set(w.all('effect').map((f) => f.event_id))], s.spaceId) : null;
+    if (box && !boxInView(cam, box, s.mapSize[0], s.mapSize[1])) cam = cameraOn(cam, box, s.mapSize[0], s.mapSize[1]) ?? cam;
+    const settings = defaultShot(s.spaceId, cam, start, end, 24, seconds);
     if (s.branch !== MAIN_BRANCH) settings.branch = s.branch;
     settings.time = settings.time.map((k) => ({ ...k, ease: 'linear' as Ease }));
     const precision: Precision = years > 30 ? 'year' : years > 2 ? 'month' : 'day';

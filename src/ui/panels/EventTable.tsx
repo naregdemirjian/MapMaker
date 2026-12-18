@@ -46,6 +46,7 @@ export function EventTablePanel() {
   const shut = (id: string) => !find.trim() && s.collapsed.includes(chapterKey(id));
   const ids = chapters.flatMap((c) => (shut(c.id) ? [] : c.rows.map((e) => e.id)));
   const chosen = new Set(s.chosen('event'));
+  const atEvent = (e: EventRow) => (id: string) => s.engine?.nameAt(id, fromStore(e.start_day, e.start_ms));
   const date = (e: EventRow, end: boolean): Instant | null => (end ? (e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : null) : fromStore(e.start_day, e.start_ms));
   const show = (t: Instant | null, e: EventRow) => (t ? cal.format(t, e.precision === 'year' ? 'year' : 'day') : '');
   const span = (rows: EventRow[]) => {
@@ -131,7 +132,7 @@ export function EventTablePanel() {
                       </td>
                       <td className="et-type"><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, e.id, { type_id: t }))} testId={`et-type-${e.name}`} /></td>
                       <td className="et-groups">{groupsOf(e.id).map((g) => w.get('event_group', g)?.name).filter(Boolean).join(', ')}</td>
-                      <td className="et-who" title={f ? involvesText(w, f.involves, 99) : ''}>{f ? involvesText(w, f.involves) : ''}</td>
+                      <td className="et-who" title={f ? involvesText(w, f.involves, 99, atEvent(e)) : ''}>{f ? involvesText(w, f.involves, 3, atEvent(e)) : ''}</td>
                       <td className="et-changes">{f ? changesText(f.changes) : <span className="et-todo">to draw</span>}</td>
                       <td className="et-shots">{shotsOver(w, e) || ''}</td>
                     </tr>

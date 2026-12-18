@@ -311,9 +311,12 @@ export class AppStore {
     if (!presents(p)) savePage(p);
     // (In pages that do not draw on the map, the map only chooses and inspects: Select. Each page that draws takes
     // up again the tool last in hand there.)
-    if (from === 'map' || from === 'history' || from === 'looks') this.toolOf[from] = this.tool;
+    // (D519, session-9) Not the Characters & cities tool: back from another page a click meant to choose would place.
+    if (from === 'map' || from === 'history' || from === 'looks') this.toolOf[from] = this.tool === 'place' && from !== p ? 'select' : this.tool;
     const tool: Tool = (p === 'map' || p === 'history' || p === 'looks') && toolOnPage(this.toolOf[p], p) ? this.toolOf[p] : 'select';
     const shots = presents(p) ? { presentPage: p as 'shots' | 'export' } : {};
+    // (D519, storyline-66) Each page keeps its own Tracks or Story line.
+    if (from !== p) { this.timelineViews[from] = this.timelineView; this.timelineView = this.timelineViews[p] ?? 'tracks'; }
     // (A page chosen by hand: no way back is offered from it.)
     const back = { cameFrom: null, wentBack: null };
     if (presents(p)) this.set({ page: p, ...shots, tool, ...back, ...(this.mode === 'present' ? {} : { mode: 'present' as const, historyPlay: { ...this.historyPlay, on: false } }) });
@@ -436,6 +439,12 @@ export class AppStore {
   timelineSnap = true;
   /** The timeline shown as tracks, or as the story line (D378); the story line's room between moments (its zoom). */
   timelineView: 'tracks' | 'story' = 'tracks';
+  /** (D519, storyline-66) Tracks or Story line, chosen on each page apart (Map Studio's stays on Tracks unless switched). */
+  timelineViews: Partial<Record<Page, 'tracks' | 'story'>> = {};
+  /** (D519, storyline-19) Each story line's zoom (its room between moments), kept with the project's view. */
+  storySteps: Record<string, number> = {};
+  /** (D519, session-10) Cities placed with the Characters & cities tool stand from the beginning. */
+  placeFromStart = false;
   story: { step: number } = { step: 150 };
   /**
    * The story line viewed (D379; null: the project's first, or a new one at the first change), its settings while a
@@ -1119,7 +1128,7 @@ export class AppStore {
     this.viewTimer = setTimeout(() => {
       if (this.projectId !== id) return;
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.timelineView, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow }));
       } catch { /* storage may be unavailable */ }
     }, 500);
   }
@@ -1133,6 +1142,8 @@ export class AppStore {
     this.atHome = new Set();
     this.chosenBefore = null;
     this.timelineView = 'tracks';
+    this.timelineViews = {};
+    this.storySteps = {};
     this.speedChosen = false;
     this.previewFollow = true;
     this.timelineLit = null;
@@ -1141,7 +1152,7 @@ export class AppStore {
     this.collapsed = [];
     this.multi = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; speed?: unknown; follow?: unknown } | null;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown } | null;
       if (!v) return;
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
@@ -1159,6 +1170,9 @@ export class AppStore {
       if (Array.isArray(v.collapsed)) this.collapsed = v.collapsed.filter((k): k is string => typeof k === 'string');
       // (D496) The country or event that was chosen, and the Timeline as Tracks or Story line, come back too.
       if (v.timelineView === 'tracks' || v.timelineView === 'story') this.timelineView = v.timelineView;
+      if (v.views && typeof v.views === 'object') for (const [k, x] of Object.entries(v.views)) if (x === 'tracks' || x === 'story') this.timelineViews[k as Page] = x;
+      { const here = this.timelineViews[this.pageNow()]; if (here) this.timelineView = here; }
+      if (v.steps && typeof v.steps === 'object') for (const [k, x] of Object.entries(v.steps)) if (typeof x === 'number' && x > 0 && Number.isFinite(x)) this.storySteps[k] = x;
       // (D518, timeline-21) A play speed chosen by hand is kept with the project; else Play fits it to the story.
       if (typeof v.speed === 'number' && v.speed > 0 && Number.isFinite(v.speed)) { this.speedChosen = true; this.historyPlay = { ...this.historyPlay, yearsPerSecond: v.speed }; }
       if (v.follow === false) this.previewFollow = false;
@@ -2309,6 +2323,8 @@ export class AppStore {
       this.toast(`The land of ${who} was left as it was: ${kept.length === 1 ? 'it is' : 'they are'} locked.`);
     }
     this.validateSelection();
+    // (D519, session-13) The years shown widen to take in what was drawn (never narrower: only further out).
+    if (r.diffs.length) this.widenTimeline();
     this.notify();
     if (r.diffs.length) {
       this.editedAt = Date.now();
@@ -2703,7 +2719,17 @@ export class AppStore {
     if (was !== now || (now && before !== this.spaceId)) { this.fitTimeline(); this.notify(); }
   }
 
-  fitTimeline() {
+  /** (D519, session-13) The timeline's years fitted again to every event and change after an edit, while they are
+   *  the untouched 900 to 2100 or were last fitted so: years the user chose are left alone. */
+  widenTimeline() {
+    const was = this.timeline, auto = this.autoTimeline;
+    if (!this.world || isGeologicalMap(this.world.get('map_space', this.spaceId))) return;
+    if (!(was.start === 900 && was.end === 2100) && !(auto && auto.start === was.start && auto.end === was.end)) return;
+    this.fitTimeline();
+  }
+  private autoTimeline: { start: number; end: number } | null = null;
+  fitTimeline() { this.fitTimelineNow(); this.autoTimeline = this.timeline; }
+  private fitTimelineNow() {
     if (!this.world) return;
     // The Earth through geological time (D134), or a simulated planet's history (D156): all of its span, with the events in it.
     const here = this.world.get('map_space', this.spaceId);
@@ -2718,6 +2744,8 @@ export class AppStore {
       const b = e.end_day !== null ? (e.end_day / 365.2425) + 1970 : a;
       return [a, b];
     });
+    // (D519, session-3) Changes made at a date without an event (a correction, people and cities placed) count too.
+    for (const f of this.world.all('effect')) if (f.at_day !== null) ys.push(f.at_day / 365.2425 + 1970);
     if (ys.length === 0) { this.timeline = { start: 900, end: 2100 }; return; }
     let lo = Infinity, hi = -Infinity;
     for (const y of ys) { if (y < lo) lo = y; if (y > hi) hi = y; }

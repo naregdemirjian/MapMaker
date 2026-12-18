@@ -15,6 +15,9 @@ import { calendarNow } from './calendar-now.ts';
 import { flatTakeBack } from './flat-tool.ts';
 import { FLAT_TICKS, flatNow, setFlatTick } from './flat-views.ts';
 import { helpTextsOn, setHelpTexts } from './help.ts';
+import { removeItems } from './story-state.ts';
+/** (D519, storyline-27) A thing placed on the story line is what is chosen (as the Delete key takes it, App.tsx). */
+const storyItemChosen = (s: AppStore) => s.pageNow() === 'timeline' && s.timelineView === 'story' && !s.selection && !s.multi && !!s.storyItem && !s.storyItem.startsWith('line:');
 import { canSize, offeredSizes, setUiSize, stepSize, uiSizeNow } from './ui-size.ts';
 
 export interface Command {
@@ -106,8 +109,8 @@ export const COMMANDS: Command[] = [
   { id: 'redo', name: 'Redo', shortcut: 'Ctrl+Y', enabled: (s) => s.undoNow().canRedo || (!inStudio(s) && penInHand(s)), run: (s) => { if (!inStudio(s) && penInHand(s)) s.penRedoPiece(); else s.redo(); } },
   // (continuity-14, D498) Right after a mistake Undo cannot mend: the versions and backups, found where Undo is.
   { id: 'versions-back', name: 'Go back to an earlier version…', run: dialog('versions') },
-  { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0),
-    run: (s) => { const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); } },
+  { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (storyItemChosen(s) || s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0),
+    run: (s) => { if (storyItemChosen(s)) { removeItems([s.storyItem!]); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); } },
   { id: 'merge', name: 'Merge the countries chosen into one…', enabled: (s) => world(s) && politicalChosen(s).length >= 2, run: (s) => s.set({ dialog: 'merge', mergeIds: politicalChosen(s) }) },
   { id: 'design', name: 'Design: the looks of what is chosen', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
   { id: 'settings', name: 'Settings…', run: dialog('settings') },

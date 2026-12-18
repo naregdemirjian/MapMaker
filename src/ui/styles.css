@@ -1824,3 +1824,5 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .note-warn { color: #f0c36a; margin: 6px 0; }
 /* (D518, storyline-7) Words typed right on the story line. */
 .sl-words { position: absolute; z-index: 4; min-height: 24px; padding: 4px 6px; font-size: 13px; line-height: 1.35; border: 2px solid #ffd166; border-radius: 4px; background: rgba(20,20,20,0.95); color: #f0f0f0; resize: none; }
+/* (D519, scale-7) A country with no land on the date viewed. */
+.row.no-land .row-name { opacity: 0.5; }

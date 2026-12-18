@@ -317,15 +317,22 @@ export function StoryDesignPanel() {
   const chosen = item ? itemEditor(item) : lineChosen ? lineEditor(lineChosen) : event ? eventEditor(event) : <p className="sd-note">Click an event, a line, or something placed on the story line to change it here.</p>;
 
   // ---- Added ----
+  // (D519, storyline-25) Adding to the story line shows it first: with the Timeline on Tracks these did nothing.
+  const onStory = (then: () => void) => {
+    if (store.timelineView === 'story' && store.panelOpen('timeline')) { then(); return; }
+    store.set({ timelineView: 'story' });
+    store.openPanel('timeline');
+    setTimeout(then, 120);
+  };
   const show = (it: StoryItem) => { store.set({ storyItem: it.id, selection: null, multi: null }); window.dispatchEvent(new CustomEvent('mapmaker:story-show', { detail: it })); };
   const added = (
     <>
       <div className="sd-add">
-        <button className="small" onClick={() => document.querySelector<HTMLInputElement>('[data-testid="sl-add-picture"]')?.click()} data-testid="sd-add-picture"><Icon d={STORY_ICONS.picture} /> Picture</button>
-        <button className="small" onClick={() => document.querySelector<HTMLInputElement>('[data-testid="sl-add-reference"]')?.click()} title="Faint, behind everything, only for working: never exported"><Icon d={STORY_ICONS.reference} /> Reference picture</button>
-        <button className="small" onClick={() => store.set({ storyTool: 'note' })} title="Then click on the story line where it goes"><Icon d={STORY_ICONS.note} /> Note</button>
-        <button className="small" onClick={() => store.set({ storyTool: 'text' })} title="Then click on the story line where they go"><Icon d={STORY_ICONS.text} /> Words</button>
-        <button className="small" onClick={() => store.set({ storyTool: 'link' })} title="Then drag from an event, a picture or a note to another"><Icon d={STORY_ICONS.link} /> Line</button>
+        <button className="small" onClick={() => onStory(() => document.querySelector<HTMLInputElement>('[data-testid="sl-add-picture"]')?.click())} data-testid="sd-add-picture"><Icon d={STORY_ICONS.picture} /> Picture</button>
+        <button className="small" onClick={() => onStory(() => document.querySelector<HTMLInputElement>('[data-testid="sl-add-reference"]')?.click())} title="Faint, behind everything, only for working: never exported"><Icon d={STORY_ICONS.reference} /> Reference picture</button>
+        <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'note' }))} title="Then click on the story line where it goes"><Icon d={STORY_ICONS.note} /> Note</button>
+        <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'text' }))} title="Then click on the story line where they go"><Icon d={STORY_ICONS.text} /> Words</button>
+        <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'link' }))} title="Then drag from an event, a picture or a note to another"><Icon d={STORY_ICONS.link} /> Line</button>
         <button className={`small ${s.storyRefs ? 'on' : ''}`} onClick={() => store.set({ storyRefs: !s.storyRefs })} aria-pressed={s.storyRefs}><Icon d={STORY_ICONS.eye} /> Reference pictures</button>
       </div>
       {!settings.items.length && <p className="sd-note">Nothing placed yet. Pictures (also pictures only for reference), notes with a picture and text, words, and lines drawn between events and what is placed.</p>}

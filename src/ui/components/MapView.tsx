@@ -1,7 +1,7 @@
 import { ownersInRect, ownersAlong, ownerAtScreen, type MapAt } from '../map-select.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { FlatSideView } from './FlatSide.tsx';
-import { MAIN_BRANCH } from '../../world-model/schema.ts';
+import { MAIN_BRANCH, isBaseEvent } from '../../world-model/schema.ts';
 import { branchName } from '../../temporal-engine/branches.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FrameMeter } from '../frame-meter.ts';
@@ -1471,7 +1471,10 @@ export function MapView() {
       if (!ll) return;
       if (!s.placeValue) { store.toast('Choose the character to place first.', 'refusal'); return; }
       const who = s.placeValue;
-      store.execute((wd) => cmd.placeCharacter(wd, { spaceId: s.spaceId, entity: who, lon: ll[0], lat: ll[1], mode: placementMode() }));
+      const made = store.execute((wd) => cmd.placeCharacter(wd, { spaceId: s.spaceId, entity: who, lon: ll[0], lat: ll[1], mode: placementMode() }));
+      // (D519, session-10) A city that stood long before: placed from the beginning in one go.
+      const ef = made && s.placeFromStart && s.world!.get('entity', who)?.type_id === 'settlement' ? s.world!.get('effect', made) : undefined;
+      if (ef && isBaseEvent(ef.event_id)) store.execute((wd) => cmd.placementFromBeginning(wd, made!));
       store.set({ selection: { kind: 'entity', id: who } });
       return;
     }

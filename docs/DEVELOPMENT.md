@@ -67,6 +67,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `event-places.ts` (`eventsBox`, `cameraOn`, `boxInView`) frames events; `store.frameEvents`, `openInHistory`,
   `timelineLit`, `chooseShot`; `PreviewChoices`/`usePreviewFollow` in `QuietMenu.tsx`; an event's `apart` flag
   (`cmd.setEventApart`); `layoutTracks(…, room)`; `useKeptScroll` (`kept-scroll.ts`).
+  Step 3a.2 (D519): `store.timelineViews` (per page), `storySteps` (per story line), `widenTimeline`/`autoTimeline`,
+  `placeFromStart`; the story line's `nudge`/`copyPaste` keys, `startLink`, `StoryItemPanel` in Properties; `EventLook.apart`.
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,

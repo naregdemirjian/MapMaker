@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D519. The story line's placed things handled like things, and the history's years follow what is drawn (17 December 2026)
+
+**Why.** Step 3a.2 of the interface plan (D486; 33 points). Notes, words and pictures on the story line could not be
+nudged, copied or dropped in; new lines were pale yellow on every theme; menus for several events changed one; the
+saved zoom and the Tracks or Story line choice leaked between story lines and pages. In History, the years shown,
+a new change's event and a placed city ignored what had been drawn.
+
+**What.**
+- Story line: a new line takes the theme's text colour; the arrows nudge the thing chosen (Shift ten times); Ctrl+C,
+  Ctrl+V copy it, also to another story line; pictures dropped from the computer land where dropped; Edit › Delete
+  takes it; Properties names it with a button to its settings; "Draw a line from it" starts the line at once; menus
+  with several events chosen act on all; an event can be taken out of a longer one's box on this story line; the
+  Story line design's add buttons show the story line first; a gathered stop is named "First event + 3"; a little
+  room between stops that meet; it scrolls as far as things placed reach; each story line keeps its zoom; each page
+  keeps its own Tracks or Story line. The status line says the story line's own moves and tools.
+- Typing in a placed note works: the box took the keyboard before the press that placed it had ended (a fault of
+  D518 found here).
+- History: Fit and the strip count changes made without an event; after an edit the years fitted before are fitted
+  again (years the user set are left); "+ Whole history" frames all the land that changes when it is out of view; a
+  new change starts on the last event only at its dates; the Characters & cities tool is put down on leaving the
+  page; "From the beginning" for cities in the tool's bar.
+- Lists: countries with no land on the date are dimmed; a country called otherwise at the date has that name in
+  grey, in the list and Properties' heading; the Table's Involves uses the names at the event's date; the note of
+  events hidden by the group filter stands under the filter box.
+
+**Checked.** Type check, build, unit tests (1,316 pass); in the test browser: a line's colour, a note typed in place,
+nudged, copied and pasted, Tracks kept on Map Studio while the Timeline shows the story line.
+
+**Left.** Choosing several placed things (storyline-16), names crossing ticks and bends (-39), the saved picture's
+size with a preview (-47), names of the map at world zoom (scale-10, the label placer), city years as changes
+(session-5, city maps), country lists in an event's Properties at its date (the rest of scale-4).
+
 ### D518. The Timeline page: its own small map, new events where clicked, room for crowded tracks (17 December 2026)
 
 **Why.** Step 3a.1 of the interface plan (D486; 33 points and the leftover journeys-13). The Timeline is the user's
