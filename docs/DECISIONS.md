@@ -61,6 +61,55 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D906. The Galaxy Studio, step 5b: the camera's stars, sky and grain; one exposure for every view; the edge-on lane dark and grey (19 December 2026)
+
+**Why.** The plan (D488), step 5's second part (beside the overhaul, PLAN §12). Look 3 had a black sky without grain or
+stars in front; each view its own exposure (face on 8.5, tilted 6.7, edge on 9.2: a turn brightened or darkened the
+galaxy); edge on a bright orange lane, near edge on an orange cast (5a's leftover); 3D dust lumps repeating every 4,200 ly.
+
+**What** (galaxies made in the studio from now on: look 4, `gen.look` 4; 5a's keep look 3, older ones theirs: programs
+and stills unchanged). `galaxy-camera.ts`, a Hubble-like camera. *Stars in front*: 96,000 from the galaxy's seed, fixed
+on the sky, not dimmed by its dust, brighter ones rarer (number ∝ 1/light), coloured as stars; a core of 0.7 px in the
+picture's pixels, a halo and an upright cross of spikes growing with the picture, light per pixel as its size squared;
+drawn by the sky's 384 cells in view. *Sky and grain* before the stretch: the sky's level (7 in 255), photon noise of
+light and sky and a floor, each colour apart, neighbours sharing half, from the whole picture's pixels (seamless tiles).
+*One exposure* per design, metered face on from its spread-out light (its 512² maps' quick picture from above, without
+the bright point, single stars or far galaxies), for every view, draft, still, tile and face. *Dust*: clumps from two
+lookups turned, scaled and bent apart (look 1's lattice correlated 1 at one clump size, look 4's under 0.35 at 1 to 3);
+in **flat clouds**: look 3's law straight down, toward edge on each cloud opaque so light passes between them dimmed
+nearly alike in every colour (blue's law 1.34 straight down, 1.30 at 28°, 1.14 at 6°, 1.04 at 3°, 1.00 at 1° and
+below); the young stars and gas inside their birth clouds (all their light seen from above, 3 % at 0.5°).
+
+**Trials** (edge on, 960 × 400, the new `kit/edge.py` beside NGC 891, 4565, 4013, 5907). One exposure alone: orange still.
+Not kept: light scattered by the dust (the plan's two trials: blue fringes outside an orange lane and 45 % more light
+face on; the old light only: no change); dust twice as deep, or as thick as NGC 891's: orange still (with the clouds, too
+deep: 0.68). Kept: flat clouds, then birth clouds. Clouds 0.05 deep first left a thin orange line under the lane and an
+orange cast at 3–8° (the law's leftover colour: gone with the law made grey for a test); 0.3 bluish; 0.15 kept.
+
+**Measured** (before → now). *Face on* (the kit, 1,280 px, 16 samples): gates 5 → 5 of 5 (middle 0.82 → 0.82, colour
+variety 0.108 → 0.114, knot slope −1.13 → −1.14, biggest knot 7.2 → 7.7, dust −0.0172 → −0.0168: the band to −0.0161),
+informing 15 → 16 of 19 (dust features 24 → 17.5 px long: in); no control passes more than one. From above in perspective (a map's camera, not the kit's view) the dust gate sits on
+its edge for both: look 3 −0.0166, look 4 −0.0156 (−0.0157 without the stars in front). *Edge on*
+(1,916 × 1,118, 0.5° above; the twins'): depth 0.74 → 0.49 (0.18–0.57), summed 0.79 → 0.65 (0.64–0.80), the edges'
+colour 1.17 → 1.01 (0.87–1.00), the shoulders' 0.81 → 1.05 (0.89–1.01), the floor 1.18 → 1.02 (0.84–0.99), width 0.21 →
+0.39 half-heights (0.24–0.81); plain noise on a lane-less disc gives depth 0.61–0.72 and grey: these inform (step 13).
+*Sky* (`kit/sky.py`, 1,916 px; four twins'): level 0 → 7 (4–13), grain 0.05 → 1.2 levels (0.7–0.9), shared with
+neighbours −0.09 → 0.33 (0.28–0.46), points over 12 levels 0 → 1,612 a million pixels (468–4,285). Exposure 7.88 always.
+
+**Speed.** A dial dragged without a graphics card stalled at first (steps 0.7–0.8 s): the studio metered a new shape at
+once at rest (0.45 s), and began its full maps after a dial's pause (0.2 s, all looks). Now the meter goes a slice at a
+time (maps, rows, read back without waiting, once the picture at full size is drawn; meanwhile the same galaxy's last
+exposure, never another's) and the full maps after 200 ms more rest: steps 0.24–0.40 s (look 3 0.21–0.44 s, same test).
+
+**Checked.** Type check, `npm test` (1,355 pass), the build, the studio's browser check whole twice (9 of 9, the second
+after the clouds' depth): today's 9, look 2's 3 and look 3's 3 stills identical, look 4's 3 kept; quick picture against
+the 3D, look 4: worst ring 0.7–1.0 levels in 255 (look 3's 1.2–1.6; the mark 3), colour within 0.008; face-on picture
+against the 3D 1.5; no slice of 1,149 over 100 ms. Looked at 1,916 × 1,118 beside Hubble's from above, tilted, edge on,
+at 3° and 8°, and in the studio (`step-5b/`).
+
+**Left.** The lane's edges a hair bluer and greyer than the twins' brown ragged ones (dust above the plane: step 13b);
+grain a little stronger than theirs. The computer test's galaxy is a new design, so look 4 now.
+
 ### D905. The Galaxy Studio, step 5a: dust placed by the star clouds; colours from star ages; a dust gate plain noise fails (19 December 2026)
 
 **Why.** The plan (D488), step 5's first part (beside the overhaul, PLAN §12). Look 2's dust was look 1's noise (broad
