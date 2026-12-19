@@ -2502,6 +2502,11 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 .stat-keys-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; } .stat-spark { flex: none; margin-top: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; }
 /* (views-59, D553) A side window open at the right: the map's own finder moves out from under it. */
 body:has(.modal-back.see-through) .space-find { right: 420px; }
+/* A side window open at the right: the messages stand beside it, not over its buttons (Done). */
+@media (min-width: 1000px) {
+  body:has(.modal-back.see-through:not(.at-left) > .modal) .toasts { right: 496px; }
+  body:has(.modal-back.see-through:not(.at-left) > .modal.wide) .toasts { right: 666px; }
+}
 .dock-area.big-panel .bare-back { top: auto; bottom: 10px; z-index: 45; }
 /* (start-49, D553) A card's text one short line; all of it on the card chosen (and on hover, its title). */
 .map-card:not(.on) .map-card-blurb { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

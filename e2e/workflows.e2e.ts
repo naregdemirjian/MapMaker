@@ -3541,7 +3541,7 @@ try {
     await page.getByText('Fallout gone').click();
     assert.ok((await page.evaluate(() => (window as any).__mapmaker.store.time.day as number)) > day0 + 5, 'the date viewed is when its fallout is gone');
     await page.getByTestId('disaster-sel-stage-0').click();
-    assert.match((await page.getByTestId('disaster-sel-age').textContent()) ?? '', /the moment it strikes/);
+    assert.match((await page.getByTestId('disaster-sel-age').textContent()) ?? '', /the strike's moment/);
     // Dragged by its mark to another place.
     const to = await h.toPage(site2);
     await page.mouse.move(at[0], at[1]); await page.mouse.down();
@@ -5033,6 +5033,7 @@ try {
     await page.getByTestId('new-map-milkyway').check();
     await page.getByTestId('new-map-galaxy-note').getByTestId('help-q').hover();
     assert.match((await page.getByTestId('help-pop').innerText()) ?? '', /33 famous places/);
+    await page.mouse.move(0, 0); // (its words close when the mouse leaves the ?)
     await page.getByTestId('new-map-galaxy-systems').fill('400');
     await page.getByTestId('new-map-create').click();
     // (Made in Map Studio, D235; drawn on in History. Without a graphics card the galaxy's first frames there hold the
@@ -5803,7 +5804,7 @@ try {
     assert.match(await text('studio-legend'), /^200 million years ago: Köppen-Geiger climates/);
     await page.getByTestId('studio-layer').selectOption('crustAge');
     await drawn('crustAge:');
-    assert.match(await text('studio-legend'), /^Today's \(this layer is worked out for the present alone\): Age of the crust/);
+    assert.match(await text('studio-legend'), /^Today's \(this layer is worked out for the present alone\): Red young, blue old/);
     await page.getByTestId('studio-frame').fill('8');
     assert.match(await text('studio-when'), /^Today/);
     // Today's climate over today's land and sea (D157): the year's mean, and the first and seventh months.
@@ -6344,7 +6345,7 @@ try {
     const lost = await text('studio-air-fate');
     assert.match(lost, /^The planet cannot hold its air: it has leaked away to space\. For the light it gets, a planet needs an escape speed of 5\.5 km\/s to hold air; this one has (\d\.\d) km\/s\. \(One line parts the worlds with air from those without across the Solar System/);
     assert.ok(Number(lost.match(/this one has (\d\.\d) km/)![1]) < 5.5);
-    assert.match(await text('studio-fate'), /^Too little air for liquid water: the seas are gone\. Under less than 0\.006 bar of air water is ice or vapour, never liquid\./);
+    assert.match(await text('studio-fate'), /^Too little air for liquid water: the seas are gone\. Under less than 0\.006 bar of air water is ice or vapour, never liquid, and where the sun is high/);
     await page.getByTestId('studio-step-air').click();
     assert.equal(await text('studio-air-note'), 'Lost to space.');
     const small = await drawnNow();
@@ -7053,7 +7054,7 @@ try {
     await page.getByTestId('relief-finer').click();
     await page.waitForFunction(() => /Making it finer \(High\)… \d+%/.test(document.querySelector('[data-testid=relief-note]')?.textContent ?? ''), undefined, { timeout: 60_000 });
     assert.equal(await page.getByTestId('relief-ready').getAttribute('data-quality'), 'standard');
-    await page.waitForFunction(() => /\d+%, (less than a minute|under a minute|about (a minute|\d+ minutes)) left/.test(document.querySelector('[data-testid=relief-note]')?.textContent ?? ''), undefined, { timeout: 600_000 });
+    await page.waitForFunction(() => /\d+%, (less than a minute|under a minute|about (a minute|\d+ min(utes)?|\d+ s)) left/.test(document.querySelector('[data-testid=relief-note]')?.textContent ?? ''), undefined, { timeout: 600_000 });
     await page.waitForFunction(() => document.querySelector('[data-testid=relief-ready]')?.getAttribute('data-quality') === 'high', undefined, { timeout: 1_500_000 });
     assert.deepEqual(await grid(), { w: 4096, h: 2048, relief: true });
     await page.waitForFunction((was) => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return !!c && String(c.key).startsWith('ground:') && String(c.key) !== was; }, standardGround, { timeout: 900_000 });
@@ -7324,7 +7325,7 @@ try {
     // (The user's layout, D354: families that open into choices of their own; planets in beta, said where the mouse rests.)
     assert.deepEqual(await page.locator('.map-gallery-section > .map-cards .map-card-name').allTextContents(),
       ['Earth', 'Create a new planet\u00a0›', 'Earth through time', 'Blank flat map', 'Region', 'City', 'Our solar system', 'Custom solar system', 'Star map\u00a0›', 'Galaxies\u00a0›']);
-    assert.match((await page.getByTestId('beta-newplanet').getAttribute('title'))!, /still being developed/);
+    assert.match((await page.getByTestId('beta-newplanet').getAttribute('title'))!, /^In beta/);
     // (mapstudio-80) The kind of map made last is chosen at first.
     const last = await page.evaluate(() => localStorage.getItem('mapmaker.lastMapKind'));
     assert.equal(await page.getByTestId(`new-map-${last ?? 'round'}`).isChecked(), true, 'the kind made last chosen at first');
