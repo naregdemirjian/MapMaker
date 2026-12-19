@@ -61,6 +61,24 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D611. The desktop app's settings not tied to its address (continuity-11; 19 December 2026)
+
+**Plan.** What the user sees: nothing, except that layouts, views, places and choices stay as they were when the desktop
+app had to take another address (its usual one taken by the browser version, say). How: the browser keeps them per
+address; the desktop app now keeps every "mapmaker.…" setting in a file of its own data as well. The page reads the
+file first (one quick request to this computer before anything reads a setting), the file winning over the browser's
+copy, and sends each change after a second (and on leaving, by beacon). What could break: a setting read before the
+file is in place (the module is imported first by the app); a large value (each at most 512 KB is kept); the browser
+version and the tests (the service offers no file there: nothing changes).
+
+**What.** `src/server/kept-settings.ts` (read, change: a whole new file put in place), the service's
+`/api/kept-settings` (GET gives `values: null` where no file is kept), `ServerOptions.settingsFile` set by the desktop
+app (`kept-settings.json` in its data folder); `src/ui/kept-settings.ts` (`startMerge`, and `setItem`/`removeItem`
+of local storage followed).
+
+**Checked.** Type check; `test/kept-settings.test.ts` (3 tests: the file's keys, the merge at start, the service with
+and without a file). Not run in the desktop app itself (no Electron window here).
+
 ### D610. The desktop window where it was, and the Mac's menus (continuity-18, continuity-20; 19 December 2026)
 
 **Plan.** What the user sees: the desktop window opens, small with the projects alone (D440, kept), on the screen it was

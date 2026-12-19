@@ -1,3 +1,5 @@
+// (D611) First: the kept settings put in place from the desktop app's file before anything reads them.
+import './kept-settings.ts';
 import { makeRegionMap } from './region-maps.ts';
 import { createRoot } from 'react-dom/client';
 import { moveableWindows } from './window-drag.ts';

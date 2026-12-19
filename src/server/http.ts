@@ -13,6 +13,7 @@ import { saveAsset, serveAsset } from './assets.ts';
 import { PosterFile, TileSetFile, type PosterSettings } from '../export/poster-file.ts';
 import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRelief, saveRelief } from './foundations.ts';
 import { CloseupStore, CLOSE_TILE_LIMIT } from './closeups.ts';
+import { readKept, changeKept } from './kept-settings.ts';
 import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-prepare.ts';
 import { EXAMPLES } from '../examples/index.ts';
 import { startStill, writeStillRows, finishStill, abortStill, type StillJob, type StillSettings } from '../export/still.ts';
@@ -39,6 +40,8 @@ export interface ServerOptions {
    * open (as in DaVinci Resolve). The browser version has no window of its own to size.
    */
   windowFull?: () => void;
+  /** (D611, continuity-11) The desktop app: the interface's kept settings also in this file (not tied to the address). */
+  settingsFile?: string;
 }
 
 /** The system folder picker for the browser version: Windows' own dialog, or zenity on Linux. */
@@ -205,6 +208,16 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       return;
     }
 
+    // (D611, continuity-11) The interface's kept settings, where the app keeps them in a file: read at start, changes sent.
+    if (parts[1] === 'kept-settings') {
+      if (method === 'GET') return send(res, 200, { values: opts.settingsFile ? readKept(opts.settingsFile) : null });
+      if (method === 'POST') {
+        if (!opts.settingsFile) return send(res, 200, { ok: false });
+        const body = await json<{ set?: Record<string, unknown>; remove?: unknown[] }>(req);
+        changeKept(opts.settingsFile, body.set && typeof body.set === 'object' ? body.set : {}, Array.isArray(body.remove) ? body.remove : []);
+        return send(res, 200, { ok: true });
+      }
+    }
     if (parts[1] === 'app' && method === 'GET') return send(res, 200, { version: opts.appVersion, projectsDir: registry.root, platform: process.platform, desktop: !!opts.windowFull });
     // The computer's processor and memory, for the test of what it can do (D272); shown to the user only.
     if (parts[1] === 'system' && method === 'GET') {
