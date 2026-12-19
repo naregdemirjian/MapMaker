@@ -90,7 +90,8 @@ async function main(): Promise<void> {
     await page.getByTestId('project-create').click();
     await page.getByTestId('map-gallery').waitFor();
     await page.getByTestId('new-map-galaxies').check();
-    await page.getByTestId('new-map-galaxy').check();
+    // (Chosen from the keyboard: since the overhaul the card's Beta badge sits over its middle, where a click opens its note.)
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
     assert.match((await page.getByTestId('beta-galaxy').getAttribute('title'))!, /Galaxy Studio is being built/);
     await page.getByTestId('new-map-galaxy-studio').waitFor();
     await page.getByTestId('new-map-galaxy-arms').waitFor();
@@ -190,7 +191,7 @@ async function main(): Promise<void> {
     await page.getByTestId('project-create').click();
     await page.getByTestId('map-gallery').waitFor();
     await page.getByTestId('new-map-galaxies').check();
-    await page.getByTestId('new-map-galaxy').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
     await page.getByTestId('new-map-name').fill('The Aurin Reach');
     await page.getByRole('button', { name: 'Make one now' }).click();
     await page.getByTestId('galaxy-edit').waitFor({ timeout: 300000 });
@@ -304,7 +305,7 @@ async function main(): Promise<void> {
     await page.evaluate(() => (window as any).__mapmaker.store.openGallery());
     await page.getByTestId('map-gallery').waitFor();
     await page.getByTestId('new-map-galaxies').check();
-    await page.getByTestId('new-map-galaxy').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
     await page.getByTestId('gs-step-arms').click();
@@ -405,7 +406,7 @@ async function main(): Promise<void> {
     await page.getByTestId('project-create').click();
     await page.getByTestId('map-gallery').waitFor();
     await page.getByTestId('new-map-galaxies').check();
-    await page.getByTestId('new-map-galaxy').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
     await page.getByTestId('new-map-name').fill('The Veil of Aurin');
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
@@ -511,7 +512,7 @@ async function main(): Promise<void> {
     await page.getByTestId('project-create').click();
     await page.getByTestId('map-gallery').waitFor();
     await page.getByTestId('new-map-galaxies').check();
-    await page.getByTestId('new-map-galaxy').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
     await page.getByTestId('new-map-name').fill('The Card Reset');
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
@@ -576,7 +577,7 @@ async function main(): Promise<void> {
     await page.getByTestId('project-create').click();
     await page.getByTestId('map-gallery').waitFor();
     await page.getByTestId('new-map-galaxies').check();
-    await page.getByTestId('new-map-galaxy').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
     await page.getByTestId('new-map-name').fill('The Veil of Aurin');
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
@@ -616,7 +617,7 @@ async function main(): Promise<void> {
     await page.evaluate(() => (window as any).__mapmaker.store.openGallery());
     await page.getByTestId('map-gallery').waitFor();
     await page.getByTestId('new-map-galaxies').check();
-    await page.getByTestId('new-map-galaxy').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
     await page.getByTestId('new-map-name').fill('The Old Spiral');
     await page.getByRole('button', { name: 'Make one now' }).click();
     await page.getByTestId('galaxy-edit').waitFor();
@@ -645,7 +646,7 @@ async function main(): Promise<void> {
     await page.getByTestId('project-create').click();
     await page.getByTestId('map-gallery').waitFor();
     await page.getByTestId('new-map-galaxies').check();
-    await page.getByTestId('new-map-galaxy').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
     await page.getByTestId('new-map-name').fill('The Riding Spiral');
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();

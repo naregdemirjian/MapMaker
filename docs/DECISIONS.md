@@ -94,18 +94,18 @@ dust features' width 8.1 → 4.3 px (3.0–4.7); outside still: spectrum slope �
 the dust features 24 px long (13–19), the outskirts' light (step 14). Today's galaxies pass the dust gate too (−0.028 to
 −0.044): look 1's dust is red-brown and its young light has no gaps. Clouds and dust made in 88 ms in Node (the dust 46).
 
-**Checked.** Type check (the kit's render script too), `npm test` (1,347 pass), the build, the studio's browser check
+**Checked.** Type check (the kit's render script too), `npm test` (1,348 pass), the build, the studio's browser check
 whole (9 of 9): today's 9 and look 2's 3 stills identical, look 3's 3 kept; quick picture against the 3D, look 3: worst
-ring 1.2–1.6 levels in 255 (the mark 3), colour within 0.010; the face-on picture against a render 1.9; slices: none of
-655 over 100 ms. Edge on, the lane as deep as look 2's (0.96, 0.95), its edges more orange; in the test browser's
-studio (no graphics card, a smaller picture made larger) thin lanes blur into orange smudges: both for 5b's lane edges
-and developing (a red band of 0.70 made them a little browner but failed the dust gate, −0.015).
+ring 1.2–1.6 levels in 255 (the mark 3), colour within 0.010; face-on picture against a render 1.9; no slice of 655
+over 100 ms. Edge on, the lane as deep as look 2's (0.96, 0.95), its edges more orange; in the test browser's blurred
+studio picture thin lanes show as orange smudges (a red band of 0.70: a little browner, the dust gate failed, −0.015):
+for 5b's lane edges and developing. After the overhaul came in, the check picks the galaxy card from the keyboard.
 
 **Not kept** (11 renders): lanes 200–450 ly with no shoulder (thin red wires); a web of short scattered strokes
 (scratches); filaments 70–160 ly (finer than the judging scale's pixel: unseen); lanes 250–450 ly, more broken (their
 widths and lengths came to the twins', 3.9 and 18 px, but the dust gate failed, −0.014, colour variety fell to 0.101); a
-bar's lanes sharp-edged and deep (on a bar fainter than the middle, thin orange lines drawn across it).
-Left: the 3D's dust lumps still repeat every 4,200 ly at the Milky Way's size (look 2's programs; for 5b).
+bar's lanes sharp-edged and deep (thin orange lines drawn across a faint bar). Left: the 3D's dust lumps repeat every
+4,200 ly at the Milky Way's size (look 2's programs; for 5b).
 
 ### D904. The Galaxy Studio, step 4b: star clouds of every size in light-years; glowing regions in chains; the arms drawn as chains of star clouds (18 December 2026)
 
