@@ -448,7 +448,7 @@ export function MapView() {
     const st = store, sp = st.world?.get('map_space', st.spaceId);
     if (st.tool === 'sculpt' && st.pageNow() === 'map' && sp && terrainSourceOf(sp) && st.flatView(sp.id) === 'map' && st.viewsNow().some((v) => v.id === 'terrain' && !v.disabled)) {
       st.setFlatView(sp.id, 'terrain');
-      st.toast('The Terrain view is on, to see the ground as it is shaped (View › Map goes back).');
+      st.toast('The Terrain view is on, to see the ground as it is shaped (View › Plain map goes back).');
     }
   }, [s.tool]);
   /** The view last drawn and when it last changed; the timer that sharpens the picture once it rests. */

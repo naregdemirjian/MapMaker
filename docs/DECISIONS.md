@@ -61,6 +61,45 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D596. Stage 5, part 2: the Timeline's words, one name for the New map window and the views, plain words for jumps and pictures (19 December 2026)
+
+**Why**: stage 5 of the interface plan, "Same words everywhere" (the review's "words" points, second group).
+
+**What**:
+- **Timeline (words-8, words-65, words-88, words-121, history-117, words-63)**: the tracks' bottom line is one sentence,
+  the best tip first ("Double-click empty time on a track for a new event there"; the rest on hover); an empty
+  timeline has "+ Event" beside its words; the Groups panel's "+ Group" asks the name as the Countries list's New
+  group does (no always-open box); the Calendar panel no longer repeats "Gregorian" under its heading; play speeds in
+  words ("1 day a second", "Real time"); a ruler that reaches into deep time writes every past year as how long ago
+  ("2,000 years ago", not "1 BCE" beside "1 million years ago"), later years as "year …".
+- **The date box (words-157)**: while history plays, the month sits against its day ("11 April     1241": one gap, not
+  two); still, the date is plain text as before.
+- **+ Shot ▾ (words-35)**: beside + Shot a ▾ lists "From the date viewed" and the events near it by name; + Shot alone
+  keeps its way (the event chosen, else on from the last shot).
+- **One name each (words-108, words-106, words-112, words-117, words-113, words-109)**: "New map…" for the gallery
+  everywhere (the star screen's "New world or star map…", "Open the gallery"); the view "Plain map" (was "Map", also
+  the studio's, the menu's and each map's name); a city map's ready-made colours a "Theme", as on star maps; a
+  galaxy's Render… is "Photo-like picture…"; "Ends (optional)" in both windows; a new project's plain event type is
+  "General" (kept projects keep their "Event": stored names never change).
+- **Jumps and windows (words-107)**: every button that changes page ends with ↗ (Set up this map in Map Studio ↗, Go to
+  Timeline ↗, Open in History ↗), "…" only for windows.
+- **Event types' colours (words-110)**: a type with no colour of its own shows an empty box (dashed) until one is
+  picked; the ready-made types show their own colours (the window showed the blue for all).
+- **Seeds (words-105)**: no "seed" left in button names (the numbers were already on hover); the gallery's custom star
+  map is "made at random".
+
+**Already done before**: words-18 (D518: the event made where the double-click was), words-19 (D575: the bar's ☰),
+words-61 (the small map's caption is in its ☰, D495), words-64 (D520: ticks only), words-159 (full name on hover),
+words-160, words-97 (behind a ?), words-120 (behind a ?), words-32 (double-click a card), words-49 (D564: More…),
+words-42 (the star screen's ☰ holds Keyboard shortcuts and Getting started), words-103 (D498: in the View button),
+scale-30 (the time fits: "1 April 1206, 12:00", 165 of 165 pixels, checked).
+
+**Checked**: type check, `npm test`, build; the scratch browser script on the Mongols example at 1,440 × 900: the
+Timeline's line, a group made by + Group's question, + Shot ▾ making a shot of an event, the date with a time of day
+(picture looked at). The tests that read the old words changed.
+
+**Not kept**: the date as plain text while playing too (its digits would jump as months change: D209 chose stillness).
+
 ### D595. Stage 5, part 1: the same names and keys for the land tools, Give to by keys, the lists' buttons (19 December 2026)
 
 **Why**: stage 5 of the interface plan, "Same words everywhere": one name for each thing, the same keys for the same

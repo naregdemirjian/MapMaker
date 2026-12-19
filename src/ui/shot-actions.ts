@@ -68,18 +68,20 @@ export function askMp4(): void {
  * (present-62); its size, frame rate, file, date detail and grid as the shot chosen before (present-20); a new one as
  * an MP4 film where this computer can make one (session-11).
  */
-export function createShot(): string | null {
+/** `from`: (words-35) an event by its id, or 'date' for the date viewed; left out, the event chosen if any. */
+export function createShot(from?: string): string | null {
   const s = store, w = s.world;
   if (!w) return null;
   const shots = shotsInOrder(w);
   const before = settingsOf(s.shotId ? w.get('sequence', s.shotId) : null) ?? settingsOf(shots[shots.length - 1]);
   let start: Instant = s.time, end: Instant = add(s.time, 365), fromEvent: string | undefined;
-  const ev = s.selection?.kind === 'event' ? w.get('event', s.selection.id) : null;
+  const evId = from === 'date' ? null : from ?? (s.selection?.kind === 'event' ? s.selection.id : null);
+  const ev = evId ? w.get('event', evId) : null;
   if (ev && !isBaseEvent(ev.id)) {
     start = fromStore(ev.start_day, ev.start_ms);
     end = ev.end_day !== null ? fromStore(ev.end_day, ev.end_ms ?? 0) : add(start, 30);
     fromEvent = ev.id;
-  } else {
+  } else if (from !== 'date') {
     const last = settingsOf(shots[shots.length - 1]);
     if (last) { start = fromJSONValue(last.time[last.time.length - 1].at); end = add(start, 365); }
   }

@@ -337,7 +337,7 @@ export function TimeBar() {
         {studio && <WorkYear />}
         <span className="spacer" />
         {studio && !s.panelOpen('timeline') && <button className="small" onClick={() => s.openPanel('timeline')} title="Unfold the full Timeline here, over this line (its tracks, the story line, the events)" data-testid="unfold-timeline">▴ Timeline</button>}
-        <button className="small" onClick={() => s.jumpTo('timeline')} title="Events in order, their groups and types, the table: the Timeline page" data-testid="open-timeline">Go to Timeline</button>
+        <button className="small" onClick={() => s.jumpTo('timeline')} title="Events in order, their groups and types, the table: the Timeline page" data-testid="open-timeline">Go to Timeline ↗</button>
         </>}
       </div>
       {!full && <div className="tb-strip-box">

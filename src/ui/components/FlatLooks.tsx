@@ -109,7 +109,8 @@ export function LookChooser({ spaceId }: { spaceId: string }) {
   };
   return (
     <>
-      <label className="inline">Look
+      {/* (words-112) A ready-made set of looks is a "theme", as on star maps. */}
+      <label className="inline" title="A ready-made set of colours for the whole map">Theme
         <select value={now ? `my:${now.id}` : f.look} onChange={(e) => choose(e.target.value)} data-testid="flat-look">
           {APP_LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           {mine.length > 0 && <optgroup label="Yours">{mine.map((l) => <option key={l.id} value={`my:${l.id}`}>{l.name}</option>)}</optgroup>}

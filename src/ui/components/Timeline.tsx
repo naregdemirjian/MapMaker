@@ -2,7 +2,7 @@ import { countryChangeTimes, chosenCountry } from '../country-changes.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, useLive, store } from '../store.ts';
 import {
-  type Instant, type Calendar, toApproxYear, fromApproxYear, gregorian, formatYear, floorTo, instant, add, compare, fromStore, MS_PER_DAY, DEEP_BEFORE_YEAR, PRESENT_YEAR,
+  type Instant, type Calendar, toApproxYear, fromApproxYear, gregorian, formatYear, floorTo, instant, add, compare, fromStore, MS_PER_DAY, DEEP_BEFORE_YEAR, PRESENT_YEAR, formatYearsAgo,
 } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { listedHere } from '../events-here.ts';
@@ -128,7 +128,17 @@ function ticks(start: number, end: number, u: Unit, cal: Calendar = gregorian): 
       // (Deep time, D134: ticks at round numbers of years ago, as they are written.)
       if (yr < DEEP_BEFORE_YEAR && u.step >= 1000) yr = PRESENT_YEAR - Math.round((PRESENT_YEAR - yr) / u.step) * u.step;
       // (D524, timeline-112) Far-future years named as years: '1,000,000' alone reads as a count.
-      out.push({ t: toApproxYear(gregorian.fromCivil({ year: yr })), label: yr >= 100_000 ? `year ${formatYear(yr)}` : formatYear(yr) });
+      out.push({ t: toApproxYear(gregorian.fromCivil({ year: yr })), label: yr >= 100_000 ? `year ${formatYear(yr)}` : formatYear(yr), yr } as { t: number; label: string });
+    }
+    // (words-63) A ruler reaching into deep time writes every past year as how long ago, not '1 BCE' beside
+    // '1 million years ago'; later years as years ('year 1,000,000').
+    const yrs = out as Array<{ t: number; label: string; yr?: number }>;
+    if (yrs.some((x) => (x.yr ?? 0) < DEEP_BEFORE_YEAR)) {
+      for (const x of yrs) {
+        if (x.yr === undefined) continue;
+        if (x.yr <= PRESENT_YEAR) x.label = x.yr === PRESENT_YEAR ? 'today' : formatYearsAgo(PRESENT_YEAR - x.yr);
+        else if (!x.label.startsWith('year')) x.label = `year ${x.label}`;
+      }
     }
     return out;
   }
@@ -1318,7 +1328,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             data-testid="timeline"
           />
           {/* (D518, timeline-17) An empty timeline says how to begin. */}
-          {!lay.tracks.length && !naming && <div className="tl-empty" data-testid="timeline-empty">No events yet: double-click a date to add one</div>}
+          {!lay.tracks.length && !naming && <div className="tl-empty" data-testid="timeline-empty">No events yet: double-click a date to add one, or <button className="small" onClick={() => store.set({ dialog: 'new-event' })} data-testid="timeline-empty-new">+ Event</button></div>}
           {naming && <NewEventHere at={naming} onDone={() => setNaming(null)} />}
         </div>
       </div>
@@ -1329,14 +1339,14 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
 /** Speeds history can be played at, in years a second, with how they are written. */
 export const HISTORY_SPEEDS: Array<{ yps: number; label: string }> = [
   // (Down to real time: a second of history a second.)
-  { yps: 1 / 31556952, label: 'Real time (1 second/s)' }, { yps: 60 / 31556952, label: '1 minute/s' }, { yps: 3600 / 31556952, label: '1 hour/s' },
-  { yps: 6 * 3600 / 31556952, label: '6 hours/s' }, { yps: 1 / 365.2425, label: '1 day/s' }, { yps: 7 / 365.2425, label: '1 week/s' },
-  { yps: 1 / 12, label: '1 month/s' }, { yps: 0.25, label: '3 months/s' }, { yps: 1, label: '1 year/s' },
-  { yps: 2, label: '2 years/s' }, { yps: 5, label: '5 years/s' }, { yps: 10, label: '10 years/s' },
-  { yps: 25, label: '25 years/s' }, { yps: 50, label: '50 years/s' }, { yps: 100, label: '100 years/s' },
-  { yps: 250, label: '250 years/s' }, { yps: 1000, label: '1,000 years/s' },
+  { yps: 1 / 31556952, label: 'Real time' }, { yps: 60 / 31556952, label: '1 minute a second' }, { yps: 3600 / 31556952, label: '1 hour a second' },
+  { yps: 6 * 3600 / 31556952, label: '6 hours a second' }, { yps: 1 / 365.2425, label: '1 day a second' }, { yps: 7 / 365.2425, label: '1 week a second' },
+  { yps: 1 / 12, label: '1 month a second' }, { yps: 0.25, label: '3 months a second' }, { yps: 1, label: '1 year a second' },
+  { yps: 2, label: '2 years a second' }, { yps: 5, label: '5 years a second' }, { yps: 10, label: '10 years a second' },
+  { yps: 25, label: '25 years a second' }, { yps: 50, label: '50 years a second' }, { yps: 100, label: '100 years a second' },
+  { yps: 250, label: '250 years a second' }, { yps: 1000, label: '1,000 years a second' },
   // (Deep time, D134.)
-  { yps: 10_000, label: '10,000 years/s' }, { yps: 100_000, label: '100,000 years/s' }, { yps: 1e6, label: '1 million years/s' }, { yps: 5e6, label: '5 million years/s' }, { yps: 2e7, label: '20 million years/s' },
+  { yps: 10_000, label: '10,000 years a second' }, { yps: 100_000, label: '100,000 years a second' }, { yps: 1e6, label: '1 million years a second' }, { yps: 5e6, label: '5 million years a second' }, { yps: 2e7, label: '20 million years a second' },
 ];
 
 /**
@@ -1438,7 +1448,7 @@ export function HistoryPlayControls({ folded }: { folded?: boolean } = {}) {
       'divider',
       { label: 'Play in a loop', checked: p.loop, testId: 'history-loop', run: () => s.set({ historyPlay: { ...store.historyPlay, loop: !store.historyPlay.loop } }) },
     ]);
-    return <>{play}<button className="small tb-play-more" onClick={open} aria-haspopup="menu" title={`Speed: ${speed?.label ?? `${p.yearsPerSecond} years/s`}${p.loop ? ' · in a loop' : ''}`} data-testid="history-play-more">{p.loop ? '⟳ ' : ''}▾</button></>;
+    return <>{play}<button className="small tb-play-more" onClick={open} aria-haspopup="menu" title={`Speed: ${speed?.label ?? `${p.yearsPerSecond} years a second`}${p.loop ? ' · in a loop' : ''}`} data-testid="history-play-more">{p.loop ? '⟳ ' : ''}▾</button></>;
   }
   return (
     <>

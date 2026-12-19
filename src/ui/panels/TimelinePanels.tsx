@@ -16,7 +16,6 @@ import { Help } from '../components/Help.tsx';
 export function GroupsPanel() {
   const s = useStore();
   const w = s.world!;
-  const [newName, setNewName] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
   const groups = sortedGroups(w);
   const all = [...groups.map((g) => g.id), cmd.UNGROUPED];
@@ -40,10 +39,10 @@ export function GroupsPanel() {
     const g = w.get('event_group', id);
     if (g && name.trim() && name.trim() !== g.name) s.execute((wd) => cmd.updateEventGroup(wd, id, { name: name.trim() }));
   };
-  const create = () => {
+  const create = (newName: string) => {
     if (!newName.trim()) return;
     const id = s.execute((wd) => cmd.createEventGroup(wd, newName));
-    if (id) { setNewName(''); if (s.eventFilter) s.set({ eventFilter: [...s.eventFilter, id] }); }
+    if (id && s.eventFilter) s.set({ eventFilter: [...s.eventFilter, id] });
   };
   return (
     <div className="panel groups-panel" data-testid="groups-panel">
@@ -81,9 +80,9 @@ export function GroupsPanel() {
         <span className="gp-name muted">Other events (in no group)</span>
         <span className="muted gp-count">{loose}</span>
       </div>
+      {/* (words-88) A group is made as the Countries list makes one: a button that asks its name. */}
       <div className="group-new">
-        <input placeholder="New group name" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="gp-new-name" />
-        <button className="small" onClick={create} disabled={!newName.trim()} data-testid="gp-new-create">+ Group</button>
+        <button className="small" onClick={() => void s.askText('New group', 'Name (e.g. a war, a dynasty, a region)', '', 'Create group').then((n) => create(n ?? ''))} title="A new group of events: a track of its own on the timeline" data-testid="gp-new-create">+ Group</button>
       </div>
       <Help text="A hidden group leaves the timeline and the lists; the map always shows every group's changes." />
     </div>

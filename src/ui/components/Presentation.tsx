@@ -4,7 +4,8 @@ import { settled } from '../keep-typed.ts';
 import { RangeReset } from '../shell/Reset.tsx';
 import { ANIMS_IN, ANIMS_OUT, ANIM_NAMES } from '../../presentation/graphic-style.ts';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { useStore, useLive, store } from '../store.ts';
+import { useStore, useLive, store, type MenuItem } from '../store.ts';
+import { eventsHere } from '../events-here.ts';
 import { Api } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, fromJSONValue, toJSONValue, fromStore, compare, type Precision } from '../../core-time/index.ts';
@@ -20,7 +21,7 @@ import { fillStatistics } from '../../presentation/statistics.ts';
 import { spaceCamera } from '../../space/space-view.ts';
 import { LABEL_FONTS } from '../../render-engine/label-style.ts';
 import { PROJECTIONS, makeView, lonLatToScreen, type ProjectionName, type Camera } from '../../render-engine/camera.ts';
-import { DateField, NumberField } from '../inputs.tsx';
+import { DateField, NumberField, fmt } from '../inputs.tsx';
 import { currentShot, frameRect } from './MapView.tsx';
 import { TransitionLookControls } from './TransitionLook.tsx';
 import { isBaseEvent, MAIN_BRANCH } from '../../world-model/schema.ts';
@@ -68,6 +69,16 @@ function exportedWords(at: number | null): string {
 /** (present-109) What "+ Shot" makes. */
 export const NEW_SHOT_HINT = 'A new shot: the dates of the event chosen in History, else a year from where the last shot ends (or from the date viewed); its size and file as the shot chosen';
 
+/** (words-35) What a new shot can be made of: the date viewed, or an event by name (those near the date first). */
+function shotFromMenu(): MenuItem[] {
+  const near = eventsHere().map((x) => ({ x, d: Math.abs(x.start_day - store.time.day) })).sort((a, b) => a.d - b.d).slice(0, 20).map((o) => o.x).sort((a, b) => a.start_day - b.start_day);
+  return [
+    { label: `From the date viewed (${fmt(store.time)})`, testId: 'new-shot-date', run: () => { createShot('date'); } },
+    ...(near.length ? ['divider' as const, { heading: 'An event' }] : []),
+    ...near.map((x) => ({ label: x.name, testId: `new-shot-event-${x.id}`, run: () => { createShot(x.id); } })),
+  ] as MenuItem[];
+}
+
 export function ShotsPanel() {
   const s = useStore();
   const w = s.world!;
@@ -90,6 +101,8 @@ export function ShotsPanel() {
         {!exportPage && <div className="section-head shots-head"><span /><span>
           <button className="small" onClick={() => wholeHistoryShot()} disabled={!hasHistory} title={hasHistory ? 'One shot of the whole history, first change to last, every change animated.' : 'No history yet: draw or import some.'} data-testid="list-new-shot-history">+ Whole history</button>{' '}
           <button className="small" onClick={() => createShot()} title={NEW_SHOT_HINT} data-testid="list-new-shot">+ Shot</button>
+          {/* (words-35) A shot of the date viewed or of an event chosen by name, without choosing it elsewhere first. */}
+          <button className="small list-more" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => {} }, shotFromMenu(), 'A new shot of'); }} aria-haspopup="menu" title="A new shot of the date viewed, or of an event by name" data-testid="new-shot-from">▾</button>
         </span></div>}
         <div className="section-body" onDragOver={(e) => { if (dragged) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); if (dragged && !over) moveShotTo(dragged, null); setDragged(null); setOver(null); }}>
           {/* (D522, scale-27) Numbered by their place, apart from their names. */}

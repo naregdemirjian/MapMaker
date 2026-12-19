@@ -545,7 +545,7 @@ function GalaxyButtons(p: { spaceId: string; picture: boolean; hasRender: boolea
       <button className={!p.picture ? 'on' : ''} onClick={() => store.setGalaxyMode(p.spaceId, '3d')} data-testid="galaxy-to-3d" title="Turn the galaxy in 3D to frame a new render; this one is kept. The View button does the same">3D</button>
       <button className={p.picture ? 'on' : ''} onClick={() => store.setGalaxyMode(p.spaceId, 'picture')} data-testid="galaxy-to-picture" title="The render, seen flat as the map">Picture</button>
     </div>}
-    {!p.picture && p.canRender && !other && <button className={`galaxy-render-button ${p.open ? 'on' : ''}`} onClick={() => p.setOpen(!p.open)} data-testid="galaxy-render" title="Make a photo-like picture of this view, kept with the project.">Render…</button>}
+    {!p.picture && p.canRender && !other && <button className={`galaxy-render-button ${p.open ? 'on' : ''}`} onClick={() => p.setOpen(!p.open)} data-testid="galaxy-render" title="Make a photo-like picture of this view, kept with the project.">Photo-like picture…</button>}
     {p.open && !p.picture && <div className="galaxy-render-panel" data-testid="galaxy-render-panel">
       <label>Size <select value={scale} onChange={(e) => setScale(Number(e.target.value))} data-testid="galaxy-render-size">
         {RENDER_SIZES.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
@@ -555,7 +555,7 @@ function GalaxyButtons(p: { spaceId: string; picture: boolean; hasRender: boolea
       </select></label>
       <div className="muted">{W.toLocaleString('en-GB')} × {H.toLocaleString('en-GB')} pixels, from this view{p.hasRender ? '; replaces the current render (undo restores it)' : ''}.{(() => { const g = guessSeconds('render', renderUnits(W, H, samples)); return g ? ` It takes ${timeWords(g)} here.` : ''; })()}</div>
       <div className="row-buttons">
-        <button className="primary small" onClick={() => p.start(scale, samples)} data-testid="galaxy-render-start">Render</button>
+        <button className="primary small" onClick={() => p.start(scale, samples)} data-testid="galaxy-render-start">Make the picture</button>
         <button className="small" onClick={() => p.setOpen(false)}>Cancel</button>
       </div>
     </div>}

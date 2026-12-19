@@ -43,7 +43,7 @@ export const GROUPS: Record<GroupId, { title: string; kinds: KindCard[] }> = {
     // (D482) The star maps of D452 to D481: flat, tiltable, with territories, routes, styles and shots of their own.
     { id: 'starworld', name: 'Star map with borders', blurb: 'A flat map of real or invented stars: powers and their borders through time, routes, styles and shots', icon: 'starflat' },
     { id: 'stars', name: 'The stars around the Sun', blurb: 'In 3D: every known star within 50 light-years', icon: 'stars' },
-    { id: 'invented', name: 'Custom star map', blurb: 'In 3D: an invented star map, made from a seed', icon: 'stars3' },
+    { id: 'invented', name: 'Custom star map', blurb: 'In 3D: an invented star map, made at random', icon: 'stars3' },
   ] },
   galaxies: { title: 'Galaxies', kinds: [
     { id: 'milkyway', name: 'The Milky Way', blurb: 'Its real arms and famous places', icon: 'galaxy' },

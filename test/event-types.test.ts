@@ -48,7 +48,7 @@ test('making, copying and changing types; names unique; the built-in ones kept f
   assert.throws(() => types.updateEventType(w, copy, { name: 'Siege' }), /already a type/);
   // The order offered: built-in first (the starting map's type never), then the user's by name.
   const names = types.eventTypes(w).map((x) => x.name);
-  assert.deepEqual(names.slice(0, 2), ['Event', 'Founding']);
+  assert.deepEqual(names.slice(0, 2), ['General', 'Founding']);
   assert.ok(!names.includes('Base world'));
   assert.deepEqual(names.slice(-3), ['Blockade', 'Siege', 'Siege (copy 2)']);
 });

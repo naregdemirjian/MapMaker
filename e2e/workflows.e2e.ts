@@ -231,7 +231,7 @@ try {
     await page.getByTestId('event-end').press('Enter');
     await page.getByTestId('event-create').click();
     await h.chooseTool('lasso');
-    await page.getByTestId('paint-owner').selectOption({ label: 'Nobody (clear territory)' });
+    await page.getByTestId('paint-owner').selectOption({ label: 'Nobody' });
     const bp = await h.toPage(P.b);
     await h.drawLasso(blob(bp[0], bp[1], 40, 35));
     await page.getByTestId('recording').getByRole('button', { name: 'Stop' }).click();
@@ -1348,7 +1348,7 @@ try {
     // (A field shows what follows from a choice once the page has drawn it again.)
     const shows = (id: string, text: string) => page.waitForFunction(([i, t]) => ((document.querySelector(`[data-testid="${i}"]`) as HTMLInputElement | null)?.value ?? '').includes(t), [id, text] as const, { timeout: 5000 });
     const eventOf = (name: string) => page.evaluate((n) => { const w = (window as any).__mapmaker.store.world; return w.all('event').find((x: any) => x.name === n) ?? null; }, name);
-    await page.getByTestId('open-event-types').click();
+    await page.getByTestId('events-more').click(); await page.getByTestId('open-event-types').click();
     await page.getByTestId('new-type-name').fill('Siege');
     await page.getByTestId('new-type-create').click();
     await page.getByTestId('type-row-Siege').waitFor();
@@ -1397,7 +1397,7 @@ try {
     assert.equal(fx[0]?.style, 'fade');
     await page.evaluate(() => (window as any).__mapmaker.store.set({ tool: 'select' }));
     // Renamed, then deleted: its event becomes a plain event; undo brings the type back.
-    await page.getByTestId('open-event-types').click();
+    await page.getByTestId('events-more').click(); await page.getByTestId('open-event-types').click();
     await page.getByTestId('type-name-Siege').fill('Siege warfare');
     await page.getByTestId('type-name-Siege').press('Enter');
     await page.getByTestId('type-row-Siege warfare').waitFor();
@@ -7893,7 +7893,7 @@ try {
     const before = await steps();
     // In History, Event types… opens its dialog (no Types panel there).
     await page.evaluate(() => (window as any).__mapmaker.allLists());
-    await page.getByTestId('open-event-types').click();
+    await page.getByTestId('events-more').click(); await page.getByTestId('open-event-types').click();
     await page.getByTestId('event-types-dialog').waitFor();
     await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: null }));
     // The Timeline studio: its own panels under a small map.
@@ -7901,8 +7901,9 @@ try {
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.getByTestId('groups-panel').waitFor();
     // A group made, renamed, hidden from the timeline and shown again, then deleted (its events stay).
-    await page.getByTestId('gp-new-name').fill('Campaigns');
     await page.getByTestId('gp-new-create').click();
+    await page.getByTestId('ask-input').fill('Campaigns');
+    await page.getByTestId('ask-input').press('Enter');
     await h.saved();
     await page.getByTestId('gp-row-Campaigns').waitFor();
     await page.getByTestId('gp-rename-Campaigns').click();
@@ -9193,8 +9194,8 @@ try {
     if (folded) await page.getByTestId('history-play-more').click();
     if (folded && await page.getByTestId('history-speed-more').count()) await page.getByTestId('history-speed-more').click();
     const speeds = folded ? await page.locator('[data-testid="context-menu"] [role="menuitem"]').allTextContents() : await page.getByTestId('history-speed').locator('option').allTextContents();
-    assert.ok(folded ? speeds[0].includes('Real time (1 second/s)') : speeds.some((x) => x.includes('Real time (1 second/s)')), speeds.join(' | '));
-    assert.ok(speeds.some((x) => x.includes('1 day/s')));
+    assert.ok(folded ? speeds[0].includes('Real time') : speeds.some((x) => x.includes('Real time')), speeds.join(' | '));
+    assert.ok(speeds.some((x) => x.includes('1 day a second')));
     if (folded) await page.keyboard.press('Escape');
     await page.keyboard.press('Control+e');
     assert.equal(await store('s.dialog'), 'new-event');
@@ -9295,7 +9296,7 @@ try {
     // The list of shortcuts names the tools' keys.
     await page.getByTestId('menu-help').click();
     await page.getByTestId('command-shortcuts').click();
-    assert.ok((await page.getByTestId('shortcuts-dialog').textContent())!.includes('Border pen (History)'));
+    assert.ok((await page.getByTestId('shortcuts-dialog').textContent())!.includes('Tools: History'));
     await page.getByTestId('shortcuts-dialog').getByRole('button', { name: 'Close' }).last().click();
   });
 
@@ -9523,8 +9524,9 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.store.set({ eventFilter: null }));
     const before = await page.getByTestId('timeline-tracks').locator('.tl-track-head').count();
     // (D575, timeline-51) On the Timeline page the Groups tab is in front: the bar's Groups button waits hidden.
-    await page.getByTestId('gp-new-name').fill('Track test');
     await page.getByTestId('gp-new-create').click();
+    await page.getByTestId('ask-input').fill('Track test');
+    await page.getByTestId('ask-input').press('Enter');
     await h.saved();
     for (const n of names.slice(0, 2)) {
       await page.getByTestId(`event-row-${n}`).click();
@@ -10092,7 +10094,7 @@ try {
     await page.getByTestId('tool-select').click();
     await page.locator('.viewer-panel').hover();
     await page.keyboard.press('m');
-    assert.equal(await page.getByTestId('tool-name').textContent(), 'Advance & buffer zone', 'its key, M');
+    assert.equal(await page.getByTestId('tool-name').textContent(), 'Advance and buffer zone', 'its key, M');
     if (await page.getByTestId('reach-mind').count()) await page.getByTestId('reach-mind').fill('0');
     const kmPerDeg = 6371.0088 * Math.PI / 180 * Math.cos((48.5 * Math.PI) / 180);
     // A buffer zone 100 km either side of the border, to nobody: a click beside the border.

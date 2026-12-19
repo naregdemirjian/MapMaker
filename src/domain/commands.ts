@@ -101,7 +101,7 @@ export const BUILTIN_ENTITY_TYPES = [
 
 export const BUILTIN_EVENT_TYPES = [
   { id: 'base', name: 'Base world' },
-  { id: 'general', name: 'Event' },
+  { id: 'general', name: 'General' },
   { id: 'founding', name: 'Founding' },
   { id: 'conquest', name: 'Conquest' },
   { id: 'war', name: 'War' },
