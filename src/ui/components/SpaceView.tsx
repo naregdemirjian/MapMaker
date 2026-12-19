@@ -29,6 +29,10 @@ import { placementMode } from './Characters.tsx';
 import { holdingsAt, lanesFor, warsAmong } from '../../space/realms.ts';
 import { DEFAULT_SKY } from '../../space/sky-look.ts';
 import { OwnBar, ownMenuItems } from './OwnSystem.tsx';
+import { dragWay, draggedAlong, draggedOut, type BodyDrag, type DragWay } from '../own-drag.ts';
+import { changeOwnBody, centreName } from '../../domain/own-system.ts';
+import { periodDays, timeWords as orbitTime, type OwnOrbit } from '../../space/own-system.ts';
+import { AU_KM } from '../../space/solar.ts';
 import { openMenu } from './ContextMenu.tsx';
 import { QuietMenu, QuietViews, mapCalm } from './QuietMenu.tsx';
 import type { OverlayRect } from '../../presentation/sequence.ts';
@@ -41,6 +45,16 @@ export function shownSpace() { return shown; }
 /** (space-39, D542) Brings the view of the space map open close to one of its bodies (as its right-click menu does). */
 let bringTo: ((id: number) => void) | null = null;
 export function bringSpaceViewTo(id: number): void { bringTo?.(id); }
+
+/** (space-38, D572) Beside a planet or moon being dragged: where it will go round, or that it is placed for the date viewed. */
+function BodyDragNote({ sys, draft, time, frame }: { sys: import('../../space/own-system.ts').OwnSystem; draft: { id: number; orbit: OwnOrbit; way: DragWay; x: number; y: number }; time: import('../../core-time/index.ts').Instant; frame: { x: number; y: number } }) {
+  const was = sys.bodies.find((b) => b.id === draft.id);
+  if (!was) return null;
+  const b = { ...was, orbit: draft.orbit }, from = centreName(sys, b);
+  const words = draft.way === 'along' ? `${b.name}: here on ${fmt(time)}`
+    : `${b.name}: ${b.kind === 'moon' ? `${Math.round(b.orbit.au * AU_KM).toLocaleString('en-GB')} km` : `${Number(b.orbit.au.toPrecision(3))} au`} from ${from}; once round in ${orbitTime(periodDays(sys, b))}`;
+  return <div className="own-drag-note" style={{ left: frame.x + draft.x + 14, top: frame.y + draft.y + 14 }} data-testid="own-drag-note">{words} · Esc: not now</div>;
+}
 
 /** What a solar system of the user's own holds, in words: "1 star, 3 planets, 2 moons". */
 function countWords(stars: Array<{ kind?: string }>): string {
@@ -61,7 +75,17 @@ export function SpaceView() {
   const renderer = useRef(new SpaceRenderer());
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [, force] = useState(0);
-  const drag = useRef<{ kind: 'none' } | { kind: 'orbit' | 'pan' | 'dolly' | 'slide' | 'turn'; x: number; y: number; moved: number; start: Camera } | { kind: 'overlay'; id: string; x: number; y: number; from: { x: number; y: number } } | { kind: 'box'; x: number; y: number; cx: number; cy: number }>({ kind: 'none' });
+  const drag = useRef<{ kind: 'none' } | { kind: 'orbit' | 'pan' | 'dolly' | 'slide' | 'turn'; x: number; y: number; moved: number; start: Camera } | { kind: 'overlay'; id: string; x: number; y: number; from: { x: number; y: number } } | { kind: 'box'; x: number; y: number; cx: number; cy: number }
+    | { kind: 'body'; x: number; y: number; moved: number; from: BodyDrag; view: View3; way: DragWay | null; orbit: OwnOrbit | null }>({ kind: 'none' });
+  // (space-38, D572) A planet or moon being dragged: the orbit it would have, shown at once and kept when let go; the
+  // map's reach as it was when the drag began, and where the pointer is, for the note beside it.
+  const [bodyDraft, setBodyDraft] = useState<{ id: number; orbit: OwnOrbit; R: number; way: DragWay; x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!bodyDraft) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); drag.current = { kind: 'none' }; setBodyDraft(null); } };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [!!bodyDraft]);
   const wheelTimer = useRef(0);
   useEffect(() => {
     const el = wrapRef.current;
@@ -85,7 +109,9 @@ export function SpaceView() {
   const space = s.world?.get('map_space', s.spaceId) ?? null;
   // (D498) Its settings as seen: while working, with the view chosen on this computer (Orbits or Side by side, 3D or
   // Chart: no part of the map, no step of Undo); in Presentation the map's own, which is what its shots show.
-  const settings = s.seenSpace(space);
+  const seen = s.seenSpace(space);
+  // ((space-38) While a body is dragged, the system as it would be.)
+  const settings = bodyDraft && seen?.own ? { ...seen, own: { ...seen.own, bodies: seen.own.bodies.map((b) => (b.id === bodyDraft.id ? { ...b, orbit: bodyDraft.orbit } : b)) } } : seen;
   // (The scene depends on the moment shown: the planets move; it is worked out below, once the time is known.)
   const shot = s.mode === 'present' ? currentShot() : null;
   const presentation = !!shot;
@@ -99,7 +125,7 @@ export function SpaceView() {
   const frame = shot ? frameRect(shot, size.w, size.h) : { x: 0, y: 0, w: size.w, h: size.h };
   const stored: Camera = shot ? (s.presentCamera ?? cameraAt(shot, s.shotFrame)) : s.camera;
   const time = shot ? timeAt(shot, s.shotFrame) : s.time;
-  const scene = spaceScene(settings, time, () => force((n) => n + 1));
+  const scene = spaceScene(settings, time, () => force((n) => n + 1), bodyDraft?.R);
   const cat = scene.cat;
   // How the map looks (D130), seen as a flat chart or not (D131).
   const look = settings?.look;
@@ -223,6 +249,13 @@ export function SpaceView() {
     // The Star systems tool: Ctrl and a drag draws a box around the stars to give.
     // ((D495) Not on the Timeline's small map: there clicks and drags only move and zoom, whatever tool is in hand.)
     if (!presentation && !lookOnly && e.button === 0 && store.tool === 'systems' && (e.ctrlKey || e.metaKey)) { drag.current = { kind: 'box', x: p[0], y: p[1], cx: p[0], cy: p[1] }; return; }
+    // (space-38, D572) In Map Studio, a planet or a moon of one's own system taken with the pointer: dragged along its
+    // orbit it starts elsewhere on it, dragged out or in it goes round farther or nearer. (A click still chooses it.)
+    const body = draggableAt(p);
+    if (body !== null && seen?.own && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      drag.current = { kind: 'body', x: p[0], y: p[1], moved: 0, from: { sys: seen.own, id: body, t: time, scale: seen.scale ?? 'compressed', R: scene.radius }, view, way: null, orbit: null };
+      return;
+    }
     // (On a chart, D131, a drag moves the chart and a right-drag turns it; in three dimensions, a drag turns the view
     // round, a drag with the right button (or Shift, D215) moves it sideways, and a drag with the middle button
     // (D231) moves the camera forward, up, or back, down, through the stars.)
@@ -232,6 +265,12 @@ export function SpaceView() {
     // (A galaxy's render, D434: a drag moves the picture and a right-drag turns it, as on a flat map.)
     if (picture) { drag.current = { kind: other ? 'turn' : 'slide', x: p[0], y: p[1], moved: 0, start: stored }; return; }
     drag.current = { kind: chart ? (other ? 'orbit' : 'pan') : e.button === 1 ? 'dolly' : other ? 'pan' : 'orbit', x: p[0], y: p[1], moved: 0, start: camera };
+  }
+  /** (space-38) The planet or moon of one's own system under the pointer that can be dragged there (Map Studio only). */
+  function draggableAt(p: [number, number]): number | null {
+    if (presentation || lookOnly || !scene.own || !space || !seen?.own || store.pageNow() !== 'map' || rendering) return null;
+    const hit = renderer.current.starAt(p[0], p[1]), b = hit === null ? undefined : seen.own.bodies.find((x) => x.id === hit);
+    return b && b.kind !== 'star' && b.orbit.au > 0 ? b.id : null;
   }
   /** The primary star of a star's system (a companion sits where its primary is: a click means the system). */
   const primaryOf = (id: number) => (cat ? starPrimary(cat, id) : id);
@@ -252,6 +291,17 @@ export function SpaceView() {
     const d = drag.current, p = local(e);
     if (d.kind === 'overlay') { store.setLive({ presentOverlay: { id: d.id, dx: (p[0] - d.x) / frame.w, dy: (p[1] - d.y) / frame.h, from: d.from } }); return; }
     if (d.kind === 'box') { d.cx = p[0]; d.cy = p[1]; force((n) => n + 1); return; }
+    if (d.kind === 'body') {
+      d.moved = Math.max(d.moved, Math.hypot(p[0] - d.x, p[1] - d.y));
+      if (d.moved < 4) return;
+      const project = (q: [number, number, number]) => d.view.project(q);
+      d.way ??= dragWay(d.from, [d.x, d.y], p, project);
+      const orbit = d.way === 'along' ? draggedAlong(d.from, p, project) : draggedOut(d.from, p, project);
+      if (orbit) { d.orbit = orbit; setBodyDraft({ id: d.from.id, orbit, R: d.from.R, way: d.way, x: p[0], y: p[1] }); }
+      return;
+    }
+    // ((space-38) The pointer says what can be dragged.)
+    if (d.kind === 'none' && scene.own) e.currentTarget.style.cursor = draggableAt(p) !== null ? 'move' : 'grab';
     if (d.kind !== 'orbit' && d.kind !== 'pan' && d.kind !== 'dolly' && d.kind !== 'slide' && d.kind !== 'turn') return;
     const dx = p[0] - d.x, dy = p[1] - d.y;
     d.moved = Math.max(d.moved, Math.hypot(dx, dy));
@@ -278,8 +328,16 @@ export function SpaceView() {
       giveStars(renderer.current.lastStars.filter((st) => st.x >= x0 && st.x <= x1 && st.y >= y0 && st.y <= y1).map((st) => st.id));
       return;
     }
-    if (d.kind !== 'orbit' && d.kind !== 'pan' && d.kind !== 'dolly' && d.kind !== 'slide' && d.kind !== 'turn') return;
-    if (d.moved >= 3) { if (presentation) commitShotCamera(); return; }
+    if (d.kind === 'body' && d.moved >= 4) {
+      // (space-38, D572) Let go: the orbit kept as one step of Undo; the body chosen. A drag along changes only where it starts.
+      setBodyDraft(null);
+      const o = d.orbit, id = d.from.id;
+      if (o && space) store.execute((w) => changeOwnBody(w, space.id, id, { orbit: d.way === 'along' ? { start: o.start } : o }));
+      store.set({ selection: { kind: 'star', id } });
+      return;
+    }
+    if (d.kind !== 'body' && d.kind !== 'orbit' && d.kind !== 'pan' && d.kind !== 'dolly' && d.kind !== 'slide' && d.kind !== 'turn') return;
+    if (d.kind !== 'body' && d.moved >= 3) { if (presentation) commitShotCamera(); return; }
     if (d.kind === 'dolly') return;
     if (presentation) return;
     // A click: the star under the pointer is chosen (a click on empty space chooses nothing); with the
@@ -410,6 +468,7 @@ export function SpaceView() {
       </QuietMenu>}
       {/* (shell-44, space-18) The map's own find, folded to a magnifier beside the ☰: clear of the drawers on the right. */}
       {!bare && !quiet && finder}
+      {bodyDraft && seen?.own && <BodyDragNote sys={seen.own} draft={bodyDraft} time={time} frame={frame} />}
       {/* (space-4) Not on the Timeline's small map: adding is Map Studio's and History's. */}
       {!bare && calm.adds && !calm.lookOnly && scene.own && space && <OwnBar spaceId={space.id} />}
       {!bare && !quiet && calm.remakes && galaxy && space && <div className="galaxy-bar" onPointerDown={(e) => e.stopPropagation()}>

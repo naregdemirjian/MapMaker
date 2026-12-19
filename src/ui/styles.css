@@ -2015,6 +2015,7 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .inline-dialog .stat-keys input, .inline-dialog .stat-keys .date-field, .inline-dialog .sea-keys input, .inline-dialog .sea-keys .date-field { width: 100%; min-width: 0; }
 /* (D506, present-3) A note on the preview while a place is being chosen. */
 .pick-note { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 3px; background: rgba(20, 20, 20, 0.88); color: #fff; font-size: 12.5px; pointer-events: none; box-shadow: 0 1px 6px rgba(0,0,0,0.5); }
+.own-drag-note { position: absolute; padding: 4px 10px; border-radius: 3px; background: rgba(20, 20, 20, 0.88); color: #fff; font-size: 12px; pointer-events: none; white-space: nowrap; box-shadow: 0 1px 6px rgba(0,0,0,0.5); z-index: 5; }
 
 /* (D513) Flat maps, city maps and building a city: stage 3h of the interface plan. */
 .flat-map-props .with-unit { display: flex; align-items: center; gap: 4px; }

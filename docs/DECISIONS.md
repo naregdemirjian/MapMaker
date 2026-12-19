@@ -61,6 +61,28 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D572. A planet or moon dragged on one's own solar system (space-38, 19 December 2026)
+
+**Why.** Interface review, stage 4: an orbit could only be typed as numbers in a window; shaping by hand keeps the flow.
+**Plan (before building).** What the user sees: in Map Studio, on a custom solar system, the pointer turns to a move
+cross over a planet or moon; a drag along the orbit slides it round to where the pointer is (on the date viewed); a
+drag out or in sets its distance, and it keeps its place round its star. A note by the pointer says where it goes
+("2.56 au from Star 1; once round in 4.1 years · Esc: not now"); letting go keeps it as one step of Undo. How: the
+first 4 pixels say which of the two (along the line from what it goes round, or across it); along, the point of the
+orbit nearest the pointer on the screen (360 samples, then finer) gives the start; out, the distance is found by
+halving on a log scale, kept to three figures, with the start moved so its year's change does not carry it round.
+What could break: a click on a body (still chooses it), a drag on empty space (still turns the view), the view
+jumping while dragging (the map's reach is held until let go), stars (not dragged), other pages (Map Studio only).
+**What.** `space/own-system.ts`: `orbitWithPlace`, `orbitWithDistance`, `bodyDrawer`; the catalogue, orbits and
+rings take a held reach; `scene.ts` passes it. `ui/own-drag.ts`: `dragWay`, `draggedAlong`, `draggedOut`.
+`SpaceView.tsx`: the drag (`kind: 'body'`), the shown draft, Escape, the note (`BodyDragNote`, `.own-drag-note`); a
+body's panel says it can be dragged. A moon on a compressed map is drawn a step out for each moon, so there its
+distance grows with the pointer's distance (the note gives the km).
+**Checked.** `test/own-drag.test.ts` (3): place and distance kept as asked, true and compressed scales, a moon, the
+limits. Scratch browser run at 1,916 × 1,118: a planet dragged out 1.6 times on the chart reads 2.56 au (compressed:
+the square), Undo brings 1 au back; dragged a quarter round, it turned 90° on the screen, distance kept; a click still
+chooses it; a drag on empty space changes nothing. In 3D the note followed the pointer (picture looked at).
+
 ### D564. Texts pass, list D: Earth maps, history, dialogs, panels, shell, commands, tools (18 December 2026)
 
 **Why.** Plan D486, stage 3's texts: the interface review chose shorter words (`texts-D.json`, 386 texts).
