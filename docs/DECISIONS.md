@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D626. Changing things on the story line (story line step 4; 19 December 2026)
+
+**Why.** Step 4 of `docs/STORYLINE_PLAN.md`: the story line could only be looked at and decorated; events had to be
+moved on the tracks or in Properties. Now they are changed where the story is seen.
+
+**What.** In the view's interaction code only (`StoryLine.tsx`), the pure part in `ui/story-move.ts`. Nothing new is
+kept: dates and groups go through the existing commands (`retimeEvents`, `moveEventToGroup`, `setEventApart`,
+`createEventGroup`, `setEventGroups`), wrapped in one gesture, so **each change is one undo step**.
+- **A stop dragged** (the chooser, the left button, no Ctrl or Shift; 4 px before it moves, so a click still
+  chooses): its date follows the pointer; the place it would go is drawn (a ring, a dashed line down) with a tip
+  ("2 May 1237 · onto \"Genghis Khan\""). Its map changes recorded at dates of their own go with it, as on the
+  tracks; others chosen with it move by as much. Drawn to dates other events start or end at within 7 px (Alt, or
+  the timeline's snapping off: as it is). Rounded as the event was entered: years for an event dated by its year,
+  months, days, minutes for one with a time. Moved straight up or down, its date stays. Esc lets go, nothing changed.
+- **Onto another group's line** (a line for each group): out of the group of the line it left, into that one
+  (onto Other events: out of it). One story: no group changes.
+- **Into a longer event's box** (open): its dates put inside (moved the least, its length kept); if they share no
+  group, it is given the longer one's first; its own "never inside" settings (Properties, the story line's) cleared.
+  Refused, with the reason in the tip and a message, when it lasts as long or longer, or its group keeps its events
+  apart.
+- **Pull out as a side story…** (the stop's menu, one or several chosen): a group of their own, named then, out of
+  the groups they were in, on a line of their own; a story line showing one story shows a line for each group from
+  then on (said in a message); a group filter in use gets the new group.
+
+**Checked.** Unit tests (`test/story-move.test.ts`, 6: rounding and snapping, where a drop goes, dates with those
+chosen and carried changes, lines, boxes and refusals, the side story, each undone at once); type check;
+`npm test`; build. In the test browser at 1,916 × 1,118 on the Mongols example: a click chooses; a drag moved
+"Jalal ad-Din killed" to 2 May 1237, one undo back; Esc while dragging changed nothing; two events pulled out as
+"The envoys" (7 lines); "Möngke dies" dropped on Genghis Khan's line changed group only, one undo back; "Battle of
+the Indus" dropped in "The invasions of Goryeo" lies in its box after.
+
+**Not done.** Several chosen go to a date and a line, not into a box; a gathered stop or a folded or open longer
+event is not dragged (only single stops); no scrolling at the view's edge while dragging. On the even ruler the
+date between two stops is in proportion between theirs (as the ruler draws it).
+
 ### D625. Story line steps 8 and 9, the readings: countries' lines and characters' journeys (19 December 2026)
 
 **Why.** Steps 8 and 9 of `docs/STORYLINE_PLAN.md` draw "a line for each country (from the map)" and "a line for each

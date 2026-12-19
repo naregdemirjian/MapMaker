@@ -20,6 +20,7 @@ import { textWidth, wrapText, fitText, fontsOf } from '../story-text.ts';
 import { wheelOf, wheelPixels, zoomFactor, spaceHeld, spaceUsed } from '../gestures.ts';
 import { saveToExports } from '../save-export.ts';
 import { pinAnchor, pinnedPlace, pinAt, moveTo, nearestEvent, type Anchor } from '../story-pin.ts';
+import { snapNear, dateAt, dropAt, planStopDrop, applyDrop, pullOut, type Snap, type DropPlan } from '../story-move.ts';
 
 const ONE = '__story';
 /** A date as short as it can be said: its year alone on the first day of a year. */
@@ -178,6 +179,10 @@ export function StoryLine() {
   /** (D577, storyline-68) Guide lines while a placed thing is dragged: where its edges or middle meet another's, or an event's stop (scene coordinates). */
   const [guides, setGuides] = useState<{ xs: number[]; ys: number[] }>({ xs: [], ys: [] });
   const [linking, setLinking] = useState<null | { from: StoryEnd; x: number; y: number }>(null);
+  /** (D626) A stop being dragged: where it would go (scene coordinates), and what that would do, or why it cannot. */
+  const [moving, setMoving] = useState<null | { ids: string[]; x: number; y: number; px: number; py: number; box: string | null; line: string | null; tip: string; refused: boolean }>(null);
+  /** (D626) When a stop was last let go of after a drag: the click that follows chooses nothing. */
+  const dropped = useRef(0);
   const [pictureRef, setPictureRef] = useState(false);
   const [exporting, setExporting] = useState<null | 'png' | 'svg'>(null);
   /** (D518, storyline-6) The picture being saved names every event: none gathered into a count. */
@@ -193,7 +198,9 @@ export function StoryLine() {
     | { kind: 'resize'; id: string; x: number; y: number; w: number; h: number; left?: { ix: number; iy: number } }
     | { kind: 'link'; from: StoryEnd }
     | { kind: 'end'; id: string; which: 'from' | 'to' }
-    | { kind: 'bend'; id: string };
+    | { kind: 'bend'; id: string }
+    /** (D626) An event's stop held: moved once dragged a few pixels (`sx`, `sy`: where its stop was; `others`: the events chosen with it). */
+    | { kind: 'stop'; id: string; line: string; x: number; y: number; sx: number; sy: number; moved: boolean; others: string[]; snaps: Snap[] };
   const drag = useRef<Drag | null>(null);
   /** The layout drawn last (for the keys, D519). */
   const laidNow = useRef<SLLaid | null>(null);
@@ -240,7 +247,8 @@ export function StoryLine() {
     window.addEventListener('mapmaker:story-export', save);
     // (Escape used, D497: only a press that gives nothing up here lets go of an event chosen, App.tsx.)
     const esc = (e: KeyboardEvent) => { if (e.defaultPrevented || store.menu || document.querySelector('.context-menu')) return; // (D522, storyline-22) Esc closes an open menu only.
-    if (e.key === 'Escape' && drag.current?.kind === 'link') { e.preventDefault(); drag.current = null; setLinking(null); return; } if (e.key === 'Escape' && (store.storyTool !== 'select' || store.storyItem)) { e.preventDefault(); store.set({ storyTool: 'select', storyItem: null }); }
+    if (e.key === 'Escape' && drag.current?.kind === 'link') { e.preventDefault(); drag.current = null; setLinking(null); return; }
+    if (e.key === 'Escape' && drag.current?.kind === 'stop') { e.preventDefault(); if (drag.current.moved) dropped.current = performance.now(); drag.current = null; setMoving(null); return; } if (e.key === 'Escape' && (store.storyTool !== 'select' || store.storyItem)) { e.preventDefault(); store.set({ storyTool: 'select', storyItem: null }); }
     // (D523, storyline-21) Esc lets go of a chosen event too, as it does a note.
     else if (e.key === 'Escape' && store.timelineView === 'story' && store.pageNow() === 'timeline' && (store.selection?.kind === 'event' || store.multi) && !(document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLSelectElement)) { e.preventDefault(); store.set({ selection: null, multi: null }); } };
     window.addEventListener('keydown', esc);
@@ -495,10 +503,28 @@ export function StoryLine() {
       ...(many ? [] : [{ label: 'Make it a section', testId: 'sl-make-section', run: () => addSection({ name: '', event: id }, 'Make an event a section') }]),
       ...(insideBox(id) && !l.apart ? [{ label: 'Not inside the longer event on this story line', run: () => setLooks({ apart: true }, 'Take out of a longer event on the story line') }] : []),
       ...(l.apart ? [{ label: 'Inside longer events again', run: () => setLooks({ apart: undefined }, 'Inside longer events again') }] : []),
+      // (D626, story line step 4) A group of their own, on a line of their own.
+      { label: many ? `Pull out these ${ids.length} as a side story…` : 'Pull out as a side story…', testId: 'sl-pull-out', run: () => void pullOutSide(ids) },
       { label: many ? 'Hide them on this story line' : 'Hide on this story line', run: () => setLooks({ hidden: true }, many ? 'Hide events on the story line' : 'Hide an event on the story line') },
       'divider',
     ];
     openMenu(e, [...own, ...eventMenu(world, ids)], ids.length > 1 ? `${ids.length} events` : world.get('event', id)?.name);
+  }
+  /**
+   * (D626) Events pulled out as a side story: a group of their own (named now), out of the groups they were in, so on a
+   * line of their own; a story line showing one story shows a line for each group from then on. One undo step.
+   */
+  async function pullOutSide(ids: string[]) {
+    const name = (await store.askText('A side story', 'Its name (the events go into a group of their own, on a line of their own)', '', 'Pull out'))?.trim();
+    if (!name) return;
+    const one = settings.lines !== 'groups';
+    store.beginGesture();
+    const g = pullOut(ids, name, (fn) => store.execute(fn));
+    if (g && one) changeStory((x) => ({ ...x, lines: 'groups' }), 'A line per group');
+    store.endGesture(false, `Pull out "${name}" as a side story`);
+    if (!g) return;
+    if (store.eventFilter) store.set({ eventFilter: [...store.eventFilter, g] });
+    if (one) store.toast('The story line now has a line for each group (Design: "A line for")', 'info');
   }
   /** (D568, storyline-20) A thing placed pinned to an event where it lies now (null: unpinned, left where it is). */
   function pinItem(id: string, event: string | null) {
@@ -667,6 +693,50 @@ export function StoryLine() {
       : [];
     if (item.kind !== 'link' && !item.locked) drag.current = { kind: 'move', id: item.id, x: p.x, y: p.y, ix: laid.xOf(item.t), iy: item.y, moved: false, ...(others.length ? { others } : {}) };
   }
+  /**
+   * (D626, story line step 4) Pressed on an event's stop with the chooser: held, ready to be dragged to another date, onto
+   * another group's line or into a longer event's box (a press let go of where it was is a click, as before). One of
+   * several chosen: they go with it.
+   */
+  function stopDown(e: React.PointerEvent, x: SLStop) {
+    if (tool !== 'select' || e.button !== 0 || spaceHeld() || e.ctrlKey || e.metaKey || e.shiftKey || exp || x.kind !== 'stop' || !world.get('event', x.id)) return;
+    const p = local(e);
+    const others = chosen.has(x.id) && chosen.size > 1 ? [...chosen].filter((id) => id !== x.id && world.get('event', id)) : [];
+    const ids = new Set([x.id, ...others]), snaps: Snap[] = [], seen = new Set<string>();
+    // (Drawn to the dates other events start and end at, within a few pixels; Alt: as it is.)
+    for (const id of [...laid.stops.filter((y) => y.kind !== 'gathered').map((y) => y.id), ...laid.grounds.map((g) => g.id)]) {
+      const ev = ids.has(id) || seen.has(id) ? null : world.get('event', id);
+      if (!ev) continue;
+      seen.add(id);
+      for (const t of [fromStore(ev.start_day, ev.start_ms), ...(ev.end_day !== null ? [fromStore(ev.end_day, ev.end_ms ?? 0)] : [])]) snaps.push({ y: toApproxYear(t), t });
+    }
+    drag.current = { kind: 'stop', id: x.id, line: x.line, x: p.x, y: p.y, sx: x.x0, sy: x.y, moved: false, others, snaps };
+  }
+  /** (D626) Where a stop dragged to a place would go, and what that would do (or why it cannot go there). */
+  function stopDrop(d: Extract<Drag, { kind: 'stop' }>, p: { x: number; y: number }, alt: boolean): { plan: DropPlan | null; refused: string | null; at: Instant; box: string | null; line: string | null } {
+    const ev = world.get('event', d.id)!;
+    const sx = d.sx + (p.x - d.x), y = laid.tOf(sx), tol = Math.abs(laid.tOf(sx + 7) - y);
+    const snap = alt || !store.timelineSnap ? null : snapNear(y, d.snaps, tol);
+    // (Moved straight up or down, onto a line or into a box: its date as it was, until moved along.)
+    const start = Math.abs(p.x - d.x) < 6 ? fromStore(ev.start_day, ev.start_ms) : snap?.t ?? dateAt(y, ev.precision, ev.start_ms !== 0, calendarNow());
+    const ids = [d.id, ...d.others];
+    const target = dropAt(laid.grounds, laid.lines, p.x + ox, p.y + oy, ids);
+    // (Into a box only one at a time, and not into its own; several chosen go to the date and line.)
+    const box = target.box && !d.others.length ? target.box.id : null;
+    try {
+      const plan = planStopDrop(world, { id: d.id, from: d.line, start, line: target.line, box, others: d.others, byGroups: settings.lines === 'groups' }, (t) => calendarNow().format(t, ev.precision === 'year' ? 'year' : 'day'));
+      return { plan, refused: null, at: plan.retime[0]?.start ?? fromStore(ev.start_day, ev.start_ms), box, line: target.line };
+    } catch (err) {
+      return { plan: null, refused: (err as Error).message, at: start, box, line: target.line };
+    }
+  }
+  /** (D626) A drop carried out: its groups, dates and settings changed through the commands, one undo step. */
+  function doDrop(plan: DropPlan, box: string | null) {
+    store.beginGesture();
+    applyDrop(plan, (fn) => store.execute(fn));
+    if (box && settings.looks[plan.id]?.apart) setLook(plan.id, { apart: undefined }, 'Inside longer events again');
+    store.endGesture(false, plan.label);
+  }
   /** (storyline-16) The things moved by a drag, each by as much as the one held. */
   const movedAll = (d: { id: string; x: number; y: number; ix: number; iy: number; others?: Array<{ id: string; ix: number; iy: number }> }, p: { x: number; y: number }) => (st0: StorySettings): StorySettings => {
     let out = setItem(d.id, movedBy(d, p))(st0);
@@ -684,6 +754,17 @@ export function StoryLine() {
     if (!d) return;
     const p = local(e);
     if (d.kind === 'pan') setPan({ x: d.px - (p.x - d.x), y: d.py - (p.y - d.y) });
+    else if (d.kind === 'stop') {
+      if (!d.moved && Math.hypot(p.x - d.x, p.y - d.y) < 4) return;
+      if (!d.moved) { d.moved = true; wrap.current!.setPointerCapture(e.pointerId); }
+      const r = stopDrop(d, p, e.altKey), cal = calendarNow(), ev = world.get('event', d.id)!;
+      const when = cal.format(r.at, ev.precision === 'year' || ev.precision === 'decade' || ev.precision === 'century' ? 'year' : ev.precision === 'month' ? 'month' : 'day');
+      const g = r.box ? laid.grounds.find((x) => x.id === r.box) : null, ln = laid.lines.find((l) => l.id === r.line);
+      const across = !r.box && settings.lines === 'groups' && r.line !== null && r.line !== d.line;
+      const where = r.box ? ` · inside "${names.get(r.box) ?? 'it'}"` : across ? ` · onto ${r.line === cmd.UNGROUPED ? 'Other events' : `"${info.get(r.line!)?.name ?? 'the line'}"`}` : '';
+      const gy = g ? Math.max(g.y0 + 10, Math.min(g.y1 - 10, p.y + oy)) : across && ln ? ln.y : d.sy;
+      setMoving({ ids: [d.id, ...d.others], x: laid.xOf(toApproxYear(r.at)), y: gy, px: p.x, py: p.y, box: r.box, line: across ? r.line : null, tip: r.refused ?? `${d.others.length ? `${d.others.length + 1} events: ` : ''}${when}${where}`, refused: !!r.refused });
+    }
     else if (d.kind === 'box') setBox({ x0: d.x0, y0: d.y0, x1: p.x, y1: p.y });
     else if (d.kind === 'move') {
       if (!d.moved && Math.hypot(p.x - d.x, p.y - d.y) < 3) return;
@@ -733,6 +814,17 @@ export function StoryLine() {
     drag.current = null;
     const p = local(e);
     if (guides.xs.length || guides.ys.length) setGuides({ xs: [], ys: [] });
+    if (d?.kind === 'stop') {
+      setMoving(null);
+      if (!d.moved) return;
+      dropped.current = performance.now();
+      const r = stopDrop(d, p, e.altKey);
+      if (r.refused || !r.plan) { if (r.refused) store.toast(r.refused, 'refusal'); return; }
+      if (!r.plan.retime.length && !r.plan.groups.length && !r.plan.unApart) return;
+      doDrop(r.plan, r.box);
+      if (!d.others.length) store.set({ selection: { kind: 'event', id: d.id }, multi: null });
+      return;
+    }
     if (d?.kind === 'move') { if (d.moved) changeStory(movedAll(d, p), d.others?.length ? `Move ${d.others.length + 1} things on the story line` : 'Move on the story line'); return; }
     if (d?.kind === 'resize' || d?.kind === 'bend') { const draft = store.storyDraft; if (draft) changeStory(() => draft, d.kind === 'resize' ? 'Resize on the story line' : 'Bend a line'); return; }
     if (d?.kind === 'end') {
@@ -933,8 +1025,8 @@ export function StoryLine() {
     }
     const l = labels.get(x.id)!;
     const common = {
-      'data-sl-event': x.id, onPointerDown: (e: React.PointerEvent) => { if (tool === 'link') downOn(e, { event: x.id }); else e.stopPropagation(); },
-      onClick: (e: React.MouseEvent) => { if (x.kind === 'folded' && x.auto && !(e.ctrlKey || e.metaKey) && chosen.has(x.id)) { e.stopPropagation(); zoomInto(x.t0, x.t1); return; } pick(e, x.id); },
+      'data-sl-event': x.id, onPointerDown: (e: React.PointerEvent) => { if (tool === 'link') downOn(e, { event: x.id }); else { e.stopPropagation(); stopDown(e, x); } },
+      onClick: (e: React.MouseEvent) => { if (performance.now() - dropped.current < 400) { e.stopPropagation(); return; } if (x.kind === 'folded' && x.auto && !(e.ctrlKey || e.metaKey) && chosen.has(x.id)) { e.stopPropagation(); zoomInto(x.t0, x.t1); return; } pick(e, x.id); },
       onContextMenu: (e: React.MouseEvent) => stopMenu(e, x.id),
       // (D502, input-25) An event's stop double-clicked: its name ready for typing in Properties.
       onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); if (x.kind === 'folded') { if (x.auto) zoomInto(x.t0, x.t1); else toggleFold(x.id); return; } store.set({ selection: { kind: 'event', id: x.id } }); store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); },
@@ -954,7 +1046,7 @@ export function StoryLine() {
     }
     const r = labelRect(x), mr = (own.size ?? st.stops.size) / 2, first = named.get(x.id) === x.y;
     return (
-      <g key={key} className="sl-stop" opacity={dim(x.id)} {...common} data-testid={`sl-stop-${name}`}>
+      <g key={key} className="sl-stop" opacity={dim(x.id) * (moving?.ids.includes(x.id) ? 0.35 : 1)} {...common} data-testid={`sl-stop-${name}`}>
         {x.kind === 'folded' && <title>{`${x.within} events inside: zoom in to open it (double-click)`}</title>}
         {first && st.names.stemShow && <line x1={x.at ?? x.labelX} y1={x.y + x.side * mr} x2={x.at ?? x.labelX} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
         {x.kind === 'folded' && <rect x={x.x0 + 3} y={x.y - mr - 3} width={x.x1 - x.x0} height={mr * 2} rx={Math.min(mr, 4)} fill={fillOf(c)} stroke={c} strokeWidth={1.5} opacity={0.6} />}
@@ -1073,6 +1165,19 @@ export function StoryLine() {
         return <g className="sl-pin" pointerEvents="none" data-testid="sl-pin"><line x1={a.x} y1={a.y} x2={qx} y2={qy} stroke={selC} strokeWidth={1.5} strokeDasharray="2 4" /><circle cx={a.x} cy={a.y} r={st.stops.size / 2 + 6} fill="none" stroke={selC} strokeWidth={1.5} strokeDasharray="3 3" /></g>;
       })()}
       {linking && !exp && (() => { const a = spot(linking.from, items); return a ? <path d={linkPath(edge(a, { x: linking.x + ox, y: linking.y + oy }), [linking.x + ox, linking.y + oy], 0)} stroke="#ffd166" strokeWidth={2} strokeDasharray="6 4" fill="none" pointerEvents="none" /> : null; })()}
+      {/* (D626) A stop being dragged: where it would go, the box or line it would join marked. */}
+      {moving && !exp && (() => {
+        const g = moving.box ? laid.grounds.find((x) => x.id === moving.box) : null, ln = moving.line ? laid.lines.find((l) => l.id === moving.line) : null;
+        const c = moving.refused ? '#e07a5f' : selC, r = st.stops.size / 2 + 3;
+        return (
+          <g className="sl-drop" pointerEvents="none" data-testid="sl-drop">
+            {g && <rect x={g.x0 - 3} y={g.y0 - 3} width={g.x1 - g.x0 + 6} height={g.y1 - g.y0 + 6} rx={st.grounds.radius + 3} fill="none" stroke={c} strokeWidth={2} strokeDasharray="6 4" />}
+            {ln && <line x1={ln.x0} x2={ln.x1} y1={ln.y} y2={ln.y} stroke={c} strokeWidth={st.lines.width + 8} strokeOpacity={0.25} strokeLinecap="round" />}
+            <line x1={moving.x} x2={moving.x} y1={oy} y2={oy + size.h} stroke={c} strokeWidth={1} strokeDasharray="3 4" strokeOpacity={0.8} />
+            <circle cx={moving.x} cy={moving.y} r={r} fill={c} fillOpacity={0.35} stroke={c} strokeWidth={2} />
+          </g>
+        );
+      })()}
       {st.canvas.playhead && !exp && <path className="sl-playhead-top" d={`M${px - 6},${oy} L${px + 6},${oy} L${px},${oy + 8} Z`} />}
     </>
   );
@@ -1094,7 +1199,7 @@ export function StoryLine() {
       // (D519, storyline-14) Pictures dragged from the computer's folders land where they are dropped.
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
       onDrop={(e) => { const fl = [...e.dataTransfer.files].filter((x) => x.type.startsWith('image/')); if (!fl.length) return; e.preventDefault(); e.stopPropagation(); void addStoryPictures(fl, pointAt(local(e)), false); }}
-      onPointerCancel={() => { drag.current = null; setBox(null); setLinking(null); store.set({ storyDraft: null }); }}
+      onPointerCancel={() => { drag.current = null; setBox(null); setLinking(null); setMoving(null); store.set({ storyDraft: null }); }}
       onDoubleClick={(e) => {
         // (D505, storyline-1) A press on a placed thing holds the pointer here, so its double-click arrives here: it
         // opens the thing to change it, never New event.
@@ -1159,6 +1264,7 @@ export function StoryLine() {
         {/* (D523, storyline-61) An on/off switch apart from the tools; (timeline-117) the Design button above opens the design. */}
         {hasRefs && <><hr /><button className={`small sl-switch ${showRefs ? 'is-on' : ''}`} role="switch" aria-checked={showRefs} title={showRefs ? 'Reference pictures shown: click to hide them' : 'Reference pictures hidden: click to show them'} onClick={() => store.set({ storyRefs: !showRefs })} data-testid="sl-refs"><Icon d={showRefs ? ICONS.eye : ICONS.eyeOff} /></button></>}
       </div>
+      {moving && <div className={`sl-drop-tip ${moving.refused ? 'refused' : ''}`} style={{ left: Math.min(size.w - 240, moving.px + 16), top: Math.max(4, moving.py - 34) }} data-testid="sl-drop-tip">{moving.tip}</div>}
       {tool !== 'select' && <div className="sl-tip">{tool === 'note' ? 'Click where the note goes' : tool === 'text' ? 'Click where the words go' : 'Drag between items · Shift: keep drawing'} · Esc to stop</div>}
       <input ref={files} type="file" accept="image/*" multiple hidden onChange={(e) => { const fl = e.target.files; if (fl?.length) void addStoryPictures(fl, placeAt.current ?? centre(), pictureRef); e.target.value = ''; }} data-testid="sl-picture-file" />
       {exp && <svg ref={exportSvg} style={{ position: 'absolute', left: -200000, top: 0, visibility: 'hidden' }} width={10} height={10}><g data-export="1">{scene}</g></svg>}
