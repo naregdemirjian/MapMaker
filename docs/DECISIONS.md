@@ -90,8 +90,8 @@ failure judged: the test out of date with an intended change, or the app at faul
 **Test out of date (one).** The studios step looked for the Timeline page's group of tabs by its old name; D607 put
 the story line among them (`dock-stack-timeline-story-line-event-table-event-outline`).
 
-**Checked.** Type check, `npm test` (1,367), build. On one snapshot of the commit: workflows 134 of 134 (before:
-130 of 134 with the cascade), vertical slice 25 of 25, star map 20 of 20, city maps 11 of 11. Test browser at 1,916 × 1,118: a map in feet (contour labels 150 and 200, spot heights to
+**Checked.** Type check, `npm test` (1,367), build. On one snapshot of the commit: workflows 134 of 134 (before: six steps
+failed for these causes), vertical slice 25 of 25, star map 20 of 20, city maps 11 of 11. Test browser at 1,916 × 1,118: a map in feet (contour labels 150 and 200, spot heights to
 214 ft; the choice's words), the star cards (the chosen one under the pointer), Alt+F/E/H on a star map.
 
 **Not a fault of the app.** Runs where a project "is open in another window" was asked after a reload: test runs of
