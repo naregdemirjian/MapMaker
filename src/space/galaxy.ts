@@ -14,7 +14,7 @@ import type { GalaxyAppearance, GalaxyRender } from './galaxy-look.ts';
 import type { StarCatalogue } from './catalogue.ts';
 import type { Vec3 } from './space-view.ts';
 import { galaxyModel as todaysModel, galaxyCatalogue as todaysCatalogue, galaxyDust as todaysDust, samplePoint, armLabels, type GalaxyDust, type GalaxyModel } from './legacy/galaxy-v1.ts';
-import { designArmNames, galaxyKeys, liveDesign, lookOf, type GalaxyDesign } from './galaxy-design.ts';
+import { designArmNames, galaxyKeys, liveDesign, lookOf, type GalaxyDesign, type GalaxyLook } from './galaxy-design.ts';
 import { studioShape, type StudioModel } from './galaxy-shape.ts';
 import { pinHeld, placeSystem, rideCatalogue, realmsOf, type HeldStar, type Placed } from './galaxy-ride.ts';
 import { seeded } from './legacy/frozen.ts';
@@ -94,11 +94,12 @@ export function galaxyCatalogue(g: GalaxySettings): StarCatalogue {
 }
 
 /**
- * The look that draws a galaxy (D904, D905): look 3 (look 2's clouds, the dust they place, colours from star ages) for
- * studio galaxies of shape 1 made from step 5a on; look 2 (star clouds of every size in light-years, glowing regions in
- * chains) for those made at step 4b; look 1 for today's and every other.
+ * The look that draws a galaxy (D904 to D906): look 4 (look 3's, through a Hubble-like camera, one exposure for every
+ * view, the dust in flat clouds) for studio galaxies of shape 1 made from step 5b on; look 3 (look 2's
+ * clouds, the dust they place, colours from star ages) for those made at step 5a; look 2 (star clouds of every size in
+ * light-years, glowing regions in chains) for those made at step 4b; look 1 for today's and every other.
  */
-export const galaxyLookOf = (g: GalaxySettings): 1 | 2 | 3 => lookOf(studioDesign(g));
+export const galaxyLookOf = (g: GalaxySettings): GalaxyLook => lookOf(studioDesign(g));
 
 /** The seed of a galaxy's clouds, dust, single stars and the arms' push: today's from its pattern number; shape 1's its disc's (D902). */
 export function noiseSeedOf(g: GalaxySettings): number {

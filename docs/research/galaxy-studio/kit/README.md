@@ -1,4 +1,4 @@
-# The judging kit (step 4a, D903)
+# The judging kit (step 4a, D903; edge on and the sky, step 5b, D906)
 
 The Galaxy Studio's yardstick for the look (the plan, section 6): Hubble's photographs of four spirals and today's
 galaxies measured alike, plain noise as controls, and the honest gap sheet. It changes nothing in the app: today's
@@ -36,6 +36,27 @@ colour against that light's with its brighter places, the knots, left out; the m
 average, so it gates), and the long dust features' width and length (px at the judging scale; they inform). Not kept
 (trial 1): dust darker and redder on the arms' inner side than their outer, across each ridge of the arms: Hubble's twins
 do not agree (M51 0.09 redder inside, NGC 1300 0.04 bluer), and noise comes within.
+
+## Edge on and the sky (step 5b, D906)
+
+`edge.py`: a galaxy seen from its side, photographs and renders alike at their own size (shares and colours, not
+sizes): the plane found from the light's moments and turned level, then column by column along the disc (the bulge left
+out) the lane's depth (its darkest row against the brightest on both sides; 0 black, 1 no lane), the same of the summed
+columns (D487's), blue over red at the lane's edges (where the light first climbs halfway out), at its floor and at its
+shoulders (the brightest rows beside it, against the disc two half-heights out: look 3's orange lane), the edges' and the
+disc's saturation, the lane's width in the light's half-heights. The twins (`twins-edge.json`, `refs/edge/`): NGC 891 and
+NGC 4565 close in (Hubble), NGC 4013 (Hubble), NGC 5907 and NGC 4565 whole (from the ground). Plain noise on a disc with no
+lane gives depths of 0.61 to 0.72 and grey colours: these measures inform (the edge-on kind's gates come with step 13).
+`sky.py`: a picture's sky as its camera leaves it: its level, its grain (what a 1.5-px blur leaves, robustly), how much
+of it neighbouring pixels share, and point sources a million pixels of sky above 12, 30, 60 and 120 levels.
+
+```bash
+python3 -I docs/research/galaxy-studio/kit/edge.py "NGC 891=docs/research/galaxy-studio/kit/refs/edge/potw1220a.jpg" "now=<render.png>"
+```
+
+```bash
+python3 -I docs/research/galaxy-studio/kit/sky.py "M51=docs/research/galaxy-studio/kit/refs/heic0506a.jpg" "now=<render.png>"
+```
 
 ## Running it
 
@@ -78,3 +99,8 @@ holds its source, download, checksum and crop).
 | M101, the Pinwheel | `refs/heic0602a.jpg` (esahubble.org/images/heic0602a) | European Space Agency & NASA. Acknowledgements: K.D. Kuntz (GSFC), F. Bresolin (University of Hawaii), J. Trauger (JPL), J. Mould (NOAO), Y.-H. Chu (University of Illinois, Urbana); image processing Davide De Martin (ESA/Hubble); CFHT image: Canada-France-Hawaii Telescope/J.-C. Cuillandre/Coelum; NOAO image: George Jacoby, Bruce Bohannan, Mark Hanna/NOAO/AURA/NSF | CC BY 4.0 |
 | NGC 1300 | `refs/opo0501a.jpg` (esahubble.org/images/opo0501a) | NASA, ESA, and The Hubble Heritage Team (STScI/AURA) | Hubble Heritage (NASA/STScI): not under copyright in the United States, credit asked |
 | NGC 4414 | `refs/opo9925a.jpg` (esahubble.org/images/opo9925a) | Hubble Heritage Team (AURA/STScI/NASA/ESA) | Hubble Heritage (NASA/STScI): not under copyright in the United States, credit asked |
+| NGC 891 (edge on) | `refs/edge/potw1220a.jpg` (esahubble.org/images/potw1220a) | ESA/Hubble & NASA; acknowledgement: Nick Rose | CC BY 4.0 |
+| NGC 4565 (edge on, close in) | `refs/edge/potw1228a.jpg` (esahubble.org/images/potw1228a) | ESA/Hubble & NASA | CC BY 4.0 |
+| NGC 4013 (edge on) | `refs/edge/opo0107a.jpg` (esahubble.org/images/opo0107a) | NASA/ESA and The Hubble Heritage Team (STScI/AURA) | Hubble Heritage (NASA/STScI): not under copyright in the United States, credit asked |
+| NGC 5907 (edge on) | `refs/edge/noao-n5907ehrhorn.jpg` (noirlab.edu/public/images/noao-n5907ehrhorn) | KPNO/NOIRLab/NSF/AURA/Brad Ehrhorn/Adam Block | CC BY 4.0 |
+| NGC 4565 (edge on, whole) | `refs/edge/eso0525a.jpg` (eso.org/public/images/eso0525a) | ESO | CC BY 4.0 |

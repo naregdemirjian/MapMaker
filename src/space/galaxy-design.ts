@@ -21,18 +21,23 @@
 //   is look 1.
 // - look 3 (step 5a, D905; galaxy-dust.ts, galaxy-ages.ts, the maps' MAP3_FS): look 2's clouds, the dust placed by them
 //   (lanes on the arms' inner edges, feathers, dark clouds, a web into the middle, a bar's lanes, the middle's spiral),
-//   colours from star ages; for studio galaxies of shape 1 made from step 5a on.
+//   colours from star ages; for studio galaxies of shape 1 made from step 5a to 5b.
+// - look 4 (step 5b, D906; galaxy-camera.ts, the programs' look 4 edits): look 3's maps, clouds, dust and colours, seen
+//   through a Hubble-like camera (stars in front with their spikes, the sky's level and its grain in the light before
+//   it is stretched), one exposure for the design metered face on from its spread-out light whatever the view, the dust
+//   in flat clouds (dark and grey seen edge on), the young stars inside them, its clumps never repeating; for studio
+//   galaxies of shape 1 made from step 5b on.
 import { seeded, nameMaker } from './legacy/frozen.ts';
 import { SYSTEM_ID_BASE } from './legacy/galaxy-v1.ts';
 import { clampOption, galaxyOption, legacyShapeKey, LOOK_OPTIONS, SUMMARY_OPTIONS, summaryClamped, type GalaxyOption, type GalaxySummary } from './galaxy-options.ts';
 import { keyOf } from '../planet/state/hash.ts';
 
 /** The generators a new design is made with now. */
-export const DESIGN_GEN = { look: 3, shape: 1, systems: 1, names: 2 } as const;
+export const DESIGN_GEN = { look: 4, shape: 1, systems: 1, names: 2 } as const;
 /** The generators of each version a design can be made with (`newDesign`): 0 an older galaxy brought in, 1 step 3a's, 2 now. */
 const GENS = [{ look: 1, shape: 0, systems: 0, names: 0 }, { look: 1, shape: 0, systems: 0, names: 1 }, DESIGN_GEN] as const;
 /** The generators known to this version of the app (a design made by a newer one is drawn from its six fields). */
-const KNOWN = { look: [1, 2, 3], shape: [0, 1], systems: [0, 1], names: [0, 1, 2] } as const;
+const KNOWN = { look: [1, 2, 3, 4], shape: [0, 1], systems: [0, 1], names: [0, 1, 2] } as const;
 /** The look the face-on pictures are drawn with now (the plan's decision 1: looks follow the app; a face drawn with an older one is made again at Apply). */
 export const FACE_LOOK = 1;
 
@@ -366,8 +371,10 @@ export function liveDesign(g: Pick<KeyedGalaxy, 'kind' | 'v' | 'design'> & Parti
  * the star systems; from look 2 on, the look that draws it too (its maps differ: D904; look 1's key is as it was).
  */
 const shapeOf1 = (d: GalaxyDesign) => ({ gen: d.gen.shape, dials: d.dials, look: d.seeds.look, parts: d.parts.map((p) => ({ id: p.id, type: p.type, values: p.values ?? {} })), ...(lookOf(d) >= 2 ? { looks: lookOf(d) } : {}) });
-/** The look that draws a design (D904, D905): look 3 for shape 1's made from step 5a on, look 2 for those made at step 4b; else look 1. */
-export const lookOf = (d: GalaxyDesign | null | undefined): 1 | 2 | 3 => (d && d.gen.look >= 2 && d.gen.shape >= 1 ? (d.gen.look >= 3 ? 3 : 2) : 1);
+/** The look that draws a design (D904 to D906): look 4 for shape 1's made from step 5b on, look 3 for those made at step 5a, look 2 at step 4b; else look 1. */
+export const lookOf = (d: GalaxyDesign | null | undefined): GalaxyLook => (d && d.gen.look >= 2 && d.gen.shape >= 1 ? (d.gen.look >= 4 ? 4 : d.gen.look >= 3 ? 3 : 2) : 1);
+/** The looks a galaxy can be drawn with (D904 to D906). */
+export type GalaxyLook = 1 | 2 | 3 | 4;
 
 /** The key of a galaxy's shape alone (its maps on the graphics card, its pictures, its render are kept under it). */
 export function shapeKeyOf(g: Omit<KeyedGalaxy, 'systems'>): string {

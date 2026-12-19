@@ -7,13 +7,15 @@ import { galaxyModel, type GalaxySettings } from '../../../../src/space/galaxy.t
 import { pictureExtent } from '../../../../src/space/galaxy-picture.ts';
 import { newDesign } from '../../../../src/space/galaxy-design.ts';
 
-/** Today's galaxies the kit measures, by name: the studio's new spiral at its defaults (pattern 1, names 1), and the three of the stills (D489); two more of the studio's (D905). */
+/** Today's galaxies the kit measures, by name: the studio's new spiral at its defaults (pattern 1, names 1), and the three of the stills (D489); two more of the studio's (D905); the default as made at steps 4b and 5a (D905, D906). */
 function galaxyNamed(name: string): GalaxySettings {
   const six = (seed: number, arms: number, pitch: number, bar: boolean): GalaxySettings => ({ kind: 'invented', seed, systems: 600, arms, pitch, radiusLy: 50000, bar });
   switch (name) {
     case 'studio-default': { const g = six(1, 4, 14, true); return { ...g, v: 2, design: newDesign(g, 1) }; }
     // (Step 5a, D905: two more made in the studio now, to see its look on other designs.)
     case 'studio-default-look2': { const g = six(1, 4, 14, true), d = newDesign(g, 1); return { ...g, v: 2, design: { ...d, gen: { ...d.gen, look: 2 } } }; }
+    // (Step 5b, D906: the default as made at step 5a, look 3.)
+    case 'studio-default-look3': { const g = six(1, 4, 14, true), d = newDesign(g, 1); return { ...g, v: 2, design: { ...d, gen: { ...d.gen, look: 3 } } }; }
     case 'studio-two-arms': { const g = six(3, 2, 14, false); return { ...g, v: 2, design: newDesign(g, 5) }; }
     case 'studio-eight-arms': { const g = { ...six(77, 8, 32, false), radiusLy: 120000 }; return { ...g, v: 2, design: newDesign(g, 9) }; }
     case 'own-default': return six(1, 4, 14, true);

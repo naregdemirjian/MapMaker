@@ -1,8 +1,9 @@
 // Look 2's star clouds (D904; the Galaxy Studio's step 4b; the plan D488, section 4, "The look: texture at every scale"):
 // sizes in light-years whatever the galaxy's size; glowing regions in chains on the arms' inner side, just outside the
 // dust lanes; the arms drawn as chains of clouds carrying most of their young light; laid in slices. Only studio
-// galaxies made at step 4b are drawn so (from step 5a on, look 3: look 2's clouds and the dust they place, D905,
-// test/galaxy-dust.test.ts): today's galaxies, every older one and their drawing programs and keys are unchanged. Look 2
+// galaxies made at step 4b are drawn so (at step 5a, look 3: look 2's clouds and the dust they place, D905,
+// test/galaxy-dust.test.ts; from step 5b on, look 4, D906, test/galaxy-camera.test.ts): today's galaxies, every older one
+// and their drawing programs and keys are unchanged. Look 2
 // is frozen once released: its fingerprints are renewed only with a decision entry
 // (GALAXY_FINGERPRINTS=write npm test -- test/galaxy-clouds.test.ts).
 import { test } from 'node:test';
@@ -50,9 +51,9 @@ function acrossArm(m: StudioModel, x: number, y: number): number {
   return best;
 }
 
-test('look 2 for studio galaxies made at step 4b (look 3 from step 5a on); look 1 for today\'s and every one made before, their keys as they were (D904, D905)', () => {
-  assert.equal(DESIGN_GEN.look, 3);
-  assert.equal(galaxyLookOf({ ...SIX, v: 2, design: newDesign(SIX, 1) }), 3, 'a new studio galaxy');
+test('look 2 for studio galaxies made at step 4b (look 3 at step 5a, look 4 from step 5b on); look 1 for today\'s and every one made before, their keys as they were (D904 to D906)', () => {
+  assert.equal(DESIGN_GEN.look, 4);
+  assert.equal(galaxyLookOf({ ...SIX, v: 2, design: newDesign(SIX, 1) }), 4, 'a new studio galaxy');
   assert.equal(galaxyLookOf(studio()), 2, 'one made at step 4b');
   assert.equal(galaxyLookOf(SIX), 1, 'today\'s galaxy of one\'s own');
   assert.equal(galaxyLookOf({ ...SIX, kind: 'milkyway' }), 1, 'the Milky Way');

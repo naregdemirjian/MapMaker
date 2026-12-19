@@ -8,8 +8,10 @@
 // caller draws the galaxy's flat picture instead).
 import type { SpaceView, Vec3 } from './space-view.ts';
 import { galaxyModel, galaxyLookOf, noiseSeedOf, type GalaxyModel, type GalaxySettings, type StudioModel } from './galaxy.ts';
+import type { GalaxyLook } from './galaxy-design.ts';
 import { starCloudsOf, CLOUD_FLOATS } from './galaxy-clouds.ts';
 import { cloudsAndDustOf } from './galaxy-dust.ts';
+import { CAMERA4, DUST4, FRONT_FLOATS, FRONT_STARS, frontCellCones, frontCellStarts, frontReach, frontStars, grainSeedOf } from './galaxy-camera.ts';
 import { newDesign } from './galaxy-design.ts';
 import * as GLSL from './galaxy-glsl.ts';
 import { galaxyShapeKey } from './galaxy-look.ts';
@@ -25,7 +27,7 @@ export const DETAIL = {
   render: { map: 4096, steps: 96, samples: 160 },
 } as const;
 /** How long after the last change a view counts as moving (ms): the map's, the Galaxy Studio's at least (D491). */
-const MOVING_MS = 140, DESIGN_MOVING_MS = 300;
+const MOVING_MS = 140, DESIGN_MOVING_MS = 300, DESIGN_SETTLE_MS = 200;
 /**
  * The Galaxy Studio's picture (D491): the draft maps' texels across (painted at once when the shape changes, 0.16 s
  * without a graphics card); the 3D's pixels while moving on a card; the quick picture's most pixels; the 3D's samples
@@ -150,6 +152,8 @@ const closeHolds = (c: Painted, want: { rect: [number, number, number]; texel: n
 
 /** What a galaxy's look in three dimensions depends on: its shape (not its star systems). */
 export const volumeKey = (g: GalaxySettings): string => galaxyShapeKey(g);
+/** (Look 4) What a design's one exposure is kept by: its shape and the amounts of its light (D906). */
+const exposureKey = (g: GalaxySettings, look: GalaxyAppearance): string => `${volumeKey(g)}|${look.dust}|${look.young}|${look.gas}|${look.core}`;
 /** The seed of a galaxy's clouds and stars (as its flat picture's). */
 const seedOf = (g: GalaxySettings): number => noiseSeedOf(g);
 
@@ -194,8 +198,8 @@ interface Prepared {
   /** Rows of the maps painted so far; how many of the clouds are laid on (look 1: all at once, then 1); whether the smaller copies are made too. */
   rows: number; clouds: number; done: boolean;
   stars: WebGLVertexArrayObject; starBuf: WebGLBuffer; starCount: number;
-  /** The look that draws it (D904, D905); look 2's clouds (look 3's with its dust) on the card (galaxy-clouds.ts: CLOUD_FLOATS each), how many, and their numbers. */
-  look: 1 | 2 | 3; cloud2: { buf: WebGLBuffer; n: number; data: Float32Array } | null;
+  /** The look that draws it (D904 to D906); look 2's clouds (look 3's with its dust) on the card (galaxy-clouds.ts: CLOUD_FLOATS each), how many, and their numbers. */
+  look: GalaxyLook; cloud2: { buf: WebGLBuffer; n: number; data: Float32Array } | null;
 }
 
 /** What the computer test measured on the card (D900; ms, each slice waited for). */
@@ -282,6 +286,9 @@ export function cloudSlice(data: Float32Array, first: number, rect: readonly [nu
   }
   return { n, texels };
 }
+
+/** (Look 4, D906) The sky's cells as cones round their middles (galaxy-camera.ts). */
+const FRONT_CONES = frontCellCones();
 
 const halton = (i: number, b: number): number => {
   let f = 1, r = 0;
@@ -411,7 +418,7 @@ export class GalaxyVolume {
     while (!this.sampleParts(a, j, 1e9).done) { /* (all at once) */ }
     this.drawQuick(p, DEFAULT_APPEARANCE, shot, a.sample, true, null);
     this.blurGlow(this.mean(a), glow, tmp);
-    this.display(this.mean(a), glow, DEFAULT_APPEARANCE, 1, shot, 0, 0, false, a.out!.fb, 7);
+    this.display(this.mean(a), glow, DEFAULT_APPEARANCE, 1, shot, 0, 0, false, a.out!.fb, 7, GRAIN, { p, sky: true });
     this.freePrepared(p); this.freeAccumulator(a); this.free(glow); this.free(tmp);
     if (this.batch?.fence) gl.deleteSync(this.batch.fence);
     this.batch = { tick: -1, sent: t0, spent: 0, parts: [], fence: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), served: new Set(), done: 0, aim: 0 };
@@ -631,6 +638,8 @@ export class GalaxyVolume {
   private makePrepared(g: GalaxySettings, size: number, stars: number): Prepared | null {
     const gl = this.gl, key = volumeKey(g);
     const look = galaxyLookOf(g), model = galaxyModel(g), seed = seedOf(g), params = volumeParams(model, DEFAULT_APPEARANCE, look);
+    // (Look 4's programs, made and used once before anything of this galaxy's is bound: making them draws a tiny galaxy, D906.)
+    if (look >= 4) this.four();
     const levels = Math.floor(Math.log2(size)) + 1;
     const tex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -651,7 +660,8 @@ export class GalaxyVolume {
     const starBuf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, starBuf);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-    const sp = this.prog.stars.p, aPos = gl.getAttribLocation(sp, 'a_pos'), aCol = gl.getAttribLocation(sp, 'a_col');
+    // (Look 4's single stars are dimmed by its own dust: their program's places, D906.)
+    const sp = (look >= 4 ? this.four().stars : this.prog.stars).p, aPos = gl.getAttribLocation(sp, 'a_pos'), aCol = gl.getAttribLocation(sp, 'a_col');
     gl.enableVertexAttribArray(aPos);
     gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(aCol);
@@ -661,7 +671,8 @@ export class GalaxyVolume {
     // maps and its close ones.
     let cloud2: Prepared['cloud2'] = null;
     if (look >= 2) {
-      this.two();
+      // (Look 4 draws with its own 3D and quick picture: look 2's are not needed, D906.)
+      if (look <= 3) this.two();
       if (look >= 3) this.three();
       // (Maps too coarse for the smallest clusters, the studio's draft ones, without them: their light in their groups.)
       const data = look >= 3 ? cloudsAndDustOf(key, model as StudioModel, seed, size >= 1024) : starCloudsOf(key, model as StudioModel, seed, size >= 1024), buf = gl.createBuffer()!;
@@ -916,9 +927,42 @@ export class GalaxyVolume {
     gl.vertexAttribDivisor(aMore, 1);
     gl.bindVertexArray(null);
     this.look3 = { map, cloud, vao, aCloud, aMore };
-    const small: GalaxySettings = { kind: 'invented', seed: 1, systems: 0, arms: 2, pitch: 14, radiusLy: 5000, bar: true };
-    this.warmWith({ ...small, v: 2, design: newDesign(small, 1) });
+    // (On a galaxy of look 3: new designs are look 4's since D906.)
+    const small: GalaxySettings = { kind: 'invented', seed: 1, systems: 0, arms: 2, pitch: 14, radiusLy: 5000, bar: true }, d = newDesign(small, 1);
+    this.warmWith({ ...small, v: 2, design: { ...d, gen: { ...d.gen, look: 3 } } });
     return this.look3;
+  }
+
+  /**
+   * Look 4's programs (D906: its 3D, quick picture and single stars, its dust's clumps never repeating; its stars in front;
+   * its developing with the camera's sky and grain; its maps and clouds are look 3's), made when a galaxy of look 4 is
+   * first made ready and used once at once on a tiny one, as look 2's and 3's.
+   */
+  private look4: { volume: Prog; quick: Prog; stars: Prog; front: Prog; display: Prog; vao: WebGLVertexArrayObject; aStar: number; aCol: number } | null = null;
+  private four(): { volume: Prog; quick: Prog; stars: Prog; front: Prog; display: Prog; vao: WebGLVertexArrayObject; aStar: number; aCol: number } {
+    if (this.look4) return this.look4;
+    const gl = this.gl;
+    this.three();
+    const volume = this.program(GLSL.FULLSCREEN_VS, GLSL.VOLUME4_FS, 'volume (look 4)'), quick = this.program(GLSL.FULLSCREEN_VS, GLSL.QUICK4_FS, 'quick (look 4)');
+    const stars = this.program(GLSL.STARS4_VS, GLSL.STARS_FS, 'stars (look 4)'), front = this.program(GLSL.FRONT_VS, GLSL.FRONT_FS, 'stars in front (look 4)');
+    const display = this.program(GLSL.FULLSCREEN_VS, GLSL.DISPLAY4_FS, 'display (look 4)');
+    const vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    const corners = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const aCorner = gl.getAttribLocation(front.p, 'a_corner'), aStar = gl.getAttribLocation(front.p, 'a_star'), aCol = gl.getAttribLocation(front.p, 'a_col');
+    gl.enableVertexAttribArray(aCorner);
+    gl.vertexAttribPointer(aCorner, 2, gl.FLOAT, false, 8, 0);
+    gl.enableVertexAttribArray(aStar);
+    gl.vertexAttribDivisor(aStar, 1);
+    gl.enableVertexAttribArray(aCol);
+    gl.vertexAttribDivisor(aCol, 1);
+    gl.bindVertexArray(null);
+    this.look4 = { volume, quick, stars, front, display, vao, aStar, aCol };
+    const small: GalaxySettings = { kind: 'invented', seed: 1, systems: 0, arms: 2, pitch: 14, radiusLy: 5000, bar: true }, d = newDesign(small, 1);
+    this.warmWith({ ...small, v: 2, design: { ...d, gen: { ...d.gen, look: 4 } } });
+    return this.look4;
   }
 
   /** The camera's uniforms, for a tile at (x0, y0) of w by h of the shot. */
@@ -946,6 +990,8 @@ export class GalaxyVolume {
     gl.uniform4fv(P.u('u_h'), q.h);
     gl.uniform4f(P.u('u_dust'), q.dust[0] * look.dust, q.dust[1], q.dust[2], q.dust[3]);
     gl.uniform3fv(P.u('u_kappa'), q.kappa);
+    // (Look 4's flat clouds of dust, D906; other looks' programs have none.)
+    gl.uniform2f(P.u('u_flat'), DUST4.flat, DUST4.born);
   }
 
   /** The galaxy's parts as the volume and the quick picture take them: its middle, discs, halo, colours and gains. */
@@ -975,7 +1021,7 @@ export class GalaxyVolume {
     this.accumulate(a, i, i);
   }
   /** The volume's light for rows y0..y1 of a sample's target (rows from the top, as the picture's), sample `i`. */
-  private volumeRows(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, a: Accumulator, x0: number, y0: number, detail: GalaxyDetail, background: boolean, close: Painted | null, i: number, r0: number, r1: number, P = p.look >= 2 ? this.two().volume : this.prog.volume): void {
+  private volumeRows(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, a: Accumulator, x0: number, y0: number, detail: GalaxyDetail, background: boolean, close: Painted | null, i: number, r0: number, r1: number, P = p.look >= 4 ? this.four().volume : p.look >= 2 ? this.two().volume : this.prog.volume): void {
     const gl = this.gl, q = p.params, w = a.sample.w, h = a.sample.h;
     const jitter: [number, number] = [halton(i, 2), halton(i, 3)];
     gl.bindFramebuffer(gl.FRAMEBUFFER, a.sample.fb);
@@ -1010,7 +1056,7 @@ export class GalaxyVolume {
   /** The single stars added over a target's light (`starsOver`'s, into any target: the face-on picture's too, D901). */
   private starsTo(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, t: Target, x0: number, y0: number, detail: GalaxyDetail, i: number, first = 0, count = p.starCount): void {
     if (!(look.stars > 0 && p.starCount > 0) || count <= 0) return;
-    const gl = this.gl, w = t.w, h = t.h, P = this.prog.stars;
+    const gl = this.gl, w = t.w, h = t.h, P = p.look >= 4 ? this.four().stars : this.prog.stars;
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
     gl.viewport(0, 0, w, h);
     gl.useProgram(P.p);
@@ -1148,9 +1194,16 @@ export class GalaxyVolume {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  /** From an accumulator's light to a picture, into `fb` (null: the canvas). */
-  private display(src: Target, glow: Target | null, look: GalaxyAppearance, exposure: number, s: GalaxyShot, x0: number, y0: number, alpha: boolean, fb: WebGLFramebuffer | null, seed: number, grain = GRAIN): void {
-    const gl = this.gl, P = this.prog.display, w = src.w, h = src.h;
+  /**
+   * From an accumulator's light to a picture, into `fb` (null: the canvas). `cam` (D906): the galaxy shown, for look 4's
+   * developing, and whether its picture has the camera's sky (its level, grain and stars in front: not a picture laid
+   * over another, `alpha`, nor the face-on picture laid on the plane).
+   */
+  private display(src: Target, glow: Target | null, look: GalaxyAppearance, exposure: number, s: GalaxyShot, x0: number, y0: number, alpha: boolean, fb: WebGLFramebuffer | null, seed: number, grain = GRAIN, cam: { p: Prepared; sky: boolean } | null = null): void {
+    const four = !!cam && cam.p.look >= 4, sky = four && cam.sky && !alpha;
+    // (Look 4's stars in front, drawn first: their own target, D906.)
+    const front = sky ? this.frontTarget(cam!.p, s, x0, y0, src.w, src.h) : null;
+    const gl = this.gl, P = four ? this.four().display : this.prog.display, w = src.w, h = src.h;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.viewport(0, 0, w, h);
     gl.disable(gl.BLEND);
@@ -1166,8 +1219,190 @@ export class GalaxyVolume {
     gl.uniform2f(P.u('u_stretch'), STRETCH[0], STRETCH[1]);
     gl.uniform1i(P.u('u_alpha'), alpha ? 1 : 0);
     gl.uniform1ui(P.u('u_seed'), seed);
+    if (four) {
+      // (Look 4, D906: the camera's grain in the light before the stretch, from what the picture shows; no grain after it.)
+      gl.uniform1f(P.u('u_grain'), 0);
+      gl.uniform1ui(P.u('u_seed'), grainSeedOf(shotKey(s)));
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, front ? front.tex : src.tex);
+      gl.uniform1i(P.u('u_front'), 2);
+      gl.uniform4f(P.u('u_sky'), CAMERA4.sky.level, CAMERA4.sky.photon, CAMERA4.sky.floor, sky ? 1 : 0);
+      gl.uniform1f(P.u('u_frontGain'), look.exposure * look.background);
+    }
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** (Look 4, D906) Targets of stars in front lately drawn, by what they show. */
+  private fronts: Array<{ key: string; t: Target }> = [];
+  /**
+   * Look 4's stars in front for a shot's tile (x0, y0, w by h px) of a galaxy (D906): drawn into a target of their own
+   * (kept for the next frames that show the same), their light after the exposure (the developing adds them).
+   */
+  private frontTarget(p: Prepared, s: GalaxyShot, x0: number, y0: number, w: number, h: number): Target {
+    // (By the galaxy's seed, not its shape: a dial moving the shape keeps them, D906.)
+    const key = `${p.seed}|${shotKey(s)}|${x0},${y0}|${w}x${h}`;
+    const had = this.fronts.find((f) => f.key === key);
+    if (had) return had.t;
+    const gl = this.gl, F = this.four(), P = F.front, t = this.target(w, h, gl.RGBA16F, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    // (A flat chart has no sky: none.)
+    if (s.ortho[0] < 0.5) {
+      const fr = this.frontStarsOf(p.seed);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.blendEquation(gl.FUNC_ADD);
+      gl.useProgram(P.p);
+      this.camera(P, s, x0, y0, w, h, [0, 0]);
+      const C = CAMERA4, size = Math.max(s.width, s.height), k = size / C.refSize;
+      gl.uniform4f(P.u('u_front'), C.core, C.halo.share, C.halo.size, k);
+      gl.uniform4f(P.u('u_spikes'), C.spikes.share, C.spikes.width, C.spikes.length, (C.spikes.turn * Math.PI) / 180);
+      gl.bindVertexArray(F.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, fr.buf);
+      // (Only the sky's cells the picture shows, its brightest star's reach round it: each a cone round its middle.)
+      const half = Math.atan(Math.hypot(s.width, s.height) / 2 / s.focal) + frontReach(FRONT_STARS.brightest, size) / s.focal;
+      const cones = FRONT_CONES, cells = fr.starts.length - 1;
+      let from = -1;
+      for (let c = 0; c <= cells; c++) {
+        const o = c * 4, near = c < cells && Math.acos(Math.max(-1, Math.min(1, cones[o] * s.fwd[0] + cones[o + 1] * s.fwd[1] + cones[o + 2] * s.fwd[2]))) < half + cones[o + 3];
+        if (near && from < 0) from = c;
+        if (!near && from >= 0) {
+          const first = fr.starts[from], n = fr.starts[c] - first;
+          if (n > 0) {
+            gl.vertexAttribPointer(F.aStar, 4, gl.FLOAT, false, FRONT_FLOATS * 4, first * FRONT_FLOATS * 4);
+            gl.vertexAttribPointer(F.aCol, 3, gl.FLOAT, false, FRONT_FLOATS * 4, first * FRONT_FLOATS * 4 + 16);
+            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+          }
+          from = -1;
+        }
+      }
+      gl.bindVertexArray(null);
+      gl.disable(gl.BLEND);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.fronts.unshift({ key, t });
+    for (const old of this.fronts.splice(4)) this.free(old.t);
+    return t;
+  }
+  /** (Look 4, D906) The stars in front of the galaxy of a seed on the card (its own field of them), and where each cell of the sky begins among them. */
+  private frontBuf: { seed: number; buf: WebGLBuffer; starts: Uint32Array } | null = null;
+  private frontStarsOf(seed: number): { buf: WebGLBuffer; starts: Uint32Array } {
+    if (this.frontBuf?.seed === seed) return this.frontBuf;
+    const gl = this.gl, data = frontStars(seed);
+    const buf = this.frontBuf?.buf ?? gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    this.frontBuf = { seed, buf, starts: frontCellStarts(data) };
+    return this.frontBuf;
+  }
+
+  /** (Look 4, D906) Each design's one exposure, by its shape and the amounts of its light; the last one found. */
+  private exposures = new Map<string, number>();
+  private lastExposure = 1;
+  /** (Look 4) The maps the exposure is metered from: 512 texels across, the same whatever else is painted. */
+  private meterMaps: Prepared | null = null;
+  /**
+   * (Look 4) The light an exposure is metered from, drawn and read back a slice at a time (D900): for which design, how
+   * many of its rows are drawn, then its buffer and its fence.
+   */
+  private meterRead: { key: string; light: Target; row: number; pbo: WebGLBuffer | null; fence: WebGLSync | null } | null = null;
+  private dropMeterRead(): void {
+    const r = this.meterRead;
+    if (!r) return;
+    this.free(r.light);
+    if (r.pbo) this.gl.deleteBuffer(r.pbo);
+    if (r.fence) this.gl.deleteSync(r.fence);
+    this.meterRead = null;
+  }
+  /** (Look 4) The galaxy (its seed) the last exposure found was for: another galaxy's is no stand-in (D906). */
+  private lastExposureSeed = NaN;
+  private keepExposure(key: string, e: number, seed: number): number {
+    if (this.exposures.size > 64) this.exposures.clear();
+    this.exposures.set(key, e);
+    this.lastExposureSeed = seed;
+    return (this.lastExposure = e);
+  }
+  /** (Look 4) Whether a design's one exposure is metered (a view is not done before: D906). */
+  private metered(g: GalaxySettings, look: GalaxyAppearance): boolean { return this.exposures.has(exposureKey(g, look)); }
+  /**
+   * Look 4's one exposure for a design (D906; the plan's "One exposure per design"): metered once, face on, from its
+   * spread-out light only (the quick picture of its 512² maps from straight above, 384 px across, without the bright point
+   * in the middle, its single stars or the far galaxies), and used for every view, tile and frame. Kept by its shape and
+   * the amounts of its light (dust, young stars, glowing gas, the middle). `when`: `now`, its maps painted at once if need
+   * be (a still, a render, a face-on picture: they wait anyway); `slice`, a slice of them at a time (D900: the working
+   * view and the studio at rest), the last one found meanwhile; `last`, never painted (the studio while a dial moves);
+   * `ahead`, as `slice`, begun while the working view's own maps are painted. Only the same galaxy's last one stands in:
+   * for another galaxy, `slice` and `last` meter at once (its first picture, after its maps are painted).
+   */
+  designExposure(g: GalaxySettings, look: GalaxyAppearance, when: 'now' | 'slice' | 'last' | 'ahead' = 'now'): number {
+    const shape = volumeKey(g), key = exposureKey(g, look), seed = seedOf(g);
+    const had = this.exposures.get(key);
+    if (had !== undefined) { this.lastExposureSeed = seed; return (this.lastExposure = had); }
+    if ((when === 'slice' || when === 'last') && this.lastExposureSeed !== seed) when = 'now';
+    if (when === 'last') return this.lastExposure;
+    const gl = this.gl, size = SMALL_SIZE;
+    if (this.meterRead && this.meterRead.key !== key) this.dropMeterRead();
+    if (this.meterMaps && this.meterMaps.key !== shape) { this.freePrepared(this.meterMaps); this.meterMaps = null; }
+    this.meterMaps ??= this.makePrepared(g, DRAFT_MAP, 0);
+    const p = this.meterMaps;
+    if (!p) return this.lastExposure;
+    const shot = faceShot(size, pictureExtent(p.model));
+    if (when === 'now') {
+      this.dropMeterRead();
+      if (!p.done) this.paintAll(p, p);
+      const light = this.target(size, size, gl.RGBA16F, gl.NEAREST);
+      try {
+        this.drawQuick(p, look, shot, light, false, null, 0, size, false);
+        const px = new Float32Array(size * size * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, light.fb);
+        gl.readPixels(0, 0, size, size, gl.RGBA, gl.FLOAT, px);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return this.keepExposure(key, meterLight(px), seed);
+      } finally {
+        this.free(light);
+      }
+    }
+    // A slice at a time (D900), the last one found meanwhile: its maps, then its picture's rows, then its light read back
+    // once the card has it, each in the time this frame gives it.
+    this.pump('meter', () => { if (this.meterMaps === p) this.designExposure(g, look, 'ahead'); });
+    if (!p.done && !this.paintSlice(p, p, 'meter')) return this.lastExposure;
+    const m = (this.meterRead ??= { key, light: this.target(size, size, gl.RGBA16F, gl.NEAREST), row: 0, pbo: null, fence: null });
+    if (m.row < size) {
+      const ms = this.allow('meter');
+      if (ms > 0) {
+        const per = this.costs.unit('quick'), n = sliceRows(m.row, size, size, ms, per, null);
+        this.drawQuick(p, look, shot, m.light, false, null, m.row, m.row + n, false);
+        this.sent([{ kind: 'quick', est: n * size * per, units: n * size }]);
+        m.row += n;
+      }
+      if (m.row < size) return this.lastExposure;
+    }
+    if (!m.fence) {
+      m.pbo = gl.createBuffer()!;
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, m.pbo);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, size * size * 16, gl.STREAM_READ);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, m.light.fb);
+      gl.readPixels(0, 0, size, size, gl.RGBA, gl.FLOAT, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      m.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!;
+      gl.flush();
+      return this.lastExposure;
+    }
+    const st = gl.clientWaitSync(m.fence, 0, 0);
+    if (st === gl.TIMEOUT_EXPIRED) return this.lastExposure;
+    let e = this.lastExposure;
+    if (st !== gl.WAIT_FAILED) {
+      const px = new Float32Array(size * size * 4);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, m.pbo);
+      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      e = this.keepExposure(key, meterLight(px), seed);
+    }
+    this.dropMeterRead();
+    return e;
   }
 
   /** A small copy of a shot (for its glow and its exposure). */
@@ -1223,9 +1458,9 @@ export class GalaxyVolume {
     if (!this.ok) return null;
     this.frame(now);
     const wk = this.work;
-    // (The maps a slice at a time: D900.)
+    // (The maps a slice at a time: D900. Look 4: its one exposure's too, meanwhile: D906.)
     const p = this.prepare(g, DETAIL.work.map, 'maps');
-    if (!p) return null;
+    if (!p) { if (galaxyLookOf(g) >= 4) this.designExposure(g, look, 'ahead'); return null; }
     // (The key of what its light shows: any change starts the samples again. Brightness and glow act on the picture
     // alone, so the light gathered is kept: D491.)
     const full = shotOf(view, k);
@@ -1249,8 +1484,10 @@ export class GalaxyVolume {
     // (Until this view has a sample, the latest picture there is: D900.)
     const shown = this.latest(acc);
     if (this.canvas.width !== shown.sample.w || this.canvas.height !== shown.sample.h) { this.canvas.width = shown.sample.w; this.canvas.height = shown.sample.h; }
-    this.display(this.mean(shown), look.glow > 0 ? sm.glow : null, look, sm.exposure, shown.shot ?? shot, 0, 0, alpha, null, 7);
-    const done = !moving && acc.n >= max && this.smallDone(sm) && !this.closes.next;
+    // (Look 4: the design's one exposure, whatever the view: D906.)
+    const exposure = p.look >= 4 ? this.designExposure(g, look, 'slice') : sm.exposure;
+    this.display(this.mean(shown), look.glow > 0 ? sm.glow : null, look, exposure, shown.shot ?? shot, 0, 0, alpha, null, 7, GRAIN, { p, sky: !alpha });
+    const done = !moving && acc.n >= max && this.smallDone(sm) && !this.closes.next && (p.look < 4 || this.metered(g, look));
     return { canvas: this.canvas, samples: acc.n, done, close: close?.texel ?? 0 };
   }
   /**
@@ -1347,7 +1584,7 @@ export class GalaxyVolume {
     // a computer without a graphics card is not taken for one at rest between two of its frames.)
     if (now - st.last < 2000 && now - wk.changed < 2000) st.gap = st.gap * 0.6 + (now - st.last) * 0.4;
     st.last = now;
-    const moving = this.pace(key, now, Math.max(DESIGN_MOVING_MS, Math.min(1500, st.gap * 2.5)));
+    const hold = Math.max(DESIGN_MOVING_MS, Math.min(1500, st.gap * 2.5)), moving = this.pace(key, now, hold);
     // (Without a graphics card the resting 3D is drawn with its fewest pixels, so that it sharpens in good time; since
     // D900 a slice at a time, so that a dial taken meanwhile answers at once. The quick picture is drawn at full size
     // at rest, a slice at a time too.)
@@ -1361,7 +1598,9 @@ export class GalaxyVolume {
     // The maps: the full ones once painted (at rest, a strip or two a frame); until then, and while the shape moves, the
     // draft maps (for the quick picture, drawn small while moving, 256², a quarter of the time of 512²).
     let big = this.prepared && this.prepared.key === shape && this.prepared.done ? this.prepared : null;
-    if (!big && !moving) big = this.prepare(g, DETAIL.work.map, 'maps');
+    // (Begun once the studio has rested a moment longer than a dial's pause: making them holds the page about 0.2 s
+    // without a graphics card (their single stars and clouds), and a drag's next step waited for it, D906.)
+    if (!big && !moving && now - wk.changed >= hold + DESIGN_SETTLE_MS) big = this.prepare(g, DETAIL.work.map, 'maps');
     let dShot = scaledShot(whole, f);
     const maps = big ?? this.prepareDraft(g, draft === 'quick' ? DRAFT_MAP / 2 : DRAFT_MAP);
     if (!maps) return null;
@@ -1392,7 +1631,9 @@ export class GalaxyVolume {
       }
       const qq = st.quick;
       if (look.glow > 0 && qq.blurred !== qq.drawn) { this.blurGlow(qq.small!, qq.glow!, qq.tmp!); qq.blurred = qq.drawn; }
-      draftLight = qq.light!; draftGlow = look.glow > 0 ? qq.glow : null; draftExposure = qq.exposure; drawnDraft = `q${qq.drawn}`;
+      // (Look 4: the design's one exposure, metered once the studio has rested long enough for its picture at full size:
+      // not between a dial's steps, D906.)
+      draftLight = qq.light!; draftGlow = look.glow > 0 ? qq.glow : null; draftExposure = maps.look >= 4 ? this.designExposure(g, look, !moving && qq.whole && qq.for === dKey ? 'slice' : 'last') : qq.exposure; drawnDraft = `q${qq.drawn}`;
     } else {
       if (!st.low || st.low.sample.w !== dShot.width || st.low.sample.h !== dShot.height) { this.freeAccumulator(st.low); st.low = this.accumulator(dShot.width, dShot.height, false); }
       const low = st.low;
@@ -1405,7 +1646,7 @@ export class GalaxyVolume {
         const sm = this.smallStep(maps, look, full, dKey);
         st.lowExposure = sm.exposure;
       }
-      draftLight = this.mean(low); draftGlow = look.glow > 0 && wk.small ? wk.small.glow : null; draftExposure = st.lowExposure;
+      draftLight = this.mean(low); draftGlow = look.glow > 0 && wk.small ? wk.small.glow : null; draftExposure = maps.look >= 4 ? this.designExposure(g, look, !moving && low.n >= 1 ? 'slice' : 'last') : st.lowExposure;
       drawnDraft = `l${st.lowDrawn}|${wk.small?.blurred}`;
     }
     /** What a frame shows: when it is what the canvas holds already, the canvas is left as it is (`fresh` false). */
@@ -1418,7 +1659,7 @@ export class GalaxyVolume {
     const fit = (s: GalaxyShot) => { if (this.canvas.width !== s.width || this.canvas.height !== s.height) { this.canvas.width = s.width; this.canvas.height = s.height; } };
     if (moving || !big) {
       const fresh = shows(`d|${drawnDraft}|${draftExposure}`);
-      if (fresh) { fit(dShot); this.display(draftLight, draftGlow, look, draftExposure, dShot, 0, 0, false, null, 7); }
+      if (fresh) { fit(dShot); this.display(draftLight, draftGlow, look, draftExposure, dShot, 0, 0, false, null, 7, GRAIN, { p: maps, sky: true }); }
       return { canvas: this.canvas, samples: 0, done: false, draft, shown: 0, full: !!big, fresh };
     }
     // At rest: the 3D gathers light; the draft stays until it is cleaner, then one cross-fade (no samples meanwhile, so
@@ -1437,24 +1678,26 @@ export class GalaxyVolume {
     if (!fading && acc.n < max && this.sampleSlice('3d', acc, dspec, false, now) && acc.n > 0) this.tookSample(acc.took);
     if (!fading) this.pump('3d', () => { if (acc.key === dspec.key && acc.n < max && this.live(big, close) && this.sampleSlice('3d', acc, dspec) && acc.n > 0) this.tookSample(acc.took); });
     const sm = this.smallStep(big, look, full, `${key}|full`, !fading);
+    // (Look 4: the design's one exposure for the 3D as for the drafts, D906: metered by the draft's frames before the 3D is seen.)
+    const exposure = big.look >= 4 ? this.designExposure(g, look, fade > 0 ? 'slice' : 'last') : sm.exposure;
     let fresh: boolean;
     if (fade >= 1) {
-      fresh = shows(`s|${acc.key}|${acc.n}|${sm.exposure}|${sm.blurred}`);
-      if (fresh) { fit(shot); this.display(this.mean(acc), look.glow > 0 ? sm.glow : null, look, sm.exposure, shot, 0, 0, false, null, 7); }
+      fresh = shows(`s|${acc.key}|${acc.n}|${exposure}|${sm.blurred}`);
+      if (fresh) { fit(shot); this.display(this.mean(acc), look.glow > 0 ? sm.glow : null, look, exposure, shot, 0, 0, false, null, 7, GRAIN, { p: big, sky: true }); }
     } else if (fade > 0) {
       fresh = shows(`f|${fade}`);
       fit(whole);
       const t = st.sharp = this.sized(st.sharp, shot.width, shot.height, gl.RGBA8, gl.LINEAR);
-      this.display(this.mean(acc), look.glow > 0 ? sm.glow : null, look, sm.exposure, shot, 0, 0, false, t.fb, 7);
+      this.display(this.mean(acc), look.glow > 0 ? sm.glow : null, look, exposure, shot, 0, 0, false, t.fb, 7, GRAIN, { p: big, sky: true });
       this.lay(t, whole, 1);
       const u = st.shown = this.sized(st.shown, dShot.width, dShot.height, gl.RGBA8, gl.LINEAR);
-      this.display(draftLight, draftGlow, look, draftExposure, dShot, 0, 0, false, u.fb, 7);
+      this.display(draftLight, draftGlow, look, draftExposure, dShot, 0, 0, false, u.fb, 7, GRAIN, { p: maps, sky: true });
       this.lay(u, whole, 1 - fade);
     } else {
       fresh = shows(`d|${drawnDraft}|${draftExposure}`);
-      if (fresh) { fit(dShot); this.display(draftLight, draftGlow, look, draftExposure, dShot, 0, 0, false, null, 7); }
+      if (fresh) { fit(dShot); this.display(draftLight, draftGlow, look, draftExposure, dShot, 0, 0, false, null, 7, GRAIN, { p: maps, sky: true }); }
     }
-    const done = fade >= 1 && acc.n >= max && this.smallDone(sm) && !this.closes.next;
+    const done = fade >= 1 && acc.n >= max && this.smallDone(sm) && !this.closes.next && (big.look < 4 || this.metered(g, look));
     return { canvas: this.canvas, samples: acc.n, done, draft, shown: fade, full: true, fresh };
   }
   /** The Galaxy Studio's own parts (D491): its draft maps, its quick picture, its low picture, its cross-fade. */
@@ -1509,8 +1752,8 @@ export class GalaxyVolume {
    * The quick picture's light in a shot (D491), into a target of its size; `background`: the far galaxies behind. Rows
    * r0..r1 of it (from the top; D900: a slice at a time at rest), else the whole.
    */
-  private drawQuick(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, into: Target, background: boolean, close: Painted | null, r0 = 0, r1 = into.h): void {
-    const gl = this.gl, P = p.look >= 2 ? this.two().quick : this.extras().quick, q = p.params;
+  private drawQuick(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, into: Target, background: boolean, close: Painted | null, r0 = 0, r1 = into.h, core = true): void {
+    const gl = this.gl, P = p.look >= 4 ? this.four().quick : p.look >= 2 ? this.two().quick : this.extras().quick, q = p.params;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.fb);
     gl.viewport(0, 0, into.w, into.h);
     const part = r0 > 0 || r1 < into.h;
@@ -1520,6 +1763,7 @@ export class GalaxyVolume {
     this.camera(P, s, 0, 0, into.w, into.h, [0.5, 0.5]);
     this.galaxy(P, p, look, close);
     this.body(P, q, look);
+    if (!core) gl.uniform4f(P.u('u_barI'), q.barI[0], q.barI[1], 0, q.barI[3]);
     gl.uniform1f(P.u('u_bg'), background ? look.background : 0);
     gl.uniform4f(P.u('u_quick'), thickShare(q), QUICK_STEPS, DETAIL.work.steps, 0);
     gl.bindVertexArray(this.empty);
@@ -1594,7 +1838,7 @@ export class GalaxyVolume {
     this.quickPicture(p, look, shot, qp, true, this.closeAtOnce(p, shot));
     if (look.glow > 0) this.blurGlow(qp.small!, qp.glow!, qp.tmp!);
     if (this.canvas.width !== shot.width || this.canvas.height !== shot.height) { this.canvas.width = shot.width; this.canvas.height = shot.height; }
-    this.display(qp.light!, look.glow > 0 ? qp.glow : null, look, qp.exposure, shot, 0, 0, false, null, 7);
+    this.display(qp.light!, look.glow > 0 ? qp.glow : null, look, p.look >= 4 ? this.designExposure(g, look) : qp.exposure, shot, 0, 0, false, null, 7, GRAIN, { p, sky: true });
     return this.canvas;
   }
   private quickOwn: QuickParts = quickParts();
@@ -1623,12 +1867,13 @@ export class GalaxyVolume {
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
     gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, light);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    const exposure = meterLight(light);
+    // (Look 4: the design's one exposure, D906.)
+    const exposure = p.look >= 4 ? this.designExposure(g, look) : meterLight(light);
     // (Close in, a close map, painted at once: D435.)
     const close = this.closeAtOnce(p, shot);
     for (let i = 0; i < Math.max(1, samples); i++) this.sampleAll(a, { key: 'still', p, look, shot, x0: 0, y0: 0, detail: 'work', background: !alpha, close });
     if (this.canvas.width !== shot.width || this.canvas.height !== shot.height) { this.canvas.width = shot.width; this.canvas.height = shot.height; }
-    this.display(this.mean(a), look.glow > 0 ? sm.glow : null, look, exposure, shot, 0, 0, alpha, null, 7);
+    this.display(this.mean(a), look.glow > 0 ? sm.glow : null, look, exposure, shot, 0, 0, alpha, null, 7, GRAIN, { p, sky: !alpha });
     return this.canvas;
   }
   private stillParts: { acc: Accumulator | null; small: Small | null } = { acc: null, small: null };
@@ -1658,7 +1903,7 @@ export class GalaxyVolume {
       this.quickSmall(p, look, shot, qp, false);
       if (look.glow > 0) this.blurGlow(qp.small!, qp.glow!, qp.tmp!);
       if (this.canvas.width !== size || this.canvas.height !== size) { this.canvas.width = size; this.canvas.height = size; }
-      this.display(light, look.glow > 0 ? qp.glow : null, look, qp.exposure, shot, 0, 0, false, null, 7, 0);
+      this.display(light, look.glow > 0 ? qp.glow : null, look, p.look >= 4 ? this.designExposure(g, look) : qp.exposure, shot, 0, 0, false, null, 7, 0, { p, sky: false });
       // (A card lost meanwhile drew nothing: no picture rather than a black one, D900.)
       if (!this.ok) return null;
       const out = new OffscreenCanvas(size, size);
@@ -1805,7 +2050,8 @@ export class GalaxyVolume {
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
       gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, light);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      const exposure = meterLight(light);
+      // (Look 4: the design's one exposure, D906.)
+      const exposure = p.look >= 4 ? this.designExposure(g, look) : meterLight(light);
       const out = o.into && o.into.width === shot.width && o.into.height === shot.height ? o.into : new OffscreenCanvas(shot.width, shot.height);
       const ctx = out.getContext('2d')!;
       o.onCanvas?.(out);
@@ -1827,7 +2073,7 @@ export class GalaxyVolume {
         const spec: SampleSpec = { key: a.key, p, look, shot, x0, y0, detail: 'render', background: o.background ?? !alpha, close };
         for (let sIdx = 0; sIdx < samples; sIdx++) while (!this.sampleSlice('render', a, spec)) await turn();
         check();
-        this.display(this.mean(a), look.glow > 0 ? sm.glow : null, look, exposure, shot, x0, y0, alpha, a.out!.fb, 7);
+        this.display(this.mean(a), look.glow > 0 ? sm.glow : null, look, exposure, shot, x0, y0, alpha, a.out!.fb, 7, GRAIN, { p, sky: o.background ?? !alpha });
         const px = new Uint8ClampedArray(w * h * 4);
         gl.bindFramebuffer(gl.FRAMEBUFFER, a.out!.fb);
         gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);

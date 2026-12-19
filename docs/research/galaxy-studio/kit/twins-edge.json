@@ -1,0 +1,17 @@
+[
+ {"name": "NGC 891", "galaxy": "NGC 891, edge on (its northern half)", "file": "refs/edge/potw1220a.jpg",
+  "source": "https://esahubble.org/images/potw1220a/", "download": "https://cdn.esahubble.org/archives/images/screen/potw1220a.jpg", "sha256": "a38612d49ddb2aa689d4e3423dd734f274269c680dd874d9f2b20d4c42de176b",
+  "credit": "ESA/Hubble & NASA; acknowledgement: Nick Rose", "licence": "CC BY 4.0 (ESA/Hubble)"},
+ {"name": "NGC 4565", "galaxy": "NGC 4565, edge on (its disc close in)", "file": "refs/edge/potw1228a.jpg",
+  "source": "https://esahubble.org/images/potw1228a/", "download": "https://cdn.esahubble.org/archives/images/screen/potw1228a.jpg", "sha256": "5dc7e20c6f18ee6c5782bafcb019c8863e8163e671eedb4cd39740b4eed0d1f2",
+  "credit": "ESA/Hubble & NASA", "licence": "CC BY 4.0 (ESA/Hubble)"},
+ {"name": "NGC 4013", "galaxy": "NGC 4013, edge on", "file": "refs/edge/opo0107a.jpg",
+  "source": "https://esahubble.org/images/opo0107a/", "download": "https://cdn.esahubble.org/archives/images/screen/opo0107a.jpg", "sha256": "45ea8adef3844b75323b239c385b2fce97d97e11ecfb2b468beb1dbf0a67ee64",
+  "credit": "NASA/ESA and The Hubble Heritage Team (STScI/AURA)", "licence": "NASA/STScI Hubble Heritage: not under copyright in the United States, credit asked; hosted by ESA/Hubble"},
+ {"name": "NGC 5907", "galaxy": "NGC 5907, edge on (whole, from the ground)", "file": "refs/edge/noao-n5907ehrhorn.jpg",
+  "source": "https://noirlab.edu/public/images/noao-n5907ehrhorn/", "download": "https://storage.noirlab.edu/media/archives/images/screen/noao-n5907ehrhorn.jpg", "sha256": "b85f3f868d55eae748c988771bb39b49eca0c98546e28d72464befdaf94a9dc6",
+  "credit": "KPNO/NOIRLab/NSF/AURA/Brad Ehrhorn/Adam Block", "licence": "CC BY 4.0 (NOIRLab)"},
+ {"name": "NGC 4565 (ESO)", "galaxy": "NGC 4565, edge on (whole, from the ground)", "file": "refs/edge/eso0525a.jpg",
+  "source": "https://www.eso.org/public/images/eso0525a/", "download": "https://cdn.eso.org/images/screen/eso0525a.jpg", "sha256": "cc4946f39cb482d6428acf712c76dfd8f4069d5f8f8c302b4736aea404b5b41a",
+  "credit": "ESO", "licence": "CC BY 4.0 (ESO)"}
+]

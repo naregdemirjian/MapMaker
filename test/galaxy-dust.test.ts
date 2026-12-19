@@ -1,7 +1,8 @@
 // Look 3 (D905; the Galaxy Studio's step 5a; the plan D488, section 4, "The look: texture at every scale"): dust placed
 // by the star clouds (lanes on the arms' inner edges hugging the chains of complexes, feathers, dark clouds, a web into
 // the middle, a bar's lanes, the middle's spiral), with widths in light-years whatever the galaxy's size; colours from
-// star ages (galaxy-ages.ts). Only studio galaxies made from step 5a on are drawn so: today's galaxies and look 2's keep
+// star ages (galaxy-ages.ts). Only studio galaxies made at step 5a are drawn so (look 4's from step 5b on: look 3's maps,
+// clouds and colours through a camera, D906): today's galaxies and look 2's keep
 // their programs, clouds and colours. Look 3 is frozen once released: its fingerprints are renewed only with a decision
 // entry (GALAXY_FINGERPRINTS=write npm test -- test/galaxy-dust.test.ts).
 import { test } from 'node:test';
@@ -19,8 +20,8 @@ import { cloudSlice } from '../src/space/galaxy-volume.ts';
 import * as GLSL from '../src/space/galaxy-glsl.ts';
 
 const SIX = { kind: 'invented' as const, seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
-/** A studio galaxy made now (look 3). */
-const studio = (g: Omit<GalaxySettings, 'v' | 'design'> = SIX, names = 1): GalaxySettings => ({ ...g, v: 2, design: newDesign(g, names) });
+/** A studio galaxy made at step 5a (look 3: its record says so; new ones are look 4's since D906). */
+const studio = (g: Omit<GalaxySettings, 'v' | 'design'> = SIX, names = 1): GalaxySettings => { const d = newDesign(g, names); return { ...g, v: 2, design: { ...d, gen: { ...d.gen, look: 3 } } }; };
 const modelOf = (g: GalaxySettings) => galaxyModel(g) as StudioModel;
 const sha = (x: string | ArrayBufferView): string => createHash('sha256').update(typeof x === 'string' ? x : new Uint8Array(x.buffer, x.byteOffset, x.byteLength)).digest('hex');
 const RAD = Math.PI / 180;
@@ -32,9 +33,10 @@ function dustOf(d: Float32Array): Array<{ x: number; y: number; a: number; b: nu
 }
 const median = (l: number[]): number => { const s = [...l].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
 
-test('look 3 for studio galaxies made from step 5a on; look 2 and today\'s keep theirs; its maps and clouds made from look 2\'s, each change found once (D905)', () => {
+test('look 3 for studio galaxies made at step 5a (look 4 from step 5b on); look 2 and today\'s keep theirs; its maps and clouds made from look 2\'s, each change found once (D905, D906)', () => {
   const g = studio();
   assert.equal(galaxyLookOf(g), 3);
+  assert.equal(galaxyLookOf({ ...g, design: newDesign(SIX, 1) }), 4, 'one made now: look 4');
   const d2 = { ...g.design!, gen: { ...g.design!.gen, look: 2 } };
   assert.equal(galaxyLookOf({ ...g, design: d2 }), 2, 'one made at step 4b stays look 2');
   assert.equal(galaxyLookOf(SIX), 1, 'today\'s');

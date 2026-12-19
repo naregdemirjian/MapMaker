@@ -1140,3 +1140,194 @@ void main() {
   }
   o = u_alpha == 1 ? vec4(c, max(c.r, max(c.g, c.b))) : vec4(c, 1.0);
 }`;
+
+// ---------- Look 4 (D906; the Galaxy Studio's step 5b): look 3 through a Hubble-like camera ----------
+
+/**
+ * (Look 4's dust, D906.) The dust's clumps at a point, never repeating: look 1's block of noise tiles every 4,200
+ * light-years at the Milky Way's size (its clumps' size), and at the working detail its clumps were that one lookup
+ * alone. Here two lookups at every detail (the second turned and scaled by amounts unrelated to the first's), the first
+ * bent along the plane by the slow noise that lifts dust above it, so that neither lattice lines up again anywhere: the
+ * same mix of the two as a render's before (0.62, 0.38). The second number: the lifted dust's noise, as before.
+ */
+const DUST_NOISE4 = /* glsl */ `
+const mat3 TURN_A = mat3(0.8775826, 0.4794255, 0.0, -0.4794255, 0.8775826, 0.0, 0.0, 0.0, 1.0);
+const mat3 TURN_B = mat3(-0.3232896, 0.9463001, 0.0, -0.9463001, -0.3232896, 0.0, 0.0, 0.0, 1.0);
+vec2 dustNoise(vec3 p) {
+  vec2 big = texture(u_noise, p / (u_dust.z * 2.3) + 0.71).rg;
+  vec3 q = p / u_dust.z;
+  q.xy += vec2(0.8506508, 0.5257311) * ((big.x - 0.5) * 1.8);
+  return vec2(texture(u_noise, TURN_A * q).r * 0.62 + texture(u_noise, TURN_B * q * 3.41 + 0.37).g * 0.38, big.y);
+}
+`;
+/** Look 4's dust where look 1's reads its noise (its density at a point: `dustAt`), each edit once. */
+const DUST_AT4: ReadonlyArray<readonly [string, string]> = [[
+  `float dustAt(vec3 p, float sigma, float detail) {
+  if (sigma <= 0.0) return 0.0;
+  float n = texture(u_noise, p / u_dust.z).r;
+  if (detail > 0.5) n = n * 0.62 + texture(u_noise, p / (u_dust.z * 0.27) + 0.37).g * 0.38;
+  float clump = mix(1.0, max(0.0, 0.25 + 1.5 * n), u_dust.y);
+  float lifted = u_dust.w * sech2n(p.z, u_h.w * 3.5) * smoothstep(0.55, 0.85, texture(u_noise, p / (u_dust.z * 2.3) + 0.71).g);`,
+  `${DUST_NOISE4}float dustAt(vec3 p, float sigma, float detail) {
+  if (sigma <= 0.0) return 0.0;
+  vec2 nb = dustNoise(p);
+  float clump = mix(1.0, max(0.0, 0.25 + 1.5 * nb.x), u_dust.y);
+  float lifted = u_dust.w * sech2n(p.z, u_h.w * 3.5) * smoothstep(0.55, 0.85, nb.y);`,
+]];
+/** And where look 2's column of dust in front of the thin sheet reads it (`dustColumn`). */
+const DUST_COLUMN4: ReadonlyArray<readonly [string, string]> = [[
+  `float dustColumn(vec3 p, float sigma, float detail, float za, float zb) {
+  if (sigma <= 0.0) return 0.0;
+  float n = texture(u_noise, p / u_dust.z).r;
+  if (detail > 0.5) n = n * 0.62 + texture(u_noise, p / (u_dust.z * 0.27) + 0.37).g * 0.38;
+  float clump = mix(1.0, max(0.0, 0.25 + 1.5 * n), u_dust.y);
+  float lifted = u_dust.w * smoothstep(0.55, 0.85, texture(u_noise, p / (u_dust.z * 2.3) + 0.71).g);`,
+  `float dustColumn(vec3 p, float sigma, float detail, float za, float zb) {
+  if (sigma <= 0.0) return 0.0;
+  vec2 nb = dustNoise(p);
+  float clump = mix(1.0, max(0.0, 0.25 + 1.5 * nb.x), u_dust.y);
+  float lifted = u_dust.w * smoothstep(0.55, 0.85, nb.y);`,
+]];
+/**
+ * (Look 4's dust, D906.) The dust lies in flat clouds along the plane: thin seen from above, opaque seen from the side.
+ * Seen straight down its dimming is look 3's in every colour (its law: the near-infrared 0.6 of the visual, the blue
+ * 1.34); toward edge on each cloud the ray crosses grows opaque (its depth seen from above, \`u_flat\`, over the ray's share
+ * along the plane's normal, less one), so the light that passes goes between them and is dimmed nearly alike in every
+ * colour, the visual as before: a lane seen edge on dark and grey, as Hubble's NGC 891 and NGC 4013 show it (their lanes'
+ * floor as blue over red as the disc beside them, 0.94 to 1.04), where a smooth dust's is a bright orange band.
+ */
+const FLAT4 = /* glsl */ `
+uniform vec2 u_flat;        // (look 4) the dust's flat clouds: one's depth seen straight down; the young stars' and glowing gas's birth clouds' (0: none)
+/** The dust's dimming in each colour, the visual's 1, for a ray whose share along the plane's normal is rz. */
+vec3 kappaAt(float rz) {
+  float t = u_flat.x * (1.0 / max(rz, 1.0e-4) - 1.0);
+  return t > 1.0e-4 ? (1.0 - exp(-u_kappa * t)) / (1.0 - exp(-t)) : u_kappa;
+}
+/** How much of the young stars' and glowing gas's light leaves the flat clouds they were born in along a ray whose share along the plane's normal is rz (all of it seen straight down). */
+float bornIn(float rz) { return exp(-u_flat.y * (1.0 / max(rz, 1.0e-4) - 1.0)); }
+`;
+/**
+ * A program of look 4's with its dust's dimming from its flat clouds (every use of the law), and (`young`: the uses of the
+ * young stars' and glowing gas's gains in its main part, each counted) their light leaving their birth clouds, worked out
+ * after the line that finds the ray's slant (`after`).
+ */
+function flatClouds(src: string, before: string, after: string, rz: string, uses: number, young = 0): string {
+  const n = src.split('u_kappa * ').length - 1;
+  if (n !== uses) throw new Error(`galaxy look 4: the dust's law used ${n} times, not ${uses}`);
+  let out = src.split('u_kappa * ').join('kap * ');
+  let add = `    vec3 kap = kappaAt(${rz});\n`;
+  if (young) {
+    const at = out.indexOf('void main() {'), head = out.slice(0, at), body = out.slice(at);
+    const m = body.split('u_gain.x').length - 1, g = body.split('u_gain.y').length - 1;
+    if (m !== young || g !== young) throw new Error(`galaxy look 4: the young light's gains used ${m} and ${g} times, not ${young}`);
+    out = head + body.split('u_gain.x').join('gain.x').split('u_gain.y').join('gain.y');
+    add += `    vec4 gain = vec4(u_gain.xy * bornIn(${rz}), u_gain.zw);\n`;
+  }
+  return lookTwo(out, [[before, FLAT4 + before], [after, after + add]]);
+}
+
+/**
+ * Look 4's 3D (D906): look 2's (look 3's), its dust's clumps never repeating, read alike at the working detail and in a
+ * render (look 2's working view read only the first, coarser lookup).
+ */
+export const VOLUME4_FS = flatClouds(lookTwo(VOLUME2_FS, [...DUST_AT4, ...DUST_COLUMN4]), 'uniform vec4 u_plane;', '    float rz = max(abs(rd.z), 1.0e-5), hz = length(rd.xy);\n', 'rz', 2, 2);
+/** Look 4's quick picture (D906): look 2's (look 3's), its dust's clumps as look 4's 3D reads them. */
+export const QUICK4_FS = flatClouds(lookTwo(QUICK2_FS, [...DUST_AT4, ...DUST_COLUMN4,
+  ['          float n = texture(u_noise, Pk / u_dust.z).r;\n', '          float n = dustNoise(Pk).x;\n'],
+  ['        float lifted = u_dust.w * sm(0.55, 0.85, texture(u_noise, Pc / (u_dust.z * 2.3) + 0.71).g);', '        float lifted = u_dust.w * sm(0.55, 0.85, dustNoise(Pc).y);'],
+]), 'uniform vec4 u_quick;', '    float rz = max(abs(rd.z), 1.0e-5), hz = length(rd.xy);\n', 'rz', 4, 4);
+/** Look 4's single stars (D906): dimmed by the dust in front of them as look 4's 3D has it. */
+export const STARS4_VS = flatClouds(lookTwo(STARS_VS, DUST_AT4), 'uniform float u_psf;', '  float zd = u_h.w * 4.0;\n', 'abs(to.z)', 1);
+
+/**
+ * Look 4's stars in front (D906; galaxy-camera.ts): the stars of our own galaxy between the camera and the one
+ * photographed, fixed on the sky, each a quad round the place its way falls in the picture (none on a flat chart, which
+ * has no sky), as far as its light reaches; its light spread as the camera spreads a point: a core in the picture's own
+ * pixels, a halo and four spikes growing with the picture, its light (given at the reference size) as the picture's size
+ * squared. Added into a target of the picture's light (after its exposure: the developing adds them).
+ */
+export const FRONT_VS = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 a_corner;
+in vec4 a_star;             // its way on the sky (a unit vector), its light
+in vec3 a_col;              // its colour
+${CAMERA}
+uniform vec4 u_front;       // the core's spread (px); the halo's share and size (px at the reference size); the picture's size over the reference's
+uniform vec4 u_spikes;      // the spikes' share, width (px), length (px at the reference size, for a light of 20; growing as the light's 0.35th power), turn (radians)
+out vec2 v_d;
+flat out vec3 v_light;
+flat out float v_len, v_reach;
+void main() {
+  float depth = dot(a_star.xyz, u_fwd);
+  float k = u_front.w, len = u_spikes.z * k * pow(a_star.w / 20.0, 0.35), light = a_star.w * k * k, hs = u_front.z * k;
+  // (As far as it shows, half a level in 255: the core; the halo while brighter than that; the spikes likewise, four of
+  // their lengths at most, faded out before the quad's edge.)
+  float halo = hs * log(max(1.0, light * u_front.y / (6.2831853 * hs * hs * 0.002)));
+  float spikes = min(len * log(max(1.0, light * u_spikes.x / (10.0265 * u_spikes.y * max(len, 1.0) * 0.002))), len * 4.0);
+  float reach = max(max(1.0 + u_front.x * 3.5, halo), spikes);
+  if (u_ortho.x > 0.5 || depth < 0.05) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); v_d = vec2(0.0); v_light = vec3(0.0); v_len = 1.0; v_reach = 1.0; return; }
+  vec2 c = vec2(dot(a_star.xyz, u_right), -dot(a_star.xyz, u_up)) * (u_focal / depth);
+  vec2 s = u_centre + vec2(c.x * u_rot.x - c.y * u_rot.y, c.x * u_rot.y + c.y * u_rot.x) - u_offset;
+  if (s.x < -reach || s.y < -reach || s.x > u_tile.x + reach || s.y > u_tile.y + reach) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); v_d = vec2(0.0); v_light = vec3(0.0); v_len = 1.0; v_reach = 1.0; return; }
+  vec2 q = s + a_corner * reach;
+  gl_Position = vec4(q.x / u_tile.x * 2.0 - 1.0, 1.0 - q.y / u_tile.y * 2.0, 0.0, 1.0);
+  v_d = a_corner * reach;
+  // (Its light per pixel as the picture's size squared over the reference's: a picture a quarter the size shows it as a
+  // sixteenth, as it does the galaxy's light, so that a small picture does not fill with stars.)
+  v_light = a_col * light;
+  v_len = max(len, 1.0);
+  v_reach = reach;
+}`;
+export const FRONT_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 v_d;
+flat in vec3 v_light;
+flat in float v_len, v_reach;
+uniform vec4 u_front, u_spikes;
+out vec4 o;
+void main() {
+  // (The picture's rows run down; the spikes' turn from its axes.)
+  vec2 d = v_d;
+  float r2 = dot(d, d), sc = u_front.x, hs = u_front.z * u_front.w, w = u_spikes.y;
+  float core = exp(-r2 / (2.0 * sc * sc)) / (6.2831853 * sc * sc);
+  float halo = exp(-sqrt(r2) / hs) / (6.2831853 * hs * hs);
+  vec2 u1 = vec2(cos(u_spikes.w), sin(u_spikes.w)), u2 = vec2(-u1.y, u1.x);
+  float a = dot(d, u1), b = dot(d, u2);
+  float spikes = (exp(-b * b / (2.0 * w * w)) * exp(-abs(a) / v_len) + exp(-a * a / (2.0 * w * w)) * exp(-abs(b) / v_len)) / (4.0 * 2.5066283 * w * v_len);
+  float fade = 1.0 - smoothstep(0.75 * v_reach, v_reach, max(abs(d.x), abs(d.y)));
+  o = vec4(v_light * ((1.0 - u_front.y - u_spikes.x) * core + (u_front.y * halo + u_spikes.x * spikes) * fade), 0.0);
+}`;
+
+/**
+ * Look 4's developing (D906): look 1's, with the camera's sky (galaxy-camera.ts) before the stretch: the stars in front
+ * added to the light after its exposure, then the sky's level and the grain, the light's own noise (photon noise from
+ * the light and the sky together, and a floor), each colour apart, neighbouring pixels sharing half of it (a lattice of
+ * numbers at the pixels' corners, four to a pixel), from the whole picture's pixels, so that tiles meet without a seam.
+ * The grain after the stretch (look 1's, against banding) goes: the camera's grain does its work.
+ */
+export const DISPLAY4_FS = lookTwo(DISPLAY_FS, [
+  ['uniform sampler2D u_glow;\n', 'uniform sampler2D u_glow;\nuniform sampler2D u_front;\nuniform vec4 u_sky;         // the sky\'s level, its photon noise, the floor; 1: the camera\'s sky (0: none)\nuniform float u_frontGain;  // the stars in front: how bright (0: none)\n'],
+  ['float asinh_(float x) { return log(x + sqrt(x * x + 1.0)); }\n', `float asinh_(float x) { return log(x + sqrt(x * x + 1.0)); }
+uvec3 pcg3(uvec3 v) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  v ^= v >> 16u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  return v;
+}
+/** The camera's grain at a pixel of the whole picture (each colour apart; mean 0, spread 1). */
+vec3 grainAt(vec2 s) {
+  ivec2 c = ivec2(floor(s)) + 16;
+  vec3 sum = vec3(0.0);
+  for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) sum += vec3(pcg3(uvec3(uvec2(c + ivec2(i, j)), u_seed)) >> 8u) / 16777216.0 - 0.5;
+  return sum * 1.7320508;
+}
+`],
+  ['  v = max(v * u_exposure, 0.0);\n', `  v = max(v * u_exposure, 0.0);
+  if (u_sky.w > 0.5) {
+    v += texelFetch(u_front, p, 0).rgb * u_frontGain;
+    vec2 s = vec2(gl_FragCoord.x, u_tile.y - gl_FragCoord.y) + u_offset;
+    v = max(v + u_sky.x + grainAt(s) * sqrt(u_sky.y * (v + u_sky.x) + u_sky.z * u_sky.z), 0.0);
+  }
+`],
+]);

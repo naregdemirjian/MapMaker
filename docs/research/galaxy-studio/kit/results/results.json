@@ -285,67 +285,67 @@
     1280
    ],
    "crop": null,
-   "r_half_source_px": 301.0,
-   "scale": 0.7309,
+   "r_half_source_px": 299.3,
+   "scale": 0.735,
    "judged_px": [
-    936,
-    936
+    941,
+    941
    ],
    "px": [
-    936,
-    936
+    941,
+    941
    ],
-   "sky": 0.0,
+   "sky": 0.027,
    "q": 0.97,
-   "r_half_px": 220.2,
-   "fine0.02": 0.175,
-   "fine0.05": 0.215,
-   "fine0.15": 0.271,
+   "r_half_px": 220.1,
+   "fine0.02": 0.182,
+   "fine0.05": 0.224,
+   "fine0.15": 0.281,
    "core_rgb": [
-    0.824,
-    0.741,
+    0.823,
+    0.74,
     0.676
    ],
    "core_b/r": 0.82,
    "arm_rgb": [
-    0.35,
-    0.357,
-    0.384
+    0.358,
+    0.364,
+    0.391
    ],
-   "arm_b/r": 1.1,
+   "arm_b/r": 1.09,
    "outer_rgb": [
-    0.205,
-    0.222,
-    0.251
+    0.22,
+    0.237,
+    0.266
    ],
-   "outer_b/r": 1.22,
-   "b/r_spread": 0.174,
-   "knots": 612,
-   "knots_per_rh2": 66.82,
-   "knot_diam_med_rh": 0.0126,
-   "knot_diam_max_over_med": 4.9,
-   "dark_frac": 0.254,
-   "ps_slope": -2.22,
-   "colour_fine": 0.1084,
-   "pink_knots_per_rh2": 47.27,
-   "blue_knots_per_rh2": 101.97,
-   "knots_hue": 1342,
-   "knot_size_slope": -1.13,
-   "knot_hue_max_over_med": 7.2,
+   "outer_b/r": 1.21,
+   "b/r_spread": 0.17,
+   "knots": 595,
+   "knots_per_rh2": 64.69,
+   "knot_diam_med_rh": 0.0136,
+   "knot_diam_max_over_med": 4.2,
+   "dark_frac": 0.264,
+   "ps_slope": -2.21,
+   "colour_fine": 0.1139,
+   "pink_knots_per_rh2": 51.1,
+   "blue_knots_per_rh2": 105.25,
+   "knots_hue": 1405,
+   "knot_size_slope": -1.14,
+   "knot_hue_max_over_med": 7.7,
    "dust_arm_frac": 0.114,
-   "dust_long_px": 28318,
-   "dust_aligned": 0.965,
-   "dust_width_px": 4.3,
-   "dust_length_px": 24.0,
-   "dust_red": -0.0172,
-   "arm_contrast": 1.41,
-   "arm_m14": 0.701,
+   "dust_long_px": 29511,
+   "dust_aligned": 0.947,
+   "dust_width_px": 3.69,
+   "dust_length_px": 17.5,
+   "dust_red": -0.0168,
+   "arm_contrast": 1.42,
+   "arm_m14": 0.702,
    "arm_rings": 25,
-   "outskirts_seen": 0.57,
-   "outskirts_points_per_rh2": 59.25,
-   "outskirts_light": 0.064,
-   "outskirts_clumps": 0.493,
-   "outskirts_b/r": 1.22
+   "outskirts_seen": 0.59,
+   "outskirts_points_per_rh2": 59.33,
+   "outskirts_light": 0.066,
+   "outskirts_clumps": 0.525,
+   "outskirts_b/r": 1.24
   },
   "own-default": {
    "source_px": [
@@ -550,74 +550,6 @@
    "outskirts_light": 0.057,
    "outskirts_clumps": 0.772,
    "outskirts_b/r": 1.25
-  },
-  "studio-default-s4": {
-   "source_px": [
-    1280,
-    1280
-   ],
-   "crop": null,
-   "r_half_source_px": 301.0,
-   "scale": 0.7309,
-   "judged_px": [
-    936,
-    936
-   ],
-   "px": [
-    936,
-    936
-   ],
-   "sky": 0.0,
-   "q": 0.97,
-   "r_half_px": 220.1,
-   "fine0.02": 0.175,
-   "fine0.05": 0.215,
-   "fine0.15": 0.271,
-   "core_rgb": [
-    0.825,
-    0.741,
-    0.676
-   ],
-   "core_b/r": 0.82,
-   "arm_rgb": [
-    0.35,
-    0.357,
-    0.384
-   ],
-   "arm_b/r": 1.1,
-   "outer_rgb": [
-    0.204,
-    0.222,
-    0.251
-   ],
-   "outer_b/r": 1.23,
-   "b/r_spread": 0.174,
-   "knots": 609,
-   "knots_per_rh2": 66.47,
-   "knot_diam_med_rh": 0.0126,
-   "knot_diam_max_over_med": 4.8,
-   "dark_frac": 0.253,
-   "ps_slope": -2.22,
-   "colour_fine": 0.108,
-   "pink_knots_per_rh2": 47.05,
-   "blue_knots_per_rh2": 100.64,
-   "knots_hue": 1332,
-   "knot_size_slope": -1.13,
-   "knot_hue_max_over_med": 6.4,
-   "dust_arm_frac": 0.112,
-   "dust_long_px": 28916,
-   "dust_aligned": 0.967,
-   "dust_width_px": 4.62,
-   "dust_length_px": 23.8,
-   "dust_red": -0.0174,
-   "arm_contrast": 1.41,
-   "arm_m14": 0.701,
-   "arm_rings": 25,
-   "outskirts_seen": 0.57,
-   "outskirts_points_per_rh2": 59.9,
-   "outskirts_light": 0.064,
-   "outskirts_clumps": 0.493,
-   "outskirts_b/r": 1.22
   }
  },
  "controls": {
@@ -2336,10 +2268,10 @@
    "core_b/r": 0.9
   },
   "studio-default": {
-   "fine0.02": 0.174,
-   "knots_per_rh2": 109.23,
-   "knot_diam_max_over_med": 5.0,
-   "dark_frac": 0.254,
+   "fine0.02": 0.182,
+   "knots_per_rh2": 113.75,
+   "knot_diam_max_over_med": 5.1,
+   "dark_frac": 0.263,
    "core_b/r": 0.82
   },
   "own-default": {
@@ -2362,13 +2294,6 @@
    "knot_diam_max_over_med": 5.4,
    "dark_frac": 0.126,
    "core_b/r": 0.76
-  },
-  "studio-default-s4": {
-   "fine0.02": 0.174,
-   "knots_per_rh2": 109.31,
-   "knot_diam_max_over_med": 5.0,
-   "dark_frac": 0.253,
-   "core_b/r": 0.82
   }
  },
  "control_settings": {
@@ -2422,8 +2347,7 @@
    "studio-default": 5,
    "own-default": 1,
    "own-two-arms": 1,
-   "milkyway": 1,
-   "studio-default-s4": 5
+   "milkyway": 1
   },
   "any_control_passes": false
  },
@@ -2463,18 +2387,16 @@
     0.521
    ],
    "today": {
-    "studio-default": 0.175,
+    "studio-default": 0.182,
     "own-default": 0.052,
     "own-two-arms": 0.047,
-    "milkyway": 0.056,
-    "studio-default-s4": 0.175
+    "milkyway": 0.056
    },
    "today_in": {
     "studio-default": true,
     "own-default": false,
     "own-two-arms": false,
-    "milkyway": false,
-    "studio-default-s4": true
+    "milkyway": false
    }
   },
   {
@@ -2515,18 +2437,16 @@
     361.3
    ],
    "today": {
-    "studio-default": 66.82,
+    "studio-default": 64.69,
     "own-default": 20.1,
     "own-two-arms": 10.8,
-    "milkyway": 23.54,
-    "studio-default-s4": 66.47
+    "milkyway": 23.54
    },
    "today_in": {
     "studio-default": true,
     "own-default": false,
     "own-two-arms": false,
-    "milkyway": false,
-    "studio-default-s4": true
+    "milkyway": false
    }
   },
   {
@@ -2565,18 +2485,16 @@
     11.3
    ],
    "today": {
-    "studio-default": 4.9,
+    "studio-default": 4.2,
     "own-default": 4.0,
     "own-two-arms": 5.0,
-    "milkyway": 3.4,
-    "studio-default-s4": 4.8
+    "milkyway": 3.4
    },
    "today_in": {
     "studio-default": true,
     "own-default": true,
     "own-two-arms": true,
-    "milkyway": true,
-    "studio-default-s4": true
+    "milkyway": true
    }
   },
   {
@@ -2615,18 +2533,16 @@
     0.531
    ],
    "today": {
-    "studio-default": 0.254,
+    "studio-default": 0.264,
     "own-default": 0.153,
     "own-two-arms": 0.092,
-    "milkyway": 0.127,
-    "studio-default-s4": 0.253
+    "milkyway": 0.127
    },
    "today_in": {
     "studio-default": true,
     "own-default": false,
     "own-two-arms": false,
-    "milkyway": false,
-    "studio-default-s4": true
+    "milkyway": false
    }
   },
   {
@@ -2668,15 +2584,13 @@
     "studio-default": 0.82,
     "own-default": 0.71,
     "own-two-arms": 0.65,
-    "milkyway": 0.76,
-    "studio-default-s4": 0.82
+    "milkyway": 0.76
    },
    "today_in": {
     "studio-default": true,
     "own-default": false,
     "own-two-arms": false,
-    "milkyway": false,
-    "studio-default-s4": true
+    "milkyway": false
    }
   },
   {
@@ -2721,18 +2635,16 @@
     -1.84
    ],
    "today": {
-    "studio-default": -2.22,
+    "studio-default": -2.21,
     "own-default": -3.02,
     "own-two-arms": -3.0,
-    "milkyway": -2.95,
-    "studio-default-s4": -2.22
+    "milkyway": -2.95
    },
    "today_in": {
     "studio-default": false,
     "own-default": false,
     "own-two-arms": false,
-    "milkyway": false,
-    "studio-default-s4": false
+    "milkyway": false
    }
   },
   {
@@ -2789,18 +2701,16 @@
     1.0
    ],
    "today": {
-    "studio-default": 1.22,
+    "studio-default": 1.21,
     "own-default": 1.14,
     "own-two-arms": 1.1,
-    "milkyway": 1.17,
-    "studio-default-s4": 1.23
+    "milkyway": 1.17
    },
    "today_in": {
     "studio-default": true,
     "own-default": true,
     "own-two-arms": true,
-    "milkyway": true,
-    "studio-default-s4": true
+    "milkyway": true
    }
   },
   {
@@ -2841,18 +2751,16 @@
     0.214
    ],
    "today": {
-    "studio-default": 0.174,
+    "studio-default": 0.17,
     "own-default": 0.146,
     "own-two-arms": 0.163,
-    "milkyway": 0.145,
-    "studio-default-s4": 0.174
+    "milkyway": 0.145
    },
    "today_in": {
     "studio-default": true,
     "own-default": true,
     "own-two-arms": true,
-    "milkyway": true,
-    "studio-default-s4": true
+    "milkyway": true
    }
   },
   {
@@ -2888,18 +2796,16 @@
     0.1043
    ],
    "today": {
-    "studio-default": 0.1084,
+    "studio-default": 0.1139,
     "own-default": 0.081,
     "own-two-arms": 0.0721,
-    "milkyway": 0.0841,
-    "studio-default-s4": 0.108
+    "milkyway": 0.0841
    },
    "today_in": {
     "studio-default": true,
     "own-default": false,
     "own-two-arms": false,
-    "milkyway": false,
-    "studio-default-s4": true
+    "milkyway": false
    }
   },
   {
@@ -2952,18 +2858,16 @@
     329.09
    ],
    "today": {
-    "studio-default": 47.27,
+    "studio-default": 51.1,
     "own-default": 12.82,
     "own-two-arms": 9.0,
-    "milkyway": 16.58,
-    "studio-default-s4": 47.05
+    "milkyway": 16.58
    },
    "today_in": {
     "studio-default": true,
     "own-default": true,
     "own-two-arms": true,
-    "milkyway": true,
-    "studio-default-s4": true
+    "milkyway": true
    }
   },
   {
@@ -2999,18 +2903,16 @@
     482.8
    ],
    "today": {
-    "studio-default": 101.97,
+    "studio-default": 105.25,
     "own-default": 25.42,
     "own-two-arms": 16.8,
-    "milkyway": 32.24,
-    "studio-default-s4": 100.64
+    "milkyway": 32.24
    },
    "today_in": {
     "studio-default": true,
     "own-default": false,
     "own-two-arms": false,
-    "milkyway": false,
-    "studio-default-s4": true
+    "milkyway": false
    }
   },
   {
@@ -3041,18 +2943,16 @@
     -0.97
    ],
    "today": {
-    "studio-default": -1.13,
+    "studio-default": -1.14,
     "own-default": -0.97,
     "own-two-arms": -0.97,
-    "milkyway": -0.97,
-    "studio-default-s4": -1.13
+    "milkyway": -0.97
    },
    "today_in": {
     "studio-default": true,
     "own-default": false,
     "own-two-arms": false,
-    "milkyway": false,
-    "studio-default-s4": true
+    "milkyway": false
    }
   },
   {
@@ -3083,18 +2983,16 @@
     5.2
    ],
    "today": {
-    "studio-default": 7.2,
+    "studio-default": 7.7,
     "own-default": 3.6,
     "own-two-arms": 3.5,
-    "milkyway": 3.3,
-    "studio-default-s4": 6.4
+    "milkyway": 3.3
    },
    "today_in": {
     "studio-default": true,
     "own-default": false,
     "own-two-arms": false,
-    "milkyway": false,
-    "studio-default-s4": true
+    "milkyway": false
    }
   },
   {
@@ -3131,15 +3029,13 @@
     "studio-default": 0.114,
     "own-default": 0.051,
     "own-two-arms": 0.088,
-    "milkyway": 0.038,
-    "studio-default-s4": 0.112
+    "milkyway": 0.038
    },
    "today_in": {
     "studio-default": true,
     "own-default": false,
     "own-two-arms": true,
-    "milkyway": false,
-    "studio-default-s4": true
+    "milkyway": false
    }
   },
   {
@@ -3175,18 +3071,16 @@
     0.606
    ],
    "today": {
-    "studio-default": 0.965,
+    "studio-default": 0.947,
     "own-default": 0.927,
     "own-two-arms": 0.996,
-    "milkyway": 0.93,
-    "studio-default-s4": 0.967
+    "milkyway": 0.93
    },
    "today_in": {
     "studio-default": false,
     "own-default": false,
     "own-two-arms": false,
-    "milkyway": false,
-    "studio-default-s4": false
+    "milkyway": false
    }
   },
   {
@@ -3217,18 +3111,16 @@
     0.0098
    ],
    "today": {
-    "studio-default": -0.0172,
+    "studio-default": -0.0168,
     "own-default": -0.0276,
     "own-two-arms": -0.0382,
-    "milkyway": -0.0443,
-    "studio-default-s4": -0.0174
+    "milkyway": -0.0443
    },
    "today_in": {
     "studio-default": true,
     "own-default": true,
     "own-two-arms": true,
-    "milkyway": true,
-    "studio-default-s4": true
+    "milkyway": true
    }
   },
   {
@@ -3266,18 +3158,16 @@
     5.12
    ],
    "today": {
-    "studio-default": 4.3,
+    "studio-default": 3.69,
     "own-default": 6.71,
     "own-two-arms": 5.14,
-    "milkyway": 6.65,
-    "studio-default-s4": 4.62
+    "milkyway": 6.65
    },
    "today_in": {
     "studio-default": true,
     "own-default": false,
     "own-two-arms": false,
-    "milkyway": false,
-    "studio-default-s4": true
+    "milkyway": false
    }
   },
   {
@@ -3316,18 +3206,16 @@
     19.0
    ],
    "today": {
-    "studio-default": 24.0,
+    "studio-default": 17.5,
     "own-default": 34.1,
     "own-two-arms": 23.8,
-    "milkyway": 25.3,
-    "studio-default-s4": 23.8
+    "milkyway": 25.3
    },
    "today_in": {
-    "studio-default": false,
+    "studio-default": true,
     "own-default": false,
     "own-two-arms": false,
-    "milkyway": false,
-    "studio-default-s4": false
+    "milkyway": false
    }
   },
   {
@@ -3370,18 +3258,16 @@
     44.99
    ],
    "today": {
-    "studio-default": 1.41,
+    "studio-default": 1.42,
     "own-default": 1.56,
     "own-two-arms": 1.9,
-    "milkyway": 1.43,
-    "studio-default-s4": 1.41
+    "milkyway": 1.43
    },
    "today_in": {
     "studio-default": true,
     "own-default": true,
     "own-two-arms": true,
-    "milkyway": true,
-    "studio-default-s4": true
+    "milkyway": true
    }
   },
   {
@@ -3426,18 +3312,16 @@
     0.921
    ],
    "today": {
-    "studio-default": 0.701,
+    "studio-default": 0.702,
     "own-default": 0.9,
     "own-two-arms": 0.95,
-    "milkyway": 0.891,
-    "studio-default-s4": 0.701
+    "milkyway": 0.891
    },
    "today_in": {
     "studio-default": true,
     "own-default": true,
     "own-two-arms": true,
-    "milkyway": true,
-    "studio-default-s4": true
+    "milkyway": true
    }
   },
   {
@@ -3473,18 +3357,16 @@
     0.147
    ],
    "today": {
-    "studio-default": 0.064,
+    "studio-default": 0.066,
     "own-default": 0.075,
     "own-two-arms": 0.082,
-    "milkyway": 0.057,
-    "studio-default-s4": 0.064
+    "milkyway": 0.057
    },
    "today_in": {
     "studio-default": false,
     "own-default": false,
     "own-two-arms": false,
-    "milkyway": false,
-    "studio-default-s4": false
+    "milkyway": false
    }
   },
   {
@@ -3529,18 +3411,16 @@
     0.975
    ],
    "today": {
-    "studio-default": 0.493,
+    "studio-default": 0.525,
     "own-default": 0.691,
     "own-two-arms": 0.724,
-    "milkyway": 0.772,
-    "studio-default-s4": 0.493
+    "milkyway": 0.772
    },
    "today_in": {
     "studio-default": true,
     "own-default": true,
     "own-two-arms": true,
-    "milkyway": true,
-    "studio-default-s4": true
+    "milkyway": true
    }
   },
   {
@@ -3589,18 +3469,16 @@
     1.31
    ],
    "today": {
-    "studio-default": 1.22,
+    "studio-default": 1.24,
     "own-default": 1.2,
     "own-two-arms": 1.15,
-    "milkyway": 1.25,
-    "studio-default-s4": 1.22
+    "milkyway": 1.25
    },
    "today_in": {
     "studio-default": true,
     "own-default": true,
     "own-two-arms": true,
-    "milkyway": true,
-    "studio-default-s4": true
+    "milkyway": true
    }
   },
   {
@@ -3636,18 +3514,16 @@
     105.0
    ],
    "today": {
-    "studio-default": 59.25,
+    "studio-default": 59.33,
     "own-default": 8.29,
     "own-two-arms": 9.87,
-    "milkyway": 6.36,
-    "studio-default-s4": 59.9
+    "milkyway": 6.36
    },
    "today_in": {
     "studio-default": true,
     "own-default": false,
     "own-two-arms": false,
-    "milkyway": false,
-    "studio-default-s4": true
+    "milkyway": false
    }
   }
  ]

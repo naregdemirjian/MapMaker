@@ -89,9 +89,9 @@ export interface VolumeParams {
 /**
  * The numbers of a galaxy's parts in space, from its model and how it looks; `version`, the look that draws it: from look 3
  * (D905), its colours from star ages and the dust dimming each camera band by its own amount (galaxy-ages.ts), each part
- * as bright as before.
+ * as bright as before (look 4's as look 3's: D906).
  */
-export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_APPEARANCE, version: 1 | 2 | 3 = 1): VolumeParams {
+export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_APPEARANCE, version: 1 | 2 | 3 | 4 = 1): VolumeParams {
   const R = m.radiusLy, S = R / 60000, E = pictureExtent(m);
   // (Thicknesses as the Milky Way's: an old thin disc whose light falls by e every 900 light-years up from the plane,
   // a thick one three times that, young stars and gas in layers a quarter and a fifth as thick, the dust in one less
