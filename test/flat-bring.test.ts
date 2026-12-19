@@ -11,7 +11,7 @@ import { createFlatPlan, addThings, flatOf, thingsOf, eachThing, type FlatSettin
 import { kindsOf, addKind } from '../src/domain/flat-kinds.ts';
 import { mapGeoJSON } from '../src/domain/data-export.ts';
 import { parsePath, parseXml, parseTransform, readSvg, decodeId } from '../src/domain/bring-svg.ts';
-import { readDxf, bulged, plainText, BINARY_REFUSED } from '../src/domain/bring-dxf.ts';
+import { readDxf, bulged, plainText, through, BINARY_REFUSED } from '../src/domain/bring-dxf.ts';
 import { readBrought, readGeoJSON, readWhere, withWhere, psdBrought, bringRows, rowShapes, guessRow, layerChoice, targetsFor, exactPlace, fitPlace, sizedPlace, trueSizePlace, acrossOf, bringPlan, bringIn, PACK_FROM, type Brought, type BringChoice, type PsdNode } from '../src/domain/flat-bring.ts';
 import { sendLayers, sendSize, whereFile, psdOf, svgOf, drawSendLayer } from '../src/presentation/flat-send.ts';
 import { SvgPen, withSvgPaths } from '../src/export/svg-pen.ts';
@@ -151,11 +151,15 @@ test('DXF: lines, polylines with bulges, circles, arcs, text, blocks placed, spl
   assert.throws(() => readBrought('notes.txt', new Uint8Array()), /GeoJSON, DXF, SVG and PSD/);
 });
 
-test('DXF helpers: bulges both ways, text codes', () => {
+test('DXF helpers: bulges both ways, text codes, a curve through fit points', () => {
   const ccw = bulged([{ x: 0, y: 0, b: 1 }, { x: 10, y: 0, b: 0 }], false), cw = bulged([{ x: 0, y: 0, b: -1 }, { x: 10, y: 0, b: 0 }], false);
   assert.ok(ccw.some((v, i) => i % 2 === 1 && v < -4.9), 'a positive bulge turns anticlockwise: below the chord going east');
   assert.ok(cw.some((v, i) => i % 2 === 1 && v > 4.9));
   assert.equal(plainText('\\A1;{\\C1;Red} \\U+00E9t\\P%%c 5'), 'Red ét Ø 5');
+  // A spline by its fit points only: a smooth curve through each of them.
+  const c = through([0, 0, 10, 10, 20, 0]);
+  assert.deepEqual([c[0], c[1], c[24], c[25], c.at(-2), c.at(-1)], [0, 0, 10, 10, 20, 0]);
+  assert.equal(c.length, 2 * 25);
 });
 
 // ------------------------------------------------------------------------------------------------ GeoJSON
@@ -221,13 +225,13 @@ test('what a layer becomes: the user\'s kinds by name, the group\'s layer by its
 test('brought in: placed, on new layers, one undo step; many buildings kept by the square kilometre', () => {
   const { w, id, f } = map();
   const b: Brought = { format: 'dxf', file: 'a.dxf', frame: 'units', unitMetres: 1, notes: [], layers: [
-    { name: 'Survey', shapes: [{ type: 'line', pts: [0, 0, 10, 0, 10, 0, 20, 5] }, { type: 'text', pts: [5, 5], name: 'Ford', size: 2 }, { type: 'text', pts: [5, 5], name: '' }] },
+    { name: 'Survey', shapes: [{ type: 'line', pts: [0, 0, 10, 0, 10, 0, 20, 5] }, { type: 'line', pts: [0, 0, 10, 0, 20, 5] }, { type: 'text', pts: [5, 5], name: 'Ford', size: 2 }, { type: 'text', pts: [5, 5], name: '' }] },
   ] };
   const { rows, choices } = guesses(b, f(), w);
   const p = { k: 2, ox: 100, oy: -50 };
   const plan = bringPlan(b, rows, choices, p, f(), kindsOf(w));
   assert.equal(plan.things.length, 2);
-  assert.equal(plan.skipped, 1, 'a text with no words makes no name');
+  assert.equal(plan.skipped, 2, 'a text with no words makes no name; a line drawn twice alike is one');
   const road = plan.things.find((t) => t.kind === 'road')!;
   assert.deepEqual(road.geom, [100, -50, 120, -50, 140, -40], 'the repeated point dropped');
   assert.deepEqual(road.props, { cls: 'road', straight: true });

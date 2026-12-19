@@ -416,8 +416,13 @@ export function bringPlan(b: Brought, rows: readonly BringRow[], choices: Readon
     const [what, id] = c.as.split(':');
     const group = groupOfTarget(c.as);
     const layerId = c.as === 'same' ? '' : c.layer === 'new' || !f.layers.some((l) => l.id === c.layer && l.group === group) ? newLayer(group!, c.name) : c.layer;
+    // (A shape drawn twice alike, as a drawing's road is, its edge under its fill: one thing.)
+    const seen = new Set<string>();
     for (const s of rowShapes(b, r)) {
       let g = place(s.pts);
+      const key = `${s.name ?? ''}|${g.join(',')}`;
+      if (s.type !== 'picture' && seen.has(key)) { skipped++; continue; }
+      seen.add(key);
       const nm = s.name ? { name: s.name } : {};
       if (c.as === 'same' && s.kind) {
         const grp = KIND_GROUP[s.kind];

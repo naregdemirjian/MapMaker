@@ -61,6 +61,36 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D633. Flat maps, later step 2, second part: the Bring in window, dropping files on the map (19 December 2026)
+
+**Why.** D632 read the files; this part lets the user use it: the plan's "drop a file on a flat map; a window shows
+what each layer becomes, changeable; one undo".
+
+**What** (`ui/components/FlatBringIn.tsx`, `ui/flat-bring-files.ts`).
+- **Files dropped on a flat map**, or File › Bring in drawings and data…, or Bring in… beside Send to… in the
+  Sheet step. Several at once: a where-file goes with the SVG or PSD of its name (or the only one dropped); an SVG
+  or PSD of this very map without one is placed by the map's sheet when its shape is the map's. A binary DXF and
+  files of no kind known are refused in plain words.
+- The window: a small picture of the map with what comes in where it lands; "In place" for the app's own files,
+  else the middle of the view, fitted, with its size across in the map's unit, "Its true size" (DXF units, GeoJSON
+  metres) and "Fit to the view". A row for each layer and type: what it becomes (lines, rivers, land, lakes,
+  buildings, outlines as lines, a pin, names by kind, pictures, leave out; "as they were" for our GeoJSON) and its
+  layer (one of the group's, or a new one named after the file's). What was sent from the map is folded away,
+  left out, under one link. A shape drawn twice alike (a drawing's road edge under its fill) comes in once.
+- Pictures (PSD layers, SVG's embedded ones) are added to the project's files first, then everything in one step,
+  in the year worked in and on the level in front, as anything made; what came in is chosen, to move or turn.
+- OpenStreetMap's tags go onto the group's own layer, not a layer each.
+
+**Checked** (test browser at 1,916 × 1,118, pictures in the scratch folder `flat/2-bring-in/`): a DXF site plan
+(lane with a bend, 8 houses, a pond, 6 trees from a block, a name; 17 things at true size, one Undo, chosen); an
+SVG sketch sized to 800 m; an OSM GeoJSON (Main road, Street, House, Wood, Village guessed); **our SVG with its
+where-file: the High Street back within 0.26 m**; **our PSD with a layer added after it was sent (by a script): only
+that layer offered, back as a picture within a pixel (10 m)**; the binary DXF refused; **a DXF written by another program** (ezdxf, R2010: polyline with a bulge, spline, arc,
+hatch, ellipse, circles, blocks, TEXT and MTEXT): 17 things from 5 layers. Mended on the way: a spline given only by
+its fit points came in as straight pieces; now a smooth curve through them. Type check, `npm test`, build.
+**Not checked**: files from Illustrator, Inkscape, AutoCAD or QGIS themselves (none here; samples written by hand).
+**Left**: holes in areas; DXF's 3D and dimension entities; turning a file before it comes in.
+
 ### D632. Flat maps, later step 2, first part: GeoJSON, DXF, SVG and PSD read as map things (19 December 2026)
 
 **Why.** `docs/FLAT_MAPS_LATER_PLAN.md` step 2: files from other programs, and the app's own sent files, brought

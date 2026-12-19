@@ -179,7 +179,7 @@ export function readDxf(text: string, name: string): Brought {
         const closed = (num(P, 70) & 1) === 1, deg = num(P, 71, 3) | 0;
         const knots = P.filter((p) => p.c === 40).map((p) => Number(p.v));
         const ctrl = pointsOf(P, 10, 20), fit = pointsOf(P, 11, 21);
-        const g = ctrl.length >= 4 && knots.length === ctrl.length / 2 + deg + 1 ? bspline(ctrl, knots, deg) : fit.length >= 4 ? fit : ctrl;
+        const g = ctrl.length >= 4 && knots.length === ctrl.length / 2 + deg + 1 ? bspline(ctrl, knots, deg) : fit.length >= 4 ? through(fit) : ctrl;
         line(g, closed);
         break;
       }
@@ -286,6 +286,22 @@ export function bspline(ctrl: number[], knots: number[], deg: number): number[] 
       dx[j] = (1 - al) * dx[j - 1] + al * dx[j]; dy[j] = (1 - al) * dy[j - 1] + al * dy[j];
     }
     out.push(dx[deg], dy[deg]);
+  }
+  return out;
+}
+
+/** A smooth curve through points (Catmull-Rom, 12 pieces between each two): a spline given by its fit points only. */
+export function through(p: number[]): number[] {
+  const n = p.length / 2;
+  if (n < 3) return p;
+  const out = [p[0], p[1]];
+  const at = (i: number) => [p[2 * Math.max(0, Math.min(n - 1, i))], p[2 * Math.max(0, Math.min(n - 1, i)) + 1]];
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = at(i - 1), [x1, y1] = at(i), [x2, y2] = at(i + 1), [x3, y3] = at(i + 2);
+    for (let k = 1; k <= 12; k++) {
+      const t = k / 12, t2 = t * t, t3 = t2 * t;
+      out.push(0.5 * (2 * x1 + (-x0 + x2) * t + (2 * x0 - 5 * x1 + 4 * x2 - x3) * t2 + (-x0 + 3 * x1 - 3 * x2 + x3) * t3), 0.5 * (2 * y1 + (-y0 + y2) * t + (2 * y0 - 5 * y1 + 4 * y2 - y3) * t2 + (-y0 + 3 * y1 - 3 * y2 + y3) * t3));
+    }
   }
   return out;
 }

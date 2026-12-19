@@ -97,6 +97,7 @@ import { openMenu, entityMenu } from './ContextMenu.tsx';
 import { vertexAnswered } from './Dialogs.tsx';
 import { keptAnswer } from '../answers.ts';
 import { cornerKeepOut } from '../corner-keep-out.ts';
+import { bringInFiles } from '../flat-bring-files.ts';
 
 type Drag =
   | { kind: 'none' }
@@ -376,6 +377,8 @@ function commitShotCamera(): void {
 }
 
 /** The view the map was last drawn with (it may be holding a meridian while the map moves; see MapView), and whether that was a shot's preview. */
+/** (The flat maps' later step 2) Files dragged over a flat map: brought in as its things (not while a map is dragged from the Maps list). */
+const bringsFiles = (e: React.DragEvent) => [...e.dataTransfer.types].includes('Files') && ![...e.dataTransfer.types].includes(MAP_DRAG_TYPE) && !!flatOf(store.world?.get('map_space', store.spaceId));
 let shownView: { view: View; preview: boolean } | null = null;
 export function shownMapView(): { view: View; preview: boolean } | null { return shownView; }
 
@@ -2615,8 +2618,8 @@ export function MapView() {
         onPointerMove={onPointerMove}
         onPointerUp={(e) => { const moving = drag.current.kind === 'pan'; onPointerUp(e); if (moving) force((n) => n + 1); }}
         onDoubleClick={onDoubleClick}
-        onDragOver={(e) => { if (presentation || lookOnly || side || ![...e.dataTransfer.types].includes(MAP_DRAG_TYPE) || !placesCanHaveMaps(s.world?.get('map_space', s.spaceId))) return; e.preventDefault(); e.dataTransfer.dropEffect = placeAt(view, local(e)) ? 'link' : 'none'; }}
-        onDrop={(e) => { const id = e.dataTransfer.getData(MAP_DRAG_TYPE); if (!id || presentation || lookOnly || side) return; e.preventDefault(); const place = placeAt(view, local(e)); if (place) linkDropped(id, place); else store.toast('Drop the map on a city, a country or an area to link it there.', 'refusal'); }}
+        onDragOver={(e) => { if (!presentation && !lookOnly && !side && bringsFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; return; } if (presentation || lookOnly || side || ![...e.dataTransfer.types].includes(MAP_DRAG_TYPE) || !placesCanHaveMaps(s.world?.get('map_space', s.spaceId))) return; e.preventDefault(); e.dataTransfer.dropEffect = placeAt(view, local(e)) ? 'link' : 'none'; }}
+        onDrop={(e) => { if (!presentation && !lookOnly && !side && bringsFiles(e)) { e.preventDefault(); void bringInFiles([...e.dataTransfer.files], view); return; } const id = e.dataTransfer.getData(MAP_DRAG_TYPE); if (!id || presentation || lookOnly || side) return; e.preventDefault(); const place = placeAt(view, local(e)); if (place) linkDropped(id, place); else store.toast('Drop the map on a city, a country or an area to link it there.', 'refusal'); }}
         onContextMenu={(e) => { e.preventDefault(); if (presentation) previewMenu(e); else countryMenu(e); }}
         data-testid="map-canvas"
       />

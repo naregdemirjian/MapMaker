@@ -3,6 +3,7 @@ import { removeItems } from './story-state.ts';
 import { CalendarDialog } from './components/CalendarDialog.tsx';
 import { StatisticsDialog } from './components/StatisticsDialog.tsx';
 import { FlatSendDialog } from './components/FlatSend.tsx';
+import { FlatBringInDialog } from './components/FlatBringIn.tsx';
 import { FlatLibraryDialog } from './components/FlatLibrary.tsx';
 import { FlatLookDialog } from './components/FlatLooks.tsx';
 import { ColourSwatches } from './components/ColourSwatches.tsx';
@@ -396,6 +397,7 @@ export function App() {
       {s.dialog === 'calendar' && <CalendarDialog />}
       {s.dialog === 'statistics' && <StatisticsDialog />}
       {s.dialog === 'flat-send' && <FlatSendDialog />}
+      {s.dialog === 'flat-bring' && <FlatBringInDialog />}
       {s.dialog === 'flat-library' && <FlatLibraryDialog />}
       {s.dialog === 'flat-look' && <FlatLookDialog />}
       {s.dialog === 'branches' && <BranchesDialog />}

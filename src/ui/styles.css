@@ -1675,6 +1675,15 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 
 /* Send to… (D384) */
 .flat-send { min-width: 0; }
+/* (The flat maps' later step 2) Bring in: the preview beside where it lands; the rows scroll, the buttons stay. */
+.flat-bring-top { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 8px; }
+.flat-bring-preview { display: block; border: 1px solid var(--line); background: #fff; flex: none; }
+.flat-bring-place { flex: 1; min-width: 0; }
+.flat-bring-place p { margin: 0 0 8px; }
+.flat-bring-sizes { display: inline-flex; gap: 6px; margin-left: 10px; }
+.flat-bring-sizes button.on { outline: 1px solid var(--accent, #4a90e2); }
+.flat-bring-table { max-height: 42vh; overflow: auto; }
+.flat-bring-rows td { vertical-align: top; }
 .send-targets { display: grid; gap: 6px; margin-bottom: 12px; }
 .send-target { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; cursor: pointer; }
 .send-target input[type=radio] { grid-row: 1 / 4; width: auto; margin: 3px 0 0; }

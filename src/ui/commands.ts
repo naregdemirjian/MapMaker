@@ -140,6 +140,8 @@ export const COMMANDS: Command[] = [
   // (D360) The map as seen now, printed on a chosen paper at any size.
   // (flatcity-18) A flat or city map's layers for Photoshop, Illustrator, Inkscape, After Effects: also in File.
   { id: 'flat-send', name: 'Send to…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-send') },
+  // (The flat maps' later step 2) GeoJSON, DXF, SVG and PSD files brought in as the map's things.
+  { id: 'flat-bring', name: 'Bring in drawings and data…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-bring') },
   { id: 'export-poster', name: 'Export a poster…', enabled: (s) => !!s.world && !!space(s) && !isSpaceMap(space(s)), run: dialog('poster') },
   // (session-23) The films, posters and data exported, found from any page (before, only right after an export).
   { id: 'show-exports', name: 'Show the exports folder', enabled: (s) => !!s.projectId,
@@ -307,7 +309,7 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s: AppStore) => boolean }> = [
   // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
-  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send', 'show-exports', '-', 'prepare-heights'] },
+  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'show-exports', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states'] },
   // (shell-76) Delete this map at the foot, set apart, in red.
@@ -346,7 +348,7 @@ export function whyNot(id: string, s: AppStore = store): string | undefined {
     case 'guide-states': return kind === 'planet' ? onlyEarth : 'Only on planet maps';
     case 'statistics': return 'Only on planet maps';
     case 'import-borders': case 'export-poster': return kind === 'space' ? 'Not on space maps' : 'Open a map first';
-    case 'flat-send': case 'flat-library': return 'Only on flat and city maps';
+    case 'flat-send': case 'flat-bring': case 'flat-library': return 'Only on flat and city maps';
     case 'link-map': return 'Make a second map first';
     case 'delete': return 'Choose something first';
     case 'merge': return 'Choose two countries or more first';
