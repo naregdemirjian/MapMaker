@@ -61,6 +61,25 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D573. Each city maker inside the step it makes (flatcity-11, 19 December 2026)
+
+**Why.** Interface review, stage 4: 22 buttons in the tool column, and streets found in a second list ("Made for you")
+rather than under Roads.
+**Plan (before building).** What the user sees: the column keeps the steps (Ground to Sheet), then Stamp, Repeat and
+Years, then the aids (about 15 buttons, was 22). At the top of Roads: Draw, Street grid, and under "Made for you"
+Layout, Connect; Buildings: Draw one, Along a road, Houses round a block, then Fill, Divide, Skyline; Land: Draw, then
+Strip, Site. Choosing a maker lights its step in the column and shows the step's name over the maker's choices. How:
+the makers stay steps of their own inside (`flatTool.step` is still `layout`, so every option, key and kept step works
+as before); `STEP_MAKERS` and `homeStep` (`flat-tool-state.ts`) say where each sits; `StepWays` (FlatBuild) draws the
+row, replacing the Roads and Buildings rows it had. What could break: tests and habits that clicked a maker in the
+column (now one click inside its step; the e2e test opens the step first), the top bar shown while the Tools panel is
+closed (unchanged: it still lists every maker), a remembered maker (opens in its step).
+**What.** `flat-tool-state.ts` (`STEP_MAKERS`, `homeStep`), `FlatBuild.tsx` (`OWN_MAKERS`, `StepWays`, the step lit by
+`homeStep`), `.step-ways`. On a region the "More makers" fold now holds Years alone.
+**Checked.** `test/flat-step-makers.test.ts` (no maker lost; Stamp, Repeat, Years stay). Scratch browser run: the column
+has no maker that sits in a step; Roads › Layout lights Roads; Street grid, Connect, Fill, Along a road, Strip, Site
+and Land's Draw each take their tool. Two pictures looked at. `e2e/city-maps.e2e.ts` passes.
+
 ### D572. A planet or moon dragged on one's own solar system (space-38, 19 December 2026)
 
 **Why.** Interface review, stage 4: an orbit could only be typed as numbers in a window; shaping by hand keeps the flow.

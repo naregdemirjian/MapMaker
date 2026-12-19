@@ -2039,6 +2039,10 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .build-col .build-step .build-name { white-space: normal; line-height: 1.1; }
 /* (flatcity-80) Rows of choice buttons break evenly: two to a row in the narrow panel. */
 .flat-options.side .seg > button { flex: 1 1 40%; }
+/* (flatcity-11, D573) A step's ways at its top: its own, then the makers that make what it makes. */
+.flat-options .step-ways { flex: 1 1 100%; display: flex; flex-direction: column; gap: 3px; }
+.flat-options .step-ways-label { font-size: 11px; margin-top: 2px; }
+.flat-options:not(.side) .step-ways { flex-direction: row; align-items: center; gap: 6px; }
 /* (flatcity-48) Words and boxes are not cut at the panel's right edge: a label's words wrap. */
 .flat-options.side label.inline { white-space: normal; flex-wrap: wrap; }
 .flat-options.side label.inline > select { min-width: 120px; }
