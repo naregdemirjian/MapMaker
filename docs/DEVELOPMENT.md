@@ -356,6 +356,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   turn from two pairs of points; `store.flatLineup`); the sheet's box (`sheetBox`, `flatFit`, `domain/flat.ts`) used
   by Whole map, the first view, posters of the whole map (`flatWholeCamera`) and Send to… (the where-file's corner is
   the paper's).
+  (D631) **Flat maps, later step 1a: drawn parts of looks** (`FlatSettings.marks`, `flat-marks.ts`, `seaDistance`): shore lines and compass rose (Old map), grid and measuring lines (Blueprint), glow on bright roads (Film); ticks in the look's window, on for a map newly set to the look, off for kept maps (identical pixels). `test/flat-marks.test.ts`.
   (D387) **City maps rethought: the user invents, the app builds** (a design, not built; a standing wish in
   `CLAUDE.md`): no ready-made parts, periods or places of the app's own; four building blocks (lines, areas,
   buildings, marks and names) with kinds made by the user; a library (kinds, stamps, recipes, looks, name lists);

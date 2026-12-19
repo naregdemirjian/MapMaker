@@ -61,6 +61,25 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D631. Flat maps, later step 1a: the looks' drawn parts (19 December 2026)
+
+**Why.** Old map, Blueprint and Film were colours only (`docs/FLAT_MAPS_LATER_PLAN.md` 1a). A look should also be drawn
+the way its kind of map is.
+
+**What.** Five ticks, in the look's colours window under "Drawn parts" (`FlatSettings.marks`): lines along the shore
+(Old map: three fainter lines in the sea at equal steps from the coast, from a distance field over the ground's grid,
+`seaDistance`); a compass rose (Old map; upper left of the map, kept in view when zoomed in); a drawing grid at round
+lengths of the unit, every fifth stronger, and measuring lines for width and height with ticks (Blueprint); a soft glow
+round main roads and light-coloured roads (Film). Any tick can be set on any look. A map newly set to a look takes the
+ticks that look carries; a map already in it, and every map kept before, has none (missing = all off). Setting the same
+look again changes nothing. The glow is in the look's picture key, so far pictures of roads are drawn again.
+
+**Checked.** `test/flat-marks.test.ts` (5: defaults, newly-set rule, cleaning, key, grid step, distance field); type check,
+`npm test`, build. In the test browser at 1,916 x 1,118 (scale 2), one harbour town in each look, ticks off and on: with
+all ticks off, the map is identical pixel for pixel to a build before this change (all three looks). Pictures: `flat/1a-looks/`.
+
+**Tried and not kept.** Nothing; lining of lakes and rivers is not drawn (coast only). Hachures are step 1b.
+
 ### D628. Story line step 2, second half: a line for each who takes part (19 December 2026)
 
 **Why.** `docs/STORYLINE_PLAN.md` step 2: who takes part is kept on events (D624); now the story line draws it.

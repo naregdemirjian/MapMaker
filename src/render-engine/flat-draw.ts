@@ -6,12 +6,13 @@
 import type { World } from '../world-model/world.ts';
 import type { View } from './camera.ts';
 import { paintRegionNow } from './blocks.ts';
-import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
-import { heightsOf, groundIn, contourLines, contourIntervalOf, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
+import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
+import { gridStep } from '../domain/flat-marks.ts';
 import { heightStep, shadowOf, lightOf as lightFrom, HEIGHT_STEPS, TILT } from '../domain/flat-skyline.ts';
 import { closeUpOf, laneLines, closePlaces, closeSpots, roofOf, roofOfKind, edgeSpots, insetRing, type CloseUp } from '../domain/flat-close.ts';
 import { symbolPaths } from './flat-symbols.ts';
@@ -83,9 +84,10 @@ export function paletteOf(world: World | null | undefined, f: Pick<FlatSettings,
   return p;
 }
 /** A map's look as a word, for the pictures kept between frames: another word, and they are drawn again. */
-export function lookKey(world: World | null | undefined, f: Pick<FlatSettings, 'look' | 'own'>): string {
+export function lookKey(world: World | null | undefined, f: Pick<FlatSettings, 'look' | 'own'> & { marks?: Pick<FlatSettings['marks'], 'glow'> }): string {
   const mine = world && f.own ? myLook(world, f.own) : undefined;
-  return mine ? `${mine.base}/${mine.id}/${hashText(JSON.stringify(mine.colours))}` : f.look;
+  // (The glow on roads is in the pictures kept of them, D631: another word when it is on.)
+  return (mine ? `${mine.base}/${mine.id}/${hashText(JSON.stringify(mine.colours))}` : f.look) + (f.marks?.glow ? '|glow' : '');
 }
 
 /** Plan metres → view pixels: x' = e + a·x, y' = f − a·y. */
@@ -200,6 +202,8 @@ export class FlatPainter {
   private close = 0;
   /** Heights seen on the map being drawn (D419): buildings coloured by their height; how a shadow falls for a height of 1 (0, 0: none). */
   private heights = false;
+  /** The glow on bright roads is on (D631). */
+  private glow = false;
   private sun: [number, number] = [0, 0];
   /** The map tilted (D421), and where the light comes from for the walls. */
   private tilt = false;
@@ -498,6 +502,7 @@ export class FlatPainter {
       }
       if (this.only?.part === 'paper') { c.fillStyle = pal.paper; c.fillRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); }
       if (!this.only || (this.only.part && ['colours', 'shading', 'contours', 'heights'].includes(this.only.part))) this.drawGround(c, view, world, spaceId, f, pal, x, vb);
+      if (f.marks.grid && !this.only) this.drawGrid(c, f, pal, x, view);
     }
     // (Everything on the map is cut at its edge.)
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
@@ -569,6 +574,30 @@ export class FlatPainter {
     return gp;
   }
 
+  /** (D631) The drawing grid: fine lines at round lengths, every fifth stronger, over the map's rectangle. */
+  private drawGrid(c: CanvasRenderingContext2D, f: FlatSettings, pal: FlatPalette, x: PlanXform, view: View): void {
+    const W = f.width / 2, H = f.height / 2, step = gridStep(1 / x.a, 56, f.unit);
+    c.save();
+    c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
+    c.strokeStyle = pal.frame; c.lineCap = 'butt';
+    const r = view.rotation ? Math.hypot(view.width, view.height) / 2 : 0, cx = view.width / 2, cy = view.height / 2, hw = r || cx, hh = r || cy;
+    const x0 = (cx - hw - x.e) / x.a, x1 = (cx + hw - x.e) / x.a, y0 = (x.f - (cy + hh)) / x.a, y1 = (x.f - (cy - hh)) / x.a;
+    const lines = (lo: number, hi: number, lim: number, vertical: boolean) => {
+      const a = Math.max(lo, -lim), b = Math.min(hi, lim), n0 = Math.ceil(a / step - 1e-9), n1 = Math.floor(b / step + 1e-9);
+      if (n1 - n0 > 600) return;
+      for (const major of [false, true]) {
+        const p = new Path2D();
+        for (let n = n0; n <= n1; n++) {
+          if ((n % 5 === 0) !== major) continue;
+          if (vertical) { const px = x.e + n * step * x.a; p.moveTo(px, x.f - H * x.a); p.lineTo(px, x.f + H * x.a); } else { const py = x.f - n * step * x.a; p.moveTo(x.e - W * x.a, py); p.lineTo(x.e + W * x.a, py); }
+        }
+        c.globalAlpha = major ? 0.34 : 0.16; c.lineWidth = major ? 1 : 0.6; c.stroke(p);
+      }
+    };
+    lines(x0, x1, W, true); lines(y0, y1, H, false);
+    c.restore();
+  }
+
   private drawGround(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform, vb: BBox): void {
     const g = f.ground;
     if (!g) return;
@@ -633,6 +662,19 @@ export class FlatPainter {
       c.strokeStyle = pal.coast;
       c.lineWidth = 1.3 / x.a;
       c.stroke(cl[0].path);
+      // (D631) Lines along the shore in the sea, each a step farther out and fainter, as on old charts.
+      if (f.marks.lining && !part) {
+        const cell = hs.cell, d = cell * 2 ** Math.max(1, Math.ceil(Math.log2((7 * mpp) / cell))), lk = `lining|${g.sea}|${d}|${stride}`;
+        let ll = gp.contours.get(lk);
+        if (!ll) {
+          const f0 = seaDistance(hs, g.sea), lv = contourLines({ ...hs, h: f0.h, min: -1, max: Math.min(f0.max, 3.5 * d), key: `${hs.key}|lining` } as Heights, d, stride).filter((l) => l.level > 0 && l.level < 3.5 * d);
+          ll = lv.map((l) => { const p = new Path2D(); for (const ln of l.lines) { p.moveTo(ln[0], ln[1]); for (let i = 2; i < ln.length; i += 2) p.lineTo(ln[i], ln[i + 1]); } return { level: l.level, path: p, index: false, lines: l.lines }; });
+          gp.contours.set(lk, ll);
+        }
+        c.strokeStyle = pal.coast;
+        ll.forEach((l, i) => { c.globalAlpha = [0.6, 0.4, 0.25][i] ?? 0.2; c.lineWidth = 0.9 / x.a; c.stroke(l.path); });
+        c.globalAlpha = 1;
+      }
     }
     c.restore();
     if (part === 'contours') return;
@@ -853,6 +895,7 @@ export class FlatPainter {
     const W = f.width / 2, H = f.height / 2;
     this.close = this.only ? 0 : f.close;
     this.heights = !this.only && f.heights;
+    this.glow = !this.only && f.marks.glow;
     this.sun = this.heights ? shadowOf(f.hour) : [0, 0];
     this.tilt = !this.only && f.tilt;
     this.light = lightFrom(this.heights ? f.hour : null);
@@ -897,9 +940,55 @@ export class FlatPainter {
       // The map's edge.
       c.save(); c.strokeStyle = pal.frame; c.lineWidth = 1.2; c.strokeRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.restore();
     }
+    if (!this.only && passes.has('flat-ground') && this.drawsPart('sheet')) { if (f.marks.measures) this.drawMeasures(c, view, f, pal, x); if (f.marks.rose) this.drawRose(c, view, f, pal, x); }
     // Pictures on the screen: over everything, the sheet too, and not cut at the map's edge (D386).
     if (passes.has('flat-pictures')) this.drawPictures(c, things.filter((t) => this.draws(t)), x, vb, 'screen', view, seconds);
     this.topMs = performance.now() - t0;
+  }
+
+  /** (D631) The map's width and height as measuring lines just inside its edges, with ticks at the grid's lengths and the length said. */
+  private drawMeasures(c: CanvasRenderingContext2D, view: View, f: FlatSettings, pal: FlatPalette, x: PlanXform): void {
+    const W = f.width / 2, H = f.height / 2, L = x.e - W * x.a, Rr = x.e + W * x.a, T = x.f - H * x.a, B = x.f + H * x.a, off = 14;
+    if (Rr - L < 60 || B - T < 60 || Rr < 0 || L > view.width || B < 0 || T > view.height) return;
+    c.save();
+    c.beginPath(); c.rect(L, T, Rr - L, B - T); c.clip();
+    c.strokeStyle = pal.frame; c.fillStyle = pal.frame; c.lineWidth = 1; c.font = '11px "Inter", system-ui, sans-serif'; c.textBaseline = 'middle'; c.textAlign = 'center';
+    const step = gridStep(1 / x.a, 56, f.unit), label = (m: number) => formatLength(m, f.unit);
+    const line = (ax: number, ay: number, bx: number, by: number, metres: number, ticksAlong: boolean) => {
+      const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+      c.globalAlpha = 0.85; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by);
+      for (const [px, py, s] of [[ax, ay, 1], [bx, by, -1]] as const) { c.moveTo(px + nx * 6, py + ny * 6); c.lineTo(px - nx * 6, py - ny * 6); c.moveTo(px, py); c.lineTo(px + s * ux * 9 + nx * 3.5, py + s * uy * 9 + ny * 3.5); c.moveTo(px, py); c.lineTo(px + s * ux * 9 - nx * 3.5, py + s * uy * 9 - ny * 3.5); }
+      if (ticksAlong && step * x.a >= 8) for (let n = 1; n * step < metres - 1e-6 && n < 400; n++) { const t = (n * step * x.a) / len, px = ax + dx * t, py = ay + dy * t, h = n % 5 === 0 ? 5 : 2.5; c.moveTo(px + nx * h, py + ny * h); c.lineTo(px - nx * h, py - ny * h); }
+      c.stroke();
+      // The length, said in the middle of the line, on the paper.
+      c.globalAlpha = 1; c.save(); c.translate((ax + bx) / 2, (ay + by) / 2); c.rotate(Math.abs(uy) > 0.5 ? -Math.PI / 2 : 0);
+      const tw = c.measureText(label(metres)).width + 10; c.fillStyle = pal.paper; c.fillRect(-tw / 2, -8, tw, 16); c.fillStyle = pal.frame; c.fillText(label(metres), 0, 0.5); c.restore();
+    };
+    line(L + off, T + off, Rr - off, T + off, f.width, true);
+    line(L + off, T + off, L + off, B - off, f.height, true);
+    c.restore();
+  }
+
+  /** (D631) A compass rose in the map's upper left (kept in view when the map is zoomed in), north up: eight points, a ring, an N. */
+  private drawRose(c: CanvasRenderingContext2D, view: View, f: FlatSettings, pal: FlatPalette, x: PlanXform): void {
+    const W = f.width / 2, H = f.height / 2, L = x.e - W * x.a, Rr = x.e + W * x.a, T = x.f - H * x.a, B = x.f + H * x.a;
+    if (Rr < 0 || L > view.width || B < 0 || T > view.height) return;
+    const size = Math.max(26, Math.min(64, Math.min(Rr - L, B - T) * 0.09)), pad = size * 0.5 + 22;
+    const cx = Math.min(Math.max(L, 0) + pad + size * 0.3, Rr - pad), cy = Math.min(Math.max(T, 0) + size * 1.5 + 14, B - pad);
+    c.save(); c.translate(cx, cy); if (view.rotation) c.rotate(view.rotation);
+    c.lineJoin = 'miter'; c.strokeStyle = pal.frame; c.fillStyle = pal.paper; c.globalAlpha = 0.92;
+    c.beginPath(); c.arc(0, 0, size * 0.92, 0, Math.PI * 2); c.fill(); c.lineWidth = 1; c.stroke();
+    c.beginPath(); c.arc(0, 0, size * 0.74, 0, Math.PI * 2); c.lineWidth = 0.6; c.stroke();
+    const point = (ang: number, len: number, wid: number, dark: boolean) => {
+      const a = ang - Math.PI / 2, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
+      c.beginPath(); c.moveTo(ux * len * size, uy * len * size); c.lineTo(nx * wid * size, ny * wid * size); c.lineTo(0, 0); c.closePath(); c.fillStyle = dark ? pal.ink : pal.paper; c.fill(); c.lineWidth = 0.8; c.stroke();
+      c.beginPath(); c.moveTo(ux * len * size, uy * len * size); c.lineTo(-nx * wid * size, -ny * wid * size); c.lineTo(0, 0); c.closePath(); c.fillStyle = dark ? pal.paper : pal.ink; c.fill(); c.stroke();
+    };
+    for (let i = 0; i < 4; i++) point(Math.PI / 4 + (i * Math.PI) / 2, 0.52, 0.1, false);
+    for (let i = 0; i < 4; i++) point((i * Math.PI) / 2, i === 0 ? 0.98 : 0.86, 0.15, i === 0);
+    c.fillStyle = pal.ink; c.font = `600 ${Math.max(9, size * 0.3)}px "Georgia", serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.globalAlpha = 1;
+    c.fillText('N', 0, -size * 1.22);
+    c.restore();
   }
 
   /** A line's trees and lamps, kept while the line and its kind's numbers stay as they are. */
@@ -979,6 +1068,17 @@ export class FlatPainter {
       }
       for (const p of crowns.values()) { c.fillStyle = pal.treeFill ?? pal.tree; c.fill(p); c.strokeStyle = pal.treeLine ?? pal.treeEdge; c.lineWidth = 0.8; c.stroke(p); }
       if (anyPost) { c.fillStyle = pal.ink; c.fill(posts); }
+      c.restore();
+    }
+    // (D631) A soft light round roads that are light in colour: two wide strokes over the dark, faint, then the road on top.
+    if (this.glow) {
+      c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+      for (const t of group) {
+        const k = roadClass(t.props.cls), w = widthPx(t), fill = fillOf(k);
+        if (k.style !== 'road' || Number(t.props.width ?? k.width) * x.a < k.hideBelow || w < 1.5 || !fill || !lightOf(fill) && !k.main) continue;
+        c.strokeStyle = fill;
+        for (const [add, a] of k.main ? [[18, 0.09], [9, 0.17]] as const : [[10, 0.06], [5, 0.11]] as const) { c.globalAlpha = a; c.lineWidth = w + add; c.stroke(paths.get(t)!); }
+      }
       c.restore();
     }
     for (const t of group) {
