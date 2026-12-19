@@ -9,6 +9,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D606** (19 December): adding every country at once no longer fails (the changes of one step overflowed); the busy cover's count tried in pieces and not kept (2.5 to 3 times slower).
 - **D605** (19 December): kept main roads seen whole are drawn bold with their edges, not as pale hairlines.
 - **D604** (19 December): a group's events can be kept from sitting inside one another (right click on its track), on the tracks, in the Outline and on the story line.
 - **D603** (19 December): story line: several things chosen at once (Ctrl+click, a box), moved, locked, deleted together; stems and bends kept off names.

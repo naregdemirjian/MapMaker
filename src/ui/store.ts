@@ -11,6 +11,7 @@ import { Api, ApiError, type JournalState, type ProjectInfo, type BorderDraft } 
 import { flatten, anchorIndices, type Anchor } from './bezier-path.ts';
 import { World } from '../world-model/world.ts';
 import { keptAcrossMaps } from './kept-choice.ts';
+import { appendAll } from './append-all.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
 import { defaultShot, shotTransitions, type ShotSettings, type Ease } from '../presentation/sequence.ts';
 import { takeLockedSkipped, lockedSkippedIds, setLocked, updateSequence, createSequence, addDrawingShape, drawingsOfOwner, removeDrawing, type CommandResult } from '../domain/commands.ts';
@@ -2722,7 +2723,8 @@ export class AppStore {
       if (this.gesture) {
         // (Within a gesture, D483: shown now, saved with the rest of it when it ends.)
         const held = this.gesture;
-        held.diffs.push(...r.diffs);
+        // (D606) One by one: spread, the hundred thousand changes of adding every country overflowed the stack.
+        appendAll(held.diffs, r.diffs);
         held.label = r.label;
         clearTimeout(held.timer);
         held.timer = setTimeout(() => this.saveGesture(), GESTURE_IDLE_MS);

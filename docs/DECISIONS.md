@@ -61,6 +61,25 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D606. Adding every country at once works again; the busy cover's count not built (feedback-33; 19 December 2026)
+
+**Why.** Interface review (feedback-33): the cover "Adding 242 countries…" should say a count and the work run in
+pieces so the window does not freeze. Measuring it found a fault: adding all 242 of today's countries to a new Earth
+map failed with "Maximum call stack size exceeded", and the cover stayed up for good.
+
+**What.** The fault: the changes of one step held together (D552: the countries and their cities one Undo) were
+joined with a spread push; the hundred thousand changes of all countries overflowed it. Now they are joined one by one
+(`ui/append-all.ts`). Measured in the test browser (a new Earth map, every country): before, the error; after, 242
+countries in about 10 seconds, one step, the same land (1,623 pieces, 243 owners).
+
+**Tried and not kept** (two trials): the countries added in pieces of 20, then of 60, the count said between them
+("Adding countries: 120 of 242"). The land came out the same, but the work took 2.5 to 3 times as long (32 and 25
+seconds against 10 to 11), and the window still stopped for up to 4.6 seconds at a time: each piece costs about two
+seconds whatever its size. A count needs the work to say how far it has come without handing back the window between
+pieces (in a worker), not cheap. The small box with a moving sign was already done (D499).
+
+**Checked.** Type check; `npm test` (new `test/append-all.test.ts`); build; the scratch run above.
+
 ### D605. Kept main roads seen whole drawn bold, with their edges (flatcity-89; 19 December 2026)
 
 **Why.** Interface review (a fault): after Layout › Keep, seen whole, the main roads turned into pale yellow
