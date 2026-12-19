@@ -61,6 +61,21 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D605. Kept main roads seen whole drawn bold, with their edges (flatcity-89; 19 December 2026)
+
+**Why.** Interface review (a fault): after Layout › Keep, seen whole, the main roads turned into pale yellow
+hairlines, fainter than the plain roads, though the try showed them bold orange.
+
+**Plan.** What the user sees: seen whole, a main road stays a yellow road with dark edges, plainly bolder than the
+plain roads; close in nothing changes. Cause: a road thinner than 2.2 pixels is drawn without edges, and a thin main
+road keeps its pale yellow while a thin plain road is drawn in the dark edge colour. How: a main road is never drawn
+under 2.6 pixels (`roadWidthPx`, `MAIN_MIN_PX`), so its edges are always drawn. Every map's main roads look so seen
+from far (a drawing rule; nothing kept changes). Could break: very dense main roads seen from very far read heavier.
+
+**Checked.** Type check; `npm test` (a new case in `test/flat-looks.test.ts`); build; in the test browser: a city of
+20 x 12 km, the "Mesh of motorways" layout tried and kept, seen whole: before, pale hairlines; after, bold yellow roads
+with brown edges (pictures looked at).
+
 ### D604. A group whose events never sit inside one another (scale-2; 19 December 2026)
 
 **Why.** Interface review: a short event is drawn inside a longer one only because of its dates (the independences

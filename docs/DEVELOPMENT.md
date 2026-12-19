@@ -9,6 +9,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D605** (19 December): kept main roads seen whole are drawn bold with their edges, not as pale hairlines.
 - **D604** (19 December): a group's events can be kept from sitting inside one another (right click on its track), on the tracks, in the Outline and on the story line.
 - **D603** (19 December): story line: several things chosen at once (Ctrl+click, a box), moved, locked, deleted together; stems and bends kept off names.
 - **The Timeline's small map (D601)**: folds to its tab there (`canFoldGroup`, Window › Small map), fills its panel (`fillingCamera`), no Globe; **the choice kept across maps (D602)**: `ui/kept-choice.ts`.
