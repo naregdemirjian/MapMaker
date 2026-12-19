@@ -2684,3 +2684,6 @@ input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 /* (words-110) An event type with no colour of its own: an empty box until one is picked. */
 .swatch.unset { border: 1px dashed var(--muted, #888); }
 input[type=color].unset { opacity: 0.35; }
+
+/* (D616) A project's folder dragged over the Projects window. */
+.pp-drop { position: absolute; inset: 8px; z-index: 5; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--accent-text); border-radius: 6px; background: rgba(20, 40, 60, 0.82); font-size: 16px; pointer-events: none; }

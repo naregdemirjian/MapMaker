@@ -376,7 +376,6 @@ export function App() {
       </>}
       <EditPrompt />
       <ColourSwatches />
-      <AskDialog />
       <ContextMenu />
       {/* (dialogs-64) The windows the star screen shares with the studios look the same there: drawn outside its own styles. */}
       {s.dialog === 'projects' && sharedLook(<ProjectsPage over />)}
@@ -421,6 +420,8 @@ export function App() {
       {s.dialog === 'network' && s.onStarMap && <NetworkDialog />}
       {s.dialog === 'themes' && s.onStarMap && <ThemeGallery />}
       {s.dialog === 'new-world' && <NewMapDialog />}
+      {/* (D614) A line of text asked for is over every window (it is asked from them, as Save a copy elsewhere does). */}
+      <AskDialog />
       <OfflineNotice />
       <ElsewhereNotice />
       <Messages />

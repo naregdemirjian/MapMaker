@@ -314,6 +314,13 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (parts.length === 4 && parts[3] === 'restore' && method === 'POST') return send(res, 200, registry.restore(parts[2]));
       if (parts.length === 3 && method === 'DELETE') { registry.purge(parts[2]); return send(res, 200, { ok: true }); }
     }
+    // (D616, start-40) A project folder dropped on the Projects window: begun, its files one by one, finished (or given up).
+    if (parts[1] === 'incoming') {
+      if (parts.length === 2 && method === 'POST') return send(res, 201, { token: registry.incomingStart(String((await json<{ name?: string }>(req)).name ?? 'Project')) });
+      if (parts.length === 3 && method === 'PUT') { const b = await readBody(req, 4 * 1024 * 1024 * 1024); registry.incomingFile(parts[2], url.searchParams.get('path') ?? '', new Uint8Array(b.buffer, b.byteOffset, b.byteLength)); return send(res, 200, { ok: true }); }
+      if (parts.length === 4 && parts[3] === 'finish' && method === 'POST') return send(res, 201, registry.incomingFinish(parts[2]));
+      if (parts.length === 3 && method === 'DELETE') { registry.incomingCancel(parts[2]); return send(res, 200, { ok: true }); }
+    }
     if (parts[1] !== 'projects') throw new HttpError(404, 'Unknown API');
 
     if (parts.length === 2) {

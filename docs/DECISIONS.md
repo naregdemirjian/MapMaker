@@ -61,6 +61,27 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D616. A project's folder dropped on the Projects window (start-40; 19 December 2026)
+
+**Plan.** What the user sees: a project received from someone (its "….mapmaker" folder, from a USB stick, a synced
+folder, or Save a copy elsewhere, D614) dragged onto the Projects window: a dashed frame says "Drop a project's folder to
+add it"; dropped, "Adding “Atlas”… 12 of 40 files" over the window, then the project among the others, chosen, under
+its name or the next free one ("Atlas (2)", said in the message). How: a project is a folder, not one file, so the
+dropped folder is read through the browser's folder entries (taken from the drop at once) and each file sent to the
+service at its place in the folder; the service puts them into a hidden folder of its own and, once the last has come,
+checks that `project.db` reads and moves the folder in among the projects. What could break: a path that leads outside
+the folder ("..", a root, a drive: refused, `incomingPath`); a folder that is no project, or a damaged file (refused,
+nothing left behind); a file dropped instead of the folder (said); kept projects (never touched: a new folder).
+
+**What.** `ProjectRegistry.incomingStart/File/Finish/Cancel`, `incomingPath`; the service's `incoming` calls;
+`ui/project-drop.ts`; the drop on `ProjectsPage`. On the way, the app's "type a line" question now stands over every
+window (it was under the Versions window when asked from there).
+
+**Checked.** `test/project-drop.test.ts` (paths; a project added as "Atlas (2)" with its versions; a folder of photos and
+a damaged file refused, nothing left). A scratch browser run: Save a copy elsewhere into a folder (typed: no folder
+picker here), then that folder dropped on the Projects window (the drop made by script with the folder's real files):
+added as "Carried (2)", chosen; one picture looked at.
+
 ### D614. Save a copy elsewhere (continuity-29; 19 December 2026)
 
 **Plan.** What the user sees: in File › Versions and backups, beside "Back up now", "Save a copy elsewhere…": a folder

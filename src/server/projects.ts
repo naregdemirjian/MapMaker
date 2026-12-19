@@ -56,6 +56,18 @@ function folderBytes(dir: string): number {
   return n;
 }
 
+/**
+ * (D616) A path inside a dropped project's folder, as its parts, or null when it could lead outside it or is no name a
+ * file can have ("..", ".", an empty part, a drive or a root, characters Windows does not allow, too deep or too long).
+ */
+export function incomingPath(rel: string): string[] | null {
+  if (typeof rel !== 'string' || !rel || rel.length > 400 || rel.startsWith('/') || rel.includes('\\')) return null;
+  const parts = rel.split('/');
+  if (parts.length > 8) return null;
+  for (const p of parts) if (!p || p === '.' || p === '..' || p.length > 120 || /[<>:"|?*\u0000-\u001f]/.test(p)) return null;
+  return parts;
+}
+
 export function safeFolderName(name: string): string {
   // Characters Windows does not allow in file names, plus control characters.
   const s = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
@@ -238,6 +250,52 @@ export class ProjectRegistry {
       replaced = true;
     } else renameSync(part, target);
     return { dir: target, replaced };
+  }
+
+  /** (D616, start-40) Projects being added from a dropped folder: where their files are put until the last has come. */
+  private incoming = new Map<string, { dir: string; name: string }>();
+
+  /** A dropped project's folder begins to come (`name`: its folder's name, ".mapmaker" left out). */
+  incomingStart(name: string): string {
+    const token = Math.random().toString(36).slice(2, 12);
+    const dir = join(this.root, '.incoming', token);
+    mkdirSync(dir, { recursive: true });
+    this.incoming.set(token, { dir, name: safeFolderName(name.replace(/\.mapmaker$/i, '')) });
+    return token;
+  }
+
+  /** One of its files, at its place in the folder; a path that could lead outside it is refused. */
+  incomingFile(token: string, rel: string, bytes: Uint8Array): void {
+    const inc = this.incoming.get(token);
+    if (!inc) throw Object.assign(new Error('This project is no longer being added.'), { status: 404 });
+    const parts = incomingPath(rel);
+    if (!parts) throw Object.assign(new Error(`Not a file of a project: ${rel.slice(0, 80)}`), { status: 400 });
+    const file = join(inc.dir, ...parts);
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(file, bytes);
+  }
+
+  /** The last file has come: it is a project if its database reads; then it joins the projects under a free name. */
+  incomingFinish(token: string): ProjectInfo {
+    const inc = this.incoming.get(token);
+    if (!inc) throw Object.assign(new Error('This project is no longer being added.'), { status: 404 });
+    this.incoming.delete(token);
+    const db = join(inc.dir, 'project.db'), has = existsSync(db);
+    if (!has || !isHealthyDatabase(db)) {
+      rmSync(inc.dir, { recursive: true, force: true });
+      throw Object.assign(new Error(has ? 'That project\'s file is damaged: it was not added.' : 'That folder is not a Map Maker project (it has no project.db).'), { status: 400 });
+    }
+    const id = this.freeName(this.root, inc.name);
+    renameSync(inc.dir, this.dirOf(id));
+    return { id, name: id, dir: this.dirOf(id), modified: statSync(join(this.dirOf(id), 'project.db')).mtime.toISOString() };
+  }
+
+  /** Adding it given up: what came is taken away. */
+  incomingCancel(token: string): void {
+    const inc = this.incoming.get(token);
+    if (!inc) return;
+    this.incoming.delete(token);
+    rmSync(inc.dir, { recursive: true, force: true });
   }
 
   /** A project moved to Recently deleted, where it is kept for 30 days and can be restored. */

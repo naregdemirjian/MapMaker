@@ -86,6 +86,11 @@ export const Api = {
   createProject: (name: string, world?: { name: string; radiusKm: number } | null) => call<ProjectInfo>('POST', '/api/projects', { name, world }),
   // The projects page (D372).
   renameProject: (id: string, name: string) => call<ProjectInfo>('POST', `${p(id)}/rename`, { name }),
+  /** (D616, start-40) A dropped project folder added: begun, each file sent at its place, finished (or given up). */
+  incomingStart: (name: string) => call<{ token: string }>('POST', '/api/incoming', { name }),
+  incomingFile: (token: string, path: string, bytes: Blob) => call<{ ok: boolean }>('PUT', `/api/incoming/${token}?path=${encodeURIComponent(path)}`, undefined, bytes),
+  incomingFinish: (token: string) => call<ProjectInfo>('POST', `/api/incoming/${token}/finish`),
+  incomingCancel: (token: string) => call<{ ok: boolean }>('DELETE', `/api/incoming/${token}`),
   /** (D614) The whole project copied into a folder elsewhere (a copy made there before replaced). */
   copyProjectTo: (id: string, folder: string) => call<{ dir: string; replaced: boolean }>('POST', `${p(id)}/copy-to`, { folder }),
   duplicateProject: (id: string) => call<ProjectInfo>('POST', `${p(id)}/duplicate`),
