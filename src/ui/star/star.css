@@ -481,6 +481,10 @@
 .star-screen .hint.unstored { color: #e8c547; font-size: 12px; }
 .star-screen .shot-track .diamond, .star-screen .shot-track .cue-bar { touch-action: none; }
 .star-screen .topbar .brand { white-space: nowrap; }
+/* (D609, words-153) The menus at the left drawn as the main screen's: plain words, lit when open. */
+.star-screen .topbar .menubar-menus { margin: 0 4px 0 0; }
+.star-screen .topbar .menubar-menu { border: none; background: none; border-radius: 2px; padding: 3px 8px; }
+.star-screen .topbar .menubar-menu.open, .star-screen .topbar .menubar-menu:hover:not(:disabled) { background: var(--sel, #213041); border: none; }
 .star-screen .topbar .project-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 60px; }
 .star-screen .top-menu.warn > summary { color: #e8a547; }
 .star-screen .popover.column { display: flex; flex-direction: column; gap: 4px; }

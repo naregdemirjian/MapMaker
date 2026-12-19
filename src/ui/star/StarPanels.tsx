@@ -18,6 +18,8 @@ import { NumberField } from '../inputs.tsx';
 import { UndoButtons } from '../components/UndoButtons.tsx';
 import { Help } from '../components/Help.tsx';
 import { WhenSwitch } from './Territory.tsx';
+import { MenuBar } from '../shell/MenuBar.tsx';
+import { STAR_MENUS } from '../commands.ts';
 
 /**
  * (starmap-38) Delete at once, with a short "Deleted … Undo" message, as the studios do (no "Are you sure?" box).
@@ -72,8 +74,9 @@ export function TopBar() {
   const hasChange = (dir: 1 | -1) => (dir > 0 ? changes.some((x) => compare(x, s.time) > 0) : changes.some((x) => compare(x, s.time) < 0));
   return (
     <header className="topbar">
-      <div className="brand">Map Maker</div>
-      <button className="project-name" title={`${s.projectId}: open or start a project`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
+      {/* (D609, words-153) Arranged as the main screen's bar: the menus at the left (Versions, History Health, Projects,
+          Settings and help in them, as there), the project's name at the right; no "Map Maker" word. */}
+      <MenuBar menus={STAR_MENUS} />
       {star ? (
         // A star map has four modes; each shows only the tools for that kind of work.
         <div className="seg modes" data-testid="star-modes">
@@ -107,23 +110,7 @@ export function TopBar() {
       <UndoButtons icons />
       {/* (starmap-18) History Health comes into the bar by itself, with its count, when something needs fixing. */}
       {conflicts.length > 0 && <button className="warn" onClick={() => s.set({ dialog: 'health' })} data-testid="health-bar">History Health ({conflicts.length})</button>}
-      {/* (dialogs-121, starmap-18, -19) Versions, History Health, Projects, Settings, the keys and Getting started in a ☰ at
-          the right, so the bar fits a laptop. */}
-      <details className={`list-menu top-menu${conflicts.length ? ' warn' : ''}`} data-testid="top-menu">
-        <summary title={conflicts.length ? `${conflicts.length} problems in the history; Versions` : 'Versions and History Health'}>☰{conflicts.length ? ` ${conflicts.length}` : ''}</summary>
-        <div className="popover column" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).open = false}>
-          <button onClick={() => s.set({ dialog: 'versions' })} title="Save a named version, restore versions and backups">Versions</button>
-          <button className={conflicts.length ? 'warn' : ''} onClick={() => s.set({ dialog: 'health' })} data-testid="health">
-            History Health{conflicts.length ? ` (${conflicts.length})` : ' ✓'}
-          </button>
-          <button onClick={() => s.showProjects()} title="The projects: open another, or make one" data-testid="top-projects">Projects</button>
-          <hr />
-          <button onClick={() => s.set({ dialog: 'settings' })}>Settings…</button>
-          <button onClick={() => s.set({ dialog: 'shortcuts' })}>Keyboard shortcuts</button>
-          <button onClick={() => s.set({ dialog: 'getting-started' })}>Getting started</button>
-          <button onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources">Data sources and credits</button>
-        </div>
-      </details>
+      <button className="project-name" title={`${s.projectId}: the projects (Ctrl+O)`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
     </header>
   );
 }

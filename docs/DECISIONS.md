@@ -61,6 +61,27 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D609. The star map's top bar arranged as the main screen's (words-153); the date stamp's gaps left (starmap-89; 19 December 2026)
+
+**Why.** Interface review: the star screen put the project's name at the left and Versions, History Health and
+Projects in a ☰ of its own, where the main screen has its menus at the left and the project's name at the right.
+
+**Plan.** What the user sees: on a star map, File, Events and Help at the left, as on the main screen, with the
+same lines (New project, Open or start a project, Close project, Save now, Versions and backups, Keep a version now,
+Settings; History Health; Getting started, help texts, Keyboard shortcuts, Data sources, About); then the modes,
+the map, the date, Search and Undo as before; the project's name at the right; no "Map Maker" word, no ☰. History
+Health still comes into the bar with its count when something needs mending. How: `STAR_MENUS` (the main commands)
+drawn by the main `MenuBar`; the menus drawn outside the star screen's own styles, as its shared windows are
+(dialogs-64). Could break: Alt and a letter do not open these menus (the main screen's keys are for its own menus).
+
+**starmap-89, left.** The date stamp's wide gaps ("1   January   2010") were not seen here: its text has plain spaces
+and the canvas measures normal spaces in each of the fonts offered (Rajdhani's bold, at 24 px, 5.3 px a space; Inter,
+Cinzel alike); Rajdhani ships only weights 400 and 600, so a bold asks the computer for one. It needs a look on the
+user's computer, as the review said.
+
+**Checked.** Type check; `npm test` (new `test/star-bar.test.ts`); build; in the test browser a new star map: the
+bar's parts in order, File's lines, History Health opened from Events, Help (one picture looked at).
+
 ### D608. Actions are buttons, links only jumps (words-155; 19 December 2026)
 
 **Why.** Interface review: some actions were blue text links (in Properties, under the lists) and others buttons, with

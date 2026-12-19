@@ -320,6 +320,16 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
   { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'detail-test' /* (dialogs-111, D556) apart, as troubleshooting */, '-', 'about'] },
 ];
 
+/**
+ * (D609, words-153) The star map's screen has its menus where the main screen has its own, at the left: the lines of
+ * the main menus that work there (the project, versions, settings, History Health, help), the same commands.
+ */
+export const STAR_MENUS: typeof MENUS = [
+  { id: 'star-file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', '-', 'versions', 'save-version', '-', 'settings'] },
+  { id: 'star-history', name: 'Events', items: ['health'] },
+  { id: 'star-help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'about'] },
+];
+
 export const canRun = (c: Command, s: AppStore = store): boolean => !c.enabled || c.enabled(s);
 
 /**
@@ -356,7 +366,7 @@ export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
   const out: MenuItem[] = [];
   // (shell-67) The views in the order the View button lists them for the map open (a solar system: Orbits, Side by
   // side, Globe), the rest after.
-  let items = MENUS.find((m) => m.id === menu)!.items;
+  let items = (MENUS.find((m) => m.id === menu) ?? STAR_MENUS.find((m) => m.id === menu))!.items;
   if (menu === 'view') {
     const order = s.viewsNow().map((v) => `view-${v.id}`);
     const rank = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length + VIEW_NAMES.findIndex(([v]) => `view-${v}` === id) : i; };

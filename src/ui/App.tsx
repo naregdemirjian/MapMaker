@@ -377,7 +377,8 @@ export function App() {
       <EditPrompt />
       <ColourSwatches />
       <AskDialog />
-      <ContextMenu />
+      {/* ((D609) The menus too: the star screen's menu bar opens the same menus as the main screen's, drawn alike.) */}
+      {sharedLook(<ContextMenu />)}
       {/* (dialogs-64) The windows the star screen shares with the studios look the same there: drawn outside its own styles. */}
       {s.dialog === 'projects' && sharedLook(<ProjectsPage over />)}
       {s.dialog === 'planet-studio' && <PlanetStudio />}
