@@ -45,12 +45,25 @@ export interface SLMetrics {
    * room the view has above and below it, where names are stacked one over another first (0: one row each side).
    */
   reach: number;
+  /** (D623) The height of a row of section headings, over the lines. */
+  sectionHead: number;
 }
-export const METRICS: SLMetrics = { stem: 14, stop: 13, line: 4.5, laneGap: 14, lineGap: 34, bend: 40, groundPad: 16, head: 24, pill: 26, pillText: 15, place: 'alternate', gather: 120, gatherBox: { w: 100, h: 30 }, reach: 0 };
+export const METRICS: SLMetrics = { stem: 14, stop: 13, line: 4.5, laneGap: 14, lineGap: 34, bend: 40, groundPad: 16, head: 24, pill: 26, pillText: 15, place: 'alternate', gather: 120, gatherBox: { w: 100, h: 30 }, reach: 0, sectionHead: 26 };
+
+/**
+ * (D623) A section as the layout takes it: a named stretch across all the lines (an age, a book), from t0 to t1 (null:
+ * to the end of the story), and the width its heading takes.
+ */
+export interface SLSectionIn { id: string; t0: number; t1: number | null; w: number }
+/** (D623) A section laid out: its band from x0 to x1 (within the lines' length), its heading in row `row` over the lines. */
+export interface SLSection { id: string; x0: number; x1: number; row: number; t0: number; t1: number | null; /** Cut short at the lines' start or end (the story goes on past it there). */ cut0: boolean; cut1: boolean }
 
 export interface SLOptions {
-  /** Even: every moment something starts gets the same room. Time: true distances. */
-  ruler: 'even' | 'time';
+  /**
+   * Even: every moment something starts gets the same room. Time: true distances. (D623) Squeezed: true distances,
+   * but long quiet gaps (many times the usual distance between two moments) given only a step of room, and marked.
+   */
+  ruler: 'even' | 'time' | 'squeezed';
   /** The room between two moments (even), in pixels. */
   step: number;
   /** Pixels a year (by time). */
@@ -60,6 +73,8 @@ export interface SLOptions {
   /** Longer events folded to one stop by hand. */
   folded: ReadonlySet<string>;
   m?: Partial<SLMetrics>;
+  /** (D623) Sections: bands behind all the lines, their headings over them. */
+  sections?: SLSectionIn[];
 }
 
 /**
@@ -85,11 +100,13 @@ export interface SLGround { id: string; line: string; x0: number; x1: number; y0
 export interface SLPath { line: string; pts: Array<[number, number]>; strand: boolean }
 /** One event on several lines: its stops joined. */
 export interface SLBridge { id: string; x: number; y0: number; y1: number }
-/** A long quiet gap squeezed (even ruler). */
+/** A long quiet gap squeezed (even ruler, or squeezed true time). */
 export interface SLGap { x: number; years: number }
 export interface SLLine { id: string; y: number; x0: number; x1: number; top: number; bottom: number }
 export interface SLLaid {
   stops: SLStop[]; grounds: SLGround[]; paths: SLPath[]; bridges: SLBridge[]; gaps: SLGap[]; lines: SLLine[];
+  /** (D623) The sections, and the room over the lines their headings take (0: none). */
+  sections: SLSection[]; top: number;
   width: number; height: number;
   /** Where a date lies along the ruler, and the date at a place along it. */
   xOf: (t: number) => number; tOf: (x: number) => number;
@@ -129,15 +146,24 @@ function together(a: SLEvent, b: SLEvent): boolean {
 const countIn = (n: Node): number => n.kids.reduce((s, k) => s + 1 + countIn(k), 0);
 const idsIn = (n: Node, out: string[] = []): string[] => { for (const k of n.kids) { out.push(k.e.id); idsIn(k, out); } return out; };
 
-/** The ruler: where each date lies. Even: the moments things start, in order, a step apart; between them, in proportion. */
-export function ruler(starts: number[], ends: number[], o: Pick<SLOptions, 'ruler' | 'step' | 'pxPerYear'>, room: ReadonlyMap<number, number> = new Map()): { xOf: (t: number) => number; tOf: (x: number) => number; gaps: SLGap[]; width: number; ms: number[] } {
-  const ms = [...new Set(starts)].sort((a, b) => a - b);
-  if (!ms.length) return { xOf: () => SL.pad, tOf: () => 0, gaps: [], width: SL.pad * 2, ms };
+/** What a ruler gives: where a date lies and the date at a place; (D623) its pixels a year (by time), and which squeezed gap a date is after. */
+export interface SLRuler { xOf: (t: number) => number; tOf: (x: number) => number; gaps: SLGap[]; width: number; ms: number[]; k: number; segOf: (t: number) => number }
+
+/**
+ * The ruler: where each date lies. Even: the moments things start, in order, a step apart; between them, in proportion.
+ * (D623) `edges`: section edges, moments of their own (on the even ruler, given the room asked for), never counted as
+ * events when long quiet gaps are looked for.
+ */
+export function ruler(starts: number[], ends: number[], o: Pick<SLOptions, 'ruler' | 'step' | 'pxPerYear'>, room: ReadonlyMap<number, number> = new Map(), edges: number[] = []): SLRuler {
+  const ms = [...new Set([...starts, ...edges])].sort((a, b) => a - b);
+  if (!ms.length) return { xOf: () => SL.pad, tOf: () => 0, gaps: [], width: SL.pad * 2, ms, k: o.pxPerYear, segOf: () => 0 };
   const last = Math.max(ms[ms.length - 1], ...ends);
   if (o.ruler === 'time') {
     const t0 = ms[0], k = o.pxPerYear;
-    return { xOf: (t) => SL.pad + (t - t0) * k, tOf: (x) => t0 + (x - SL.pad) / k, gaps: [], width: SL.pad * 2 + (last - t0) * k, ms };
+    return { xOf: (t) => SL.pad + (t - t0) * k, tOf: (x) => t0 + (x - SL.pad) / k, gaps: [], width: SL.pad * 2 + (last - t0) * k, ms, k, segOf: () => 0 };
   }
+  const edgeSet = new Set(edges);
+  if (o.ruler === 'squeezed') return squeezed([...new Set(starts)], ends, edges, o, ms);
   const n = ms.length, tail = last > ms[n - 1] ? 0.6 : 0;
   // (The room after a moment: a step, unless told otherwise.)
   const at: number[] = [SL.pad];
@@ -159,13 +185,63 @@ export function ruler(starts: number[], ends: number[], o: Pick<SLOptions, 'rule
     while (b - a > 1) { const m = (a + b) >> 1; if (at[m] <= x) a = m; else b = m; }
     return ms[a] + ((x - at[a]) / (at[b] - at[a])) * (ms[b] - ms[a]);
   };
-  // Long quiet gaps: many times the usual distance between two moments.
+  // Long quiet gaps: many times the usual distance between two moments (moments something starts; not section edges).
   const gaps: SLGap[] = [];
-  if (n >= 4) {
-    const ds = ms.slice(1).map((m, i) => m - ms[i]).sort((a, b) => a - b), med = ds[ds.length >> 1];
-    for (let i = 0; i < n - 1; i++) { const d = ms[i + 1] - ms[i]; if (med > 0 && d >= med * 8) gaps.push({ x: (xi(i) + xi(i + 1)) / 2, years: d }); }
+  const evIdx = ms.map((_, i) => i).filter((i) => !edgeSet.has(ms[i]));
+  if (evIdx.length >= 4) {
+    const ds = evIdx.slice(1).map((m, i) => ms[m] - ms[evIdx[i]]).sort((a, b) => a - b), med = ds[ds.length >> 1];
+    for (let j = 0; j < evIdx.length - 1; j++) { const a = evIdx[j], b = evIdx[j + 1], d = ms[b] - ms[a]; if (med > 0 && d >= med * 8) gaps.push({ x: (xi(a) + xi(b)) / 2, years: d }); }
   }
-  return { xOf, tOf, gaps, width: at[n - 1] + tail * o.step + SL.pad, ms };
+  return { xOf, tOf, gaps, width: at[n - 1] + tail * o.step + SL.pad, ms, k: 0, segOf: () => 0 };
+}
+
+/**
+ * (D623) True to time, long gaps squeezed: the times things start and end, at true distances, but a quiet stretch
+ * between two of them many times longer than the usual (eight times the middle distance, as the even ruler judges)
+ * drawn only as long as that (eight usual distances), and marked. The pixels a year are then as many as make the whole
+ * as long as true time would at this zoom: what is not squeezed gets the room the gaps gave up.
+ */
+function squeezed(starts: number[], ends: number[], edges: number[], o: Pick<SLOptions, 'step' | 'pxPerYear'>, ms: number[]): SLRuler {
+  const ev = [...new Set([...starts, ...ends])].sort((a, b) => a - b);
+  const pts = [...new Set([...ev, ...edges])].sort((a, b) => a - b);
+  const total = pts[pts.length - 1] - pts[0];
+  // The long quiet stretches between two moments of events (a section's edge inside one is squeezed with it).
+  const long: Array<[number, number]> = [];
+  let cap = 0;
+  if (ev.length >= 4 && total > 0) {
+    const ds = ev.slice(1).map((t, i) => t - ev[i]).filter((d) => d > total * 1e-9).sort((a, b) => a - b), med = ds[ds.length >> 1];
+    cap = med * 8;
+    for (let i = 0; i < ev.length - 1; i++) if (med > 0 && ev[i + 1] - ev[i] > cap) long.push([ev[i], ev[i + 1]]);
+  }
+  const squeezedYears = long.reduce((n, [a, b]) => n + b - a, 0);
+  let k = o.pxPerYear;
+  if (long.length) k = (o.pxPerYear * total) / (total - squeezedYears + long.length * cap);
+  const S = cap * k;
+  const within = (a: number, b: number) => long.find(([x, y]) => a >= x && b <= y);
+  const xs: number[] = [SL.pad];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], l = within(a, b);
+    xs.push(xs[i - 1] + (l ? (S * (b - a)) / (l[1] - l[0]) : (b - a) * k));
+  }
+  const n = pts.length;
+  const xOf = (t: number): number => {
+    if (t <= pts[0]) return xs[0] + (t - pts[0]) * k;
+    if (t >= pts[n - 1]) return xs[n - 1] + (t - pts[n - 1]) * k;
+    let a = 0, b = n - 1;
+    while (b - a > 1) { const m = (a + b) >> 1; if (pts[m] <= t) a = m; else b = m; }
+    return xs[a] + ((t - pts[a]) / (pts[b] - pts[a])) * (xs[b] - xs[a]);
+  };
+  const tOf = (x: number): number => {
+    if (x <= xs[0]) return pts[0] + (x - xs[0]) / k;
+    if (x >= xs[n - 1]) return pts[n - 1] + (x - xs[n - 1]) / k;
+    let a = 0, b = n - 1;
+    while (b - a > 1) { const m = (a + b) >> 1; if (xs[m] <= x) a = m; else b = m; }
+    return xs[b] === xs[a] ? pts[a] : pts[a] + ((x - xs[a]) / (xs[b] - xs[a])) * (pts[b] - pts[a]);
+  };
+  const gaps = long.map(([a, b]) => ({ x: (xOf(a) + xOf(b)) / 2, years: b - a }));
+  // (Which squeezed gap a date is after: crowded events are never gathered across one.)
+  const segOf = (t: number) => long.filter(([, b]) => b <= t).length;
+  return { xOf, tOf, gaps, width: xs[n - 1] + SL.pad, ms, k, segOf };
 }
 
 /** The index of the last moment at or before t. */
@@ -176,7 +252,8 @@ function momentIndex(ms: number[], t: number): number {
   return a;
 }
 
-interface Ctx { even: boolean; line: string; xOf: (t: number) => number; m: SLMetrics; folded: ReadonlySet<string>; auto: ReadonlySet<string>; cellOf: ((t: number) => number) | null }
+type CellOf = (t: number) => number | string;
+interface Ctx { even: boolean; line: string; xOf: (t: number) => number; m: SLMetrics; folded: ReadonlySet<string>; auto: ReadonlySet<string>; cellOf: CellOf | null }
 interface Block { stops: SLStop[]; grounds: SLGround[]; paths: SLPath[]; up: number; down: number; x0: number; x1: number }
 /** A box already placed beside a lane (by its distance from the lane's line), that a name must not meet. */
 interface Placed { x0: number; x1: number; d0: number; d1: number }
@@ -191,7 +268,7 @@ interface Box { x0: number; x1: number; y0: number; y1: number }
 function gather(nodes: Node[], c: Ctx): Node[] {
   const { cellOf, xOf, m } = c;
   if (!cellOf || nodes.length < 2) return nodes;
-  const cells = new Map<number, Node[]>(), out: Node[] = [];
+  const cells = new Map<number | string, Node[]>(), out: Node[] = [];
   for (const n of nodes) {
     const open = n.kids.length && !c.folded.has(n.e.id) && !c.auto.has(n.e.id);
     // (Those folded by hand have room of their own on the even ruler.)
@@ -436,7 +513,9 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions): SLLaid {
   const auto = new Set<string>();
   if (m.gather > 0) {
     const all = [...new Set(events.map((e) => e.t0))].sort((a, b) => a - b);
-    const span = (a: number, b: number) => (o.ruler === 'time' ? (b - a) * o.pxPerYear : (momentIndex(all, b) - momentIndex(all, a)) * o.step);
+    // (D623, squeezed: judged on the ruler every event would give.)
+    const pre = o.ruler === 'squeezed' ? ruler(events.map((e) => e.t0), events.map(endOf), o) : null;
+    const span = (a: number, b: number) => (pre ? pre.xOf(b) - pre.xOf(a) : o.ruler === 'time' ? (b - a) * o.pxPerYear : (momentIndex(all, b) - momentIndex(all, a)) * o.step);
     const walk = (l: Node[]) => {
       for (const n of l) {
         if (!n.kids.length || o.folded.has(n.e.id)) continue;
@@ -465,32 +544,62 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions): SLLaid {
   const room = new Map<number, number>();
   for (const e of shown) if (open.has(e.id) && !named.has(e.t0)) room.set(e.t0, o.step * 0.4);
   for (const e of shown) if (holds.has(e.id) && o.folded.has(e.id)) room.set(e.t0, Math.max(room.get(e.t0) ?? o.step, (e.pillW ?? e.box.w) + 62));
-  const r = ruler(shown.map((e) => e.t0), shown.map(endOf), o, room);
+  // (D623) Sections: each edge within the story a moment of its own, just before what starts there (so that what starts
+  // with a section lies inside it); on the even ruler half a step from the moment before it and from the one after,
+  // so an edge falls between stops and the line grows no longer.
+  const first = shown.length ? Math.min(...shown.map((e) => e.t0)) : 0, lastT = shown.length ? Math.max(...shown.map(endOf)) : 0;
+  const edgeOf = (t: number) => t - Math.max(1e-7, Math.abs(t) * 1e-12);
+  const secs = shown.length ? (o.sections ?? []).filter((s) => s.t0 <= lastT && (s.t1 === null || s.t1 > first)) : [];
+  const edges = [...new Set(secs.flatMap((s) => [s.t0, s.t1]).filter((t): t is number => t !== null && t >= first && t <= lastT).map(edgeOf))].sort((a, b) => a - b);
+  if (o.ruler === 'even' && edges.length) {
+    const es = new Set(edges), all = [...new Set([...shown.map((e) => e.t0), ...edges])].sort((a, b) => a - b);
+    all.forEach((t, i) => { if (!es.has(t)) return; if (i > 0 && !room.has(all[i - 1])) room.set(all[i - 1], o.step / 2); room.set(t, o.step / 2); });
+  }
+  const r = ruler(shown.map((e) => e.t0), shown.map(endOf), o, room, edges);
   // The cells crowded events are gathered in: a power of two of moments (even) or of years (time) at least the room
-  // a name needs, on either side of the line (names go above and below in turn).
-  const cells = (g: number): ((t: number) => number) => (o.ruler === 'even' ? (t) => Math.floor(momentIndex(r.ms, t) / g) : (t) => Math.floor(t / g));
-  let level = 0, cellOf: ((t: number) => number) | null = null;
+  // a name needs, on either side of the line (names go above and below in turn). (D623) Never across a section's edge,
+  // nor across a squeezed gap.
+  const secOf = (t: number) => { let a = 0, b = edges.length; while (a < b) { const mid = (a + b) >> 1; if (edges[mid] <= t) a = mid + 1; else b = mid; } return a; };
+  const keyed = (t: number, c: number): number | string => { const s = edges.length ? secOf(t) : 0, g = r.segOf(t); return s || g ? `${s}|${g}|${c}` : c; };
+  const ppy = o.ruler === 'even' ? o.pxPerYear : r.k;
+  const cells = (g: number): CellOf => (o.ruler === 'even' ? (t) => keyed(t, Math.floor(momentIndex(r.ms, t) / g)) : (t) => keyed(t, Math.floor(t / g)));
+  let level = 0, cellOf: CellOf | null = null;
   if (m.gather > 0 && r.ms.length) {
-    level = o.ruler === 'even' ? 2 ** Math.max(0, Math.ceil(Math.log2(m.gather / Math.max(1e-6, 2 * o.step)))) : 2 ** Math.ceil(Math.log2(m.gather / Math.max(1e-12, 2 * o.pxPerYear)));
+    level = o.ruler === 'even' ? 2 ** Math.max(0, Math.ceil(Math.log2(m.gather / Math.max(1e-6, 2 * o.step)))) : 2 ** Math.ceil(Math.log2(m.gather / Math.max(1e-12, 2 * ppy)));
     cellOf = cells(level);
   }
-  const ctx = (line: string, c: ((t: number) => number) | null): Ctx => ({ even: o.ruler === 'even', line, xOf: r.xOf, m, folded: o.folded, auto, cellOf: c });
-  const layLines = (c: ((t: number) => number) | null) => o.lines.filter((line) => trees.get(line)!.length).map((line) => ({ line, b: sequence(trees.get(line)!, ctx(line, c), { n: 0 }) }));
+  const ctx = (line: string, c: CellOf | null): Ctx => ({ even: o.ruler === 'even', line, xOf: r.xOf, m, folded: o.folded, auto, cellOf: c });
+  const layLines = (c: CellOf | null) => o.lines.filter((line) => trees.get(line)!.length).map((line) => ({ line, b: sequence(trees.get(line)!, ctx(line, c), { n: 0 }) }));
   let blocks = layLines(cellOf);
   // (D569, storyline-35) Where the view has room above and below the line: smaller cells, each half the last, as long
   // as the names, stacked one over another, stay within that room (or within what the first cells took already).
   if (cellOf && m.reach > 0) {
     const most = (bs: typeof blocks) => Math.max(0, ...bs.map(({ b }) => Math.max(b.up, b.down)));
     const limit = Math.max(m.reach, most(blocks));
-    for (let g = level / 2; o.ruler === 'time' ? g * o.pxPerYear * 2 >= 1 : g >= 1; g /= 2) {
+    for (let g = level / 2; o.ruler !== 'even' ? g * ppy * 2 >= 1 : g >= 1; g /= 2) {
       const finer = layLines(cells(g));
       if (most(finer) > limit) break;
       blocks = finer;
       if (o.ruler === 'even' && g === 1) break;
     }
   }
-  const laid: SLLaid = { stops: [], grounds: [], paths: [], bridges: [], gaps: r.gaps, lines: [], width: r.width, height: 0, xOf: r.xOf, tOf: r.tOf, moments: r.ms.length };
-  let y = 12;
+  // (D623) The sections' headings in rows over the lines: each in the first row where it meets none before it.
+  const placedSecs: Array<{ s: SLSectionIn; row: number }> = [];
+  {
+    const rowEnd: number[] = [], lo = r.xOf(first) - 40;
+    for (const s of [...secs].sort((a, b) => a.t0 - b.t0)) {
+      // (A heading wider than its band is cut short to it when drawn: it reaches no further than the band.)
+      const x = Math.max(lo, r.xOf(edgeOf(s.t0))), band = s.t1 === null ? Infinity : r.xOf(edgeOf(s.t1));
+      let row = rowEnd.findIndex((end) => end <= x + 0.5);
+      if (row < 0) row = rowEnd.length;
+      rowEnd[row] = Math.min(x + s.w + 24, band);
+      placedSecs.push({ s, row });
+    }
+  }
+  const rows = placedSecs.length ? Math.max(...placedSecs.map((p) => p.row)) + 1 : 0;
+  const top = rows ? rows * m.sectionHead + 4 : 0;
+  const laid: SLLaid = { stops: [], grounds: [], paths: [], bridges: [], gaps: r.gaps, lines: [], sections: [], top, width: r.width, height: 0, xOf: r.xOf, tOf: r.tOf, moments: r.ms.length };
+  let y = 12 + top;
   for (const { line, b } of blocks) {
     const at = y + b.up, x0 = b.x0 - 34, x1 = b.x1 + 34;
     laid.lines.push({ id: line, y: at, x0, x1, top: y, bottom: at + b.down });
@@ -513,6 +622,15 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions): SLLaid {
     laid.lines = laid.lines.map((l) => ({ ...l, x0: l.x0 + dx, x1: l.x1 + dx }));
     laid.gaps = laid.gaps.map((g) => ({ ...g, x: g.x + dx }));
     laid.width += dx;
+  }
+  // (D623) Each section's band, within the lines' length (cut short where the story goes on past it).
+  if (laid.lines.length) {
+    const lx0 = Math.min(...laid.lines.map((l) => l.x0)), lx1 = Math.max(...laid.lines.map((l) => l.x1));
+    for (const { s, row } of placedSecs) {
+      const a = laid.xOf(edgeOf(s.t0)), b = s.t1 === null ? Infinity : laid.xOf(edgeOf(s.t1));
+      const x0 = Math.max(lx0, a), x1 = Math.min(lx1, b);
+      if (x1 - x0 >= 1) laid.sections.push({ id: s.id, x0, x1, row, t0: s.t0, t1: s.t1, cut0: a < lx0, cut1: b > lx1 });
+    }
   }
   // One event on several lines: its stops joined.
   const places = new Map<string, Array<{ x: number; y: number }>>();

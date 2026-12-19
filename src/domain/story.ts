@@ -31,9 +31,17 @@ export interface EventLook { color?: string; shape?: string; size?: number; hidd
 /** One line's look of its own (a group's, or the single line). */
 export interface LineLook { color?: string; width?: number; dash?: 'solid' | 'dashed' | 'dotted'; hidden?: boolean }
 
+/**
+ * (D623) A section: a named stretch across all the lines (an age, a book). From an event (it follows the event's dates;
+ * its name, the event's unless given) or from dates of its own (days since 1970; no end: it runs until the next
+ * section begins, or to the end of the story). On the story line it is drawn instead of its event.
+ */
+export interface StorySection { id: string; name: string; event?: string; start?: number; end?: number; color?: string }
+
 export interface StorySettings {
   lines: 'one' | 'groups';
-  ruler: 'even' | 'time';
+  /** Even, true to time, or (D623) true to time with long quiet gaps squeezed. */
+  ruler: 'even' | 'time' | 'squeezed';
   /** Longer events folded to one stop by hand. */
   folded: string[];
   /** Other versions of events (alternative timelines): left out, or shown faint. */
@@ -44,9 +52,56 @@ export interface StorySettings {
   looks: Record<string, EventLook>;
   lineLooks: Record<string, LineLook>;
   items: StoryItem[];
+  /** (D623) Its sections (none in story lines kept before). */
+  sections: StorySection[];
 }
 
-export const DEFAULT_STORY: StorySettings = { lines: 'one', ruler: 'even', folded: [], variants: 'hide', theme: 'night', style: {}, looks: {}, lineLooks: {}, items: [] };
+export const DEFAULT_STORY: StorySettings = { lines: 'one', ruler: 'even', folded: [], variants: 'hide', theme: 'night', style: {}, looks: {}, lineLooks: {}, items: [], sections: [] };
+
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+/** (D623) Sections as kept: anything malformed left out. */
+function readSections(got: unknown): StorySection[] {
+  if (!Array.isArray(got)) return [];
+  const out: StorySection[] = [];
+  for (const x of got) {
+    if (!x || typeof x !== 'object' || typeof x.id !== 'string') continue;
+    const event = typeof x.event === 'string' ? x.event : undefined;
+    if (!event && !isNum(x.start)) continue;
+    out.push({ id: x.id, name: typeof x.name === 'string' ? x.name : '', ...(event ? { event } : { start: x.start, ...(isNum(x.end) ? { end: x.end } : {}) }), ...(typeof x.color === 'string' && x.color ? { color: x.color } : {}) });
+  }
+  return out;
+}
+
+/** (D623) A section where it lies, in years (t1 null: to the end of the story), named. */
+export interface SectionSpan { id: string; name: string; t0: number; t1: number | null; color?: string; event?: string; /** Its end is where the next begins. */ untilNext?: boolean }
+
+/**
+ * (D623) Where each section lies: an event's from its dates (gone: left out), others from their own; one with no end
+ * (or from an event that is a moment) runs until the next section begins. In order of their starts.
+ */
+export function sectionSpans(sections: StorySection[], eventOf: (id: string) => { t0: number; t1: number | null; name: string } | null, yearOfDay: (day: number) => number): SectionSpan[] {
+  const out: SectionSpan[] = [];
+  for (const s of sections) {
+    let t0: number, t1: number | null, name = s.name.trim();
+    if (s.event) {
+      const e = eventOf(s.event);
+      if (!e) continue;
+      t0 = e.t0; t1 = e.t1 !== null && e.t1 > e.t0 ? e.t1 : null; name = name || e.name;
+    } else if (isNum(s.start)) {
+      t0 = yearOfDay(s.start); t1 = isNum(s.end) ? yearOfDay(s.end) : null;
+      if (t1 !== null && t1 <= t0) t1 = null;
+    } else continue;
+    out.push({ id: s.id, name: name || 'Section', t0, t1, ...(s.color ? { color: s.color } : {}), ...(s.event ? { event: s.event } : {}) });
+  }
+  out.sort((a, b) => a.t0 - b.t0 || (a.id < b.id ? -1 : 1));
+  for (const s of out) if (s.t1 === null) { const next = out.find((o) => o.t0 > s.t0); if (next) { s.t1 = next.t0; s.untilNext = true; } }
+  return out;
+}
+
+/** (D623) Sections from a calendar's eras (each until the next), but those there already (by name and start). */
+export function sectionsFromEras(have: StorySection[], eras: Array<{ name: string; startDay: number }>): StorySection[] {
+  return eras.filter((e) => !have.some((s) => !s.event && s.start === e.startDay && s.name === e.name)).map((e) => ({ id: newId('sec'), name: e.name, start: e.startDay }));
+}
 
 /** A story line's settings as kept, anything missing as at first. */
 export function storySettings(world: World, id: string | null): StorySettings {
@@ -54,7 +109,7 @@ export function storySettings(world: World, id: string | null): StorySettings {
   const got = parseJSON<Partial<StorySettings>>(row?.settings ?? '{}', {});
   return {
     lines: got.lines === 'groups' ? 'groups' : 'one',
-    ruler: got.ruler === 'time' ? 'time' : 'even',
+    ruler: got.ruler === 'time' || got.ruler === 'squeezed' ? got.ruler : 'even',
     folded: Array.isArray(got.folded) ? got.folded.filter((x): x is string => typeof x === 'string') : [],
     variants: got.variants === 'faint' ? 'faint' : 'hide',
     theme: typeof got.theme === 'string' ? got.theme : 'night',
@@ -62,6 +117,7 @@ export function storySettings(world: World, id: string | null): StorySettings {
     looks: got.looks && typeof got.looks === 'object' ? got.looks : {},
     lineLooks: got.lineLooks && typeof got.lineLooks === 'object' ? got.lineLooks : {},
     items: Array.isArray(got.items) ? got.items.filter((x) => x && typeof x === 'object' && typeof x.id === 'string') : [],
+    sections: readSections(got.sections),
   };
 }
 

@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D623. The story line, plan step 1: sections, and true to time with long gaps squeezed (19 December 2026)
+
+**Why.** `docs/STORYLINE_PLAN.md` step 1 (the foundation's third block, D377): a named stretch across all lines (an
+age, a book), and the "Ages" chart's ruler (true time, long quiet gaps squeezed).
+
+**What.**
+- **Sections** (`StorySettings.sections`, missing in kept story lines = none): from an event (its dates followed, its
+  name unless given; the event is drawn as the band, not as a stop; removing the section shows it again), or from
+  dates of their own (no end: until the next begins). Made by an event's menu (*Make it a section*), the line's menu
+  (*Start a section here…*), or the design panel (*Sections*: name, from, to, colour, ✕; *+ From the date viewed*;
+  *From the calendar's eras*, off with the reason where the calendar has none). Drawn as a band behind all lines (every
+  other one paler), a line at each edge, a heading with its years over the lines (rows only where headings overlap;
+  cut short to a narrow band; kept in view at the top and left). A heading: double-click renames, right-click: rename,
+  all in view, the panel, remove. A look section *Sections* (bands, opacity, edges, heading size, colour, capitals),
+  set in every theme. `sectionSpans` (domain) gives the years; `layoutStoryline` takes `sections`, gives
+  `sections` and `top` (room for headings).
+- **Edges as moments** (the plan's risk): each edge within the story is a moment just before what starts there, so what
+  starts with a section is inside it; on the even ruler half a step from its neighbours (the line grows no longer).
+  Crowded events are never gathered across an edge (nor across a squeezed gap). Sections wholly outside the events
+  are not drawn; those reaching past them are cut at the line's ends.
+- **Spacing *True to time, long gaps squeezed*** (`ruler: 'squeezed'`; in the panel and the bar's ☰): starts and
+  ends at true distances; a quiet stretch over eight times the middle distance (the even ruler's rule) is drawn eight
+  middle distances long and marked "N quiet years"; the years a pixel set so the whole is as long as true time.
+
+**Checked.** Type check; `npm test`; build; four new tests (squeezed ruler; sections' bands, edges, rows, time
+ruler; no gathering across an edge; kept, read, eras once). In the test browser at 1,916 × 1,118: the Mongols (four
+ages by the line's menu, one from an event and Ctrl+Z, a rename by double-click, the panel's list; stems through
+names 48 before, 38 after at Fit), Orrun (its calendar's three ages, squeezed), the Galactic Ages (true time and
+squeezed, 34 gaps marked, Ctrl+Z). Pictures: the session's `story/1-sections/`.
+
+**Tried and not kept.** A squeezed gap one step wide: on the Galactic Ages the far future (sparse, all gaps) crowded
+into a strip while the first millennia spread wide; eight middle distances balances both. Heading rows from the
+heading's full width: four ages side by side took two rows; a heading now reaches no further than its band.
+
 ### D622. Final check of the interface review: six small faults (19 December 2026)
 
 **Plan.** The last look at both sizes (1,916 × 1,118; 1,366 × 768) found small faults. Mend each if cheap; Galaxy Studio and

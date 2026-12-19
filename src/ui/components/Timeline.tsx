@@ -1183,6 +1183,8 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
         { heading: 'Spacing' },
         { label: 'Even, in order', checked: st.ruler === 'even', testId: 'story-ruler-even', run: () => changeStory((x) => ({ ...x, ruler: 'even' }), 'Spacing by time') },
         { label: 'True to time', checked: st.ruler === 'time', testId: 'story-ruler-time', run: () => changeStory((x) => ({ ...x, ruler: 'time' }), 'Spacing by time') },
+        // (D623) The third spacing: true distances, long quiet gaps given little room (the "Ages" chart).
+        { label: 'True to time, long gaps squeezed', checked: st.ruler === 'squeezed', testId: 'story-ruler-squeezed', run: () => changeStory((x) => ({ ...x, ruler: 'squeezed' }), 'Spacing by time, gaps squeezed') },
         'divider',
         { label: 'Fold long events', testId: 'story-fold', run: () => storyFoldAll(true) },
         { label: 'Open all', disabled: !st.folded.length, testId: 'story-open', run: () => storyFoldAll(false) },
