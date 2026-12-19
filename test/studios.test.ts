@@ -43,7 +43,7 @@ test('each page opens with its own layout, holding only panels it can hold, the 
     map: '(([tools]@44 | ([maps]@190 / [layers])@230 | [viewer] | [properties]@350) / [timebar]@84)',
     history: '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | [properties*,looks]@310) / [timebar]@84)',
     // (shell-10, D553) the small map a share of the column's height.
-    timeline: '(([viewer] / [groups*,types])@320 | [timeline*,event-table,event-outline] | [properties*,looks,story-design]@320)',
+    timeline: '(([viewer] / [groups*,types])@320 | [timeline*,story-line,event-table,event-outline] | [properties*,looks,story-design]@320)',
     looks: '([tools]@44 | [countries*,layers,places,areas,events]@230 | [viewer] | ([parts]@210 / [looks] / [effects])@380)',
     // (D527) the shots list and Looks/Effects folded; the strip of clips needs less height; (D536) Looks over Effects.
     shots: '(([shots]@250 | [viewer] | ([shot] / [looks] / [effects]@220)@330) / [shot-timeline]@96)',
@@ -99,8 +99,13 @@ test('the layouts kept, made valid page by page: nothing kept, the first layouts
   // The layout worked in, unreadable: the one saved stands in for it.
   const saved = { root: split('col', [stack([VIEWER]), stack(['timeline'], 200)]), floats: [] };
   const d = cleanDocks({ timeline: { live: { root: 42 }, saved } });
-  assert.equal(sig(d.timeline.live.root), '([viewer] / [timeline]@200)');
-  assert.ok(sameShape(d.timeline.saved!, saved));
+  // ((D607, timeline-136) Kept from before the story line had a tab of its own: its tab beside Timeline, behind it.)
+  assert.equal(sig(d.timeline.live.root), '([viewer] / [timeline*,story-line]@200)');
+  assert.equal(sig(d.timeline.saved!.root), '([viewer] / [timeline*,story-line]@200)');
+  // (Where it is already, nothing is added; on another page too its tab comes beside an unfolded Timeline, whose switch it was.)
+  const mine = { root: split('row', [stack([VIEWER]), stack(['story-line', 'event-table'], 0, 'event-table'), stack(['timeline'])]), floats: [] };
+  assert.equal(sig(cleanDocks({ timeline: { live: mine, saved: null } }).timeline.live.root), '([viewer] | [story-line,event-table*] | [timeline])');
+  assert.equal(sig(cleanDocks({ history: { live: { root: split('col', [stack([VIEWER]), stack(['timeline'])]), floats: [] }, saved: null } }).history.live.root), '([viewer] / [timeline*,story-line])');
 });
 
 test('a session opens on the page last worked in, never in Presentation; with nothing kept, History', () => {

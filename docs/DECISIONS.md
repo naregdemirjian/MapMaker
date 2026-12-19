@@ -61,6 +61,28 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D607. Timeline, Story line, Table and Outline as one row of tabs (timeline-136; 19 December 2026)
+
+**Why.** Interface review: the four ways to see the events were reached by two different switches: Tracks or Story
+line inside the Timeline tab, and the Table and Outline tabs beside it. D574 left it: it needed the timeline's
+state split per panel.
+
+**Plan.** What the user sees: on the Timeline page one row of tabs, Timeline, Story line, Table, Outline; the Story
+line is a tab of its own, so it can be dragged beside the tracks (both shown at once) like any tab. The switch inside
+the Timeline tab is gone (the star map's own timeline keeps it). Choosing the Story line tab brings its design panel
+forward, and the Timeline tab Properties, as the switch did. How: a panel 'story-line' (all world pages), drawn by
+the same component with a `view`; the store's `timelineView` now says which of the two was shown or clicked in last
+(the keys, hints and Properties follow it, as before); asked for from elsewhere (a key, the design panel's Add
+buttons, a project opened on it) its tab comes forward. Layouts kept on this computer get the tab beside Timeline
+(`withTabAfter`). Could break: a layout arranged by hand (the tab lands beside Timeline wherever it is); both shown
+at once, the hidden tracks of the story line's tab must not speak for the tracks (they no longer write the tracks'
+positions).
+
+**Checked.** Type check; `npm test` (`test/studios.test.ts`: the first layout and kept ones); build; in the test
+browser on the Mongols example: the row of four tabs; the Story line tab shows the line and its design, the Timeline
+tab the tracks and Properties; asked for from the store the tab comes forward; the Story line in a group of its own
+under the tracks, both shown, a click in each makes it the one in use.
+
 ### D606. Adding every country at once works again; the busy cover's count not built (feedback-33; 19 December 2026)
 
 **Why.** Interface review (feedback-33): the cover "Adding 242 countries…" should say a count and the work run in

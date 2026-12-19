@@ -512,6 +512,17 @@ export function DockArea() {
   const own2 = big ? holderOf(layout, big) : null;
   const shown: DockStack = big ? { kind: 'stack', id: own2?.id ?? 'big', panels: [big], active: big, size: 0 } : alone;
   const lone = s.bare || first || !!big;
+  // ((D607, timeline-136) Tracks and the story line are two tabs: asked for the story line (a key, a button of the
+  // design panel, a project opened on it), its tab comes forward, and Tracks' likewise. Only when the choice changes,
+  // so closing a tab is not undone.)
+  const asked = useRef(s.timelineView);
+  useEffect(() => {
+    if (asked.current === s.timelineView) return;
+    asked.current = s.timelineView;
+    const want = s.timelineView === 'story' ? 'story-line' : 'timeline', other = want === 'story-line' ? 'timeline' : 'story-line';
+    const shown = (id: PanelId) => { const h = holderOf(store.dockNow(), id); return !!h && h.active === id; };
+    if (!shown(want) && (shown(other) || (want === 'story-line' && page === 'timeline')) && panelOn(want, page)) store.openPanel(want);
+  }, [s.timelineView, page]);
   return (
     <div className={`dock-area ${s.bare ? 'bare' : ''}${first ? ' first-map' : ''}${big ? ' big-panel' : ''}`} data-page={page} data-testid="dock-area">
       <div className="dock-root">{lone ? <StackView s={shown} page={page} top={false} /> : <NodeView node={layout.root} page={page} top={top} />}</div>
