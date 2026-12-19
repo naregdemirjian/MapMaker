@@ -105,7 +105,10 @@ exposure, never another's) and the full maps after 200 ms more rest: steps 0.24�
 after the clouds' depth): today's 9, look 2's 3 and look 3's 3 stills identical, look 4's 3 kept; quick picture against
 the 3D, look 4: worst ring 0.7–1.0 levels in 255 (look 3's 1.2–1.6; the mark 3), colour within 0.008; face-on picture
 against the 3D 1.5; no slice of 1,149 over 100 ms. Looked at 1,916 × 1,118 beside Hubble's from above, tilted, edge on,
-at 3° and 8°, and in the studio (`step-5b/`).
+at 3° and 8°, and in the studio (`step-5b/`). After merging the overhaul's work (36 commits): `npm test` (1,373 pass),
+the build and the browser check whole with nothing new kept: all 18 stills identical, look 4's included; 9 of 9 (in one
+run the last step's wait for the map's 3D, 8 samples, ran out after 55 minutes of testing; the step alone and after the
+face check took 80–123 s, and the next whole run passed).
 
 **Left.** The lane's edges a hair bluer and greyer than the twins' brown ragged ones (dust above the plane: step 13b);
 grain a little stronger than theirs. The computer test's galaxy is a new design, so look 4 now.
