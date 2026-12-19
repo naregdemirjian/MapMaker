@@ -61,6 +61,24 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D610. The desktop window where it was, and the Mac's menus (continuity-18, continuity-20; 19 December 2026)
+
+**Plan.** What the user sees: the desktop window opens, small with the projects alone (D440, kept), on the screen it was
+last on; when a project opens it comes back to the size and place it had with a project open last time (filling the
+screen only if it did, or if nothing is kept). On a Mac the menu bar has Map Maker's app menu (About, Hide, Quit with
+Cmd+Q), Edit (Cmd+Z, X, C, V, A in text boxes) and Window. How: the screen's id and the window's own bounds with a project
+open are written to a small file in the app's own data on each move, resize and close; worked out in
+`src/desktop/window-place.ts`, without Electron, so that it can be tested. What could break: a screen unplugged or made
+smaller since (then the main screen, and the old place only if most of it still lies on a screen, moved inside it);
+the Mac's Edit menu taking Cmd+Z from the map (the page has the key first; the menu acts only on text boxes).
+
+**What.** `readPlace`, `startRect`, `projectRect` and `menuTemplate` in `window-place.ts`; `main.ts` uses them (no
+`center: true` now; the start rectangle is given). Windows and Linux keep no menu bar, as before.
+
+**Checked.** Type check; `test/window-place.test.ts` (4 tests: broken files, the screen gone, the place moved inside its
+screen, the menus by system). **Not run on a real desktop** (no Electron window here): the Mac's menus and the window's
+place are checked only by the tests.
+
 ### D597. Stage 5, part 3: variants, the starting map, Branches, maps in Find, Show the exports folder (19 December 2026)
 
 **Why.** The last of stage 5's "same words" points (`docs/UI_REVIEW_PLAN.md`): one name per thing on every page.
