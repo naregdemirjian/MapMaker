@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**1740 done, 12 not kept, 265 to do** of 2017.
+**1750 done, 12 not kept, 255 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -70,7 +70,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 3j.7 | Menus and bars, the start and projects, windows | 33 | 33 |
 | 3j.8 | Menus and bars, the start and projects, windows | 32 | 30 |
 | 3j.9 | Menus and bars, the start and projects, windows | 32 | 31 |
-| 4 | Big additions | 10 | 0 |
+| 4 | Big additions | 10 | 10 |
 | 5 | One name for each thing; the checklist closed | 93 | 0 |
 
 ## 1.1. Quiet maps: a preview shows only the picture, one faint ☰
@@ -2181,16 +2181,16 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 4. Big additions
 
-- [ ] `dialogs-28` P2 add: Let the user choose countries by clicking them on a small world map beside the list.
-- [ ] `flatcity-11` P2 move: Put each maker inside the step it makes, as a choice at the top of that step: Roads (Draw, Street grid, Layout…
-- [ ] `flatcity-42` P2 add: Show a small bar next to the chosen thing on the map with its common actions (kind, copy, turn, delete), keepi…
-- [ ] `looks-55` P2 add: Let a country's label be dragged on the map to where you want it (and turned), kept with the country.
-- [ ] `looks-93` P2 add: Allow a drawing on the map itself or on a layer, not cut by one country's borders, for a symbol at sea or an a…
-- [ ] `present-41` P2 add: Let several shots, or all, be ticked and exported one after another in one go, with the choice to join them in…
-- [ ] `space-38` P2 add: Let a planet or moon be dragged on the map: along its orbit to set where it starts, and outwards to set its di…
-- [ ] `storyline-20` P2 add: Let a note or picture be pinned to an event so it moves with it; now it keeps its height when 'Lines: groups' …
-- [ ] `storyline-35` P2 change: When zoomed out, use the empty space above and below the line to stack more names before events are gathered; …
-- [ ] `mapstudio-56` P3 add: Let an earlier stroke (a mountain range, an island) be chosen with a click, then moved, resized or deleted, as…
+- [x] `dialogs-28` P2 add: Let the user choose countries by clicking them on a small world map beside the list. — D565-D574
+- [x] `flatcity-11` P2 move: Put each maker inside the step it makes, as a choice at the top of that step: Roads (Draw, Street grid, Layout… — D565-D574
+- [x] `flatcity-42` P2 add: Show a small bar next to the chosen thing on the map with its common actions (kind, copy, turn, delete), keepi… — D565-D574
+- [x] `looks-55` P2 add: Let a country's label be dragged on the map to where you want it (and turned), kept with the country. — D565-D574
+- [x] `looks-93` P2 add: Allow a drawing on the map itself or on a layer, not cut by one country's borders, for a symbol at sea or an a… — D565-D574
+- [x] `present-41` P2 add: Let several shots, or all, be ticked and exported one after another in one go, with the choice to join them in… — D565-D574
+- [x] `space-38` P2 add: Let a planet or moon be dragged on the map: along its orbit to set where it starts, and outwards to set its di… — D565-D574
+- [x] `storyline-20` P2 add: Let a note or picture be pinned to an event so it moves with it; now it keeps its height when 'Lines: groups' … — D565-D574
+- [x] `storyline-35` P2 change: When zoomed out, use the empty space above and below the line to stack more names before events are gathered; … — D565-D574
+- [x] `mapstudio-56` P3 add: Let an earlier stroke (a mountain range, an island) be chosen with a click, then moved, resized or deleted, as… — D565-D574
 
 ## 5. One name for each thing; the checklist closed
 

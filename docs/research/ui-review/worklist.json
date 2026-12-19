@@ -1906,8 +1906,8 @@
    "size": "large",
    "where": "Timeline page › Story line (Lines or Spacing changed)",
    "text": "Let a note or picture be pinned to an event so it moves with it; now it keeps its height when 'Lines: groups' moves the events, and ends up over another line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D565-D574"
   },
   {
    "pid": "storyline-21",
@@ -2086,8 +2086,8 @@
    "size": "large",
    "where": "Timeline page › Story line (zoomed out)",
    "text": "When zoomed out, use the empty space above and below the line to stack more names before events are gathered; after Fit only 3 to 5 of 117 events are named, while most of the area is empty.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D565-D574"
   },
   {
    "pid": "storyline-36",
@@ -4378,8 +4378,8 @@
    "size": "large",
    "where": "Map Studio page › the map (sculpted ground)",
    "text": "Let an earlier stroke (a mountain range, an island) be chosen with a click, then moved, resized or deleted, as rivers already can.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D565-D574"
   },
   {
    "pid": "mapstudio-57",
@@ -5938,8 +5938,8 @@
    "size": "large",
    "where": "Looks page › Map (a country's label)",
    "text": "Let a country's label be dragged on the map to where you want it (and turned), kept with the country.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D565-D574"
   },
   {
    "pid": "looks-56",
@@ -6298,8 +6298,8 @@
    "size": "large",
    "where": "Looks page › Pen, Shapes, Brush, Text",
    "text": "Allow a drawing on the map itself or on a layer, not cut by one country's borders, for a symbol at sea or an arrow across borders.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D565-D574"
   },
   {
    "pid": "looks-94",
@@ -7438,8 +7438,8 @@
    "size": "large",
    "where": "Presentation › Export page",
    "text": "Let several shots, or all, be ticked and exported one after another in one go, with the choice to join them in order as one film.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D565-D574"
   },
   {
    "pid": "present-42",
@@ -10318,8 +10318,8 @@
    "size": "large",
    "where": "Map Studio › Map (own solar system)",
    "text": "Let a planet or moon be dragged on the map: along its orbit to set where it starts, and outwards to set its distance.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D565-D574"
   },
   {
    "pid": "space-39",
@@ -11314,8 +11314,8 @@
    "size": "large",
    "where": "Map Studio › Tools (the Build and Make lists)",
    "text": "Put each maker inside the step it makes, as a choice at the top of that step: Roads (Draw, Street grid, Layout, Connect), Buildings (Draw one, Along a road, Fill, Divide, Skyline), Land (Draw, Strip, Site). Stamp, Repeat, Years, Guides and Find stay as buttons of their own.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D565-D574"
   },
   {
    "pid": "flatcity-12",
@@ -11650,8 +11650,8 @@
    "size": "large",
    "where": "Map Studio › map, a thing chosen",
    "text": "Show a small bar next to the chosen thing on the map with its common actions (kind, copy, turn, delete), keeping the full settings at the right.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D565-D574"
   },
   {
    "pid": "flatcity-43",
@@ -18934,8 +18934,8 @@
    "size": "large",
    "where": "Add today's countries",
    "text": "Let the user choose countries by clicking them on a small world map beside the list.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D565-D574"
   },
   {
    "pid": "dialogs-31",
