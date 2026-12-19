@@ -176,6 +176,8 @@ export class FlatPainter {
   private groundKept = new Map<string, GroundPicture>();
   /** Set while sending to other software (D384): only this layer or part is drawn (hidden layers too). */
   only: FlatOnly | null = null;
+  /** (D634) Photo pins left undrawn: a web page draws them itself, at one size whatever the zoom. */
+  skipPins = false;
   /** Whose videos are drawn: the working view's or an export's (each seeks its own, D386). */
   mediaChannel: MediaChannel = 'live';
   /**
@@ -807,6 +809,7 @@ export class FlatPainter {
         if (!meets(bboxOf(t), vb) && !t.props.pin) { c.restore(); continue; }
         if (t.props.pin) {
           // A photo pin: a marker on the place; the photo opens from it.
+          if (this.skipPins) { c.restore(); continue; }
           const px = x.e + t.geom[0] * x.a, py = x.f - t.geom[1] * x.a;
           c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
           c.fillStyle = '#d9472b'; c.strokeStyle = '#fff'; c.lineWidth = 1.5;

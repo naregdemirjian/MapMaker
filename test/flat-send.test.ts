@@ -9,8 +9,9 @@ import { createFlatPlan, addThings, addLayer, flatOf, setFlat, radiusOf, flatFit
 import { flatWholeCamera } from '../src/presentation/poster.ts';
 import { applyRecipe } from '../src/domain/flat-ground.ts';
 import { makeView, flatCamera } from '../src/render-engine/camera.ts';
+import { zoomViewerPage } from '../src/export/zoom-viewer.ts';
 import { planXform } from '../src/render-engine/flat-draw.ts';
-import { sendLayers, sendSize, sendCamera, whereFile, psdOf, svgOf, opaqueBox, afterEffectsScript, ILLUSTRATOR_SCRIPT } from '../src/presentation/flat-send.ts';
+import { sendLayers, sendSize, sendCamera, whereFile, psdOf, svgOf, opaqueBox, afterEffectsScript, ILLUSTRATOR_SCRIPT, webPins, SEND_TARGETS } from '../src/presentation/flat-send.ts';
 
 // (Reading a PSD back in Node: pixels as plain arrays, no canvas.)
 initializeCanvas(() => { throw new Error('no canvas in the tests'); }, (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4), colorSpace: 'srgb' }) as unknown as ImageData);
@@ -120,4 +121,23 @@ test('the SVG: groups as layers, their layers as sublayers, hidden and multiply 
   const jsx = afterEffectsScript('Lowtown', 4000, 2000, [{ group: 'Ground', name: 'Hill shading', blend: 'multiply', hidden: false, file: 'layers/01 Ground - Hill shading.png' }]);
   assert.match(jsx, /addComp\("Lowtown", 4000, 2000/);
   assert.match(jsx, /"layers\/01 Ground - Hill shading.png", name: "Ground: Hill shading", multiply: true/);
+});
+
+test('a web page (D634): pins stand at their pixels; the page has pins only when asked, and its script parses', () => {
+  const { w, id } = town();
+  addThings(w, id, [
+    { kind: 'picture', name: 'The old mill', props: { file: 'mill.jpg', pin: true }, geom: [-3000, 1500] },
+    { kind: 'picture', name: '', props: { file: 'b.png', pin: true, note: 'Back <b>corner</b>' }, geom: [3000, -1500] },
+    { kind: 'picture', name: 'a picture, not a pin', props: { file: 'c.png', w: 100, h: 100 }, geom: [0, 0] },
+  ]);
+  const pins = webPins(w, id, 4000);
+  assert.equal(pins.length, 2);
+  assert.deepEqual([pins[0].x, pins[0].y, pins[0].name], [0, 0, 'The old mill']);
+  assert.deepEqual([pins[1].x, pins[1].y, pins[1].name], [4000, 2000, 'Back <b>corner</b>']);
+  assert.ok(SEND_TARGETS.some((t) => t.id === 'web'));
+  const o = { title: 'T', width: 4000, height: 2000, tile: 256, levels: 13, type: 'webp', folder: 'map_files', credits: [], software: 'Map Maker' };
+  const plain = zoomViewerPage(o), withPins = zoomViewerPage({ ...o, pins: pins.map((p) => ({ x: p.x, y: p.y, name: p.name, photo: 'photos/01 x.jpg' })) });
+  assert.ok(!plain.includes('PINS') && !plain.includes('id="card"'), 'a page without pins is the poster page as before');
+  assert.ok(withPins.includes('id="card"') && withPins.includes('The old mill') && !withPins.includes('<b>corner'), 'the note is data, never markup');
+  for (const page of [plain, withPins]) new Function(/<script>([\s\S]*?)<\/script>/.exec(page)![1]);
 });
