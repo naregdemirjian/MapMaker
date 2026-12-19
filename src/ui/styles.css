@@ -21,6 +21,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 /* (dialogs-48, D552) A main button that cannot be pressed yet is plainly grey, not a dim blue that looks clickable. */
 button.primary:disabled { background: var(--panel2); border-color: var(--line); color: var(--muted); opacity: 1; }
 button.danger { color: var(--danger-text); border-color: #5a2a33; margin-top: 10px; }
+/* (D579, history-108) In a row of buttons the red one sits level with the others. */
+.buttons > button.danger { margin-top: 0; }
 button.warn { border-color: var(--accent2); color: var(--accent2); }
 button.small { padding: 2px 7px; font-size: 12px; }
 input, select, textarea { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: 2px; padding: 5px 7px; }
@@ -464,6 +466,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .brush-settings .popover { position: absolute; top: 34px; left: 0; z-index: 20; width: 270px; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 6px 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
 .brush-settings .popover label { display: flex; justify-content: space-between; align-items: center; color: var(--text); }
 .brush-settings .popover input[type=range] { width: 130px; }
+.brush-settings .popover-head { margin: 8px 0 2px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 12px; }
 .map-wrap { position: relative; flex: 1; min-height: 0; background: #171717; overflow: hidden; }
 .map-canvas { display: block; touch-action: none; }
 .map-hud { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; max-width: calc(100% - 20px); flex-wrap: wrap; }
@@ -471,6 +474,10 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .hud-buttons { display: flex; flex-direction: column; gap: 4px; pointer-events: auto; }
 /* (planets-19, space-25) + − ⌂ in one fixed corner of every map, whatever the notes beside them say. */
 .hud-corner { position: absolute; right: 10px; bottom: 10px; z-index: 4; display: flex; gap: 6px; align-items: flex-end; }
+/* (D578, history-63) Small and faint until the pointer comes to them. */
+.hud-corner > .hud-buttons { opacity: 0.4; transition: opacity 0.15s; }
+.hud-corner > .hud-buttons:hover, .hud-corner > .hud-buttons:focus-within { opacity: 1; }
+.hud-corner > .hud-buttons button { width: 26px; padding: 1px 0; font-size: 12px; }
 .quiet-panel .terrain-section { max-width: 380px; }
 /* (shell-103) The zoom buttons only while the pointer is over the map (the wheel zooms at any time). */
 .map-hud > .hud-buttons { transition: opacity 0.15s; }
@@ -585,6 +592,14 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
 .list { max-height: 220px; overflow-y: auto; }
 .conflict { border-left: 3px solid var(--accent2); background: var(--panel2); padding: 8px 10px; margin: 8px 0; border-radius: 0 2px 2px 0; }
 .conflict.broken { border-color: var(--danger); }
+/* (D580, feedback-39) Upkeep is no problem: a plain box. Problems marked as meant, quieter. */
+/* (D580, feedback-21) An event with a History Health problem. */
+.problem-mark { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; background: var(--accent2); color: #1a1a1a; font-size: 10px; font-weight: 700; flex: none; margin-left: 4px; }
+.problem-line { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; margin: 2px 0 6px; }
+/* (D581, continuity-10) A damaged project's tile. */
+.pp-damaged { color: var(--danger-text); font-weight: 600; }
+.upkeep-box { background: var(--panel2); padding: 8px 10px; margin: 8px 0; border-radius: 2px; }
+.conflict.meant { border-left-color: var(--line); opacity: 0.75; }
 .ok-box { background: #15302a; border: 1px solid #24564a; border-radius: 2px; padding: 10px; margin: 10px 0; }
 .ok-box .path { font-family: Consolas, monospace; font-size: 11px; word-break: break-all; }
 .progress { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -813,6 +828,18 @@ label.indent { margin-left: 24px; }
 .type-table.compact .type-row > :nth-child(4) { grid-area: length; }
 .type-table.compact .type-row > :nth-child(5) { grid-area: count; font-size: 11.5px; }
 .type-table.compact .type-row > :nth-child(6) { grid-area: actions; justify-self: end; display: inline-flex; gap: 4px; }
+/* (D576, timeline-78) One line a type in the Types tab; its settings open under it. */
+.type-table.compact .type-line { display: flex; align-items: center; gap: 7px; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--line); border-radius: 0; padding: 4px 2px; height: auto; color: inherit; }
+.type-table.compact .type-line:hover { background: rgba(255,255,255,0.05); }
+.type-table.compact .type-line .type-line-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.type-table.compact .type-row { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "head head head" "color name count" "spread spread length" "actions actions actions"; padding: 0 0 5px; border-bottom: 1px solid var(--line); }
+.type-table.compact .type-row > :nth-child(1) { grid-area: head; }
+.type-table.compact .type-row > :nth-child(2) { grid-area: color; }
+.type-table.compact .type-row > :nth-child(3) { grid-area: name; min-width: 0; }
+.type-table.compact .type-row > :nth-child(4) { grid-area: spread; min-width: 0; }
+.type-table.compact .type-row > :nth-child(5) { grid-area: length; }
+.type-table.compact .type-row > :nth-child(6) { grid-area: count; font-size: 11.5px; }
+.type-table.compact .type-row > :nth-child(7) { grid-area: actions; justify-self: end; display: inline-flex; gap: 4px; }
 .groups-panel, .types-panel, .branches-panel, .statistics-panel, .calendar-panel { padding: 8px; overflow-y: auto; }
 /* The Timeline studio's Calendar panel (D246): the calendar's editor in a narrow column. */
 .calendar-panel-title { color: var(--muted); margin-bottom: 4px; }
@@ -917,6 +944,7 @@ label.indent { margin-left: 24px; }
 .ol-held { font-size: 12px; margin-left: auto; }
 table.et { width: 100%; border-collapse: collapse; font-size: 12px; }
 table.et th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; font-size: 10.5px; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.et th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; font-size: 11.5px; letter-spacing: 0.01em; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.et td { padding: 3px 8px; border-bottom: 1px solid var(--line2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; vertical-align: middle; }
 table.et tr.sel td { background: var(--sel); }
 table.et tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent-text); }
@@ -1857,6 +1885,7 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .look-title > input { flex: 1 1 auto; min-width: 0; }
 .look-group { margin: 10px 0 0; }
 .look-group > h4 { font-weight: 600; margin: 0 0 4px; font-size: 11px; color: var(--muted); }
+.look-group > h4 { margin: 0 0 4px; font-size: 11.5px; letter-spacing: 0.01em; color: var(--muted); } /* (D576, timeline-144) Not in capitals. */
 .look-row { display: flex; align-items: center; gap: 6px; min-height: 24px; }
 .look-row > .look-name { flex: 1 1 auto; min-width: 0; }
 .look-row > button { flex: none; white-space: nowrap; }
@@ -2618,3 +2647,26 @@ input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 .star-source-card .muted { font-size: 11.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .star-source-card.on { outline: 2px solid var(--accent, #4f8fe6); background: var(--panel2, rgba(79,143,230,0.12)); }
 .star-source-body { display: flex; flex-direction: column; gap: 6px; }
+/* (D575, timeline-49) The timeline's bar on one row at a laptop's width: the drag modes as buttons only where there is room (always in its ☰). */
+.tl-head { container-type: inline-size; container-name: tlhead; }
+.tl-head .tl-wide-only { display: inline-flex; gap: 5px; }
+.tl-head .tl-more.lit { box-shadow: inset 0 -2px 0 var(--accent, #4f9bd9); }
+.tl-head .datebar .date-field { width: 170px; }
+@container tlhead (max-width: 1080px) { .tl-wide-only { display: none !important; } .tl-head .tl-find { width: 120px; } }
+/* (D576, timeline-127, -128) The Table sorted by its headings; a type as a word with its colour. */
+.et th.et-sortable { cursor: pointer; user-select: none; }
+.et th.et-sortable:hover, .et th.et-sortable.sorted { color: var(--text); }
+.et .et-type-word { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.et th.et-drawn-head { font-weight: normal; color: var(--muted); font-size: 11px; }
+/* (D577, storyline-67) The story line's thin scroll bars where it goes on out of view. */
+.sl-scroll { position: absolute; z-index: 4; background: rgba(255,255,255,0.22); border-radius: 3px; cursor: grab; }
+.sl-scroll:hover { background: rgba(255,255,255,0.4); }
+.sl-scroll.v { right: 2px; width: 6px; }
+.sl-scroll.h { bottom: 2px; height: 6px; }
+/* (D577, storyline-68) Guide lines while a placed thing is dragged. */
+.sl-guides line { stroke: #ff5ad1; stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+/* (D578, history-67) The stacked tools' corner mark: a small button of its own that slides out the others. */
+.tool-strip .tool.stacked::after { display: none; }
+.tool-stack .tool-stack-more { position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; padding: 0; min-width: 0; border: none; background: transparent; cursor: pointer; z-index: 2; }
+.tool-stack .tool-stack-more::after { content: ''; position: absolute; right: 2px; bottom: 2px; border: 4px solid transparent; border-right-color: var(--text2, #ccc); border-bottom-color: var(--text2, #ccc); }
+.tool-stack .tool-stack-more:hover::after, .tool-stack .tool-stack-more[aria-expanded=true]::after { border-right-color: var(--accent, #4f9bd9); border-bottom-color: var(--accent, #4f9bd9); }

@@ -20,6 +20,8 @@ export interface ProjectDetails {
   maps: string[]; events: number; places: number; shots: number; versions: number; backups: number;
   /** The first map's kind ('sphere', 'plane', 'space'), and the years from its first event to its last, in the first map's calendar (D374). */
   kind: string | null; span: string | null;
+  /** (D581, continuity-10) Its file could not be read: damaged (the tile says so and offers to recover it). */
+  damaged?: boolean;
 }
 
 /** "2039 – 2178", or within one year "2 April – 29 May 1453", in a calendar's own words. */
@@ -137,6 +139,22 @@ export class ProjectRegistry {
     return { restoredFrom: backup.created_at, damagedFolder };
   }
 
+  /**
+   * (D581, continuity-9) The backup a damaged project would be recovered from, and what it holds, read on a connection
+   * of its own (nothing written): said in the question before recovering.
+   */
+  recoverPreview(id: string): { createdAt: string; maps: number; countries: number; events: number } | null {
+    const dir = this.dirOf(id);
+    if (!existsSync(dir)) throw Object.assign(new Error('That project does not exist.'), { status: 404 });
+    const backup = listBackups(dir).find((b) => isHealthyDatabase(b.file));
+    if (!backup) return null;
+    const db = new DatabaseSync(backup.file, { readOnly: true });
+    const count = (sql: string, ...a: string[]) => { try { return Number((db.prepare(sql).get(...a) as { n: number }).n); } catch { return 0; } };
+    try {
+      return { createdAt: backup.created_at, maps: count('SELECT count(*) AS n FROM map_space'), countries: count("SELECT count(*) AS n FROM entity WHERE type_id = 'polity'"), events: count('SELECT count(*) AS n FROM event WHERE id != ?', BASE_EVENT_ID) };
+    } finally { db.close(); }
+  }
+
   /** The first free name like `name`, `name (2)`, … in `folder`. */
   private freeName(folder: string, name: string): string {
     const base = safeFolderName(name);
@@ -242,8 +260,12 @@ export class ProjectRegistry {
     const dir = this.existing(id);
     // (Its time of last change kept: closing this connection can write the log's last pages into the file, which is no change.)
     const file = join(dir, 'project.db'), was = statSync(file);
-    const db = new DatabaseSync(file);
+    let db: DatabaseSync;
+    try { db = new DatabaseSync(file); } catch { return { id, dir, created: null, modified: was.mtime.toISOString(), bytes: folderBytes(dir), maps: [], kind: null, span: null, events: 0, places: 0, shots: 0, versions: 0, backups: listBackups(dir).length, damaged: true }; }
     const count = (sql: string, ...a: string[]) => { try { return Number((db.prepare(sql).get(...a) as { n: number }).n); } catch { return 0; } };
+    // (D581, continuity-10) A file whose tables cannot be read is damaged, not empty.
+    let damaged = false;
+    try { db.prepare('SELECT count(*) AS n FROM sqlite_master').get(); db.prepare('SELECT count(*) AS n FROM map_space').get(); } catch { damaged = true; }
     try {
       const created = (() => { try { return (db.prepare("SELECT value FROM meta WHERE key = 'created_at'").get() as { value: string } | undefined)?.value ?? null; } catch { return null; } })();
       const spaces = (() => { try { return db.prepare('SELECT name, kind, settings FROM map_space ORDER BY sort_order, name').all() as Array<{ name: string; kind: string; settings: string }>; } catch { return []; } })();
@@ -257,9 +279,10 @@ export class ProjectRegistry {
         id, dir, created, modified: was.mtime.toISOString(), bytes: folderBytes(dir), maps, kind: spaces[0]?.kind ?? null, span,
         events: count('SELECT count(*) AS n FROM event WHERE id != ?', BASE_EVENT_ID), places: count("SELECT count(*) AS n FROM entity WHERE type_id = 'settlement'") + count('SELECT count(*) AS n FROM feature'),
         shots: count('SELECT count(*) AS n FROM sequence'), versions: count("SELECT count(*) AS n FROM version WHERE kind = 'named'"), backups: listBackups(dir).length,
+        ...(damaged ? { damaged } : {}),
       };
     } finally {
-      db.close();
+      try { db.close(); } catch { /* a damaged file */ }
       try { if (statSync(file).mtimeMs !== was.mtimeMs) utimesSync(file, was.atime, was.mtime); } catch { /* the time is not worth a fault */ }
     }
   }
@@ -288,8 +311,9 @@ export class ProjectRegistry {
     rmSync(join(this.existing(id), OWN_THUMB), { force: true });
   }
 
-  closeAll(): void {
-    for (const db of this.open.values()) db.close();
+  /** Every open project closed; on quitting (`backup`), each changed since its newest backup is backed up first (D581). */
+  closeAll(backup = false): void {
+    for (const db of this.open.values()) { if (backup) db.backupIfEdited(); db.close(); }
     this.open.clear();
   }
 }

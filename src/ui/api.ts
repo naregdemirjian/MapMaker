@@ -9,6 +9,8 @@ export interface ProjectDetails {
   id: string; dir: string; created: string | null; modified: string; bytes: number;
   maps: string[]; events: number; places: number; shots: number; versions: number; backups: number;
   kind: string | null; span: string | null;
+  /** (D581) Its file could not be read: damaged. */
+  damaged?: boolean;
 }
 export interface VersionInfo { id: number; label: string; kind: string; created_at: string; journal_seq: number }
 export interface BackupInfo { file: string; created_at: string; bytes: number }
@@ -88,6 +90,7 @@ export const Api = {
   removeOwnThumbnail: (id: string) => call<{ ok: boolean }>('DELETE', `${p(id)}/thumbnail?own=1`),
   open: (id: string) => call<{ id: string; snapshot: Snapshot; journal: JournalState; dir: string }>('GET', p(id)),
   recover: (id: string) => call<{ restoredFrom: string; damagedFolder: string }>('POST', `${p(id)}/recover`),
+  recoverPreview: (id: string) => call<{ backup: { createdAt: string; maps: number; countries: number; events: number } | null }>('GET', `${p(id)}/recover`),
   commit: (id: string, label: string, diffs: RowDiff[], baseHead: number) => call<{ journal: JournalState }>('POST', `${p(id)}/commit`, { label, diffs, baseHead }),
   undo: (id: string) => call<{ diffs: RowDiff[]; label?: string; journal: JournalState }>('POST', `${p(id)}/undo`),
   redo: (id: string) => call<{ diffs: RowDiff[]; label?: string; journal: JournalState }>('POST', `${p(id)}/redo`),

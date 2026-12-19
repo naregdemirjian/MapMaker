@@ -314,6 +314,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     const id = parts[2];
     const action = parts[3];
     if (action === 'recover' && method === 'POST') return send(res, 200, registry.recover(id));
+    if (action === 'recover' && method === 'GET') return send(res, 200, { backup: registry.recoverPreview(id) });
     // What the projects page does to a project, without opening it for work (no backup taken on the way).
     if (action === 'rename' && method === 'POST') {
       const body = await json<{ name?: string }>(req);
@@ -467,7 +468,8 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (!dir) throw new HttpError(404, 'This sending is over.');
       if (parts.length === 5 && method === 'POST') {
         const name = url.searchParams.get('file') ?? '';
-        if (!/^(layers\/)?[\w\- .]{1,120}\.(psd|psb|svg|jsx|json|png)$/i.test(name) || name.includes('..') || /(^|\/)\./.test(name)) throw new HttpError(400, `Not a file name Map Maker writes: ${name.slice(0, 60)}`);
+        // (D577, feedback-27) Also the story line's pictures and the globe's films.
+        if (!/^(layers\/)?[\w\- .]{1,120}\.(psd|psb|svg|jsx|json|png|mp4|webm)$/i.test(name) || name.includes('..') || /(^|\/)\./.test(name)) throw new HttpError(400, `Not a file name Map Maker writes: ${name.slice(0, 60)}`);
         // (In pieces: `at` is where this piece goes; the first piece begins the file.)
         const at = Math.max(0, Number(url.searchParams.get('at')) || 0);
         const body = await readBody(req);

@@ -325,9 +325,12 @@ try {
     // Deleting a group keeps its events; show everything again.
     await page.getByTestId('group-filter-button').click();
     // (D520, timeline-53) Deleted at once, with an Undo note (no question).
-    await page.locator('.group-row', { hasText: 'West' }).getByRole('button', { name: 'Delete' }).click();
-    await page.locator('.group-popover').getByRole('button', { name: 'Show all' }).click();
-    await page.locator('.group-popover .close').click();
+    await page.getByTestId('group-all').click();
+    // (D575, timeline-51) Deleting is the Groups tab's ("Edit groups…").
+    const back = await page.evaluate(() => (window as any).__mapmaker.store.pageNow());
+    await page.getByTestId('group-edit').click();
+    await page.getByTestId('gp-delete-West').click();
+    await page.evaluate((p) => (window as any).__mapmaker.store.setPage(p), back);
     rows = await listed();
     for (const e of ['Occupation of the west', 'Border treaty', 'Union', 'Second treaty']) assert.ok(has(rows, e), `${e} is listed again`);
     const members = await page.evaluate(() => (window as any).__mapmaker.store.world.all('event_group_member').length);
@@ -463,7 +466,9 @@ try {
     await page.keyboard.press('Control+y');
     assert.equal(await draftPoints(), afterPiece1 + 1, 'Ctrl+Y put it back');
     assert.equal(await revision(), rev0);
+    await page.getByTestId('draft-more').click(); // (D578, history-75) The draft's name under Drafts ▾.
     await page.getByTestId('draft-name').fill('Zoomland claim');
+    await page.keyboard.press('Escape');
     await page.waitForTimeout(500); // drafts are saved in the project folder shortly after each change
     await h.screenshot('border-pen-draft');
     // Close and reopen: the draft is still there.
@@ -472,7 +477,9 @@ try {
     await page.getByTestId('map-canvas').waitFor();
     await page.waitForFunction(() => (window as any).__mapmaker.store.drafts.length === 1);
     await h.chooseTool('pen');
+    await page.getByTestId('draft-more').click();
     assert.equal(await page.getByTestId('draft-name').inputValue(), 'Zoomland claim');
+    await page.keyboard.press('Escape');
     assert.equal(await draftPoints(), afterPiece1 + 1, 'every point survived closing the app');
     // Finish with Enter, apply with Enter.
     await page.keyboard.press('Enter');
@@ -529,7 +536,7 @@ try {
     // (The side drawn beside the river: what lies near it, away from the corners.)
     const eastSide = (line: number[][]) => line.filter((p) => p[1] > 48.45 && p[1] < 48.85 && distToRhine(p) < 0.12);
     await page.getByTestId('paint-owner').selectOption({ label: A });
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Smart brush ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Brush ▾');
     await page.getByTestId('smart-brush').locator('summary').click();
     await page.getByTestId('smart-on').check();
     await page.getByTestId('smart-geography').check();
@@ -537,7 +544,7 @@ try {
     for (const k of ['coasts', 'ridges', 'borders', 'lines']) await page.getByTestId('smart-brush').getByTestId(`smart-${k}`).fill('0');
     await page.getByTestId('smart-brush').getByTestId('smart-rivers').fill('80');
     await page.getByTestId('smart-brush').locator('summary').click();
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Geography-aware brush ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Brush · Smart: Geography ▾');
     await h.drawLasso(stroke);
     // Shown adjusted, the stroke beside it, before anything is asked.
     await page.getByTestId('smart-adjust').waitFor();
@@ -626,7 +633,7 @@ try {
     await page.getByTestId('smart-brush').getByTestId('smart-towns').fill('100');
     await page.getByTestId('smart-brush').getByTestId('smart-radius').fill('24');
     await page.getByTestId('smart-brush').locator('summary').click();
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Strategic brush ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Smart brush: Strategic ▾');
     const { cx, cy } = await h.centre();
     await drawLine([cx - 200, cy], [cx + 200, cy]);
     await page.waitForFunction(() => !!(window as any).__mapmaker.store.adjust?.result);
@@ -660,7 +667,7 @@ try {
     await page.getByTestId('smart-geography').check();
     await page.getByTestId('smart-on').uncheck();
     await page.getByTestId('smart-brush').locator('summary').click();
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Smart brush ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Brush ▾');
     await page.getByTestId('tool-select').click();
     await page.evaluate((c) => (window as any).__mapmaker.store.setCamera(c), keep);
   });
@@ -7296,7 +7303,7 @@ try {
     // The status bar says what the tool in hand does (looks-96: in full the first few times, then its name and a ?).
     await page.evaluate(() => localStorage.removeItem('mapmaker.toolHintSeen'));
     await h.chooseTool('lasso');
-    assert.match((await page.getByTestId('status-hint').textContent())!, /^Territory brush \(B\) · Draw around an area/);
+    assert.match((await page.getByTestId('status-hint').textContent())!, /^Territory brush \(B\)/);
     await page.getByTestId('tool-select').click();
     await h.screenshot('studio-history-first');
     // (Every list open at once again for the steps after this one.)
@@ -8263,7 +8270,9 @@ try {
     // Move everything after: the first alone dragged, the two after it go with it.
     await page.mouse.click(pa.x, pa.y);
     assert.deepEqual(await chosen(), [A]);
-    await page.getByTestId('timeline-ripple').click();
+    // (D575, timeline-49) A button where the bar is wide, always in its ☰.
+    const ripple = async () => { if (await page.getByTestId('timeline-ripple').isVisible()) await page.getByTestId('timeline-ripple').click(); else { await page.getByTestId('timeline-more').click(); await page.getByTestId('timeline-ripple-menu').click(); } };
+    await ripple();
     assert.equal(await page.getByTestId('timeline-ripple').getAttribute('aria-pressed'), 'true');
     await drag(pa, 40);
     const d = (await dates(A))[0] - a0[0];
@@ -8273,7 +8282,7 @@ try {
     await page.getByTestId('undo').click();
     await h.saved();
     assert.deepEqual([await dates(A), await dates(B), await dates(C)], [a0, b0, c0], 'one undo step');
-    await page.getByTestId('timeline-ripple').click();
+    await ripple();
     assert.equal(await store('s.timelineRipple'), false);
     // Right-click on one of several chosen: their menu, with a shot of them all.
     await page.evaluate((list) => (window as any).__mapmaker.store.set({ multi: { kind: 'event', ids: list }, selection: { kind: 'event', id: list[2] } }), ids);
@@ -9228,7 +9237,7 @@ try {
     // showing; resting the pointer on it slides out the three.
     assert.equal(await page.getByTestId('tool-stack-territory').getByTestId('tool-pen').count(), 1, 'the pen shows now');
     assert.equal(await page.getByTestId('tool-lasso').count(), 0, 'the brush is under it');
-    await page.getByTestId('tool-stack-territory').hover();
+    await page.getByTestId('tool-stack-more-territory').click();
     await page.getByTestId('tool-flyout-territory').waitFor();
     assert.deepEqual((await page.getByTestId('tool-flyout-territory').locator('.tool-flyout-name').allTextContents()), ['Territory brush', 'Precise shape', 'Border pen']);
     await h.screenshot('tool-stack');
@@ -9513,11 +9522,10 @@ try {
     assert.ok(names.length >= 4, `events to lay out (${names.length})`);
     await page.evaluate(() => (window as any).__mapmaker.store.set({ eventFilter: null }));
     const before = await page.getByTestId('timeline-tracks').locator('.tl-track-head').count();
-    await page.getByTestId('group-filter-button').click();
-    await page.getByTestId('new-group-name').fill('Track test');
-    await page.getByTestId('new-group-create').click();
+    // (D575, timeline-51) On the Timeline page the Groups tab is in front: the bar's Groups button waits hidden.
+    await page.getByTestId('gp-new-name').fill('Track test');
+    await page.getByTestId('gp-new-create').click();
     await h.saved();
-    await page.locator('.group-popover .close').click();
     for (const n of names.slice(0, 2)) {
       await page.getByTestId(`event-row-${n}`).click();
       await page.getByTestId('event-group-add').click();

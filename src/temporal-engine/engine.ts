@@ -169,7 +169,12 @@ export interface StarClaim { owner: string | null; occupier: string | null; riva
 export const NO_CLAIM: StarClaim = Object.freeze({ owner: null, occupier: null, rival: null, sphere: null });
 
 export type ConflictKind = 'simultaneous' | 'overlap' | 'stale' | 'broken';
-export interface Conflict { kind: ConflictKind; effectId: string; eventId: string; otherEventId?: string; message: string }
+/**
+ * A problem in the history. (D580, feedback-6, -23) Two changes at once also name the other change, their moment and
+ * which wins now (`winsEventId`); an overlap names the moment the other change ends (`otherEnd`), so that the list can
+ * say when and who, and mend it.
+ */
+export interface Conflict { kind: ConflictKind; effectId: string; eventId: string; otherEventId?: string; message: string; otherEffectId?: string; at?: Instant; otherEnd?: Instant; winsEventId?: string }
 
 type Ordered = Pick<Assignment, 't' | 'precedence' | 'eventSeq' | 'ordinal' | 'entry'>;
 
@@ -522,7 +527,7 @@ export class Engine {
       // as a nameless grey owner.
       if (value && !w.get('entity', value)) { problems.push({ kind: 'broken', effectId: ef.id, eventId: ev.id, message: 'This change gives territory to someone who no longer exists.' }); value = null; }
       for (const face of faces) {
-        if (!arr.faces.has(face)) { problems.push({ kind: 'broken', effectId: ef.id, eventId: ev.id, message: `Parcel ${face} no longer exists.` }); continue; }
+        if (!arr.faces.has(face)) { problems.push({ kind: 'broken', effectId: ef.id, eventId: ev.id, message: 'A piece of land it used is gone.' }); continue; }
         const a: Assignment = {
           t, end: compiled ? end! : t, value, effectId: ef.id, eventId: ev.id, precedence: isUntracked(ef) ? UNTRACKED_PRECEDENCE : ev.precedence,
           eventSeq: ev.created_seq, ordinal: ef.ordinal, entry, face, transition: compiled,
@@ -1539,7 +1544,7 @@ export class Engine {
         if (seenClaims.has(key)) continue;
         seenClaims.add(key);
         const nb = events.get(b.eventId)?.name ?? 'another event';
-        this.conflictList!.push({ kind: 'simultaneous', effectId: a.effectId, eventId: a.eventId, otherEventId: b.eventId, message: `Changes who holds the same star at the same moment as "${nb}". The one later in the precedence order wins.` });
+        this.conflictList!.push({ kind: 'simultaneous', effectId: a.effectId, eventId: a.eventId, otherEventId: b.eventId, otherEffectId: b.effectId, at: a.t, winsEventId: b.eventId, message: `Changes who holds the same star at the same moment as "${nb}". The one set to win holds it.` });
       }
     }
     // Simultaneous and overlapping changes on overlapping parcels.
@@ -1583,7 +1588,8 @@ export class Engine {
         if (reported.has(key) || !overlapping(A.id, B.id)) continue;
         reported.add(key);
         const nb = events.get(B.event_id)?.name ?? 'another event';
-        this.conflictList!.push({ kind: 'simultaneous', effectId: A.id, eventId: A.event_id, otherEventId: B.event_id, message: `Changes the same area at the same moment as "${nb}". The one later in the precedence order wins.` });
+        const aA = g.find((a) => a.effectId === A.id)!, aB = g.find((a) => a.effectId === B.id)!;
+        this.conflictList!.push({ kind: 'simultaneous', effectId: A.id, eventId: A.event_id, otherEventId: B.event_id, otherEffectId: B.id, at: aA.t, winsEventId: orderCmp(aA, aB) > 0 ? A.event_id : B.event_id, message: `Changes the same area at the same moment as "${nb}". The one set to win holds it.` });
       }
     }
     // Overlapping transitions: only pairs that share land are compared (found through a land index).
@@ -1607,7 +1613,7 @@ export class Engine {
       if (!overlapping(x.id, y.id)) continue;
       const [first, second] = orderCmp(x.a, y.a) <= 0 ? [x, y] : [y, x];
       const n1 = events.get(first.a.eventId)?.name ?? 'an earlier event';
-      this.conflictList!.push({ kind: 'overlap', effectId: second.id, eventId: second.a.eventId, otherEventId: first.a.eventId, message: `Overlaps "${n1}" in the same area. From its start, this later change takes over the shared area.` });
+      this.conflictList!.push({ kind: 'overlap', effectId: second.id, eventId: second.a.eventId, otherEventId: first.a.eventId, otherEffectId: first.id, at: second.a.t, otherEnd: first.a.end, winsEventId: second.a.eventId, message: `Overlaps "${n1}" in the same area. From its start, this later change takes over the shared area.` });
     }
     // Intentions worked out from an older version of history.
     for (const ef of effects) {

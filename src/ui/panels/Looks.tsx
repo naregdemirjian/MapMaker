@@ -38,6 +38,7 @@ import { flatOf } from '../../domain/flat.ts';
 import { FlatThingKindLooks } from '../components/FlatKinds.tsx';
 import { LookChooser } from '../components/FlatLooks.tsx';
 import { shotTransitions, withTransitionLook } from '../../presentation/sequence.ts';
+import { fieldLayerStyleOf } from '../../domain/fields.ts';
 import { countryLookOf, EFFECT_KINDS, EFFECT_NAMES } from '../../render-engine/country-look.ts';
 import { withEffect } from '../../render-engine/effects-catalogue.ts';
 import { copyLook, pasteLook, lookCopied, LOOK_PARTS, type LookPart } from '../looks-stage.ts';
@@ -327,7 +328,13 @@ function LayerLooks({ id }: { id: string }) {
   const w = s.lookWorld!;
   const layer = w.get('layer', id);
   if (!layer) return <Hint />;
-  if (layer.kind === 'field') return <div className="panel" data-testid="looks-layer"><h3>{layer.name}</h3><p className="muted">Each of its conditions has its own look: choose one.</p></div>;
+  // (D578, history-70) A conditions layer's opacity: how the whole layer is drawn, so here with its looks.
+  if (layer.kind === 'field') {
+    const op = fieldLayerStyleOf(layer.style).opacity;
+    return <div className="panel" data-testid="looks-layer"><h3>{layer.name}</h3>
+      <div className="looks-fields"><label>Opacity<Slider value={op} min={0.1} max={1} step={0.05} def={op} format={(v) => `${Math.round(v * 100)}%`} onCommit={(v) => s.execute((wd) => cmd.setFieldLayerStyle(wd, id, { opacity: v }))} testId="field-opacity" /></label></div>
+      <p className="muted">Each of its conditions has its own look: choose one.</p></div>;
+  }
   if (isFeatureKind(layer.kind)) {
     return <div className="panel" data-testid="looks-layer"><h3>{layer.name}</h3><PropGroup id="layer:things" title={`All its ${layer.kind === 'area' ? 'areas' : layer.kind === 'line' ? 'lines' : 'points'}`}><FeatureLayerLook id={id} /></PropGroup></div>;
   }

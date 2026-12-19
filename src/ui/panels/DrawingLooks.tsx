@@ -179,7 +179,7 @@ export function DrawingLooks({ owner, drawing: d }: { owner: string; drawing: Dr
       <div className="buttons">
         <button className="small" disabled={at >= list.length - 1} onClick={() => s.executeLooks((wd) => cmd.moveDrawing(wd, owner, d.id, 1))} title="Drawn after its other drawings: over them" data-testid="drawing-up">Bring forward</button>
         <button className="small" disabled={at <= 0} onClick={() => s.executeLooks((wd) => cmd.moveDrawing(wd, owner, d.id, -1))} title="Drawn before its other drawings: under them" data-testid="drawing-down">Send backward</button>
-        <button className="small danger" onClick={() => s.removeDrawing(owner, d.id)} title="Delete" data-testid="drawing-remove">Remove drawing</button>
+        <button className="small danger" onClick={() => s.removeDrawing(owner, d.id)} title="Delete" data-testid="drawing-remove">Delete drawing</button>
       </div>
     </div>
   );

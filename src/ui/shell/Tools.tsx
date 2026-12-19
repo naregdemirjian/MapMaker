@@ -1,5 +1,6 @@
 // The tool strip down the left edge and the options bar of the tool in hand (D198, D205); the options of each tool
 // (tidy stage, D213: moved here from Panels.tsx).
+import { basemapSourceOf } from '../../world-model/world-settings.ts';
 import { Help } from '../components/Help.tsx';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -45,22 +46,32 @@ function PenControls() {
       <select value={s.penCurves ? 'curves' : 'freehand'} onChange={(e) => s.set({ penCurves: e.target.value === 'curves' })} title="Curves: like Photoshop's pen. Freehand: like a brush." data-testid="pen-mode">
         <option value="curves">Curves</option><option value="freehand">Freehand</option>
       </select>
+      {/* (D578, history-75) With a draft: Take back and Finish at hand; its name, Put back, New draft and the
+          other drafts under "Drafts ▾". */}
       {d ? <>
-        <input className="draft-name" value={d.name} onChange={(e) => s.renameDraft(d.id, e.target.value)} title="Name of this draft" data-testid="draft-name" />
-        <span className="muted">{d.points.length} points</span>
         <button className="small" disabled={!d.pieces.length} onClick={() => s.penUndoPiece()} title={keyWords('Ctrl+Z or Backspace (with the pen, undo only touches the draft)')} data-testid="draft-undo">{d.curve?.length ? 'Take back last point' : 'Take back last piece'}</button>
-        <button className="small" onClick={() => s.penRedoPiece()} title={keyWords('Ctrl+Y')} data-testid="draft-redo">Put back</button>
         <button className="small primary" disabled={d.points.length < 3} onClick={() => s.finishDraft()} data-testid="draft-finish">Finish <span className="key">Enter</span></button>
         {/* (D537, history-90, D539 history-107) At once, with Undo in the note; called Delete, as everywhere. */}
         <button className="small danger" onClick={() => { const copy = d; s.discardDraft(d.id); s.result(`Deleted “${copy.name}”`, { label: 'Undo', run: () => s.restoreDraft(copy) }); }} data-testid="draft-discard">Delete draft</button>
-        <button className="small" onClick={() => s.newDraft()} title="Keep this draft and start another">New draft</button>
-      </> : <span className="muted">{s.penCurves ? 'Click for a corner, drag for a curve' : 'Press and drag to draw a border'}<Help text={s.penCurves ? 'Click: corner. Drag: curve. Click the line: add a point. Enter finishes.' : 'Drag to draw; let go and carry on any time; Enter finishes.'} /></span>}
+        <FoldOut label={<>Drafts{others.length ? ` (${others.length + 1})` : ''} ▾</>} title="This draft's name, Put back, a new draft, the other drafts" testId="draft-more">
+          <div className="pen-drafts">
+            <label>Name <input className="draft-name" value={d.name} onChange={(e) => s.renameDraft(d.id, e.target.value)} title="Name of this draft" data-testid="draft-name" /></label>
+            <span className="muted">{d.points.length} points</span>
+            <button className="small" onClick={() => s.penRedoPiece()} title={keyWords('Ctrl+Y')} data-testid="draft-redo">Put back</button>
+            <button className="small" onClick={() => s.newDraft()} title="Keep this draft and start another">New draft</button>
+            {others.length > 0 && <select value="" onChange={(e) => e.target.value && s.resumeDraft(e.target.value)} title="Carry on with another draft" data-testid="draft-resume">
+              <option value="">Other drafts ({others.length})…</option>
+              {others.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.points.length} points{x.spaceId !== s.spaceId ? ` · ${s.world?.get('map_space', x.spaceId)?.name ?? 'another map'}` : ''}</option>)}
+            </select>}
+          </div>
+        </FoldOut>
+      </> : <><span className="muted">{s.penCurves ? 'Click for a corner, drag for a curve' : 'Press and drag to draw a border'}<Help text={s.penCurves ? 'Click: corner. Drag: curve. Click the line: add a point. Enter finishes.' : 'Drag to draw; let go and carry on any time; Enter finishes.'} /></span>
       {others.length > 0 && (
         <select value="" onChange={(e) => e.target.value && s.resumeDraft(e.target.value)} title="Carry on with another draft" data-testid="draft-resume">
           <option value="">Other drafts ({others.length})…</option>
           {others.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.points.length} points{x.spaceId !== s.spaceId ? ` · ${s.world?.get('map_space', x.spaceId)?.name ?? 'another map'}` : ''}</option>)}
         </select>
-      )}
+      )}</>}
     </div>
   );
 }
@@ -123,9 +134,14 @@ function ToolStack({ stack, tools }: { stack: string; tools: ToolInfo[] }) {
   const later = (ms: number, f: () => void) => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(f, ms); };
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   return (
+    // (D578, history-67) Not opened by a pointer passing by: a press held on the tool, or a click on its corner mark
+    // (bigger, and named), slides out the others; the pointer leaving them puts them away.
     <span className="tool-stack" ref={slot} data-testid={`tool-stack-${stack}`}
-      onPointerEnter={() => later(350, show)} onPointerLeave={() => later(200, () => setOpen(null))}>
-      <ToolButton t={face} stacked onPointerDown={() => later(300, show)} holdsPen={tools.some((t) => t.id === 'pen')} />
+      onPointerEnter={() => { if (open && timer.current) clearTimeout(timer.current); }} onPointerLeave={() => { if (open) later(400, () => setOpen(null)); else if (timer.current) clearTimeout(timer.current); }}
+      onPointerUp={() => { if (!open && timer.current) clearTimeout(timer.current); }}>
+      <ToolButton t={face} stacked onPointerDown={() => later(350, show)} holdsPen={tools.some((t) => t.id === 'pen')} />
+      <button className="tool-stack-more" onClick={(e) => { e.stopPropagation(); if (open) setOpen(null); else show(); }} aria-haspopup="menu" aria-expanded={!!open}
+        title={`More tools here: ${tools.filter((t) => t.id !== face.id).map((t) => t.name).join(', ')}`} aria-label={`More tools here: ${tools.filter((t) => t.id !== face.id).map((t) => t.name).join(', ')}`} data-testid={`tool-stack-more-${stack}`} />
       {open && (
         <div className="tool-flyout" role="menu" aria-label="Tools stacked here" style={{ left: open.left, top: open.top }} data-testid={`tool-flyout-${stack}`}
           onPointerEnter={() => { if (timer.current) clearTimeout(timer.current); }}>
@@ -146,6 +162,15 @@ function ToolStack({ stack, tools }: { stack: string; tools: ToolInfo[] }) {
  * keeps one height whichever tool is chosen, so the map keeps its size and place (a map that changes size is
  * drawn again in full); options that need a second line lie over the top edge of what is below.
  */
+/** (D578, history-18) Tools whose options already hold a line saying how they are used. */
+const OWN_HINT = new Set<Tool>(['vertex', 'systems', 'lanes', 'build', 'sculpt', 'field', 'disaster', 'split', 'regions', 'reach', 'feature', 'shape', 'draw-pen', 'draw-text', 'draw-brush', 'place']);
+/** A tool's hint to its first sentence (the Select tool: what a click does). */
+function shortHint(t: ToolInfo): string {
+  if (t.id === 'select') return 'Click a country, city or thing to choose it';
+  const first = t.hint.split(/(?<=\.)\s|\s·\s/)[0].trim();
+  return first.replace(/\.$/, '');
+}
+
 export function ToolOptions() {
   const s = useStore();
   const w = s.world!;
@@ -177,6 +202,9 @@ export function ToolOptions() {
     <div className="options-bar" data-testid="options-bar" ref={bar}>
     <div className="tool-options-anchor"><div className="tool-options">
       <span className="tool-name" data-testid="tool-name">{tool?.name}</span>
+      {/* (D578, history-18) One short hint for every tool, here just above the map (the bottom line keeps the keys);
+          not where the tool's own options already say how it is used. */}
+      {tool && !OWN_HINT.has(tool.id) && <span className="muted tool-hint" title={tool.hint} data-testid="tool-hint">{shortHint(tool)}</span>}
       {s.tool === 'systems' && isSpaceMap(w.get('map_space', s.spaceId)) && (
         <div className="toolbar sub" data-testid="systems-options">
           <label className="inline">Give to
@@ -204,24 +232,29 @@ export function ToolOptions() {
       {(s.tool === 'lasso' || s.tool === 'polygon' || s.tool === 'pen') && (
         <div className="toolbar sub">
           <label className="inline">Give to
+            {/* (D578, history-96, -33) The last few given land to first; "Nobody" at the end of the list. */}
             <select value={s.paintValue ?? ''} onChange={(e) => { s.set({ paintValue: e.target.value || null }); if (s.tool === 'pen' && s.draft) s.setDraftOwner(s.draft.id, e.target.value || null); }} data-testid="paint-owner">
+              {(() => {
+                const opt = (o: { id: string; name: string }, k = '') => { const locked = cmd.isLocked(w, o.id); return <option key={k + o.id} value={o.id} disabled={locked}>{o.name}{locked ? ' (locked)' : ''}</option>; };
+                const recent = s.recentOwners.map((id) => owners.find((o) => o.id === id)).filter((o): o is (typeof owners)[number] => !!o).slice(0, 5);
+                return recent.length && owners.length > 8 ? <><optgroup label="Last used">{recent.map((o) => opt(o, 'r'))}</optgroup><optgroup label="All">{owners.map((o) => opt(o))}</optgroup></> : owners.map((o) => opt(o));
+              })()}
               <option value="">Nobody (clear territory)</option>
-              {owners.map((o) => { const locked = cmd.isLocked(w, o.id); return <option key={o.id} value={o.id} disabled={locked}>{o.name}{locked ? ' (locked)' : ''}</option>; })}
             </select>
           </label>
+          {/* (D580, feedback-20) A locked country in Give to: said at once, with the way to unlock it, before anything is drawn. */}
+          {s.paintValue && cmd.isLocked(w, s.paintValue) && <span className="locked-note" data-testid="paint-owner-locked"><span className="muted" title="Its land and borders stay as they are until it is unlocked">Locked</span> <button className="small" onClick={() => s.execute((wd) => cmd.setLocked(wd, [s.paintValue!], false))} data-testid="paint-owner-unlock">Unlock</button></span>}
           <WrapsCoast />
+          {/* (D578, history-59) Today's borders as a guide, where it is wanted: while drawing (on the Earth's maps). */}
+          {basemapSourceOf(w.get('map_space', s.spaceId)) === 'natural-earth' && <label className="check inline" title="Today's states and provinces drawn faintly over the map, to draw along (never part of it). Also in View › Guides." data-testid="territory-guides"><input type="checkbox" checked={s.guideStates} onChange={(e) => s.set({ guideStates: e.target.checked })} /> Guides</label>}
           {s.tool === 'pen' && <PenControls />}
-          {((s.tool === 'pen' && !s.penCurves) || s.tool === 'lasso') && <SmartBrushControls />}
-          {s.tool === 'lasso' && (
-            <details className="brush-settings">
-              <summary title="How freehand outlines are cleaned up">Brush settings ▾</summary>
-              <div className="popover">
+          {/* (D579, history-115) The territory brush: its settings and the smart brush's under one "Brush ▾". */}
+          {s.tool === 'pen' && !s.penCurves && <SmartBrushControls />}
+          {s.tool === 'lasso' && <SmartBrushControls brush={<>
                 <label title="Rounds the corners of your outline">Smoothing <input type="range" min={0} max={4} step={1} value={s.stroke.smoothness} onChange={(e) => s.set({ stroke: { ...s.stroke, smoothness: Number(e.target.value) } })} /><RangeReset def={DEFAULT_STROKE.smoothness} value={s.stroke.smoothness} /></label>
                 <label title="Natural-looking irregularity, fixed once drawn">Irregularity <input type="range" min={0} max={20} step={1} value={s.stroke.irregularity} onChange={(e) => s.set({ stroke: { ...s.stroke, irregularity: Number(e.target.value), seed: (s.stroke.seed % 9973) + 1 } })} /><RangeReset def={DEFAULT_STROKE.irregularity} value={s.stroke.irregularity} /></label>
                 <label title="Higher keeps more of the small wiggles in your outline">Detail <input type="range" min={0.3} max={6} step={0.1} value={7 - s.stroke.precision} onChange={(e) => s.set({ stroke: { ...s.stroke, precision: 7 - Number(e.target.value) } })} /><RangeReset def={7 - DEFAULT_STROKE.precision} value={7 - s.stroke.precision} /></label>
-              </div>
-            </details>
-          )}
+              </>} />}
         </div>
       )}
     {/* (D537, history-43) Border points changes a border at every date (unless asked otherwise after a drag): said in its row. */}

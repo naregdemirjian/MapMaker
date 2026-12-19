@@ -4,7 +4,8 @@
 import { FoldOut } from './FoldOut.tsx';
 import { useStore, store } from '../store.ts';
 import { gregorian } from '../../core-time/index.ts';
-import { disasterOfFeature } from '../../domain/disaster-things.ts';
+import { disasterOfFeature, disasterThings } from '../../domain/disaster-things.ts';
+import { useEffect } from 'react';
 import * as cmd from '../../domain/commands.ts';
 import { DEFAULT_SOURCES, FIELD_TYPES, fieldLayerStyleOf, fieldSourceOf, lifespan, type FieldSource, type FieldType } from '../../domain/fields.ts';
 import { MOST_SCATTERED } from '../../domain/scatter.ts';
@@ -37,7 +38,6 @@ export function FieldToolOptions() {
   const type: FieldType = style?.type ?? 'custom';
   const src = fieldSourceOf({ ...DEFAULT_SOURCES[type], ...s.fieldSource }, type);
   const set = (patch: Partial<FieldSource>) => s.set({ fieldSource: { ...s.fieldSource, ...patch } });
-  const count = layer ? w.all('feature').filter((f) => f.layer_id === layer.id).length : 0;
   const spreading = src.shape === 'spread', flood = spreading && src.spread === 'flood';
   const rec = s.recordEventId ? w.get('event', s.recordEventId) : null;
   const num = (label: string, key: keyof FieldSource, unit: string, title: string, min = 0, step = 1) => (
@@ -75,9 +75,7 @@ export function FieldToolOptions() {
         </>;
       })()}
       {layer && style && <>
-        <label className="inline" title="How opaque the layer is drawn">Opacity
-          <input type="range" min={0.1} max={1} step={0.05} value={style.opacity} onChange={(e) => s.execute((wd) => cmd.setFieldLayerStyle(wd, layer.id, { opacity: Number(e.target.value) }))} data-testid="field-opacity" />
-        </label>
+        {/* (D578, history-70) The layer's opacity is in its Looks now, beside its other looks. */}
         <label className="inline" title="Circle: round its place. Plume: downwind. Spreading: follows the ground (needs terrain).">Shape
           <select value={src.shape} onChange={(e) => set({ shape: e.target.value as FieldSource['shape'] })} data-testid="field-shape">
             <option value="circle">Circle</option>
@@ -130,7 +128,7 @@ export function FieldToolOptions() {
           </label>
         )}
         <span className="muted tool-hint" data-testid="field-hint">Click the map: {FIELD_TYPES[type].name.toLowerCase()} from {rec ? `"${rec.name}"` : fmt(s.time)}, gone after about {lengthText(lifespan(src))}.</span>
-        {count > 0 && <button className="link" onClick={() => s.execute((wd) => cmd.deleteFeatures(wd, wd.all('feature').filter((f) => f.layer_id === layer.id).map((f) => f.id)))} data-testid="field-clear" title="Take every source on this layer away">Remove all {count} source{count === 1 ? '' : 's'}</button>}
+        {/* (D578, history-71) "Remove all N sources" is in the layer's right-click menu (Layers list), away from the settings. */}
       </>}
     </div>
   );
@@ -182,8 +180,21 @@ export function placePreset(p: DisasterPreset): void {
  * The Disasters tool (D104): a template, its size and the wind; a click places the whole disaster
  * (its conditions on layers of their kinds, made where missing; an impact's crater) in a new event.
  */
+// (D578, history-68) The project the Disaster chooser was last started for: on a project's first use it starts on the
+// kind placed last in it (not always a nuclear strike); once chosen, the choice holds.
+let disasterStartedFor: string | null = null;
+
 export function DisasterToolOptions() {
   const s = useStore();
+  useEffect(() => {
+    const key = s.projectId ?? '';
+    if (disasterStartedFor === key || !s.world) return;
+    disasterStartedFor = key;
+    const things = [...disasterThings(s.world).values()];
+    const lastKind = things.length ? things[things.length - 1].kind : null;
+    const n = lastKind ? DISASTERS.find((x) => x.id === lastKind) : null;
+    if (n && n.id !== s.disaster.id) s.set({ disaster: { ...s.disaster, id: n.id as DisasterId, size: n.size.value, least: n.size.value, most: n.size.value, preset: undefined, ...defaultLook(n.id) } });
+  }, [s.projectId]);
   const d = s.disaster, t = DISASTERS.find((x) => x.id === d.id)!;
   const set = (patch: Partial<typeof d>) => s.set({ disaster: { ...d, ...patch } });
   const look = disasterLook(d);

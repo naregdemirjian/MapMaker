@@ -294,6 +294,209 @@ once moved and stands beside its slider, not alone under it.
 tabs; Places' note; no options row in Map Studio; Parts' list and Realms brought forward; an own system's planet's
 colour and radius; the look pictures; the Sizes and moons window. Four pictures looked at. Type check, `npm test`.
 
+### D581. Leftovers: backups in the first hour, a damaged project said plainly (19 December 2026)
+
+**Why.** Leftover continuity points (list L1): in a new project's first hour the only backup was the empty one taken
+as it was made; a damaged project's tile looked empty; the question before recovering named no backup and gave the
+programmer's cause.
+
+**What.**
+- Backups (continuity-2): besides the hourly one, one after the first five minutes of work of each run, and one when
+  Map Maker quits (desktop or the service stopped), if anything changed since the newest. Tests that close projects
+  take none (`closeAll(true)` only on quitting).
+- The question before recovering (continuity-9) names the backup: its date and what it holds (maps, countries,
+  events), read from it without writing; no "file is not a database". After, a message that stays: what came back,
+  that later changes are lost, where the damaged file is kept, with Show in folder.
+- A damaged project's tile (continuity-10) says "Damaged file" in red; its button says "Recover…" (opening asks).
+
+**Checked.** Type check, build, the recovery, storage, projects-page and messages tests (46); a Node run on a project
+with its header destroyed: the tile's details say damaged, the backup's date and contents are read.
+
+**Left, with plans.** continuity-11 (settings that depend on the address): keep the layout and view settings in a
+file of the service as well as in the browser, read at start. continuity-18 and -20 (the desktop window's place,
+Mac menus): in the desktop app's start, not testable here. continuity-27 (one project in two windows): the service
+counts the windows that have a project open and the second is offered to only look. continuity-28 (a picture when the
+window closes): a small picture sent with the page's last beacon. continuity-29 (Save a copy elsewhere): the project
+folder written as one file where the user chooses, and a way to open such a file again.
+
+### D580. Leftovers: History Health that says when and who and mends; locked land shown (19 December 2026)
+
+**Why.** Leftover feedback points (list L1): History Health listed problems in inner words, with no mend for two of its
+kinds, no date and no names; locked land was left out of a drawing without being shown; a change made during an undo
+was dropped.
+
+**What.**
+- Each problem row says the date, who each change gives land to and which wins now (feedback-23); the engine's
+  problems carry the other change, the moment, the other's end and the winner (`Conflict`).
+- Mends (feedback-6): "Let this one win" / "Let the other win" (the event set above the other); "Start it after the
+  other" for an overlap (the event moved, its dated changes with it). One undo step each, with Undo in the message.
+- Pointing at a row outlines the land in dispute on the map, orange (feedback-22); the list already stays beside it.
+- "This is meant" (feedback-24): out of the count; "Show the N marked as meant" at the foot brings them back. Kept on
+  this computer for each project, so the project itself does not change.
+- Broken rows (feedback-37): "Delete this change"; "Show event" only when the event is there; the box about deleted
+  countries only for changes that name deleted countries. Plain words (feedback-38): "Refers to something deleted",
+  "the one set to win", "A piece of land it used is gone." The Upkeep box plain, no problem edge (feedback-39).
+- Events with a problem marked (feedback-21): a small mark on the timeline's bar, on the Events list's row, and in the
+  event's Properties "Clashes with …" with the way to History Health. The strip of changes has no mark yet.
+- Locked land (feedback-19): outlined in red for three seconds; the message offers "Unlock and apply" (the edit taken
+  back, the countries unlocked, the edit made again; not within a stroke of many steps). A locked country in Give to
+  shows "Locked" and "Unlock" at once (feedback-20).
+- A change made while an undo is applied waits and is made right after it (feedback-44).
+
+**Checked.** Type check, build, 117 unit tests of the engine and history, a test browser run on Mongols with a clash
+made on purpose: the row's when and who, the outline on pointing, meant and shown again, "Let the other win" mended it.
+
+**Left.** feedback-33 (the busy cover with a count, work in pieces): the commands that add many countries are one
+step each; making them run in pieces is more than an hour.
+
+### D579. Leftovers: History's words and small panels (19 December 2026)
+
+**Why.** Leftover History points of step 3b (list L1): words of the program's inside, several words for one act,
+one brush with two menus and three names, a speed in pixels.
+
+**What.**
+- "Parcels" no longer said (history-86): "pieces of land" in Tidy this map's message and the border shifts' help, "pieces
+  of space" on star maps. (The change rows already say km², D505.)
+- The red buttons that take a thing away in History's panels say "Delete" (history-107): a change, a river, a stroke,
+  a disaster, border shifts, a drawing. Buttons that take a part off a thing ("Remove" a picture from a box) stay.
+- In a row of buttons the red one no longer sits 10 pixels lower (history-108): the margin it had is dropped there.
+- Border shifts' two paragraphs of help behind a "?" (history-110). A character's and a city's help were already
+  behind one once placed (D549), the disaster's too.
+- One name, "Smart brush", with its state after it: "Smart brush: Geography ▾" (history-114); with the territory brush
+  its settings and the smart brush's are one "Brush ▾" (history-115), "Brush · Smart: Geography ▾" while on.
+- The speed of flowing marks on a line: a slider from slow to fast, the number on hover (history-132).
+
+**Already done.** history-105: the Effects list scrolls clear of its hint (seen: the last folder ends above it).
+
+**Checked.** Type check, build, a test browser run: the brush's one menu, the Effects list, Delete in the change panel.
+The workflow test's brush names were brought up to date (not run here).
+
+### D578. Leftovers: the History page's drawing tools (19 December 2026)
+
+**Why.** Leftover History points of steps 3b.2 and 3b.3 (list L1): tools hidden in stacks that opened on a hover, a
+pen strip of eight controls, "Give to" starting on "Nobody", settings of a whole layer among a tool's settings.
+
+**What.**
+- Tool stacks (history-18, -97): no longer open on a hover; a small corner button on the stacked tool, or a press held
+  a third of a second, opens them. Each tool's name in the strip has a short line of its own beside it (history-67), and
+  the status line says the keys that tool takes (Enter, Ctrl+Z, Ctrl+Shift+click…), only keys that exist.
+- The border pen (history-75): Take back and Finish at hand; its name, Put back, New draft and the other drafts under
+  "Drafts ▾". A new pen icon (a curve with its points).
+- Give to (history-33, -96): the countries given land to lately are kept per project; with many countries they are
+  listed first ("Last used"); "Nobody (clear territory)" moved to the end. A territory tool taken up with nobody chosen
+  starts on the country last given land to; drawing into an event starts on the country that event gives land to.
+- A "Guides" box in the territory tools' strip on the Earth's maps (history-59): today's states, as in View › Guides.
+- The zoom buttons (history-63): already in one corner on Earth, planet and space maps (planets-19); now smaller and
+  faint until the pointer is on them. Star maps keep theirs by the scale (their strip below the map moves it).
+- The Disasters tool starts on the kind placed last in the project, once per project (history-68).
+- Conditions: Opacity moved to the layer's Looks (history-70); "Remove all N sources" moved to the layer's
+  right-click menu in the Layers list, with Undo in its message (history-71).
+- A blank planet in History says "No land yet: shape it in Map Studio" with that link (history-78).
+
+**Checked.** Type check, build, a test browser run (Mongols, 1440 × 900): the stack's corner button, the Guides box,
+"Nobody" last, the last owner chosen on taking up the lasso, no opacity in the strip, the faint corner; the vertical
+slice test. The disaster chooser on a project with disasters was not seen in the browser (the example has none).
+
+**Not kept.** A key to take land away with the lasso was written in the status line, then removed: there is none.
+
+### D577. Leftovers: the story line's names, edges, guides and saving; "Saved" only once written (19 December 2026)
+
+**Why.** Leftover story line points of steps 3a.2 to 3a.6 and feedback-27 (list L1): line names pinned over their
+own lines and under the tool strip; lines from an event drawn through its name; no sign that the story line goes on
+out of view; no guides when placing; a saved picture whose size followed the zoom, of the whole only, with fonts of
+one computer; "Saved" said before the browser's save window was answered.
+
+**What.**
+- Line names (storyline-40): before the line's start as before; scrolled past it, pinned just above the line,
+  right of the tool strip, with a halo, drawn above the stops, and only while that line is in view.
+- A line drawn from an event leaves from the edge of its stop and name taken as one box (an open event: its box
+  with its title) (-32). A chosen note has a handle on each side; the left one widens it leftwards (-29).
+- Thin bars at the right and bottom edges where the story line goes on out of view; dragged, they move it (-67).
+  Guide lines (pink, dashed) while a note, words or a picture is dragged, where its edges or middle line up with
+  another thing's or with an event's stop (-68).
+- Save as a picture… (-47, -48, -51): the whole story line as drawn (its size in pixels said), 4,000 or 8,000
+  pixels wide; only the part in view (its size said), also twice as large; a drawing (SVG) whose words are pictures
+  of themselves made by this computer's fonts at three times the size, so it looks the same on any computer or
+  printer. Story design… leaves the bar while the design panel is in front (the bar stays one row).
+- Saved into the project's exports, "Saved … in the project's exports" with Show in folder only once the file is
+  written, as posters are: the story line's pictures and drawings, the globe's pictures and films (feedback-27,
+  `ui/save-export.ts`; the service's "send" also takes .mp4 and .webm). Without a project: "handed to the browser".
+
+**Checked.** Type check; story and story line tests (14 pass); build; in the test browser (Mongols, story line, a
+line per group, zoomed and scrolled): three names pinned, both scroll bars, the part in view saved (1,826 × 1,476)
+with "Saved … in the project's exports · Show in folder", the drawing with words as pictures saved (picture looked
+at).
+
+**Tried and not kept.** Words as true outlines in SVG: a browser cannot give a font's outlines without a font
+reader; the words drawn by the browser into pictures are the same on every computer, at three times the size.
+A preview picture for the sizes: the sizes are said in pixels instead (a thumbnail of a 10,000-pixel story line
+says little).
+
+**Left.** Several placed things chosen at once (storyline-16): the story line keeps one chosen thing
+(`storyItem`); plan: a list of chosen things, Ctrl+click and the box adding to it, the move, lock and delete
+acts of `story-state.ts` taking the list. Name ticks and bends crossing names (-39): the layout's placement of
+ticks and bends (`storyline-layout.ts`) must keep clear of other names: a layout change, judged on pictures.
+
+### D576. Leftovers: the Timeline's tracks, Types tab and Table (19 December 2026)
+
+**Why.** Leftover points of steps 3a.4 to 3a.7 (list L1): names cut inside bars, events dragged to another track
+one by one, no way to give a one-day event a length by dragging, a Types tab of three rows a type, a Table with a
+drop-down on every row and change counts in words, two find boxes for one thing, capitals in headings.
+
+**What.**
+- Tracks: names inside a bar stop before the next event within it, and every name at the right edge ends in "…"
+  instead of being cut mid-letter (timeline-63). Several chosen events dragged onto another group's track all go
+  there, one Undo step (-65). A chosen one-day event has a small handle at its right to drag out a length (-66).
+  Several chosen: their span's handles are a 12-pixel flag on a post the ruler's height, named under the pointer
+  (-111). A dashed (planned) bar or ring says under the pointer that nothing is drawn into it yet (-109; the Table's
+  first column is headed "Drawn", its tip says what the dashed marks are).
+- Types tab: one line a type (colour, name, count); a click opens its settings under it; Copy last on every row,
+  so Delete always stands in one place (-78). The Event types window keeps its table.
+- Table: one find text with the Timeline (dims) and the Outline (hides) (-103); a click on a heading sorts (again:
+  the other way; group chapters stay) (-127); the type a word with its colour, its list on a click (-128); Changes a
+  number, the kinds on hover (-126). Table and Looks headings no longer in capitals (-144; the others were already).
+
+**Checked.** Type check; event table, outline, types, groups, timeline layout, story, story line and history view
+tests (41 pass); build; in the test browser (Mongols, 1,440 × 900): "Battle" typed in the Timeline's Find is the
+Table's filter, 18 rows; sorting by Event; one type list open after a click (picture of the Table looked at).
+
+**Left.** The date's spaced parts (timeline-133): kept as D524 decided (its parts stay still as it changes; a test
+holds it). Four views as one row of tabs (timeline-136): Tracks and Story line are one panel's two ways; making
+them two panels needs the timeline's state split per panel (stage 4: a `timelineView` per panel, the Story line
+panel registered beside Timeline, Table and Outline in the dock).
+
+### D575. Leftovers: the Timeline's bar on one row, its ☰, a small map of its own (19 December 2026)
+
+**Why.** Leftover points of steps 3a.3 and 3a.4 (list L1). At a laptop's width (1,440 × 900) the Timeline's bar
+broke onto two rows; Find jumped 230 pixels between Tracks and Story line; the Groups menu repeated the Groups tab
+beside it; bars could only take their type's colour; the small map shared History's view; the chosen event's land
+was not shown on it.
+
+**What.**
+- The bar, ordered by use (timeline-50): Play (its speed and loop behind its ▾ on this page, as in History's Time
+  bar) and the date; + Event and Find; − + Fit (To chosen only while events are chosen); Tracks / Story line; ☰.
+  On one row at 1,440 (timeline-49). Find stands before anything that comes and goes (-132).
+- The ☰ (timeline-48, -110): Snap and Move later events too (also buttons where the bar is wider than 1,080 px),
+  colour the bars by type or by group, show the strip of changes, show the Branches row (kept on this computer).
+  On the story line it holds A line for…, Spacing, Fold long events and Open all (the design panel has them too).
+- Groups ▾ (timeline-51): a show-and-hide list, each colour once, All / None, + Group, "Edit groups…" (the Groups
+  tab); hidden while the Groups tab is in front beside it. Renaming, colours and deleting are the tab's.
+- The small map (timeline-32): a view of its own, chosen in its ☰, the Map view at first; History's stays as it was.
+  It outlines in yellow the land the chosen events change, and dashed white that of the event under the pointer
+  (timeline-34; `ui/map-outline.ts`: the outer edge of a set of pieces of land, shared with D580).
+
+**Checked.** Type check, build; in the test browser (Mongols, 1,440 × 900): the bar 31 px high (one row); Groups ▾
+gone with the Groups tab in front, back with Branches in front; Find at the same x in Tracks and Story line; bars by
+group; Hungary outlined on the small map with Battle of Mohi chosen (pictures looked at). `workflows.e2e.ts`
+changed where buttons moved (not run, the brief).
+
+**Already done.** The small map's cut and covering captions (timeline-30, -31): since D495 a quiet map shows the
+picture alone, its notes wrapped inside its ☰ (`MapHud`'s and `SpaceView`'s quiet branches).
+
+**Left.** Folding or closing the small map and its shape (timeline-93, -94): the dock's single-panel stacks have
+no tab to fold to; plan: give the Timeline page's map stack a tab with fold and × (Window menu brings it back), and
+size it to the map's shape (width/2 for the Earth) when the page opens. Needs the dock work of stage 4.
+
 ### D574. A small bar beside what is chosen on a flat or city map (flatcity-42, 19 December 2026)
 
 **Why.** Interface review, stage 4: the tools are at the far left and the settings at the far right, so the eye crosses

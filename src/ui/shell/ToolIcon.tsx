@@ -13,7 +13,8 @@ export const TOOL_ICONS: Record<Tool, string> = {
   select: '<path d="M5 3l12 9-6 1-3 6z"/>',
   lasso: '<path d="M4 20c3 0 4-2 4-4l9-11 3 3-11 9c-2 0-3 1-5 3z"/>',
   polygon: '<path d="M5 6l9-2 6 8-7 8-8-4z"/><circle cx="5" cy="6" r="1.4"/><circle cx="14" cy="4" r="1.4"/><circle cx="20" cy="12" r="1.4"/><circle cx="13" cy="20" r="1.4"/><circle cx="5" cy="16" r="1.4"/>',
-  pen: '<path d="M4 20l4-1 11-11-3-3L5 16zM14 7l3 3"/>',
+  // (D578, history-97) The Border pen: a curve with its points and a handle, not a second pencil beside the brush.
+  pen: '<path d="M4 18c3-8 13-8 16 0"/><rect x="2.5" y="16.5" width="3" height="3"/><rect x="18.5" y="16.5" width="3" height="3"/><path d="M12 12V5"/><circle cx="12" cy="4" r="1.5"/>',
   vertex: '<path d="M5 18L11 6l8 9"/><circle cx="5" cy="18" r="1.8"/><circle cx="11" cy="6" r="1.8"/><circle cx="19" cy="15" r="1.8"/>',
   split: '<path d="M6 4h12v16H6z"/><path d="M3 15L21 8" stroke-dasharray="3 2.5"/>',
   regions: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',

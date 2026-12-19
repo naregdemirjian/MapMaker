@@ -42,6 +42,7 @@ import { periodChangesNow, GAINED_COLOR, LOST_COLOR } from './CountryHistory.tsx
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, simplify, smooth, type Pt, dedupe, ringFromMapPoints } from '../../render-engine/stroke.ts';
 import { geoCentroid } from 'd3-geo';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
+import { outlineOf, eventFaces, drawOutline } from '../map-outline.ts';
 import { cameraAt, timeAt, overlaysAt, drawOverlays, withStillCamera, unspun, moveOverlay, shotTransitions, trailsStart, newTextBox, resetCamera, type ShotSettings, type OverlayRect } from '../../presentation/sequence.ts';
 import { scheduleShotPicture } from '../shot-actions.ts';
 import { PreviewExtras } from './Presentation.tsx';
@@ -872,6 +873,19 @@ export function MapView() {
     else if (chosenSt) drawStrokeGuide(ctx, v, chosenSt.tool, chosenSt.path, chosenSt.radiusKm);
     // (D381) A flat map's line or area being drawn, its brush, the thing chosen.
     if (!presentation) drawFlatOverlay(ctx, v);
+    // (D575, timeline-34) On the Timeline's small map: the places the chosen events change outlined, those of the event
+    // under the pointer lit. (D580, feedback-19, -22) Land outlined for a moment: left alone because locked, or the
+    // land of a History Health problem pointed at.
+    if (!presentation && s.engine && s.pageNow() === 'timeline') {
+      const chosenEv = s.chosen('event');
+      if (chosenEv.length) drawOutline(ctx, v, outlineOf(w, s.spaceId, eventFaces(w, s.engine, chosenEv, s.spaceId)), '#ffd166');
+      if (s.timelineHover && !chosenEv.includes(s.timelineHover)) drawOutline(ctx, v, outlineOf(w, s.spaceId, eventFaces(w, s.engine, [s.timelineHover], s.spaceId)), 'rgba(255, 255, 255, 0.95)', true);
+    }
+    const mo = s.mapOutline;
+    if (!presentation && mo && mo.spaceId === s.spaceId) {
+      if (mo.until !== null && performance.now() > mo.until) queueMicrotask(() => { if (store.mapOutline === mo) store.set({ mapOutline: null }); });
+      else drawOutline(ctx, v, outlineOf(w, s.spaceId, mo.faces), mo.colour);
+    }
     // With the Disasters tool (D363): a small mark at every disaster that has struck by the date viewed, to choose it by.
     if (s.tool === 'disaster' && !s.disaster.many && !presentation) {
       ctx.save();
@@ -2806,7 +2820,9 @@ function BlankPlanetLine() {
   const sp = s.world?.get('map_space', s.spaceId);
   if (!sp || sp.kind !== 'sphere' || terrainSourceOf(sp) !== null || (s.pageNow() !== 'map' && s.pageNow() !== 'history')) return null;
   if (s.world!.all('effect').some((e) => e.space_id === sp.id)) return null;
-  return <div className="empty-sheet-line" data-testid="blank-planet-line">{s.pageNow() === 'map' ? 'A blank planet: give it land in Properties (Give it land…), or draw its countries in History.' : 'A blank planet: draw its countries and coasts with the tools at the left.'}</div>;
+  // (D578, history-78) In History: the land is shaped in Map Studio, one click away.
+  if (s.pageNow() === 'history') return <div className="empty-sheet-line" data-testid="blank-planet-line">No land yet: <button className="link" style={{ pointerEvents: 'auto' }} onClick={() => s.setPage('map')} data-testid="blank-planet-to-studio">shape it in Map Studio</button>, or draw countries and coasts with the tools at the left.</div>;
+  return <div className="empty-sheet-line" data-testid="blank-planet-line">A blank planet: give it land in Properties (Give it land…), or draw its countries in History.</div>;
 }
 
 /** (flatcity-96) One plain line on a new, empty flat map in Map Studio, until something is made. */

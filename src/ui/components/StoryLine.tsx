@@ -17,6 +17,7 @@ import { storyNow, styleOf, changeStory, previewStory, setItem, removeItems, sto
 import { linePath, linkPath, colour, FONTS, type StoryStyle, type FontId } from '../story-style.ts';
 import { textWidth, wrapText, fitText, fontsOf } from '../story-text.ts';
 import { wheelOf, wheelPixels, zoomFactor, spaceHeld, spaceUsed } from '../gestures.ts';
+import { saveToExports } from '../save-export.ts';
 import { pinAnchor, pinnedPlace, pinAt, moveTo, nearestEvent, type Anchor } from '../story-pin.ts';
 
 const ONE = '__story';
@@ -168,6 +169,8 @@ export function StoryLine() {
   const [size, setSize] = useState({ w: 800, h: 300 });
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [box, setBox] = useState<null | { x0: number; y0: number; x1: number; y1: number }>(null);
+  /** (D577, storyline-68) Guide lines while a placed thing is dragged: where its edges or middle meet another's, or an event's stop (scene coordinates). */
+  const [guides, setGuides] = useState<{ xs: number[]; ys: number[] }>({ xs: [], ys: [] });
   const [linking, setLinking] = useState<null | { from: StoryEnd; x: number; y: number }>(null);
   const [pictureRef, setPictureRef] = useState(false);
   const [exporting, setExporting] = useState<null | 'png' | 'svg'>(null);
@@ -176,11 +179,12 @@ export function StoryLine() {
   /** (D518, storyline-7, -8) A note's, words' or line's words being typed right on the story line. */
   const [editing, setEditing] = useState<null | { id: string; select: boolean }>(null);
   const exportSvg = useRef<SVGSVGElement | null>(null);
+  const exportAsk = useRef<StoryExportAsk | null>(null);
   type Drag =
     | { kind: 'pan'; x: number; y: number; px: number; py: number }
     | { kind: 'box'; x0: number; y0: number; base: string[] }
     | { kind: 'move'; id: string; x: number; y: number; ix: number; iy: number; moved: boolean }
-    | { kind: 'resize'; id: string; x: number; y: number; w: number; h: number }
+    | { kind: 'resize'; id: string; x: number; y: number; w: number; h: number; left?: { ix: number; iy: number } }
     | { kind: 'link'; from: StoryEnd }
     | { kind: 'end'; id: string; which: 'from' | 'to' }
     | { kind: 'bend'; id: string };
@@ -226,7 +230,7 @@ export function StoryLine() {
     window.addEventListener('mapmaker:story-pin', pinIt);
     const unpin = (e: Event) => unpinNow.current?.((e as CustomEvent<string>).detail);
     window.addEventListener('mapmaker:story-unpin', unpin);
-    const save = (e: Event) => { const d = (e as CustomEvent<{ kind: 'png' | 'svg'; names: boolean }>).detail; setNamesAll(d.names); setExporting(d.kind); };
+    const save = (e: Event) => { const d = (e as CustomEvent<StoryExportAsk>).detail; exportAsk.current = d; setNamesAll(d.names); setExporting(d.kind); };
     window.addEventListener('mapmaker:story-export', save);
     // (Escape used, D497: only a press that gives nothing up here lets go of an event chosen, App.tsx.)
     const esc = (e: KeyboardEvent) => { if (e.defaultPrevented || store.menu || document.querySelector('.context-menu')) return; // (D522, storyline-22) Esc closes an open menu only.
@@ -375,7 +379,9 @@ export function StoryLine() {
     if (!exporting || !exportSvg.current) return;
     const kind = exporting, svg = exportSvg.current;
     const name = (world.get('story', storyIdOf(world) ?? '')?.name ?? 'Story line').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Story line';
-    void saveStoryPicture(svg, kind, name, colour(st.canvas.background, '#10161d'), st.canvas).catch((e) => store.toast((e as Error).message, 'error')).finally(() => { setExporting(null); setNamesAll(false); });
+    // (D577, storyline-48) Only the part in view: the visible rectangle of the scene.
+    const ask = exportAsk.current, area = ask?.part === 'view' ? { x: ox, y: oy, w: size.w, h: size.h } : null;
+    void saveStoryPicture(svg, kind, area ? `${name} (part)` : name, colour(st.canvas.background, '#10161d'), st.canvas, { area, width: ask?.width ?? null, shapes: !!ask?.shapes }).catch((e) => store.toast((e as Error).message, 'error')).finally(() => { setExporting(null); setNamesAll(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exporting]);
 
@@ -505,8 +511,13 @@ export function StoryLine() {
   const spot = (end: StoryEnd, items: StoryItem[]): Spot | null => {
     if ('event' in end) {
       const x = stopOf.get(end.event);
-      if (!x) { const g = laid.grounds.find((gg) => gg.id === end.event); return g ? { x: g.x0 + 20, y: g.y0 + 10, r: 4, box: null } : null; }
-      return { x: x.lasting ? x.labelX : x.x0, y: x.y, r: st.stops.size / 2 + 4, box: null };
+      // (D577, storyline-32) A line from an event leaves from beside its name: the stop and its name (or an open
+      // event's box with its title) taken as one box, so the line no longer runs through the words.
+      if (!x) { const g = laid.grounds.find((gg) => gg.id === end.event); return g ? { x: (g.x0 + g.x1) / 2, y: (g.y0 + g.y1) / 2, r: 0, box: { x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1 } } : null; }
+      const r = st.stops.size / 2 + 2, ly0 = x.side < 0 ? x.y - x.off - x.h : x.y + x.off, ly1 = ly0 + x.h;
+      const sx = x.lasting ? x.labelX : x.x0;
+      const box = { x0: Math.min(x.labelX - x.w / 2, sx - r), x1: Math.max(x.labelX + x.w / 2, sx + r), y0: Math.min(ly0, x.y - r), y1: Math.max(ly1, x.y + r) };
+      return { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2, r: 0, box };
     }
     if ('item' in end) {
       const it = items.find((i) => i.id === end.item);
@@ -599,9 +610,32 @@ export function StoryLine() {
     else if (d.kind === 'move') {
       if (!d.moved && Math.hypot(p.x - d.x, p.y - d.y) < 3) return;
       d.moved = true;
-      previewStory(setItem(d.id, movedBy(d, p)));
+      const patch = movedBy(d, p);
+      previewStory(setItem(d.id, patch));
+      // (D577, storyline-68) Lined up with another thing or an event: a guide line shows it.
+      const it = placed.find((i) => i.id === d.id);
+      const nb = it && it.kind !== 'link' ? itemBox({ ...it, ...patch } as StoryItem, laid.xOf, stack, step) : null;
+      if (nb) {
+        const xs = new Set<number>(), ys = new Set<number>(), near = (a: number, b: number) => Math.abs(a - b) <= 3;
+        const mine = { x: [nb.x0, (nb.x0 + nb.x1) / 2, nb.x1], y: [nb.y0, (nb.y0 + nb.y1) / 2, nb.y1] };
+        for (const o of placed) {
+          if (o.id === d.id || o.kind === 'link') continue;
+          const ob = itemBox(o, laid.xOf, stack, step);
+          if (!ob) continue;
+          for (const v of [ob.x0, (ob.x0 + ob.x1) / 2, ob.x1]) if (mine.x.some((m) => near(m, v))) xs.add(v);
+          for (const v of [ob.y0, (ob.y0 + ob.y1) / 2, ob.y1]) if (mine.y.some((m) => near(m, v))) ys.add(v);
+        }
+        for (const st0 of laid.stops) if (mine.x.some((m) => near(m, st0.x0))) xs.add(st0.x0);
+        setGuides({ xs: [...xs].slice(0, 4), ys: [...ys].slice(0, 4) });
+      }
     } else if (d.kind === 'resize') {
       const it0 = placed.find((i) => i.id === d.id), k = it0 ? itemScale(it0, step) : 1;
+      // (D577, storyline-29) A note's left side: wider to the left, its place moved along with the edge.
+      if (d.left && it0?.kind === 'note') {
+        const w = Math.max(40, Math.round(d.w - (p.x - d.x) / k)), dx = (d.w - w) * k;
+        previewStory(setItem(d.id, (i) => (i.kind === 'note' ? { ...i, ...(moveTo(i, d.left!.ix + dx, d.left!.iy, anchorOf, k, laid.tOf) as Partial<typeof i>), w } : i)));
+        return;
+      }
       const w = Math.max(40, Math.round(d.w + (p.x - d.x) / k));
       previewStory(setItem(d.id, (i) => (i.kind === 'text' ? { ...i, size: Math.max(6, Math.min(200, Math.round(d.h * (d.w + (p.x - d.x) / k) / d.w))) } : i.kind === 'picture' ? { ...i, w, h: e.shiftKey ? Math.max(30, Math.round(d.h + (p.y - d.y) / k)) : Math.round((w * d.h) / d.w) } : i.kind === 'note' ? { ...i, w } : i)));
     } else if (d.kind === 'link') setLinking((l) => (l ? { ...l, x: p.x, y: p.y } : l));
@@ -620,6 +654,7 @@ export function StoryLine() {
     const d = drag.current;
     drag.current = null;
     const p = local(e);
+    if (guides.xs.length || guides.ys.length) setGuides({ xs: [], ys: [] });
     if (d?.kind === 'move') { if (d.moved) changeStory(setItem(d.id, movedBy(d, p)), 'Move on the story line'); return; }
     if (d?.kind === 'resize' || d?.kind === 'bend') { const draft = store.storyDraft; if (draft) changeStory(() => draft, d.kind === 'resize' ? 'Resize on the story line' : 'Bend a line'); return; }
     if (d?.kind === 'end') {
@@ -738,7 +773,12 @@ export function StoryLine() {
     // (D523, storyline-72) Chosen words have a corner handle too: dragged, their size follows.
     const handle = sel && !it.locked && it.kind === 'text' ? <rect className="sl-handle" x={b.x1 - 6} y={b.y1 - 6} width={12} height={12} rx={2}
       onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); const p = local(e); drag.current = { kind: 'resize', id: it.id, x: p.x, y: p.y, w: Math.max(10, b.x1 - b.x0), h: it.size }; }}><title>Drag to size the words</title></rect>
-      : sel && !it.locked && (it.kind === 'picture' || it.kind === 'note') ? <rect className="sl-handle" x={b.x0 + it.w - 6} y={(it.kind === 'picture' ? b.y0 + it.h : b.y1) - 6} width={12} height={12} rx={2}
+      // (D577, storyline-29) A note: a handle on each side (its height follows its words).
+      : sel && !it.locked && it.kind === 'note' ? <>
+        {([[b.x0, true], [b.x1, false]] as const).map(([hx, left]) => <rect key={String(left)} className="sl-handle side" x={hx - 4} y={(b.y0 + b.y1) / 2 - 9} width={8} height={18} rx={2} style={{ cursor: 'ew-resize' }} data-testid={`sl-note-${left ? 'left' : 'right'}`}
+          onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); const p = local(e); drag.current = { kind: 'resize', id: it.id, x: p.x, y: p.y, w: it.w, h: 0, ...(left ? { left: { ix: laid.xOf(it.t), iy: it.y } } : {}) }; }}><title>Drag to make the note wider or narrower</title></rect>)}
+      </>
+      : sel && !it.locked && it.kind === 'picture' ? <rect className="sl-handle" x={b.x0 + it.w - 6} y={(it.kind === 'picture' ? b.y0 + it.h : b.y1) - 6} width={12} height={12} rx={2}
       onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); const p = local(e); drag.current = { kind: 'resize', id: it.id, x: p.x, y: p.y, w: it.w, h: it.kind === 'picture' ? it.h : 0 }; }}><title>Drag to resize · Shift: free shape</title></rect> : null;
     const outline = sel ? <rect className="sl-chosen" x={b.x0 - 4} y={b.y0 - 4} width={b.x1 - b.x0 + 8} height={b.y1 - b.y0 + 8} rx={4} /> : null;
     if (it.kind === 'picture') {
@@ -886,9 +926,18 @@ export function StoryLine() {
           : <g key={`e${l.id}`}><circle cx={l.x0} cy={l.y} r={w * 1.4} fill={c} /><circle cx={l.x1} cy={l.y} r={w * 1.4} fill={c} /></g>;
       })}
       {/* (D505, storyline-5) On screen a line's name stays in view at the left; in the saved picture, at the line's start. */}
-      {st.layout.lineNames && laid.lines.map((l) => (info.get(l.id)?.name ? <text key={`n${l.id}`} x={exp ? l.x0 - 8 : Math.max(l.x0 - 8, ox + 122)} y={l.y + 4} textAnchor="end" style={{ font: `700 12px ${stack}`, fill: lineColour(l.id) }}>{info.get(l.id)!.name}</text> : null))}
       {laid.bridges.filter((b) => visible(b.x, b.x)).map((b) => <rect key={`b${b.id}`} className="sl-bridge" x={b.x - 9} y={b.y0 - 9} width={18} height={b.y1 - b.y0 + 18} rx={9} fill={colour(st.names.color)} fillOpacity={0.06} stroke={colour(st.names.color)} strokeOpacity={0.35} />)}
       {stopEls}
+      {/* (D577, storyline-40) A line's name before its start; scrolled past it, pinned just above its line right of the
+          tool strip (with a halo, so the line does not strike it through), and only while that line is in view. */}
+      {st.layout.lineNames && laid.lines.map((l) => {
+        const name = info.get(l.id)?.name;
+        if (!name) return null;
+        const font = `700 12px ${stack}`, left = ox + 48, nameW = name.length * 7.2;
+        if (exp || l.x0 - 8 - nameW >= left) return <text key={`n${l.id}`} x={l.x0 - 8} y={l.y + 4} textAnchor="end" style={{ font, fill: lineColour(l.id) }}>{name}</text>;
+        if (l.x1 < left + 40 || l.x0 > ox + size.w) return null;
+        return <text key={`n${l.id}`} x={left + 6} y={l.y - 8} textAnchor="start" className="sl-line-pinned" style={{ font, fill: lineColour(l.id), paintOrder: 'stroke', stroke: colour(st.canvas.background, '#10161d'), strokeWidth: 4, strokeLinejoin: 'round' }} data-testid={`sl-line-name-${name}`}>{name}</text>;
+      })}
       {items.filter((i) => !(i.kind === 'picture' && i.reference)).map(drawItem)}
       {!exp && (() => {
         // (D568) A thing pinned, chosen: a faint line to the stop of its event.
@@ -957,8 +1006,24 @@ export function StoryLine() {
             : <image href={assetUrl(st.canvas.picture)} width={size.w} height={size.h} preserveAspectRatio={st.canvas.pictureFit === 'stretch' ? 'none' : 'xMidYMid slice'} opacity={st.canvas.pictureOpacity} />}
         </>}
         <g transform={`translate(${-ox},${-oy})`}>{scene}</g>
+        {(guides.xs.length > 0 || guides.ys.length > 0) && <g className="sl-guides" data-testid="sl-guides">
+          {guides.xs.map((x) => <line key={`gx${x}`} x1={x - ox} x2={x - ox} y1={0} y2={size.h} />)}
+          {guides.ys.map((y) => <line key={`gy${y}`} x1={0} x2={size.w} y1={y - oy} y2={y - oy} />)}
+        </g>}
         {box && <rect className="sl-box" x={Math.min(box.x0, box.x1)} y={Math.min(box.y0, box.y1)} width={Math.abs(box.x1 - box.x0)} height={Math.abs(box.y1 - box.y0)} />}
       </svg>
+      {/* (D577, storyline-67) Thin bars at the right and bottom edges where the story line goes on out of view
+          (dragged, they move it). */}
+      {!exp && bottom - top > size.h + 1 && (() => {
+        const k = size.h / (bottom - top), len = Math.max(24, size.h * k), at = (oy - top) * k;
+        return <div className="sl-scroll v" style={{ top: at, height: len }} title="The story line goes on above or below: drag (or the wheel with Ctrl) to see the rest" data-testid="sl-scroll-v"
+          onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const y0 = e.clientY, p0 = oy; const el = e.currentTarget; const mv = (ev: PointerEvent) => setPan((p) => ({ ...p, y: p0 + (ev.clientY - y0) / k })); const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); }} />;
+      })()}
+      {!exp && maxX > 1 && (() => {
+        const total = laid.width + lead, k = size.w / total, len = Math.max(24, size.w * k), at = (ox + lead) * k;
+        return <div className="sl-scroll h" style={{ left: at, width: len }} title="The story line goes on to the side: drag (or Shift and the wheel) to see the rest" data-testid="sl-scroll-h"
+          onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const x0 = e.clientX, p0 = ox + lead; const el = e.currentTarget; const mv = (ev: PointerEvent) => setPan((p) => ({ ...p, x: p0 + (ev.clientX - x0) / k })); const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); }} />;
+      })()}
       <div className="sl-tools" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
         {tools.map(([id, d, tip]) => <button key={id} className={`small ${tool === id ? 'on' : ''}`} title={tip} aria-label={tip} aria-pressed={tool === id} onClick={() => store.set({ storyTool: id })} data-testid={`sl-tool-${id}`}><Icon d={d} /></button>)}
         {/* (D523, storyline-62) The tools that stay in hand, then the two that open a file window at once. */}
@@ -993,12 +1058,17 @@ export function StoryLine() {
 const placeAt = { current: null as null | { t: number; y: number } };
 
 /** The story line saved, as a picture or a drawing (every picture inside it, so that it opens anywhere). */
-export function storyExport(kind: 'png' | 'svg', names = false): void {
-  window.dispatchEvent(new CustomEvent('mapmaker:story-export', { detail: { kind, names } }));
+/**
+ * (D577, storyline-47, -48, -51) What is saved: the whole story line or only the part in view, a picture's width in
+ * pixels (null: as it is drawn on screen), and in a drawing (SVG) the words as shapes, so that no font is needed.
+ */
+export interface StoryExportAsk { kind: 'png' | 'svg'; names: boolean; part?: 'whole' | 'view'; width?: number | null; shapes?: boolean }
+export function storyExport(kind: 'png' | 'svg', names = false, more: Omit<StoryExportAsk, 'kind' | 'names'> = {}): void {
+  window.dispatchEvent(new CustomEvent('mapmaker:story-export', { detail: { kind, names, ...more } }));
 }
-async function saveStoryPicture(svg: SVGSVGElement, kind: 'png' | 'svg', name: string, bg: string, canvas: StoryStyle['canvas']): Promise<void> {
+async function saveStoryPicture(svg: SVGSVGElement, kind: 'png' | 'svg', name: string, bg: string, canvas: StoryStyle['canvas'], o: { area: { x: number; y: number; w: number; h: number } | null; width: number | null; shapes: boolean }): Promise<void> {
   const g = svg.querySelector('g[data-export]') as SVGGElement;
-  const b = g.getBBox(), m = 28;
+  const b = o.area ? { x: o.area.x + 28, y: o.area.y + 28, width: o.area.w - 56, height: o.area.h - 56 } : g.getBBox(), m = 28;
   const x0 = Math.floor(b.x - m), y0 = Math.floor(b.y - m), w = Math.ceil(b.width + m * 2), h = Math.ceil(b.height + m * 2);
   const copy = svg.cloneNode(true) as SVGSVGElement;
   copy.removeAttribute('style');
@@ -1027,10 +1097,15 @@ async function saveStoryPicture(svg: SVGSVGElement, kind: 'png' | 'svg', name: s
     }
     im.setAttribute('href', seen.get(href)!);
   }
+  // (D577, storyline-51) Words as shapes: each text drawn into a picture of its own inside the drawing, so it looks
+  // the same on any computer or printer, whatever fonts it has (the words are then no longer text to edit).
+  if (o.shapes && kind === 'svg') await wordsAsShapes(svg, copy);
   const text = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(copy)}`;
-  const download = (blob: Blob, file: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
-  if (kind === 'svg') { download(new Blob([text], { type: 'image/svg+xml' }), `${name}.svg`); store.result(`Saved "${name}.svg"`); return; }
-  const scale = Math.max(0.25, Math.min(2, 16000 / w, 16000 / h, Math.sqrt(200e6 / (w * h))));
+  // (D577, feedback-27) Into the project's exports, "Saved" said once it is written, with Show in folder.
+  if (kind === 'svg') { await saveToExports('Story line', `${name}.svg`, new Blob([text], { type: 'image/svg+xml' })); return; }
+  // (D577, storyline-47) The width asked for, within what a picture can hold.
+  const fits = Math.min(16000 / w, 16000 / h, Math.sqrt(200e6 / (w * h)));
+  const scale = o.width ? Math.max(0.05, Math.min(o.width / w, fits)) : Math.max(0.25, Math.min(2, fits));
   const img = new Image();
   const url = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
   await new Promise<void>((done, fail) => { img.onload = () => done(); img.onerror = () => fail(new Error('The picture could not be drawn.')); img.src = url; });
@@ -1041,8 +1116,43 @@ async function saveStoryPicture(svg: SVGSVGElement, kind: 'png' | 'svg', name: s
   URL.revokeObjectURL(url);
   const blob = await new Promise<Blob | null>((done) => c.toBlob(done, 'image/png'));
   if (!blob) throw new Error('The picture is too large to save.');
-  download(blob, `${name}.png`);
-  store.result(`Saved "${name}.png" (${c.width.toLocaleString('en')} × ${c.height.toLocaleString('en')} pixels)`);
+  await saveToExports('Story line', `${name}.png`, blob, `"${name}.png" (${c.width.toLocaleString('en')} × ${c.height.toLocaleString('en')} pixels)`);
+}
+
+/**
+ * (D577, storyline-51) Every word of a drawing turned into a picture of itself (drawn by this computer's fonts at
+ * three times the size, so it stays sharp when printed): not text to edit any more, but the same on every computer: the drawing then looks the same anywhere.
+ */
+async function wordsAsShapes(live: SVGSVGElement, copy: SVGSVGElement): Promise<void> {
+  const NS = 'http://www.w3.org/2000/svg';
+  const liveTexts = Array.from(live.querySelectorAll('g[data-export] text')) as SVGTextElement[];
+  const copyTexts = Array.from(copy.querySelectorAll('g[data-export] text')) as SVGTextElement[];
+  const k = 3, pad = 2;
+  for (let i = 0; i < liveTexts.length; i++) {
+    const t = liveTexts[i], c = copyTexts[i];
+    if (!c || !t.textContent?.trim()) continue;
+    let bb: DOMRect;
+    try { bb = t.getBBox(); } catch { continue; }
+    if (!bb.width || !bb.height) continue;
+    const cs = getComputedStyle(t);
+    const cv = document.createElement('canvas');
+    cv.width = Math.ceil((bb.width + pad * 2) * k); cv.height = Math.ceil((bb.height + pad * 2) * k);
+    const ctx = cv.getContext('2d');
+    if (!ctx) continue;
+    // (Drawn by the browser itself with this computer's fonts: the one text alone, its box at the picture's corner.)
+    const one = `<svg xmlns="${NS}" width="${cv.width}" height="${cv.height}" viewBox="${bb.x - pad} ${bb.y - pad} ${bb.width + pad * 2} ${bb.height + pad * 2}" style="font-family:${cs.fontFamily.replace(/"/g, "'")};font-size:${cs.fontSize};font-weight:${cs.fontWeight};font-style:${cs.fontStyle};fill:${cs.fill}">${new XMLSerializer().serializeToString(t)}</svg>`;
+    const img = new Image();
+    const ok = await new Promise<boolean>((done) => { img.onload = () => done(true); img.onerror = () => done(false); img.src = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(one)))}`; });
+    if (!ok) continue;
+    ctx.drawImage(img, 0, 0);
+    const im = document.createElementNS(NS, 'image');
+    im.setAttribute('x', String(bb.x - pad)); im.setAttribute('y', String(bb.y - pad));
+    im.setAttribute('width', String(bb.width + pad * 2)); im.setAttribute('height', String(bb.height + pad * 2));
+    im.setAttribute('href', cv.toDataURL('image/png'));
+    const tr = c.getAttribute('transform');
+    if (tr) im.setAttribute('transform', tr);
+    c.replaceWith(im);
+  }
 }
 
 /** The story line viewed and its settings, for the design panel. */

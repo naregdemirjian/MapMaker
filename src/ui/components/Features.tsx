@@ -332,7 +332,7 @@ export function FeatureLookSection({ id }: { id: string }) {
               <option value="none">None (a still line)</option><option value="dashes">Dashes</option><option value="chevrons">Chevrons</option><option value="dots">Dots</option>
             </select>
           </label>
-          {st.flow && st.flow !== 'none' && <label className="inline" title="How fast the marks move (pixels a second in a 1920-wide frame)">at <input type="number" min={0} max={2000} step={5} value={st.flowSpeed ?? 40} onChange={(ev) => look({ flowSpeed: Math.max(0, Number(ev.target.value)) })} style={{ width: '4.5em' }} data-testid="feature-flow-speed" /> px/s</label>}
+          {st.flow && st.flow !== 'none' && <label className="inline" title={`How fast the marks move: ${st.flowSpeed ?? 40} (pixels a second in a 1920-wide frame)`}>{/* (D579, history-132) A slider from slow to fast; the number on hover. */}<span className="muted">slow</span> <input type="range" min={5} max={400} step={5} value={Math.min(400, st.flowSpeed ?? 40)} onChange={(ev) => look({ flowSpeed: Math.max(0, Number(ev.target.value)) })} style={{ width: '7em', verticalAlign: 'middle' }} data-testid="feature-flow-speed" /> <span className="muted">fast</span></label>}
         </>}
         {kind === 'line' && !arrowLook && <>
           <label className="inline" title="Teeth along the line, as on a front line, pointing the way it faces">Teeth of a front line

@@ -14,6 +14,7 @@ import { drawFlatMap, globeMapProblem, mapContentKey, type FlatMap } from './glo
 import { flatToLonLat, pictureSize, holds, inBox } from './globe-boxes.ts';
 import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
+import { saveToExports } from './save-export.ts';
 import { inventedNow } from './globe-planet.ts';
 import { planVideo, VideoFileEncoder } from '../presentation/video-encoder.ts';
 import { videoSize, type VideoFormat, type VideoQuality } from '../export/video-codecs.ts';
@@ -632,14 +633,6 @@ function fileStem(time: number): string {
   return `${who} ${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}.${pad(d.getUTCMinutes())} UTC`;
 }
 
-/** A file handed to the browser to save (in the app: the system's dialog). */
-function download(blob: Blob, name: string): void {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-}
 
 /** A still at full quality, saved as a PNG. */
 export async function saveGlobePicture(W: number, H: number): Promise<void> {
@@ -650,7 +643,8 @@ export async function saveGlobePicture(W: number, H: number): Promise<void> {
     if (tooFar(view.farCamera())) await spaceReady();
     if (!view) return;
     const blob = await view.picture(W, H, (ctx, at, w, h, far) => { drawSpaceOn(ctx, far, w, h); if (!tooFar(far)) drawNamesOn(ctx, at, w); });
-    download(blob, `${fileStem(state.settings.time)}.png`);
+    // (D577, feedback-27) Into the project's exports: "Saved" once written, with Show in folder.
+    await saveToExports('Globe', `${fileStem(state.settings.time)}.png`, blob);
   } finally {
     set({ saving: false });
   }
@@ -720,8 +714,9 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
     }
     await encoder.finish();
     const blob = file.blob(plan.format === 'mp4' ? 'video/mp4' : 'video/webm');
-    download(blob, `${fileStem(time0)} film.${plan.format}`);
-    filmNote({ running: false, note: `${note ? `${note} ` : ''}Saved: ${o.seconds} seconds, ${plan.width.toLocaleString('en-GB')} × ${plan.height.toLocaleString('en-GB')}, ${megabytes(blob.size)}.` });
+    // (D577, feedback-27) "Saved" only once the file is written (in the project's exports, with Show in folder).
+    const saved = await saveToExports('Globe film', `${fileStem(time0)} film.${plan.format}`, blob);
+    filmNote({ running: false, note: !saved ? 'The film could not be saved.' : `${note ? `${note} ` : ''}${store.projectId ? 'Saved' : 'Handed to the browser to save'}: ${o.seconds} seconds, ${plan.width.toLocaleString('en-GB')} × ${plan.height.toLocaleString('en-GB')}, ${megabytes(blob.size)}.` });
   } catch (e) {
     encoder.close();
     filmNote({ running: false, prep: null, note: e instanceof Error ? e.message : String(e) });

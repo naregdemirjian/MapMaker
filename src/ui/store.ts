@@ -12,7 +12,7 @@ import { flatten, anchorIndices, type Anchor } from './bezier-path.ts';
 import { World } from '../world-model/world.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
 import { defaultShot, shotTransitions, type ShotSettings, type Ease } from '../presentation/sequence.ts';
-import { takeLockedSkipped, lockedSkippedIds, updateSequence, createSequence, addDrawingShape, drawingsOfOwner, removeDrawing, type CommandResult } from '../domain/commands.ts';
+import { takeLockedSkipped, lockedSkippedIds, setLocked, updateSequence, createSequence, addDrawingShape, drawingsOfOwner, removeDrawing, type CommandResult } from '../domain/commands.ts';
 import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind, type LL as DrawLL } from '../domain/drawings.ts';
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
 import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
@@ -508,6 +508,55 @@ export class AppStore {
   storyLaid: { stops: Array<{ id: string; line: string; kind: string; x0: number; x1: number; y: number; within: number; gathered?: string[] }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; paths: number; strands: number; gaps: number; bridges: number; ox: number; oy: number; width: number; height: number; moments: number; view: { w: number; h: number } } | null = null;
   /** Move everything after (D245): moving an event, or its end, moves the events after it by as much. */
   timelineRipple = false;
+  /**
+   * (D575, timeline-48, -110) The timeline's rare display choices, from the ☰ at its bar's end (kept on this computer):
+   * bars in their type's colour or their group's, and the strip of changes' Branches row shown or not.
+   */
+  /** (D575, timeline-34) The event under the pointer on the Timeline's tracks (its places lit on the small map). */
+  timelineHover: string | null = null;
+  /**
+   * (D580, feedback-19, -22) Land outlined on the map for a while: the land a stroke left because it is locked, the land
+   * of a History Health problem while its row is pointed at. `until`: when it goes (ms, performance.now), or kept.
+   */
+  mapOutline: { spaceId: string; faces: number[]; colour: string; until: number | null } | null = null;
+  /** Land outlined for `ms` (D580, feedback-19): then it goes by itself. */
+  flashOutline(spaceId: string, faces: number[], colour = '#ff5a5a', ms = 2500) {
+    if (!faces.length) return;
+    const mo = { spaceId, faces, colour, until: performance.now() + ms };
+    this.set({ mapOutline: mo });
+    setTimeout(() => { if (this.mapOutline === mo) this.set({ mapOutline: null }); }, ms + 50);
+  }
+  /**
+   * (D580, feedback-24) History Health problems marked "This is meant": out of the count, shown again on asking. Kept
+   * on this computer for each project (the project itself does not change).
+   */
+  meantProblems: string[] = [];
+  static problemKey(c: { kind: string; effectId: string; otherEventId?: string }) { return `${c.kind}|${c.effectId}|${c.otherEventId ?? ''}`; }
+  private meantLoadedFor: string | null = null;
+  meant(): Set<string> {
+    const id = this.projectId ?? '';
+    if (this.meantLoadedFor !== id) { this.meantLoadedFor = id; try { this.meantProblems = JSON.parse(localStorage.getItem(`mapmaker.meant.${id}`) ?? '[]') ?? []; } catch { this.meantProblems = []; } }
+    return new Set(this.meantProblems);
+  }
+  setMeant(key: string, on: boolean) {
+    const now = this.meant();
+    if (on) now.add(key); else now.delete(key);
+    this.meantProblems = [...now];
+    try { localStorage.setItem(`mapmaker.meant.${this.projectId ?? ''}`, JSON.stringify(this.meantProblems)); } catch { /* kept for this session */ }
+    this.problems.revision = -1;
+    this.notify();
+  }
+  /** The problems not marked "This is meant". */
+  liveConflicts() { const m = this.meant(); return this.engine ? this.engine.conflicts.filter((c) => !m.has(AppStore.problemKey(c))) : []; }
+  timelineBarsBy: 'type' | 'group' = (() => { try { return localStorage.getItem('mapmaker.timeline.barsBy') === 'group' ? 'group' : 'type'; } catch { return 'type'; } })();
+  timelineBranchRow = (() => { try { return localStorage.getItem('mapmaker.timeline.branchRow') !== 'off'; } catch { return true; } })();
+  setTimelineDisplay(v: { barsBy?: 'type' | 'group'; branchRow?: boolean }) {
+    try {
+      if (v.barsBy) localStorage.setItem('mapmaker.timeline.barsBy', v.barsBy);
+      if (v.branchRow !== undefined) localStorage.setItem('mapmaker.timeline.branchRow', v.branchRow ? 'on' : 'off');
+    } catch { /* kept for this visit only */ }
+    this.set({ ...(v.barsBy ? { timelineBarsBy: v.barsBy } : {}), ...(v.branchRow !== undefined ? { timelineBranchRow: v.branchRow } : {}) });
+  }
   /** The Looks studio's stage (D249): the thing designed drawn alone, the other countries muted. */
   stageAlone = false;
   /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
@@ -537,6 +586,9 @@ export class AppStore {
   tool: Tool = 'select';
   selection: Selection = null;
   paintValue: string | null = null;
+  /** (D578, history-96) The countries last given land to (newest first), shown first in Give to (kept on this computer, by project). */
+  recentOwners: string[] = [];
+  private loadRecentOwners(): string[] { try { return JSON.parse(localStorage.getItem(`mapmaker.recentOwners.${this.projectId ?? ''}`) ?? '[]') ?? []; } catch { return []; } }
   /**
    * Several things chosen at once in the lists (Ctrl or Shift + click): countries, cities and
    * characters, or events. Right-click and the Delete key act on all of them.
@@ -694,7 +746,12 @@ export class AppStore {
   globeFor = new Set<string>();
   /** The Globe view has just been chosen (it opens over the place the flat map was looking at). */
   globeFresh = false;
-  private viewKey(spaceId: string): string { return `${this.projectId ?? ''}|${spaceId}`; }
+  /**
+   * (D575, timeline-32) The Timeline's small map keeps a view of its own (chosen in its ☰), apart from History's and
+   * Map Studio's: the Map view at first, the plainest and quickest.
+   */
+  private previewing(): boolean { return this.pageNow() === 'timeline' && this.mode !== 'present'; }
+  private viewKey(spaceId: string): string { return `${this.projectId ?? ''}|${spaceId}${this.previewing() ? '|preview' : ''}`; }
   /** A planet map's flat view while working. */
   flatView(spaceId = this.spaceId): FlatView {
     const space = this.world?.get('map_space', spaceId), key = this.viewKey(spaceId), kept = this.keptViews[key];
@@ -705,6 +762,8 @@ export class AppStore {
       saveKeptViews(rest);
       return flatViewOf(space, undefined);
     }
+    // (D575, timeline-32) The small map at first in the Map view.
+    if (!kept && this.previewing() && space) return flatViewOf(space, { view: 'map', was: storedTerrain(space) });
     return flatViewOf(space, kept);
   }
   /** A planet map's flat view chosen (kept on this computer). */
@@ -1340,6 +1399,18 @@ export class AppStore {
       if (sel.kind === 'entity') { const e = this.world?.get('entity', sel.id); if (e && (e.type_id === 'polity' || e.type_id === 'faction')) owner = e.id; }
       else if (sel.kind === 'point' && this.engine && this.layerId) owner = this.engine.valueAtPoint(this.spaceId, this.layerId, lonLatToVec(sel.lon, sel.lat), this.time);
       if (owner) patch = { ...patch, paintValue: owner };
+    }
+    // (D578, history-33) A territory tool picked up with nobody in Give to: the country last given land to.
+    if (patch.tool && (patch.tool === 'lasso' || patch.tool === 'polygon' || patch.tool === 'pen') && !['lasso', 'polygon', 'pen'].includes(this.tool) && !this.paintValue && !('paintValue' in patch) && this.world) {
+      const recent = (this.recentOwners.length ? this.recentOwners : this.loadRecentOwners()).find((v) => !!this.world!.get('entity', v));
+      if (recent) patch = { ...patch, paintValue: recent };
+    }
+    // (D578, history-96) A country given land to goes to the top of Give to's recent ones.
+    if (patch.paintValue && patch.paintValue !== this.recentOwners[0]) {
+      if (!this.recentOwners.length) this.recentOwners = this.loadRecentOwners();
+      const next = [patch.paintValue, ...this.recentOwners.filter((x) => x !== patch.paintValue)].slice(0, 5);
+      patch = { ...patch, recentOwners: next };
+      try { localStorage.setItem(`mapmaker.recentOwners.${this.projectId ?? ''}`, JSON.stringify(next)); } catch { /* this visit only */ }
     }
     Object.assign(this, patch);
     this.notify();
@@ -2124,7 +2195,14 @@ export class AppStore {
   drawInHistory(id: string) {
     if (!this.world?.get('event', id)) return;
     this.jumpTo('history');
-    this.set({ selection: { kind: 'event', id }, multi: null });
+    // (D578, history-33) Give to starts on the one the event already gives land to (the Mongol Empire for Mohi),
+    // else on the last country given land to; never on "Nobody".
+    const gives = this.world.all('effect').filter((f) => f.event_id === id && (f.kind === 'assign' || f.kind === 'annex'))
+      .map((f) => { const it = parseJSON<Record<string, unknown> | null>(f.intent, null); return typeof it?.value === 'string' ? it.value : typeof it?.to === 'string' ? it.to : null; })
+      .find((v): v is string => !!v && !!this.world!.get('entity', v));
+    const recent = (this.recentOwners.length ? this.recentOwners : this.loadRecentOwners()).find((v) => !!this.world!.get('entity', v));
+    const start = gives ?? this.paintValue ?? recent ?? null;
+    this.set({ selection: { kind: 'event', id }, multi: null, ...(start ? { paintValue: start } : {}) });
     this.recordInto(id);
     // (D518, journeys-5) The map framed on what the event already changes, when that is out of view.
     this.frameEvents([id], true);
@@ -2308,12 +2386,17 @@ export class AppStore {
       await this.openProject(id);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'damaged') {
-        const ok = confirm(`${e.message}\n\nRestore it from its most recent healthy automatic backup? Changes made after that backup will be lost. The damaged file is kept in the project's "damaged" folder.`);
+        // (D581, continuity-9) Which backup, its date and what it holds, said before; no programmer's cause.
+        const pre = await Api.recoverPreview(id).then((x) => x.backup).catch(() => null);
+        const n = (k: number, one: string, many: string) => `${k.toLocaleString()} ${k === 1 ? one : many}`;
+        const holds = pre ? ` (${n(pre.maps, 'map', 'maps')}, ${n(pre.countries, 'country', 'countries')}, ${n(pre.events, 'event', 'events')})` : '';
+        const ok = confirm(`This project's file is damaged and cannot be opened safely.\n\n${pre ? `Restore it from the automatic backup of ${new Date(pre.createdAt).toLocaleString()}${holds}?` : 'Restore it from its newest healthy automatic backup?'} Changes made after that backup will be lost. The damaged file is kept in the project's "damaged" folder.`);
         if (!ok) return;
         try {
           const r = await Api.recover(id);
           await this.openProject(id);
-          this.result(`Recovered from the backup of ${new Date(r.restoredFrom).toLocaleString()}.`);
+          // (A message that stays: what came back, what is lost, where the damaged copy is.)
+          this.result(`Recovered from the backup of ${new Date(r.restoredFrom).toLocaleString()}${holds}. Changes made after it are lost. The damaged file is kept in: ${r.damagedFolder}`, { label: 'Show in folder', run: () => void Api.showFolder(id, 'project').catch(() => undefined) }, { stay: true });
         } catch (e2) {
           this.toast(`Could not recover the project: ${(e2 as Error).message}`, 'error');
         }
@@ -2582,7 +2665,8 @@ export class AppStore {
     if (!this.world || !this.engine || !this.projectId) return undefined;
     if (this.halted) { this.toast('Changes cannot be saved right now, so editing is paused.', 'refusal'); return undefined; }
     // An undo or redo on its way changes the map when it arrives: a change made meanwhile would be built on what is about to go.
-    if (this.stepping) { this.toast('One moment: the undo is still being applied.'); return undefined; }
+    // (D580, feedback-44) So a change made meanwhile waits and is made right after it, on the map as it then is.
+    if (this.stepping) { this.queue = this.queue.then(() => { this.execute(fn); }); return undefined; }
     let r: CommandResult<T>;
     takeLockedSkipped();
     try {
@@ -2600,7 +2684,19 @@ export class AppStore {
     const kept = takeLockedSkipped().map((name, i) => { const at = keptIds[i] ? this.engine?.nameAt(keptIds[i], this.time) : null; return at && at !== name ? `${at} (${name})` : name; });
     if (kept.length) {
       const who = kept.length > 4 ? `${kept.slice(0, 4).join(', ')} and ${kept.length - 4} more` : kept.length === 1 ? kept[0] : `${kept.slice(0, -1).join(', ')} and ${kept[kept.length - 1]}`;
-      this.toast(`The land of ${who} was left as it was: ${kept.length === 1 ? 'it is' : 'they are'} locked.`);
+      // (D580, feedback-19) The land left out outlined for a moment; "Unlock and apply" takes the edit back, unlocks
+      // them and makes it again (not offered within a stroke of many steps, whose undo takes back more).
+      const ids = keptIds.filter(Boolean);
+      try {
+        const st = this.engine.partitionState(this.spaceId, this.layerId, this.time), lockedSet = new Set(ids), faces: number[] = [];
+        for (const [f, v] of st) if (v.value && lockedSet.has(v.value)) faces.push(f);
+        this.flashOutline(this.spaceId, faces, '#ff5a5a', 3000);
+      } catch { /* no land to outline here */ }
+      const again = !this.gesture && r.diffs.length ? () => {
+        this.undo();
+        this.queue = this.queue.then(() => { if (this.execute((w) => setLocked(w, ids, false))) this.execute(fn); });
+      } : null;
+      this.toast(`The land of ${who} was left as it was: ${kept.length === 1 ? 'it is' : 'they are'} locked.`, 'info', again ? { label: 'Unlock and apply', run: again } : undefined);
     }
     this.validateSelection();
     // (D519, session-13) The years shown widen to take in what was drawn (never narrower: only further out).
@@ -2873,19 +2969,32 @@ export class AppStore {
    * with every other, which takes a while on a long history: so the count follows edits a moment
    * later instead of holding each one up (the dialog itself always shows the current list).
    */
-  private problems: { engine: Engine | null; revision: number; count: number; timer: ReturnType<typeof setTimeout> | undefined; seen?: Set<string> } = { engine: null, revision: -1, count: 0, timer: undefined };
+  private problems: { engine: Engine | null; revision: number; count: number; timer: ReturnType<typeof setTimeout> | undefined; seen?: Set<string>; events?: Map<string, string[]> } = { engine: null, revision: -1, count: 0, timer: undefined };
   /** When the user's own edit last changed the project (ms): a problem it makes is said at once (feedback-5). */
   private editedAt = 0;
+  /** (D580, feedback-21) Each event with a problem, and the events it clashes with (names), from the live problems. */
+  private problemEventMap(): Map<string, string[]> {
+    const m = new Map<string, string[]>();
+    const name = (id?: string) => (id ? this.world?.get('event', id)?.name ?? '' : '');
+    for (const c of this.liveConflicts()) {
+      const add = (a: string, b?: string) => { const l = m.get(a) ?? []; const n = b ? name(b) : ''; if (n && !l.includes(n)) l.push(n); m.set(a, l); };
+      add(c.eventId, c.otherEventId);
+      if (c.otherEventId) add(c.otherEventId, c.eventId);
+    }
+    return m;
+  }
+  /** The events with a History Health problem (worked out a moment after an edit, as the count is). */
+  problemEvents(): Map<string, string[]> { this.problemCount(); return this.problems.events ?? new Map(); }
   problemCount(): number {
     const engine = this.engine, p = this.problems;
     if (!engine) return 0;
     const revision = engine.revision;
-    if (p.engine !== engine) { clearTimeout(p.timer); this.problems = { engine, revision, count: engine.conflicts.length, timer: undefined, seen: new Set(engine.conflicts.map((c) => `${c.kind}|${c.effectId}|${c.otherEventId ?? ''}`)) }; return this.problems.count; }
+    if (p.engine !== engine) { clearTimeout(p.timer); this.problems = { engine, revision, count: this.liveConflicts().length, events: this.problemEventMap(), timer: undefined, seen: new Set(engine.conflicts.map((c) => `${c.kind}|${c.effectId}|${c.otherEventId ?? ''}`)) }; return this.problems.count; }
     if (p.revision !== revision) {
       clearTimeout(p.timer);
       p.timer = setTimeout(() => {
         if (this.engine !== engine) return;
-        const count = engine.conflicts.length, changed = count !== p.count;
+        const count = this.liveConflicts().length, changed = count !== p.count;
         // (D499, feedback-5) A problem an edit just made is said at once, by the map, with the way to it.
         const key = (c: { kind: string; effectId: string; otherEventId?: string }) => `${c.kind}|${c.effectId}|${c.otherEventId ?? ''}`;
         const before = p.seen ?? new Set(engine.conflicts.map(key));
@@ -2895,7 +3004,9 @@ export class AppStore {
           const c = fresh[0], other = c.otherEventId ? this.world?.get('event', c.otherEventId) : undefined;
           this.toast(other ? `This change clashes with ${quotedOnce(other.name)}: see History Health.` : `This change made a problem in History Health: ${c.message}`, 'info', { label: 'Show', run: () => this.set({ dialog: 'health' }) });
         }
-        p.revision = engine.revision; p.count = count;
+        const evs = this.problemEventMap(), evChanged = [...evs.keys()].join() !== [...(p.events?.keys() ?? [])].join();
+        p.revision = engine.revision; p.count = count; p.events = evs;
+        if (evChanged && !changed) this.notify();
         if (changed) this.notify();
       }, 300);
     }

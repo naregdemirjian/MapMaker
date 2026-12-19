@@ -48,6 +48,7 @@ export function EventTypesBody({ compact }: { compact?: boolean }) {
   const s = useStore();
   const w = s.world!;
   const [newName, setNewName] = useState('');
+  const [openIds, setOpenIds] = useState<string[]>([]);
   const counts = types.eventsByType(w);
   const create = () => {
     if (!newName.trim()) return;
@@ -64,8 +65,17 @@ export function EventTypesBody({ compact }: { compact?: boolean }) {
           const st = types.typeSettings(t);
           const fixed = types.FIXED_TYPES.has(t.id);
           const n = counts.get(t.id) ?? 0;
+          // (D576, timeline-78) In the Types tab each type is one line, its colour and name; a click opens its settings.
+          if (compact && !openIds.includes(t.id)) return (
+            <button key={t.id} className="type-line" onClick={() => setOpenIds([...openIds, t.id])} title="Its settings: colour, name, spreading, length" aria-expanded="false" data-testid={`type-row-${t.name}`}>
+              <span className="swatch" style={{ background: st.color ?? '#4f7ca8' }} /><span className="type-line-name">{t.name}</span><span className="muted">{n}</span><span className="muted" aria-hidden="true">▸</span>
+            </button>
+          );
           return (
-            <div key={t.id} className="type-row" data-testid={`type-row-${t.name}`}>
+            <div key={t.id} className={`type-row ${compact ? 'open' : ''}`} data-testid={`type-row-${t.name}`}>
+              {compact && <button className="type-line" onClick={() => setOpenIds(openIds.filter((x) => x !== t.id))} aria-expanded="true" title="Fold its settings" data-testid={`type-fold-${t.name}`}>
+                <span className="swatch" style={{ background: st.color ?? '#4f7ca8' }} /><span className="type-line-name">{t.name}</span><span className="muted">{n}</span><span className="muted" aria-hidden="true">▾</span>
+              </button>}
               <span className="type-color">
                 <input type="color" value={st.color ?? '#4f7ca8'} title="Colour on the timeline and in the lists" onChange={(e) => s.execute((wd) => types.updateEventType(wd, t.id, { color: e.target.value }))} data-testid={`type-color-${t.name}`} />
                 {st.color && <button className="small link" title="Back to the usual blue" onClick={() => s.execute((wd) => types.updateEventType(wd, t.id, { color: null }))}>×</button>}
@@ -79,12 +89,13 @@ export function EventTypesBody({ compact }: { compact?: boolean }) {
               <label className="type-lasts">{compact && <span className="muted small-note">A new one lasts</span>}<LengthField key={`${t.id}:${st.length?.n ?? ''}:${st.length?.unit ?? ''}`} value={st.length} onChange={(v) => { const cur = st.length ?? null; if (JSON.stringify(cur) !== JSON.stringify(v)) s.execute((wd) => types.updateEventType(wd, t.id, { length: v })); }} testId={`type-length-${t.name}`} /></label>
               <span className="muted" title="Its events">{compact ? `${n} event${n === 1 ? '' : 's'}` : n}</span>
               <span className="type-actions">
-                <button className="small" title="A copy of this type to change" onClick={() => s.execute((wd) => types.copyEventType(wd, t.id))} data-testid={`type-copy-${t.name}`}>Copy</button>
                 {!fixed && <button className="small danger" onClick={() => {
                   if (s.execute((wd) => types.deleteEventTypes(wd, [t.id])) === undefined) return;
                   if (n) s.result(`Deleted the type "${t.name}": its ${n === 1 ? 'event is now a plain event' : `${n} events are now plain events`}.`, { label: 'Undo', run: () => s.undo() });
                 }} data-testid={`type-delete-${t.name}`}>Delete</button>}
                 {fixed && <span className="muted small-note" title="Every event without a type of its own is a plain event, so this type cannot be deleted" data-testid={`type-kept-${t.name}`}>kept</span>}
+                {/* (D576, timeline-78) Copy last on every row, so Delete always stands in one place. */}
+                <button className="small" title="A copy of this type to change" onClick={() => s.execute((wd) => types.copyEventType(wd, t.id))} data-testid={`type-copy-${t.name}`}>Copy</button>
               </span>
             </div>
           );

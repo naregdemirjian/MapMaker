@@ -46,10 +46,12 @@ export function GroupFilter() {
       <button className={`small ${s.eventFilter ? 'on' : ''}`} onClick={() => setOpen(!open)} title="Choose which groups of events the timeline shows" data-testid="group-filter-button">
         {label}
       </button>
+      {/* (D575, timeline-51) A short show-and-hide list, each colour once; renaming, colours and deleting are the Groups
+          tab's ("Edit groups…"), not said a second time here in other words. */}
       {open && <GroupPopover>
           <div className="group-actions">
-            <button className="small" onClick={() => s.set({ eventFilter: null })}>Show all</button>
-            <button className="small" onClick={() => s.set({ eventFilter: [] })}>Show none</button>
+            <button className="small" onClick={() => s.set({ eventFilter: null })} disabled={!s.eventFilter} title="Every group shown" data-testid="group-all">All</button>
+            <button className="small" onClick={() => s.set({ eventFilter: [] })} title="No group shown" data-testid="group-none">None</button>
             <button className="small close" onClick={() => setOpen(false)} aria-label="Close">×</button>
           </div>
           {groups.map((g) => (
@@ -59,14 +61,6 @@ export function GroupFilter() {
                 <span className="swatch" style={{ background: g.color }} />{g.name}
               </label>
               <span className="muted">{w.all('event_group_member').filter((m) => m.group_id === g.id).length}</span>
-              <input type="color" value={g.color} title="Colour" onChange={(e) => s.execute((wd) => cmd.updateEventGroup(wd, g.id, { color: e.target.value }))} />
-              <button className="small" title="Rename" onClick={async () => { const n = await s.askText('Rename group', 'New name of the group', g.name, 'Rename'); if (n && n !== g.name) s.execute((wd) => cmd.updateEventGroup(wd, g.id, { name: n })); }}>Rename</button>
-              <button className="small danger" title="Delete the group (its events stay)" onClick={() => {
-                // (D520, timeline-53) As the Groups tab's ✕: at once, with a note that Undo brings it back.
-                s.execute((wd) => cmd.deleteEventGroup(wd, g.id));
-                if (s.eventFilter) s.set({ eventFilter: s.eventFilter.filter((x) => x !== g.id) });
-                s.result(`The group "${g.name}" deleted: its events stay (Undo brings it back).`);
-              }}>Delete</button>
             </div>
           ))}
           <div className="group-row">
@@ -76,10 +70,10 @@ export function GroupFilter() {
             </label>
           </div>
           <div className="group-new">
-            <input placeholder="New group, e.g. a war" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="new-group-name" />
-            <button className="small" onClick={create} data-testid="new-group-create">Add</button>
+            <input placeholder="New group name" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="new-group-name" />
+            <button className="small" onClick={create} disabled={!newName.trim()} data-testid="new-group-create">+ Group</button>
           </div>
-          <Help text="Only filters the timeline; the map always shows all history." />
+          <button className="small link" onClick={() => { setOpen(false); if (s.pageNow() !== 'timeline') s.setPage('timeline'); s.openPanel('groups'); }} title="Rename, recolour, reorder or delete groups in the Groups tab" data-testid="group-edit">Edit groups…</button>
       </GroupPopover>}
     </div>
   );

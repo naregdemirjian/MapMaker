@@ -14,6 +14,7 @@ import { compare, fromStore, stepDate, type Instant } from '../../core-time/inde
 import { calendarOfSpace } from '../../world-model/world-settings.ts';
 import { shiftDates, MAX_SHIFT_STEPS } from '../../domain/border-shifts.ts';
 import { DateField } from '../inputs.tsx';
+import { Help } from './Help.tsx';
 
 type Unit = 'day' | 'week' | 'month' | 'year';
 
@@ -53,7 +54,8 @@ export function BorderShiftsDialog({ effectId }: { effectId?: string } = {}) {
   const fmt = (t: Instant) => cal.format(t, 'day');
   const body = (
       <>
-        <p className="muted">The change gives {gainer} its land all at once. Here the border is moved there step by step instead, as real changes in “{ev.name}”: at each step {gainer} holds more, from its own border onward, and the other side takes some back here and there. From {fmt(start)}; at the end {gainer} holds all of it.</p>
+        {/* (D579, history-110) The help behind a ?: the settings first. */}
+        <p className="muted">Border shifts step by step <Help label="What border shifts are"><>The change gives {gainer} its land all at once. Here the border is moved there step by step instead, as real changes in “{ev.name}”: at each step {gainer} holds more, from its own border onward, and the other side takes some back here and there. From {fmt(start)}; at the end {gainer} holds all of it. Each step's border cuts the land into pieces. The shifts start where {gainer}'s own land touches the change (or where the change was set to spread from). Undo takes them all away in one step.</></Help></p>
         <label>A step every
           <span className="row-inline">
             <input type="number" min={1} max={999} step={1} value={n} onChange={(e) => setN(Math.max(1, Math.round(Number(e.target.value) || 1)))} data-testid="shifts-every" style={{ width: 70 }} />
@@ -73,11 +75,10 @@ export function BorderShiftsDialog({ effectId }: { effectId?: string } = {}) {
         <div className="buttons">
           <button className="primary" disabled={!!problem} onClick={() => generate()} data-testid="shifts-generate">{made ? 'Generate again' : 'Generate'}</button>
           <button disabled={!!problem} onClick={() => { setSeed(seed + 1); generate(seed + 1); }} data-testid="shifts-another" title="The same settings with another pattern of chance">Another version</button>
-          {made && <button className="danger" onClick={() => { s.execute((wd) => cmd.removeBorderShifts(wd, ef.id)); }} data-testid="shifts-remove">Remove the shifts</button>}
+          {made && <button className="danger" onClick={() => { s.execute((wd) => cmd.removeBorderShifts(wd, ef.id)); }} data-testid="shifts-remove">Delete the shifts</button>}
           {!inline && <button onClick={close} data-testid="shifts-close">Close</button>}
         </div>
         {made && <p className="muted" data-testid="shifts-made">{made.steps} generated {made.steps === 1 ? 'shift' : 'shifts'} now, every {made.every.n === 1 ? made.every.unit : `${made.every.n} ${made.every.unit}s`} until {fmt(fromStore(made.until[0], made.until[1]))} (pattern {made.seed}). Generating again replaces them.</p>}
-        <p className="muted">Each step's border is cut into the map's parcels. The shifts start where {gainer}'s own land touches the change (or where the change was set to spread from). Undo takes them all away in one step.</p>
       </>
   );
   if (inline) return <div className="inline-dialog" data-testid="border-shifts-dialog-inline">{body}</div>;

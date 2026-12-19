@@ -154,7 +154,7 @@ export function DisasterPanel({ id }: { id: string }) {
           <p className="muted" data-testid="disaster-sel-age">{!Number.isFinite(age) ? '' : age < 0 ? `The date viewed is ${spanText(-age)} before it strikes.` : age === 0 ? "Date viewed: the strike's moment." : `The date viewed is ${spanText(age)} after it strikes.`}</p>
         </PropGroup>
       )}
-      <button className="danger" onClick={() => { s.execute((wd) => cmd.removeDisaster(wd, id)); s.set({ selection: null }); }} title={th.ownEvent ? 'Removes it, its crater and event.' : 'Removes it and its crater; its event stays.'} data-testid="disaster-sel-remove">Remove the disaster</button>
+      <button className="danger" onClick={() => { s.execute((wd) => cmd.removeDisaster(wd, id)); s.set({ selection: null }); }} title={th.ownEvent ? 'Removes it, its crater and event.' : 'Removes it and its crater; its event stays.'} data-testid="disaster-sel-remove">Delete the disaster</button>
     </div>
   );
 }

@@ -25,6 +25,18 @@ import { terrainSourceOf } from '../../world-model/world-settings.ts';
 import { globeScope } from '../map-views.ts';
 
 /** The studios, and what belongs to every one of them: the map viewed, search, undo and redo, the page's layout. */
+/** (D578, history-18) The keys of a drawing tool, for the bottom line (how it is used is said above the map). */
+function toolKeys(id: string): string {
+  switch (id) {
+    case 'lasso': return 'Ctrl+Shift+click: take the owner under the pointer.';
+    case 'polygon': return 'Click its line: a point more.';
+    case 'pen': return 'Enter: finish · Ctrl+Z or Backspace: the last point back · Ctrl+Y: put it back.';
+    case 'erase': return 'Drag across borders.';
+    case 'vertex': return 'Double-click a border: a new point · Delete: the point under the pointer.';
+    default: return '';
+  }
+}
+
 export function StudioBar() {
   const s = useStore();
   const page = s.pageNow(), studio = studioOf(page), name = PAGES.find((p) => p.id === page)!.name;
@@ -220,7 +232,9 @@ export function StatusBar() {
           // draws); on a Mac the hints write the Command sign for Ctrl (input-32).
           // (flatcity-13) A building tool of a flat map: its own name and how-to.
           : tool?.id === 'build' && flatOf(s.world?.get('map_space', s.spaceId)) ? <><b>{[...BUILD_STEPS, ...MAKE_STEPS, ...HELP_STEPS].find((x) => x.id === s.flatTool.step)?.name ?? tool.name}</b> · {keyWords(STEP_HOW[s.flatTool.step] ?? tool.hint)}. To move the map: drag with the right or middle button.</>
-          : tool ? <><b>{tool.name} ({tool.key})</b> · {keyWords(tool.id === 'select' ? selectHint(s.world, s.spaceId, page) : tool.hint)}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
+          // (D578, history-18) The tool's name and its keys: how it is used is said once, in the strip above the map
+          // (the Select tool's hint is all keys; the whole hint of any tool on hover there).
+          : tool ? <><b>{tool.name} ({tool.key})</b> · {tool.id === 'select' ? keyWords(selectHint(s.world, s.spaceId, page)) : keyWords(toolKeys(tool.id))}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
   // (The framing hint stays: present-12.)
   const named = presents(page) ? null : globeHere ? <b>Globe view</b> : !hasTools(page) ? <b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
   // (start-44, D552) Before the first map: no hints about countries, and no History Health.

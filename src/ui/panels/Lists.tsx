@@ -223,6 +223,7 @@ const EventRows = memo(function EventRows({ filter }: { sig: string; filter: str
   const chosenEv = new Set(s.chosen('event'));
   // (D537, history-46) A thin red line where the date viewed falls among them (the list is scrolled there).
   const after = shown.findIndex((e) => e.start_day > s.time.day || (e.start_day === s.time.day && e.start_ms > s.time.ms));
+  const problems = s.problemEvents();
   const nowLine = <div key="now-line" className="events-now-line" data-testid="events-now-line" title={`The date viewed: ${fmt(s.time)}`} />;
   // (scale-25, D587) A small heading over each year's events (each decade's in a story of more than 300 years); the
   // rows under a year's heading give only the day and the month.
@@ -249,6 +250,8 @@ const EventRows = memo(function EventRows({ filter }: { sig: string; filter: str
       }}>
       {/* (D538, history-80) One line: the date in a column of its own, the name cut with … (whole on hover). */}
       <span className="date" title={fmt(fromStore(e.start_day, e.start_ms), e.precision === 'year' ? 'year' : 'day')}>{rowDate(e, years[i])}</span>{(() => { const c = typeColor(w, e.type_id); return c ? <span className="swatch" style={{ background: c }} title={`Type: ${w.get('event_type', e.type_id)?.name ?? e.type_id}`} data-testid={`event-type-swatch-${e.name}`} /> : null; })()}<span className="row-name" title={e.name}>{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}</span>
+      {/* (D580, feedback-21) A History Health problem marked on its row. */}
+      {problems.has(e.id) && <span className="problem-mark" title={`A problem in History Health${problems.get(e.id)!.length ? `: clashes with ${problems.get(e.id)!.map((n) => `“${n}”`).join(', ')}` : ''}`} data-testid={`event-problem-${e.name}`}>!</span>}
     </div>
   )])}{after < 0 && shown.length > 0 ? nowLine : null}</>;
 });
@@ -505,6 +508,9 @@ function LayerRow({ id }: { id: string }) {
       { label: 'Rename…', run: () => setEditing(true), testId: 'layer-menu-rename' },
       { label: 'Move up', run: () => s.execute((wd) => moveWorldLayer(wd, l.id, -1)), disabled: i === 0, testId: 'layer-menu-up' },
       { label: 'Move down', run: () => s.execute((wd) => moveWorldLayer(wd, l.id, 1)), disabled: i === siblings.length - 1, testId: 'layer-menu-down' },
+      // (D578, history-71) A conditions layer's sources all taken away: here, not among the tool's settings.
+      ...(field ? (() => { const srcs = w.all('feature').filter((f) => f.layer_id === l.id); return [{ label: srcs.length ? `Remove all ${srcs.length} source${srcs.length === 1 ? '' : 's'}` : 'No sources to remove', disabled: !srcs.length, testId: 'field-clear',
+        run: () => { const n = srcs.length; if (s.execute((wd) => cmd.deleteFeatures(wd, wd.all('feature').filter((f) => f.layer_id === l.id).map((f) => f.id)))) s.toast(`${n} source${n === 1 ? '' : 's'} removed.`, 'info', { label: 'Undo', run: () => s.undo() }); } } as MenuItem]; })() : []),
       'divider',
       { heading: what ? `On it: ${what}` : 'Nothing is drawn on it' },
       { label: `Delete “${l.name}”${what ? ' and what is on it' : ''}`, danger: true, disabled: siblings.length < 2, testId: 'layer-menu-delete',
