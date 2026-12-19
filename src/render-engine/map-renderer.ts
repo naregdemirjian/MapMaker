@@ -26,7 +26,7 @@ import { BasemapPainter, chooseScale, landMaskOf, visibleBounds, boxIntersects, 
 import type { RiverShape } from '../terrain/river-course.ts';
 import { INLAND_WATER } from '../planet/life/rock-colours.data.ts';
 import { planeShape, placeLabel, lineChoices, textWidthEm, blockHeightEm, LINE_HEIGHT, type PlaneShape } from './label-place.ts';
-import { resolveLabelStyle, resolvePointStyle, labelSize, labelFont, labelText, type LabelStyle, type CountryLabel, resolveCityStyle, cityImportance, cityThreshold, citiesShown, cityNameSize, cityClass, DEFAULT_CITY_STYLE, UNRATED_CITY, type CityStyle } from './label-style.ts';
+import { resolveLabelStyle, resolvePointStyle, labelSize, labelFont, labelText, labelPlaceOf, turnedBox, type LabelStyle, type CountryLabel, resolveCityStyle, cityImportance, cityThreshold, citiesShown, cityNameSize, cityClass, DEFAULT_CITY_STYLE, UNRATED_CITY, type CityStyle } from './label-style.ts';
 import { imageNow, videoNow, drawImageFit, assetEpoch, type MediaChannel } from './assets.ts';
 import { clusterPieces, joinBoxes, fitScales, type GeoBox, type FillPieces } from './fill-clusters.ts';
 import { Sheet, makeRing, addLine, projectPoint, isCylindrical, SHARP_UP_TO, type Ring } from './plane.ts';
@@ -395,6 +395,11 @@ export interface LabelInfo {
   x: number; y: number; size: number; style: LabelStyle; entityId: string;
   /** Larger territories are placed first where labels would collide. */
   priority: number;
+  /** (D566, looks-55) Put where it is by hand (drawn there, whatever else is near), and turned by so many degrees. */
+  pinned?: boolean;
+  angle?: number;
+  /** (D566) Its text's width and height as placed (pixels), for picking it up. */
+  w?: number; h?: number;
   /** Set when drawn: whether the label was drawn (not hidden by a larger one) and its box. */
   drawn?: boolean;
   box?: [number, number, number, number];
@@ -2384,7 +2389,7 @@ export class MapRenderer {
       const own = parseJSON<{ label?: CountryLabel }>(entities.get(id)?.style ?? '{}', {})?.label ?? null;
       if (own?.hidden) return null;
       const st = resolveLabelStyle(general, own);
-      return { style: st, text: labelText(name, st, own) };
+      return { style: st, text: labelText(name, st, own), ...labelPlaceOf(own) };
     };
     const colorOf = (v: string | null) => (v ? entities.get(v)?.color ?? '#888888' : null);
     // Countries' looks of their own (D181): elevation, opacity, effects.
@@ -6000,6 +6005,16 @@ export class MapRenderer {
       if (!name) continue;
       const look = this.labelLook(id, name);
       if (!look) continue;
+      // (D566, looks-55) A label put by hand: there, at the size its territory's area suggests, turned as set.
+      if (look.at) {
+        const piece = pa ?? pb!, pr0 = progress.get(id), f0 = pr0 && pr0.w > 0 ? pr0.p / pr0.w : 1;
+        const total = pa && pb ? piece.total : pa ? pa.total * f0 : pb!.total * (1 - f0);
+        const p = view.projection(look.at);
+        if (total <= 0 || !p) continue;
+        const size = labelSize(look.style, (Math.sqrt(total) * scale * 0.18) / view.unit) * view.unit;
+        out.push({ text: look.text, lines: [look.text], x: p[0], y: p[1], size, style: look.style, entityId: id, priority: Infinity, pinned: true, ...(look.angle ? { angle: look.angle } : {}) });
+        continue;
+      }
       const a = pa ? placeSome(pa, look.text, look.style) : null;
       const b = pb === pa ? a : pb ? placeSome(pb, look.text, look.style) : null;
       if (!a && !b) continue;
@@ -6030,7 +6045,7 @@ export class MapRenderer {
       // Off the frame altogether (with room to spare for the text and for moving aside): not placed.
       const hw = 0.8 * size * Math.max(...lines.map((l) => textWidthEm(l, false, look.style.letterSpacing))) + size, hh = size * (1.5 + 2 * lines.length);
       if (p[0] + hw < 0 || p[0] - hw > view.width || p[1] + hh < 0 || p[1] - hh > view.height) continue;
-      out.push({ text: look.text, lines, x: p[0], y: p[1], size, style: look.style, entityId: id, priority: area });
+      out.push({ text: look.text, lines, x: p[0], y: p[1], size, style: look.style, entityId: id, priority: area, ...(look.angle ? { angle: look.angle } : {}) });
     }
     return out;
   }
@@ -6058,7 +6073,7 @@ export class MapRenderer {
   }
 
   /** The look of one country's label (null: hidden); set for each frame by render(). */
-  private labelLook: (id: string, name: string) => { style: LabelStyle; text: string } | null = (_id, name) => ({ style: resolveLabelStyle(), text: name });
+  private labelLook: (id: string, name: string) => { style: LabelStyle; text: string; at?: [number, number] | null; angle?: number } | null = (_id, name) => ({ style: resolveLabelStyle(), text: name });
 
   /** Cities on screen at this moment (their dots), with their names to be placed. */
   private cityItems(view: View, engine: Engine, spaceId: string, t: Instant, entities: Map<string, LabelEntity>): CityItem[] {
@@ -6201,7 +6216,10 @@ export class MapRenderer {
       const lines = l.lines.length ? l.lines : [l.text];
       const w = (Math.max(...lines.map((t) => this.textWidth(ctx, labelFont(st, MEASURE_AT), st.letterSpacing * MEASURE_AT, t))) * l.size) / MEASURE_AT;
       const h = l.size + (lines.length - 1) * l.size * LINE_HEIGHT;
-      const at = (dx: number, dy: number): Box => [l.x + dx - w / 2, l.y + dy - h / 2, l.x + dx + w / 2, l.y + dy + h / 2];
+      const at = (dx: number, dy: number): Box => (l.angle ? turnedBox(l.x + dx, l.y + dy, w, h, l.angle) : [l.x + dx - w / 2, l.y + dy - h / 2, l.x + dx + w / 2, l.y + dy + h / 2]);
+      // (D566) A label put by hand stands where it was put, whatever else is near (the others move aside from it).
+      l.w = w; l.h = h;
+      if (l.pinned) { l.box = at(0, 0); l.drawn = true; placed.add(l.box); continue; }
       const tries: Array<[number, number]> = [[0, 0], [0, -0.75 * h], [0, 0.75 * h], [-0.3 * w, 0], [0.3 * w, 0], [0, -1.4 * h], [0, 1.4 * h]];
       // First keeping clear of city dots too; failing that, only of other labels.
       let found: [number, number] | null = null;
@@ -6216,7 +6234,7 @@ export class MapRenderer {
       }
       if (!found) continue;
       l.x += found[0]; l.y += found[1];
-      l.box = [l.x - w / 2, l.y - h / 2, l.x + w / 2, l.y + h / 2];
+      l.box = at(0, 0);
       l.drawn = true;
       placed.add(l.box);
     }
@@ -6488,10 +6506,13 @@ export class MapRenderer {
       const lines = l.lines.length ? l.lines : [l.text];
       const lh = l.size * LINE_HEIGHT;
       // With letter spacing the text grows to the right; shift it back so it stays centred.
-      const x = l.x + spacing / 2;
+      // (D566) A label turned is drawn about its middle.
+      const turned = !!l.angle;
+      if (turned) { ctx.save(); ctx.translate(l.x, l.y); ctx.rotate((l.angle! * Math.PI) / 180); }
+      const x = (turned ? 0 : l.x) + spacing / 2, y0 = turned ? 0 : l.y;
       ctx.globalAlpha = st.opacity;
       lines.forEach((t, i) => {
-        const y = l.y - ((lines.length - 1) * lh) / 2 + i * lh;
+        const y = y0 - ((lines.length - 1) * lh) / 2 + i * lh;
         if (st.haloWidth > 0) {
           ctx.lineWidth = Math.max(1, size * st.haloWidth);
           ctx.strokeStyle = st.haloColor;
@@ -6500,6 +6521,7 @@ export class MapRenderer {
         ctx.fillStyle = st.color;
         ctx.fillText(t, x, y);
       });
+      if (turned) ctx.restore();
     }
     ctx.restore();
   }

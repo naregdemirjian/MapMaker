@@ -52,6 +52,8 @@ import { compare, fromStore, gregorian, formatYear } from '../../core-time/index
 import { basemapSourceOf, shown, minLakeKm2, terrainLook, seaLevelPoints, planetOf, sculptOf, terrainSourceOf, isPaleoEarth, simOf } from '../../world-model/world-settings.ts';
 import { stampsAt, OUTLINE_TOOLS, isRoundTip, tipped } from '../../terrain/sculpt.ts';
 import { sculpted } from '../../terrain/sculpt-cache.ts';
+import { labelFont, onTurnedLabel, turnHandleAt, turnTowards } from '../../render-engine/label-style.ts';
+import type { LabelInfo } from '../../render-engine/map-renderer.ts';
 import { strokeAtScreen, strokeDistance, movedPath, scaledStroke, strokeCentre, resizeHandle } from '../../terrain/stroke-edit.ts';
 import { simplifyStroke, type RiverShape } from '../../terrain/river-course.ts';
 import { paintedCover } from '../../terrain/cover.ts';
@@ -136,6 +138,9 @@ type Drag =
   | { kind: 'disaster-move'; id: string; at: [number, number]; x: number; y: number; moved: number }
   // (D565) A stroke of the sculpting brush chosen, moved whole or resized by its handle (map positions; worked out again
   // when let go): its path and brush width as they would be.
+  // (D566, looks-55) A country's label picked up on the Looks page: moved (its middle where it would go, unturned view
+  // pixels) or turned by its round handle (degrees); put there when let go.
+  | { kind: 'label-edit'; mode: 'move' | 'turn'; lab: LabelInfo; ox: number; oy: number; nx: number; ny: number; angle: number; x: number; y: number; moved: number }
   | { kind: 'stroke-edit'; id: string; mode: 'move' | 'size'; from: [number, number]; centre: Pt; d0: number; base: Array<[number, number]>; baseKm: number; path: Array<[number, number]>; radiusKm: number; x: number; y: number; moved: number };
 
 /** Where the shot preview last drew its texts and the events box (frame pixels), to pick them up. */
@@ -226,6 +231,35 @@ function chosenRiver() {
   const s = store, sel = s.selection;
   if (sel?.kind !== 'river' || sel.spaceId !== s.spaceId || !s.world) return null;
   return sculptOf(s.world.get('map_space', s.spaceId)).find((st) => st.id === sel.id && st.tool === 'river') ?? null;
+}
+
+/**
+ * (D566, looks-55) The chosen country's label on the Looks page: a faint frame round it and the round handle that turns
+ * it; while a label is moved or turned (`d`), its text where it would go.
+ */
+function drawLabelGuide(ctx: CanvasRenderingContext2D, v: View, d: { lab: LabelInfo; nx: number; ny: number; angle: number; moved: number } | null): void {
+  const sel = store.selection;
+  const lab = d ? d.lab : sel?.kind === 'entity' ? store.renderer.lastLabels.find((l) => l.entityId === sel.id && l.drawn !== false && l.w) : undefined;
+  if (!lab || !lab.w || !lab.h) return;
+  const x = d && d.moved > 3 ? d.nx : lab.x, y = d && d.moved > 3 ? d.ny : lab.y, angle = d ? d.angle : lab.angle ?? 0;
+  ctx.save();
+  if (v.rotation) { ctx.translate(v.width / 2, v.height / 2); ctx.rotate((v.rotation * Math.PI) / 180); ctx.translate(-v.width / 2, -v.height / 2); }
+  const hd = turnHandleAt(x, y, lab.w, lab.size, angle);
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate((angle * Math.PI) / 180);
+  if (d && d.moved > 3) {
+    ctx.font = labelFont(lab.style, lab.size); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = 0.85;
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1, lab.size * lab.style.haloWidth); ctx.strokeStyle = lab.style.haloColor; ctx.strokeText(lab.text, 0, 0);
+    ctx.fillStyle = lab.style.color; ctx.fillText(lab.text, 0, 0); ctx.globalAlpha = 1;
+  }
+  ctx.setLineDash([4, 3]); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255, 209, 102, 0.8)';
+  ctx.strokeRect(-lab.w / 2 - 3, -lab.h / 2 - 3, lab.w + 6, lab.h + 6);
+  ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(lab.w / 2 + 3, 0); ctx.lineTo(Math.hypot(hd[0] - x, hd[1] - y) - 5, 0); ctx.stroke();
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(hd[0], hd[1], 5, 0, Math.PI * 2); ctx.fillStyle = '#ffd166'; ctx.fill();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(16, 22, 29, 0.85)'; ctx.stroke();
+  ctx.restore();
 }
 
 /** (D565) The stroke of the sculpting brush chosen on this map (not a river), if one is. */
@@ -826,6 +860,9 @@ export function MapView() {
     const riverPts = dr.kind === 'river-point' ? dr.path : chosenRiver()?.path ?? null;
     if (riverPts) drawRiverGuide(ctx, v, riverPts, dr.kind === 'river-point' ? dr.index : -1, null);
     if (s.tool === 'sculpt' && s.riverDraft.length) drawRiverGuide(ctx, v, s.riverDraft, -1, cursor);
+    // (D566, looks-55) The chosen country's label on the Looks page, with Select: a faint frame and its round handle
+    // that turns it; while one is moved or turned, the label where it would go.
+    if (!presentation && s.pageNow() === 'looks' && s.tool === 'select') drawLabelGuide(ctx, v, dr.kind === 'label-edit' ? dr : null);
     // (D565) A stroke of the sculpting brush chosen: its line and handle (as it would be, while moved or resized).
     const chosenSt = dr.kind === 'stroke-edit' ? null : chosenStroke();
     if (dr.kind === 'stroke-edit') { const st = chosenStroke(); if (st) drawStrokeGuide(ctx, v, st.tool, dr.path, dr.radiusKm); }
@@ -1659,12 +1696,25 @@ export function MapView() {
         drag.current = { kind: 'draw-edit', owner: dn.owner, drawingId: dn.drawing.id, shape: k, hit, start: anchors, now: anchors, closed: sh.kind === 'path' && sh.closed, ll0: (ll ?? [0, 0]) as Pt, from: p, moved: 0, alt: e.altKey, text: sh.kind === 'text' ? sh : null };
         return;
       }
-      // (D535, looks-92) A press on the chosen country's label brings its Label settings forward.
+      // (D535, looks-92) A press on the chosen country's label brings its Label settings forward. (D566, looks-55) It is
+      // picked up too, and put where it is let go (a press on another country's label chooses that country first); the
+      // small round handle beside the chosen country's label turns it.
       const chosenId = s.selection?.kind === 'entity' ? s.selection.id : null;
-      const lab = chosenId ? s.renderer.lastLabels.find((l) => l.entityId === chosenId) : undefined;
+      const [ux, uy] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+      const labs = s.renderer.lastLabels.filter((l) => l.drawn !== false && l.w && l.h);
+      const mine = chosenId ? labs.find((l) => l.entityId === chosenId) : undefined;
+      const grab = (lab: LabelInfo, mode: 'move' | 'turn') => { drag.current = { kind: 'label-edit', mode, lab, ox: ux - lab.x, oy: uy - lab.y, nx: lab.x, ny: lab.y, angle: lab.angle ?? 0, x: p[0], y: p[1], moved: 0 }; };
+      if (mine) {
+        const hd = turnHandleAt(mine.x, mine.y, mine.w!, mine.size, mine.angle ?? 0);
+        if (Math.hypot(hd[0] - ux, hd[1] - uy) <= 8) { grab(mine, 'turn'); return; }
+      }
+      const on = (l: LabelInfo) => onTurnedLabel(ux, uy, l.x, l.y, l.w!, l.h!, l.angle ?? 0, 2);
+      const lab = mine && on(mine) ? mine : labs.find(on);
       if (lab) {
-        const b = lab.box ?? [lab.x - lab.size * 2, lab.y - lab.size / 2, lab.x + lab.size * 2, lab.y + lab.size / 2];
-        if (lab.drawn !== false && p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]) focusPart({ id: 'label', name: 'Label', group: 'entity:label' } as Part);
+        if (lab.entityId !== chosenId) store.set({ selection: { kind: 'entity', id: lab.entityId }, multi: null, drawingId: null });
+        focusPart({ id: 'label', name: 'Label', group: 'entity:label' } as Part);
+        grab(lab, 'move');
+        return;
       }
     }
     // Select tool: a character's marker is picked up (dragged to move it, clicked to select it). (Not with Ctrl held:
@@ -1898,6 +1948,14 @@ export function MapView() {
       if (ll && d.moved > 3) { d.at = [ll[0], ll[1]]; force((n) => n + 1); }
       return;
     }
+    if (d.kind === 'label-edit') {
+      d.moved = Math.max(d.moved, Math.hypot(p[0] - d.x, p[1] - d.y));
+      if (d.moved <= 3) return;
+      const [ux, uy] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+      if (d.mode === 'move') { d.nx = ux - d.ox; d.ny = uy - d.oy; } else d.angle = turnTowards(ux, uy, d.lab.x, d.lab.y, e.shiftKey);
+      force((n) => n + 1);
+      return;
+    }
     if (d.kind === 'stroke-edit') {
       d.moved = Math.max(d.moved, Math.hypot(p[0] - d.x, p[1] - d.y));
       if (d.moved <= 3) return;
@@ -2025,6 +2083,17 @@ export function MapView() {
     if (d.kind === 'sculpt') { sculptStroke(d.points, d.alt); force((n) => n + 1); return; }
     if (d.kind === 'river-point') { if (d.moved > 3) store.execute((wd) => cmd.updateTerrainStamp(wd, store.spaceId, d.id, { path: d.path })); force((n) => n + 1); return; }
     if (d.kind === 'disaster-move') { if (d.moved > 3) store.execute((wd) => cmd.moveDisaster(wd, d.id, d.at)); force((n) => n + 1); return; }
+    if (d.kind === 'label-edit') {
+      if (d.moved > 3) {
+        const id = d.lab.entityId, own = cmd.entityStyle((store.lookWorld ?? store.world!).get('entity', id)).label ?? {};
+        const [sx, sy] = rotatePoint(d.nx, d.ny, view.width / 2, view.height / 2, view.rotation);
+        const ll = d.mode === 'move' ? screenToLonLat(view, sx, sy) : null;
+        if (d.mode === 'move' && ll) store.executeLooks((wd) => cmd.setEntityStyle(wd, id, { label: { ...own, at: [Math.round(ll[0] * 1e4) / 1e4, Math.round(ll[1] * 1e4) / 1e4] } }));
+        else if (d.mode === 'turn') store.executeLooks((wd) => cmd.setEntityStyle(wd, id, { label: { ...own, angle: d.angle || undefined } }));
+      }
+      force((n) => n + 1);
+      return;
+    }
     if (d.kind === 'stroke-edit') {
       if (d.moved > 3) store.execute((wd) => cmd.updateTerrainStamp(wd, store.spaceId, d.id, d.mode === 'move' ? { path: d.path } : { path: d.path, radiusKm: Math.round(d.radiusKm * 10) / 10 }));
       force((n) => n + 1);

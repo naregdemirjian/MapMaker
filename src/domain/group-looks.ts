@@ -33,7 +33,7 @@ export function groupStyle(g: { style?: string } | null | undefined): GroupStyle
   const look = raw.look ? countryLookOf(raw.look) : null;
   if (look) out.look = look;
   if (raw.label && typeof raw.label === 'object') {
-    const label = Object.fromEntries(Object.entries(raw.label as Record<string, unknown>).filter(([k, v]) => k !== 'text' && v !== undefined && v !== null && v !== '')) as CountryLabel;
+    const label = Object.fromEntries(Object.entries(raw.label as Record<string, unknown>).filter(([k, v]) => k !== 'text' && k !== 'at' && k !== 'angle' && v !== undefined && v !== null && v !== '')) as CountryLabel;
     if (Object.keys(label).length) out.label = label;
   }
   return out;

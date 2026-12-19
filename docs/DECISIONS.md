@@ -61,6 +61,30 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D566. A country's label put by hand and turned, kept with the country (19 December 2026)
+
+**Why.** Interface review, stage 4 (looks-55): labels were placed only by the map; putting a name where you want it is
+basic map design.
+**Plan (before building).** The user sees, on the Looks page with Select: a press on any country's label chooses that
+country (its Label settings come forward, as D535) and picks the label up; let go, it stays there, at every zoom, in
+shots and exports. The chosen country's label has a faint dashed frame and a small round handle past its end: dragged,
+it turns the label (level within 4°, steps of 15° with Shift). The Label settings show 'Turned (°)' and, once placed by
+hand, a button to let the map place it again. Kept in the country's own label settings (`at`, `angle`), so one undo
+step each, and kept projects without them draw as before. What could break: the label search and the names moving
+apart (a placed label must not move), the globe and the exports (which place names again from the flat picture), a
+group's label settings (a place belongs to one country), 'Reset look' (it must keep the place).
+**What.** `CountryLabel` gains `at` and `angle`; `labelPlaceOf`, `turnedBox`, `onTurnedLabel`, `turnHandleAt`,
+`turnTowards` (pure, `label-style.ts`). The renderer: a placed label stands at its place at the size its land's area
+gives, one line, `pinned` (placed first; others move aside from it, never it); a turned label is drawn turned about its
+middle and takes its turned box. `LabelInfo` keeps the text's `w` and `h` for picking up. A group's label never carries
+a place or turn; 'Reset look' and 'its own look' leave them out. MapView: the drag (`label-edit`), its guide.
+**Checked.** `test/label-by-hand.test.ts` (3 tests). In the test browser on a project with 26 labels: the largest
+dragged 80 px right and 30 down (its country chosen, put exactly there, `pinned`), its handle dragged to 30°, the
+Looks panel saying it is placed by hand, Undo of the turn, and 'let the map place it' back at its old place. Pictures
+looked at: the label follows the pointer, turned it reads well. Type check, `npm test`, build.
+**Not done.** No placing by hand of city names (not asked). A placed label shows wherever the country holds land
+then, even if that place is no longer its land: 'let the map place it' undoes that.
+
 ### D565. A stroke of the sculpted ground chosen again: moved, resized, deleted (19 December 2026)
 
 **Why.** Interface review, stage 4 (mapstudio-56): a mountain range or an island drawn earlier could be taken back only
