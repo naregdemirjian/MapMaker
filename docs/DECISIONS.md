@@ -61,6 +61,37 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D632. Flat maps, later step 2, first part: GeoJSON, DXF, SVG and PSD read as map things (19 December 2026)
+
+**Why.** `docs/FLAT_MAPS_LATER_PLAN.md` step 2: files from other programs, and the app's own sent files, brought
+back as things of a flat map. No new library (the plan): PSD through `ag-psd`, already used for Send to…; DXF and SVG
+by readers of our own, so the same code runs in the page and in Node's tests.
+
+**What** (`domain/flat-bring.ts`, `bring-svg.ts`, `bring-dxf.ts`, no interface yet).
+- A file is read into layers of shapes (lines, areas, points, text, pictures) in its own units, y up.
+  **SVG**: an XML reader; paths with every command (curves cut into 16 pieces, arcs into 10° ones), rect, circle,
+  ellipse, line, polyline, polygon, text, embedded pictures, `use`; transforms, inherited styles and Illustrator's
+  class rules; layers are Inkscape's, else the top groups (Illustrator's ids decoded). Filled: an area; stroked only:
+  a line. **DXF** (text only; binary refused in plain words): lines, polylines with bulges, circles, arcs, ellipses,
+  splines (de Boor), points, TEXT and MTEXT (codes taken out), solids, hatch outlines, blocks placed; the unit from
+  `$INSUNITS`. **GeoJSON**: degrees turned into true metres round the middle; layers by `layer`, else by
+  OpenStreetMap's tags ("highway: residential"). **PSD**: each layer with pixels a picture at its place.
+- Holes in areas are left out (a map's areas have none) and said, as are entities not read.
+- Rows (a layer's shapes of one type) get a first guess: the user's kinds by name, then OSM tags and everyday words
+  ("Roads" → Road on the Roads layer; "highway: primary" → Main road; "natural: water" → Lake), else by type (lines a
+  Road, areas Built land, points a pin, text Labels) on a new layer named after the file's layer.
+- Placed exactly when the file says where: our GeoJSON by its plan metres (kinds and settings kept, onto layers of
+  the same names); our SVG and PSD by the where-file. Other files fitted to four fifths of the view; a size, or the
+  true size when the units are known. **What came from the map is left out at first** (a sent layer; a thing whose
+  id is still on it), so a round trip brings only what was added elsewhere.
+- One undo step: the new layers and the things in one transaction; more than 2,000 buildings, lines and areas kept
+  by the square kilometre (D391). Lines come in as drawn (`straight`), not smoothed again.
+
+**Checked**: 12 tests: every path command, the XML reader, transforms; Inkscape and Illustrator layers; DXF's
+entities, bulges, blocks, units, binary refused; GeoJSON in degrees (0.01° at 51° is 699.8 m) and OSM's tags;
+the guesses; one undo; 2,010 buildings packed; **our GeoJSON back to the centimetre**, **our PSD's painted layer
+within a metre**, **our SVG drawn by the map's own painter, roads and houses back within a metre**.
+
 ### D628. Story line step 2, second half: a line for each who takes part (19 December 2026)
 
 **Why.** `docs/STORYLINE_PLAN.md` step 2: who takes part is kept on events (D624); now the story line draws it.
