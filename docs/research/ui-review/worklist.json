@@ -814,8 +814,8 @@
    "size": "small",
    "where": "Timeline page › Map panel (Earth)",
    "text": "Size the small map to the map's shape, or fill it, so no dark bands sit above and below the Earth (it is twice as wide as it is tall).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "timeline-95",
@@ -1162,8 +1162,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab › date viewed",
    "text": "The date is shown with wide gaps ('19  December  1999') because each part of it keeps a fixed width.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "timeline-134",
@@ -1198,8 +1198,8 @@
    "size": "medium",
    "where": "Timeline page › Timeline tab › Tracks / Story line and the Timeline, Table, Outline tabs",
    "text": "The four ways to see the events are reached by two different switches: Tracks or Story line inside the Timeline tab, and the Table and Outline tabs beside it. Make them one row of four tabs, each still able to sit beside another.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "timeline-137",
@@ -1498,8 +1498,8 @@
    "size": "small",
    "where": "Timeline page › Map panel",
    "text": "On the Timeline page, let the small map be folded down to its tab or closed, and brought back with one click on the tab or from the Window menu; today it can be neither folded nor closed.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "timeline-77",
@@ -1858,8 +1858,8 @@
    "size": "medium",
    "where": "Timeline page › Story line (several placed things)",
    "text": "Let several placed things be chosen at once (Ctrl+click, or a box drawn round them) to move, lock or delete them together; the box now catches events only.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "storyline-17",
@@ -2134,8 +2134,8 @@
    "size": "medium",
    "where": "Timeline page › Story line (names)",
    "text": "Name ticks and the bends of side lines cross other names and dates (a '2 events' tick through 'Hulagu takes Syria', a bend through the date of 'The Red Turbans').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "storyline-40",
@@ -4834,8 +4834,8 @@
    "size": "medium",
    "where": "Map Studio › Ground tool of flat maps ('Sea from 2000 on…') and 'Sea level over time' on globes",
    "text": "Use one name and one table for sea levels over time, on flat maps and on the Earth alike.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "mapstudio-116",
@@ -11398,8 +11398,8 @@
    "size": "medium",
    "where": "Map Studio › Tools › Stamp and Repeat",
    "text": "Join Stamp and Repeat into one 'Copies' tool: place once, or repeat along a line, in an area or a ring.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "flatcity-22",
@@ -12118,8 +12118,8 @@
    "size": "medium",
    "where": "Map Studio › map, after Layout › Keep",
    "text": "Seen whole, the kept main roads turn into pale yellow hairlines, fainter than the plain roads, though the try showed them bold orange.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "flatcity-90",
@@ -12142,8 +12142,8 @@
    "size": "medium",
    "where": "Every building tool, on a map measured in feet, yards, miles or an own unit",
    "text": "A map can be measured in feet or miles, but Relief, Sea, Width, Fronts, Size, a thing's “Width (m)” and Send's “m a pixel” stay in metres.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "flatcity-93",
@@ -13414,8 +13414,8 @@
    "size": "medium",
    "where": "Planet Studio › picture",
    "text": "Let the planet's picture fill the free middle of the studio, drawn sharp at that size.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "planets-39",
@@ -14710,8 +14710,8 @@
    "size": "medium",
    "where": "Timeline page › Map panel",
    "text": "Give the small map its own framing and view, so zooming it or choosing Globe there does not change the map on History.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "views-12",
@@ -14818,8 +14818,8 @@
    "size": "medium",
    "where": "History and Map Studio › the map",
    "text": "Mark the places that have a map of their own with a small sign (one that can be turned off in What the map shows), and open that map with a double-click on the place.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "views-41",
@@ -15334,8 +15334,8 @@
    "size": "medium",
    "where": "Map Studio › Maps list; the map",
    "text": "Link by dragging: drop a map from the Maps list onto a city, country or planet on the map, or onto another map in the list.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "views-101",
@@ -18130,8 +18130,8 @@
    "size": "medium",
    "where": "Projects window",
    "text": "Let a project received from someone be dropped onto the Projects window to add it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "start-41",
@@ -18346,8 +18346,8 @@
    "size": "medium",
    "where": "Map Studio › New map › Star map › Star map with borders",
    "text": "Show the four ways to start (generated, empty, the real stars, from a spreadsheet) as four small cards at the top, with the chosen one's settings and a larger preview below.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "start-63",
@@ -19030,8 +19030,8 @@
    "size": "medium",
    "where": "Versions and backups › Restore",
    "text": "Show a small picture of the map and what changed before Restore.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "dialogs-45",
@@ -20590,8 +20590,8 @@
    "size": "medium",
    "where": "Solar system map, zoomed out",
    "text": "The names Mercury, Venus, Sun and Earth pile on top of each other at the centre.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "words-63",
@@ -21118,8 +21118,8 @@
    "size": "medium",
    "where": "Star map screen › top bar",
    "text": "The star screen puts the project name at the left and Find, Versions, History Health and Projects in the top bar, where the main screen has menus and the status line; arrange them alike.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "words-155",
@@ -21130,8 +21130,8 @@
    "size": "medium",
    "where": "Blue text links and buttons across panels",
    "text": "Some actions are blue text links (in Properties, under the lists) and others are buttons, with no clear rule; use buttons for actions and links only for jumps.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "words-156",
@@ -21454,8 +21454,8 @@
    "size": "small",
    "where": "Top bar › map chooser, Maps list, Map › Make a copy of this map",
    "text": "Keep the chosen country, person or event when switching maps, since they belong to the whole project. Today the choice is dropped and Properties shows the new map.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "journeys-18",
@@ -22306,8 +22306,8 @@
    "size": "medium",
    "where": "Timeline page › Timeline tab and Outline tab",
    "text": "Let the user take an event out of a longer one it is drawn inside only because of its dates (right-click: 'Not inside “The Algerian War”'), and let each group turn this off; the Outline follows. Today the independences of 1960 are nameless ticks inside 'The Algerian War', and the Outline files 'Gandhi assassinated' and 'Burma independent' under 'The first Kashmir war'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "scale-3",
@@ -22378,8 +22378,8 @@
    "size": "medium",
    "where": "Map at world zoom (History, Looks, Shots)",
    "text": "Names too big for their country are pushed onto the neighbours: 'Andorra' is written across southern France, 'San Marino' and 'Vatican City' across central Italy; leave out a name that cannot stay on its own country at that zoom, and bring it back closer in.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "scale-11",
@@ -22426,8 +22426,8 @@
    "size": "small",
    "where": "Map at world zoom",
    "text": "Names moved up or down to make room touch the next one, so two countries read as one: 'Trinidad and Tobago' over 'Grenada', 'Haiti' over 'Dominican Republic', 'Lebanon', 'Jordan' and 'Israel' in one column; leave a gap between different countries' names.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "scale-15",
@@ -22438,8 +22438,8 @@
    "size": "small",
    "where": "Map › a person's name and dot",
    "text": "A person's name is drawn over a country's: 'Nelson Mandela' and his dot hide 'Swaziland' at world zoom; let people's names keep clear of country names, as the names of areas already do.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "scale-16",
@@ -22450,8 +22450,8 @@
    "size": "small",
    "where": "Map › zoom buttons (+, −, ⌂)",
    "text": "The zoom buttons cover the names under them ('Spain' is half hidden at laptop size); keep names clear of them.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D600–D609"
   },
   {
    "pid": "scale-17",
@@ -22978,8 +22978,8 @@
    "size": "medium",
    "where": "The cover 'Adding 242 countries…' (also 'Adding … cities…', 'Making \"…\"…')",
    "text": "Show the busy cover's words in a small box with a moving sign and a count ('Adding countries: 120 of 242'), and let the work run in pieces so the window does not freeze.",
-   "state": "to do",
-   "note": ""
+   "state": "not kept",
+   "note": "D606: tried in pieces twice; 3x slower, still froze; needs a worker"
   },
   {
    "pid": "feedback-34",
@@ -23698,8 +23698,8 @@
    "size": "medium",
    "where": "Desktop app › starting it",
    "text": "When the app's usual address on this computer is already taken (for example by the browser version of Map Maker), it quietly takes another one. For that run, every kept layout, view, place and setting seems lost. Keep them somewhere that does not depend on the address.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "continuity-14",
@@ -23758,8 +23758,8 @@
    "size": "small",
    "where": "Desktop app window, at each start",
    "text": "Open the window on the screen it was last on, and when a project opens, bring it back to the size and place it had. Now it always starts small in the middle of the main screen, then fills that screen. Keep starting small with the projects alone, as decided.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "continuity-19",
@@ -23782,8 +23782,8 @@
    "size": "small",
    "where": "Desktop app on a Mac",
    "text": "The app removes its menus, so on a Mac the usual Cmd+Q to quit, and Cmd+C and Cmd+V in text boxes, most likely do nothing. Give it the standard app and Edit menus on the Mac.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "continuity-21",
@@ -23866,8 +23866,8 @@
    "size": "medium",
    "where": "The same project open in two windows (two browser tabs, or the browser version beside the desktop app)",
    "text": "Each change in one window throws away the next change made in the other ('\"Edit entity\" was not saved because the project changed on disk'). Say when a project is already open elsewhere, and offer to only look at it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "continuity-28",
@@ -23878,8 +23878,8 @@
    "size": "small",
    "where": "Projects window › the tile of a project that was left by closing or reloading the window",
    "text": "No fresh picture is taken when the window closes. The tile shows the project as it was at the last pause in work (pictures are taken at most every ten minutes), or a bare globe if it was open for under twenty seconds.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "continuity-29",
@@ -23890,8 +23890,8 @@
    "size": "medium",
    "where": "File › Versions and backups",
    "text": "The project, its versions and all its backups sit in one folder on this computer, so a broken or lost disk takes every copy. Add 'Save a copy elsewhere…' beside 'Back up now', to put the whole project on a USB stick or in a synced folder in one step.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D610–D619"
   },
   {
    "pid": "continuity-13",
