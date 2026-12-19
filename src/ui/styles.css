@@ -136,7 +136,7 @@ a { color: var(--accent-text); cursor: pointer; }
 .many-chosen { border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 8px; }
 .many-names { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 8px; }
 .many-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.many-heading { flex-basis: 100%; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-top: 4px; }
+.many-heading { font-weight: 600; flex-basis: 100%; font-size: 11px; color: var(--muted); margin-top: 4px; }
 /* A list in a panel of its own (D234): its filter stays at the top, the list scrolls under it. */
 .list-panel { display: flex; flex-direction: column; }
 .list-panel .lists { flex: 1; min-height: 0; overflow-y: auto; }
@@ -170,7 +170,7 @@ a { color: var(--accent-text); cursor: pointer; }
 .reset-default:hover:not(:disabled) { color: var(--accent2); background: var(--panel2); border: none; }
 .reset-default:disabled { opacity: 0.3; }
 .reset-default:disabled { opacity: 0.45; } /* (dialogs-151, D556) seen, if quiet, at its default too */
-.reset-default:not(:disabled) { color: var(--text); }
+.reset-default:not(:disabled) { color: var(--text); opacity: 1; } /* (space-66, D583) plainly seen once moved */
 /* The tool strip and the tool's options (D198). */
 .tool-strip { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; background: var(--panel); overflow-y: auto; scrollbar-width: none; }
 .tool-slot { display: contents; }
@@ -351,7 +351,7 @@ button.undo-icon { font-size: 15px; line-height: 1; padding: 2px 7px; min-width:
 .map-gallery-head p { margin: 0 0 10px; }
 .map-gallery-section h4 { margin: 12px 0 6px; font-size: 11px; letter-spacing: 0.01em; color: var(--muted); }
 .map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
-.map-gallery-section h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.map-gallery-section h4 { font-weight: 600; margin: 12px 0 6px; font-size: 11px; color: var(--muted); }
 .map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 .map-card { position: relative; display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto 1fr; column-gap: 8px; row-gap: 2px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel2); cursor: pointer; min-height: 66px; }
 .map-gallery-section h4 { margin: 12px 0 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: normal; }
@@ -735,7 +735,7 @@ label.file-button.small { padding: 3px 8px; font-size: 12px; }
 .context-menu .menu-key.after { margin-left: 0; padding-left: 10px; }
 .context-menu hr { border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 4px 2px; }
 .context-menu .menu-title { font-weight: 600; padding: 6px 10px 4px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.context-menu .menu-heading { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.55; padding: 6px 10px 2px; }
+.context-menu .menu-heading { font-weight: 600; font-size: 11px; opacity: 0.55; padding: 6px 10px 2px; }
 /* Groups in the lists */
 .row.group-head { font-size: 12.5px; }
 .twisty { display: inline-block; width: 14px; text-align: center; opacity: 0.7; cursor: pointer; }
@@ -754,7 +754,7 @@ label.file-button.small { padding: 3px 8px; font-size: 12px; }
 .draw-speed span { display: block; text-align: right; }
 
 /* Areas, lines and points (Features.tsx) */
-.feature-group .group-head { padding: 4px 8px 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+.feature-group .group-head { font-weight: 600; padding: 4px 8px 2px; font-size: 11.5px; }
 .look-grid { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 4px 0 8px; }
 .look-grid label.inline { margin: 0; }
 .row .row-tools { margin-left: auto; display: inline-flex; gap: 4px; }
@@ -802,7 +802,7 @@ label.indent { margin-left: 24px; }
 .type-table { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; max-height: 52vh; overflow-y: auto; }
 .modal.types { width: min(940px, 96vw); max-width: 96vw; }
 .type-row { display: grid; grid-template-columns: 52px minmax(100px, 1fr) minmax(150px, 1.4fr) 150px 44px 118px; gap: 6px; align-items: center; }
-.type-row.head { font-size: 11px; color: var(--muted, var(--muted2)); text-transform: uppercase; letter-spacing: 0.04em; }
+.type-row.head { font-weight: 600; font-size: 11px; color: var(--muted, var(--muted2)); }
 .type-row input[type=color] { width: 32px; height: 24px; padding: 0; border: none; background: none; }
 /* The Timeline studio's own panels (D241): narrow, so each type and branch takes two lines. */
 .type-table.compact { max-height: none; overflow: visible; }
@@ -889,7 +889,7 @@ label.indent { margin-left: 24px; }
 .stage-bar .seg button:last-child { border-radius: 0 2px 2px 0; }
 /* The Looks studio's Parts panel (D248): the thing designed, its parts top to bottom, something else to design. */
 .look-parts { padding: 8px; overflow-y: auto; }
-.parts-head { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.parts-head { font-weight: 600; font-size: 11px; color: var(--muted); }
 .parts-title { font-size: 15px; margin: 2px 0 8px; }
 .parts-sub { font-size: 12px; margin: 10px 0 4px; }
 .parts-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
@@ -916,7 +916,7 @@ label.indent { margin-left: 24px; }
 .ol-date { font-size: 12px; }
 .ol-held { font-size: 12px; margin-left: auto; }
 table.et { width: 100%; border-collapse: collapse; font-size: 12px; }
-table.et th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.et th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; font-size: 10.5px; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.et td { padding: 3px 8px; border-bottom: 1px solid var(--line2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; vertical-align: middle; }
 table.et tr.sel td { background: var(--sel); }
 table.et tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent-text); }
@@ -981,6 +981,10 @@ table.et .et-shots { text-align: right; }
 .show-table td:not(:first-child) { text-align: center; width: 120px; }
 .range-row { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
 .range-row input[type=range] { width: 100%; }
+/* (space-66, D583) A slider's reset ring beside it, not alone on a line under it. */
+.range-row:has(> .reset-default) { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+.range-row:has(> .reset-default) > .range-head { flex-basis: 100%; }
+.range-row:has(> .reset-default) > input[type=range] { flex: 1; width: auto; min-width: 0; }
 /* (dialogs-135) A slider with its value at the right end, as in Label style. */
 .range-line { display: flex; align-items: center; gap: 8px; }
 .range-line input[type=range] { flex: 1; min-width: 0; width: auto; }
@@ -990,7 +994,7 @@ table.et .et-shots { text-align: right; }
 .swatch.round { border-radius: 50%; width: 14px; height: 14px; }
 img.icon-own { width: 30px; height: 30px; object-fit: contain; }
 .icon-chooser { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: 2px; padding: 6px; max-height: 46vh; overflow-y: auto; }
-.icon-group-name { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.icon-group-name { font-weight: 600; font-size: 11px; }
 .icon-row { display: flex; flex-wrap: wrap; gap: 3px; }
 .icon-option { display: inline-flex; align-items: center; gap: 6px; padding: 2px; border: 1px solid transparent; background: none; }
 .icon-option.on { border-color: var(--accent, #468ae3); background: rgba(70,138,227,0.15); }
@@ -1362,7 +1366,7 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 /* (start-33) Information opens over the right edge; the tiles keep their room. */
 .pp-body { position: relative; }
 .pp-info { position: absolute; top: 0; right: 0; bottom: 0; z-index: 2; box-shadow: -12px 0 30px rgba(0,0,0,0.45); width: 300px; flex: none; background: var(--panel); border-left: 1px solid #111; padding: 22px 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
-.pp-info-head { color: #9a9a9a; font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.pp-info-head { font-weight: 600; color: #9a9a9a; font-size: 11.5px; }
 .pp-info-name { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 .pp-info dl { margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .pp-info dl > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); }
@@ -1491,7 +1495,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 
 /* Flat maps (D381): the build bar under the studio bar, each step's options, layers grouped by kind. */
 .build-bar { flex: none; height: 32px; box-sizing: border-box; display: flex; align-items: center; gap: 2px; padding: 0 10px; background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; overflow: hidden; }
-.build-bar .build-title { font-weight: 600; color: var(--muted); margin-right: 6px; text-transform: uppercase; font-size: 11px; letter-spacing: 0.06em; }
+.build-bar .build-title { font-weight: 600; color: var(--muted); margin-right: 6px; font-size: 11px; }
 .build-bar .build-step { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 4px; border-color: transparent; background: none; white-space: nowrap; }
 .build-bar .build-step:hover:not(:disabled) { background: var(--hover-bg); }
 .build-bar .build-step.on { background: var(--accent); border-color: var(--accent); }
@@ -1504,7 +1508,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 /* (D390) A flat map's building tools at the left: the column of tools, and beside it the chosen tool's choices. */
 .build-tools { display: flex; min-width: 0; background: var(--panel); }
 .build-col { flex: none; width: 100px; box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; padding: 6px 4px; overflow-y: auto; scrollbar-width: none; border-right: 1px solid var(--line); }
-.build-col .build-title { font-weight: 600; color: var(--muted); text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.06em; margin: 9px 0 3px 6px; }
+.build-col .build-title { font-weight: 600; color: var(--muted); font-size: 10.5px; margin: 9px 0 3px 6px; }
 .build-col .build-step { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 5px; position: relative; border-color: transparent; background: none; color: var(--text); font-size: 12px; text-align: left; white-space: nowrap; }
 .build-col .build-step svg { flex: none; pointer-events: none; }
 .build-col .build-step .build-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -1550,7 +1554,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 /* Your library (D393). */
 .build-col .build-library { margin-top: auto; }
 .flat-library .library-blocks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 10px 0 14px; max-height: 52vh; overflow: auto; }
-.flat-library .library-block h4 { margin: 0 0 5px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text2); }
+.flat-library .library-block h4 { font-weight: 600; margin: 0 0 5px; font-size: 12px; color: var(--text2); }
 .flat-library .library-kind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; padding: 2px 0; }
 .flat-library .library-name, .flat-library .library-kind .muted { white-space: nowrap; }
 .flat-library .library-kind.gone .library-name { text-decoration: line-through; color: var(--muted); }
@@ -1592,7 +1596,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .symbol-picker > button img { vertical-align: -2px; }
 .symbol-picker .popover.symbol-grid { position: absolute; top: 28px; left: 0; z-index: 30; width: 380px; max-height: 420px; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
 .symbol-grid input[type=search] { width: 100%; margin-bottom: 6px; }
-.symbol-grid .symbol-group { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; margin: 6px 0 3px; }
+.symbol-grid .symbol-group { font-weight: 600; font-size: 11px; margin: 6px 0 3px; }
 .symbol-grid .symbol-cells { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; }
 .symbol-grid .symbol-cell { padding: 4px; display: flex; align-items: center; justify-content: center; background: var(--panel2); }
 .symbol-grid .symbol-cell.on { background: var(--accent); }
@@ -1607,6 +1611,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .flat-layer-row button.link, .flat-group-head button.link { padding: 0 3px; border: none; background: none; }
 .flat-map-props, .flat-thing { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
 .flat-thing h3 { margin: 0 0 4px; }
+.flat-thing > label.check { margin: 2px 0; } /* (flatcity-129, D584) ticks spaced like the boxes, not twice as far apart */
 .own-unit { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
 .new-flat { display: flex; flex-direction: column; gap: 6px; }
 
@@ -1811,7 +1816,7 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .many-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 6px 0; }
 .many-buttons button, .flat-many > button { margin: 0; }
 .flat-many > button { margin-bottom: 6px; }
-.repeat-title { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.repeat-title { font-weight: 600; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 .repeat-options .layout-item { justify-content: space-between; }
 .repeat-options .seg { display: flex; flex-wrap: wrap; gap: 3px; }
 .repeat-options .seg button { flex: 1 1 auto; }
@@ -1849,7 +1854,7 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .look-title { display: flex; align-items: center; gap: 8px; }
 .look-title > input { flex: 1 1 auto; min-width: 0; }
 .look-group { margin: 10px 0 0; }
-.look-group > h4 { margin: 0 0 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.look-group > h4 { font-weight: 600; margin: 0 0 4px; font-size: 11px; color: var(--muted); }
 .look-row { display: flex; align-items: center; gap: 6px; min-height: 24px; }
 .look-row > .look-name { flex: 1 1 auto; min-width: 0; }
 .look-row > button { flex: none; white-space: nowrap; }
@@ -2466,7 +2471,7 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 .modal-actions .spacer { flex: 1; }
 /* (dialogs-39, D552) The keyboard shortcuts by group, with a search box. */
 .shortcuts-find { width: 100%; margin: 0 0 6px; }
-.shortcuts-group { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.shortcuts-group { font-weight: 600; margin: 12px 0 4px; font-size: 11px; color: var(--muted); }
 
 .modal.drop-over { outline: 2px dashed var(--accent); outline-offset: -6px; }
 /* (dialogs-49, dialogs-53, D552) Add today's countries: its filters wrap; its list takes the room left, so the window
@@ -2514,7 +2519,7 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 .pp-i { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border: 1.6px solid currentColor; border-radius: 50%; font: italic 600 10.5px/1 Georgia, serif; box-sizing: border-box; }
 /* (shell-33, D553) A greyed menu line says why under its name. */
 .context-menu button .menu-why { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; white-space: normal; max-width: 300px; }
-.search-group { padding: 5px 10px 2px; font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--line); }
+.search-group { font-weight: 600; padding: 5px 10px 2px; font-size: 10.5px; color: var(--muted); border-top: 1px solid var(--line); }
 .search-group:first-child { border-top: none; }
 /* (shell-19, D553) One row on a wide window: the studios' bar inside the menu bar's row. */
 .topbar.one-row { height: 34px; }
@@ -2574,3 +2579,17 @@ label.check:has(> .check-why) { flex-wrap: wrap; } label.check .check-why { flex
 input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 /* (dialogs-154, D556) A group's colour as a dot, unlike the tick box beside it. */
 .group-checks .swatch { width: 9px; height: 9px; border-radius: 50%; border: none; }
+/* (flatcity-17, D584) While new things start in a year: a badge on the map. */
+.work-year-badge { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 4; padding: 3px 10px; border-radius: 3px; background: #e9b949; color: #1a1300; font-size: 12px; font-weight: 600; pointer-events: auto; }
+.timebar .work-year { margin: 0 0 0 10px; white-space: nowrap; }
+.send-preview { display: block; margin: 0 auto 10px; border: 1px solid var(--line); background: #fff; }
+/* (planets-86, D585) A band's colour before its phrase under a slider. */
+.studio-key { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.studio-key.hot { background: #d9623a; } .studio-key.cold { background: #7da9e2; } .studio-key.air { background: #8f8f8f; } .studio-key.thin { background: #b08ad8; } .studio-key.sea { background: #2c69b8; }
+/* (planets-41, -47, D585) Marks on the Planet Studio's picture: the place chosen, the edits waiting, the place a card describes. */
+.studio-pins { position: absolute; top: 0; left: 0; width: 100%; max-width: 1080px; aspect-ratio: 2 / 1; pointer-events: none; }
+.studio-pin { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #000; }
+.studio-pin.place { background: #e9b949; } .studio-pin.edit { background: #d9623a; width: 8px; height: 8px; margin: -4px 0 0 -4px; } .studio-pin.card { background: #4f8cff; }
+.studio-months { margin: 4px 0 6px; } .studio-months figcaption { font-size: 11px; }
+.events-year { padding: 6px 8px 2px; font-size: 11.5px; font-weight: 600; color: var(--muted); border-top: 1px solid var(--line); } /* (scale-25, D587) */
+.list-filter:has(> button) { display: flex; gap: 6px; align-items: center; } .list-filter:has(> button) > input { flex: 1; min-width: 0; } /* (scale-26, D587) */

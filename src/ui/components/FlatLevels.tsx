@@ -58,7 +58,7 @@ export function ThingStanding({ thing, level = true }: { thing: Thing; level?: b
   return (
     <div className="flat-standing" data-testid="flat-standing">
       {tall && <div className="two">
-        <label title="How high it stands: any number. Empty: its kind's">Height (m)<input type="number" value={numOrBlank(p.height)} placeholder={k?.height !== undefined ? String(k.height) : ''} onChange={(e) => up({ height: typed(e.target.value) }, 'Change the height')} data-testid="thing-height" /></label>
+        <label title={thing.kind === 'road' ? 'Given a height, the line stands as a wall from the ground up (a wall, an aqueduct) in 3D. Empty: flat on the ground, as a road (or its kind\'s)' : 'How high it stands: any number. Empty: its kind\'s'}>{thing.kind === 'road' ? 'Height as a wall (m)' : 'Height (m)'}<input type="number" value={numOrBlank(p.height)} placeholder={k?.height !== undefined ? String(k.height) : ''} onChange={(e) => up({ height: typed(e.target.value) }, 'Change the height')} data-testid="thing-height" /></label>
         {thing.kind === 'building' && <label title="Its floors: any number. Empty: its kind's">Floors<input type="number" value={numOrBlank(p.floors)} placeholder={k?.floors !== undefined ? String(k.floors) : ''} onChange={(e) => up({ floors: typed(e.target.value) }, 'Change the floors')} data-testid="thing-floors" /></label>}
       </div>}
       {level && f.levels.length > 0 && <label>Level<select value={typeof p.lvl === 'string' && (p.lvl === GROUND_LEVEL || f.levels.some((l) => l.id === p.lvl)) ? p.lvl : ''} onChange={(e) => up({ lvl: e.target.value || undefined }, 'Move to another level')} data-testid="thing-level">

@@ -6035,7 +6035,7 @@ try {
     assert.ok(earth.sea > 0.4 && earth.sea < 0.9, `mostly open sea (${earth.sea.toFixed(2)})`);
     assert.equal(await page.getByTestId('studio-fate').count(), 0, 'nothing to say of the water: seas, as given');
     assert.match(await text('studio-readout-sea'), /^\d+ % of the surface under/);
-    assert.match(await text('studio-readout-zone'), /the planet is in it$/);
+    assert.match(await page.getByTestId('studio-readout-zone').getAttribute('title') ?? '', /the planet is in it$/);
     // (D263) Why it looks like this: the chain from its star to its surface, each link its cause and what follows
     // (the last links once the climate is worked out for the settings shown).
     const why = async (key: string) => { await page.getByTestId('studio-why-surface').waitFor({ timeout: 120_000 }); return text(`studio-why-${key}`); };
@@ -6053,7 +6053,7 @@ try {
     await page.waitForFunction(() => /^no air inside 0\.24 AU · seas boil away inside 0\.9\d AU · seas freeze over beyond 1\.0\d AU$/.test(document.querySelector('[data-testid=studio-marks-text-distance]')?.textContent ?? ''), undefined, { timeout: 240_000 });
     assert.deepEqual(await page.locator('[data-testid=studio-marks-distance] .studio-zone').evaluateAll((els) => els.map((e) => e.className.replace('studio-zone ', '')).sort()), ['air', 'cold', 'hot']);
     assert.match(await text('studio-marks-text-starMass'), /^seas boil away above 1\.0\d Suns · no air above 1\.\d\d Suns$/);
-    assert.match(await text('studio-readout-seas'), /^from 0\.9\d AU \(inside it they boil away\) to 1\.0\d AU \(beyond it they freeze over\), with this air and water\. The zone above is the textbook's, for air that adjusts\.$/);
+    assert.match(await text('studio-readout-seas'), /^from 0\.9\d AU \(inside it they boil away\) to 1\.0\d AU \(beyond it they freeze over\), with this air and water\.$/);
     // (The bands are where the slider's own places put them: the boiling's band ends left of the thumb at 1 AU.)
     const bandEnd = await page.locator('[data-testid=studio-marks-distance] .studio-zone.hot').evaluate((e) => parseFloat((e as HTMLElement).style.width));
     assert.ok(bandEnd > 55 && bandEnd < 63, `the boiling's band to ${bandEnd} % of the slider`);
@@ -6067,7 +6067,7 @@ try {
     const [, takes, sheds] = fate.match(/take in (\d+) W.*no more than (\d+) W/)!.map(Number);
     assert.ok(takes > sheds && sheds > 265 && sheds < 282, `${takes} against ${sheds} W/m²`);
     assert.match(await text('studio-readout-sea'), /^none: boiled away \(as seas the water would cover \d+ % of the surface\)$/);
-    assert.match(await text('studio-readout-zone'), /the planet is too close$/);
+    assert.match(await page.getByTestId('studio-readout-zone').getAttribute('title') ?? '', /the planet is too close$/);
     assert.match(await text('studio-readout-interior'), /moving plates/, 'the land is still the one its plates made');
     assert.match(await why('water'), /^With seas it would take in \d+ W\/m²; a planet with seas can shed no more than 27\dThe seas boiled away and the water was lost to space$/);
     assert.equal(await why('rain'), 'No water to fallNo rain or snow');
@@ -6193,7 +6193,7 @@ try {
     // The temperature read from the model the pictures are made with, once it is worked out for the settings shown.
     const modelled = async () => {
       await page.waitForFunction(() => /over the year/.test(document.querySelector('[data-testid=studio-readout-temperature]')?.textContent ?? ''), undefined, { timeout: 120_000 });
-      return Number((await text('studio-readout-temperature')).match(/^(-?[\d,]+) °C on average over the year \(without air -?[\d,]+ °C; (greenhouse \+[\d,]+ °C|no greenhouse to speak of); albedo \d\.\d\d\)$/)![1].replace(',', ''));
+      return Number((await text('studio-readout-temperature')).match(/^(-?[\d,]+) °C on average over the year; its air (warms it by [\d,]+ °C|hardly warms it)$/)![1].replace(',', ''));
     };
     await redrawn('');
     const earth = await seen(), first = await drawnNow(), mild = await modelled();
@@ -6280,7 +6280,7 @@ try {
     assert.equal(await text('studio-why-air'), 'Given no airNo air: nothing to hold heat or carry it');
     // (D262) With no air the ground follows the sun: its days and its nights, read from the model; a place says so.
     await page.waitForFunction(() => /its days reach/.test(document.querySelector('[data-testid=studio-readout-temperature]')?.textContent ?? ''), undefined, { timeout: 60_000 });
-    const days = (await text('studio-readout-temperature')).match(/^-?\d+ °C on average over the year \(without air -?\d+ °C; no greenhouse to speak of; albedo 0\.\d\d\); at the equator its days reach (-?\d+) °C and its nights fall to (-?\d+) °C$/)!;
+    const days = (await text('studio-readout-temperature')).match(/^-?\d+ °C on average over the year; its air hardly warms it; at the equator its days reach (-?\d+) °C and its nights fall to (-?\d+) °C$/)!;
     assert.ok(Number(days[1]) > 50 && Number(days[2]) < -100, `hot days and bitter nights (${days[1]} and ${days[2]} °C)`);
     const spot = (await page.getByTestId('studio-canvas').boundingBox())!;
     await page.mouse.click(spot.x + spot.width * 0.5, spot.y + spot.height * 0.5);
@@ -6618,7 +6618,7 @@ try {
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
     await page.getByTestId('studio-card').waitFor({ timeout: 120_000 });
     const card = await text('studio-card');
-    assert.match(card, /By month \(twelfths of its year, from the northern midwinter\): (-?\d+, ){11}-?\d+ °C; rain and snow (\d+, ){11}\d+ mm\./);
+    assert.match(await page.getByTestId('studio-months').getAttribute('title') ?? '', /By month \(twelfths of its year, from the northern midwinter\): (-?\d+, ){11}-?\d+ °C; rain and snow ([\d,]+, ){11}[\d,]+ mm\./);
     assert.match(card, /Winds: (from the [a-z-]+ at \d+\.\d m\/s|calm) in the northern midwinter, (from the [a-z-]+ at \d+\.\d m\/s|calm) in its midsummer\./);
     assert.equal(((await planet()).runs.tectonics ?? 0), 0, 'the Studio too shows the planet read');
     await page.getByTestId('studio-close').click();

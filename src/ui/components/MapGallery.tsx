@@ -11,6 +11,8 @@ import { Api } from '../api.ts';
 import { NewFlatForm, newFlatSize } from './FlatBuild.tsx';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
+import { linkMap, mapSort } from '../../domain/links.ts';
+import type { MapLink } from '../../world-model/world-settings.ts';
 import { gregorian, PRESENT_YEAR } from '../../core-time/index.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
 import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
@@ -58,8 +60,8 @@ export const GALLERY: Array<{ title: string; kinds: KindCard[] }> = [
   ] },
   { title: 'Flat', kinds: [
     { id: 'flat', name: 'Blank flat map', blurb: 'Any size, true to scale, from above', icon: 'flat' },
-    { id: 'region', name: 'Region', blurb: '500 × 350 km, blank', icon: 'region' },
-    { id: 'city', name: 'City', blurb: '20 × 14 km, blank', icon: 'city' },
+    { id: 'region', name: 'Region', blurb: '500 × 350 km: land, sea, rivers and towns drawn with its tools', icon: 'region' },
+    { id: 'city', name: 'City', blurb: '20 × 14 km: streets, blocks of houses, parks and names laid out with its tools', icon: 'city' },
   ] },
   { title: 'Space', kinds: [
     { id: 'solar', name: 'Our solar system', blurb: 'Real planets on the date shown', icon: 'solar' },
@@ -169,6 +171,8 @@ export function MapGallery() {
   const [inv, setInv] = useState({ seed: newSeed(), count: 300, radiusLy: 50, shape: 'sphere' as 'sphere' | 'disc' });
   const [gal, setGal] = useState({ seed: newSeed(), systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true });
   const [flatForm, setFlatForm] = useState({ width: '6', height: '4', unit: 'm', ownName: '', ownMetres: '', ground: true });
+  // (mapstudio-43, D588) Optionally linked as it is made: the map it is on, and what it is there (a city, or a place of its own).
+  const [onMap, setOnMap] = useState(''), [onAs, setOnAs] = useState('part');
   const [planet, setPlanet] = useState<PlanetParams>(() => planetParamsOf({ seed: newSeed(), preset: 'earthlike' })!);
   const empty = !s.world?.all('map_space').length;
   // (start-12, D552) A project made without a name: an optional name here; left empty, the first map's.
@@ -200,6 +204,10 @@ export function MapGallery() {
       ? s.execute((w) => cmd.createWorld(w, nameFor(kind, name), 6371.0088, 'natural-earth'))
       : s.execute((w) => cmd.createWorld(w, nameFor(kind, name), Number(km), 'none'));
     if (!id) return;
+    if ((kind === 'flat' || kind === 'region' || kind === 'city') && onMap && s.world!.get('map_space', onMap)) {
+      const link: MapLink = onAs === 'part' ? { kind: 'part' } : { kind: 'city', entity: onAs };
+      try { s.execute((w) => linkMap(w, { spaceId: id, on: onMap, link })); } catch (e) { s.toast((e as Error).message, 'error'); }
+    }
     made(kind, s.world!.get('map_space', id)?.name ?? nameFor(kind, name));
     const space = isSpaceKind(kind);
     const flat = kind === 'flat' || kind === 'region' || kind === 'city';
@@ -373,6 +381,15 @@ export function MapGallery() {
         : kind === 'earth' ? <KindNote testId="new-map-earth-note" tip={"Today's land, seas and rivers, with today's borders as a guide to draw over."}>Set up its ground in Map Studio; draw its history in History.</KindNote>
         : kind === 'flat' || kind === 'region' || kind === 'city' ? <>
           <NewFlatForm value={flatForm} onChange={setFlatForm} />
+          {(() => {
+            const maps = (s.world?.all('map_space') ?? []).filter((m) => mapSort(m) === 'planet' || mapSort(m) === 'flat');
+            if (!maps.length) return null;
+            const cities = (s.world?.all('entity') ?? []).filter((e) => e.type_id === 'settlement').sort((a, b) => a.name.localeCompare(b.name));
+            return <div className="two" data-testid="new-map-on">
+              <label title="Linked as it is made: the map it lies on (none: a map of its own; a link can be made later from the map's right-click menu)">It is on<select value={onMap} onChange={(e) => setOnMap(e.target.value)} data-testid="new-map-on-map"><option value="">No map</option>{maps.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+              {onMap && <label>As<select value={onAs} onChange={(e) => setOnAs(e.target.value)} data-testid="new-map-on-as"><option value="part">A place of its own</option>{cities.length > 0 && <optgroup label="A city">{cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>}</select></label>}
+            </div>;
+          })()}
         </> : <>
           {kind !== 'planet' && <label>Radius (km)<input type="number" value={km} onChange={(e) => setKm(e.target.value)} data-testid="new-map-radius" /></label>}
           {/* (mapstudio-81) Sizes written the app's way; the one in use lit; (mapstudio-77) a name typed is kept. */}

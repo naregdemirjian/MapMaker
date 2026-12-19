@@ -10,6 +10,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
 - **Stage 4, big additions**: own solar system bodies dragged on the map (D572: `ui/own-drag.ts`, `orbitWithPlace`, `orbitWithDistance`, `bodyDrawer`); city makers inside their steps (D573: `STEP_MAKERS`, `homeStep`, `StepWays`); a bar beside what is chosen on a flat map (D574: `FlatChosenBar`, `chosenOnScreen`, `ui/chosen-bar.ts`).
+- **Leftovers (L2)**: maps of space (D583: `panelFits` folds Effects, Layers, Areas; Parts' `skyParts`; `OwnBodyLooks`); flat and city maps (D584: colours at once, `WorkYear` in the time bar and `WorkYearBadge`, `sideAlong`/`startSideLine`, `SendPreview`, `FlatThingKindLooks`, `nameNow` of commands); Planet Studio (D585: pins, `MonthsChart`, plain readouts, `TerrainLook.lightFrom`); names level side by side (D586); the Events list by year and its Groups ▾ (D587); New map's "It is on" (D588).
 - **Texts, list A (D561)**: the flat and city map screens' 252 texts shortened to the review's words; longer ones behind a `<Help>` ?.
 - **The plan to build the whole interface review (17 December 2026, D486, `docs/UI_REVIEW_PLAN.md`)**: six stages,
   about 80 steps, a model and an effort for each. Stage 0 done (D494): the work list

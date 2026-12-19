@@ -397,7 +397,7 @@ try {
     await page.keyboard.press('Escape');
     // "Work in 1860" ticked: what is drawn now is built in 1860.
     const tick = page.getByTestId('flat-from-year');
-    assert.match((await tick.locator('xpath=..').innerText()).replace(/\s+/g, ' '), /Work in 1860/);
+    assert.match((await tick.locator('xpath=..').innerText()).replace(/\s+/g, ' '), /New things start in 1860/);
     await tick.check();
     const before = await counts();
     await page.getByTestId('build-buildings').click();

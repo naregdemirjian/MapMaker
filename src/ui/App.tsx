@@ -32,7 +32,7 @@ import { PrepareHeightsDialog } from './components/PrepareHeights.tsx';
 import { PosterDialog } from './components/PosterDialog.tsx';
 import { commandForKey, penHasPoints } from './commands.ts';
 import { menuKeys, openBarMenu } from './shell/MenuBar.tsx';
-import { toolForKey } from './tools.ts';
+import { toolForKey, toolsFor } from './tools.ts';
 import { ShowDialog } from './components/ShowDialog.tsx';
 import { SeaLevelDialog } from './components/SeaLevelDialog.tsx';
 import { SkyLookDialog } from './components/SkyLook.tsx';
@@ -363,7 +363,8 @@ export function App() {
         {/* (D198) The options bar keeps its row whichever tool is in hand, Select too: the map never moves when the tool
             changes (flatcity-108 hid it with Select, and the map jumped by its height at each change of tool).
             (looks-48, D553) Not in the Globe view, where tools do not draw. */}
-        {!s.bare && hasTools(page) && !s.globeShown() && (!left || s.recordEventId) && <ToolOptions />}
+        {/* (space-115, D583) Nor where Select is the only tool in Map Studio (maps of space, blank planets): the rail is gone there too. */}
+        {!s.bare && hasTools(page) && !s.globeShown() && (!left || s.recordEventId) && !(page === 'map' && s.world && toolsFor(s.world, s.spaceId, 'map').every((t) => t.id === 'select')) && <ToolOptions />}
         <DockArea />
         {!s.bare && <StatusBar />}
         <HistoryPlayer />

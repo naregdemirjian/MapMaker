@@ -10,7 +10,7 @@
 // view or a picture for an export are all made the same way. One WebGL context serves every renderer;
 // each renderer keeps its last pictures (TerrainPictures).
 import { noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
-import { PALETTES, SEA_FROM_SPACE, rampUniform, LIGHT, SUN, EXAGGERATION, RICH_RELIEF, type TerrainLook } from '../terrain/look.ts';
+import { PALETTES, SEA_FROM_SPACE, rampUniform, LIGHT, lightFrom, SUN, EXAGGERATION, RICH_RELIEF, type TerrainLook } from '../terrain/look.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
@@ -1000,7 +1000,7 @@ class TerrainGL {
     gl.uniform1f(u.u_strength, look.strength);
     gl.uniform3f(u.u_sun, SUN[0], SUN[1], SUN[2]);
     gl.uniform1f(u.u_seaRelief, look.seaFloor ? 0.7 : 0);
-    gl.uniform3f(u.u_light, LIGHT[0], LIGHT[1], LIGHT[2]);
+    { const L = look.lightFrom === undefined ? LIGHT : lightFrom(look.lightFrom); gl.uniform3f(u.u_light, L[0], L[1], L[2]); }
     // (D292) Ground seen as from space: its sea by its depth as the Earth's photograph has it.
     const seaRamp = cover?.trueLight ? SEA_FROM_SPACE : pal.sea;
     gl.uniform4fv(u.u_sea, rampUniform(seaRamp));

@@ -14,6 +14,7 @@ import { ownersInRect, ownersAlong, ownerAtScreen, type MapAt } from '../map-sel
 import { calendarNow } from '../calendar-now.ts';
 import { FlatSideView } from './FlatSide.tsx';
 import { FlatChosenBar } from './FlatChosenBar.tsx';
+import { WorkYearBadge } from './FlatBuild.tsx';
 import { MAIN_BRANCH, isBaseEvent } from '../../world-model/schema.ts';
 import { branchName } from '../../temporal-engine/branches.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -2581,6 +2582,7 @@ export function MapView() {
       {!presentation && <MapHud view={view} quiet={quiet} />}
       {/* (flatcity-42, D574) What is done most to the thing chosen, beside it on the map. */}
       {!presentation && !quiet && !side && <FlatChosenBar view={view} frame={frame} />}
+      {!presentation && <WorkYearBadge />}
       {!presentation && !quiet && <FlatSideView />}
       {!presentation && !quiet && <EmptySheetLine />}
       {!presentation && !quiet && <BlankPlanetLine />}

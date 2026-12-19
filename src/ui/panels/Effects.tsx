@@ -165,7 +165,7 @@ export function EffectsPanel() {
           return (
             <div key={f.id} className="effects-folder" data-testid={`effects-folder-${f.id}`}>
               <div className="effects-folder-head" title={f.note} onClick={() => s.toggleCollapsed(foldKey(f.id))} data-testid={`effects-folder-head-${f.id}`}>
-                <span className="twisty">{folded ? '▸' : '▾'}</span><b>{f.name}</b><span className="muted"> {list.length}</span>
+                <span className="twisty">{folded ? '▸' : '▾'}</span><b>{f.id === 'countries' && store.world?.get('map_space', store.spaceId)?.kind === 'plane' ? 'Districts' : f.name}</b><span className="muted"> {list.length}</span>
                 {f.id === 'saved' && <button className="small link fx-folder-menu" onClick={savedMenu} title="Saved looks to a file, or added from one" aria-label="Saved looks: files" data-testid="saved-menu">☰</button>}
               </div>
               {!folded && list.map((it) => <EffectRow key={it.id} item={it} takes={takes(it)} ids={countries} />)}

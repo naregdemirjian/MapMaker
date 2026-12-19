@@ -82,6 +82,8 @@ export const panelOn = (id: PanelId, page: Page): boolean => !!panelInfo(id)?.pa
  * drawn: the layout keeps the panel, and it is back on a map that can hold its things.
  */
 export function panelFits(id: PanelId, page: Page, space: { kind: string } | null | undefined): boolean {
+  // (space-105, -106, D583) A map of space takes no drops and draws on no layer: Effects, Layers and Areas are folded there.
+  if (space?.kind === 'space') return id !== 'effects' && id !== 'layers' && id !== 'areas';
   if (space?.kind !== 'plane') return true;
   if (id === 'countries') return page === 'history' || page === 'looks';
   return id !== 'statistics';

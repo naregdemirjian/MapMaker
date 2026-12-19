@@ -58,7 +58,10 @@ function nearCity(s: S, f: EffectRow): string | null {
 /** One line saying what a change does. */
 export function describeEffect(s: S, f: EffectRow): string {
   const w = s.world!;
-  const name = (v: string | null) => (v ? w.get('entity', v)?.name ?? '(deleted)' : 'nobody');
+  // (scale-4, D587) Its name on the event's date beside the one given, where they differ ("China (then Republic of China)").
+  const ev = w.get('event', f.event_id), at = ev ? fromStore(ev.start_day, ev.start_ms) : null;
+  const then = (id: string, given: string) => { const n = at ? s.engine?.nameAt(id, at) : null; return n && n !== given ? `${given} (then ${n})` : given; };
+  const name = (v: string | null) => (v ? (w.get('entity', v) ? then(v, w.get('entity', v)!.name) : '(deleted)') : 'nobody');
   if (f.kind === 'annex') {
     const i = parseJSON<{ from: string; to: string }>(f.intent, { from: '', to: '' });
     return `${name(i.to)} annexes everything ${name(i.from)} holds`;
@@ -91,7 +94,7 @@ export function describeEffect(s: S, f: EffectRow): string {
   const city = few ? nearCity(s, f) : null;
   const parts = !few
     ? [`${owners.length} countries (${owners.slice(0, 3).map((o) => o.name).join(', ')}, …)`]
-    : owners.map((o) => (o.id ? `${o.name} gains ${aboutKm2(o.km2)}` : `${aboutKm2(o.km2)} left to nobody`));
+    : owners.map((o) => (o.id ? `${then(o.id, o.name)} gains ${aboutKm2(o.km2)}` : `${aboutKm2(o.km2)} left to nobody`));
   const several = !!f.space_id && w.all('layer').filter((l) => l.space_id === f.space_id && l.kind === 'partition').length > 1;
   const layer = several && f.layer_id ? w.get('layer', f.layer_id)?.name : '';
   return `${layer ? `${layer}: ` : ''}${parts.join('; ')}${city ? ` near ${city}` : ''}${f.at_day !== null ? ` (at ${momentText(fromStore(f.at_day, f.at_ms ?? 0))})` : ''}`;

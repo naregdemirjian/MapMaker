@@ -61,6 +61,116 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D588. A new flat or city map linked as it is made (mapstudio-43; leftovers, 19 December 2026)
+
+**Why.** Interface review, left open: a city or region map could be linked only after it was made (its right-click
+menu), while a country's or city's own Properties already offer "Create a map…".
+**What.** The New map form of a blank flat map, a region and a city has "It is on: [No map, or each planet or flat map
+of the project]" and, once a map is chosen, "As: a place of its own, or one of the project's cities". Creating the
+map links it with the same `linkMap` as the right-click menu (one more Undo step); a refusal (a ring of links, a city
+gone) is said and the map is still made. Nothing changes when "No map" stays chosen.
+**Already done, found while checking (no change).** mapstudio-59: a click in Map Studio already says land or sea and
+the height or depth (D530); the lake or river there is not said yet.
+**Checked.** Scratch browser run: the form offers "It is on" on a project with a map. Type check, `npm test`.
+
+### D587. The Events list by year, its groups, names as they were (scale-25, -26, -4; leftovers, 19 December 2026)
+
+**Why.** Interface review, left open: 243 events made nine screens of full dates; groups could be hidden only from
+the Timeline page; a change named a country by today's name only.
+**What.** (scale-25) History's Events list puts a small heading over each year's events (each decade's when the story
+spans more than 300 years) and each row gives only the day and month (the full date in its hint; events dated by year
+alone show no date on the row). (scale-26) "Groups ▾" beside the list's filter: Every group, each group, Events in no
+group, ticked as shown: the same choice as the Timeline page's Groups (`eventFilter`). (scale-4) A change's line in
+Properties names a country "China (then Republic of China)" where its name on the event's date differs (Involves in
+the table already used the name of the date, D519).
+**Checked.** Scratch run on the Mongols example (opened only): headings 1206, 1207, 1209…; first row "1 April";
+Groups ▾ with eight entries. One picture looked at.
+**Left.** scale-2 (an event taken out of the longer one it is drawn inside, by right-click, and each group turning
+nesting off; the Outline following): needs a stored "not inside" mark on events and the Outline's nesting to read it.
+scale-10 (names too big for their country left out at that zoom): in the map renderer's label placement.
+
+### D586. The planets' names level in Side by side (views-60; leftovers, 19 December 2026)
+
+**Why.** In our solar system side by side ("as a poster") every planet's name slanted up at 60°.
+**What.** A name is written level when it fits before the next planet along its row; else it slants at 30°, not 60°.
+Only the drawing changes (`space-renderer.ts` `rowNames`).
+**Already done, found while checking (no change).** views-10 and flatcity-10: the Timeline page's small map keeps its
+notes, views and + − ⌂ behind its ☰ (D495), so nothing overlaps; views-12: "Follow the chosen event" is in that ☰
+(D518); views-11: the small map has its own framing (`#preview` camera); mapstudio-94: + − ⌂ stand in the map's
+bottom-right corner on every map (planets-19), in the ☰ on quiet maps.
+**Left.** views-11's second half (Globe chosen on the small map not changing History's map): the globe is chosen per
+map, not per page (`globeFor`); views-39 (a sign on places with a map of their own, a double-click opening it) and
+views-100 (linking by dragging a map from the Maps list onto a place): each a new feature of the map's drawing and
+drop handling, over an hour.
+
+### D585. Planet Studio: marks on the picture, a chart of the months, plain words (leftovers, 19 December 2026)
+
+**Why.** Interface review, left open: the place chosen and the waiting edits were not shown on the picture; a place's
+card gave 24 bare numbers and covered the place; readouts in physics words; two zones; the bands under the sliders
+explained only in hints; one list of events under two names; the relief always lit from the north-west.
+**What.** (planets-41) Pins over the picture: the place chosen for an edit (yellow), each edit waiting (red).
+(planets-47) The card opens at the picture's right edge with a blue pin on the place it describes; its "By month" line
+is a small chart (warmth a line, rain and snow bars; the numbers in its hint). (planets-55) Step 6's events are named
+as there ("Rift" not "rift") wherever listed; added or changed ones say "waiting" in step 6; step 8's list is "Edits
+and events waiting". (planets-59) Plain words first, numbers in the hint: "A yellow star like the Sun", "1 × what the
+Earth gets", "its air warms it by 34 °C", "3 belts of winds", "its inside about as warm as the Earth's"; the planet's
+"stiff outer shell" for the lithosphere in the interior's reason. (planets-86) Each phrase under a slider starts with a
+small mark of its band's colour. (planets-94) One zone: Open seas, with the textbook's habitable zone in its hint (ⓘ);
+the habitable zone shown only while the open seas are not known. (planets-118) The terrain's look has "Lit from"
+(eight directions; the north-west unless chosen: kept maps unchanged, `TerrainLook.lightFrom`).
+**Already done (no change).** planets-43: the work under way is said over the picture (D541); planets-105: until the
+first map is made Map Studio is the gallery alone (start-44, D552).
+**Checked.** Scratch run: a new simulated planet worked out; the readouts and hints read; a click: the chart and the
+pin; the marks' lines with their keys. One picture looked at. `workflows.e2e.ts` assertions brought to the new words
+(not run here: the lead runs it).
+**Left.** planets-38 (the picture filling the middle, sharp): its painting is at 720 × 360 throughout; drawing at the
+shown size touches every layer's painter. planets-44 (a "Start from ▾" menu with pictures): the Galaxy Studio's test,
+another session's, clicks the row's buttons. planets-82 (black dots along the polar coast in Terrain): needs a planet's
+relief made in the app to find.
+
+### D584. City and flat maps: colours at once, the year to build in, a side view, a preview to send (leftovers, 19 December 2026)
+
+**Why.** Interface review, left open on city and flat maps.
+**What.** (flatcity-8) Colours… shows the look's colours at once; the first change to one of the app's looks makes a
+look of the user's own from it by itself ("My topographic", renamed in the window), said once; "Make a look of my
+own…" stays. (flatcity-12) On the Looks page, The map itself holds the Look and Colours… on a flat map, and a chosen
+road, house, land or name shows its kind's settings (all of that kind follow). (flatcity-17) "Work in 2000" is "New
+things start in 2000", beside the date in Map Studio's time bar (in the top bar only where no time bar shows), and a
+yellow "Building in 2000" badge stands on the map while it is on. (flatcity-41) "Side view along a line…" in the View
+button's menu, and "Side view along it / across it" on a chosen street, river or building. (flatcity-76) On a city
+map: Window › Districts, Merge districts…, the Effects panel's first folder Districts, "Choose a district first", the
+Looks hint's words. (flatcity-78) The Region and City cards say what their tools make. (flatcity-83) Send to… shows a
+small picture of what will be sent, its layers as sent, with the sheet when on. (flatcity-129) A road's "Height as a
+wall (m)" with a hint saying what it does; "Make its close-up editable (trees, lamps, pavement)"; ticks spaced as the
+boxes.
+**Already done (no change).** flatcity-4 (the slim Time bar under a flat map, D530), flatcity-14 (Layers a tab over
+Properties, no Maps column, mapstudio-88), flatcity-10 (see D586).
+**Checked.** Scratch run on a new city: the year tick in the time bar and the badge; 22 colours shown, the first change
+made "My topographic"; the preview drawn (first white: a layer cleared what was under it; each layer is drawn on its
+own canvas now, as when sent); the View menu's side view takes the line tool; the Looks page's Look and Colours….
+`e2e/city-maps.e2e.ts`'s "Work in" step reads the new words.
+**Left.** flatcity-21 (Stamp and Repeat joined as one Copies tool) and flatcity-92 (every building tool in the map's
+unit: Relief, Sea, Width, Fronts, Size, a thing's widths, Send's "m a pixel"): each over an hour across many panels.
+flatcity-89 (kept main roads drawn as pale hairlines seen whole): needs the Layout tool's Keep reproduced and the
+roads' drawing at that zoom found.
+
+### D583. Maps of space: only what works there, their own parts and looks (leftovers, 19 December 2026)
+
+**Why.** Interface review, left open on maps of space (solar systems, star maps, galaxies).
+**What.** (space-105, -106) Effects, Layers and Areas are left out of sight on maps of space (`panelFits`; the layout
+keeps them; back on any other map). (space-107) Places says at its top that characters and cities are not drawn on a
+map of space. (space-115) Map Studio's options row is gone where Select is the only tool (the rail was already). (space-
+103) The Looks page's Parts list a map of space's own parts (Sun and planets, Seen as, Stars, Sky, Lines and names,
+Realms); each brings its settings forward in the Looks panel, lit. (space-104) A star, planet or moon of one's own
+system chosen on the Looks page: its colour and radius there (a star: its kind decides). (space-58) A solar system's
+look pictures show a small Sun and six planets on their orbits. (space-65) Section headings are in normal letters
+across the app (no capitals by style; the Galaxy Studio left alone). (space-66) A slider's reset ring is plainly seen
+once moved and stands beside its slider, not alone under it.
+**Already done (no change).** space-87: the bottom row's buttons are one height now (21 px each, measured).
+**Checked.** Scratch runs at 1,916 × 1,118: our solar system's History and Looks have no Effects, Layers or Areas
+tabs; Places' note; no options row in Map Studio; Parts' list and Realms brought forward; an own system's planet's
+colour and radius; the look pictures; the Sizes and moons window. Four pictures looked at. Type check, `npm test`.
+
 ### D574. A small bar beside what is chosen on a flat or city map (flatcity-42, 19 December 2026)
 
 **Why.** Interface review, stage 4: the tools are at the far left and the settings at the far right, so the eye crosses

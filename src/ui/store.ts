@@ -2082,7 +2082,7 @@ export class AppStore {
   drawShape(shape: DrawShape) {
     // (D567, looks-93) A country's design, or a layer's drawings over the whole map.
     const e = this.drawOwner();
-    if (!e) { this.toast('Choose a country first: click it with Select.'); return; }
+    if (!e) { this.toast(`Choose a ${this.world?.get('map_space', this.spaceId)?.kind === 'plane' ? 'district' : 'country'} first: click it with Select.`); return; }
     const w = (this.lookWorld ?? this.world)!;
     const chosen = this.drawingId ? drawingsOfOwner(w, e.id).find((d) => d.id === this.drawingId) ?? null : null;
     // (A pattern, D254, holds a tile, not the land: laid on the land again to be drawn into.)
@@ -2093,7 +2093,7 @@ export class AppStore {
   }
   /** (D533) Whether the Text tool can write on a design now (a country chosen), else why not, said. */
   writeTextCheck(): boolean {
-    if (!this.drawOwner()) { this.toast('Choose a country first: click it with Select.'); return false; }
+    if (!this.drawOwner()) { this.toast(`Choose a ${this.world?.get('map_space', this.spaceId)?.kind === 'plane' ? 'district' : 'country'} first: click it with Select.`); return false; }
     return true;
   }
   /** (D567) What the design tools draw on: the country chosen, or the layer chosen (over the whole map); its name. */
@@ -2107,7 +2107,7 @@ export class AppStore {
   /** Words written at a place with the Text tool (D253), asked for, then drawn as a shape is. */
   async writeText(at: DrawLL) {
     const e = this.drawOwner();
-    if (!e) { this.toast('Choose a country first: click it with Select.'); return; }
+    if (!e) { this.toast(`Choose a ${this.world?.get('map_space', this.spaceId)?.kind === 'plane' ? 'district' : 'country'} first: click it with Select.`); return; }
     const words = await this.askText('Text', `The words, written on the design of ${e.name}`, '', 'Write');
     if (words) this.drawShape({ kind: 'text', at, text: words, ...this.textStyle, angle: 0 });
   }

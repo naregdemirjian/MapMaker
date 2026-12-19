@@ -31,6 +31,10 @@ import { TransitionPreview } from '../components/TransitionLook.tsx';
 import { Help } from '../components/Help.tsx';
 import { visiblePanels } from '../shell/dock.ts';
 import { isSpaceMap } from '../../world-model/world-settings.ts';
+import { ownSystemOn, changeOwnBody } from '../../domain/own-system.ts';
+import { flatOf } from '../../domain/flat.ts';
+import { FlatThingKindLooks } from '../components/FlatKinds.tsx';
+import { LookChooser } from '../components/FlatLooks.tsx';
 import { shotTransitions, withTransitionLook } from '../../presentation/sequence.ts';
 import { countryLookOf, EFFECT_KINDS, EFFECT_NAMES } from '../../render-engine/country-look.ts';
 import { withEffect } from '../../render-engine/effects-catalogue.ts';
@@ -54,7 +58,9 @@ function Hint() {
   const s = useStore();
   const shots = s.pageNow() === 'shots';
   // (D537, history-16) The long words behind a small ? once the map has a country.
-  const words = 'Choose a country, city, person, group, layer, area, line, point or event.';
+  // (flatcity-76, D584) A city's words on a flat or city map.
+  const plane = s.world?.get('map_space', s.spaceId)?.kind === 'plane';
+  const words = plane ? 'Choose a district, a road, a house or a layer.' : 'Choose a country, city, person, group, layer, area, line, point or event.';
   const any = !!s.world?.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
   return <div className="panel"><p className="muted" data-testid="looks-hint">{shots ? 'Click a country on the preview to change how it looks in the shots.' : <>Choose something on the map or in the lists to design it.{any && <> <Help label="What the Looks panel is">{words}</Help></>}</>}</p></div>;
 }
@@ -475,6 +481,25 @@ function NotInShot() {
   return <p className="muted small-text" data-testid="looks-not-in-shot">“{ev.name}” is not in this shot (its dates lie outside it); it stays chosen for the other pages.</p>;
 }
 
+/** (space-104, D583) A star, planet or moon of a system of one's own: its colour and size on the map. */
+function OwnBodyLooks({ id }: { id: number }) {
+  const s = useStore();
+  const sys = ownSystemOn(s.world?.get('map_space', s.spaceId)), body = sys?.bodies.find((b) => b.id === id);
+  if (!sys || !body) return <Hint />;
+  const change = (patch: { color?: string; radiusKm?: number }) => s.execute((w) => changeOwnBody(w, s.spaceId, id, patch));
+  return (
+    <div className="panel" data-testid="looks-own-body">
+      <h3>{body.name}</h3>
+      {body.kind === 'star'
+        ? <p className="muted small-text" data-testid="looks-own-body-star"><span className="swatch" style={{ background: body.color }} /> A star's colour and size follow its kind (Change… in Map Studio).</p>
+        : <>
+          <label className="sky-row">Colour on this map<input type="color" value={body.color} onChange={(e) => change({ color: e.target.value })} data-testid="looks-own-body-colour" /></label>
+          <label className="sky-row" title="Its radius: the map draws it larger or smaller by it">Radius (km)<NumberField value={Math.round(body.radiusKm)} min={1} max={200000} step={100} onCommit={(v) => change({ radiusKm: v })} testId="looks-own-body-radius" /></label>
+        </>}
+    </div>
+  );
+}
+
 /** The Looks panel: the looks of the thing chosen. */
 export function LooksPanel() {
   const s = useStore();
@@ -494,13 +519,14 @@ export function LooksPanel() {
       {whole === 'labels' && <div className="panel" data-testid="looks-all-labels"><h3>All labels</h3><AllLabelsSection /></div>}
       {whole === 'cities' && <div className="panel" data-testid="looks-all-cities-panel"><h3>All cities</h3><AllCitiesSection /></div>}
       {/* (looks-16, -60) The map's own look: a map of space's stars, sky, lines and names; another map's terrain, relief, lakes and what is shown. */}
-      {whole === 'map' && (space && isSpaceMap(space) ? <div className="panel" data-testid="looks-space"><SkyLookDialog inPanel /></div> : <div className="panel" data-testid="looks-map-itself"><h3>The map itself</h3><ShowDialog inPanel /></div>)}
+      {whole === 'map' && (space && isSpaceMap(space) ? <div className="panel" data-testid="looks-space"><SkyLookDialog inPanel /></div> : <div className="panel" data-testid="looks-map-itself"><h3>The map itself</h3>{space && flatOf(space) && <div className="looks-flat-look" data-testid="looks-flat-look"><LookChooser spaceId={space.id} /> <button className="small" onClick={() => s.set({ dialog: 'flat-look' })} data-testid="looks-flat-colours">Colours…</button></div>}<ShowDialog inPanel /></div>)}
       {sel?.kind === 'entity' && (multi ? <MultiLooks ids={multi} /> : drawingNow(s) ? <DrawingLooks owner={sel.id} drawing={drawingNow(s)!.drawing} /> : <EntityLooks id={sel.id} />)}
       {sel?.kind === 'layer' && (drawingNow(s) ? <DrawingLooks owner={sel.id} drawing={drawingNow(s)!.drawing} /> : <LayerLooks id={sel.id} />)}
       {sel?.kind === 'feature' && <FeatureLooks id={sel.id} />}
       {sel?.kind === 'event' && <EventLooks id={sel.id} />}
       {sel?.kind === 'group' && <GroupLooks id={sel.id} />}
-      {sel && sel.kind !== 'entity' && sel.kind !== 'layer' && sel.kind !== 'feature' && sel.kind !== 'event' && sel.kind !== 'group' && <Hint />}
+      {sel?.kind === 'flat' && <FlatThingKindLooks id={sel.id} />}
+      {sel?.kind === 'flat' ? null : sel?.kind === 'star' && ownSystemOn(space) ? <OwnBodyLooks id={sel.id} /> : sel && sel.kind !== 'entity' && sel.kind !== 'layer' && sel.kind !== 'feature' && sel.kind !== 'event' && sel.kind !== 'group' && <Hint />}
     </div>
   );
 }

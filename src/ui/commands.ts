@@ -36,6 +36,8 @@ export interface Command {
   /** Whether it is in its menu at all now (a panel that cannot be opened in the page worked in is left out). */
   visible?: (s: AppStore) => boolean;
   checked?: (s: AppStore) => boolean;
+  /** (flatcity-76, D584) Its name now, where it follows the map viewed (a city's districts). */
+  nameNow?: (s: AppStore) => string;
   /** (D551, views-76) Why it is greyed now, said under it in the menu. */
   why?: (s: AppStore) => string | undefined;
   /** (D548, shell-32) A key that depends on the map (a view's number), shown beside it. */
@@ -78,7 +80,7 @@ const panel = (id: string, name: string): Command => ({
 });
 // (shell-72, D553) In the Window menu the panels whose names are also studios' are called panels: Timeline, Looks, Time.
 const PANEL_MENU_NAMES: Record<string, string> = { timeline: 'Timeline panel', looks: 'Looks panel', timebar: 'Time bar' };
-const PANEL_COMMANDS = PANELS.filter((p) => p.id !== VIEWER).map((p) => panel(p.id, PANEL_MENU_NAMES[p.id] ?? p.title));
+const PANEL_COMMANDS = PANELS.filter((p) => p.id !== VIEWER).map((p) => ({ ...panel(p.id, PANEL_MENU_NAMES[p.id] ?? p.title), ...(p.id === 'countries' ? { nameNow: (s: AppStore) => (space(s)?.kind === 'plane' ? 'Districts' : p.title) } : {}) }));
 
 /** (D439) The views there are, as the View menu names them. */
 export const VIEW_KEYS: Partial<Record<ViewId, string>> = { map: 'Ctrl+1', terrain: 'Ctrl+2', globe: 'Ctrl+3' };
@@ -151,7 +153,7 @@ export const COMMANDS: Command[] = [
   { id: 'story-front', name: 'Bring to the front', visible: (s) => storyItemChosen(s), run: (s) => { const it = storyPlaced(s); if (it) orderItem(it, true); } },
   { id: 'story-back', name: 'Send to the back', visible: (s) => storyItemChosen(s), run: (s) => { const it = storyPlaced(s); if (it) orderItem(it, false); } },
   { id: 'story-lock', name: 'Lock in place', visible: (s) => storyItemChosen(s), enabled: (s) => storyPlaced(s)?.kind !== 'link', checked: (s) => { const it = storyPlaced(s); return !!it && it.kind !== 'link' && !!it.locked; }, run: (s) => { const it = storyPlaced(s); if (it) lockItem(it); } },
-  { id: 'merge', name: 'Merge countries…', enabled: (s) => world(s) && politicalChosen(s).length >= 2, run: (s) => s.set({ dialog: 'merge', mergeIds: politicalChosen(s) }) },
+  { id: 'merge', name: 'Merge countries…', nameNow: (s) => (space(s)?.kind === 'plane' ? 'Merge districts…' : 'Merge countries…'), enabled: (s) => world(s) && politicalChosen(s).length >= 2, run: (s) => s.set({ dialog: 'merge', mergeIds: politicalChosen(s) }) },
   { id: 'design', name: 'Design…', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
   // (D533, looks-11, -63, -90) The look copied and pasted; on the Looks page, Alone, the framing, the next country.
   { id: 'copy-look', name: 'Copy look', shortcut: 'Ctrl+Alt+C', enabled: (s) => world(s) && politicalChosen(s).length > 0, run: (s) => { copyLook(s.selection?.kind === 'entity' ? s.selection.id : politicalChosen(s)[0]); s.notify(); } },
@@ -362,7 +364,7 @@ export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
     // (present-71, D528) In Presentation the Map and History menus leave out what cannot be used there.
     if (s.mode === 'present' && (menu === 'map' || menu === 'history') && !canRun(c, s)) continue;
     const disabled = !canRun(c, s);
-    out.push({ label: c.name, run: () => c.run(store), testId: `command-${c.id}`, shortcut: c.keyNow?.(s) ?? c.shortcut, disabled, checked: c.checked?.(s), why: disabled ? c.why?.(s) ?? whyNot(c.id, s) : undefined, danger: c.danger, indent: c.indent, note: c.checked?.(s) ? c.note?.(s) : undefined });
+    out.push({ label: c.nameNow?.(s) ?? c.name, run: () => c.run(store), testId: `command-${c.id}`, shortcut: c.keyNow?.(s) ?? c.shortcut, disabled, checked: c.checked?.(s), why: disabled ? c.why?.(s) ?? whyNot(c.id, s) : undefined, danger: c.danger, indent: c.indent, note: c.checked?.(s) ? c.note?.(s) : undefined });
   }
   while (out.length && (out[out.length - 1] === 'divider' || 'heading' in (out[out.length - 1] as object))) out.pop();
   return out;

@@ -6,6 +6,7 @@
 // nearby, as on the timeline; Alt goes without), the date under the pointer is shown while it hovers, the wheel zooms
 // about the pointer (Shift moves along), a double-click shows the whole history. Organising events is the Timeline
 // studio's work; this bar is for drawing at the right moment.
+import { WorkYear } from './FlatBuild.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore, useLive, store } from '../store.ts';
 import { DateBar } from '../shell/Bars.tsx';
@@ -333,6 +334,7 @@ export function TimeBar() {
         {!studio && <span className="vsep" />}
         <HistoryPlayControls folded />
         <DateBar />
+        {studio && <WorkYear />}
         <span className="spacer" />
         {studio && !s.panelOpen('timeline') && <button className="small" onClick={() => s.openPanel('timeline')} title="Unfold the full Timeline here, over this line (its tracks, the story line, the events)" data-testid="unfold-timeline">▴ Timeline</button>}
         <button className="small" onClick={() => s.jumpTo('timeline')} title="Events in order, their groups and types, the table: the Timeline page" data-testid="open-timeline">Go to Timeline</button>

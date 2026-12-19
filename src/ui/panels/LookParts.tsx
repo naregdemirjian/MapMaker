@@ -17,6 +17,7 @@ import { HelpNote } from '../components/Help.tsx';
 import { recentDesigned } from '../looks-stage.ts';
 import type { World } from '../../world-model/world.ts';
 import type { MenuItem } from '../store.ts';
+import { isSpaceMap, spaceSettingsOf } from '../../world-model/world-settings.ts';
 
 /** A part of a thing's design: its Looks panel group (and the place in it), and what it holds now. */
 export interface Part { id: string; name: string; group: string; inner?: string; holds: string; drawing?: string; chip?: string; shown?: boolean; toggle?: (on: boolean) => void }
@@ -197,6 +198,31 @@ const WHOLE: Array<{ id: 'labels' | 'cities' | 'map'; name: string; holds: strin
 /** (looks-91) A part lit on the map while the pointer rests on it. */
 const lite = (p: Part | null) => { const want = p && !p.id.startsWith('feature:') ? p.id : null; if (store.partLit !== want) store.set({ partLit: want }); };
 
+/** (space-103, D583) The parts of a map of space, as the Looks panel's look of it holds them. */
+function skyParts(solar: boolean): Array<{ id: string; name: string; holds: string }> {
+  return [
+    ...(solar ? [{ id: 'planets', name: 'Sun and planets', holds: 'as photographed or drawn' }] : []),
+    { id: 'seen', name: 'Seen as', holds: 'in three dimensions or a flat chart' },
+    { id: 'stars', name: 'Stars', holds: 'colours, sizes, glows' },
+    { id: 'sky', name: 'Sky', holds: 'its colour and glow' },
+    { id: 'lines', name: solar ? 'Orbits, lines and names' : 'Lines, lanes and names', holds: 'grid, orbits, names' },
+    { id: 'realms', name: 'Realms', holds: 'held stars, borders' },
+  ];
+}
+
+/** Brings a part of the look of a map of space forward in the Looks panel: opened, scrolled to and lit. */
+function focusSkyPart(id: string) {
+  store.set({ selection: null, multi: null, designAll: 'map', drawingId: null });
+  store.openPanel('looks');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const el = document.querySelector<HTMLElement>(`.looks-panel [data-sky-part="${id}"]`);
+    if (!el) return;
+    if (el instanceof HTMLDetailsElement) el.open = true;
+    el.scrollIntoView({ block: 'start' });
+    el.classList.remove('part-lit'); void el.offsetWidth; el.classList.add('part-lit');
+  }));
+}
+
 export function LookPartsPanel() {
   const s = useStore();
   const w = s.lookWorld ?? s.world!;
@@ -209,6 +235,8 @@ export function LookPartsPanel() {
   const recent = recentDesigned().filter((r) => `${r.kind}:${r.id}` !== curKey).map((r) => ({ ...r, name: nameOf(w, r) })).filter((r) => r.name).slice(0, 5);
   const whole = !sel && s.designAll ? WHOLE.find((x) => x.id === s.designAll) : null;
   const nothingYet = !w.all('entity').length && !w.all('feature').length;
+  const sp = w.get('map_space', s.spaceId);
+  const spaceParts = !sel && isSpaceMap(sp) && (!s.designAll || s.designAll === 'map') ? skyParts(spaceSettingsOf(sp)?.catalogue === 'solar') : null;
   // (looks-81) A new drawing begins with the design tool used last.
   const lastTool = s.tool === 'shape' || s.tool === 'draw-pen' || s.tool === 'draw-brush' || s.tool === 'draw-text' ? s.tool : (s.lastDesignTool ?? 'shape');
   return (
@@ -237,6 +265,14 @@ export function LookPartsPanel() {
               title="Its effects (with its elevation and opacity) saved as a look of its own, under Saved looks, to give to anything" data-testid="parts-save-effect">Save this look…</button>
           )}
         </>
+      ) : spaceParts ? (
+        // (space-103, D583) A map of space: its own parts, each bringing its settings forward in the Looks panel.
+        <>
+          <div className="parts-title" data-testid="parts-title"><b>The map</b> <span className="muted">{spaceParts.length} parts</span></div>
+          <ul className="parts-list" data-testid="parts-space">
+            {spaceParts.map((p) => <li key={p.id} className="part-li"><span className="part-eye none" aria-hidden="true" /><button className="part-row" onClick={() => focusSkyPart(p.id)} title={`${p.name}: its settings in the Looks panel`} data-testid={`part-sky-${p.id}`}><span className="part-name">{p.name}</span><span className="part-holds muted">{p.holds}</span></button></li>)}
+          </ul>
+        </>
       ) : whole ? (
         <div className="parts-title" data-testid="parts-title"><b>{whole.name}</b> <span className="muted">{whole.holds}</span></div>
       ) : nothingYet ? (
@@ -259,7 +295,7 @@ export function LookPartsPanel() {
         {/* (Kept for the way to the layer viewed, D248.) */}
         {w.get('layer', s.layerId) && !(sel?.kind === 'layer' && sel.id === s.layerId) && <li><button className="part-row" onClick={() => choose('layer', s.layerId)} data-testid="parts-other-layer"><span className="part-name">Layer: {w.get('layer', s.layerId)!.name}</span></button></li>}
         {WHOLE.filter((x) => x.id !== 'cities' || w.all('entity').some((e) => e.type_id === 'settlement')).map((x) => (
-          <li key={x.id}><button className={`part-row ${whole?.id === x.id ? 'on' : ''}`} onClick={() => s.set({ selection: null, multi: null, designAll: x.id, drawingId: null })} data-testid={`parts-all-${x.id}`}><span className="part-name">{x.name}</span><span className="part-holds muted">{x.holds}</span></button></li>
+          <li key={x.id}><button className={`part-row ${whole?.id === x.id ? 'on' : ''}`} onClick={() => s.set({ selection: null, multi: null, designAll: x.id, drawingId: null })} data-testid={`parts-all-${x.id}`}><span className="part-name">{x.name}</span><span className="part-holds muted">{x.id === 'map' && isSpaceMap(sp) ? 'stars, sky, lines and names, realms' : x.holds}</span></button></li>
         ))}
       </ul>
       <HelpNote id="looks-parts"><p className="muted">A part chosen brings its settings forward in the Looks panel; its eye shows or hides it at once.</p></HelpNote>

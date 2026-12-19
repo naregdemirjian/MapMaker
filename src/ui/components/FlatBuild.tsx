@@ -1,5 +1,6 @@
 // The flat maps' workspace (D381, D390): the building tools in a column at the left of Map Studio (the steps in
 // making order) with each step's options beside it, the look and Send to… along the top, the layers grouped by kind, and the properties of the map and of the thing chosen.
+import { sideAlong } from '../flat-views.ts';
 import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
@@ -234,16 +235,25 @@ export function BuildBar() {
 
 /** Along the top, in the studios' bar (D390): the map's look, and sending it to other software. */
 /** "Work in this year" (D422): what is drawn is built in the timeline's year, what is deleted is gone from it. */
-function WorkYear() {
+// (flatcity-17, D584) Said as what it does, beside the date it takes its year from (Map Studio's time bar); in the top
+// bar only where no time bar shows; and a badge on the map while it is on.
+export function WorkYear() {
   const s = useStore();
   const sp = s.world?.get('map_space', s.spaceId);
-  if (!sp) return null;
+  if (!sp || !flatOf(sp)) return null;
   const year = calendarOfSpace(sp).toCivil(s.time).year;
   return (
-    <label className="check inline" title={`Working in a year: with this ticked, what you draw or make is built in the year the timeline shows (now ${year}); what you delete is gone from that year on and not erased (go back on the timeline and it stands again); a new fill replaces what stood in its place. Unticked, things have no years unless you type them`}>
-      <input type="checkbox" checked={s.flatFromYear} onChange={(e) => s.set({ flatFromYear: e.target.checked })} data-testid="flat-from-year" /> Work in {year}
+    <label className="check inline work-year" title={`With this ticked, what you draw or make is built in the year the timeline shows (now ${year}); what you delete is gone from that year on and not erased (go back on the timeline and it stands again); a new fill replaces what stood in its place. Unticked, things have no years unless you type them`}>
+      <input type="checkbox" checked={s.flatFromYear} onChange={(e) => s.set({ flatFromYear: e.target.checked })} data-testid="flat-from-year" /> New things start in {year}
     </label>
   );
+}
+/** (flatcity-17, D584) On the map while new things start in a year: which. */
+export function WorkYearBadge() {
+  const s = useStore();
+  const sp = s.world?.get('map_space', s.spaceId);
+  if (!s.flatFromYear || !sp || !flatOf(sp) || s.pageNow() !== 'map') return null;
+  return <div className="work-year-badge" data-testid="work-year-badge" title="What you draw now is built in this year; what you delete is gone from it (untick it beside the date)">Building in {calendarOfSpace(sp).toCivil(s.time).year}</div>;
 }
 
 /**
@@ -258,7 +268,7 @@ export function FlatTop() {
   return (
     <span className="flat-top">
       {/* (shell-46, D553) The Look and its colours are in Properties › This map (and the Looks page), not every minute's bar. */}
-      <WorkYear />
+      {!visiblePanels(s.dockNow()).includes('timebar') && <WorkYear />}
     </span>
   );
 }
@@ -780,6 +790,8 @@ export function FlatThingProperties({ id }: { id: string }) {
       </CornerMenu>
       {/* (flatcity-44) Repeat this…: the Repeat tool, with this thing as what is repeated. */}
       {!(t.kind === 'picture' && t.props.on === 'screen') && <button className="small" onClick={() => { enterRepeat(); store.set({ tool: 'build', flatTool: { ...store.flatTool, step: 'repeat' }, flatDraft: [], selection: null }); }} title="Place it again and again: along a line, in an area, round a ring (the Repeat tool, with this ready)" data-testid="flat-thing-repeat">Repeat this…</button>}
+      {/* (flatcity-41, D584) The side view along a street or river, or across a building. */}
+      {(t.kind === 'road' || t.kind === 'river' || t.kind === 'building') && <button className="small" onClick={() => sideAlong(t)} title={t.kind === 'building' ? 'Its buildings seen from the side, along a line across it' : 'Its buildings seen from the side, along it from end to end'} data-testid="flat-thing-side">Side view {t.kind === 'building' ? 'across it' : 'along it'}</button>}
       {/* (flatcity-28) A copy of one thing, beside it and chosen (Ctrl+C, Ctrl+V do the same). */}
       <button className="small" onClick={() => pasteCopied([t.id])} title="A copy beside it, chosen: drag it where it belongs (Ctrl+C, then Ctrl+V)" data-testid="flat-thing-copy">Copy</button>
       {t.kind !== 'name' && t.kind !== 'symbol' && !(t.kind === 'picture' && t.props.on === 'screen') && t.geom.length >= 4 && <TurnSize ids={[t.id]} free={!locked} onDone={(now) => { if (now[0]) s.set({ selection: { kind: 'flat', id: now[0] } }); }} />}

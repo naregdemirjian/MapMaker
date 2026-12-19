@@ -20,7 +20,7 @@ import { STEP_HOW } from '../flat-tool-state.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, flatOf } from '../../domain/flat.ts';
 import { FlatTop } from '../components/FlatBuild.tsx';
 import { UndoButtons, LastChange, SavedMark } from '../components/UndoButtons.tsx';
-import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour } from '../flat-views.ts';
+import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour, startSideLine } from '../flat-views.ts';
 import { terrainSourceOf } from '../../world-model/world-settings.ts';
 import { globeScope } from '../map-views.ts';
 
@@ -160,6 +160,7 @@ function ViewButton() {
                 {t.id === 'heights' && flat.f.heights && <span className="view-hour" title="The hour of the shadows (a spring day).">shadows at <select value={flat.f.hour} onChange={(e) => setShadowHour(Number(e.target.value))} data-testid="flat-hour">{SHADOW_HOURS.map((h) => <option key={h} value={h}>{h}:00</option>)}</select></span>}
               </label>
             ))}
+            {!presenting && <button className="view-sub link" onClick={() => { startSideLine(); setOpen(false); }} data-testid="view-side-line" title="Drag a line on the map to see its buildings from the side">Side view along a line…</button>}
           </div>}
           {/* (D551, views-42) In Presentation the globe is not missing without a word. */}
           {presenting && s.world?.get('map_space', s.spaceId) && globeScope(s.world.get('map_space', s.spaceId)) && <div className="view-note" data-testid="view-globe-films">Films of the globe are made in the Globe view, under Pictures and films.</div>}

@@ -19,6 +19,7 @@ import { eventVisible } from '../components/EventGroups.tsx';
 import { FillSwatch } from '../components/CountryFill.tsx';
 import { lookedEntity } from '../../domain/group-looks.ts';
 import { openMenu, entityMenu, groupMenu, eventMenu } from '../components/ContextMenu.tsx';
+import { sortedGroups } from '../components/EventGroups.tsx';
 import { showOnMap } from '../go-there.ts';
 import type { MenuItem } from '../store.ts';
 import { mapMenuItems } from '../link-actions.ts';
@@ -223,7 +224,20 @@ const EventRows = memo(function EventRows({ filter }: { sig: string; filter: str
   // (D537, history-46) A thin red line where the date viewed falls among them (the list is scrolled there).
   const after = shown.findIndex((e) => e.start_day > s.time.day || (e.start_day === s.time.day && e.start_ms > s.time.ms));
   const nowLine = <div key="now-line" className="events-now-line" data-testid="events-now-line" title={`The date viewed: ${fmt(s.time)}`} />;
-  return <>{shown.map((e, i) => [i === after ? nowLine : null, (
+  // (scale-25, D587) A small heading over each year's events (each decade's in a story of more than 300 years); the
+  // rows under a year's heading give only the day and the month.
+  const yearOf = (e: (typeof shown)[number]) => fmt(fromStore(e.start_day, e.start_ms), 'year');
+  const years = shown.map(yearOf), plain = years.every((y) => /^-?\d+$/.test(y));
+  const span = plain && shown.length ? Math.abs(Number(years[years.length - 1]) - Number(years[0])) : 0;
+  const byDecade = span > 300;
+  const headOf = (y: string) => (byDecade ? `${Math.floor(Number(y) / 10) * 10}s` : y);
+  const rowDate = (e: (typeof shown)[number], y: string) => {
+    if (byDecade) return fmt(fromStore(e.start_day, e.start_ms), e.precision === 'year' ? 'year' : 'day');
+    if (e.precision === 'year') return '';
+    const full = fmt(fromStore(e.start_day, e.start_ms), 'day');
+    return full.endsWith(y) ? full.slice(0, -y.length).replace(/[\s,]+$/, '') : full;
+  };
+  return <>{shown.map((e, i) => [i === after ? nowLine : null, (i === 0 || headOf(years[i]) !== headOf(years[i - 1])) ? <div key={`y-${i}`} className="events-year" data-testid="events-year">{headOf(years[i])}</div> : null, (
     <div key={e.id} className={`row one-line event-row ${chosenEv.has(e.id) ? 'sel' : ''} ${e.variant_group && !e.variant_active ? 'dim' : ''}`} data-testid={`event-row-${e.name}`} data-drop={`event:${e.id}`}
       onClick={(ev) => { s.pick('event', e.id, ev, order); if (!ev.ctrlKey && !ev.metaKey && !ev.shiftKey) s.setTime(fromStore(e.start_day, e.start_ms)); }}
       onDoubleClick={() => showOnMap('event', e.id)}
@@ -234,7 +248,7 @@ const EventRows = memo(function EventRows({ filter }: { sig: string; filter: str
         openMenu(ev, eventMenu(s.world!, ids), ids.length === 1 ? e.name : `${ids.length} events`);
       }}>
       {/* (D538, history-80) One line: the date in a column of its own, the name cut with … (whole on hover). */}
-      <span className="date">{fmt(fromStore(e.start_day, e.start_ms), e.precision === 'year' ? 'year' : 'day')}</span>{(() => { const c = typeColor(w, e.type_id); return c ? <span className="swatch" style={{ background: c }} title={`Type: ${w.get('event_type', e.type_id)?.name ?? e.type_id}`} data-testid={`event-type-swatch-${e.name}`} /> : null; })()}<span className="row-name" title={e.name}>{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}</span>
+      <span className="date" title={fmt(fromStore(e.start_day, e.start_ms), e.precision === 'year' ? 'year' : 'day')}>{rowDate(e, years[i])}</span>{(() => { const c = typeColor(w, e.type_id); return c ? <span className="swatch" style={{ background: c }} title={`Type: ${w.get('event_type', e.type_id)?.name ?? e.type_id}`} data-testid={`event-type-swatch-${e.name}`} /> : null; })()}<span className="row-name" title={e.name}>{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}</span>
     </div>
   )])}{after < 0 && shown.length > 0 ? nowLine : null}</>;
 });
@@ -310,6 +324,16 @@ export function ListPanel({ list }: { list: ListKind }) {
       {filtered && (
         <div className="list-filter">
           <input type="search" placeholder="Filter by name" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFilter(''); }} data-testid={`list-filter-${list}`} aria-label="Filter the list by name" />
+          {/* (scale-26, D587) Which groups the Events list shows, here too (the same choice as the Timeline page's Groups). */}
+          {list === 'events' && s.world && sortedGroups(s.world).length > 0 && <button className={`small${s.eventFilter ? ' on' : ''}`} onClick={(ev) => {
+            const groups = sortedGroups(s.world!), all = [...groups.map((g) => g.id), cmd.UNGROUPED], chosen = new Set(s.eventFilter ?? all);
+            const toggle = (id: string) => { const next = all.filter((g) => (g === id ? !chosen.has(g) : chosen.has(g))); s.set({ eventFilter: next.length === all.length ? null : next }); };
+            openMenu(ev, [
+              { label: 'Every group', checked: !s.eventFilter, run: () => s.set({ eventFilter: null }), testId: 'events-groups-all' },
+              ...groups.map((g): MenuItem => ({ label: g.name, checked: chosen.has(g.id), run: () => toggle(g.id), testId: `events-group-${g.name}` })),
+              { label: 'Events in no group', checked: chosen.has(cmd.UNGROUPED), run: () => toggle(cmd.UNGROUPED), testId: 'events-group-none' },
+            ], 'Groups shown');
+          }} title="Show only some groups of events (as the Timeline page's Groups do)" data-testid="events-groups">Groups ▾</button>}
         </div>
       )}
       {/* (D519, scale-9) Events hidden by the group filter said under the filter box, not after the last event. */}
@@ -350,16 +374,18 @@ export function ListPanel({ list }: { list: ListKind }) {
         <EntityRows sig={entitySig} section="countries" filter={filter} />
       </Section>;
       })()}
+      {/* (space-107, D583) A map of space draws no characters or cities: they are the project's, shown on its land maps. */}
+      {on('places') && isSpaceMap(currentSpace) && <div className="muted pad" data-testid="places-space-note">Characters and cities are not drawn on a map of space: they belong to the whole project and show on its land maps.</div>}
       {on('places') && <Section title="Characters" onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'character' })} addLabel="Character">
         {newEntityForm('characters')}
         <EntityRows sig={entitySig} section="characters" filter={filter} />
-        {!characters.length && !(newEntity?.type === 'character') && <div className="muted pad">None yet.{looksPage ? '' : ' Characters are points on the map that move over time.'}</div>}
+        {!characters.length && !(newEntity?.type === 'character') && <div className="muted pad">None yet.{looksPage || isSpaceMap(currentSpace) ? '' : ' Characters are points on the map that move over time.'}</div>}
       </Section>}
       {/* (flatcity-77) On a flat or city map a place is "+ Place". */}
       {on('places') && <Section title="Cities and others" onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'settlement' })} addLabel={currentSpace?.kind === 'plane' ? 'Place' : 'City'}>
         {newEntityForm('cities')}
         <EntityRows sig={entitySig} section="cities" filter={filter} />
-        {!others.length && newEntity?.type !== 'settlement' && <div className="muted pad">None yet.{looksPage ? '' : ' Cities are points on the map, founded and abandoned at dates.'}</div>}
+        {!others.length && newEntity?.type !== 'settlement' && <div className="muted pad">None yet.{looksPage || isSpaceMap(currentSpace) ? '' : ' Cities are points on the map, founded and abandoned at dates.'}</div>}
         {!looksPage && currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' && <button className="link pad-link" onClick={() => s.set({ dialog: 'add-cities' })} data-testid="open-add-cities" title="Present-day cities and capitals, picked by size and importance">Add today's cities…</button>}
       </Section>}
       {on('areas') && <Section title="Areas, lines and points" onAdd={looksPage ? undefined : () => { if (!featureLayers(s).length) { s.set({ dialog: 'new-layer', newLayerKind: 'line' }); return; } if (s.pageNow() !== 'history') s.jumpTo('history'); s.set({ tool: 'feature' }); }} addLabel={s.pageNow() === 'history' ? 'Draw' : 'Draw in History ↗'}>
