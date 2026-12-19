@@ -4,7 +4,7 @@ import { sideAlong } from '../flat-views.ts';
 import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
-import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
+import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, seaYearMoved, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, autoInterval, hasGroundTiles, groundYears, groundYearGone } from '../../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
@@ -384,18 +384,35 @@ function SeaLevels({ g, spaceId }: { g: NonNullable<FlatSettings['ground']>; spa
   const now = sp ? calendarOfSpace(sp).toCivil(s.time).year : 0, working = s.flatFromYear;
   const level = (v: string, d: number) => num(v, -11000, 9000, d);
   const shown = seaIn(g, now), seas = g.seas ?? [];
-  return <>
-    <label className="inline" title={working ? `Working in ${now}: the number you type is the sea's level from ${now} on; before, it stays as it was` : 'Ground below it is sea'}>{working ? `Sea level from ${now}` : 'Sea level'} <input type="number" step={1} value={working ? shown : g.sea}
-      onChange={(e) => s.execute((w) => (working ? seaFrom(w, spaceId, now, level(e.target.value, shown)) : setFlat(w, spaceId, { ground: { sea: level(e.target.value, 0) } }, 'Change the sea level')))} data-testid="ground-sea" /> m</label>
-    {seas.map((e) => (
-      <label className="inline sea-year" key={e.year} title={`From ${e.year} on the sea stands at this level, until the next year below`} data-testid={`sea-year-${e.year}`}>From {e.year} <input type="number" step={1} value={e.sea}
-        onChange={(ev) => s.execute((w) => seaFrom(w, spaceId, e.year, level(ev.target.value, e.sea)))} data-testid={`sea-year-level-${e.year}`} /> m
-        <button className="small" onClick={() => s.execute((w) => seaFrom(w, spaceId, e.year, null))} title="Take this year's level away" data-testid={`sea-year-remove-${e.year}`}>×</button></label>
-    ))}
-    {!seas.some((e) => e.year === now) && <button className="small link sea-add" onClick={() => s.execute((w) => seaFrom(w, spaceId, now, shown))} data-testid="sea-year-add"
-      title={`The sea can stand at another level from a year on: this adds ${now} (the year the timeline shows) to the list, for you to type its level. The map shows the shore of the year the timeline stands at; nothing else changes`}>+ Sea level from a year…</button>}
+  // (D619, mapstudio-115) One name and one table for the sea's levels over time, as on the Earth's maps ("Sea level over
+  // time": a date or year, its level, ×; "Add a date"). Here a level holds from its year until the next (the Earth's
+  // rises or falls steadily between its dates): said in the help.
+  return <div className="sea-flat" data-testid="sea-flat">
+    <div className="sea-flat-head">Sea level over time <Help label="About sea level over time">Ground below the sea's level is sea. The first row is the level at first; from each year below on, the sea stands at that year's level until the next year. The map shows the shore of the year the timeline stands at.</Help></div>
+    <table className="sea-level-table sea-keys">
+      <thead><tr><th>From</th><th>Sea level (m)</th><th /></tr></thead>
+      <tbody>
+        <tr>
+          <td title={working ? `Working in ${now}: the number you type is the sea's level from ${now} on; before, it stays as it was` : 'The level before any year below'}>{working ? `${now} (working in it)` : 'At first'}</td>
+          <td><input type="number" step={1} value={working ? shown : g.sea}
+            onChange={(e) => s.execute((w) => (working ? seaFrom(w, spaceId, now, level(e.target.value, shown)) : setFlat(w, spaceId, { ground: { sea: level(e.target.value, 0) } }, 'Change the sea level')))} data-testid="ground-sea" /></td>
+          <td />
+        </tr>
+        {seas.map((e) => (
+          <tr key={e.year} className="sea-year" title={`From ${e.year} on the sea stands at this level, until the next year below`} data-testid={`sea-year-${e.year}`}>
+            <td><input type="number" step={1} defaultValue={e.year} key={`y${e.year}`} aria-label="From the year" data-testid={`sea-year-year-${e.year}`}
+              onBlur={(ev) => { const y = Math.round(Number(ev.target.value)); if (Number.isFinite(y) && ev.target.value.trim() && y !== e.year) s.execute((w) => seaYearMoved(w, spaceId, e.year, y)); else ev.target.value = String(e.year); }}
+              onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }} /></td>
+            <td><input type="number" step={1} value={e.sea} onChange={(ev) => s.execute((w) => seaFrom(w, spaceId, e.year, level(ev.target.value, e.sea)))} data-testid={`sea-year-level-${e.year}`} /></td>
+            <td><button className="link" onClick={() => s.execute((w) => seaFrom(w, spaceId, e.year, null))} title="Remove this year" aria-label="Remove this year" data-testid={`sea-year-remove-${e.year}`}>×</button></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    {!seas.some((e) => e.year === now) && <button className="small sea-add" onClick={() => s.execute((w) => seaFrom(w, spaceId, now, shown))} data-testid="sea-year-add"
+      title={`A new row from ${now} (the year the timeline shows); its year can be changed in the row`}>Add a date</button>}
     {seas.length > 0 && shown !== g.sea && <span className="muted" data-testid="sea-year-now">The map shows {now}: the sea at {shown} m.</span>}
-  </>;
+  </div>;
 }
 
 const areaText = (m2: number) => (m2 >= 1e6 ? `${(m2 / 1e6).toLocaleString('en', { maximumFractionDigits: 1 })} km²` : m2 >= 1e4 ? `${(m2 / 1e4).toLocaleString('en', { maximumFractionDigits: 1 })} ha` : `${Math.round(m2).toLocaleString('en')} m²`);

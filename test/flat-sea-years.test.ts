@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { World } from '../src/world-model/world.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { invertDiffs } from '../src/world-model/schema.ts';
-import { createFlatPlan, flatOf, flatIn, seaIn, seaFrom, useYear, setFlat } from '../src/domain/flat.ts';
+import { createFlatPlan, flatOf, flatIn, seaIn, seaFrom, seaYearMoved, useYear, setFlat } from '../src/domain/flat.ts';
 import { applyRecipe, heightsOf, heightAt, planX, planY } from '../src/domain/flat-ground.ts';
 import { waterIndex, isWaterAt } from '../src/domain/flat-things.ts';
 import { sideView } from '../src/domain/flat-side.ts';
@@ -62,4 +62,21 @@ test('the sea by year: what works on the map takes the sea of the year shown', (
     assert.equal(isWaterAt(waterIndex(w, sp), at![0], at![1]), true, 'under the sea of 1950');
     assert.equal(sideView(w, sp, [at![0] - 50, at![1], at![0] + 50, at![1]], 20).sea, 10);
   } finally { useYear(null); }
+});
+
+test('(D619) the sea\'s table: a year moved to another with its level, in one step; onto a year that has one, it takes its place', () => {
+  const w = new World();
+  cmd.seedProject(w, 'P');
+  const sp = createFlatPlan(w, { name: 'Coast', width: 2000, height: 2000 }).result;
+  const f = () => flatOf(w.get('map_space', sp))!;
+  seaFrom(w, sp, 1900, 10);
+  seaFrom(w, sp, 2000, 25);
+  const r = seaYearMoved(w, sp, 1900, 1850);
+  assert.equal(r.label, 'The sea\'s level of 1900 moved to 1850');
+  assert.deepEqual(f().ground!.seas, [{ year: 1850, sea: 10 }, { year: 2000, sea: 25 }]);
+  w.applyDiffs(invertDiffs(r.diffs));
+  assert.deepEqual(f().ground!.seas, [{ year: 1900, sea: 10 }, { year: 2000, sea: 25 }], 'one undo');
+  seaYearMoved(w, sp, 1900, 2000);
+  assert.deepEqual(f().ground!.seas, [{ year: 2000, sea: 10 }]);
+  assert.throws(() => seaYearMoved(w, sp, 1777, 1800), /Nothing to move/);
 });

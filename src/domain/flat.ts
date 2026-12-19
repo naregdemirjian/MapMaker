@@ -358,6 +358,15 @@ export function seaFrom(world: World, spaceId: string, year: number, sea: number
   const seas = cleanSeas(sea === null ? rest : [...rest, { year: y, sea }]);
   return setFlat(world, spaceId, { ground: { seas: seas.length ? seas : undefined } }, label ?? (sea === null ? `The sea's level from ${y} taken away` : `The sea from ${y}: ${sea} m`));
 }
+/** (D619, mapstudio-115) A year of the sea's levels moved to another year (its level with it), in one step. */
+export function seaYearMoved(world: World, spaceId: string, from: number, to: number): CommandResult<void> {
+  const now = flatOf(world.get('map_space', spaceId));
+  if (!now?.ground) throw new Error('This map has no ground of its own: the sea has no level here.');
+  const y = Math.round(to), had = (now.ground.seas ?? []).find((e) => e.year === from);
+  if (!had || y === from) throw new Error('Nothing to move.');
+  const seas = cleanSeas([...(now.ground.seas ?? []).filter((e) => e.year !== from && e.year !== y), { year: y, sea: had.sea }]);
+  return setFlat(world, spaceId, { ground: { seas } }, `The sea's level of ${from} moved to ${y}`);
+}
 export function setFlat(world: World, spaceId: string, patch: Partial<Omit<FlatSettings, 'ground' | 'sheet'>> & { ground?: Partial<FlatGround> | null; sheet?: Partial<FlatSheet> }, label = 'Change the flat map'): CommandResult<void> {
   const sp = world.get('map_space', spaceId);
   const now = flatOf(sp);

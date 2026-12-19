@@ -2699,3 +2699,8 @@ input[type=color].unset { opacity: 0.35; }
 /* (D618, views-39) The sign on a place with a map of its own. */
 .own-map-sign { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 2px; height: 18px; min-width: 18px; padding: 0 3px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.45); background: rgba(22, 28, 36, 0.82); color: #e8eef6; font-size: 10.5px; line-height: 1; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
 .own-map-sign:hover { background: var(--accent, #4f8fe6); border-color: #fff; }
+.sea-flat { display: flex; flex-direction: column; gap: 4px; flex-basis: 100%; }
+.sea-flat-head { font-weight: 600; font-size: 12px; }
+.sea-flat .sea-level-table { table-layout: fixed; margin: 2px 0; }
+.sea-flat .sea-level-table th:last-child, .sea-flat .sea-level-table td:last-child { width: 22px; }
+.sea-flat .sea-level-table input[type=number] { width: 100%; min-width: 0; box-sizing: border-box; }
