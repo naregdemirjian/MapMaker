@@ -503,10 +503,12 @@ export class AppStore {
   storyDraft: StorySettings | null = null;
   storyTool: 'select' | 'note' | 'text' | 'link' = 'select';
   storyItem: string | null = null;
+  /** (storyline-16) Several things placed chosen at once (Ctrl+click, a box): counts only while it holds `storyItem`. */
+  storyMany: string[] = [];
   storyTab: 'look' | 'chosen' | 'added' = 'look';
   storyRefs = true;
   /** The story line as laid out (for the tests, to fit it in view and to bring an event into view). */
-  storyLaid: { stops: Array<{ id: string; line: string; kind: string; x0: number; x1: number; y: number; within: number; gathered?: string[] }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; paths: number; strands: number; gaps: number; bridges: number; ox: number; oy: number; width: number; height: number; moments: number; view: { w: number; h: number } } | null = null;
+  storyLaid: { stops: Array<{ id: string; line: string; kind: string; x0: number; x1: number; y: number; within: number; gathered?: string[] }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; paths: number; strands: number; gaps: number; bridges: number; ox: number; oy: number; width: number; height: number; moments: number; view: { w: number; h: number }; crossings?: () => { stems: number; bends: number; which: string[] } } | null = null;
   /** Move everything after (D245): moving an event, or its end, moves the events after it by as much. */
   timelineRipple = false;
   /**

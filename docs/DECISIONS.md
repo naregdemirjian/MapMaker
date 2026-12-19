@@ -61,6 +61,28 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D603. Story line: several things chosen; stems and bends kept off names (storyline-16, storyline-39; 19 December 2026)
+
+**Why.** Interface review: on the story line only one note, words or picture could be chosen at a time, so tidying
+meant moving each alone (storyline-16); and when zooming, the thin stems from a name to its stop, and the bends of
+lines, ran through other names (storyline-39).
+
+**Plan.** What the user sees: Ctrl+click adds a note, words, picture or line to those chosen (or takes it out); a
+box drawn round things chooses them all (only where it holds none are events chosen, as before). Dragging one of
+them moves them all by as much, locked ones staying; the arrow keys too; the right-click menu says "Lock these 3 in
+place" and "Delete these 3"; Delete and the Lock command act on all. One step to undo each. Names: when a name is
+placed, a place where its stem runs through no name already placed comes first, then one where it lies over fewer
+stems of what follows, then the nearest (it may slide along its stem as before). Could break: the room the names
+take (the D569 test of names stacking in the room), one-thing choosing (handles show only when one is chosen).
+
+**Measured** (the Mongols example, 1,916 x 1,118, six zoom steps; stems through other names / bend segments through
+names): before 219 / 80; with the stem rule 147 / 59; with the rule against lying over later stems too 131 / 62
+(kept). The first zoom step (gathered stacks) is as before, about 45 there. Tried and not kept: treating the drawn
+stems as things names must avoid: it broke the names' room (D569's test, 19 instead of three times as many).
+
+**Checked.** Type check; `npm test` (new `test/story-chosen.test.ts`; `test/storyline.test.ts` 12 of 12); build;
+in the test browser: two notes chosen with Ctrl+click and by a box, moved together (both 40 up), locked, deleted.
+
 ### D602. The chosen country, person or event kept across maps (journeys-17; 19 December 2026)
 
 **Why.** Interface review: switching maps (the map chooser, the Maps list, a copy of the map) dropped the choice and

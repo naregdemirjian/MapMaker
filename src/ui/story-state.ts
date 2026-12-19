@@ -4,6 +4,8 @@ import { store } from './store.ts';
 import { storySettings, saveStory, storiesOf, newItem, type StorySettings, type StoryItem } from '../domain/story.ts';
 import { THEMES, mergeStyle, type StoryStyle } from './story-style.ts';
 import type { World } from '../world-model/world.ts';
+import { chosenOf } from './story-chosen.ts';
+export { chosenOf };
 
 /** The story line viewed: the one chosen, else the project's first (null: none yet). */
 export function storyIdOf(world: World): string | null {
@@ -54,11 +56,35 @@ export function chosenItem(world: World): StoryItem | null {
   return storyNow(world).items.find((i) => i.id === id) ?? null;
 }
 
+/**
+ * (storyline-16) The things placed that are chosen: several (Ctrl+click, a box) while the list holds the one chosen
+ * last, else that one alone (choosing one thing anywhere ends a choice of several).
+ */
+export function chosenItems(): string[] {
+  return chosenOf(store.storyItem, store.storyMany);
+}
+
+/** (storyline-16) A thing placed added to those chosen, or taken out of them (Ctrl+click). */
+export function toggleChosen(id: string): void {
+  const now = chosenItems();
+  const next = now.includes(id) ? now.filter((x) => x !== id) : [...now, id];
+  store.set({ storyMany: next, storyItem: next[next.length - 1] ?? null, ...(next.length ? { selection: null, multi: null } : {}) });
+}
+
+/** (storyline-16) Several things placed locked in place, or all unlocked when all are locked (lines have no lock). */
+export function lockItems(items: StoryItem[]): void {
+  const lockable = items.filter((i) => i.kind !== 'link');
+  if (!lockable.length) return;
+  const lock = lockable.some((i) => !('locked' in i && i.locked));
+  const ids = new Set(lockable.map((i) => i.id));
+  changeStory((s) => ({ ...s, items: s.items.map((i) => (ids.has(i.id) && i.kind !== 'link' ? ({ ...i, locked: lock } as StoryItem) : i)) }), lock ? (ids.size > 1 ? `Lock ${ids.size} things in place` : 'Lock in place') : (ids.size > 1 ? `Unlock ${ids.size} things` : 'Unlock'));
+}
+
 /** Things placed taken away, with the lines drawn to them. */
 export function removeItems(ids: string[]): void {
   const gone = new Set(ids);
   changeStory((s) => ({ ...s, items: s.items.filter((i) => !gone.has(i.id) && !(i.kind === 'link' && ((('item' in i.from) && gone.has(i.from.item)) || (('item' in i.to) && gone.has(i.to.item))))) }), ids.length > 1 ? `Remove ${ids.length} things from the story line` : 'Remove from the story line');
-  store.set({ storyItem: null });
+  store.set({ storyItem: null, storyMany: [] });
 }
 
 /** (D522, storyline-28) What the item menu and the Edit menu both do to a placed thing. */

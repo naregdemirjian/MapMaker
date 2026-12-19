@@ -15,9 +15,11 @@ import { calendarNow } from './calendar-now.ts';
 import { flatTakeBack } from './flat-tool.ts';
 import { FLAT_TICKS, flatNow, setFlatTick } from './flat-views.ts';
 import { helpTextsOn, setHelpTexts } from './help.ts';
-import { removeItems, chosenItem, orderItem, duplicateItem, lockItem } from './story-state.ts';
+import { removeItems, chosenItem, chosenItems, orderItem, duplicateItem, lockItems, storyNow } from './story-state.ts';
 /** (D519, storyline-27) A thing placed on the story line is what is chosen (as the Delete key takes it, App.tsx). */
 const storyPlaced = (s: AppStore) => (s.world ? chosenItem(s.world) : null);
+/** (storyline-16) Every thing placed that is chosen (several, or the one). */
+const storyAllChosen = (s: AppStore) => { const w = s.world; if (!w) return []; const ids = new Set(chosenItems()); return storyNow(w).items.filter((i) => ids.has(i.id)); };
 const storyItemChosen = (s: AppStore) => s.pageNow() === 'timeline' && s.timelineView === 'story' && !s.selection && !s.multi && !!s.storyItem && !s.storyItem.startsWith('line:');
 import { Api } from './api.ts';
 import { canSize, offeredSizes, setUiSize, stepSize, uiSizeNow } from './ui-size.ts';
@@ -152,12 +154,13 @@ export const COMMANDS: Command[] = [
   // (continuity-14, D498) Right after a mistake Undo cannot mend: the versions and backups, found where Undo is.
   { id: 'versions-back', name: 'Go back to an earlier version…', run: dialog('versions') },
   { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (storyItemChosen(s) || s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0),
-    run: (s) => { if (storyItemChosen(s)) { removeItems([s.storyItem!]); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); } },
+    run: (s) => { if (storyItemChosen(s)) { removeItems(chosenItems()); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); } },
   // (D522, storyline-28) A placed thing chosen on the story line: what its own menu does, in the Edit menu too.
   { id: 'story-duplicate', name: 'Duplicate', visible: (s) => storyItemChosen(s), enabled: (s) => storyPlaced(s)?.kind !== 'link', run: (s) => { const it = storyPlaced(s); if (it) duplicateItem(it); } },
   { id: 'story-front', name: 'Bring to the front', visible: (s) => storyItemChosen(s), run: (s) => { const it = storyPlaced(s); if (it) orderItem(it, true); } },
   { id: 'story-back', name: 'Send to the back', visible: (s) => storyItemChosen(s), run: (s) => { const it = storyPlaced(s); if (it) orderItem(it, false); } },
-  { id: 'story-lock', name: 'Lock in place', visible: (s) => storyItemChosen(s), enabled: (s) => storyPlaced(s)?.kind !== 'link', checked: (s) => { const it = storyPlaced(s); return !!it && it.kind !== 'link' && !!it.locked; }, run: (s) => { const it = storyPlaced(s); if (it) lockItem(it); } },
+  // (storyline-16) With several chosen, all of them (all unlocked when all are locked).
+  { id: 'story-lock', name: 'Lock in place', visible: (s) => storyItemChosen(s), enabled: (s) => storyAllChosen(s).some((i) => i.kind !== 'link'), checked: (s) => { const all = storyAllChosen(s).filter((i) => i.kind !== 'link'); return all.length > 0 && all.every((i) => 'locked' in i && !!i.locked); }, run: (s) => lockItems(storyAllChosen(s)) },
   { id: 'merge', name: 'Merge countries…', nameNow: (s) => (space(s)?.kind === 'plane' ? 'Merge districts…' : 'Merge countries…'), enabled: (s) => world(s) && politicalChosen(s).length >= 2, run: (s) => s.set({ dialog: 'merge', mergeIds: politicalChosen(s) }) },
   { id: 'design', name: 'Looks of what is chosen…', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
   // (D533, looks-11, -63, -90) The look copied and pasted; on the Looks page, Alone, the framing, the next country.
