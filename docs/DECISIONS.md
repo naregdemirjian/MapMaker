@@ -61,6 +61,26 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D574. A small bar beside what is chosen on a flat or city map (flatcity-42, 19 December 2026)
+
+**Why.** Interface review, stage 4: the tools are at the far left and the settings at the far right, so the eye crosses
+the screen for every small change to the thing just drawn.
+**Plan (before building).** What the user sees: in Map Studio, with something chosen on a flat or city map, a dark bar
+just under it: its kind (roads, land, buildings, names), Copy, turn left and right by 15°, Delete; with several
+chosen, how many, Copy, the turns, Delete. The full settings stay at the right. How: `chosenOnScreen(view)` in
+`flat-tool.ts` gives the things and their box on the screen; the bar stands under the box's middle, clear of the size
+handle; with no room below, above the turn handle; never off the map. It hides while a thing is dragged, out of view,
+in Presentation, on the Timeline's small map, side by side, and while a picture is lined up. What could break: clicks
+on the map near the thing (the bar is a sibling of the map, so it takes only its own clicks), the handles (it stands
+clear of them), locked things (turn and delete greyed, as in the settings).
+**What.** `ui/components/FlatChosenBar.tsx` (in `MapView`), `ui/chosen-bar.ts` (`kindOf`, `barPlace`, `BAR_TURN`),
+`.flat-chosen-bar`. Its actions are the settings' own: `updateThing` for the kind and a symbol's or name's turn,
+`transformThings` about the middle, `pasteCopied`, `deleteFlat` (working in a year, deleting is "gone from" as ever).
+**Checked.** `test/chosen-bar.test.ts` (2). Scratch browser run at 1,916 × 1,118 on a new city: a house drawn and
+chosen: the bar under it, centred; kind House to Barn; turned; copied (the copy chosen); Ctrl+A: "2 chosen"; deleted,
+the bar gone; Undo brings it back. Two pictures looked at. `e2e/city-maps.e2e.ts` passes with the bar there.
+**Tried and not kept.** Placing the bar by an estimated width (it stood off centre by 25 px): it is centred by CSS now.
+
 ### D573. Each city maker inside the step it makes (flatcity-11, 19 December 2026)
 
 **Why.** Interface review, stage 4: 22 buttons in the tool column, and streets found in a second list ("Made for you")

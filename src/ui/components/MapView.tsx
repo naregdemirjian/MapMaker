@@ -13,6 +13,7 @@ async function newThingHere(type: 'settlement' | 'character', ll: [number, numbe
 import { ownersInRect, ownersAlong, ownerAtScreen, type MapAt } from '../map-select.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { FlatSideView } from './FlatSide.tsx';
+import { FlatChosenBar } from './FlatChosenBar.tsx';
 import { MAIN_BRANCH, isBaseEvent } from '../../world-model/schema.ts';
 import { branchName } from '../../temporal-engine/branches.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -2410,6 +2411,8 @@ export function MapView() {
       {callout && <div className="pick-note" data-testid="callout-pick-note">Click the place the callout points to · Esc: not now</div>}
       {presentation && <PreviewExtras frame={frame} />}
       {!presentation && <MapHud view={view} quiet={quiet} />}
+      {/* (flatcity-42, D574) What is done most to the thing chosen, beside it on the map. */}
+      {!presentation && !quiet && !side && <FlatChosenBar view={view} frame={frame} />}
       {!presentation && !quiet && <FlatSideView />}
       {!presentation && !quiet && <EmptySheetLine />}
       {!presentation && !quiet && <BlankPlanetLine />}
