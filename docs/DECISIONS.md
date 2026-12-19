@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D577. Leftovers: the story line's names, edges, guides and saving; "Saved" only once written (19 December 2026)
+
+**Why.** Leftover story line points of steps 3a.2 to 3a.6 and feedback-27 (list L1): line names pinned over their
+own lines and under the tool strip; lines from an event drawn through its name; no sign that the story line goes on
+out of view; no guides when placing; a saved picture whose size followed the zoom, of the whole only, with fonts of
+one computer; "Saved" said before the browser's save window was answered.
+
+**What.**
+- Line names (storyline-40): before the line's start as before; scrolled past it, pinned just above the line,
+  right of the tool strip, with a halo, drawn above the stops, and only while that line is in view.
+- A line drawn from an event leaves from the edge of its stop and name taken as one box (an open event: its box
+  with its title) (-32). A chosen note has a handle on each side; the left one widens it leftwards (-29).
+- Thin bars at the right and bottom edges where the story line goes on out of view; dragged, they move it (-67).
+  Guide lines (pink, dashed) while a note, words or a picture is dragged, where its edges or middle line up with
+  another thing's or with an event's stop (-68).
+- Save as a picture… (-47, -48, -51): the whole story line as drawn (its size in pixels said), 4,000 or 8,000
+  pixels wide; only the part in view (its size said), also twice as large; a drawing (SVG) whose words are pictures
+  of themselves made by this computer's fonts at three times the size, so it looks the same on any computer or
+  printer. Story design… leaves the bar while the design panel is in front (the bar stays one row).
+- Saved into the project's exports, "Saved … in the project's exports" with Show in folder only once the file is
+  written, as posters are: the story line's pictures and drawings, the globe's pictures and films (feedback-27,
+  `ui/save-export.ts`; the service's "send" also takes .mp4 and .webm). Without a project: "handed to the browser".
+
+**Checked.** Type check; story and story line tests (14 pass); build; in the test browser (Mongols, story line, a
+line per group, zoomed and scrolled): three names pinned, both scroll bars, the part in view saved (1,826 × 1,476)
+with "Saved … in the project's exports · Show in folder", the drawing with words as pictures saved (picture looked
+at).
+
+**Tried and not kept.** Words as true outlines in SVG: a browser cannot give a font's outlines without a font
+reader; the words drawn by the browser into pictures are the same on every computer, at three times the size.
+A preview picture for the sizes: the sizes are said in pixels instead (a thumbnail of a 10,000-pixel story line
+says little).
+
+**Left.** Several placed things chosen at once (storyline-16): the story line keeps one chosen thing
+(`storyItem`); plan: a list of chosen things, Ctrl+click and the box adding to it, the move, lock and delete
+acts of `story-state.ts` taking the list. Name ticks and bends crossing names (-39): the layout's placement of
+ticks and bends (`storyline-layout.ts`) must keep clear of other names: a layout change, judged on pictures.
+
 ### D576. Leftovers: the Timeline's tracks, Types tab and Table (19 December 2026)
 
 **Why.** Leftover points of steps 3a.4 to 3a.7 (list L1): names cut inside bars, events dragged to another track

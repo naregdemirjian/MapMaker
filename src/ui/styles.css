@@ -2590,3 +2590,10 @@ input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 .et th.et-sortable:hover, .et th.et-sortable.sorted { color: var(--text); }
 .et .et-type-word { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
 .et th.et-drawn-head { font-weight: normal; color: var(--muted); font-size: 11px; }
+/* (D577, storyline-67) The story line's thin scroll bars where it goes on out of view. */
+.sl-scroll { position: absolute; z-index: 4; background: rgba(255,255,255,0.22); border-radius: 3px; cursor: grab; }
+.sl-scroll:hover { background: rgba(255,255,255,0.4); }
+.sl-scroll.v { right: 2px; width: 6px; }
+.sl-scroll.h { bottom: 2px; height: 6px; }
+/* (D577, storyline-68) Guide lines while a placed thing is dragged. */
+.sl-guides line { stroke: #ff5ad1; stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }

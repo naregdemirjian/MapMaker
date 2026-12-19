@@ -1215,7 +1215,8 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             {all.length > 1 && <select value={id ?? ''} onChange={(e) => store.set({ storyId: e.target.value, storyDraft: null, storyItem: null })} title="Which story line to show" aria-label="Story line" data-testid="story-which">
               {all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>}
-            <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line" data-testid="story-design-open">Story design…</button>
+            {/* (D577) Not while the design panel is already in front beside it (the bar stays on one row). */}
+            {!(studio && (() => { const g = holderOf(s.dockNow(), 'story-design'); return !!g && g.active === 'story-design'; })()) && <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line" data-testid="story-design-open">Story design…</button>}
           </>;
         })()}
         <button className={`small tl-more ${!story && (s.timelineRipple || !s.timelineSnap) ? 'lit' : ''}`} onClick={(e) => openMenu(e, barMenu(), story ? 'The story line' : 'The timeline')} aria-haspopup="menu" title="Rarer choices: snapping, moving later events, the bars' colours, the strip of changes" data-testid="timeline-more">☰</button>
