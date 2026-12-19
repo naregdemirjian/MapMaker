@@ -14,7 +14,7 @@ change it when the user changes a wish.
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
   trying a thing again. **The next number is D623.**
 - No pull requests unless the user asks.
-- **Checklist**: not wanted (the user, 19 December; `docs/CHECKLIST_PLAN.md` kept).
+- **Checklist**: not wanted (19 December).
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.
 
@@ -95,7 +95,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **Galaxy maps (D434, D435, D487)**: 3D photographs. **Galaxy Studio** (D488–D491,
   `docs/research/galaxy-studio/`): overhauled in another session (18 December); leave it alone here.
 - **Star maps with borders (D452 to D482, `docs/STAR_MAPS_PLAN.md`)**: flat, in light-years, a screen of their own
-  (`src/ui/star/`); beside the 3D star maps (D110). Both kept (the user, 19 December).
+  (`src/ui/star/`); beside the 3D star maps (D110). Both kept (19 December).
 
 ## The user
 
