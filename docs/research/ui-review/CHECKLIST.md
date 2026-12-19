@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**1881 done, 13 not kept, 123 to do** of 2017.
+**1966 done, 13 not kept, 38 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -71,7 +71,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 3j.8 | Menus and bars, the start and projects, windows | 32 | 31 |
 | 3j.9 | Menus and bars, the start and projects, windows | 32 | 31 |
 | 4 | Big additions | 10 | 10 |
-| 5 | One name for each thing; the checklist closed | 93 | 0 |
+| 5 | One name for each thing; the checklist closed | 93 | 85 |
 
 ## 1.1. Quiet maps: a preview shows only the picture, one faint ☰
 
@@ -2194,96 +2194,96 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 5. One name for each thing; the checklist closed
 
-- [ ] `words-1` P1 change: Replace the window that opens after every stroke with a switch on the tool strip that stays set: 'Correct this…
-- [ ] `words-3` P1 words: Step 1 says 'Create a country under Countries and factions (+ New)', but in Map Studio that list is not on scr…
-- [ ] `history-87` P2 words: Choose one short name for the starting map (for example 'The map at the start') and one for changes made witho…
+- [x] `words-1` P1 change: Replace the window that opens after every stroke with a switch on the tool strip that stays set: 'Correct this… — D595-D597
+- [x] `words-3` P1 words: Step 1 says 'Create a country under Countries and factions (+ New)', but in Map Studio that list is not on scr… — D595-D597
+- [x] `history-87` P2 words: Choose one short name for the starting map (for example 'The map at the start') and one for changes made witho… — D595-D597
 - [ ] `journeys-17` P2 change: Keep the chosen country, person or event when switching maps, since they belong to the whole project. Today th…
-- [ ] `session-15` P2 add: Let the search box also find today's countries, regions, cities and rivers on an Earth map, from the data the …
-- [ ] `words-10` P2 add: Show each tool's key letter in a corner of its button, and offer short names under the icons, as the star map …
-- [ ] `words-11` P2 add: Let the number keys choose who gets the land (1 to 9 for the last owners used, 0 for nobody), as star maps alr…
-- [ ] `words-12` P2 add: Let a key (I, as on city maps) put the country under the pointer into 'Give to'.
-- [ ] `words-13` P2 add: Show 'Last change: … Undo' on the bottom line, as the star map screen does.
-- [ ] `words-16` P2 change: Give tools that do the same job the same key on both screens. The precise shape is G on planets but P on star …
-- [ ] `words-18` P2 change: Make the event at once and let its name be typed straight onto its bar, instead of opening the full New event …
-- [ ] `words-19` P2 hide: On a laptop the row wraps onto two lines. Put the buttons used less often ('Snap', 'Move everything after', an…
-- [ ] `words-21` P2 change: Group the keys by where they work (Map Studio and History, Looks, city maps, star maps, everywhere), and list …
-- [ ] `words-23` P2 change: Let a column's tabs wrap onto a second row (or shorten their names), so none hides behind the ‹ › arrows or is…
-- [ ] `words-24` P2 move: Make Looks a tab behind Properties instead of a second panel stacked under it (with nothing chosen it holds on…
-- [ ] `words-28` P2 move: Move these occasional commands from under the lists into each list's ≡ menu.
-- [ ] `words-29` P2 words: Name these buttons after what they make, like '+ Map', '+ Layer', '+ Character', '+ City', '+ Event' and the s…
-- [ ] `words-32` P2 add: Let a double-click on a map card make that map at once.
-- [ ] `words-33` P2 hide: Until the first map exists, hide the timeline's buttons, the 'Export data (GeoJSON, CSV)…' link and the 'Histo…
-- [ ] `words-34` P2 hide: While there is no shot yet, show one clear invitation in the Shots list and keep the rest quiet: the Shot pane…
-- [ ] `words-35` P2 change: Let '+ Shot' open a short list: 'From the date I am viewing' and the events by name. Today it uses whatever ev…
-- [ ] `words-42` P2 add: Give the star map screen a Help entry with its keys and first steps, like the Help menu on the other screens.
-- [ ] `words-46` P2 words: Use one word for land holders on each kind of map (countries on planets, districts on city maps, powers on sta…
-- [ ] `words-48` P2 change: Where Undo can bring it back, delete at once and show 'Undo' on the bottom line, instead of the computer's pla…
-- [ ] `words-49` P2 hide: Some notes are long paragraphs (the Planet Studio's about 70 words, the deep-time Earth's about 110 with sourc…
-- [ ] `words-53` P2 words: The empty Countries list says only 'None yet.', while the Characters and Cities lists explain what to do; say …
-- [ ] `words-61` P2 fault: The small map's caption ('250 million years ago · Permo-Triassic Boundary · PA') lies over the map and is cut …
+- [x] `session-15` P2 add: Let the search box also find today's countries, regions, cities and rivers on an Earth map, from the data the … — D595-D597
+- [x] `words-10` P2 add: Show each tool's key letter in a corner of its button, and offer short names under the icons, as the star map … — D595-D597
+- [x] `words-11` P2 add: Let the number keys choose who gets the land (1 to 9 for the last owners used, 0 for nobody), as star maps alr… — D595-D597
+- [x] `words-12` P2 add: Let a key (I, as on city maps) put the country under the pointer into 'Give to'. — D595-D597
+- [x] `words-13` P2 add: Show 'Last change: … Undo' on the bottom line, as the star map screen does. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-16` P2 change: Give tools that do the same job the same key on both screens. The precise shape is G on planets but P on star … — D595-D597
+- [x] `words-18` P2 change: Make the event at once and let its name be typed straight onto its bar, instead of opening the full New event … — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-19` P2 hide: On a laptop the row wraps onto two lines. Put the buttons used less often ('Snap', 'Move everything after', an… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-21` P2 change: Group the keys by where they work (Map Studio and History, Looks, city maps, star maps, everywhere), and list … — D595-D597
+- [x] `words-23` P2 change: Let a column's tabs wrap onto a second row (or shorten their names), so none hides behind the ‹ › arrows or is… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-24` P2 move: Make Looks a tab behind Properties instead of a second panel stacked under it (with nothing chosen it holds on… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-28` P2 move: Move these occasional commands from under the lists into each list's ≡ menu. — D595-D597
+- [x] `words-29` P2 words: Name these buttons after what they make, like '+ Map', '+ Layer', '+ Character', '+ City', '+ Event' and the s… — D595-D597
+- [x] `words-32` P2 add: Let a double-click on a map card make that map at once. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-33` P2 hide: Until the first map exists, hide the timeline's buttons, the 'Export data (GeoJSON, CSV)…' link and the 'Histo… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-34` P2 hide: While there is no shot yet, show one clear invitation in the Shots list and keep the rest quiet: the Shot pane… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-35` P2 change: Let '+ Shot' open a short list: 'From the date I am viewing' and the events by name. Today it uses whatever ev… — D595-D597
+- [x] `words-42` P2 add: Give the star map screen a Help entry with its keys and first steps, like the Help menu on the other screens. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-46` P2 words: Use one word for land holders on each kind of map (countries on planets, districts on city maps, powers on sta… — D595-D597
+- [x] `words-48` P2 change: Where Undo can bring it back, delete at once and show 'Undo' on the bottom line, instead of the computer's pla… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-49` P2 hide: Some notes are long paragraphs (the Planet Studio's about 70 words, the deep-time Earth's about 110 with sourc… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-53` P2 words: The empty Countries list says only 'None yet.', while the Characters and Cities lists explain what to do; say … — D595-D597
+- [x] `words-61` P2 fault: The small map's caption ('250 million years ago · Permo-Triassic Boundary · PA') lies over the map and is cut … — already done by earlier steps (D595-D597 give evidence)
 - [ ] `words-62` P2 fault: The names Mercury, Venus, Sun and Earth pile on top of each other at the centre.
-- [ ] `words-63` P2 fault: The ruler mixes three ways of writing years: '1 million years ago', '1 BCE' and '1,000,000'.
-- [ ] `words-64` P2 fault: The labels in the 'All changes (1312)' strip overlap and cannot be read, on a laptop and even at full width.
-- [ ] `words-65` P2 add: The Tracks view shows empty rows with no message and no '+ Event', while Story line, Table and Outline have bo…
-- [ ] `words-68` P2 add: Search finds countries, places, events and layers but not maps; let it find a map by name and open it.
-- [ ] `words-8` P2 words: Cut the Timeline page's hint to one short sentence that starts with the best tip: 'Double-click empty time on …
-- [ ] `dialogs-163` P3 words: Write 'and', not '&', in tool names ('Areas, lines & points', 'Characters & cities', 'Advance & buffer zone') …
-- [ ] `history-117` P3 words: Write the play speeds in words, '1 day a second' and '5 years a second', instead of '1 day/s' and '5 years/s'.
-- [ ] `journeys-23` P3 change: Open the copy at the view of the map it came from. Today it opens zoomed out to the whole world.
+- [x] `words-63` P2 fault: The ruler mixes three ways of writing years: '1 million years ago', '1 BCE' and '1,000,000'. — D595-D597
+- [x] `words-64` P2 fault: The labels in the 'All changes (1312)' strip overlap and cannot be read, on a laptop and even at full width. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-65` P2 add: The Tracks view shows empty rows with no message and no '+ Event', while Story line, Table and Outline have bo… — D595-D597
+- [x] `words-68` P2 add: Search finds countries, places, events and layers but not maps; let it find a map by name and open it. — D595-D597
+- [x] `words-8` P2 words: Cut the Timeline page's hint to one short sentence that starts with the best tip: 'Double-click empty time on … — D595-D597
+- [x] `dialogs-163` P3 words: Write 'and', not '&', in tool names ('Areas, lines & points', 'Characters & cities', 'Advance & buffer zone') … — D595-D597
+- [x] `history-117` P3 words: Write the play speeds in words, '1 day a second' and '5 years a second', instead of '1 day/s' and '5 years/s'. — D595-D597
+- [x] `journeys-23` P3 change: Open the copy at the view of the map it came from. Today it opens zoomed out to the whole world. — D595-D597
 - [ ] `scale-14` P3 fault: Names moved up or down to make room touch the next one, so two countries read as one: 'Trinidad and Tobago' ov…
 - [ ] `scale-15` P3 fault: A person's name is drawn over a country's: 'Nelson Mandela' and his dot hide 'Swaziland' at world zoom; let pe…
 - [ ] `scale-16` P3 fault: The zoom buttons cover the names under them ('Spain' is half hidden at laptop size); keep names clear of them.
-- [ ] `scale-17` P3 fault: A long map name is cut with no '…': 'Africa and the Middle East at the end of the colonial empire' shows as 'A…
-- [ ] `scale-20` P3 fault: Each group gets a line of its own ('Add to …', 'Move to …') and the menu never scrolls, so with about 25 group…
-- [ ] `scale-30` P3 fault: When the date has a time of day ('26 March 1971 12:00'), the time runs into the calendar sign.
-- [ ] `session-23` P3 add: Add 'Show the exports folder' to the File menu, so films and posters can be found from any page. Today it is o…
-- [ ] `shell-106` P3 words: Use one word, 'Looks', for how things are drawn, everywhere: today the Edit menu says 'Design: the looks of wh…
-- [ ] `starmap-120` P3 words: Give the land tools the same names on star maps as in the studios: 'Area brush', 'Precise area' and 'Area poin…
-- [ ] `starmap-142` P3 words: Word the 'Nobody' choice one way everywhere; today it reads 'Nobody (clear territory)', 'Nobody (no man's land…
-- [ ] `timeline-115` P3 words: Give alternative timelines one name everywhere, with ⑂ as its sign: today they are 'Alternative timelines (bra…
-- [ ] `words-100` P3 hide: Show the tip under the list only until the first effect has been used.
-- [ ] `words-101` P3 hide: Hide the effect groups meant for countries where there are no countries.
-- [ ] `words-103` P3 move: Move the city map's look switches out of the top bar into a small ☰ in the map's corner. Keep 'Close-up' and '…
-- [ ] `words-105` P3 words: Leave 'seed' and its number out of button names (just 'Another galaxy', or 'Try another ⟳'), and show the numb…
-- [ ] `words-106` P3 words: Call this view 'Plain map'.
-- [ ] `words-107` P3 words: Mark every jump to another studio with ↗, and keep '…' for buttons that open a window.
-- [ ] `words-108` P3 words: Call it 'New map' everywhere.
-- [ ] `words-109` P3 words: Call the plain type 'Other' or 'General', so an event does not read 'Type: Event'.
-- [ ] `words-110` P3 fault: Every type shows the same blue box, although none has a colour of its own yet. Show an empty box until a colou…
-- [ ] `words-112` P3 words: Use one word for a ready-made set of looks on both screens.
-- [ ] `words-113` P3 words: Use the same label for the same field in both windows.
-- [ ] `words-117` P3 words: Say what it makes in plain words, for example 'Photo-like picture…'.
-- [ ] `words-120` P3 hide: Fold the opening paragraph ('Dates on this map are written, typed and chosen…') under a small 'What is this?'.
-- [ ] `words-121` P3 remove: The closing line 'This map uses the Gregorian calendar. Choose a calendar above…' repeats the heading, which a…
-- [ ] `words-122` P3 change: Each tool's whole hint shows twice, in its button's hover and on the bottom line once it is chosen (and the ba…
-- [ ] `words-124` P3 words: 'Version' means two things: a saved restore point (File › Versions and backups) and an event's 'Alternative ve…
+- [x] `scale-17` P3 fault: A long map name is cut with no '…': 'Africa and the Middle East at the end of the colonial empire' shows as 'A… — D595-D597
+- [x] `scale-20` P3 fault: Each group gets a line of its own ('Add to …', 'Move to …') and the menu never scrolls, so with about 25 group… — D595-D597
+- [x] `scale-30` P3 fault: When the date has a time of day ('26 March 1971 12:00'), the time runs into the calendar sign. — already done by earlier steps (D595-D597 give evidence)
+- [x] `session-23` P3 add: Add 'Show the exports folder' to the File menu, so films and posters can be found from any page. Today it is o… — D595-D597
+- [x] `shell-106` P3 words: Use one word, 'Looks', for how things are drawn, everywhere: today the Edit menu says 'Design: the looks of wh… — D595-D597
+- [x] `starmap-120` P3 words: Give the land tools the same names on star maps as in the studios: 'Area brush', 'Precise area' and 'Area poin… — D595-D597
+- [x] `starmap-142` P3 words: Word the 'Nobody' choice one way everywhere; today it reads 'Nobody (clear territory)', 'Nobody (no man's land… — D595-D597
+- [x] `timeline-115` P3 words: Give alternative timelines one name everywhere, with ⑂ as its sign: today they are 'Alternative timelines (bra… — D595-D597
+- [x] `words-100` P3 hide: Show the tip under the list only until the first effect has been used. — D595-D597
+- [x] `words-101` P3 hide: Hide the effect groups meant for countries where there are no countries. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-103` P3 move: Move the city map's look switches out of the top bar into a small ☰ in the map's corner. Keep 'Close-up' and '… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-105` P3 words: Leave 'seed' and its number out of button names (just 'Another galaxy', or 'Try another ⟳'), and show the numb… — D595-D597
+- [x] `words-106` P3 words: Call this view 'Plain map'. — D595-D597
+- [x] `words-107` P3 words: Mark every jump to another studio with ↗, and keep '…' for buttons that open a window. — D595-D597
+- [x] `words-108` P3 words: Call it 'New map' everywhere. — D595-D597
+- [x] `words-109` P3 words: Call the plain type 'Other' or 'General', so an event does not read 'Type: Event'. — D595-D597
+- [x] `words-110` P3 fault: Every type shows the same blue box, although none has a colour of its own yet. Show an empty box until a colou… — D595-D597
+- [x] `words-112` P3 words: Use one word for a ready-made set of looks on both screens. — D595-D597
+- [x] `words-113` P3 words: Use the same label for the same field in both windows. — D595-D597
+- [x] `words-117` P3 words: Say what it makes in plain words, for example 'Photo-like picture…'. — D595-D597
+- [x] `words-120` P3 hide: Fold the opening paragraph ('Dates on this map are written, typed and chosen…') under a small 'What is this?'. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-121` P3 remove: The closing line 'This map uses the Gregorian calendar. Choose a calendar above…' repeats the heading, which a… — D595-D597
+- [x] `words-122` P3 change: Each tool's whole hint shows twice, in its button's hover and on the bottom line once it is chosen (and the ba… — D595-D597
+- [x] `words-124` P3 words: 'Version' means two things: a saved restore point (File › Versions and backups) and an event's 'Alternative ve… — D595-D597
 - [ ] `words-126` P3 words: 'Studio' names both the pages (Map Studio) and a separate window (the Planet Studio); give the window another …
-- [ ] `words-129` P3 words: The map says '+ Star / + Planet / + Moon' while Properties says 'Add a star… / Add a planet… / Add a moon…'; u…
-- [ ] `words-130` P3 words: The map button 'Look…' and the Properties link 'How the stars look…' open the same window under two names.
-- [ ] `words-133` P3 words: Some tab hovers use technical words: 'shown counting in shots as {name}', 'a CSV file', 'feature layers'.
-- [ ] `words-135` P3 words: Replace 'manifest and compositing guide' with plain words, such as 'the credits file that comes with each expo…
-- [ ] `words-138` P3 words: A clicked place shows bare numbers such as '51.5074°, -0.1278°'; add N/S and E/W and use fewer decimals.
-- [ ] `words-140` P3 fault: It reads 'Takes 1 years'; write '1 year'.
-- [ ] `words-141` P3 words: Results read 'Layer on The solar system' (a capital 'The' mid-line) and 'Moon · Moon' with 'a moon of Earth' o…
-- [ ] `words-145` P3 words: Properties says only 'A map of space'; say what the map is, for example 'The solar system, on real orbits'.
-- [ ] `words-149` P3 words: '+ Draw' quietly opens 'New layer' when there is no layer yet; label it for what will happen.
-- [ ] `words-150` P3 words: The hover of each add button only repeats its label; say what it makes, or drop the hover.
+- [x] `words-129` P3 words: The map says '+ Star / + Planet / + Moon' while Properties says 'Add a star… / Add a planet… / Add a moon…'; u… — D595-D597
+- [x] `words-130` P3 words: The map button 'Look…' and the Properties link 'How the stars look…' open the same window under two names. — D595-D597
+- [x] `words-133` P3 words: Some tab hovers use technical words: 'shown counting in shots as {name}', 'a CSV file', 'feature layers'. — D595-D597
+- [x] `words-135` P3 words: Replace 'manifest and compositing guide' with plain words, such as 'the credits file that comes with each expo… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-138` P3 words: A clicked place shows bare numbers such as '51.5074°, -0.1278°'; add N/S and E/W and use fewer decimals. — D595-D597
+- [x] `words-140` P3 fault: It reads 'Takes 1 years'; write '1 year'. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-141` P3 words: Results read 'Layer on The solar system' (a capital 'The' mid-line) and 'Moon · Moon' with 'a moon of Earth' o… — D595-D597
+- [x] `words-145` P3 words: Properties says only 'A map of space'; say what the map is, for example 'The solar system, on real orbits'. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-149` P3 words: '+ Draw' quietly opens 'New layer' when there is no layer yet; label it for what will happen. — D595-D597
+- [x] `words-150` P3 words: The hover of each add button only repeats its label; say what it makes, or drop the hover. — D595-D597
 - [ ] `words-153` P3 change: The star screen puts the project name at the left and Find, Versions, History Health and Projects in the top b…
 - [ ] `words-155` P3 change: Some actions are blue text links (in Properties, under the lists) and others are buttons, with no clear rule; …
-- [ ] `words-156` P3 fault: The '10 ly' ring label is hidden under a star's name at the centre.
-- [ ] `words-157` P3 fault: The date is shown with wide gaps ('11    April    1241', '32    Harvest    33 AC').
-- [ ] `words-159` P3 fault: Track names are cut ('The Age of …') even on a wide screen, and group names on a laptop; let the name column w…
-- [ ] `words-160` P3 fault: The grey hint in the box, 'New group: a war, a dynasty, a region', is cut off.
-- [ ] `words-165` P3 fault: The line 'Pace: Starts and ends g…' is cut off.
-- [ ] `words-69` P3 change: After a new country is made, pick up the Territory brush with that country already in 'Give to', the way '+ Ch…
-- [ ] `words-72` P3 change: As long as the window stays, let it start on the answer given last time, instead of always on 'Correct this pe…
-- [ ] `words-73` P3 words: Say the 'it lasts until…' sentence once (today it stands under both choices), and move the closing note about …
-- [ ] `words-75` P3 fault: Planets and moons show 'Territory … no territory' and 'Territorial changes: None yet'. Leave these lines out, …
-- [ ] `words-79` P3 remove: There are two 'New project' buttons on the same screen. Keep one.
-- [ ] `words-83` P3 words: Say 'a character', as the lists and tools do, not 'a person'.
-- [ ] `words-84` P3 words: Name the tab 'Characters and cities', like the tool and the lists inside it ('Characters', 'Cities and others'…
-- [ ] `words-86` P3 words: Use 'Select', like the tool, in both places.
-- [ ] `words-88` P3 change: Make country groups and event groups the same way: either a '+ Group' button that opens a name box, as the oth…
-- [ ] `words-89` P3 change: Write headings in normal letters, a little bold, instead of small grey capitals.
-- [ ] `words-90` P3 remove: Drop a heading that only repeats the tab's name, and keep the '+' button on the list's top line.
-- [ ] `words-97` P3 hide: Show these two notes, as one full sentence, only while there is no group yet; after that, on hover.
+- [x] `words-156` P3 fault: The '10 ly' ring label is hidden under a star's name at the centre. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-157` P3 fault: The date is shown with wide gaps ('11    April    1241', '32    Harvest    33 AC'). — D595-D597
+- [x] `words-159` P3 fault: Track names are cut ('The Age of …') even on a wide screen, and group names on a laptop; let the name column w… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-160` P3 fault: The grey hint in the box, 'New group: a war, a dynasty, a region', is cut off. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-165` P3 fault: The line 'Pace: Starts and ends g…' is cut off. — D595-D597
+- [x] `words-69` P3 change: After a new country is made, pick up the Territory brush with that country already in 'Give to', the way '+ Ch… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-72` P3 change: As long as the window stays, let it start on the answer given last time, instead of always on 'Correct this pe… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-73` P3 words: Say the 'it lasts until…' sentence once (today it stands under both choices), and move the closing note about … — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-75` P3 fault: Planets and moons show 'Territory … no territory' and 'Territorial changes: None yet'. Leave these lines out, … — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-79` P3 remove: There are two 'New project' buttons on the same screen. Keep one. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-83` P3 words: Say 'a character', as the lists and tools do, not 'a person'. — D595-D597
+- [x] `words-84` P3 words: Name the tab 'Characters and cities', like the tool and the lists inside it ('Characters', 'Cities and others'… — D595-D597
+- [x] `words-86` P3 words: Use 'Select', like the tool, in both places. — D595-D597
+- [x] `words-88` P3 change: Make country groups and event groups the same way: either a '+ Group' button that opens a name box, as the oth… — D595-D597
+- [x] `words-89` P3 change: Write headings in normal letters, a little bold, instead of small grey capitals. — D595-D597
+- [x] `words-90` P3 remove: Drop a heading that only repeats the tab's name, and keep the '+' button on the list's top line. — D595-D597
+- [x] `words-97` P3 hide: Show these two notes, as one full sentence, only while there is no group yet; after that, on hover. — already done by earlier steps (D595-D597 give evidence)

@@ -20278,8 +20278,8 @@
    "size": "medium",
    "where": "History › Territory brush › the window 'What does this drawing mean?'",
    "text": "Replace the window that opens after every stroke with a switch on the tool strip that stays set: 'Correct this period' or 'A new change from this date'. Star maps already have this ('Set up / correct' or 'Change on …'). Add 'Ask each time' as a third choice.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-3",
@@ -20290,8 +20290,8 @@
    "size": "small",
    "where": "Properties panel › Getting started › step 1",
    "text": "Step 1 says 'Create a country under Countries and factions (+ New)', but in Map Studio that list is not on screen. Make the words a link that opens the Countries list in History.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-8",
@@ -20302,8 +20302,8 @@
    "size": "small",
    "where": "Timeline page › hint on the bottom line",
    "text": "Cut the Timeline page's hint to one short sentence that starts with the best tip: 'Double-click empty time on a track for a new event there'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-10",
@@ -20314,8 +20314,8 @@
    "size": "medium",
    "where": "History, Map Studio and Looks › the tool column at the left",
    "text": "Show each tool's key letter in a corner of its button, and offer short names under the icons, as the star map screen already does, with a way to turn the names off.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-11",
@@ -20326,8 +20326,8 @@
    "size": "medium",
    "where": "History › land tools › 'Give to'",
    "text": "Let the number keys choose who gets the land (1 to 9 for the last owners used, 0 for nobody), as star maps already do for powers.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-12",
@@ -20338,8 +20338,8 @@
    "size": "small",
    "where": "History › land tools › on the map",
    "text": "Let a key (I, as on city maps) put the country under the pointer into 'Give to'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-13",
@@ -20350,8 +20350,8 @@
    "size": "small",
    "where": "Bottom line of the window (planet, city and space maps)",
    "text": "Show 'Last change: … Undo' on the bottom line, as the star map screen does.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-16",
@@ -20362,8 +20362,8 @@
    "size": "medium",
    "where": "Keys of the land tools on planet maps and star maps",
    "text": "Give tools that do the same job the same key on both screens. The precise shape is G on planets but P on star maps. The points tool is A on planets but E on star maps, and on planets E is the border eraser.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-18",
@@ -20374,8 +20374,8 @@
    "size": "medium",
    "where": "Timeline › double-click on empty time in a track",
    "text": "Make the event at once and let its name be typed straight onto its bar, instead of opening the full New event window.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-19",
@@ -20386,8 +20386,8 @@
    "size": "small",
    "where": "Timeline panel › its row of buttons",
    "text": "On a laptop the row wraps onto two lines. Put the buttons used less often ('Snap', 'Move everything after', and on the story line 'Lines', 'Spacing', 'Open all', 'Fold all', 'Design…') behind a ☰ at the end of the row.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-21",
@@ -20398,8 +20398,8 @@
    "size": "small",
    "where": "Help › Keyboard shortcuts",
    "text": "Group the keys by where they work (Map Studio and History, Looks, city maps, star maps, everywhere), and list Redo only once.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-23",
@@ -20410,8 +20410,8 @@
    "size": "small",
    "where": "Panel tabs in narrow columns (History, Timeline and Looks pages)",
    "text": "Let a column's tabs wrap onto a second row (or shorten their names), so none hides behind the ‹ › arrows or is cut ('Statistic', 'Calend', 'Effec', 'Pl'). In History seven tabs share one column and only three show; Maps and Effects could also leave it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-24",
@@ -20422,8 +20422,8 @@
    "size": "small",
    "where": "History and Timeline pages › the Looks panel under Properties",
    "text": "Make Looks a tab behind Properties instead of a second panel stacked under it (with nothing chosen it holds only a help paragraph).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-28",
@@ -20434,8 +20434,8 @@
    "size": "medium",
    "where": "History and Map Studio › the blue links under the lists ('New group…', 'Label style for all countries…', 'Add today's countries…', 'Import borders from files…', 'Add today's cities…', 'Event types…', 'Export data…')",
    "text": "Move these occasional commands from under the lists into each list's ≡ menu.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-29",
@@ -20446,8 +20446,8 @@
    "size": "small",
    "where": "History › '+ New' in the Countries list and '+ Draw' in the Areas list",
    "text": "Name these buttons after what they make, like '+ Map', '+ Layer', '+ Character', '+ City', '+ Event' and the star screen's '+ Power': use '+ Country' and '+ Area'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-32",
@@ -20458,8 +20458,8 @@
    "size": "small",
    "where": "Map Studio › map gallery (choosing the first map)",
    "text": "Let a double-click on a map card make that map at once.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-33",
@@ -20470,8 +20470,8 @@
    "size": "small",
    "where": "Map Studio, a new project before its first map",
    "text": "Until the first map exists, hide the timeline's buttons, the 'Export data (GeoJSON, CSV)…' link and the 'History Health ✓' button.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-34",
@@ -20482,8 +20482,8 @@
    "size": "small",
    "where": "Presentation › Shots page, before the first shot",
    "text": "While there is no shot yet, show one clear invitation in the Shots list and keep the rest quiet: the Shot panel, the Looks panel, the 'No shot selected.' line under the preview (wrong anyway when there are no shots), and the bottom line's 'Drag and scroll the preview to frame the shot', which shows on both Presentation pages even with no shot.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-35",
@@ -20494,8 +20494,8 @@
    "size": "small",
    "where": "Presentation › Shots list › '+ Shot'",
    "text": "Let '+ Shot' open a short list: 'From the date I am viewing' and the events by name. Today it uses whatever event happens to be chosen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-42",
@@ -20506,8 +20506,8 @@
    "size": "medium",
    "where": "Star map with borders › top bar",
    "text": "Give the star map screen a Help entry with its keys and first steps, like the Help menu on the other screens.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-46",
@@ -20518,8 +20518,8 @@
    "size": "medium",
    "where": "Whole app: the word for those who hold land, and for 'Give to'",
    "text": "Use one word for land holders on each kind of map (countries on planets, districts on city maps, powers on star maps) in tabs, headings, buttons and help; in hints call the receiver 'the one chosen in Give to', not 'owner', 'country or faction' or 'who gets the land'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-48",
@@ -20530,8 +20530,8 @@
    "size": "medium",
    "where": "Deleting things across the app (a country or an event in Properties, event types, groups, branches, star map parts)",
    "text": "Where Undo can bring it back, delete at once and show 'Undo' on the bottom line, instead of the computer's plain yes/no box (about 18 places today; the Groups panel already works this way).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-49",
@@ -20542,8 +20542,8 @@
    "size": "small",
    "where": "New map gallery › the note under each kind of map",
    "text": "Some notes are long paragraphs (the Planet Studio's about 70 words, the deep-time Earth's about 110 with source names); show the first sentence and fold the rest.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-53",
@@ -20554,8 +20554,8 @@
    "size": "small",
    "where": "Countries list, when empty",
    "text": "The empty Countries list says only 'None yet.', while the Characters and Cities lists explain what to do; say 'No countries yet: + Country makes one'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-60",
@@ -20578,8 +20578,8 @@
    "size": "small",
    "where": "Timeline page › Map (small preview), on planet maps",
    "text": "The small map's caption ('250 million years ago · Permo-Triassic Boundary · PA') lies over the map and is cut off.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-62",
@@ -20602,8 +20602,8 @@
    "size": "small",
    "where": "Galactic Ages example › timeline ruler",
    "text": "The ruler mixes three ways of writing years: '1 million years ago', '1 BCE' and '1,000,000'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-64",
@@ -20614,8 +20614,8 @@
    "size": "medium",
    "where": "Timeline page › All changes strip under the timeline",
    "text": "The labels in the 'All changes (1312)' strip overlap and cannot be read, on a laptop and even at full width.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-65",
@@ -20626,8 +20626,8 @@
    "size": "small",
    "where": "Timeline page › Tracks view, with no events",
    "text": "The Tracks view shows empty rows with no message and no '+ Event', while Story line, Table and Outline have both.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-68",
@@ -20638,8 +20638,8 @@
    "size": "small",
    "where": "Search box (top bar)",
    "text": "Search finds countries, places, events and layers but not maps; let it find a map by name and open it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-69",
@@ -20650,8 +20650,8 @@
    "size": "small",
    "where": "History › Countries list › '+ New'",
    "text": "After a new country is made, pick up the Territory brush with that country already in 'Give to', the way '+ Character' and '+ City' already pick up their tool.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-72",
@@ -20662,8 +20662,8 @@
    "size": "small",
    "where": "The window 'What does this drawing mean?'",
    "text": "As long as the window stays, let it start on the answer given last time, instead of always on 'Correct this period'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-73",
@@ -20674,8 +20674,8 @@
    "size": "small",
    "where": "The window 'What does this drawing mean?'",
    "text": "Say the 'it lasts until…' sentence once (today it stands under both choices), and move the closing note about the Border points tool into the hover of the 'Correct' choice.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-75",
@@ -20686,8 +20686,8 @@
    "size": "small",
    "where": "Properties of a planet or moon",
    "text": "Planets and moons show 'Territory … no territory' and 'Territorial changes: None yet'. Leave these lines out, as is already done for characters and cities.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-79",
@@ -20698,8 +20698,8 @@
    "size": "small",
    "where": "Start screen",
    "text": "There are two 'New project' buttons on the same screen. Keep one.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-83",
@@ -20710,8 +20710,8 @@
    "size": "small",
    "where": "Looks studio › 'Design something else' list and the Looks panel's text",
    "text": "Say 'a character', as the lists and tools do, not 'a person'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-84",
@@ -20722,8 +20722,8 @@
    "size": "small",
    "where": "History › 'Places' tab",
    "text": "Name the tab 'Characters and cities', like the tool and the lists inside it ('Characters', 'Cities and others').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-86",
@@ -20734,8 +20734,8 @@
    "size": "small",
    "where": "A group of countries: 'Choose all 12' in Properties, 'Select all 12' on right-click",
    "text": "Use 'Select', like the tool, in both places.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-88",
@@ -20746,8 +20746,8 @@
    "size": "small",
    "where": "Countries list 'New group…', and the Timeline's Groups panel ('New group:' box with '+ Group')",
    "text": "Make country groups and event groups the same way: either a '+ Group' button that opens a name box, as the other lists do, or the same always-open box in both.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-89",
@@ -20758,8 +20758,8 @@
    "size": "small",
    "where": "Panel headings in small grey capitals ('COUNTRIES AND FACTIONS', 'THIS MAP', 'TREATY LINES AND HANDLES')",
    "text": "Write headings in normal letters, a little bold, instead of small grey capitals.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-90",
@@ -20770,8 +20770,8 @@
    "size": "small",
    "where": "Lists whose heading repeats the tab: Maps, Layers, Events, Shots",
    "text": "Drop a heading that only repeats the tab's name, and keep the '+' button on the list's top line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-97",
@@ -20782,8 +20782,8 @@
    "size": "small",
    "where": "Timeline page › Groups panel › 'Each group a track of the timeline' and 'A group hidden leaves the timeline…'",
    "text": "Show these two notes, as one full sentence, only while there is no group yet; after that, on hover.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-100",
@@ -20794,8 +20794,8 @@
    "size": "small",
    "where": "Effects panel (History and Looks) › 'Drag an effect onto a country…'",
    "text": "Show the tip under the list only until the first effect has been used.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-101",
@@ -20806,8 +20806,8 @@
    "size": "small",
    "where": "Looks › Effects on a map without countries (solar system, galaxy)",
    "text": "Hide the effect groups meant for countries where there are no countries.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-103",
@@ -20818,8 +20818,8 @@
    "size": "medium",
    "where": "City map › top bar look switches ('Look Topographic', 'Colours…', 'Heights')",
    "text": "Move the city map's look switches out of the top bar into a small ☰ in the map's corner. Keep 'Close-up' and 'Tilted' at hand.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-105",
@@ -20830,8 +20830,8 @@
    "size": "small",
    "where": "'Seed' and seed numbers: 'Another galaxy (seed 235907)', 'Other stars (seed …)', the city ground's 'Seed 1 ⟳', the New map window",
    "text": "Leave 'seed' and its number out of button names (just 'Another galaxy', or 'Try another ⟳'), and show the number on hover.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-106",
@@ -20842,8 +20842,8 @@
    "size": "small",
    "where": "View button › 'Map'",
    "text": "Call this view 'Plain map'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-107",
@@ -20854,8 +20854,8 @@
    "size": "small",
    "where": "Buttons that go to another studio ('Set up this map in Map Studio…', 'Draw in History ↗', 'Open Timeline ↗', 'Make a shot ↗')",
    "text": "Mark every jump to another studio with ↗, and keep '…' for buttons that open a window.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-108",
@@ -20866,8 +20866,8 @@
    "size": "small",
    "where": "The New map window's names: Map › 'New map…', 'Open the gallery', '+ Map', and on the star screen 'New world or star map…'",
    "text": "Call it 'New map' everywhere.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-109",
@@ -20878,8 +20878,8 @@
    "size": "small",
    "where": "Event types › the first type, 'Event'",
    "text": "Call the plain type 'Other' or 'General', so an event does not read 'Type: Event'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-110",
@@ -20890,8 +20890,8 @@
    "size": "small",
    "where": "Event types window › colour boxes",
    "text": "Every type shows the same blue box, although none has a colour of its own yet. Show an empty box until a colour is picked.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-112",
@@ -20902,8 +20902,8 @@
    "size": "small",
    "where": "City map 'Look Topographic' and star maps' 'Themes'",
    "text": "Use one word for a ready-made set of looks on both screens.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-113",
@@ -20914,8 +20914,8 @@
    "size": "small",
    "where": "'Ends (optional, for animated changes)' in the drawing window and 'Ends (optional)' in New event",
    "text": "Use the same label for the same field in both windows.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-117",
@@ -20926,8 +20926,8 @@
    "size": "small",
    "where": "Galaxy and Milky Way maps › 'Render…'",
    "text": "Say what it makes in plain words, for example 'Photo-like picture…'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-120",
@@ -20938,8 +20938,8 @@
    "size": "small",
    "where": "Timeline page › Calendar panel",
    "text": "Fold the opening paragraph ('Dates on this map are written, typed and chosen…') under a small 'What is this?'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-121",
@@ -20950,8 +20950,8 @@
    "size": "small",
    "where": "Timeline page › Calendar panel, on a map with the usual calendar",
    "text": "The closing line 'This map uses the Gregorian calendar. Choose a calendar above…' repeats the heading, which already says 'Gregorian'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-122",
@@ -20962,8 +20962,8 @@
    "size": "small",
    "where": "Tool column hover, bottom line and the bar above the map",
    "text": "Each tool's whole hint shows twice, in its button's hover and on the bottom line once it is chosen (and the bar above the map repeats its name). Let the hover give only the name, the key and one short line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-124",
@@ -20974,8 +20974,8 @@
    "size": "small",
    "where": "Event properties › 'Alternative versions'; File menu › 'Versions and backups'",
    "text": "'Version' means two things: a saved restore point (File › Versions and backups) and an event's 'Alternative versions'. Rename the event's kind, for example 'Variants of this event', so it is mistaken neither for restore points nor for alternative timelines.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-126",
@@ -20998,8 +20998,8 @@
    "size": "small",
    "where": "Own solar system › add buttons on the map and in Properties",
    "text": "The map says '+ Star / + Planet / + Moon' while Properties says 'Add a star… / Add a planet… / Add a moon…'; use one form.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-130",
@@ -21010,8 +21010,8 @@
    "size": "small",
    "where": "Space maps › Look… button; Properties › How the stars look…",
    "text": "The map button 'Look…' and the Properties link 'How the stars look…' open the same window under two names.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-133",
@@ -21022,8 +21022,8 @@
    "size": "small",
    "where": "Panel tab hovers: Statistics, Table, Areas",
    "text": "Some tab hovers use technical words: 'shown counting in shots as {name}', 'a CSV file', 'feature layers'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-135",
@@ -21034,8 +21034,8 @@
    "size": "small",
    "where": "Data sources window",
    "text": "Replace 'manifest and compositing guide' with plain words, such as 'the credits file that comes with each export'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-138",
@@ -21046,8 +21046,8 @@
    "size": "small",
    "where": "Properties of a clicked place",
    "text": "A clicked place shows bare numbers such as '51.5074°, -0.1278°'; add N/S and E/W and use fewer decimals.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-140",
@@ -21058,8 +21058,8 @@
    "size": "small",
    "where": "Star map screen › Territory › change timing",
    "text": "It reads 'Takes 1 years'; write '1 year'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-141",
@@ -21070,8 +21070,8 @@
    "size": "small",
    "where": "Search results (top bar)",
    "text": "Results read 'Layer on The solar system' (a capital 'The' mid-line) and 'Moon · Moon' with 'a moon of Earth' on a second line; tidy them to one line, such as 'Moon · a moon of Earth'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-145",
@@ -21082,8 +21082,8 @@
    "size": "small",
    "where": "Properties › THIS MAP, on space maps",
    "text": "Properties says only 'A map of space'; say what the map is, for example 'The solar system, on real orbits'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-149",
@@ -21094,8 +21094,8 @@
    "size": "small",
    "where": "Areas list › + Draw",
    "text": "'+ Draw' quietly opens 'New layer' when there is no layer yet; label it for what will happen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-150",
@@ -21106,8 +21106,8 @@
    "size": "small",
    "where": "Lists › hover of the add buttons",
    "text": "The hover of each add button only repeats its label; say what it makes, or drop the hover.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-153",
@@ -21142,8 +21142,8 @@
    "size": "small",
    "where": "Star map screen › distance rings",
    "text": "The '10 ly' ring label is hidden under a star's name at the centre.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-157",
@@ -21154,8 +21154,8 @@
    "size": "small",
    "where": "Date box in the time bar and the Timeline panel",
    "text": "The date is shown with wide gaps ('11    April    1241', '32    Harvest    33 AC').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "words-159",
@@ -21166,8 +21166,8 @@
    "size": "small",
    "where": "Timeline › track and group names",
    "text": "Track names are cut ('The Age of …') even on a wide screen, and group names on a laptop; let the name column widen or show the full name on hover.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-160",
@@ -21178,8 +21178,8 @@
    "size": "small",
    "where": "Timeline page › Groups panel › new group box",
    "text": "The grey hint in the box, 'New group: a war, a dynasty, a region', is cut off.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "words-165",
@@ -21190,8 +21190,8 @@
    "size": "small",
    "where": "Star map screen › Territory › Pace",
    "text": "The line 'Pace: Starts and ends g…' is cut off.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "timeline-115",
@@ -21202,8 +21202,8 @@
    "size": "small",
    "where": "⑂ button, History menu, the Timeline page's Branches tab and strip, the timeline chooser in the top bar",
    "text": "Give alternative timelines one name everywhere, with ⑂ as its sign: today they are 'Alternative timelines (branches)…' in the History menu, 'Branches' on the Timeline page's tab and strip, a bare '⑂' on the top button, and also 'alternative histories' and 'Main timeline'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "history-117",
@@ -21214,8 +21214,8 @@
    "size": "small",
    "where": "Play speed chooser (History's time bar, the Timeline panel, the star map screen)",
    "text": "Write the play speeds in words, '1 day a second' and '5 years a second', instead of '1 day/s' and '5 years/s'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "history-87",
@@ -21226,8 +21226,8 @@
    "size": "medium",
    "where": "Properties and Looks › the starting map; changes made without an event, across the app and on the star map screen",
    "text": "Choose one short name for the starting map (for example 'The map at the start') and one for changes made without an event, use them everywhere, and say once that changes made outside any event are kept in the starting map; today there are eight names: 'Correct this period', 'Change without an event', 'No event', 'Starting map and changes without an event', 'Starting map (from the beginning)', 'Base world' (in Looks and on star maps), and on star maps 'Set up / correct' and 'Base world (from the beginning)'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "starmap-142",
@@ -21238,8 +21238,8 @@
    "size": "small",
    "where": "'Nobody' in Give to and the other owner choosers (planet maps; star map › Territory mode)",
    "text": "Word the 'Nobody' choice one way everywhere; today it reads 'Nobody (clear territory)', 'Nobody (no man's land)', 'Nobody (no longer held)', 'Nobody (release)', 'Nobody (clear it)' and 'Nobody (release it)'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "starmap-120",
@@ -21250,8 +21250,8 @@
    "size": "small",
    "where": "Star map › Territory mode › tool rail, against the studios' land tools",
    "text": "Give the land tools the same names on star maps as in the studios: 'Area brush', 'Precise area' and 'Area points' on the star map are 'Territory brush', 'Precise shape' and 'Border points' in the studios.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "dialogs-163",
@@ -21262,8 +21262,8 @@
    "size": "small",
    "where": "Tool names: hover hints, status line, Help › Keyboard shortcuts",
    "text": "Write 'and', not '&', in tool names ('Areas, lines & points', 'Characters & cities', 'Advance & buffer zone') in their hover hints, the status line and Help › Keyboard shortcuts, as list headings already do.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "shell-106",
@@ -21274,8 +21274,8 @@
    "size": "small",
    "where": "Edit menu › 'Design: the looks of what is chosen'; Looks studio and panel; Properties › 'Design…'; star screen › 'Style'",
    "text": "Use one word, 'Looks', for how things are drawn, everywhere: today the Edit menu says 'Design: the looks of what is chosen', Properties has 'Design…' buttons, the studio and panel say 'Looks', and the star screen's mode says 'Style'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "journeys-1",
@@ -21526,8 +21526,8 @@
    "size": "small",
    "where": "Map › Make a copy of this map",
    "text": "Open the copy at the view of the map it came from. Today it opens zoomed out to the whole world.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "journeys-24",
@@ -21730,8 +21730,8 @@
    "size": "medium",
    "where": "Top bar › Search… (Ctrl+F), on Earth maps",
    "text": "Let the search box also find today's countries, regions, cities and rivers on an Earth map, from the data the app already has, and move the map there. Now it finds only what the user made, and getting from the whole world to Europe took five turns of the mouse wheel.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "session-16",
@@ -21826,8 +21826,8 @@
    "size": "small",
    "where": "File menu",
    "text": "Add 'Show the exports folder' to the File menu, so films and posters can be found from any page. Today it is offered only on the Export page right after an export, and File › Versions and backups… › Show project folder opens only the folder above it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "session-24",
@@ -22462,8 +22462,8 @@
    "size": "small",
    "where": "Top bar › map chooser",
    "text": "A long map name is cut with no '…': 'Africa and the Middle East at the end of the colonial empire' shows as 'Africa and the Middle East', which reads as a whole name; use the empty room in the bar, or end cut names with '…' and show the whole on hover.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "scale-18",
@@ -22498,8 +22498,8 @@
    "size": "small",
    "where": "Right-click menu of an event or a country",
    "text": "Each group gets a line of its own ('Add to …', 'Move to …') and the menu never scrolls, so with about 25 groups on a laptop it runs past the bottom of the window and Delete cannot be reached; let the menu scroll inside the window, or put the groups in a sub-menu.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D595-D597"
   },
   {
    "pid": "scale-21",
@@ -22618,8 +22618,8 @@
    "size": "small",
    "where": "Time bar › date box",
    "text": "When the date has a time of day ('26 March 1971 12:00'), the time runs into the calendar sign.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps (D595-D597 give evidence)"
   },
   {
    "pid": "scale-31",
