@@ -409,6 +409,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
 
   // (Where the bars lie, for whoever asks from outside: the tests, and lists that scroll the timeline to an event.)
   const chosenIds = s.chosen('event'), chosenSet = new Set(chosenIds);
+  const problemEvs = s.problemEvents();
   const span = chosenIds.length > 1 ? spanOf(chosenIds.map((id) => preview?.at.get(id) ?? yearsOf(id)).filter((x): x is { ys: number; ye: number | null } => !!x)) : null;
   store.timelineLaid = { tracks: lay.tracks, top: RULER - scrolled, span: span ? [xOf(span.a), xOf(span.b)] : null };
 
@@ -566,6 +567,8 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             ctx.save(); ctx.lineWidth = 2; ctx.strokeStyle = '#5fd3ff';
             ctx.beginPath(); ctx.roundRect(b.x0 - 1.5, y - 1.5, Math.max(3, b.x1 - b.x0 + 3), BAR + 3, 4); ctx.stroke(); ctx.restore();
           }
+          // (D580, feedback-21) A History Health problem: a small round mark at the bar's start.
+          if (problemEvs.has(e.id)) { ctx.save(); ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(b.x0, y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#1a1a1a'; ctx.fillRect(b.x0 - 0.75, y - 3, 1.5, 3.6); ctx.fillRect(b.x0 - 0.75, y + 1.4, 1.5, 1.4); ctx.restore(); }
           // The colours of its other groups, as stripes along the bar's top edge.
           const gs = cmd.groupsOfEvent(world, e.id).filter((g) => g !== t.id);
           gs.forEach((g, k) => { ctx.fillStyle = groupColor.get(g) ?? '#888'; const gw = (b.x1 - b.x0) / gs.length; ctx.fillRect(b.x0 + k * gw, y, gw, 3); });

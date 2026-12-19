@@ -944,6 +944,8 @@ function EventPanel({ id }: { id: string }) {
           <button className="danger" onClick={() => { deleteEventsAsked([id]); if (!store.world?.get('event', id)) s.set({ selection: null, recordEventId: s.recordEventId === id ? null : s.recordEventId }); }} data-testid="event-delete">Delete this event</button>
         </MoreSettings>
       </>}</h3>
+      {/* (D580, feedback-21) A History Health problem said where the event is: what it clashes with, the way to it. */}
+      {(() => { const clash = s.problemEvents().get(id); return clash ? <div className="problem-line" data-testid="event-problem"><span className="problem-mark">!</span> {clash.length ? <>Clashes with {clash.slice(0, 3).map((n) => `“${n}”`).join(', ')}{clash.length > 3 ? ` and ${clash.length - 3} more` : ''}.</> : 'Has a problem in its history.'} <button className="small link" onClick={() => s.set({ dialog: 'health' })} data-testid="event-problem-show">History Health</button></div> : null; })()}
       {w.all('branch').length > 0 && (() => {
         // Which timeline it belongs to (D150): the one viewed, or the history it shares.
         const owner = e.branch_id || MAIN_BRANCH, row = w.get('branch', owner);

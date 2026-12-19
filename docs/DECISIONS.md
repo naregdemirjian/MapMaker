@@ -61,6 +61,36 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D580. Leftovers: History Health that says when and who and mends; locked land shown (19 December 2026)
+
+**Why.** Leftover feedback points (list L1): History Health listed problems in inner words, with no mend for two of its
+kinds, no date and no names; locked land was left out of a drawing without being shown; a change made during an undo
+was dropped.
+
+**What.**
+- Each problem row says the date, who each change gives land to and which wins now (feedback-23); the engine's
+  problems carry the other change, the moment, the other's end and the winner (`Conflict`).
+- Mends (feedback-6): "Let this one win" / "Let the other win" (the event set above the other); "Start it after the
+  other" for an overlap (the event moved, its dated changes with it). One undo step each, with Undo in the message.
+- Pointing at a row outlines the land in dispute on the map, orange (feedback-22); the list already stays beside it.
+- "This is meant" (feedback-24): out of the count; "Show the N marked as meant" at the foot brings them back. Kept on
+  this computer for each project, so the project itself does not change.
+- Broken rows (feedback-37): "Delete this change"; "Show event" only when the event is there; the box about deleted
+  countries only for changes that name deleted countries. Plain words (feedback-38): "Refers to something deleted",
+  "the one set to win", "A piece of land it used is gone." The Upkeep box plain, no problem edge (feedback-39).
+- Events with a problem marked (feedback-21): a small mark on the timeline's bar, on the Events list's row, and in the
+  event's Properties "Clashes with …" with the way to History Health. The strip of changes has no mark yet.
+- Locked land (feedback-19): outlined in red for three seconds; the message offers "Unlock and apply" (the edit taken
+  back, the countries unlocked, the edit made again; not within a stroke of many steps). A locked country in Give to
+  shows "Locked" and "Unlock" at once (feedback-20).
+- A change made while an undo is applied waits and is made right after it (feedback-44).
+
+**Checked.** Type check, build, 117 unit tests of the engine and history, a test browser run on Mongols with a clash
+made on purpose: the row's when and who, the outline on pointing, meant and shown again, "Let the other win" mended it.
+
+**Left.** feedback-33 (the busy cover with a count, work in pieces): the commands that add many countries are one
+step each; making them run in pieces is more than an hour.
+
 ### D579. Leftovers: History's words and small panels (19 December 2026)
 
 **Why.** Leftover History points of step 3b (list L1): words of the program's inside, several words for one act,

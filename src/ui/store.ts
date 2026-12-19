@@ -12,7 +12,7 @@ import { flatten, anchorIndices, type Anchor } from './bezier-path.ts';
 import { World } from '../world-model/world.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
 import { defaultShot, shotTransitions, type ShotSettings, type Ease } from '../presentation/sequence.ts';
-import { takeLockedSkipped, lockedSkippedIds, updateSequence, createSequence, addDrawingShape, drawingsOfOwner, removeDrawing, type CommandResult } from '../domain/commands.ts';
+import { takeLockedSkipped, lockedSkippedIds, setLocked, updateSequence, createSequence, addDrawingShape, drawingsOfOwner, removeDrawing, type CommandResult } from '../domain/commands.ts';
 import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind, type LL as DrawLL } from '../domain/drawings.ts';
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
 import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
@@ -519,6 +519,35 @@ export class AppStore {
    * of a History Health problem while its row is pointed at. `until`: when it goes (ms, performance.now), or kept.
    */
   mapOutline: { spaceId: string; faces: number[]; colour: string; until: number | null } | null = null;
+  /** Land outlined for `ms` (D580, feedback-19): then it goes by itself. */
+  flashOutline(spaceId: string, faces: number[], colour = '#ff5a5a', ms = 2500) {
+    if (!faces.length) return;
+    const mo = { spaceId, faces, colour, until: performance.now() + ms };
+    this.set({ mapOutline: mo });
+    setTimeout(() => { if (this.mapOutline === mo) this.set({ mapOutline: null }); }, ms + 50);
+  }
+  /**
+   * (D580, feedback-24) History Health problems marked "This is meant": out of the count, shown again on asking. Kept
+   * on this computer for each project (the project itself does not change).
+   */
+  meantProblems: string[] = [];
+  static problemKey(c: { kind: string; effectId: string; otherEventId?: string }) { return `${c.kind}|${c.effectId}|${c.otherEventId ?? ''}`; }
+  private meantLoadedFor: string | null = null;
+  meant(): Set<string> {
+    const id = this.projectId ?? '';
+    if (this.meantLoadedFor !== id) { this.meantLoadedFor = id; try { this.meantProblems = JSON.parse(localStorage.getItem(`mapmaker.meant.${id}`) ?? '[]') ?? []; } catch { this.meantProblems = []; } }
+    return new Set(this.meantProblems);
+  }
+  setMeant(key: string, on: boolean) {
+    const now = this.meant();
+    if (on) now.add(key); else now.delete(key);
+    this.meantProblems = [...now];
+    try { localStorage.setItem(`mapmaker.meant.${this.projectId ?? ''}`, JSON.stringify(this.meantProblems)); } catch { /* kept for this session */ }
+    this.problems.revision = -1;
+    this.notify();
+  }
+  /** The problems not marked "This is meant". */
+  liveConflicts() { const m = this.meant(); return this.engine ? this.engine.conflicts.filter((c) => !m.has(AppStore.problemKey(c))) : []; }
   timelineBarsBy: 'type' | 'group' = (() => { try { return localStorage.getItem('mapmaker.timeline.barsBy') === 'group' ? 'group' : 'type'; } catch { return 'type'; } })();
   timelineBranchRow = (() => { try { return localStorage.getItem('mapmaker.timeline.branchRow') !== 'off'; } catch { return true; } })();
   setTimelineDisplay(v: { barsBy?: 'type' | 'group'; branchRow?: boolean }) {
@@ -2614,7 +2643,8 @@ export class AppStore {
     if (!this.world || !this.engine || !this.projectId) return undefined;
     if (this.halted) { this.toast('Changes cannot be saved right now, so editing is paused.', 'refusal'); return undefined; }
     // An undo or redo on its way changes the map when it arrives: a change made meanwhile would be built on what is about to go.
-    if (this.stepping) { this.toast('One moment: the undo is still being applied.'); return undefined; }
+    // (D580, feedback-44) So a change made meanwhile waits and is made right after it, on the map as it then is.
+    if (this.stepping) { this.queue = this.queue.then(() => { this.execute(fn); }); return undefined; }
     let r: CommandResult<T>;
     takeLockedSkipped();
     try {
@@ -2632,7 +2662,19 @@ export class AppStore {
     const kept = takeLockedSkipped().map((name, i) => { const at = keptIds[i] ? this.engine?.nameAt(keptIds[i], this.time) : null; return at && at !== name ? `${at} (${name})` : name; });
     if (kept.length) {
       const who = kept.length > 4 ? `${kept.slice(0, 4).join(', ')} and ${kept.length - 4} more` : kept.length === 1 ? kept[0] : `${kept.slice(0, -1).join(', ')} and ${kept[kept.length - 1]}`;
-      this.toast(`The land of ${who} was left as it was: ${kept.length === 1 ? 'it is' : 'they are'} locked.`);
+      // (D580, feedback-19) The land left out outlined for a moment; "Unlock and apply" takes the edit back, unlocks
+      // them and makes it again (not offered within a stroke of many steps, whose undo takes back more).
+      const ids = keptIds.filter(Boolean);
+      try {
+        const st = this.engine.partitionState(this.spaceId, this.layerId, this.time), lockedSet = new Set(ids), faces: number[] = [];
+        for (const [f, v] of st) if (v.value && lockedSet.has(v.value)) faces.push(f);
+        this.flashOutline(this.spaceId, faces, '#ff5a5a', 3000);
+      } catch { /* no land to outline here */ }
+      const again = !this.gesture && r.diffs.length ? () => {
+        this.undo();
+        this.queue = this.queue.then(() => { if (this.execute((w) => setLocked(w, ids, false))) this.execute(fn); });
+      } : null;
+      this.toast(`The land of ${who} was left as it was: ${kept.length === 1 ? 'it is' : 'they are'} locked.`, 'info', again ? { label: 'Unlock and apply', run: again } : undefined);
     }
     this.validateSelection();
     // (D519, session-13) The years shown widen to take in what was drawn (never narrower: only further out).
@@ -2905,19 +2947,32 @@ export class AppStore {
    * with every other, which takes a while on a long history: so the count follows edits a moment
    * later instead of holding each one up (the dialog itself always shows the current list).
    */
-  private problems: { engine: Engine | null; revision: number; count: number; timer: ReturnType<typeof setTimeout> | undefined; seen?: Set<string> } = { engine: null, revision: -1, count: 0, timer: undefined };
+  private problems: { engine: Engine | null; revision: number; count: number; timer: ReturnType<typeof setTimeout> | undefined; seen?: Set<string>; events?: Map<string, string[]> } = { engine: null, revision: -1, count: 0, timer: undefined };
   /** When the user's own edit last changed the project (ms): a problem it makes is said at once (feedback-5). */
   private editedAt = 0;
+  /** (D580, feedback-21) Each event with a problem, and the events it clashes with (names), from the live problems. */
+  private problemEventMap(): Map<string, string[]> {
+    const m = new Map<string, string[]>();
+    const name = (id?: string) => (id ? this.world?.get('event', id)?.name ?? '' : '');
+    for (const c of this.liveConflicts()) {
+      const add = (a: string, b?: string) => { const l = m.get(a) ?? []; const n = b ? name(b) : ''; if (n && !l.includes(n)) l.push(n); m.set(a, l); };
+      add(c.eventId, c.otherEventId);
+      if (c.otherEventId) add(c.otherEventId, c.eventId);
+    }
+    return m;
+  }
+  /** The events with a History Health problem (worked out a moment after an edit, as the count is). */
+  problemEvents(): Map<string, string[]> { this.problemCount(); return this.problems.events ?? new Map(); }
   problemCount(): number {
     const engine = this.engine, p = this.problems;
     if (!engine) return 0;
     const revision = engine.revision;
-    if (p.engine !== engine) { clearTimeout(p.timer); this.problems = { engine, revision, count: engine.conflicts.length, timer: undefined, seen: new Set(engine.conflicts.map((c) => `${c.kind}|${c.effectId}|${c.otherEventId ?? ''}`)) }; return this.problems.count; }
+    if (p.engine !== engine) { clearTimeout(p.timer); this.problems = { engine, revision, count: this.liveConflicts().length, events: this.problemEventMap(), timer: undefined, seen: new Set(engine.conflicts.map((c) => `${c.kind}|${c.effectId}|${c.otherEventId ?? ''}`)) }; return this.problems.count; }
     if (p.revision !== revision) {
       clearTimeout(p.timer);
       p.timer = setTimeout(() => {
         if (this.engine !== engine) return;
-        const count = engine.conflicts.length, changed = count !== p.count;
+        const count = this.liveConflicts().length, changed = count !== p.count;
         // (D499, feedback-5) A problem an edit just made is said at once, by the map, with the way to it.
         const key = (c: { kind: string; effectId: string; otherEventId?: string }) => `${c.kind}|${c.effectId}|${c.otherEventId ?? ''}`;
         const before = p.seen ?? new Set(engine.conflicts.map(key));
@@ -2927,7 +2982,9 @@ export class AppStore {
           const c = fresh[0], other = c.otherEventId ? this.world?.get('event', c.otherEventId) : undefined;
           this.toast(other ? `This change clashes with ${quotedOnce(other.name)}: see History Health.` : `This change made a problem in History Health: ${c.message}`, 'info', { label: 'Show', run: () => this.set({ dialog: 'health' }) });
         }
-        p.revision = engine.revision; p.count = count;
+        const evs = this.problemEventMap(), evChanged = [...evs.keys()].join() !== [...(p.events?.keys() ?? [])].join();
+        p.revision = engine.revision; p.count = count; p.events = evs;
+        if (evChanged && !changed) this.notify();
         if (changed) this.notify();
       }, 300);
     }

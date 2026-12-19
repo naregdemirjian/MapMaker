@@ -592,6 +592,12 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
 .list { max-height: 220px; overflow-y: auto; }
 .conflict { border-left: 3px solid var(--accent2); background: var(--panel2); padding: 8px 10px; margin: 8px 0; border-radius: 0 2px 2px 0; }
 .conflict.broken { border-color: var(--danger); }
+/* (D580, feedback-39) Upkeep is no problem: a plain box. Problems marked as meant, quieter. */
+/* (D580, feedback-21) An event with a History Health problem. */
+.problem-mark { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; background: var(--accent2); color: #1a1a1a; font-size: 10px; font-weight: 700; flex: none; margin-left: 4px; }
+.problem-line { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; margin: 2px 0 6px; }
+.upkeep-box { background: var(--panel2); padding: 8px 10px; margin: 8px 0; border-radius: 2px; }
+.conflict.meant { border-left-color: var(--line); opacity: 0.75; }
 .ok-box { background: #15302a; border: 1px solid #24564a; border-radius: 2px; padding: 10px; margin: 10px 0; }
 .ok-box .path { font-family: Consolas, monospace; font-size: 11px; word-break: break-all; }
 .progress { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

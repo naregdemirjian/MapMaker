@@ -222,6 +222,7 @@ const EventRows = memo(function EventRows({ filter }: { sig: string; filter: str
   const chosenEv = new Set(s.chosen('event'));
   // (D537, history-46) A thin red line where the date viewed falls among them (the list is scrolled there).
   const after = shown.findIndex((e) => e.start_day > s.time.day || (e.start_day === s.time.day && e.start_ms > s.time.ms));
+  const problems = s.problemEvents();
   const nowLine = <div key="now-line" className="events-now-line" data-testid="events-now-line" title={`The date viewed: ${fmt(s.time)}`} />;
   return <>{shown.map((e, i) => [i === after ? nowLine : null, (
     <div key={e.id} className={`row one-line event-row ${chosenEv.has(e.id) ? 'sel' : ''} ${e.variant_group && !e.variant_active ? 'dim' : ''}`} data-testid={`event-row-${e.name}`} data-drop={`event:${e.id}`}
@@ -235,6 +236,8 @@ const EventRows = memo(function EventRows({ filter }: { sig: string; filter: str
       }}>
       {/* (D538, history-80) One line: the date in a column of its own, the name cut with … (whole on hover). */}
       <span className="date">{fmt(fromStore(e.start_day, e.start_ms), e.precision === 'year' ? 'year' : 'day')}</span>{(() => { const c = typeColor(w, e.type_id); return c ? <span className="swatch" style={{ background: c }} title={`Type: ${w.get('event_type', e.type_id)?.name ?? e.type_id}`} data-testid={`event-type-swatch-${e.name}`} /> : null; })()}<span className="row-name" title={e.name}>{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}</span>
+      {/* (D580, feedback-21) A History Health problem marked on its row. */}
+      {problems.has(e.id) && <span className="problem-mark" title={`A problem in History Health${problems.get(e.id)!.length ? `: clashes with ${problems.get(e.id)!.map((n) => `“${n}”`).join(', ')}` : ''}`} data-testid={`event-problem-${e.name}`}>!</span>}
     </div>
   )])}{after < 0 && shown.length > 0 ? nowLine : null}</>;
 });

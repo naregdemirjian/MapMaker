@@ -242,6 +242,8 @@ export function ToolOptions() {
               <option value="">Nobody (clear territory)</option>
             </select>
           </label>
+          {/* (D580, feedback-20) A locked country in Give to: said at once, with the way to unlock it, before anything is drawn. */}
+          {s.paintValue && cmd.isLocked(w, s.paintValue) && <span className="locked-note" data-testid="paint-owner-locked"><span className="muted" title="Its land and borders stay as they are until it is unlocked">Locked</span> <button className="small" onClick={() => s.execute((wd) => cmd.setLocked(wd, [s.paintValue!], false))} data-testid="paint-owner-unlock">Unlock</button></span>}
           <WrapsCoast />
           {/* (D578, history-59) Today's borders as a guide, where it is wanted: while drawing (on the Earth's maps). */}
           {basemapSourceOf(w.get('map_space', s.spaceId)) === 'natural-earth' && <label className="check inline" title="Today's states and provinces drawn faintly over the map, to draw along (never part of it). Also in View › Guides." data-testid="territory-guides"><input type="checkbox" checked={s.guideStates} onChange={(e) => s.set({ guideStates: e.target.checked })} /> Guides</label>}

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { useStore, store, SERVICE_STOPPED, type PendingEdit } from '../store.ts';
+import { useStore, store, AppStore, SERVICE_STOPPED, type PendingEdit } from '../store.ts';
+import { changeOwners } from './ChangePanel.tsx';
+import { changeFaces } from '../map-outline.ts';
+import type { Conflict } from '../../temporal-engine/engine.ts';
 import { Api, type VersionInfo, type BackupInfo } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, compare, fromStore } from '../../core-time/index.ts';
@@ -619,22 +622,59 @@ export function HealthDialog() {
   const s = useStore();
   const w = s.world!;
   s.engine!.ensure();
-  const conflicts = s.engine!.conflicts;
+  const all = s.engine!.conflicts;
+  const meant = s.meant();
+  const [showMeant, setShowMeant] = useState(false);
+  const conflicts = all.filter((c) => showMeant || !meant.has(AppStore.problemKey(c)));
+  const meantCount = all.filter((c) => meant.has(AppStore.problemKey(c))).length;
+  // (The outline of a row pointed at goes with the dialog.)
+  useEffect(() => () => { if (store.mapOutline?.colour === HEALTH_OUTLINE) store.set({ mapOutline: null }); }, []);
   const close = () => s.set({ dialog: null });
   const goto = (eventId: string) => {
     const ev = w.get('event', eventId);
     // (dialogs-35, D552) The list stays open beside the map, so problems are mended one after another.
     if (ev) s.set({ selection: { kind: 'event', id: eventId }, time: isBaseEvent(eventId) ? s.time : fromStore(ev.start_day, ev.start_ms) });
   };
-  // (dialogs-55, D552) Plain words for the stale kind and its two answers.
-  const kinds: Record<string, string> = { stale: 'Earlier history changed under it', simultaneous: 'Same place, same moment', overlap: 'Overlapping changes', broken: 'Broken reference' };
+  // (dialogs-55, D552; D580, feedback-38) Plain words for each kind.
+  const kinds: Record<string, string> = { stale: 'Earlier history changed under it', simultaneous: 'Same place, same moment', overlap: 'Overlapping changes', broken: 'Refers to something deleted' };
   // (dialogs-36) Upkeep only when there is something to tidy.
   const tidy = (() => { try { return w.arrangement(s.spaceId).hasUnreferenced(w.referencedFaces(s.spaceId)); } catch { return false; } })();
+  const evName = (id?: string) => (id ? w.get('event', id)?.name : undefined);
+  // (D580, feedback-23) Who: the countries each change gives land to.
+  const who = (effectId?: string) => { const f = effectId ? w.get('effect', effectId) : undefined; if (!f || (f.kind !== 'assign' && f.kind !== 'annex')) return ''; try { return changeOwners(s, f, false).slice(0, 3).map((o) => o.name).join(', '); } catch { return ''; } };
+  // (D580, feedback-22) Pointing at a row outlines the land in dispute on the map (the land both changes touch, else this one's).
+  const point = (c: Conflict | null) => {
+    if (!c) { if (store.mapOutline?.colour === HEALTH_OUTLINE) s.set({ mapOutline: null }); return; }
+    const f = w.get('effect', c.effectId);
+    if (!f?.space_id) return;
+    const mine = changeFaces(w, s.engine!, [c.effectId]);
+    const other = c.otherEffectId ? new Set(changeFaces(w, s.engine!, [c.otherEffectId])) : null;
+    const both = other ? mine.filter((x) => other.has(x)) : [];
+    const faces = both.length ? both : mine;
+    if (faces.length && f.space_id === s.spaceId) s.set({ mapOutline: { spaceId: f.space_id, faces, colour: HEALTH_OUTLINE, until: null } });
+  };
+  // (D580, feedback-6) Mends: which of two changes at once wins (the event set to win is put above the other); an
+  // overlap's later change started when the other ends (its event moved, its dated changes with it).
+  const win = (eventId: string, overId: string) => {
+    const over = w.get('event', overId), ev = w.get('event', eventId);
+    if (!over || !ev) return;
+    if (s.execute((wd) => cmd.updateEvent(wd, eventId, { precedence: over.precedence + 1 }))) s.result(`“${ev.name}” now wins over “${over.name}” where they meet.`, { label: 'Undo', run: () => s.undo() });
+  };
+  const startAfter = (c: Conflict) => {
+    const ev = w.get('event', c.eventId);
+    if (!ev || !c.at || !c.otherEnd) return;
+    const move = cmd.shiftBy(c.at, c.otherEnd);
+    const start = move(fromStore(ev.start_day, ev.start_ms)), end = ev.end_day !== null ? move(fromStore(ev.end_day, ev.end_ms ?? 0)) : null;
+    if (s.execute((wd) => cmd.retimeEvents(wd, [{ id: ev.id, start, end, carry: move }], `Start “${ev.name}” after “${evName(c.otherEventId) ?? 'the other'}”`))) s.result(`“${ev.name}” now starts on ${fmt(start)}, when the other change ends.`, { label: 'Undo', run: () => s.undo() });
+  };
+  const deleteChange = (c: Conflict) => { if (s.execute((wd) => cmd.deleteEffect(wd, c.effectId))) s.result('The change is deleted.', { label: 'Undo', run: () => s.undo() }); };
+  const live = all.length - meantCount;
   return (
     <Modal title="History health" onClose={close} wide side testId="health-dialog">
-      <Help text="Problems are listed here, never fixed silently: you decide." />
-      {conflicts.length === 0 && <div className="ok-box">No problems found.</div>}
-      {conflicts.some((c) => c.kind === 'broken' && /no longer exists/.test(c.message)) && (
+      <Help text="Problems are listed here, never fixed silently: you decide. Point at a problem to see its land on the map." />
+      {live === 0 && <div className="ok-box">No problems found.</div>}
+      {/* (D580, feedback-37) Only for changes that name deleted countries or characters. */}
+      {conflicts.some((c) => c.kind === 'broken' && /someone who no longer exists/.test(c.message)) && (
         <div className="conflict broken">
           <div><b>Countries or characters that were deleted are still in history.</b></div>
           <Help text="Their land, now shown as nobody's, goes back to whoever held it before." />
@@ -645,22 +685,41 @@ export function HealthDialog() {
           }} data-testid="purge-deleted">Remove them from history</button></div>
         </div>
       )}
-      {conflicts.map((c, i) => (
-        <div key={i} className={`conflict ${c.kind}`} data-testid={`conflict-${c.kind}`}>
-          <div><b>{kinds[c.kind]}</b> · {w.get('event', c.eventId)?.name ?? 'unknown event'}</div>
-          <div className="muted">{c.message}</div>
-          <div className="buttons">
-            {c.kind === 'stale' && <>
-              <button onClick={() => s.execute((wd, en) => cmd.keepAsStored(wd, en, c.effectId))} data-testid="keep-stored" title="Keep the land as this change gave it when it was drawn">Keep the land as drawn</button>
-              <button onClick={() => s.execute((wd, en) => cmd.reapplyIntent(wd, en, c.effectId))} data-testid="reapply" title="Work the change out again from the history as it is now, as it was meant">Draw it again on today's history</button>
-            </>}
-            <button onClick={() => goto(c.eventId)}>Show event</button>
-            {c.otherEventId && <button onClick={() => goto(c.otherEventId!)}>Show other event</button>}
+      {conflicts.map((c, i) => {
+        const key = AppStore.problemKey(c), isMeant = meant.has(key);
+        const ev = w.get('event', c.eventId), change = w.get('effect', c.effectId);
+        const mine = who(c.effectId), theirs = who(c.otherEffectId);
+        return (
+          <div key={i} className={`conflict ${c.kind}${isMeant ? ' meant' : ''}`} data-testid={`conflict-${c.kind}`} onMouseEnter={() => point(c)} onMouseLeave={() => point(null)}>
+            <div><b>{kinds[c.kind]}</b> · {ev?.name ?? 'an event that is gone'}</div>
+            {(c.at || mine || c.winsEventId) && <div className="muted" data-testid="conflict-when-who">
+              {c.at && Number.isFinite(c.at.day) ? `${fmt(c.at)}. ` : ''}
+              {mine ? `This gives land to ${mine}` : ''}{theirs ? `${mine ? '; ' : ''}“${evName(c.otherEventId) ?? 'the other'}” to ${theirs}` : ''}{mine || theirs ? '. ' : ''}
+              {c.winsEventId && <>Wins now: <b>{evName(c.winsEventId) ?? 'the other'}</b>.</>}
+            </div>}
+            <div className="muted">{c.message}</div>
+            <div className="buttons">
+              {c.kind === 'stale' && <>
+                <button onClick={() => s.execute((wd, en) => cmd.keepAsStored(wd, en, c.effectId))} data-testid="keep-stored" title="Keep the land as this change gave it when it was drawn">Keep the land as drawn</button>
+                <button onClick={() => s.execute((wd, en) => cmd.reapplyIntent(wd, en, c.effectId))} data-testid="reapply" title="Work the change out again from the history as it is now, as it was meant">Draw it again on today's history</button>
+              </>}
+              {c.kind === 'simultaneous' && c.otherEventId && <>
+                <button onClick={() => win(c.eventId, c.otherEventId!)} disabled={c.winsEventId === c.eventId} data-testid="conflict-this-wins">Let this one win</button>
+                <button onClick={() => win(c.otherEventId!, c.eventId)} disabled={c.winsEventId === c.otherEventId} data-testid="conflict-other-wins">Let the other win</button>
+              </>}
+              {c.kind === 'overlap' && c.at && c.otherEnd && ev && !isBaseEvent(ev.id) && <button onClick={() => startAfter(c)} title={`Moves “${ev.name}” so that this change starts on ${fmt(c.otherEnd)}, when the other ends`} data-testid="conflict-start-after">Start it after the other</button>}
+              {c.kind === 'broken' && change && <button className="danger" onClick={() => deleteChange(c)} data-testid="conflict-delete-change">Delete this change</button>}
+              {ev && <button onClick={() => goto(c.eventId)}>Show event</button>}
+              {c.otherEventId && w.get('event', c.otherEventId) && <button onClick={() => goto(c.otherEventId!)}>Show other event</button>}
+              {/* (D580, feedback-24) Meant as it is: out of the count, shown again below on asking. */}
+              <button className="link" onClick={() => s.setMeant(key, !isMeant)} title={isMeant ? 'Counted as a problem again' : 'Out of the count; shown again from the foot of this list'} data-testid="conflict-meant">{isMeant ? 'Not meant after all' : 'This is meant'}</button>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
+      {meantCount > 0 && <button className="link" onClick={() => setShowMeant(!showMeant)} data-testid="health-show-meant">{showMeant ? 'Hide' : 'Show'} {meantCount === 1 ? 'the one' : `the ${meantCount}`} marked as meant</button>}
       {tidy && <><h3>Upkeep</h3>
-      <div className="conflict upkeep" data-testid="tidy-section">
+      <div className="upkeep-box" data-testid="tidy-section">
         <div><b>Tidy unused borders</b>{(() => { const space = w.get('map_space', s.spaceId); return space ? <> · {space.name}</> : null; })()}</div>
         <div className="muted">Keeps long projects quick. History is unchanged.<Help text="Only borders that no change uses are removed; every branch and event version stays." /></div>
         <div className="buttons"><button onClick={() => {
@@ -672,6 +731,9 @@ export function HealthDialog() {
     </Modal>
   );
 }
+
+/** The colour of a History Health problem's land on the map (D580). */
+const HEALTH_OUTLINE = '#ff9f43';
 
 /** Shown when a change could not be saved. Editing stays paused until the project is reloaded from disk. */
 export function OfflineNotice() {
