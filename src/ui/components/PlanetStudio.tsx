@@ -54,6 +54,8 @@ const LAYER_GROUPS: Array<[string, LayerId[]]> = [
   ['Life', ['koppen', 'biome']],
 ];
 const MONTHS = ['Month 1 (like January)', 'Month 2', 'Month 3', 'Month 4', 'Month 5', 'Month 6', 'Month 7 (like July)', 'Month 8', 'Month 9', 'Month 10', 'Month 11', 'Month 12'];
+/** (planets-55, D585) An event's name as step 6 lists it, wherever it is listed. */
+const eventName = (k: GeoEventKind): string => EVENT_KINDS.find(([x]) => x === k)?.[1] ?? k;
 const EVENT_KINDS: Array<[GeoEventKind, string]> = [
   ['supercontinent', 'Continents gather into a supercontinent'], ['breakup', 'A supercontinent breaks up'], ['rift', 'A rift opens'], ['collision', 'Continents collide'],
   ['volcanic-period', 'A volcanic period'], ['lip', 'A flood basalt'], ['hotspot', 'A new hotspot'], ['impact', 'An impact'], ['reorganisation', 'Plates change direction'],
@@ -223,7 +225,7 @@ function Slider({ id, label, hint, value, min, max, step, log, curve, unit, digi
       {/* (planets-85, D543) Room kept for the marks that come once the history is worked out: nothing moves then. */}
       {reserve && !bands.length && <span className="studio-marks studio-marks-room" />}
       {reserve && !(marks && marks.length > 0 || seeking) && <small className="studio-marks-text studio-marks-room">&nbsp;</small>}
-      {(marks && marks.length > 0 || seeking) && <small className="studio-marks-text" data-testid={`studio-marks-text-${id}`}>{[...(marks ?? []).map((m) => m.label), ...(seeking ? [seeking] : [])].join(' · ')}</small>}
+      {(marks && marks.length > 0 || seeking) && <small className="studio-marks-text" data-testid={`studio-marks-text-${id}`}>{/* (planets-86, D585) Each phrase after a small mark of its band's colour: the line is their key. */}{[...(marks ?? []).map((m) => <><i className={`studio-key studio-zone-key ${m.tone}`} aria-hidden="true" />{m.label}</>), ...(seeking ? [<>{seeking}</>] : [])].map((el, i) => <span key={i}>{i ? ' · ' : ''}{el}</span>)}</small>}
     </label>
   );
 }
@@ -265,6 +267,37 @@ export function planetStepLabel(a: PlanetDesign, b: PlanetDesign): string {
 let landNotedOnce = false;
 /** (planets-78, D543) The step and the picture's layer last used, per map (or a new planet), for this visit. */
 const lastPlace = new Map<string, { step: StepId; layer: LayerId }>();
+
+/** (planets-41, D585) Where a place (longitude, latitude) lies on the picture (the whole planet, edge to edge). */
+const pinAt = (at: [number, number]): React.CSSProperties => ({ left: `${((at[0] + 180) / 360) * 100}%`, top: `${((90 - at[1]) / 180) * 100}%` });
+
+/** (planets-47, D585) A place's twelve months: its warmth as a line, its rain and snow as bars (the numbers in its hint). */
+function MonthsChart({ line }: { line: string }) {
+  const m = /:\s*(.+?) °C(?:; rain and snow (.+?) mm)?\.$/.exec(line);
+  const num = (s: string) => s.split(', ').map((v) => Number(v.replace(/,/g, '')));
+  const T = m ? num(m[1]) : [], P = m?.[2] ? num(m[2]) : null;
+  if (T.length !== 12) return <p>{line}</p>;
+  const W = 280, H = 90, lo = Math.min(0, ...T), hi = Math.max(1, ...T), pMax = P ? Math.max(1, ...P) : 1, x = (i: number) => 16 + (i * (W - 24)) / 11;
+  const y = (v: number) => 8 + ((hi - v) / (hi - lo || 1)) * (H - 24);
+  return (
+    <figure className="studio-months" title={line} data-testid="studio-months">
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={line}>
+        {P && P.map((v, i) => <rect key={i} x={x(i) - 7} y={H - 16 - (v / pMax) * (H - 28)} width={14} height={(v / pMax) * (H - 28)} fill="#4f8cff" opacity={0.55} />)}
+        {lo < 0 && <line x1={10} x2={W - 4} y1={y(0)} y2={y(0)} stroke="#777" strokeDasharray="2 3" />}
+        <polyline points={T.map((v, i) => `${x(i)},${y(v)}`).join(' ')} fill="none" stroke="#e8743b" strokeWidth={2} />
+        {['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'].map((l, i) => <text key={i} x={x(i)} y={H - 3} fontSize={9} textAnchor="middle" fill="#999">{l}</text>)}
+      </svg>
+      <figcaption className="muted">Warmth {Math.round(Math.min(...T))} to {Math.round(Math.max(...T))} °C (line){P ? `; rain and snow up to ${Math.round(pMax)} mm a month (bars)` : ''}. From the northern midwinter.</figcaption>
+    </figure>
+  );
+}
+
+/** (planets-59, D585) A star's kind in plain words: its colour, and which star it is like. */
+function starWords(cls: string): string {
+  const c = cls.trim().charAt(0).toUpperCase();
+  const words: Record<string, string> = { O: 'A blue giant star', B: 'A blue-white star', A: 'A white star', F: 'A yellow-white star', G: 'A yellow star like the Sun', K: 'An orange star', M: 'A red dwarf star', L: 'A brown dwarf', T: 'A brown dwarf', Y: 'A brown dwarf' };
+  return words[c] ?? `A star of class ${cls}`;
+}
 
 export function PlanetStudio() {
   const s = useStore();
@@ -935,6 +968,7 @@ export function PlanetStudio() {
                 <select value={e.kind} onChange={(ev) => patch((d) => { d.history.events[i].kind = ev.target.value as GeoEventKind; })}>{EVENT_KINDS.map(([k, l]) => <option key={k} value={k} title={EVENT_TIPS[k]}>{l}</option>)}</select>
                 {/* (planets-48, D541) One sentence: when, how long, how strong; × at its end takes the whole event away. */}
                 <span className="studio-event-line">from <input type="number" value={e.startMa} min={0} onChange={(ev) => patch((d) => { d.history.events[i].startMa = Math.max(0, Number(ev.target.value) || 0); })} aria-label="Starts, million years ago" /> million years ago, for <input type="number" value={e.durationMyr} min={0} onChange={(ev) => patch((d) => { d.history.events[i].durationMyr = Math.max(0, Number(ev.target.value) || 0); })} aria-label="Lasts, million years" /> million years, strength <input type="number" step={0.1} value={e.strength} min={0} max={10} onChange={(ev) => patch((d) => { d.history.events[i].strength = Math.max(0, Number(ev.target.value) || 0); })} aria-label="Strength" /> <span className="muted">(1 = usual)</span></span>
+                {pending.added.includes(e) || pending.changed.includes(e) ? <span className="muted small" data-testid="studio-event-waiting" title="Worked out with the other edits waiting (8 Edit)">waiting</span> : null}
                 <button className="small studio-event-remove" onClick={() => patch((d) => { d.history.events.splice(i, 1); })} title="Remove this event">×</button>
               </div>
             ))}
@@ -951,21 +985,21 @@ export function PlanetStudio() {
             <button className="primary" disabled={!run || (!place && editKind !== 'sea')} onClick={addEdit} data-testid="studio-edit-add">Add this edit</button>
             {!place && editKind !== 'sea' && <span className="muted" data-testid="studio-edit-why">Click the planet first to choose the place.</span>}
             {pending.count > 0 && <div className="studio-report" data-testid="studio-pending">
-              <h4>Edits waiting to be worked out ({pending.count})</h4>
+              <h4 title="One list with 6 History's events: those added or changed there wait here too">Edits and events waiting to be worked out ({pending.count})</h4>
               <ul>
                 {pending.added.map((e) => {
                   const k = Object.values(EDITS).find((x) => x.label === e.note) ?? null;
                   const est = estimates.get(e.id);
                   return <li key={e.id} data-testid="studio-pending-edit">
-                    <details className="studio-pending-more"><summary><b>{e.note ?? e.kind}</b></summary>{e.at ? ` at ${fmt(Math.abs((e.clicked ?? e).at![1]), 1)}° ${(e.clicked ?? e).at![1] >= 0 ? 'N' : 'S'}, ${fmt(Math.abs((e.clicked ?? e).at![0]), 1)}° ${(e.clicked ?? e).at![0] >= 0 ? 'E' : 'W'}` : ''}, from {fmt(e.startMa)} million years ago. {k?.follows}
+                    <details className="studio-pending-more"><summary><b>{e.note ?? eventName(e.kind)}</b></summary>{e.at ? ` at ${fmt(Math.abs((e.clicked ?? e).at![1]), 1)}° ${(e.clicked ?? e).at![1] >= 0 ? 'N' : 'S'}, ${fmt(Math.abs((e.clicked ?? e).at![0]), 1)}° ${(e.clicked ?? e).at![0] >= 0 ? 'E' : 'W'}` : ''}, from {fmt(e.startMa)} million years ago. {k?.follows}
                     {e.at && e.clicked && distanceKm(e.at, e.clicked.at, def.body.radiusKm) >= 50 && <span className="muted" data-testid="studio-edit-moved"> Made where the crust clicked on the map of {e.clicked.ma > 0 ? `${fmt(e.clicked.ma)} million years ago` : 'today'} was {fmt(e.startMa)} million years ago: {fmt(Math.abs(e.at[1]), 1)}° {e.at[1] >= 0 ? 'N' : 'S'}, {fmt(Math.abs(e.at[0]), 1)}° {e.at[0] >= 0 ? 'E' : 'W'}, {fmt(Math.round(distanceKm(e.at, e.clicked.at, def.body.radiusKm) / 10) * 10)} km from there (its plate has moved since).</span>}
                     {' '}<button className="small" onClick={() => patch((d) => { d.history.events = d.history.events.filter((x) => x.id !== e.id); })} title="Take this edit away">×</button>
                     {est && <Figures rows={est.figures} testid="studio-estimate" />}
                     </details>
                   </li>;
                 })}
-                {pending.changed.map((e) => <li key={e.id}>Changed: {e.note ?? e.kind}, now from {fmt(e.startMa)} million years ago.{estimates.get(e.id) && <Figures rows={estimates.get(e.id)!.figures} testid="studio-estimate" />}</li>)}
-                {pending.removed.map((e) => <li key={e.id}>Taken away: {e.note ?? e.kind}, from {fmt(e.startMa)} million years ago.</li>)}
+                {pending.changed.map((e) => <li key={e.id}>Changed: {e.note ?? eventName(e.kind)}, now from {fmt(e.startMa)} million years ago.{estimates.get(e.id) && <Figures rows={estimates.get(e.id)!.figures} testid="studio-estimate" />}</li>)}
+                {pending.removed.map((e) => <li key={e.id}>Taken away: {e.note ?? eventName(e.kind)}, from {fmt(e.startMa)} million years ago.</li>)}
               </ul>
               <details className="studio-help"><summary title="More about re-running">?</summary><p className="muted">Estimates only; the re-run measures them. History before the earliest edit is kept.</p></details>
               <button className="primary" onClick={() => simulate()} disabled={progress !== null} data-testid="studio-rerun">Re-run the history ({pending.count === 1 ? 'one edit' : `${pending.count} edits`})</button>
@@ -1028,11 +1062,19 @@ export function PlanetStudio() {
             {/* (D264) Where the surface is of another kind than before the last change: marked over the picture. */}
             <canvas ref={over} width={720} height={360} className="studio-canvas studio-where" data-testid="studio-where-canvas" style={{ display: where && changed ? 'block' : 'none' }} />
             <canvas ref={platesCanvas} width={720} height={360} className="studio-canvas studio-where" data-testid="studio-plates-canvas" style={{ display: plates && today ? 'block' : 'none' }} />
+            {/* (planets-41, D585) The place chosen for an edit, and every edit waiting, marked on the picture. */}
+            <div className="studio-pins" aria-hidden="true">
+              {step === 'edit' && place && <i className="studio-pin place" style={pinAt(place.at)} data-testid="studio-pin-place" title="The place chosen" />}
+              {step === 'edit' && [...pending.added, ...pending.changed].filter((e) => e.at).map((e) => <i key={e.id} className="studio-pin edit" style={pinAt((e.clicked ?? e).at!)} data-testid="studio-pin-edit" title={e.note ?? eventName(e.kind)} />)}
+              {/* (planets-47) The place the card describes. */}
+              {card && <i className="studio-pin card" style={{ left: card.left, top: card.top }} data-testid="studio-pin-card" />}
+            </div>
             {card && (
-              <div className="studio-card" style={{ left: Math.min(card.left, 420), top: Math.min(card.top, 160) }} data-testid="studio-card">
+              // (planets-47, D585) Beside the place, at the picture's right edge, not over it; its months as a small chart.
+              <div className="studio-card" style={{ right: 8, top: 8 }} data-testid="studio-card">
                 <button className="close small" onClick={() => setCard(null)} aria-label="Close">×</button>
                 <h4>{card.text.title}</h4>
-                {card.text.sections.map((sec) => <div key={sec.heading}><b>{sec.heading}</b>{sec.lines.map((l) => <p key={l}>{l}</p>)}</div>)}
+                {card.text.sections.map((sec) => <div key={sec.heading}><b>{sec.heading}</b>{sec.lines.map((l) => (l.startsWith('By month') ? <MonthsChart key={l} line={l} /> : <p key={l}>{l}</p>))}</div>)}
               </div>
             )}
           </div>
@@ -1095,28 +1137,33 @@ export function PlanetStudio() {
           <dt>Gravity</dt><dd data-testid="studio-readout-gravity">{fmt(x.gravityEarth, 2)} g ({fmt(x.massEarths, 2)}&nbsp;Earth masses{def.body.massEarths !== undefined ? ', set by hand' : ''}, {fmt(x.densityKgM3 / 1000, 2)}&nbsp;t/m³)</dd>
           {second && <><dt>Sea</dt><dd data-testid="studio-readout-sea">{!run || !sea ? 'once land is made' : sea.fate === 'boiled' ? `none: boiled away (as seas the water would cover ${fmt(100 * sea.liquidShare)} % of the surface)` : sea.fate === 'sublimed' ? `none: gone into vapour for want of air${model && model.capShare >= 0.001 ? `; ice caps on ${fmt(100 * model.capShare, model.capShare < 0.1 ? 1 : 0)} % of the surface` : ''}` : sea.fate === 'frozen' ? `${fmt(100 * sea.share)} % of the surface, frozen where it stands (too little air for liquid water)` : sea.dry ? 'none: all land' : sea.share >= 0.9995 ? 'everywhere: no land' : `${fmt(100 * sea.share)} % of the surface under ${fmt(def.water.depthKm ?? 0, 2)} km of water (the Earth's: ${EARTH_WATER_KM} km)${model && model.seaFrozen >= 0.995 ? '; all of it frozen over' : model && model.seaFrozen >= 0.02 ? `; ${fmt(100 * model.seaFrozen)} % of it frozen over for most of the year` : ''}`}</dd></>}
           {/* (D260) From the model the pictures are made with, once it is worked out: the surface's mean over the year. */}
-          <dt>Temperature</dt><dd data-testid="studio-readout-temperature">{model
-            ? (() => {
-              const bare = (model.absorbed / SIGMA) ** 0.25, held = model.surfaceC + 273.15 - bare;
-              // (D262) With little or no air the ground follows the sun: its days and nights at the equator.
-              const days = model.dayC !== undefined && model.nightC !== undefined ? `; at the equator its days reach ${fmt(model.dayC)} °C and its nights fall to ${fmt(model.nightC)} °C` : '';
-              return `${fmt(model.surfaceC)} °C on average over the year (without air ${fmt(bare - 273.15)} °C; ${held >= 0.5 ? `greenhouse +${fmt(held)} °C` : 'no greenhouse to speak of'}; albedo ${fmt(1 - model.absorbed / (x.insolation / 4), 2)})${days}`;
-            })()
-            : `${fmt(x.surfaceK - 273.15)} °C on average (without air ${fmt(x.equilibriumK - 273.15)} °C; greenhouse +${fmt(x.greenhouseK)} °C; albedo ${fmt(x.albedo, 2)})`}</dd>
+          {/* (planets-59, D585) Plain words first; the physics' numbers in the hint. */}
+          {(() => {
+            if (!model) return <><dt>Temperature</dt><dd data-testid="studio-readout-temperature" title={`Without air ${fmt(x.equilibriumK - 273.15)} °C; greenhouse +${fmt(x.greenhouseK)} °C; share of light sent back (albedo) ${fmt(x.albedo, 2)}`}>{`${fmt(x.surfaceK - 273.15)} °C on average; its air warms it by ${fmt(x.greenhouseK)} °C`}</dd></>;
+            const bare = (model.absorbed / SIGMA) ** 0.25, held = model.surfaceC + 273.15 - bare;
+            // (D262) With little or no air the ground follows the sun: its days and nights at the equator.
+            const days = model.dayC !== undefined && model.nightC !== undefined ? `; at the equator its days reach ${fmt(model.dayC)} °C and its nights fall to ${fmt(model.nightC)} °C` : '';
+            return <><dt>Temperature</dt><dd data-testid="studio-readout-temperature" title={`Without air ${fmt(bare - 273.15)} °C; ${held >= 0.5 ? `greenhouse +${fmt(held)} °C` : 'no greenhouse to speak of'}; share of light sent back (albedo) ${fmt(1 - model.absorbed / (x.insolation / 4), 2)}`}>{`${fmt(model.surfaceC)} °C on average over the year${held >= 0.5 ? `; its air warms it by ${fmt(held)} °C` : '; its air hardly warms it'}${days}`}</dd></>;
+          })()}
         </dl>
         {/* (planets-40, D541) The main lines above; the star, the light and the inside under More. */}
         <details className="studio-readouts-more"><summary>More</summary><dl className="studio-readouts">
-          <dt>Star</dt><dd data-testid="studio-readout-star">{x.stars[0].spectralClass}, {fmt(x.stars[0].teffK)} K, {fmt(x.luminositySun, 3)} × the Sun's light{def.star.stars.some((st) => st.luminositySun !== undefined || st.teffK !== undefined) ? ' (set by hand)' : ''}</dd>
-          <dt>Sunlight</dt><dd data-testid="studio-readout-sunlight">{fmt(x.insolation)} W/m² ({fmt(x.insolationEarth, 2)} × Earth's)</dd>
-          <dt>Habitable zone</dt><dd data-testid="studio-readout-zone">{fmt(x.habitableZone.inner, 2)} to {fmt(x.habitableZone.outer, 2)} AU: {x.zone === 'inside' ? 'the planet is in it' : x.zone === 'too-close' ? 'the planet is too close' : 'the planet is too far'}</dd>
-          {second && run && sea && (def.water.depthKm ?? 0) > 0 && !def.water.keep && (() => {
-            // (D265) Where this planet's seas stay open around this star, by its own rules and climate.
-            const boil = ruleMarks.distance?.find((m) => m.tone === 'hot')?.at, air = ruleMarks.distance?.find((m) => m.tone === 'air')?.at, inner = boil ?? air, outer = frozenFrom?.distance;
-            if (inner === undefined && typeof outer !== 'number') return null;
-            return <><dt>Open seas</dt><dd data-testid="studio-readout-seas">{inner !== undefined ? `from ${settingInWords('distance', inner)} (inside it ${boil !== undefined ? 'they boil away' : 'the air is lost'})` : 'from close to the star'}{typeof outer === 'number' ? ` to ${settingInWords('distance', outer)} (beyond it they freeze over)` : outer === null ? 'and beyond' : '(outer edge: found in step 1)'}, with this air and water. The zone above is the textbook's, for air that adjusts.</dd></>;
+          <dt>Star</dt><dd data-testid="studio-readout-star" title={`Spectral class ${x.stars[0].spectralClass}, ${fmt(x.stars[0].teffK)} K at its surface`}>{starWords(x.stars[0].spectralClass)}, {fmt(x.luminositySun, 3)} × the Sun's light{def.star.stars.some((st) => st.luminositySun !== undefined || st.teffK !== undefined) ? ' (set by hand)' : ''}</dd>
+          <dt>Sunlight</dt><dd data-testid="studio-readout-sunlight" title={`${fmt(x.insolation)} W/m² at the top of its air`}>{fmt(x.insolationEarth, 2)} × what the Earth gets</dd>
+          {(() => {
+            // (planets-94, D585) One zone: the planet's own open seas (D265); the textbook's habitable zone in its hint.
+            const zone = `The textbook's habitable zone, for air that adjusts: ${fmt(x.habitableZone.inner, 2)} to ${fmt(x.habitableZone.outer, 2)} AU: ${x.zone === 'inside' ? 'the planet is in it' : x.zone === 'too-close' ? 'the planet is too close' : 'the planet is too far'}`;
+            const seas = second && run && sea && (def.water.depthKm ?? 0) > 0 && !def.water.keep ? (() => {
+              const boil = ruleMarks.distance?.find((m) => m.tone === 'hot')?.at, air = ruleMarks.distance?.find((m) => m.tone === 'air')?.at, inner = boil ?? air, outer = frozenFrom?.distance;
+              if (inner === undefined && typeof outer !== 'number') return null;
+              return `${inner !== undefined ? `from ${settingInWords('distance', inner)} (inside it ${boil !== undefined ? 'they boil away' : 'the air is lost'})` : 'from close to the star'}${typeof outer === 'number' ? ` to ${settingInWords('distance', outer)} (beyond it they freeze over)` : outer === null ? 'and beyond' : '(outer edge: found in step 1)'}, with this air and water.`;
+            })() : null;
+            return seas
+              ? <><dt>Open seas <span className="muted studio-zone-hint" title={zone} data-testid="studio-readout-zone">ⓘ</span></dt><dd data-testid="studio-readout-seas" title={zone}>{seas}</dd></>
+              : <><dt>Habitable zone</dt><dd data-testid="studio-readout-zone" title={zone}>{`${fmt(x.habitableZone.inner, 2)} to ${fmt(x.habitableZone.outer, 2)} times the Earth's distance from the Sun: ${x.zone === 'inside' ? 'the planet is in it' : x.zone === 'too-close' ? 'the planet is too close' : 'the planet is too far'}`}</dd></>;
           })()}
-          <dt>Winds</dt><dd data-testid="studio-readout-winds">{second && sea && run && sea.pressureBar <= 0 ? 'None (no air)' : `${x.cellsPerHemisphere} circulation cell${x.cellsPerHemisphere > 1 ? 's' : ''} a hemisphere; the tropics' cells reach ${fmt(x.hadleyEdgeDeg)}°`}</dd>
-          <dt>Interior</dt><dd data-testid="studio-readout-interior">heat flow {fmt(x.heatFlowEarth, 2)} × Earth's; {x.regime === 'mobile-lid' ? 'moving plates' : x.regime === 'stagnant-lid' ? 'a single rigid lid' : 'plates moving in bursts'}. {x.regimeReason}</dd>
+          <dt>Winds</dt><dd data-testid="studio-readout-winds" title={second && sea && run && sea.pressureBar <= 0 ? undefined : `${x.cellsPerHemisphere} circulation cell${x.cellsPerHemisphere > 1 ? 's' : ''} a hemisphere; the tropics' cells reach ${fmt(x.hadleyEdgeDeg)}°`}>{second && sea && run && sea.pressureBar <= 0 ? 'None (no air)' : `${x.cellsPerHemisphere === 1 ? 'One belt' : `${x.cellsPerHemisphere} belts`} of winds from the equator to each pole; the tropics' trade winds reach ${fmt(x.hadleyEdgeDeg)}°`}</dd>
+          <dt>Interior</dt><dd data-testid="studio-readout-interior" title={`Heat flow from inside: ${fmt(x.heatFlowEarth, 2)} × the Earth's`}>{x.regime === 'mobile-lid' ? 'moving plates' : x.regime === 'stagnant-lid' ? 'a single rigid lid' : 'plates moving in bursts'}; its inside {x.heatFlowEarth >= 1.2 ? 'hotter than' : x.heatFlowEarth <= 0.8 ? 'cooler than' : 'about as warm as'} the Earth's. {x.regimeReason}</dd>
         </dl></details>
         {x.notes.map((n) => <p key={n} className="studio-note" data-testid="studio-note">{n}</p>)}
         {problems.map((p) => <p key={p} className="studio-problem" data-testid="studio-problem">{p}</p>)}

@@ -229,7 +229,7 @@ function LinkFromMap({ spaceId, onSpaceId, close: shut }: { spaceId: string; onS
   const low = name.trim().toLowerCase();
   const matches = low ? things.filter((t) => t.name.toLowerCase().includes(low)).sort((a, b) => Number(!b.name.toLowerCase().startsWith(low)) - Number(!a.name.toLowerCase().startsWith(low))).slice(0, 8) : [];
   const word = KIND_WORDS[kind];
-  const list = kind === 'city' ? 'Places' : 'Countries';
+  const list = kind === 'city' ? 'Characters and cities' : 'Countries';
   // A new planet (or a moon of one of its planets) of a solar system of the user's own, on the orbit the map has in
   // its own description if it is a planet of the planet maker, else on the usual.
   const ownSys = on && kind === 'body' ? ownSystemOn(on) : null;

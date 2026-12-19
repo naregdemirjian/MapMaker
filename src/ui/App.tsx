@@ -5,6 +5,7 @@ import { StatisticsDialog } from './components/StatisticsDialog.tsx';
 import { FlatSendDialog } from './components/FlatSend.tsx';
 import { FlatLibraryDialog } from './components/FlatLibrary.tsx';
 import { FlatLookDialog } from './components/FlatLooks.tsx';
+import { ColourSwatches } from './components/ColourSwatches.tsx';
 import { BranchesDialog } from './components/Branches.tsx';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
@@ -32,7 +33,7 @@ import { PrepareHeightsDialog } from './components/PrepareHeights.tsx';
 import { PosterDialog } from './components/PosterDialog.tsx';
 import { commandForKey, penHasPoints } from './commands.ts';
 import { menuKeys, openBarMenu } from './shell/MenuBar.tsx';
-import { toolForKey } from './tools.ts';
+import { toolForKey, toolsFor } from './tools.ts';
 import { ShowDialog } from './components/ShowDialog.tsx';
 import { SeaLevelDialog } from './components/SeaLevelDialog.tsx';
 import { SkyLookDialog } from './components/SkyLook.tsx';
@@ -59,6 +60,7 @@ import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges } fr
 import { HistoryPlayer } from './components/Timeline.tsx';
 import { ShotPlayer } from './components/Presentation.tsx';
 import { currentShot } from './components/MapView.tsx';
+import { giveKey } from './give-keys.ts';
 import { deleteShot } from './shot-actions.ts';
 import { StarWorkspace, StarShotsScreen, starFoldClass } from './star/StarWorkspace.tsx';
 import { AddStarsDialog } from './star/StarDialogs.tsx';
@@ -229,6 +231,8 @@ export function App() {
         const page = store.pageNow();
         // (D548, shell-32) 1, 2, 3…: the map's views in the View button's order; ` the next one. (Not on the Timeline
         // page, whose small map has its views in its ☰.)
+        // (words-11, -12) With a tool that gives land in hand on History, 1–9 and 0 choose who gets it, I the country under the pointer.
+        if (!store.globeShown() && giveKey(e, page)) { e.preventDefault(); return; }
         if (store.world && !mod && !e.altKey && !e.shiftKey && page !== 'timeline' && (/^[1-9]$/.test(e.key) || e.key === '`')) {
           const views = store.viewsNow().filter((v) => !v.disabled);
           const all = store.viewsNow(), now = all.findIndex((v) => v.on);
@@ -363,13 +367,15 @@ export function App() {
         {/* (D198) The options bar keeps its row whichever tool is in hand, Select too: the map never moves when the tool
             changes (flatcity-108 hid it with Select, and the map jumped by its height at each change of tool).
             (looks-48, D553) Not in the Globe view, where tools do not draw. */}
-        {!s.bare && hasTools(page) && !s.globeShown() && (!left || s.recordEventId) && <ToolOptions />}
+        {/* (space-115, D583) Nor where Select is the only tool in Map Studio (maps of space, blank planets): the rail is gone there too. */}
+        {!s.bare && hasTools(page) && !s.globeShown() && (!left || s.recordEventId) && !(page === 'map' && s.world && toolsFor(s.world, s.spaceId, 'map').every((t) => t.id === 'select')) && <ToolOptions />}
         <DockArea />
         {!s.bare && <StatusBar />}
         <HistoryPlayer />
         <ShotPlayer />
       </>}
       <EditPrompt />
+      <ColourSwatches />
       <AskDialog />
       <ContextMenu />
       {/* (dialogs-64) The windows the star screen shares with the studios look the same there: drawn outside its own styles. */}

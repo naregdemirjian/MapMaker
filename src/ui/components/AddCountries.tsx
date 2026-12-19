@@ -1,6 +1,6 @@
 // "Add today's countries": pick present-day countries (Natural Earth, 1:50m) and add them, with
 // their land, to the map in one step: as part of the starting map, or as an event.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { decodeCountries, COUNTRY_GROUP_COLORS, type CountryShape, type CountriesFile } from '../../domain/countries.ts';
@@ -12,6 +12,7 @@ import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 import { keptKind } from '../drafts.ts';
 import { useForm, useField, LeftOff } from './Kept.tsx';
 import { store } from '../store.ts';
+import { CountryMap } from './CountryMap.tsx';
 
 let loading: Promise<CountryShape[]> | null = null;
 export const loadCountries = () => (loading ??= fetch('data/natural-earth/countries-50m.json').then(async (r) => decodeCountries(await r.json() as CountriesFile)));
@@ -68,6 +69,8 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => { loadCountries().then(setAll, (e: Error) => setError(e.message)); }, []);
   // (As part of their nation, territories are not listed: they come with it. Antarctica belongs to nobody.)
   const pool = useMemo(() => (all ?? []).filter((c) => c.nation || territories === 'own' || (territories === 'part' && c.name === 'Antarctica')), [all, territories]);
+  const listed = useMemo(() => new Set(pool.map((c) => c.name)), [pool]);
+  const listBox = useRef<HTMLDivElement>(null);
   const shown = pool.filter((c) => !q.trim() || c.name.toLowerCase().includes(q.trim().toLowerCase()));
   const existing = new Set(w.all('entity').map((e) => e.name.toLowerCase()));
   const toggle = (names: string[], on: boolean) => setChosen((cur) => { const n = new Set(cur); for (const x of names) { if (on) n.add(x); else n.delete(x); } return n; });
@@ -155,7 +158,9 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
             <button className="small" onClick={() => toggle(shown.map((c) => c.name), true)} data-testid="choose-all-shown">Tick all listed</button>
             <button className="small" onClick={() => setChosen(new Set())}>None</button>
           </div>
-          <div className="country-list">
+          {/* (D571, dialogs-28) The list, and beside it a small world map where a click ticks a country. */}
+          <div className="country-pick">
+          <div className="country-list" ref={listBox}>
             {shown.map((c) => (
               <label key={c.name} className="check country-row">
                 <input type="checkbox" checked={chosen.has(c.name)} onChange={(e) => toggle([c.name], e.target.checked)} data-testid={`country-${c.name}`} />
@@ -164,6 +169,13 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
                 <span className="muted">{c.continent}{target === 'own' && existing.has(c.name.toLowerCase()) ? ' · in project' : ''}</span>
               </label>
             ))}
+          </div>
+          <CountryMap shapes={all} listed={listed} chosen={chosen} onPick={(name) => {
+            const on = !chosen.has(name);
+            toggle([name], on);
+            // (The row brought into view, if the search shows it.)
+            listBox.current?.querySelector(`[data-testid="country-${CSS.escape(name)}"]`)?.closest('label')?.scrollIntoView({ block: 'nearest' });
+          }} />
           </div>
           <h4>Who gets the land</h4>
           <label className="check"><input type="radio" name="target" checked={target === 'own'} onChange={() => setTarget('own')} /> Separate countries</label>

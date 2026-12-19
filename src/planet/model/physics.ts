@@ -446,10 +446,10 @@ export function derive(d: PlanetDefinition): Derived {
   const heatFlowEarth = d.interior.heatProduction * (gravity / EARTH_GRAVITY) * ageScale;
   let regime: Derived['regime'], regimeReason: string;
   if (d.interior.regime !== 'auto') { regime = d.interior.regime; regimeReason = 'Chosen by hand.'; }
-  else if (ocean <= 0) { regime = 'stagnant-lid'; regimeReason = 'Without water the lithosphere stays strong and does not break into plates (as on Mars and Venus).'; }
+  else if (ocean <= 0) { regime = 'stagnant-lid'; regimeReason = 'Without water the planet\'s stiff outer shell stays strong and does not break into plates (as on Mars and Venus).'; }
   else if (heatFlowEarth < 0.25) { regime = 'stagnant-lid'; regimeReason = 'Too little heat from the interior to keep plates moving.'; }
   else if (heatFlowEarth > 6) { regime = 'episodic'; regimeReason = 'So much heat that the lid breaks and sinks in bursts rather than moving steadily.'; }
-  else { regime = 'mobile-lid'; regimeReason = 'Water weakens the lithosphere and the interior\'s heat keeps plates moving, as on Earth.'; }
+  else { regime = 'mobile-lid'; regimeReason = 'Water weakens the planet\'s stiff outer shell and the interior\'s heat keeps plates moving, as on Earth.'; }
   // What the user should know.
   const notes: string[] = [];
   stars.forEach((s, i) => {

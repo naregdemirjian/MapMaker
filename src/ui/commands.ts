@@ -19,6 +19,7 @@ import { removeItems, chosenItem, orderItem, duplicateItem, lockItem } from './s
 /** (D519, storyline-27) A thing placed on the story line is what is chosen (as the Delete key takes it, App.tsx). */
 const storyPlaced = (s: AppStore) => (s.world ? chosenItem(s.world) : null);
 const storyItemChosen = (s: AppStore) => s.pageNow() === 'timeline' && s.timelineView === 'story' && !s.selection && !s.multi && !!s.storyItem && !s.storyItem.startsWith('line:');
+import { Api } from './api.ts';
 import { canSize, offeredSizes, setUiSize, stepSize, uiSizeNow } from './ui-size.ts';
 import { createShot, wholeHistoryShot, duplicateShot, deleteShot, shotsInOrder, chooseShot } from './shot-actions.ts';
 import { copyLook, pasteLook, lookCopied, framable, frameThing, designNext } from './looks-stage.ts';
@@ -36,6 +37,8 @@ export interface Command {
   /** Whether it is in its menu at all now (a panel that cannot be opened in the page worked in is left out). */
   visible?: (s: AppStore) => boolean;
   checked?: (s: AppStore) => boolean;
+  /** (flatcity-76, D584) Its name now, where it follows the map viewed (a city's districts). */
+  nameNow?: (s: AppStore) => string;
   /** (D551, views-76) Why it is greyed now, said under it in the menu. */
   why?: (s: AppStore) => string | undefined;
   /** (D548, shell-32) A key that depends on the map (a view's number), shown beside it. */
@@ -51,7 +54,8 @@ export interface Command {
 
 const world = (s: AppStore) => s.mode === 'world';
 const space = (s: AppStore) => s.world?.get('map_space', s.spaceId);
-const earth = (s: AppStore) => { const sp = space(s); return !!sp && basemapSourceOf(sp) === 'natural-earth'; };
+// (A flat or city map is never the Earth's ground: no Earth heights or Earth guides in its menus.)
+const earth = (s: AppStore) => { const sp = space(s); return !!sp && basemapSourceOf(sp) === 'natural-earth' && !flatNow(s); };
 const dialog = (name: DialogName) => (s: AppStore) => s.set({ dialog: name });
 const presenting = (s: AppStore) => s.mode === 'present' && !!s.world;
 const shotOpen = (s: AppStore) => presenting(s) && !!s.shotId && !!s.world?.get('sequence', s.shotId);
@@ -78,7 +82,7 @@ const panel = (id: string, name: string): Command => ({
 });
 // (shell-72, D553) In the Window menu the panels whose names are also studios' are called panels: Timeline, Looks, Time.
 const PANEL_MENU_NAMES: Record<string, string> = { timeline: 'Timeline panel', looks: 'Looks panel', timebar: 'Time bar' };
-const PANEL_COMMANDS = PANELS.filter((p) => p.id !== VIEWER).map((p) => panel(p.id, PANEL_MENU_NAMES[p.id] ?? p.title));
+const PANEL_COMMANDS = PANELS.filter((p) => p.id !== VIEWER).map((p) => ({ ...panel(p.id, PANEL_MENU_NAMES[p.id] ?? p.title), ...(p.id === 'countries' ? { nameNow: (s: AppStore) => (space(s)?.kind === 'plane' ? 'Districts' : p.title) } : {}) }));
 
 /** (D439) The views there are, as the View menu names them. */
 export const VIEW_KEYS: Partial<Record<ViewId, string>> = { map: 'Ctrl+1', terrain: 'Ctrl+2', globe: 'Ctrl+3' };
@@ -135,6 +139,9 @@ export const COMMANDS: Command[] = [
   // (flatcity-18) A flat or city map's layers for Photoshop, Illustrator, Inkscape, After Effects: also in File.
   { id: 'flat-send', name: 'Send to…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-send') },
   { id: 'export-poster', name: 'Export a poster…', enabled: (s) => !!s.world && !!space(s) && !isSpaceMap(space(s)), run: dialog('poster') },
+  // (session-23) The films, posters and data exported, found from any page (before, only right after an export).
+  { id: 'show-exports', name: 'Show the exports folder', enabled: (s) => !!s.projectId,
+    run: (s) => { void Api.showFolder(s.projectId!, 'exports').catch((e) => s.toast(`The exports folder could not be shown: ${e instanceof Error ? e.message : String(e)}`, 'error')); } },
   // Edit
   // The app's one Undo (D498): in a studio its own steps; while something is drawn, its last point (or the try shown);
   // else the project's last step. (With the Border pen in hand, undo takes back points of its drawing only, the user's
@@ -151,15 +158,15 @@ export const COMMANDS: Command[] = [
   { id: 'story-front', name: 'Bring to the front', visible: (s) => storyItemChosen(s), run: (s) => { const it = storyPlaced(s); if (it) orderItem(it, true); } },
   { id: 'story-back', name: 'Send to the back', visible: (s) => storyItemChosen(s), run: (s) => { const it = storyPlaced(s); if (it) orderItem(it, false); } },
   { id: 'story-lock', name: 'Lock in place', visible: (s) => storyItemChosen(s), enabled: (s) => storyPlaced(s)?.kind !== 'link', checked: (s) => { const it = storyPlaced(s); return !!it && it.kind !== 'link' && !!it.locked; }, run: (s) => { const it = storyPlaced(s); if (it) lockItem(it); } },
-  { id: 'merge', name: 'Merge countries…', enabled: (s) => world(s) && politicalChosen(s).length >= 2, run: (s) => s.set({ dialog: 'merge', mergeIds: politicalChosen(s) }) },
-  { id: 'design', name: 'Design…', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
+  { id: 'merge', name: 'Merge countries…', nameNow: (s) => (space(s)?.kind === 'plane' ? 'Merge districts…' : 'Merge countries…'), enabled: (s) => world(s) && politicalChosen(s).length >= 2, run: (s) => s.set({ dialog: 'merge', mergeIds: politicalChosen(s) }) },
+  { id: 'design', name: 'Looks of what is chosen…', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
   // (D533, looks-11, -63, -90) The look copied and pasted; on the Looks page, Alone, the framing, the next country.
   { id: 'copy-look', name: 'Copy look', shortcut: 'Ctrl+Alt+C', enabled: (s) => world(s) && politicalChosen(s).length > 0, run: (s) => { copyLook(s.selection?.kind === 'entity' ? s.selection.id : politicalChosen(s)[0]); s.notify(); } },
   { id: 'paste-look', name: 'Paste look', shortcut: 'Ctrl+Alt+V', enabled: (s) => world(s) && politicalChosen(s).length > 0 && !!lookCopied(), run: (s) => { pasteLook(politicalChosen(s)); } },
   { id: 'stage-alone', name: 'Alone, or on the map', shortcut: 'A', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world && framable(s.world, s.selection), run: (s) => s.set({ stageAlone: !s.stageAlone }) },
   { id: 'stage-frame', name: 'Frame what is designed', shortcut: 'F', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world && framable(s.world, s.selection), run: () => { frameThing('middle'); } },
-  { id: 'design-next', name: 'Design the next country', shortcut: ']', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world, run: () => designNext(1) },
-  { id: 'design-previous', name: 'Design the country before', shortcut: '[', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world, run: () => designNext(-1) },
+  { id: 'design-next', name: 'Looks of the next country', shortcut: ']', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world, run: () => designNext(1) },
+  { id: 'design-previous', name: 'Looks of the country before', shortcut: '[', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world, run: () => designNext(-1) },
   { id: 'settings', name: 'Settings…', run: dialog('settings') },
   // View
   // (D439) The views of the map open: the same choices as the View button's, only those the map offers.
@@ -225,14 +232,14 @@ export const COMMANDS: Command[] = [
   { id: 'own-add-planet', name: 'Add a planet…', visible: (s) => !!ownHere(s), enabled: world, run: (s) => s.askBody({ spaceId: s.spaceId, kind: 'planet' }) },
   { id: 'own-add-moon', name: 'Add a moon…', visible: (s) => !!ownHere(s), enabled: (s) => world(s) && !!ownHere(s)?.bodies.some((b) => b.kind === 'planet'), run: (s) => s.askBody({ spaceId: s.spaceId, kind: 'moon' }) },
   { id: 'space-look', name: 'How it looks…', visible: (s) => isSpaceMap(space(s)), run: (s) => s.set({ dialog: 'sky-look' }) },
-  { id: 'galaxy-render', name: 'Render…', visible: (s) => spaceSettingsOf(space(s))?.catalogue === 'galaxy', enabled: (s) => s.pageNow() === 'map' && !s.galaxyPicture(), run: () => window.dispatchEvent(new Event('mapmaker:render-panel')) },
+  { id: 'galaxy-render', name: 'Photo-like picture…', visible: (s) => spaceSettingsOf(space(s))?.catalogue === 'galaxy', enabled: (s) => s.pageNow() === 'map' && !s.galaxyPicture(), run: () => window.dispatchEvent(new Event('mapmaker:render-panel')) },
   { id: 'statistics', name: 'Statistics…', enabled: (s) => world(s) && !!space(s) && space(s)!.kind !== 'plane' && !isSpaceMap(space(s)), run: (s) => s.panelOrDialog('statistics', 'statistics') },
   // History
   { id: 'new-event', name: 'New event…', shortcut: 'Ctrl+E', enabled: world, run: dialog('new-event') },
   // (input-22, D497) Stopping a recording has a key of its own (Esc rightly leaves a recording on).
   { id: 'stop-recording', name: 'Stop recording into the event', shortcut: 'Ctrl+Shift+E', enabled: (s) => world(s) && !!s.recordEventId, run: (s) => s.set({ recordEventId: null }) },
   { id: 'event-types', name: 'Event types…', enabled: world, run: (s) => s.panelOrDialog('types', 'event-types') },
-  { id: 'branches', name: 'Branches (alternative timelines)…', enabled: world, run: (s) => s.panelOrDialog('branches', 'branches') },
+  { id: 'branches', name: '⑂ Branches (alternative timelines)…', enabled: world, run: (s) => s.panelOrDialog('branches', 'branches') },
   { id: 'play', name: 'Play or pause', shortcut: 'Space', keyedElsewhere: true, run: (s) => {
     if (world(s)) { const p = s.historyPlay; s.set({ historyPlay: { ...p, on: !p.on } }); if (p.on) s.setTime(s.time); } else if (s.shotId) s.set({ playing: !s.playing });
   } },
@@ -242,10 +249,10 @@ export const COMMANDS: Command[] = [
   { id: 'next-change', name: 'Next change', shortcut: '.', enabled: world, run: () => stepChange(1) },
   { id: 'health', name: 'History Health…', run: dialog('health') },
   // (D522, session-26) As 'Make a shot of it ↗' does for an event.
-  { id: 'whole-history-shot', name: 'Make a shot of the whole history ↗', enabled: (s) => world(s) && (s.engine?.changeInstants() ?? []).some((t) => Number.isFinite(t.day)), run: (s) => s.shotOfWholeHistory(true) },
+  { id: 'whole-history-shot', name: 'Make a shot of the whole history ↗', enabled: (s) => world(s) && s.changeTimes().some((t) => Number.isFinite(t.day)), run: (s) => s.shotOfWholeHistory(true) },
   // Shot (present-31, D527): the work of Presentation, with keys, as the other studios have menus for theirs.
   { id: 'shot-new', name: 'New shot', shortcut: 'Ctrl+Shift+N', enabled: presenting, run: () => { createShot(); } },
-  { id: 'shot-whole', name: 'New shot of the whole history', enabled: (s) => presenting(s) && (s.engine?.changeInstants() ?? []).some((t) => Number.isFinite(t.day)), run: () => { wholeHistoryShot(); } },
+  { id: 'shot-whole', name: 'New shot of the whole history', enabled: (s) => presenting(s) && s.changeTimes().some((t) => Number.isFinite(t.day)), run: () => { wholeHistoryShot(); } },
   { id: 'shot-duplicate', name: 'Duplicate the shot', shortcut: 'Ctrl+Shift+D', enabled: shotOpen, run: (s) => duplicateShot(s.shotId!) },
   { id: 'shot-delete', name: 'Delete the shot', shortcut: 'Delete', keyedElsewhere: true, enabled: shotOpen, run: (s) => deleteShot(s.shotId!) },
   { id: 'shot-play', name: 'Play or pause the shot', shortcut: 'Space', keyedElsewhere: true, enabled: shotOpen, run: (s) => s.set({ playing: !s.playing, playAll: false }) },
@@ -294,7 +301,7 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s: AppStore) => boolean }> = [
   // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
-  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send', '-', 'prepare-heights'] },
+  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send', 'show-exports', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states'] },
   // (shell-76) Delete this map at the foot, set apart, in red.
@@ -362,7 +369,7 @@ export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
     // (present-71, D528) In Presentation the Map and History menus leave out what cannot be used there.
     if (s.mode === 'present' && (menu === 'map' || menu === 'history') && !canRun(c, s)) continue;
     const disabled = !canRun(c, s);
-    out.push({ label: c.name, run: () => c.run(store), testId: `command-${c.id}`, shortcut: c.keyNow?.(s) ?? c.shortcut, disabled, checked: c.checked?.(s), why: disabled ? c.why?.(s) ?? whyNot(c.id, s) : undefined, danger: c.danger, indent: c.indent, note: c.checked?.(s) ? c.note?.(s) : undefined });
+    out.push({ label: c.nameNow?.(s) ?? c.name, run: () => c.run(store), testId: `command-${c.id}`, shortcut: c.keyNow?.(s) ?? c.shortcut, disabled, checked: c.checked?.(s), why: disabled ? c.why?.(s) ?? whyNot(c.id, s) : undefined, danger: c.danger, indent: c.indent, note: c.checked?.(s) ? c.note?.(s) : undefined });
   }
   while (out.length && (out[out.length - 1] === 'divider' || 'heading' in (out[out.length - 1] as object))) out.pop();
   return out;
@@ -380,6 +387,9 @@ export function commandForKey(e: KeyLike, s: AppStore = store): Command | null {
 export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['1 2 3', 'The map\'s views, in the View button\'s order (Map, Terrain, Globe; Orbits, Side by side, Globe…)'],
   ['`', 'The next view of the map'],
+  // (words-11, -12) As star maps have for powers.
+  ['1 to 9, 0', 'With a border tool in History: Give to the countries chosen last (0: nobody), instead of the views'],
+  ['I', 'With a border tool in History: Give to the country under the pointer'],
   ['← →', 'Previous / next day'],
   ['Ctrl+← →', 'Previous / next week (Shift: month; Shift+Alt: year)'],
   ['Page Up, Page Down', 'A year back or on'],

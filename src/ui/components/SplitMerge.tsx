@@ -49,7 +49,7 @@ export function WhenChooser({ when, setWhen }: { when: When; setWhen: (w: When) 
   return <>
     <div className={`choice ${when.choice === 'change' ? 'on' : ''}`} onClick={() => set({ choice: 'change' })} data-testid="when-change">
       <b>From {fmt(s.time)} on</b>
-      <div className="muted">No event is made; earlier dates stay as they are.</div>
+      <div className="muted">Without an event (kept with the starting map); earlier dates stay as they are.</div>
     </div>
     <div className={`choice ${when.choice === 'correct' ? 'on' : ''}`} onClick={() => set({ choice: 'correct' })} data-testid="when-correct">
       {/* (D537, history-7) The words every question of when shares: From … on, As if always so, In an event. */}

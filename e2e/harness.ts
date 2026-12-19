@@ -212,7 +212,8 @@ export class Harness {
   async chooseTool(id: string): Promise<void> {
     const b = this.page.getByTestId(`tool-${id}`);
     if (await b.count() && await b.isVisible()) { await b.click(); return; }
-    await this.page.locator('[data-testid^="tool-stack-"]', { has: this.page.locator('.tool') }).first().hover();
+    // (D578, history-67) The stack's corner mark clicked slides the others out (a pointer passing by no longer does).
+    await this.page.locator('[data-testid^="tool-stack-more-"]').first().click();
     await b.waitFor();
     await b.click();
   }

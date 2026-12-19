@@ -846,7 +846,7 @@ try {
     assert.equal(await ground(z[0], z[1], '2320'), null, 'the Union\'s border keeps out of the zone');
     // An area drawn by hand for a power is part of its territory, stars or no stars.
     await page.keyboard.press('1');
-    assert.equal(await read('s.tool'), 'lasso', 'a number key keeps the Area brush in hand');
+    assert.equal(await read('s.tool'), 'lasso', 'a number key keeps the Territory brush in hand');
     const r: [number, number] = [(dog.y / k) * 15, (-dog.x / k) * 15];
     assert.equal(await ground(r[0], r[1], '2200'), null);
     const rAt = await h.toPage(at(...r));

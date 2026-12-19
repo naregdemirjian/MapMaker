@@ -21,6 +21,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 /* (dialogs-48, D552) A main button that cannot be pressed yet is plainly grey, not a dim blue that looks clickable. */
 button.primary:disabled { background: var(--panel2); border-color: var(--line); color: var(--muted); opacity: 1; }
 button.danger { color: var(--danger-text); border-color: #5a2a33; margin-top: 10px; }
+/* (D579, history-108) In a row of buttons the red one sits level with the others. */
+.buttons > button.danger { margin-top: 0; }
 button.warn { border-color: var(--accent2); color: var(--accent2); }
 button.small { padding: 2px 7px; font-size: 12px; }
 input, select, textarea { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: 2px; padding: 5px 7px; }
@@ -59,7 +61,7 @@ a { color: var(--accent-text); cursor: pointer; }
 .map-chooser { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; }
 /* (journeys-25, D497) The way back after a jump to another page. */
 .studio-bar button.back-jump { margin-left: 10px; white-space: nowrap; border-color: var(--accent); }
-.map-chooser select { height: 24px; padding: 1px 6px; max-width: 200px; }
+.map-chooser select { height: 24px; padding: 1px 6px; max-width: 320px; text-overflow: ellipsis; }
 /* (D441) Links between maps: the crumb beside the map's name, and what Properties say of them. */
 .map-crumb { height: 24px; padding: 0 8px; border: none; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .map-crumb b { color: var(--accent-text); font-weight: 600; }
@@ -136,7 +138,7 @@ a { color: var(--accent-text); cursor: pointer; }
 .many-chosen { border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 8px; }
 .many-names { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 8px; }
 .many-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.many-heading { flex-basis: 100%; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-top: 4px; }
+.many-heading { font-weight: 600; flex-basis: 100%; font-size: 11px; color: var(--muted); margin-top: 4px; }
 /* A list in a panel of its own (D234): its filter stays at the top, the list scrolls under it. */
 .list-panel { display: flex; flex-direction: column; }
 .list-panel .lists { flex: 1; min-height: 0; overflow-y: auto; }
@@ -170,7 +172,7 @@ a { color: var(--accent-text); cursor: pointer; }
 .reset-default:hover:not(:disabled) { color: var(--accent2); background: var(--panel2); border: none; }
 .reset-default:disabled { opacity: 0.3; }
 .reset-default:disabled { opacity: 0.45; } /* (dialogs-151, D556) seen, if quiet, at its default too */
-.reset-default:not(:disabled) { color: var(--text); }
+.reset-default:not(:disabled) { color: var(--text); opacity: 1; } /* (space-66, D583) plainly seen once moved */
 /* The tool strip and the tool's options (D198). */
 .tool-strip { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; background: var(--panel); overflow-y: auto; scrollbar-width: none; }
 .tool-slot { display: contents; }
@@ -178,6 +180,14 @@ a { color: var(--accent-text); cursor: pointer; }
 .tool-strip .tool:hover:not(:disabled) { background: var(--panel2); border-color: var(--line); }
 .tool-strip .tool.on, .tool-strip .tool.on:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .tool-strip .tool svg { pointer-events: none; }
+/* (words-10) Each tool's key in a corner; short names under the icons when turned on. */
+.tool-strip .tool { position: relative; }
+.tool-strip .tool .tool-key { position: absolute; left: 2px; top: 1px; font-size: 8px; line-height: 1; opacity: 0.55; pointer-events: none; }
+.tool-strip .tool .tool-short { display: none; }
+.tool-strip.named .tool { height: 38px; flex-direction: column; gap: 1px; width: 40px; }
+.tool-strip.named .tool .tool-short { display: block; font-size: 8.5px; line-height: 1; max-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.tool-strip .tool-names-switch { margin-top: auto; width: 28px; height: 18px; padding: 0; font-size: 9px; border-color: transparent; background: none; color: var(--text2, #aaa); flex: none; }
+.tool-strip .tool-names-switch:hover { border-color: var(--line); }
 .tool-name-tip { position: fixed; z-index: 60; transform: translateY(-50%); pointer-events: none; white-space: nowrap; background: var(--panel2); border: 1px solid var(--line, #445); border-radius: 2px; padding: 2px 7px; font-size: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.4); }
 /* Stacked tools (D205): a mark at the corner; the others slide out beside it. */
 .tool-stack { position: relative; display: block; }
@@ -241,7 +251,7 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .alt-held .studio-tab .alt-key { display: inline; }
 button.undo-icon { font-size: 15px; line-height: 1; padding: 2px 7px; min-width: 28px; }
 .map-chooser .map-sign { color: var(--muted); margin-right: 3px; cursor: default; }
-.map-chooser .map-only { padding: 0 6px; white-space: nowrap; }
+.map-chooser .map-only { padding: 0 6px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .view-caret { color: var(--muted); font-size: 10px; }
 .view-icon { display: inline-block; flex: none; width: 26px; height: 18px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.18); background: linear-gradient(90deg, #27425e 52%, #5c7550 52%); }
 .view-icon-terrain { background: linear-gradient(120deg, #1d3a5c 0 30%, #4f7a4a 30% 55%, #a08a5c 55% 80%, #f0f0f0 80%); }
@@ -351,7 +361,7 @@ button.undo-icon { font-size: 15px; line-height: 1; padding: 2px 7px; min-width:
 .map-gallery-head p { margin: 0 0 10px; }
 .map-gallery-section h4 { margin: 12px 0 6px; font-size: 11px; letter-spacing: 0.01em; color: var(--muted); }
 .map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
-.map-gallery-section h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.map-gallery-section h4 { font-weight: 600; margin: 12px 0 6px; font-size: 11px; color: var(--muted); }
 .map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 .map-card { position: relative; display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto 1fr; column-gap: 8px; row-gap: 2px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel2); cursor: pointer; min-height: 66px; }
 .map-gallery-section h4 { margin: 12px 0 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: normal; }
@@ -416,7 +426,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .datebar input { width: 210px; text-align: center; font-weight: 600; }
 .spacer { flex: 1; }
 .section { border-bottom: 1px solid var(--line); }
-.section-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px 4px; font-size: 12px; letter-spacing: 0.01em; color: var(--muted); }
+.section-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px 4px; font-size: 12px; letter-spacing: 0.01em; font-weight: 600; color: var(--muted); }
 .section-head button { white-space: nowrap; flex: none; }
 .section-body { padding: 0 4px 8px; }
 .row { padding: 5px 8px; border-radius: 2px; cursor: pointer; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -464,6 +474,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .brush-settings .popover { position: absolute; top: 34px; left: 0; z-index: 20; width: 270px; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 6px 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
 .brush-settings .popover label { display: flex; justify-content: space-between; align-items: center; color: var(--text); }
 .brush-settings .popover input[type=range] { width: 130px; }
+.brush-settings .popover-head { margin: 8px 0 2px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 12px; }
 .map-wrap { position: relative; flex: 1; min-height: 0; background: #171717; overflow: hidden; }
 .map-canvas { display: block; touch-action: none; }
 .map-hud { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; max-width: calc(100% - 20px); flex-wrap: wrap; }
@@ -471,6 +482,10 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .hud-buttons { display: flex; flex-direction: column; gap: 4px; pointer-events: auto; }
 /* (planets-19, space-25) + − ⌂ in one fixed corner of every map, whatever the notes beside them say. */
 .hud-corner { position: absolute; right: 10px; bottom: 10px; z-index: 4; display: flex; gap: 6px; align-items: flex-end; }
+/* (D578, history-63) Small and faint until the pointer comes to them. */
+.hud-corner > .hud-buttons { opacity: 0.4; transition: opacity 0.15s; }
+.hud-corner > .hud-buttons:hover, .hud-corner > .hud-buttons:focus-within { opacity: 1; }
+.hud-corner > .hud-buttons button { width: 26px; padding: 1px 0; font-size: 12px; }
 .quiet-panel .terrain-section { max-width: 380px; }
 /* (shell-103) The zoom buttons only while the pointer is over the map (the wheel zooms at any time). */
 .map-hud > .hud-buttons { transition: opacity 0.15s; }
@@ -585,6 +600,14 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
 .list { max-height: 220px; overflow-y: auto; }
 .conflict { border-left: 3px solid var(--accent2); background: var(--panel2); padding: 8px 10px; margin: 8px 0; border-radius: 0 2px 2px 0; }
 .conflict.broken { border-color: var(--danger); }
+/* (D580, feedback-39) Upkeep is no problem: a plain box. Problems marked as meant, quieter. */
+/* (D580, feedback-21) An event with a History Health problem. */
+.problem-mark { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; background: var(--accent2); color: #1a1a1a; font-size: 10px; font-weight: 700; flex: none; margin-left: 4px; }
+.problem-line { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; margin: 2px 0 6px; }
+/* (D581, continuity-10) A damaged project's tile. */
+.pp-damaged { color: var(--danger-text); font-weight: 600; }
+.upkeep-box { background: var(--panel2); padding: 8px 10px; margin: 8px 0; border-radius: 2px; }
+.conflict.meant { border-left-color: var(--line); opacity: 0.75; }
 .ok-box { background: #15302a; border: 1px solid #24564a; border-radius: 2px; padding: 10px; margin: 10px 0; }
 .ok-box .path { font-family: Consolas, monospace; font-size: 11px; word-break: break-all; }
 .progress { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -735,7 +758,7 @@ label.file-button.small { padding: 3px 8px; font-size: 12px; }
 .context-menu .menu-key.after { margin-left: 0; padding-left: 10px; }
 .context-menu hr { border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 4px 2px; }
 .context-menu .menu-title { font-weight: 600; padding: 6px 10px 4px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.context-menu .menu-heading { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.55; padding: 6px 10px 2px; }
+.context-menu .menu-heading { font-weight: 600; font-size: 11px; opacity: 0.55; padding: 6px 10px 2px; }
 /* Groups in the lists */
 .row.group-head { font-size: 12.5px; }
 .twisty { display: inline-block; width: 14px; text-align: center; opacity: 0.7; cursor: pointer; }
@@ -754,7 +777,7 @@ label.file-button.small { padding: 3px 8px; font-size: 12px; }
 .draw-speed span { display: block; text-align: right; }
 
 /* Areas, lines and points (Features.tsx) */
-.feature-group .group-head { padding: 4px 8px 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+.feature-group .group-head { font-weight: 600; padding: 4px 8px 2px; font-size: 11.5px; }
 .look-grid { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 4px 0 8px; }
 .look-grid label.inline { margin: 0; }
 .row .row-tools { margin-left: auto; display: inline-flex; gap: 4px; }
@@ -802,17 +825,29 @@ label.indent { margin-left: 24px; }
 .type-table { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; max-height: 52vh; overflow-y: auto; }
 .modal.types { width: min(940px, 96vw); max-width: 96vw; }
 .type-row { display: grid; grid-template-columns: 52px minmax(100px, 1fr) minmax(150px, 1.4fr) 150px 44px 118px; gap: 6px; align-items: center; }
-.type-row.head { font-size: 11px; color: var(--muted, var(--muted2)); text-transform: uppercase; letter-spacing: 0.04em; }
+.type-row.head { font-weight: 600; font-size: 11px; color: var(--muted, var(--muted2)); }
 .type-row input[type=color] { width: 32px; height: 24px; padding: 0; border: none; background: none; }
 /* The Timeline studio's own panels (D241): narrow, so each type and branch takes two lines. */
 .type-table.compact { max-height: none; overflow: visible; }
-.type-table.compact .type-row { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "color name count" "spread spread length" "actions actions actions"; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.type-table.compact .type-row { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "color name count" "spread spread spread" "length length length" "actions actions actions"; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .type-table.compact .type-row > :nth-child(1) { grid-area: color; }
 .type-table.compact .type-row > :nth-child(2) { grid-area: name; min-width: 0; }
 .type-table.compact .type-row > :nth-child(3) { grid-area: spread; min-width: 0; }
 .type-table.compact .type-row > :nth-child(4) { grid-area: length; }
 .type-table.compact .type-row > :nth-child(5) { grid-area: count; font-size: 11.5px; }
 .type-table.compact .type-row > :nth-child(6) { grid-area: actions; justify-self: end; display: inline-flex; gap: 4px; }
+/* (D576, timeline-78) One line a type in the Types tab; its settings open under it. */
+.type-table.compact .type-line { display: flex; align-items: center; gap: 7px; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--line); border-radius: 0; padding: 4px 2px; height: auto; color: inherit; }
+.type-table.compact .type-line:hover { background: rgba(255,255,255,0.05); }
+.type-table.compact .type-line .type-line-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.type-table.compact .type-row { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "head head head" "color name count" "spread spread length" "actions actions actions"; padding: 0 0 5px; border-bottom: 1px solid var(--line); }
+.type-table.compact .type-row > :nth-child(1) { grid-area: head; }
+.type-table.compact .type-row > :nth-child(2) { grid-area: color; }
+.type-table.compact .type-row > :nth-child(3) { grid-area: name; min-width: 0; }
+.type-table.compact .type-row > :nth-child(4) { grid-area: spread; min-width: 0; }
+.type-table.compact .type-row > :nth-child(5) { grid-area: length; }
+.type-table.compact .type-row > :nth-child(6) { grid-area: count; font-size: 11.5px; }
+.type-table.compact .type-row > :nth-child(7) { grid-area: actions; justify-self: end; display: inline-flex; gap: 4px; }
 .groups-panel, .types-panel, .branches-panel, .statistics-panel, .calendar-panel { padding: 8px; overflow-y: auto; }
 /* The Timeline studio's Calendar panel (D246): the calendar's editor in a narrow column. */
 .calendar-panel-title { color: var(--muted); margin-bottom: 4px; }
@@ -889,7 +924,7 @@ label.indent { margin-left: 24px; }
 .stage-bar .seg button:last-child { border-radius: 0 2px 2px 0; }
 /* The Looks studio's Parts panel (D248): the thing designed, its parts top to bottom, something else to design. */
 .look-parts { padding: 8px; overflow-y: auto; }
-.parts-head { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.parts-head { font-weight: 600; font-size: 11px; color: var(--muted); }
 .parts-title { font-size: 15px; margin: 2px 0 8px; }
 .parts-sub { font-size: 12px; margin: 10px 0 4px; }
 .parts-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
@@ -916,7 +951,8 @@ label.indent { margin-left: 24px; }
 .ol-date { font-size: 12px; }
 .ol-held { font-size: 12px; margin-left: auto; }
 table.et { width: 100%; border-collapse: collapse; font-size: 12px; }
-table.et th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.et th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; font-size: 10.5px; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.et th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; font-size: 11.5px; letter-spacing: 0.01em; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.et td { padding: 3px 8px; border-bottom: 1px solid var(--line2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; vertical-align: middle; }
 table.et tr.sel td { background: var(--sel); }
 table.et tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent-text); }
@@ -940,6 +976,8 @@ table.et .et-type select { padding: 1px 4px; font-size: 12px; max-width: 140px; 
 table.et .et-shots { text-align: right; }
 .type-color { display: flex; align-items: center; gap: 2px; }
 .type-length { display: flex; gap: 4px; }
+.type-spread, .type-lasts { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.type-table.compact .type-lasts { flex-direction: row; align-items: center; gap: 6px; }
 .type-length input { width: 66px; }
 .type-length select { flex: 1; min-width: 0; }
 .type-actions { align-items: center; } .type-actions > button { margin: 0; vertical-align: middle; } /* (dialogs-156, D556) Copy and Delete on one line */
@@ -951,14 +989,15 @@ table.et .et-shots { text-align: right; }
 .date-field .date-input { flex: 1; min-width: 0; padding-right: 26px; }
 /* A date that stays still as it changes (SteadyDate): the field's own text hidden under it until it is typed in. */
 .date-field .date-input.steady-under { color: transparent; }
-.steady-date { position: absolute; left: 8px; right: 26px; overflow: hidden; top: 0; bottom: 0; display: flex; align-items: center; gap: 0.32em; pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); }
+.steady-date { position: absolute; left: 8px; right: 26px; overflow: hidden; top: 0; bottom: 0; display: flex; align-items: center; gap: 0.25em; pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); }
 .steady-date .sd-cell { display: inline-grid; }
 .steady-date .sd-cell > span { grid-area: 1 / 1; }
 .steady-date .sd-size { visibility: hidden; }
 /* (The year next to its month, D209: it changes width only when its number of figures does.) */
 .steady-date .sd-day .sd-text, .steady-date .sd-time .sd-text { justify-self: end; }
 .steady-date .sd-year .sd-text { justify-self: start; }
-.steady-date .sd-month .sd-text { justify-self: center; }
+/* (words-157) The month against its day ("11 April"), not centred in its cell: one gap, before the year, not two. */
+.steady-date .sd-month .sd-text { justify-self: start; }
 .date-calendar-button { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); border: none; background: transparent; color: var(--muted, var(--muted2)); padding: 2px 4px; cursor: pointer; line-height: 0; }
 .date-calendar-button:hover { color: var(--accent2); }
 .date-popover { position: absolute; top: calc(100% + 4px); right: 0; z-index: 80; width: 268px; box-sizing: border-box; background: var(--panel, #252525); border: 1px solid var(--line, #363636); border-radius: 2px; padding: 8px; box-shadow: 0 12px 32px rgba(0,0,0,0.5); outline: none; }
@@ -981,6 +1020,10 @@ table.et .et-shots { text-align: right; }
 .show-table td:not(:first-child) { text-align: center; width: 120px; }
 .range-row { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
 .range-row input[type=range] { width: 100%; }
+/* (space-66, D583) A slider's reset ring beside it, not alone on a line under it. */
+.range-row:has(> .reset-default) { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+.range-row:has(> .reset-default) > .range-head { flex-basis: 100%; }
+.range-row:has(> .reset-default) > input[type=range] { flex: 1; width: auto; min-width: 0; }
 /* (dialogs-135) A slider with its value at the right end, as in Label style. */
 .range-line { display: flex; align-items: center; gap: 8px; }
 .range-line input[type=range] { flex: 1; min-width: 0; width: auto; }
@@ -990,7 +1033,7 @@ table.et .et-shots { text-align: right; }
 .swatch.round { border-radius: 50%; width: 14px; height: 14px; }
 img.icon-own { width: 30px; height: 30px; object-fit: contain; }
 .icon-chooser { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: 2px; padding: 6px; max-height: 46vh; overflow-y: auto; }
-.icon-group-name { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.icon-group-name { font-weight: 600; font-size: 11px; }
 .icon-row { display: flex; flex-wrap: wrap; gap: 3px; }
 .icon-option { display: inline-flex; align-items: center; gap: 6px; padding: 2px; border: 1px solid transparent; background: none; }
 .icon-option.on { border-color: var(--accent, #468ae3); background: rgba(70,138,227,0.15); }
@@ -1362,7 +1405,7 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 /* (start-33) Information opens over the right edge; the tiles keep their room. */
 .pp-body { position: relative; }
 .pp-info { position: absolute; top: 0; right: 0; bottom: 0; z-index: 2; box-shadow: -12px 0 30px rgba(0,0,0,0.45); width: 300px; flex: none; background: var(--panel); border-left: 1px solid #111; padding: 22px 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
-.pp-info-head { color: #9a9a9a; font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.pp-info-head { font-weight: 600; color: #9a9a9a; font-size: 11.5px; }
 .pp-info-name { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 .pp-info dl { margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .pp-info dl > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); }
@@ -1491,7 +1534,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 
 /* Flat maps (D381): the build bar under the studio bar, each step's options, layers grouped by kind. */
 .build-bar { flex: none; height: 32px; box-sizing: border-box; display: flex; align-items: center; gap: 2px; padding: 0 10px; background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; overflow: hidden; }
-.build-bar .build-title { font-weight: 600; color: var(--muted); margin-right: 6px; text-transform: uppercase; font-size: 11px; letter-spacing: 0.06em; }
+.build-bar .build-title { font-weight: 600; color: var(--muted); margin-right: 6px; font-size: 11px; }
 .build-bar .build-step { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 4px; border-color: transparent; background: none; white-space: nowrap; }
 .build-bar .build-step:hover:not(:disabled) { background: var(--hover-bg); }
 .build-bar .build-step.on { background: var(--accent); border-color: var(--accent); }
@@ -1504,7 +1547,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 /* (D390) A flat map's building tools at the left: the column of tools, and beside it the chosen tool's choices. */
 .build-tools { display: flex; min-width: 0; background: var(--panel); }
 .build-col { flex: none; width: 100px; box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; padding: 6px 4px; overflow-y: auto; scrollbar-width: none; border-right: 1px solid var(--line); }
-.build-col .build-title { font-weight: 600; color: var(--muted); text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.06em; margin: 9px 0 3px 6px; }
+.build-col .build-title { font-weight: 600; color: var(--muted); font-size: 10.5px; margin: 9px 0 3px 6px; }
 .build-col .build-step { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 5px; position: relative; border-color: transparent; background: none; color: var(--text); font-size: 12px; text-align: left; white-space: nowrap; }
 .build-col .build-step svg { flex: none; pointer-events: none; }
 .build-col .build-step .build-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -1550,7 +1593,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 /* Your library (D393). */
 .build-col .build-library { margin-top: auto; }
 .flat-library .library-blocks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 10px 0 14px; max-height: 52vh; overflow: auto; }
-.flat-library .library-block h4 { margin: 0 0 5px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text2); }
+.flat-library .library-block h4 { font-weight: 600; margin: 0 0 5px; font-size: 12px; color: var(--text2); }
 .flat-library .library-kind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; padding: 2px 0; }
 .flat-library .library-name, .flat-library .library-kind .muted { white-space: nowrap; }
 .flat-library .library-kind.gone .library-name { text-decoration: line-through; color: var(--muted); }
@@ -1592,7 +1635,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .symbol-picker > button img { vertical-align: -2px; }
 .symbol-picker .popover.symbol-grid { position: absolute; top: 28px; left: 0; z-index: 30; width: 380px; max-height: 420px; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
 .symbol-grid input[type=search] { width: 100%; margin-bottom: 6px; }
-.symbol-grid .symbol-group { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; margin: 6px 0 3px; }
+.symbol-grid .symbol-group { font-weight: 600; font-size: 11px; margin: 6px 0 3px; }
 .symbol-grid .symbol-cells { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; }
 .symbol-grid .symbol-cell { padding: 4px; display: flex; align-items: center; justify-content: center; background: var(--panel2); }
 .symbol-grid .symbol-cell.on { background: var(--accent); }
@@ -1607,6 +1650,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .flat-layer-row button.link, .flat-group-head button.link { padding: 0 3px; border: none; background: none; }
 .flat-map-props, .flat-thing { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
 .flat-thing h3 { margin: 0 0 4px; }
+.flat-thing > label.check { margin: 2px 0; } /* (flatcity-129, D584) ticks spaced like the boxes, not twice as far apart */
 .own-unit { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
 .new-flat { display: flex; flex-direction: column; gap: 6px; }
 
@@ -1811,7 +1855,7 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .many-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 6px 0; }
 .many-buttons button, .flat-many > button { margin: 0; }
 .flat-many > button { margin-bottom: 6px; }
-.repeat-title { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.repeat-title { font-weight: 600; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 .repeat-options .layout-item { justify-content: space-between; }
 .repeat-options .seg { display: flex; flex-wrap: wrap; gap: 3px; }
 .repeat-options .seg button { flex: 1 1 auto; }
@@ -1849,7 +1893,8 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .look-title { display: flex; align-items: center; gap: 8px; }
 .look-title > input { flex: 1 1 auto; min-width: 0; }
 .look-group { margin: 10px 0 0; }
-.look-group > h4 { margin: 0 0 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.look-group > h4 { font-weight: 600; margin: 0 0 4px; font-size: 11px; color: var(--muted); }
+.look-group > h4 { margin: 0 0 4px; font-size: 11.5px; letter-spacing: 0.01em; color: var(--muted); } /* (D576, timeline-144) Not in capitals. */
 .look-row { display: flex; align-items: center; gap: 6px; min-height: 24px; }
 .look-row > .look-name { flex: 1 1 auto; min-width: 0; }
 .look-row > button { flex: none; white-space: nowrap; }
@@ -2015,6 +2060,12 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .inline-dialog .stat-keys input, .inline-dialog .stat-keys .date-field, .inline-dialog .sea-keys input, .inline-dialog .sea-keys .date-field { width: 100%; min-width: 0; }
 /* (D506, present-3) A note on the preview while a place is being chosen. */
 .pick-note { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 3px; background: rgba(20, 20, 20, 0.88); color: #fff; font-size: 12.5px; pointer-events: none; box-shadow: 0 1px 6px rgba(0,0,0,0.5); }
+/* (flatcity-42, D574) The small bar beside what is chosen on a flat map. */
+.flat-chosen-bar { position: absolute; transform: translateX(-50%); display: flex; align-items: center; gap: 3px; height: 30px; padding: 2px 4px; border-radius: 4px; background: rgba(30, 30, 30, 0.94); border: 1px solid #4a4a4a; box-shadow: 0 2px 8px rgba(0,0,0,0.45); z-index: 4; white-space: nowrap; }
+.flat-chosen-bar select { max-width: 150px; height: 24px; padding: 0 4px; line-height: 20px; }
+.flat-chosen-bar button { height: 24px; min-width: 26px; padding: 0 8px; line-height: 20px; margin: 0; }
+.flat-chosen-bar .chosen-bar-count { font-size: 12px; padding: 0 4px; }
+.own-drag-note { position: absolute; padding: 4px 10px; border-radius: 3px; background: rgba(20, 20, 20, 0.88); color: #fff; font-size: 12px; pointer-events: none; white-space: nowrap; box-shadow: 0 1px 6px rgba(0,0,0,0.5); z-index: 5; }
 
 /* (D513) Flat maps, city maps and building a city: stage 3h of the interface plan. */
 .flat-map-props .with-unit { display: flex; align-items: center; gap: 4px; }
@@ -2038,6 +2089,10 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .build-col .build-step .build-name { white-space: normal; line-height: 1.1; }
 /* (flatcity-80) Rows of choice buttons break evenly: two to a row in the narrow panel. */
 .flat-options.side .seg > button { flex: 1 1 40%; }
+/* (flatcity-11, D573) A step's ways at its top: its own, then the makers that make what it makes. */
+.flat-options .step-ways { flex: 1 1 100%; display: flex; flex-direction: column; gap: 3px; }
+.flat-options .step-ways-label { font-size: 11px; margin-top: 2px; }
+.flat-options:not(.side) .step-ways { flex-direction: row; align-items: center; gap: 6px; }
 /* (flatcity-48) Words and boxes are not cut at the panel's right edge: a label's words wrap. */
 .flat-options.side label.inline { white-space: normal; flex-wrap: wrap; }
 .flat-options.side label.inline > select { min-width: 120px; }
@@ -2109,6 +2164,7 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .tl-new-here { position: absolute; z-index: 3; }
 .tl-new-here input { width: 220px; height: 20px; padding: 0 6px; font-size: 12px; border: 2px solid #ffd166; border-radius: 3px; background: #2b2b2b; color: var(--text); }
 .tl-empty { position: absolute; left: 0; right: 0; top: 45%; text-align: center; color: var(--muted); font-size: 13px; pointer-events: none; }
+.tl-empty button { pointer-events: auto; }
 .tl-lit { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #5fd3ff; white-space: nowrap; }
 .quiet-preview { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .event-groups-here { margin: 8px 0; }
@@ -2154,6 +2210,9 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .shot-foot { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); }
 .export-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--panel); border-top: 1px solid var(--line); }
 .frame-picture { display: flex; flex-direction: column; gap: 6px; }
+/* (D570) Several shots exported at once: the list scrolls when long. */
+.several-shots { display: flex; flex-direction: column; gap: 6px; }
+.several-shots .several-list { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow-y: auto; }
 .shot-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .shot-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .shot-pic { flex: none; width: 48px; height: 27px; object-fit: cover; border-radius: 2px; background: #2a2a2a; }
@@ -2453,7 +2512,7 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 .modal-actions .spacer { flex: 1; }
 /* (dialogs-39, D552) The keyboard shortcuts by group, with a search box. */
 .shortcuts-find { width: 100%; margin: 0 0 6px; }
-.shortcuts-group { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.shortcuts-group { font-weight: 600; margin: 12px 0 4px; font-size: 11px; color: var(--muted); }
 
 .modal.drop-over { outline: 2px dashed var(--accent); outline-offset: -6px; }
 /* (dialogs-49, dialogs-53, D552) Add today's countries: its filters wrap; its list takes the room left, so the window
@@ -2463,6 +2522,14 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 .modal.add-countries { display: flex; flex-direction: column; }
 .modal.add-countries > * { flex: none; }
 .modal.add-countries > .country-list { flex: 1 1 auto; min-height: 140px; max-height: none; }
+/* (D571, dialogs-28) The list and the small world map side by side. */
+.modal.add-countries.wide { width: min(1000px, 96vw); }
+.modal.add-countries > .country-pick { flex: 1 1 auto; min-height: 140px; display: flex; gap: 10px; align-items: stretch; }
+.country-pick > .country-list { flex: 1 1 auto; min-width: 0; max-height: none; min-height: 140px; }
+.country-map { flex: none; display: flex; flex-direction: column; gap: 4px; align-self: flex-start; }
+.country-map canvas { display: block; border: 1px solid var(--line); border-radius: 2px; touch-action: none; }
+.country-map-foot { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 12px; }
+.country-map-foot .small { margin-left: auto; }
 .more-fold { margin: 8px 0; }
 .more-fold > summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 /* (start-44, D552) Before the first map: the gallery alone, across the window, without a tab row. */
@@ -2493,7 +2560,7 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 .pp-i { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border: 1.6px solid currentColor; border-radius: 50%; font: italic 600 10.5px/1 Georgia, serif; box-sizing: border-box; }
 /* (shell-33, D553) A greyed menu line says why under its name. */
 .context-menu button .menu-why { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; white-space: normal; max-width: 300px; }
-.search-group { padding: 5px 10px 2px; font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--line); }
+.search-group { font-weight: 600; padding: 5px 10px 2px; font-size: 10.5px; color: var(--muted); border-top: 1px solid var(--line); }
 .search-group:first-child { border-top: none; }
 /* (shell-19, D553) One row on a wide window: the studios' bar inside the menu bar's row. */
 .topbar.one-row { height: 34px; }
@@ -2502,6 +2569,11 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 .stat-keys-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; } .stat-spark { flex: none; margin-top: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; }
 /* (views-59, D553) A side window open at the right: the map's own finder moves out from under it. */
 body:has(.modal-back.see-through) .space-find { right: 420px; }
+/* A side window open at the right: the messages stand beside it, not over its buttons (Done). */
+@media (min-width: 1000px) {
+  body:has(.modal-back.see-through:not(.at-left) > .modal) .toasts { right: 496px; }
+  body:has(.modal-back.see-through:not(.at-left) > .modal.wide) .toasts { right: 666px; }
+}
 .dock-area.big-panel .bare-back { top: auto; bottom: 10px; z-index: 45; }
 /* (start-49, D553) A card's text one short line; all of it on the card chosen (and on hover, its title). */
 .map-card:not(.on) .map-card-blurb { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -2548,3 +2620,66 @@ label.check:has(> .check-why) { flex-wrap: wrap; } label.check .check-why { flex
 input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 /* (dialogs-154, D556) A group's colour as a dot, unlike the tick box beside it. */
 .group-checks .swatch { width: 9px; height: 9px; border-radius: 50%; border: none; }
+/* (flatcity-17, D584) While new things start in a year: a badge on the map. */
+.work-year-badge { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 4; padding: 3px 10px; border-radius: 3px; background: #e9b949; color: #1a1300; font-size: 12px; font-weight: 600; pointer-events: auto; }
+.timebar .work-year { margin: 0 0 0 10px; white-space: nowrap; }
+.send-preview { display: block; margin: 0 auto 10px; border: 1px solid var(--line); background: #fff; }
+/* (planets-86, D585) A band's colour before its phrase under a slider. */
+.studio-key { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.studio-key.hot { background: #d9623a; } .studio-key.cold { background: #7da9e2; } .studio-key.air { background: #8f8f8f; } .studio-key.thin { background: #b08ad8; } .studio-key.sea { background: #2c69b8; }
+/* (planets-41, -47, D585) Marks on the Planet Studio's picture: the place chosen, the edits waiting, the place a card describes. */
+.studio-pins { position: absolute; top: 0; left: 0; width: 100%; max-width: 1080px; aspect-ratio: 2 / 1; pointer-events: none; }
+.studio-pin { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #000; }
+.studio-pin.place { background: #e9b949; } .studio-pin.edit { background: #d9623a; width: 8px; height: 8px; margin: -4px 0 0 -4px; } .studio-pin.card { background: #4f8cff; }
+.studio-months { margin: 4px 0 6px; } .studio-months figcaption { font-size: 11px; }
+.events-year { padding: 6px 8px 2px; font-size: 11.5px; font-weight: 600; color: var(--muted); border-top: 1px solid var(--line); } /* (scale-25, D587) */
+.list-filter:has(> button) { display: flex; gap: 6px; align-items: center; } .list-filter:has(> button) > input { flex: 1; min-width: 0; } /* (scale-26, D587) */
+/* (dialogs-124) Headings inside windows in one look: small capitals, quiet (the window's title stays large). */
+.modal h3, .modal h4, .modal thead th, .modal .type-row.head { font-size: 11px; font-weight: 600; color: var(--muted); }
+.modal h3, .modal h4 { margin: 12px 0 6px; }
+.modal .prop-body h3, .modal .prop-body h4, .modal .dataset h4 { text-transform: none; letter-spacing: 0; font-size: inherit; color: inherit; }
+/* (dialogs-44) What a restore takes back, asked under its row. */
+.version-row, .modal .list .row:has(.restore-ask) { flex-wrap: wrap; }
+.restore-ask { flex-basis: 100%; margin: 6px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2, rgba(128,128,128,0.08)); display: flex; flex-direction: column; gap: 4px; }
+.restore-changes { margin: 0; padding-left: 18px; font-size: 12px; }
+.restore-ask .buttons { justify-content: flex-end; }
+.smart-line-choice { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
+.type-table.compact .type-length input { width: 84px; }
+.smart-adjust.with-question { right: auto; left: 10px; }
+/* (longwork-27) A planet's history being worked out, said in the middle of its map. */
+.sim-wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; min-width: 300px; padding: 14px 18px; background: rgba(20,22,26,0.9); border: 1px solid var(--line); border-radius: 4px; display: flex; flex-direction: column; gap: 8px; text-align: center; pointer-events: none; }
+.sim-wait-bar { height: 6px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; }
+.sim-wait-bar > span { display: block; height: 100%; background: var(--accent, #4f8fe6); transition: width .3s; }
+.flat-thing > button, .flat-thing > label.check { align-self: flex-start; }
+/* (start-62) A new star map's four ways to start, as small cards. */
+.star-source-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; margin: 4px 0 10px; }
+.star-source-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 8px 9px; white-space: normal; height: auto; min-height: 64px; }
+.star-source-card .muted { font-size: 11.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.star-source-card.on { outline: 2px solid var(--accent, #4f8fe6); background: var(--panel2, rgba(79,143,230,0.12)); }
+.star-source-body { display: flex; flex-direction: column; gap: 6px; }
+/* (D575, timeline-49) The timeline's bar on one row at a laptop's width: the drag modes as buttons only where there is room (always in its ☰). */
+.tl-head { container-type: inline-size; container-name: tlhead; }
+.tl-head .tl-wide-only { display: inline-flex; gap: 5px; }
+.tl-head .tl-more.lit { box-shadow: inset 0 -2px 0 var(--accent, #4f9bd9); }
+.tl-head .datebar .date-field { width: 170px; }
+@container tlhead (max-width: 1080px) { .tl-wide-only { display: none !important; } .tl-head .tl-find { width: 120px; } }
+/* (D576, timeline-127, -128) The Table sorted by its headings; a type as a word with its colour. */
+.et th.et-sortable { cursor: pointer; user-select: none; }
+.et th.et-sortable:hover, .et th.et-sortable.sorted { color: var(--text); }
+.et .et-type-word { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.et th.et-drawn-head { font-weight: normal; color: var(--muted); font-size: 11px; }
+/* (D577, storyline-67) The story line's thin scroll bars where it goes on out of view. */
+.sl-scroll { position: absolute; z-index: 4; background: rgba(255,255,255,0.22); border-radius: 3px; cursor: grab; }
+.sl-scroll:hover { background: rgba(255,255,255,0.4); }
+.sl-scroll.v { right: 2px; width: 6px; }
+.sl-scroll.h { bottom: 2px; height: 6px; }
+/* (D577, storyline-68) Guide lines while a placed thing is dragged. */
+.sl-guides line { stroke: #ff5ad1; stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+/* (D578, history-67) The stacked tools' corner mark: a small button of its own that slides out the others. */
+.tool-strip .tool.stacked::after { display: none; }
+.tool-stack .tool-stack-more { position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; padding: 0; min-width: 0; border: none; background: transparent; cursor: pointer; z-index: 2; }
+.tool-stack .tool-stack-more::after { content: ''; position: absolute; right: 2px; bottom: 2px; border: 4px solid transparent; border-right-color: var(--text2, #ccc); border-bottom-color: var(--text2, #ccc); }
+.tool-stack .tool-stack-more:hover::after, .tool-stack .tool-stack-more[aria-expanded=true]::after { border-right-color: var(--accent, #4f9bd9); border-bottom-color: var(--accent, #4f9bd9); }
+/* (words-110) An event type with no colour of its own: an empty box until one is picked. */
+.swatch.unset { border: 1px dashed var(--muted, #888); }
+input[type=color].unset { opacity: 0.35; }

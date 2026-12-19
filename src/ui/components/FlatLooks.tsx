@@ -30,7 +30,13 @@ export function FlatLookDialog() {
     const name = await s.askText('A look of your own', 'Its name (kept in your library)', from ? `${from.name} 2` : `My ${baseName.toLowerCase().replace(/ \(.*/, '')}`, 'Make it');
     if (name?.trim()) s.execute((wd) => makeLookFor(wd, spaceId, name, baseId, from?.colours ?? {}));
   };
-  const set = (key: string, v: string | string[] | number | null) => { if (mine) s.execute((wd) => changeLook(wd, mine.id, { colours: { [key]: v } })); };
+  // (flatcity-8, D584) The colours shown at once: the first change to an app's look makes a look of the user's own from
+  // it by itself, named after it (renamed later here), and the map is drawn in that.
+  const autoName = () => { const stem = `My ${baseName.toLowerCase().replace(/ \(.*/, '')}`, taken = new Set(myLooks(w).map((l) => l.name)); let n = stem, i = 2; while (taken.has(n)) n = `${stem} ${i++}`; return n; };
+  const set = (key: string, v: string | string[] | number | null) => {
+    if (mine) s.execute((wd) => changeLook(wd, mine.id, { colours: { [key]: v } }));
+    else if (v !== null) { const name = autoName(); if (s.execute((wd) => makeLookFor(wd, spaceId, name, baseId, { [key]: v } as never)) !== undefined) s.result(`Your own look "${name}" made from ${baseName}: rename it here.`); }
+  };
   const changed = (key: string) => !!mine && key in mine.colours;
   const back = (key: string) => changed(key) && <button className="small link" title={`As in ${baseName}`} onClick={() => set(key, null)} data-testid={`look-back-${key}`}>as it was</button>;
   const one = (key: string, name: string, optional?: boolean, hint?: string) => {
@@ -60,9 +66,8 @@ export function FlatLookDialog() {
       <div className="modal flat-look" role="dialog" aria-label="The look's colours" data-testid="flat-look-dialog">
         <div className="modal-head"><h2>The look's colours</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
         {!mine && <>
-          <p className="muted">{baseName} is one of the app's looks and stays as it is. To change its colours, make a look of your own from it: this map is then drawn in yours.</p>
-          <div className="buttons"><button className="primary" onClick={() => void make()} data-testid="look-make">Make a look of my own from {baseName}…</button></div>
-          {myLooks(w).length > 0 && <p className="muted">Yours are under Look.</p>}
+          <p className="muted" data-testid="look-auto-note">{baseName} is one of the app's looks and stays as it is: the first colour you change makes a look of your own from it, and this map is drawn in yours.{myLooks(w).length > 0 ? ' Yours are under Look.' : ''}</p>
+          <div className="look-actions"><button className="small" onClick={() => void make()} data-testid="look-make">Make a look of my own from {baseName}…</button></div>
         </>}
         {mine && <>
           <label className="look-title">Name<input key={mine.id} defaultValue={mine.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== mine.name) s.execute((wd) => changeLook(wd, mine.id, { name: v })); e.target.value = myLook(s.world, mine.id)?.name ?? mine.name; }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} data-testid="look-name" /></label>
@@ -71,7 +76,8 @@ export function FlatLookDialog() {
             <button className="small" onClick={() => void make(mine)} title="Another look of yours that begins as this one" data-testid="look-copy">Copy as a new look…</button>
             <button className="small link danger" onClick={() => { s.execute((wd) => deleteLook(wd, mine.id)); }} title={`The maps drawn in it show ${baseName} again`} data-testid="look-delete">Delete this look</button>
           </div>
-          {GROUPS.map((g) => (
+        </>}
+        {GROUPS.map((g) => (
             <section key={g} className="look-group">
               <h4>{g}</h4>
               {LOOK_PARTS.filter((p) => p.group === g).map((p) => (p.key === 'land' || p.key === 'sea' ? many(p.key, p.name) : one(p.key, p.name, p.optional, p.hint)))}
@@ -84,7 +90,6 @@ export function FlatLookDialog() {
               )}
             </section>
           ))}
-        </>}
       </div>
     </div>
   );
@@ -104,7 +109,8 @@ export function LookChooser({ spaceId }: { spaceId: string }) {
   };
   return (
     <>
-      <label className="inline">Look
+      {/* (words-112) A ready-made set of looks is a "theme", as on star maps. */}
+      <label className="inline" title="A ready-made set of colours for the whole map">Theme
         <select value={now ? `my:${now.id}` : f.look} onChange={(e) => choose(e.target.value)} data-testid="flat-look">
           {APP_LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           {mine.length > 0 && <optgroup label="Yours">{mine.map((l) => <option key={l.id} value={`my:${l.id}`}>{l.name}</option>)}</optgroup>}

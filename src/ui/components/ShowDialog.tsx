@@ -29,7 +29,7 @@ export const sliderToLake = (v: number) => {
 
 /** (D533, looks-60) In a window, or in the Looks panel as "The map itself". */
 function Wrap({ inPanel, close, children }: { inPanel?: boolean; close: () => void; children: React.ReactNode }) {
-  return inPanel ? <div className="show-in-panel" data-testid="show-panel">{children}</div> : <DialogFrame title={'What is shown'} testId="show-dialog" onClose={close} beside>{children}</DialogFrame>;
+  return inPanel ? <div className="show-in-panel" data-testid="show-panel">{children}</div> : <DialogFrame title={'What the map shows'} testId="show-dialog" onClose={close} beside>{children}</DialogFrame>;
 }
 
 export function ShowDialog({ inPanel }: { inPanel?: boolean } = {}) {
@@ -152,6 +152,12 @@ export function TerrainSection({ spaceId, look, earth, planet = false }: { space
         <div className="terrain-options">
           {box('colours', 'Colour by height and depth', 'terrain-colours')}
           {box('relief', 'Relief shading', 'terrain-relief')}
+          {/* (planets-118, D585) Where the relief's light comes from (the north-west unless chosen). */}
+          {look.relief && <label className="range-row">Lit from
+            <select value={look.lightFrom ?? 315} onChange={(e) => change({ lightFrom: Number(e.target.value) })} data-testid="terrain-light">
+              {([[315, 'the north-west (as maps are)'], [0, 'the north'], [45, 'the north-east'], [90, 'the east'], [135, 'the south-east'], [180, 'the south'], [225, 'the south-west'], [270, 'the west']] as Array<[number, string]>).map(([d, n]) => <option key={d} value={d}>{n}</option>)}
+            </select>
+          </label>}
           {box('overTerritories', 'Relief over the countries too', 'terrain-over-territories')}
           {earth && box('rich', 'Richer relief', 'terrain-rich', 'Large shapes bolder, shadows softer.')}
           {box('seaFloor', 'Relief of the sea floor', 'terrain-sea-floor')}

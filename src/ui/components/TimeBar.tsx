@@ -6,6 +6,7 @@
 // nearby, as on the timeline; Alt goes without), the date under the pointer is shown while it hovers, the wheel zooms
 // about the pointer (Shift moves along), a double-click shows the whole history. Organising events is the Timeline
 // studio's work; this bar is for drawing at the right moment.
+import { WorkYear } from './FlatBuild.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore, useLive, store } from '../store.ts';
 import { DateBar } from '../shell/Bars.tsx';
@@ -123,7 +124,7 @@ function TimeStrip() {
   /** The change nearest a place on the strip, if one is within a few pixels. */
   const tickNear = (x: number): Instant | null => {
     let best: Instant | null = null, bd = 5;
-    for (const t of s.engine?.changeInstants() ?? []) { const d = Math.abs(xOf(toApproxYear(t)) - x); if (d < bd) { bd = d; best = t; } }
+    for (const t of s.changeTimes()) { const d = Math.abs(xOf(toApproxYear(t)) - x); if (d < bd) { bd = d; best = t; } }
     return best;
   };
 
@@ -192,7 +193,7 @@ function TimeStrip() {
     ctx.font = FONT;
     // The changes near the date. (D539, history-125) Softer than the date's mark. (history-92) With a country chosen,
     // its own changes taller, in its colour.
-    const times = s.engine?.changeInstants() ?? [];
+    const times = s.changeTimes();
     ctx.fillStyle = own ? 'rgba(255,209,102,0.3)' : 'rgba(255,209,102,0.6)';
     for (const t of times) {
       const x = xOf(toApproxYear(t));
@@ -267,7 +268,7 @@ function TimeStrip() {
   function timeAt(x: number, e?: { altKey: boolean }): Instant {
     let y = start + (Math.max(0, Math.min(w, x)) / Math.max(1, w)) * (end - start);
     if (e && store.timelineSnap && !e.altKey) {
-      const snaps = [...(store.engine?.changeInstants() ?? []).map(toApproxYear), ...(ev ? [ys, ye] : [])].sort((p, q) => p - q);
+      const snaps = [...(store.changeTimes()).map(toApproxYear), ...(ev ? [ys, ye] : [])].sort((p, q) => p - q);
       y = snap(y, snaps, (7 / Math.max(1, w)) * (end - start));
     }
     const t = fromApproxYear(y);
@@ -333,9 +334,10 @@ export function TimeBar() {
         {!studio && <span className="vsep" />}
         <HistoryPlayControls folded />
         <DateBar />
+        {studio && <WorkYear />}
         <span className="spacer" />
         {studio && !s.panelOpen('timeline') && <button className="small" onClick={() => s.openPanel('timeline')} title="Unfold the full Timeline here, over this line (its tracks, the story line, the events)" data-testid="unfold-timeline">▴ Timeline</button>}
-        <button className="small" onClick={() => s.jumpTo('timeline')} title="Events in order, their groups and types, the table: the Timeline page" data-testid="open-timeline">Go to Timeline</button>
+        <button className="small" onClick={() => s.jumpTo('timeline')} title="Events in order, their groups and types, the table: the Timeline page" data-testid="open-timeline">Go to Timeline ↗</button>
         </>}
       </div>
       {!full && <div className="tb-strip-box">

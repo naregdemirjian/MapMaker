@@ -159,14 +159,28 @@ export function StoryDesignPanel() {
         const n = await store.askText('New story line', 'Name, e.g. "For the book"', '', 'Create');
         if (n) { const made = store.execute((w) => createStory(w, n)); if (made) store.set({ storyId: made, storyItem: null }); }
       }} data-testid="sd-new">New</button>
-      <button className="small" title="Save as a picture (reference pictures left out)" onClick={(e) => openMenu(below(e), [
-        { label: 'As a picture (PNG)…', run: () => storyExport('png') },
-        { label: 'As a drawing, sharp at any size (SVG)…', run: () => storyExport('svg') },
-        // (D518, storyline-6) Crowded events printed by name, not as "2 events" (the gathering on screen stays).
-        { heading: 'Naming every event (none gathered)' },
-        { label: 'As a picture (PNG), every event named…', testId: 'sd-export-named-png', run: () => storyExport('png', true) },
-        { label: 'As a drawing (SVG), every event named…', run: () => storyExport('svg', true) },
-      ])} data-testid="sd-export">Save as a picture…</button>
+      <button className="small" title="Save as a picture (reference pictures left out), into the project's exports" onClick={(e) => {
+        // (D577, storyline-47, -48, -51) The size of the picture said and chosen, the part in view or the whole, and
+        // a drawing's words as pictures that look the same anywhere.
+        const laid = store.storyLaid, whole = laid ? `${Math.round(laid.width + 56).toLocaleString('en')} × ${Math.round(laid.height + 56).toLocaleString('en')}` : '';
+        const view = laid ? `${Math.round(laid.view.w).toLocaleString('en')} × ${Math.round(laid.view.h).toLocaleString('en')}` : '';
+        openMenu(below(e), [
+          { heading: 'The whole story line' },
+          { label: `As a picture (PNG), as drawn${whole ? ` (about ${whole} pixels)` : ''}`, testId: 'sd-export-png', run: () => storyExport('png') },
+          { label: 'As a picture 4,000 pixels wide', testId: 'sd-export-png-4000', run: () => storyExport('png', false, { width: 4000 }) },
+          { label: 'As a picture 8,000 pixels wide', run: () => storyExport('png', false, { width: 8000 }) },
+          { label: 'As a drawing, sharp at any size (SVG)', testId: 'sd-export-svg', run: () => storyExport('svg') },
+          { label: 'As a drawing, its words as pictures (the same on any computer)', testId: 'sd-export-svg-shapes', run: () => storyExport('svg', false, { shapes: true }) },
+          { heading: `Only the part in view${view ? ` (${view})` : ''}` },
+          { label: 'As a picture (PNG)', testId: 'sd-export-view-png', run: () => storyExport('png', false, { part: 'view' }) },
+          { label: 'As a picture, twice as large', run: () => storyExport('png', false, { part: 'view', width: (laid?.view.w ?? 1000) * 2 }) },
+          { label: 'As a drawing (SVG)', run: () => storyExport('svg', false, { part: 'view' }) },
+          // (D518, storyline-6) Crowded events printed by name, not as "2 events" (the gathering on screen stays).
+          { heading: 'Naming every event (none gathered)' },
+          { label: 'As a picture (PNG), every event named', testId: 'sd-export-named-png', run: () => storyExport('png', true) },
+          { label: 'As a drawing (SVG), every event named', run: () => storyExport('svg', true) },
+        ]);
+      }} data-testid="sd-export">Save as a picture…</button>
       <button className="small" title="More: copy, rename, delete" onClick={(e) => openMenu(below(e), [
         { label: 'Copy this story line…', run: async () => { const n = await store.askText('Copy the story line', 'Name of the copy', `${all.find((x) => x.id === id)?.name ?? 'Story line'} (copy)`, 'Copy'); if (n) { const made = store.execute((w) => createStory(w, n, id)); if (made) store.set({ storyId: made }); } } },
         ...(id ? [{ label: 'Rename…', run: async () => { const n = await store.askText('Rename the story line', 'New name', all.find((x) => x.id === id)?.name ?? '', 'Rename'); if (n) store.execute((w) => renameStory(w, id, n)); } },
@@ -301,6 +315,11 @@ export function StoryDesignPanel() {
         {itemField(it, 'Bend', 'curve', R(-2, 2, 0.05))}
         <p className="sd-note">Drag its ends to join, its middle to bend.<Help text="Drag an end onto an event, picture or note; drag the middle to bend." /></p>
       </>}
+      {it.kind !== 'link' && <Row label="Pinned to" tip="Pinned, it moves with its event wherever the story line puts it">
+        {it.pin ? <span className="sd-pin"><span data-testid="sd-item-pinned">{(world.get('event', it.pin.event)?.name ?? 'An event no longer here')}</span>{' '}
+          <button className="small" onClick={() => window.dispatchEvent(new CustomEvent('mapmaker:story-unpin', { detail: it.id }))} data-testid="sd-item-unpin">Unpin</button></span>
+          : <button className="small" onClick={() => window.dispatchEvent(new CustomEvent('mapmaker:story-pin', { detail: it.id }))} data-testid="sd-item-pin">Pin to the nearest event</button>}
+      </Row>}
       {it.kind !== 'link' && <Row label="Locked in place"><input type="checkbox" checked={!!it.locked} onChange={(e) => changeStory(setItem(it.id, { locked: e.target.checked } as Partial<StoryItem>), e.target.checked ? 'Lock in place' : 'Unlock')} data-testid="sd-item-locked" /></Row>}
       <div><button className="small danger" onClick={() => removeItems([it.id])} data-testid="sd-item-delete">Delete</button></div>
     </div>

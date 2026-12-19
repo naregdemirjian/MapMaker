@@ -44,10 +44,11 @@ export interface SpaceScene {
 }
 
 /** The scene of a space map at instant t (`onLoad`: called once the nearby stars have loaded). */
-export function spaceScene(settings: SpaceSettings | null, t: Instant, onLoad?: () => void): SpaceScene {
+export function spaceScene(settings: SpaceSettings | null, t: Instant, onLoad?: () => void, ownReach?: number): SpaceScene {
   if (settings?.catalogue === 'solar' && settings.own) {
-    const scale = settings.scale ?? 'compressed', R = ownRadius(settings.own);
-    return { cat: ownCatalogue(settings.own, t, scale), radius: R, rings: ownRings(settings.own, scale), axisLabel: null, orbits: ownOrbits(settings.own, t, scale), realmReach: (scale === 'true' ? 0.6 : 1.4) * (R / 50), unit: 'au', own: true };
+    // ((space-38, D572) While a body is dragged, the map's reach stays what it was: the view does not shift under the pointer.)
+    const scale = settings.scale ?? 'compressed', R = ownReach ?? ownRadius(settings.own);
+    return { cat: ownCatalogue(settings.own, t, scale, R), radius: R, rings: ownRings(settings.own, scale, R), axisLabel: null, orbits: ownOrbits(settings.own, t, scale, R), realmReach: (scale === 'true' ? 0.6 : 1.4) * (R / 50), unit: 'au', own: true };
   }
   if (settings?.catalogue === 'solar' && settings.layout === 'side-by-side') {
     const cat = solarRowCatalogue(t, settings.row);

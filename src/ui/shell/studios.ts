@@ -44,8 +44,8 @@ export const PANELS: PanelInfo[] = [
   { id: 'maps', title: 'Maps', pages: WORLD, hint: 'The maps of this project' },
   { id: 'layers', title: 'Layers', pages: WORLD, hint: 'The layers of the map being viewed: which are shown, which is drawn on' },
   { id: 'countries', title: 'Countries', pages: WORLD, hint: 'Countries and factions, and the groups they are kept in' },
-  { id: 'places', title: 'Places', pages: WORLD, hint: 'Characters, cities and other points on the map' },
-  { id: 'areas', title: 'Areas', pages: WORLD, hint: 'Areas, lines and points drawn on feature layers' },
+  { id: 'places', title: 'Characters and cities', pages: WORLD, hint: 'Characters, cities and other points on the map' },
+  { id: 'areas', title: 'Areas', pages: WORLD, hint: 'Areas, lines and points drawn on the map: claims, fronts, roads, battles' },
   { id: 'events', title: 'Events', pages: WORLD, hint: 'The events of the timeline being viewed' },
   { id: 'properties', title: 'Properties', pages: WORLD, hint: 'What is selected (with nothing selected, the map)' },
   { id: 'looks', title: 'Looks', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'How the chosen thing is drawn: colour, borders, label (Ctrl+D)', minW: 200 },
@@ -57,12 +57,12 @@ export const PANELS: PanelInfo[] = [
   // (The Timeline studio's own, D241.)
   { id: 'groups', title: 'Groups', pages: ['timeline'], hint: 'Event groups, each a timeline track: show, colour, name', minW: 200 },
   { id: 'types', title: 'Types', pages: ['timeline'], hint: 'Event types: colours, how territory spreads, default length', minW: 200 },
-  { id: 'branches', title: 'Branches', pages: ['timeline'], hint: 'Alternative timelines: view, branch off, edit, delete', minW: 200 },
-  { id: 'statistics', title: 'Statistics', pages: ['timeline'], hint: 'Numbers over time, shown counting in shots', minW: 200 },
+  { id: 'branches', title: '⑂ Branches', pages: ['timeline'], hint: 'Branches, alternative timelines that split off at a date: view, make, edit, delete', minW: 200 },
+  { id: 'statistics', title: 'Statistics', pages: ['timeline'], hint: 'Numbers that change over time (people, armies…), shown as counters in shots', minW: 200 },
   { id: 'calendar', title: 'Calendar', pages: ['timeline'], hint: 'This map\'s calendar: the Gregorian, or your own months and eras', minW: 240 },
   { id: 'event-outline', title: 'Outline', pages: ['timeline'], hint: 'Events as an outline, each inside the longer one holding it', minW: 280 },
   { id: 'story-design', title: 'Story line design', pages: WORLD, hint: 'The story line\'s look, and what is placed on it', minW: 260 },
-  { id: 'event-table', title: 'Table', pages: ['timeline'], hint: 'Events as a table: edit in place; import or export a list', minW: 320 },
+  { id: 'event-table', title: 'Table', pages: ['timeline'], hint: 'Events as a table: edit in place; bring in or save a list for a spreadsheet', minW: 320 },
   // (The Looks studio's own, D248.)
   { id: 'parts', title: 'Parts', pages: ['looks'], hint: 'The thing\'s parts as drawn; choose one to edit it in Looks', minW: 200 },
   { id: 'shots', title: 'Shots', pages: SHOTS, hint: 'The shots of this project' },
@@ -81,7 +81,14 @@ export const panelOn = (id: PanelId, page: Page): boolean => !!panelInfo(id)?.pa
  * so the panel is left out of Map Studio and the Timeline on such a map; nor has it statistics. Left out is only not
  * drawn: the layout keeps the panel, and it is back on a map that can hold its things.
  */
-export function panelFits(id: PanelId, page: Page, space: { kind: string } | null | undefined): boolean {
+export function panelFits(id: PanelId, page: Page, space: { kind: string } | null | undefined, powers = true): boolean {
+  // (space-105, -106, D583) A map of space takes no drops and draws on no layer: Effects, Layers and Areas are folded there.
+  // (looks-17) Its Looks page: no countries' lists unless the project has powers; no places.
+  if (space?.kind === 'space') {
+    if (page === 'looks' && id === 'countries') return powers;
+    if (page === 'looks' && id === 'places') return false;
+    return id !== 'effects' && id !== 'layers' && id !== 'areas';
+  }
   if (space?.kind !== 'plane') return true;
   if (id === 'countries') return page === 'history' || page === 'looks';
   return id !== 'statistics';
@@ -163,7 +170,7 @@ function mapDock(narrow = false): DockLayout {
 function looksDock(): DockLayout {
   const narrow = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1600;
   const lists = { ...stack(['countries', 'layers', 'places', 'areas', 'events'], 230, 'countries'), ...(narrow ? { folded: true } : {}) };
-  return { root: split('row', [stack(['tools'], 44), lists, stack([VIEWER]), split('col', [stack(['parts'], 210), stack(['looks']), stack(['effects'], 260)], 380)]), floats: [] };
+  return { root: split('row', [stack(['tools'], 44), lists, stack([VIEWER]), split('col', [stack(['parts'], 210), stack(['looks']), stack(['effects'])], 380)]), floats: [] };
 }
 
 function timelineDock(own: PanelId[]): DockLayout {

@@ -67,7 +67,7 @@ export function orderItem(it: StoryItem, front: boolean): void {
 }
 export function duplicateItem(it: StoryItem): void {
   if (it.kind === 'link') return;
-  const copy = { ...it, id: newItem(it.kind, { t: 0, y: 0 }).id, y: it.y + 24 } as StoryItem;
+  const copy = { ...it, id: newItem(it.kind, { t: 0, y: 0 }).id, y: it.y + 24, ...(it.pin ? { pin: { ...it.pin, dy: it.pin.dy + 24 } } : {}) } as StoryItem;
   changeStory((x) => ({ ...x, items: [...x.items, copy] }), 'Duplicate');
   store.set({ storyItem: copy.id, selection: null, multi: null });
 }

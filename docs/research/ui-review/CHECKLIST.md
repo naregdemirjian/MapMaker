@@ -2,15 +2,15 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**1740 done, 12 not kept, 265 to do** of 2017.
+**1966 done, 13 not kept, 38 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
 | 1.1 | Quiet maps: a preview shows only the picture, one faint ☰ | 10 | 10 |
-| 1.2 | Never drop work: a click beside, Esc, × keep it; drafts | 32 | 23 |
+| 1.2 | Never drop work: a click beside, Esc, × keep it; drafts | 32 | 26 |
 | 1.3 | Keys go to the open window; after a click keys go back to the map | 43 | 43 |
-| 1.4 | One Undo: named steps, a drag one step, views out of Undo | 15 | 14 |
-| 1.5 | Messages: × and one button, red only for failures, the last twenty kept | 53 | 40 |
+| 1.4 | One Undo: named steps, a drag one step, views out of Undo | 15 | 15 |
+| 1.5 | Messages: × and one button, red only for failures, the last twenty kept | 53 | 52 |
 | 1.6 | The small ? and first-day help that folds | 6 | 6 |
 | 1.7 | Room for the work: one key hides the panels; columns fold | 9 | 9 |
 | 1.8 | Long jobs in one place, with how far and Stop | 35 | 35 |
@@ -21,57 +21,57 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 2.3 | The worst faults | 11 | 11 |
 | 2.4 | The worst faults | 6 | 6 |
 | 3a.1 | Timeline and story line | 33 | 32 |
-| 3a.2 | Timeline and story line | 33 | 27 |
-| 3a.3 | Timeline and story line | 33 | 28 |
-| 3a.4 | Timeline and story line | 33 | 24 |
-| 3a.5 | Timeline and story line | 33 | 28 |
-| 3a.6 | Timeline and story line | 33 | 27 |
-| 3a.7 | Timeline and story line | 32 | 22 |
+| 3a.2 | Timeline and story line | 33 | 30 |
+| 3a.3 | Timeline and story line | 33 | 33 |
+| 3a.4 | Timeline and story line | 33 | 33 |
+| 3a.5 | Timeline and story line | 33 | 33 |
+| 3a.6 | Timeline and story line | 33 | 31 |
+| 3a.7 | Timeline and story line | 32 | 30 |
 | 3b.1 | History | 37 | 37 |
-| 3b.2 | History | 37 | 27 |
-| 3b.3 | History | 37 | 25 |
-| 3c.1 | Map Studio | 37 | 36 |
+| 3b.2 | History | 37 | 37 |
+| 3b.3 | History | 37 | 37 |
+| 3c.1 | Map Studio | 37 | 37 |
 | 3c.2 | Map Studio | 36 | 35 |
-| 3c.3 | Map Studio | 36 | 34 |
-| 3d.1 | Looks | 34 | 32 |
-| 3d.2 | Looks | 34 | 30 |
+| 3c.3 | Map Studio | 36 | 36 |
+| 3d.1 | Looks | 34 | 34 |
+| 3d.2 | Looks | 34 | 34 |
 | 3d.3 | Looks | 34 | 34 |
-| 3d.4 | Looks | 33 | 30 |
+| 3d.4 | Looks | 33 | 33 |
 | 3e.1 | Shots and Export | 37 | 37 |
 | 3e.2 | Shots and Export | 36 | 36 |
 | 3e.3 | Shots and Export | 36 | 36 |
 | 3f.1 | Space maps, planets and the Galaxy Studio | 31 | 31 |
-| 3f.2 | Space maps, planets and the Galaxy Studio | 31 | 23 |
-| 3f.3 | Space maps, planets and the Galaxy Studio | 31 | 28 |
-| 3f.4 | Space maps, planets and the Galaxy Studio | 31 | 29 |
-| 3f.5 | Space maps, planets and the Galaxy Studio | 31 | 28 |
-| 3f.6 | Space maps, planets and the Galaxy Studio | 31 | 25 |
-| 3f.7 | Space maps, planets and the Galaxy Studio | 30 | 29 |
+| 3f.2 | Space maps, planets and the Galaxy Studio | 31 | 29 |
+| 3f.3 | Space maps, planets and the Galaxy Studio | 31 | 31 |
+| 3f.4 | Space maps, planets and the Galaxy Studio | 31 | 30 |
+| 3f.5 | Space maps, planets and the Galaxy Studio | 31 | 31 |
+| 3f.6 | Space maps, planets and the Galaxy Studio | 31 | 31 |
+| 3f.7 | Space maps, planets and the Galaxy Studio | 30 | 30 |
 | 3g.1 | Star maps | 35 | 35 |
-| 3g.2 | Star maps | 35 | 33 |
+| 3g.2 | Star maps | 35 | 34 |
 | 3g.3 | Star maps | 35 | 35 |
 | 3g.4 | Star maps | 34 | 34 |
-| 3h.1 | Flat maps, city maps, building a city | 31 | 25 |
-| 3h.2 | Flat maps, city maps, building a city | 30 | 26 |
-| 3h.3 | Flat maps, city maps, building a city | 31 | 30 |
+| 3h.1 | Flat maps, city maps, building a city | 31 | 30 |
+| 3h.2 | Flat maps, city maps, building a city | 30 | 28 |
+| 3h.3 | Flat maps, city maps, building a city | 31 | 31 |
 | 3h.4 | Flat maps, city maps, building a city | 30 | 30 |
-| 3h.5 | Flat maps, city maps, building a city | 30 | 28 |
-| 3i.1 | Views, the globe, Properties | 31 | 30 |
-| 3i.2 | Views, the globe, Properties | 31 | 25 |
+| 3h.5 | Flat maps, city maps, building a city | 30 | 30 |
+| 3i.1 | Views, the globe, Properties | 31 | 31 |
+| 3i.2 | Views, the globe, Properties | 31 | 29 |
 | 3i.3 | Views, the globe, Properties | 31 | 31 |
 | 3i.4 | Views, the globe, Properties | 31 | 31 |
-| 3i.5 | Views, the globe, Properties | 31 | 29 |
-| 3j.1 | Menus and bars, the start and projects, windows | 33 | 29 |
-| 3j.2 | Menus and bars, the start and projects, windows | 32 | 28 |
-| 3j.3 | Menus and bars, the start and projects, windows | 33 | 30 |
+| 3i.5 | Views, the globe, Properties | 31 | 30 |
+| 3j.1 | Menus and bars, the start and projects, windows | 33 | 33 |
+| 3j.2 | Menus and bars, the start and projects, windows | 32 | 31 |
+| 3j.3 | Menus and bars, the start and projects, windows | 33 | 32 |
 | 3j.4 | Menus and bars, the start and projects, windows | 32 | 32 |
-| 3j.5 | Menus and bars, the start and projects, windows | 33 | 32 |
+| 3j.5 | Menus and bars, the start and projects, windows | 33 | 33 |
 | 3j.6 | Menus and bars, the start and projects, windows | 32 | 32 |
 | 3j.7 | Menus and bars, the start and projects, windows | 33 | 33 |
-| 3j.8 | Menus and bars, the start and projects, windows | 32 | 30 |
+| 3j.8 | Menus and bars, the start and projects, windows | 32 | 31 |
 | 3j.9 | Menus and bars, the start and projects, windows | 32 | 31 |
-| 4 | Big additions | 10 | 0 |
-| 5 | One name for each thing; the checklist closed | 93 | 0 |
+| 4 | Big additions | 10 | 10 |
+| 5 | One name for each thing; the checklist closed | 93 | 85 |
 
 ## 1.1. Quiet maps: a preview shows only the picture, one faint ☰
 
@@ -98,12 +98,12 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `planets-5` P1 fault: The × closes the studio at once and throws away every change, without asking. — Done in D490: × keeps the work as a draft, asking nothing; a note offers Apply now and Back to the studio.
 - [x] `timeline-25` P1 fault: Changes in the Calendar and Statistics tabs wait for 'Use this calendar' or 'Save' far below, and only the tab… — Done in D496: ×, Escape, a click beside (and Close) keep the work as a draft, asking nothing; a note offers Back to it and Throw it away; Cancel throws away. The Calendar and Statistics keep it across tabs and folding.
 - [x] `continuity-13` P2 fault: When a version or backup cannot be saved, or the project's files cannot be reached (a full disk, a locked fold… — Done in D496 for the window: Save version, Back up now, Show project folder and the lists say what failed. The hourly backup's silent failure is the service's (left with continuity-2).
-- [ ] `continuity-2` P2 fault: The first automatic backup is taken as the project is made, while it is still empty. The next comes only after…
+- [x] `continuity-2` P2 fault: The first automatic backup is taken as the project is made, while it is still empty. The next comes only after… — D575-D581
 - [x] `continuity-5` P2 fault: Where the work was left (map, date, place on the map, view, folded groups, alternative timeline) is kept on th… — Done in D496 as the point's 'at least': carried over on Rename (with the drafts) and on Duplicate. Still kept on this computer, not in the project's folder.
 - [x] `continuity-7` P2 add: Ask before closing while something long is under way (land in detail, a poster or film export, a galaxy pictur… — D502: one place for long jobs in the status bar (jobs.ts, Jobs.tsx)
-- [ ] `continuity-9` P2 change: When a damaged project is opened, say in the question which backup will be used, with its date and what it hol…
+- [x] `continuity-9` P2 change: When a damaged project is opened, say in the question which backup will be used, with its date and what it hol… — D575-D581
 - [x] `journeys-21` P2 fault: With the Border pen in hand, Ctrl+Z and Edit › Undo only take back points of the pen's own drawing (the user's… — Done in D496: a dot on the pen's button and a line in its hint when a border draft waits; with the pen and no drawing, Edit › Undo is grey and Ctrl+Z says why.
-- [ ] `continuity-10` P3 fault: A damaged project looks like an empty one: 'No map yet · 0 events · 0 shots' over its old picture, with no wor…
+- [x] `continuity-10` P3 fault: A damaged project looks like an empty one: 'No map yet · 0 events · 0 shots' over its old picture, with no wor… — D575-D581
 - [ ] `continuity-11` P3 fault: When the app's usual address on this computer is already taken (for example by the browser version of Map Make…
 - [x] `continuity-15` P3 add: Bring back the country or event that was chosen when the window or project was closed. Now nothing is chosen a… — Done in D496: the country or event chosen and Tracks or Story line come back when the project opens.
 - [x] `continuity-16` P3 add: Remember whether the Timeline showed Tracks or the Story line. After a reload it is always back on Tracks. — Done in D496: the country or event chosen and Tracks or Story line come back when the project opens.
@@ -182,7 +182,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `continuity-17` P3 change: Undo is lit at once ('Undo: Create shot "9 Two centuries in two minutes…"'), so pressing Ctrl+Z out of habit s… — D498: one Undo (named steps, studios share it, views are no steps)
 - [x] `continuity-24` P3 fault: The list and the question give the backup's time by the computer's clock (4:52 AM in California), but Undo cal… — D498: one Undo (named steps, studios share it, views are no steps)
 - [x] `feedback-40` P3 add: After 'Remove them from history', say what was removed, with Undo. — D498: one Undo (named steps, studios share it, views are no steps)
-- [ ] `feedback-44` P3 change: Keep a change made while an undo is still being applied and apply it right after, instead of dropping it with …
+- [x] `feedback-44` P3 change: Keep a change made while an undo is still being applied and apply it right after, instead of dropping it with … — D575-D581
 - [x] `longwork-34` P3 change: After importing several files, offer 'Undo this import' for all of them at once and 'Try again with another ma… — D498: one Undo (named steps, studios share it, views are no steps)
 
 ## 1.5. Messages: × and one button, red only for failures, the last twenty kept
@@ -204,18 +204,18 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `feedback-16` P2 change: Show an instruction for a waiting step in the tool's bar or at the pointer for as long as the app waits, not i… — D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words
 - [x] `feedback-17` P2 add: Put the way to a new result in the message as one button ('Open its map', 'Show the shot', 'Show it') instead … — D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words
 - [x] `feedback-18` P2 add: When an undo changes something out of sight, on another page or map, say where and offer 'Show', for example '… — D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words
-- [ ] `feedback-19` P2 add: Outline for a moment on the map the land that was left out because it is locked, and offer 'Unlock and apply' …
-- [ ] `feedback-20` P2 change: When a locked country becomes the one in Give to (chosen on the map or in a list), show a lock sign and an 'Un…
-- [ ] `feedback-21` P2 add: Mark events that have a History Health problem with a small warning sign on the timeline, in the Events list a…
-- [ ] `feedback-22` P2 add: Show where a problem is by outlining the land in dispute on the map while its row in History Health is pointed…
-- [ ] `feedback-23` P2 change: Say in each History Health row when and who: the date, the countries, and which change wins now.
-- [ ] `feedback-24` P2 add: Let a History Health problem be marked 'This is meant', so it leaves the count and can be shown again later.
+- [x] `feedback-19` P2 add: Outline for a moment on the map the land that was left out because it is locked, and offer 'Unlock and apply' … — D575-D581
+- [x] `feedback-20` P2 change: When a locked country becomes the one in Give to (chosen on the map or in a list), show a lock sign and an 'Un… — D575-D581
+- [x] `feedback-21` P2 add: Mark events that have a History Health problem with a small warning sign on the timeline, in the Events list a… — D575-D581
+- [x] `feedback-22` P2 add: Show where a problem is by outlining the land in dispute on the map while its row in History Health is pointed… — D575-D581
+- [x] `feedback-23` P2 change: Say in each History Health row when and who: the date, the countries, and which change wins now. — D575-D581
+- [x] `feedback-24` P2 add: Let a History Health problem be marked 'This is meant', so it leaves the count and can be shown again later. — D575-D581
 - [x] `feedback-25` P2 change: List the shapes that were left out inside the Import window or in a box that stays, not in a red note of up to… — D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words
-- [ ] `feedback-27` P2 fault: Say 'Saved' only once the file is really written, with its folder and 'Show in folder' as posters do: today th…
-- [ ] `feedback-6` P2 add: Give these problems buttons that mend them: 'Let this one win' or 'Let the other win' for two changes at the s…
+- [x] `feedback-27` P2 fault: Say 'Saved' only once the file is really written, with its folder and 'Show in folder' as posters do: today th… — D575-D581
+- [x] `feedback-6` P2 add: Give these problems buttons that mend them: 'Let this one win' or 'Let the other win' for two changes at the s… — D575-D581
 - [x] `feedback-7` P2 fault: Keep listing every change that was not saved, also after a Reconnect that fails, and say plainly that it faile… — D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words
 - [x] `feedback-8` P2 fault: Report a change lost because the project changed on disk in a box that stays and names what was lost, not in a… — D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words
-- [ ] `journeys-13` P2 change: Let the Timeline follow the thing in hand: when you arrive with an event chosen, or the date jumps from elsewh…
+- [x] `journeys-13` P2 change: Let the Timeline follow the thing in hand: when you arrive with an event chosen, or the date jumps from elsewh… — already done by earlier steps
 - [x] `journeys-8` P2 fault: On Map Studio and Looks the red bar says 'Everything you draw is added to this event', but these pages' own to… — D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words
 - [x] `journeys-9` P2 add: While recording is on, show '● Recording into Battle of Mohi · Stop' in the Timeline's toolbar. Mark the recor… — D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words
 - [x] `session-4` P2 fault: A double-click on the strip to see the whole history also moves the date to the spot clicked (1 January 1500 i… — D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words
@@ -227,9 +227,9 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [ ] `feedback-33` P3 change: Show the busy cover's words in a small box with a moving sign and a count ('Adding countries: 120 of 242'), an…
 - [x] `feedback-34` P3 words: Say 'Reloading the project…' on the cover after a failed save, not 'Opening project…'. — D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words
 - [x] `feedback-35` P3 add: Add a second way out, 'Look first', that closes the window and leaves editing paused, with a line at the top s… — D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words
-- [ ] `feedback-37` P3 fault: Give such a row a real mend, such as 'Remove this change': today 'Show event' does nothing when its event is g…
-- [ ] `feedback-38` P3 words: Replace 'precedence order', 'Broken reference' and 'Parcel 1234 no longer exists' with plain words, such as 't…
-- [ ] `feedback-39` P3 change: Give the Upkeep box a plain look instead of the yellow edge that marks problems.
+- [x] `feedback-37` P3 fault: Give such a row a real mend, such as 'Remove this change': today 'Show event' does nothing when its event is g… — D575-D581
+- [x] `feedback-38` P3 words: Replace 'precedence order', 'Broken reference' and 'Parcel 1234 no longer exists' with plain words, such as 't… — D575-D581
+- [x] `feedback-39` P3 change: Give the Upkeep box a plain look instead of the yellow edge that marks problems. — D575-D581
 - [x] `feedback-41` P3 words: Keep the message after saving short, plain and alike, such as 'Video saved', 'Frame 3 saved as a picture' or '… — D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words
 - [x] `feedback-43` P3 fault: Show each wrong file's own complaint, not only the last file's. — D499: one message piece (× and one button, kinds by colour, failures stay, last twenty in a list), saving-stopped notice with Try again, recording bar words
 - [x] `feedback-45` P3 add: When photographs or finer heights cannot be downloaded, say once on the bottom line that there is no internet … — Done in step 3i.1
@@ -421,14 +421,14 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 - [ ] `scale-10` P2 fault: Names too big for their country are pushed onto the neighbours: 'Andorra' is written across southern France, '…
 - [x] `scale-3` P2 change: When a country is called otherwise on the date viewed, show that name in grey after the name it was given ('So… — Done in step 3a.2
-- [ ] `scale-4` P2 fault: Name countries as they were called on the event's date: 'Hong Kong returned to China' (1997) says 'Republic of…
+- [x] `scale-4` P2 fault: Name countries as they were called on the event's date: 'Hong Kong returned to China' (1997) says 'Republic of… — D583-D588
 - [x] `scale-7` P2 add: Dim the countries that hold no land on the date viewed, as the Areas list already dims areas not there; in 200… — Done in step 3a.2
 - [x] `scale-9` P2 fault: The note 'N hidden by the group filter · show all' comes after the last of 243 events, below 'Event types…', o… — Done in step 3a.2
 - [x] `session-10` P2 add: 'From the beginning' for a city's first place is only in Properties › On the map › Places, out of sight below … — Done in step 3a.2
 - [x] `session-12` P2 change: '+ Whole history' frames the film on whatever the map showed last; after zooming in to place a city, the film … — Done in step 3a.2
 - [x] `session-13` P2 change: The strip keeps the years 900 to 2100, so the changes of 1800 to 1870 crowd into a few centimetres at its righ… — Done in step 3a.2
 - [x] `session-3` P2 fault: The whole-history view (a double-click on the strip, or Fit on the Timeline page) counts only events. It leave… — Done in step 3a.2
-- [ ] `session-5` P2 fault: On a city map, the years in which things are built or gone ('Work in a year', the Years tool) do not count as …
+- [x] `session-5` P2 fault: On a city map, the years in which things are built or gone ('Work in a year', the Years tool) do not count as … — D589-D592
 - [x] `session-6` P2 change: After 'A new change', the Event list starts on the event drawn into last, even years later and for another cou… — Done in step 3a.2
 - [x] `session-9` P2 change: After a person or city is placed, the tool stays in hand, even after visits to other pages: back in History th… — Done in step 3a.2
 - [x] `storyline-11` P2 change: A new line is always pale yellow, whatever the theme, so on Paper and Parchment it is faint on screen and in t… — Done in step 3a.2
@@ -448,7 +448,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `storyline-38` P2 fault: Gathered stops and long events touch or overlap along the line, so their numbers run together ('2 5 9 3'); kee… — Done in step 3a.2
 - [ ] `storyline-39` P2 fault: Name ticks and the bends of side lines cross other names and dates (a '2 events' tick through 'Hulagu takes Sy…
 - [x] `storyline-41` P2 add: Events of the same group that merely happen during a war are drawn inside its box ('Karakorum walled' and 'Güy… — Done in step 3a.2
-- [ ] `storyline-47` P2 add: Let the size of the saved picture be chosen, with a preview; now it follows the zoom of the moment (10,772 × 1…
+- [x] `storyline-47` P2 add: Let the size of the saved picture be chosen, with a preview; now it follows the zoom of the moment (10,772 × 1… — D575-D581
 - [x] `storyline-49` P2 fault: A word left in 'Find an event' also fades every other event in the saved picture. — Done in step 3a.2
 - [x] `storyline-66` P2 fault: After the story line was used on the Timeline page, Map Studio's 130-pixel Timeline shows it too, with only tw… — Done in step 3a.2
 - [x] `storyline-70` P2 fault: A note or picture dragged past the top or bottom edge cannot be brought back: the view does not scroll beyond … — Done in step 3a.2
@@ -462,18 +462,18 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `history-84` P2 hide: On History and Timeline, start an event's 'In presentations' section folded in Properties, with 'Make a shot ↗… — Done in step 3a.3
 - [x] `properties-21` P2 remove: On the Timeline page, drop the Statistics fold from Properties; the Statistics tab beside Groups shows the sam… — Done in step 3a.3
 - [x] `storyline-10` P2 fault: A chosen event's name and ring turn pale yellow, which can hardly be read on Paper and Parchment; use a darker… — Done in step 3a.3
-- [ ] `storyline-40` P2 fault: When scrolled along, each line's name is pinned at the left edge: on top of its own line and struck through by…
+- [x] `storyline-40` P2 fault: When scrolled along, each line's name is pinned at the left edge: on top of its own line and struck through by… — D575-D581
 - [x] `storyline-71` P2 fault: With a line for each group, a double-click right beside a group's line opens 'New event' with no group ticked,… — Done in step 3a.3
 - [x] `storyline-9` P2 change: A new picture lands in the middle of the view, right on the line, covering events, and a second one lands on t… — Done in step 3a.3
-- [ ] `timeline-30` P2 fault: Text on the small map is covered or cut: the find box covers the solar system's caption, the one line that giv…
-- [ ] `timeline-32` P2 change: Let the small map keep a view of its own, by default the plainest and quickest (the flat map), chosen with 'Wh…
-- [ ] `timeline-34` P2 add: On the small map, outline the places the chosen event changes, and light up those of the event under the point…
+- [x] `timeline-30` P2 fault: Text on the small map is covered or cut: the find box covers the solar system's caption, the one line that giv… — already done by earlier steps
+- [x] `timeline-32` P2 change: Let the small map keep a view of its own, by default the plainest and quickest (the flat map), chosen with 'Wh… — D575-D581
+- [x] `timeline-34` P2 add: On the small map, outline the places the chosen event changes, and light up those of the event under the point… — D575-D581
 - [x] `timeline-35` P2 add: Make a double-click on the small map in the Timeline page's Map panel open History at that date and place, ins… — Done in step 3a.3
 - [x] `timeline-37` P2 hide: Take 'Compare' off the timeline's bar on this page. Turned on, it splits the 290-pixel small map in two, squee… — Done in step 3a.3
 - [x] `timeline-38` P2 add: When a drag over empty time catches no events, offer 'New event from <start> to <end>' where the pointer lets … — Done in step 3a.3
 - [x] `timeline-39` P2 change: Start a new event with the type used last; now it is always 'Event'. — Done in step 3a.3
 - [x] `timeline-47` P2 change: Make 'Snap' and 'Move everything after: off' two small switches in one style that light up when on (icons, wit… — Done in step 3a.3
-- [ ] `timeline-49` P2 fault: At a laptop's size (1,440 × 900) the toolbar's 17 or so controls break onto two rows and push the tracks down.
+- [x] `timeline-49` P2 fault: At a laptop's size (1,440 × 900) the toolbar's 17 or so controls break onto two rows and push the tracks down. — D575-D581
 - [x] `timeline-52` P2 fault: The Groups menu opens upward and is pushed to the top of the window, over Search, Undo, the timeline's bar and… — Done in step 3a.3
 - [x] `timeline-53` P2 change: Deleting works differently from place to place: a group's ✕ in the Groups tab deletes at once with an Undo not… — Done in step 3a.3
 - [x] `timeline-55` P2 change: In 'Find an event', let Enter jump to the next match and show a count such as '3 of 12'. Now it only dims the … — Done in step 3a.3
@@ -491,33 +491,33 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 3a.4. Timeline and story line
 
-- [ ] `dialogs-157` P2 words: Say plainly what an event type's spread setting does, in the Timeline page's Types tab (now cut to 'Spreads: c…
+- [x] `dialogs-157` P2 words: Say plainly what an event type's spread setting does, in the Timeline page's Types tab (now cut to 'Spreads: c… — D589-D592
 - [x] `properties-71` P2 words: On the Timeline page, make an event's empty Changes text name the button that is actually there, 'Draw in Hist… — Done in step 3a.4
 - [x] `shell-11` P2 hide: On the Timeline page, show the 'Story line design' panel only while the Story line view is on, and then in fro… — Done in step 3a.4
-- [ ] `timeline-31` P2 change: Replace every caption on the small map (star counts, rings, seeds, 'distances compressed', the geological peri…
+- [x] `timeline-31` P2 change: Replace every caption on the small map (star counts, rings, seeds, 'distances compressed', the geological peri… — already done by earlier steps
 - [x] `timeline-41` P2 fault: The status-bar help is one long sentence cut off at 'double-cl…', so its most useful part, 'double-click empty… — Done in step 3a.4
 - [x] `timeline-42` P2 fault: The help says 'drag the years or use the middle button to move along', but dragging the years moves the red pl… — Done in step 3a.4
 - [x] `timeline-43` P2 add: When the playhead is outside the view, show a small arrow with its date at the ruler's edge; a click brings it… — Done in step 3a.4
 - [x] `timeline-44` P2 change: Here make ◀ ▶ step from event to event, and say so in their tips. Now they jump to the previous or next change… — Done in step 3a.4
 - [x] `timeline-45` P2 change: The left and right arrow keys step one day (held keys give a week, a month or a year), which barely moves the … — Done in step 3a.4
 - [x] `timeline-46` P2 change: While playing, keep the playhead in view by moving the years along with it, and play to the end of the history… — Done in step 3a.4
-- [ ] `timeline-48` P2 add: Add one small ☰ at the toolbar's end for the rare display choices: colour the bars by type or by group, show t…
-- [ ] `timeline-50` P2 change: Order the toolbar by use: Play and the date; + Event and Find; zoom and Fit; Tracks / Story line; the ☰ last.
-- [ ] `timeline-51` P2 hide: The 'Groups: All events ▾' menu repeats the Groups tab in other words ('Show all / Show none' against 'All / N…
+- [x] `timeline-48` P2 add: Add one small ☰ at the toolbar's end for the rare display choices: colour the bars by type or by group, show t… — D575-D581
+- [x] `timeline-50` P2 change: Order the toolbar by use: Play and the date; + Event and Find; zoom and Fit; Tracks / Story line; the ☰ last. — D575-D581
+- [x] `timeline-51` P2 hide: The 'Groups: All events ▾' menu repeats the Groups tab in other words ('Show all / Show none' against 'All / N… — D575-D581
 - [x] `timeline-54` P2 add: Add 'Zoom to the chosen': a button beside Fit, the key F, and an item in an event's right-click menu. — Done in step 3a.4
 - [x] `timeline-58` P2 words: Use one name for events in no group: the timeline's tracks and the story line say 'Other events' (or 'Events')… — Done in step 3a.4
 - [x] `timeline-59` P2 fault: A new group gets no track until an event is in it, so there is nowhere to drag events into it or to double-cli… — Done in step 3a.4
 - [x] `timeline-60` P2 fault: Hiding a group still leaves its track when one of its events is also in a shown group: with 'Genghis Khan' hid… — Done in step 3a.4
 - [x] `timeline-61` P2 fault: An event in two groups is drawn only on the track of the first of its groups, so the other track misses it and… — Done in step 3a.4
-- [ ] `timeline-63` P2 fault: Event names drawn inside bars overlap each other ('Th T The Pers…'), and names at the right edge are cut.
-- [ ] `timeline-65` P2 change: Let several chosen events be dragged onto another group's track together. Now it works one event at a time.
-- [ ] `timeline-66` P2 add: Give a one-day event a small handle at its right to drag out a length. Now only bars at least 18 pixels wide t…
+- [x] `timeline-63` P2 fault: Event names drawn inside bars overlap each other ('Th T The Pers…'), and names at the right edge are cut. — D575-D581
+- [x] `timeline-65` P2 change: Let several chosen events be dragged onto another group's track together. Now it works one event at a time. — D575-D581
+- [x] `timeline-66` P2 add: Give a one-day event a small handle at its right to drag out a length. Now only bars at least 18 pixels wide t… — D575-D581
 - [x] `timeline-67` P2 add: Add keys for frequent acts: Home for the whole history, F2 to rename the chosen event. — Done in step 3a.4
 - [x] `timeline-68` P2 add: Make a new group straight from the chosen events: 'New group from these…' in their right-click menu, or drag t… — Done in step 3a.4
 - [x] `timeline-69` P2 change: In an event's right-click menu, show the groups with ticks for those it is in, so a click adds it or takes it … — Done in step 3a.4
 - [x] `timeline-70` P2 add: Add 'Rename', 'Type ▸', 'Duplicate' and 'Draw in History ↗' to an event's right-click menu. — Done in step 3a.4
 - [x] `timeline-71` P2 add: Add 'Rename…', 'Colour…', 'New event in this group…' and 'Delete the group' to a track's right-click menu. — Done in step 3a.4
-- [ ] `timeline-78` P2 change: In the Types tab each type takes three rows, so only a few fit without scrolling, and on the fixed type 'Event…
+- [x] `timeline-78` P2 change: In the Types tab each type takes three rows, so only a few fit without scrolling, and on the fixed type 'Event… — D575-D581
 - [x] `timeline-83` P2 add: With a country chosen, light up its events on the timeline. — Done in step 3a.4
 - [x] `timeline-86` P2 add: Offer 'lasts [number] [days / months / years]' beside Ends. — Done in step 3a.4
 - [x] `timeline-89` P2 change: Let the Groups cell be changed in place; now it is plain text. — Done in step 3a.4
@@ -531,8 +531,8 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `scale-13` P3 add: Let the filter also match the countries in the Involves column, so typing 'Kenya' lists every event Kenya take… — Done in step 3a.5
 - [x] `scale-22` P3 change: Keep each list's heading and its '+' button in place while the rows scroll, as the filter box already stays; i… — Done in step 3a.5
 - [x] `scale-23` P3 change: Keep each group's heading ('South Asia · 1947 to 1989 · 15 events') at the top while its rows scroll, as the O… — Done in step 3a.5
-- [ ] `scale-25` P3 add: Put a small year heading over each year's events (a decade's in long stories), and leave only the day and mont…
-- [ ] `scale-26` P3 add: Let the Events list show only some groups too (a small 'Groups ▾' beside its filter); today groups can be hidd…
+- [x] `scale-25` P3 add: Put a small year heading over each year's events (a decade's in long stories), and leave only the day and mont… — D583-D588
+- [x] `scale-26` P3 add: Let the Events list show only some groups too (a small 'Groups ▾' beside its filter); today groups can be hidd… — D583-D588
 - [x] `scale-27` P3 add: Number the shots by themselves; now the numbers are typed into the names, so a renamed shot loses its number (… — Done in step 3a.5
 - [x] `scale-31` P3 change: The Event list holds every event of the project in date order, 244 in End of Empires from 1945 on; put the eve… — Done in step 3a.5
 - [x] `session-16` P3 change: The whole-history shot opens on its first frame, a little before the first change (8 August 1798), so the prev… — Done in step 3a.5
@@ -542,12 +542,12 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `session-27` P3 words: The list under the name (Country or territory, and the other kinds) has no label. Label it 'Type', as Properti… — Done in step 3a.5
 - [x] `storyline-22` P3 fault: Pressing Esc to close a right-click menu also unchooses the chosen note or picture. — Done in step 3a.5
 - [x] `storyline-28` P3 add: While a placed thing is chosen, add Duplicate, Bring to the front, Send to the back and Lock to the Edit menu. — Done in step 3a.5
-- [ ] `storyline-29` P3 change: A note's corner handle only makes it wider (its height follows the text); put handles on its sides instead.
+- [x] `storyline-29` P3 change: A note's corner handle only makes it wider (its height follows the text); put handles on its sides instead. — D575-D581
 - [x] `storyline-30` P3 change: Changing Width or Height stretches the picture out of shape; keep its shape, as dragging its corner does. — Done in step 3a.5
 - [x] `storyline-43` P3 words: Call the section 'Collapsing' 'Gathering', the word its own switch and settings use ('Gather crowded events', … — Done in step 3a.5
-- [ ] `storyline-48` P3 add: Offer to save only the part in view, beside the whole story line.
+- [x] `storyline-48` P3 add: Offer to save only the part in view, beside the whole story line. — D575-D581
 - [x] `storyline-50` P3 move: The Save as… menu opens on top of the New, Save as… and ⋯ buttons; open it below them. — Done in step 3a.5
-- [ ] `storyline-51` P3 change: The SVG keeps its words as text in Windows fonts (Segoe UI, Palatino Linotype), so on a Mac or at a printer th…
+- [x] `storyline-51` P3 change: The SVG keeps its words as text in Windows fonts (Segoe UI, Palatino Linotype), so on a Mac or at a printer th… — D575-D581
 - [x] `storyline-52` P3 words: A picture with no border shows a black swatch and a bare '0'; say 'None', and name the slider beside each colo… — Done in step 3a.5
 - [x] `storyline-53` P3 words: See-through is called four things, 'Opacity' (lines), 'Strength' (pictures), 'Fill strength' and 'Picture stre… — Done in step 3a.5
 - [x] `storyline-54` P3 words: 'Ends of the line' (round, flat, square) sits next to 'Mark at the end' (none, arrow, dot); call the first 'Sh… — Done in step 3a.5
@@ -569,7 +569,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `storyline-21` P3 change: A click on empty space or Esc clears a chosen note, but a chosen event stays chosen; let them clear the chosen… — Done in step 3a.6
 - [x] `storyline-26` P3 change: After a picture is added, bring Story line design to the front on its Picture page, as notes and words do. — Done in step 3a.6
 - [x] `storyline-31` P3 fault: The round handle at a line's end hides its arrow head while the line is chosen. — Done in step 3a.6
-- [ ] `storyline-32` P3 change: A line drawn from an event starts at its stop and runs through the event's own name and the box title above it…
+- [x] `storyline-32` P3 change: A line drawn from an event starts at its stop and runs through the event's own name and the box title above it… — D575-D581
 - [x] `storyline-34` P3 change: The red date line is drawn over notes, words and names; draw it behind them (it is left out of the saved pictu… — Done in step 3a.6
 - [x] `storyline-37` P3 words: When its events fall in one year, a gathered stop shows the year twice ('1241 – 1241'); show it once. — Done in step 3a.6
 - [x] `storyline-42` P3 words: 'Fold all' folds only the longer events that hold others (3 stops in the Mongols story), not the lines; call i… — Done in step 3a.6
@@ -577,8 +577,8 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `storyline-45` P3 words: Going into a gathered stop has three names: 'Zoom in on them' (menu), 'click to go in' (tip) and 'Closer in on… — Done in step 3a.6
 - [x] `storyline-61` P3 change: The eye that shows or hides reference pictures appears only once one exists, and it lights blue like the chose… — Done in step 3a.6
 - [x] `storyline-62` P3 change: Put a divider between the four tools that stay in hand (Choose, Note, Words, Line) and the two buttons that op… — Done in step 3a.6
-- [ ] `storyline-67` P3 add: Nothing shows that the story line goes on above or below the view (on a laptop, two of six lines are out of si…
-- [ ] `storyline-68` P3 add: Show guide lines when a dragged note or picture lines up with another one or with an event.
+- [x] `storyline-67` P3 add: Nothing shows that the story line goes on above or below the view (on a laptop, two of six lines are out of si… — D575-D581
+- [x] `storyline-68` P3 add: Show guide lines when a dragged note or picture lines up with another one or with an event. — D575-D581
 - [x] `storyline-69` P3 change: 'Lock in place' only stops dragging: a locked thing still catches every click over its whole area, so nothing … — Done in step 3a.6
 - [x] `storyline-72` P3 add: Placed words have no handle to size them by dragging, unlike notes and pictures; only the Size slider in Story… — Done in step 3a.6
 - [x] `timeline-116` P3 words: Lines and Spacing are set in two places on one screen and worded two ways: 'Lines: one story' and 'Spacing: ev… — Done in step 3a.6
@@ -589,7 +589,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `timeline-138` P3 words: In the Story line design tab, show the sizes of lines, corners and text as plain numbers or a thin-to-thick sc… — Done in step 3a.6
 - [x] `timeline-141` P3 words: Adding something is worded five ways: '+ Group', 'Add', '+ Statistic', 'Make the branch and view it' and '+ Ev… — Done in step 3a.6
 - [x] `timeline-142` P3 fault: The main timeline's grey square looks like an empty tick box, and 'viewing' drops onto a line of its own. — Done in step 3a.6
-- [ ] `timeline-144` P3 words: Headings are written in capitals (MONTHS; EVENT, IN PRESENTATIONS; COLOUR AND FILL; STARTS, ENDS, EVENT, TYPE,…
+- [x] `timeline-144` P3 words: Headings are written in capitals (MONTHS; EVENT, IN PRESENTATIONS; COLOUR AND FILL; STARTS, ENDS, EVENT, TYPE,… — D575-D581
 - [x] `timeline-145` P3 words: 'Shift dates…' is greyed out without saying why until events are chosen, and its form says '(less than 0: earl… — Done in step 3a.6
 - [x] `timeline-146` P3 change: Inside a group's section, the Groups column repeats that group's name on every row ('Genghis Khan' twenty time… — Done in step 3a.6
 - [ ] `timeline-93` P3 change: On the Timeline page, let the small map be folded down to its tab or closed, and brought back with one click o…
@@ -601,14 +601,14 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 - [x] `history-65` P3 change: In the play-speed list, show first the six or so speeds that suit the project's span, and put the rest of the … — Done in step 3a.7
 - [x] `timeline-102` P3 words: With one group hidden, the button says 'Groups: 6 of 7 groups' though there are only 6 groups ('Not in a group… — Done in step 3a.7
-- [ ] `timeline-103` P3 change: Share one find text between the Timeline ('Find an event', which dims) and the Table and Outline ('Filter by n…
+- [x] `timeline-103` P3 change: Share one find text between the Timeline ('Find an event', which dims) and the Table and Outline ('Filter by n… — D575-D581
 - [x] `timeline-105` P3 change: A click on a track's name folds the track. Leave folding to the small arrow, and let a double-click rename the… — Done in step 3a.7
 - [x] `timeline-106` P3 remove: Drop the '6 tracks' label above the track names. — Done in step 3a.7
 - [x] `timeline-107` P3 words: The strip's labels start with 'No event ·' and give places as coordinates ('Marco Polo is at 45.44°N, 12.32°E'… — Done in step 3a.7
 - [x] `timeline-108` P3 hide: Show the strip's 'Branches' row only once an alternative timeline exists; now 'Branches' sits under 'All chang… — Done in step 3a.7
-- [ ] `timeline-109` P3 add: Explain the marks for an event with nothing drawn into it yet, in a tip or a tiny key: dashed bars and rings o…
-- [ ] `timeline-110` P3 add: Offer colouring the bars by their group. Bars take their type's colour, so when the types are all the same blu…
-- [ ] `timeline-111` P3 change: Make the handles for stretching several chosen events bigger, and name them under the pointer. Now they are 7-…
+- [x] `timeline-109` P3 add: Explain the marks for an event with nothing drawn into it yet, in a tip or a tiny key: dashed bars and rings o… — D575-D581
+- [x] `timeline-110` P3 add: Offer colouring the bars by their group. Bars take their type's colour, so when the types are all the same blu… — D575-D581
+- [x] `timeline-111` P3 change: Make the handles for stretching several chosen events bigger, and name them under the pointer. Now they are 7-… — D575-D581
 - [x] `timeline-112` P3 words: Add a unit to deep-time numbers on the ruler; '1,000,000' stands alone. — Done in step 3a.7
 - [x] `timeline-113` P3 change: Let Shift+click add an event to those chosen, as Ctrl+click does. Now Shift only drags the view. — Done in step 3a.7
 - [x] `timeline-114` P3 change: Remember the timeline's zoom with the project's view, as the map's place is remembered. — Done in step 3a.7
@@ -618,11 +618,11 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `timeline-123` P3 hide: Hide 'Go to start' in this studio; a click on the bar already moves the playhead to the event's start. — Done in step 3a.7
 - [x] `timeline-124` P3 change: Save an event's name on Enter, not only when the box is left. — Done in step 3a.7
 - [x] `timeline-125` P3 hide: Hide the Shots column by default. — Done in step 3a.7
-- [ ] `timeline-126` P3 change: Show the Changes column as a number, with the details on hover.
-- [ ] `timeline-127` P3 add: Sort the table with a click on a column heading.
-- [ ] `timeline-128` P3 change: Show the type as a word with its colour dot, and open the list only on a click. Now every row has a drop-down.
+- [x] `timeline-126` P3 change: Show the Changes column as a number, with the details on hover. — D575-D581
+- [x] `timeline-127` P3 add: Sort the table with a click on a column heading. — D575-D581
+- [x] `timeline-128` P3 change: Show the type as a word with its colour dot, and open the list only on a click. Now every row has a drop-down. — D575-D581
 - [x] `timeline-129` P3 move: Put 'Import a list' and 'Export the list' behind a small ☰ in the Table. — Done in step 3a.7
-- [ ] `timeline-132` P3 fault: The 'Find an event' box jumps about 230 pixels sideways when you switch between Tracks and Story line.
+- [x] `timeline-132` P3 fault: The 'Find an event' box jumps about 230 pixels sideways when you switch between Tracks and Story line. — D575-D581
 - [ ] `timeline-133` P3 fault: The date is shown with wide gaps ('19  December  1999') because each part of it keeps a fixed width.
 - [x] `timeline-134` P3 words: The 'no events yet' texts are worded three ways ('…draw each in History afterwards', '…a list of them in the T… — Done in step 3a.7
 - [x] `timeline-135` P3 fault: The Timeline tab has a close × on its own page, so one slip empties the middle of the page. — Done in step 3a.7
@@ -675,11 +675,11 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 ## 3b.2. History
 
 - [x] `dialogs-12` P2 move: Open 'What does this drawing mean?' at the side of the map, beside the stroke just drawn and with the drawing … — Done in step 3b.2
-- [ ] `dialogs-54` P2 words: In History Health › Upkeep, explain 'Tidy unused borders' without 'parcels', for example 'Takes away old piece…
-- [ ] `history-18` P2 move: Each tool explains itself twice: grey in the options strip, and again, longer and in other words, in the botto…
+- [x] `dialogs-54` P2 words: In History Health › Upkeep, explain 'Tidy unused borders' without 'parcels', for example 'Takes away old piece… — D589-D592
+- [x] `history-18` P2 move: Each tool explains itself twice: grey in the options strip, and again, longer and in other words, in the botto… — D575-D581
 - [x] `history-25` P2 change: Give ◀ and ▶ beside the date, which jump to the previous and next change, a look of their own, such as |◀ and … — Done in step 3b.2
-- [ ] `history-30` P2 change: The rail is eleven small icons without names; a tool's name shows only in the browser's tooltip after a pause.…
-- [ ] `history-33` P2 change: Never start 'Give to' on 'Nobody (clear territory)': when 'Draw in History ↗' opens an event that already give…
+- [x] `history-30` P2 change: The rail is eleven small icons without names; a tool's name shows only in the browser's tooltip after a pause.… — already done by earlier steps
+- [x] `history-33` P2 change: Never start 'Give to' on 'Nobody (clear territory)': when 'Draw in History ↗' opens an event that already give… — D575-D581
 - [x] `history-39` P2 add: A front line takes many steps: make a layer of lines, draw, answer the box, then find 'Front teeth' in the lin… — Done in step 3b.2
 - [x] `history-42` P2 hide: The Regions tool (today's states and provinces, today's countries) is offered on every map, also on invented p… — Done in step 3b.2
 - [x] `history-82` P2 hide: Hide the 'Design…' button in Properties while the Looks panel is already in view just below it (on History, an… — Done in step 3b.2
@@ -689,7 +689,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `history-102` P3 add: Areas has no 'Filter by name' box, unlike Countries, Places and Events. — Done in step 3b.2
 - [x] `history-103` P3 add: Area, line and point rows have no right-click menu, unlike countries and events. — Done in step 3b.2
 - [x] `history-104` P3 change: Clicking a layer row also puts its drawing tool in hand (the Areas or Conditions tool), so the next click on t… — Done in step 3b.2
-- [ ] `history-105` P3 fault: The last effect ('In their colours') is hidden under the always-on hint at the bottom of the panel. Let the li…
+- [x] `history-105` P3 fault: The last effect ('In their colours') is hidden under the always-on hint at the bottom of the panel. Let the li… — already done by earlier steps
 - [x] `history-106` P3 words: For one country the menu says 'Hide labels' (plural). Say 'Hide its label'. — Done in step 3b.2
 - [x] `history-112` P3 words: Its notes name 'Natural Earth' and 'the Globalization and World Cities ranking'. Say 'from a public atlas of t… — Done in step 3b.2
 - [x] `history-116` P3 words: The slider 'Minding the land' is unclear; only its hover tip says it sets how much mountains, rough ground and… — Done in step 3b.2
@@ -700,13 +700,13 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `history-130` P3 hide: The note 'Correcting a border's shape for all time is done by dragging its points with the Border points tool'… — Done in step 3b.2
 - [x] `history-133` P3 words: The Conditions tool speaks of a 'field layer' (in its hint and in 'New field layer…'), while the New layer box… — Done in step 3b.2
 - [x] `history-66` P3 hide: The box asks Type, Starts, Ends, Description and Groups every time. Show Name and Ends (it starts at the date … — Done in step 3b.2
-- [ ] `history-68` P3 change: It always starts on 'Nuclear strike', even on a medieval map. Start on the kind used last in this project.
+- [x] `history-68` P3 change: It always starts on 'Nuclear strike', even on a medieval map. Start on the kind used last in this project. — D575-D581
 - [x] `history-69` P3 hide: 'Another shape' shows, faint and unusable, before any disaster is placed. Show it only after one is placed. — Done in step 3b.2
-- [ ] `history-70` P3 move: The tool's 'Opacity' slider changes how the whole layer is drawn, for good. Move it to the layer's Looks.
-- [ ] `history-71` P3 move: 'Remove all N sources' sits among the drawing settings, one click from emptying the layer. Move it into the la…
-- [ ] `history-75` P3 hide: With a draft the strip shows Curves, the draft's name, point count, Take back last point, Put back, Finish, Di…
+- [x] `history-70` P3 move: The tool's 'Opacity' slider changes how the whole layer is drawn, for good. Move it to the layer's Looks. — D575-D581
+- [x] `history-71` P3 move: 'Remove all N sources' sits among the drawing settings, one click from emptying the layer. Move it into the la… — D575-D581
+- [x] `history-75` P3 hide: With a draft the strip shows Curves, the draft's name, point count, Take back last point, Put back, Finish, Di… — D575-D581
 - [x] `history-77` P3 words: On star, solar and galaxy maps the list still says 'Countries and factions' and Getting started speaks of land… — Done in step 3b.2
-- [ ] `history-78` P3 add: A new round world opens in History as all sea with the drawing tools ready. Show a short note: 'No land yet: s…
+- [x] `history-78` P3 add: A new round world opens in History as all sea with the drawing tools ready. Show a short note: 'No land yet: s… — D575-D581
 - [x] `history-79` P3 change: In an empty list 'New group…' and 'Import borders from files…' come before 'None yet.', which sits last. Show … — Done in step 3b.2
 - [x] `history-80` P3 change: Long names wrap onto a second line, so some rows have the date on its own line and others not, and dates and n… — Done in step 3b.2
 - [x] `history-98` P3 fault: The heading 'COUNTRIES AND FACTIONS', in capitals, wraps onto two lines beside '+ New'. Make it fit one line (… — Done in step 3b.2
@@ -714,12 +714,12 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 3b.3. History
 
-- [ ] `history-107` P3 words: Taking something away is called 'Delete', 'Remove', '×', 'Forget it', 'Discard' or 'Clear' in different places…
-- [ ] `history-108` P3 fault: The red 'Remove' button sits about 10 pixels lower than 'Go to its date', 'Previous' and 'Next' beside it (fou…
+- [x] `history-107` P3 words: Taking something away is called 'Delete', 'Remove', '×', 'Forget it', 'Discard' or 'Clear' in different places… — D575-D581
+- [x] `history-108` P3 fault: The red 'Remove' button sits about 10 pixels lower than 'Go to its date', 'Previous' and 'Next' beside it (fou… — D575-D581
 - [x] `history-109` P3 words: Some buttons read like statements: 'Leaves the map on 11 April 1241', 'Abandoned on …', 'Ends on …'. Say 'Take… — Done in step 3b.3
-- [ ] `history-110` P3 hide: Each of these panels carries a paragraph of always-on help ('A city is a point, with no borders…', 'To move it…
-- [ ] `history-114` P3 words: The same button is called 'Smart brush', 'Geography-aware brush' or 'Strategic brush', depending on its settin…
-- [ ] `history-115` P3 change: The brush has two separate drop-downs, 'Smart brush ▾' and 'Brush settings ▾'. One 'Brush ▾' would do.
+- [x] `history-110` P3 hide: Each of these panels carries a paragraph of always-on help ('A city is a point, with no borders…', 'To move it… — D575-D581
+- [x] `history-114` P3 words: The same button is called 'Smart brush', 'Geography-aware brush' or 'Strategic brush', depending on its settin… — D575-D581
+- [x] `history-115` P3 change: The brush has two separate drop-downs, 'Smart brush ▾' and 'Brush settings ▾'. One 'Brush ▾' would do. — D575-D581
 - [x] `history-118` P3 words: Write 'Loop' on the bare '⟳' button in History's Time bar and in the Timeline toolbar (or make it 'Play in a l… — Done in step 3b.3
 - [x] `history-119` P3 fault: Day, month and year sit far apart with uneven gaps ('1   January   2000', '32   Harvest   33 AC'). Set them cl… — Done in step 3b.3
 - [x] `history-120` P3 fault: The recording chooser is as wide as its longest event name, so its width changes from project to project and '… — Done in step 3b.3
@@ -728,28 +728,28 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `history-124` P3 add: On a new project the strip is an empty dark band. A faint line 'Changes you draw show here' would explain it. — Done in step 3b.3
 - [x] `history-125` P3 change: The bright yellow change marks outshine the thin red date mark. Soften the marks or widen the date mark. — Done in step 3b.3
 - [x] `history-126` P3 words: Recording is shown twice in different words: 'Recording into: Battle of Mohi · 1241' at the bottom and '● Reco… — Done in step 3b.3
-- [ ] `history-132` P3 change: The speed of flowing marks reads 'at 40 px/s', and its tip speaks of 'pixels a second in a 1920-wide frame'. S…
+- [x] `history-132` P3 change: The speed of flowing marks reads 'at 40 px/s', and its tip speaks of 'pixels a second in a 1920-wide frame'. S… — D575-D581
 - [x] `history-57` P3 change: Cities that lie in a country are left out of Places ('Cities in a country are listed under it'); only typing i… — Done in step 3b.3
 - [x] `history-58` P3 add: 'On 19 December 1999: no territory' gives no way on, though the list of its changes further down goes to each … — Done in step 3b.3
-- [ ] `history-59` P3 add: Today's borders as a guide can be turned on only in Properties when nothing is chosen, or in View › Guides. Ad…
+- [x] `history-59` P3 add: Today's borders as a guide can be turned on only in Properties when nothing is chosen, or in View › Guides. Ad… — D575-D581
 - [x] `history-62` P3 hide: Each one-panel group shows a tab strip with its title, and every front tab has a small ×, so one slip closes t… — Done in step 3j.2
-- [ ] `history-63` P3 move: The zoom buttons sit beside the scale bar a hand's width into the map, and on solar and galaxy maps in the mid…
+- [x] `history-63` P3 move: The zoom buttons sit beside the scale bar a hand's width into the map, and on solar and galaxy maps in the mid… — D575-D581
 - [x] `history-64` P3 add: A double-click fits the whole history into the strip, but this is said only in the strip's hover tip and the s… — Done in step 3b.3
-- [ ] `history-67` P3 change: Resting the pointer on the Territory brush opens a fly-out after a moment, even when just passing by, while th…
+- [x] `history-67` P3 change: Resting the pointer on the Territory brush opens a fly-out after a moment, even when just passing by, while th… — D575-D581
 - [x] `history-72` P3 move: 'Smart brush ▾' sits alone at the far right end of the strip, a screen away from the tool's other options. Put… — Done in step 3b.3
 - [x] `history-73` P3 words: Choosers are cut at a fixed width: Regions shows 'States and provinces (' and Advance 'An advance into a nei'.… — Done in step 3b.3
 - [x] `history-74` P3 words: The tool also divides a country among its cities ('Zones of control'), which its name does not say. Name all t… — Done in step 3b.3
 - [x] `history-81` P3 change: After a drawing goes into a new event, Properties and Looks switch from the country being drawn to the new eve… — Done in step 3b.3
 - [x] `history-85` P3 words: On the History page, change a planned event's note 'Planned: nothing is drawn into it yet. Draw its changes in… — Done in step 3b.3
-- [ ] `history-86` P3 words: Changes are counted in 'parcels' ('Political: 12 parcels → Golden Horde'; 'the map's parcels'), a word of the …
+- [x] `history-86` P3 words: Changes are counted in 'parcels' ('Political: 12 parcels → Golden Horde'; 'the map's parcels'), a word of the … — D575-D581
 - [x] `history-88` P3 fault: Choosing 'Earth' (a planet, moon or habitat) shows a Territory section ('no territory', 'Territorial changes: … — Done in step 3b.3
 - [x] `history-89` P3 words: Replace 'Annexation (keeps its intention)', 'Who annexes…' and '…everything held by' with plain words that say… — Done in step 3b.3
 - [x] `history-91` P3 words: While nothing is being recorded, replace the long '● Not recording into an event ▾' in the Time bar with a sho… — Done in step 3b.3
 - [x] `history-92` P3 add: ◀ ▶ and the ',' '.' keys step through every change on the map. With a country chosen, mark its own changes on … — Done in step 3b.3
 - [x] `history-93` P3 add: A year back or on takes Ctrl+Shift+Alt+arrow (a week Ctrl+arrow, a month Ctrl+Shift+arrow). Add a simple key f… — Done in step 3b.3
 - [x] `history-95` P3 add: With the brush in hand, a click on a country in the Countries list (or a pick in 'Give to') already changes wh… — Done in step 3b.3
-- [ ] `history-96` P3 change: 'Give to' lists every country alphabetically (about fifty in the Mongol project), and typing finds one only by…
-- [ ] `history-97` P3 change: The Territory brush and the Border pen are nearly the same pencil; in the rail, where only the icon shows, the…
+- [x] `history-96` P3 change: 'Give to' lists every country alphabetically (about fifty in the Mongol project), and typing finds one only by… — D575-D581
+- [x] `history-97` P3 change: The Territory brush and the Border pen are nearly the same pencil; in the rail, where only the icon shows, the… — D575-D581
 - [x] `looks-89` P3 hide: Leave Maps and Effects out of History's first layout of lists, so fewer of its seven tabs hide behind the arro… — Done in step 3b.3
 
 ## 3c.1. Map Studio
@@ -783,7 +783,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `mapstudio-47` P2 add: Rename a layer by double-clicking its name in the list. — Done in step 3c.1
 - [x] `mapstudio-57` P2 change: When the Terrain tool is taken while the view is 'Map', switch to the Terrain view, or offer it in the options… — Done in step 3c.1
 - [x] `mapstudio-58` P2 add: Add a one-click 'Ground only' switch on Map Studio that hides countries, names, cities and characters while wo… — Done in step 3c.1
-- [ ] `mapstudio-59` P2 add: On Map Studio, a click on a place should show its ground: height or depth, land or sea, and the lake or river …
+- [x] `mapstudio-59` P2 add: On Map Studio, a click on a place should show its ground: height or depth, land or sea, and the lake or river … — already done by earlier steps
 - [x] `mapstudio-61` P2 add: Show the sea level as a small curve over time, with points that can be dragged, beside the table. — Done in step 3c.1
 - [x] `mapstudio-68` P2 change: On Map Studio, put the ground's rows first (Terrain, Lakes, Rivers, Coastlines, Latitude and longitude lines) … — Done in step 3c.1
 - [x] `mapstudio-73` P2 words: In the narrow panel, use short row names ('Conditions', 'Grid lines', 'Areas, lines, points') and short column… — Done in step 3c.1
@@ -838,7 +838,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `dialogs-164` P3 words: In the Sea level over time window, write the line 'On 19 December 1999: today's' as a whole sentence, for exam… — Done in step 3c.3
 - [x] `dialogs-57` P3 move: Take the notes on data sources out of the working windows (What is shown, Add today's cities, Add today's coun… — Done in step 3c.3
 - [x] `dialogs-85` P3 fault: Write the city rule as one sentence on one line above the slider: today 'Cities with at least / any share / of… — Done in step 3c.3
-- [ ] `flatcity-129` P3 words: In Properties on city and flat maps, stop the heading repeating the kind of a thing that has no name ('Main ro…
+- [x] `flatcity-129` P3 words: In Properties on city and flat maps, stop the heading repeating the kind of a thing that has no name ('Main ro… — D583-D588
 - [x] `flatcity-67` P3 words: Say the ground's size in plain words on flat and city maps: in Tools › Ground, '20 to 20 m · cells of 20 m' sh… — Done in step 3c.3
 - [x] `mapstudio-103` P3 hide: Hide a layer's 'Design…' button on Map Studio. — Done in step 3c.3
 - [x] `mapstudio-105` P3 add: Add a small '‹ Earth' (the map's name) at the top to go back to the map's settings. Today the user must click … — Done in step 3c.3
@@ -857,7 +857,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `mapstudio-33` P3 fault: Even out the spacing in Properties › This map: the ticks 'Earth's geography' and 'Present-day borders (guide)'… — Done in step 3c.3
 - [x] `mapstudio-39` P3 words: Write the grey heading 'STANDS ALONE' as 'Not linked yet', and give the greyed 'Link to another map…' its reas… — Done in step 3c.3
 - [x] `mapstudio-41` P3 add: Let maps be dragged up and down into the order the user wants; the map chooser and the map that opens first fo… — Done in step 3c.3
-- [ ] `mapstudio-43` P3 add: Offer an optional 'It is on: [map] as [a city, an area…]' in the New map form, so a city or region map is link…
+- [x] `mapstudio-43` P3 add: Offer an optional 'It is on: [map] as [a city, an area…]' in the New map form, so a city or region map is link… — D583-D588
 - [x] `mapstudio-49` P3 fault: Give the Coast settings room: put the label 'Borders at the coast' above its list instead of breaking it over … — Done in step 3c.3
 - [x] `mapstudio-55` P3 move: Move 'Remove all N strokes' from beside the help into a small ⋯ at the end of the Terrain bar, or ask first; s… — Done in step 3c.3
 - [x] `mapstudio-71` P3 words: Shorten the very long labels to a few words, with the rest in the hover hint: the climate one (about 40 words)… — Done in step 3c.3
@@ -882,7 +882,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `looks-5` P1 change: While designing, draw the yellow-and-black dashed choice outline faintly or only for a moment, on the Looks pa… — Done in step 3d.1
 - [x] `looks-6` P1 change: Put the Events list among the Looks page's lists from the start (today it opens only from the Window menu), so… — Done in step 3d.1
 - [x] `looks-7` P1 add: Beside 'Look of its changes', play a small moving preview of the chosen look and give each look a one-line not… — Done in step 3d.1
-- [ ] `looks-8` P1 add: Let a city have its own marker (dot, ring, square, a symbol or a picture of its own) and its own marker and na…
+- [x] `looks-8` P1 add: Let a city have its own marker (dot, ring, square, a symbol or a picture of its own) and its own marker and na… — D589-D592
 - [x] `looks-9` P1 move: Show the look of all labels and of all cities in the Looks panel, as things to choose ('All labels', 'All citi… — Done in step 3d.1
 - [x] `looks-10` P2 add: Add a link from a city's Looks to how all cities are drawn (dot size, name size, colours). — Done in step 3d.1
 - [x] `looks-100` P2 hide: Fold the left column to a narrow strip on this page at laptop size; with it open the side panels take half the… — Done in step 3d.1
@@ -900,7 +900,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `looks-44` P2 add: Give each effect a small picture of what it does beside its name. — Done in step 3d.1
 - [x] `looks-46` P2 hide: Hide the making buttons on the Looks page ('+ New', 'New group…', 'Add today's countries…', 'Import borders fr… — Done in step 3d.1
 - [x] `looks-49` P2 move: Place Parts right beside the Looks panel (above it or at its left), so a part and its settings sit together. — Done in step 3d.1
-- [ ] `looks-52` P2 add: Show the colours and widths of city-map things and of drawn rivers in the Looks panel when they are chosen on …
+- [x] `looks-52` P2 add: Show the colours and widths of city-map things and of drawn rivers in the Looks panel when they are chosen on … — D589-D592
 - [x] `looks-57` P2 hide: Show the long help paragraphs only the first few times, then fold them behind a small '?' beside the heading. — Done in step 3d.1
 - [x] `looks-58` P2 add: Give each part an eye to show or hide it with one click (effects, label, a drawing, fill). — Done in step 3d.1
 - [x] `looks-60` P2 move: Offer 'The map itself' in Parts (terrain colours, relief, lakes, cities shown), so the map's own look is desig… — Done in step 3d.1
@@ -919,7 +919,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `looks-112` P2 change: The line and fill in this row change the whole chosen drawing (every shape already in it), not just the next s… — Done in step 3d.2
 - [x] `looks-12` P2 change: Let a kept or copied look carry the whole design (colour, fill picture, label look, borders), with ticks for t… — Done in step 3d.2
 - [x] `looks-14` P2 add: Under a country's Border, offer its own line all round it (colour, width, dashes). — Done in step 3d.2
-- [ ] `looks-17` P2 hide: On space maps, leave out what is about countries: 'Layer: Political' in Parts, the Countries, Places and Areas…
+- [x] `looks-17` P2 hide: On space maps, leave out what is about countries: 'Layer: Political' in Parts, the Countries, Places and Areas… — D589-D592
 - [x] `looks-25` P2 fault: A new label text is taken only when you click elsewhere: Enter does nothing, and the map and the preview do no… — Done in step 3d.2
 - [x] `looks-26` P2 fault: With 'Light: The map's light', the effect's own 'Light from (°)' box still shows and can be changed but does n… — Done in step 3d.2
 - [x] `looks-27` P2 change: On the Looks page, a right-click on a country should open a small menu (Design, Copy look, Paste look, Alone) … — Done in step 3d.2
@@ -931,12 +931,12 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `looks-39` P2 change: Show each effect as one line (on/off, name, strength) and open its other settings only when clicked. — Done in step 3d.2
 - [x] `looks-40` P2 change: Let effects and drawings be put in order by dragging them in their list. — Done in step 3d.2
 - [x] `looks-41` P2 change: List the effect drawn on top first, so '↑' brings an effect forward, as Parts lists its parts from the top dow… — Done in step 3d.2
-- [ ] `looks-45` P2 change: Let the line between Looks and Effects follow what each holds, instead of a fixed 300-pixel Effects strip.
-- [ ] `looks-47` P2 fault: The five tabs do not fit: 'Places' shows as 'Pl ›', 'Areas' hides behind an arrow, and on some maps 'Countries…
+- [x] `looks-45` P2 change: Let the line between Looks and Effects follow what each holds, instead of a fixed 300-pixel Effects strip. — D589-D592
+- [x] `looks-47` P2 fault: The five tabs do not fit: 'Places' shows as 'Pl ›', 'Areas' hides behind an arrow, and on some maps 'Countries… — already done by earlier steps
 - [x] `looks-50` P2 add: With no shot open, say at the top of the Looks panel that changes go to the whole project; once a shot is open… — Done in step 3d.2
 - [x] `looks-51` P2 change: With no shot chosen, the Shot panel keeps three lines of help in half the column while Looks is squeezed below… — Done in step 3d.2
 - [x] `looks-54` P2 words: Say under 'Label text' that it replaces the country's name at every date, its names over time included. — Done in step 3d.2
-- [ ] `looks-56` P2 change: Open colours in a small picker inside the app that shows the change on the map as you move, with the project's…
+- [x] `looks-56` P2 change: Open colours in a small picker inside the app that shows the change on the map as you move, with the project's… — D589-D592
 - [x] `looks-59` P2 add: Let a layer of areas, lines or points have one look for all its things, each keeping its own changes. — Done in step 3d.2
 - [x] `looks-87` P2 change: Start a first drawing with a line that shows on the map (for example the country's label colour, a little wide… — Done in step 3d.2
 - [x] `looks-95` P2 move: Put the layer's 'Border width' in its Borders group, beside the styled borders' own 'Width', not under 'Fill a… — Done in step 3d.2
@@ -992,7 +992,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `looks-118` P3 fault: Line up the word 'Colour' with its swatch: level with it (it sits lower now) and with a small gap (the swatch … — Done in step 3d.4
 - [x] `looks-120` P3 change: Write the headings in normal letters, not CAPITALS ('COLOUR AND FILL', 'LOOK AND BORDERS', 'LABEL', 'FUNDAMENT… — Done in step 3d.4
 - [x] `looks-121` P3 remove: Drop the heading 'Looks' that repeats the tab's name above the hint. — Done in step 3d.4
-- [ ] `looks-124` P3 add: Give the round marker a size; the size slider appears only once an icon is chosen.
+- [x] `looks-124` P3 add: Give the round marker a size; the size slider appears only once an icon is chosen. — D589-D592
 - [x] `looks-126` P3 words: Replace 'ITS CHANGES AS THEY ANIMATE · Look of its changes: As the shot's look' with 'How its changes appear: … — Done in step 3d.4
 - [x] `looks-127` P3 fault: Its fields start at another left edge than a country's fields. — Done in step 3d.4
 - [x] `looks-128` P3 fault: Its controls sit in a ragged row of different widths ('Drawn as', 'Line width', 'Line', 'Flowing', 'Front teet… — Done in step 3d.4
@@ -1012,8 +1012,8 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `looks-70` P3 words: Name the stack of effects the same in both panels: 'Effects: same as its layer' and 'Effects: its own'. — Done in step 3d.4
 - [x] `looks-78` P3 hide: Hide the label's dark preview box while the country is in view on the map, or draw it on the country's own col… — Done in step 3d.4
 - [x] `looks-80` P3 hide: Show 'Save as an effect…', 'Keep this look…', 'Use the look of all labels', 'Bring forward' and 'Send backward… — Done in step 3d.4
-- [ ] `looks-96` P3 hide: Show a tool's long help in the status line only the first few times (or just its first step), then only its na…
-- [ ] `looks-98` P3 change: Show the label's font, size and colour without opening 'Own look', with the rest folded under it.
+- [x] `looks-96` P3 hide: Show a tool's long help in the status line only the first few times (or just its first step), then only its na… — D589-D592
+- [x] `looks-98` P3 change: Show the label's font, size and colour without opening 'Own look', with the rest folded under it. — D589-D592
 - [x] `scale-11` P3 fault: Show in the preview what the map draws: the name on the date viewed ('Russia', not 'Soviet Union'), and a long… — Done in step 3d.4
 - [x] `scale-28` P3 change: With a shot open, the Looks panel still shows what was chosen on another page ('Hong Kong returned to China', … — Done in step 3d.4
 
@@ -1171,7 +1171,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 3f.2. Space maps, planets and the Galaxy Studio
 
-- [ ] `longwork-27` P2 change: When 'Use this planet for a new map' is pressed while edits are still waiting, say so at the button. On the ne…
+- [x] `longwork-27` P2 change: When 'Use this planet for a new map' is pressed while edits are still waiting, say so at the button. On the ne… — D589-D592
 - [x] `planets-20` P2 change: On a new simulated planet, show 'Make the land in detail: Standard (about 3 minutes) · High (about 13 minutes)… — Done in step 3f.2
 - [x] `planets-24` P2 fault: A simulated planet's date box shows '1 January 2000' while its map says 'Today'; show 'Today' or 'so many mill… — Done in step 3f.2
 - [x] `planets-33` P2 words: Remove the internal note numbers such as '(D160)', '(D159)' and '(D258)' from the studio's texts. — Done in step 3f.2
@@ -1182,22 +1182,22 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [ ] `planets-38` P2 change: Let the planet's picture fill the free middle of the studio, drawn sharp at that size.
 - [x] `planets-39` P2 change: Group the 25 layers (Land, Plates, Climate, Water, Life) or offer quick buttons for the most used. — Done in step 3f.2
 - [x] `planets-40` P2 hide: Fold the 'What follows' list to its main lines (temperature, sea, year, gravity) with 'More' for the rest. — Done in step 3f.2
-- [ ] `planets-41` P2 add: Mark the chosen place and every waiting edit on the picture.
+- [x] `planets-41` P2 add: Mark the chosen place and every waiting edit on the picture. — D583-D588
 - [x] `planets-42` P2 words: Give the re-run one name everywhere (today 'Simulate again', 're-run the history (step 8)', shown even in step… — Done in step 3f.2
-- [ ] `planets-43` P2 fault: While the first history and then its climate are worked out, the picture stays an empty dark box, and the clim…
+- [x] `planets-43` P2 fault: While the first history and then its climate are worked out, the picture stays an empty dark box, and the clim… — already done by earlier steps
 - [ ] `planets-44` P2 hide: Put the 15 ready-made kinds in one 'Start from ▾' menu, each with a small picture, instead of a row of words a…
 - [x] `planets-45` P2 hide: Put the long help paragraphs of steps 7 and 8 (the climate rules, what is worked out at every point, the check… — Done in step 3f.2
 - [x] `planets-46` P2 words: Show step 4's values in plain units with few digits: carbon dioxide as '420 parts in a million' everywhere, ai… — Done in step 3f.2
-- [ ] `planets-47` P2 change: Open the place card beside the picture with a mark on the place it describes, and show its twelve months of wa…
+- [x] `planets-47` P2 change: Open the place card beside the picture with a mark on the place it describes, and show its twelve months of wa… — D583-D588
 - [x] `planets-48` P2 fault: An event's row breaks apart ('Ma' and 'Myr' alone on lines under their boxes, the × beside 'strength' as if it… — Done in step 3f.2
 - [x] `planets-49` P2 fault: On an invented planet the guide 'today's states and provinces' can be switched on (and stays on when coming fr… — Done in step 3f.2
 - [x] `planets-50` P2 fault: A biome of its own stacks into a tall column (units above the boxes, 'to' on a line of its own, the × beside t… — Done in step 3f.2
 - [x] `planets-52` P2 change: Make the eight full-width step bars more compact (for example two rows of numbered tabs). Today they take abou… — Done in step 3f.2
 - [x] `planets-54` P2 fault: 'More settings' shows on all eight steps but adds something only in steps 1 and 3. In step 2 it silently widen… — Done in step 3f.2
-- [ ] `planets-55` P2 change: An event added in step 6 shows up in step 8's 'Edits waiting to be worked out', as a lowercase 'rift'. It is o…
+- [x] `planets-55` P2 change: An event added in step 6 shows up in step 8's 'Edits waiting to be worked out', as a lowercase 'rift'. It is o… — D583-D588
 - [x] `planets-57` P2 change: The key is a five-line paragraph of totals and colour names ('95,900 km of spreading ridges… trenches blue wit… — Done in step 3f.2
 - [x] `planets-58` P2 fault: The card's heading is in capitals, which turns metres into 'M' ('3,764 M UNDER THE SEA'), and its text is cut … — Done in step 3f.2
-- [ ] `planets-59` P2 words: The readouts are physics jargon: 'G2, 5,772 K', 'W/m²', 'AU', 'albedo 0.31', 'escape speed 11.2 km/s', 'circul…
+- [x] `planets-59` P2 words: The readouts are physics jargon: 'G2, 5,772 K', 'W/m²', 'AU', 'albedo 0.31', 'escape speed 11.2 km/s', 'circul… — D583-D588
 - [x] `space-36` P2 change: Give each new body its own name ('Planet 2', or the star's name with b, c, d) instead of 'New planet' every ti… — Done in step 3f.2
 - [x] `space-37` P2 change: Show 'Distance from its star' in the dialog at once, already filled in, instead of only after choosing 'Its or… — Done in step 3f.2
 - [x] `space-57` P2 move: Put 'Planets' (As photographed, The Sun as a star) at the top of the drawer. Today it comes after 26 star look… — Done in step 3f.2
@@ -1208,9 +1208,9 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `history-76` P2 words: On a solar system, name the History tools 'Star systems' and 'Lanes' for what they do there: call the first 'P… — Done in step 3f.3
 - [x] `properties-95` P2 words: Write a star's facts in plain words: 'about 23 times as bright as the Sun' instead of 'absolute magnitude 1.45… — Done in step 3f.3
 - [x] `shell-44` P2 hide: Take the map's own find box ('Find a planet or moon…', 'Find a star…') off maps of space, or fold it into a sm… — Done in step 3f.3
-- [ ] `space-103` P2 add: Give space maps their own look on the Looks page: list their parts (stars, Sun and planets, orbits and rings, …
-- [ ] `space-105` P2 hide: Fold the Effects tab on space maps. Its own instruction, 'Drag an effect onto a country on the map', cannot wo…
-- [ ] `space-106` P2 hide: Fold Layers and Areas on space maps. No space tool draws on a layer ('Political · drawing here' means nothing …
+- [x] `space-103` P2 add: Give space maps their own look on the Looks page: list their parts (stars, Sun and planets, orbits and rings, … — D583-D588
+- [x] `space-105` P2 hide: Fold the Effects tab on space maps. Its own instruction, 'Drag an effect onto a country on the map', cannot wo… — D583-D588
+- [x] `space-106` P2 hide: Fold Layers and Areas on space maps. No space tool draws on a layer ('Political · drawing here' means nothing … — D583-D588
 - [x] `space-108` P2 fault: On a space map this opens borders, country names, cities, rivers and terrain choices that do nothing there, th… — Done in step 3f.3
 - [x] `space-110` P2 add: Add the space map's own actions to the Map menu: 'Add a star…', 'Add a planet…', 'Add a moon…', 'How the stars… — Done in step 3f.3
 - [x] `space-119` P2 fault: Give the solar system map its right kind in the search results (Ctrl+F): today the system itself is listed as … — Done in step 3f.3
@@ -1247,7 +1247,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `galaxystudio-30` P3 add: Offer 'Edit the galaxy…' in the Map menu and the map's right-click menu, as the review asks for the Planet Stu… — Done in step 3f.4
 - [x] `planets-101` P3 change: No size button stays marked after it is chosen. — Done in step 3f.4
 - [x] `planets-104` P3 words: Its note is jargon: 'PALEOMAP PaleoDEMs of C. R. Scotese and N. Wright, 2018', '250 Ma'. — Done in step 3f.4
-- [ ] `planets-105` P3 hide: While the first map is being chosen, Properties shows 'Getting started' about countries, and a full Timeline p…
+- [x] `planets-105` P3 hide: While the first map is being chosen, Properties shows 'Getting started' about countries, and a full Timeline p… — already done by earlier steps
 - [x] `planets-107` P3 words: The globe's 'Look' button sounds like the Looks page and the Looks panel. — Done in step 3f.4
 - [x] `planets-109` P3 fault: After 'Pictures and films' has been scrolled, the Look sheet opens scrolled down too, at Rings, so Your planet… — Done in step 3f.4
 - [x] `planets-110` P3 words: A tick box repeats its section's name: 'RINGS ☐ Rings' and 'THE AIR ☑ Air'. Put the tick on the heading. — Done in step 3f.4
@@ -1273,7 +1273,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 3f.5. Space maps, planets and the Galaxy Studio
 
-- [ ] `planets-118` P3 add: The light always comes from the north-west ('lit from the north-west'). Offer a choice of light direction.
+- [x] `planets-118` P3 add: The light always comes from the north-west ('lit from the north-west'). Offer a choice of light direction. — D583-D588
 - [x] `planets-119` P3 hide: Source jargon is always shown ('Terrain Tiles on AWS Open Data', 'Mapzen terrain tiles…Copernicus DEM'). — Done in step 3f.5
 - [x] `planets-65` P3 hide: Shorten the caption to the date ('Today' or '120 million years ago') and keep 'simulated with simplified model… — Done in step 3f.5
 - [x] `planets-67` P3 words: On deep-time maps, say the dates are in millions of years ago instead of 'Calendar: Gregorian'. — Done in step 3f.5
@@ -1287,7 +1287,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `planets-81` P3 add: Give the three views keys, so a look at the globe and back is one key each. — Done in step 3f.5
 - [x] `planets-83` P3 change: After any change, no kind stays marked. Show 'Earth-like (changed)' instead of losing the mark. — Done in step 3f.5
 - [x] `planets-84` P3 words: 'Set by hand' is said twice: in the tick box's label ('The star's light: set by hand') and again as an amber t… — Done in step 3f.5
-- [ ] `planets-86` P3 words: The grey, orange and blue bands under 'Star's mass' and 'Distance' are explained only in hover hints and in a …
+- [x] `planets-86` P3 words: The grey, orange and blue bands under 'Star's mass' and 'Distance' are explained only in hover hints and in a … — D583-D588
 - [x] `planets-87` P3 words: 'Water (km deep, were it spread over the whole planet)' wraps onto two lines, with '1.00 × the Earth's water' … — Done in step 3f.5
 - [x] `planets-88` P3 add: The note says 'Earlier biomes win where several fit', but biomes cannot be moved up or down. — Done in step 3f.5
 - [x] `planets-89` P3 words: 'EVENTS' and '+ Event' use the same words as the Timeline's history events, which are a different thing. Say '… — Done in step 3f.5
@@ -1295,7 +1295,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `planets-91` P3 remove: '2 edits are waiting' is said twice, once above the picture and once under it. — Done in step 3f.5
 - [x] `planets-92` P3 words: Months are 'First month', 'Second'… with '(January on an Earth-like orbit)' added. Say 'Month 1 (like January)… — Done in step 3f.5
 - [x] `planets-93` P3 add: Add '· click a place to ask why' to the caption. Today 'click to ask' is found only by resting the pointer on … — Done in step 3f.5
-- [ ] `planets-94` P3 words: Show one zone: the planet's own 'open seas' range (0.93 to 1.03 AU), with the textbook's habitable zone (0.98 …
+- [x] `planets-94` P3 words: Show one zone: the planet's own 'open seas' range (0.93 to 1.03 AU), with the textbook's habitable zone (0.98 … — D583-D588
 - [x] `planets-95` P3 fault: The Gravity line's end 't/m³)' wraps alone onto its own line. — Done in step 3f.5
 - [x] `planets-96` P3 hide: The 160 px orbit drawing heads the right column on every step, though it only concerns step 1. — Done in step 3f.5
 - [x] `planets-97` P3 change: Write the small headings in normal case instead of capitals (THIS MAP, YOUR PLANET, THE AIR, EVENTS, EDITS WAI… — Done in step 3f.5
@@ -1307,9 +1307,9 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 3f.6. Space maps, planets and the Galaxy Studio
 
-- [ ] `space-104` P3 add: Show the chosen body's colour (and size) in the Looks panel. Today its colour can be changed only in 'Change…'…
-- [ ] `space-107` P3 words: On a space map, say at the top of Places that characters and cities are not drawn on this map (they belong to …
-- [ ] `space-115` P3 hide: On a space map in Map Studio, hide the tool rail and the options row; together they hold only 'Select'.
+- [x] `space-104` P3 add: Show the chosen body's colour (and size) in the Looks panel. Today its colour can be changed only in 'Change…'… — D583-D588
+- [x] `space-107` P3 words: On a space map, say at the top of Places that characters and cities are not drawn on this map (they belong to … — D583-D588
+- [x] `space-115` P3 hide: On a space map in Map Studio, hide the tool rail and the options row; together they hold only 'Select'. — D583-D588
 - [x] `space-12` P3 words: Say in the box what it finds: 'Find the Sun, a planet or a moon…' on our solar system, 'Find a star, planet or… — Done in step 3f.6
 - [x] `space-17` P3 add: Add a small × that empties the box. Now only the Escape key clears it. — Done in step 3f.6
 - [x] `space-21` P3 hide: Leave 'Seen as: In three dimensions / As a flat chart' out of the look drawer, a third copy of the 3D or Chart… — Done in step 3f.6
@@ -1319,13 +1319,13 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `space-53` P3 fault: The choice is cut off and reads 'Nobody (no longer he'. Widen it or just say 'Nobody'. — Done in step 3f.6
 - [x] `space-54` P3 add: Add 'New country or faction…' at the end of the list, a shortcut to the '+ New' of the Countries and factions … — Done in step 3f.6
 - [x] `space-56` P3 words: Give solar systems their own words in the look drawer and Properties: title the drawer 'How the solar system l… — Done in step 3f.6
-- [ ] `space-58` P3 change: On a solar system, draw the look pictures with a small Sun and planets on their orbits, not with a star field …
+- [x] `space-58` P3 change: On a solar system, draw the look pictures with a small Sun and planets on their orbits, not with a star field … — D583-D588
 - [x] `space-60` P3 fault: On a solar system, 'Heights above the plane: As numbers (light-years)' and 'Every (light-years)' name the wron… — Done in step 3f.6
 - [x] `space-61` P3 words: Two presets in different groups have nearly the same name, and the second is cut to 'Through a telesco…'. — Done in step 3f.6
 - [x] `space-62` P3 words: Drop 'Chart:' from the front of all ten names; the heading 'Charts' already says it. — Done in step 3f.6
 - [x] `space-63` P3 fault: It shows even when nothing has changed since the look was picked (our solar system opens with it). Show it onl… — Done in step 3f.6
 - [x] `space-64` P3 words: Picking a 'Chart:' look also turns the map into a flat chart, and picking an ordinary look afterwards leaves i… — Done in step 3f.6
-- [ ] `space-66` P3 fault: The little reset ring after each value is so faint it can hardly be seen; in 'Side by side' it sits alone unde…
+- [x] `space-66` P3 fault: The little reset ring after each value is so faint it can hardly be seen; in 'Side by side' it sits alone unde… — D583-D588
 - [x] `space-68` P3 hide: Show the tint colour only once the tint is above 0 %. At 0 % it does nothing. — Done in step 3f.6
 - [x] `space-69` P3 hide: Move 'Each held star reaches out round it; where realms meet…' into the hover of the Realms heading. — Done in step 3f.6
 - [x] `space-70` P3 words: 'How the stars countries and factions hold are shown' is hard to read. Say 'How the stars held by countries an… — Done in step 3f.6
@@ -1335,7 +1335,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `space-80` P3 words: One shows '×1.0' and the other '×1.00', each on a line of its own under its label. Use one form, on the label'… — Done in step 3f.6
 - [x] `space-81` P3 words: The caption says 'The Sun, the planets and their large moons side by side' even when Moons is set to None (the… — Done in step 3f.6
 - [x] `space-86` P3 fault: Names shrink with the window: at a laptop's size they fall to their smallest, 8 pixels, against 11.5 on the us… — Done in step 3f.6
-- [ ] `space-87` P3 fault: The buttons in one row have two heights: 'Distances true to scale', 'Side by side', 'Sizes and moons…' and 'Ot…
+- [x] `space-87` P3 fault: The buttons in one row have two heights: 'Distances true to scale', 'Side by side', 'Sizes and moons…' and 'Ot… — already done by earlier steps
 - [x] `space-9` P3 hide: Shorten the caption to what helps at a glance (the date, or the ring spacing such as 'rings every 10 ly') and … — Done in step 3f.6
 - [x] `space-98` P3 words: It says 'Look' here but 'Look…' on the other space views, for the same kind of drawer. — Done in step 3f.6
 
@@ -1363,7 +1363,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `space-48` P3 change: 'Remove' is a plain blue link next to 'Change…' and 'Add a moon…', while the right-click menu shows it in red.… — Done in step 3f.7
 - [x] `space-49` P3 words: Name the row 'Distance' (its value is the distance on the date viewed) instead of using the date as the row's … — Done in step 3f.7
 - [x] `space-50` P3 words: In Map Studio, the line under 'Held by' sends the user to the Star systems tool, which is only on the History … — Done in step 3f.7
-- [ ] `space-65` P3 words: Headings are written in capitals everywhere in the app (here BASIC, CHARTS, SEEN AS, STARS, REALMS, THE GALAXY…
+- [x] `space-65` P3 words: Headings are written in capitals everywhere in the app (here BASIC, CHARTS, SEEN AS, STARS, REALMS, THE GALAXY… — D583-D588
 - [x] `space-83` P3 words: The rings read '10,000 LY' in capitals while the caption says 'ly', and they fade into the bright middle. — Done in step 3f.7
 - [x] `space-85` P3 words: These are astronomers' words. Say '→ spring equinox' and '→ middle of the galaxy', or show them only on hover. — Done in step 3f.7
 - [x] `space-88` P3 change: Draw these like the other buttons. Their permanent blue border makes them look chosen or focused. — Done in step 3f.7
@@ -1444,7 +1444,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [ ] `starmap-89` P3 fault: The date stamp on the preview shows wide gaps between its words ('1   January   2010'); check it on the user's…
 - [x] `starmap-92` P3 change: Make the left panel narrow in Shots, where it holds only one line per shot, so the preview gets more room. — Done in step 3g.2
 - [x] `starmap-93` P3 add: Show 'Last change: … Undo' in the studios too; there the last change is named only in the Undo button's tip. — Done in step 3g.2
-- [ ] `starmap-94` P3 add: Add an example with a finished star map with borders (powers, a few changes, a shot), so a first visit shows w…
+- [-] `starmap-94` P3 add: Add an example with a finished star map with borders (powers, a few changes, a shot), so a first visit shows w… — example projects (the user's wish)
 - [x] `starmap-95` P3 fault: When no more real stars fit, the dialog sends the user to “Style mode, Grid and size”, but that section is cal… — Done in step 3g.2
 - [x] `start-93` P3 fault: Shorten the cut-off grey hint in the star map's Stars search box ('Search stars by any of their…') to 'Search … — Done in step 3g.2
 
@@ -1527,10 +1527,10 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 - [x] `citybuild-4` P1 add: Light up what a click would take before the click: with Select, the outline of the thing under the pointer (th… — Done in step 3h.6
 - [x] `citybuild-5` P1 add: While the pointer rests on the map, outline the block a click would take; where there is none, mark why right … — Done in step 3h.6
-- [ ] `flatcity-4` P1 hide: Under a city that uses no dates yet, show a slim year bar like History's 'Time' bar instead of the full Timeli…
+- [x] `flatcity-4` P1 hide: Under a city that uses no dates yet, show a slim year bar like History's 'Time' bar instead of the full Timeli… — already done by earlier steps
 - [x] `flatcity-6` P1 change: Put Keep, Try another and Cancel in one fixed place that stays in view in every maker (a bar at the foot of th… — Done in step 3h.1
 - [x] `flatcity-7` P1 hide: Show the template pictures and the few numbers that matter most; fold the Streets and Buildings numbers (about… — Done in step 3h.1
-- [ ] `flatcity-8` P1 change: Colours… shows no colours, only 'Make a look of my own from Topographic…', which then asks for a name. Show th…
+- [x] `flatcity-8` P1 change: Colours… shows no colours, only 'Make a look of my own from Topographic…', which then asks for a name. Show th… — D583-D588
 - [x] `citybuild-10` P2 change: With Select the pointer is always the map-moving hand, even over a chosen thing or its corners; show a move po… — Done in step 3h.1
 - [x] `citybuild-11` P2 add: Show a small ring where the next point will land on a nearby road before the click, and none while Alt is held… — Done in step 3h.6
 - [x] `citybuild-12` P2 change: Draw the road being drawn, and Connect's tried way, at the chosen kind's true width and colour (a 12 m yellow … — Done in step 3h.6
@@ -1546,13 +1546,13 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `citybuild-7` P2 change: After anything is made, let go of the earlier choice and choose what was made when it is one thing, as a drawn… — Done in step 3h.6
 - [x] `citybuild-8` P2 fault: Let Esc let go of one chosen thing, as it already does for many (and a right-click let go of many, as it does … — Done in step 3h.1
 - [x] `citybuild-9` P2 fault: A click on the tool already in hand should change nothing, and a maker's try should wait while another tool is… — Done in step 3h.6
-- [ ] `flatcity-12` P2 change: On a city the Looks page offers only districts (Parts, Countries, Effects; 'Layer: Districts'). Show the map's…
-- [ ] `flatcity-14` P2 move: On flat maps show Layers as a tab beside Properties, and fold the Maps column away by default so its width goe…
+- [x] `flatcity-12` P2 change: On a city the Looks page offers only districts (Parts, Countries, Effects; 'Layer: Districts'). Show the map's… — D583-D588
+- [x] `flatcity-14` P2 move: On flat maps show Layers as a tab beside Properties, and fold the Maps column away by default so its width goe… — already done by earlier steps
 - [x] `flatcity-24` P2 add: Give each building tool a key (for example 1 to 9 for the Build steps) and show it in the tool's tooltip. — Done in step 3h.6
 - [x] `flatcity-26` P2 add: Remember the last tool and its settings for each map, so a city reopens where the user left off. — Done in step 3h.1
 - [x] `flatcity-27` P2 change: Open a new city on Layout (or Roads) rather than on Ground with 'Rolling hills' and 'Make it'. — Done in step 3h.1
 - [x] `flatcity-47` P2 hide: Cut each tool's always-on help to one line, with a '?' that opens the rest: Select's two paragraphs, Site's 11… — Done in step 3h.1
-- [ ] `flatcity-76` P2 words: On a city map, use the map's own words ('Districts and owners', 'district') wherever 'country' still stands: t…
+- [x] `flatcity-76` P2 words: On a city map, use the map's own words ('Districts and owners', 'district') wherever 'country' still stands: t… — D583-D588
 - [x] `flatcity-88` P2 fault: The Sheet's tick is on while the row says “off”. The real switch is “Show the sheet” in the Sheet tool. — Done in step 3h.1
 - [x] `flatcity-91` P2 fault: Put the unit on the Width and Height boxes of a city, region or flat map and show them in the unit the map was… — Done in step 3h.1
 - [ ] `flatcity-92` P2 fault: A map can be measured in feet or miles, but Relief, Sea, Width, Fronts, Size, a thing's “Width (m)” and Send's…
@@ -1561,7 +1561,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 - [x] `flatcity-13` P2 change: The bottom bar shows the same long 'Build (B) · Make a flat map with the building tools…' for every tool. Show… — Done in step 3h.2
 - [x] `flatcity-15` P2 change: Do not count ticking Close-up, Heights, the hour or Tilted as an edit; today Undo takes back the tick instead … — Done in step 3h.2
-- [ ] `flatcity-17` P2 change: Make 'Work in 2000' say what it does, for example 'Build from 2000 on' or 'New things start in 2000' (what is …
+- [x] `flatcity-17` P2 change: Make 'Work in 2000' say what it does, for example 'Build from 2000 on' or 'New things start in 2000' (what is … — D583-D588
 - [ ] `flatcity-21` P2 change: Join Stamp and Repeat into one 'Copies' tool: place once, or repeat along a line, in an area or a ring.
 - [x] `flatcity-22` P2 move: Rename the Find tool 'Choose by rule' and put it next to Select; it chooses things, it does not build them. — Done in step 3h.2
 - [x] `flatcity-23` P2 change: Make each library entry usable: a click on a kind, stamp, layout or Fill template takes its tool with it ready… — Done in step 3h.7
@@ -1579,7 +1579,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `flatcity-38` P2 change: Ground shows a full-width 'Sea from 2000 on…' button even before any ground exists, and while working in a yea… — Done in step 3h.2
 - [x] `flatcity-39` P2 change: Show Strip's twelve and Site's seven templates as a compact grid of small pictures, like Layout and Fill. — Done in step 3h.7
 - [x] `flatcity-40` P2 hide: Show only 'What' and a '+ Add a rule' button, and add the other rows (high, built, ground, steeper, within, ma… — Done in step 3h.7
-- [ ] `flatcity-41` P2 add: Offer 'Side view along a line…' also from the View button and from a chosen street or building, not only insid…
+- [x] `flatcity-41` P2 add: Offer 'Side view along a line…' also from the View button and from a chosen street or building, not only insid… — D583-D588
 - [x] `flatcity-48` P2 fault: Words and boxes are cut off at the right edge: 'Finds its way downh…', 'asked when you…', 'Yards and squa…', '… — Done in step 3h.2
 - [x] `flatcity-52` P2 words: 'Heights' means three things: buildings coloured by height (top bar), spot heights (Ground) and the height str… — Done in step 3h.2
 - [x] `flatcity-63` P2 move: Open a kind's settings beside the tools (a small window or Properties), not inside the narrow tool panel, wher… — Done in step 3h.7
@@ -1592,7 +1592,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 3h.3. Flat maps, city maps, building a city
 
-- [ ] `flatcity-10` P2 fault: The big + − ⌂ buttons sit over the small map of the city, beside a long “10 km” bar.
+- [x] `flatcity-10` P2 fault: The big + − ⌂ buttons sit over the small map of the city, beside a long “10 km” bar. — already done by earlier steps
 - [x] `flatcity-16` P2 change: Join Look and Colours… into one 'Look' button whose list ends with 'Change its colours…'. — Done in step 3h.3
 - [x] `flatcity-18` P2 move: Move 'Send to…' (Photoshop, Illustrator, Inkscape, After Effects) from the top bar of city and flat maps into … — Done in step 3h.7
 - [x] `flatcity-20` P2 fault: The search box cannot find the streets, parks and buildings named on a city map; it should find them and bring… — Done in step 3h.7
@@ -1684,10 +1684,10 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `flatcity-70` P3 change: Fold each band of a strip to one line (number, kind, width) that opens on a click. — Done in step 3h.7
 - [x] `flatcity-71` P3 hide: Fold 'Built' and 'Gone' under a small 'Years' heading until the map uses time. — Done in step 3h.7
 - [x] `flatcity-72` P3 hide: Put the rarer actions of a chosen thing ('Make its close-up real', 'Save as a kind', its level) behind a small… — Done in step 3h.7
-- [ ] `flatcity-78` P3 change: The three flat cards share one grid picture and nearly the same words ('A flat map … km, blank'). Give each it…
+- [x] `flatcity-78` P3 change: The three flat cards share one grid picture and nearly the same words ('A flat map … km, blank'). Give each it… — D583-D588
 - [x] `flatcity-81` P3 fault: On a small flat world (6 × 4 km) the zoom '+' button overlaps the sheet's bottom-left corner. — Done in step 3h.6
 - [x] `flatcity-82` P3 add: Remember the last program sent to and the size chosen. — Done in step 3h.5
-- [ ] `flatcity-83` P3 add: Show a small picture of what will be sent, with the sheet if it is on.
+- [x] `flatcity-83` P3 add: Show a small picture of what will be sent, with the sheet if it is on. — D583-D588
 - [x] `flatcity-86` P3 add: Show each look on the map while the mouse rests on it in the list (or a small picture beside its name), and go… — Done in step 3d.4
 
 ## 3i.1. Views, the globe, Properties
@@ -1718,7 +1718,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `properties-41` P2 hide: Fold 'Alternative versions' unless the event has some; today it is open under every event. — Done in step 3i.1
 - [x] `properties-42` P2 hide: The forms for renaming a country and for an annexation are open under every event, even one with 'No changes y… — Done in step 3i.1
 - [x] `properties-43` P2 move: Add one small ☰ beside 'Design…' that holds each thing's rarely used settings: Type, Locked (two lines on ever… — Done in step 3i.1
-- [ ] `properties-44` P2 change: Changes can read exactly alike ('States: 1 parcel → Mongol Empire' four times). Word each as what happens, how…
+- [x] `properties-44` P2 change: Changes can read exactly alike ('States: 1 parcel → Mongol Empire' four times). Word each as what happens, how… — D589-D592
 - [x] `properties-45` P2 fault: 'Record into this event' leaves the clock where it is. With the clock past the event (Battle of Mohi, 11 April… — Done in step 3i.1
 - [x] `properties-48` P2 words: The hint for 'at war with' ends '(front lines will follow it, Stage 7)', a planning note left in the app. Fron… — Done in step 3i.1
 - [x] `properties-49` P2 fault: Removing looks four different ways: a red 'Remove' button (changes), a red '×' (a line's shapes, a star's step… — Done in step 3i.1
@@ -1728,7 +1728,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 - [x] `history-60` P2 words: Word 'Getting started' for the kind of map and the page: on city and flat maps say 'Create a district or an ow… — Done in step 3i.2
 - [x] `mapstudio-20` P2 change: Open a new Earth or planet map in the Terrain view on every page (once its heights are ready) until the user c… — Done in step 3j.1
-- [ ] `mapstudio-94` P2 change: Put the zoom buttons (+ − ⌂), with the map's own buttons such as Look… and Chart, in one fixed corner of the m…
+- [x] `mapstudio-94` P2 change: Put the zoom buttons (+ − ⌂), with the map's own buttons such as Look… and Chart, in one fixed corner of the m… — already done by earlier steps
 - [x] `planets-13` P2 hide: Turn the globe's frame meter ('Still: the sharp frame · …', bottom right) off by default. — Done in step 3i.2
 - [x] `planets-14` P2 hide: Show the Globe view's help line ('Drag to turn · right-drag to look around … Space runs the clock') only on th… — Done in step 3i.2
 - [x] `planets-51` P2 words: On a blank planet, show Terrain greyed in the View menu too (today it is left out), and let the greyed Terrain… — Done in step 3i.2
@@ -1740,9 +1740,9 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `space-20` P2 add: Add 'Chart' to the View button's menu on solar systems, ours and own ones: today the flat chart of the orbits … — Done in step 3i.2
 - [x] `space-26` P2 hide: Take the '3D view | The render' switch off the galaxy map, since the View button's '3D' and 'Picture' do the s… — Done in step 3i.2
 - [x] `timeline-97` P2 fault: With the Globe view, let the status line show each page's own help instead of the globe's ('Drag to turn it… T… — Done in step 3i.2
-- [ ] `views-10` P2 fault: On the small map the overlays run into each other: the caption under the find box (text over text), 'Render…' …
+- [x] `views-10` P2 fault: On the small map the overlays run into each other: the caption under the find box (text over text), 'Render…' … — already done by earlier steps
 - [ ] `views-11` P2 change: Give the small map its own framing and view, so zooming it or choosing Globe there does not change the map on …
-- [ ] `views-12` P2 add: Let the small map follow the chosen event, as a tick in its ☰: it moves to where the event happens, the places…
+- [x] `views-12` P2 add: Let the small map follow the chosen event, as a tick in its ☰: it moves to where the event happens, the places… — already done by earlier steps
 - [x] `views-16` P2 hide: Leave the 'Links to other maps' group out of Properties on the Timeline page. — Done in step 3i.2
 - [x] `views-17` P2 change: On the Presentation pages the same-looking View button decides what every shot and export of this map shows, a… — Done in step 3i.2
 - [x] `views-21` P2 hide: Take the 'Side by side' / 'Orbits' button off the map; the View button does the same. — Done in step 3i.2
@@ -1752,7 +1752,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `views-38` P2 fault: A name not in the list quietly becomes a new city or country, even a half-typed one with Enter ('Karak'); only… — Done in step 3i.2
 - [ ] `views-39` P2 add: Mark the places that have a map of their own with a small sign (one that can be turned off in What the map sho…
 - [x] `properties-110` P3 words: 'Look (as its layer)' and 'Own look (same as all labels)' read like riddles; say 'Same look as its layer — cha… — Done in step 3i.2
-- [ ] `properties-115` P3 change: This panel works unlike every other Properties panel: it has no groups, its buttons are full-width and centred…
+- [x] `properties-115` P3 change: This panel works unlike every other Properties panel: it has no groups, its buttons are full-width and centred… — D589-D592
 - [x] `properties-54` P3 fault: The link starts about 10 points further right than the lines above it. — Done in step 3i.2
 - [x] `properties-65` P3 words: The five-line paragraph about an 'adjustment layer' could be one line: 'These looks are added to each member's… — Done in step 3i.2
 - [x] `properties-91` P3 add: The 'Present-day borders (guide)' tick is only in the panel shown when nothing is chosen, so it is gone once a… — Done in step 3i.2
@@ -1843,7 +1843,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `views-47` P3 hide: Show the footer 'Only how you see the map: nothing of it changes.' only the first few times. — Done in step 3i.5
 - [x] `views-49` P3 change: When the galaxy has no picture yet, let choosing the greyed 'Picture' open the 'Render…' choices, instead of t… — Done in step 3i.5
 - [x] `views-56` P3 words: The ⌂ button's hint is 'Whole map' on the Earth and 'Back to the start: the whole map in view…' on maps of spa… — Done in step 3i.5
-- [ ] `views-60` P3 change: Write the planet names level, or less steep, where there is room; today they are tilted steeply.
+- [x] `views-60` P3 change: Write the planet names level, or less steep, where there is room; today they are tilted steeply. — D583-D588
 - [x] `views-72` P3 change: Choosing Globe quietly stops History playing; say so in the bottom line, or let it play on. — Done in step 3i.5
 - [x] `views-73` P3 words: 'One of its planets as a globe in space' does not say which planet. Say 'A planet as a globe (the Earth; choos… — Done in step 3i.5
 - [x] `views-74` P3 fault: In the View menu, 'What the map shows…' and 'Prepare the Earth's heights…' start further left than the views a… — Done in step 3i.5
@@ -1862,12 +1862,12 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 3j.1. Menus and bars, the start and projects, windows
 
-- [ ] `dialogs-6` P1 change: The question comes after every stroke; once it is answered with an event, offer 'Keep drawing into this event …
+- [x] `dialogs-6` P1 change: The question comes after every stroke; once it is answered with an event, offer 'Keep drawing into this event … — D589-D592
 - [x] `dialogs-7` P1 change: Every point dragged asks the same question, even while recording into an event; ask once and keep the answer u… — Done in step 3j.1
 - [x] `dialogs-8` P1 change: These open as a window in the middle that darkens and covers the map, so a look cannot be judged while it is s… — Done in step 3j.1
 - [x] `dialogs-9` P1 move: What is shown is a narrow window more than two screens tall, and the terrain's look comes last, under the lake… — Done in step 3j.1
 - [x] `shell-2` P1 add: Fill that ☰ with preview choices only: fit the whole map, keep the chosen event's place in view, zoom in or ou… — Done in step 3j.1
-- [ ] `shell-4` P1 hide: With no event chosen, don't fill Properties with the map's settings, links and Getting started; show one quiet…
+- [x] `shell-4` P1 hide: With no event chosen, don't fill Properties with the map's settings, links and Getting started; show one quiet… — D589-D592
 - [x] `start-1` P1 add: On the very first start, greet the user with big picture choices instead of one line in an empty box: 'Start a… — Done in step 3j.1
 - [-] `start-10` P1 add: When an example opens, offer a 'Play its story' button that plays its shots. — Skipped: an example project (the user's wish: no work on examples)
 - [x] `start-12` P1 change: Make New project one step: it goes straight to choosing the first map, with an optional name box at the top. L… — Done in step 3j.1
@@ -1882,7 +1882,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `dialogs-16` P2 add: Let a window be moved by dragging its title, and open it again where it was left. — Done in step 3j.1
 - [x] `dialogs-162` P2 words: In Help › Keyboard shortcuts, replace 'Double-click the timeline: Fit the whole history' with both gestures: d… — Done in step 3j.1
 - [x] `dialogs-17` P2 add: Remember the last choices (paper size, sharpness, file kind, ticks, rules) and offer them next time. — Done in step 3j.1
-- [ ] `dialogs-20` P2 change: The poster is 'the map as you see it now', yet the window covers the map; show the sheet's outline on the map …
+- [x] `dialogs-20` P2 change: The poster is 'the map as you see it now', yet the window covers the map; show the sheet's outline on the map … — already done by earlier steps
 - [x] `dialogs-21` P2 change: The preview is a small picture alone at the top right with an empty column under it; make it much larger, fill… — Done in step 3j.1
 - [x] `dialogs-22` P2 change: While a poster is drawn or files are imported, the ×, Esc and a click beside do nothing and Close is greyed, w… — Done in step 3j.1
 - [x] `dialogs-23` P2 fault: The chosen option is cut off in its box ('Move the picture along, sharpen w…'). — Done in step 3j.1
@@ -1890,7 +1890,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `dialogs-36` P2 hide: Show the Upkeep paragraph ('Tidy unused borders', parcels) only when there is something to tidy. — Done in step 3j.1
 - [x] `dialogs-39` P2 change: About 45 keys stand in one flat list; group them by kind and page (drawing, time, windows, pages) and add a se… — Done in step 3j.1
 - [x] `dialogs-40` P2 change: In Help › Keyboard shortcuts, group the keys by purpose and by page or kind of map, so that a letter used for … — Done in step 3j.1
-- [ ] `dialogs-43` P2 change: With the smart brush on, every stroke stops twice (the adjusted line, then what the drawing means); put both i…
+- [x] `dialogs-43` P2 change: With the smart brush on, every stroke stops twice (the adjusted line, then what the drawing means); put both i… — D589-D592
 - [x] `dialogs-45` P2 add: Let files be dropped on the window instead of only 'Choose files…'. — Done in step 3j.1
 - [x] `dialogs-48` P2 fault: A main button that cannot be pressed yet ('Import maps', 'Add 0 countries') is still a dim blue that looks cli… — Done in step 3j.1
 - [x] `dialogs-52` P2 words: '2000-01-01 (astronomical years: year 0 is 1 BCE). Shown on 19 December 1999.' is cryptic; say plainly that th… — Done in step 3j.1
@@ -1901,12 +1901,12 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `dialogs-147` P2 words: In the Label style window, use the same words and units for the same things. Country labels say 'Colour', 'Out… — Done in step 3j.2
 - [x] `dialogs-18` P2 change: On the Timeline page, where Types, Branches and Statistics are panels, these menu items open a window over the… — Done in step 3j.2
 - [x] `dialogs-27` P2 change: Show a card's settings right beside or under the card clicked, not far down the window. — Done in step 3j.2
-- [ ] `dialogs-29` P2 change: In the Label style window, put 'Cities (%)' (the cities' overall size) next to the cities' 'Dot size' and 'Nam…
+- [x] `dialogs-29` P2 change: In the Label style window, put 'Cities (%)' (the cities' overall size) next to the cities' 'Dot size' and 'Nam… — D589-D592
 - [x] `dialogs-31` P2 add: Show a small line of each statistic over time beside its values. — Done in step 3j.2
-- [ ] `dialogs-32` P2 hide: Fold Description under 'More' and show the groups as one short line ('In: Genghis Khan ▾') that opens the tick…
+- [x] `dialogs-32` P2 hide: Fold Description under 'More' and show the groups as one short line ('In: Genghis Khan ▾') that opens the tick… — D589-D592
 - [x] `dialogs-42` P2 fault: 'Start from' is a list that acts at once: a pick replaces the calendar being edited, typed months and leap rul… — Done in step 3j.2
 - [ ] `dialogs-44` P2 add: Show a small picture of the map and what changed before Restore.
-- [ ] `dialogs-46` P2 words: Name each window like the menu item or link that opens it: 'What the map shows…' and 'Terrain, lakes and what …
+- [x] `dialogs-46` P2 words: Name each window like the menu item or link that opens it: 'What the map shows…' and 'Terrain, lakes and what … — D589-D592
 - [x] `dialogs-47` P2 change: These yes-or-no questions use the browser's plain grey box. Ask in the app's own style, or simply do it and of… — Done in step 3j.2
 - [x] `dialogs-49` P2 fault: The 'Territories' choice runs past the window's right edge, its text cut. — Done in step 3j.2
 - [x] `dialogs-50` P2 words: Rename the 'Label style for all countries…' window for everything it holds, for example 'Names and labels', si… — Done in step 3j.2
@@ -1950,7 +1950,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `shell-17` P2 fault: Reset workspace and Original layout rearrange every panel at once with no note and no undo (Original layout al… — Done in step 3j.3
 - [x] `shell-34` P2 add: Let the search also find menu commands, tools and panels ('poster', 'new event', 'terrain', 'layers') and run … — Done in step 3j.3
 - [x] `shell-37` P2 add: Add a short list of the last steps by name under Undo, to go back several steps at once. — Done in step 3j.3
-- [ ] `shell-49` P2 add: Show a quiet 'Saved' in the status line after each change (the work saves by itself and the File menu has no S…
+- [x] `shell-49` P2 add: Show a quiet 'Saved' in the status line after each change (the work saves by itself and the File menu has no S… — already done by earlier steps
 - [x] `shell-72` P2 words: Give the panels in the Window menu names that cannot be mixed up with the studios: 'Timeline' and 'Looks' each… — Done in step 3j.3
 - [x] `shell-9` P2 move: On the Timeline page let the small map's ☰ choose its view (Map or Terrain, Map at first) and leave the View b… — Done in step 3j.3
 - [-] `start-11` P2 change: Open an example in History, where its story plays, not in whichever studio was used last. One studio is rememb… — Skipped: an example project (the user's wish: no work on examples)
@@ -1965,7 +1965,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `start-63` P2 fault: 'Cancel' here cancels nothing: it switches the choice to 'The stars around the Sun'. Leave it out. No other ki… — Done in step 3j.3
 - [x] `start-70` P2 hide: Cut each kind's note to one plain line, with the rest under 'More…' (keeping 'In beta.'). The names of data so… — Done in step 3j.3
 - [x] `start-73` P2 words: Say on the Blank map card that it is a globe of plain sea whose ground cannot be shaped. Land and mountains co… — Done in step 3j.3
-- [ ] `start-81` P2 change: A new Earth, whose ground is ready-made, could open in History, where its story is drawn (its own note says so…
+- [x] `start-81` P2 change: A new Earth, whose ground is ready-made, could open in History, where its story is drawn (its own note says so… — D589-D592
 
 ## 3j.4. Menus and bars, the start and projects, windows
 
@@ -2015,7 +2015,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `dialogs-113` P3 fault: While the test runs, Esc and a click beside are held back, but the × still closes the window and ends the test… — Done in step 3j.5
 - [x] `dialogs-114` P3 words: Both choices end with the same sentence ('Nothing later changes this area yet, so the change lasts until you r… — Done in step 3j.5
 - [x] `dialogs-115` P3 words: The first line gives a time of day ('19 December 1999, 00:00') while the choices give only the day; drop the t… — Done in step 3j.5
-- [ ] `dialogs-124` P3 words: Headings inside windows come in three looks (small capitals, bold words, title-case table heads); use one.
+- [x] `dialogs-124` P3 words: Headings inside windows come in three looks (small capitals, bold words, title-case table heads); use one. — D589-D592
 - [x] `dialogs-128` P3 change: What these settings do is told only in a hover tip ('quiet', for one, means the year is written without 'AD');… — Done in step 3j.5
 - [x] `dialogs-141` P3 fault: Card icons sit lower than the first line of their text, and the narrow cards wrap their text while wide space … — Done in step 3j.5
 - [x] `dialogs-142` P3 words: 'Seven seas (open ocean) (8)' has two brackets in a row. — Done in step 3j.5
@@ -2142,7 +2142,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `start-74` P3 add: After a map is made, show a short message with an Undo button, in case the wrong kind was chosen. — Done in step 3j.8
 - [x] `start-75` P3 add: Let a picture (an old map, a sketch) be dropped on the gallery to start a flat map with it laid underneath. — Done in step 3j.8
 - [ ] `start-92` P3 fault: Names near the Sun overlap each other at the first view.
-- [ ] `start-97` P3 fault: The left panel's tab names are cut at its edges even on a wide window ('‹ untries', 'Are ›').
+- [x] `start-97` P3 fault: The left panel's tab names are cut at its edges even on a wide window ('‹ untries', 'Are ›'). — already done by earlier steps
 
 ## 3j.9. Menus and bars, the start and projects, windows
 
@@ -2181,109 +2181,109 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 4. Big additions
 
-- [ ] `dialogs-28` P2 add: Let the user choose countries by clicking them on a small world map beside the list.
-- [ ] `flatcity-11` P2 move: Put each maker inside the step it makes, as a choice at the top of that step: Roads (Draw, Street grid, Layout…
-- [ ] `flatcity-42` P2 add: Show a small bar next to the chosen thing on the map with its common actions (kind, copy, turn, delete), keepi…
-- [ ] `looks-55` P2 add: Let a country's label be dragged on the map to where you want it (and turned), kept with the country.
-- [ ] `looks-93` P2 add: Allow a drawing on the map itself or on a layer, not cut by one country's borders, for a symbol at sea or an a…
-- [ ] `present-41` P2 add: Let several shots, or all, be ticked and exported one after another in one go, with the choice to join them in…
-- [ ] `space-38` P2 add: Let a planet or moon be dragged on the map: along its orbit to set where it starts, and outwards to set its di…
-- [ ] `storyline-20` P2 add: Let a note or picture be pinned to an event so it moves with it; now it keeps its height when 'Lines: groups' …
-- [ ] `storyline-35` P2 change: When zoomed out, use the empty space above and below the line to stack more names before events are gathered; …
-- [ ] `mapstudio-56` P3 add: Let an earlier stroke (a mountain range, an island) be chosen with a click, then moved, resized or deleted, as…
+- [x] `dialogs-28` P2 add: Let the user choose countries by clicking them on a small world map beside the list. — D565-D574
+- [x] `flatcity-11` P2 move: Put each maker inside the step it makes, as a choice at the top of that step: Roads (Draw, Street grid, Layout… — D565-D574
+- [x] `flatcity-42` P2 add: Show a small bar next to the chosen thing on the map with its common actions (kind, copy, turn, delete), keepi… — D565-D574
+- [x] `looks-55` P2 add: Let a country's label be dragged on the map to where you want it (and turned), kept with the country. — D565-D574
+- [x] `looks-93` P2 add: Allow a drawing on the map itself or on a layer, not cut by one country's borders, for a symbol at sea or an a… — D565-D574
+- [x] `present-41` P2 add: Let several shots, or all, be ticked and exported one after another in one go, with the choice to join them in… — D565-D574
+- [x] `space-38` P2 add: Let a planet or moon be dragged on the map: along its orbit to set where it starts, and outwards to set its di… — D565-D574
+- [x] `storyline-20` P2 add: Let a note or picture be pinned to an event so it moves with it; now it keeps its height when 'Lines: groups' … — D565-D574
+- [x] `storyline-35` P2 change: When zoomed out, use the empty space above and below the line to stack more names before events are gathered; … — D565-D574
+- [x] `mapstudio-56` P3 add: Let an earlier stroke (a mountain range, an island) be chosen with a click, then moved, resized or deleted, as… — D565-D574
 
 ## 5. One name for each thing; the checklist closed
 
-- [ ] `words-1` P1 change: Replace the window that opens after every stroke with a switch on the tool strip that stays set: 'Correct this…
-- [ ] `words-3` P1 words: Step 1 says 'Create a country under Countries and factions (+ New)', but in Map Studio that list is not on scr…
-- [ ] `history-87` P2 words: Choose one short name for the starting map (for example 'The map at the start') and one for changes made witho…
+- [x] `words-1` P1 change: Replace the window that opens after every stroke with a switch on the tool strip that stays set: 'Correct this… — D595-D597
+- [x] `words-3` P1 words: Step 1 says 'Create a country under Countries and factions (+ New)', but in Map Studio that list is not on scr… — D595-D597
+- [x] `history-87` P2 words: Choose one short name for the starting map (for example 'The map at the start') and one for changes made witho… — D595-D597
 - [ ] `journeys-17` P2 change: Keep the chosen country, person or event when switching maps, since they belong to the whole project. Today th…
-- [ ] `session-15` P2 add: Let the search box also find today's countries, regions, cities and rivers on an Earth map, from the data the …
-- [ ] `words-10` P2 add: Show each tool's key letter in a corner of its button, and offer short names under the icons, as the star map …
-- [ ] `words-11` P2 add: Let the number keys choose who gets the land (1 to 9 for the last owners used, 0 for nobody), as star maps alr…
-- [ ] `words-12` P2 add: Let a key (I, as on city maps) put the country under the pointer into 'Give to'.
-- [ ] `words-13` P2 add: Show 'Last change: … Undo' on the bottom line, as the star map screen does.
-- [ ] `words-16` P2 change: Give tools that do the same job the same key on both screens. The precise shape is G on planets but P on star …
-- [ ] `words-18` P2 change: Make the event at once and let its name be typed straight onto its bar, instead of opening the full New event …
-- [ ] `words-19` P2 hide: On a laptop the row wraps onto two lines. Put the buttons used less often ('Snap', 'Move everything after', an…
-- [ ] `words-21` P2 change: Group the keys by where they work (Map Studio and History, Looks, city maps, star maps, everywhere), and list …
-- [ ] `words-23` P2 change: Let a column's tabs wrap onto a second row (or shorten their names), so none hides behind the ‹ › arrows or is…
-- [ ] `words-24` P2 move: Make Looks a tab behind Properties instead of a second panel stacked under it (with nothing chosen it holds on…
-- [ ] `words-28` P2 move: Move these occasional commands from under the lists into each list's ≡ menu.
-- [ ] `words-29` P2 words: Name these buttons after what they make, like '+ Map', '+ Layer', '+ Character', '+ City', '+ Event' and the s…
-- [ ] `words-32` P2 add: Let a double-click on a map card make that map at once.
-- [ ] `words-33` P2 hide: Until the first map exists, hide the timeline's buttons, the 'Export data (GeoJSON, CSV)…' link and the 'Histo…
-- [ ] `words-34` P2 hide: While there is no shot yet, show one clear invitation in the Shots list and keep the rest quiet: the Shot pane…
-- [ ] `words-35` P2 change: Let '+ Shot' open a short list: 'From the date I am viewing' and the events by name. Today it uses whatever ev…
-- [ ] `words-42` P2 add: Give the star map screen a Help entry with its keys and first steps, like the Help menu on the other screens.
-- [ ] `words-46` P2 words: Use one word for land holders on each kind of map (countries on planets, districts on city maps, powers on sta…
-- [ ] `words-48` P2 change: Where Undo can bring it back, delete at once and show 'Undo' on the bottom line, instead of the computer's pla…
-- [ ] `words-49` P2 hide: Some notes are long paragraphs (the Planet Studio's about 70 words, the deep-time Earth's about 110 with sourc…
-- [ ] `words-53` P2 words: The empty Countries list says only 'None yet.', while the Characters and Cities lists explain what to do; say …
-- [ ] `words-61` P2 fault: The small map's caption ('250 million years ago · Permo-Triassic Boundary · PA') lies over the map and is cut …
+- [x] `session-15` P2 add: Let the search box also find today's countries, regions, cities and rivers on an Earth map, from the data the … — D595-D597
+- [x] `words-10` P2 add: Show each tool's key letter in a corner of its button, and offer short names under the icons, as the star map … — D595-D597
+- [x] `words-11` P2 add: Let the number keys choose who gets the land (1 to 9 for the last owners used, 0 for nobody), as star maps alr… — D595-D597
+- [x] `words-12` P2 add: Let a key (I, as on city maps) put the country under the pointer into 'Give to'. — D595-D597
+- [x] `words-13` P2 add: Show 'Last change: … Undo' on the bottom line, as the star map screen does. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-16` P2 change: Give tools that do the same job the same key on both screens. The precise shape is G on planets but P on star … — D595-D597
+- [x] `words-18` P2 change: Make the event at once and let its name be typed straight onto its bar, instead of opening the full New event … — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-19` P2 hide: On a laptop the row wraps onto two lines. Put the buttons used less often ('Snap', 'Move everything after', an… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-21` P2 change: Group the keys by where they work (Map Studio and History, Looks, city maps, star maps, everywhere), and list … — D595-D597
+- [x] `words-23` P2 change: Let a column's tabs wrap onto a second row (or shorten their names), so none hides behind the ‹ › arrows or is… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-24` P2 move: Make Looks a tab behind Properties instead of a second panel stacked under it (with nothing chosen it holds on… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-28` P2 move: Move these occasional commands from under the lists into each list's ≡ menu. — D595-D597
+- [x] `words-29` P2 words: Name these buttons after what they make, like '+ Map', '+ Layer', '+ Character', '+ City', '+ Event' and the s… — D595-D597
+- [x] `words-32` P2 add: Let a double-click on a map card make that map at once. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-33` P2 hide: Until the first map exists, hide the timeline's buttons, the 'Export data (GeoJSON, CSV)…' link and the 'Histo… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-34` P2 hide: While there is no shot yet, show one clear invitation in the Shots list and keep the rest quiet: the Shot pane… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-35` P2 change: Let '+ Shot' open a short list: 'From the date I am viewing' and the events by name. Today it uses whatever ev… — D595-D597
+- [x] `words-42` P2 add: Give the star map screen a Help entry with its keys and first steps, like the Help menu on the other screens. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-46` P2 words: Use one word for land holders on each kind of map (countries on planets, districts on city maps, powers on sta… — D595-D597
+- [x] `words-48` P2 change: Where Undo can bring it back, delete at once and show 'Undo' on the bottom line, instead of the computer's pla… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-49` P2 hide: Some notes are long paragraphs (the Planet Studio's about 70 words, the deep-time Earth's about 110 with sourc… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-53` P2 words: The empty Countries list says only 'None yet.', while the Characters and Cities lists explain what to do; say … — D595-D597
+- [x] `words-61` P2 fault: The small map's caption ('250 million years ago · Permo-Triassic Boundary · PA') lies over the map and is cut … — already done by earlier steps (D595-D597 give evidence)
 - [ ] `words-62` P2 fault: The names Mercury, Venus, Sun and Earth pile on top of each other at the centre.
-- [ ] `words-63` P2 fault: The ruler mixes three ways of writing years: '1 million years ago', '1 BCE' and '1,000,000'.
-- [ ] `words-64` P2 fault: The labels in the 'All changes (1312)' strip overlap and cannot be read, on a laptop and even at full width.
-- [ ] `words-65` P2 add: The Tracks view shows empty rows with no message and no '+ Event', while Story line, Table and Outline have bo…
-- [ ] `words-68` P2 add: Search finds countries, places, events and layers but not maps; let it find a map by name and open it.
-- [ ] `words-8` P2 words: Cut the Timeline page's hint to one short sentence that starts with the best tip: 'Double-click empty time on …
-- [ ] `dialogs-163` P3 words: Write 'and', not '&', in tool names ('Areas, lines & points', 'Characters & cities', 'Advance & buffer zone') …
-- [ ] `history-117` P3 words: Write the play speeds in words, '1 day a second' and '5 years a second', instead of '1 day/s' and '5 years/s'.
-- [ ] `journeys-23` P3 change: Open the copy at the view of the map it came from. Today it opens zoomed out to the whole world.
+- [x] `words-63` P2 fault: The ruler mixes three ways of writing years: '1 million years ago', '1 BCE' and '1,000,000'. — D595-D597
+- [x] `words-64` P2 fault: The labels in the 'All changes (1312)' strip overlap and cannot be read, on a laptop and even at full width. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-65` P2 add: The Tracks view shows empty rows with no message and no '+ Event', while Story line, Table and Outline have bo… — D595-D597
+- [x] `words-68` P2 add: Search finds countries, places, events and layers but not maps; let it find a map by name and open it. — D595-D597
+- [x] `words-8` P2 words: Cut the Timeline page's hint to one short sentence that starts with the best tip: 'Double-click empty time on … — D595-D597
+- [x] `dialogs-163` P3 words: Write 'and', not '&', in tool names ('Areas, lines & points', 'Characters & cities', 'Advance & buffer zone') … — D595-D597
+- [x] `history-117` P3 words: Write the play speeds in words, '1 day a second' and '5 years a second', instead of '1 day/s' and '5 years/s'. — D595-D597
+- [x] `journeys-23` P3 change: Open the copy at the view of the map it came from. Today it opens zoomed out to the whole world. — D595-D597
 - [ ] `scale-14` P3 fault: Names moved up or down to make room touch the next one, so two countries read as one: 'Trinidad and Tobago' ov…
 - [ ] `scale-15` P3 fault: A person's name is drawn over a country's: 'Nelson Mandela' and his dot hide 'Swaziland' at world zoom; let pe…
 - [ ] `scale-16` P3 fault: The zoom buttons cover the names under them ('Spain' is half hidden at laptop size); keep names clear of them.
-- [ ] `scale-17` P3 fault: A long map name is cut with no '…': 'Africa and the Middle East at the end of the colonial empire' shows as 'A…
-- [ ] `scale-20` P3 fault: Each group gets a line of its own ('Add to …', 'Move to …') and the menu never scrolls, so with about 25 group…
-- [ ] `scale-30` P3 fault: When the date has a time of day ('26 March 1971 12:00'), the time runs into the calendar sign.
-- [ ] `session-23` P3 add: Add 'Show the exports folder' to the File menu, so films and posters can be found from any page. Today it is o…
-- [ ] `shell-106` P3 words: Use one word, 'Looks', for how things are drawn, everywhere: today the Edit menu says 'Design: the looks of wh…
-- [ ] `starmap-120` P3 words: Give the land tools the same names on star maps as in the studios: 'Area brush', 'Precise area' and 'Area poin…
-- [ ] `starmap-142` P3 words: Word the 'Nobody' choice one way everywhere; today it reads 'Nobody (clear territory)', 'Nobody (no man's land…
-- [ ] `timeline-115` P3 words: Give alternative timelines one name everywhere, with ⑂ as its sign: today they are 'Alternative timelines (bra…
-- [ ] `words-100` P3 hide: Show the tip under the list only until the first effect has been used.
-- [ ] `words-101` P3 hide: Hide the effect groups meant for countries where there are no countries.
-- [ ] `words-103` P3 move: Move the city map's look switches out of the top bar into a small ☰ in the map's corner. Keep 'Close-up' and '…
-- [ ] `words-105` P3 words: Leave 'seed' and its number out of button names (just 'Another galaxy', or 'Try another ⟳'), and show the numb…
-- [ ] `words-106` P3 words: Call this view 'Plain map'.
-- [ ] `words-107` P3 words: Mark every jump to another studio with ↗, and keep '…' for buttons that open a window.
-- [ ] `words-108` P3 words: Call it 'New map' everywhere.
-- [ ] `words-109` P3 words: Call the plain type 'Other' or 'General', so an event does not read 'Type: Event'.
-- [ ] `words-110` P3 fault: Every type shows the same blue box, although none has a colour of its own yet. Show an empty box until a colou…
-- [ ] `words-112` P3 words: Use one word for a ready-made set of looks on both screens.
-- [ ] `words-113` P3 words: Use the same label for the same field in both windows.
-- [ ] `words-117` P3 words: Say what it makes in plain words, for example 'Photo-like picture…'.
-- [ ] `words-120` P3 hide: Fold the opening paragraph ('Dates on this map are written, typed and chosen…') under a small 'What is this?'.
-- [ ] `words-121` P3 remove: The closing line 'This map uses the Gregorian calendar. Choose a calendar above…' repeats the heading, which a…
-- [ ] `words-122` P3 change: Each tool's whole hint shows twice, in its button's hover and on the bottom line once it is chosen (and the ba…
-- [ ] `words-124` P3 words: 'Version' means two things: a saved restore point (File › Versions and backups) and an event's 'Alternative ve…
+- [x] `scale-17` P3 fault: A long map name is cut with no '…': 'Africa and the Middle East at the end of the colonial empire' shows as 'A… — D595-D597
+- [x] `scale-20` P3 fault: Each group gets a line of its own ('Add to …', 'Move to …') and the menu never scrolls, so with about 25 group… — D595-D597
+- [x] `scale-30` P3 fault: When the date has a time of day ('26 March 1971 12:00'), the time runs into the calendar sign. — already done by earlier steps (D595-D597 give evidence)
+- [x] `session-23` P3 add: Add 'Show the exports folder' to the File menu, so films and posters can be found from any page. Today it is o… — D595-D597
+- [x] `shell-106` P3 words: Use one word, 'Looks', for how things are drawn, everywhere: today the Edit menu says 'Design: the looks of wh… — D595-D597
+- [x] `starmap-120` P3 words: Give the land tools the same names on star maps as in the studios: 'Area brush', 'Precise area' and 'Area poin… — D595-D597
+- [x] `starmap-142` P3 words: Word the 'Nobody' choice one way everywhere; today it reads 'Nobody (clear territory)', 'Nobody (no man's land… — D595-D597
+- [x] `timeline-115` P3 words: Give alternative timelines one name everywhere, with ⑂ as its sign: today they are 'Alternative timelines (bra… — D595-D597
+- [x] `words-100` P3 hide: Show the tip under the list only until the first effect has been used. — D595-D597
+- [x] `words-101` P3 hide: Hide the effect groups meant for countries where there are no countries. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-103` P3 move: Move the city map's look switches out of the top bar into a small ☰ in the map's corner. Keep 'Close-up' and '… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-105` P3 words: Leave 'seed' and its number out of button names (just 'Another galaxy', or 'Try another ⟳'), and show the numb… — D595-D597
+- [x] `words-106` P3 words: Call this view 'Plain map'. — D595-D597
+- [x] `words-107` P3 words: Mark every jump to another studio with ↗, and keep '…' for buttons that open a window. — D595-D597
+- [x] `words-108` P3 words: Call it 'New map' everywhere. — D595-D597
+- [x] `words-109` P3 words: Call the plain type 'Other' or 'General', so an event does not read 'Type: Event'. — D595-D597
+- [x] `words-110` P3 fault: Every type shows the same blue box, although none has a colour of its own yet. Show an empty box until a colou… — D595-D597
+- [x] `words-112` P3 words: Use one word for a ready-made set of looks on both screens. — D595-D597
+- [x] `words-113` P3 words: Use the same label for the same field in both windows. — D595-D597
+- [x] `words-117` P3 words: Say what it makes in plain words, for example 'Photo-like picture…'. — D595-D597
+- [x] `words-120` P3 hide: Fold the opening paragraph ('Dates on this map are written, typed and chosen…') under a small 'What is this?'. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-121` P3 remove: The closing line 'This map uses the Gregorian calendar. Choose a calendar above…' repeats the heading, which a… — D595-D597
+- [x] `words-122` P3 change: Each tool's whole hint shows twice, in its button's hover and on the bottom line once it is chosen (and the ba… — D595-D597
+- [x] `words-124` P3 words: 'Version' means two things: a saved restore point (File › Versions and backups) and an event's 'Alternative ve… — D595-D597
 - [ ] `words-126` P3 words: 'Studio' names both the pages (Map Studio) and a separate window (the Planet Studio); give the window another …
-- [ ] `words-129` P3 words: The map says '+ Star / + Planet / + Moon' while Properties says 'Add a star… / Add a planet… / Add a moon…'; u…
-- [ ] `words-130` P3 words: The map button 'Look…' and the Properties link 'How the stars look…' open the same window under two names.
-- [ ] `words-133` P3 words: Some tab hovers use technical words: 'shown counting in shots as {name}', 'a CSV file', 'feature layers'.
-- [ ] `words-135` P3 words: Replace 'manifest and compositing guide' with plain words, such as 'the credits file that comes with each expo…
-- [ ] `words-138` P3 words: A clicked place shows bare numbers such as '51.5074°, -0.1278°'; add N/S and E/W and use fewer decimals.
-- [ ] `words-140` P3 fault: It reads 'Takes 1 years'; write '1 year'.
-- [ ] `words-141` P3 words: Results read 'Layer on The solar system' (a capital 'The' mid-line) and 'Moon · Moon' with 'a moon of Earth' o…
-- [ ] `words-145` P3 words: Properties says only 'A map of space'; say what the map is, for example 'The solar system, on real orbits'.
-- [ ] `words-149` P3 words: '+ Draw' quietly opens 'New layer' when there is no layer yet; label it for what will happen.
-- [ ] `words-150` P3 words: The hover of each add button only repeats its label; say what it makes, or drop the hover.
+- [x] `words-129` P3 words: The map says '+ Star / + Planet / + Moon' while Properties says 'Add a star… / Add a planet… / Add a moon…'; u… — D595-D597
+- [x] `words-130` P3 words: The map button 'Look…' and the Properties link 'How the stars look…' open the same window under two names. — D595-D597
+- [x] `words-133` P3 words: Some tab hovers use technical words: 'shown counting in shots as {name}', 'a CSV file', 'feature layers'. — D595-D597
+- [x] `words-135` P3 words: Replace 'manifest and compositing guide' with plain words, such as 'the credits file that comes with each expo… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-138` P3 words: A clicked place shows bare numbers such as '51.5074°, -0.1278°'; add N/S and E/W and use fewer decimals. — D595-D597
+- [x] `words-140` P3 fault: It reads 'Takes 1 years'; write '1 year'. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-141` P3 words: Results read 'Layer on The solar system' (a capital 'The' mid-line) and 'Moon · Moon' with 'a moon of Earth' o… — D595-D597
+- [x] `words-145` P3 words: Properties says only 'A map of space'; say what the map is, for example 'The solar system, on real orbits'. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-149` P3 words: '+ Draw' quietly opens 'New layer' when there is no layer yet; label it for what will happen. — D595-D597
+- [x] `words-150` P3 words: The hover of each add button only repeats its label; say what it makes, or drop the hover. — D595-D597
 - [ ] `words-153` P3 change: The star screen puts the project name at the left and Find, Versions, History Health and Projects in the top b…
 - [ ] `words-155` P3 change: Some actions are blue text links (in Properties, under the lists) and others are buttons, with no clear rule; …
-- [ ] `words-156` P3 fault: The '10 ly' ring label is hidden under a star's name at the centre.
-- [ ] `words-157` P3 fault: The date is shown with wide gaps ('11    April    1241', '32    Harvest    33 AC').
-- [ ] `words-159` P3 fault: Track names are cut ('The Age of …') even on a wide screen, and group names on a laptop; let the name column w…
-- [ ] `words-160` P3 fault: The grey hint in the box, 'New group: a war, a dynasty, a region', is cut off.
-- [ ] `words-165` P3 fault: The line 'Pace: Starts and ends g…' is cut off.
-- [ ] `words-69` P3 change: After a new country is made, pick up the Territory brush with that country already in 'Give to', the way '+ Ch…
-- [ ] `words-72` P3 change: As long as the window stays, let it start on the answer given last time, instead of always on 'Correct this pe…
-- [ ] `words-73` P3 words: Say the 'it lasts until…' sentence once (today it stands under both choices), and move the closing note about …
-- [ ] `words-75` P3 fault: Planets and moons show 'Territory … no territory' and 'Territorial changes: None yet'. Leave these lines out, …
-- [ ] `words-79` P3 remove: There are two 'New project' buttons on the same screen. Keep one.
-- [ ] `words-83` P3 words: Say 'a character', as the lists and tools do, not 'a person'.
-- [ ] `words-84` P3 words: Name the tab 'Characters and cities', like the tool and the lists inside it ('Characters', 'Cities and others'…
-- [ ] `words-86` P3 words: Use 'Select', like the tool, in both places.
-- [ ] `words-88` P3 change: Make country groups and event groups the same way: either a '+ Group' button that opens a name box, as the oth…
-- [ ] `words-89` P3 change: Write headings in normal letters, a little bold, instead of small grey capitals.
-- [ ] `words-90` P3 remove: Drop a heading that only repeats the tab's name, and keep the '+' button on the list's top line.
-- [ ] `words-97` P3 hide: Show these two notes, as one full sentence, only while there is no group yet; after that, on hover.
+- [x] `words-156` P3 fault: The '10 ly' ring label is hidden under a star's name at the centre. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-157` P3 fault: The date is shown with wide gaps ('11    April    1241', '32    Harvest    33 AC'). — D595-D597
+- [x] `words-159` P3 fault: Track names are cut ('The Age of …') even on a wide screen, and group names on a laptop; let the name column w… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-160` P3 fault: The grey hint in the box, 'New group: a war, a dynasty, a region', is cut off. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-165` P3 fault: The line 'Pace: Starts and ends g…' is cut off. — D595-D597
+- [x] `words-69` P3 change: After a new country is made, pick up the Territory brush with that country already in 'Give to', the way '+ Ch… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-72` P3 change: As long as the window stays, let it start on the answer given last time, instead of always on 'Correct this pe… — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-73` P3 words: Say the 'it lasts until…' sentence once (today it stands under both choices), and move the closing note about … — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-75` P3 fault: Planets and moons show 'Territory … no territory' and 'Territorial changes: None yet'. Leave these lines out, … — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-79` P3 remove: There are two 'New project' buttons on the same screen. Keep one. — already done by earlier steps (D595-D597 give evidence)
+- [x] `words-83` P3 words: Say 'a character', as the lists and tools do, not 'a person'. — D595-D597
+- [x] `words-84` P3 words: Name the tab 'Characters and cities', like the tool and the lists inside it ('Characters', 'Cities and others'… — D595-D597
+- [x] `words-86` P3 words: Use 'Select', like the tool, in both places. — D595-D597
+- [x] `words-88` P3 change: Make country groups and event groups the same way: either a '+ Group' button that opens a name box, as the oth… — D595-D597
+- [x] `words-89` P3 change: Write headings in normal letters, a little bold, instead of small grey capitals. — D595-D597
+- [x] `words-90` P3 remove: Drop a heading that only repeats the tab's name, and keep the '+' button on the list's top line. — D595-D597
+- [x] `words-97` P3 hide: Show these two notes, as one full sentence, only while there is no group yet; after that, on hover. — already done by earlier steps (D595-D597 give evidence)

@@ -67,7 +67,7 @@ export function globeProblem(space: MapSpaceRow | null | undefined): string | nu
   return terrainSourceOf(space) === 'paleo' ? 'Earth through time: not yet.' : 'Only the Earth and planets the app made with land of their own have a globe: this planet has no land';
 }
 
-const MAP: ViewChoice = { id: 'map', name: 'Map', hint: 'Land, sea and what you drew.' };
+const MAP: ViewChoice = { id: 'map', name: 'Plain map', hint: 'Land, sea and what you drew.' };
 const TERRAIN: ViewChoice = { id: 'terrain', name: 'Terrain', hint: 'With heights of the land and depths of the sea.' };
 const GLOBE: ViewChoice = { id: 'globe', name: 'Globe', hint: 'The same map on a globe in space.' };
 
@@ -95,7 +95,7 @@ export function viewsOf(space: MapSpaceRow | null | undefined, presenting: boole
       return [
         { id: '3d', name: '3D', hint: 'The galaxy in 3D, to turn around.' },
         // (D551, views-49) Without a picture, choosing it opens the Render… choices (the store does it).
-        { id: 'picture', name: 'Picture', hint: rendered ? 'Your render, shown flat.' : 'No picture yet: choose this to make one (Render…)' },
+        { id: 'picture', name: 'Picture', hint: rendered ? 'Your render, shown flat.' : 'No picture yet: choose this to make one (Photo-like picture…)' },
       ];
     }
     return [

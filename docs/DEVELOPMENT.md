@@ -9,6 +9,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **Stage 5, same words (D597)**: variants, the starting map, ⑂ Branches named alike; maps and today's places in Find; File › Show the exports folder; long menus scroll; a map's copy opens at its view.
+- **Stage 5, same words (D596)**: the Timeline's words (deep-time ruler in years ago, speeds in words, + Group asks); `createShot(from)` and + Shot ▾; "New map…", "Plain map", "Theme", "Photo-like picture…" everywhere; ↗ on every jump.
+- **Stage 5, same words (D595)**: the land tools' names and keys alike on star maps; keys in the tool column's corners, names behind its "Aa" (`shortToolName`); Give to by 1–9, 0 and I (`ui/give-keys.ts`); "Each stroke" on the land tools' bar (`setAlways` in `answers.ts`); one word per thing in lists and menus.
+- **Leftovers L3 (D589, D590)**: the smart brush's line chosen in the drawing question (`PendingEdit.smart`), keep drawing into an event, Restore lists what it takes back, a change hovered outlined (`hoverLand`); a city's own symbol, space maps' Looks without countries (`panelFits` with powers), Looks fitting its content (`autoLooksAt`), colour swatches (`ColourSwatches`); (D591) a flat map's years among the changes (`changeTimes`), a new Earth in History, `SimWait`, star map sources as cards; (D592) faults: no Earth menus on flat maps, a missing star, Timeline Changes open while empty, Export summary stop.
+- **Stage 4, big additions**: own solar system bodies dragged on the map (D572: `ui/own-drag.ts`, `orbitWithPlace`, `orbitWithDistance`, `bodyDrawer`); city makers inside their steps (D573: `STEP_MAKERS`, `homeStep`, `StepWays`); a bar beside what is chosen on a flat map (D574: `FlatChosenBar`, `chosenOnScreen`, `ui/chosen-bar.ts`).
+- **Leftovers (L2)**: maps of space (D583: `panelFits` folds Effects, Layers, Areas; Parts' `skyParts`; `OwnBodyLooks`); flat and city maps (D584: colours at once, `WorkYear` in the time bar and `WorkYearBadge`, `sideAlong`/`startSideLine`, `SendPreview`, `FlatThingKindLooks`, `nameNow` of commands); Planet Studio (D585: pins, `MonthsChart`, plain readouts, `TerrainLook.lightFrom`); names level side by side (D586); the Events list by year and its Groups ▾ (D587); New map's "It is on" (D588).
+- **Leftovers, list L1**: the Timeline's bar on one row with a ☰, a small map with its own view and the chosen event's land outlined (D575: `ui/map-outline.ts`, `timelineBarsBy`); tracks, Types tab and Table (D576); the story line's pinned names, side handles, scroll bars, guides and sizes of saving, files saved into the exports before "Saved" (D577: `ui/save-export.ts`); History's tools: stacks by a corner button, the pen's drafts folded, recent owners in Give to, conditions' layer settings in Looks and the layer menu (D578: `recentOwners`); words and small panels: Delete, no parcels, one Brush ▾ (D579); History Health's when, who and mends, problems marked on events, locked land outlined (D580: `liveConflicts`, `problemEvents`); backups after the first minutes and on quitting, a damaged project named on its tile and in the question (D581: `backupIfEdited`, `recoverPreview`).
 - **Texts, list A (D561)**: the flat and city map screens' 252 texts shortened to the review's words; longer ones behind a `<Help>` ?.
 - **The plan to build the whole interface review (17 December 2026, D486, `docs/UI_REVIEW_PLAN.md`)**: six stages,
   about 80 steps, a model and an effort for each. Stage 0 done (D494): the work list
@@ -111,12 +118,20 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 3f.5 (D544): the studio's `shortStatus`, `fromKind`, `landNotedOnce`; looks' amounts all `pct`.
   Step 3f.6 (D545): `SkyLook` `changedFromPreset`, `sky-seen` fold; Tools' `newOwner`; `SolarRow` words.
   Step 3f.7 (D546): `ownMenuItems` (an Add heading), `OwnBodyFacts` Distance; Settings' `land` (space maps: Sharpness only).
+- **Big additions (stage 4)**: storyline-35 (D569): `SLMetrics.reach`, the story line's names stacked in the view's room before gathering.
+  storyline-20 (D568): `story-pin.ts`, `StoryItem.pin`: a note, picture or words pinned to an event moves with its stop.
+  present-41 (D570): `SeveralShots` (Export page), `startSeveralExport`, `runJoinedExport`/`shotData`, `joinProblem`: several shots in one go, or joined as one film.
+  dialogs-28 (D571): `country-pick.ts`, `CountryMap.tsx`: today's countries ticked by clicking them on a small world map beside the list.
 - **Menus, start screen, windows (stage 3j, second half)**: step 3j.6 (D557): `dock.resetSizesAt`, `store.dialogBack`, `store.keepVersionNow`, Statistics `pastedValues`.
   Step 3j.7 (D558): `MenuBar.menuKeys`/`openBarMenu` (Alt+letter), `shell/arrangements.ts`, menu headings (`#`) and `note`, `Search` recent and Show all.
   Step 3j.8 (D559): `Bars.mapSign`, `UndoButtons icons`, `Shell.useAltHeld`, the tool's name tip, the View menu in `viewsNow` order.
   Step 3j.9 (D560): `ProjectsPage` (few tiles, `Back to the project`, filter only for long lists), `MapGallery` (`nameFor`, last kind, dropped picture).
   Texts pass, flat star maps (D562): 215 texts in `src/ui/star/` shortened, moved into `Help` ?s or removed.
   Texts pass, list D (D564): about 370 words shortened or moved behind a faint ? (`Help`); `KindNote` takes a `tip`; `globeTip` (Links); the tool hints in `tools.ts` and the View hints in `map-views.ts` are the short ones.
+  After the texts pass: with a side window open at the right, the messages stand beside it, no longer over its Done (styles.css, `.toasts`).
+  Stage 4, big additions: a sculpted stroke chosen with Select, moved, resized by its handle, deleted (D565: `terrain/stroke-edit.ts`, `StrokePanel`, selection `stroke`).
+  A country's label dragged and turned on the Looks page, kept as its label's `at` and `angle`, drawn `pinned` (D566).
+  Drawings on a layer, over the whole map, cut by no border (D567: `drawingsOfOwner`, `drawTarget`, the layer's `drawings`).
 - **Menus, bars, the start and windows (stage 3j)**: step 3j.1 (D552): `window-drag.ts` (every `.modal` moves by its
   title row, kept by name); `DialogFrame side`; `store.autoNamed`, `renameOpenProject`, `vertexAnswer`, `showPart`;
   `firstMapOnly` (Dock.tsx); `lastChoices`/`keepChoices` (AddCountries.tsx) keep a window's last choices.

@@ -10,7 +10,7 @@ import { useStore, store } from '../store.ts';
 import { openMenu } from '../components/ContextMenu.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { catalogue, filterItems, givesTo, FOLDERS, type EffectItem, type FolderId, type Receiver } from '../../render-engine/effects-catalogue.ts';
-import { chosenTargets, giveToChosen, targetsText, type Target } from '../effects.ts';
+import { chosenTargets, giveToChosen, targetsText, effectUsed, type Target } from '../effects.ts';
 import { startEffectDrag } from '../effect-drag.ts';
 import { downloadLooks, pickLooksFile } from '../components/LookEditor.tsx';
 
@@ -96,13 +96,15 @@ function footText(targets: Target[], recv: Receiver | null): React.ReactNode {
   if (targets[0]?.kind === 'drawing') return <>Double-click a drop shadow or an outer glow to give it to <b>{targetsText(targets)}</b>; the other effects are for countries.</>;
   if (sel?.kind === 'entity' && !recv) {
     const e = w.get('entity', sel.id);
-    return <>{e?.type_id === 'settlement' ? 'A city' : e?.type_id === 'character' ? 'A person' : 'This'} takes no effects: its looks (colour, marker) are in the Looks panel.</>;
+    return <>{e?.type_id === 'settlement' ? 'A city' : e?.type_id === 'character' ? 'A character' : 'This'} takes no effects: its looks (colour, marker) are in the Looks panel.</>;
   }
   if (sel?.kind === 'feature') return 'An area, a line or a point takes no effects: its line, fill and marker are in the Looks panel.';
   if (targets.length) {
     const layer = w.get('layer', s.layerId);
     return <>Double-click an effect to give it to <b>{targetsText(targets)}</b>, or drag it onto something.{(recv === 'country' || recv === 'group') && layer ? <> A border effect restyles <b>all borders of {layer.name}</b>.</> : null}</>;
   }
+  // (words-100) Until the first effect has been given; after, each effect's hover says the same.
+  if (effectUsed()) return null;
   if (s.pageNow() === 'shots') return 'Drag an effect onto a country on the preview or into the Looks panel; Graphics and Transitions dropped on the preview go to the shot.';
   // (looks-82) With nothing chosen, the Looks panel says once how to choose; here only how effects are given.
   return 'Drag an effect onto a country on the map or onto a row of the lists.';
@@ -148,7 +150,10 @@ export function EffectsPanel() {
   // (present-67, D529) On the Shots page the folders made for shots first and open, the others folded below (one click away).
   const shots = s.pageNow() === 'shots';
   const SHOT_FOLDERS: string[] = ['graphics', 'transitions'];
-  const shown = FOLDERS.filter((f) => present || f.id !== 'graphics');
+  // (looks-17) On a space map with no powers, no folders for countries, their borders or labels.
+  const sp = s.world.get('map_space', s.spaceId);
+  const political = sp?.kind !== 'space' || s.world.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
+  const shown = FOLDERS.filter((f) => (present || f.id !== 'graphics') && (political || !['countries', 'borders', 'labels'].includes(f.id)));
   const folders = shots ? [...shown.filter((f) => SHOT_FOLDERS.includes(f.id)), ...shown.filter((f) => !SHOT_FOLDERS.includes(f.id))] : shown;
   const foldKey = (id: string) => (shots ? `fxs:${id}` : `fx:${id}`);
   return (
@@ -165,7 +170,7 @@ export function EffectsPanel() {
           return (
             <div key={f.id} className="effects-folder" data-testid={`effects-folder-${f.id}`}>
               <div className="effects-folder-head" title={f.note} onClick={() => s.toggleCollapsed(foldKey(f.id))} data-testid={`effects-folder-head-${f.id}`}>
-                <span className="twisty">{folded ? '▸' : '▾'}</span><b>{f.name}</b><span className="muted"> {list.length}</span>
+                <span className="twisty">{folded ? '▸' : '▾'}</span><b>{f.id === 'countries' && store.world?.get('map_space', store.spaceId)?.kind === 'plane' ? 'Districts' : f.name}</b><span className="muted"> {list.length}</span>
                 {f.id === 'saved' && <button className="small link fx-folder-menu" onClick={savedMenu} title="Saved looks to a file, or added from one" aria-label="Saved looks: files" data-testid="saved-menu">☰</button>}
               </div>
               {!folded && list.map((it) => <EffectRow key={it.id} item={it} takes={takes(it)} ids={countries} />)}
@@ -175,7 +180,7 @@ export function EffectsPanel() {
         })}
         {!items.length && <p className="muted">No effect is called that.</p>}
       </div>
-      <p className="effects-foot muted" data-testid="effects-foot">{footText(targets, recv)}</p>
+      {(() => { const t = footText(targets, recv); return t ? <p className="effects-foot muted" data-testid="effects-foot">{t}</p> : null; })()}
     </div>
   );
 }

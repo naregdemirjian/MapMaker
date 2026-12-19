@@ -1,13 +1,38 @@
 // Send to… (D380 step 3, D384): a flat map for Photoshop, Illustrator or Inkscape, or After Effects, by the same
 // layer groups and names as the Layers panel; written into a folder of the project's exports.
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { DialogFrame } from '../shell/DialogFrame.tsx';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { flatOf } from '../../domain/flat.ts';
-import { SEND_TARGETS, SEND_SIZES, sendLayers, sendSize, sendFiles, type SendTarget } from '../../presentation/flat-send.ts';
+import { SEND_TARGETS, SEND_SIZES, sendLayers, sendSize, sendFiles, drawSendLayer, type SendTarget } from '../../presentation/flat-send.ts';
 import { startJob, jobFor, endOf, useJobs } from '../jobs.ts';
 import { JobLine } from './Jobs.tsx';
+
+/** (flatcity-83, D584) A small picture of what will be sent: its layers as shown, with the sheet when it is on. */
+function SendPreview() {
+  const s = useStore();
+  const ref = useRef<HTMLCanvasElement>(null);
+  const sp = s.world?.get('map_space', s.spaceId), f = flatOf(sp);
+  const [w, h] = f ? sendSize(f, 260) : [0, 0];
+  useEffect(() => {
+    const c = ref.current?.getContext('2d');
+    if (!c || !f || !s.world || !s.engine) return;
+    c.clearRect(0, 0, w, h);
+    const job = { world: s.world, engine: s.engine, spaceId: s.spaceId, time: s.time, width: w, height: h };
+    try {
+      for (const l of sendLayers(s.world, s.spaceId)) {
+        if (l.hidden) continue;
+        // (Each layer on a canvas of its own, as when sent: drawing one may clear what it is drawn on.)
+        const one = document.createElement('canvas'); one.width = w; one.height = h;
+        drawSendLayer(one.getContext('2d')!, l, job);
+        c.globalCompositeOperation = l.blend === 'multiply' ? 'multiply' : 'source-over'; c.drawImage(one, 0, 0);
+      }
+    } catch { /* (A picture only: what is sent is drawn again in full.) */ }
+  }, [s.world, s.spaceId, s.time, w, h]);
+  if (!f) return null;
+  return <canvas ref={ref} width={w} height={h} className="send-preview" style={{ width: w, height: h }} data-testid="send-preview" title="What will be sent, small" />;
+}
 
 /** (longwork-36) What is being sent, by map: shown, and held, until it is done. */
 const held = new Map<string, { to: SendTarget; across: number }>();
@@ -63,6 +88,7 @@ export function FlatSendDialog() {
   return (
     <DialogFrame title="Send to…" testId="flat-send-dialog" onClose={close} wide>
       <div className="flat-send">
+        <SendPreview />
         <div className="send-targets" role="radiogroup">
           {SEND_TARGETS.map((x) => (
             <label key={x.id} className={`send-target ${shownTarget === x.id ? 'on' : ''}`} data-testid={`send-${x.id}`}>

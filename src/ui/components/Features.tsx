@@ -215,7 +215,7 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
         <div className={`choice ${choice === 'change' ? 'on' : ''}`} onClick={() => setChoice('change')} data-testid="feature-choice-change">
           {/* (D537, history-7) The words every question of when shares: From … on, As if always so, In an event. */}
           <b>From {fmt(s.time)} on</b>
-          <div className="muted">No event is made; {feature ? 'earlier dates keep the shape they had.' : 'not shown before this date.'}</div>
+          <div className="muted">Without an event; {feature ? 'earlier dates keep the shape they had.' : 'not shown before this date.'}</div>
         </div>
         {feature && inForce?.parts && (
           <div className={`choice ${choice === 'correct' ? 'on' : ''}`} onClick={() => setChoice('correct')} data-testid="feature-choice-correct">
@@ -332,7 +332,7 @@ export function FeatureLookSection({ id }: { id: string }) {
               <option value="none">None (a still line)</option><option value="dashes">Dashes</option><option value="chevrons">Chevrons</option><option value="dots">Dots</option>
             </select>
           </label>
-          {st.flow && st.flow !== 'none' && <label className="inline" title="How fast the marks move (pixels a second in a 1920-wide frame)">at <input type="number" min={0} max={2000} step={5} value={st.flowSpeed ?? 40} onChange={(ev) => look({ flowSpeed: Math.max(0, Number(ev.target.value)) })} style={{ width: '4.5em' }} data-testid="feature-flow-speed" /> px/s</label>}
+          {st.flow && st.flow !== 'none' && <label className="inline" title={`How fast the marks move: ${st.flowSpeed ?? 40} (pixels a second in a 1920-wide frame)`}>{/* (D579, history-132) A slider from slow to fast; the number on hover. */}<span className="muted">slow</span> <input type="range" min={5} max={400} step={5} value={Math.min(400, st.flowSpeed ?? 40)} onChange={(ev) => look({ flowSpeed: Math.max(0, Number(ev.target.value)) })} style={{ width: '7em', verticalAlign: 'middle' }} data-testid="feature-flow-speed" /> <span className="muted">fast</span></label>}
         </>}
         {kind === 'line' && !arrowLook && <>
           <label className="inline" title="Teeth along the line, as on a front line, pointing the way it faces">Teeth of a front line
@@ -447,7 +447,7 @@ export function FeatureRows({ filter = '' }: { filter?: string } = {}) {
   const layers = featureLayers(s);
   // (flatcity-95) On a flat or city map this is a second, separate way to draw: the map's own roads, land and buildings are not in it.
   // (D538, history-101) The advice names the button the list really has.
-  if (!layers.length) return <div className="muted pad">None yet. Press <b>+ Draw</b> to make a layer of areas, lines or points, then draw with the <b>Areas, lines &amp; points</b> tool{s.pageNow() === 'history' ? '' : ' on the History page'}.{w.get('map_space', s.spaceId)?.kind === 'plane' ? ' On this map they are drawn apart from its own roads, land and buildings (Map Studio\'s building tools), which are not listed here.' : ''}</div>;
+  if (!layers.length) return <div className="muted pad">None yet. Press <b>+ Area…</b> to make a layer of areas, lines or points, then draw with the <b>Areas, lines and points</b> tool{s.pageNow() === 'history' ? '' : ' on the History page'}.{w.get('map_space', s.spaceId)?.kind === 'plane' ? ' On this map they are drawn apart from its own roads, land and buildings (Map Studio\'s building tools), which are not listed here.' : ''}</div>;
   // (D535, looks-146) Said once above the list: dimmed rows are not there at the date viewed.
   const someGone = layers.some((l) => { const here = new Set(e.featuresAt(l.id, s.time).map((x) => x.feature)); return w.all('feature').some((f) => f.layer_id === l.id && !here.has(f.id)); });
   let shown = 0;

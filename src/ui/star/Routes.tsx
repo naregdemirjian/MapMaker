@@ -49,7 +49,7 @@ function stopName(stop: RouteStop, byId: Map<string, Star>): string {
 function NewKind({ onMade, testId }: { onMade?: (id: string) => void; testId: string }) {
   const s = useStore();
   const [open, setOpen] = useState(false);
-  if (!open) return <button className="small" onClick={() => setOpen(true)} title="Your own route kind (e.g. smuggling runs), styled in Style mode." data-testid={testId}>+ New kind</button>;
+  if (!open) return <button className="small" onClick={() => setOpen(true)} title="Your own route kind (e.g. smuggling runs), styled in Looks mode." data-testid={testId}>+ New kind</button>;
   return (
     <TextField value="" placeholder="Name of the new kind" focusKey={1} testId={`${testId}-name`} onCommit={(name) => {
       setOpen(false);
@@ -71,7 +71,7 @@ export function RouteOptions() {
   const length = draft.length > 1 ? routeLength(stopPoints({ stops: draft }, scene.byId)) : 0;
   return (
     <>
-      <label className="inline" title="Each kind has its own look, set in Style mode.">Kind
+      <label className="inline" title="Each kind has its own look, set in Looks mode.">Kind
         <select value={type.id} onChange={(e) => s.set({ newRoute: { ...s.newRoute, type: e.target.value } })} data-testid="route-type">
           {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>

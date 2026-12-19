@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { useStore, store, SERVICE_STOPPED, type PendingEdit } from '../store.ts';
+import { useStore, store, AppStore, SERVICE_STOPPED, type PendingEdit } from '../store.ts';
+import { changeOwners } from './ChangePanel.tsx';
+import { changeFaces } from '../map-outline.ts';
+import type { Conflict } from '../../temporal-engine/engine.ts';
 import { Api, type VersionInfo, type BackupInfo } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, compare, fromStore } from '../../core-time/index.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
 import { eventsHere, listedHere } from '../events-here.ts';
 import type { TransitionSpec } from '../../temporal-engine/engine.ts';
-import { lonLatToVec } from '../../geo-kernel/vec.ts';
+import { lonLatToVec, type Vec3 } from '../../geo-kernel/vec.ts';
 import { DateField, fmt } from '../inputs.tsx';
 import { loadDatasetRecords, type DatasetRecord } from '../../render-engine/basemap.ts';
 import { GroupChecks } from './EventGroups.tsx';
@@ -113,16 +116,30 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       lasts = `It lasts until ${fmt(next)}${nextEvent ? `, when “${nextEvent.name}” changes it` : ''}.`;
     }
   }
-  const close = () => s.set({ pending: null });
+  // (dialogs-43) With the smart brush, its adjusted line is chosen here too: the adjusted line or the line as drawn.
+  const [useAdjusted, setUseAdjusted] = useState(true);
+  const smartRings = (): Vec3[][] | null => {
+    if (!p.smart || !useAdjusted) return p.rings;
+    const r = s.adjust?.result;
+    if (!r?.length) return s.adjust ? null : p.rings;
+    return r.filter((l) => l.length >= 3).map((l) => l.map(([lo, la]) => lonLatToVec(lo, la)));
+  };
+  const dropAdjust = () => { if (p.smart && s.adjust) s.adjustFinish('cancel'); };
+  const close = () => { dropAdjust(); s.set({ pending: null }); };
   // (D496) × and Escape put the drawing aside (a note brings it back); a click beside does nothing; Cancel drops it.
-  const aside = () => s.putAside();
+  const aside = () => {
+    if (p.smart) { const rings = smartRings() ?? p.rings; dropAdjust(); s.set({ pending: { ...p, rings, smart: undefined } }); }
+    s.putAside();
+  };
   const confirm = () => {
+    const rings = smartRings();
+    if (!rings) { s.toast('One moment: the adjusted line is still being worked out.'); return; }
     rememberAnswer(q, { choice, target: choice === 'new' ? target : undefined }, keep);
     const transition: TransitionSpec | null = style === 'instant' ? null
       : style === 'border' ? { style: 'border', easing: 'smooth' }
       : style === 'advance' ? { style: 'advance', origin: p.origin, easing: 'smooth' }
       : style === 'dissolve' ? { style: 'dissolve', easing: 'smooth' } : { style: 'fade' };
-    const base = { spaceId: p.spaceId, layerId: p.layerId, rings: p.rings, value: p.value, snap: p.snap };
+    const base = { spaceId: p.spaceId, layerId: p.layerId, rings, value: p.value, snap: p.snap };
     // Land worked out by the Advance and buffer zone tool (D222): given only from the owners it is taken from.
     const g = p.give;
     if (g) {
@@ -147,6 +164,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       close();
       return;
     }
+    let into: string | null = null;
     if (choice === 'correct') {
       // From the date being viewed on, without an event (earlier dates stay as they are).
       if (!s.did((wd, en) => cmd.paintTerritory(wd, en, { ...base, mode: { kind: 'change', t: s.time } }))) return;
@@ -160,6 +178,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       strokeNote(p.value, r.eventId);
       // (A kept answer goes on into the event just made, not a new one for every stroke.)
       rememberAnswer(q, { choice, target: r.eventId }, keep);
+      into = r.eventId;
     } else {
       const ev = w.get('event', target);
       if (!ev) { s.toast('That event no longer exists: choose another.', 'refusal'); return; }
@@ -168,10 +187,14 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       if (!s.did((wd, en) => cmd.paintTerritory(wd, en, { ...base, mode: { kind: 'new', eventId: target, at }, transition: ev.end_day !== null ? transition : null }))) return;
       s.set({ lastPaintEvent: target });
       strokeNote(p.value, target);
+      into = target;
     }
     // A border-pen draft is done once it has been applied (and only then: a refused Apply keeps it, D496).
     if (p.draftId && !s.offline) s.discardDraft(p.draftId);
     s.set({ lastPaintTime: s.time });
+    // (dialogs-6) "Keep drawing into this event without asking": recording into it is turned on (the Time bar shows it
+    // and stops it); the next strokes go in without the question.
+    if (keep && into) { stopKeeping(q); s.set({ recordEventId: into }); }
     close();
   };
   // Enter or Space applies, Escape puts the drawing aside (the app's shared keys, D497).
@@ -198,7 +221,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
         : <p className="muted">You drew an area for <b>{who}</b> while looking at <b>{at}</b>.</p>}
       <div className={`choice ${choice === 'correct' ? 'on' : ''}`} onClick={() => setChoice('correct')} data-testid="choice-correct">
         <b data-testid="correct-words">{fromWords}</b>
-        <div className="muted" data-testid="correct-explained">No event is made; earlier dates stay as they are. {lasts}</div>
+        <div className="muted" data-testid="correct-explained">Without an event (kept with the starting map); earlier dates stay as they are. {lasts}</div>
       </div>
       <div className={`choice ${choice === 'new' ? 'on' : ''}`} onClick={() => setChoice('new')} data-testid="choice-new">
         <b>In an event, from {fmt(s.time)}</b>
@@ -230,7 +253,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
             {target === 'new-event' && <>
               <label>Event name<input ref={nameBox} value={evName} onChange={(ev) => setEvName(ev.target.value)} data-testid="new-event-name" /></label>
               <label>Type<span className="row-inline"><TypeDot typeId={evType} /><TypeSelect value={evType} onChange={(t) => { setEvType(t); typeChanged('new-event', t); }} testId="new-event-type" /></span></label>
-              <label>Ends (optional, for animated changes)<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={s.time} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="new-event-end" /></label>
+              <label title="With an end, the change can be animated over the event">Ends (optional)<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={s.time} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="new-event-end" /></label>
             </>}
             {(target !== 'new-event' ? w.get('event', target)?.end_day !== null : !!end) && (
               <label>How it spreads
@@ -247,9 +270,15 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       </div>
       {/* (D537, history-6) The answer kept for the next strokes at this date; recording skips the question altogether. */}
       <label className="check keep-answer" title="The next drawings at this date go in the same way, without this question; changing the date asks again">
-        <input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); if (!e.target.checked) stopKeeping(q); }} data-testid="keep-answer" /> Use this answer until I change the date
+        <input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); if (!e.target.checked) stopKeeping(q); }} data-testid="keep-answer" /> {choice === 'new' && !p.give ? 'Keep drawing into this event without asking' : 'Use this answer until I change the date'}
       </label>
-      <div className="muted small-note">Recording into an event (in the Time bar) puts what you draw into it without this question.</div>
+      {choice === 'new' && !p.give
+        ? <div className="muted small-note">Turns on recording into the event (stop it in the Time bar).</div>
+        : <div className="muted small-note">Recording into an event (in the Time bar) puts what you draw into it without this question.</div>}
+      {p.smart && <div className="smart-line-choice" role="radiogroup" data-testid="smart-line-choice">
+        <label className="check"><input type="radio" checked={useAdjusted} onChange={() => setUseAdjusted(true)} data-testid="smart-line-adjusted" /> The adjusted line (yellow){s.adjust && !s.adjust.result ? <span className="muted"> · working…</span> : null}</label>
+        <label className="check"><input type="radio" checked={!useAdjusted} onChange={() => setUseAdjusted(false)} data-testid="smart-line-drawn" /> My line as drawn</label>
+      </div>}
       {/* (D538, history-130) Behind a ?, not said every time; (dialogs-168) Apply shows Enter alone. */}
       <div className="modal-actions"><Help label="Correcting for all time">To reshape a border for all time, drag its points with the Border points tool.</Help><span className="spacer" /><button onClick={close} data-testid="cancel-edit">Cancel</button><button className="primary" onClick={confirm} data-testid="confirm-edit">Apply <span className="key">Enter</span></button></div>
     </Modal>
@@ -484,7 +513,7 @@ export function NewEventDialog() {
       <label>Ends (optional)<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="event-end" /></label>
       {/* (D538, history-66) The type, the words and the groups under "More" (open again once opened). */}
       <details className="more-fold" open={moreOpen} onToggle={(e) => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="event-more">
-        <summary>More: {w.get('event_type', type)?.name ?? 'type'}{desc ? ', description' : ''}{groups.length ? `, ${groups.length} group${groups.length === 1 ? '' : 's'}` : ''}</summary>
+        <summary>More: {w.get('event_type', type)?.name ?? 'type'}{desc ? ', description' : ''}{groups.length ? `; in ${groups.slice(0, 2).map((g) => w.get('event_group', g)?.name ?? 'a group').join(', ')}${groups.length > 2 ? ` and ${groups.length - 2} more` : ''}` : ''}</summary>
         <label>Type<span className="row-inline"><TypeDot typeId={type} /><TypeSelect value={type} onChange={(t) => { setType(t); follow(t, start); }} testId="event-type" /></span></label>
         <label>Description<textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="event-desc" /></label>
         {w.all('event_group').length > 0 && <><h4>Groups</h4><GroupChecks value={groups} onChange={setGroups} /></>}
@@ -550,9 +579,14 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
   const showFolder = async () => {
     try { await Api.showFolder(id!, 'project'); } catch (e) { s.toast(`The project's folder could not be shown: ${why(e)}`, 'error'); }
   };
-  const applyRestore = async (what: string, call: () => Promise<{ diffs: Parameters<NonNullable<typeof s.world>['applyDiffs']>[0]; journal: typeof s.journal }>) => {
+  const applyRestore = async (what: string, call: () => Promise<{ diffs: Parameters<NonNullable<typeof s.world>['applyDiffs']>[0]; journal: typeof s.journal }>, asked = false) => {
     // (dialogs-47, D553) No grey browser question. The open project: restored at once, a step Undo takes back (said in
     // the note). A project not open: asked in a note of the app's own, its button restoring it.
+    if (other && asked) {
+      try { await call(); s.result(`Restored ${what} in “${project!.name}”.`); } catch (e) { s.toast(`Could not restore ${what}: ${why(e)}`, 'error'); }
+      await refresh();
+      return;
+    }
     if (other) {
       // (A project that is not open: restored where it is kept; it shows it when it is opened.)
       s.toast(`Restore ${what} in “${project!.name}”? The whole project goes back to that moment, every map in it.`, 'info', { label: 'Restore', run: () => void (async () => {
@@ -575,7 +609,25 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
     s.notify();
     await refresh();
   };
-  const restore = (v: VersionInfo) => applyRestore(`“${v.label}”`, () => Api.restoreVersion(id!, v.id));
+  // (dialogs-44) Before Restore: what going back undoes, the changes made since (named as in Undo), then Restore.
+  const [asking, setAsking] = useState<{ key: string; what: string; run: () => Promise<void>; changes: string[] | null; more: number } | null>(null);
+  const ask = async (key: string, what: string, since: (h: { seq: number; created_at: string }) => boolean, run: () => Promise<void>) => {
+    setAsking({ key, what, run, changes: null, more: 0 });
+    let changes: string[] = [];
+    try { changes = (await Api.history(id!)).filter((h) => h.state === 'done' && since(h)).map((h) => h.label); } catch { /* unread: the question without the list */ }
+    setAsking((a) => (a?.key === key ? { ...a, changes: changes.slice(0, 6), more: Math.max(0, changes.length - 6) } : a));
+  };
+  const restore = (v: VersionInfo) => ask(`v${v.id}`, `“${v.label}”`, (h) => h.seq > v.journal_seq, () => applyRestore(`“${v.label}”`, () => Api.restoreVersion(id!, v.id), true));
+  const askBox = (key: string) => asking?.key === key && (
+    <div className="restore-ask" data-testid="restore-ask">
+      <div>Go back to {asking.what}? The whole project, every map in it, returns to that moment.</div>
+      {asking.changes === null ? <div className="muted">Reading what changed since…</div>
+        : asking.changes.length ? <><div className="muted">This takes back {asking.changes.length + asking.more === 1 ? 'the change' : `the ${asking.changes.length + asking.more} changes`} made since:</div>
+          <ul className="restore-changes" data-testid="restore-changes">{asking.changes.map((c, i) => <li key={i}>{c}</li>)}{asking.more > 0 && <li className="muted">and {asking.more} more</li>}</ul></>
+        : <div className="muted">Nothing has changed since then.</div>}
+      <div className="buttons"><button className="small" onClick={() => setAsking(null)}>Cancel</button><button className="small primary" onClick={() => { const r = asking.run; setAsking(null); void r(); }} data-testid="restore-confirm">Restore</button></div>
+    </div>
+  );
   // (dialogs-75, D555) A version renamed in place, or removed (asked in a note: its saved copy goes for good).
   const [renaming, setRenaming] = useState<{ id: number; label: string } | null>(null);
   const rename = async () => {
@@ -588,7 +640,7 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
     try { setVersions(await Api.deleteVersion(id!, v.id)); s.result(`Deleted the version “${v.label}”.`); } catch (e) { s.toast(`The version could not be deleted: ${why(e)}`, 'error'); }
   })() });
   // (D498, continuity-24) The step is named with the time as written here, by this computer's clock: one backup, one time.
-  const restoreBackup = (b: BackupInfo) => { const when = stamp(b.created_at); return applyRestore(`the backup from ${when}`, () => Api.restoreBackup(id!, b.file.split(/[\\/]/).pop()!, when)); };
+  const restoreBackup = (b: BackupInfo) => { const when = stamp(b.created_at); return ask(b.file, `the backup from ${when}`, (h) => h.created_at > b.created_at, () => applyRestore(`the backup from ${when}`, () => Api.restoreBackup(id!, b.file.split(/[\\/]/).pop()!, when), true)); };
   return (
     <Modal title={other ? `Versions and backups of “${project!.name}”` : 'Versions and backups'} onClose={close} wide testId="versions">
       <p className="muted">Saved as you work; versions are named restore points.</p>
@@ -599,10 +651,10 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
       <h4>Versions</h4>
       <div className="list">{versions.map((v) => <div key={v.id} className="row version-row" data-testid={`version-${v.id}`}>{renaming?.id === v.id
         ? <input autoFocus value={renaming.label} onChange={(e) => setRenaming({ id: v.id, label: e.target.value })} onBlur={rename} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); void rename(); } if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }} data-testid="version-rename-box" />
-        : <span onDoubleClick={() => setRenaming({ id: v.id, label: v.label })} title="Double-click to rename">{v.label}</span>}{!v.label.startsWith('Version of ') && <span className="muted"> · {stamp(v.created_at)}</span>}<span className="row-hover-actions"><button className="small link" onClick={() => setRenaming({ id: v.id, label: v.label })} data-testid="version-rename">Rename</button><button className="small link" onClick={() => remove(v)} data-testid="version-delete">Delete</button></span><button className="small" onClick={() => restore(v)}>Restore</button></div>)}{!versions.length && !unread && <div className="muted">No named versions yet.</div>}{unread && <div className="muted" data-testid="versions-unread">The versions could not be read: {unread}</div>}</div>
+        : <span onDoubleClick={() => setRenaming({ id: v.id, label: v.label })} title="Double-click to rename">{v.label}</span>}{!v.label.startsWith('Version of ') && <span className="muted"> · {stamp(v.created_at)}</span>}<span className="row-hover-actions"><button className="small link" onClick={() => setRenaming({ id: v.id, label: v.label })} data-testid="version-rename">Rename</button><button className="small link" onClick={() => remove(v)} data-testid="version-delete">Delete</button></span><button className="small" onClick={() => restore(v)} data-testid="version-restore">Restore</button>{askBox(`v${v.id}`)}</div>)}{!versions.length && !unread && <div className="muted">No named versions yet.</div>}{unread && <div className="muted" data-testid="versions-unread">The versions could not be read: {unread}</div>}</div>
       <h4>Automatic backups</h4>
       <HelpNote id="backups"><p className="muted">Taken automatically every hour while you work, and when the project is first opened after Map Maker starts (unless one was taken in the last five minutes). The newest 24 are kept, then one a day for 30 days and one a week for a year.</p></HelpNote>
-      <div className="list">{backups.map((b) => <div key={b.file} className="row" title={`${(b.bytes / 1024).toFixed(0)} KB`}><span>{new Date(b.created_at).toLocaleString()}</span><button className="small" onClick={() => restoreBackup(b)}>Restore</button></div>)}{!backups.length && !unread && <div className="muted">No backups yet.</div>}{unread && <div className="muted">The backups could not be read: {unread}</div>}</div>
+      <div className="list">{backups.map((b) => <div key={b.file} className="row" title={`${(b.bytes / 1024).toFixed(0)} KB`}><span>{new Date(b.created_at).toLocaleString()}</span><button className="small" onClick={() => restoreBackup(b)}>Restore</button>{askBox(b.file)}</div>)}{!backups.length && !unread && <div className="muted">No backups yet.</div>}{unread && <div className="muted">The backups could not be read: {unread}</div>}</div>
       <div className="modal-actions">
         <button onClick={backUp}>Back up now</button>
         {/* (dialogs-77, dialogs-127) The folder in a small ⋯ menu, named as everywhere: Show in folder. */}
@@ -619,22 +671,59 @@ export function HealthDialog() {
   const s = useStore();
   const w = s.world!;
   s.engine!.ensure();
-  const conflicts = s.engine!.conflicts;
+  const all = s.engine!.conflicts;
+  const meant = s.meant();
+  const [showMeant, setShowMeant] = useState(false);
+  const conflicts = all.filter((c) => showMeant || !meant.has(AppStore.problemKey(c)));
+  const meantCount = all.filter((c) => meant.has(AppStore.problemKey(c))).length;
+  // (The outline of a row pointed at goes with the dialog.)
+  useEffect(() => () => { if (store.mapOutline?.colour === HEALTH_OUTLINE) store.set({ mapOutline: null }); }, []);
   const close = () => s.set({ dialog: null });
   const goto = (eventId: string) => {
     const ev = w.get('event', eventId);
     // (dialogs-35, D552) The list stays open beside the map, so problems are mended one after another.
     if (ev) s.set({ selection: { kind: 'event', id: eventId }, time: isBaseEvent(eventId) ? s.time : fromStore(ev.start_day, ev.start_ms) });
   };
-  // (dialogs-55, D552) Plain words for the stale kind and its two answers.
-  const kinds: Record<string, string> = { stale: 'Earlier history changed under it', simultaneous: 'Same place, same moment', overlap: 'Overlapping changes', broken: 'Broken reference' };
+  // (dialogs-55, D552; D580, feedback-38) Plain words for each kind.
+  const kinds: Record<string, string> = { stale: 'Earlier history changed under it', simultaneous: 'Same place, same moment', overlap: 'Overlapping changes', broken: 'Refers to something deleted' };
   // (dialogs-36) Upkeep only when there is something to tidy.
   const tidy = (() => { try { return w.arrangement(s.spaceId).hasUnreferenced(w.referencedFaces(s.spaceId)); } catch { return false; } })();
+  const evName = (id?: string) => (id ? w.get('event', id)?.name : undefined);
+  // (D580, feedback-23) Who: the countries each change gives land to.
+  const who = (effectId?: string) => { const f = effectId ? w.get('effect', effectId) : undefined; if (!f || (f.kind !== 'assign' && f.kind !== 'annex')) return ''; try { return changeOwners(s, f, false).slice(0, 3).map((o) => o.name).join(', '); } catch { return ''; } };
+  // (D580, feedback-22) Pointing at a row outlines the land in dispute on the map (the land both changes touch, else this one's).
+  const point = (c: Conflict | null) => {
+    if (!c) { if (store.mapOutline?.colour === HEALTH_OUTLINE) s.set({ mapOutline: null }); return; }
+    const f = w.get('effect', c.effectId);
+    if (!f?.space_id) return;
+    const mine = changeFaces(w, s.engine!, [c.effectId]);
+    const other = c.otherEffectId ? new Set(changeFaces(w, s.engine!, [c.otherEffectId])) : null;
+    const both = other ? mine.filter((x) => other.has(x)) : [];
+    const faces = both.length ? both : mine;
+    if (faces.length && f.space_id === s.spaceId) s.set({ mapOutline: { spaceId: f.space_id, faces, colour: HEALTH_OUTLINE, until: null } });
+  };
+  // (D580, feedback-6) Mends: which of two changes at once wins (the event set to win is put above the other); an
+  // overlap's later change started when the other ends (its event moved, its dated changes with it).
+  const win = (eventId: string, overId: string) => {
+    const over = w.get('event', overId), ev = w.get('event', eventId);
+    if (!over || !ev) return;
+    if (s.execute((wd) => cmd.updateEvent(wd, eventId, { precedence: over.precedence + 1 }))) s.result(`“${ev.name}” now wins over “${over.name}” where they meet.`, { label: 'Undo', run: () => s.undo() });
+  };
+  const startAfter = (c: Conflict) => {
+    const ev = w.get('event', c.eventId);
+    if (!ev || !c.at || !c.otherEnd) return;
+    const move = cmd.shiftBy(c.at, c.otherEnd);
+    const start = move(fromStore(ev.start_day, ev.start_ms)), end = ev.end_day !== null ? move(fromStore(ev.end_day, ev.end_ms ?? 0)) : null;
+    if (s.execute((wd) => cmd.retimeEvents(wd, [{ id: ev.id, start, end, carry: move }], `Start “${ev.name}” after “${evName(c.otherEventId) ?? 'the other'}”`))) s.result(`“${ev.name}” now starts on ${fmt(start)}, when the other change ends.`, { label: 'Undo', run: () => s.undo() });
+  };
+  const deleteChange = (c: Conflict) => { if (s.execute((wd) => cmd.deleteEffect(wd, c.effectId))) s.result('The change is deleted.', { label: 'Undo', run: () => s.undo() }); };
+  const live = all.length - meantCount;
   return (
     <Modal title="History health" onClose={close} wide side testId="health-dialog">
-      <Help text="Problems are listed here, never fixed silently: you decide." />
-      {conflicts.length === 0 && <div className="ok-box">No problems found.</div>}
-      {conflicts.some((c) => c.kind === 'broken' && /no longer exists/.test(c.message)) && (
+      <Help text="Problems are listed here, never fixed silently: you decide. Point at a problem to see its land on the map." />
+      {live === 0 && <div className="ok-box">No problems found.</div>}
+      {/* (D580, feedback-37) Only for changes that name deleted countries or characters. */}
+      {conflicts.some((c) => c.kind === 'broken' && /someone who no longer exists/.test(c.message)) && (
         <div className="conflict broken">
           <div><b>Countries or characters that were deleted are still in history.</b></div>
           <Help text="Their land, now shown as nobody's, goes back to whoever held it before." />
@@ -645,33 +734,55 @@ export function HealthDialog() {
           }} data-testid="purge-deleted">Remove them from history</button></div>
         </div>
       )}
-      {conflicts.map((c, i) => (
-        <div key={i} className={`conflict ${c.kind}`} data-testid={`conflict-${c.kind}`}>
-          <div><b>{kinds[c.kind]}</b> · {w.get('event', c.eventId)?.name ?? 'unknown event'}</div>
-          <div className="muted">{c.message}</div>
-          <div className="buttons">
-            {c.kind === 'stale' && <>
-              <button onClick={() => s.execute((wd, en) => cmd.keepAsStored(wd, en, c.effectId))} data-testid="keep-stored" title="Keep the land as this change gave it when it was drawn">Keep the land as drawn</button>
-              <button onClick={() => s.execute((wd, en) => cmd.reapplyIntent(wd, en, c.effectId))} data-testid="reapply" title="Work the change out again from the history as it is now, as it was meant">Draw it again on today's history</button>
-            </>}
-            <button onClick={() => goto(c.eventId)}>Show event</button>
-            {c.otherEventId && <button onClick={() => goto(c.otherEventId!)}>Show other event</button>}
+      {conflicts.map((c, i) => {
+        const key = AppStore.problemKey(c), isMeant = meant.has(key);
+        const ev = w.get('event', c.eventId), change = w.get('effect', c.effectId);
+        const mine = who(c.effectId), theirs = who(c.otherEffectId);
+        return (
+          <div key={i} className={`conflict ${c.kind}${isMeant ? ' meant' : ''}`} data-testid={`conflict-${c.kind}`} onMouseEnter={() => point(c)} onMouseLeave={() => point(null)}>
+            <div><b>{kinds[c.kind]}</b> · {ev?.name ?? 'an event that is gone'}</div>
+            {(c.at || mine || c.winsEventId) && <div className="muted" data-testid="conflict-when-who">
+              {c.at && Number.isFinite(c.at.day) ? `${fmt(c.at)}. ` : ''}
+              {mine ? `This gives land to ${mine}` : ''}{theirs ? `${mine ? '; ' : ''}“${evName(c.otherEventId) ?? 'the other'}” to ${theirs}` : ''}{mine || theirs ? '. ' : ''}
+              {c.winsEventId && <>Wins now: <b>{evName(c.winsEventId) ?? 'the other'}</b>.</>}
+            </div>}
+            <div className="muted">{c.message}</div>
+            <div className="buttons">
+              {c.kind === 'stale' && <>
+                <button onClick={() => s.execute((wd, en) => cmd.keepAsStored(wd, en, c.effectId))} data-testid="keep-stored" title="Keep the land as this change gave it when it was drawn">Keep the land as drawn</button>
+                <button onClick={() => s.execute((wd, en) => cmd.reapplyIntent(wd, en, c.effectId))} data-testid="reapply" title="Work the change out again from the history as it is now, as it was meant">Draw it again on today's history</button>
+              </>}
+              {c.kind === 'simultaneous' && c.otherEventId && <>
+                <button onClick={() => win(c.eventId, c.otherEventId!)} disabled={c.winsEventId === c.eventId} data-testid="conflict-this-wins">Let this one win</button>
+                <button onClick={() => win(c.otherEventId!, c.eventId)} disabled={c.winsEventId === c.otherEventId} data-testid="conflict-other-wins">Let the other win</button>
+              </>}
+              {c.kind === 'overlap' && c.at && c.otherEnd && ev && !isBaseEvent(ev.id) && <button onClick={() => startAfter(c)} title={`Moves “${ev.name}” so that this change starts on ${fmt(c.otherEnd)}, when the other ends`} data-testid="conflict-start-after">Start it after the other</button>}
+              {c.kind === 'broken' && change && <button className="danger" onClick={() => deleteChange(c)} data-testid="conflict-delete-change">Delete this change</button>}
+              {ev && <button onClick={() => goto(c.eventId)}>Show event</button>}
+              {c.otherEventId && w.get('event', c.otherEventId) && <button onClick={() => goto(c.otherEventId!)}>Show other event</button>}
+              {/* (D580, feedback-24) Meant as it is: out of the count, shown again below on asking. */}
+              <button className="link" onClick={() => s.setMeant(key, !isMeant)} title={isMeant ? 'Counted as a problem again' : 'Out of the count; shown again from the foot of this list'} data-testid="conflict-meant">{isMeant ? 'Not meant after all' : 'This is meant'}</button>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
+      {meantCount > 0 && <button className="link" onClick={() => setShowMeant(!showMeant)} data-testid="health-show-meant">{showMeant ? 'Hide' : 'Show'} {meantCount === 1 ? 'the one' : `the ${meantCount}`} marked as meant</button>}
       {tidy && <><h3>Upkeep</h3>
-      <div className="conflict upkeep" data-testid="tidy-section">
+      <div className="upkeep-box" data-testid="tidy-section">
         <div><b>Tidy unused borders</b>{(() => { const space = w.get('map_space', s.spaceId); return space ? <> · {space.name}</> : null; })()}</div>
-        <div className="muted">Keeps long projects quick. History is unchanged.<Help text="Only borders that no change uses are removed; every branch and event version stays." /></div>
+        <div className="muted">Takes away old pieces of border that nothing uses, which keeps long projects quick; the history stays the same.<Help text="Only borders that no change uses are removed; every branch and event version stays." /></div>
         <div className="buttons"><button onClick={() => {
           const r = s.execute((wd) => cmd.tidyParcels(wd, s.spaceId));
-          if (r) s.result(r.borders ? `Took away ${r.borders} unused border section${r.borders === 1 ? '' : 's'}: ${r.parcels} parcel${r.parcels === 1 ? '' : 's'} made whole again. History is unchanged.` : 'Nothing to tidy.');
+          if (r) s.result(r.borders ? `Took away ${r.borders} unused border section${r.borders === 1 ? '' : 's'}: ${r.parcels} piece${r.parcels === 1 ? '' : 's'} of land made whole again. History is unchanged.` : 'Nothing to tidy.');
         }} data-testid="tidy-parcels">Tidy this map</button></div>
       </div></>}
       <div className="modal-actions"><button onClick={close}>Close</button></div>
     </Modal>
   );
 }
+
+/** The colour of a History Health problem's land on the map (D580). */
+const HEALTH_OUTLINE = '#ff9f43';
 
 /** Shown when a change could not be saved. Editing stays paused until the project is reloaded from disk. */
 export function OfflineNotice() {

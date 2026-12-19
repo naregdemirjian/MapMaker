@@ -185,14 +185,14 @@ try {
     await page.getByTestId('recording').getByRole('button', { name: 'Stop' }).click();
     await h.waitOwner(P.aEdge, '1850', B);
     await page.getByTestId('group-head-event:versions-none').click(); // (folded while it has none, D547)
-    await page.getByRole('button', { name: 'Create alternative version' }).click();
+    await page.getByRole('button', { name: '+ Variant' }).click();
     await page.getByTestId('ask-input').fill('Border treaty (no cession)');
     await page.getByTestId('ask-ok').click();
     await page.getByTestId('event-panel').getByText('Border treaty (no cession)').first().waitFor();
     // In the alternative, the cession is removed.
     await page.getByTestId('event-panel').getByRole('button', { name: 'Remove' }).first().click();
     await h.waitOwner(P.aEdge, '1850', A);
-    await page.getByTestId('event-panel').getByRole('button', { name: 'Use this version' }).click();
+    await page.getByTestId('event-panel').getByRole('button', { name: 'Use this variant' }).click();
     await h.waitOwner(P.aEdge, '1850', B);
     assert.equal(await h.ownerAt(P.aEdge, '1750'), A, 'earlier history is the same in both versions');
     await h.screenshot('alternative-versions');
@@ -231,7 +231,7 @@ try {
     await page.getByTestId('event-end').press('Enter');
     await page.getByTestId('event-create').click();
     await h.chooseTool('lasso');
-    await page.getByTestId('paint-owner').selectOption({ label: 'Nobody (clear territory)' });
+    await page.getByTestId('paint-owner').selectOption({ label: 'Nobody' });
     const bp = await h.toPage(P.b);
     await h.drawLasso(blob(bp[0], bp[1], 40, 35));
     await page.getByTestId('recording').getByRole('button', { name: 'Stop' }).click();
@@ -325,9 +325,12 @@ try {
     // Deleting a group keeps its events; show everything again.
     await page.getByTestId('group-filter-button').click();
     // (D520, timeline-53) Deleted at once, with an Undo note (no question).
-    await page.locator('.group-row', { hasText: 'West' }).getByRole('button', { name: 'Delete' }).click();
-    await page.locator('.group-popover').getByRole('button', { name: 'Show all' }).click();
-    await page.locator('.group-popover .close').click();
+    await page.getByTestId('group-all').click();
+    // (D575, timeline-51) Deleting is the Groups tab's ("Edit groups…").
+    const back = await page.evaluate(() => (window as any).__mapmaker.store.pageNow());
+    await page.getByTestId('group-edit').click();
+    await page.getByTestId('gp-delete-West').click();
+    await page.evaluate((p) => (window as any).__mapmaker.store.setPage(p), back);
     rows = await listed();
     for (const e of ['Occupation of the west', 'Border treaty', 'Union', 'Second treaty']) assert.ok(has(rows, e), `${e} is listed again`);
     const members = await page.evaluate(() => (window as any).__mapmaker.store.world.all('event_group_member').length);
@@ -463,7 +466,9 @@ try {
     await page.keyboard.press('Control+y');
     assert.equal(await draftPoints(), afterPiece1 + 1, 'Ctrl+Y put it back');
     assert.equal(await revision(), rev0);
+    await page.getByTestId('draft-more').click(); // (D578, history-75) The draft's name under Drafts ▾.
     await page.getByTestId('draft-name').fill('Zoomland claim');
+    await page.keyboard.press('Escape');
     await page.waitForTimeout(500); // drafts are saved in the project folder shortly after each change
     await h.screenshot('border-pen-draft');
     // Close and reopen: the draft is still there.
@@ -472,7 +477,9 @@ try {
     await page.getByTestId('map-canvas').waitFor();
     await page.waitForFunction(() => (window as any).__mapmaker.store.drafts.length === 1);
     await h.chooseTool('pen');
+    await page.getByTestId('draft-more').click();
     assert.equal(await page.getByTestId('draft-name').inputValue(), 'Zoomland claim');
+    await page.keyboard.press('Escape');
     assert.equal(await draftPoints(), afterPiece1 + 1, 'every point survived closing the app');
     // Finish with Enter, apply with Enter.
     await page.keyboard.press('Enter');
@@ -529,7 +536,7 @@ try {
     // (The side drawn beside the river: what lies near it, away from the corners.)
     const eastSide = (line: number[][]) => line.filter((p) => p[1] > 48.45 && p[1] < 48.85 && distToRhine(p) < 0.12);
     await page.getByTestId('paint-owner').selectOption({ label: A });
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Smart brush ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Brush ▾');
     await page.getByTestId('smart-brush').locator('summary').click();
     await page.getByTestId('smart-on').check();
     await page.getByTestId('smart-geography').check();
@@ -537,7 +544,7 @@ try {
     for (const k of ['coasts', 'ridges', 'borders', 'lines']) await page.getByTestId('smart-brush').getByTestId(`smart-${k}`).fill('0');
     await page.getByTestId('smart-brush').getByTestId('smart-rivers').fill('80');
     await page.getByTestId('smart-brush').locator('summary').click();
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Geography-aware brush ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Brush · Smart: Geography ▾');
     await h.drawLasso(stroke);
     // Shown adjusted, the stroke beside it, before anything is asked.
     await page.getByTestId('smart-adjust').waitFor();
@@ -626,7 +633,7 @@ try {
     await page.getByTestId('smart-brush').getByTestId('smart-towns').fill('100');
     await page.getByTestId('smart-brush').getByTestId('smart-radius').fill('24');
     await page.getByTestId('smart-brush').locator('summary').click();
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Strategic brush ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Smart brush: Strategic ▾');
     const { cx, cy } = await h.centre();
     await drawLine([cx - 200, cy], [cx + 200, cy]);
     await page.waitForFunction(() => !!(window as any).__mapmaker.store.adjust?.result);
@@ -660,7 +667,7 @@ try {
     await page.getByTestId('smart-geography').check();
     await page.getByTestId('smart-on').uncheck();
     await page.getByTestId('smart-brush').locator('summary').click();
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Smart brush ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Brush ▾');
     await page.getByTestId('tool-select').click();
     await page.evaluate((c) => (window as any).__mapmaker.store.setCamera(c), keep);
   });
@@ -1341,7 +1348,7 @@ try {
     // (A field shows what follows from a choice once the page has drawn it again.)
     const shows = (id: string, text: string) => page.waitForFunction(([i, t]) => ((document.querySelector(`[data-testid="${i}"]`) as HTMLInputElement | null)?.value ?? '').includes(t), [id, text] as const, { timeout: 5000 });
     const eventOf = (name: string) => page.evaluate((n) => { const w = (window as any).__mapmaker.store.world; return w.all('event').find((x: any) => x.name === n) ?? null; }, name);
-    await page.getByTestId('open-event-types').click();
+    await page.getByTestId('events-more').click(); await page.getByTestId('open-event-types').click();
     await page.getByTestId('new-type-name').fill('Siege');
     await page.getByTestId('new-type-create').click();
     await page.getByTestId('type-row-Siege').waitFor();
@@ -1390,7 +1397,7 @@ try {
     assert.equal(fx[0]?.style, 'fade');
     await page.evaluate(() => (window as any).__mapmaker.store.set({ tool: 'select' }));
     // Renamed, then deleted: its event becomes a plain event; undo brings the type back.
-    await page.getByTestId('open-event-types').click();
+    await page.getByTestId('events-more').click(); await page.getByTestId('open-event-types').click();
     await page.getByTestId('type-name-Siege').fill('Siege warfare');
     await page.getByTestId('type-name-Siege').press('Enter');
     await page.getByTestId('type-row-Siege warfare').waitFor();
@@ -3541,7 +3548,7 @@ try {
     await page.getByText('Fallout gone').click();
     assert.ok((await page.evaluate(() => (window as any).__mapmaker.store.time.day as number)) > day0 + 5, 'the date viewed is when its fallout is gone');
     await page.getByTestId('disaster-sel-stage-0').click();
-    assert.match((await page.getByTestId('disaster-sel-age').textContent()) ?? '', /the moment it strikes/);
+    assert.match((await page.getByTestId('disaster-sel-age').textContent()) ?? '', /the strike's moment/);
     // Dragged by its mark to another place.
     const to = await h.toPage(site2);
     await page.mouse.move(at[0], at[1]); await page.mouse.down();
@@ -5033,6 +5040,7 @@ try {
     await page.getByTestId('new-map-milkyway').check();
     await page.getByTestId('new-map-galaxy-note').getByTestId('help-q').hover();
     assert.match((await page.getByTestId('help-pop').innerText()) ?? '', /33 famous places/);
+    await page.mouse.move(0, 0); // (its words close when the mouse leaves the ?)
     await page.getByTestId('new-map-galaxy-systems').fill('400');
     await page.getByTestId('new-map-create').click();
     // (Made in Map Studio, D235; drawn on in History. Without a graphics card the galaxy's first frames there hold the
@@ -5803,7 +5811,7 @@ try {
     assert.match(await text('studio-legend'), /^200 million years ago: Köppen-Geiger climates/);
     await page.getByTestId('studio-layer').selectOption('crustAge');
     await drawn('crustAge:');
-    assert.match(await text('studio-legend'), /^Today's \(this layer is worked out for the present alone\): Age of the crust/);
+    assert.match(await text('studio-legend'), /^Today's \(this layer is worked out for the present alone\): Red young, blue old/);
     await page.getByTestId('studio-frame').fill('8');
     assert.match(await text('studio-when'), /^Today/);
     // Today's climate over today's land and sea (D157): the year's mean, and the first and seventh months.
@@ -6034,7 +6042,7 @@ try {
     assert.ok(earth.sea > 0.4 && earth.sea < 0.9, `mostly open sea (${earth.sea.toFixed(2)})`);
     assert.equal(await page.getByTestId('studio-fate').count(), 0, 'nothing to say of the water: seas, as given');
     assert.match(await text('studio-readout-sea'), /^\d+ % of the surface under/);
-    assert.match(await text('studio-readout-zone'), /the planet is in it$/);
+    assert.match(await page.getByTestId('studio-readout-zone').getAttribute('title') ?? '', /the planet is in it$/);
     // (D263) Why it looks like this: the chain from its star to its surface, each link its cause and what follows
     // (the last links once the climate is worked out for the settings shown).
     const why = async (key: string) => { await page.getByTestId('studio-why-surface').waitFor({ timeout: 120_000 }); return text(`studio-why-${key}`); };
@@ -6052,7 +6060,7 @@ try {
     await page.waitForFunction(() => /^no air inside 0\.24 AU · seas boil away inside 0\.9\d AU · seas freeze over beyond 1\.0\d AU$/.test(document.querySelector('[data-testid=studio-marks-text-distance]')?.textContent ?? ''), undefined, { timeout: 240_000 });
     assert.deepEqual(await page.locator('[data-testid=studio-marks-distance] .studio-zone').evaluateAll((els) => els.map((e) => e.className.replace('studio-zone ', '')).sort()), ['air', 'cold', 'hot']);
     assert.match(await text('studio-marks-text-starMass'), /^seas boil away above 1\.0\d Suns · no air above 1\.\d\d Suns$/);
-    assert.match(await text('studio-readout-seas'), /^from 0\.9\d AU \(inside it they boil away\) to 1\.0\d AU \(beyond it they freeze over\), with this air and water\. The zone above is the textbook's, for air that adjusts\.$/);
+    assert.match(await text('studio-readout-seas'), /^from 0\.9\d AU \(inside it they boil away\) to 1\.0\d AU \(beyond it they freeze over\), with this air and water\.$/);
     // (The bands are where the slider's own places put them: the boiling's band ends left of the thumb at 1 AU.)
     const bandEnd = await page.locator('[data-testid=studio-marks-distance] .studio-zone.hot').evaluate((e) => parseFloat((e as HTMLElement).style.width));
     assert.ok(bandEnd > 55 && bandEnd < 63, `the boiling's band to ${bandEnd} % of the slider`);
@@ -6066,7 +6074,7 @@ try {
     const [, takes, sheds] = fate.match(/take in (\d+) W.*no more than (\d+) W/)!.map(Number);
     assert.ok(takes > sheds && sheds > 265 && sheds < 282, `${takes} against ${sheds} W/m²`);
     assert.match(await text('studio-readout-sea'), /^none: boiled away \(as seas the water would cover \d+ % of the surface\)$/);
-    assert.match(await text('studio-readout-zone'), /the planet is too close$/);
+    assert.match(await page.getByTestId('studio-readout-zone').getAttribute('title') ?? '', /the planet is too close$/);
     assert.match(await text('studio-readout-interior'), /moving plates/, 'the land is still the one its plates made');
     assert.match(await why('water'), /^With seas it would take in \d+ W\/m²; a planet with seas can shed no more than 27\dThe seas boiled away and the water was lost to space$/);
     assert.equal(await why('rain'), 'No water to fallNo rain or snow');
@@ -6192,7 +6200,7 @@ try {
     // The temperature read from the model the pictures are made with, once it is worked out for the settings shown.
     const modelled = async () => {
       await page.waitForFunction(() => /over the year/.test(document.querySelector('[data-testid=studio-readout-temperature]')?.textContent ?? ''), undefined, { timeout: 120_000 });
-      return Number((await text('studio-readout-temperature')).match(/^(-?[\d,]+) °C on average over the year \(without air -?[\d,]+ °C; (greenhouse \+[\d,]+ °C|no greenhouse to speak of); albedo \d\.\d\d\)$/)![1].replace(',', ''));
+      return Number((await text('studio-readout-temperature')).match(/^(-?[\d,]+) °C on average over the year; its air (warms it by [\d,]+ °C|hardly warms it)$/)![1].replace(',', ''));
     };
     await redrawn('');
     const earth = await seen(), first = await drawnNow(), mild = await modelled();
@@ -6279,7 +6287,7 @@ try {
     assert.equal(await text('studio-why-air'), 'Given no airNo air: nothing to hold heat or carry it');
     // (D262) With no air the ground follows the sun: its days and its nights, read from the model; a place says so.
     await page.waitForFunction(() => /its days reach/.test(document.querySelector('[data-testid=studio-readout-temperature]')?.textContent ?? ''), undefined, { timeout: 60_000 });
-    const days = (await text('studio-readout-temperature')).match(/^-?\d+ °C on average over the year \(without air -?\d+ °C; no greenhouse to speak of; albedo 0\.\d\d\); at the equator its days reach (-?\d+) °C and its nights fall to (-?\d+) °C$/)!;
+    const days = (await text('studio-readout-temperature')).match(/^-?\d+ °C on average over the year; its air hardly warms it; at the equator its days reach (-?\d+) °C and its nights fall to (-?\d+) °C$/)!;
     assert.ok(Number(days[1]) > 50 && Number(days[2]) < -100, `hot days and bitter nights (${days[1]} and ${days[2]} °C)`);
     const spot = (await page.getByTestId('studio-canvas').boundingBox())!;
     await page.mouse.click(spot.x + spot.width * 0.5, spot.y + spot.height * 0.5);
@@ -6344,7 +6352,7 @@ try {
     const lost = await text('studio-air-fate');
     assert.match(lost, /^The planet cannot hold its air: it has leaked away to space\. For the light it gets, a planet needs an escape speed of 5\.5 km\/s to hold air; this one has (\d\.\d) km\/s\. \(One line parts the worlds with air from those without across the Solar System/);
     assert.ok(Number(lost.match(/this one has (\d\.\d) km/)![1]) < 5.5);
-    assert.match(await text('studio-fate'), /^Too little air for liquid water: the seas are gone\. Under less than 0\.006 bar of air water is ice or vapour, never liquid\./);
+    assert.match(await text('studio-fate'), /^Too little air for liquid water: the seas are gone\. Under less than 0\.006 bar of air water is ice or vapour, never liquid, and where the sun is high/);
     await page.getByTestId('studio-step-air').click();
     assert.equal(await text('studio-air-note'), 'Lost to space.');
     const small = await drawnNow();
@@ -6617,7 +6625,7 @@ try {
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
     await page.getByTestId('studio-card').waitFor({ timeout: 120_000 });
     const card = await text('studio-card');
-    assert.match(card, /By month \(twelfths of its year, from the northern midwinter\): (-?\d+, ){11}-?\d+ °C; rain and snow (\d+, ){11}\d+ mm\./);
+    assert.match(await page.getByTestId('studio-months').getAttribute('title') ?? '', /By month \(twelfths of its year, from the northern midwinter\): (-?\d+, ){11}-?\d+ °C; rain and snow ([\d,]+, ){11}[\d,]+ mm\./);
     assert.match(card, /Winds: (from the [a-z-]+ at \d+\.\d m\/s|calm) in the northern midwinter, (from the [a-z-]+ at \d+\.\d m\/s|calm) in its midsummer\./);
     assert.equal(((await planet()).runs.tectonics ?? 0), 0, 'the Studio too shows the planet read');
     await page.getByTestId('studio-close').click();
@@ -7053,7 +7061,7 @@ try {
     await page.getByTestId('relief-finer').click();
     await page.waitForFunction(() => /Making it finer \(High\)… \d+%/.test(document.querySelector('[data-testid=relief-note]')?.textContent ?? ''), undefined, { timeout: 60_000 });
     assert.equal(await page.getByTestId('relief-ready').getAttribute('data-quality'), 'standard');
-    await page.waitForFunction(() => /\d+%, (less than a minute|under a minute|about (a minute|\d+ minutes)) left/.test(document.querySelector('[data-testid=relief-note]')?.textContent ?? ''), undefined, { timeout: 600_000 });
+    await page.waitForFunction(() => /\d+%, (less than a minute|under a minute|about (a minute|\d+ min(utes)?|\d+ s)) left/.test(document.querySelector('[data-testid=relief-note]')?.textContent ?? ''), undefined, { timeout: 600_000 });
     await page.waitForFunction(() => document.querySelector('[data-testid=relief-ready]')?.getAttribute('data-quality') === 'high', undefined, { timeout: 1_500_000 });
     assert.deepEqual(await grid(), { w: 4096, h: 2048, relief: true });
     await page.waitForFunction((was) => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return !!c && String(c.key).startsWith('ground:') && String(c.key) !== was; }, standardGround, { timeout: 900_000 });
@@ -7292,9 +7300,10 @@ try {
     await page.getByTestId('command-original-layout').click();
     assert.equal(Math.round((await box('[data-testid="dock-stack-properties-looks"]')).width), 310, 'the first layout');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('mapmaker.docks')!).history.saved), null);
-    // The status bar says what the tool in hand does.
+    // The status bar says what the tool in hand does (looks-96: in full the first few times, then its name and a ?).
+    await page.evaluate(() => localStorage.removeItem('mapmaker.toolHintSeen'));
     await h.chooseTool('lasso');
-    assert.match((await page.getByTestId('status-hint').textContent())!, /^Territory brush \(B\) · Draw around an area/);
+    assert.match((await page.getByTestId('status-hint').textContent())!, /^Territory brush \(B\)/);
     await page.getByTestId('tool-select').click();
     await h.screenshot('studio-history-first');
     // (Every list open at once again for the steps after this one.)
@@ -7324,7 +7333,7 @@ try {
     // (The user's layout, D354: families that open into choices of their own; planets in beta, said where the mouse rests.)
     assert.deepEqual(await page.locator('.map-gallery-section > .map-cards .map-card-name').allTextContents(),
       ['Earth', 'Create a new planet\u00a0›', 'Earth through time', 'Blank flat map', 'Region', 'City', 'Our solar system', 'Custom solar system', 'Star map\u00a0›', 'Galaxies\u00a0›']);
-    assert.match((await page.getByTestId('beta-newplanet').getAttribute('title'))!, /still being developed/);
+    assert.match((await page.getByTestId('beta-newplanet').getAttribute('title'))!, /^In beta/);
     // (mapstudio-80) The kind of map made last is chosen at first.
     const last = await page.evaluate(() => localStorage.getItem('mapmaker.lastMapKind'));
     assert.equal(await page.getByTestId(`new-map-${last ?? 'round'}`).isChecked(), true, 'the kind made last chosen at first');
@@ -7884,7 +7893,7 @@ try {
     const before = await steps();
     // In History, Event types… opens its dialog (no Types panel there).
     await page.evaluate(() => (window as any).__mapmaker.allLists());
-    await page.getByTestId('open-event-types').click();
+    await page.getByTestId('events-more').click(); await page.getByTestId('open-event-types').click();
     await page.getByTestId('event-types-dialog').waitFor();
     await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: null }));
     // The Timeline studio: its own panels under a small map.
@@ -7892,8 +7901,9 @@ try {
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.getByTestId('groups-panel').waitFor();
     // A group made, renamed, hidden from the timeline and shown again, then deleted (its events stay).
-    await page.getByTestId('gp-new-name').fill('Campaigns');
     await page.getByTestId('gp-new-create').click();
+    await page.getByTestId('ask-input').fill('Campaigns');
+    await page.getByTestId('ask-input').press('Enter');
     await h.saved();
     await page.getByTestId('gp-row-Campaigns').waitFor();
     await page.getByTestId('gp-rename-Campaigns').click();
@@ -8261,7 +8271,9 @@ try {
     // Move everything after: the first alone dragged, the two after it go with it.
     await page.mouse.click(pa.x, pa.y);
     assert.deepEqual(await chosen(), [A]);
-    await page.getByTestId('timeline-ripple').click();
+    // (D575, timeline-49) A button where the bar is wide, always in its ☰.
+    const ripple = async () => { if (await page.getByTestId('timeline-ripple').isVisible()) await page.getByTestId('timeline-ripple').click(); else { await page.getByTestId('timeline-more').click(); await page.getByTestId('timeline-ripple-menu').click(); } };
+    await ripple();
     assert.equal(await page.getByTestId('timeline-ripple').getAttribute('aria-pressed'), 'true');
     await drag(pa, 40);
     const d = (await dates(A))[0] - a0[0];
@@ -8271,7 +8283,7 @@ try {
     await page.getByTestId('undo').click();
     await h.saved();
     assert.deepEqual([await dates(A), await dates(B), await dates(C)], [a0, b0, c0], 'one undo step');
-    await page.getByTestId('timeline-ripple').click();
+    await ripple();
     assert.equal(await store('s.timelineRipple'), false);
     // Right-click on one of several chosen: their menu, with a shot of them all.
     await page.evaluate((list) => (window as any).__mapmaker.store.set({ multi: { kind: 'event', ids: list }, selection: { kind: 'event', id: list[2] } }), ids);
@@ -9182,8 +9194,8 @@ try {
     if (folded) await page.getByTestId('history-play-more').click();
     if (folded && await page.getByTestId('history-speed-more').count()) await page.getByTestId('history-speed-more').click();
     const speeds = folded ? await page.locator('[data-testid="context-menu"] [role="menuitem"]').allTextContents() : await page.getByTestId('history-speed').locator('option').allTextContents();
-    assert.ok(folded ? speeds[0].includes('Real time (1 second/s)') : speeds.some((x) => x.includes('Real time (1 second/s)')), speeds.join(' | '));
-    assert.ok(speeds.some((x) => x.includes('1 day/s')));
+    assert.ok(folded ? speeds[0].includes('Real time') : speeds.some((x) => x.includes('Real time')), speeds.join(' | '));
+    assert.ok(speeds.some((x) => x.includes('1 day a second')));
     if (folded) await page.keyboard.press('Escape');
     await page.keyboard.press('Control+e');
     assert.equal(await store('s.dialog'), 'new-event');
@@ -9226,7 +9238,7 @@ try {
     // showing; resting the pointer on it slides out the three.
     assert.equal(await page.getByTestId('tool-stack-territory').getByTestId('tool-pen').count(), 1, 'the pen shows now');
     assert.equal(await page.getByTestId('tool-lasso').count(), 0, 'the brush is under it');
-    await page.getByTestId('tool-stack-territory').hover();
+    await page.getByTestId('tool-stack-more-territory').click();
     await page.getByTestId('tool-flyout-territory').waitFor();
     assert.deepEqual((await page.getByTestId('tool-flyout-territory').locator('.tool-flyout-name').allTextContents()), ['Territory brush', 'Precise shape', 'Border pen']);
     await h.screenshot('tool-stack');
@@ -9284,7 +9296,7 @@ try {
     // The list of shortcuts names the tools' keys.
     await page.getByTestId('menu-help').click();
     await page.getByTestId('command-shortcuts').click();
-    assert.ok((await page.getByTestId('shortcuts-dialog').textContent())!.includes('Border pen (History)'));
+    assert.ok((await page.getByTestId('shortcuts-dialog').textContent())!.includes('Tools: History'));
     await page.getByTestId('shortcuts-dialog').getByRole('button', { name: 'Close' }).last().click();
   });
 
@@ -9511,11 +9523,11 @@ try {
     assert.ok(names.length >= 4, `events to lay out (${names.length})`);
     await page.evaluate(() => (window as any).__mapmaker.store.set({ eventFilter: null }));
     const before = await page.getByTestId('timeline-tracks').locator('.tl-track-head').count();
-    await page.getByTestId('group-filter-button').click();
-    await page.getByTestId('new-group-name').fill('Track test');
-    await page.getByTestId('new-group-create').click();
+    // (D575, timeline-51) On the Timeline page the Groups tab is in front: the bar's Groups button waits hidden.
+    await page.getByTestId('gp-new-create').click();
+    await page.getByTestId('ask-input').fill('Track test');
+    await page.getByTestId('ask-input').press('Enter');
     await h.saved();
-    await page.locator('.group-popover .close').click();
     for (const n of names.slice(0, 2)) {
       await page.getByTestId(`event-row-${n}`).click();
       await page.getByTestId('event-group-add').click();
@@ -10082,7 +10094,7 @@ try {
     await page.getByTestId('tool-select').click();
     await page.locator('.viewer-panel').hover();
     await page.keyboard.press('m');
-    assert.equal(await page.getByTestId('tool-name').textContent(), 'Advance & buffer zone', 'its key, M');
+    assert.equal(await page.getByTestId('tool-name').textContent(), 'Advance and buffer zone', 'its key, M');
     if (await page.getByTestId('reach-mind').count()) await page.getByTestId('reach-mind').fill('0');
     const kmPerDeg = 6371.0088 * Math.PI / 180 * Math.cos((48.5 * Math.PI) / 180);
     // A buffer zone 100 km either side of the border, to nobody: a click beside the border.

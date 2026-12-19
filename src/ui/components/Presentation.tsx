@@ -4,12 +4,13 @@ import { settled } from '../keep-typed.ts';
 import { RangeReset } from '../shell/Reset.tsx';
 import { ANIMS_IN, ANIMS_OUT, ANIM_NAMES } from '../../presentation/graphic-style.ts';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { useStore, useLive, store } from '../store.ts';
+import { useStore, useLive, store, type MenuItem } from '../store.ts';
+import { eventsHere } from '../events-here.ts';
 import { Api } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, fromJSONValue, toJSONValue, fromStore, compare, type Precision } from '../../core-time/index.ts';
-import { defaultShot, timeAt, cameraAt, RESOLUTIONS, FRAME_RATES, shotTransitions, withStillCamera, unspun, cameraMoves, resetCamera, newTextBox, textBoxOf, EXPORT_FORMATS, isVideoFormat, type ExportFormat, type ShotSettings, type Ease, type ShotTransitions, type Overlay, type TextBox, type TextEnter, type TextExit } from '../../presentation/sequence.ts';
-import { PASS_DEFS, runExport, exportPassesOf, estimateExportBytes, formatBytes, layerPassDefs, passDefsFor, runFramePicture } from '../../presentation/export-driver.ts';
+import { defaultShot, joinProblem, timeAt, cameraAt, RESOLUTIONS, FRAME_RATES, shotTransitions, withStillCamera, unspun, cameraMoves, resetCamera, newTextBox, textBoxOf, EXPORT_FORMATS, isVideoFormat, type ExportFormat, type ShotSettings, type Ease, type ShotTransitions, type Overlay, type TextBox, type TextEnter, type TextExit } from '../../presentation/sequence.ts';
+import { PASS_DEFS, runExport, runJoinedExport, exportPassesOf, estimateExportBytes, formatBytes, layerPassDefs, passDefsFor, runFramePicture } from '../../presentation/export-driver.ts';
 import { svgFrame } from '../../presentation/svg-frame.ts';
 import { planVideo } from '../../presentation/video-encoder.ts';
 import { VIDEO_QUALITIES, type VideoQuality } from '../../export/video-codecs.ts';
@@ -20,7 +21,7 @@ import { fillStatistics } from '../../presentation/statistics.ts';
 import { spaceCamera } from '../../space/space-view.ts';
 import { LABEL_FONTS } from '../../render-engine/label-style.ts';
 import { PROJECTIONS, makeView, lonLatToScreen, type ProjectionName, type Camera } from '../../render-engine/camera.ts';
-import { DateField, NumberField } from '../inputs.tsx';
+import { DateField, NumberField, fmt } from '../inputs.tsx';
 import { currentShot, frameRect } from './MapView.tsx';
 import { TransitionLookControls } from './TransitionLook.tsx';
 import { isBaseEvent, MAIN_BRANCH } from '../../world-model/schema.ts';
@@ -29,7 +30,8 @@ import { audioPlayer, audioPeaks, drawWaveform } from '../audio-track.ts';
 import { ShotKeys } from './ShotKeys.tsx';
 import type { ShotAudio } from '../../presentation/sequence.ts';
 import { Help, HelpNote } from './Help.tsx';
-import { startShotExport, ShotExportPlace, exportUnits, exportGuessWords } from './ExportJob.tsx';
+import { jobFor } from '../jobs.ts';
+import { startShotExport, startSeveralExport, SEVERAL, ShotExportPlace, exportUnits, exportGuessWords } from './ExportJob.tsx';
 import { openMenu } from './ContextMenu.tsx';
 import { keyWords } from '../keys.ts';
 import { PAGES, presents } from '../shell/studios.ts';
@@ -67,6 +69,16 @@ function exportedWords(at: number | null): string {
 /** (present-109) What "+ Shot" makes. */
 export const NEW_SHOT_HINT = 'A new shot: the dates of the event chosen in History, else a year from where the last shot ends (or from the date viewed); its size and file as the shot chosen';
 
+/** (words-35) What a new shot can be made of: the date viewed, or an event by name (those near the date first). */
+function shotFromMenu(): MenuItem[] {
+  const near = eventsHere().map((x) => ({ x, d: Math.abs(x.start_day - store.time.day) })).sort((a, b) => a.d - b.d).slice(0, 20).map((o) => o.x).sort((a, b) => a.start_day - b.start_day);
+  return [
+    { label: `From the date viewed (${fmt(store.time)})`, testId: 'new-shot-date', run: () => { createShot('date'); } },
+    ...(near.length ? ['divider' as const, { heading: 'An event' }] : []),
+    ...near.map((x) => ({ label: x.name, testId: `new-shot-event-${x.id}`, run: () => { createShot(x.id); } })),
+  ] as MenuItem[];
+}
+
 export function ShotsPanel() {
   const s = useStore();
   const w = s.world!;
@@ -78,7 +90,7 @@ export function ShotsPanel() {
   const [over, setOver] = useState<string | null>(null);
   useEffect(() => askMp4(), []);
   // (D499, session-18) With no dated change "+ Whole history" is grey, its reason on hover, so "+ Shot" is the clear choice.
-  const hasHistory = (s.engine?.changeInstants() ?? []).some((t) => Number.isFinite(t.day));
+  const hasHistory = s.changeTimes().some((t) => Number.isFinite(t.day));
   // (present-21) Which map each shot is on, where the shots are on more than one.
   const mapOf = (sh: { settings: string }) => settingsOf(sh)?.spaceId ?? '';
   const many = new Set(shots.map(mapOf)).size > 1;
@@ -89,6 +101,8 @@ export function ShotsPanel() {
         {!exportPage && <div className="section-head shots-head"><span /><span>
           <button className="small" onClick={() => wholeHistoryShot()} disabled={!hasHistory} title={hasHistory ? 'One shot of the whole history, first change to last, every change animated.' : 'No history yet: draw or import some.'} data-testid="list-new-shot-history">+ Whole history</button>{' '}
           <button className="small" onClick={() => createShot()} title={NEW_SHOT_HINT} data-testid="list-new-shot">+ Shot</button>
+          {/* (words-35) A shot of the date viewed or of an event chosen by name, without choosing it elsewhere first. */}
+          <button className="small list-more" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => {} }, shotFromMenu(), 'A new shot of'); }} aria-haspopup="menu" title="A new shot of the date viewed, or of an event by name" data-testid="new-shot-from">▾</button>
         </span></div>}
         <div className="section-body" onDragOver={(e) => { if (dragged) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); if (dragged && !over) moveShotTo(dragged, null); setDragged(null); setOver(null); }}>
           {/* (D522, scale-27) Numbered by their place, apart from their names. */}
@@ -645,13 +659,14 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
       {/* (present-6, D527) The page's main action pinned at the foot of the Export panel, always in view. */}
       {exportPage && <div className="export-foot" data-testid="export-foot">
         <p className="muted" data-testid="export-summary">{shownSecs.toLocaleString('en')} seconds ({shot.frames.toLocaleString('en')} pictures{!video && pictures > 1 ? ` × ${pictures} parts` : ''}) at {shot.width} × {shot.height}
-          {estimate?.key === estimateKey ? <>, <b data-testid="export-size">{video ? 'at most ' : ''}about {formatBytes(estimate.bytes)}</b></> : passes.length || video ? ', working out the size…' : ''}.{exportGuessWords(exportUnits(shot.frames, pictures, shot.width, shot.height))}</p>
+          {estimate?.key === estimateKey ? <>, <b data-testid="export-size">{video ? 'at most ' : ''}about {formatBytes(estimate.bytes)}</b></> : passes.length || video ? ', working out the size' : ''}.{exportGuessWords(exportUnits(shot.frames, pictures, shot.width, shot.height))}</p>
         <ShotExportPlace shotId={row.id} where={shot.exportDir ? 'the folder chosen under Where' : 'this project\'s exports folder'}
           buttons={<div className="buttons">
             <button onClick={() => void doExport(0.25)} disabled={videoBlocked} data-testid="export-preview" title="A quick test at a quarter of the size, to check before the full export">Quick test export (¼ size)</button>
             <button className="primary" onClick={() => void doExport(1)} disabled={videoBlocked} data-testid="export-full">{video ? 'Export video' : 'Export'}</button>
           </div>}
           resultText={(r) => resultWords(r, shot)} />
+        <SeveralShots />
       </div>}
     </div>
   );
@@ -671,7 +686,66 @@ function NoShotExports() {
   return <div className="buttons stack">
     <button onClick={() => s.set({ dialog: 'data-export' })} data-testid="export-data-button">Export data (GeoJSON, CSV)…</button>
     <button onClick={() => s.set({ dialog: 'poster' })} disabled={!space || isSpaceMap(space)} data-testid="export-poster-button">Export a poster…</button>
+    <SeveralShots />
   </div>;
+}
+
+/**
+ * (D570, present-41) Several shots, or all, ticked and exported one after another in one go: each as its own file or
+ * folder by its own settings, or joined in order as one film (at the first shot's size, frame rate and file kind).
+ * The ticks and the join are kept while the app is open.
+ */
+let severalTicked: string[] = [], severalJoin = false, severalMade = { count: 0, joined: false };
+function SeveralShots() {
+  const s = useStore();
+  const w = s.world!;
+  const rows = shotsInOrder(w);
+  const [ticked, setTickedNow] = useState<string[]>(severalTicked);
+  const [join, setJoinNow] = useState(severalJoin);
+  const setJoin = (v: boolean) => { severalJoin = v; setJoinNow(v); };
+  // (Open at first when shots are ticked already or their export runs; then as the user leaves it.)
+  const [startOpen] = useState(() => severalTicked.length > 0 || !!jobFor('film', SEVERAL));
+  const setTicked = (ids: string[]) => { severalTicked = ids; setTickedNow(ids); };
+  if (rows.length < 2) return null;
+  const list = rows.filter((r) => ticked.includes(r.id)).map((r) => ({ id: r.id, name: r.name, shot: settingsOf(r) })).filter((x): x is { id: string; name: string; shot: ShotSettings } => !!x.shot);
+  const problem = join && list.length ? joinProblem(list) : null;
+  const frames = list.reduce((n, x) => n + x.shot.frames, 0);
+  const units = list.reduce((n, x) => n + exportUnits(x.shot.frames, isVideoFormat(x.shot.format) ? 1 : exportPassesOf(x.shot).length, x.shot.width, x.shot.height), 0);
+  const go = async (scale: number) => {
+    await s.flush();
+    const projectId = s.projectId!, world = w, chosen = list.map((x) => ({ ...x, engine: s.engineFor(x.shot.branch) }));
+    const open = () => { store.jumpTo('export'); };
+    severalMade = { count: chosen.length, joined: join };
+    startSeveralExport({
+      count: chosen.length, frames, units: units * scale * scale, joined: join, open, here: () => store.pageNow() === 'export',
+      run: (i, r) => (join
+        ? runJoinedExport({ projectId, world, shots: chosen.map((x) => ({ name: x.name, shot: x.shot, engine: x.engine })), name: chosen.map((x) => x.name).join(' + ').slice(0, 80), scale, ...r })
+        : runExport({ projectId, world, engine: chosen[i].engine, shot: chosen[i].shot, shotName: chosen[i].name, passNames: exportPassesOf(chosen[i].shot), scale, ...r })),
+      each: (i) => { if (join) chosen.forEach((x) => noteExported(projectId, x.id)); else noteExported(projectId, chosen[i].id); },
+    });
+  };
+  return <details className="several-shots" data-testid="several-shots" open={startOpen || undefined}>
+    <summary>Several shots at once…</summary>
+    <div className="buttons">
+      <button className="small" onClick={() => setTicked(rows.map((r) => r.id))} data-testid="several-all">All {rows.length}</button>
+      <button className="small" onClick={() => setTicked([])} disabled={!ticked.length}>None</button>
+    </div>
+    <div className="several-list">
+      {rows.map((r) => {
+        const st = settingsOf(r);
+        return <label key={r.id} className="check"><input type="checkbox" checked={ticked.includes(r.id)} onChange={(e) => setTicked(e.target.checked ? rows.filter((x) => x.id === r.id || ticked.includes(x.id)).map((x) => x.id) : ticked.filter((x) => x !== r.id))} data-testid="several-tick" />
+          <span>{r.name}{st && <span className="muted"> · {secondsShown(st.frames, st.fps).toLocaleString('en')} s, {st.width} × {st.height}</span>}</span></label>;
+      })}
+    </div>
+    <label className="check" title="One film of the shots in the order of the list, at the first one's size, frame rate and file kind"><input type="checkbox" checked={join} onChange={(e) => setJoin(e.target.checked)} data-testid="several-join" /> Join them in order as one film</label>
+    {problem && <p className="muted" data-testid="several-problem">{problem}</p>}
+    <ShotExportPlace shotId={SEVERAL}
+      buttons={<div className="buttons">
+        <button onClick={() => void go(0.25)} disabled={!list.length || !!problem} data-testid="several-preview" title="A quick test at a quarter of the size">Quick test (¼ size)</button>
+        <button className="primary" onClick={() => void go(1)} disabled={!list.length || !!problem} data-testid="several-export">{!list.length ? 'Export the shots ticked' : join ? `Export ${list.length} shots as one film` : `Export ${list.length} shot${list.length > 1 ? 's' : ''}`}</button>
+      </div>}
+      resultText={(r) => (severalMade.joined ? <>{severalMade.count} shots joined as one {r.file ? 'film' : 'set of pictures'}: {r.frames.toLocaleString('en')} frames.</> : <>{severalMade.count} shots exported, each in its own folder: {r.frames.toLocaleString('en')} frames in all.</>)} />
+  </details>;
 }
 
 /**
@@ -1018,7 +1092,7 @@ function ShotClips() {
   const drag = useRef(false);
   const pictures = useShotPictures();
   const [renaming, setRenaming] = useState<string | null>(null);
-  const hasHistory = (s.engine?.changeInstants() ?? []).some((t) => Number.isFinite(t.day));
+  const hasHistory = s.changeTimes().some((t) => Number.isFinite(t.day));
   const [dragged, setDragged] = useState<string | null>(null);
   const w = s.world;
   if (!w) return null;

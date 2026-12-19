@@ -13,18 +13,21 @@ import { eventVisible, sortedGroups } from '../components/EventGroups.tsx';
 import { nameMatches } from '../name-match.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { DateField } from '../inputs.tsx';
-import { TypeSelect } from '../components/EventTypes.tsx';
+import { TypeSelect, TypeDot } from '../components/EventTypes.tsx';
 import { openMenu, eventMenu, groupItems } from '../components/ContextMenu.tsx';
 import { eventFacts, changesText, involvesText, shotsOver, eventsCsv, parseEventsCsv } from '../../domain/event-table.ts';
 import { fromStore, type Instant } from '../../core-time/index.ts';
 import type { EventRow } from '../../world-model/schema.ts';
 
-type Cell = { id: string; col: 'name' | 'start' | 'end' };
+type Cell = { id: string; col: 'name' | 'start' | 'end' | 'type' };
 
 export function EventTablePanel() {
   const s = useStore();
   const w = s.world!;
-  const [find, setFind] = useState('');
+  // (D576, timeline-103) One find text with the Timeline (which dims) and the Outline (which hides).
+  const find = s.timelineFind, setFind = (v: string) => s.set({ timelineFind: v });
+  // (D576, timeline-127) Sorted by a click on a column's heading (again: the other way); by date at first.
+  const [sort, setSort] = useState<{ col: 'start' | 'end' | 'name' | 'type' | 'changes'; up: boolean }>({ col: 'start', up: true });
   const importBox = useRef<HTMLInputElement | null>(null);
   const [shotsCol, setShotsCol] = useState(() => { try { return !!localStorage.getItem('mapmaker.table.shots'); } catch { return false; } });
   const [editing, setEditing] = useState<Cell | null>(null);
@@ -43,8 +46,20 @@ export function EventTablePanel() {
   const groupsOf = (id: string) => member.get(id) ?? [];
   // Chapters: each group's events (an event in several, under the first), then those in none.
   const chapterOf = (e: EventRow) => groupsOf(e.id)[0] ?? '';
+  const nChanges = (e: EventRow) => (facts.get(e.id)?.changes ?? []).reduce((a, [, n]) => a + n, 0);
+  const typeName = (e: EventRow) => w.get('event_type', e.type_id)?.name ?? 'Event';
+  const sortKey = (a: EventRow, b: EventRow): number => {
+    switch (sort.col) {
+      case 'end': return (a.end_day ?? a.start_day) - (b.end_day ?? b.start_day) || (a.end_ms ?? a.start_ms) - (b.end_ms ?? b.start_ms);
+      case 'name': return a.name.localeCompare(b.name);
+      case 'type': return typeName(a).localeCompare(typeName(b));
+      case 'changes': return nChanges(a) - nChanges(b);
+      default: return a.start_day - b.start_day || a.start_ms - b.start_ms;
+    }
+  };
+  const sorted = sort.col === 'start' && sort.up ? events : [...events].sort((a, b) => (sort.up ? 1 : -1) * sortKey(a, b) || a.start_day - b.start_day);
   const chapters = [...groups.map((g) => ({ id: g.id, name: g.name, color: g.color })), { id: '', name: 'Other events', color: '#4f7ca8' }]
-    .map((c) => ({ ...c, rows: events.filter((e) => chapterOf(e) === c.id) }))
+    .map((c) => ({ ...c, rows: sorted.filter((e) => chapterOf(e) === c.id) }))
     .filter((c) => c.rows.length);
   // (D501, scale-24) A group's heading clicked folds its events (the same fold in the Outline); a filter shows all.
   const shut = (id: string) => !find.trim() && s.collapsed.includes(chapterKey(id));
@@ -54,9 +69,14 @@ export function EventTablePanel() {
   const date = (e: EventRow, end: boolean): Instant | null => (end ? (e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : null) : fromStore(e.start_day, e.start_ms));
   const show = (t: Instant | null, e: EventRow) => (t ? cal.format(t, e.precision === 'year' ? 'year' : 'day') : '');
   const span = (rows: EventRow[]) => {
-    const a = rows[0], z = rows.reduce((m, e) => { const t = date(e, true) ?? date(e, false)!; return !m || t.day > m.day ? t : m; }, null as Instant | null);
+    const a = rows.reduce((m, e) => (e.start_day < m.start_day ? e : m), rows[0]), z = rows.reduce((m, e) => { const t = date(e, true) ?? date(e, false)!; return !m || t.day > m.day ? t : m; }, null as Instant | null);
     return `${cal.format(date(a, false)!, 'year')}${z && z.day !== a.start_day ? ` to ${cal.format(z, 'year')}` : ''}`;
   };
+  const head = (col: typeof sort.col, label: string) => (
+    <th className={`et-sortable ${sort.col === col ? 'sorted' : ''}`} onClick={() => setSort(sort.col === col ? { col, up: !sort.up } : { col, up: true })} aria-sort={sort.col === col ? (sort.up ? 'ascending' : 'descending') : 'none'} title="Click to sort by this column (again: the other way)" data-testid={`et-sort-${col}`}>
+      {label}{sort.col === col ? (sort.up ? ' ▴' : ' ▾') : ''}
+    </th>
+  );
   const save = (id: string, patch: Parameters<typeof cmd.updateEvent>[2]) => { setEditing(null); s.execute((wd) => cmd.updateEvent(wd, id, patch)); };
   const exportList = () => {
     const blob = new Blob([eventsCsv(w, events, cal, (id) => groupsOf(id).map((g) => w.get('event_group', g)?.name ?? '').filter(Boolean))], { type: 'text/csv' });
@@ -111,7 +131,7 @@ export function EventTablePanel() {
       <div className="et-scroll">
         <table className="et">
           <thead>
-            <tr><th title="Drawn: something is drawn into it; else planned" /><th>Starts</th><th>Ends</th><th>Event</th><th>Type</th><th>Groups</th><th>Involves</th><th>Changes</th>{shotsCol && <th title="Shots showing some of its time">Shots</th>}</tr>
+            <tr><th title="✓: something is drawn into it. A dashed square: planned, nothing drawn into it yet (dashed bars and rings on the timeline, dashed squares in the Outline, “to draw” here)" className="et-drawn-head">Drawn</th>{head('start', 'Starts')}{head('end', 'Ends')}{head('name', 'Event')}{head('type', 'Type')}<th>Groups</th><th>Involves</th>{head('changes', 'Changes')}{shotsCol && <th title="Shots showing some of its time">Shots</th>}</tr>
           </thead>
           <tbody>
             {chapters.map((c) => (
@@ -139,10 +159,15 @@ export function EventTablePanel() {
                               onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); else if (ev.key === 'Escape') setEditing(null); }} data-testid="et-edit-name" />
                           : <>{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}</>}
                       </td>
-                      <td className="et-type"><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, e.id, { type_id: t }))} testId={`et-type-${e.name}`} /></td>
+                      {/* (D576, timeline-128) The type as a word with its colour; its list opens on a click. */}
+                      <td className="et-type et-editable" onClick={() => !edit('type') && setEditing({ id: e.id, col: 'type' })} onBlur={() => edit('type') && setEditing(null)} title="Click to change its type">
+                        {edit('type') ? <TypeSelect value={e.type_id} onChange={(t) => { setEditing(null); s.execute((wd) => cmd.updateEvent(wd, e.id, { type_id: t })); }} testId={`et-type-${e.name}`} />
+                          : <span className="et-type-word" data-testid={`et-type-word-${e.name}`}><TypeDot typeId={e.type_id} />{typeName(e)}</span>}
+                      </td>
                       <td className="et-groups et-editable" title="Click to put it in groups or take it out" onClick={(ev) => { ev.stopPropagation(); openMenu(ev, groupItems(w, [e.id]), e.name); }} data-testid={`et-groups-${e.name}`}>{/* (D523, timeline-146) Under a group's heading, only its other groups. */}{groupsOf(e.id).filter((g) => g !== c.id).map((g) => w.get('event_group', g)?.name).filter(Boolean).join(', ') || <span className="muted">{groupsOf(e.id).length ? '' : '—'}</span>}</td>
                       <td className="et-who" title={f ? involvesText(w, f.involves, 99, atEvent(e)) : ''}>{f ? involvesText(w, f.involves, 3, atEvent(e)) : ''}</td>
-                      <td className="et-changes">{f ? changesText(f.changes) : <span className="et-todo">to draw</span>}</td>
+                      {/* (D576, timeline-126) How many, the kinds on hover. */}
+                      <td className="et-changes" title={f ? changesText(f.changes) : 'Nothing drawn into it yet'}>{f ? nChanges(e) : <span className="et-todo">to draw</span>}</td>
                       {shotsCol && <td className="et-shots">{shotsOver(w, e) || ''}</td>}
                     </tr>
                   );

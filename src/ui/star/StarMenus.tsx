@@ -154,7 +154,7 @@ function search(text: string): Found[] {
   command('when-setup', 'Claims: set up / correct', territory(() => s.set({ claimWhen: 'setup' })), 'set up,correct');
   command('when-change', 'Claims: change on this date', territory(() => s.set({ claimWhen: 'change' })), 'change on,conquest,annex');
   command('home', 'Show the whole map', () => s.goHome(), 'home,zoom out,fit');
-  command('world', 'New world or star map…', () => s.set({ dialog: 'new-world' }), 'new map');
+  command('world', 'New map…', () => s.set({ dialog: 'new-world' }), 'new map');
   // (D500, starmap-26) The switch for every help text: on, all shown in full again; off, each folded to its small ?.
   command('help-texts', helpTextsOn() ? 'Fold the help texts (each to its ?)' : 'Show help texts', () => { setHelpTexts(!helpTextsOn()); s.set({}); }, 'help,hints,explanations,tips');
   // (starmap-19) The app's own windows, as in the studios' menus.

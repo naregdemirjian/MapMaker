@@ -91,10 +91,10 @@ export function TopBar() {
       <select value={s.spaceId} onChange={(e) => s.switchSpace(e.target.value)} title="Switch map (other kinds open in the studios)" data-testid="world-select">
         {spaces.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
       </select>
-      {star && <button title="Add another map to this project: any kind (the gallery)" onClick={() => s.set({ dialog: 'new-world' })} data-testid="new-world">+ Map</button>}
+      {star && <button title="Add another map to this project, of any kind (New map)" onClick={() => s.set({ dialog: 'new-world' })} data-testid="new-world">+ Map</button>}
       {/* (starmap-59) In Shots the date stays, greyed (a shot keeps its own dates), so nothing shifts. */}
       {(s.mode === 'world' || star) && (
-        <div className={`datebar${s.mode !== 'world' ? ' off' : ''}`} title={s.mode !== 'world' ? "A shot shows the dates of its own history keys; the map's date is set in Stars, Territory and Style" : undefined}>
+        <div className={`datebar${s.mode !== 'world' ? ' off' : ''}`} title={s.mode !== 'world' ? "A shot shows the dates of its own history keys; the map's date is set in Stars, Territory and Looks" : undefined}>
           {/* (starmap-121) Grey when there is no earlier or later change. */}
           <button onClick={() => stepChange(-1)} title={hasChange(-1) ? 'Previous change' : 'No earlier change'} disabled={s.mode !== 'world' || !hasChange(-1)}>|◀</button>
           <DateField value={s.time} onChange={(t) => t && s.mode === 'world' && s.setTime(t)} testId="current-date" />
@@ -131,7 +131,7 @@ export function TopBar() {
 export const STAR_MODES: Array<{ id: StarMode; name: string; hint: string }> = [
   { id: 'stars', name: 'Stars', hint: 'Add, name, rank, group and arrange stars' },
   { id: 'territory', name: 'Territory', hint: 'Who holds what, and when it changes' },
-  { id: 'style', name: 'Style', hint: 'How the map is drawn' },
+  { id: 'style', name: 'Looks', hint: 'How the map is drawn' },
 ];
 
 /** The territory tools (the same on a planet and on a star map), with their one-letter keys on a star map. */
@@ -176,7 +176,7 @@ export function PaintOptions() {
         <>
           <label className="inline">Give to
             <select value={s.paintValue ?? ''} onChange={(e) => s.set({ paintValue: e.target.value || null })} data-testid="paint-owner">
-              <option value="">Nobody (clear territory)</option>
+              <option value="" title="The land is held by no one">Nobody</option>
               {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </label>
@@ -272,7 +272,7 @@ export function Outliner({ compact }: { compact?: boolean } = {}) {
         )}
       </Section>}
       <LayersSection />
-      <Section title="Countries and factions" onAdd={() => setNewEntity({ name: '', type: 'polity' })} addLabel="New">
+      <Section title="Powers" onAdd={() => setNewEntity({ name: '', type: 'polity' })} addLabel="Power">
         {newEntity && (
           <div className="new-entity">
             <input autoFocus placeholder="Name" value={newEntity.name} onChange={(e) => setNewEntity({ ...newEntity, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && createEntity()} data-testid="new-entity-name" />
@@ -284,7 +284,7 @@ export function Outliner({ compact }: { compact?: boolean } = {}) {
           </div>
         )}
         {political.map((e, i) => entityRow(e, i))}
-        {!political.length && !newEntity && <div className="muted pad">None yet.</div>}
+        {!political.length && !newEntity && <div className="muted pad">No powers yet: + Power makes one.</div>}
       </Section>
       {others.length > 0 && <Section title="Characters, cities and others">{others.map((e) => entityRow(e))}</Section>}
       <EventsSection />
@@ -360,7 +360,7 @@ export function QuickStart() {
       {/* (D508, history-14) A star map's own first steps: its stars, then who holds them. */}
       <ol className="steps">
         <li>On <b>Stars</b>: <b>Add star</b> (A) for stars of your own, or keep those the map was made with; <b>Route</b> (L) joins two.</li>
-        <li>On <b>Territory</b>: create a power under <b>Countries and factions</b> (+ New).</li>
+        <li>On <b>Territory</b>: create a power under <b>Powers</b> (+ Power).</li>
         <li>Pick the <b>Territory brush</b> (B), choose the power, and draw round its stars.</li>
         <li>Add an <b>event</b>, move the red playhead on the timeline, and draw again: the realms now change at that date.</li>
       </ol>
@@ -400,7 +400,7 @@ export function EntityPanel({ id }: { id: string }) {
       <h4>Territorial changes</h4>
       {[...new Set(changes.map((f) => f.event_id))].map((eid) => w.get('event', eid)).filter((ev) => !!ev).sort((a, b) => a!.start_day - b!.start_day || a!.start_ms - b!.start_ms).map((ev) => (
         <div key={ev!.id} className="row" onClick={() => s.set({ selection: { kind: 'event', id: ev!.id }, time: ev!.id === BASE_EVENT_ID ? s.time : fromStore(ev!.start_day, ev!.start_ms) })}>
-          {ev!.id === BASE_EVENT_ID ? 'Base world (from the beginning)' : <><span className="date">{fmt(fromStore(ev!.start_day, ev!.start_ms))}</span> {ev!.name}</>}
+          {ev!.id === BASE_EVENT_ID ? 'The starting map' : <><span className="date">{fmt(fromStore(ev!.start_day, ev!.start_ms))}</span> {ev!.name}</>}
         </div>
       ))}
       {!changes.length && <div className="muted">None yet.</div>}
@@ -444,7 +444,7 @@ function describeEffect(s: ReturnType<typeof useStore>, f: EffectRow): string {
   const arr = f.space_id ? w.arrangements.get(f.space_id) : undefined;
   const parts = res.set.map(([faces, v]) => {
     const n = arr ? leafDescendants(arr, faces).size : faces.length;
-    return `${n} parcel${n === 1 ? '' : 's'} → ${name(v)}`;
+    return `${n} piece${n === 1 ? '' : 's'} of space → ${name(v)}`;
   });
   return `${layer}: ${parts.join('; ')}${when}`;
 }
@@ -477,7 +477,7 @@ export function EventPanel({ id, extra }: { id: string; extra?: React.ReactNode 
   };
   return (
     <div className="panel" data-testid="event-panel">
-      {base ? <h3>Base world</h3> : <h3 className="name-head" title="Click to rename"><input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} data-keep="" /></h3>}
+      {base ? <h3>The starting map</h3> : <h3 className="name-head" title="Click to rename"><input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} data-keep="" /></h3>}
       {!base && <>
         <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: ev.target.value }))}>{w.all('event_type').filter((t) => t.id !== 'base').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
         <label>Starts<DateField value={start} onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
@@ -515,7 +515,7 @@ export function EventPanel({ id, extra }: { id: string; extra?: React.ReactNode 
       ))}
       {!effects.length && <div className="muted">No changes yet. Use “Record into this event” and draw on the map.</div>}
       {/* (starmap-39) Precedence, Annexation and Alternative versions, seldom used, under More at the bottom. */}
-      {!base && <details className="more-fold" data-testid="event-more"><summary>More: precedence, annexation, alternative versions</summary>
+      {!base && <details className="more-fold" data-testid="event-more"><summary>More: precedence, annexation, variants</summary>
         <label title="When two events change the same place at the same instant, the higher number wins">Wins over other changes at the same moment<NumberField value={e.precedence} step={1} onCommit={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { precedence: Math.round(n) }))} /></label>
       {owners.length >= 2 && (
         <div className="annex">
@@ -525,14 +525,14 @@ export function EventPanel({ id, extra }: { id: string; extra?: React.ReactNode 
           <button disabled={!annexFrom || !annexTo || annexFrom === annexTo} onClick={() => s.execute((wd, en) => cmd.annex(wd, en, { spaceId: s.spaceId, layerId: s.layerId, eventId: id, from: annexFrom, to: annexTo }))}>Add annexation</button>
         </div>
       )}
-        <h4>Alternative versions</h4>
+        <h4>Variants of this event</h4>
         {variants.map((v) => (
           <div key={v.id} className={`row ${v.id === id ? 'sel' : ''}`}>
             <span onClick={() => s.set({ selection: { kind: 'event', id: v.id } })}>{v.name}</span>
-            {v.variant_active ? <span className="muted"> · active</span> : <button className="small" onClick={() => s.execute((wd) => cmd.activateVariant(wd, v.id))}>Use this version</button>}
+            {v.variant_active ? <span className="muted"> · active</span> : <button className="small" onClick={() => s.execute((wd) => cmd.activateVariant(wd, v.id))}>Use this variant</button>}
           </div>
         ))}
-        <button onClick={async () => { const n = await s.askText('Alternative version', 'Name of the alternative version', `${e.name} (alternative)`, 'Create'); if (n?.trim()) { const nid = s.execute((wd) => cmd.createVariant(wd, id, n.trim())); if (nid) s.set({ selection: { kind: 'event', id: nid } }); } }}>Create alternative version</button>
+        <button onClick={async () => { const n = await s.askText('New variant', 'Name of the variant', `${e.name} (variant)`, 'Create'); if (n?.trim()) { const nid = s.execute((wd) => cmd.createVariant(wd, id, n.trim())); if (nid) s.set({ selection: { kind: 'event', id: nid } }); } }}>+ Variant</button>
       </details>}
       {!base && <button className="danger" onClick={() => deleteNow(e.name, (wd) => cmd.deleteEvent(wd, id), () => { if (store.recordEventId === id) store.set({ recordEventId: null }); })} title="The event and its changes go; Undo brings them back" data-testid="event-delete">Delete event</button>}
     </div>
@@ -580,11 +580,11 @@ function PointPanel({ lon, lat }: { lon: number; lat: number }) {
             <button className="link" onClick={() => { s.setStarMode('stars'); s.selectStars([star.id]); }} data-testid="point-open-star">Open {star.name} in Stars mode</button>
           </div>
         )}
-      </> : <div className="muted">{lat.toFixed(4)}°, {lon.toFixed(4)}°</div>}
+      </> : <div className="muted">{Math.abs(lat).toFixed(2)}°{lat >= 0 ? 'N' : 'S'}, {Math.abs(lon).toFixed(2)}°{lon >= 0 ? 'E' : 'W'}</div>}
       <div className="stat" data-testid="point-owner">
         On {fmt(s.time, 'minute')}: {owner ? <><span className="swatch" style={{ background: owner.color }} /> <b>{owner.name}</b></> : <b>nobody</b>}
       </div>
-      {ev && <div>Since {ev.id === BASE_EVENT_ID ? 'the base world' : <>{fmt(a!.t, 'day')} (<a onClick={() => s.set({ selection: { kind: 'event', id: ev.id } })}>{ev.name}</a>)</>}</div>}
+      {ev && <div>Since {ev.id === BASE_EVENT_ID ? 'the starting map' : <>{fmt(a!.t, 'day')} (<a onClick={() => s.set({ selection: { kind: 'event', id: ev.id } })}>{ev.name}</a>)</>}</div>}
       <div>{next ? <>Until {fmt(next, 'day')}</> : 'No later change recorded'}</div>
       {owner && <button onClick={() => s.set({ selection: { kind: 'entity', id: owner.id } })}>Open {owner.name}</button>}
     </div>

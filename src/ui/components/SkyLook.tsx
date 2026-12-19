@@ -37,8 +37,20 @@ const SAMPLE = (() => {
   return { cat, holdings, wars: [['a', 'b']] as Array<[string, string]> };
 })();
 
-/** A look drawn small, on the sample patch of sky. */
-function SkyPicture({ look, w, h }: { look: SkyLook; w: number; h: number }) {
+/** (space-58, D583) For a solar system: a small Sun, and planets on their orbits (no realms). */
+const SOLAR_ORBITS = [1.6, 2.6, 3.8, 5.6, 7.6, 9.6];
+const SOLAR_SAMPLE = (() => {
+  const kinds = ['K5V', 'G8V', 'A1V', 'M2V', 'K1V', 'B8V'];
+  const stars: Star[] = SOLAR_ORBITS.map((r, i) => {
+    const a = 0.7 + i * 2.1;
+    return { id: i + 1, name: `P${i + 1}`, alt: '', x: r * Math.cos(a), y: r * Math.sin(a), z: 0, dist: r, absmag: 9 - (i % 3), spect: kinds[i], system: 0 };
+  });
+  stars.push({ id: 0, name: 'Sun', alt: '', x: 0, y: 0, z: 0, dist: 0, absmag: 1.5, spect: 'G2V', system: 0 });
+  return { radiusLy: 10, stars, byId: new Map(stars.map((s) => [s.id, s])) } as StarCatalogue;
+})();
+
+/** A look drawn small, on the sample patch of sky (or, `solar`, on a small solar system). */
+function SkyPicture({ look, w, h, solar = false }: { look: SkyLook; w: number; h: number; solar?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const c = ref.current;
@@ -48,11 +60,15 @@ function SkyPicture({ look, w, h }: { look: SkyLook; w: number; h: number }) {
     const ctx = c.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const view = { ...makeSpaceView({ ...spaceCamera(), lat: 32, zoom: 0.3 }, w, h, SAMPLE.cat.radiusLy, look.chart), unit: 0.34 };
-    new SpaceRenderer().render(ctx, view, SAMPLE.cat, {
+    if (solar) new SpaceRenderer().render(ctx, view, SOLAR_SAMPLE, {
+      transparent: false, grid: true, dropLines: false, names: 'none', holdings: new Map(), realmNames: false, wars: [],
+      look, rings: SOLAR_ORBITS.map((r) => ({ r, label: '' })), axisLabel: null,
+    });
+    else new SpaceRenderer().render(ctx, view, SAMPLE.cat, {
       transparent: false, grid: true, dropLines: true, names: 'none', holdings: SAMPLE.holdings, realmNames: false, wars: SAMPLE.wars,
       look, rings: [{ r: 5, label: '' }, { r: 10, label: '' }], axisLabel: null,
     });
-  }, [look, w, h]);
+  }, [look, w, h, solar]);
   return <canvas ref={ref} style={{ width: w, height: h }} />;
 }
 
@@ -89,7 +105,7 @@ export function SkyLookDialog({ inPanel }: { inPanel?: boolean } = {}) {
   const changedFromPreset = !base ? look.preset !== 'natural' : (Object.keys(base) as Array<keyof SkyLook>).some((k) => k !== 'chart' && k !== 'preset' && JSON.stringify(base[k]) !== JSON.stringify(look[k]));
   const presetButton = (p: (typeof SKY_PRESETS)[number]) => (
     <button key={p.id} className={`sky-preset ${look.preset === p.id ? 'on' : ''}`} onClick={() => preset(p.id)} title={p.name} data-testid={`sky-preset-${p.id}`}>
-      <SkyPicture look={skyLookOf({ ...presetLook(p.id), chart: !!p.look.chart })} w={112} h={64} />
+      <SkyPicture look={skyLookOf({ ...presetLook(p.id), chart: !!p.look.chart })} w={112} h={64} solar={solarHere} />
       <span>{p.name.replace(/ \(.*\)$/, '').replace(/^Chart: (.)/, (_m, c: string) => c.toUpperCase())}</span>
     </button>
   );

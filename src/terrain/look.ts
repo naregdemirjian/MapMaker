@@ -34,6 +34,8 @@ export interface TerrainLook {
    * from the heights). Only the Earth's; left out when off.
    */
   rich?: boolean;
+  /** (planets-118, D585) Where the relief's light comes from, degrees from north (east 90); left out: the north-west, 315. */
+  lightFrom?: number;
 }
 
 export const DEFAULT_TERRAIN_LOOK: TerrainLook = { colours: true, relief: true, overTerritories: false, seaFloor: true, strength: 1, palette: 'natural', detail: true, photo: true, climate: false };
@@ -50,6 +52,7 @@ export function terrainLookOf(raw: unknown): TerrainLook | null {
     seaFloor: bool(r.seaFloor, d.seaFloor), strength, palette: typeof r.palette === 'string' && r.palette in PALETTES ? (r.palette as TerrainPalette) : d.palette,
     detail: bool(r.detail, d.detail), photo: bool(r.photo, d.photo), climate: bool(r.climate, d.climate),
     ...(r.rich === true ? { rich: true } : {}),
+    ...(typeof r.lightFrom === 'number' && Number.isFinite(r.lightFrom) && Math.round(r.lightFrom) % 360 !== 315 ? { lightFrom: ((Math.round(r.lightFrom) % 360) + 360) % 360 } : {}),
   };
 }
 
@@ -169,10 +172,12 @@ export function invertPlane(kind: ProjectionName, x: number, y: number): [number
 }
 
 /** The light: from the north-west, 35° above the horizon (east, north, up). */
-export const LIGHT: [number, number, number] = (() => {
-  const az = (315 * Math.PI) / 180, alt = (35 * Math.PI) / 180;
+export const LIGHT: [number, number, number] = lightFrom(315);
+/** (planets-118, D585) The relief's light from a direction (degrees from north), 35° up (east, north, up). */
+export function lightFrom(deg: number): [number, number, number] {
+  const az = (deg * Math.PI) / 180, alt = (35 * Math.PI) / 180;
   return [Math.sin(az) * Math.cos(alt), Math.cos(az) * Math.cos(alt), Math.sin(alt)];
-})();
+}
 
 /**
  * (D292) The sea seen as from space: its colour by its depth as the Earth's photograph has it (Sentinel-2 cloudless,

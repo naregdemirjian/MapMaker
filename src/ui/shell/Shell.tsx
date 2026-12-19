@@ -20,11 +20,23 @@ import { STEP_HOW } from '../flat-tool-state.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, flatOf } from '../../domain/flat.ts';
 import { FlatTop } from '../components/FlatBuild.tsx';
 import { UndoButtons, LastChange, SavedMark } from '../components/UndoButtons.tsx';
-import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour } from '../flat-views.ts';
+import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour, startSideLine } from '../flat-views.ts';
 import { terrainSourceOf } from '../../world-model/world-settings.ts';
 import { globeScope } from '../map-views.ts';
 
 /** The studios, and what belongs to every one of them: the map viewed, search, undo and redo, the page's layout. */
+/** (D578, history-18) The keys of a drawing tool, for the bottom line (how it is used is said above the map). */
+function toolKeys(id: string): string {
+  switch (id) {
+    case 'lasso': return 'I: Give to the country under the pointer · 1–9: the last chosen · 0: nobody.';
+    case 'polygon': return 'Click its line: a point more · I, 1–9, 0: who gets it.';
+    case 'pen': return 'Enter: finish · Ctrl+Z or Backspace: the last point back · Ctrl+Y: put it back.';
+    case 'erase': return 'Drag across borders.';
+    case 'vertex': return 'Double-click a border: a new point · Delete: the point under the pointer.';
+    default: return '';
+  }
+}
+
 export function StudioBar() {
   const s = useStore();
   const page = s.pageNow(), studio = studioOf(page), name = PAGES.find((p) => p.id === page)!.name;
@@ -160,6 +172,7 @@ function ViewButton() {
                 {t.id === 'heights' && flat.f.heights && <span className="view-hour" title="The hour of the shadows (a spring day).">shadows at <select value={flat.f.hour} onChange={(e) => setShadowHour(Number(e.target.value))} data-testid="flat-hour">{SHADOW_HOURS.map((h) => <option key={h} value={h}>{h}:00</option>)}</select></span>}
               </label>
             ))}
+            {!presenting && <button className="view-sub link" onClick={() => { startSideLine(); setOpen(false); }} data-testid="view-side-line" title="Drag a line on the map to see its buildings from the side">Side view along a line…</button>}
           </div>}
           {/* (D551, views-42) In Presentation the globe is not missing without a word. */}
           {presenting && s.world?.get('map_space', s.spaceId) && globeScope(s.world.get('map_space', s.spaceId)) && <div className="view-note" data-testid="view-globe-films">Films of the globe are made in the Globe view, under Pictures and films.</div>}
@@ -182,6 +195,21 @@ function framingVisits(): number {
 const FOOTER_KEY = 'mapmaker.viewMenuOpened', FOOTER_TIMES = 3;
 function openedTimes(): number { try { return Number(localStorage.getItem(FOOTER_KEY)) || 0; } catch { return 0; } }
 
+// (looks-96) A drawing tool's long help in the status line the first few times it is taken; then its name and key,
+// the help behind a ? (counted per tool, on this computer).
+const TOOL_SEEN_KEY = 'mapmaker.toolHintSeen', TOOL_HINT_TIMES = 4;
+function toolSeen(): Record<string, number> { try { return JSON.parse(localStorage.getItem(TOOL_SEEN_KEY) ?? '{}') as Record<string, number>; } catch { return {}; } }
+function useToolSeen(id: string | undefined): number {
+  const [n, setN] = useState(() => (id ? toolSeen()[id] ?? 0 : 0));
+  useEffect(() => {
+    if (!id || id === 'select') return;
+    const all = toolSeen(), now = (all[id] ?? 0) + 1;
+    setN(now - 1);
+    try { localStorage.setItem(TOOL_SEEN_KEY, JSON.stringify({ ...all, [id]: now })); } catch { /* not kept */ }
+  }, [id]);
+  return n;
+}
+
 /** Along the bottom: what the tool in hand does (or the page, where there are no tools), and the state of the history. */
 export function StatusBar() {
   const s = useStore();
@@ -191,19 +219,24 @@ export function StatusBar() {
   const globeHere = s.globeShown() && page !== 'timeline';
   const solarGlobe = globeHere && globeScope(s.world?.get('map_space', s.spaceId)) === 'solar';
   // (D500, shell-42) With help texts off the line names the page or the tool in hand only; its hint waits behind a ?.
-  const quiet = !useHelp().on;
+  const seen = useToolSeen(s.tool);
+  const quiet = !useHelp().on || (!!tool && tool.id !== 'select' && !presents(page) && hasTools(page) && !globeHere && seen >= TOOL_HINT_TIMES);
   const hint = (
         // (present-70, D529) With no shot chosen, how to choose one; the framing hint steps aside after a few visits.
         presents(page) ? (!s.shotId ? 'Choose a shot on the left, or make one with + Shot.' : framingVisits() > 5 ? <><b>Presentation</b> · {page === 'shots' ? 'Shots' : 'Export'}</> : <>Drag to frame; drag the title, date and boxes to place them.<Help text="Drag and scroll to frame the shot; drag the title, date and boxes to place." /></>)
           // (D548, timeline-97) The globe's help only where the globe is the page's map: on the Timeline its own help; on a
           // solar system its own views.
-          : globeHere ? <><b>Globe view</b> · {solarGlobe ? 'A planet of this solar system as a globe in space. Drag to turn it, right-drag to look around, scroll to come closer; Space runs its clock. To see the whole system again, choose View › Orbits or Side by side.' : 'This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Map or Terrain (or take a tool in hand).'}</>
+          : globeHere ? <><b>Globe view</b> · {solarGlobe ? 'A planet of this solar system as a globe in space. Drag to turn it, right-drag to look around, scroll to come closer; Space runs its clock. To see the whole system again, choose View › Orbits or Side by side.' : 'This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Plain map or Terrain (or take a tool in hand).'}</>
+          // (words-8) The Timeline's tracks: one short sentence, the best tip first; the rest on hover.
+          : page === 'timeline' && s.timelineView !== 'story' ? <><b>Timeline</b> · <span title={keyWords('Drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.')}>Double-click empty time on a track for a new event there.</span></>
           : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' && s.timelineView === 'story' ? keyWords(storyHint(s.storyTool)) : page === 'timeline' ? <span title={keyWords('Double-click empty time for a new event; drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.')}>{keyWords(' Double-click empty time for an event; drag one to move it, its ends to retime it; F zooms to it, Home shows all.')}</span> : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
           // (input-20) Every drawing tool's help says how to move the map with the tool in hand (not Shift+drag, which
           // draws); on a Mac the hints write the Command sign for Ctrl (input-32).
           // (flatcity-13) A building tool of a flat map: its own name and how-to.
           : tool?.id === 'build' && flatOf(s.world?.get('map_space', s.spaceId)) ? <><b>{[...BUILD_STEPS, ...MAKE_STEPS, ...HELP_STEPS].find((x) => x.id === s.flatTool.step)?.name ?? tool.name}</b> · {keyWords(STEP_HOW[s.flatTool.step] ?? tool.hint)}. To move the map: drag with the right or middle button.</>
-          : tool ? <><b>{tool.name} ({tool.key})</b> · {keyWords(tool.id === 'select' ? selectHint(s.world, s.spaceId, page) : tool.hint)}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
+          // (D578, history-18) The tool's name and its keys: how it is used is said once, in the strip above the map
+          // (the Select tool's hint is all keys; the whole hint of any tool on hover there).
+          : tool ? <><b>{tool.name} ({tool.key})</b> · {tool.id === 'select' ? keyWords(selectHint(s.world, s.spaceId, page)) : keyWords(toolKeys(tool.id))}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
   // (The framing hint stays: present-12.)
   const named = presents(page) ? null : globeHere ? <b>Globe view</b> : !hasTools(page) ? <b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
   // (start-44, D552) Before the first map: no hints about countries, and no History Health.

@@ -7,7 +7,7 @@ import type { Engine } from '../temporal-engine/engine.ts';
 import { isBaseEvent } from '../world-model/schema.ts';
 import { describeRelation } from './commands.ts';
 
-export type SearchKind = 'entity' | 'feature' | 'event' | 'relation' | 'layer';
+export type SearchKind = 'entity' | 'feature' | 'event' | 'relation' | 'layer' | 'map';
 export interface SearchResult {
   kind: SearchKind;
   id: string;
@@ -72,7 +72,7 @@ export function search(world: World, engine: Engine | null, text: string, limit 
     if (isBaseEvent(ev.id) || (engine && !engine.lists(ev))) continue;
     let score = nameScore(ev.name, q) * 10, context = '';
     if (!score) { const s = snippet(ev.description, q); if (s) { score = 2; context = s; } }
-    add({ kind: 'event', id: ev.id, title: ev.name, what: ev.variant_group && !ev.variant_active ? 'Event (inactive alternative)' : 'Event', context }, score);
+    add({ kind: 'event', id: ev.id, title: ev.name, what: ev.variant_group && !ev.variant_active ? 'Event (inactive variant)' : 'Event', context }, score);
   }
   for (const r of world.all('relation')) {
     const title = describeRelation(world, r);
@@ -80,7 +80,10 @@ export function search(world: World, engine: Engine | null, text: string, limit 
     if (!score) { const s = snippet(r.notes, q); if (s) { score = 2; context = s; } }
     add({ kind: 'relation', id: r.id, title, what: 'Relationship', context }, score);
   }
-  for (const l of world.all('layer')) add({ kind: 'layer', id: l.id, title: l.name, what: `Layer on ${world.get('map_space', l.space_id)?.name ?? 'a map'}`, context: '' }, nameScore(l.name, q) * 3);
+  // (words-141) "A layer of “The solar system”", no capital mid-line.
+  for (const l of world.all('layer')) add({ kind: 'layer', id: l.id, title: l.name, what: `A layer of “${world.get('map_space', l.space_id)?.name ?? 'a map'}”`, context: '' }, nameScore(l.name, q) * 3);
+  // (words-68) The project's maps by name: choosing one opens it.
+  for (const m of world.all('map_space')) add({ kind: 'map', id: m.id, title: m.name, what: 'Map', context: '' }, nameScore(m.name, q) * 4);
   // Best first; among equals, shorter names (closer matches) first, then alphabetical.
   out.sort((a, b) => b.score - a.score || a.title.length - b.title.length || a.title.localeCompare(b.title));
   return out.slice(0, limit);

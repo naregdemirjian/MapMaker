@@ -58,7 +58,10 @@ function nearCity(s: S, f: EffectRow): string | null {
 /** One line saying what a change does. */
 export function describeEffect(s: S, f: EffectRow): string {
   const w = s.world!;
-  const name = (v: string | null) => (v ? w.get('entity', v)?.name ?? '(deleted)' : 'nobody');
+  // (scale-4, D587) Its name on the event's date beside the one given, where they differ ("China (then Republic of China)").
+  const ev = w.get('event', f.event_id), at = ev ? fromStore(ev.start_day, ev.start_ms) : null;
+  const then = (id: string, given: string) => { const n = at ? s.engine?.nameAt(id, at) : null; return n && n !== given ? `${given} (then ${n})` : given; };
+  const name = (v: string | null) => (v ? (w.get('entity', v) ? then(v, w.get('entity', v)!.name) : '(deleted)') : 'nobody');
   if (f.kind === 'annex') {
     const i = parseJSON<{ from: string; to: string }>(f.intent, { from: '', to: '' });
     return `${name(i.to)} annexes everything ${name(i.from)} holds`;
@@ -91,7 +94,7 @@ export function describeEffect(s: S, f: EffectRow): string {
   const city = few ? nearCity(s, f) : null;
   const parts = !few
     ? [`${owners.length} countries (${owners.slice(0, 3).map((o) => o.name).join(', ')}, …)`]
-    : owners.map((o) => (o.id ? `${o.name} gains ${aboutKm2(o.km2)}` : `${aboutKm2(o.km2)} left to nobody`));
+    : owners.map((o) => (o.id ? `${then(o.id, o.name)} gains ${aboutKm2(o.km2)}` : `${aboutKm2(o.km2)} left to nobody`));
   const several = !!f.space_id && w.all('layer').filter((l) => l.space_id === f.space_id && l.kind === 'partition').length > 1;
   const layer = several && f.layer_id ? w.get('layer', f.layer_id)?.name : '';
   return `${layer ? `${layer}: ` : ''}${parts.join('; ')}${city ? ` near ${city}` : ''}${f.at_day !== null ? ` (at ${momentText(fromStore(f.at_day, f.at_ms ?? 0))})` : ''}`;
@@ -112,6 +115,22 @@ export function changeOwners(s: S, f: EffectRow, area = true): Array<{ id: strin
     if (area && arr) for (const leaf of leaves) o.km2 += arr.faceArea(leaf) * (radius / 1000) ** 2;
   }
   return [...by.values()].sort((a, b) => (area ? b.km2 - a.km2 : 0) || b.parcels - a.parcels);
+}
+
+/** (properties-44) The rings of the land a change gives, to outline it on the map (at most a few thousand pieces). */
+export function changeRings(s: S, f: EffectRow): Array<Array<[number, number]>> | null {
+  const w = s.world!;
+  if (f.kind !== 'assign' || !f.space_id || f.space_id !== s.spaceId) return null;
+  const arr = w.arrangements.get(f.space_id);
+  if (!arr) return null;
+  const res = parseJSON<Resolution>(f.resolution, { set: [] });
+  const out: Array<Array<[number, number]>> = [];
+  let n = 0;
+  for (const [faces] of res.set) for (const leaf of leafDescendants(arr, faces)) {
+    if (++n > 4000) return out;
+    for (const r of arr.faceRingsLonLat(leaf)) if (r.length >= 3) out.push(r as Array<[number, number]>);
+  }
+  return out.length ? out : null;
 }
 
 /** The middle of the land a change gives, as longitude and latitude (where an expansion starts from at first). */
@@ -200,7 +219,7 @@ export function ChangePanel({ id }: { id: string }) {
   const choose = (g: EffectRow | undefined) => g && s.set({ selection: { kind: 'change', id: g.id } });
   return (
     <div className="panel" data-testid="change-panel">
-      <button className="link back" onClick={() => s.set({ selection: { kind: 'event', id: ev.id } })} title={base ? 'The map before any event, plus changes made without an event.' : undefined} data-testid="change-back">← {base ? 'Starting map' : ev.name}</button>
+      <button className="link back" onClick={() => s.set({ selection: { kind: 'event', id: ev.id } })} title={base ? 'The map before any event, plus changes made without an event.' : undefined} data-testid="change-back">← {base ? 'The starting map' : ev.name}</button>
       <h3 data-testid="change-title">{describeEffect(s, f)}</h3>
       <PropGroup id="change:change" title="Change">
         <div className="muted" data-testid="change-when">{i >= 0 ? `Change ${i + 1} of ${list.length}` : 'A change'}{at ? ` · ${fmt(at)}` : ''}</div>
@@ -208,7 +227,7 @@ export function ChangePanel({ id }: { id: string }) {
           {at && <button onClick={() => s.setTime(at)} data-testid="change-goto">Go to its date</button>}
           <button disabled={i <= 0} onClick={() => choose(list[i - 1])} data-testid="change-prev" title="The change before it in the event">Previous</button>
           <button disabled={i < 0 || i >= list.length - 1} onClick={() => choose(list[i + 1])} data-testid="change-next" title="The change after it in the event">Next</button>
-          <button className="danger" onClick={() => { s.execute((wd) => cmd.deleteEffect(wd, f.id)); if (!s.world!.get('effect', f.id)) s.set({ selection: { kind: 'event', id: ev.id } }); }} data-testid="change-remove">Remove</button>
+          <button className="danger" onClick={() => { s.execute((wd) => cmd.deleteEffect(wd, f.id)); if (!s.world!.get('effect', f.id)) s.set({ selection: { kind: 'event', id: ev.id } }); }} data-testid="change-remove">Delete</button>
         </div>
       </PropGroup>
       {animatable && (

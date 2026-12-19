@@ -109,10 +109,12 @@ export async function renameMapAsked(spaceId: string): Promise<void> {
 
 /** A copy of a map with all that is on it, opened. */
 export function copyMapNow(spaceId: string): void {
-  const s = store, id = s.execute((w) => copyMap(w, spaceId));
+  const s = store, from = s.spaceId === spaceId ? s.camera : null, id = s.execute((w) => copyMap(w, spaceId));
   if (!id) return;
   s.openMap(id);
   s.showMap();
+  // (journeys-23) The copy opens where its map was seen, not zoomed out to the whole world.
+  if (from) s.setCamera({ ...from });
   s.result(`“${s.world!.get('map_space', id)!.name}” is a copy with everything on it; the two change apart from now on.`);
 }
 

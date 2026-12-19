@@ -17,12 +17,20 @@ import { HelpNote } from '../components/Help.tsx';
 import { recentDesigned } from '../looks-stage.ts';
 import type { World } from '../../world-model/world.ts';
 import type { MenuItem } from '../store.ts';
+import { isSpaceMap, spaceSettingsOf } from '../../world-model/world-settings.ts';
 
 /** A part of a thing's design: its Looks panel group (and the place in it), and what it holds now. */
 export interface Part { id: string; name: string; group: string; inner?: string; holds: string; drawing?: string; chip?: string; shown?: boolean; toggle?: (on: boolean) => void }
 
 const on = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const political = (t?: string) => t === 'polity' || t === 'faction';
+/** (D567, looks-93) A layer's drawings by hand, over the whole map (the last drawn uppermost), as parts. */
+function layerDrawingParts(id: string): Part[] {
+  const s = store, w = s.lookWorld ?? s.world;
+  if (!w) return [];
+  return cmd.drawingsOfOwner(w, id).slice().reverse().map((d) => ({ id: `drawing:${d.id}`, name: d.name, group: 'drawing:fundamentals', holds: `over the whole map${d.stroke ? ', a line' : ''}${d.fill ? ', filled' : ''}`, chip: d.fill ?? d.stroke?.color, drawing: d.id,
+    shown: d.on, toggle: (v: boolean) => s.executeLooks((wd) => cmd.updateDrawing(wd, id, d.id, { on: v })) }));
+}
 
 /** What is designed, and its parts (null: nothing chosen that has looks). */
 export function partsOf(w: World, sel: ReturnType<typeof useStore>['selection']): { name: string; kind: string; parts: Part[] } | null {
@@ -36,7 +44,7 @@ export function partsOf(w: World, sel: ReturnType<typeof useStore>['selection'])
       const fx = look?.effects ?? [];
       const layer = w.get('layer', s.layerId);
       const pairs = layer?.kind === 'partition' ? (layerBordersOf(parseJSON<{ borders?: unknown }>(layer.style, {}).borders)?.pairs ?? []).filter((p) => p.a === e.id || p.b === e.id).length : 0;
-      const labelOwn = Object.keys(st.label ?? {}).filter((k) => k !== 'hidden' && k !== 'text').length;
+      const labelOwn = Object.keys(st.label ?? {}).filter((k) => k !== 'hidden' && k !== 'text' && k !== 'at' && k !== 'angle').length;
       const picture = st.fill && st.fill.kind !== 'color' ? (st.fill.kind === 'image' ? (st.fill.asset?.startsWith('data/flags/') ? 'a flag' : 'a picture') : 'a video') : null;
       const anyOn = fx.some((x) => x.on);
       return {
@@ -48,7 +56,7 @@ export function partsOf(w: World, sel: ReturnType<typeof useStore>['selection'])
           { id: 'effects', name: look ? 'Effects: its own' : 'Effects: same as its layer', group: 'entity:look', inner: '.country-look', holds: !look ? '' : fx.length ? fx.map((x) => EFFECT_NAMES[x.kind]).join(', ') : 'none',
             ...(look && fx.length ? { shown: anyOn, toggle: (v: boolean) => s.executeLooks((wd) => cmd.setCountryLook(wd, e.id, { ...look, effects: look.effects.map((x) => ({ ...x, on: v })) })) } : {}) },
           { id: 'border', name: 'Border', group: 'entity:look', inner: '.country-borders', holds: pairs ? on(pairs, 'special border', 'special borders') : 'as its layer\'s' },
-          { id: 'label', name: 'Label', group: 'entity:label', holds: st.label?.hidden ? 'hidden' : `${st.label?.text ? `“${st.label.text}”, ` : ''}${labelOwn ? 'its own look' : 'as all labels'}`,
+          { id: 'label', name: 'Label', group: 'entity:label', holds: st.label?.hidden ? 'hidden' : `${st.label?.text ? `“${st.label.text}”, ` : ''}${labelOwn ? 'its own look' : 'as all labels'}${st.label?.at ? ', placed by hand' : ''}`,
             shown: !st.label?.hidden, toggle: (v: boolean) => s.executeLooks((wd) => cmd.setEntityStyle(wd, e.id, { label: { ...(st.label ?? {}), hidden: v ? undefined : true } })) },
           // (Its drawings by hand, D251: the last drawn uppermost.) (looks-132) Named once.
           ...cmd.drawingsOfEntity(e).slice().reverse().map((d) => ({ id: `drawing:${d.id}`, name: d.name, group: 'drawing:fundamentals', holds: `${d.mode === 'pattern' ? 'repeated over it' : 'on the land'}${d.stroke ? ', a line' : ''}${d.fill ? ', filled' : ''}`, chip: d.fill ?? d.stroke?.color, drawing: d.id,
@@ -81,13 +89,14 @@ export function partsOf(w: World, sel: ReturnType<typeof useStore>['selection'])
     // (looks-99) A layer of areas, lines or points, or of conditions, has no look of its own: its things, each with theirs.
     if (isFeatureKind(l.kind) || l.kind === 'field') {
       const things = w.all('feature').filter((f) => f.layer_id === l.id);
-      return { name: l.name, kind: 'Layer', parts: things.slice(0, 12).map((f) => ({ id: `feature:${f.id}`, name: f.name || 'Unnamed', group: '', holds: 'its own look' })) };
+      return { name: l.name, kind: 'Layer', parts: [...layerDrawingParts(l.id), ...things.slice(0, 12).map((f) => ({ id: `feature:${f.id}`, name: f.name || 'Unnamed', group: '', holds: 'its own look' }))] };
     }
     const st = parseJSON<{ fill?: string; fillOpacity?: number; borders?: unknown; look?: unknown }>(l.style, {});
     const b = layerBordersOf(st.borders);
     return { name: l.name, kind: 'Layer', parts: [
       { id: 'fill', name: 'Fill and look', group: 'layer:fill', holds: `${({ solid: 'Solid', hatch: 'Stripes', cross: 'Crossed stripes', dots: 'Dots' } as Record<string, string>)[st.fill ?? 'solid'] ?? 'Solid'}, ${Math.round((st.fillOpacity ?? 0.78) * 100)} %${st.look ? ', with effects' : ''}` },
       { id: 'borders', name: 'Borders and front lines', group: 'layer:borders', holds: b?.between || b?.coast ? 'styled' : 'a plain line' },
+      ...layerDrawingParts(l.id),
     ] };
   }
   if (sel?.kind === 'feature') {
@@ -173,7 +182,7 @@ function kinds(w: World, s: ReturnType<typeof useStore>): Array<{ label: string;
     { label: 'A group…', testId: 'parts-kind-group', items: w.all('entity_group').map((g) => ({ name: g.name, kind: 'group', id: g.id })) },
     { label: 'A layer…', testId: 'parts-kind-layer', items: w.all('layer').filter((l) => l.space_id === s.spaceId).map((l) => ({ name: l.name, kind: 'layer', id: l.id })) },
     { label: 'A city…', testId: 'parts-kind-city', items: ents((t) => t === 'settlement') },
-    { label: 'A person…', testId: 'parts-kind-person', items: ents((t) => t === 'character') },
+    { label: 'A character…', testId: 'parts-kind-person', items: ents((t) => t === 'character') },
     { label: 'An area, a line or a point…', testId: 'parts-kind-feature', items: w.all('feature').map((f) => ({ name: f.name || 'Unnamed', kind: 'feature', id: f.id })) },
     { label: 'An event…', testId: 'parts-kind-event', items: w.all('event').filter((e) => !e.id.startsWith('evt_base')).map((e) => ({ name: e.name, kind: 'event', id: e.id })) },
   ].filter((k) => k.items.length);
@@ -189,6 +198,31 @@ const WHOLE: Array<{ id: 'labels' | 'cities' | 'map'; name: string; holds: strin
 /** (looks-91) A part lit on the map while the pointer rests on it. */
 const lite = (p: Part | null) => { const want = p && !p.id.startsWith('feature:') ? p.id : null; if (store.partLit !== want) store.set({ partLit: want }); };
 
+/** (space-103, D583) The parts of a map of space, as the Looks panel's look of it holds them. */
+function skyParts(solar: boolean): Array<{ id: string; name: string; holds: string }> {
+  return [
+    ...(solar ? [{ id: 'planets', name: 'Sun and planets', holds: 'as photographed or drawn' }] : []),
+    { id: 'seen', name: 'Seen as', holds: 'in three dimensions or a flat chart' },
+    { id: 'stars', name: 'Stars', holds: 'colours, sizes, glows' },
+    { id: 'sky', name: 'Sky', holds: 'its colour and glow' },
+    { id: 'lines', name: solar ? 'Orbits, lines and names' : 'Lines, lanes and names', holds: 'grid, orbits, names' },
+    { id: 'realms', name: 'Realms', holds: 'held stars, borders' },
+  ];
+}
+
+/** Brings a part of the look of a map of space forward in the Looks panel: opened, scrolled to and lit. */
+function focusSkyPart(id: string) {
+  store.set({ selection: null, multi: null, designAll: 'map', drawingId: null });
+  store.openPanel('looks');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const el = document.querySelector<HTMLElement>(`.looks-panel [data-sky-part="${id}"]`);
+    if (!el) return;
+    if (el instanceof HTMLDetailsElement) el.open = true;
+    el.scrollIntoView({ block: 'start' });
+    el.classList.remove('part-lit'); void el.offsetWidth; el.classList.add('part-lit');
+  }));
+}
+
 export function LookPartsPanel() {
   const s = useStore();
   const w = s.lookWorld ?? s.world!;
@@ -201,6 +235,10 @@ export function LookPartsPanel() {
   const recent = recentDesigned().filter((r) => `${r.kind}:${r.id}` !== curKey).map((r) => ({ ...r, name: nameOf(w, r) })).filter((r) => r.name).slice(0, 5);
   const whole = !sel && s.designAll ? WHOLE.find((x) => x.id === s.designAll) : null;
   const nothingYet = !w.all('entity').length && !w.all('feature').length;
+  const sp = w.get('map_space', s.spaceId);
+  const spaceParts = !sel && isSpaceMap(sp) && (!s.designAll || s.designAll === 'map') ? skyParts(spaceSettingsOf(sp)?.catalogue === 'solar') : null;
+  // (looks-17) On a space map, what is about countries only once the project has powers.
+  const political = w.get('map_space', s.spaceId)?.kind !== 'space' || w.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
   // (looks-81) A new drawing begins with the design tool used last.
   const lastTool = s.tool === 'shape' || s.tool === 'draw-pen' || s.tool === 'draw-brush' || s.tool === 'draw-text' ? s.tool : (s.lastDesignTool ?? 'shape');
   return (
@@ -219,8 +257,8 @@ export function LookPartsPanel() {
               </li>
             ))}
           </ul>
-          {sel?.kind === 'entity' && (what.kind === 'Country' || what.kind === 'Faction') && (
-            <button className="small parts-add" onClick={() => { const cur = s.selection; if (cur?.kind !== 'entity') return; const id = s.executeLooks((wd) => cmd.addDrawing(wd, cur.id, { stroke: s.drawNew.stroke, fill: s.drawNew.fill })); if (id !== undefined) { s.set({ drawingId: id, tool: lastTool }); s.design(); } }}
+          {((sel?.kind === 'entity' && (what.kind === 'Country' || what.kind === 'Faction')) || sel?.kind === 'layer') && (
+            <button className="small parts-add" onClick={() => { const cur = s.selection; if (cur?.kind !== 'entity' && cur?.kind !== 'layer') return; const id = s.executeLooks((wd) => cmd.addDrawing(wd, cur.id, { stroke: s.drawNew.stroke, fill: s.drawNew.fill })); if (id !== undefined) { s.set({ drawingId: id, tool: lastTool }); s.design(); } }}
               title="A new drawing, part of its design, drawn on the map with the design tool used last" data-testid="parts-add-drawing">+ Drawing</button>
           )}
           {/* (looks-80) Shown once there are effects of its own to save. */}
@@ -228,6 +266,14 @@ export function LookPartsPanel() {
             <button className="small parts-save" onClick={() => stack && void saveAsEffect(stack, `${what.name}'s look`)}
               title="Its effects (with its elevation and opacity) saved as a look of its own, under Saved looks, to give to anything" data-testid="parts-save-effect">Save this look…</button>
           )}
+        </>
+      ) : spaceParts ? (
+        // (space-103, D583) A map of space: its own parts, each bringing its settings forward in the Looks panel.
+        <>
+          <div className="parts-title" data-testid="parts-title"><b>The map</b> <span className="muted">{spaceParts.length} parts</span></div>
+          <ul className="parts-list" data-testid="parts-space">
+            {spaceParts.map((p) => <li key={p.id} className="part-li"><span className="part-eye none" aria-hidden="true" /><button className="part-row" onClick={() => focusSkyPart(p.id)} title={`${p.name}: its settings in the Looks panel`} data-testid={`part-sky-${p.id}`}><span className="part-name">{p.name}</span><span className="part-holds muted">{p.holds}</span></button></li>)}
+          </ul>
         </>
       ) : whole ? (
         <div className="parts-title" data-testid="parts-title"><b>{whole.name}</b> <span className="muted">{whole.holds}</span></div>
@@ -237,7 +283,7 @@ export function LookPartsPanel() {
       ) : (
         <p className="muted" data-testid="parts-none">Nothing chosen.</p>
       )}
-      <div className="parts-sub muted">Design something else</div>
+      <div className="parts-sub muted">Looks of something else</div>
       <ul className="parts-list">
         {group && <li><button className="part-row" onClick={() => choose('group', group.id)} data-testid="parts-other-group"><span className="part-name">Its group: {group.name}</span></button></li>}
         {recent.map((r) => <li key={`${r.kind}:${r.id}`}><button className="part-row" onClick={() => choose(r.kind, r.id)} data-testid={`parts-recent-${r.kind}`}><span className="part-name">{r.name}</span><span className="part-holds muted">designed last</span></button></li>)}
@@ -249,9 +295,9 @@ export function LookPartsPanel() {
           }}><span className="part-name">{k.label}</span></button></li>
         ))}
         {/* (Kept for the way to the layer viewed, D248.) */}
-        {w.get('layer', s.layerId) && !(sel?.kind === 'layer' && sel.id === s.layerId) && <li><button className="part-row" onClick={() => choose('layer', s.layerId)} data-testid="parts-other-layer"><span className="part-name">Layer: {w.get('layer', s.layerId)!.name}</span></button></li>}
-        {WHOLE.filter((x) => x.id !== 'cities' || w.all('entity').some((e) => e.type_id === 'settlement')).map((x) => (
-          <li key={x.id}><button className={`part-row ${whole?.id === x.id ? 'on' : ''}`} onClick={() => s.set({ selection: null, multi: null, designAll: x.id, drawingId: null })} data-testid={`parts-all-${x.id}`}><span className="part-name">{x.name}</span><span className="part-holds muted">{x.holds}</span></button></li>
+        {political && w.get('layer', s.layerId) && !(sel?.kind === 'layer' && sel.id === s.layerId) && <li><button className="part-row" onClick={() => choose('layer', s.layerId)} data-testid="parts-other-layer"><span className="part-name">Layer: {w.get('layer', s.layerId)!.name}</span></button></li>}
+        {WHOLE.filter((x) => (x.id !== 'cities' || w.all('entity').some((e) => e.type_id === 'settlement')) && (x.id !== 'labels' || political)).map((x) => (
+          <li key={x.id}><button className={`part-row ${whole?.id === x.id ? 'on' : ''}`} onClick={() => s.set({ selection: null, multi: null, designAll: x.id, drawingId: null })} data-testid={`parts-all-${x.id}`}><span className="part-name">{x.name}</span><span className="part-holds muted">{x.id === 'map' && isSpaceMap(sp) ? 'stars, sky, lines and names, realms' : x.holds}</span></button></li>
         ))}
       </ul>
       <HelpNote id="looks-parts"><p className="muted">A part chosen brings its settings forward in the Looks panel; its eye shows or hides it at once.</p></HelpNote>

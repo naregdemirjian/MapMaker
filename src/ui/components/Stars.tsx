@@ -36,7 +36,9 @@ export function StarPanel({ id }: { id: number }) {
   const st = cat?.byId.get(id);
   const body = solar ? BODIES.find((b) => b.id === id) : undefined;
   const moon = solar ? MOONS.find((m) => m.id === id) : undefined;
-  if (!cat || !st) return <div className="panel"><p className="muted">Loading the stars…</p></div>;
+  if (!cat) return <div className="panel"><p className="muted">Loading the stars…</p></div>;
+  // (A star no longer in this map: chosen on another map or taken away; not "loading" for ever.)
+  if (!st) return <div className="panel"><p className="muted" data-testid="star-missing">This star is not on this map.</p></div>;
   const system = systemOf(cat, id).map((x) => cat.byId.get(x)!);
   // (Planets of other stars, D118: the nearby star map only.)
   const known = !solar && !galaxy && spaceSettingsOf(s.world?.get('map_space', s.spaceId))?.catalogue === 'nearby' ? exoplanetsNow(() => s.notify())?.byStar.get(id) ?? [] : [];
@@ -97,7 +99,7 @@ export function StarPanel({ id }: { id: number }) {
       <label className="inline" title={`From ${fmt(s.time)}${s.recordEventId ? ' (in the event being recorded)' : ''}; the ${solar ? 'Planets' : 'Star systems'} tool gives several at once`}>Give to…
         <select value="" onChange={(e) => { const v = e.target.value; if (v === '') return; const all = solar ? [id] : systemOf(cat, id); s.execute((w) => cmd.holdStars(w, { spaceId: s.spaceId, stars: all, entity: v === '-' ? '' : v, mode: placementMode(), label: st.name })); }} data-testid="star-give">
           <option value="">Choose…</option>
-          {holder && <option value="-">Nobody (no longer held)</option>}
+          {holder && <option value="-" title="No longer held by anyone">Nobody</option>}
           {outlinerLists(s).political.filter((o) => o.id !== holder?.id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
       </label>

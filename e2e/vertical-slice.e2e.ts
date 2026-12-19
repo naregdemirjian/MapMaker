@@ -319,7 +319,7 @@ try {
     await page.getByTestId('new-entity-name').fill(A);
     await page.getByTestId('new-entity-create').click();
     await page.getByTestId('entity-panel').waitFor();
-    await page.getByTestId('tool-stack-territory').hover(); await page.getByTestId('tool-lasso').click();
+    await page.getByTestId('tool-stack-more-territory').click(); await page.getByTestId('tool-lasso').click();
     assert.equal(await page.getByTestId('paint-owner').inputValue(), await entityId(A), 'the new country is chosen in "Give to"');
     // The countries exist from the year 900 on: "correct this period" applies from the date being viewed.
     await setDate('900');
@@ -328,7 +328,7 @@ try {
     await page.getByTestId('choice-new').waitFor();
     // (D539) How long the change lasts is said once, under the correction.
     assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /Lasts until a later change/);
-    assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /No event is made; earlier dates stay as they are/);
+    assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /Without an event \(kept with the starting map\); earlier dates stay as they are/);
     assert.match((await page.getByTestId('correct-words').textContent()) ?? '', /900/);
     await screenshot('what-does-this-drawing-mean');
     await page.getByTestId('choice-correct').click();
@@ -350,7 +350,7 @@ try {
     await page.getByTestId('new-country').click();
     await page.getByTestId('new-entity-name').fill(B);
     await page.getByTestId('new-entity-create').click();
-    await page.getByTestId('tool-stack-territory').hover(); await page.getByTestId('tool-lasso').click();
+    await page.getByTestId('tool-stack-more-territory').click(); await page.getByTestId('tool-lasso').click();
     const { cx, cy } = await centre();
     await drawLasso(blob(cx + 75, cy, 100, 75));
     await page.getByTestId('choice-correct').click();
@@ -422,7 +422,7 @@ try {
     await page.getByTestId('event-create').click();
     await page.getByTestId('recording').waitFor();
     await expectDate('1 January 1450', 'creating the event moves to its start date');
-    await page.getByTestId('tool-stack-territory').hover(); await page.getByTestId('tool-lasso').click();
+    await page.getByTestId('tool-stack-more-territory').click(); await page.getByTestId('tool-lasso').click();
     await page.getByTestId('paint-owner').selectOption({ label: B });
     const { cx, cy } = await centre();
     await drawLasso(blob(cx - 75, cy, 40, 34));
@@ -448,7 +448,7 @@ try {
     assert.equal(await ownerAt(P.conq, '1 January 1450'), B);
     await setDate('1300');
     // Drawing over the area at an earlier date: the prompt says how long such a change would last.
-    await page.getByTestId('tool-stack-territory').hover(); await page.getByTestId('tool-lasso').click();
+    await page.getByTestId('tool-stack-more-territory').click(); await page.getByTestId('tool-lasso').click();
     const c = await toPage(P.conq);
     await drawLasso(blob(c[0], c[1], 12, 10));
     assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /until 1 January 1450, when “Test border war” changes it/);
@@ -463,10 +463,13 @@ try {
     page.once('dialog', (d) => void d.accept());
     await page.getByTestId('menu-file').click(); await page.getByTestId('command-versions').click();
     await page.locator('.modal .row', { hasText: 'Two countries drawn' }).getByRole('button', { name: 'Restore' }).click();
+    // (dialogs-44) What going back takes back is said first; Restore under it.
+    await page.getByTestId('restore-changes').waitFor();
+    await page.getByTestId('restore-confirm').click();
     await waitOwner(P.conq, '1451', A);
     assert.equal(await page.locator('.list-panel .row', { hasText: EVENT }).count(), 0, 'the event recorded after that version is gone');
     // (dialogs-74) A backup's size in its row's hover only.
-    assert.ok((await page.locator('.modal .row[title$="KB"]').getByRole('button', { name: 'Restore' }).count()) >= 1, 'automatic backups can be restored too');
+    assert.ok((await page.locator('.modal .row[title$="KB"]').getByRole('button', { name: 'Restore', exact: true }).count()) >= 1, 'automatic backups can be restored too');
     await screenshot('versions-and-backups');
     await page.locator('.modal-actions').getByRole('button', { name: 'Close' }).click();
     await saved();

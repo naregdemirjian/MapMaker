@@ -40,3 +40,24 @@ export function setShadowHour(hour: number, s: AppStore = store): void {
   const here = flatNow(s);
   if (here) s.execute((w) => setFlatView(w, here.spaceId, { hour }, 'Change the hour of the shadows'));
 }
+
+/** (flatcity-41, D584) The side view along a line: drawn on the map (the Skyline step's line, from anywhere), or along a chosen thing. */
+export function startSideLine(s: AppStore = store): void {
+  if (s.pageNow() !== 'map') s.jumpTo('map');
+  s.set({ tool: 'build', flatTool: { ...s.flatTool, step: 'skyline' }, flatDraft: [], flatSideDraw: true });
+}
+/** The side view along a road or river (its ends), or across a building (its longest way, reaching past it). */
+export function sideAlong(t: { kind: string; geom: number[] }, s: AppStore = store): void {
+  const g = t.geom;
+  if (g.length < 4) return;
+  let line: number[];
+  if (t.kind === 'road' || t.kind === 'river') line = [g[0], g[1], g[g.length - 2], g[g.length - 1]];
+  else {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < g.length; i += 2) { x0 = Math.min(x0, g[i]); x1 = Math.max(x1, g[i]); y0 = Math.min(y0, g[i + 1]); y1 = Math.max(y1, g[i + 1]); }
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = x1 - x0, h = y1 - y0, r = Math.max(w, h) * 1.5 + 40;
+    line = w >= h ? [cx - r, cy, cx + r, cy] : [cx, cy - r, cx, cy + r];
+  }
+  const old = s.flatSide?.space === s.spaceId ? s.flatSide : null;
+  s.set({ flatSide: { space: s.spaceId, line, band: old?.band ?? 60, tall: old?.tall ?? 1 }, flatSideDraw: false });
+}

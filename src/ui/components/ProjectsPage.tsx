@@ -337,12 +337,13 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
                     <div className="pp-card-head">
                       <KindIcon kind={d?.kind ?? null} />
                       {/* (dialogs-70, start-25) In plain letters: 'Earth and 2 more maps'. */}
-                      <span className="pp-card-kind" title={d?.maps.join(', ')}>{d ? (d.maps.length ? d.maps[0] + (d.maps.length > 1 ? ` and ${d.maps.length - 1} more ${d.maps.length === 2 ? 'map' : 'maps'}` : '') : 'No map yet') : ''}</span>
+                      {/* (D581, continuity-10) A damaged file said on its tile, with the way to recover it (Open asks). */}
+                      {d?.damaged ? <span className="pp-card-kind pp-damaged" title="Its file cannot be read. Open asks to recover it from its newest healthy automatic backup." data-testid={`pp-damaged-${p.id}`}>Damaged file</span> : <span className="pp-card-kind" title={d?.maps.join(', ')}>{d ? (d.maps.length ? d.maps[0] + (d.maps.length > 1 ? ` and ${d.maps.length - 1} more ${d.maps.length === 2 ? 'map' : 'maps'}` : '') : 'No map yet') : ''}</span>}
                       {p.id === openId ? <span className="pp-card-open" data-testid="pp-open-now">Open now</span> : <span className="pp-card-span">{d?.span ?? ''}</span>}
                     </div>
                     <Thumb p={p} stamp={s.thumbsAt} />
                     {/* (start-22, D555) One click opens: an Open button on the tile under the pointer (a click elsewhere chooses it). */}
-                    {renaming !== p.id && <button className="pp-tile-open" onClick={(e) => { e.stopPropagation(); open(p); }} onDoubleClick={(e) => e.stopPropagation()} data-testid={`pp-tile-open-${p.id}`}>{p.id === openId ? 'Go back to it' : 'Open'}</button>}
+                    {renaming !== p.id && <button className="pp-tile-open" onClick={(e) => { e.stopPropagation(); open(p); }} onDoubleClick={(e) => e.stopPropagation()} data-testid={`pp-tile-open-${p.id}`}>{p.id === openId ? 'Go back to it' : d?.damaged ? 'Recover…' : 'Open'}</button>}
                     <div className="pp-card-foot">
                       <div className="pp-card-text">
                         {renaming === p.id

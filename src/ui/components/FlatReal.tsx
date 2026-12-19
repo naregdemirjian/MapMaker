@@ -12,5 +12,5 @@ export function MakeReal({ things }: { things: readonly Thing[] }) {
     const made = s.execute((w) => makeReal(w, s.spaceId, things.map((t) => t.id)));
     if (made) s.result(`Made real: ${realWords(made) || 'nothing to add'}. They are things of the map now: move them, take them out, give them years.`);
   };
-  return <button className="small" onClick={go} title="Its drawn trees, lamps, pavement and hedges become editable things, no longer following its kind." data-testid="make-real">Make {things.length === 1 ? 'its' : 'their'} close-up real</button>;
+  return <button className="small" onClick={go} title="Its drawn trees, lamps, pavement and hedges become editable things, no longer following its kind." data-testid="make-real">Make {things.length === 1 ? 'its' : 'their'} close-up editable (trees, lamps, pavement)</button>;
 }

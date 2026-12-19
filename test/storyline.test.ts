@@ -120,6 +120,25 @@ test('story line: zoomed out, crowded events are gathered into one stop; zooming
   assert.equal(layoutStoryline(Array.from({ length: 8 }, (_, k) => ev(`s${k}`, 1)), opts()).stops.filter((s) => s.kind === 'gathered').length, 1);
 });
 
+test('story line (D569): zoomed out, names stack in the room above and below before events are gathered', () => {
+  const evs = Array.from({ length: 300 }, (_, k) => ev(`e${k}`, 1000 + k));
+  for (const ruler of ['even', 'time'] as const) {
+    const o = (reach: number) => opts({ step: 4, ruler, pxPerYear: 4, m: { reach } });
+    const one = layoutStoryline(evs, o(0));
+    let last = one.stops.length;
+    for (const reach of [100, 300]) {
+      const l = layoutStoryline(evs, o(reach));
+      assertNoOverlap(l);
+      assert.ok(l.stops.length >= last, `${ruler}, room ${reach}: no fewer named (${l.stops.length})`);
+      assert.equal(l.stops.reduce((n, s) => n + (s.kind === 'gathered' ? s.within : 1), 0), 300, 'every event in one of them');
+      const line = l.lines[0];
+      assert.ok(line.y - line.top <= reach && line.bottom - line.y <= reach, `${ruler}, room ${reach}: within the room`);
+      last = l.stops.length;
+    }
+    assert.ok(last >= one.stops.length * 3, `${ruler}: with room, several times as many named (${one.stops.length} to ${last})`);
+  }
+});
+
 test('story line: zoomed out, a longer event too short to open folds by itself, and opens again zoomed in', () => {
   const inside = Array.from({ length: 6 }, (_, k) => ev(`b${k}`, 1001 + k));
   const alone = layoutStoryline([ev('war', 1000, 1010), ...inside], opts({ step: 10 }));
@@ -161,4 +180,38 @@ test('story look: bends drawn smooth (as round as asked), metro, step, straight'
   const step = linePath([[0, 0], [100, -40]], { ...DEFAULT_STYLE.lines, bend: 'step', corner: 10 });
   assert.match(step, /Q50,0/);
   assert.match(linkPath([0, 0], [100, 0], 0), /^M0,0 Q50,0 100,0$/);
+});
+
+test('story line (D568): a note pinned to an event moves with its stop; unpinned, it stays; the event gone, its own place', async () => {
+  const { pinAnchor, pinnedPlace, pinAt, moveTo, nearestEvent } = await import('../src/ui/story-pin.ts');
+  const { newItem } = await import('../src/domain/story.ts');
+  const evs = [ev('a', 1000, null, ['g1']), ev('b', 1010, null, ['g2']), ev('c', 1020, null, ['g2'])];
+  const one = layoutStoryline(evs.map((e) => ({ ...e, lines: ['one'] })), opts({ lines: ['one'] }));
+  const groups = layoutStoryline(evs, opts({ lines: ['g1', 'g2'] }));
+  const at = (l: SLLaid) => (id: string) => pinAnchor(l.stops, l.grounds, id);
+  const b1 = at(one)('b')!, b2 = at(groups)('b')!;
+  assert.ok(b2.y !== b1.y, 'the event is on another line with a line for each group');
+  // A note placed 30 points right of and 80 above the stop of b, then pinned to it.
+  const note = newItem('note', { t: one.tOf(b1.x + 30), y: b1.y - 80 }) as Exclude<ReturnType<typeof newItem>, { kind: 'link' }>;
+  assert.equal(nearestEvent(one.stops, { x0: b1.x + 30, y0: b1.y - 80, x1: b1.x + 70, y1: b1.y - 40 }), 'b');
+  const pinned = { ...note, pin: pinAt('b', b1, one.xOf(note.t), note.y, 1) };
+  for (const l of [one, groups]) {
+    const p = pinnedPlace(pinned, at(l), 1, l.tOf), a = at(l)('b')!;
+    assert.ok(Math.abs(l.xOf(p.t) - (a.x + 30)) < 0.01 && Math.abs(p.y - (a.y - 80)) < 0.01, 'beside its stop on either layout');
+  }
+  // Zoomed further out than placed (k = 0.5): it keeps half its distance, as it is drawn half as large.
+  const half = pinnedPlace(pinned, at(groups), 0.5, groups.tOf);
+  assert.ok(Math.abs(half.y - (b2.y - 40)) < 0.01);
+  // Unpinned: as placed; the event gone (or hidden): its own date and height.
+  assert.equal(pinnedPlace(note, at(groups), 1, groups.tOf), note);
+  const gone = pinnedPlace(pinned, () => null, 1, groups.tOf);
+  assert.equal(gone.t, note.t); assert.equal(gone.y, note.y);
+  // Dragged 10 points down on the groups' layout: its distance from the stop follows.
+  const moved = moveTo(pinned, groups.xOf(pinnedPlace(pinned, at(groups), 1, groups.tOf).t), b2.y - 70, at(groups), 1, groups.tOf);
+  assert.deepEqual(moved.pin, { event: 'b', dx: 30, dy: -70 });
+  // Inside a gathered stop: by the gathered stop.
+  const many = Array.from({ length: 40 }, (_, k) => ev(`e${k}`, 1000 + k));
+  const far = layoutStoryline(many, opts({ step: 3 }));
+  const g = far.stops.find((s) => s.kind === 'gathered' && s.gathered!.includes('e5'))!;
+  assert.deepEqual(at(far)('e5'), { x: g.x0, y: g.y });
 });

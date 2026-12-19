@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Help } from './Help.tsx';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store.ts';
-import { flatOf, updateThing, type Thing } from '../../domain/flat.ts';
+import { flatOf, updateThing, thingById, type Thing } from '../../domain/flat.ts';
 import { ROOFS, roofOfKind } from '../../domain/flat-close.ts';
 import { kindsOf, addKind, changeKind, deleteKind, joinKind, resetKind, sizeForMap, overWater, meetsOf, KIND_BLOCKS, type KindBlock, type KindOf, type RoadClass, type Cover, type BuildingClass, type NameKind } from '../../domain/flat-kinds.ts';
 
@@ -169,4 +169,19 @@ export function SaveAsKind({ thing }: { thing: Thing }) {
 /** The kinds a chosen thing can be: those in the list, and its own if that was deleted since. */
 export function kindOptions(world: import('../../world-model/world.ts').World, block: KindBlock, value: unknown) {
   return kindsOf(world).listed(block, value).map((c) => <option key={c.id} value={c.id}>{c.name}</option>);
+}
+
+/** (flatcity-12, D584) On the Looks page, a chosen road, house, land or name: the settings of its kind, which all of that kind follow. */
+const THING_KIND: Record<string, [KindBlock, string] | undefined> = { road: ['road', 'cls'], area: ['area', 'cover'], building: ['building', 'cls'], name: ['name', 'nk'] };
+export function FlatThingKindLooks({ id }: { id: string }) {
+  const s = useStore();
+  const t = s.world ? thingById(s.world, id) : null, b = t ? THING_KIND[t.kind] : undefined;
+  if (!t || !b) return <div className="panel"><p className="muted" data-testid="looks-flat-none">This has no kind to design: its own settings are in Properties.</p></div>;
+  const kinds = kindsOf(s.world!), now = kinds.entry(b[0], String(t.props[b[1]] ?? '')).kind;
+  return (
+    <div className="panel" data-testid="looks-flat-kind">
+      <h3>{now.name} <span className="muted">· every {KIND_BLOCKS.find((k) => k.id === b[0])!.one} of this kind follows</span></h3>
+      <KindEditor block={b[0]} id={now.id} onChoose={(k) => s.execute((w) => updateThing(w, t.id, { props: { [b[1]]: k.id } }, 'Change the kind'))} />
+    </div>
+  );
 }

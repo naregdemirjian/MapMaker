@@ -23,7 +23,8 @@ const STYLE_WORDS: Record<ChangeStyle, { name: string; says: string }> = {
   fade: { name: 'Fade', says: 'The old colours dissolve into the new.' },
   cut: { name: 'Cut', says: 'The border changes at once.' },
 };
-const EASE_WORDS: Record<ChangeEase, string> = { smooth: 'Starts and ends gently', linear: 'At a steady pace', in: 'Starts gently', out: 'Ends gently' };
+// (words-165) Short enough not to be cut in the narrow column.
+const EASE_WORDS: Record<ChangeEase, string> = { smooth: 'Gentle ends', linear: 'Steady', in: 'Slow start', out: 'Slow end' };
 const TITLES: Record<Recipe['kind'], string> = { wave: 'Expand (wave)', retreat: 'Retreat', front: 'Attack (war front)', cession: 'Hand over stars', split: 'Break away', merge: 'Merge two powers', reach: 'Change of reach' };
 
 const at = (v: StoredAt): Instant => fromStore(v[0], v[1]);

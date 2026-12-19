@@ -71,7 +71,8 @@ export function ShortcutsDialog() {
     { title: 'Changing things', rows: [['Ctrl+Z', 'Undo'], ['Ctrl+Y or Ctrl+Shift+Z', 'Redo'], ...cmds((id) => ['delete', 'design'].includes(id))] },
     { title: 'Time', rows: [...cmds((id) => ['new-event', 'stop-recording', 'play', 'go-to-date', 'previous-change', 'next-change'].includes(id)), ['← →', 'Previous / next day'], ['Ctrl+← →', 'Previous / next week (Shift: month; Shift+Alt: year)'],
       ['Double-click the years or an event’s bar', 'Fit the whole history'], ['Double-click empty time in a track', 'A new event there']] },
-    { title: 'Tools (the map’s tool column)', rows: TOOLS.map((t): [string, string] => [t.key, `${t.name} (${TOOL_WHERE[t.group] ?? 'the map'})`]) },
+    // (words-21) The tools by where they work, so a letter used on two pages ('B') reads once in each.
+    ...[...new Set(TOOLS.map((t) => TOOL_WHERE[t.group] ?? 'the map'))].map((where) => ({ title: `Tools: ${where}`, rows: TOOLS.filter((t) => (TOOL_WHERE[t.group] ?? 'the map') === where).map((t): [string, string] => [t.key, t.name]) })),
     { title: 'The map, the mouse and the touchpad', rows: mapRows },
     { title: 'Flat and city maps', rows: flatRows },
     { title: 'The globe and space maps', rows: OTHER_SHORTCUTS.filter(([, w]) => /globe|star map/i.test(w)) },

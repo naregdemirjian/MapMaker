@@ -8,7 +8,7 @@ import { MapRenderer, DEFAULT_STYLE, EXPORT_QUALITY, STAR_PASSES, frontsMindLand
 import { FLAT_PASSES } from '../render-engine/flat-draw.ts';
 import { resolveLook, isPlainLook, mapStyleOf, basemapStyleOf, finishLook, type Look } from './looks.ts';
 import { makeView, viewBounds, partBounds, metresPerPixel, lonLatToScreen, type View } from '../render-engine/camera.ts';
-import { type ShotSettings, type OverlayRect, EVENTS_BOX_ID, timeAt, cameraAt, overlaysAt, drawOverlays, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart, cuesAt } from './sequence.ts';
+import { type ShotSettings, type OverlayRect, EVENTS_BOX_ID, joinProblem, timeAt, cameraAt, overlaysAt, drawOverlays, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart, cuesAt } from './sequence.ts';
 import { planVideo, VideoFileEncoder, UploadSink, type VideoPlan } from './video-encoder.ts';
 import { motionBlurOf, blurMoments, FrameAverage } from './motion-blur.ts';
 import { PHOTO_TEXTURES, RING_TEXTURE } from '../space/planet-photos.ts';
@@ -628,6 +628,33 @@ export async function preloadShot(world: World, shot: ShotSettings, frame: numbe
 
 export interface ExportResult { dir: string; checksums: Record<string, Record<number, string>>; frames: number; seconds: number; file?: string; bytes?: number }
 
+/**
+ * What a shot's frames need before the first is drawn (`f0`), so every frame is drawn from the same complete data: its
+ * map's pictures, stars and ground, its own pictures and videos, and the credit lines for the data drawn.
+ */
+async function shotData(world: World, shot: ShotSettings, f0: number): Promise<{ basemap: Basemap | null; terrain: Ground | null; videoFills: Parameters<typeof prepareVideos>[0]; credits: string[] }> {
+  const spaceMap = isSpaceMap(world.get('map_space', shot.spaceId));
+  // (Only the map of the stars around the Sun draws the HYG catalogue: invented stars, galaxies and the solar system are made here.)
+  const nearbyStars = spaceMap && spaceSettingsOf(world.get('map_space', shot.spaceId))?.catalogue === 'nearby';
+  // (A solar system as photographed, D191: its pictures loaded before the first frame, and credited.)
+  const solarPhotos = spaceMap && spaceSettingsOf(world.get('map_space', shot.spaceId))?.catalogue === 'solar' && !!spaceSettingsOf(world.get('map_space', shot.spaceId))?.look?.photo;
+  if (solarPhotos) await preloadImages([...Object.values(PHOTO_TEXTURES), RING_TEXTURE]);
+  // (A galaxy, D434: its render's picture loaded, or where the card cannot draw it, its flat picture made, before the first frame.)
+  const galaxyDrawn = spaceMap ? spaceSettingsOf(world.get('map_space', shot.spaceId))?.galaxy : undefined;
+  if (galaxyDrawn && spaceSettingsOf(world.get('map_space', shot.spaceId))?.catalogue === 'galaxy') await galaxyFramesReady(galaxyDrawn, shot);
+  if (nearbyStars) { await loadNearbyStars(); await loadExoplanets(); }
+  const basemap = await basemapFor(world, shot.spaceId);
+  const terrain = await terrainFor(world, shot.spaceId, shot);
+  // (A star map's shipped typefaces too: its lettering is then the same in every frame and on every computer.)
+  if (isStarMap(world.get('map_space', shot.spaceId))) await ensureFonts();
+  // Pictures and videos: every picture loaded, and every video sought to its frame before drawing.
+  // (Groups' fills too, D237: a group's picture fills its members without one of their own.)
+  const videoFills = await preloadShot(world, shot, f0);
+  // Credit lines for the data drawn in these frames (written into the manifest and the guide).
+  const credits = await creditsFor(world, shot, terrain, basemap, !!nearbyStars, solarPhotos);
+  return { basemap, terrain, videoFills, credits };
+}
+
 export async function runExport(o: {
   projectId: string; world: World; engine: Engine; shot: ShotSettings; shotName: string; passNames: string[]; scale: number;
   /** Also one matte per power that holds territory in the shot (image sequences only). */
@@ -653,25 +680,7 @@ export async function runExport(o: {
   // TIFF files (D109) are encoded here from the frame's pixels; PNG by the browser's own encoder.
   const tiff = o.shot.format === 'tiff' || o.shot.format === 'tiff-zip', zipped = o.shot.format === 'tiff-zip';
   // Loaded before the first frame, so every frame is drawn from the same complete data.
-  const spaceMap = isSpaceMap(o.world.get('map_space', o.shot.spaceId));
-  // (Only the map of the stars around the Sun draws the HYG catalogue: invented stars, galaxies and the solar system are made here.)
-  const nearbyStars = spaceMap && spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.catalogue === 'nearby';
-  // (A solar system as photographed, D191: its pictures loaded before the first frame, and credited.)
-  const solarPhotos = spaceMap && spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.catalogue === 'solar' && !!spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.look?.photo;
-  if (solarPhotos) await preloadImages([...Object.values(PHOTO_TEXTURES), RING_TEXTURE]);
-  // (A galaxy, D434: its render's picture loaded, or where the card cannot draw it, its flat picture made, before the first frame.)
-  const galaxyDrawn = spaceMap ? spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.galaxy : undefined;
-  if (galaxyDrawn && spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.catalogue === 'galaxy') await galaxyFramesReady(galaxyDrawn, o.shot);
-  if (nearbyStars) { await loadNearbyStars(); await loadExoplanets(); }
-  const basemap = await basemapFor(o.world, o.shot.spaceId);
-  const terrain = await terrainFor(o.world, o.shot.spaceId, o.shot);
-  // (A star map's shipped typefaces too: its lettering is then the same in every frame and on every computer.)
-  if (isStarMap(o.world.get('map_space', o.shot.spaceId))) await ensureFonts();
-  // Pictures and videos: every picture loaded, and every video sought to its frame before drawing.
-  // (Groups' fills too, D237: a group's picture fills its members without one of their own.)
-  const videoFills = await preloadShot(o.world, o.shot, f0);
-  // Credit lines for the data drawn in these frames (written into the manifest and the guide).
-  const credits = await creditsFor(o.world, o.shot, terrain, basemap, !!nearbyStars, solarPhotos);
+  const { basemap, terrain, videoFills, credits } = await shotData(o.world, o.shot, f0);
   const job = await Api.startExport(o.projectId, {
     credits,
     exportDir: o.shot.exportDir ?? null,
@@ -781,6 +790,84 @@ async function exportVideo(
   }
   const fin = await Api.finishExport(o.projectId, jobId);
   return { dir: fin.dir, checksums: {}, frames: total, seconds: (performance.now() - p.started) / 1000, file: fin.video, bytes: sink.sent };
+}
+
+/**
+ * (D570, present-41) Several shots joined in order as one film: one export whose frames are the first shot's, then the
+ * second's, and so on, at the first shot's size, frame rate and file kind (a video, or the whole picture as one
+ * numbered set of pictures). Each shot is drawn with its own map, look, history and camera; `joinProblem` says when
+ * shots cannot be joined. A shot's sound is not carried into the joined film.
+ */
+export async function runJoinedExport(o: {
+  projectId: string; world: World; shots: Array<{ name: string; shot: ShotSettings; engine: Engine }>; name: string; scale: number;
+  onProgress?: (done: number, total: number) => void; isCancelled?: () => boolean; onStarted?: (job: { jobId: string; dir: string }) => void;
+}): Promise<ExportResult> {
+  const why = joinProblem(o.shots);
+  if (why) throw new Error(why);
+  const first = o.shots[0].shot, last = o.shots[o.shots.length - 1].shot;
+  const width = Math.max(16, Math.round(first.width * o.scale)), height = Math.max(16, Math.round(first.height * o.scale));
+  const video = isVideoFormat(first.format);
+  const plan = video ? await planVideo(first.format as VideoPlan['format'], width, height, first.fps, first.videoQuality ?? 'good') : null;
+  if (plan && 'error' in plan) throw new Error(plan.error);
+  const tiff = first.format === 'tiff' || first.format === 'tiff-zip', zipped = first.format === 'tiff-zip';
+  const started = performance.now();
+  // Every shot's data loaded before the first frame (its map's pictures and ground), and all their credit lines.
+  const parts: Array<{ shot: ShotSettings; engine: Engine; data: Awaited<ReturnType<typeof shotData>>; all: ExportPassDef }> = [];
+  for (const x of o.shots) {
+    const shot: ShotSettings = plan ? { ...x.shot, transparent: false } : x.shot;
+    parts.push({ shot, engine: x.engine, data: await shotData(o.world, shot, 0), all: passDefsFor(o.world, shot).find((d) => d.name === 'all')! });
+  }
+  const total = parts.reduce((n, p) => n + p.shot.frames, 0);
+  const cal = calendarOfSpace(o.world.get('map_space', first.spaceId));
+  const job = await Api.startExport(o.projectId, {
+    credits: [...new Set(parts.flatMap((p) => p.data.credits))],
+    exportDir: first.exportDir ?? null,
+    shotName: o.scale === 1 ? o.name : `${o.name} (preview)`, width: plan ? plan.width : width, height: plan ? plan.height : height, fps: first.fps, frameStart: 0, frameEnd: total - 1,
+    format: plan ? plan.format : tiff ? 'tiff' : 'png',
+    ...(plan ? { video: { codec: plan.config.codec, bitrate: plan.bitrate, quality: plan.quality } } : {}),
+    passes: [{ name: 'all', label: parts[0].all.label, blend: parts[0].all.blend, note: parts[0].all.note }], transparent: plan ? false : first.transparent,
+    historicalRange: [cal.format(timeAt(first, 0), 'minute'), calendarOfSpace(o.world.get('map_space', last.spaceId)).format(timeAt(last, last.frames - 1), 'minute')],
+  });
+  o.onStarted?.(job);
+  const w = plan ? plan.width : width, h = plan ? plan.height : height;
+  const canvas = new OffscreenCanvas(w, h);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true }) as unknown as CanvasRenderingContext2D;
+  const sink = plan ? new UploadSink((at, bytes) => Api.sendVideoBytes(o.projectId, job.jobId, at, bytes)) : null;
+  const encoder = plan && sink ? new VideoFileEncoder(plan, sink.write) : null;
+  // (Pictures: each sent while the next is drawn, in order; one the same as the picture before copied, as runExport does.)
+  let queue: Promise<unknown> = Promise.resolve(), failure: unknown = null, before: { a: number; b: number; frame: number } | null = null, done = 0, at = 0;
+  const send = (work: () => Promise<unknown>) => { queue = queue.then(work).then(() => { o.onProgress?.(++done, total); }, (e) => { failure ??= e; }); };
+  try {
+    for (const p of parts) {
+      // (A fresh renderer for each shot: no state carried from one map to the next.)
+      const renderer = new MapRenderer();
+      renderer.quality = { ...EXPORT_QUALITY };
+      renderer.caching = 'always';
+      for (let frame = 0; frame < p.shot.frames; frame++, at++) {
+        if (failure) throw failure;
+        if (o.isCancelled?.()) throw new Error('Export cancelled.');
+        const detail = await detailForFrame(o.world, p.shot, frame, w, h, p.data.terrain);
+        await exportFrame(ctx, renderer, o.world, p.engine, p.shot, frame, p.all, w, h, p.data.basemap, p.data.terrain, detail, p.data.videoFills);
+        if (encoder && sink) { await encoder.add(canvas); await sink.room(); o.onProgress?.(++done, total); continue; }
+        const pixels = ctx.getImageData(0, 0, w, h).data, [a, b] = pixelHash(pixels), n = at;
+        if (before && before.a === a && before.b === b) { const same = before.frame; send(() => Api.repeatFrame(o.projectId, job.jobId, 'all', n, same)); }
+        else if (tiff) { before = { a, b, frame: n }; send(async () => Api.sendTiffFrame(o.projectId, job.jobId, 'all', n, new Blob([(await encodeTiff(pixels, w, h, zipped ? 'zip' : 'none', deflateInBrowser)) as BlobPart], { type: 'image/tiff' }))); }
+        else { before = { a, b, frame: n }; const png = canvas.convertToBlob({ type: 'image/png' }); send(async () => Api.sendPngFrame(o.projectId, job.jobId, 'all', n, await png)); }
+        // (Not too many waiting: the queue is drawn level with the drawing every few frames.)
+        if (at % 6 === 5) await queue;
+      }
+    }
+    if (encoder && sink) { await encoder.finish(); await sink.done(); }
+    await queue;
+    if (failure) throw failure;
+  } catch (e) {
+    if (encoder) encoder.close();
+    if (sink) await sink.done().catch(() => undefined);
+    await queue.catch(() => undefined);
+    throw e;
+  }
+  const fin = await Api.finishExport(o.projectId, job.jobId);
+  return { dir: fin.dir, checksums: fin.checksums ?? {}, frames: total, seconds: (performance.now() - started) / 1000, ...(plan ? { file: fin.video, bytes: sink!.sent } : {}) };
 }
 
 /** Rows drawn at once for a still: a poster is drawn in strips of about this many pixels, so memory stays small whatever its size. */

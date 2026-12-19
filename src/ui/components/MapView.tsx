@@ -13,6 +13,8 @@ async function newThingHere(type: 'settlement' | 'character', ll: [number, numbe
 import { ownersInRect, ownersAlong, ownerAtScreen, type MapAt } from '../map-select.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { FlatSideView } from './FlatSide.tsx';
+import { FlatChosenBar } from './FlatChosenBar.tsx';
+import { WorkYearBadge } from './FlatBuild.tsx';
 import { MAIN_BRANCH, isBaseEvent } from '../../world-model/schema.ts';
 import { branchName } from '../../temporal-engine/branches.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -40,6 +42,7 @@ import { periodChangesNow, GAINED_COLOR, LOST_COLOR } from './CountryHistory.tsx
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, simplify, smooth, type Pt, dedupe, ringFromMapPoints } from '../../render-engine/stroke.ts';
 import { geoCentroid } from 'd3-geo';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
+import { outlineOf, eventFaces, drawOutline } from '../map-outline.ts';
 import { cameraAt, timeAt, overlaysAt, drawOverlays, withStillCamera, unspun, moveOverlay, shotTransitions, trailsStart, newTextBox, resetCamera, type ShotSettings, type OverlayRect } from '../../presentation/sequence.ts';
 import { scheduleShotPicture } from '../shot-actions.ts';
 import { PreviewExtras } from './Presentation.tsx';
@@ -52,6 +55,9 @@ import { compare, fromStore, gregorian, formatYear } from '../../core-time/index
 import { basemapSourceOf, shown, minLakeKm2, terrainLook, seaLevelPoints, planetOf, sculptOf, terrainSourceOf, isPaleoEarth, simOf } from '../../world-model/world-settings.ts';
 import { stampsAt, OUTLINE_TOOLS, isRoundTip, tipped } from '../../terrain/sculpt.ts';
 import { sculpted } from '../../terrain/sculpt-cache.ts';
+import { labelFont, onTurnedLabel, turnHandleAt, turnTowards } from '../../render-engine/label-style.ts';
+import type { LabelInfo } from '../../render-engine/map-renderer.ts';
+import { strokeAtScreen, strokeDistance, movedPath, scaledStroke, strokeCentre, resizeHandle } from '../../terrain/stroke-edit.ts';
 import { simplifyStroke, type RiverShape } from '../../terrain/river-course.ts';
 import { paintedCover } from '../../terrain/cover.ts';
 import { riversSoon } from '../../terrain/river-cache.ts';
@@ -87,6 +93,7 @@ import { flatten, hitTest, splitPiece, moveAnchor, moveHandle, mirror, type Anch
 import { wheelPixels, touchpadOn, spaceHeld, spaceUsed } from '../gestures.ts';
 import { openMenu, entityMenu } from './ContextMenu.tsx';
 import { vertexAnswered } from './Dialogs.tsx';
+import { keptAnswer } from '../answers.ts';
 
 type Drag =
   | { kind: 'none' }
@@ -132,7 +139,13 @@ type Drag =
   // A point of a river chosen (D220), dragged to a new place (map positions; the river is worked out again when let go).
   | { kind: 'river-point'; id: string; index: number; path: Array<[number, number]>; x: number; y: number; moved: number }
   // A disaster chosen (D363), dragged by its mark to a new place (a map position; moved when let go).
-  | { kind: 'disaster-move'; id: string; at: [number, number]; x: number; y: number; moved: number };
+  | { kind: 'disaster-move'; id: string; at: [number, number]; x: number; y: number; moved: number }
+  // (D565) A stroke of the sculpting brush chosen, moved whole or resized by its handle (map positions; worked out again
+  // when let go): its path and brush width as they would be.
+  // (D566, looks-55) A country's label picked up on the Looks page: moved (its middle where it would go, unturned view
+  // pixels) or turned by its round handle (degrees); put there when let go.
+  | { kind: 'label-edit'; mode: 'move' | 'turn'; lab: LabelInfo; ox: number; oy: number; nx: number; ny: number; angle: number; x: number; y: number; moved: number }
+  | { kind: 'stroke-edit'; id: string; mode: 'move' | 'size'; from: [number, number]; centre: Pt; d0: number; base: Array<[number, number]>; baseKm: number; path: Array<[number, number]>; radiusKm: number; x: number; y: number; moved: number };
 
 /** Where the shot preview last drew its texts and the events box (frame pixels), to pick them up. */
 let overlayRects: OverlayRect[] = [];
@@ -222,6 +235,69 @@ function chosenRiver() {
   const s = store, sel = s.selection;
   if (sel?.kind !== 'river' || sel.spaceId !== s.spaceId || !s.world) return null;
   return sculptOf(s.world.get('map_space', s.spaceId)).find((st) => st.id === sel.id && st.tool === 'river') ?? null;
+}
+
+/**
+ * (D566, looks-55) The chosen country's label on the Looks page: a faint frame round it and the round handle that turns
+ * it; while a label is moved or turned (`d`), its text where it would go.
+ */
+function drawLabelGuide(ctx: CanvasRenderingContext2D, v: View, d: { lab: LabelInfo; nx: number; ny: number; angle: number; moved: number } | null): void {
+  const sel = store.selection;
+  const lab = d ? d.lab : sel?.kind === 'entity' ? store.renderer.lastLabels.find((l) => l.entityId === sel.id && l.drawn !== false && l.w) : undefined;
+  if (!lab || !lab.w || !lab.h) return;
+  const x = d && d.moved > 3 ? d.nx : lab.x, y = d && d.moved > 3 ? d.ny : lab.y, angle = d ? d.angle : lab.angle ?? 0;
+  ctx.save();
+  if (v.rotation) { ctx.translate(v.width / 2, v.height / 2); ctx.rotate((v.rotation * Math.PI) / 180); ctx.translate(-v.width / 2, -v.height / 2); }
+  const hd = turnHandleAt(x, y, lab.w, lab.size, angle);
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate((angle * Math.PI) / 180);
+  if (d && d.moved > 3) {
+    ctx.font = labelFont(lab.style, lab.size); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = 0.85;
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1, lab.size * lab.style.haloWidth); ctx.strokeStyle = lab.style.haloColor; ctx.strokeText(lab.text, 0, 0);
+    ctx.fillStyle = lab.style.color; ctx.fillText(lab.text, 0, 0); ctx.globalAlpha = 1;
+  }
+  ctx.setLineDash([4, 3]); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255, 209, 102, 0.8)';
+  ctx.strokeRect(-lab.w / 2 - 3, -lab.h / 2 - 3, lab.w + 6, lab.h + 6);
+  ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(lab.w / 2 + 3, 0); ctx.lineTo(Math.hypot(hd[0] - x, hd[1] - y) - 5, 0); ctx.stroke();
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(hd[0], hd[1], 5, 0, Math.PI * 2); ctx.fillStyle = '#ffd166'; ctx.fill();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(16, 22, 29, 0.85)'; ctx.stroke();
+  ctx.restore();
+}
+
+/** (D565) The stroke of the sculpting brush chosen on this map (not a river), if one is. */
+function chosenStroke() {
+  const s = store, sel = s.selection;
+  if (sel?.kind !== 'stroke' || sel.spaceId !== s.spaceId || !s.world) return null;
+  return sculptOf(s.world.get('map_space', s.spaceId)).find((st) => st.id === sel.id && st.tool !== 'river') ?? null;
+}
+
+/** (D565) Kilometres to screen pixels on this map. */
+const pxPerKm = (v: View) => 1 / (radiansPerPixel(v) * ((store.world?.get('map_space', store.spaceId)?.radius_m ?? 6371008.8) / 1000));
+
+/** (D565) A chosen stroke shown: its line dashed, the ground its brush reached faintly, and its handle for resizing. */
+function drawStrokeGuide(ctx: CanvasRenderingContext2D, v: View, tool: string, path: Array<[number, number]>, radiusKm: number): void {
+  const q = path.map(([lon, lat]) => lonLatToScreen(v, lon, lat));
+  const r = Math.max(2, radiusKm * pxPerKm(v));
+  const closed = OUTLINE_TOOLS.includes(tool as never);
+  const line = () => {
+    ctx.beginPath();
+    let on = false;
+    for (const p of q) { if (!p) { on = false; continue; } if (on) ctx.lineTo(p[0], p[1]); else { ctx.moveTo(p[0], p[1]); on = true; } }
+    if (closed && q[0] && on) ctx.lineTo(q[0][0], q[0][1]);
+  };
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (!closed && r < 600) {
+    line(); ctx.lineWidth = r * 2; ctx.strokeStyle = 'rgba(255, 209, 102, 0.16)'; ctx.stroke();
+    if (q.length === 1 && q[0]) { ctx.beginPath(); ctx.arc(q[0][0], q[0][1], r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255, 209, 102, 0.16)'; ctx.fill(); }
+  }
+  line(); ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.setLineDash([5, 4]); ctx.stroke();
+  ctx.setLineDash([]);
+  const h = resizeHandle(path, (ll) => lonLatToScreen(v, ll[0], ll[1]), closed ? 0 : r);
+  if (h) { ctx.fillStyle = '#ffd166'; ctx.strokeStyle = 'rgba(16, 22, 29, 0.85)'; ctx.lineWidth = 1.2; ctx.fillRect(h[0] - 5, h[1] - 5, 10, 10); ctx.strokeRect(h[0] - 5, h[1] - 5, 10, 10); }
+  ctx.restore();
 }
 
 function eraseBorders(stroke: Pt[], view: View): void {
@@ -372,7 +448,7 @@ export function MapView() {
     const st = store, sp = st.world?.get('map_space', st.spaceId);
     if (st.tool === 'sculpt' && st.pageNow() === 'map' && sp && terrainSourceOf(sp) && st.flatView(sp.id) === 'map' && st.viewsNow().some((v) => v.id === 'terrain' && !v.disabled)) {
       st.setFlatView(sp.id, 'terrain');
-      st.toast('The Terrain view is on, to see the ground as it is shaped (View › Map goes back).');
+      st.toast('The Terrain view is on, to see the ground as it is shaped (View › Plain map goes back).');
     }
   }, [s.tool]);
   /** The view last drawn and when it last changed; the timer that sharpens the picture once it rests. */
@@ -788,8 +864,28 @@ export function MapView() {
     const riverPts = dr.kind === 'river-point' ? dr.path : chosenRiver()?.path ?? null;
     if (riverPts) drawRiverGuide(ctx, v, riverPts, dr.kind === 'river-point' ? dr.index : -1, null);
     if (s.tool === 'sculpt' && s.riverDraft.length) drawRiverGuide(ctx, v, s.riverDraft, -1, cursor);
+    // (D566, looks-55) The chosen country's label on the Looks page, with Select: a faint frame and its round handle
+    // that turns it; while one is moved or turned, the label where it would go.
+    if (!presentation && s.pageNow() === 'looks' && s.tool === 'select') drawLabelGuide(ctx, v, dr.kind === 'label-edit' ? dr : null);
+    // (D565) A stroke of the sculpting brush chosen: its line and handle (as it would be, while moved or resized).
+    const chosenSt = dr.kind === 'stroke-edit' ? null : chosenStroke();
+    if (dr.kind === 'stroke-edit') { const st = chosenStroke(); if (st) drawStrokeGuide(ctx, v, st.tool, dr.path, dr.radiusKm); }
+    else if (chosenSt) drawStrokeGuide(ctx, v, chosenSt.tool, chosenSt.path, chosenSt.radiusKm);
     // (D381) A flat map's line or area being drawn, its brush, the thing chosen.
     if (!presentation) drawFlatOverlay(ctx, v);
+    // (D575, timeline-34) On the Timeline's small map: the places the chosen events change outlined, those of the event
+    // under the pointer lit. (D580, feedback-19, -22) Land outlined for a moment: left alone because locked, or the
+    // land of a History Health problem pointed at.
+    if (!presentation && s.engine && s.pageNow() === 'timeline') {
+      const chosenEv = s.chosen('event');
+      if (chosenEv.length) drawOutline(ctx, v, outlineOf(w, s.spaceId, eventFaces(w, s.engine, chosenEv, s.spaceId)), '#ffd166');
+      if (s.timelineHover && !chosenEv.includes(s.timelineHover)) drawOutline(ctx, v, outlineOf(w, s.spaceId, eventFaces(w, s.engine, [s.timelineHover], s.spaceId)), 'rgba(255, 255, 255, 0.95)', true);
+    }
+    const mo = s.mapOutline;
+    if (!presentation && mo && mo.spaceId === s.spaceId) {
+      if (mo.until !== null && performance.now() > mo.until) queueMicrotask(() => { if (store.mapOutline === mo) store.set({ mapOutline: null }); });
+      else drawOutline(ctx, v, outlineOf(w, s.spaceId, mo.faces), mo.colour);
+    }
     // With the Disasters tool (D363): a small mark at every disaster that has struck by the date viewed, to choose it by.
     if (s.tool === 'disaster' && !s.disaster.many && !presentation) {
       ctx.save();
@@ -1101,6 +1197,17 @@ export function MapView() {
       ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.setLineDash([7, 5]); ctx.stroke(shape);
       ctx.restore();
     }
+    // (properties-44) The land of the change the pointer rests on in Properties, outlined.
+    if (s.hoverLand?.length && document.querySelector('.change-row:hover')) {
+      const shape = new Path2D();
+      for (const r of s.hoverLand) { const q = toScreen(r); if (q.length < 3) continue; shape.moveTo(q[0][0], q[0][1]); for (const p of q.slice(1)) shape.lineTo(p[0], p[1]); shape.closePath(); }
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,209,102,0.22)'; ctx.fill(shape, 'evenodd');
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(10,16,24,0.85)'; ctx.lineWidth = 3.5; ctx.stroke(shape);
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.8; ctx.stroke(shape);
+      ctx.restore();
+    }
     // The zones a country's land would be divided into (D223), while the dialog asks: each in a colour of its own, cut
     // to the country's land, with its edges.
     const zd = s.dialog === 'zones' ? s.zonesDraft : null;
@@ -1250,7 +1357,7 @@ export function MapView() {
   /** Whether a pointer is over the other side of a side-by-side comparison (it only moves the map). */
   const onOtherSide = (e: { clientX: number }) => side && e.clientX - canvasRef.current!.getBoundingClientRect().left > frame.w;
 
-  function finishShape(screenRings: Pt[][], originScreen: Pt) {
+  function finishShape(screenRings: Pt[][], originScreen: Pt, smart = false) {
     const w = store.world!;
     const rings: ReturnType<typeof lonLatToVec>[][] = [];
     for (const r of screenRings) {
@@ -1276,7 +1383,7 @@ export function MapView() {
       }))) strokeNote(store.paintValue, ev.id);
       return;
     }
-    store.set({ pending: { kind: 'paint', spaceId: store.spaceId, layerId, rings, value: store.paintValue, sample: sampleLL, origin, snap: snapRadians() } });
+    store.set({ pending: { kind: 'paint', spaceId: store.spaceId, layerId, rings, value: store.paintValue, sample: sampleLL, origin, snap: snapRadians(), ...(smart ? { smart: true } : {}) } });
   }
 
   const snapRadians = () => Math.max(5e-9, 4 * radiansPerPixel(view));
@@ -1475,6 +1582,18 @@ export function MapView() {
       }
       if (at >= 0) { drag.current = { kind: 'river-point', id: river.id, index: at, path: river.path.map(([x, y]) => [x, y] as [number, number]), x: p[0], y: p[1], moved: 0 }; return; }
     }
+    // (D565) A stroke of the sculpting brush chosen, with Select: its handle resizes it, the stroke itself is dragged whole.
+    const stroke = !presentation && e.button === 0 && s.tool === 'select' ? chosenStroke() : null;
+    if (stroke) {
+      const proj = (ll: [number, number]) => lonLatToScreen(view, ll[0], ll[1]) as Pt | null;
+      const rPx = stroke.radiusKm * pxPerKm(view), closed = OUTLINE_TOOLS.includes(stroke.tool);
+      const h = resizeHandle(stroke.path, proj, closed ? 0 : rPx);
+      const c = strokeCentre(stroke.path), cs = proj(c), ll = screenToLonLat(view, p[0], p[1]);
+      const base = { id: stroke.id, from: (ll ?? c) as [number, number], centre: (cs ?? p) as Pt, base: stroke.path.map(([x, y]) => [x, y] as [number, number]), baseKm: stroke.radiusKm, path: stroke.path.map(([x, y]) => [x, y] as [number, number]), radiusKm: stroke.radiusKm, x: p[0], y: p[1], moved: 0 };
+      if (h && cs && Math.hypot(h[0] - p[0], h[1] - p[1]) <= 9) { drag.current = { kind: 'stroke-edit', mode: 'size', d0: Math.max(1, Math.hypot(p[0] - cs[0], p[1] - cs[1])), ...base }; return; }
+      const dist = strokeDistance(stroke, proj, p);
+      if (ll && dist !== null && dist <= Math.max(8, rPx * 0.4)) { drag.current = { kind: 'stroke-edit', mode: 'move', d0: 1, ...base }; return; }
+    }
     // The river pen (D220): each click a point of the river, from its source.
     if (!presentation && e.button === 0 && s.tool === 'sculpt' && s.sculpt.tool === 'river' && s.sculpt.river.drawn === 'pen') {
       const ll = screenToLonLat(view, p[0], p[1]);
@@ -1490,9 +1609,12 @@ export function MapView() {
     // (D533, looks-30) With no country chosen, the first press of a design tool chooses the country under it, and draws there.
     if (!presentation && e.button === 0 && (s.tool === 'draw-brush' || s.tool === 'draw-text' || s.tool === 'shape' || s.tool === 'draw-pen') && s.pageNow() === 'looks') {
       const sel = s.selection, ent = sel?.kind === 'entity' ? s.world?.get('entity', sel.id) : null;
-      if (!ent || (ent.type_id !== 'polity' && ent.type_id !== 'faction')) {
+      // (D567, looks-93) A layer chosen: drawn on over the whole map. Nothing chosen and no country under the press (at
+      // sea): drawn over the whole map too, on the layer worked on.
+      if (sel?.kind !== 'layer' && (!ent || (ent.type_id !== 'polity' && ent.type_id !== 'faction'))) {
         const under = countryAtPage(e.clientX, e.clientY);
         if (under) store.set({ selection: { kind: 'entity', id: under }, multi: null, drawingId: null });
+        else if (s.layerId && s.world?.get('layer', s.layerId)) store.set({ selection: { kind: 'layer', id: s.layerId }, multi: null, drawingId: null });
       }
     }
     // The Brush (S8, D256): a stroke painted by hand, on the design of the country chosen.
@@ -1605,12 +1727,25 @@ export function MapView() {
         drag.current = { kind: 'draw-edit', owner: dn.owner, drawingId: dn.drawing.id, shape: k, hit, start: anchors, now: anchors, closed: sh.kind === 'path' && sh.closed, ll0: (ll ?? [0, 0]) as Pt, from: p, moved: 0, alt: e.altKey, text: sh.kind === 'text' ? sh : null };
         return;
       }
-      // (D535, looks-92) A press on the chosen country's label brings its Label settings forward.
+      // (D535, looks-92) A press on the chosen country's label brings its Label settings forward. (D566, looks-55) It is
+      // picked up too, and put where it is let go (a press on another country's label chooses that country first); the
+      // small round handle beside the chosen country's label turns it.
       const chosenId = s.selection?.kind === 'entity' ? s.selection.id : null;
-      const lab = chosenId ? s.renderer.lastLabels.find((l) => l.entityId === chosenId) : undefined;
+      const [ux, uy] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+      const labs = s.renderer.lastLabels.filter((l) => l.drawn !== false && l.w && l.h);
+      const mine = chosenId ? labs.find((l) => l.entityId === chosenId) : undefined;
+      const grab = (lab: LabelInfo, mode: 'move' | 'turn') => { drag.current = { kind: 'label-edit', mode, lab, ox: ux - lab.x, oy: uy - lab.y, nx: lab.x, ny: lab.y, angle: lab.angle ?? 0, x: p[0], y: p[1], moved: 0 }; };
+      if (mine) {
+        const hd = turnHandleAt(mine.x, mine.y, mine.w!, mine.size, mine.angle ?? 0);
+        if (Math.hypot(hd[0] - ux, hd[1] - uy) <= 8) { grab(mine, 'turn'); return; }
+      }
+      const on = (l: LabelInfo) => onTurnedLabel(ux, uy, l.x, l.y, l.w!, l.h!, l.angle ?? 0, 2);
+      const lab = mine && on(mine) ? mine : labs.find(on);
       if (lab) {
-        const b = lab.box ?? [lab.x - lab.size * 2, lab.y - lab.size / 2, lab.x + lab.size * 2, lab.y + lab.size / 2];
-        if (lab.drawn !== false && p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]) focusPart({ id: 'label', name: 'Label', group: 'entity:label' } as Part);
+        if (lab.entityId !== chosenId) store.set({ selection: { kind: 'entity', id: lab.entityId }, multi: null, drawingId: null });
+        focusPart({ id: 'label', name: 'Label', group: 'entity:label' } as Part);
+        grab(lab, 'move');
+        return;
       }
     }
     // Select tool: a character's marker is picked up (dragged to move it, clicked to select it). (Not with Ctrl held:
@@ -1844,6 +1979,27 @@ export function MapView() {
       if (ll && d.moved > 3) { d.at = [ll[0], ll[1]]; force((n) => n + 1); }
       return;
     }
+    if (d.kind === 'label-edit') {
+      d.moved = Math.max(d.moved, Math.hypot(p[0] - d.x, p[1] - d.y));
+      if (d.moved <= 3) return;
+      const [ux, uy] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+      if (d.mode === 'move') { d.nx = ux - d.ox; d.ny = uy - d.oy; } else d.angle = turnTowards(ux, uy, d.lab.x, d.lab.y, e.shiftKey);
+      force((n) => n + 1);
+      return;
+    }
+    if (d.kind === 'stroke-edit') {
+      d.moved = Math.max(d.moved, Math.hypot(p[0] - d.x, p[1] - d.y));
+      if (d.moved <= 3) return;
+      if (d.mode === 'move') {
+        const ll = screenToLonLat(view, p[0], p[1]);
+        if (ll) { let dLon = ll[0] - d.from[0]; dLon -= Math.round(dLon / 360) * 360; d.path = movedPath(d.base, dLon, ll[1] - d.from[1]); }
+      } else {
+        const next = scaledStroke(d.base, d.baseKm, Math.hypot(p[0] - d.centre[0], p[1] - d.centre[1]) / d.d0);
+        d.path = next.path; d.radiusKm = next.radiusKm;
+      }
+      force((n) => n + 1);
+      return;
+    }
     if (store.riverDraft.length && s.tool === 'sculpt' && !presentation) setCursor(p);
     if (d.kind === 'bz') {
       d.moved = Math.max(d.moved, Math.hypot(p[0] - d.from[0], p[1] - d.from[1]));
@@ -1958,6 +2114,22 @@ export function MapView() {
     if (d.kind === 'sculpt') { sculptStroke(d.points, d.alt); force((n) => n + 1); return; }
     if (d.kind === 'river-point') { if (d.moved > 3) store.execute((wd) => cmd.updateTerrainStamp(wd, store.spaceId, d.id, { path: d.path })); force((n) => n + 1); return; }
     if (d.kind === 'disaster-move') { if (d.moved > 3) store.execute((wd) => cmd.moveDisaster(wd, d.id, d.at)); force((n) => n + 1); return; }
+    if (d.kind === 'label-edit') {
+      if (d.moved > 3) {
+        const id = d.lab.entityId, own = cmd.entityStyle((store.lookWorld ?? store.world!).get('entity', id)).label ?? {};
+        const [sx, sy] = rotatePoint(d.nx, d.ny, view.width / 2, view.height / 2, view.rotation);
+        const ll = d.mode === 'move' ? screenToLonLat(view, sx, sy) : null;
+        if (d.mode === 'move' && ll) store.executeLooks((wd) => cmd.setEntityStyle(wd, id, { label: { ...own, at: [Math.round(ll[0] * 1e4) / 1e4, Math.round(ll[1] * 1e4) / 1e4] } }));
+        else if (d.mode === 'turn') store.executeLooks((wd) => cmd.setEntityStyle(wd, id, { label: { ...own, angle: d.angle || undefined } }));
+      }
+      force((n) => n + 1);
+      return;
+    }
+    if (d.kind === 'stroke-edit') {
+      if (d.moved > 3) store.execute((wd) => cmd.updateTerrainStamp(wd, store.spaceId, d.id, d.mode === 'move' ? { path: d.path } : { path: d.path, radiusKm: Math.round(d.radiusKm * 10) / 10 }));
+      force((n) => n + 1);
+      return;
+    }
     // A character dropped: it is there from the date being viewed (a click just selects it).
     if (d.kind === 'character') {
       setCursor(null);
@@ -2029,13 +2201,32 @@ export function MapView() {
         const hit = at ? disasterAt(store.world!, store.spaceId, store.time, at[0], at[1], 10 * radiansPerPixel(view) * R, R, compare) : null;
         if (hit) { store.set({ selection: { kind: 'disaster', id: hit }, multi: null }); return; }
       }
+      // (D565, mapstudio-56) A stroke of the sculpting brush on Map Studio's map (a mountain range, an island): near its
+      // line, or inside an outline. (A disaster's crater moves with its disaster, and is left to it.)
+      if (s.tool === 'select' && store.pageNow() === 'map') {
+        const space = store.world!.get('map_space', store.spaceId);
+        const all = space && terrainSourceOf(space) ? stampsAt(sculptOf(space), store.time) : [];
+        if (all.length) {
+          const craters = new Set([...disasterThings(store.world!).values()].map((t) => t.crater).filter((c): c is string => !!c));
+          const hitStroke = strokeAtScreen(all, (ll) => lonLatToScreen(view, ll[0], ll[1]) as Pt | null, [d.startX, d.startY], pxPerKm(view), craters);
+          if (hitStroke) { store.set({ selection: { kind: 'stroke', id: hitStroke, spaceId: store.spaceId }, multi: null }); return; }
+        }
+      }
       // In the Looks studio (D251): a drawing of the country designed, under the pointer, chosen; else the country
       // holding the place designed (the sea: nothing).
       if (store.pageNow() === 'looks' && s.tool === 'select') {
         const sel = store.selection, w = store.lookWorld ?? store.world!;
-        const own = sel?.kind === 'entity' ? cmd.drawingsOfEntity(w.get('entity', sel.id)) : [];
-        const hit = own.length ? drawingAt(own, (ll) => lonLatToScreen(view, ll[0], ll[1]) as DrawPt | null, [d.startX, d.startY], view.unit) : null;
+        const proj = (ll: DrawPt) => lonLatToScreen(view, ll[0], ll[1]) as DrawPt | null;
+        const own = sel?.kind === 'entity' || sel?.kind === 'layer' ? cmd.drawingsOfOwner(w, sel.id) : [];
+        const hit = own.length ? drawingAt(own, proj, [d.startX, d.startY], view.unit) : null;
         if (hit) { store.set({ drawingId: hit.id }); return; }
+        // (D567, looks-93) A drawing over the whole map, on a layer shown: chosen with its layer.
+        for (const id of w.all('layer').filter((l) => l.space_id === store.spaceId && l.visible).sort((a, b) => b.sort_order - a.sort_order).map((l) => l.id)) {
+          if (sel?.kind === 'layer' && sel.id === id) continue;
+          const list = cmd.drawingsOfOwner(w, id);
+          const h = list.length ? drawingAt(list, proj, [d.startX, d.startY], view.unit) : null;
+          if (h) { store.set({ selection: { kind: 'layer', id }, multi: null, drawingId: h.id }); return; }
+        }
         const at = screenToLonLat(view, d.startX, d.startY);
         const owner = at && store.engine && store.layerId ? store.engine.valueAtPoint(store.spaceId, store.layerId, lonLatToVec(at[0], at[1]), store.time) : null;
         store.set({ selection: owner ? { kind: 'entity', id: owner } : null });
@@ -2127,6 +2318,12 @@ export function MapView() {
       if (!store.smart.on) { altPins.current = []; finishShape(loops, screen[0]); force((n) => n + 1); return; }
       const origin = d.points[0];
       const back = (r: Pt[]) => r.map((q) => screenToLonLat(view, q[0], q[1])).filter((q): q is [number, number] => !!q);
+      // (dialogs-43) When the question of what it means will be asked, the adjusted line and the question are one
+      // step: the question opens at once (with the line as drawn), the line is tuned beside it, Apply uses either.
+      if (!store.recordEventId && !keptAnswer('paint')) {
+        startAdjust('lasso', loops.map((l) => ({ stroke: back(l), closed: true })), () => {});
+        if (store.adjust) { finishShape(loops, screen[0], true); force((n) => n + 1); return; }
+      }
       startAdjust('lasso', loops.map((l) => ({ stroke: back(l), closed: true })), (lines) => {
         if (!lines) return;
         const now = act.current;
@@ -2267,7 +2464,7 @@ export function MapView() {
       if (!presentation && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA' && brushKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); force((n) => n + 1); return; }
       if (!presentation && flatKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); force((n) => n + 1); return; }
       // (A line shown adjusted by the smart brush: Enter uses it, Esc drops the drawing.)
-      if (store.adjust && (e.key === 'Enter' || e.key === 'Escape')) {
+      if (store.adjust && !(store.pending?.kind === 'paint' && store.pending.smart) && (e.key === 'Enter' || e.key === 'Escape')) {
         if (tag === 'TEXTAREA') return;
         e.preventDefault();
         store.adjustFinish(e.key === 'Enter' ? (store.adjust.result ? 'adjusted' : 'drawn') : 'cancel');
@@ -2298,6 +2495,11 @@ export function MapView() {
       if ((e.key === 'Delete' || (e.key === 'Backspace' && store.tool === 'select')) && !presentation && store.selection?.kind === 'river' && (store.tool === 'select' || store.tool === 'sculpt')) {
         const r = chosenRiver();
         if (r) { e.preventDefault(); store.execute((wd) => cmd.removeTerrainStamp(wd, store.spaceId, r.id)); store.set({ selection: null }); return; }
+      }
+      // (D565) The stroke of the sculpting brush chosen: Delete takes it away (one step, which can be undone).
+      if ((e.key === 'Delete' || (e.key === 'Backspace' && store.tool === 'select')) && !presentation && store.selection?.kind === 'stroke' && store.tool === 'select') {
+        const st = chosenStroke();
+        if (st) { e.preventDefault(); store.execute((wd) => cmd.removeTerrainStamp(wd, store.spaceId, st.id)); store.set({ selection: null }); return; }
       }
       // The disaster chosen (D363): Delete takes it away (one step, which can be undone).
       if ((e.key === 'Delete' || (e.key === 'Backspace' && store.tool === 'select')) && !presentation && store.selection?.kind === 'disaster' && (store.tool === 'select' || store.tool === 'disaster')) {
@@ -2410,10 +2612,14 @@ export function MapView() {
       {callout && <div className="pick-note" data-testid="callout-pick-note">Click the place the callout points to · Esc: not now</div>}
       {presentation && <PreviewExtras frame={frame} />}
       {!presentation && <MapHud view={view} quiet={quiet} />}
+      {/* (flatcity-42, D574) What is done most to the thing chosen, beside it on the map. */}
+      {!presentation && !quiet && !side && <FlatChosenBar view={view} frame={frame} />}
+      {!presentation && <WorkYearBadge />}
       {!presentation && !quiet && <FlatSideView />}
       {!presentation && !quiet && <EmptySheetLine />}
       {!presentation && !quiet && <BlankPlanetLine />}
       {!presentation && !quiet && s.adjust && <SmartAdjustPanel />}
+      {!presentation && <SimWait />}
       {!presentation && !quiet && s.compare.on && s.mode === 'world' && <CompareBar />}
       {s.viewSettings.showSpeed && (
         <div className="draw-speed" title="How long the map took to draw (the working view only), and how many frames a second the screen is getting: 60 on most screens when everything keeps up; a long wait is a hitch" data-testid="draw-speed">
@@ -2614,7 +2820,9 @@ function BlankPlanetLine() {
   const sp = s.world?.get('map_space', s.spaceId);
   if (!sp || sp.kind !== 'sphere' || terrainSourceOf(sp) !== null || (s.pageNow() !== 'map' && s.pageNow() !== 'history')) return null;
   if (s.world!.all('effect').some((e) => e.space_id === sp.id)) return null;
-  return <div className="empty-sheet-line" data-testid="blank-planet-line">{s.pageNow() === 'map' ? 'A blank planet: give it land in Properties (Give it land…), or draw its countries in History.' : 'A blank planet: draw its countries and coasts with the tools at the left.'}</div>;
+  // (D578, history-78) In History: the land is shaped in Map Studio, one click away.
+  if (s.pageNow() === 'history') return <div className="empty-sheet-line" data-testid="blank-planet-line">No land yet: <button className="link" style={{ pointerEvents: 'auto' }} onClick={() => s.setPage('map')} data-testid="blank-planet-to-studio">shape it in Map Studio</button>, or draw countries and coasts with the tools at the left.</div>;
+  return <div className="empty-sheet-line" data-testid="blank-planet-line">A blank planet: give it land in Properties (Give it land…), or draw its countries in History.</div>;
 }
 
 /** (flatcity-96) One plain line on a new, empty flat map in Map Studio, until something is made. */
@@ -2623,4 +2831,23 @@ function EmptySheetLine() {
   const sp = s.world?.get('map_space', s.spaceId), f = flatOf(sp);
   if (!f || s.pageNow() !== 'map' || f.ground || thingCount(s.world!, s.spaceId) > 0) return null;
   return <div className="empty-sheet-line" data-testid="empty-sheet-line">Start with Ground at the left, or lay out the streets with Layout or Roads.</div>;
+}
+
+/** (longwork-27) A simulated planet's map while its history is worked out: how far, and the time left, in the middle. */
+function SimWait() {
+  useLive();
+  const s = useStore();
+  const space = s.world?.get('map_space', s.spaceId);
+  const sim = simOf(space);
+  if (!sim || s.simFor(sim)) return null;
+  const job = jobFor('history');
+  const left = job ? secondsLeft(job, performance.now()) : null;
+  const pct = Math.round((s.simProgress ?? 0) * 100);
+  return (
+    <div className="sim-wait" data-testid="sim-wait">
+      <div><b>Working out {sim.name}'s history</b></div>
+      <div className="sim-wait-bar"><span style={{ width: `${pct}%` }} /></div>
+      <div className="muted">{pct}%{left !== null ? ` · about ${left < 90 ? `${Math.max(1, Math.round(left))} s` : `${Math.round(left / 60)} min`} left` : ''}. The map appears when it is done.</div>
+    </div>
+  );
 }

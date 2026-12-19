@@ -156,7 +156,7 @@ export function WhenSwitch() {
   return (
     <span className={`seg when-switch${s.claimWhen === 'change' ? ' changing' : ''}`} data-testid="claim-when">
       <button className={s.claimWhen === 'setup' ? 'on' : ''} onClick={() => s.set({ claimWhen: 'setup' })} data-testid="when-setup"
-        title="Set up / correct: what you do now is how things stand, from the beginning or from whenever the present state began. Nothing is added to the timeline. Use it to set the map up, and to put right a mistake.">Set up</button>
+        title="Set up, without an event: what you do now is how things stand, from the beginning or from whenever the present state began (kept with the starting map). Nothing is added to the timeline. Use it to set the map up, and to put right a mistake.">Set up</button>
       <button className={s.claimWhen === 'change' ? 'on change' : ''} onClick={() => s.set({ claimWhen: 'change' })} data-testid="when-change"
         title={`Change on ${fmt(s.time)}: what you do now happens on that date; before it the map stays as it was. The changes of one date are kept together on the timeline as "Border changes" of that date.`}>Change on this date</button>
     </span>
@@ -185,7 +185,7 @@ export function TerritoryOptions() {
         {!b.on && <span className="chip warn" data-testid="borders-off">Borders from stars are off <button className="small" onClick={() => s.execute((wd) => cmd.setMapBorders(wd, s.layerId, { on: true }))}>Turn on</button></span>}
         {t === 'claim' && <>
           {power && <span className="swatch big" style={{ background: power.color }} />}
-          <label className="inline" title="Keys 1–9 choose the power, 0 nobody."><PowerSelect value={power?.id ?? null} onChange={(id) => s.set({ paintValue: id })} none="Nobody (release)" testId="claim-power" /></label>
+          <label className="inline" title="Keys 1–9 choose the power, 0 nobody."><PowerSelect value={power?.id ?? null} onChange={(id) => s.set({ paintValue: id })} none="Nobody" testId="claim-power" /></label>
           <span className="seg" title="Held: theirs. Occupied: controlled, not owned. Disputed: claimed too. Sphere: under their influence.">
             {CLAIM_SLOTS.map((slot) => <button key={slot} className={s.claim.slot === slot ? 'on' : ''} onClick={() => s.set({ claim: { ...s.claim, slot } })} data-testid={`claim-slot-${slot}`}>{SLOT_WORDS[slot].verb}</button>)}
           </span>
@@ -222,7 +222,7 @@ export function TerritoryOptions() {
           ? <span data-testid="treaty-draft">{s.treatyDraft.length} {s.treatyDraft.length === 1 ? 'point' : 'points'} <button className="small" disabled={s.treatyDraft.length < 2} onClick={finishLine} data-testid="treaty-finish">Finish (Enter)</button> <button className="small" onClick={() => s.set({ treatyDraft: [] })}>Cancel (Esc)</button></span>
           : <span className="muted">Click where the line starts. {b.lines.length} {b.lines.length === 1 ? 'treaty line' : 'treaty lines'} on this map.</span>)}
         {(t === 'lasso' || t === 'polygon') && <>
-          <label className="inline">Give the area to <PowerSelect value={s.paintValue} onChange={(id) => s.set({ paintValue: id })} none="Nobody (clear it)" zones testId="paint-owner" /></label>
+          <label className="inline">Give the area to <PowerSelect value={s.paintValue} onChange={(id) => s.set({ paintValue: id })} none="Nobody" zones testId="paint-owner" /></label>
           {t === 'lasso' && <BrushSettings />}
         </>}
         {t === 'measure' && (ma && mb
@@ -757,7 +757,7 @@ export function ClaimContextMenu() {
         ))}
       </div>
       {!powers.length && <button onClick={act(() => newPowerNow('polity'))} data-testid="menu-new-power"><span className="tick">+</span> New power</button>}
-      {c.owner && <button onClick={act(() => giveStars([star.id], null))} data-testid="menu-release"><span className="tick" /> Nobody (release it)</button>}
+      {c.owner && <button onClick={act(() => giveStars([star.id], null))} data-testid="menu-release"><span className="tick" /> Nobody</button>}
       {powers.length > 0 && <>
         <div className="ctx-sep" />
         {c.owner && slotRow('occupier')}

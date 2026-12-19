@@ -19,9 +19,9 @@ export const TERRITORY_TOOLS: Array<{ id: Tool; name: string; key: string; icon:
   { id: 'treaty', name: 'Treaty line', key: 'L', icon: '╱', hint: 'Click points for a line borders can\'t cross. Drag points to reshape.' },
   { id: 'wave', name: 'Wave', key: 'W', icon: '◌', hint: 'Click the star it spreads from.' },
   { id: 'front', name: 'War front', key: 'F', icon: '➹', hint: 'Drag an arrow the way the attack goes; stars fall in order. Shift+drag adds another.' },
-  { id: 'lasso', name: 'Area brush', key: 'B', icon: '✎', hint: 'Draw round an area: it goes to the power or zone above.' },
-  { id: 'polygon', name: 'Precise area', key: 'E', icon: '⬠', hint: 'Click corners; double-click or Enter finishes, Esc cancels.' },
-  { id: 'vertex', name: 'Area points', key: 'D', icon: '◇', hint: 'Drag corners of hand-drawn areas (all dates). Double-click an edge adds one; Delete removes.' },
+  { id: 'lasso', name: 'Territory brush', key: 'B', icon: '✎', hint: 'Draw round an area: it goes to the power or zone above.' },
+  { id: 'polygon', name: 'Precise shape', key: 'G', icon: '⬠', hint: 'Click corners; double-click or Enter finishes, Esc cancels.' },
+  { id: 'vertex', name: 'Border points', key: 'A', icon: '◇', hint: 'Drag corners of hand-drawn areas (all dates). Double-click an edge adds one; Delete removes.' },
   { id: 'measure', name: 'Measure', key: 'R', icon: '⟷', hint: 'Click two stars or places to measure between them.' },
 ];
 

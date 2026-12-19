@@ -66,7 +66,8 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
             {CALENDAR_TEMPLATES.map((t) => <option key={t.id} value={t.id} title={t.note}>{t.def.name}</option>)}
           </select>
         </label>
-        {!draft ? <p data-testid="calendar-gregorian">This map uses the Gregorian calendar.</p> : (
+        {/* (words-121) Not in the panel, whose heading already names the Gregorian calendar. */}
+        {!draft ? (onDone ? <p data-testid="calendar-gregorian">This map uses the Gregorian calendar.</p> : null) : (
           <div className="calendar-editor">
             <label>Name<input value={draft.name} onChange={(e) => set({ name: e.target.value })} data-testid="calendar-name" /></label>
             <h4>Months</h4>

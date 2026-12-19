@@ -277,7 +277,7 @@ export function Timeline() {
       let lane = laneEnds.findIndex((le) => le < x0 - 4);
       if (lane === -1) { lane = laneEnds.length; laneEnds.push(0); }
       ctx.font = '11px "Segoe UI", Inter, Arial, sans-serif';
-      const label = e.variant_group && !e.variant_active ? `${e.name} (inactive alternative)` : e.name;
+      const label = e.variant_group && !e.variant_active ? `${e.name} (inactive variant)` : e.name;
       const tw = ctx.measureText(label).width;
       laneEnds[lane] = Math.max(x1, x0 + tw + 10);
       const y = top + 6 + lane * LANE;
@@ -447,7 +447,7 @@ function TimeTools() {
       <div className="line">
         <button className={s.timePlaying ? 'on' : ''} onClick={() => s.togglePlay()} title="Plays history forward to watch borders change; click the timeline or press Esc to stop." data-testid="time-play">{s.timePlaying ? '■ Stop' : '▶ Play'}</button>
         <select value={s.playRate} onChange={(e) => s.set({ playRate: Number(e.target.value) })} title="How fast the date runs: years of story for each second" data-testid="time-rate">
-          {PLAY_RATES.map((v) => <option key={v} value={v}>{v} {v === 1 ? 'year' : 'years'}/s</option>)}
+          {PLAY_RATES.map((v) => <option key={v} value={v}>{v} {v === 1 ? 'year' : 'years'} a second</option>)}
         </select>
         {/* (starmap-55) As on the studios' timeline: every change in view. */}
         <button onClick={() => { s.fitTimeline(); s.notify(); }} title="Show every change on the timeline (a double-click on it does the same)" data-testid="time-fit">Fit</button>

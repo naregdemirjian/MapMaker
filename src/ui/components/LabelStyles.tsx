@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { NumberField } from '../inputs.tsx';
 import * as cmd from '../../domain/commands.ts';
-import { resolveLabelStyle, labelFont, labelText, LABEL_FONTS, DEFAULT_LABEL_STYLE, DEFAULT_CITY_STYLE, type LabelStyle, type CountryLabel, type CityStyle } from '../../render-engine/label-style.ts';
+import { resolveLabelStyle, labelFont, labelText, LABEL_FONTS, DEFAULT_LABEL_STYLE, DEFAULT_CITY_STYLE, LABEL_PLACE_KEYS, labelPlaceOf, type LabelStyle, type CountryLabel, type CityStyle } from '../../render-engine/label-style.ts';
 import { groupStyle, labelWithGroup } from '../../domain/group-looks.ts';
 import { Keyed, KeyPart } from './Keyed.tsx';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
@@ -116,10 +116,10 @@ export function AllCitiesSection() {
   return (
     <div className="all-cities" data-testid="all-cities">
       <HelpNote id="label-cities"><p className="muted">As maps online draw them, unless changed here: a small dot (a ring round a dot for a country's capital) and the name beside it, larger and bolder for bigger and more important cities; zoomed out, only the most important show, more appearing as you close in. A city's importance comes from its people, or as rated in its panel.</p></HelpNote>
-      <CityStyleEditor />
-      <h4>Sizes of cities and characters</h4>
-      <label>Cities<Slider value={cmd.pointStyle(w).city} min={0.25} max={4} step={0.05} def={1} format={(v) => `${Math.round(v * 100)}%`} onCommit={(v) => s.execute((wd) => cmd.setPointStyle(wd, { city: v }))} testId="city-size" /></label>
-      <label>Characters<Slider value={cmd.pointStyle(w).character} min={0.25} max={4} step={0.05} def={1} format={(v) => `${Math.round(v * 100)}%`} onCommit={(v) => s.execute((wd) => cmd.setPointStyle(wd, { character: v }))} testId="character-size" /></label>
+      {/* (dialogs-29) The cities' overall size beside their dot and name sizes, with how the three work together. */}
+      <CityStyleEditor all={<label title="Every city's dot and name together">Size of all cities<Slider value={cmd.pointStyle(w).city} min={0.25} max={4} step={0.05} def={1} format={(v) => `${Math.round(v * 100)}%`} onCommit={(v) => s.execute((wd) => cmd.setPointStyle(wd, { city: v }))} testId="city-size" /></label>} />
+      <h4>Characters</h4>
+      <label>Size of all characters<Slider value={cmd.pointStyle(w).character} min={0.25} max={4} step={0.05} def={1} format={(v) => `${Math.round(v * 100)}%`} onCommit={(v) => s.execute((wd) => cmd.setPointStyle(wd, { character: v }))} testId="character-size" /></label>
     </div>
   );
 }
@@ -176,8 +176,9 @@ function LabelEditor({ own, fromGroup, groupName, name, save, group, background 
   const general = cmd.generalLabelStyle(w);
   const merged = labelWithGroup(fromGroup, own) ?? {};
   const effective = resolveLabelStyle(general, fromGroup, own);
-  const lookKeys = Object.keys(own).filter((k) => k !== 'hidden' && k !== 'text');
-  const groupKeys = Object.keys(fromGroup ?? {}).filter((k) => k !== 'hidden' && k !== 'text');
+  const lookKeys = Object.keys(own).filter((k) => k !== 'hidden' && k !== 'text' && !LABEL_PLACE_KEYS.includes(k));
+  const groupKeys = Object.keys(fromGroup ?? {}).filter((k) => k !== 'hidden' && k !== 'text' && !LABEL_PLACE_KEYS.includes(k));
+  const place = labelPlaceOf(own);
   return (
     <div className="country-label" data-testid={group ? 'group-label' : 'country-label'}>
       {/* (D534, looks-104) The look of all labels at hand, beside the heading: on the Looks page as a thing to design. */}
@@ -188,13 +189,32 @@ function LabelEditor({ own, fromGroup, groupName, name, save, group, background 
         {/* (D534, looks-25, -54) Enter takes the text; the preview follows the typing; what the text does said once. */}
         {!group && <label>Label text<input value={text} placeholder={name} onChange={(ev) => setText(ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }} onBlur={() => text !== (own.text ?? '') && save({ ...own, text: text || undefined })} data-testid="label-text" /></label>}
         {!group && <p className="muted small-text">Its own text replaces its name at every date, its names over time too. Empty: its name.</p>}
+        {/* (D566, looks-55) Where it stands and how it is turned: dragged on the map (Looks page, Select), or here. */}
+        {!group && <div className="inline label-place" data-testid="label-place">
+          <label className="inline" title="How far the label is turned, in degrees (0: level). On the map, drag the small round handle beside the chosen country's label.">Turned (°)
+            <NumberField min={-180} max={180} step={5} def={0} value={Math.round(place.angle)} onCommit={(v) => save({ ...own, angle: v || undefined })} testId="label-angle" />
+          </label>
+          {place.at
+            ? <button className="small" onClick={() => save({ ...own, at: undefined })} title="Let the map place the label again, where its land has most room" data-testid="label-unpin">Placed by hand · let the map place it</button>
+            : <span className="muted small-text">Drag the label on the map to put it where you want.</span>}
+        </div>}
         <Preview style={effective} background={group ? undefined : background} text={group ? labelText(name, effective) : labelText(name, effective, { ...own, text: text || undefined })} />
         {groupKeys.length > 0 && <p className="muted small-text">{groupKeys.length} setting{groupKeys.length === 1 ? '' : 's'} from the group "{groupName}"; a setting of its own wins.</p>}
-        <details className="own-look" open={lookKeys.length > 0}>
-          <summary>{group ? (lookKeys.length ? `Their look (${lookKeys.length} setting${lookKeys.length === 1 ? '' : 's'} differ from all labels)` : 'Same look as all labels — change…') : lookKeys.length ? `Own look (${lookKeys.length} setting${lookKeys.length === 1 ? '' : 's'} differ from all labels)` : 'Same look as all labels — change…'}</summary>
+        {/* (looks-98) Its font, size and colour at hand; the rest folded under the look below. */}
+        <div className="label-quick" data-testid="label-quick">
+          <label>Font<select value={effective.font} onChange={(ev) => save({ ...own, font: ev.target.value })} data-testid="label-quick-font">
+            {(LABEL_FONTS.includes(effective.font) ? LABEL_FONTS : [effective.font, ...LABEL_FONTS]).map((f) => <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>)}
+          </select></label>
+          <div className="two">
+            <label>Size<Slider value={effective.sizeScale} def={DEFAULT_LABEL_STYLE.sizeScale} min={0.2} max={4} step={0.05} onCommit={(v) => save({ ...own, sizeScale: v })} format={(v) => `${Math.round(v * 100)}%`} testId="label-quick-size" /></label>
+            <label>Colour<input type="color" value={effective.color} onChange={(ev) => save({ ...own, color: ev.target.value })} data-testid="label-quick-color" /></label>
+          </div>
+        </div>
+        <details className="own-look" open={lookKeys.some((k) => !['font', 'sizeScale', 'color'].includes(k))}>
+          <summary>{group ? (lookKeys.length ? `Their look (${lookKeys.length} setting${lookKeys.length === 1 ? '' : 's'} differ from all labels)` : 'Same look as all labels — change…') : lookKeys.length ? `More of its look (${lookKeys.length} setting${lookKeys.length === 1 ? '' : 's'} differ from all labels)` : 'More of its look (same as all labels)…'}</summary>
           <KeyPart path={['style', 'label']} label="Label" make><LabelStyleEditor value={effective} onChange={(patch) => save({ ...own, ...patch })} idPrefix={group ? 'group-label' : 'country-label'} /></KeyPart>
           <div className="buttons">
-            <button className="small" disabled={!lookKeys.length} onClick={() => save({ hidden: own.hidden, text: own.text })} data-testid="label-reset">{group ? 'The look of all labels' : 'Reset look'}</button>
+            <button className="small" disabled={!lookKeys.length} onClick={() => save({ hidden: own.hidden, text: own.text, at: own.at, angle: own.angle })} data-testid="label-reset">{group ? 'The look of all labels' : 'Reset look'}</button>
           </div>
         </details>
       </>}
@@ -212,7 +232,7 @@ export function CityStyleEditor({ all }: { all?: React.ReactNode } = {}) {
   return (
     <div className="label-editor city-style" data-testid="city-style">
       {all}
-      {all && <p className="muted small-text">The dot size and the name size are shares of the size of all cities: at 200 % and a name size of 50 %, names are as at first.</p>}
+      {all && <p className="muted small-text">The dot size and the name size below are shares of this: at 200 % here and a name size of 50 %, the names are as at first and the dots twice as large.</p>}
       <label className="check"><input type="checkbox" checked={cs.dots} onChange={(e) => set({ dots: e.target.checked })} data-testid="city-dots" /> A dot at each city</label>
       {cs.dots && <>
         <label>Dot<select value={cs.dotStyle} onChange={(e) => set({ dotStyle: e.target.value as CityStyle['dotStyle'] })} data-testid="city-dot-style">

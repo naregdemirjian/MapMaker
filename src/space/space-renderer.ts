@@ -1110,9 +1110,14 @@ export class SpaceRenderer {
     const nameColour = (s: Star) => (s.id === o.selected ? '#ffe9a6' : rgba(look.names, 0.94));
     // As a poster (D208): each name slanting up from its planet (down from a dwarf planet), the Sun's not written.
     if (placed.some((p) => p.s.limb)) {
+      // (views-60, D586) Level where the name fits before the next planet along its row; else slanting, less steeply.
+      const named = placed.filter((p) => !p.s.limb && p.s.around === undefined);
+      ctx.font = `600 ${size.toFixed(1)}px ${font}`;
       for (const { s, x, y } of placed) {
         if (s.limb || s.around !== undefined) continue;
-        const r = (s.size ?? 4) * look.size * u * grow, down = !!s.dwarf, a = down ? Math.PI / 3 : -Math.PI / 3;
+        const next = named.filter((q) => q.s !== s && !!q.s.dwarf === !!s.dwarf && q.x > x).reduce((m, q) => Math.min(m, q.x), Infinity);
+        const level = ctx.measureText(s.name).width + 10 * u < next - x;
+        const r = (s.size ?? 4) * look.size * u * grow, down = !!s.dwarf, a = level ? 0 : down ? Math.PI / 6 : -Math.PI / 6;
         ctx.save();
         ctx.translate(x, y + (down ? r + 6 * u : -r - 6 * u));
         ctx.rotate(a);
