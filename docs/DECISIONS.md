@@ -61,6 +61,26 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D634. Send to… a web page: the flat map zoomable in any browser, with photo pins (flat maps step 7a; 19 December 2026)
+
+**Why.** The plan's 7a: a map one can hand to anyone, no Map Maker needed. Posters already had a zoomable page (D375).
+
+**What.** A fourth target in Send to…, "Web page". A folder: `<map>.html`, `map_files/<level>/<col>_<row>.webp` (the
+poster's layout and tile size), `photos/`, and the where-file. The map is drawn layer by layer as for Photoshop
+(hidden layers left out), cut into tiles at every scale. Photo pins are left out of the tiles (`FlatPainter.skipPins`)
+and drawn by the page as markers of one size at any zoom; a click shows the photo and the pin's note (its name);
+Escape or the cross closes it. Pins on hidden layers or outside their years are not sent. Photos over 2,000 px or 3 MB
+are shrunk to JPEG; videos are not sent. The page is the poster's page with an optional `pins` list: without pins its
+text is as before (a test). Notes go in as data, never markup. The data service accepts the new file kinds (html,
+webp, jpg, gif; in `map_files/<n>/` and `photos/`).
+
+**Checked.** Unit test (pin pixels, no markup from notes, page script parses, poster page unchanged). Test browser
+(1,916 x 1,118): a map with roads, a house, a lake and two pins sent; the folder (69 files) opened from disk with the
+network off: no request left the disk; the wheel zoomed it, a click on a pin opened its photo and note, Escape closed
+it. Pictures: `flat/7a-web/`.
+
+**Not done.** Pins show no hover text beyond the title; no search or layers on the page; no real coordinates (step 4a).
+
 ### D633. Flat maps, later step 2, second part: the Bring in window, dropping files on the map (19 December 2026)
 
 **Why.** D632 read the files; this part lets the user use it: the plan's "drop a file on a flat map; a window shows

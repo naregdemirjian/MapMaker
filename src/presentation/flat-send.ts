@@ -8,7 +8,7 @@ import { writePsd, type Psd, type Layer as PsdLayer } from 'ag-psd';
 import type { World } from '../world-model/world.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
-import { flatOf, thingsOf, radiusOf, groupName, unitOf, sheetBox, lonLatOfPlan, type FlatGroup, type FlatSettings } from '../domain/flat.ts';
+import { flatOf, thingsOf, shownThing, radiusOf, groupName, unitOf, sheetBox, lonLatOfPlan, type FlatGroup, type FlatSettings } from '../domain/flat.ts';
 import { FlatPainter, FLAT_PASSES, type FlatOnly } from '../render-engine/flat-draw.ts';
 import { packedCounts } from '../domain/flat-chunks.ts';
 import { preloadImages, prepareVideos } from '../render-engine/assets.ts';
@@ -16,13 +16,17 @@ import { MapRenderer, EXPORT_QUALITY, type PassName } from '../render-engine/map
 import { makeView, FLAT_EXTENT_DEG, type Camera, type View } from '../render-engine/camera.ts';
 import { renderFrame, type ExportPassDef } from './export-driver.ts';
 import { defaultShot } from './sequence.ts';
+import { ZOOM_TILE } from '../export/poster-size.ts';
+import { zoomViewerPage, type ViewerPin } from '../export/zoom-viewer.ts';
+import { assetUrl } from '../render-engine/assets.ts';
 import { SvgPen, withSvgPaths, esc } from '../export/svg-pen.ts';
 
-export type SendTarget = 'photoshop' | 'drawing' | 'aftereffects';
+export type SendTarget = 'photoshop' | 'drawing' | 'aftereffects' | 'web';
 export const SEND_TARGETS: Array<{ id: SendTarget; name: string; apps: string; what: string; open: string }> = [
   { id: 'photoshop', name: 'Photoshop', apps: 'Photoshop, Affinity Photo, Krita, GIMP', what: 'A layered picture (PSD): a folder for each group, a layer for each layer; hill shading on Multiply.', open: 'Open the .psd file.' },
   { id: 'drawing', name: 'Illustrator or Inkscape', apps: 'Illustrator, Inkscape, Affinity Designer', what: 'A layered drawing (SVG): roads, buildings, names and lines as shapes and text you can edit; the ground as pictures.', open: 'Inkscape: open the .svg file. Illustrator: open the .svg file, then File → Scripts → Other Script… → make-layers.jsx (it makes the layers).' },
   { id: 'aftereffects', name: 'After Effects', apps: 'After Effects', what: 'A see-through picture (PNG) for each layer and a script that builds the composition from them, in order, blends set.', open: 'In After Effects: File → Scripts → Run Script File… → build-composition.jsx.' },
+  { id: 'web', name: 'Web page', apps: 'any web browser', what: 'The map to zoom and drag in any browser, with its photo pins: click one to see the photo and its note. A folder; works offline.', open: 'Open the .html file in any web browser (put the whole folder on a web site to share it).' },
 ];
 /** Sizes offered, pixels along the longer side. */
 export const SEND_SIZES = [2000, 4000, 8000] as const;
@@ -107,7 +111,7 @@ export function whereFile(world: World, spaceId: string, w: number, h: number, l
 
 // ------------------------------------------------------------------------------------------------ drawing a layer
 
-export interface SendJob { world: World; engine: Engine; spaceId: string; time: Instant; width: number; height: number }
+export interface SendJob { world: World; engine: Engine; spaceId: string; time: Instant; width: number; height: number; /** (D634) Photo pins left undrawn (a web page draws its own). */ noPins?: boolean }
 
 /** Draws one layer on `c` (a canvas context or an SVG pen): by the map's painter, or the districts by the renderer. */
 export function drawSendLayer(c: CanvasRenderingContext2D, l: SendLayer, job: SendJob): void {
@@ -125,6 +129,7 @@ export function drawSendLayer(c: CanvasRenderingContext2D, l: SendLayer, job: Se
   const view: View = makeView(camera, job.width, job.height);
   const p = new FlatPainter();
   p.only = l.only;
+  p.skipPins = !!job.noPins;
   p.mediaChannel = 'export';
   const passes = new Set<string>(FLAT_PASSES);
   p.under(c, view, job.world, job.spaceId, passes, false);
@@ -309,6 +314,30 @@ export async function sendFiles(job: SendJob, target: SendTarget, progress: (don
     }
     files.push({ name: `${name}.psd`, bytes: psdOf(W, H, drawn, cc.getImageData(0, 0, W, H).data) });
     files.push({ name: `${name}.where.json`, bytes: new TextEncoder().encode(whereFile(job.world, job.spaceId, W, H, layers.filter((l, i) => drawn[i].data && opaqueBox(drawn[i].data!, W, H)), target)) });
+  } else if (target === 'web') {
+    // The map as one picture (pins left out), cut into tiles; the pins and their photos beside, in a page.
+    const noPins = { ...job, noPins: true };
+    const comp = new OffscreenCanvas(W, H), cc = comp.getContext('2d')!;
+    for (let i = 0; i < layers.length; i++) {
+      const l = layers[i];
+      if (!l.hidden) { const { canvas } = layerPixels(l, noPins); cc.globalCompositeOperation = l.blend === 'multiply' ? 'multiply' : 'source-over'; cc.drawImage(canvas, 0, 0); }
+      await tell(i + 1);
+    }
+    const probe = new OffscreenCanvas(2, 2);
+    probe.getContext('2d')!.fillRect(0, 0, 2, 2);
+    const type: 'webp' | 'jpg' = (await probe.convertToBlob({ type: 'image/webp', quality: 0.9 })).type === 'image/webp' ? 'webp' : 'jpg';
+    const { files: tiles, levels } = await webTiles(comp, type, () => undefined);
+    files.push(...tiles);
+    const pins: ViewerPin[] = [];
+    let n = 0;
+    for (const p of webPins(job.world, job.spaceId, W)) {
+      const ph = await photoBytes(p.file);
+      let photo: string | undefined;
+      if (ph) { photo = `photos/${String(++n).padStart(2, '0')} ${fileSafe(p.name).slice(0, 40)}.${ph.ext}`.replace(/ \./, '.'); files.push({ name: photo, bytes: ph.bytes }); }
+      pins.push({ x: p.x, y: p.y, name: p.name, ...(photo ? { photo } : {}) });
+    }
+    files.push({ name: `${name}.html`, bytes: new TextEncoder().encode(zoomViewerPage({ title: sp.name, width: W, height: H, tile: ZOOM_TILE, levels, type, folder: 'map_files', credits: [], software: 'Map Maker', pins })) });
+    files.push({ name: `${name}.where.json`, bytes: new TextEncoder().encode(whereFile(job.world, job.spaceId, W, H, [], target)) });
   } else if (target === 'drawing') {
     const out: Parameters<typeof svgOf>[3] = [];
     for (let i = 0; i < layers.length; i++) {
@@ -347,6 +376,56 @@ export async function sendFiles(job: SendJob, target: SendTarget, progress: (don
     files.push({ name: `${name}.where.json`, bytes: new TextEncoder().encode(whereFile(job.world, job.spaceId, W, H, written, target)) });
   }
   return files;
+}
+
+// ------------------------------------------------------------------------------------------------ a web page (D634)
+
+/** The photo pins to be shown on a page: the pixel each stands on (the map's metres, the picture `w` wide) and what it holds. */
+export function webPins(world: World, spaceId: string, w: number): Array<{ id: string; x: number; y: number; name: string; file: string }> {
+  const sp = world.get('map_space', spaceId)!, f = flatOf(sp)!, b = sheetBox(f), k = w / (b[2] - b[0]);
+  const painter = new FlatPainter();
+  return thingsOf(world, spaceId).filter((t) => t.kind === 'picture' && !!t.props.pin && shownThing(f, t) && painter.seen(f, t) && t.geom.length >= 2)
+    .map((t) => ({ id: t.id, x: (t.geom[0] - b[0]) * k, y: (b[3] - t.geom[1]) * k, name: String(t.props.note ?? t.name ?? '').trim(), file: String(t.props.file ?? '') }));
+}
+
+/** A photo as it goes on the page: as it is when it is smallish, else shrunk to 2,000 pixels (JPEG). Null when it cannot be had. */
+async function photoBytes(file: string): Promise<{ ext: string; bytes: Uint8Array } | null> {
+  if (!file || /\.(mp4|webm|mov)$/i.test(file)) return null;
+  try {
+    const r = await fetch(assetUrl(file));
+    if (!r.ok) return null;
+    const blob = await r.blob();
+    const ext = (/\.(png|jpe?g|webp|gif)$/i.exec(file)?.[1] ?? 'jpg').toLowerCase().replace('jpeg', 'jpg');
+    const bmp = await createImageBitmap(blob);
+    const long = Math.max(bmp.width, bmp.height);
+    if (long <= 2000 && blob.size <= 3_000_000) { bmp.close(); return { ext, bytes: new Uint8Array(await blob.arrayBuffer()) }; }
+    const k = Math.min(1, 2000 / long), c = new OffscreenCanvas(Math.max(1, Math.round(bmp.width * k)), Math.max(1, Math.round(bmp.height * k)));
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+    return { ext: 'jpg', bytes: new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.88 })).arrayBuffer()) };
+  } catch { return null; }
+}
+
+/** The pictures' scales: the map's own picture and its halves down to one pixel, cut into tiles (the poster's layout, D375). */
+async function webTiles(comp: OffscreenCanvas, type: 'webp' | 'jpg', tell: (n: number) => void): Promise<{ files: SendFile[]; levels: number }> {
+  const levels = Math.ceil(Math.log2(Math.max(comp.width, comp.height))) + 1, files: SendFile[] = [];
+  let src = comp;
+  for (let level = levels - 1; level >= 0; level--) {
+    for (let ty = 0; ty < src.height; ty += ZOOM_TILE) for (let tx = 0; tx < src.width; tx += ZOOM_TILE) {
+      const w = Math.min(ZOOM_TILE, src.width - tx), h = Math.min(ZOOM_TILE, src.height - ty);
+      const c = new OffscreenCanvas(w, h);
+      c.getContext('2d')!.drawImage(src, tx, ty, w, h, 0, 0, w, h);
+      const b = await c.convertToBlob({ type: type === 'webp' ? 'image/webp' : 'image/jpeg', quality: 0.92 });
+      files.push({ name: `map_files/${level}/${tx / ZOOM_TILE}_${ty / ZOOM_TILE}.${type}`, bytes: new Uint8Array(await b.arrayBuffer()) });
+    }
+    tell(levels - level);
+    if (level > 0) {
+      const half = new OffscreenCanvas(Math.max(1, Math.ceil(src.width / 2)), Math.max(1, Math.ceil(src.height / 2))), g = half.getContext('2d')!;
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(src, 0, 0, src.width, src.height, 0, 0, half.width, half.height);
+      src = half;
+    }
+  }
+  return { files, levels };
 }
 
 function base64(b: Uint8Array): string {
