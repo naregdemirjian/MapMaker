@@ -10,7 +10,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
 - **Stage 4, big additions**: own solar system bodies dragged on the map (D572: `ui/own-drag.ts`, `orbitWithPlace`, `orbitWithDistance`, `bodyDrawer`); city makers inside their steps (D573: `STEP_MAKERS`, `homeStep`, `StepWays`); a bar beside what is chosen on a flat map (D574: `FlatChosenBar`, `chosenOnScreen`, `ui/chosen-bar.ts`).
-- **Leftovers, list L1**: the Timeline's bar on one row with a ☰, a small map with its own view and the chosen event's land outlined (D575: `ui/map-outline.ts`, `timelineBarsBy`); tracks, Types tab and Table (D576); the story line's pinned names, side handles, scroll bars, guides and sizes of saving, files saved into the exports before "Saved" (D577: `ui/save-export.ts`).
+- **Leftovers, list L1**: the Timeline's bar on one row with a ☰, a small map with its own view and the chosen event's land outlined (D575: `ui/map-outline.ts`, `timelineBarsBy`); tracks, Types tab and Table (D576); the story line's pinned names, side handles, scroll bars, guides and sizes of saving, files saved into the exports before "Saved" (D577: `ui/save-export.ts`); History's tools: stacks by a corner button, the pen's drafts folded, recent owners in Give to, conditions' layer settings in Looks and the layer menu (D578: `recentOwners`).
 - **Texts, list A (D561)**: the flat and city map screens' 252 texts shortened to the review's words; longer ones behind a `<Help>` ?.
 - **The plan to build the whole interface review (17 December 2026, D486, `docs/UI_REVIEW_PLAN.md`)**: six stages,
   about 80 steps, a model and an effort for each. Stage 0 done (D494): the work list

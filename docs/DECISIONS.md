@@ -61,6 +61,34 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D578. Leftovers: the History page's drawing tools (19 December 2026)
+
+**Why.** Leftover History points of steps 3b.2 and 3b.3 (list L1): tools hidden in stacks that opened on a hover, a
+pen strip of eight controls, "Give to" starting on "Nobody", settings of a whole layer among a tool's settings.
+
+**What.**
+- Tool stacks (history-18, -97): no longer open on a hover; a small corner button on the stacked tool, or a press held
+  a third of a second, opens them. Each tool's name in the strip has a short line of its own beside it (history-67), and
+  the status line says the keys that tool takes (Enter, Ctrl+Z, Ctrl+Shift+click…), only keys that exist.
+- The border pen (history-75): Take back and Finish at hand; its name, Put back, New draft and the other drafts under
+  "Drafts ▾". A new pen icon (a curve with its points).
+- Give to (history-33, -96): the countries given land to lately are kept per project; with many countries they are
+  listed first ("Last used"); "Nobody (clear territory)" moved to the end. A territory tool taken up with nobody chosen
+  starts on the country last given land to; drawing into an event starts on the country that event gives land to.
+- A "Guides" box in the territory tools' strip on the Earth's maps (history-59): today's states, as in View › Guides.
+- The zoom buttons (history-63): already in one corner on Earth, planet and space maps (planets-19); now smaller and
+  faint until the pointer is on them. Star maps keep theirs by the scale (their strip below the map moves it).
+- The Disasters tool starts on the kind placed last in the project, once per project (history-68).
+- Conditions: Opacity moved to the layer's Looks (history-70); "Remove all N sources" moved to the layer's
+  right-click menu in the Layers list, with Undo in its message (history-71).
+- A blank planet in History says "No land yet: shape it in Map Studio" with that link (history-78).
+
+**Checked.** Type check, build, a test browser run (Mongols, 1440 × 900): the stack's corner button, the Guides box,
+"Nobody" last, the last owner chosen on taking up the lasso, no opacity in the strip, the faint corner; the vertical
+slice test. The disaster chooser on a project with disasters was not seen in the browser (the example has none).
+
+**Not kept.** A key to take land away with the lasso was written in the status line, then removed: there is none.
+
 ### D577. Leftovers: the story line's names, edges, guides and saving; "Saved" only once written (19 December 2026)
 
 **Why.** Leftover story line points of steps 3a.2 to 3a.6 and feedback-27 (list L1): line names pinned over their

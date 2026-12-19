@@ -557,6 +557,9 @@ export class AppStore {
   tool: Tool = 'select';
   selection: Selection = null;
   paintValue: string | null = null;
+  /** (D578, history-96) The countries last given land to (newest first), shown first in Give to (kept on this computer, by project). */
+  recentOwners: string[] = [];
+  private loadRecentOwners(): string[] { try { return JSON.parse(localStorage.getItem(`mapmaker.recentOwners.${this.projectId ?? ''}`) ?? '[]') ?? []; } catch { return []; } }
   /**
    * Several things chosen at once in the lists (Ctrl or Shift + click): countries, cities and
    * characters, or events. Right-click and the Delete key act on all of them.
@@ -1366,6 +1369,18 @@ export class AppStore {
       else if (sel.kind === 'point' && this.engine && this.layerId) owner = this.engine.valueAtPoint(this.spaceId, this.layerId, lonLatToVec(sel.lon, sel.lat), this.time);
       if (owner) patch = { ...patch, paintValue: owner };
     }
+    // (D578, history-33) A territory tool picked up with nobody in Give to: the country last given land to.
+    if (patch.tool && (patch.tool === 'lasso' || patch.tool === 'polygon' || patch.tool === 'pen') && !['lasso', 'polygon', 'pen'].includes(this.tool) && !this.paintValue && !('paintValue' in patch) && this.world) {
+      const recent = (this.recentOwners.length ? this.recentOwners : this.loadRecentOwners()).find((v) => !!this.world!.get('entity', v));
+      if (recent) patch = { ...patch, paintValue: recent };
+    }
+    // (D578, history-96) A country given land to goes to the top of Give to's recent ones.
+    if (patch.paintValue && patch.paintValue !== this.recentOwners[0]) {
+      if (!this.recentOwners.length) this.recentOwners = this.loadRecentOwners();
+      const next = [patch.paintValue, ...this.recentOwners.filter((x) => x !== patch.paintValue)].slice(0, 5);
+      patch = { ...patch, recentOwners: next };
+      try { localStorage.setItem(`mapmaker.recentOwners.${this.projectId ?? ''}`, JSON.stringify(next)); } catch { /* this visit only */ }
+    }
     Object.assign(this, patch);
     this.notify();
   }
@@ -2149,7 +2164,14 @@ export class AppStore {
   drawInHistory(id: string) {
     if (!this.world?.get('event', id)) return;
     this.jumpTo('history');
-    this.set({ selection: { kind: 'event', id }, multi: null });
+    // (D578, history-33) Give to starts on the one the event already gives land to (the Mongol Empire for Mohi),
+    // else on the last country given land to; never on "Nobody".
+    const gives = this.world.all('effect').filter((f) => f.event_id === id && (f.kind === 'assign' || f.kind === 'annex'))
+      .map((f) => { const it = parseJSON<Record<string, unknown> | null>(f.intent, null); return typeof it?.value === 'string' ? it.value : typeof it?.to === 'string' ? it.to : null; })
+      .find((v): v is string => !!v && !!this.world!.get('entity', v));
+    const recent = (this.recentOwners.length ? this.recentOwners : this.loadRecentOwners()).find((v) => !!this.world!.get('entity', v));
+    const start = gives ?? this.paintValue ?? recent ?? null;
+    this.set({ selection: { kind: 'event', id }, multi: null, ...(start ? { paintValue: start } : {}) });
     this.recordInto(id);
     // (D518, journeys-5) The map framed on what the event already changes, when that is out of view.
     this.frameEvents([id], true);

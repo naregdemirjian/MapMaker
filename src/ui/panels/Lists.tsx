@@ -479,6 +479,9 @@ function LayerRow({ id }: { id: string }) {
       { label: 'Rename…', run: () => setEditing(true), testId: 'layer-menu-rename' },
       { label: 'Move up', run: () => s.execute((wd) => moveWorldLayer(wd, l.id, -1)), disabled: i === 0, testId: 'layer-menu-up' },
       { label: 'Move down', run: () => s.execute((wd) => moveWorldLayer(wd, l.id, 1)), disabled: i === siblings.length - 1, testId: 'layer-menu-down' },
+      // (D578, history-71) A conditions layer's sources all taken away: here, not among the tool's settings.
+      ...(field ? (() => { const srcs = w.all('feature').filter((f) => f.layer_id === l.id); return [{ label: srcs.length ? `Remove all ${srcs.length} source${srcs.length === 1 ? '' : 's'}` : 'No sources to remove', disabled: !srcs.length, testId: 'field-clear',
+        run: () => { const n = srcs.length; if (s.execute((wd) => cmd.deleteFeatures(wd, wd.all('feature').filter((f) => f.layer_id === l.id).map((f) => f.id)))) s.toast(`${n} source${n === 1 ? '' : 's'} removed.`, 'info', { label: 'Undo', run: () => s.undo() }); } } as MenuItem]; })() : []),
       'divider',
       { heading: what ? `On it: ${what}` : 'Nothing is drawn on it' },
       { label: `Delete “${l.name}”${what ? ' and what is on it' : ''}`, danger: true, disabled: siblings.length < 2, testId: 'layer-menu-delete',

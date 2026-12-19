@@ -319,7 +319,7 @@ try {
     await page.getByTestId('new-entity-name').fill(A);
     await page.getByTestId('new-entity-create').click();
     await page.getByTestId('entity-panel').waitFor();
-    await page.getByTestId('tool-stack-territory').hover(); await page.getByTestId('tool-lasso').click();
+    await page.getByTestId('tool-stack-more-territory').click(); await page.getByTestId('tool-lasso').click();
     assert.equal(await page.getByTestId('paint-owner').inputValue(), await entityId(A), 'the new country is chosen in "Give to"');
     // The countries exist from the year 900 on: "correct this period" applies from the date being viewed.
     await setDate('900');
@@ -350,7 +350,7 @@ try {
     await page.getByTestId('new-country').click();
     await page.getByTestId('new-entity-name').fill(B);
     await page.getByTestId('new-entity-create').click();
-    await page.getByTestId('tool-stack-territory').hover(); await page.getByTestId('tool-lasso').click();
+    await page.getByTestId('tool-stack-more-territory').click(); await page.getByTestId('tool-lasso').click();
     const { cx, cy } = await centre();
     await drawLasso(blob(cx + 75, cy, 100, 75));
     await page.getByTestId('choice-correct').click();
@@ -422,7 +422,7 @@ try {
     await page.getByTestId('event-create').click();
     await page.getByTestId('recording').waitFor();
     await expectDate('1 January 1450', 'creating the event moves to its start date');
-    await page.getByTestId('tool-stack-territory').hover(); await page.getByTestId('tool-lasso').click();
+    await page.getByTestId('tool-stack-more-territory').click(); await page.getByTestId('tool-lasso').click();
     await page.getByTestId('paint-owner').selectOption({ label: B });
     const { cx, cy } = await centre();
     await drawLasso(blob(cx - 75, cy, 40, 34));
@@ -448,7 +448,7 @@ try {
     assert.equal(await ownerAt(P.conq, '1 January 1450'), B);
     await setDate('1300');
     // Drawing over the area at an earlier date: the prompt says how long such a change would last.
-    await page.getByTestId('tool-stack-territory').hover(); await page.getByTestId('tool-lasso').click();
+    await page.getByTestId('tool-stack-more-territory').click(); await page.getByTestId('tool-lasso').click();
     const c = await toPage(P.conq);
     await drawLasso(blob(c[0], c[1], 12, 10));
     assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /until 1 January 1450, when “Test border war” changes it/);

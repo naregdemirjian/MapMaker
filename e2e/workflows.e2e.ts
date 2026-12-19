@@ -466,7 +466,9 @@ try {
     await page.keyboard.press('Control+y');
     assert.equal(await draftPoints(), afterPiece1 + 1, 'Ctrl+Y put it back');
     assert.equal(await revision(), rev0);
+    await page.getByTestId('draft-more').click(); // (D578, history-75) The draft's name under Drafts ▾.
     await page.getByTestId('draft-name').fill('Zoomland claim');
+    await page.keyboard.press('Escape');
     await page.waitForTimeout(500); // drafts are saved in the project folder shortly after each change
     await h.screenshot('border-pen-draft');
     // Close and reopen: the draft is still there.
@@ -475,7 +477,9 @@ try {
     await page.getByTestId('map-canvas').waitFor();
     await page.waitForFunction(() => (window as any).__mapmaker.store.drafts.length === 1);
     await h.chooseTool('pen');
+    await page.getByTestId('draft-more').click();
     assert.equal(await page.getByTestId('draft-name').inputValue(), 'Zoomland claim');
+    await page.keyboard.press('Escape');
     assert.equal(await draftPoints(), afterPiece1 + 1, 'every point survived closing the app');
     // Finish with Enter, apply with Enter.
     await page.keyboard.press('Enter');
@@ -7298,7 +7302,7 @@ try {
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('mapmaker.docks')!).history.saved), null);
     // The status bar says what the tool in hand does.
     await h.chooseTool('lasso');
-    assert.match((await page.getByTestId('status-hint').textContent())!, /^Territory brush \(B\) · Draw around an area/);
+    assert.match((await page.getByTestId('status-hint').textContent())!, /^Territory brush \(B\)/);
     await page.getByTestId('tool-select').click();
     await h.screenshot('studio-history-first');
     // (Every list open at once again for the steps after this one.)
@@ -9232,7 +9236,7 @@ try {
     // showing; resting the pointer on it slides out the three.
     assert.equal(await page.getByTestId('tool-stack-territory').getByTestId('tool-pen').count(), 1, 'the pen shows now');
     assert.equal(await page.getByTestId('tool-lasso').count(), 0, 'the brush is under it');
-    await page.getByTestId('tool-stack-territory').hover();
+    await page.getByTestId('tool-stack-more-territory').click();
     await page.getByTestId('tool-flyout-territory').waitFor();
     assert.deepEqual((await page.getByTestId('tool-flyout-territory').locator('.tool-flyout-name').allTextContents()), ['Territory brush', 'Precise shape', 'Border pen']);
     await h.screenshot('tool-stack');

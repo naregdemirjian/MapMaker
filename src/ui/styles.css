@@ -471,6 +471,10 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .hud-buttons { display: flex; flex-direction: column; gap: 4px; pointer-events: auto; }
 /* (planets-19, space-25) + − ⌂ in one fixed corner of every map, whatever the notes beside them say. */
 .hud-corner { position: absolute; right: 10px; bottom: 10px; z-index: 4; display: flex; gap: 6px; align-items: flex-end; }
+/* (D578, history-63) Small and faint until the pointer comes to them. */
+.hud-corner > .hud-buttons { opacity: 0.4; transition: opacity 0.15s; }
+.hud-corner > .hud-buttons:hover, .hud-corner > .hud-buttons:focus-within { opacity: 1; }
+.hud-corner > .hud-buttons button { width: 26px; padding: 1px 0; font-size: 12px; }
 .quiet-panel .terrain-section { max-width: 380px; }
 /* (shell-103) The zoom buttons only while the pointer is over the map (the wheel zooms at any time). */
 .map-hud > .hud-buttons { transition: opacity 0.15s; }
@@ -2597,3 +2601,8 @@ input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 .sl-scroll.h { bottom: 2px; height: 6px; }
 /* (D577, storyline-68) Guide lines while a placed thing is dragged. */
 .sl-guides line { stroke: #ff5ad1; stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+/* (D578, history-67) The stacked tools' corner mark: a small button of its own that slides out the others. */
+.tool-strip .tool.stacked::after { display: none; }
+.tool-stack .tool-stack-more { position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; padding: 0; min-width: 0; border: none; background: transparent; cursor: pointer; z-index: 2; }
+.tool-stack .tool-stack-more::after { content: ''; position: absolute; right: 2px; bottom: 2px; border: 4px solid transparent; border-right-color: var(--text2, #ccc); border-bottom-color: var(--text2, #ccc); }
+.tool-stack .tool-stack-more:hover::after, .tool-stack .tool-stack-more[aria-expanded=true]::after { border-right-color: var(--accent, #4f9bd9); border-bottom-color: var(--accent, #4f9bd9); }

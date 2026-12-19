@@ -2799,7 +2799,9 @@ function BlankPlanetLine() {
   const sp = s.world?.get('map_space', s.spaceId);
   if (!sp || sp.kind !== 'sphere' || terrainSourceOf(sp) !== null || (s.pageNow() !== 'map' && s.pageNow() !== 'history')) return null;
   if (s.world!.all('effect').some((e) => e.space_id === sp.id)) return null;
-  return <div className="empty-sheet-line" data-testid="blank-planet-line">{s.pageNow() === 'map' ? 'A blank planet: give it land in Properties (Give it land…), or draw its countries in History.' : 'A blank planet: draw its countries and coasts with the tools at the left.'}</div>;
+  // (D578, history-78) In History: the land is shaped in Map Studio, one click away.
+  if (s.pageNow() === 'history') return <div className="empty-sheet-line" data-testid="blank-planet-line">No land yet: <button className="link" style={{ pointerEvents: 'auto' }} onClick={() => s.setPage('map')} data-testid="blank-planet-to-studio">shape it in Map Studio</button>, or draw countries and coasts with the tools at the left.</div>;
+  return <div className="empty-sheet-line" data-testid="blank-planet-line">A blank planet: give it land in Properties (Give it land…), or draw its countries in History.</div>;
 }
 
 /** (flatcity-96) One plain line on a new, empty flat map in Map Studio, until something is made. */
