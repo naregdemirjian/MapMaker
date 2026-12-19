@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, seaYearMoved, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, fieldUnit, toField, fromField, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
-import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, autoInterval, hasGroundTiles, groundYears, groundYearGone } from '../../domain/flat-ground.ts';
+import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, contourIntervalOf, hasGroundTiles, groundYears, groundYearGone } from '../../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
@@ -504,8 +504,10 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
     </>}
     <SeaLevels g={g} spaceId={spaceId} />
     <GroundYears spaceId={spaceId} now={now} from={from} />
-    <label className="inline" title="Contours every so many metres (Auto: chosen for the map's heights)">Contours<select value={g.interval} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { ground: { interval: Number(e.target.value) } }, 'Change the contours'))} data-testid="ground-interval">
-      <option value={0}>Auto{hs ? ` (${autoInterval(hs.max - Math.min(hs.min, g.sea))} m)` : ''}</option>{[1, 2, 5, 10, 25, 50, 100, 250, 500].map((v) => <option key={v} value={v}>every {v} m</option>)}
+    {/* (D620) In the map's unit, as its lines are drawn and labelled: on a map in feet, every 10 ft (kept in metres). */}
+    <label className="inline" title={`Contours every so many ${fu.metres === 1 ? 'metres' : fu.short} (Auto: chosen for the map's heights)`}>Contours<select value={g.interval} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { ground: { interval: Number(e.target.value) } }, 'Change the contours'))} data-testid="ground-interval">
+      <option value={0}>Auto{hs ? ` (${hm(contourIntervalOf({ interval: 0, sea: g.sea }, hs, fu.metres))})` : ''}</option>
+      {(() => { const steps = [1, 2, 5, 10, 25, 50, 100, 250, 500].map((v) => fromField(v, fu)); return [...(g.interval > 0 && !steps.some((v) => Math.abs(v - g.interval) < 1e-9) ? [g.interval] : []), ...steps].map((v) => <option key={v} value={v}>every {toField(v, fu)} {fu.short}</option>); })()}
     </select></label>
     {/* (flatcity-37) The four switches are Layers › Ground's (Contours, Colours by height, Hill shading, Spot heights). */}
     {/* (flatcity-67) The ground's size in plain words. */}

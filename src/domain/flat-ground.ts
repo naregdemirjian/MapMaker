@@ -473,6 +473,15 @@ export function autoInterval(relief: number): number {
   return steps.find((s) => relief / s <= 30) ?? 1000;
 }
 
+/**
+ * (D620) The contours' interval, in metres, on a map measured in `unitMetres` (a foot 0.3048: the box's unit, D619): the
+ * one set, or one for the relief at a round number of that unit, so that a map in feet has its lines at 5, 10, 25 ft.
+ */
+export function contourIntervalOf(g: Pick<FlatGround, 'interval' | 'sea'>, hs: Pick<Heights, 'min' | 'max'>, unitMetres = 1): number {
+  if (g.interval > 0) return g.interval;
+  return autoInterval((Math.max(hs.max, g.sea) - Math.min(hs.min, g.sea)) / unitMetres) * unitMetres;
+}
+
 /** The tops of hills: cells higher than every cell within `reach` cells, highest first. */
 export function spotHeights(hs: Heights, reach: number, most = 60): Array<{ x: number; y: number; h: number }> {
   const out: Array<{ x: number; y: number; h: number }> = [];

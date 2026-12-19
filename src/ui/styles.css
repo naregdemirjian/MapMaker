@@ -141,7 +141,10 @@ a { color: var(--accent-text); cursor: pointer; }
 .many-heading { font-weight: 600; flex-basis: 100%; font-size: 11px; color: var(--muted); margin-top: 4px; }
 /* A list in a panel of its own (D234): its filter stays at the top, the list scrolls under it. */
 .list-panel { display: flex; flex-direction: column; }
-.list-panel .lists { flex: 1; min-height: 0; overflow-y: auto; }
+/* (D620) A list's own rows keep room for a row or two however small its group is made: the filter and the "hidden by the
+   group filter" line above them no longer take all of it, and the panel scrolls instead. */
+.list-panel { overflow-y: auto; }
+.list-panel .lists { flex: 1; min-height: 64px; overflow-y: auto; }
 .list-tabs { display: flex; flex-wrap: wrap; flex: none; border-bottom: 1px solid var(--line); background: var(--bg); }
 .list-tab { border: none; border-radius: 0; background: none; color: var(--muted); padding: 6px 8px; font-size: 12px; font-weight: 600; border-bottom: 2px solid transparent; }
 .list-tab:hover:not(:disabled) { background: var(--panel); color: var(--text); }
@@ -2664,6 +2667,8 @@ input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 .star-source-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 8px 9px; white-space: normal; height: auto; min-height: 64px; }
 .star-source-card .muted { font-size: 11.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .star-source-card.on { outline: 2px solid var(--accent, #4f8fe6); background: var(--panel2, rgba(79,143,230,0.12)); }
+/* (D620) The chosen card under the pointer (or just clicked) stays a card with its frame, not a solid blue button. */
+.star-source-card.on:hover:not(:disabled) { background: var(--panel2, rgba(79,143,230,0.12)); border-color: var(--line); filter: brightness(1.15); }
 .star-source-body { display: flex; flex-direction: column; gap: 6px; }
 /* (D617, start-62) Four small cards in one row, each a picture and a name; what the chosen one is in a line under them;
    its preview below the settings, as wide as the form. */

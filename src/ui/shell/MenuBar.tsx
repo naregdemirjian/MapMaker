@@ -4,7 +4,7 @@ import { useStore, store } from '../store.ts';
 import { STAR_TOOLS } from '../star/tools.ts';
 import { TERRITORY_TOOLS } from '../star/territory.ts';
 import { TOOLS } from '../tools.ts';
-import { MENUS, COMMANDS, OTHER_SHORTCUTS, menuItems } from '../commands.ts';
+import { MENUS, STAR_MENUS, COMMANDS, OTHER_SHORTCUTS, menuItems } from '../commands.ts';
 import { useEscapeCloses, keyWords, menuBar } from '../keys.ts';
 
 /** Open a menu of the bar under its name. */
@@ -26,13 +26,18 @@ export function openBarMenu(id: string): boolean {
 let keys: Record<string, string> | null = null;
 export function menuKeys(): Record<string, string> {
   if (keys) return keys;
-  const out: Record<string, string> = {}, taken = new Set<string>();
-  for (const m of MENUS) { const k = [...m.name.toLowerCase()].find((c) => /[a-z]/.test(c) && !taken.has(c))!; taken.add(k); out[m.id] = k; }
+  const out: Record<string, string> = {};
+  // (D620) The star map's screen's own menus (D609) have their letters too, worked out among themselves.
+  for (const list of [MENUS, STAR_MENUS]) {
+    const taken = new Set<string>();
+    for (const m of list) { const k = [...m.name.toLowerCase()].find((c) => /[a-z]/.test(c) && !taken.has(c))!; taken.add(k); out[m.id] = k; }
+  }
   return (keys = out);
 }
 menuBar.step = (dir) => {
   // (D527) The Shot menu only in Presentation: the arrows pass over it elsewhere.
-  const shown = MENUS.filter((m) => !m.when || m.when(store));
+  const list = STAR_MENUS.some((m) => m.id === store.menu?.bar) ? STAR_MENUS : MENUS;
+  const shown = list.filter((m) => !m.when || m.when(store));
   const at = shown.findIndex((m) => m.id === store.menu?.bar);
   if (at < 0) return false;
   return openBarMenu(shown[(at + dir + shown.length) % shown.length].id);

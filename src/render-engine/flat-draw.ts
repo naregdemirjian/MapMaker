@@ -6,10 +6,10 @@
 import type { World } from '../world-model/world.ts';
 import type { View } from './camera.ts';
 import { paintRegionNow } from './blocks.ts';
-import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
-import { heightsOf, groundIn, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
+import { heightsOf, groundIn, contourLines, contourIntervalOf, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
 import { heightStep, shadowOf, lightOf as lightFrom, HEIGHT_STEPS, TILT } from '../domain/flat-skyline.ts';
@@ -587,7 +587,8 @@ export class FlatPainter {
     // Contours: at the interval set (or one for the map's relief), fewer lines when they would crowd.
     const relief = hs.max - hs.min;
     if (!(relief > 0.01)) return;
-    const interval = g.interval > 0 ? g.interval : autoInterval(Math.max(hs.max, g.sea) - Math.min(hs.min, g.sea));
+    // (D620) In the map's unit: on a map in feet the lines at round feet, and labelled in feet.
+    const fu = fieldUnit(f.unit), interval = contourIntervalOf(g, hs, fu.metres);
     const mpp = 1 / x.a;
     // (A contour every `interval` metres on ground rising one in four is `4·interval` m apart: keep that 3 px or more.)
     let every = 1;
@@ -660,7 +661,7 @@ export class FlatPainter {
             const px = (ln[i - 2] + ln[i]) / 2, py = (ln[i - 1] + ln[i + 1]) / 2, nx = -Math.sin(ang), ny = Math.cos(ang);
             const up = heightAt(hs, px - (nx * 4) / x.a, py + (ny * 4) / x.a) > heightAt(hs, px + (nx * 4) / x.a, py - (ny * 4) / x.a);
             if (!up) ang += Math.PI;
-            const txt = `${Math.round(l.level)}`;
+            const txt = `${Math.round(l.level / fu.metres)}`;
             c.save(); c.translate(mx, my); c.rotate(ang);
             c.fillStyle = pal.paper; const w = c.measureText(txt).width + 4; c.fillRect(-w / 2, -5.5, w, 11);
             c.fillStyle = pal.contour.replace(/[\d.]+\)$/, '1)'); c.fillText(txt, 0, 0);
@@ -679,7 +680,7 @@ export class FlatPainter {
         if (s.h <= g.sea || s.x < vb[0] || s.x > vb[2] || s.y < vb[1] || s.y > vb[3]) continue;
         const px = x.e + s.x * x.a, py = x.f - s.y * x.a;
         c.beginPath(); c.arc(px, py, 1.6, 0, Math.PI * 2); c.fill();
-        c.fillText(`${Math.round(s.h)}`, px + 4, py);
+        c.fillText(`${Math.round(s.h / fu.metres)}`, px + 4, py);
       }
       c.restore();
     }
@@ -1599,7 +1600,7 @@ function legendItems(things: readonly Thing[], f: FlatSettings): Array<{ name: s
   for (const k of kindsInUse().all('area')) if (covers.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h) => { c.fillStyle = k.fill; c.fillRect(x, y, w, h); c.strokeStyle = k.mark; c.lineWidth = 0.6; c.strokeRect(x, y, w, h); if (k.pattern === 'trees') { c.fillStyle = k.tree ?? '#a6c98c'; for (const dx of [0.25, 0.6]) { c.beginPath(); c.arc(x + w * dx, y + h / 2, h * 0.28, 0, Math.PI * 2); c.fill(); } } } });
   if (rivers) out.push({ name: 'River', draw: (c, x, y, w, h, pal) => { c.strokeStyle = pal.bank; c.lineWidth = h * 0.35; c.beginPath(); c.moveTo(x, y + h * 0.7); c.quadraticCurveTo(x + w / 2, y, x + w, y + h * 0.5); c.stroke(); } });
   if (lakes) out.push({ name: 'Lake', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.water; c.strokeStyle = pal.bank; c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); c.fill(); c.stroke(); } });
-  if (f.ground?.contours) out.push({ name: `Contours${f.ground.interval ? ` every ${f.ground.interval} m` : ''}`, draw: (c, x, y, w, h, pal) => { c.strokeStyle = pal.contour; c.lineWidth = 0.8; for (const k of [0.25, 0.6, 0.95]) { c.beginPath(); c.moveTo(x, y + h * k); c.quadraticCurveTo(x + w / 2, y + h * (k - 0.3), x + w, y + h * k); c.stroke(); } } });
+  if (f.ground?.contours) out.push({ name: `Contours${f.ground.interval ? ` every ${Math.round(f.ground.interval / fieldUnit(f.unit).metres * 100) / 100} ${fieldUnit(f.unit).short}` : ''}`, draw: (c, x, y, w, h, pal) => { c.strokeStyle = pal.contour; c.lineWidth = 0.8; for (const k of [0.25, 0.6, 0.95]) { c.beginPath(); c.moveTo(x, y + h * k); c.quadraticCurveTo(x + w / 2, y + h * (k - 0.3), x + w, y + h * k); c.stroke(); } } });
   for (const s of syms) out.push({ name: symbolName(s), draw: (c, x, y, w, h, pal) => drawSymbol(c, s, x + w / 2, y + h / 2, h * 1.2, pal.ink, pal.halo) });
   return out.slice(0, 24);
 }
