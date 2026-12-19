@@ -1534,8 +1534,8 @@
    "size": "small",
    "where": "Timeline page › Types tab; History › Event types…",
    "text": "Say plainly what an event type's spread setting does, in the Timeline page's Types tab (now cut to 'Spreads: chos…') and in the Event types window (the column 'Territory drawn into it spreads' with '(chosen each time)'); in the Types tab also label the length box 'A new one lasts' (it shows only '–' and 'years') and shorten the cut hint 'New type, e.g. Siege, Coronation, Plague'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "dialogs-166",
@@ -3802,8 +3802,8 @@
    "size": "small",
    "where": "History › History Health… › Upkeep ('Tidy unused borders'), and the list of changes after drawing",
    "text": "In History Health › Upkeep, explain 'Tidy unused borders' without 'parcels', for example 'Takes away old pieces of border that nothing uses; the history stays the same', and say 'pieces of land' in the list of changes after drawing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "history-31",
@@ -5446,8 +5446,8 @@
    "size": "medium",
    "where": "Looks page › Looks panel (a city chosen)",
    "text": "Let a city have its own marker (dot, ring, square, a symbol or a picture of its own) and its own marker and name size, as a person has with 'Change…'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "looks-9",
@@ -5554,8 +5554,8 @@
    "size": "medium",
    "where": "Solar system and other space maps › Looks page (Parts, lists, Effects, status line)",
    "text": "On space maps, leave out what is about countries: 'Layer: Political' in Parts, the Countries, Places and Areas tabs, the Countries effects and 'Several countries…' in the status line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "looks-18",
@@ -5830,8 +5830,8 @@
    "size": "small",
    "where": "Looks page › right column (Looks over Effects)",
    "text": "Let the line between Looks and Effects follow what each holds, instead of a fixed 300-pixel Effects strip.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "looks-46",
@@ -5854,8 +5854,8 @@
    "size": "small",
    "where": "Looks page › tabs of the lists",
    "text": "The five tabs do not fit: 'Places' shows as 'Pl ›', 'Areas' hides behind an arrow, and on some maps 'Countries' becomes '‹ untries'. Make them fit (shorter names or small signs).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "looks-49",
@@ -5902,8 +5902,8 @@
    "size": "medium",
    "where": "Looks page (a road, building or water of a city map, or a drawn river, chosen)",
    "text": "Show the colours and widths of city-map things and of drawn rivers in the Looks panel when they are chosen on the Looks page.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "looks-53",
@@ -5950,8 +5950,8 @@
    "size": "medium",
    "where": "Looks page › every colour box",
    "text": "Open colours in a small picker inside the app that shows the change on the map as you move, with the project's colours and the last ones used.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "looks-57",
@@ -6334,8 +6334,8 @@
    "size": "small",
    "where": "Status line › tool help (Pen, Text)",
    "text": "Show a tool's long help in the status line only the first few times (or just its first step), then only its name and key.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "looks-97",
@@ -6358,8 +6358,8 @@
    "size": "small",
    "where": "Looks panel › Label › Own look (same as all labels)",
    "text": "Show the label's font, size and colour without opening 'Own look', with the rest folded under it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "looks-99",
@@ -6586,8 +6586,8 @@
    "size": "small",
    "where": "Looks panel (a person chosen) › round marker",
    "text": "Give the round marker a size; the size slider appears only once an icon is chosen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "looks-125",
@@ -14302,8 +14302,8 @@
    "size": "small",
    "where": "Planet Studio › 7 Explore and use › 'Use this planet for a new map', and the new map while the planet's history is worked out ('Simulating Veyra's history… 13%')",
    "text": "When 'Use this planet for a new map' is pressed while edits are still waiting, say so at the button. On the new map, show the progress and the time left in the middle of the empty map, not only as the small 'Simulating Veyra's history… 13%' in the bottom line under a blank blue rectangle.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "galaxystudio-1",
@@ -15898,8 +15898,8 @@
    "size": "medium",
    "where": "Properties, an event chosen › Changes, and a change chosen",
    "text": "Changes can read exactly alike ('States: 1 parcel → Mongol Empire' four times). Word each as what happens, how much and where (for example 'Mongol Empire gains about 40,000 km² near Kiev'). Name the layer only when the map has several, drop 'parcel', and outline the land on the map when a row is pointed at.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "properties-45",
@@ -16462,8 +16462,8 @@
    "size": "small",
    "where": "Map Studio › Properties, a city or flat map, a thing chosen",
    "text": "This panel works unlike every other Properties panel: it has no groups, its buttons are full-width and centred, and its number boxes (road width, a river's source and mouth, spacing, seed) lack the ↺ that puts a value back.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "properties-116",
@@ -16642,8 +16642,8 @@
    "size": "small",
    "where": "Timeline page › Properties (nothing chosen)",
    "text": "With no event chosen, don't fill Properties with the map's settings, links and Getting started; show one quiet line such as 'Choose an event'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "shell-5",
@@ -16966,8 +16966,8 @@
    "size": "small",
    "where": "Status line › saving",
    "text": "Show a quiet 'Saved' in the status line after each change (the work saves by itself and the File menu has no Save), and let Ctrl+S show a short 'All saved' note.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "shell-51",
@@ -18526,8 +18526,8 @@
    "size": "small",
    "where": "First screen after making an Earth › studio",
    "text": "A new Earth, whose ground is ready-made, could open in History, where its story is drawn (its own note says so). Planets and flat maps stay in Map Studio to build their ground.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "start-92",
@@ -18550,8 +18550,8 @@
    "size": "small",
    "where": "Examples as they open › left panel tabs",
    "text": "The left panel's tab names are cut at its edges even on a wide window ('‹ untries', 'Are ›').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "dialogs-69",
@@ -18730,8 +18730,8 @@
    "size": "medium",
    "where": "History › Territory brush › 'What does this drawing mean?'",
    "text": "The question comes after every stroke; once it is answered with an event, offer 'Keep drawing into this event without asking', which turns on recording into it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "dialogs-7",
@@ -18874,8 +18874,8 @@
    "size": "medium",
    "where": "Export a poster",
    "text": "The poster is 'the map as you see it now', yet the window covers the map; show the sheet's outline on the map and let the user move and zoom it with the window open.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "dialogs-21",
@@ -18958,8 +18958,8 @@
    "size": "small",
    "where": "New event",
    "text": "Fold Description under 'More' and show the groups as one short line ('In: Genghis Khan ▾') that opens the ticks.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "dialogs-35",
@@ -19018,8 +19018,8 @@
    "size": "medium",
    "where": "History › Territory brush with the smart brush on",
    "text": "With the smart brush on, every stroke stops twice (the adjusted line, then what the drawing means); put both in one step.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "dialogs-44",
@@ -19054,8 +19054,8 @@
    "size": "small",
    "where": "Window titles",
    "text": "Name each window like the menu item or link that opens it: 'What the map shows…' and 'Terrain, lakes and what is shown…' open 'What is shown'; 'Alternative timelines (branches)…' opens 'Branches' (and the top bar shows only ⑂); 'Export data (GeoJSON, CSV)…' opens 'Export data'; 'Settings: speed of the working view…' opens 'Settings' with a capitals heading saying the rest.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "dialogs-47",
@@ -19690,8 +19690,8 @@
    "size": "medium",
    "where": "Many windows (Versions and backups, Add today's countries, What is shown, History Health, Calendar)",
    "text": "Headings inside windows come in three looks (small capitals, bold words, title-case table heads); use one.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "dialogs-125",
@@ -20134,8 +20134,8 @@
    "size": "small",
    "where": "Map › Label style for all countries… › Cities; Sizes of cities and characters",
    "text": "In the Label style window, put 'Cities (%)' (the cities' overall size) next to the cities' 'Dot size' and 'Name size', and say plainly how the three work together.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "dialogs-112",
@@ -21610,8 +21610,8 @@
    "size": "medium",
    "where": "City map › Shots page › '+ Whole history'; the ◀ ▶ buttons on the timeline under the map",
    "text": "On a city map, the years in which things are built or gone ('Work in a year', the Years tool) do not count as changes. '+ Whole history' answers 'There is no history to show yet', and the timeline's ◀ ▶ and snapping skip those years. Count them as changes.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D589-D592"
   },
   {
    "pid": "session-6",
