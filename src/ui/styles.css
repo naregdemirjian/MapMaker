@@ -2588,3 +2588,14 @@ input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 .smart-line-choice { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
 .type-table.compact .type-length input { width: 84px; }
 .smart-adjust.with-question { right: auto; left: 10px; }
+/* (longwork-27) A planet's history being worked out, said in the middle of its map. */
+.sim-wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; min-width: 300px; padding: 14px 18px; background: rgba(20,22,26,0.9); border: 1px solid var(--line); border-radius: 4px; display: flex; flex-direction: column; gap: 8px; text-align: center; pointer-events: none; }
+.sim-wait-bar { height: 6px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; }
+.sim-wait-bar > span { display: block; height: 100%; background: var(--accent, #4f8fe6); transition: width .3s; }
+.flat-thing > button, .flat-thing > label.check { align-self: flex-start; }
+/* (start-62) A new star map's four ways to start, as small cards. */
+.star-source-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; margin: 4px 0 10px; }
+.star-source-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 8px 9px; white-space: normal; height: auto; min-height: 64px; }
+.star-source-card .muted { font-size: 11.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.star-source-card.on { outline: 2px solid var(--accent, #4f8fe6); background: var(--panel2, rgba(79,143,230,0.12)); }
+.star-source-body { display: flex; flex-direction: column; gap: 6px; }

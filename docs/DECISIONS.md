@@ -61,6 +61,34 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D591. Leftovers L3, part 3: a city map's years count as changes, a new Earth opens in History, a planet's history waited for in the middle (19 December 2026)
+
+**Why**: points of the start, session, properties and long-work screens left open by stage 3.
+
+**What**:
+- **A city or flat map's years are changes (session-5)**: the years in which its things are built or gone (in the map's
+  calendar) join the history's changes (`changeTimes` in the store): the time bar's and the timeline's ticks and
+  snapping, the keys , and . and ◀ ▶, "+ Whole history" and its menu items now know them.
+- **A new Earth opens in History (start-81)**: its ground is ready-made, so after Create it is History, with its note
+  naming the Territory brush; planets and flat maps stay in Map Studio to build their ground.
+- **A planet's history waited for in the middle of its map (longwork-27)**: "Working out Veyra's history", a bar, the
+  share done and the time left, over the empty map until it is done (the line at the bottom stays). The note beside
+  "Use this planet for a new map" that edits wait was already there (D541).
+- **A flat or city map's Properties like the others (properties-115)**: its actions in an "Arrange" group as small
+  buttons in a row, not full-width and centred; ↺ on road width, a river's widths, spacing, arrangement, sizes and turns.
+- **A new star map's four ways to start as cards (start-62)**: Generated, Empty, The real stars, From a spreadsheet as
+  four small cards in a row, the chosen one's settings below them.
+
+**Left**: start-40 (a project dropped on the Projects window): there is no one-file project to drop, a project is a
+folder; plan: read a dropped "….mapmaker" folder through the browser's folder entries, send its files to a new
+service call that writes them into a new folder under a free name (refusing any path with ..), then list it.
+start-92 (the Milky Way's names near the Sun cross the arm names): the galaxy's marks are drawn by code the Galaxy
+Studio overhaul of another session is changing; left to it.
+
+**Checked**: type check, build; a scratch script: a city map with a building built in 1850 and a road gone in 1900 —
+both years among the changes, "." from 1800 goes to 1850, a whole-history shot made; the road in the Looks panel and
+its Properties with Arrange; a new Earth on the History page.
+
 ### D590. Leftovers L3, part 2: the Looks screen: a city's own symbol, space maps without countries, swatches in every colour box (19 December 2026)
 
 **Why**: the Looks screen's points left open by step 3d.

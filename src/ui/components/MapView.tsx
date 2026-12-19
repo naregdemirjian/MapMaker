@@ -2603,6 +2603,7 @@ export function MapView() {
       {!presentation && !quiet && <EmptySheetLine />}
       {!presentation && !quiet && <BlankPlanetLine />}
       {!presentation && !quiet && s.adjust && <SmartAdjustPanel />}
+      {!presentation && <SimWait />}
       {!presentation && !quiet && s.compare.on && s.mode === 'world' && <CompareBar />}
       {s.viewSettings.showSpeed && (
         <div className="draw-speed" title="How long the map took to draw (the working view only), and how many frames a second the screen is getting: 60 on most screens when everything keeps up; a long wait is a hitch" data-testid="draw-speed">
@@ -2812,4 +2813,23 @@ function EmptySheetLine() {
   const sp = s.world?.get('map_space', s.spaceId), f = flatOf(sp);
   if (!f || s.pageNow() !== 'map' || f.ground || thingCount(s.world!, s.spaceId) > 0) return null;
   return <div className="empty-sheet-line" data-testid="empty-sheet-line">Start with Ground at the left, or lay out the streets with Layout or Roads.</div>;
+}
+
+/** (longwork-27) A simulated planet's map while its history is worked out: how far, and the time left, in the middle. */
+function SimWait() {
+  useLive();
+  const s = useStore();
+  const space = s.world?.get('map_space', s.spaceId);
+  const sim = simOf(space);
+  if (!sim || s.simFor(sim)) return null;
+  const job = jobFor('history');
+  const left = job ? secondsLeft(job, performance.now()) : null;
+  const pct = Math.round((s.simProgress ?? 0) * 100);
+  return (
+    <div className="sim-wait" data-testid="sim-wait">
+      <div><b>Working out {sim.name}'s history</b></div>
+      <div className="sim-wait-bar"><span style={{ width: `${pct}%` }} /></div>
+      <div className="muted">{pct}%{left !== null ? ` · about ${left < 90 ? `${Math.max(1, Math.round(left))} s` : `${Math.round(left / 60)} min`} left` : ''}. The map appears when it is done.</div>
+    </div>
+  );
 }

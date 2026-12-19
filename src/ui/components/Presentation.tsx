@@ -79,7 +79,7 @@ export function ShotsPanel() {
   const [over, setOver] = useState<string | null>(null);
   useEffect(() => askMp4(), []);
   // (D499, session-18) With no dated change "+ Whole history" is grey, its reason on hover, so "+ Shot" is the clear choice.
-  const hasHistory = (s.engine?.changeInstants() ?? []).some((t) => Number.isFinite(t.day));
+  const hasHistory = s.changeTimes().some((t) => Number.isFinite(t.day));
   // (present-21) Which map each shot is on, where the shots are on more than one.
   const mapOf = (sh: { settings: string }) => settingsOf(sh)?.spaceId ?? '';
   const many = new Set(shots.map(mapOf)).size > 1;
@@ -1079,7 +1079,7 @@ function ShotClips() {
   const drag = useRef(false);
   const pictures = useShotPictures();
   const [renaming, setRenaming] = useState<string | null>(null);
-  const hasHistory = (s.engine?.changeInstants() ?? []).some((t) => Number.isFinite(t.day));
+  const hasHistory = s.changeTimes().some((t) => Number.isFinite(t.day));
   const [dragged, setDragged] = useState<string | null>(null);
   const w = s.world;
   if (!w) return null;

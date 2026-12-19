@@ -242,10 +242,10 @@ export const COMMANDS: Command[] = [
   { id: 'next-change', name: 'Next change', shortcut: '.', enabled: world, run: () => stepChange(1) },
   { id: 'health', name: 'History Health…', run: dialog('health') },
   // (D522, session-26) As 'Make a shot of it ↗' does for an event.
-  { id: 'whole-history-shot', name: 'Make a shot of the whole history ↗', enabled: (s) => world(s) && (s.engine?.changeInstants() ?? []).some((t) => Number.isFinite(t.day)), run: (s) => s.shotOfWholeHistory(true) },
+  { id: 'whole-history-shot', name: 'Make a shot of the whole history ↗', enabled: (s) => world(s) && s.changeTimes().some((t) => Number.isFinite(t.day)), run: (s) => s.shotOfWholeHistory(true) },
   // Shot (present-31, D527): the work of Presentation, with keys, as the other studios have menus for theirs.
   { id: 'shot-new', name: 'New shot', shortcut: 'Ctrl+Shift+N', enabled: presenting, run: () => { createShot(); } },
-  { id: 'shot-whole', name: 'New shot of the whole history', enabled: (s) => presenting(s) && (s.engine?.changeInstants() ?? []).some((t) => Number.isFinite(t.day)), run: () => { wholeHistoryShot(); } },
+  { id: 'shot-whole', name: 'New shot of the whole history', enabled: (s) => presenting(s) && s.changeTimes().some((t) => Number.isFinite(t.day)), run: () => { wholeHistoryShot(); } },
   { id: 'shot-duplicate', name: 'Duplicate the shot', shortcut: 'Ctrl+Shift+D', enabled: shotOpen, run: (s) => duplicateShot(s.shotId!) },
   { id: 'shot-delete', name: 'Delete the shot', shortcut: 'Delete', keyedElsewhere: true, enabled: shotOpen, run: (s) => deleteShot(s.shotId!) },
   { id: 'shot-play', name: 'Play or pause the shot', shortcut: 'Space', keyedElsewhere: true, enabled: shotOpen, run: (s) => s.set({ playing: !s.playing, playAll: false }) },
