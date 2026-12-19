@@ -13858,8 +13858,8 @@
    "size": "medium",
    "where": "Generated planet › map near the poles (Terrain view)",
    "text": "Along the map's top and bottom edges the polar coast is drawn as a row of black dots and short dark dashes.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D621"
   },
   {
    "pid": "planets-83",
