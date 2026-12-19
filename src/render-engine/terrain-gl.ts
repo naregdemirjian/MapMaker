@@ -180,6 +180,8 @@ uniform vec3 u_rich;
 uniform vec2 u_tone;
 // (D360) A poster's pixels to one of the screen's: its relief lit as the screen's picture of the same view (1: as drawn).
 uniform float u_lookPx;
+// (D621) 1 where the grid's columns near the poles hold nothing finer than its rows (a planet's heights).
+uniform float u_evenCells;
 uniform sampler2D u_world;
 uniform int u_useWorld;
 uniform sampler2D u_photo;
@@ -407,6 +409,19 @@ void main() {
   if (closeIn > 0.0) {
     vec3 sm = inD ? smoothHeight(u_detail, u_detailTex, su, false) : smoothHeight(u_elev, u_tex, su, true);
     e = mix(e, sm.x, closeIn); dEdu = mix(dEdu, sm.y * texN.x, closeIn); dEdv = mix(dEdv, sm.z * texN.y, closeIn);
+  }
+  // (D621, planets-82) Toward the poles a column of the grid is narrower on the ground than a row (by the cosine of the
+  // latitude). A planet's heights there hold nothing finer than a row (its cells are of even size), so a step of its
+  // coast one column wide read as a cliff ten times as steep: a row of black dots along a polar coast. On such grids
+  // the slope eastward is measured across at least the ground a step northward spans (from 60° of latitude, in full
+  // from 75°; nearer the equator nothing changes; the Earth's own heights, finer there, are left as they were).
+  float hN = mix(foot.y, 0.5 / texN.y, closeIn);
+  float hX = hN * span.y / (span.x * max(cos(lat), 0.05));
+  float wideE = u_evenCells * smoothstep(2.0, 4.0, hX / mix(foot.x, 0.5 / texN.x, closeIn));
+  if (wideE > 0.0) {
+    float wW = inD ? textureGrad(u_detail, su - vec2(hX, 0.0), sgx, sgy).r : textureGrad(u_elev, su - vec2(hX, 0.0), sgx, sgy).r;
+    float wE = inD ? textureGrad(u_detail, su + vec2(hX, 0.0), sgx, sgy).r : textureGrad(u_elev, su + vec2(hX, 0.0), sgx, sgy).r;
+    dEdu = mix(dEdu, (wE - wW) / (2.0 * hX), wideE);
   }
   // (D357) The Earth's finer heights nested: the finer grid laid over one or two more (coarser and wider, or what was
   // drawn before it came), each over the next and the last over the bundled heights, with soft edges, each as far in
@@ -645,7 +660,7 @@ void main() {
   outColor = vec4(col, 1.0);
 }`;
 
-const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_underColour', 'u_useUnderColour', 'u_under2Colour', 'u_useUnder2Colour', 'u_nestHard', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox', 'u_rich', 'u_tone', 'u_lookPx'] as const;
+const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_underColour', 'u_useUnderColour', 'u_under2Colour', 'u_useUnder2Colour', 'u_nestHard', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox', 'u_rich', 'u_tone', 'u_lookPx', 'u_evenCells'] as const;
 type UniformName = (typeof UNIFORMS)[number];
 
 
@@ -1049,6 +1064,7 @@ class TerrainGL {
     gl.uniform3f(u.u_rich, rich?.bold ?? 0, rich?.hollow ?? 0, rich?.reach ?? 0);
     gl.uniform2f(u.u_tone, rich?.deepest ?? 0, rich?.knee ?? 0);
     gl.uniform1f(u.u_lookPx, Math.max(1, f.lookPx ?? 1));
+    gl.uniform1f(u.u_evenCells, grid.evenCells ? 1 : 0);
     gl.uniform1i(u.u_world, 5);
     gl.uniform1i(u.u_useWorld, world ? 1 : 0);
     gl.uniform1i(u.u_photo, 6);

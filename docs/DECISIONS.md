@@ -84,6 +84,34 @@ the faint zoom buttons (D495) left alone.
 needs about 270 px; the column is 245; tabs wrapping rather than being cut is D553's choice). The star map's "Made Star
 map" message covers the timeline's right end for its few seconds (it is the usual message, and goes by itself).
 
+### D621. No black dots along a planet's polar coasts in Terrain (planets-82; 19 December 2026)
+
+**What a user sees.** On a generated planet's Terrain view, a coast near a pole carried a row of black dots and short
+dark dashes. Now it is shaded as any other coast (pictured before and after).
+
+**Found.** A fixed planet (Earth-like, Variation 7: the typed number makes the same planet every time, checked pixel
+for pixel in three runs), the same place twice (110° W and 100° E, 84° S, zoom 4). Trial 1, in the terrain's shader:
+with the eastward slope's division by the cosine of the latitude held at 0.6, the dots went. Cause: a planet's heights
+are laid out on a grid of longitude and latitude (2,048 × 1,024) from cells of even size; near a pole a column is a
+tenth of a row on the ground, so the planet's coast comes out in steps one column wide, and each step's side was lit
+as a cliff ten times steeper than a row's: black.
+
+**Done.** On a planet's heights only (a flag the store sets on the grids of generated planets and Planet Studio's,
+`evenCells`), the slope eastward is measured across at least the ground of half a row northward: from 60° of latitude,
+in full from 75°; nearer the equator nothing changes (the planet at the equator: no pixel changed by more than 3 of
+255). Drawing only: no planet's heights change.
+
+**Tried and not kept.** The same rule on every grid: the Earth's Antarctic and Greenland mountains came out smeared
+east-west (its heights there are truly that fine). With the flag the Earth's Terrain view is unchanged to the pixel.
+
+**The faint arcs over the sea** (the second report): not a drawing fault. On the same planet one arc crosses 37° E at
+10.4° N, and the heights there have a ridge one cell wide, some 150 m above the sea floor beside it: the planet's own
+sea floor (as D344's straight lines and wedges), drawn truly. Left with D344.
+
+**Checked.** Type check, `npm test`, build; the test browser on the planet (two places at 84° S, one at the equator)
+and on the Earth (Antarctica, Greenland: no change). Not looked at: a Planet Studio planet (the same shader and flag).
+The staircase of the coast itself near the poles stays (the grid's columns, as before; only its dark dots are gone).
+
 ### D620. The four browser suites green after D600–D619; three small faults mended (19 December 2026)
 
 **Plan.** Run the four browser suites after the two merges (D600–D619) and mend what they and the helpers found; each
