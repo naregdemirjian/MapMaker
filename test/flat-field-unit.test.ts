@@ -22,3 +22,10 @@ test('the boxes\' unit follows the map\'s: metres as they were, feet for feet an
   assert.equal(toField(8, f), 26.25, 'a road 8 m wide reads 26.25 ft');
   assert.equal(toField(9, own), 20);
 });
+
+test('(D619, planets-38) the Planet Studio picture is worked out at the size it is shown, 720 to 1,440 across', async () => {
+  const { pictureWidth } = await import('../src/ui/studio-size.ts');
+  assert.equal(pictureWidth(400, 1), 720);
+  assert.equal(pictureWidth(1262, 1), 1260);
+  assert.equal(pictureWidth(1262, 2), 1440);
+});
