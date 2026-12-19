@@ -508,6 +508,26 @@ export class AppStore {
   storyLaid: { stops: Array<{ id: string; line: string; kind: string; x0: number; x1: number; y: number; within: number; gathered?: string[] }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; paths: number; strands: number; gaps: number; bridges: number; ox: number; oy: number; width: number; height: number; moments: number; view: { w: number; h: number } } | null = null;
   /** Move everything after (D245): moving an event, or its end, moves the events after it by as much. */
   timelineRipple = false;
+  /**
+   * (D575, timeline-48, -110) The timeline's rare display choices, from the ☰ at its bar's end (kept on this computer):
+   * bars in their type's colour or their group's, and the strip of changes' Branches row shown or not.
+   */
+  /** (D575, timeline-34) The event under the pointer on the Timeline's tracks (its places lit on the small map). */
+  timelineHover: string | null = null;
+  /**
+   * (D580, feedback-19, -22) Land outlined on the map for a while: the land a stroke left because it is locked, the land
+   * of a History Health problem while its row is pointed at. `until`: when it goes (ms, performance.now), or kept.
+   */
+  mapOutline: { spaceId: string; faces: number[]; colour: string; until: number | null } | null = null;
+  timelineBarsBy: 'type' | 'group' = (() => { try { return localStorage.getItem('mapmaker.timeline.barsBy') === 'group' ? 'group' : 'type'; } catch { return 'type'; } })();
+  timelineBranchRow = (() => { try { return localStorage.getItem('mapmaker.timeline.branchRow') !== 'off'; } catch { return true; } })();
+  setTimelineDisplay(v: { barsBy?: 'type' | 'group'; branchRow?: boolean }) {
+    try {
+      if (v.barsBy) localStorage.setItem('mapmaker.timeline.barsBy', v.barsBy);
+      if (v.branchRow !== undefined) localStorage.setItem('mapmaker.timeline.branchRow', v.branchRow ? 'on' : 'off');
+    } catch { /* kept for this visit only */ }
+    this.set({ ...(v.barsBy ? { timelineBarsBy: v.barsBy } : {}), ...(v.branchRow !== undefined ? { timelineBranchRow: v.branchRow } : {}) });
+  }
   /** The Looks studio's stage (D249): the thing designed drawn alone, the other countries muted. */
   stageAlone = false;
   /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
@@ -694,7 +714,12 @@ export class AppStore {
   globeFor = new Set<string>();
   /** The Globe view has just been chosen (it opens over the place the flat map was looking at). */
   globeFresh = false;
-  private viewKey(spaceId: string): string { return `${this.projectId ?? ''}|${spaceId}`; }
+  /**
+   * (D575, timeline-32) The Timeline's small map keeps a view of its own (chosen in its ☰), apart from History's and
+   * Map Studio's: the Map view at first, the plainest and quickest.
+   */
+  private previewing(): boolean { return this.pageNow() === 'timeline' && this.mode !== 'present'; }
+  private viewKey(spaceId: string): string { return `${this.projectId ?? ''}|${spaceId}${this.previewing() ? '|preview' : ''}`; }
   /** A planet map's flat view while working. */
   flatView(spaceId = this.spaceId): FlatView {
     const space = this.world?.get('map_space', spaceId), key = this.viewKey(spaceId), kept = this.keptViews[key];
@@ -705,6 +730,8 @@ export class AppStore {
       saveKeptViews(rest);
       return flatViewOf(space, undefined);
     }
+    // (D575, timeline-32) The small map at first in the Map view.
+    if (!kept && this.previewing() && space) return flatViewOf(space, { view: 'map', was: storedTerrain(space) });
     return flatViewOf(space, kept);
   }
   /** A planet map's flat view chosen (kept on this computer). */

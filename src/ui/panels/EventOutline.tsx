@@ -26,7 +26,8 @@ export function EventOutlinePanel() {
   const s = useStore();
   const w = s.world!;
   const cal = calendarNow();
-  const [find, setFind] = useState('');
+  // (D576, timeline-103) One find text with the Timeline (which dims) and the Table (which hides).
+  const find = s.timelineFind, setFind = (v: string) => s.set({ timelineFind: v });
   const [renaming, setRenaming] = useState<string | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const drawn = eventFacts(w);

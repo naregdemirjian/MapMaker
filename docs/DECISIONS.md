@@ -61,6 +61,66 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D576. Leftovers: the Timeline's tracks, Types tab and Table (19 December 2026)
+
+**Why.** Leftover points of steps 3a.4 to 3a.7 (list L1): names cut inside bars, events dragged to another track
+one by one, no way to give a one-day event a length by dragging, a Types tab of three rows a type, a Table with a
+drop-down on every row and change counts in words, two find boxes for one thing, capitals in headings.
+
+**What.**
+- Tracks: names inside a bar stop before the next event within it, and every name at the right edge ends in "…"
+  instead of being cut mid-letter (timeline-63). Several chosen events dragged onto another group's track all go
+  there, one Undo step (-65). A chosen one-day event has a small handle at its right to drag out a length (-66).
+  Several chosen: their span's handles are a 12-pixel flag on a post the ruler's height, named under the pointer
+  (-111). A dashed (planned) bar or ring says under the pointer that nothing is drawn into it yet (-109; the Table's
+  first column is headed "Drawn", its tip says what the dashed marks are).
+- Types tab: one line a type (colour, name, count); a click opens its settings under it; Copy last on every row,
+  so Delete always stands in one place (-78). The Event types window keeps its table.
+- Table: one find text with the Timeline (dims) and the Outline (hides) (-103); a click on a heading sorts (again:
+  the other way; group chapters stay) (-127); the type a word with its colour, its list on a click (-128); Changes a
+  number, the kinds on hover (-126). Table and Looks headings no longer in capitals (-144; the others were already).
+
+**Checked.** Type check; event table, outline, types, groups, timeline layout, story, story line and history view
+tests (41 pass); build; in the test browser (Mongols, 1,440 × 900): "Battle" typed in the Timeline's Find is the
+Table's filter, 18 rows; sorting by Event; one type list open after a click (picture of the Table looked at).
+
+**Left.** The date's spaced parts (timeline-133): kept as D524 decided (its parts stay still as it changes; a test
+holds it). Four views as one row of tabs (timeline-136): Tracks and Story line are one panel's two ways; making
+them two panels needs the timeline's state split per panel (stage 4: a `timelineView` per panel, the Story line
+panel registered beside Timeline, Table and Outline in the dock).
+
+### D575. Leftovers: the Timeline's bar on one row, its ☰, a small map of its own (19 December 2026)
+
+**Why.** Leftover points of steps 3a.3 and 3a.4 (list L1). At a laptop's width (1,440 × 900) the Timeline's bar
+broke onto two rows; Find jumped 230 pixels between Tracks and Story line; the Groups menu repeated the Groups tab
+beside it; bars could only take their type's colour; the small map shared History's view; the chosen event's land
+was not shown on it.
+
+**What.**
+- The bar, ordered by use (timeline-50): Play (its speed and loop behind its ▾ on this page, as in History's Time
+  bar) and the date; + Event and Find; − + Fit (To chosen only while events are chosen); Tracks / Story line; ☰.
+  On one row at 1,440 (timeline-49). Find stands before anything that comes and goes (-132).
+- The ☰ (timeline-48, -110): Snap and Move later events too (also buttons where the bar is wider than 1,080 px),
+  colour the bars by type or by group, show the strip of changes, show the Branches row (kept on this computer).
+  On the story line it holds A line for…, Spacing, Fold long events and Open all (the design panel has them too).
+- Groups ▾ (timeline-51): a show-and-hide list, each colour once, All / None, + Group, "Edit groups…" (the Groups
+  tab); hidden while the Groups tab is in front beside it. Renaming, colours and deleting are the tab's.
+- The small map (timeline-32): a view of its own, chosen in its ☰, the Map view at first; History's stays as it was.
+  It outlines in yellow the land the chosen events change, and dashed white that of the event under the pointer
+  (timeline-34; `ui/map-outline.ts`: the outer edge of a set of pieces of land, shared with D580).
+
+**Checked.** Type check, build; in the test browser (Mongols, 1,440 × 900): the bar 31 px high (one row); Groups ▾
+gone with the Groups tab in front, back with Branches in front; Find at the same x in Tracks and Story line; bars by
+group; Hungary outlined on the small map with Battle of Mohi chosen (pictures looked at). `workflows.e2e.ts`
+changed where buttons moved (not run, the brief).
+
+**Already done.** The small map's cut and covering captions (timeline-30, -31): since D495 a quiet map shows the
+picture alone, its notes wrapped inside its ☰ (`MapHud`'s and `SpaceView`'s quiet branches).
+
+**Left.** Folding or closing the small map and its shape (timeline-93, -94): the dock's single-panel stacks have
+no tab to fold to; plan: give the Timeline page's map stack a tab with fold and × (Window menu brings it back), and
+size it to the map's shape (width/2 for the Earth) when the page opens. Needs the dock work of stage 4.
+
 ### D574. A small bar beside what is chosen on a flat or city map (flatcity-42, 19 December 2026)
 
 **Why.** Interface review, stage 4: the tools are at the far left and the settings at the far right, so the eye crosses

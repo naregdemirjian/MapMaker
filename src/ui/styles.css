@@ -806,13 +806,18 @@ label.indent { margin-left: 24px; }
 .type-row input[type=color] { width: 32px; height: 24px; padding: 0; border: none; background: none; }
 /* The Timeline studio's own panels (D241): narrow, so each type and branch takes two lines. */
 .type-table.compact { max-height: none; overflow: visible; }
-.type-table.compact .type-row { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "color name count" "spread spread length" "actions actions actions"; padding: 5px 0; border-bottom: 1px solid var(--line); }
-.type-table.compact .type-row > :nth-child(1) { grid-area: color; }
-.type-table.compact .type-row > :nth-child(2) { grid-area: name; min-width: 0; }
-.type-table.compact .type-row > :nth-child(3) { grid-area: spread; min-width: 0; }
-.type-table.compact .type-row > :nth-child(4) { grid-area: length; }
-.type-table.compact .type-row > :nth-child(5) { grid-area: count; font-size: 11.5px; }
-.type-table.compact .type-row > :nth-child(6) { grid-area: actions; justify-self: end; display: inline-flex; gap: 4px; }
+/* (D576, timeline-78) One line a type in the Types tab; its settings open under it. */
+.type-table.compact .type-line { display: flex; align-items: center; gap: 7px; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--line); border-radius: 0; padding: 4px 2px; height: auto; color: inherit; }
+.type-table.compact .type-line:hover { background: rgba(255,255,255,0.05); }
+.type-table.compact .type-line .type-line-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.type-table.compact .type-row { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "head head head" "color name count" "spread spread length" "actions actions actions"; padding: 0 0 5px; border-bottom: 1px solid var(--line); }
+.type-table.compact .type-row > :nth-child(1) { grid-area: head; }
+.type-table.compact .type-row > :nth-child(2) { grid-area: color; }
+.type-table.compact .type-row > :nth-child(3) { grid-area: name; min-width: 0; }
+.type-table.compact .type-row > :nth-child(4) { grid-area: spread; min-width: 0; }
+.type-table.compact .type-row > :nth-child(5) { grid-area: length; }
+.type-table.compact .type-row > :nth-child(6) { grid-area: count; font-size: 11.5px; }
+.type-table.compact .type-row > :nth-child(7) { grid-area: actions; justify-self: end; display: inline-flex; gap: 4px; }
 .groups-panel, .types-panel, .branches-panel, .statistics-panel, .calendar-panel { padding: 8px; overflow-y: auto; }
 /* The Timeline studio's Calendar panel (D246): the calendar's editor in a narrow column. */
 .calendar-panel-title { color: var(--muted); margin-bottom: 4px; }
@@ -916,7 +921,7 @@ label.indent { margin-left: 24px; }
 .ol-date { font-size: 12px; }
 .ol-held { font-size: 12px; margin-left: auto; }
 table.et { width: 100%; border-collapse: collapse; font-size: 12px; }
-table.et th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.et th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; font-size: 11.5px; letter-spacing: 0.01em; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.et td { padding: 3px 8px; border-bottom: 1px solid var(--line2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; vertical-align: middle; }
 table.et tr.sel td { background: var(--sel); }
 table.et tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent-text); }
@@ -1849,7 +1854,7 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .look-title { display: flex; align-items: center; gap: 8px; }
 .look-title > input { flex: 1 1 auto; min-width: 0; }
 .look-group { margin: 10px 0 0; }
-.look-group > h4 { margin: 0 0 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.look-group > h4 { margin: 0 0 4px; font-size: 11.5px; letter-spacing: 0.01em; color: var(--muted); } /* (D576, timeline-144) Not in capitals. */
 .look-row { display: flex; align-items: center; gap: 6px; min-height: 24px; }
 .look-row > .look-name { flex: 1 1 auto; min-width: 0; }
 .look-row > button { flex: none; white-space: nowrap; }
@@ -2574,3 +2579,14 @@ label.check:has(> .check-why) { flex-wrap: wrap; } label.check .check-why { flex
 input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 /* (dialogs-154, D556) A group's colour as a dot, unlike the tick box beside it. */
 .group-checks .swatch { width: 9px; height: 9px; border-radius: 50%; border: none; }
+/* (D575, timeline-49) The timeline's bar on one row at a laptop's width: the drag modes as buttons only where there is room (always in its ☰). */
+.tl-head { container-type: inline-size; container-name: tlhead; }
+.tl-head .tl-wide-only { display: inline-flex; gap: 5px; }
+.tl-head .tl-more.lit { box-shadow: inset 0 -2px 0 var(--accent, #4f9bd9); }
+.tl-head .datebar .date-field { width: 170px; }
+@container tlhead (max-width: 1080px) { .tl-wide-only { display: none !important; } .tl-head .tl-find { width: 120px; } }
+/* (D576, timeline-127, -128) The Table sorted by its headings; a type as a word with its colour. */
+.et th.et-sortable { cursor: pointer; user-select: none; }
+.et th.et-sortable:hover, .et th.et-sortable.sorted { color: var(--text); }
+.et .et-type-word { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.et th.et-drawn-head { font-weight: normal; color: var(--muted); font-size: 11px; }

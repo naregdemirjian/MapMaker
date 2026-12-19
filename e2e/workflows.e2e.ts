@@ -325,9 +325,12 @@ try {
     // Deleting a group keeps its events; show everything again.
     await page.getByTestId('group-filter-button').click();
     // (D520, timeline-53) Deleted at once, with an Undo note (no question).
-    await page.locator('.group-row', { hasText: 'West' }).getByRole('button', { name: 'Delete' }).click();
-    await page.locator('.group-popover').getByRole('button', { name: 'Show all' }).click();
-    await page.locator('.group-popover .close').click();
+    await page.getByTestId('group-all').click();
+    // (D575, timeline-51) Deleting is the Groups tab's ("Edit groups…").
+    const back = await page.evaluate(() => (window as any).__mapmaker.store.pageNow());
+    await page.getByTestId('group-edit').click();
+    await page.getByTestId('gp-delete-West').click();
+    await page.evaluate((p) => (window as any).__mapmaker.store.setPage(p), back);
     rows = await listed();
     for (const e of ['Occupation of the west', 'Border treaty', 'Union', 'Second treaty']) assert.ok(has(rows, e), `${e} is listed again`);
     const members = await page.evaluate(() => (window as any).__mapmaker.store.world.all('event_group_member').length);
@@ -8262,7 +8265,9 @@ try {
     // Move everything after: the first alone dragged, the two after it go with it.
     await page.mouse.click(pa.x, pa.y);
     assert.deepEqual(await chosen(), [A]);
-    await page.getByTestId('timeline-ripple').click();
+    // (D575, timeline-49) A button where the bar is wide, always in its ☰.
+    const ripple = async () => { if (await page.getByTestId('timeline-ripple').isVisible()) await page.getByTestId('timeline-ripple').click(); else { await page.getByTestId('timeline-more').click(); await page.getByTestId('timeline-ripple-menu').click(); } };
+    await ripple();
     assert.equal(await page.getByTestId('timeline-ripple').getAttribute('aria-pressed'), 'true');
     await drag(pa, 40);
     const d = (await dates(A))[0] - a0[0];
@@ -8272,7 +8277,7 @@ try {
     await page.getByTestId('undo').click();
     await h.saved();
     assert.deepEqual([await dates(A), await dates(B), await dates(C)], [a0, b0, c0], 'one undo step');
-    await page.getByTestId('timeline-ripple').click();
+    await ripple();
     assert.equal(await store('s.timelineRipple'), false);
     // Right-click on one of several chosen: their menu, with a shot of them all.
     await page.evaluate((list) => (window as any).__mapmaker.store.set({ multi: { kind: 'event', ids: list }, selection: { kind: 'event', id: list[2] } }), ids);
@@ -9512,11 +9517,10 @@ try {
     assert.ok(names.length >= 4, `events to lay out (${names.length})`);
     await page.evaluate(() => (window as any).__mapmaker.store.set({ eventFilter: null }));
     const before = await page.getByTestId('timeline-tracks').locator('.tl-track-head').count();
-    await page.getByTestId('group-filter-button').click();
-    await page.getByTestId('new-group-name').fill('Track test');
-    await page.getByTestId('new-group-create').click();
+    // (D575, timeline-51) On the Timeline page the Groups tab is in front: the bar's Groups button waits hidden.
+    await page.getByTestId('gp-new-name').fill('Track test');
+    await page.getByTestId('gp-new-create').click();
     await h.saved();
-    await page.locator('.group-popover .close').click();
     for (const n of names.slice(0, 2)) {
       await page.getByTestId(`event-row-${n}`).click();
       await page.getByTestId('event-group-add').click();

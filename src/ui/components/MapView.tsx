@@ -41,6 +41,7 @@ import { periodChangesNow, GAINED_COLOR, LOST_COLOR } from './CountryHistory.tsx
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, simplify, smooth, type Pt, dedupe, ringFromMapPoints } from '../../render-engine/stroke.ts';
 import { geoCentroid } from 'd3-geo';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
+import { outlineOf, eventFaces, drawOutline } from '../map-outline.ts';
 import { cameraAt, timeAt, overlaysAt, drawOverlays, withStillCamera, unspun, moveOverlay, shotTransitions, trailsStart, newTextBox, resetCamera, type ShotSettings, type OverlayRect } from '../../presentation/sequence.ts';
 import { scheduleShotPicture } from '../shot-actions.ts';
 import { PreviewExtras } from './Presentation.tsx';
@@ -870,6 +871,19 @@ export function MapView() {
     else if (chosenSt) drawStrokeGuide(ctx, v, chosenSt.tool, chosenSt.path, chosenSt.radiusKm);
     // (D381) A flat map's line or area being drawn, its brush, the thing chosen.
     if (!presentation) drawFlatOverlay(ctx, v);
+    // (D575, timeline-34) On the Timeline's small map: the places the chosen events change outlined, those of the event
+    // under the pointer lit. (D580, feedback-19, -22) Land outlined for a moment: left alone because locked, or the
+    // land of a History Health problem pointed at.
+    if (!presentation && s.engine && s.pageNow() === 'timeline') {
+      const chosenEv = s.chosen('event');
+      if (chosenEv.length) drawOutline(ctx, v, outlineOf(w, s.spaceId, eventFaces(w, s.engine, chosenEv, s.spaceId)), '#ffd166');
+      if (s.timelineHover && !chosenEv.includes(s.timelineHover)) drawOutline(ctx, v, outlineOf(w, s.spaceId, eventFaces(w, s.engine, [s.timelineHover], s.spaceId)), 'rgba(255, 255, 255, 0.95)', true);
+    }
+    const mo = s.mapOutline;
+    if (!presentation && mo && mo.spaceId === s.spaceId) {
+      if (mo.until !== null && performance.now() > mo.until) queueMicrotask(() => { if (store.mapOutline === mo) store.set({ mapOutline: null }); });
+      else drawOutline(ctx, v, outlineOf(w, s.spaceId, mo.faces), mo.colour);
+    }
     // With the Disasters tool (D363): a small mark at every disaster that has struck by the date viewed, to choose it by.
     if (s.tool === 'disaster' && !s.disaster.many && !presentation) {
       ctx.save();

@@ -21,6 +21,7 @@ import { isGeologicalMap } from '../../world-model/world-settings.ts';
 import { typeColor } from '../../domain/event-types.ts';
 import { StoryLine, storyZoom, storyFoldAll, storyFit } from './StoryLine.tsx';
 import { storyNow, storyIdOf, changeStory } from '../story-state.ts';
+import { holderOf } from '../shell/dock.ts';
 import { storiesOf } from '../../domain/story.ts';
 import { eventFacts } from '../../domain/event-table.ts';
 import { defaultEnd } from '../../domain/event-types.ts';
@@ -210,6 +211,15 @@ function nameWidth(label: string): number {
   return labelWidth(measurer, label);
 }
 
+/** (D576, timeline-63) A name shortened with "…" to fit a room (nothing where not even a letter and "…" fit). */
+function fitName(label: string, room: number): string {
+  if (nameWidth(label) <= room) return label;
+  if (room < nameWidth('W…')) return '';
+  let lo = 1, hi = label.length - 1;
+  while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (nameWidth(`${label.slice(0, m).trimEnd()}…`) <= room) lo = m; else hi = m - 1; }
+  return `${label.slice(0, lo).trimEnd()}…`;
+}
+
 /** An event's dates in years, as dragged (D245). */
 interface Span { id: string; ys: number; ye: number | null }
 /** From the first start to the last end (or start) of some events, in years. */
@@ -291,10 +301,13 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   // (The strip of changes is open unless folded, D376; D518, timeline-23: in the Timeline studio folded until opened.)
   // (Where the timeline is short, as under the map, folded to a line of ticks: the events keep their room.)
   // (D524, timeline-108) The strip's Branches row only once an alternative timeline exists.
-  const hasBranches = world.all('branch').length > 0, stripOpen = OTHER_OPEN - (hasBranches ? 0 : BRANCH_ROW);
+  // (D575, timeline-48) Or hidden from the bar's ☰.
+  const hasBranches = world.all('branch').length > 0 && s.timelineBranchRow, stripOpen = OTHER_OPEN - (hasBranches ? 0 : BRANCH_ROW);
   const roomy = h >= RULER + stripOpen + 60;
   const otherOpen = roomy && (studio ? s.collapsed.includes('tl:changes-open') : !s.collapsed.includes('tl:changes-shut'));
   const toggleOther = () => store.toggleCollapsed(studio ? 'tl:changes-open' : 'tl:changes-shut');
+  /** (D575, timeline-51) The Groups tab in front beside the timeline (its show-and-hide list is there). */
+  const groupsInFront = (() => { const g = holderOf(s.dockNow(), 'groups'); return !!g && g.active === 'groups' && !(('folded' in g) && g.folded); })();
   /** (D518, timeline-19) A new event being named where empty time was double-clicked. */
   const [naming, setNaming] = useState<null | { x: number; y: number; t: Instant; end?: Instant; group: string | null }>(null);
   /** (D518, shell-3, timeline-83) The country whose events light up: clicked on the small map, or chosen. */
@@ -436,7 +449,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     const dpr = window.devicePixelRatio || 1;
     const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-    const key = [layKey, world.tableRevision('event_type'), world.tableRevision('map_space'), h, scrolled, otherOpen, find, s.selection?.kind === 'event' || s.selection?.kind === 'change' ? s.selection.id : '', chosenIds.join(','), chosenChanges.join(','), marksKey, world.tableRevision('effect'), s.recordEventId ?? '', litWho ?? ''].join('|');
+    const key = [layKey, world.tableRevision('event_type'), world.tableRevision('map_space'), h, scrolled, otherOpen, find, s.selection?.kind === 'event' || s.selection?.kind === 'change' ? s.selection.id : '', chosenIds.join(','), chosenChanges.join(','), marksKey, world.tableRevision('effect'), s.recordEventId ?? '', litWho ?? '', s.timelineBarsBy, hasBranches].join('|');
     if (!still.current || still.current.key !== key) {
       const canvas = still.current && still.current.canvas.width === W && still.current.canvas.height === H ? still.current.canvas : new OffscreenCanvas(W, H);
       const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
@@ -481,6 +494,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       ctx.beginPath(); ctx.rect(0, RULER, w, tracksH); ctx.clip();
       ctx.translate(0, RULER - scrolled);
       const groupColor = new Map(world.all('event_group').map((g) => [g.id, g.color]));
+      const byGroup = s.timelineBarsBy === 'group';
       // (Planned events, D243: nothing drawn into them yet, drawn as a dashed outline.)
       const drawn = eventFacts(world);
       lay.tracks.forEach((t, i) => {
@@ -521,7 +535,8 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
           const selected = chosenSet.has(e.id);
           ctx.globalAlpha = (find && !nameMatches(e.name, find)) || (lit && !lit.has(e.id)) ? 0.25 : 1;
           // (D499, journeys-9) The event recorded into has a red edge, not a red fill: chosen, it still turns yellow.
-          const colour = selected ? '#ffd166' : typeColor(world, e.type_id) ?? '#4f7ca8';
+          // (D575, timeline-110) Or in the colour of its group's track, chosen in the bar's ☰.
+          const colour = selected ? '#ffd166' : byGroup && t.id !== cmd.UNGROUPED ? color : typeColor(world, e.type_id) ?? '#4f7ca8';
           const planned = !drawn.has(e.id);
           if (inactive) {
             // (D503, comfort-14) An inactive alternative: a striped bar, its name at full strength.
@@ -544,6 +559,8 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             // (D503, timeline-24) Chosen: a bright outline, as strong on a one-day or planned event as on a long one.
             ctx.save(); ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff';
             ctx.beginPath(); ctx.roundRect(b.x0 - 1.5, y - 1.5, Math.max(3, b.x1 - b.x0 + 3), BAR + 3, 4); ctx.stroke(); ctx.restore();
+            // (D576, timeline-66) A chosen one-day event: a small handle at its right, to drag out a length.
+            if (e.end_day === null) { ctx.save(); ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.moveTo(b.x1 + 2, y + 2); ctx.lineTo(b.x1 + 8, y + BAR / 2); ctx.lineTo(b.x1 + 2, y + BAR - 2); ctx.fill(); ctx.restore(); }
           } else if (lit?.has(e.id)) {
             // (D518) An event of the country lit: a blue outline.
             ctx.save(); ctx.lineWidth = 2; ctx.strokeStyle = '#5fd3ff';
@@ -559,7 +576,9 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             const inside = (b.kids?.[0]?.x0 ?? b.x1) - b.x0 > tw + 8;
             // (D503, comfort-4) Inside a bar: dark or light letters by how bright the bar is.
             ctx.fillStyle = planned || inactive ? (selected ? '#ffd166' : '#f0f0f0') : inside ? inkOn(colour) : '#e6e6e6';
-            ctx.fillText(label, inside ? Math.max(b.x0, 0) + 4 : b.x1 + 4, y + BAR / 2 + 1);
+            // (D576, timeline-63) Never cut mid-letter at the right edge: shortened with "…" to the room left.
+            const lx = inside ? Math.max(b.x0, 0) + 4 : b.x1 + (selected && e.end_day === null ? 11 : 4);
+            ctx.fillText(fitName(label, w - lx - 3), lx, y + BAR / 2 + 1);
           }
           // The events inside it (D211): narrower bars within it, in their own colours, named where they fit.
           for (const k of b.kids ?? []) {
@@ -570,7 +589,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             ctx.globalAlpha = (find && !nameMatches(ke.name, find)) || (lit && !lit.has(ke.id)) ? 0.25 : 1;
             ctx.fillStyle = 'rgba(14,14,14,0.55)';
             ctx.fillRect(k.x0, y + 3, k.x1 - k.x0, BAR - 5);
-            const kColour = kSel ? '#ffd166' : typeColor(world, ke.type_id) ?? '#7aa0c8';
+            const kColour = kSel ? '#ffd166' : byGroup && t.id !== cmd.UNGROUPED ? color : typeColor(world, ke.type_id) ?? '#7aa0c8';
             const kPlanned = !drawn.has(ke.id);
             if (kOff) {
               ctx.fillStyle = '#242424'; ctx.fillRect(k.x0 + 1, y + 4, Math.max(1, k.x1 - k.x0 - 2), BAR - 7);
@@ -585,7 +604,13 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             }
             if (s.recordEventId === ke.id) { ctx.save(); ctx.lineWidth = 2; ctx.strokeStyle = '#ff5a6e'; ctx.strokeRect(k.x0, y + 3, Math.max(2, k.x1 - k.x0), BAR - 5); ctx.restore(); }
             else if (kSel) { ctx.save(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffffff'; ctx.strokeRect(k.x0 - 0.5, y + 2.5, Math.max(2, k.x1 - k.x0 + 1), BAR - 4); ctx.restore(); }
-            if (k.label) { ctx.fillStyle = kPlanned || kOff ? '#ffffff' : inkOn(kSel ? kColour : mixWhite(kColour, 0.22)); ctx.fillText(`${s.recordEventId === ke.id ? '● ' : ''}${ke.name}`, k.x0 + 3, y + BAR / 2 + 1); }
+            // (D576, timeline-63) A name inside stops before the next event within (and the right edge), with "…".
+            if (k.label) {
+              const ki = b.kids!.indexOf(k), next = b.kids!.slice(ki + 1).find((o) => o.x0 > k.x0 + 1);
+              const room = Math.min(k.x1, next ? next.x0 : k.x1, w) - k.x0 - 5;
+              const kName = fitName(`${s.recordEventId === ke.id ? '● ' : ''}${ke.name}`, room);
+              if (kName) { ctx.fillStyle = kPlanned || kOff ? '#ffffff' : inkOn(kSel ? kColour : mixWhite(kColour, 0.22)); ctx.fillText(kName, k.x0 + 3, y + BAR / 2 + 1); }
+            }
           }
           ctx.globalAlpha = 1;
         }
@@ -629,7 +654,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
         ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
         ctx.setLineDash([]);
         ctx.lineWidth = 1;
-        const label = `⑂ ${b.name}`, lw = nameWidth(label), ly = otherOpen ? oy + CH_TOP + CH_LANES * CH_LANE + 1 : 2;
+        const label = `⑂ ${b.name}`, lw = nameWidth(label), ly = otherOpen && hasBranches ? oy + CH_TOP + CH_LANES * CH_LANE + 1 : 2;
         ctx.fillStyle = '#252525';
         ctx.fillRect(x + 2, ly, lw + 6, 16);
         ctx.fillStyle = b.color;
@@ -656,9 +681,10 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       ctx.fillStyle = 'rgba(255,209,102,0.22)';
       ctx.fillRect(xa, RULER - 9, Math.max(1, xb - xa), 9);
       ctx.fillStyle = '#ffd166';
+      // (D576, timeline-111) Handles big enough to take (a flag 12 pixels wide on a post the ruler's height), named under the pointer.
       for (const [xx, dir] of [[xa, 1], [xb, -1]] as const) {
-        ctx.fillRect(xx - 1, RULER - 14, 2, 14);
-        ctx.beginPath(); ctx.moveTo(xx, RULER - 14); ctx.lineTo(xx + 7 * dir, RULER - 14); ctx.lineTo(xx, RULER - 7); ctx.fill();
+        ctx.fillRect(xx - 1.5, 0, 3, RULER);
+        ctx.beginPath(); ctx.moveTo(xx, 1); ctx.lineTo(xx + 12 * dir, 1); ctx.lineTo(xx + 12 * dir, 11); ctx.lineTo(xx, 15); ctx.fill();
       }
     }
     if (box) {
@@ -742,7 +768,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     if (e.button !== 0) return;
     // The ends of the span of several events chosen, on the ruler (D245): held to stretch them.
     if (span && y < RULER && span.b - span.a > 1e-6) {
-      const side = Math.abs(x - xOf(span.b)) <= 7 ? 'end' : Math.abs(x - xOf(span.a)) <= 7 ? 'start' : null;
+      const side = stretchSide(x);
       if (side) {
         drag.current = { kind: 'stretch', side, x, a: span.a, b: span.b, to: side === 'end' ? span.b : span.a, items: spans(chosenIds), after: side === 'end' && store.timelineRipple ? eventsAfter(span.b, chosenIds) : [], moved: false };
         return;
@@ -763,11 +789,14 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       const ev = store.world!.get('event', hit.bar.ids[0])!;
       // Ctrl: added to the events chosen, or taken out of them (D245).
       if (e.ctrlKey || e.metaKey) { store.pick('event', ev.id, { ctrlKey: true }, []); return; }
-      const ys = toApproxYear(fromStore(ev.start_day, ev.start_ms)), ye = ev.end_day !== null ? toApproxYear(fromStore(ev.end_day, ev.end_ms ?? 0)) : null;
+      const ys = toApproxYear(fromStore(ev.start_day, ev.start_ms));
+      // (D576, timeline-66) A one-day event's small handle at its right drags out a length.
+      const oneDay = oneDayHandle(ev, hit.bar, x);
+      const ye = ev.end_day !== null ? toApproxYear(fromStore(ev.end_day, ev.end_ms ?? 0)) : oneDay ? ys : null;
       // (Its ends are dragged to make it longer or shorter; the rest of it, to move it.)
       // (A bar too narrow to hold by its middle is only ever moved.)
       const ends = ye !== null && hit.bar.x1 - hit.bar.x0 >= 18;
-      const mode = ends && Math.abs(x - hit.bar.x1) <= 5 && x <= hit.bar.x1 + 1 ? 'end' : ends && Math.abs(x - hit.bar.x0) <= 5 ? 'start' : 'move';
+      const mode = oneDay ? 'end' : ends && Math.abs(x - hit.bar.x1) <= 5 && x <= hit.bar.x1 + 1 ? 'end' : ends && Math.abs(x - hit.bar.x0) <= 5 ? 'start' : 'move';
       // Moved, it takes the others chosen with it; with Move everything after, those after it too (D245).
       const group = spans(mode === 'move' && chosenIds.length > 1 && chosenSet.has(ev.id) ? chosenIds : [ev.id]);
       const after = store.timelineRipple && mode !== 'start' ? eventsAfter(mode === 'end' ? ye! : Math.min(...group.map((g) => g.ys)), group.map((g) => g.id)) : [];
@@ -826,12 +855,23 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   }
 
   /** What a press here would hold (input-17, D497): a bar (a hand), one of its ends or of the chosen span's (the resize arrow), or empty time (the plain arrow). */
+  /** (D576, timeline-66) On a one-day event, the few pixels just after it: its handle to drag out a length. */
+  function oneDayHandle(ev: { id: string; end_day: number | null }, bar: TLBar, x: number): boolean {
+    return ev.end_day === null && chosenSet.has(ev.id) && x >= bar.x1 - 1 && x <= bar.x1 + 8;
+  }
+  /** (D576, timeline-111) Which end of the chosen events' span a point on the ruler takes: its flag or post. */
+  function stretchSide(x: number): 'start' | 'end' | null {
+    if (!span) return null;
+    const xa = xOf(span.a), xb = xOf(span.b);
+    return x >= xb - 14 && x <= xb + 4 ? 'end' : x >= xa - 4 && x <= xa + 14 ? 'start' : null;
+  }
   function pointerOver(x: number, y: number): string {
-    if (span && y < RULER && span.b - span.a > 1e-6 && (Math.abs(x - xOf(span.b)) <= 7 || Math.abs(x - xOf(span.a)) <= 7)) return 'ew-resize';
+    if (span && y < RULER && span.b - span.a > 1e-6 && stretchSide(x)) return 'ew-resize';
     const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
     if (!hit) return 'default';
     if (hit.bar.ids.length > 1) return 'zoom-in';
     const ev = store.world!.get('event', hit.bar.ids[0]);
+    if (ev && oneDayHandle(ev, hit.bar, x)) return 'ew-resize';
     const ends = !!ev && ev.end_day !== null && hit.bar.x1 - hit.bar.x0 >= 18;
     return ends && ((Math.abs(x - hit.bar.x1) <= 5 && x <= hit.bar.x1 + 1) || Math.abs(x - hit.bar.x0) <= 5) ? 'ew-resize' : 'grab';
   }
@@ -843,8 +883,16 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       if (e.currentTarget.style.cursor !== c) e.currentTarget.style.cursor = c;
       // (D520, timeline-62) The change under the pointer in the open strip, named.
       const near = otherOpen && y >= h - otherH ? marks.reduce<{ m: (typeof marks)[number]; d: number } | null>((b, m) => { const dd = Math.abs(m.x - x); return dd <= 4 && (!b || dd < b.d) ? { m, d: dd } : b; }, null) : null;
-      const tip = near ? `${near.m.label}${near.m.count > 1 ? ` (and ${near.m.count - 1} more at this date)` : ''}` : '';
+      const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+      const id = hit && hit.bar.ids.length === 1 ? hit.bar.ids[0] : null;
+      // (D576, timeline-109) A dashed bar or ring explained under the pointer: nothing drawn into it yet.
+      const planned = id && !eventFacts(world).has(id) ? `${world.get('event', id)?.name ?? 'This event'}: planned, nothing drawn into it yet (a dashed bar or ring; dashed in the Outline, "to draw" in the Table)` : '';
+      const side = span && y < RULER ? stretchSide(x) : null;
+      const sideTip = side ? `Drag to stretch the ${chosenIds.length} events chosen from their ${side === 'start' ? 'first start (the last end stays)' : 'last end (the first start stays)'}` : '';
+      const tip = near ? `${near.m.label}${near.m.count > 1 ? ` (and ${near.m.count - 1} more at this date)` : ''}` : sideTip || planned;
       if (e.currentTarget.title !== tip) e.currentTarget.title = tip;
+      // (D575, timeline-34) The event under the pointer: its places lit on the small map.
+      if (studio && store.timelineHover !== id) store.set({ timelineHover: id });
       return;
     }
     if ((d.kind === 'bar' || d.kind === 'pan') && e.currentTarget.style.cursor !== 'grabbing' && !(d.kind === 'bar' && d.mode !== 'move')) e.currentTarget.style.cursor = 'grabbing';
@@ -868,8 +916,9 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       setPreview({ key: `stretch:${d.side}:${to}`, at });
     } else {
       const yy = localY(e);
-      // (Dragged up or down onto another group's track, D209: it goes to that group; one event at a time.)
-      const over = d.mode === 'move' && d.group.length === 1 && yy >= RULER && yy < h - otherH ? lay.tracks.find((t) => yy - RULER + scrolled >= t.y && yy - RULER + scrolled < t.y + t.height) : undefined;
+      // (Dragged up or down onto another group's track, D209: it goes to that group; D576, timeline-65: with the
+      // others chosen, all of them.)
+      const over = d.mode === 'move' && yy >= RULER && yy < h - otherH ? lay.tracks.find((t) => yy - RULER + scrolled >= t.y && yy - RULER + scrolled < t.y + t.height) : undefined;
       const target = over && over.id !== d.track ? over.id : null;
       if (target !== dropTrack) setDropTrack(target);
       if (!d.moved && Math.abs(x - d.x) < 4 && Math.abs(yy - d.y) < 6) return;
@@ -922,8 +971,18 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     setDropTrack(null);
     if (to && d.moved) {
       // Onto another group's track: into that group (and out of the one it was in), and to where it was dragged if it went sideways too.
-      store.execute((wd) => cmd.moveEventToGroup(wd, d.id, d.track === cmd.UNGROUPED ? null : d.track, to === cmd.UNGROUPED ? null : to));
-      if (!d.across || !preview) { setPreview(null); store.set({ selection: { kind: 'event', id: d.id } }); return; }
+      const from = d.track === cmd.UNGROUPED ? null : d.track, into = to === cmd.UNGROUPED ? null : to;
+      if (d.group.length > 1) {
+        // (D576, timeline-65) Several chosen: each out of the dragged one's group (if in it) and into the other, one step.
+        store.beginGesture();
+        for (const g of d.group) store.execute((wd) => cmd.moveEventToGroup(wd, g.id, from && cmd.groupsOfEvent(wd, g.id).includes(from) ? from : null, into));
+        const gname = into ? store.world!.get('event_group', into)?.name ?? 'the group' : 'no group';
+        store.endGesture(false, `${d.group.length} events to ${into ? `"${gname}"` : gname}`);
+        if (!d.across || !preview) { setPreview(null); return; }
+      } else {
+        store.execute((wd) => cmd.moveEventToGroup(wd, d.id, from, into));
+        if (!d.across || !preview) { setPreview(null); store.set({ selection: { kind: 'event', id: d.id } }); return; }
+      }
     }
     if (!d.moved || !preview || !d.across) {
       // A click: the event chosen (it alone), at its start.
@@ -1080,6 +1139,33 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       { label: 'Fold the other tracks', run: () => store.set({ collapsed: [...store.collapsed.filter((k) => !k.startsWith('tl:') || k === 'tl:changes-shut'), ...lay.tracks.filter((t) => t.id !== id).map((t) => `tl:${t.id}`)] }) });
     return items;
   }
+  /** (D575, timeline-48) The bar's ☰: the rare display choices, and on a narrow bar the two drag modes too. */
+  function barMenu(): MenuItem[] {
+    if (story) {
+      const st = storyNow(store.world!);
+      return [
+        { heading: 'A line for' },
+        { label: 'The whole story', checked: st.lines === 'one', testId: 'story-lines-one', run: () => changeStory((x) => ({ ...x, lines: 'one' }), 'A line per group') },
+        { label: 'Each group', checked: st.lines === 'groups', testId: 'story-lines-groups', run: () => changeStory((x) => ({ ...x, lines: 'groups' }), 'A line per group') },
+        { heading: 'Spacing' },
+        { label: 'Even, in order', checked: st.ruler === 'even', testId: 'story-ruler-even', run: () => changeStory((x) => ({ ...x, ruler: 'even' }), 'Spacing by time') },
+        { label: 'True to time', checked: st.ruler === 'time', testId: 'story-ruler-time', run: () => changeStory((x) => ({ ...x, ruler: 'time' }), 'Spacing by time') },
+        'divider',
+        { label: 'Fold long events', testId: 'story-fold', run: () => storyFoldAll(true) },
+        { label: 'Open all', disabled: !st.folded.length, testId: 'story-open', run: () => storyFoldAll(false) },
+      ];
+    }
+    return [
+      { label: 'Snap', checked: store.timelineSnap, testId: 'timeline-snap-menu', note: 'to nearby event ends and changes (hold Alt to skip)', run: () => store.set({ timelineSnap: !store.timelineSnap }) },
+      { label: 'Move later events too', checked: store.timelineRipple, testId: 'timeline-ripple-menu', note: 'moving an event moves those after it by as much', run: () => store.set({ timelineRipple: !store.timelineRipple }) },
+      { heading: 'Colour the bars by' },
+      { label: 'Their type', checked: store.timelineBarsBy === 'type', testId: 'timeline-bars-type', run: () => store.setTimelineDisplay({ barsBy: 'type' }) },
+      { label: 'Their group', checked: store.timelineBarsBy === 'group', testId: 'timeline-bars-group', run: () => store.setTimelineDisplay({ barsBy: 'group' }) },
+      'divider',
+      { label: 'Show the strip of changes', checked: otherOpen, disabled: !roomy, why: 'Drag the timeline taller first', testId: 'timeline-strip', run: toggleOther },
+      { label: 'Show the Branches row', checked: store.timelineBranchRow, disabled: !world.all('branch').length, why: 'No branch yet', testId: 'timeline-branch-row', run: () => store.setTimelineDisplay({ branchRow: !store.timelineBranchRow }) },
+    ];
+  }
   /** Closer in or further out about a place along the timeline (its middle, from the buttons). */
   function zoomBy(f: number, x = w / 2) {
     const { start: a, end: b } = store.timeline;
@@ -1092,50 +1178,47 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   return (
     <div className="timeline">
       <div className="tl-head" data-testid="timeline-head">
-        <HistoryPlayControls />
+        {/* (D575, timeline-49, -50) Ordered by use, on one row at a laptop's width: Play and the date; + Event and Find;
+            zoom and Fit; Tracks or Story line; the ☰ of rare choices last. On the Timeline page Play's speed and loop
+            wait behind its ▾, as in History's Time bar. */}
+        <HistoryPlayControls folded={studio} />
         {head}
-        <span className="tl-views" role="group" aria-label="How the timeline is shown">
-          <button className={`small ${story ? '' : 'on'}`} onClick={() => { store.set({ timelineView: 'tracks' }); if (studio && store.panelOpen('story-design')) store.openPanel('properties'); }} aria-pressed={!story} title="Events as bars on tracks, true to time" data-testid="timeline-view-tracks">Tracks</button>
-          <button className={`small ${story ? 'on' : ''}`} onClick={() => { store.set({ timelineView: 'story' }); if (studio) store.openPanel('story-design'); }} aria-pressed={story} title="Events as stops on a line that splits where things happen at once" data-testid="timeline-view-story">Story line</button>
-        </span>
-        {story && (() => {
-          const st = storyNow(s.world!), all = storiesOf(s.world!), id = storyIdOf(s.world!);
-          return <>
-            {all.length > 1 && <select value={id ?? ''} onChange={(e) => store.set({ storyId: e.target.value, storyDraft: null, storyItem: null })} title="Which story line to show" aria-label="Story line" data-testid="story-which">
-              {all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            </select>}
-            <select value={st.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'A line per group')} title="One line for the whole story, or one per group" aria-label="Lines" data-testid="story-lines">
-              <option value="one">A line for: the whole story</option><option value="groups">A line for: each group</option>
-            </select>
-            <select value={st.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Spacing by time')} title="Even (long gaps squeezed) or true to time" aria-label="Spacing" data-testid="story-ruler">
-              <option value="even">Spacing: even, in order</option><option value="time">Spacing: true to time</option>
-            </select>
-            {/* (D523, storyline-42, timeline-137) Named for what it folds, and two buttons as in the Outline. */}
-            <button className="small" onClick={() => storyFoldAll(true)} title="Longer events with events inside them: each folded to one stop" data-testid="story-fold">Fold long events</button>
-            <button className="small" onClick={() => storyFoldAll(false)} disabled={!st.folded.length} title="Every folded event opened again" data-testid="story-open">Open all</button>
-            <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line" data-testid="story-design-open">Story design…</button>
-          </>;
-        })()}
         {/* (D499, journeys-9) Recording said here too, with Stop: the red edge on the timeline is explained. */}
         {/* (D518, timeline-16) A new event at the date viewed. (History's time bar has its own.) */}
         {page !== 'history' && <button className="small" onClick={() => store.set({ dialog: 'new-event' })} title="A new event at the date viewed (Ctrl+E); or double-click empty time" data-testid="timeline-new">+ Event</button>}
-        {s.timelineLit && s.world!.get('entity', s.timelineLit) && <span className="tl-lit" data-testid="timeline-lit">Events of {s.world!.get('entity', s.timelineLit)!.name} <button className="small" onClick={() => store.set({ timelineLit: null })} title="Light up no country's events" aria-label="Light up none">×</button></span>}
-        {(() => { const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null; return rec ? <span className="tl-recording" title={`Everything drawn in History is added to “${rec.name}”`} data-testid="timeline-recording">● Recording into “{rec.name}” <button className="small" onClick={() => store.set({ recordEventId: null })} data-testid="timeline-record-stop">Stop</button></span> : null; })()}
-        <div className="spacer" />
+        {/* (D575, timeline-132) Find stands before anything that comes and goes, so it no longer jumps aside. */}
         <input type="search" className="tl-find" placeholder="Find an event" value={s.timelineFind} onChange={(e) => { store.set({ timelineFind: e.target.value }); setFoundAt(-1); }}
           onKeyDown={(e) => { if (e.key === 'Escape') store.set({ timelineFind: '' }); else if (e.key === 'Enter' && found.length) { e.preventDefault(); const i = (foundAt + (e.shiftKey ? found.length - 1 : 1)) % found.length; setFoundAt(i); store.set({ selection: { kind: 'event', id: found[i] }, multi: null }); } }}
           title="Matching events stand out; the rest are dimmed. Enter: the next one (Shift+Enter: the one before)" aria-label="Find an event on the timeline" data-testid="timeline-find" />
         {find && <span className="muted tl-found" data-testid="timeline-found">{found.length ? `${foundAt >= 0 ? `${foundAt + 1} of ` : ''}${found.length}` : 'none'}</span>}
         {find && !story && <button className={`small ${findOnly ? 'on' : ''}`} onClick={() => setFindOnly((v) => !v)} aria-pressed={findOnly} title="Show only the events found, so they get the rows and their names" data-testid="timeline-find-only">Only these</button>}
-        {!story && <><button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
-          title="Snap to nearby event ends and changes (hold Alt to skip)">Snap</button>
-        <button className={`small ${s.timelineRipple ? 'on' : ''}`} onClick={() => store.set({ timelineRipple: !s.timelineRipple })} aria-pressed={s.timelineRipple} data-testid="timeline-ripple"
-          title="Move later events too: moving an event (or those chosen), or its end, moves every event shown after it by as much; stretching those chosen moves those after them along (lit when on)">Move later events too</button></>}
-        <GroupFilter />
         <button className="small" onClick={() => (story ? storyZoom(1 / 1.3) : zoomBy(1.6))} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out">−</button>
         <button className="small" onClick={() => (story ? storyZoom(1.3) : zoomBy(1 / 1.6))} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in">+</button>
         <button className="small" onClick={() => { if (story) storyFit(); else { store.fitTimeline(); store.notify(); } }} title={story ? 'All of the story line in view (crowded events gathered)' : 'The whole history (double-click the ruler, or Home)'} data-testid="timeline-fit">Fit</button>
-        {!story && <button className="small" disabled={!s.chosen('event').length} onClick={() => store.zoomTimelineTo(s.chosen('event'))} title="The events chosen in view (F)" data-testid="timeline-zoom-chosen">To chosen</button>}
+        {!story && s.chosen('event').length > 0 && <button className="small" onClick={() => store.zoomTimelineTo(s.chosen('event'))} title="The events chosen in view (F)" data-testid="timeline-zoom-chosen">To chosen</button>}
+        {!story && <span className="tl-wide-only"><button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
+          title="Snap to nearby event ends and changes (hold Alt to skip)">Snap</button>
+        <button className={`small ${s.timelineRipple ? 'on' : ''}`} onClick={() => store.set({ timelineRipple: !s.timelineRipple })} aria-pressed={s.timelineRipple} data-testid="timeline-ripple"
+          title="Move later events too: moving an event (or those chosen), or its end, moves every event shown after it by as much; stretching those chosen moves those after them along (lit when on)">Move later events too</button></span>}
+        {/* (D575, timeline-51) Hidden while the Groups tab beside it is in front: it shows the same. */}
+        {!groupsInFront && <GroupFilter />}
+        {s.timelineLit && s.world!.get('entity', s.timelineLit) && <span className="tl-lit" data-testid="timeline-lit">Events of {s.world!.get('entity', s.timelineLit)!.name} <button className="small" onClick={() => store.set({ timelineLit: null })} title="Light up no country's events" aria-label="Light up none">×</button></span>}
+        {(() => { const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null; return rec ? <span className="tl-recording" title={`Everything drawn in History is added to “${rec.name}”`} data-testid="timeline-recording">● Recording into “{rec.name}” <button className="small" onClick={() => store.set({ recordEventId: null })} data-testid="timeline-record-stop">Stop</button></span> : null; })()}
+        <div className="spacer" />
+        <span className="tl-views" role="group" aria-label="How the timeline is shown">
+          <button className={`small ${story ? '' : 'on'}`} onClick={() => { store.set({ timelineView: 'tracks' }); if (studio && store.panelOpen('story-design')) store.openPanel('properties'); }} aria-pressed={!story} title="Events as bars on tracks, true to time" data-testid="timeline-view-tracks">Tracks</button>
+          <button className={`small ${story ? 'on' : ''}`} onClick={() => { store.set({ timelineView: 'story' }); if (studio) store.openPanel('story-design'); }} aria-pressed={story} title="Events as stops on a line that splits where things happen at once" data-testid="timeline-view-story">Story line</button>
+        </span>
+        {story && (() => {
+          const all = storiesOf(s.world!), id = storyIdOf(s.world!);
+          return <>
+            {all.length > 1 && <select value={id ?? ''} onChange={(e) => store.set({ storyId: e.target.value, storyDraft: null, storyItem: null })} title="Which story line to show" aria-label="Story line" data-testid="story-which">
+              {all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>}
+            <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line" data-testid="story-design-open">Story design…</button>
+          </>;
+        })()}
+        <button className={`small tl-more ${!story && (s.timelineRipple || !s.timelineSnap) ? 'lit' : ''}`} onClick={(e) => openMenu(e, barMenu(), story ? 'The story line' : 'The timeline')} aria-haspopup="menu" title="Rarer choices: snapping, moving later events, the bars' colours, the strip of changes" data-testid="timeline-more">☰</button>
       </div>
       {story && <StoryLine />}
       <div className="tl-body" style={story ? { display: 'none' } : undefined}>
@@ -1178,6 +1261,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerCancel={() => { drag.current = null; setPreview(null); }}
+            onPointerLeave={() => { if (store.timelineHover) store.set({ timelineHover: null }); }}
             onDoubleClick={(e) => {
               // Empty time on the tracks: a new event there (D243); the ruler, a bar or the strip below: the whole history.
               if (performance.now() - blockZoomed.current < 800) return;
