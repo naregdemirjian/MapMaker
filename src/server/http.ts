@@ -314,6 +314,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     const id = parts[2];
     const action = parts[3];
     if (action === 'recover' && method === 'POST') return send(res, 200, registry.recover(id));
+    if (action === 'recover' && method === 'GET') return send(res, 200, { backup: registry.recoverPreview(id) });
     // What the projects page does to a project, without opening it for work (no backup taken on the way).
     if (action === 'rename' && method === 'POST') {
       const body = await json<{ name?: string }>(req);

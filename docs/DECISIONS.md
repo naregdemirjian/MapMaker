@@ -61,6 +61,31 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D581. Leftovers: backups in the first hour, a damaged project said plainly (19 December 2026)
+
+**Why.** Leftover continuity points (list L1): in a new project's first hour the only backup was the empty one taken
+as it was made; a damaged project's tile looked empty; the question before recovering named no backup and gave the
+programmer's cause.
+
+**What.**
+- Backups (continuity-2): besides the hourly one, one after the first five minutes of work of each run, and one when
+  Map Maker quits (desktop or the service stopped), if anything changed since the newest. Tests that close projects
+  take none (`closeAll(true)` only on quitting).
+- The question before recovering (continuity-9) names the backup: its date and what it holds (maps, countries,
+  events), read from it without writing; no "file is not a database". After, a message that stays: what came back,
+  that later changes are lost, where the damaged file is kept, with Show in folder.
+- A damaged project's tile (continuity-10) says "Damaged file" in red; its button says "Recover…" (opening asks).
+
+**Checked.** Type check, build, the recovery, storage, projects-page and messages tests (46); a Node run on a project
+with its header destroyed: the tile's details say damaged, the backup's date and contents are read.
+
+**Left, with plans.** continuity-11 (settings that depend on the address): keep the layout and view settings in a
+file of the service as well as in the browser, read at start. continuity-18 and -20 (the desktop window's place,
+Mac menus): in the desktop app's start, not testable here. continuity-27 (one project in two windows): the service
+counts the windows that have a project open and the second is offered to only look. continuity-28 (a picture when the
+window closes): a small picture sent with the page's last beacon. continuity-29 (Save a copy elsewhere): the project
+folder written as one file where the user chooses, and a way to open such a file again.
+
 ### D580. Leftovers: History Health that says when and who and mends; locked land shown (19 December 2026)
 
 **Why.** Leftover feedback points (list L1): History Health listed problems in inner words, with no mend for two of its

@@ -465,14 +465,30 @@ export class ProjectDb {
     this.copyTo(tmp);
     renameSync(tmp, file);
     this.lastBackup = Date.now();
+    this.editsSinceBackup = 0;
     this.pruneBackups();
     return { file, created_at: new Date().toISOString(), bytes: statSync(file).size };
   }
 
+  /** Changes saved since the newest backup, and whether this run took its backup after the first minutes of work. */
+  private editsSinceBackup = 0;
+  private workBackupTaken = false;
+
+  /**
+   * Hourly while working; and (D581, continuity-2) once after the first five minutes of work of each run, so that a new
+   * project's or a new session's work is not an hour from its first copy (the backup taken on opening may hold none).
+   */
   private maybeBackup(): void {
-    if (Date.now() - this.lastBackup > 60 * 60 * 1000) {
-      try { this.backupNow(); } catch { /* a failed backup must never block saving */ }
+    this.editsSinceBackup++;
+    const since = Date.now() - this.lastBackup;
+    if (since > 60 * 60 * 1000 || (!this.workBackupTaken && since > 5 * 60 * 1000)) {
+      try { this.backupNow(); this.workBackupTaken = true; } catch { /* a failed backup must never block saving */ }
     }
+  }
+
+  /** (D581, continuity-2) A backup when the project is closed, if anything changed since the newest. */
+  backupIfEdited(): void {
+    if (this.editsSinceBackup > 0) { try { this.backupNow(); } catch { /* closing must not fail for it */ } }
   }
 
   /** Keep the 24 newest, plus one per day for 30 days, plus one per week for a year. */

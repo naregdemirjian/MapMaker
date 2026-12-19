@@ -152,7 +152,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => {
-    registry.closeAll();
+    registry.closeAll(true);
     server.close();
   });
 

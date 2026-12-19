@@ -39,7 +39,7 @@ function listen(p: number, attempts = 10) {
 }
 
 const shutdown = () => {
-  registry.closeAll();
+  registry.closeAll(true);
   server.close();
   process.exit(0);
 };

@@ -2369,12 +2369,17 @@ export class AppStore {
       await this.openProject(id);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'damaged') {
-        const ok = confirm(`${e.message}\n\nRestore it from its most recent healthy automatic backup? Changes made after that backup will be lost. The damaged file is kept in the project's "damaged" folder.`);
+        // (D581, continuity-9) Which backup, its date and what it holds, said before; no programmer's cause.
+        const pre = await Api.recoverPreview(id).then((x) => x.backup).catch(() => null);
+        const n = (k: number, one: string, many: string) => `${k.toLocaleString()} ${k === 1 ? one : many}`;
+        const holds = pre ? ` (${n(pre.maps, 'map', 'maps')}, ${n(pre.countries, 'country', 'countries')}, ${n(pre.events, 'event', 'events')})` : '';
+        const ok = confirm(`This project's file is damaged and cannot be opened safely.\n\n${pre ? `Restore it from the automatic backup of ${new Date(pre.createdAt).toLocaleString()}${holds}?` : 'Restore it from its newest healthy automatic backup?'} Changes made after that backup will be lost. The damaged file is kept in the project's "damaged" folder.`);
         if (!ok) return;
         try {
           const r = await Api.recover(id);
           await this.openProject(id);
-          this.result(`Recovered from the backup of ${new Date(r.restoredFrom).toLocaleString()}.`);
+          // (A message that stays: what came back, what is lost, where the damaged copy is.)
+          this.result(`Recovered from the backup of ${new Date(r.restoredFrom).toLocaleString()}${holds}. Changes made after it are lost. The damaged file is kept in: ${r.damagedFolder}`, { label: 'Show in folder', run: () => void Api.showFolder(id, 'project').catch(() => undefined) }, { stay: true });
         } catch (e2) {
           this.toast(`Could not recover the project: ${(e2 as Error).message}`, 'error');
         }
