@@ -882,9 +882,10 @@ function EventPanel({ id }: { id: string }) {
   const inside = compare(s.time, start) >= 0 && compare(s.time, end ?? start) <= 0;
   // (D547, properties-9) Opened from a country's Territory: the way back to it.
   const back = s.propBack?.to === id && w.get('entity', s.propBack.from) ? s.propBack : null;
-  // (D518, timeline-87) On the Timeline page its map work is folded, one click away.
+  // (D518, timeline-87) On the Timeline page its map work is folded, one click away; open while it has none, so
+  // + Renaming and + Annexation are in view (D592).
   const changesGroup = (
-      <PropGroup id={s.pageNow() === 'timeline' ? 'event:changes-tl' : 'event:changes'} title="Changes" folded={s.pageNow() === 'timeline'}>
+      <PropGroup id={s.pageNow() === 'timeline' ? 'event:changes-tl' : 'event:changes'} title="Changes" folded={s.pageNow() === 'timeline' && effects.length > 0}>
       {/* Each change chosen here (D210) shows in Properties with its animation, length, starting points and border shifts. */}
       {effects.map((f) => {
         const span = base ? null : changeSpanText(f, e), style = parseJSON<TransitionSpec | null>(f.transition, null)?.style;

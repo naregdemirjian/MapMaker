@@ -61,6 +61,32 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D592. Leftovers L3, part 4: faults from the stages' notes mended (19 December 2026)
+
+**Why**: the faults noted during stages 1 to 4, each checked first; the small ones still there are mended here.
+
+**What**:
+- **No Earth heights or Earth guides on a flat or city map**: File › Prepare the Earth's heights and View › Guides were
+  offered on a city map (its space has the Earth's radius); a flat map is never the Earth's ground now.
+- **A star not on the map** (chosen on another map, or taken away): its Properties say "This star is not on this map"
+  instead of "Loading the stars…" for ever.
+- **An event on the Timeline page with no changes yet**: its Changes group stands open (D518 folds it only once it has
+  some), so it says what it has and offers what to add.
+- **The Export page's summary**: "working out the size…. It takes…" lost its doubled stop ("working out the size. It
+  takes about 6 min here.").
+
+**Checked and already mended**: the compare bar's "(D150)" in its hover; the messages' time column wrapping; the
+road width box; a city map's Countries panel in Map Studio and on the Timeline.
+
+**Left** (each needs more than a mend): a stay in a text box split after a 4-second pause (the journal would need to
+amend its last step while the same stay goes on); a number the map refuses staying in its box; old hand-arranged
+layouts keeping seven History tabs (a kept layout is the user's; Reset workspace gives the new one); the brush size;
+Solar Distances as an Undo step; lake and river names on a click; Presentation's search and Send to…; story line
+notes placed while Fit still zooms; a job failing shown twice; `\` under AltGr.
+
+**Checked**: type check, build, `npm test`; a scratch script: a city map's File menu without the Earth's heights, an
+event's Changes group open on the Timeline.
+
 ### D591. Leftovers L3, part 3: a city map's years count as changes, a new Earth opens in History, a planet's history waited for in the middle (19 December 2026)
 
 **Why**: points of the start, session, properties and long-work screens left open by stage 3.

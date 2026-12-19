@@ -51,7 +51,8 @@ export interface Command {
 
 const world = (s: AppStore) => s.mode === 'world';
 const space = (s: AppStore) => s.world?.get('map_space', s.spaceId);
-const earth = (s: AppStore) => { const sp = space(s); return !!sp && basemapSourceOf(sp) === 'natural-earth'; };
+// (A flat or city map is never the Earth's ground: no Earth heights or Earth guides in its menus.)
+const earth = (s: AppStore) => { const sp = space(s); return !!sp && basemapSourceOf(sp) === 'natural-earth' && !flatNow(s); };
 const dialog = (name: DialogName) => (s: AppStore) => s.set({ dialog: name });
 const presenting = (s: AppStore) => s.mode === 'present' && !!s.world;
 const shotOpen = (s: AppStore) => presenting(s) && !!s.shotId && !!s.world?.get('sequence', s.shotId);
