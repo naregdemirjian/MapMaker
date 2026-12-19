@@ -268,6 +268,9 @@ export const COMMANDS: Command[] = [
     run: (s) => { if (st.id === 'present' && s.studioNow() === 'present') s.setPage(s.pageNow() === 'shots' ? 'export' : 'shots'); else s.setStudio(st.id); } })),
   ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: p.name, indent: true, checked: (s) => s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
   ...PANEL_COMMANDS,
+  // (timeline-93) The Timeline page's small map folded down to its tab, or open again (as its tab's ▾ and a click on it).
+  { id: 'small-map', name: 'Small map', visible: (s) => s.pageNow() === 'timeline' && s.mode === 'world', checked: (s) => { const h = holderOf(s.dockNow(), VIEWER); return !!h && !s.groupShut(h.panels[0]); },
+    run: (s) => { const h = holderOf(s.dockNow(), VIEWER); if (h) s.shutGroup(h.panels[0], !s.groupShut(h.panels[0])); } },
   // (D501, shell-8) Every panel and bar out of sight but the map (in Presentation, the shot's preview), and back.
   { id: 'map-alone', name: 'Show the map alone', shortcut: '\\', checked: (s) => s.bare, run: (s) => s.toggleBare() },
   // (shell-53) Each side column of panels hidden or shown by itself (folded to its thin strip, as its ‹ › does).
@@ -310,7 +313,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
   { id: 'history', name: 'Events', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },
   // (shell-70, shell-71) Small headings; Presentation once, its Shots and Export under it.
-  { id: 'window', name: 'Window', items: ['#Studios', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`)] : [`studio-${st.id}`])), '#Panels', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
+  { id: 'window', name: 'Window', items: ['#Studios', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`)] : [`studio-${st.id}`])), '#Panels', 'small-map', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
   { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'detail-test' /* (dialogs-111, D556) apart, as troubleshooting */, '-', 'about'] },
 ];
 

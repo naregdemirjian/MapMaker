@@ -61,6 +61,50 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D602. The chosen country, person or event kept across maps (journeys-17; 19 December 2026)
+
+**Why.** Interface review: switching maps (the map chooser, the Maps list, a copy of the map) dropped the choice and
+Properties showed the new map, though countries, people and events belong to the whole project.
+
+**Plan.** What the user sees: France chosen on one map stays chosen on another; Properties keeps showing it. How:
+`openMap` and `switchSpace` keep a choice of a country, person, city, event or group of countries while it exists
+(`ui/kept-choice.ts`, `keptAcrossMaps`); anything of one map's own (a road, a river, a star, a layer) is dropped as
+before. Onto or off a star map nothing is kept (its working state starts afresh, D482). Could break: a panel reading
+the chosen country against the new map's layer (a country with no land there shows its Properties without land).
+
+**Checked.** Type check; `npm test` (new `test/kept-choice.test.ts`); build. Test browser, End of Empires: Spain chosen,
+Map › Copy this map: on the copy Spain still chosen, Properties showing it (picture looked at); back on the first map,
+still chosen.
+
+### D601. The Timeline's small map: folded to its tab, filled, its own views (timeline-93, -94, views-11; 19 December 2026)
+
+**Why.** Interface review, left by D573 and D586: on the Timeline page the small map could be neither folded nor
+closed; the Earth sat between dark bands in its squarish panel; choosing Globe there turned History's map into a globe.
+
+**Plan.** What the user sees: a ▾ on the small map's tab folds it down to its tab (the panels under it take the room);
+a click on the tab, or Window › Small map, brings it back; the Earth fills the panel from top to bottom; no Globe
+among its views. How: the dock's "fold a group down to its tabs" (shell-20) now also takes the map's group, on the
+Timeline page only (`canFoldGroup`); the Window menu's `small-map` toggles it. The small map's camera of a round map is
+read closed in just enough to fill the height, and no further north or south than a pole (`fillingCamera`, in the
+store's `camera` while previewing; nothing stored). Could break: the map's portal while folded (it stays mounted,
+out of the page, and is put back on opening); a camera zoomed out past the fill (read as the fill).
+
+**What.**
+- Folding, not closing: the map can never be closed (the viewer is moved, not closed); folded to its tab is how it is
+  put away, and kept on this computer as other folded groups are.
+- The globe is never shown on the Timeline page (shell-9), so it is not offered there and Ctrl+3 does nothing there.
+  The small map's place and zoom (D518) and its Map or Terrain (D575) were already its own.
+- **Already done**: timeline-133 (the date's spaced parts): since D539 the date at rest is one text ("1 January
+  2000"); the steady cells only while history plays, where they keep the figures from jumping.
+
+**Checked.** Type check; `npm test` (new `test/small-map.test.ts`, 2; 1,338 of 1,339 pass: a planet's history timed
+too slow, 29 s, with other work running on the machine; no planet code touched); build. Test browser, a new Earth
+map, Timeline page at 1,440 × 900: the small map filled (no band; picture looked at), no Globe in its views, the date
+one text; folded by ▾ and opened by a click on its tab; Window › Small map folds and opens it; zoomed and moved,
+History's map where it was.
+**Not done.** Sizing the panel to the map's shape instead: the panel's height is the user's (an edge dragged); filling
+works at any size.
+
 ### D600. Room for names: small countries, gaps, people, the corner buttons, the Sun (scale-10, -14, -15, -16, words-62; 19 December 2026)
 
 **Why.** Interface review, left by D597 and D585: at world zoom names of small countries lay over their neighbours

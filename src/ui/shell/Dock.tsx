@@ -9,7 +9,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternal
 import { createPortal } from 'react-dom';
 import { useStore, store, type MenuItem, type AppStore } from '../store.ts';
 import { BUILD_TOOLS_W, buildToolsLeft } from '../components/FlatBuild.tsx';
-import { panelsOf, removePanel, dockPanel, floatPanel, placeFloat, resizeAt, resetSizesAt, activate, topStacks, visiblePanels, holds, holderOf, holderById, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
+import { panelsOf, removePanel, dockPanel, floatPanel, placeFloat, resizeAt, resetSizesAt, activate, topStacks, visiblePanels, holds, holderOf, holderById, canFoldGroup, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
 import { panelInfo, panelOn, panelFits, closableOn, homeDock, defaultDock, type Page } from './studios.ts';
 import { toolsFor } from '../tools.ts';
 import { keyWords } from '../keys.ts';
@@ -174,7 +174,7 @@ function Edge({ node, index }: { node: DockSplit; index: number }) {
   const row = node.dir === 'row';
   const a0 = node.children[index], b0 = node.children[index + 1];
   const press = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || a0.folded || b0.folded || [a0, b0].some((c) => c.kind === 'stack' && !c.panels.includes(VIEWER) && node.dir === 'col' && store.groupShut(c.panels[0]))) return;
+    if (e.button !== 0 || a0.folded || b0.folded || [a0, b0].some((c) => c.kind === 'stack' && canFoldGroup(c.panels, store.pageNow()) && node.dir === 'col' && store.groupShut(c.panels[0]))) return;
     const el = e.currentTarget, a = el.previousElementSibling as HTMLElement, b = el.nextElementSibling as HTMLElement;
     const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
     const measured: [number, number] = row ? [ra.width, rb.width] : [ra.height, rb.height];
@@ -306,7 +306,7 @@ function NodeView({ node, page, top, inCol = false }: { node: DockNode; page: Pa
   const share = pair && shrunk < 0 && hasLooks ? [3, 2] : [1, 1];
   const row = node.dir === 'row';
   // (shell-20, D553) A group of a column folded down to its row of tabs: the others take its room.
-  const shut = (c: DockNode) => !row && c.kind === 'stack' && !c.panels.includes(VIEWER) && store.groupShut(c.panels[0]);
+  const shut = (c: DockNode) => !row && c.kind === 'stack' && canFoldGroup(c.panels, page) && store.groupShut(c.panels[0]);
   // (D390) The Tools panel is as wide as a flat map's building tools need: the column, and the choices beside it.
   const least = (c: DockNode) => Math.max(leastOf(c, row ? 'w' : 'h'), row && wide && c.kind === 'stack' && c.active === 'tools' ? BUILD_TOOLS_W : 0);
   const viewer = node.children.findIndex((c) => holds(c, VIEWER));
@@ -438,7 +438,7 @@ function Tabs({ holder, page, onEmptyPress, shut }: { holder: DockStack | DockFl
 function StackView({ s, page, top, inCol = false }: { s: DockStack; page: Page; top: boolean; inCol?: boolean }) {
   // (shell-20) Groups of a column fold down to their tabs; (shell-30, history-62) a panel alone in its group shows its
   // row (name, ≡, ×) only while the pointer is over it, laid over its top, unless folded.
-  const canShut = inCol && !s.panels.includes(VIEWER);
+  const canShut = inCol && canFoldGroup(s.panels, page);
   const shut = canShut ? store.groupShut(s.panels[0]) : null;
   // (shell-30, D553) Only the map alone in its group shows its tab row under the pointer: over a list or Properties the
   // row would cover their own buttons at the top right (+ Map, + Layer, ☰), so they keep their row.

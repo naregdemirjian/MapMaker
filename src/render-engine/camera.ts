@@ -130,6 +130,28 @@ function nearSideOnly(p: GeoProjection, lon0: number, lat0: number): GeoProjecti
   return f;
 }
 
+/**
+ * (timeline-94) A round map's camera closed in just enough that the world fills a frame of this size from top to
+ * bottom (the Earth is twice as wide as it is tall: in a squarish panel its whole view left dark bands above and below;
+ * east and west it carries on round), and kept from showing past a pole. Other cameras as they are.
+ */
+export function fillingCamera(cam: Camera, width: number, height: number): Camera {
+  if (!(width > 0 && height > 0) || (cam.projection !== 'equirectangular' && cam.projection !== 'equalEarth' && cam.projection !== 'naturalEarth')) return cam;
+  const mid = meridianOf(cam);
+  const p = factories[cam.projection]().rotate([-mid, 0]).scale(1).translate([0, 0]);
+  const a = p([mid - 179.999, 0]), b = p([mid + 179.999, 0]), top = p([mid, 90]), bottom = p([mid, -90]);
+  if (!a || !b || !top || !bottom) return cam;
+  const worldW = Math.abs(b[0] - a[0]), worldH = Math.abs(bottom[1] - top[1]);
+  const base = (width * 0.96) / worldW;
+  const zoom = Math.max(cam.zoom, Math.log2(height / (base * worldH)));
+  // (Then no further north or south than leaves the frame on the map.)
+  const half = height / 2 / (base * Math.pow(2, zoom));
+  const yc = p([mid, Math.max(-89.9, Math.min(89.9, cam.lat))])?.[1] ?? 0;
+  const y = Math.min(bottom[1] - half, Math.max(top[1] + half, yc));
+  const lat = y === yc ? cam.lat : p.invert?.([0, y])?.[1] ?? cam.lat;
+  return zoom === cam.zoom && lat === cam.lat ? cam : { ...cam, zoom, lat };
+}
+
 export function makeView(cam: Camera, width: number, height: number): View {
   if (cam.projection === 'starPlane') return makeStarView(cam, width, height);
   if (cam.projection === 'globe') {

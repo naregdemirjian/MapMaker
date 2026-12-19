@@ -10,6 +10,7 @@ import { WAIT_MOST, addMessage, keepInLog, openWindow, plainFailure, readingMs, 
 import { Api, ApiError, type JournalState, type ProjectInfo, type BorderDraft } from './api.ts';
 import { flatten, anchorIndices, type Anchor } from './bezier-path.ts';
 import { World } from '../world-model/world.ts';
+import { keptAcrossMaps } from './kept-choice.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
 import { defaultShot, shotTransitions, type ShotSettings, type Ease } from '../presentation/sequence.ts';
 import { takeLockedSkipped, lockedSkippedIds, setLocked, updateSequence, createSequence, addDrawingShape, drawingsOfOwner, removeDrawing, type CommandResult } from '../domain/commands.ts';
@@ -17,7 +18,7 @@ import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind,
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
 import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
 import { landBox } from './event-places.ts';
-import { type Camera, defaultCamera, flatCamera, defaultStarCamera, fitStarCamera, PROJECTIONS } from '../render-engine/camera.ts';
+import { type Camera, defaultCamera, flatCamera, defaultStarCamera, fitStarCamera, fillingCamera, PROJECTIONS } from '../render-engine/camera.ts';
 import { MapRenderer, VIEW_QUALITY } from '../render-engine/map-renderer.ts';
 import { loadViewSettings, saveViewSettings, DETAIL_TOLERANCE, type ViewSettings } from './view-settings.ts';
 import { loadRecordLength, type RecordLength } from './record-length.ts';
@@ -850,7 +851,8 @@ export class AppStore {
   /** The views the map open offers (the View button's choices), and which is on. */
   viewsNow(): Array<ViewChoice & { on: boolean }> {
     const now = this.viewNow();
-    return viewsOf(this.world?.get('map_space', this.spaceId), this.mode === 'present', !!this.galaxyRenderOf(this.spaceId)).map((v) => ({ ...v, on: v.id === now }));
+    // (views-11) The Timeline's small map has no globe (shell-9): choosing it there turned History's map into one.
+    return viewsOf(this.world?.get('map_space', this.spaceId), this.mode === 'present', !!this.galaxyRenderOf(this.spaceId)).filter((v) => !(v.id === 'globe' && this.previewing())).map((v) => ({ ...v, on: v.id === now }));
   }
   /** A view chosen for the map open. */
   chooseView(id: ViewId): void {
@@ -858,7 +860,7 @@ export class AppStore {
     if (!space) return;
     const presenting = this.mode === 'present';
     if (id === 'globe') {
-      if (presenting || !globeScope(space)) return;
+      if (presenting || !globeScope(space) || this.previewing()) return;
       this.globeFor.add(space.id);
       this.globeFresh = true;
       // (History stops playing: each of its dates would draw the map for the globe again. D551, views-72: said.)
@@ -1007,7 +1009,7 @@ export class AppStore {
     const shotOf = (r: { settings: string }) => parseJSON<{ spaceId?: string } | null>(r.settings, null)?.spaceId;
     const shotRow = this.shotId ? w.get('sequence', this.shotId) : null;
     const shot = shotRow && shotOf(shotRow) !== id ? { shotId: w.all('sequence').filter((r) => shotOf(r) === id).sort((a, b) => a.created_seq - b.created_seq)[0]?.id ?? null, pickCallout: null } : {};
-    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, ...shot, ...(space !== SPACE_TOOLS.includes(this.tool) || this.tool === 'select' ? { tool: 'select' as const } : {}) });
+    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: this.choiceKept(id), presentCamera: null, ...shot, ...(space !== SPACE_TOOLS.includes(this.tool) || this.tool === 'select' ? { tool: 'select' as const } : {}) });
     this.mapChanged(before);
   }
   /** The Advance and buffer zone tool (D222): what it makes, how far (km), and how much the land slows it (0 to 1). */
@@ -1889,6 +1891,8 @@ export class AppStore {
         c = picture ? pictureCamera() : flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), this.mapSize[0], this.mapSize[1]) : {}) } : land ?? defaultCamera();
         if (land !== undefined) this.cameras.set(key, c);
       }
+      // (timeline-94) The Timeline's small map of a round map filled from top to bottom: no dark bands over the Earth.
+      if (this.previewing() && !flat && here?.kind === 'sphere' && !isSpaceMap(here)) c = fillingCamera(c, this.mapSize[0], this.mapSize[1]);
     }
     return c;
   }
@@ -2047,12 +2051,19 @@ export class AppStore {
   /** The selected stars' ids (none unless stars are what is selected). */
   get starIds(): string[] { return this.selection?.kind === 'stars' ? this.selection.ids : []; }
 
+  /** (journeys-17) The choice kept on going to map `id`: a country, person, event or group, but not onto or off a star map (whose working state starts afresh, D482). */
+  private choiceKept(id: string): Selection | null {
+    const w = this.world;
+    if (!w || isStarMap(w.get('map_space', id)) || isStarMap(w.get('map_space', this.spaceId))) return null;
+    return keptAcrossMaps(w, this.selection);
+  }
+
   /** Look at another world of the project. */
   switchSpace(id: string) {
     if (!this.world?.get('map_space', id)) return;
     const before = this.spaceId;
     const layer = this.world.all('layer').find((l) => l.space_id === id && l.kind === 'partition');
-    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, pending: null, measure: [], routeDraft: [], regionDraft: [], regionStars: [], contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars', styleRouteKind: 'all', tool: 'select', treatyDraft: [], borderPreview: null, gen: null, timePlaying: false, starCompare: { at: null, ghost: false, gains: false } });
+    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: this.choiceKept(id), presentCamera: null, pending: null, measure: [], routeDraft: [], regionDraft: [], regionStars: [], contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars', styleRouteKind: 'all', tool: 'select', treatyDraft: [], borderPreview: null, gen: null, timePlaying: false, starCompare: { at: null, ghost: false, gains: false } });
     this.mapChanged(before);
   }
 

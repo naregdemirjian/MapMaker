@@ -44,6 +44,12 @@ export function panelsOf(l: DockLayout): PanelId[] {
   return out;
 }
 
+/**
+ * (timeline-93) Whether a group of a column can fold down to its tabs: any but the map's, and on the Timeline page the
+ * small map's too (the timeline is the work there; one click on its tab, or Window › Small map, brings it back).
+ */
+export const canFoldGroup = (panels: PanelId[], page: string): boolean => !panels.includes(VIEWER) || page === 'timeline';
+
 /** The groups not folded away (D501): those of a folded column are out of sight. */
 function* openStacks(n: DockNode): Generator<DockStack> {
   if (n.folded) return;

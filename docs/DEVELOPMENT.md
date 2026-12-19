@@ -9,6 +9,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **The Timeline's small map (D601)**: folds to its tab there (`canFoldGroup`, Window › Small map), fills its panel (`fillingCamera`), no Globe; **the choice kept across maps (D602)**: `ui/kept-choice.ts`.
 - **Room for names (D600)**: small countries' names only on their own country (`staysOnOwn`), gaps between names (`spacedName`), people's dots and names kept clear, + − ⌂ kept clear (`ui/corner-keep-out.ts`), solar names off the discs (`bodyDiscs`).
 - **Stage 5, same words (D597)**: variants, the starting map, ⑂ Branches named alike; maps and today's places in Find; File › Show the exports folder; long menus scroll; a map's copy opens at its view.
 - **Stage 5, same words (D596)**: the Timeline's words (deep-time ruler in years ago, speeds in words, + Group asks); `createShot(from)` and + Shot ▾; "New map…", "Plain map", "Theme", "Photo-like picture…" everywhere; ↗ on every jump.
