@@ -1,5 +1,6 @@
 // The lists (D199), each a panel of its own (S1, D234): maps, layers, countries, people and places, areas, events; each
 // with its "+" button, and a filter where the list is long (tidy stage, D213: moved here from Panels.tsx).
+import { MAP_DRAG_TYPE } from '../own-maps.ts';
 import { mapTree, linkOf, linkText, LINK_KIND_NAMES } from '../../domain/links.ts';
 import { useState, useRef, useEffect, memo } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
@@ -449,9 +450,9 @@ function MapRows() {
     const over = drag && drag.over === sp.id && drag.id !== sp.id ? ` drop-${drag.where}` : '';
     return (
       <div key={sp.id} className={`row map-row ${sp.id === s.spaceId ? 'sel' : ''}${depth ? ' map-under' : ''}${over}`} style={depth ? { paddingLeft: 10 + 14 * depth } : undefined} data-depth={depth} data-testid={`map-row-${sp.name}`}
-        onContextMenu={(ev) => openMenu(ev, mapMenuItems(sp.id), sp.name)} title={`${note.long}. A click views it; a double-click renames it; drag it to put it in order, or onto another map to link it there`}
+        onContextMenu={(ev) => openMenu(ev, mapMenuItems(sp.id), sp.name)} title={`${note.long}. A click views it; a double-click renames it; drag it to put it in order, onto another map to link it there, or onto a city, country or area on the map to link it as that place`}
         onClick={() => { if (editing !== sp.id) view(sp.id); }} onDoubleClick={() => setEditing(sp.id)}
-        draggable={editing !== sp.id} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', sp.name); setDrag({ id: sp.id, over: null, where: 'on' }); }}
+        draggable={editing !== sp.id} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', sp.name); e.dataTransfer.setData(MAP_DRAG_TYPE, sp.id); setDrag({ id: sp.id, over: null, where: 'on' }); }}
         onDragOver={(e) => { if (!drag) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(), f = (e.clientY - r.top) / r.height; const where = f < 0.3 ? 'above' : f > 0.7 ? 'below' : 'on'; if (drag.over !== sp.id || drag.where !== where) setDrag({ ...drag, over: sp.id, where }); }}
         onDrop={(e) => { e.preventDefault(); drop(); }} onDragEnd={() => setDrag(null)}>
         {depth > 0 && <span className="map-under-mark" aria-hidden="true">└ </span>}

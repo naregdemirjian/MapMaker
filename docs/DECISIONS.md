@@ -61,6 +61,30 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D618. Places with a map of their own: a sign, a double-click opens it; linking by dragging (views-39, views-100; 19 December 2026)
+
+**Plan.** What the user sees: on a planet or flat map (History, Map Studio), each city, country and area that has a map
+of its own linked to it carries a small map sign (after a city's name, after a country's name, at an area's middle;
+with a number when it has several); a click on the sign, or a double-click on the place with Select, opens that map
+(several: a small menu), with the way back as from a link. "Signs on places with a map of their own" in What the map
+shows turns them off (while working only: never in shots or exports; the row shows where some place has a map). A map
+dragged from the Maps list onto a city, country or area on the map, or onto a planet, moon or star of a map of space,
+is linked as that place at once, said with Undo; onto another map in the list it still opens the link window (D530).
+How: the signs are small buttons over the map, placed from the frame last drawn (cities' name boxes, countries' label
+places, areas' middles), looked at again a few times a second while any exist; the drop reads the place under the
+pointer (a city's dot, an area, else the land's country) and makes the link with `linkMap`. What could break: a
+double-click on a place without a map (still readies its name in Properties, D502); the map's other drops (only a
+dragged map is taken); a ring of links (refused, said); kept maps (a sign is drawn, nothing is stored; the setting is
+on unless turned off).
+
+**What.** `ui/own-map-signs.ts` (where the signs stand), `ui/own-maps.ts` (`placeAt`, `ownMapsHere`, `openOwnMap`,
+`linkDropped`, `MAP_DRAG_TYPE`), `components/OwnMapSigns.tsx`; MapView's double-click and drop; SpaceView's drop; the
+Maps list's rows carry their map while dragged; `ShowSet.ownMaps`.
+
+**Checked.** `test/own-maps.test.ts` (one sign a place, its maps together, none for a place not drawn). A scratch
+browser run on a new Earth: Paris placed and a city map made; the map dropped on Paris (linked as the city), its sign
+after the name (picture looked at), a double-click on Paris opened it, the sign gone once turned off.
+
 ### D617. A new star map's four ways to start: four small cards, a larger preview (start-62; 19 December 2026)
 
 **Plan.** What the user sees: in Map Studio › New map › Star map › Star map with borders, the four ways to start

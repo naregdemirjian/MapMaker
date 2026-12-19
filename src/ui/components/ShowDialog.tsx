@@ -9,6 +9,7 @@ import { SHOW_ITEMS, shown, minLakeKm2, basemapSourceOf, terrainLook, terrainSou
 import { lakeCount } from '../../render-engine/basemap.ts';
 import { terrainDrawable } from '../../render-engine/terrain-gl.ts';
 import { CitiesShownSection } from './Cities.tsx';
+import { mapsOn } from '../../domain/links.ts';
 import { exportTerrain } from '../map-views.ts';
 import { PALETTES, STRENGTH_MIN, STRENGTH_MAX, type TerrainLook, type TerrainPalette } from '../../terrain/look.ts';
 import { HelpNote, Help } from './Help.tsx';
@@ -63,7 +64,9 @@ export function ShowDialog({ inPanel }: { inPanel?: boolean } = {}) {
   // (D338) A simulated planet has its own rivers, and (the second calculation's, on today's land in detail) its own lakes.
   const items = SHOW_ITEMS.filter((it) => (earth || (it.key !== 'coastline' && (it.key !== 'lakes' || simLakes) && (it.key !== 'rivers' || planet || !!sim))) && (it.key !== 'terrain' || !!look)
     // (D352) The land's fine pattern from space: a simulated planet's only.
-    && (it.key !== 'grain' || !!sim));
+    && (it.key !== 'grain' || !!sim)
+    // (D618, views-39) The signs on places with maps of their own: where some place has one.
+    && (it.key !== 'ownMaps' || mapsOn(w, space.id).length > 0));
   // (D530, mapstudio-73) In the narrow panel, short row names and column heads, the long ones in hover hints.
   const narrow = useContext(InlineDialog);
   const flat = space.kind === 'plane';
@@ -75,7 +78,8 @@ export function ShowDialog({ inPanel }: { inPanel?: boolean } = {}) {
         {/* (D439) The terrain while working is the View button's (Map or Terrain: kept on this computer, not in the map);
             in presentation and exports it is kept with the map, with its first look where it had none. */}
         <td><input type="checkbox" checked={it.key === 'terrain' ? s.flatView(space.id) === 'terrain' : shown(space, 'working', it.key)} onChange={(e) => (it.key === 'terrain' ? s.setFlatView(space.id, e.target.checked ? 'terrain' : 'map') : set('working', it.key, e.target.checked))} aria-label={`${name} while working`} title={it.key === 'terrain' ? 'Same as View › Terrain: only what you see, not saved in the map.' : undefined} data-testid={`show-working-${it.key}`} /></td>
-        <td><input type="checkbox" checked={it.key === 'terrain' ? exportTerrain(space) : shown(space, 'export', it.key)} onChange={(e) => (it.key === 'terrain' ? s.execute((wd) => cmd.setExportTerrain(wd, space.id, e.target.checked)) : set('export', it.key, e.target.checked))} aria-label={`${name} in presentation and exports`} title={it.key === 'terrain' ? 'The terrain in shots, posters and exports (kept with the map)' : undefined} data-testid={`show-export-${it.key}`} /></td>
+        {it.key === 'ownMaps' ? <td className="muted" title="Only while working: the signs are never in shots or exports">–</td> :
+        <td><input type="checkbox" checked={it.key === 'terrain' ? exportTerrain(space) : shown(space, 'export', it.key)} onChange={(e) => (it.key === 'terrain' ? s.execute((wd) => cmd.setExportTerrain(wd, space.id, e.target.checked)) : set('export', it.key, e.target.checked))} aria-label={`${name} in presentation and exports`} title={it.key === 'terrain' ? 'The terrain in shots, posters and exports (kept with the map)' : undefined} data-testid={`show-export-${it.key}`} /></td>}
       </tr>
     );
   };
