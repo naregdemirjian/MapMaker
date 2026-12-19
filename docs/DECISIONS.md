@@ -61,6 +61,42 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D619. One sea-level table; Copies; the map's unit in every tool; the Planet Studio picture at its size (mapstudio-115, flatcity-21, flatcity-92, planets-38; planets-82 left; 19 December 2026)
+
+**Plans.** (1) mapstudio-115: a flat map's Ground tool showed "Sea level", "From 2000" rows and "+ Sea level from a
+year…"; now it is one table named as on the Earth's maps, **Sea level over time**: From | Sea level | ×, the first row
+"At first" (or the year worked in), then a row per year, each year editable (moved with its level, one Undo), and
+**Add a date**. The rule stays: on a flat map a level holds from its year until the next (said in its help). Could
+break: the years' levels (same commands; the move is a new `seaYearMoved`). (2) flatcity-21: Stamp and Repeat are one
+tool, **Copies**, at the stamp's place among the makers; at its top two ways, **Once with each click** (the stamp) and
+**Again and again** (Repeat: along a line, in an area, round a ring, on what is chosen). Both tools stay as they were
+underneath (their steps, keys, "Repeat this…", "Save as a stamp…", the Library's stamps). Copies is taken in the way last
+used; with things chosen and no stamp, Again and again. (3) flatcity-92: on a map measured in feet, miles, yards or an
+own unit, the boxes of the tools take it: feet on maps in feet or miles (a road's width in miles helps no one), yards,
+the own unit; what is kept is metres, always, so nothing kept changes and a map in metres has the boxes it had (same
+numbers, same emptying). Covered: Ground (relief, height picture, brush size and strength, the sea table, the ground's
+range line), Water, Roads (width, grid spacing), Buildings (fronts, depth, gaps), Symbols' size, Connect, Fill, Strip,
+Repeat, Guides, levels, a thing's widths, sizes and height in Properties and Looks, the kinds' widths and heights, and
+Send's "a pixel". A new map in feet starts its relief at a round number (200 ft). (4) planets-38: the picture fills the
+studio's middle (as wide as the room, within the window's height, no 1,080 px cap) and is worked out at the width shown
+(720 to 1,440 pixels, steps of 90, a moment after the window stops changing); the overlays follow. Could break: speed
+(a larger picture costs more: capped at 1,440); clicks on the picture (read by share of its box, unchanged).
+
+**Checked.** Unit tests: the sea year moved and undone; the boxes' unit and its round trip (12 ft in, 12 ft out; metres
+untouched); the picture's width rule. Test browser (1,916 × 1,118): the sea table moved a year to 1850, typed 12, removed
+it (pictured); Copies: no Repeat button of its own, the two ways switch the tools, Copies lit while repeating
+(pictured); a map in feet: road width shown 26.25 ft, 20 typed kept as 6.096 m, the sea table and ground line in feet
+(pictured); Planet Studio drew 1,260 pixels for 1,262 shown, and 720 in a small window (pictured).
+
+**Not done.** The map's contours and spot heights on the drawing itself stay in metres ("Auto (5 m)"), as do a few
+boxes of the makers given in other units (per cent, degrees). The Planet Studio picture is sharp, but its land is still
+the model's coarse cells (Preview), which a larger picture shows plainly.
+
+**planets-82, left.** Reproduced in the test browser: on a generated planet's Terrain view, a coast near the south pole
+carries a row of black dots along its edge (and faint dotted arcs over the sea near the north). Turning off coastlines,
+lakes, rivers, the fine pattern or areas did not show the cause in two trials; the planets drawn were random each time,
+so the same coast could not be looked at twice. Next: fix the planet's seed, then find which layer draws the dots.
+
 ### D618. Places with a map of their own: a sign, a double-click opens it; linking by dragging (views-39, views-100; 19 December 2026)
 
 **Plan.** What the user sees: on a planet or flat map (History, Map Studio), each city, country and area that has a map
