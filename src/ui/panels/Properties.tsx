@@ -299,8 +299,8 @@ function StoryItemPanel() {
   const s = useStore();
   const it = storyNow(s.world!).items.find((i) => i.id === s.storyItem);
   if (!it) return null;
-  const kind = it.kind === 'picture' ? (it.reference ? 'Reference picture' : 'Picture') : it.kind === 'note' ? 'Note' : it.kind === 'text' ? 'Words' : 'Line';
-  const words = it.kind === 'note' ? it.title || it.text : it.kind === 'text' ? it.text : it.kind === 'link' ? it.label : it.caption;
+  const kind = it.kind === 'picture' ? (it.reference ? 'Reference picture' : 'Picture') : it.kind === 'note' ? 'Note' : it.kind === 'text' ? 'Words' : it.kind === 'title' ? 'Title' : it.kind === 'key' ? 'Key' : 'Line';
+  const words = it.kind === 'note' ? it.title || it.text : it.kind === 'text' || it.kind === 'title' ? it.text : it.kind === 'link' ? it.label : it.kind === 'key' ? it.heading : it.caption;
   return (
     <div className="panel" data-testid="story-item-panel">
       <h2>{kind}{words ? `: ${words.split('\n')[0].slice(0, 60)}` : ''}</h2>

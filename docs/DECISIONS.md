@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D627. Story line step 5: designs for publishing (ready-made charts, icons for types, a title and a key, a quote, page sizes)
+
+**Why.** The plan's step 5 (D377's "designs"): start a story line from one of the seven charts, and make it fit to publish.
+
+**What.** All of it sets or adds things the user chooses; nothing is drawn unasked.
+- **Charts** ("From a chart…" beside New): a new story line with the chart's settings (`domain/story-recipes.ts`). Three
+  work now: *One line with cards* (paper, cards on every event), *One line with ages* (parchment, gaps squeezed, a
+  section for each era of the map's calendar; says so if the calendar has none), *Metro map* (a line each group, metro
+  look; says that meeting and rows wait). Four are listed as waiting, each with what it needs: Branches (what-ifs as
+  forks), Columns (down, columns), Journeys (meeting, down), Lifespans (bars, who takes part).
+- **Icons for types** (`typeLooks`, Look › Icons for types): 16 strokes; drawn on each stop of the type (such stops
+  are drawn at least 22 px, the layout told), also saved in pictures and drawings (plain paths).
+- **Title** and **Key** (placed things `title`, `key`; Added › Title / Key): the title says the story line's name (or
+  words given) and, under it, the years and number of events; the key lists the groups' lines and the types that have
+  an icon or a colour in use. Both follow the story line (rename, add a group, a type). The key holds at most `rows`
+  entries a column (8) and grows by columns, so its height stays about the same as lines are added.
+- **Quote** (`looks[event].quote`, in the event's Chosen tab): on its card in italics behind a thin rule; a quote makes
+  the event a card unless the card is off for it.
+- **Page** (`page`: size, upright, margin; Look › Saving; Save as a picture › On the page): A4, A3, Letter, Tabloid,
+  Poster 24 × 36, Slide 16:9, Square; the smallest page of that shape holding the story line with the margin (a share of
+  the shorter side) all round, centred. PNG at 150 dots to the inch (A4: 1,754 × 1,240); an SVG opens at the page's size in mm.
+- Old story lines load unchanged (no icons, A4 as the page, no quote); no project format change.
+
+**Checked.** `test/story-designs.test.ts` (7 tests: old settings, title and key kept, charts' settings accepted by the
+look, one undo step, icons, key columns with 30 lines, page fit for every size both ways); `npm test` 1,387 pass; type
+check; build; test browser at 1,916 × 1,118 on the Mongols: charts, icons, title, key, quote, A3 upright PNG saved
+(1,754 × 2,481). Pictures: `story/5-designs/`.
+
+**Not done / left.** The key's colour for a type with no colour of its own is the line's; no marks for events in the
+key; the SVG page is checked only as saved, not opened in a print program. Charts for what waits come with steps 3, 6, 7, 10.
+
+
 ### D625. Story line steps 8 and 9, the readings: countries' lines and characters' journeys (19 December 2026)
 
 **Why.** Steps 8 and 9 of `docs/STORYLINE_PLAN.md` draw "a line for each country (from the map)" and "a line for each

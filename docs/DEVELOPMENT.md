@@ -9,6 +9,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D627** (19 December): story line step 5, designs for publishing: ready-made charts (three work now, four wait), icons for types on the stops, a title and a key that follow the story line, a quote on a card, page sizes for the saved picture (`domain/story-recipes.ts`, `ui/story-key.ts`, `ui/story-pages.ts`, `ui/story-icons.ts`).
 - **D625** (19 December): the story line's readings for steps 8 and 9, no interface yet: countries' lines from the map's history (`domain/story-countries.ts`: lifespans, breakaways, unions, splits) and characters' journeys and meetings (`domain/story-journeys.ts`).
 - **The workflows test after stages 4 and 5 (D598)**: the smart brush's pins work beside its question again (`Modal through`); a renaming names the country as it was just before; the test brought up to the new words and flows.
 - **D624** (19 December): who takes part in an event, kept on it and chosen in its Properties (its changes only suggest; `domain/takes-part.ts`); the story line's lines for them come later.
