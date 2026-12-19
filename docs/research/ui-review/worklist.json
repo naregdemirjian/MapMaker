@@ -226,8 +226,8 @@
    "size": "small",
    "where": "Timeline page › Map panel (space maps, the Earth through time)",
    "text": "Text on the small map is covered or cut: the find box covers the solar system's caption, the one line that gives the date; the find box and buttons cover star names; captions stop mid-word ('…distanc', '…92 with known plane', '…seed 80652', '…rings every', '…Permo-Triassic Boundary · PA').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "timeline-31",
@@ -238,8 +238,8 @@
    "size": "small",
    "where": "Timeline studio › Map panel (every kind of map)",
    "text": "Replace every caption on the small map (star counts, rings, seeds, 'distances compressed', the geological period with its PALEOMAP credit) with at most one short, faint date line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "timeline-32",
@@ -250,8 +250,8 @@
    "size": "medium",
    "where": "Timeline page › Map panel and View button (top right)",
    "text": "Let the small map keep a view of its own, by default the plainest and quickest (the flat map), chosen with 'Which view' in its ☰, without changing the view History uses. On this page the View button can stay and set the same preview view. Now that button, at the far top right, changes only the small map at the far top left, and History's view with it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-34",
@@ -262,8 +262,8 @@
    "size": "medium",
    "where": "Timeline page › Map panel",
    "text": "On the small map, outline the places the chosen event changes, and light up those of the event under the pointer.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-37",
@@ -382,8 +382,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline toolbar",
    "text": "Add one small ☰ at the toolbar's end for the rare display choices: colour the bars by type or by group, show the strip of changes, show the Branches row.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-49",
@@ -394,8 +394,8 @@
    "size": "small",
    "where": "Timeline page › Timeline toolbar (laptop size)",
    "text": "At a laptop's size (1,440 × 900) the toolbar's 17 or so controls break onto two rows and push the tracks down.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-50",
@@ -406,8 +406,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline toolbar",
    "text": "Order the toolbar by use: Play and the date; + Event and Find; zoom and Fit; Tracks / Story line; the ☰ last.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-51",
@@ -418,8 +418,8 @@
    "size": "small",
    "where": "Timeline page › Timeline toolbar › Groups: All events ▾",
    "text": "The 'Groups: All events ▾' menu repeats the Groups tab in other words ('Show all / Show none' against 'All / None', 'Rename' against a double-click, a Delete that asks against a ✕ that does not, 'Add' against '+ Group', two different notes) and shows each colour twice. Make it a short show-and-hide list with 'Edit groups…', and hide the button while the Groups tab is in front beside it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-52",
@@ -550,8 +550,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline tab › event names",
    "text": "Event names drawn inside bars overlap each other ('Th T The Pers…'), and names at the right edge are cut.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-65",
@@ -562,8 +562,8 @@
    "size": "medium",
    "where": "Timeline studio › Timeline tab (several events chosen)",
    "text": "Let several chosen events be dragged onto another group's track together. Now it works one event at a time.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-66",
@@ -574,8 +574,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline tab › a one-day event",
    "text": "Give a one-day event a small handle at its right to drag out a length. Now only bars at least 18 pixels wide that already have an end can be stretched.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-67",
@@ -694,8 +694,8 @@
    "size": "medium",
    "where": "Timeline page › Types tab",
    "text": "In the Types tab each type takes three rows, so only a few fit without scrolling, and on the fixed type 'Event' 'Copy' stands where 'Delete' stands on the other rows. Show each type on one line (colour and name), and open its settings with a click.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-80",
@@ -874,8 +874,8 @@
    "size": "small",
    "where": "Timeline page › Timeline, Table and Outline tabs",
    "text": "Share one find text between the Timeline ('Find an event', which dims) and the Table and Outline ('Filter by name', which hides).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-105",
@@ -922,8 +922,8 @@
    "size": "small",
    "where": "Timeline page › Timeline, Table and Outline tabs",
    "text": "Explain the marks for an event with nothing drawn into it yet, in a tip or a tiny key: dashed bars and rings on the timeline, dashed squares in the Outline, an orange 'to draw' in the Table (whose first column has no heading).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-110",
@@ -934,8 +934,8 @@
    "size": "small",
    "where": "Timeline page › Timeline toolbar ☰",
    "text": "Offer colouring the bars by their group. Bars take their type's colour, so when the types are all the same blue (as in the examples) the six group colours never reach the bars.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-111",
@@ -946,8 +946,8 @@
    "size": "small",
    "where": "Timeline studio › Timeline tab › ruler (several events chosen)",
    "text": "Make the handles for stretching several chosen events bigger, and name them under the pointer. Now they are 7-pixel spots on the ruler.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-112",
@@ -1102,8 +1102,8 @@
    "size": "small",
    "where": "Timeline studio › Table tab",
    "text": "Show the Changes column as a number, with the details on hover.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-127",
@@ -1114,8 +1114,8 @@
    "size": "small",
    "where": "Timeline studio › Table tab",
    "text": "Sort the table with a click on a column heading.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-128",
@@ -1126,8 +1126,8 @@
    "size": "small",
    "where": "Timeline studio › Table tab",
    "text": "Show the type as a word with its colour dot, and open the list only on a click. Now every row has a drop-down.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-129",
@@ -1150,8 +1150,8 @@
    "size": "small",
    "where": "Timeline page › Timeline tab › Find an event",
    "text": "The 'Find an event' box jumps about 230 pixels sideways when you switch between Tracks and Story line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-133",
@@ -1258,8 +1258,8 @@
    "size": "small",
    "where": "Timeline page › Calendar tab, Properties, Looks tab, Table",
    "text": "Headings are written in capitals (MONTHS; EVENT, IN PRESENTATIONS; COLOUR AND FILL; STARTS, ENDS, EVENT, TYPE, GROUPS, INVOLVES).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "timeline-145",
@@ -2014,8 +2014,8 @@
    "size": "small",
    "where": "Timeline page › Story line (a chosen note)",
    "text": "A note's corner handle only makes it wider (its height follows the text); put handles on its sides instead.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "storyline-30",
@@ -2050,8 +2050,8 @@
    "size": "medium",
    "where": "Timeline page › Story line (a line drawn from an event)",
    "text": "A line drawn from an event starts at its stop and runs through the event's own name and the box title above it ('Karakorum walled', 'The invasions of Goryeo'); start it beside the name.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "storyline-33",
@@ -2146,8 +2146,8 @@
    "size": "small",
    "where": "Timeline page › Story line, a line per group (scrolled along)",
    "text": "When scrolled along, each line's name is pinned at the left edge: on top of its own line and struck through by it ('China and the east', 'Travellers'), half under the tool strip ('enghis Khan', '…n campaigns'), under stops ('Four khanates' under a '2' pill), and still shown for lines that have ended ('Genghis Khan'). Pin each name just above its line, right of the tool strip, and only while that line is in view.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "storyline-41",
@@ -2218,8 +2218,8 @@
    "size": "medium",
    "where": "Story line design › Save as…",
    "text": "Let the size of the saved picture be chosen, with a preview; now it follows the zoom of the moment (10,772 × 1,376 pixels in the test).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "storyline-48",
@@ -2230,8 +2230,8 @@
    "size": "small",
    "where": "Story line design › Save as…",
    "text": "Offer to save only the part in view, beside the whole story line.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "storyline-49",
@@ -2266,8 +2266,8 @@
    "size": "medium",
    "where": "Story line design › Save as… › SVG",
    "text": "The SVG keeps its words as text in Windows fonts (Segoe UI, Palatino Linotype), so on a Mac or at a printer they change font and may overlap; offer 'words as shapes'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "storyline-52",
@@ -2458,8 +2458,8 @@
    "size": "small",
    "where": "Timeline page › Story line (taller than the view)",
    "text": "Nothing shows that the story line goes on above or below the view (on a laptop, two of six lines are out of sight); add thin scroll bars.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "storyline-68",
@@ -2470,8 +2470,8 @@
    "size": "medium",
    "where": "Timeline page › Story line (moving a placed thing)",
    "text": "Show guide lines when a dragged note or picture lines up with another one or with an event.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "storyline-69",
@@ -2662,8 +2662,8 @@
    "size": "small",
    "where": "History page › tool options strip (under the page tabs) and the status line at the very bottom",
    "text": "Each tool explains itself twice: grey in the options strip, and again, longer and in other words, in the bottom line ('Drag a line…' / 'Draw a line…'); for Select, Border eraser and Border points the strip holds only the tool's name. Show one short hint in the strip just above the map for every tool, and let the bottom line show only the keys.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-19",
@@ -2758,8 +2758,8 @@
    "size": "small",
    "where": "History page › tool rail (left edge)",
    "text": "The rail is eleven small icons without names; a tool's name shows only in the browser's tooltip after a pause. Show the name at once on hover, or let the rail widen to show names.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "history-32",
@@ -3046,8 +3046,8 @@
    "size": "small",
    "where": "History page › territory tools' options strip",
    "text": "Today's borders as a guide can be turned on only in Properties when nothing is chosen, or in View › Guides. Add a small 'Guides' toggle to the territory tools' strip, where it is wanted while drawing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-62",
@@ -3070,8 +3070,8 @@
    "size": "small",
    "where": "History page › map › '+', '−', '⌂' buttons",
    "text": "The zoom buttons sit beside the scale bar a hand's width into the map, and on solar and galaxy maps in the middle of the bottom edge, after 'Look…'. Put them in one corner on every map, small and faint until the pointer comes near.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-64",
@@ -3106,8 +3106,8 @@
    "size": "small",
    "where": "History page › tool rail › the Territory brush stack (Precise shape, Border pen)",
    "text": "Resting the pointer on the Territory brush opens a fly-out after a moment, even when just passing by, while the only sign that Precise shape and Border pen are there is a tiny corner mark. Open the fly-out on press-and-hold or on a click on a clearer corner mark.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-68",
@@ -3118,8 +3118,8 @@
    "size": "small",
    "where": "History page › Disasters tool › 'Disaster' chooser",
    "text": "It always starts on 'Nuclear strike', even on a medieval map. Start on the kind used last in this project.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-69",
@@ -3142,8 +3142,8 @@
    "size": "small",
    "where": "History page › Conditions tool › 'Opacity'",
    "text": "The tool's 'Opacity' slider changes how the whole layer is drawn, for good. Move it to the layer's Looks.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-71",
@@ -3154,8 +3154,8 @@
    "size": "small",
    "where": "History page › Conditions tool › 'Remove all N sources'",
    "text": "'Remove all N sources' sits among the drawing settings, one click from emptying the layer. Move it into the layer's right-click or ≡ menu.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-72",
@@ -3202,8 +3202,8 @@
    "size": "small",
    "where": "History page › Border pen options (a draft open)",
    "text": "With a draft the strip shows Curves, the draft's name, point count, Take back last point, Put back, Finish, Discard, New draft and Other drafts. Keep Finish and Take back; fold the name, Put back, New draft and Other drafts under 'Drafts ▾'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-77",
@@ -3226,8 +3226,8 @@
    "size": "small",
    "where": "History page on a new invented planet with no land",
    "text": "A new round world opens in History as all sea with the drawing tools ready. Show a short note: 'No land yet: shape it in Map Studio' with one link.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-79",
@@ -3274,8 +3274,8 @@
    "size": "small",
    "where": "History page › an event's changes, a change's panel, the Border shifts and History Health boxes",
    "text": "Changes are counted in 'parcels' ('Political: 12 parcels → Golden Horde'; 'the map's parcels'), a word of the program's inner workings. Say the area in km², or 'pieces of land'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-88",
@@ -3334,8 +3334,8 @@
    "size": "small",
    "where": "History page › Territory brush › 'Give to'",
    "text": "'Give to' lists every country alphabetically (about fifty in the Mongol project), and typing finds one only by its first letters. Put the last few used at the top.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-97",
@@ -3346,8 +3346,8 @@
    "size": "small",
    "where": "History page › tool rail (Territory brush stack)",
    "text": "The Territory brush and the Border pen are nearly the same pencil; in the rail, where only the icon shows, the two are hard to tell apart. Give the Border pen a clearly different sign, such as a pen nib with points.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-98",
@@ -3418,8 +3418,8 @@
    "size": "small",
    "where": "History page › Effects tab",
    "text": "The last effect ('In their colours') is hidden under the always-on hint at the bottom of the panel. Let the list scroll clear of the hint.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "history-106",
@@ -3442,8 +3442,8 @@
    "size": "small",
    "where": "History page › Properties and lists (removing things)",
    "text": "Taking something away is called 'Delete', 'Remove', '×', 'Forget it', 'Discard' or 'Clear' in different places. Use one word, 'Delete', for the same act everywhere.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-108",
@@ -3454,8 +3454,8 @@
    "size": "small",
    "where": "History page › Properties › a change's panel",
    "text": "The red 'Remove' button sits about 10 pixels lower than 'Go to its date', 'Previous' and 'Next' beside it (found in the code, not seen in a picture). Line it up with them.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-109",
@@ -3478,8 +3478,8 @@
    "size": "small",
    "where": "History page › Properties (character, city, country changes, disaster)",
    "text": "Each of these panels carries a paragraph of always-on help ('A city is a point, with no borders…', 'To move it, drag its mark…'). Fold each behind a '?'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-112",
@@ -3502,8 +3502,8 @@
    "size": "small",
    "where": "History page › tool options › 'Smart brush ▾'",
    "text": "The same button is called 'Smart brush', 'Geography-aware brush' or 'Strategic brush', depending on its setting. Keep the name 'Smart brush' and show its state after it ('Smart brush: Geography ▾').",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-115",
@@ -3514,8 +3514,8 @@
    "size": "small",
    "where": "History page › tool options (Territory brush)",
    "text": "The brush has two separate drop-downs, 'Smart brush ▾' and 'Brush settings ▾'. One 'Brush ▾' would do.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-116",
@@ -3658,8 +3658,8 @@
    "size": "small",
    "where": "History page › Properties (a line chosen) › Flowing",
    "text": "The speed of flowing marks reads 'at 40 px/s', and its tip speaks of 'pixels a second in a 1920-wide frame'. Show a slider from slow to fast, with the number on hover.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "history-133",
@@ -3946,8 +3946,8 @@
    "size": "small",
    "where": "History page › tool options › Give to (also after 'Draw in History ↗')",
    "text": "Never start 'Give to' on 'Nobody (clear territory)': when 'Draw in History ↗' opens an event that already gives land to someone, start on that owner (the Mongol Empire for Mohi), otherwise on the last country used, and put 'Nobody' at the end of the list.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "mapstudio-1",
@@ -21418,8 +21418,8 @@
    "size": "medium",
    "where": "Timeline page › its years and tracks (on arrival, and after Search or 'Go to start' moves the date)",
    "text": "Let the Timeline follow the thing in hand: when you arrive with an event chosen, or the date jumps from elsewhere, slide its years and scroll its track so the event and the red line are in view.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "journeys-15",
@@ -22702,8 +22702,8 @@
    "size": "medium",
    "where": "History Health › 'Same place, same moment' and 'Overlapping changes'",
    "text": "Give these problems buttons that mend them: 'Let this one win' or 'Let the other win' for two changes at the same moment, and 'Start it after the other' for an overlap.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "feedback-7",
@@ -22846,8 +22846,8 @@
    "size": "medium",
    "where": "History › drawing over a locked country › 'Locked, so left as it was: …'",
    "text": "Outline for a moment on the map the land that was left out because it is locked, and offer 'Unlock and apply' in the message.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "feedback-20",
@@ -22858,8 +22858,8 @@
    "size": "small",
    "where": "History › Territory brush, Precise shape, Border pen › Give to, when a locked country is chosen",
    "text": "When a locked country becomes the one in Give to (chosen on the map or in a list), show a lock sign and an 'Unlock' button beside the box at once; today the box shows a cut-off 'Great Khanate (locked', and the line is drawn and the question answered before a red refusal.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "feedback-21",
@@ -22870,8 +22870,8 @@
    "size": "medium",
    "where": "Timeline page (event bars), History › Events tab, the strip of changes, an event's Properties",
    "text": "Mark events that have a History Health problem with a small warning sign on the timeline, in the Events list and in the strip of changes, and say in the event's Properties what it clashes with.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "feedback-22",
@@ -22882,8 +22882,8 @@
    "size": "medium",
    "where": "History Health › a problem row, and the map",
    "text": "Show where a problem is by outlining the land in dispute on the map while its row in History Health is pointed at, with the list kept beside the map so the outline can be seen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "feedback-23",
@@ -22894,8 +22894,8 @@
    "size": "small",
    "where": "History Health › a problem row",
    "text": "Say in each History Health row when and who: the date, the countries, and which change wins now.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "feedback-24",
@@ -22906,8 +22906,8 @@
    "size": "small",
    "where": "History Health › a problem row",
    "text": "Let a History Health problem be marked 'This is meant', so it leaves the count and can be shown again later.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "feedback-25",
@@ -23026,8 +23026,8 @@
    "size": "small",
    "where": "History Health › a broken reference that is not a deleted country (a gone event, map or piece of land)",
    "text": "Give such a row a real mend, such as 'Remove this change': today 'Show event' does nothing when its event is gone, and the box 'Countries or characters that were deleted are still in history' shows for any reference that 'no longer exists', with a 'Remove them from history' that then changes nothing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "feedback-38",
@@ -23038,8 +23038,8 @@
    "size": "small",
    "where": "History Health › problem texts",
    "text": "Replace 'precedence order', 'Broken reference' and 'Parcel 1234 no longer exists' with plain words, such as 'the one set to win', 'Refers to something deleted' and 'A piece of land it used is gone'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "feedback-39",
@@ -23050,8 +23050,8 @@
    "size": "small",
    "where": "History Health › Upkeep box",
    "text": "Give the Upkeep box a plain look instead of the yellow edge that marks problems.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "feedback-40",
@@ -23098,8 +23098,8 @@
    "size": "small",
    "where": "Drawing while an undo is still being applied",
    "text": "Keep a change made while an undo is still being applied and apply it right after, instead of dropping it with 'One moment: the undo is still being applied.'",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "feedback-45",
@@ -23134,8 +23134,8 @@
    "size": "medium",
    "where": "Timeline › Story line design › Save as… (PNG and SVG); the globe's film",
    "text": "Say 'Saved' only once the file is really written, with its folder and 'Show in folder' as posters do: today the story line's Save as… (PNG and SVG) and the globe's film say 'Saved' (for example 'Saved \"Story line.png\"') at once, before the computer's Save window is answered and even if it is cancelled, and never say where the file went.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "continuity-12",
@@ -23602,8 +23602,8 @@
    "size": "small",
    "where": "File › Versions and backups › Automatic backups (a new project, a freshly built example)",
    "text": "The first automatic backup is taken as the project is made, while it is still empty. The next comes only after an hour of work or at the next start of Map Maker. So in that first hour, restoring it or recovering a damaged file gives back an empty project (tested: 41 countries and 117 events became none). Take one after the first minutes of work and one when the project is closed.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "continuity-3",
@@ -23686,8 +23686,8 @@
    "size": "small",
    "where": "Projects window › a damaged project's tile",
    "text": "A damaged project looks like an empty one: 'No map yet · 0 events · 0 shots' over its old picture, with no word of the damage. Mark it as damaged and offer to recover it from the tile.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "continuity-11",
@@ -23914,8 +23914,8 @@
    "size": "medium",
    "where": "Opening a damaged project › the question, and the note 'Recovered from the backup of …' after it",
    "text": "When a damaged project is opened, say in the question which backup will be used, with its date and what it holds (maps, countries, events), not just 'its most recent healthy automatic backup' and without the programmer's cause 'file is not a database'; after recovering, say in a box that stays what came back, that later changes are lost, and where the damaged copy is kept.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D575-D581"
   },
   {
    "pid": "comfort-1",
