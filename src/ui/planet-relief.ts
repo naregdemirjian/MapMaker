@@ -154,7 +154,7 @@ export function lastMaking(): ReliefMaking | null {
 export function sayMaking(m: ReliefMaking): string {
   const whole = Math.round(m.seconds), time = whole < 90 ? `${whole} seconds` : `${Math.floor(whole / 60)} min ${whole % 60} s`;
   const each = m.tiles ? m.tileSeconds / m.tiles : 0, busy = m.seconds > 0 ? m.tileSeconds / m.seconds : 0;
-  return `The last one made on this computer (${m.quality === 'high' ? (m.fromKept ? 'High, refined from the relief at 5 km' : 'High') : 'Standard'}) took ${time} with ${m.workers} workers: ${m.tiles.toLocaleString('en')} tiles at ${each.toFixed(2)} s each on a core, ${busy.toFixed(1)} cores busy on average.`;
+  return `The last one made on this computer (${m.quality === 'high' ? (m.fromKept ? 'High' : 'High') : 'Standard'}) took ${time} with ${m.workers} workers: ${m.tiles.toLocaleString('en')} tiles at ${each.toFixed(2)} s each on a core, ${busy.toFixed(1)} cores busy on average.`;
 }
 
 /** About how long making a relief of a quality takes here until the map shows it (s): its parts, at this computer's pace. */

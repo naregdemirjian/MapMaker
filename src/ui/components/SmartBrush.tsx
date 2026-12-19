@@ -1,6 +1,7 @@
 // The smart brushes in the interface (Stage 12, D148): their settings in the drawing tools' options, and the
 // panel shown while a line just drawn is adjusted (its weights moved live, its side swapped, the line used,
 // kept as drawn, or dropped).
+import { Help } from './Help.tsx';
 import { RangeReset } from '../shell/Reset.tsx';
 import { useStore } from '../store.ts';
 import { smartOffered } from '../smart-input.ts';
@@ -48,15 +49,15 @@ export function SmartBrushControls() {
   const set = (patch: Partial<SmartSettings>) => s.setSmart({ ...sm, ...patch });
   return (
     <details className="brush-settings smart-brush" data-testid="smart-brush">
-      <summary title="Lines you draw are pulled towards rivers, coasts, ridges and borders near them, as strongly as you set; you see the result before it is used">{sm.on ? (sm.mode === 'strategic' ? 'Strategic brush' : 'Geography-aware brush') : 'Smart brush'} ▾</summary>
+      <summary title="Pulls lines you draw onto nearby rivers, coasts, ridges and borders; you approve first.">{sm.on ? (sm.mode === 'strategic' ? 'Strategic brush' : 'Geography-aware brush') : 'Smart brush'} ▾</summary>
       <div className="popover">
-        <label className="check" title="After each line you draw, it is shown adjusted, with your stroke beside it: use it, keep yours, or change the weights first"><input type="checkbox" checked={sm.on} onChange={(e) => set({ on: e.target.checked })} data-testid="smart-on" /> Adjust the lines I draw</label>
+        <label className="check" title="Each line is shown adjusted beside yours: use it, keep yours, or tune it."><input type="checkbox" checked={sm.on} onChange={(e) => set({ on: e.target.checked })} data-testid="smart-on" /> Adjust the lines I draw</label>
         <div className="row-inline" role="radiogroup">
           <label className="check" title="Drawn to rivers, coasts, ridges and valleys, borders and the lines on the map's layers"><input type="radio" checked={sm.mode === 'geography'} onChange={() => set({ mode: 'geography' })} data-testid="smart-geography" /> Geography-aware</label>
-          <label className="check" title="A military cost model with a side that is yours: rivers to their far bank, ridges to the crest, rough ground as a buffer; towns, your points and passes pulled onto your side"><input type="radio" checked={sm.mode === 'strategic'} onChange={() => set({ mode: 'strategic' })} data-testid="smart-strategic" /> Strategic</label>
+          <label className="check" title="Lines that favour your side: far river banks, ridge crests; towns and passes on yours."><input type="radio" checked={sm.mode === 'strategic'} onChange={() => set({ mode: 'strategic' })} data-testid="smart-strategic" /> Strategic</label>
         </div>
         <SmartWeightsControls />
-        <p className="muted small-text">While a line is shown adjusted: click the map to pin a point it must pass through; click a pin to take it away. Hold Alt while drawing to keep that part as drawn.</p>
+        <p className="muted small-text">Click to pin the line, a pin to unpin; hold Alt while drawing to keep that part.<Help text="Click to pin the line, a pin to unpin; Alt while drawing: kept as drawn." /></p>
       </div>
     </details>
   );
@@ -82,7 +83,7 @@ export function SmartAdjustPanel() {
       <SmartWeightsControls />
       {strategic && (
         <div className="row-inline" data-testid="smart-side">
-          <span className="muted">Your side: {outline ? 'the inside' : a.side === 1 ? 'left of the line as you drew it' : 'right of the line as you drew it'}</span>
+          <span className="muted">Your side: {outline ? 'the inside' : a.side === 1 ? 'left (as drawn)' : 'right (as drawn)'}</span>
           {!outline && <button className="small" onClick={() => s.set({ adjust: { ...a, side: a.side === 1 ? -1 : 1, result: null } })} data-testid="smart-swap">Swap sides</button>}
         </div>
       )}

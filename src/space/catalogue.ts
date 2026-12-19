@@ -58,7 +58,8 @@ type RawStar = [number, string, number, number, number, number, string, number, 
 /** A catalogue from the stored file. */
 export function decodeStars(file: { format: string; radiusLy: number; stars: RawStar[] }): StarCatalogue {
   if (file.format !== 'mapmaker-stars-1') throw new Error('Not a star catalogue of Map Maker.');
-  const stars = file.stars.map(([id, name, x, y, z, absmag, spect, system, alt]) => ({ id, name, alt: alt ?? '', x, y, z, dist: Math.hypot(x, y, z), absmag, spect, system }));
+  // (space-92) The Sun is 'Sun' here as everywhere else in the app ('Sol', the catalogue's name, its other name).
+  const stars = file.stars.map(([id, name, x, y, z, absmag, spect, system, alt]) => (id === 0 && name === 'Sol' ? { id, name: 'Sun', alt: 'Sol', x, y, z, dist: Math.hypot(x, y, z), absmag, spect, system } : { id, name, alt: alt ?? '', x, y, z, dist: Math.hypot(x, y, z), absmag, spect, system }));
   return { radiusLy: file.radiusLy, stars, byId: new Map(stars.map((s) => [s.id, s])) };
 }
 
@@ -137,10 +138,12 @@ export function findStars(cat: StarCatalogue, text: string, limit = 20): Star[] 
   const q = norm(text.trim());
   if (!q) return [];
   const rank = (s: Star): number => {
-    const names = [norm(s.name), norm(s.alt)];
+    // (space-14) A description ('a moon of Pluto') is no other name: not found by its words.
+    const names = [norm(s.name), ...(s.alt && !/^an? /i.test(s.alt) ? [norm(s.alt)] : [])];
     if (names.includes(q)) return 0;
     if (names.some((n) => n.startsWith(q) || n.split(/[\s-]+/).some((w) => w.startsWith(q)))) return 1;
-    return names.some((n) => n.includes(q)) ? 2 : 3;
+    // (space-14) A name holding the letters only inside a word is found once a few letters are typed, not after one.
+    return q.length >= 3 && names.some((n) => n.includes(q)) ? 2 : 3;
   };
   const found: Array<[number, number, Star]> = [];
   cat.stars.forEach((s, i) => { const r = rank(s); if (r < 3) found.push([r, i, s]); });
@@ -151,4 +154,16 @@ export function findStars(cat: StarCatalogue, text: string, limit = 20): Star[] 
 export function galacticOf(x: number, y: number, z: number): { l: number; b: number } {
   const d = Math.hypot(x, y, z) || 1;
   return { l: ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360, b: (Math.asin(Math.max(-1, Math.min(1, z / d))) * 180) / Math.PI };
+}
+
+/**
+ * (space-13) The kind of a body of a solar system in one word, the same in the map's find box and the top search: the
+ * Sun, a star (of a system of one's own), a planet, a dwarf planet (Pluto, Ceres, Eris) or a moon.
+ */
+export function solarKind(st: Star): string {
+  if (st.kind === 'star') return 'star';
+  if (st.kind === 'moon' || st.around !== undefined) return 'moon';
+  if (st.kind === 'planet') return 'planet';
+  if (st.id === 0) return 'the Sun';
+  return st.dwarf || st.id === 9 || st.alt === 'a dwarf planet' || st.id > 100 ? 'dwarf planet' : 'planet';
 }

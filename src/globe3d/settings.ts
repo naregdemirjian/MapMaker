@@ -138,7 +138,7 @@ export interface SpeedRow { view: string; size: string; quickMs: number; sharpMs
 export type Preset = 'photo' | 'station' | 'night' | 'down' | 'moon' | 'sun';
 export const PRESETS: Array<{ id: Preset; name: string; hint: string }> = [
   { id: 'photo', name: 'Whole Earth', hint: 'The whole Earth from about 16,000 km, day and night beside each other' },
-  { id: 'station', name: 'Station', hint: 'From the height of the Space Station (420 km): the afternoon below, the Sun over the horizon' },
+  { id: 'station', name: 'At the Space Station’s height', hint: 'From the height of the Space Station (420 km): the afternoon below, the Sun over the horizon' },
   { id: 'down', name: 'Looking down', hint: 'From the Space Station’s height, looking straight down on the afternoon side' },
   { id: 'night', name: 'Night side', hint: 'The night side and its city lights, from about 9,000 km' },
   { id: 'moon', name: 'Earth and Moon', hint: 'The Earth and the Moon side by side, lit as they are at this moment' },
@@ -153,7 +153,7 @@ export function presetsFor(world: GlobeWorld, name = GLOBE_WORLDS.find((w) => w.
   if (world === 'earth') return PRESETS;
   const out: Array<{ id: Preset; name: string; hint: string }> = [
     { id: 'photo', name: 'Whole planet', hint: `The whole of ${name}, lit as it is at this moment` },
-    { id: 'station', name: 'Low orbit', hint: 'From a low orbit: the afternoon below, the Sun over the horizon' },
+    { id: 'station', name: 'From a low orbit', hint: 'From a low orbit: the afternoon below, the Sun over the horizon' },
     { id: 'down', name: 'Looking down', hint: 'From high above (as the Earth’s 2,500 km), looking straight down on the afternoon side: as close as its pictures stay sharp' },
   ];
   if (air) out.push({ id: 'sun', name: 'Sunrise', hint: `The Sun coming up over ${name}’s rim, through its air` });

@@ -16,6 +16,7 @@ import { takeLockedSkipped, lockedSkippedIds, updateSequence, createSequence, ad
 import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind, type LL as DrawLL } from '../domain/drawings.ts';
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
 import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
+import { landBox } from './event-places.ts';
 import { type Camera, defaultCamera, flatCamera, defaultStarCamera, fitStarCamera, PROJECTIONS } from '../render-engine/camera.ts';
 import { MapRenderer, VIEW_QUALITY } from '../render-engine/map-renderer.ts';
 import { loadViewSettings, saveViewSettings, DETAIL_TOLERANCE, type ViewSettings } from './view-settings.ts';
@@ -28,6 +29,11 @@ import { planetTerrain } from '../terrain/planet-cache.ts';
 import { loadEarthCover, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
+import type { EffectItem } from '../render-engine/effects-catalogue.ts';
+/** (D533, looks-86) A setting of the drawing tools kept on this computer from one session to the next (the first if none, or unreadable). */
+function keptSetting<T extends object>(key: string, first: T): T {
+  try { const v = JSON.parse(localStorage.getItem(key) ?? 'null'); return v && typeof v === 'object' ? { ...first, ...v } : first; } catch { return first; }
+}
 import { defaultLook, type DisasterId, type DisasterWind, type DisasterGround } from '../domain/disasters.ts';
 import type { SculptTool, BrushTip } from '../terrain/sculpt.ts';
 import { ROUND_TIP } from '../terrain/sculpt.ts';
@@ -37,8 +43,8 @@ import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSe
 import type { LinkAsk } from '../domain/links.ts';
 import type { OwnBodyAsk } from '../domain/own-system.ts';
 import { currentRender, type GalaxyRender } from '../space/galaxy-look.ts';
-import { viewsOf, flatViewOf, viewLook, globeScope, storedTerrain, exportTerrain, loadKeptViews, saveKeptViews, storedLayout, storedChart, keptSpaceView, spaceSettingsSeen, loadKeptSpaceViews, saveKeptSpaceViews, type ViewChoice, type ViewId, type FlatView, type KeptView, type SpaceLayout, type KeptSpaceView } from './map-views.ts';
-import { setExportTerrain, setSolarLayout, setSkyLook } from '../domain/commands.ts';
+import { viewsOf, flatViewOf, viewLook, globeScope, storedTerrain, exportTerrain, loadKeptViews, saveKeptViews, storedLayout, storedChart, storedScale, keptSpaceView, spaceSettingsSeen, loadKeptSpaceViews, saveKeptSpaceViews, type ViewChoice, type ViewId, type FlatView, type KeptView, type SpaceLayout, type KeptSpaceView, type SolarScale } from './map-views.ts';
+import { setExportTerrain, setSolarLayout, setSkyLook, setSolarScale } from '../domain/commands.ts';
 import { DEFAULT_SKY } from '../space/sky-look.ts';
 import type { TerrainLook } from '../terrain/look.ts';
 import { pictureCamera } from '../space/galaxy-picture-view.ts';
@@ -65,12 +71,12 @@ import type { CategoryId, LookValues } from '../star-look/fields.ts';
 import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model/routes.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
-import { type Page, type Studio, type Docks, PAGES, presents, studioOf, defaultDock, homeDock, panelOn, panelInfo, closableOn, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
-import { openPanel, removePanel, holderOf, foldNode, unfoldFor, type DockLayout, type PanelId } from './shell/dock.ts';
+import { type Page, type Studio, type Docks, type DockKey, PAGES, presents, studioOf, defaultDock, homeDock, panelOn, panelFits, panelInfo, closableOn, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
+import { openPanel, removePanel, holderOf, foldNode, unfoldFor, activate, VIEWER, type DockLayout, type PanelId } from './shell/dock.ts';
 import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
 import type { StorySettings } from '../domain/story.ts';
-import { draftsUse, writeDraft, dropDraft, keptKind } from './drafts.ts';
+import { draftsUse, writeDraft, dropDraft, keptKind, carryKept } from './drafts.ts';
 import { startJob, jobFor, jobsOf, secondsLeft, sayJobsThrough, leaveProjectOk, dropNotesOf, type JobHandle } from './jobs.ts';
 import type { UndoScope, UndoNow } from './undo.ts';
 import { calendarNow } from './calendar-now.ts';
@@ -126,7 +132,8 @@ export type DialogName =
   | 'themes'
   | 'new-world';
 /** One line of a right-click menu: an action, a heading, or a divider. */
-export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean } | { heading: string } | 'divider';
+// (shell-70, shell-116) `indent`: a line under the one before it; `note`: a few quiet words at its right (what a click does).
+export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean; why?: string; indent?: boolean; note?: string } | { heading: string } | 'divider';
 
 export type Tool = 'build' | 'select' | 'lasso' | 'polygon' | 'pen' | 'vertex' | 'place' | 'erase' | 'feature' | 'split' | 'regions' | 'reach' | 'sculpt' | 'field' | 'disaster' | 'systems' | 'lanes' | 'shape' | 'draw-pen' | 'draw-text' | 'draw-brush'
   // A star map's Territory mode (D452 on): who holds stars, border handles, treaty lines, waves, fronts, measuring.
@@ -388,36 +395,48 @@ export class AppStore {
   /** A studio opened: its page (Presentation: the one of its two last used). */
   setStudio(st: Studio) { this.setPage(st === 'present' ? this.presentPage : st); }
   /** The arrangement of panels of the page worked in. */
-  dockNow(): DockLayout { return this.docks[this.pageNow()].live; }
+  dockNow(): DockLayout { return this.docks[this.dockKey()].live; }
+  /** (D530, mapstudio-88) Which arrangement is in use: the page's, or Map Studio's on a flat or city map. */
+  dockKey(page: Page = this.pageNow()): DockKey { return page === 'map' && this.world?.get('map_space', this.spaceId)?.kind === 'plane' ? 'map-flat' : page; }
   /** Changes the arrangement of the page worked in (kept on this computer). */
   setDock(layout: DockLayout, page: Page = this.pageNow()) {
-    this.docks = { ...this.docks, [page]: { ...this.docks[page], live: layout } };
+    const k = this.dockKey(page);
+    this.docks = { ...this.docks, [k]: { ...this.docks[k], live: layout } };
     saveDocks(this.docks);
     this.set({});
   }
   /** Save workspace: the page's arrangement now becomes the one Reset returns to. */
   saveWorkspace() {
-    const p = this.pageNow();
-    this.docks = { ...this.docks, [p]: { ...this.docks[p], saved: this.docks[p].live } };
+    const p = this.pageNow(), k = this.dockKey();
+    this.docks = { ...this.docks, [k]: { ...this.docks[k], saved: this.docks[k].live } };
     saveDocks(this.docks);
     this.toast(`The layout of ${PAGES.find((x) => x.id === p)!.name} is kept: Reset workspace returns to it.`);
     this.set({});
   }
   /** Reset workspace: back to the arrangement saved (or, with `original` or none saved, to the page's first). */
   resetWorkspace(original = false) {
-    const p = this.pageNow(), d = this.docks[p];
-    this.docks = { ...this.docks, [p]: { live: !original && d.saved ? d.saved : defaultDock(p), saved: original ? null : d.saved } };
+    const k = this.dockKey(), d = this.docks[k];
+    this.docks = { ...this.docks, [k]: { live: !original && d.saved ? d.saved : defaultDock(k), saved: original ? null : d.saved } };
     saveDocks(this.docks);
     this.set({});
+    // (shell-17, D553) Said, with Undo: the panels as they were (and the kept layout, which the first layout forgets).
+    this.toast(original ? (d.saved ? 'The first layout, and the kept one forgotten.' : 'The first layout.') : d.saved ? 'Back to your kept layout.' : 'The first layout.', 'info', { label: 'Undo', run: () => {
+      this.docks = { ...this.docks, [k]: d };
+      saveDocks(this.docks);
+      this.set({});
+    } });
   }
   /** A panel opened (or brought to the front) in the page worked in. */
   openPanel(id: PanelId) {
     const page = this.pageNow();
-    if (!panelOn(id, page)) return;
+    if (!panelOn(id, page) || !panelFits(id, page, this.world?.get('map_space', this.spaceId))) return;
     // (Where it lies at first, or where it goes in the page though not there at first: History's timeline, D244.)
-    const first = this.docks[page].saved ?? defaultDock(page);
+    const k = this.dockKey(page), first = this.docks[k].saved ?? defaultDock(k);
     // (A panel asked for is never left in a folded column, D501.)
-    this.setDock(unfoldFor(openPanel(this.dockNow(), id, holderOf(first, id) ? first : homeDock(page)), id));
+    this.setDock(unfoldFor(openPanel(this.dockNow(), id, holderOf(first, id) ? first : homeDock(k)), id));
+    // (shell-20, D553) Nor in a group folded down to its tabs.
+    const h = holderOf(this.dockNow(), id);
+    if (h && 'size' in h && this.groupShut(h.panels[0])) this.shutGroup(h.panels[0], false);
   }
   /** (D501) A side column of the page worked in folded to a thin strip, or opened again (kept with the layout). */
   foldColumn(nodeId: string, folded: boolean) { this.setDock(foldNode(this.dockNow(), nodeId, folded)); }
@@ -426,11 +445,37 @@ export class AppStore {
    * same key (\) or "Show the panels" brings them back. Only how the screen is shown: nothing of the layout changes.
    */
   bare = false;
+  /** (D530, mapstudio-58) Map Studio's "Ground only": the history on the map out of sight while working there. */
+  groundOnly = false;
+  /** (mapstudio-119) Add today's cities opened from What is shown: its rules to start from. */
+  citiesStart: import('../domain/places.ts').CityFilter | null = null;
   toggleBare() { this.set({ bare: !this.bare }); }
   /** (D450) The map in front, where the gallery of new maps stood before it. */
   showMap() { if (this.panelOpen('gallery')) this.openPanel('viewer'); }
   /** A panel closed (the viewer stays: it can be moved, not closed). */
   closePanel(id: PanelId) { if (closableOn(id, this.pageNow())) this.setDock(removePanel(this.dockNow(), id)); }
+  /**
+   * (shell-21, D553) One panel filling the panels' area (a double-click on its tab), until a double-click again; only how
+   * the screen is shown, as `bare`: nothing of the layout changes.
+   */
+  bigPanel: PanelId | null = null;
+  toggleBigPanel(id: PanelId) { this.set({ bigPanel: this.bigPanel === id ? null : id }); }
+  /** (shell-22, D553) A floating panel put back in its place in the page's arrangement. */
+  putBack(id: PanelId) { this.setDock(removePanel(this.dockNow(), id)); this.openPanel(id); }
+  /**
+   * (shell-20, shell-26, D553) Groups folded down to their row of tabs, by page and the group's first panel (kept on this
+   * computer). History's Looks is folded while nothing is chosen, unless opened or folded by hand.
+   */
+  shutGroups: Record<string, boolean> = (() => { try { return JSON.parse(localStorage.getItem('mapmaker.shutGroups') ?? '{}') ?? {}; } catch { return {}; } })();
+  groupShut(first: PanelId): boolean {
+    const k = `${this.pageNow()}|${first}`;
+    return this.shutGroups[k] ?? (k === 'history|looks' && !this.selection);
+  }
+  shutGroup(first: PanelId, shut: boolean) {
+    this.shutGroups = { ...this.shutGroups, [`${this.pageNow()}|${first}`]: shut };
+    try { localStorage.setItem('mapmaker.shutGroups', JSON.stringify(this.shutGroups)); } catch { /* kept for this visit only */ }
+    this.set({});
+  }
   /** Whether a panel is open in the page worked in. */
   panelOpen(id: PanelId): boolean { return !!holderOf(this.dockNow(), id); }
   /** What is typed in each list's filter (by panel). */
@@ -463,14 +508,22 @@ export class AppStore {
   timelineRipple = false;
   /** The Looks studio's stage (D249): the thing designed drawn alone, the other countries muted. */
   stageAlone = false;
+  /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
+  fxPreview: { item: EffectItem; ids: string[] } | null = null;
+  /** (D533, looks-9, -60) On the Looks page, a look of the whole map designed instead of a thing: all labels, all cities, the map itself. */
+  designAll: 'labels' | 'cities' | 'map' | null = null;
+  /** (D533, looks-91) The part of the thing designed lit on the map while the pointer rests on it in Parts. */
+  partLit: string | null = null;
+  /** (D533, looks-81) The design tool used last (a new drawing begins with it). */
+  lastDesignTool: 'shape' | 'draw-pen' | 'draw-brush' | 'draw-text' | null = null;
   /** The drawing designed (S8, D251): of the country chosen, the one chosen among its parts (null: the country itself). */
   drawingId: string | null = null;
   /** What the Shapes tool draws. */
   shapeKind: ShapeKind = 'rectangle';
   /** The line and fill a new drawing is made with (until one is chosen, whose own the tools then use). */
-  drawNew: { stroke: DrawStroke | null; fill: string | null } = { stroke: NEW_DRAWING.stroke, fill: NEW_DRAWING.fill };
+  drawNew: { stroke: DrawStroke | null; fill: string | null } = keptSetting('mapmaker.drawNew', { stroke: { color: '#f4efe2', width: 3 }, fill: NEW_DRAWING.fill }); // (D534, looks-87: a first line that shows on the map)
   /** How the Text tool writes (D253): the size, font, weight and slant of the next text. */
-  textStyle: { size: number; font: string; weight: number; italic: boolean } = { size: NEW_TEXT.size, font: NEW_TEXT.font, weight: NEW_TEXT.weight, italic: NEW_TEXT.italic };
+  textStyle: { size: number; font: string; weight: number; italic: boolean } = keptSetting('mapmaker.textStyle', { size: NEW_TEXT.size, font: NEW_TEXT.font, weight: NEW_TEXT.weight, italic: NEW_TEXT.italic });
   timelineFind = '';
   /** The timeline's tracks as last laid out (pixels from the left edge of its picture; `top`: where the first begins). Not watched. */
   timelineLaid: { tracks: TLTrack[]; top: number; span?: [number, number] | null } | null = null;
@@ -672,7 +725,7 @@ export class AppStore {
     const key = this.viewKey(spaceId), { [key]: old, ...rest } = this.keptSpaceViews;
     // (What still holds of what was chosen before, and the new choice; a choice of the map's own view is none.)
     const next = keptSpaceView(st, { ...keptSpaceView(st, old), ...patch });
-    this.keptSpaceViews = next.layout || next.chart ? { ...rest, [key]: next } : rest;
+    this.keptSpaceViews = next.layout || next.chart || next.scale ? { ...rest, [key]: next } : rest;
     saveKeptSpaceViews(this.keptSpaceViews);
     this.set({});
   }
@@ -684,6 +737,16 @@ export class AppStore {
   /** A map of space seen as a flat chart or in three dimensions (kept on this computer). */
   setSpaceChart(spaceId: string, view: boolean): void {
     this.keepSpaceView(spaceId, { chart: { view, was: storedChart(spaceSettingsOf(this.world?.get('map_space', spaceId))) } });
+  }
+  /**
+   * (mapstudio-131) A solar system's distances, true or compressed: while working kept on this computer, no step of
+   * Undo; in Presentation the map's own (what its shots show), a step there.
+   */
+  chooseSolarScale(spaceId: string, view: SolarScale): void {
+    const st = spaceSettingsOf(this.world?.get('map_space', spaceId)), was = storedScale(st);
+    if (!was) return;
+    if (this.mode === 'present') { if (was !== view) this.execute((w) => setSolarScale(w, spaceId, view)); return; }
+    this.keepSpaceView(spaceId, { scale: { view, was } });
   }
   /** The chart or 3D chosen here is let go: the map's own is seen (Look… sets the map's own, for its shots too). */
   forgetSpaceChart(spaceId: string): void {
@@ -704,7 +767,8 @@ export class AppStore {
   /** How a map's terrain is drawn while working (null: the Map view, or a map without heights). */
   workingLook(space: MapSpaceRow | null | undefined): TerrainLook | null { return space && this.flatView(space.id) === 'terrain' ? viewLook(space) : null; }
   /** Whether the globe stands in the map's place (in the studios, never in Presentation). */
-  globeShown(spaceId = this.spaceId): boolean { return this.mode === 'world' && this.globeFor.has(spaceId) && !!globeScope(this.world?.get('map_space', spaceId)); }
+  // (shell-9, D553) Never on the Timeline page: its small map is a flat reference (Map or Terrain), not a globe with a clock.
+  globeShown(spaceId = this.spaceId): boolean { return this.mode === 'world' && this.globeFor.has(spaceId) && this.pageNow() !== 'timeline' && !!globeScope(this.world?.get('map_space', spaceId)); }
   /** The view of the map open now. */
   viewNow(): ViewId {
     const space = this.world?.get('map_space', this.spaceId);
@@ -716,7 +780,7 @@ export class AppStore {
       if (st?.catalogue === 'galaxy') return this.galaxyPicture() ? 'picture' : '3d';
       // (D498) While working, the view chosen on this computer; in Presentation, the map's own.
       const seen = this.seenSpace(space);
-      if (seen?.catalogue === 'solar') return seen.layout === 'side-by-side' ? 'row' : 'orbits';
+      if (seen?.catalogue === 'solar') return seen.layout === 'side-by-side' ? 'row' : seen.look?.chart ? 'chart' : 'orbits';
       return seen?.look?.chart ? 'chart' : '3d';
     }
     if (space.kind !== 'sphere') return 'map';
@@ -736,8 +800,10 @@ export class AppStore {
       if (presenting || !globeScope(space)) return;
       this.globeFor.add(space.id);
       this.globeFresh = true;
-      // (History stops playing: each of its dates would draw the map for the globe again.)
-      this.set(this.historyPlay.on ? { historyPlay: { ...this.historyPlay, on: false } } : {});
+      // (History stops playing: each of its dates would draw the map for the globe again. D551, views-72: said.)
+      const was = this.historyPlay.on;
+      this.set(was ? { historyPlay: { ...this.historyPlay, on: false } } : {});
+      if (was) this.toast('History stopped playing: the globe runs a clock of its own (Space on the globe).');
       return;
     }
     const hadGlobe = this.globeFor.delete(space.id);
@@ -745,8 +811,17 @@ export class AppStore {
       const st = spaceSettingsOf(space);
       // (D498) A view of a map of space is kept on this computer and is no step of Undo; only in Presentation, where
       // it is what the shots show, is it the map's own (a step there, as a planet map's Map or Terrain is).
+      // (D551, views-49) A galaxy without a picture: Picture opens the Render… choices.
+      if (st?.catalogue === 'galaxy' && id === 'picture' && !this.galaxyRenderOf(space.id)) { this.set({ galaxyRenderAsk: this.galaxyRenderAsk + 1 }); return; }
       if (st?.catalogue === 'galaxy' && (id === 'picture' || id === '3d')) this.setGalaxyMode(space.id, id);
-      else if (id === 'orbits' || id === 'row') {
+      else if (st?.catalogue === 'solar' && (id === 'orbits' || id === 'chart')) {
+        // (D548, space-20) Orbits and Chart: the orbits, in three dimensions or as a flat chart.
+        if (!presenting) { this.setSpaceLayout(space.id, 'orbits'); this.setSpaceChart(space.id, id === 'chart'); }
+        else {
+          if (st.layout === 'side-by-side') this.execute((w) => setSolarLayout(w, space.id, 'orbits'));
+          if (!!st.look?.chart !== (id === 'chart')) this.execute((w) => setSkyLook(w, space.id, { ...(st.look ?? DEFAULT_SKY), chart: id === 'chart' }, id === 'chart' ? 'The orbits as a flat chart' : 'The orbits in three dimensions'));
+        }
+      } else if (id === 'orbits' || id === 'row') {
         if (!presenting) this.setSpaceLayout(space.id, id);
         else if ((st?.layout === 'side-by-side') !== (id === 'row')) this.execute((w) => setSolarLayout(w, space.id, id === 'row' ? 'side-by-side' : 'orbits'));
       } else if (id === 'chart' || id === '3d') {
@@ -902,6 +977,16 @@ export class AppStore {
   /** The shot's cue being edited. */
   cueId: string | null = null;
   playing = false;
+  /** (present-33, D527) Play all: the shots one after another, as the film will play. */
+  playAll = false;
+  /** (present-72, D528) The shot played over and over while its look is tuned. */
+  playLoop = false;
+  /** (present-36, D527) A text, the date or the events box clicked on the preview: its settings brought forward in the Shot panel (n: each ask anew). */
+  shotFocus: { id: string; n: number } | null = null;
+  /** (present-77, D529) Guides drawn on the shot's preview: thirds, and the safe margin for titles. */
+  shotGuides: { thirds: boolean; safe: boolean } = { thirds: false, safe: false };
+  /** (present-37, D527) A text on the preview being typed in there: its overlay and where it is drawn (pixels of the preview). */
+  shotTyping: { id: string; x: number; y: number; w: number; h: number } | null = null;
   /**
    * Playing history in the world-building view: on or off, how fast (years of history a second) and whether it
    * goes round again from the start of the timeline at its end.
@@ -916,6 +1001,10 @@ export class AppStore {
   /** (D518, shell-3) The country clicked on the Timeline's small map: its events light up on the timeline. */
   timelineLit: string | null = null;
   dialog: DialogName | null = null;
+  /** (dialogs-134) The window a link in another opened this one from: closing this one goes back to it. */
+  dialogBack: DialogName | null = null;
+  /** (dialogs-61) The rules "What is shown" passes to Add today's cities, filled in there when it opens. */
+  citiesRules: import('../domain/places.ts').CityFilter | null = null;
   /** (D505) The group whose track was double-clicked: ticked in New event, so the event lands in that track. */
   newEventGroup: string | null = null;
   /** The Planet Studio (D156): the simulated planet's map it edits (null: a new planet), and a name to start with. */
@@ -1042,6 +1131,12 @@ export class AppStore {
   contextMenu: ContextMenu | null = null;
   /** Counts up to ask the inspector to put the cursor in the name box (after a star or group is made). */
   focusName = 0;
+  /** (D547, properties-9) An event opened from a country's Territory: the way back to that country, at the top of Properties. */
+  propBack: { to: string; from: string; name: string } | null = null;
+  /** (D551, views-102) After going up a link to the wider map: the way back to the closer one (Alt+←). */
+  linkBack: { to: string; from: string; name: string } | null = null;
+  /** (D551, views-49) Counts up to ask a galaxy map to open its Render… choices. */
+  galaxyRenderAsk = 0;
   // ---- star maps, Territory mode
   /** What the Claim tool sets (who owns, occupies or disputes a star, or whose sphere it is in), whether it skips stars already held, and how wide it sweeps (pixels; 0: one star at a time). */
   claim: { slot: ClaimSlot; onlyFree: boolean; brush: number } = { slot: 'owner', onlyFree: false, brush: 0 };
@@ -1086,6 +1181,8 @@ export class AppStore {
   guideStates = false;
   private queue: Promise<unknown> = Promise.resolve();
   private halted = false;
+  /** Whether saving has stopped (a failure said in its own notice). */
+  get savingStopped(): boolean { return this.halted; }
   private toastSeq = 0;
   private viewTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -1210,13 +1307,23 @@ export class AppStore {
     const first = fromStore(lo.start_day, lo.start_ms);
     if (compare(this.time, first) < 0 || compare(this.time, hi) > 0) this.time = first;
   }
+  /** (dialogs-9, D552) The part of What is shown to open at (its terrain), read once as it opens. */
+  showPart: 'terrain' | null = null;
+  /** (dialogs-7, D552) How the last border point dragged was moved; asked again once another tool is taken. */
+  vertexAnswer: 'all' | 'dated' | null = null;
   set(patch: Partial<AppStore>) {
+    if (patch.tool !== undefined && patch.tool !== this.tool && this.vertexAnswer && !('vertexAnswer' in patch)) patch = { ...patch, vertexAnswer: null };
     // (D507) Another thing chosen: the region stops taking stars.
     if (this.regionAdding && 'selection' in patch && !(patch.selection?.kind === 'region' && patch.selection.id === this.regionAdding) && !('regionAdding' in patch)) patch = { ...patch, regionAdding: null };
     // (D506, present-3) A callout's place is chosen by the next click on its own shot only, not later elsewhere.
     if (this.pickCallout && ('shotId' in patch || 'page' in patch || 'mode' in patch) && !('pickCallout' in patch)) patch = { ...patch, pickCallout: null };
     // (D496) A new drawing asked about: the note of one put aside before goes.
     if (patch.pending && this.keptNote?.kind === 'drawing' && !('keptNote' in patch)) patch = { ...patch, keptNote: null };
+    // (dialogs-134) A window opened by a link in another goes back to that one when it closes.
+    if ('dialog' in patch && !('dialogBack' in patch) && this.dialogBack) {
+      if (patch.dialog === null && this.dialog !== this.dialogBack) patch = { ...patch, dialog: this.dialogBack, dialogBack: null };
+      else if (patch.dialog !== this.dialog) patch = { ...patch, dialogBack: null };
+    }
     // Selecting one thing (on the map, from a panel) ends a choice of several, unless it is part of it.
     if ('selection' in patch && !('multi' in patch)) patch = { ...patch, multi: null };
     // (Something else chosen: a drawing of the country chosen before is no longer what is designed, D251.)
@@ -1701,11 +1808,27 @@ export class AppStore {
       if (!c) {
         // (D381) A flat map of its own rectangle opens with the whole of it in view; (D434) a galaxy's render, as its picture.
         const sp = flat && !picture ? this.world?.get('map_space', this.spaceId) : null, f = flatOf(sp);
-        c = picture ? pictureCamera() : flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), this.mapSize[0], this.mapSize[1]) : {}) } : defaultCamera();
-        this.cameras.set(key, c);
+        // (D537, history-22) A round map with no view kept opens on the land its countries hold at the date viewed (the
+        // Mongols fill the view, not a corner of it); the whole world when none is held. Kept once the history is read.
+        const land = !picture && !flat ? this.landCamera() : null;
+        c = picture ? pictureCamera() : flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), this.mapSize[0], this.mapSize[1]) : {}) } : land ?? defaultCamera();
+        if (land !== undefined) this.cameras.set(key, c);
       }
     }
     return c;
+  }
+  /** (D537) A camera framing the land held at the date viewed; null for none held; undefined while the history is not read yet. */
+  landCamera(): Camera | null | undefined {
+    const w = this.world, e = this.engine, sp = w?.get('map_space', this.spaceId);
+    if (!w || !sp || sp.kind !== 'sphere' || isSpaceMap(sp)) return null;
+    if (!e || !this.layerId) return this.layerId ? undefined : null;
+    try {
+      const box = landBox(w, e, this.spaceId, this.layerId, this.time);
+      if (!box) return null;
+      // (Land round all the world: the whole world, as before.)
+      if (box.east - box.west > 300) return null;
+      return cameraOn(defaultCamera(), box, this.mapSize[0], this.mapSize[1], 0.85);
+    } catch { return null; }
   }
   setCamera(c: Camera) { this.cameras.set(this.cameraKey(), c); this.atHome.delete(this.spaceId); this.notifyLive(); }
   /** The working view's size in pixels when last drawn (a flat map's first view fits its rectangle to it). */
@@ -1717,6 +1840,8 @@ export class AppStore {
     return { ...defaultCamera(), projection: this.cameras.get(this.spaceId)?.projection ?? 'equirectangular' };
   }
   /** Show the whole of the current world, and keep showing all of it if the map's panel changes size. */
+  /** (D533) Whether the map viewed is still as it was first shown (no move or zoom since). */
+  cameraAtHome(): boolean { return this.atHome.has(this.spaceId); }
   goHome() { this.cameras.set(this.cameraKey(), this.homeCamera()); this.atHome.add(this.spaceId); this.notify(); }
   /** The map's panel reports its size, so that "the whole map" can mean the whole of this panel. */
   setMapSize(w: number, h: number) {
@@ -1902,20 +2027,51 @@ export class AppStore {
     } finally { this.notify(); }
   }
 
+  /**
+   * (start-12, D552) The project made by New project without a name: it takes its first map's name (the gallery's
+   * optional "Project name" box, else the map's), once that map is made.
+   */
+  autoNamed: string | null = null;
   /** A new project (D235): with no map yet, opened in Map Studio with the gallery of maps in front. */
   async createProject(name: string) {
     // (D502) Long jobs of the open project under way: asked first.
     if (!(await leaveProjectOk(this.projectId, 'Making a new project'))) return;
-    const info = await Api.createProject(name, null);
+    const info = await Api.createProject(name.trim() || 'New project', null);
+    this.autoNamed = name.trim() ? null : info.id;
     // (Made from the projects popup over an open project, D440: that one is closed first, as by Close project.)
     if (this.projectId) this.closeProject();
     await this.openProject(info.id);
     this.openGallery();
   }
+  /**
+   * (start-12, start-27, D552) The open project renamed: what waits to be written is written, the project is closed,
+   * its folder renamed, and it is opened again under its new name (its kept drafts go with it).
+   */
+  async renameOpenProject(name: string): Promise<boolean> {
+    const from = this.projectId, to = name.trim();
+    if (!from || !to || to === from) return false;
+    if (!(await leaveProjectOk(from, 'Renaming the project'))) return false;
+    const page = this.pageNow();
+    this.closeProject();
+    try { await this.queue; } catch { /* a failed save has said so itself */ }
+    let id = from;
+    try { const r = await Api.renameProject(from, to); carryKept(from, r.id, 'moved'); id = r.id; } catch (e) { this.toast((e as Error).message, 'error'); }
+    await this.openOrRecover(id);
+    if (this.pageNow() !== page) this.setPage(page);
+    this.set({ projects: await Api.projects().catch(() => this.projects) });
+    return id !== from;
+  }
   /** Design (D236): the Looks panel in front, in the page worked in if it holds one, else in the Looks studio. */
   design() {
     if (!panelOn('looks', this.pageNow())) this.jumpTo('looks');
     this.openPanel('looks');
+    // (D538, history-82) A short flash of the Looks panel, so a press with it already in view is seen to do something.
+    if (typeof document !== 'undefined') setTimeout(() => {
+      const h = document.querySelector<HTMLElement>('.dock-panel-host[data-panel=looks]');
+      if (!h) return;
+      h.classList.remove('flash'); void h.offsetWidth; h.classList.add('flash');
+      setTimeout(() => h.classList.remove('flash'), 900);
+    }, 30);
   }
   /**
    * A shape drawn with the Looks studio's tools (S8, D251): into the drawing chosen of the country designed, or into a
@@ -1924,7 +2080,7 @@ export class AppStore {
   drawShape(shape: DrawShape) {
     const sel = this.selection, w = this.lookWorld ?? this.world;
     const e = sel?.kind === 'entity' && w ? w.get('entity', sel.id) : null;
-    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country to draw on its design: click it with Select, or choose it in the lists.'); return; }
+    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country first: click it with Select.'); return; }
     const chosen = this.drawingId ? drawingsOfEntity(e).find((d) => d.id === this.drawingId) ?? null : null;
     // (A pattern, D254, holds a tile, not the land: laid on the land again to be drawn into.)
     if (chosen?.mode === 'pattern') { this.toast(`"${chosen.name}" is a pattern that follows ${e.name}: lay it on the land (in its Looks) to draw into it.`); return; }
@@ -1932,11 +2088,18 @@ export class AppStore {
     const id = this.executeLooks((wd) => addDrawingShape(wd, e.id, into, shape, { stroke: this.drawNew.stroke, fill: this.drawNew.fill }));
     if (id !== undefined && id !== this.drawingId) this.set({ drawingId: id });
   }
+  /** (D533) Whether the Text tool can write on a design now (a country chosen), else why not, said. */
+  writeTextCheck(): boolean {
+    const sel = this.selection, w = this.lookWorld ?? this.world;
+    const e = sel?.kind === 'entity' && w ? w.get('entity', sel.id) : null;
+    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country first: click it with Select.'); return false; }
+    return true;
+  }
   /** Words written at a place with the Text tool (D253), asked for, then drawn as a shape is. */
   async writeText(at: DrawLL) {
     const sel = this.selection, w = this.lookWorld ?? this.world;
     const e = sel?.kind === 'entity' && w ? w.get('entity', sel.id) : null;
-    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country to write on its design: click it with Select, or choose it in the lists.'); return; }
+    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country first: click it with Select.'); return; }
     const words = await this.askText('Text', `The words, written on the design of ${e.name}`, '', 'Write');
     if (words) this.drawShape({ kind: 'text', at, text: words, ...this.textStyle, angle: 0 });
   }
@@ -2005,10 +2168,10 @@ export class AppStore {
    * again, the shot of that name follows the history's dates now instead of a second one beside it; (session-16) it
    * opens on its last frame, where the countries stand; (session-26) the History menu makes it too.
    */
-  shotOfWholeHistory(openIt = false) {
+  shotOfWholeHistory(openIt = false, format?: ShotSettings['format']): string | null {
     const w = this.world;
     const times = (this.engine?.changeInstants() ?? []).filter((t) => Number.isFinite(t.day));
-    if (!w || !times.length) { this.toast('There is no history to show yet: draw or import some changes first.', 'refusal'); return; }
+    if (!w || !times.length) { this.toast('No history yet: draw or import some.', 'refusal'); return null; }
     const first = times[0], last = times[times.length - 1];
     const span = Math.max(1, last.day - first.day), pad = Math.max(30, Math.round(span * 0.02));
     const start = add(first, -pad), end = add(last, pad);
@@ -2024,15 +2187,17 @@ export class AppStore {
     const precision = years > 30 ? 'year' : years > 2 ? 'month' : 'day';
     settings.overlays = settings.overlays.map((o) => (o.kind === 'date' ? { ...o, datePrecision: precision } : o));
     settings.transitions = { ...shotTransitions(settings), mode: 'all' };
+    if (format) settings.format = format;
     const oldRow = w.all('sequence').find((q) => q.name === 'Whole history' && parseJSON<ShotSettings | null>(q.settings, null)?.spaceId === this.spaceId);
     const old = oldRow ? { id: oldRow.id, settings: parseJSON<ShotSettings>(oldRow.settings, settings) } : null;
     const id = old
       ? (this.execute((wd) => ({ ...updateSequence(wd, old.id, { settings: { ...old.settings, time: settings.time, frames: settings.frames } }), label: 'Whole history: brought up to date' })), old.id)
       : this.execute((wd) => createSequence(wd, 'Whole history', settings));
-    if (!id) return;
+    if (!id) return null;
     if (openIt) this.jumpTo('shots');
     this.set({ shotId: id, shotFrame: Math.max(0, settings.frames - 1), presentCamera: null, playing: false });
     if (old) this.result('The "Whole history" shot now runs from the first change to the last');
+    return id;
   }
 
   shotOfEvents(ids: string[]) {
@@ -2066,8 +2231,15 @@ export class AppStore {
   }
   /** Map Studio's gallery of maps in front (New map). */
   openGallery() {
+    // (dialogs-139) From another page the gallery opens as a window over the work, as on the star map's screen; in Map
+    // Studio, and while a project has no map yet, it is Map Studio's panel.
+    if (this.world?.all('map_space').length && this.pageNow() !== 'map' && this.mode === 'world') { this.set({ dialog: 'new-world' }); return; }
     this.setPage('map');
-    this.openPanel('gallery');
+    // (D530, flatcity-85) A large window over the map, as on the star screen, closed after Create map; the old tab
+    // beside the map is still opened by Window › New map (and comes to the front where a layout keeps it).
+    // (dialogs-139) While the project has no map yet, the gallery is Map Studio's panel (there is no map to cover).
+    if (this.panelOpen('gallery') || !this.world?.all('map_space').length) this.openPanel('gallery');
+    else this.set({ dialog: 'new-world' });
   }
 
   /**
@@ -2082,12 +2254,26 @@ export class AppStore {
     if (this.projectId) this.closeProject();
     await this.openOrRecover(id);
   }
-  /** (D440) The projects popup over the open project (File › Projects…): its picture is taken afresh for its tile. */
-  showProjects() {
+  /** (dialogs-76) A version kept at once (Ctrl+S), named after the last change, as Versions and backups names one left unnamed. */
+  async keepVersionNow(): Promise<void> {
+    const id = this.projectId;
+    if (!id) return;
+    try {
+      await this.flush();
+      const label = this.journal.undoLabel ? `After “${this.journal.undoLabel}”` : 'Version';
+      await Api.createVersion(id, label);
+      this.result(`Version kept: ${label}. File › Versions and backups… returns to it.`);
+    } catch (e) { this.toast(`The version could not be saved: ${(e as Error).message}`, 'error'); }
+  }
+  /** (D440) The projects popup over the open project (File › Open or start a project…): its picture is taken afresh for its tile. */
+  showProjects(asNew = false) {
     try { this.beforeClose?.(); } catch { /* the picture is not worth a fault */ }
     Api.projects().then((projects) => this.set({ projects }), () => undefined);
+    this.projectsAsNew = asNew;
     this.set({ dialog: 'projects' });
   }
+  /** (start-42) The Projects window opened by File › New project…: its New project window open at once. */
+  projectsAsNew = false;
 
   /** Open a project; if its file is damaged, offer to recover it from its newest healthy backup. */
   async openOrRecover(id: string) {
@@ -2131,6 +2317,8 @@ export class AppStore {
       this.journal = data.journal;
       const spaces = this.world.all('map_space').sort((a, b) => a.sort_order - b.sort_order);
       this.spaceId = spaces[0]?.id ?? '';
+      // (D530, mapstudio-10) Map Studio opens on its map, whatever tab was left in front in the last project.
+      for (const k of ['map', 'map-flat'] as const) { const live = this.docks[k].live, h = holderOf(live, VIEWER); if (h) this.docks = { ...this.docks, [k]: { ...this.docks[k], live: activate(live, h.id, VIEWER) } }; }
       this.restoreView(id);
       this.drafts = [];
       this.draftId = null;
@@ -2275,6 +2463,8 @@ export class AppStore {
   private penRedoDraft: string | null = null;
 
   discardDraft(id: string) { this.changeDraft(id, () => null); }
+  /** (D537) A draft deleted brought back (the note's Undo). */
+  restoreDraft(d: BorderDraft) { if (this.drafts.some((x) => x.id === d.id)) return; this.drafts = [...this.drafts, d]; this.draftId = d.id; this.saveDraftsSoon(); this.notify(); }
   renameDraft(id: string, name: string) { this.changeDraft(id, (d) => ({ ...d, name })); }
   setDraftOwner(id: string, owner: string | null) { this.changeDraft(id, (d) => ({ ...d, owner })); }
 
@@ -2581,6 +2771,8 @@ export class AppStore {
   drawingBack: ((doIt: boolean) => boolean) | null = null;
   /** What is open over the map with steps of its own (a studio), the innermost last: Undo and Redo are its own meanwhile. */
   private undoScopes: UndoScope[] = [];
+  /** Whether a studio's own steps are the Undo now. */
+  get inUndoScope(): boolean { return this.undoScopes.length > 0; }
   /** A studio opens (its steps become the app's Undo) until what is given back is called. */
   openUndoScope(scope: UndoScope): () => void {
     this.undoScopes.push(scope);
@@ -2777,7 +2969,10 @@ export class AppStore {
   /** After the map shown changed: the timeline fitted again when geological time (D134, D156) comes or goes. */
   /** (flatcity-26) Each flat map's tool and its settings, as left on it this visit. */
   private flatTools = new Map<string, FlatToolState>();
+  /** (shell-99) The map viewed before this one: Ctrl+M goes back to it. */
+  lastSpaceId = '';
   mapChanged(before: string): void {
+    if (before && before !== this.spaceId) this.lastSpaceId = before;
     // (flatcity-26) A flat map opens on the tool last used on it, with its settings (this visit), or its tool (kept).
     if (before !== this.spaceId) {
       if (flatOf(this.world?.get('map_space', before))) this.flatTools.set(before, this.flatTool);

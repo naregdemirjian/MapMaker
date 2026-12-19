@@ -10,7 +10,7 @@ import { makeView, lonLatToScreen } from '../../render-engine/camera.ts';
 import type { ElevationGrid } from '../../terrain/grid.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { gregorian, lerp, NEG_INF, type Instant } from '../../core-time/index.ts';
-import { TRANSITION_LOOKS, withTransitionLook, type ShotTransitions } from '../../presentation/sequence.ts';
+import { TRANSITION_LOOKS, withTransitionLook, DEFAULT_TRANSITIONS, type ShotTransitions } from '../../presentation/sequence.ts';
 import { NumberField } from '../inputs.tsx';
 
 interface Sample { world: World; engine: Engine; space: string; layer: string; start: Instant; end: Instant }
@@ -111,11 +111,11 @@ export function TransitionPreview({ tr }: { tr: ShotTransitions }) {
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, []);
-  return <canvas ref={ref} className="transition-preview" data-testid="transition-preview" title="A sample change in this look: West takes East's land, round the bay and across to the island (the marks: mountains, when the look minds the land)" />;
+  return <canvas ref={ref} className="transition-preview" data-testid="transition-preview" title="Sample: West takes East's land; the marks are mountains" />;
 }
 
 /** A setting from 0 to 1 as a slider (0 to 100): shown at once while dragged, kept when let go. */
-function Amount({ label, value, hint, onDraft, onCommit, testId }: { label: string; value: number; hint: string; onDraft: (v: number | null) => void; onCommit: (v: number) => void; testId: string }) {
+function Amount({ label, value, def, hint, onDraft, onCommit, testId }: { label: string; value: number; def: number; hint: string; onDraft: (v: number | null) => void; onCommit: (v: number) => void; testId: string }) {
   const [drag, setDrag] = useState<number | null>(null);
   const shown = drag ?? Math.round(value * 100);
   const commit = () => { if (drag !== null) { onCommit(drag / 100); setDrag(null); onDraft(null); } };
@@ -126,6 +126,9 @@ function Amount({ label, value, hint, onDraft, onCommit, testId }: { label: stri
           onChange={(e) => { const v = Number(e.target.value); setDrag(v); onDraft(v / 100); }}
           onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
         <span className="muted amount-value">{shown}</span>
+        {/* (present-87, D528) Back to the look's own value, as the other values have. */}
+        <button type="button" className="reset-default" disabled={Math.round(value * 100) === Math.round(def * 100) && drag === null} title={`Back to ${Math.round(def * 100)}`} aria-label={`Back to ${Math.round(def * 100)}`} data-testid={`${testId}-reset`}
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDrag(null); onDraft(null); onCommit(def); }}>↺</button>
       </span>
     </label>
   );
@@ -139,43 +142,46 @@ export function TransitionLookControls({ tr, onChange }: { tr: ShotTransitions; 
   const known = TRANSITION_LOOKS.find((l) => l.id === tr.look);
   const [draft, setDraft] = useState<Partial<ShotTransitions> | null>(null);
   const own = (patch: Partial<ShotTransitions>) => onChange({ ...tr, ...patch, look: 'custom' });
+  // (present-87) The look's own values, else the plain look's: what each reset mark goes back to.
+  const base = { ...DEFAULT_TRANSITIONS, ...(TRANSITION_LOOKS.find((l) => l.id === tr.look) ?? TRANSITION_LOOKS[0]).set };
+  const baseFront = { ...DEFAULT_TRANSITIONS.front, ...(base.front ?? {}) };
   const amount = (key: 'roughness' | 'soft' | 'wake' | 'terrain') => ({
-    value: tr[key] ?? 0,
+    value: tr[key] ?? 0, def: base[key] ?? 0,
     onDraft: (v: number | null) => setDraft(v === null ? null : { [key]: v }),
     onCommit: (v: number) => own({ [key]: v }),
   });
   const front = tr.front;
   return (
     <div className="transition-look">
-      <label>Look
+      <label>Transition style
         <select value={known ? known.id : 'custom'} onChange={(e) => { if (e.target.value !== 'custom') onChange(withTransitionLook(tr, e.target.value)); }} data-testid="transition-look">
           {TRANSITION_LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           <option value="custom" disabled={!!known}>Custom (your own)</option>
         </select>
       </label>
-      <p className="muted" data-testid="transition-look-note">{known ? known.note : 'Your own look: change any part of it below, or choose a look to start again.'}</p>
+      <p className="muted" data-testid="transition-look-note">{known ? known.note : ''}</p>
       <TransitionPreview tr={draft ? { ...tr, ...draft } : tr} />
       <details className="own-look" data-testid="transition-adjust">
         <summary>Adjust the look</summary>
-        <Amount label="Ragged edge" hint="0: a clean front; higher: the front advances in fingers and bays, the same way each time" testId="transition-roughness" {...amount('roughness')} />
+        <Amount label="Ragged edge" hint="0: a clean front; higher: fingers and bays" testId="transition-roughness" {...amount('roughness')} />
         <Amount label="Soft edge" hint="0: a sharp edge; higher: the new colour runs softly ahead of the front" testId="transition-soft" {...amount('soft')} />
         <Amount label="Glow behind the front" hint="0: none; higher: the land just taken glows, fading behind the front" testId="transition-wake" {...amount('wake')} />
-        <Amount label="Slowed by mountains and water" hint="0: the land makes no difference; higher: fronts are slower over mountains and over water to cross, and go round them where that is quicker (on maps with heights: the Earth and generated planets)" testId="transition-terrain" {...amount('terrain')} />
+        <Amount label="Slowed by mountains and water" hint="Higher: fronts slow over mountains and water (maps with heights only)" testId="transition-terrain" {...amount('terrain')} />
         <label className="check"><input type="checkbox" checked={front.show} onChange={(e) => own({ front: { ...front, show: e.target.checked } })} data-testid="transition-front-show" /> A line along the front</label>
         {(front.show || (tr.wake ?? 0) > 0) && (
           <label>{front.show ? 'Colour of the line and glow' : 'Colour of the glow'}
             <span className="row-inline">
               <select value={front.color === 'auto' ? 'auto' : 'own'} onChange={(e) => own({ front: { ...front, color: e.target.value === 'auto' ? 'auto' : '#ffe9a6' } })} data-testid="transition-front-colour">
                 <option value="auto">The new owner's, lighter</option>
-                <option value="own">Choose…</option>
+                <option value="own">My own colour</option>
               </select>
               {front.color !== 'auto' && <input type="color" value={front.color} onChange={(e) => own({ front: { ...front, color: e.target.value } })} data-testid="transition-front-pick" />}
             </span>
           </label>
         )}
         {front.show && <div className="two">
-          <label>Line width<NumberField min={0} max={40} step={0.5} value={front.width} onCommit={(n) => own({ front: { ...front, width: n } })} testId="transition-front-width" /></label>
-          <label>Glow<NumberField min={0} max={80} step={1} value={front.glow} onCommit={(n) => own({ front: { ...front, glow: n } })} testId="transition-front-glow" /></label>
+          <label title="In pixels of a frame 1920 wide">Line width (pixels)<NumberField min={0} max={40} step={0.5} value={front.width} def={baseFront.width} onCommit={(n) => own({ front: { ...front, width: n } })} testId="transition-front-width" /></label>
+          <label title="How far the glow reaches, in pixels of a frame 1920 wide">Glow (pixels)<NumberField min={0} max={80} step={1} value={front.glow} def={baseFront.glow} onCommit={(n) => own({ front: { ...front, glow: n } })} testId="transition-front-glow" /></label>
         </div>}
       </details>
     </div>

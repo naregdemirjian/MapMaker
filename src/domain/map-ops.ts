@@ -137,3 +137,57 @@ export function copyMap(world: World, spaceId: string, name?: string): CommandRe
 
 /** Whether a row is a map of the project (for the interface: a deleted map's id may linger a moment). */
 export const mapThere = (world: World, id: string): MapSpaceRow | undefined => world.get('map_space', id);
+
+/** (D530, mapstudio-4) What is on a layer of a map: its changes of history and what is drawn on it. */
+export function layerHoldings(world: World, layerId: string): { changes: number; things: number } {
+  return { changes: world.all('effect').filter((e) => e.layer_id === layerId).length, things: world.all('feature').filter((f) => f.layer_id === layerId).length };
+}
+
+/**
+ * (D530, mapstudio-4) A layer of a globe, a planet or a map of space deleted with what is on it: its changes of history
+ * and what is drawn on it. The map keeps at least one layer. One undo step.
+ */
+export function deleteWorldLayer(world: World, layerId: string): CommandResult<true> {
+  const layer = world.get('layer', layerId);
+  if (!layer) throw new Error('That layer no longer exists.');
+  if (world.all('layer').filter((l) => l.space_id === layer.space_id).length < 2) throw new Error('A map keeps at least one layer.');
+  return run(world, `Delete the layer "${layer.name}"`, (tx) => {
+    const w = tx.world;
+    for (const e of w.all('effect')) if (e.layer_id === layerId) tx.remove('effect', e.id);
+    for (const f of w.all('feature')) if (f.layer_id === layerId) tx.remove('feature', f.id);
+    tx.remove('layer', layerId);
+    return true as const;
+  });
+}
+
+/** (D530, mapstudio-4) A layer moved one place up or down in its map's list. One undo step. */
+export function moveWorldLayer(world: World, layerId: string, by: -1 | 1): CommandResult<true> {
+  const layer = world.get('layer', layerId);
+  if (!layer) throw new Error('That layer no longer exists.');
+  const list = world.all('layer').filter((l) => l.space_id === layer.space_id).sort((a, b) => a.sort_order - b.sort_order);
+  const i = list.findIndex((l) => l.id === layerId), j = i + by;
+  if (j < 0 || j >= list.length) throw new Error(by < 0 ? 'The layer is the first already.' : 'The layer is the last already.');
+  [list[i], list[j]] = [list[j], list[i]];
+  return run(world, `Move the layer "${layer.name}" ${by < 0 ? 'up' : 'down'}`, (tx) => {
+    list.forEach((l, k) => { if (l.sort_order !== k) tx.patch('layer', l.id, { sort_order: k }); });
+    return true as const;
+  });
+}
+
+/** (D530, mapstudio-41) The project's maps put in an order of the user's own (the map chooser and the first opened follow it). */
+export function orderMaps(world: World, ids: string[]): CommandResult<true> {
+  const all = world.all('map_space');
+  const order = [...ids.filter((id) => all.some((m) => m.id === id)), ...all.filter((m) => !ids.includes(m.id)).sort((a, b) => a.sort_order - b.sort_order).map((m) => m.id)];
+  return run(world, 'Put the maps in a new order', (tx) => {
+    order.forEach((id, k) => { const m = tx.world.get('map_space', id)!; if (m.sort_order !== k) tx.update('map_space', { ...m, sort_order: k }); });
+    return true as const;
+  });
+}
+
+/** (D530, mapstudio-48) Layers shown or hidden at once (one step of undo): a layer alone, or the others back. */
+export function showLayers(world: World, shown: Record<string, boolean>): CommandResult<true> {
+  return run(world, 'Show or hide layers', (tx) => {
+    for (const [id, on] of Object.entries(shown)) { const l = tx.world.get('layer', id); if (l && !!l.visible !== on) tx.patch('layer', id, { visible: on ? 1 : 0 }); }
+    return true as const;
+  });
+}

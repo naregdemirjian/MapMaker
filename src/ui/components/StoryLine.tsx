@@ -431,7 +431,7 @@ export function StoryLine() {
     const own: MenuItem[] = [
       ...(holds || holders.length ? [{ label: fold ? 'Open it on the line' : 'Fold to one stop', run: () => (many ? changeStory((x) => ({ ...x, folded: fold ? x.folded.filter((y) => !holders.includes(y)) : [...new Set([...x.folded, ...holders])] }), fold ? 'Open on the story line' : 'Fold to one stop') : toggleFold(id)) }] : []),
       { label: 'Its look on this story line…', run: () => { store.set({ selection: { kind: 'event', id }, multi: null, storyTab: 'chosen' }); store.openPanel('story-design'); } },
-      { label: l.card === 'on' ? 'No card' : 'Show as a card (picture and description)', run: () => setLooks({ card: l.card === 'on' ? 'off' : 'on' }, many ? 'Change how events are shown' : 'Change how an event is shown') },
+      { label: l.card === 'on' ? 'No card' : 'Show as a card', run: () => setLooks({ card: l.card === 'on' ? 'off' : 'on' }, many ? 'Change how events are shown' : 'Change how an event is shown') },
       // (D519, storyline-24) The line starts from it at once and follows the pointer; a click ends it.
       ...(many ? [] : [{ label: 'Draw a line from it', run: () => startLink({ event: id }, e) }]),
       ...(insideBox(id) && !l.apart ? [{ label: 'Not inside the longer event on this story line', run: () => setLooks({ apart: true }, 'Take out of a longer event on the story line') }] : []),
@@ -693,7 +693,7 @@ export function StoryLine() {
     const handle = sel && !it.locked && it.kind === 'text' ? <rect className="sl-handle" x={b.x1 - 6} y={b.y1 - 6} width={12} height={12} rx={2}
       onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); const p = local(e); drag.current = { kind: 'resize', id: it.id, x: p.x, y: p.y, w: Math.max(10, b.x1 - b.x0), h: it.size }; }}><title>Drag to size the words</title></rect>
       : sel && !it.locked && (it.kind === 'picture' || it.kind === 'note') ? <rect className="sl-handle" x={b.x0 + it.w - 6} y={(it.kind === 'picture' ? b.y0 + it.h : b.y1) - 6} width={12} height={12} rx={2}
-      onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); const p = local(e); drag.current = { kind: 'resize', id: it.id, x: p.x, y: p.y, w: it.w, h: it.kind === 'picture' ? it.h : 0 }; }}><title>Drag to resize (Shift: picture's shape free)</title></rect> : null;
+      onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); const p = local(e); drag.current = { kind: 'resize', id: it.id, x: p.x, y: p.y, w: it.w, h: it.kind === 'picture' ? it.h : 0 }; }}><title>Drag to resize · Shift: free shape</title></rect> : null;
     const outline = sel ? <rect className="sl-chosen" x={b.x0 - 4} y={b.y0 - 4} width={b.x1 - b.x0 + 8} height={b.y1 - b.y0 + 8} rx={4} /> : null;
     if (it.kind === 'picture') {
       const clip = `slc-${it.id}`;
@@ -908,12 +908,12 @@ export function StoryLine() {
         {tools.map(([id, d, tip]) => <button key={id} className={`small ${tool === id ? 'on' : ''}`} title={tip} aria-label={tip} aria-pressed={tool === id} onClick={() => store.set({ storyTool: id })} data-testid={`sl-tool-${id}`}><Icon d={d} /></button>)}
         {/* (D523, storyline-62) The tools that stay in hand, then the two that open a file window at once. */}
         <hr />
-        <button className="small" title="Add a picture (with a caption, to move and resize)" aria-label="Add a picture" onClick={() => { setPictureRef(false); placeAt.current = null; files.current?.click(); }} data-testid="sl-add-picture"><Icon d={ICONS.picture} /></button>
+        <button className="small" title="Add a picture (with a caption)" aria-label="Add a picture" onClick={() => { setPictureRef(false); placeAt.current = null; files.current?.click(); }} data-testid="sl-add-picture"><Icon d={ICONS.picture} /></button>
         <button className="small" title="Add a reference picture: faint, behind everything, only for working (never exported)" aria-label="Add a reference picture" onClick={() => { setPictureRef(true); placeAt.current = null; files.current?.click(); }} data-testid="sl-add-reference"><Icon d={ICONS.reference} /></button>
         {/* (D523, storyline-61) An on/off switch apart from the tools; (timeline-117) the Design button above opens the design. */}
         {hasRefs && <><hr /><button className={`small sl-switch ${showRefs ? 'is-on' : ''}`} role="switch" aria-checked={showRefs} title={showRefs ? 'Reference pictures shown: click to hide them' : 'Reference pictures hidden: click to show them'} onClick={() => store.set({ storyRefs: !showRefs })} data-testid="sl-refs"><Icon d={showRefs ? ICONS.eye : ICONS.eyeOff} /></button></>}
       </div>
-      {tool !== 'select' && <div className="sl-tip">{tool === 'note' ? 'Click where the note goes' : tool === 'text' ? 'Click where the words go' : 'Drag from an event, picture or note to another, or anywhere (Shift: keep drawing)'} · Esc to stop</div>}
+      {tool !== 'select' && <div className="sl-tip">{tool === 'note' ? 'Click where the note goes' : tool === 'text' ? 'Click where the words go' : 'Drag between items · Shift: keep drawing'} · Esc to stop</div>}
       <input ref={files} type="file" accept="image/*" multiple hidden onChange={(e) => { const fl = e.target.files; if (fl?.length) void addStoryPictures(fl, placeAt.current ?? centre(), pictureRef); e.target.value = ''; }} data-testid="sl-picture-file" />
       {exp && <svg ref={exportSvg} style={{ position: 'absolute', left: -200000, top: 0, visibility: 'hidden' }} width={10} height={10}><g data-export="1">{scene}</g></svg>}
       {!laid.stops.length && !laid.grounds.length && <div className="sl-empty">No events yet: “+ Event” or a double-click on the timeline makes one.</div>}

@@ -3,7 +3,7 @@
 // four a second, redraw the globe's own panels only. The globe itself (src/globe3d/, its own bundle) is loaded the
 // first time the studio opens (P11) and stays loaded, out of the page, while another studio is open.
 import { useSyncExternalStore } from 'react';
-import { cleanSettings, cleanLooks, planetLookOf, mapPictureOf, paleNames, lampLit, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
+import { cleanSettings, cleanLooks, planetLookOf, mapPictureOf, paleNames, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
 import { globeScope } from './map-views.ts';
 import type { GlobeView } from '../globe3d/view.ts';
 import type { View, Projector } from '../globe3d/camera.ts';
@@ -64,7 +64,7 @@ export interface GlobeUi {
 
 const KEY = 'mapmaker.globe';
 
-function kept(): { settings: unknown; view: unknown; meter: unknown; looks: unknown } {
+function kept(): { settings: unknown; view: unknown; meter: unknown; frameMeter?: unknown; looks: unknown } {
   try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? {}; } catch { return { settings: null, view: null, meter: null, looks: null }; }
 }
 
@@ -72,7 +72,8 @@ const first = kept();
 let state: GlobeUi = {
   settings: cleanSettings(first.settings, Date.now()),
   stats: null, progress: null, error: null, ready: false,
-  meter: first.meter !== false,
+  // (D548, planets-13) Off at first; ticked in Pictures and films › Drawing (the tick kept before D548 counted as the old default).
+  meter: first.frameMeter === true,
   speed: { running: false, rows: [] },
   saving: false,
   map: { problem: null, drawing: false, date: '' },
@@ -105,7 +106,7 @@ function save(): void {
   saveTimer = window.setTimeout(() => {
     // (The time is not kept: each visit starts at the moment it is opened.)
     const { time: _t, speed: _s, ...settings } = state.settings;
-    try { localStorage.setItem(KEY, JSON.stringify({ settings, view: keptView, meter: state.meter, looks: state.looks })); } catch { /* storage may be unavailable */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ settings, view: keptView, frameMeter: state.meter, looks: state.looks })); } catch { /* storage may be unavailable */ }
   }, 300);
 }
 
@@ -129,6 +130,9 @@ function loadApi(): Promise<GlobeApi> {
 export function showGlobe(box: HTMLElement): void {
   host = box;
   globeForMap();
+  // (space-94) The globe opens at the map's date, the day History and the time bar show, keeping only its own hour.
+  const at = mapMoment(state.settings.time);
+  if (at !== null && at !== state.settings.time) setGlobe({ time: at });
   if (view) {
     view.attach(box);
     if (space) box.appendChild(space);
@@ -170,10 +174,20 @@ export function globeOpensOver(lon: number, lat: number, zoom: number): void {
   openOver = { lon, lat, zoom };
   if (view && state.ready) void goOver();
 }
+/** (space-94) The map's day with the globe's own time of day (null: no day the globe's clock can show). */
+function mapMoment(time: number): number | null {
+  const day = store.time.day;
+  if (!Number.isFinite(day) || Math.abs(day) > 1e8) return null;
+  return day * DAY_MS + (((time % DAY_MS) + DAY_MS) % DAY_MS);
+}
+const DAY_MS = 86400000;
+
 async function goOver(): Promise<void> {
   const o = openOver, v = view;
   openOver = null;
-  if (!o || !v || !state.ready || state.scope === 'solar' || !lampLit(drawn().mapLook)) return;
+  // (planets-12) Over the place the flat map showed in every look, the Sun's too (before, a look the Sun lights opened
+  // where it was left, which was often wherever the Sun stood, over open sea).
+  if (!o || !v || !state.ready || state.scope === 'solar') return;
   const A = await loadApi();
   if (view !== v) return;
   const alt = Math.max(600, Math.min(16500, 16500 / Math.pow(2, Math.max(0, o.zoom - 0.5))));
@@ -197,7 +211,7 @@ async function start(): Promise<void> {
     const A = await loadApi();
     if (!host) return;
     view = new A.GlobeView(host, {
-      settings: { ...drawn(), time: Date.now() },
+      settings: { ...drawn(), time: mapMoment(Date.now()) ?? Date.now() },
       reach: state.reach,
       view: A.soundView(keptView) ? keptView : null,
       onStats: (s) => set({ stats: s }),
@@ -687,7 +701,7 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
     // this computer.)
     // (D442: only what the camera may reach: no galaxy for a film that stops among the planets or the stars.)
     if ((o.path === 'out' || tooFar(far0)) && (state.reach === 'stars' || state.reach === 'galaxy')) {
-      filmNote({ prep: state.reach === 'galaxy' ? 'Painting the galaxy in full detail first (once on this computer)…' : 'Reading the nearby stars first…' });
+      filmNote({ prep: state.reach === 'galaxy' ? 'Preparing the galaxy (first time only)…' : 'Reading the nearby stars first…' });
       await spaceReady(state.reach === 'galaxy');
       filmNote({ prep: null, started: performance.now() });
     }

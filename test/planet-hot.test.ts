@@ -123,7 +123,7 @@ test('temperatures in colour over all a planet can have: as before in the Earth\
   // A picture of a furnace: 60 °C and 2,000 °C in their own colours, and the legend says how the scale goes on.
   const hot = colourLayer('temperature', Float32Array.from([60, 2000]), 2, 1, { min: 60, max: 2000 });
   assert.ok(Math.abs(hot.pixels[0] - hot.pixels[4]) + Math.abs(hot.pixels[1] - hot.pixels[5]) + Math.abs(hot.pixels[2] - hot.pixels[6]) > 250);
-  assert.match(hot.legend, /^Temperature at the surface: 60 °C to 2,000 °C \(above 50 °C: dark red, then purple and pink, white at 3,000 °C\)$/);
+  assert.match(hot.legend, /^Temperature at the surface: 60 °C to 2,000 °C \(over 50 °C: dark red → purple → pink → white at 3,000 °C\)$/);
   assert.equal(colourLayer('temperature', Float32Array.from([-20, 30]), 2, 1, { min: -20, max: 30 }).legend, 'Temperature at the surface: -20 °C to 30 °C');
   assert.match(colourLayer('temperatureMonth', Float32Array.from([-180, -60]), 2, 1, { min: -180, max: -60 }).legend, /below −50 °C: violet darkening to black/);
 });

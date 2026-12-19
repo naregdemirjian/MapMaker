@@ -253,8 +253,8 @@ try {
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.pageNow()), 'map');
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').length), 0);
     await screenshot('gallery-first-map');
-    await page.getByTestId('dock-tab-viewer').click();
-    await page.getByTestId('viewer-empty').waitFor();
+    // (start-44, D552) Until the first map is made, Map Studio is the gallery alone, across the window.
+    assert.equal(await page.getByTestId('dock-tab-viewer').count(), 0, 'no panels beside the first gallery');
     await page.getByTestId('studio-history').click();
     await page.getByTestId('viewer-empty').waitFor();
     assert.equal(await page.getByTestId('map-select').count(), 0, 'no map to choose');
@@ -264,6 +264,8 @@ try {
     assert.ok(await page.getByTestId('new-map-earth').isChecked(), 'the Earth chosen at first');
     await page.getByTestId('new-map-earth').check();
     await page.getByTestId('new-map-create').click();
+    // (mapstudio-20, D552) A new Earth opens in its Terrain view; these steps were written for the Map view.
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; if (s.viewNow() === 'terrain') s.chooseView('map'); return s.viewNow() === 'map'; });
     await page.getByTestId('studio-history').click();
     await page.getByTestId('map-canvas').waitFor();
     assert.ok(existsSync(join(PROJECTS, 'Vertical Slice Test.mapmaker', 'project.db')), 'the project file was created on disk');
@@ -294,14 +296,15 @@ try {
     await page.locator('[data-testid^="map-row-"].sel').click(); // (the map itself in Properties)
     await page.getByTestId('reference-borders-toggle').check();
     await screenshot('present-day-borders-guide');
+    // (D530) The guide is a drawing aid: in History's Properties and View › Guides, not in Map Studio's setting-up.
+    await page.getByTestId('reference-borders-toggle').uncheck();
     await page.getByTestId('studio-map').click(); // (the map's setting-up is Map Studio's, D235)
     await page.locator('[data-testid^="map-row-"].sel').click(); // (the map itself in Properties)
-    await page.getByTestId('reference-borders-toggle').uncheck();
     await page.getByTestId('data-sources').click();
     await page.getByTestId('dataset-natural-earth').waitFor();
     assert.match(await page.getByTestId('dataset-natural-earth').innerText(), /Public domain/);
     await screenshot('data-sources');
-    await page.locator('.modal button.primary', { hasText: 'Close' }).click();
+    await page.getByTestId('data-sources-close').click(); // (D555, dialogs-63: Close is no longer the blue button)
     await page.locator('.modal').waitFor({ state: 'detached' });
     // The test countries are drawn over the Atlantic; their territory is kept over the sea until the
     // coastline clipping step switches clipping back on.
@@ -312,7 +315,7 @@ try {
   });
 
   await step('Create a country and draw its territory', async () => {
-    await page.getByRole('button', { name: '+ New' }).click();
+    await page.getByTestId('new-country').click();
     await page.getByTestId('new-entity-name').fill(A);
     await page.getByTestId('new-entity-create').click();
     await page.getByTestId('entity-panel').waitFor();
@@ -323,8 +326,10 @@ try {
     const { cx, cy } = await centre();
     await drawLasso(blob(cx - 120, cy, 110, 80));
     await page.getByTestId('choice-new').waitFor();
-    assert.match((await page.getByTestId('new-change-lasts').textContent()) ?? '', /Nothing later changes this area yet/);
-    assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /from 1 January 900 on, without making an event; earlier dates stay as they are/);
+    // (D539) How long the change lasts is said once, under the correction.
+    assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /Lasts until a later change/);
+    assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /No event is made; earlier dates stay as they are/);
+    assert.match((await page.getByTestId('correct-words').textContent()) ?? '', /900/);
     await screenshot('what-does-this-drawing-mean');
     await page.getByTestId('choice-correct').click();
     await page.getByTestId('confirm-edit').click();
@@ -342,7 +347,7 @@ try {
   });
 
   await step('Create a second country beside it; undo and redo', async () => {
-    await page.getByRole('button', { name: '+ New' }).click();
+    await page.getByTestId('new-country').click();
     await page.getByTestId('new-entity-name').fill(B);
     await page.getByTestId('new-entity-create').click();
     await page.getByTestId('tool-stack-territory').hover(); await page.getByTestId('tool-lasso').click();
@@ -446,7 +451,7 @@ try {
     await page.getByTestId('tool-stack-territory').hover(); await page.getByTestId('tool-lasso').click();
     const c = await toPage(P.conq);
     await drawLasso(blob(c[0], c[1], 12, 10));
-    assert.match((await page.getByTestId('new-change-lasts').textContent()) ?? '', /until 1 January 1450, when “Test border war” changes it/);
+    assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /until 1 January 1450, when “Test border war” changes it/);
     await page.getByRole('button', { name: 'Cancel' }).click();
     assert.equal(await ownerAt(P.conq, '1300'), A, 'cancelling changes nothing');
     await page.getByTitle('Next change').click();
@@ -460,7 +465,8 @@ try {
     await page.locator('.modal .row', { hasText: 'Two countries drawn' }).getByRole('button', { name: 'Restore' }).click();
     await waitOwner(P.conq, '1451', A);
     assert.equal(await page.locator('.list-panel .row', { hasText: EVENT }).count(), 0, 'the event recorded after that version is gone');
-    assert.ok((await page.locator('.modal .row', { hasText: 'KB' }).getByRole('button', { name: 'Restore' }).count()) >= 1, 'automatic backups can be restored too');
+    // (dialogs-74) A backup's size in its row's hover only.
+    assert.ok((await page.locator('.modal .row[title$="KB"]').getByRole('button', { name: 'Restore' }).count()) >= 1, 'automatic backups can be restored too');
     await screenshot('versions-and-backups');
     await page.locator('.modal-actions').getByRole('button', { name: 'Close' }).click();
     await saved();
@@ -482,7 +488,7 @@ try {
     // Everything worked out from what was there before is also worked out afresh, and must be the same (see main.tsx).
     await page.waitForFunction(() => !!(window as any).__mapmaker);
     await page.evaluate(() => (window as any).__mapmaker.verify());
-    await page.getByText('Vertical Slice Test').dblclick();
+    await page.getByTestId('project-Vertical Slice Test').dblclick();
     await page.getByTestId('map-canvas').waitFor();
     const after = await worldSummary();
     assert.deepEqual(after, before, 'everything came back exactly as it was');
@@ -529,6 +535,9 @@ try {
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('sequence')[0]?.settings.includes('"frames":24'));
     await page.getByTestId('frame-slider').fill('12');
     await screenshot('presentation-mode');
+    // (D527) The export's choices are on the Export page; the separate parts behind one closed line.
+    await page.getByTestId('present-page-export').click();
+    await page.locator('[data-testid=separate-passes] > summary').click();
     // Only "All" is chosen at first; the separate layers are explained and chosen here.
     assert.ok(await page.getByTestId('pass-all').isChecked());
     assert.ok(!(await page.getByTestId('pass-fills').isChecked()));
@@ -570,10 +579,10 @@ try {
 
   await step('Export the same shot again after reloading: identical pixels', async () => {
     await page.reload();
-    await page.getByText('Vertical Slice Test').dblclick();
+    await page.getByTestId('project-Vertical Slice Test').dblclick();
     await page.getByTestId('studio-present').click();
-    await page.getByTestId('present-page-shots').click();
-    await page.locator('.shots-panel .row', { hasText: 'Shot 1' }).click();
+    await page.getByTestId('present-page-export').click();
+    await page.locator('.shots-panel .row.shot-row').first().click(); // (D528: the shot is named after its event)
     await page.getByTestId('shot-editor').waitFor();
     const second = await runExport('export-preview');
     assert.notEqual(second.dir, first!.dir);
@@ -581,7 +590,7 @@ try {
   });
 
   await step('Export full-size 1080p frames', async () => {
-    for (const label of ['Background', 'Labels', 'Text overlays']) await page.getByLabel(label, { exact: true }).uncheck();
+    for (const label of ['Background', 'Labels', 'Texts (the date, title, text boxes and callouts)']) await page.getByLabel(label, { exact: true }).uncheck();
     const full = await runExport('export-full');
     assert.deepEqual(full.manifest.resolution, [1920, 1080]);
     for (const pass of ['fills', 'borders', 'all']) assert.equal(readdirSync(join(full.dir, pass)).filter((f) => f.endsWith('.png')).length, 24);
@@ -598,6 +607,7 @@ try {
     await page.getByTestId('present-page-shots').click();
     await page.getByTestId('shot-editor').waitFor();
     await page.getByTestId('frame-slider').fill('12');
+    await page.getByTestId('shot-tab-look').click(); // (D528: Transitions under Map look)
     await page.waitForTimeout(100);
     let tr = await drawn();
     assert.ok(tr.length === 1 && tr[0].style === 'advance' && tr[0].progress > 0 && tr[0].progress < 1, `as recorded: the advancing front is mid-way (${JSON.stringify(tr)})`);
@@ -608,8 +618,8 @@ try {
     await page.getByTestId('transition-mode').selectOption('all');
     await page.getByTestId('transition-restyle').check();
     assert.deepEqual(await page.getByTestId('transition-style-shot').locator('option').allInnerTexts(), [
-      "Advancing front (through the land from the country's border)", 'Expansion (from where the drawing started, or the middle)', 'Dissolve (changing hands in patches)', 'Fade',
-    ], 'no wipe; the advancing front, the expansion and the dissolve');
+      'Advancing front', 'Expansion', 'Dissolve', 'Fade',
+    ], 'no wipe; the advancing front, the expansion and the dissolve (D527: what each does is said under the list)');
     await page.getByTestId('transition-style-shot').selectOption('border');
     await page.locator('label', { hasText: 'Length' }).locator('select').selectOption('event');
     await page.waitForTimeout(100);
@@ -728,6 +738,7 @@ try {
   await step('Label looks: one style for all labels, and a country with its own text and colour, another hidden', async () => {
     type L = { text: string; style: { color: string; uppercase: boolean; font: string } };
     const labels = () => page.evaluate(() => (window as any).__mapmaker.store.renderer.lastLabels.map((l: any) => ({ text: l.text, style: l.style }))) as Promise<L[]>;
+    await page.getByTestId('countries-more').click();
     await page.getByTestId('open-label-style').click();
     await page.getByTestId('label-style-dialog').waitFor();
     await page.getByTestId('general-label-uppercase').check();
@@ -737,7 +748,10 @@ try {
     await page.getByTestId('label-style-dialog').getByRole('button', { name: 'Done' }).click();
     let ls = await labels();
     assert.ok(ls.length >= 1 && ls.every((l) => l.text === l.text.toUpperCase() && l.style.font === 'Georgia' && l.style.color === '#ffe08a'), `all labels follow the general style: ${JSON.stringify(ls)}`);
-    // Country A: its own text and colour. Country B: no label.
+    // Country A: its own text and colour. Country B: no label. (D533: on the Looks page, which frames what is chosen:
+    // the camera put back after, for the steps that measure the map.)
+    const cam = await page.evaluate(() => JSON.stringify((window as any).__mapmaker.store.camera));
+    await page.getByTestId('studio-looks').click();
     await page.locator('.list-panel .row', { hasText: A }).click();
     await page.getByTestId('label-text').fill('Republic of A');
     await page.getByTestId('label-text').press('Tab');
@@ -751,6 +765,8 @@ try {
     assert.equal(ls[0].style.color, '#ff4040', "A's own colour");
     assert.equal(ls[0].style.font, 'Georgia', 'other settings still come from the general style');
     await screenshot('label-looks');
+    await page.getByTestId('studio-history').click();
+    await page.evaluate((c) => { const s = (window as any).__mapmaker.store; s.setCamera(JSON.parse(c)); }, cam);
     // The look is saved with the project.
     await page.evaluate(() => (window as any).__mapmaker.store.flush());
   });
@@ -759,13 +775,18 @@ try {
     await page.getByTestId('studio-history').click().catch(() => undefined);
     await page.locator('.list-panel .row', { hasText: A }).click();
     await setDate('1451');
+    await page.getByTestId('dock-tab-looks').click(); // (D537: its looks in the Looks tab beside Properties in History)
     await page.getByTestId('label-shown').uncheck(); // the label would cover the point measured
     await page.waitForTimeout(150);
     const before = await canvasPixel(P.westA);
+    await page.getByTestId('group-head-entity:fill-history').click(); // (D533: folded while drawing history)
+    await page.getByTestId('fill-picture-open').click();  // (D536: a flag, a picture or a video behind one button)
     await page.getByTestId('choose-flag').click();
     await page.getByTestId('flag-search').fill('France');
     await page.getByTestId('flag-fr').click();
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('entity').some((e: any) => e.style.includes('data/flags/fr.svg')));
+    // (D533) The picker stays open beside the map while flags are tried; Done closes it.
+    await page.getByTestId('flag-done').click();
     await page.waitForTimeout(400); // the flag picture loads, then the map redraws
     const after = await canvasPixel(P.westA);
     assert.ok(before[0] > before[2] + 40, `A's own colour is red-orange (${before})`);
@@ -779,11 +800,13 @@ try {
     const back = await canvasPixel(P.westA);
     assert.ok(back[0] > back[2] + 40, `colour again (${back})`);
     await page.getByTestId('label-shown').check();
+    await page.getByTestId('dock-tab-properties').click();
   });
 
   await step("Add today's countries: all of Europe with their flags, as an event", async () => {
     await page.getByTestId('studio-history').click().catch(() => undefined);
     await setDate('1460');
+    await page.getByTestId('countries-more').click();
     await page.getByTestId('open-add-countries').click();
     await page.getByTestId('add-countries').waitFor();
     // Territories are countries of their own unless asked otherwise: Greenland is listed, with its flag.
@@ -794,6 +817,8 @@ try {
     await page.getByTestId('countries-territories').selectOption('own');
     await page.getByTestId('country-search').fill('');
     await page.getByTestId('continent-Europe').click();
+    // (dialogs-90, D552) Under the window's More fold.
+    if (await page.getByTestId('add-countries-more').getAttribute('open') === null) await page.getByTestId('add-countries-more').locator('summary').click();
     await page.getByTestId('countries-flags').check();
     await page.getByTestId('countries-as-event').check();
     const label = await page.getByTestId('add-countries-go').innerText();
@@ -830,12 +855,15 @@ try {
   });
 
   await step("Add today's countries into one of your own: Greece's land joins a country of the project", async () => {
+    await page.getByTestId('countries-more').click();
     await page.getByTestId('open-add-countries').click();
     await page.getByTestId('add-countries').waitFor();
     await page.getByTestId('country-search').fill('Greece');
     await page.getByTestId('country-Greece').check();
     await page.getByTestId('countries-into').check();
     await page.getByTestId('countries-into-target').selectOption({ label: A });
+    // (dialogs-17, D552) The last answers are offered again: part of the starting map, this time.
+    await page.getByTestId('countries-as-start').check();
     assert.equal(await page.getByTestId('add-countries-go').innerText(), `Add to ${A}`);
     await screenshot('add-countries-into');
     const entitiesBefore = await page.evaluate(() => (window as any).__mapmaker.store.world.all('entity').length);
@@ -848,9 +876,12 @@ try {
   });
 
   await step("Today's cities (D173): Armenia and Georgia added with their cities; the map shows only the city chosen", async () => {
+    await page.getByTestId('countries-more').click();
     await page.getByTestId('open-add-countries').click();
     await page.getByTestId('add-countries').waitFor();
     for (const c of ['Armenia', 'Georgia']) { await page.getByTestId('country-search').fill(c); await page.getByTestId(`country-${c}`).check(); }
+    // (dialogs-90, D552) Under the window's More fold.
+    if (await page.getByTestId('add-countries-more').getAttribute('open') === null) await page.getByTestId('add-countries-more').locator('summary').click();
     await page.getByTestId('countries-with-cities').check();
     await page.getByTestId('countries-cities-filter-capitals').selectOption('all');
     await page.getByTestId('add-countries-go').click();
@@ -867,9 +898,12 @@ try {
     const before = await count();
     await page.getByTestId('studio-map').click(); // (the map's setting-up is Map Studio's, D235)
     await page.locator('[data-testid^="map-row-"].sel').click(); // (the map itself in Properties)
-    await page.getByTestId('open-show-lakes').click();
+    await page.getByTestId('group-head-map:show').click(); // (D530: What the map shows, in place in Properties)
     await page.getByTestId('cities-shown-missing').waitFor({ timeout: 20000 });
+    // (dialogs-61) The offer opens Add today's cities with these rules filled in.
     await page.getByTestId('cities-shown-add-missing').click();
+    await page.getByTestId('add-cities-go').click();
+    await page.getByTestId('add-cities').waitFor({ state: 'detached', timeout: 30000 });
     await page.getByTestId('cities-shown-missing').waitFor({ state: 'detached', timeout: 30000 });
     const after = await count();
     assert.ok(after > before, `the cities the rules show added (${before} then ${after})`);
@@ -877,8 +911,7 @@ try {
     // Only the cities chosen.
     await page.getByTestId('cities-shown-only').check();
     await page.getByTestId('cities-shown-search').fill('Tbilisi');
-    await page.getByTestId('cities-shown-Tbilisi').check();
-    await page.locator('[data-testid=show-dialog] .modal-actions button').click();
+    await page.getByTestId('cities-shown-Tbilisi').check(); // (D530: in place in Properties, at once)
     await page.waitForTimeout(500);
     assert.deepEqual((await names()).filter((n) => made.includes(n)), ['Tbilisi'], 'only the city chosen');
     await screenshot('todays-cities');

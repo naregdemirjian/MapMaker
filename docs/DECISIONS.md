@@ -308,6 +308,1020 @@ another galaxy never ends (one galaxy's maps on the card at a time; older, the p
 **Checked:** type check; `npm test`; the build; test browser: stills (9 identical), studio, keys, agree, drag, slices
 (new); pictures in `docs/research/galaxy-studio/step-2b/`.
 
+### D564. Texts pass, list D: Earth maps, history, dialogs, panels, shell, commands, tools (18 December 2026)
+
+**Why.** Plan D486, stage 3's texts: the interface review chose shorter words (`texts-D.json`, 386 texts).
+
+**What.** Each text in the list was found by its words and changed as its verdict said. 238 short strings were
+replaced where they stood (toasts, labels, titles, tool and view hints); 45 explanations moved into a faint `?`
+(`Help`) beside their control: country fill, history of a country, history health, event groups, the timeline's group
+panel, the projects page's examples note, calendar, branches, the new-map gallery's kind notes (a `KindNote` now takes
+a `tip`), the pen and lanes tools' lines, the link window's globe notes (`globeTip`), cities, import of borders,
+smart brush, split and merge, poster, the terrain boxes (`box` gets a `?` instead of a title). 12 words left the
+screen (the gallery's empty-project line, the transition look's own-look line, the 'new shape' line, the view menu's
+footer for plain maps, the 'Whole history' tip, the ice age's data). The first-day notes became a short line with a
+`?`, not a `HelpNote`, where the review gave a short new text.
+**Kept, and why.** The eight not-shown texts (aria-labels, a font, an icon path, the status hint after a click on the
+map) were left as they are. The detail test's report lines (T2745, T2752) stay: they are the text a user copies
+out, not the screen. T3053 was already 'Delete group only'. 'Not rated: hidden far out' (T213) was left out, as
+the city's dot is shown until far out; the code's own sentence stays.
+**Faults seen.** The worktree began on an old commit (the architecture copy); it was moved to `claude/new-features`.
+**Tests.** Four e2e words updated (a region hint, the smart brush's 'left (as drawn)', the 'Lasts until a later
+change' note, the gallery's galaxy and planet notes, now behind the `?`). Type check, `npm test`, build.
+
+### D563. Stage 3 texts, list C: Planet Studio, globe, solar systems, stars, galaxy look, disasters, presentation (18 December 2026)
+
+**What.** 181 texts of the interface review (D486), list C, brought to the review's wording: 132 shortened, 22 moved
+into a faint ? (`Help`), 9 removed, 9 on demand, 5 first-time (`HelpNote`, once), 4 never seen.
+**Counts.** Changed or already done: 177 (some ids share one string, so a change served two or three). Kept as they
+were: 4 (T1858, T2470, T3219, T3221: never seen, the review gave no new words).
+**How.** Where the review gave a tip, the words now sit in a `Help` beside the control (the seas/air "keep anyway"
+boxes, the moons' notes, a star's source, the kept-with-the-project note, the globe's film note, the graphics-card
+note, the realms heading); the three event kinds (ice age, greenhouse, sea rise) keep their strength notes as option
+titles. The first-time notes (editing the planet, exploring, the galaxy look) are `HelpNote`s that show once.
+**Own decisions.** The two legends of squares (what made the crust, kinds of water) lost their colour words, so each
+square is now drawn in the colour it names (`LEGEND_SWATCHES`, `legendMarks`). The fate text of a frozen planet lost
+its "lost its air" and "nowhere cold enough" clauses; the sentence was re-made so it still reads whole. "Finding where
+the seas freeze over…" was only capitalised (it is a slider's busy line, not a place for a ?). A star's source for an
+own planet system is no longer shown (the review: remove). Tests that look for the old words (`e2e/workflows.e2e.ts`,
+`test/planet-hot.test.ts`) were updated.
+**Not done.** Nothing unmatched; all 181 ids were found in the code (nine under other quoting).
+
+### D562. Stage 3 texts: the flat star maps' words (18 December 2026)
+
+**Why.** The interface review (D485, D493) chose shorter words for the flat star maps (`src/ui/star/`): 215 texts.
+Plan D486, the texts pass.
+
+**What.** Shorter wording where the review gave it (hover titles, tool hints, toasts, empty-state lines, placeholders,
+the Reframe and Import dialogs, Territory, Style, Shots, Routes, Changes). Counts: 215 in the list.
+- Shortened to `newText`: 160 ids (some words stood in two places; both changed).
+- Moved into a `<Help>` ? (the words leave the screen): 33 ids (32 tips, 1 on-demand): Changes (accept), Inspector (map's direction), Import
+  (columns, positions), Dialogs (real stars, Sun placement), Routes (journey, placing, ways of joining), Territory
+  (zones, alliances, per-power and per-event settings, handle pull, treaty date), Style (slice, one star/power look,
+  the mode bar's line), Shots (history, cues, still, camera), and the tool hints (Move, Route, Place, Text, Region,
+  Measure), which show in the ? when help is quiet.
+- First-time (3): `HelpNote` `star-powers-intro` and `star-groups-intro` (`times={1}`); the sliders line went into
+  the steps list, which already sits behind a ?.
+- Removed: 13 (origin prompts of Wave and Retreat, "a real star..." note, the star-name prompt, "Done. Undo..." (now
+  "Done."), the New map blurb, the theme's "made in this project", the routes and territory notes in Style, the
+  Subtitle and Paste look titles, "each jump crosses its distance", "Leave both empty..."). Where a line was the only
+  content (the Wave origin), the line is left empty.
+- Not shown (6): canvas font strings (T3714, T3893, T3596) and three hint strings the app never shows (T3776, T3780,
+  T3788): left as they are.
+- Kept: none. Not found: none (T3760, T4072, T4221 sat in escaped strings; found and changed).
+- Tests: `e2e/star-map.e2e.ts` map-reach words (the ? holds the rest). Other old words in `test/` are comments or domain
+  errors, not the screen.
+
+**Checked.** Type check, `npm test`, `npm run build`; no e2e run (the lead runs the workflows).
+
+### D561. Stage 3 texts, list A: the flat and city map screens' words made shorter (18 December 2026)
+
+**Why.** The interface review (D485) found 252 texts on the flat and city map screens (the tool panels, kinds,
+library, strip, skyline and years) that were long, said things twice or explained what the control already shows.
+
+**What.** All 252 handled, in `Flat*.tsx`, `flat-tool.ts` and one hover in `Shell.tsx` (the shadow hour).
+- 204 *shorten*: the words replaced by the review's new ones (hovers, hints, number boxes). Where a string held
+  an escaped apostrophe it was matched so too; the one with quote marks uses curly ones.
+- 22 *first-time*, 18 *tip*, 2 *on-demand*: the short words stay, the longer ones sit in a `<Help>` ? beside
+  them (Select's many-at-once, Fill, Divide, Skyline, Years, Guides, Library's "None yet", the new-map form,
+  Layers, Levels, Find, Stamps). Where a panel's note was already a `HelpNote` (times 0) the ? went inside it.
+- 6 *remove*: Names' empty line, the Lots-areas hover, Fill's "click inside a block" line, the Locked line,
+  Looks' "Off: each kind shows its own colour" (both places).
+- Several ids share one string (e.g. T636/T637, T1085/T1086): done once, counted for each.
+
+**Kept as it was.** Nothing refused. One change of wording: a Help ? is used even where the review said
+first-time, so the long words are always one hover away, not only the first time.
+
+**Checked.** Type check, `npm test`, build; no e2e test looks for the old words (grepped). Not looked at in the
+app browser.
+### D560. Stage 3j.9: the projects window and the gallery's forms made plainer (17 December 2026)
+
+**Why.** The last 32 points of stage 3j: the projects window and the New map gallery's forms said things twice,
+showed empty parts and hid what could be done.
+
+**What.** The projects window: one name, 'Your projects'; the filter only for a long list (no 'Filter' word; its room
+kept, so nothing moves); bigger tiles with one or two projects; the first map's name in normal letters ('Earth and 1
+more map'); no zero counts; the tile menu without a title, 'Set thumbnail… (or drop a picture on the tile)'; the
+location broken at its slashes; its links real buttons; 'Back to the project'; 'Recently deleted' only when something
+is in it; after Restore, Home with that project chosen; 'Delete for good…' red and apart; the version in Help › About
+Map Maker…. A new project: its name filled in ('New project', unique) and 'Next you choose its first map.'; an empty
+name is said under the box. The gallery: pictures at the top of the cards, no hover repeating the card, small headings
+in normal letters, the line about shared events only once there are maps, Name first in every form, a grey example
+fitting each kind, a blank planet at 6,371 km, a flat map's unit beside Width × Height.
+
+**Checked.** Type check, `npm test` (1,316 pass), build; the test browser: a new project, the gallery, the menus.
+
+**Left.** start-40 (drop a received project): a project is a folder, there is no one-file form to drop. start-6, -7,
+-8: skipped, examples (the user's wish).
+
+### D559. Stage 3j.8: the top bar quieter, the map chooser and the gallery's choices clearer (17 December 2026)
+
+**Why.** The bar along the top drew the eye to rarely used buttons and hid keys and kinds.
+
+**What.** The View button as quiet as its neighbours, never bold when open (nothing beside it moves); the View menu
+lists the views in the View button's order. Undo and Redo as small arrows, the step named on hover. The map chooser:
+a small sign of the map's kind (◍ planet, ▭ flat, ✦ star map, ☉ space) beside it, '+ New map…' at the foot of its
+list, and with one map its name alone. While Alt is held the studio tabs show Alt+1…5. A tool's name and key show at
+once beside it on hover; the tools' ⋮⋮ grip says 'Drag to move the tools' and has the panels' menu on a right click.
+The Window menu has headings (Studios, Panels, Layout), Presentation once with Shots and Export under it; a ticked
+panel's line says whether choosing it closes it or brings it forward. The project's name opens the projects. Search
+is a small magnifier that widens; Escape and a × clear it. The gallery: beta marked alike, its '?' opens the note on a
+click; the Name box shows the name the map will get; Winding a slider Tight–Open; one count of real stars ('about
+980'); a form's words alike ('How many stars', 'Reach'); a Try-another number in its hover; Create star map waits for
+a list; a spreadsheet can be dropped on the list choice; each size says what it is for; after a map is made 'Made
+“…”' with Undo; a picture dropped on the gallery starts a flat map traced over it; the kind made last opens first.
+
+**Checked.** As D560; in the test browser the one map's name and sign, the Alt numbers, the tool's name on hover.
+
+**Left.** start-92 (names near the Sun overlapping in the Milky Way): needs placing labels in the 3D view, not small.
+start-97 (tab names cut): the tab strip is step 3j.2's. The kind sign is beside the map chooser, not on each line of
+its list: the list's lines are what the tests choose maps by. shell-66 was true already (D498: no Undo steps).
+
+### D558. Stage 3j.7: menus that work from the keyboard, panels that say where they go (17 December 2026)
+
+**Why.** Menus, panels and Search: keys told nowhere, names alike, lists too long.
+
+**What.** Alt+letter opens a menu of the bar (File F, Edit E, View V, Map M, Events N, Window W, Help H), the arrows
+move between menus. The History menu is called Events. File › 'Open or start a project…' (Ctrl+O), 'Keep a version
+now' (Ctrl+S), 'Export data for other programs…'. 'Delete this map' last in the Map menu, in red. Ctrl+M goes back to
+the last map; Ctrl+[ and Ctrl+] fold the left and right panels. Each page can keep named arrangements (Window › Keep
+this arrangement as…). A panel dragged by its tab says where it will land; Float puts it over the map; any tab shows
+its × under the pointer; the ≡ menu has no title and 'Close all these tabs' only for several. Search: ten results and
+'Show all', a solar system's own bodies first, the kinds named by their maps, where choosing goes, the last searches,
+the chosen line kept in view, what it looks through when nothing is found. Ctrl+K and Ctrl-drag to float in the list
+of keys; 'Comma' and 'Full stop' written out; the notes higher; the zoom buttons only over the map; no 'Map Maker' word.
+
+**Checked.** As D560; in the test browser Alt+F, Alt+W, Alt+V, Alt+M open their menus.
+
+**Tried and not kept.** The menus' letters worked out when the app loads: the menus' list is not ready yet then
+(an error at start); they are worked out when first asked.
+
+### D557. Stage 3j.6: windows that say less twice and keep the work in hand (17 December 2026)
+
+**Why.** The first 32 points of stage 3j's second half: windows with repeated buttons and words, numbers hard to
+read, and links that lost the window they came from.
+
+**What.** A double-click on a panel's edge puts back its first size. 'Drawing speed' named so, in the View menu. Sea
+level and Calendar in the Map menu. Prepare the Earth's heights: plain words, the piece counts in hovers, one blue
+button (the likely step), the free room kept on one line, and a note to zoom in when the whole world is in view. What
+is shown: its links return to it when the other window closes; slider values at the right end; 'In exports'. The
+cities offer one short line, 'Add them…', which opens Add cities with the rules filled in. The star screen's projects,
+versions and health windows look as elsewhere. Versions: the size in a hover, 'Show in folder' in a ⋯ menu; a key
+keeps a version at once. The projects popup sized to few projects; 'Earth and 1 more map'; Open only once a project
+is chosen; an empty name said under the box. New map from History or Timeline opens as a window, as on the star
+screen. Statistics: the written values on one line, the Remove words at one place, the hint in the empty box, a column
+pasted from a spreadsheet fills the values (with dates, when a line has one), 'between curly brackets'. New event:
+'Create and add another'. One name for the folder button: 'Show in folder'.
+
+**Checked.** As D560; in the test browser three values pasted into Statistics read 1,600,000, 2,500,000 and 300,000.
+
+### D556. Menus and windows, step 3j.5: the smaller windows in order (18 December 2026)
+
+**Why.** Step 3j.5 of the interface plan (D486): the remaining windows' layout.
+**What.**
+- **Folded**: Import borders' colours, dated shapes and matching distance under More, open when used (dialogs-79);
+  Names and labels' pixel limits under More (dialogs-95).
+- **Said on screen**, a few words under each, not only on hover: Borders within, Export data's ticks, the cities'
+  settings, an era's "quiet" (dialogs-128); "the Territory brush is taken up" beside Record what I draw next
+  (dialogs-101); "kept" where the plain Event type has no Delete (dialogs-158); a new layer's box shows the name it
+  gets ("e.g. Territory", dialogs-89).
+- **The drawing's question**: the day without the time (dialogs-115); what both choices share said once under them
+  (dialogs-114); the window grows downward from a fixed top, so Apply no longer jumps (dialogs-167).
+- **Event types**: an empty length reads "at once", its unit greyed (dialogs-103); Copy and Delete level (dialogs-156).
+- **Help**: the detailed-map test apart, as "Troubleshooting: …" (dialogs-111), a usual width until there are
+  pictures, a Close before it starts (dialogs-112), and "closing does not stop the test" said while it runs
+  (dialogs-113: the × already let it go on, as its hover said); Getting started in the usual frame (dialogs-105).
+- **Small looks**: the cities' and characters' sizes as sliders (dialogs-150); the reset arrows plainer (dialogs-151);
+  colour squares apart from their words (dialogs-149); group colours as dots beside tick boxes (dialogs-154); the
+  gallery's icons level with the names, cards wider (dialogs-141); "Which city" without a ▼ (dialogs-169); a new
+  event starts on the day, not at the minute playing stopped (dialogs-155); Splits off on in line (dialogs-104).
+**Measured.** Type check clean; build; a scratch run (Getting started's ×, the test's width 600, Names and labels,
+New layer's "e.g. Territory", Event types' "kept"): no page errors; `npm test` 1,316 pass, 0 fail.
+**Not done.** dialogs-124 (one look for headings in windows) waits for the look pass: it touches every window.
+dialogs-170 was done in D553 (the greyed line says "Make a second map first").
+
+### D555. Menus and windows, step 3j.4: projects and versions, the poster window, settings folded (18 December 2026)
+
+**Why.** Step 3j.4 of the interface plan (D486): the start's projects, versions and the windows' buttons.
+**What.**
+- **Projects**: the open project can be renamed (closed, renamed, opened again; start-27); one click on a tile's Open
+  under the pointer opens it (start-22); the name in the top bar opens Projects (start-43); no folder paths in the
+  footer or the Delete window (dialogs-67; the folder still on hover); "Places" counts cities and things on layers,
+  not countries (start-31); the ⓘ only once there are projects (start-16).
+- **Versions** (dialogs-73, -75): moments as the app writes them ("Today, 10:32", "16 December 2026, 10:47"); a
+  version renamed (double-click or Rename) or deleted (asked in a note: its saved copy goes for good), the actions
+  shown on hover.
+- **Poster** (dialogs-59, -81, -82, -129 to -133): widths with commas, "Print resolution", the limit whole, sizes and
+  bytes under Details; the star map's shots alike. Settings' screen "Sharpness" is "Screen pixels drawn".
+- **Settings** (dialogs-60, -83, -84): the five detailed choices under Fine-tune (open while one's own choices are
+  used); "Using: …" said only then; the help one short line each.
+- **Buttons** (dialogs-63): "Done", not blue, where changes apply as made (What is shown, Sea level, the sky's and the
+  galaxy's look, Settings, Label style, Your library, theme gallery); Data sources a plain Close. Export data and Send
+  to keep their Close beside the action (the texts pass).
+- Event types' Copy and Delete, the calendar's month and era × , show on hover (dialogs-102, -117); Getting started
+  names its places as links that go there (dialogs-106); map names in curly quotes (dialogs-125).
+**Measured.** Type check clean; build; a scratch run in the test browser (Settings fold, a version saved, renamed,
+deleted, Getting started's Territory brush link, Event types' hidden actions): no page errors; `npm test` 1,316 pass, 0 fail.
+**Not done.** start-4, start-5: examples (the user's wish).
+
+### D554. Menus and windows, step 3j.3: the bars quieter, keys for the projects, a gallery that makes at once (18 December 2026)
+
+**Why.** Step 3j.3 of the interface plan (D486; 33 points).
+**What.**
+- **Top bar**: "Keep this panel layout" and "Reset workspace" behind one small ▦ button (and the Window menu)
+  (flatcity-19); putting panels back says so, with Undo (shell-17); in the Window menu "Back to my kept layout" and
+  "Back to the first layout (forgets the kept one)" (present-114), and the panels called "Timeline panel", "Looks
+  panel", "Time bar" apart from the studios (shell-72). The ⑂ shows only once there is a second timeline, as
+  "⑂ Branches", never on Map Studio; the first branch from History › Branches… (dialogs-34). Under Undo a ▾ lists the
+  last steps by name, to go back several at once (shell-37; the names as made in this visit: the saved history keeps
+  only the next one's name). Search finds the map's tools too, under "Tools" (shell-34); a point or line found is
+  closed in on (journeys-14, partly: countries and events are not yet framed, the engine has no outline of a
+  territory to frame).
+- **Status line** (shell-13, -49, flatcity-49): one line, cut with … and whole on hover (on the Timeline page the
+  how-to only); a quiet "Saved" after each change is written; Ctrl+S (File › Save now) says "All saved."; History
+  Health named only with something to mend ("History Health (3)"), else a small ✓, nothing before any history.
+- **Keys** (start-42): File › New project… (Ctrl+Alt+N), Projects… (Ctrl+O), Map › New map… (Ctrl+Alt+M).
+- **Timeline page**: the small map half its column (shell-10); never a globe there, its ☰ offers Map and Terrain
+  (shell-9); at a laptop's size its right column narrower (shell-12, through D553's first layouts).
+- **Tool options row**: not in the Globe view (looks-48, partly: the row still takes its height, not laid over the map).
+- **New map gallery**: Enter in the Name box or on a card, or a double-click on a card, makes the map
+  (mapstudio-79); Earth, Moon, Mars… fill in the name only if it is empty or theirs, and another kind clears theirs
+  (mapstudio-77); each card one line until chosen, its own icon (region, city, a flat star map, a 3D one, own solar
+  system, own galaxy) (start-49); each kind's note one sentence, the rest under More… (start-70); the Blank map card
+  says it is plain sea whose ground cannot be shaped (start-73); the star map cards say which are flat with borders
+  and which 3D (start-61); no Cancel in the star map with borders' form (start-63); "Another" beside the Seed of a
+  custom galaxy and star map (start-59, partly: no preview); a generated planet's kind first under its label, then
+  its radius, then a picture a third larger (planets-68). Project names wrap onto two lines on their tiles (dialogs-69).
+**Not done, and why.** start-81 (a new Earth opening in History): kept in Map Studio in its Terrain view (D552,
+mapstudio-20), where its terrain, sea level and calendar are set; the note after it offers "Go to History". start-62
+(the star map with borders' four ways as cards): the form shows one way at a time already; left for a later pass.
+start-3, start-11: examples (the user's wish). start-13, start-48, mapstudio-78: done in D552.
+**Checked.** Type check; `npm test` (1,316 pass; the Timeline page's first layout in `studios.test.ts` brought up to date); build; a scratch run at 1,440 × 900: the gallery's planet form, Enter making the
+Earth, the ▦ menu and its note with Undo, no ⑂ with one timeline, Ctrl+S, the Undo list of three steps, search
+finding the Border pen under Tools, File › New project…, the Timeline page's half-column map (pictures).
+
+### D553. Menus and windows, step 3j.2: one row of bars, panels that fold, fill the window and come back, notes instead of grey questions (18 December 2026)
+
+**Why.** Step 3j.2 of the interface plan (D486; 34 points, and views-58, -59, -88, history-62 sent here).
+**What.**
+- **Bars** (shell-19): at 1,880 points wide or more (the user's 1,916) the studios' bar sits in the menu bar's row: one
+  row, not two. Narrower, as before. (shell-39) Where no time bar or timeline shows the date (the Looks page), a small
+  date chip in the bar shows and changes it. (shell-46) A city map's Look and its colours moved from the bar to
+  Properties › This map.
+- **Panels** (shell-20 to -25, -30, history-62, views-88): a group of a column folds down to its tabs (▾ beside its ≡,
+  or the ≡ menu); a double-click on a tab fills the window with that panel, again (or "Show the other panels") puts it
+  back; a floating panel's ≡ has "Put … back" (and a double-click on its title row); Esc calls off a tab being dragged;
+  closing or moving a panel leaves a note with Undo ("… closed. The Window menu brings it back too."); tabs that do not
+  fit wrap onto a second row; a panel alone in its group (the map, the time bar, Properties) shows its row only under
+  the pointer, laid over its corner; a tab's × only on hover. (shell-26) History's Looks is folded while nothing is
+  chosen (opened by hand, by choosing something, or Window › Looks). (shell-29) Below 1,600 points wide the pages'
+  first layouts have narrower side columns: History's map at 1,440 is 914 points (63 %), was about 800.
+- **Menus** (shell-33, flatcity-46): a greyed line says why under it ("Make a second map first", "Only on the Earth's
+  maps", "Not on space maps"). The lines that never work on a flat, city or space map stay, greyed and explained: the
+  menus keep their shape (D499); hiding them is left to the user. (dialogs-18) Map › Statistics…, History › Event
+  types… and Branches… bring the Timeline page's panel forward there, the window elsewhere. (dialogs-46, -50) Names
+  match: "What is shown…", "Export data…", "Names and labels…" (the window too), "Branches (alternative timelines)…".
+- **Search** (shell-35, -36): results under small headings by kind (Countries, Cities, Events, On the layer Battles,
+  Commands…), the best match's kind first, the best match first within each (kept for Enter; not alphabetical);
+  after a result moves the date, map or view, a note offers Back.
+- **Questions** (dialogs-47, -56): the browser's grey boxes are gone from twelve places. Deleting (countries, events,
+  branches, types, relationships, shots, features) is done at once with a note and Undo; a draft discarded has "Bring it
+  back"; Restore of the open project is done with Undo, of another project asked in a note. The out-of-date warning
+  of Properties' Delete is now the list's. Left: the question about a damaged project at opening (before the app).
+- **Windows**: New event's description under More, its groups one line "In: … ▾" (dialogs-32); Calendar's Start from
+  shows what it started from and asks (a note) before replacing typed work (dialogs-42); a small line of each statistic
+  beside its values (dialogs-31); Names and labels: the cities' three sizes together with how they combine (they
+  multiply), the same words and units for countries and cities (outline, % of the letter size) (dialogs-29, -147); the
+  star screen's Information sign drawn as a letter (dialogs-51); the sky samples' names wrap, and the map's finder moves
+  out from under a side window (views-58, -59).
+**Not done.** dialogs-44 (a picture before Restore): drawing a stored version off-screen has no cheap way; left for a
+later step. The top bar's ⑂ keeps its sign (dialogs-46's last part); Settings keeps its title.
+**Checked.** Type check; `npm test`; build; a scratch browser run at 1,916 × 1,118 and 1,440 × 900: one row, Looks
+folded, the map's row on hover, a greyed line's reason, double-click across and back, close and Undo, Esc during a
+drag (layout unchanged), New event's folds, search headings, the Looks page's date chip, the map 914 wide at 1,440.
+
+### D552. Menus and windows, step 3j.1: a first start with two choices, the first map in Terrain, windows that move and keep their buttons (18 December 2026)
+
+**Why.** Step 3j.1 of the interface plan (D486; 33 points, and mapstudio-20 sent here by 3i). The first start was one
+line in an empty box; a new project took a window and then a gallery whose Create button sat below the window's edge;
+a new Earth opened without its heights; windows about looks covered the map they set; tall windows hid their buttons;
+none could be moved; questions after drawing came again for every stroke and every border point.
+**What.**
+- **The start** (start-1, -2, -12): the first start shows two big choices (Start a new project, Open an example); a
+  project is chosen when the window opens (the last worked on, or the open one) with a big "Carry on with …" (Enter).
+  New project's name is optional: left empty, the project is named after its first map (`store.autoNamed`; the
+  gallery's optional "Project name" box; `renameOpenProject` closes, renames and opens it again before the map is
+  made, so its Undo is whole). The window was kept for its one box (Enter goes on): a typed name, and the tests, use it.
+- **The gallery** (start-44, -45): until the first map exists, Map Studio is the gallery alone (no lists, Timeline,
+  tool strip, workspace buttons, hints or History Health); the chosen kind's settings and Create stand beside the cards,
+  always in view (under them, fixed at the foot, where the panel is narrow). After a map is made a note names its next
+  step with one button (start-77): History, Link it…, Ground or Layout.
+- **Terrain first** (mapstudio-20): a new planet map with heights opens in its Terrain view (the view only). Four e2e
+  files that draw on a new Earth choose Map first.
+- **Windows** (dialogs-11, -13, -16): the title row and the buttons stay while the middle scrolls; Esc closes five
+  more; every window moves by its title row and opens again where it was left (`window-drag.ts`, by its name).
+  What is shown, Sea level, Label style, Prepare the heights, Export a poster and History health open at the side
+  with the map clear and usable (dialogs-8, -20, -35: Show event keeps the list open). What is shown has three parts
+  with links at its top, and View › Terrain look… opens it at the terrain (dialogs-9).
+- **Drawing questions** (dialogs-6, -7): after a drawing answered with an event, "Keep drawing into it without
+  asking" (recording); a border point is asked about once per tool, and while recording moves from the date viewed.
+- **Poster** (dialogs-17, -21, -22): choices kept, a larger sheet picture, the window closes while drawing goes on.
+  Import borders takes dropped files and closes while importing (dialogs-45, -22); a main button that cannot be pressed
+  is grey and says what is missing (dialogs-48). Add today's countries and cities and Export data keep their last
+  choices (dialogs-17). Settings' choices fit (dialogs-23). History health: plain words, Upkeep only with something to
+  tidy (`hasUnreferenced`) (dialogs-55, -36). Export data's dates in plain words (dialogs-52); plain words in seven
+  windows (dialogs-15). Keyboard shortcuts: grouped, searchable, a letter says where it works, both Redo keys on one
+  row, both double-clicks (dialogs-39, -40, -162). The Timeline's Properties with nothing chosen: one line (shell-4).
+- shell-2 was already built (D495, D518: the small map's ☰ holds its views, zoom, whole map and Follow).
+**Not done.** start-9, start-10 (examples: the user's wish). dialogs-20's outline of the sheet on the map: the sheet
+always holds the whole view and more, so the map moved beside the window and the larger picture show it instead.
+dialogs-43: the smart brush still stops twice; with "Keep drawing into it" the second stop goes.
+**Checked.** Type check; `npm test` (pass); build; a scratch browser run at 1,440 × 900: the welcome, Enter in New
+project, the gallery alone with Create in view, the project renamed "Earth" in its Terrain view, the Timeline's quiet
+Properties, `?` and the shortcuts' search, the poster at the side dragged and opened again where left (pictures).
+
+### D551. Views and links, step 3i.5: the View button plain, keyed and explained; a link named one way, with a way back (18 December 2026)
+
+**Why**: the review's 31 points on the View button, the globe's menus and links between maps (D485, `UI_REVIEW_PLAN.md` 3i.5).
+
+**What**:
+- The View button: drawn like the other buttons, one width (no shifting of the bar); a plain label when the map has one
+  view (views-44, which settles shell-31); arrow keys and Enter in its menu; hints on hover, a reason under a greyed
+  choice; keys 1 to 9 shown beside the views; its footer only the first three times; "saved with the map"; in
+  Presentation a line on where globe films are made; new icons for 3D and Chart.
+- Greyed menu items say why (views-76); "Prepare the Earth's heights…" moved to the File menu; the globe's Earth choice
+  says which planet. Choosing Globe while history plays says that it stopped. A galaxy's greyed Picture opens Render….
+- Links: one wording everywhere ("Karakorum, a city on Earth") in the crumb, Properties and the Maps list's menu; "Open
+  Earth at Karakorum"; an example in the hint; the link group one line until a link exists; "Its other N maps…" past
+  four; Undo in the note after deleting a map; "New map…" left out of a map's menu; the globe notes hidden.
+- After going up a link (the crumb), "← Back to {map}" beside the map's name, and Alt+← (views-102). The map chooser
+  at the top shows linked maps under their wider map (views-101). The small map's panel on the Timeline bears the
+  map's name (views-41). The ⌂ hint begins "Whole map" on every map (views-56).
+
+**Checked**: type check, unit tests, build; a look in the test browser at 1,916 × 1,118 (the View menu).
+views-74 (ragged menu edge) is already even: every item keeps the tick's room (D517).
+
+**Left**: views-60 (level planet names: a change to the drawing, stage 4), views-100 (linking by dragging: stage 4),
+views-88 (cut tab names: step 3j's tab work).
+
+### D550. Views and links, step 3i.4: solar systems, the globe's panels, the link window and the star panel (18 December 2026)
+
+**Why**: 31 points of the review (3i.4) on solar systems' buttons, the globe's Look and films, the link window, and
+several Properties panels.
+
+**What**:
+- Solar systems: Chart in the View menu (space-20); "Sizes and moons…" in the View menu under Side by side; the
+  caption that repeated the date and the distance switch is hidden (kept in the page, for tests and screen readers);
+  in Side by side, Chart is never lit (Side by side wins). Own systems: adding only in Map Studio, the top-left buttons
+  only once a star exists, "Add a moon…" says to add a planet first, au in plain words.
+- The globe: Drawing, Speed test and Credits folded under "Technical"; the Look panel no longer repeats "Shown as";
+  "world time" instead of UTC; the height readout only while the pointer is over the globe or it moves; places and
+  paths named apart ("At the Space Station's height", "Ride a station's orbit", "From a low orbit").
+- The link window: "On the map" first; one possible kind shown as plain text; the place box has its own suggestion
+  list (all names, not the first 2,000) with "+ New city “X”"; "Create" (stay) beside "Create and open";
+  "+ Map in the Maps list".
+- Properties: the Earth is "The Earth (a globe)"; "+ New event on {date}…" on the Timeline page; a change's
+  timing in plain words, × at the end of each change row, the event's groups as labels with "+ Group", its type's
+  colour beside its name; a line or area's panel in folding groups, Delete last, its steps in words; the star
+  panel's headings as folding groups; "Versions and backups" a link in Getting started.
+
+**Checked**: type check, unit tests, build; the event panel in the test browser.
+
+**Skipped**: views-107 (linking the Galactic Ages example's maps): examples, the user's wish.
+**Left**: views-58, views-59 (the sky Look window's cut sample name and the search under it: step 3j's window sizes).
+
+### D549. Views and links, step 3i.3: the thing panels in plain words (18 December 2026)
+
+**Why**: 31 points of the review (3i.3) on the panels of countries, cities, people, relations, events, points and
+the building tools.
+
+**What**:
+- Words: buttons say what they do ("Abandon it on…", "End it on…", "Rename from {date}…"); "Notes and pictures"
+  everywhere; "Where it is" and "Map of its own" named apart; one wording for maps of things; the layer kinds say
+  what they hold; the war hint names Looks › Front lines; disasters "Drawn the older way: …"; Seed is "Arrangement"
+  with a Shuffle; directions offer compass points beside the degrees; "How it happens" short names, the rest in the
+  hint; importance "Not set".
+- Numbers: areas rounded ("about 15.8 million km²"); times without 00:00 on maps that count in days; positions as
+  "47.20°N, 102.85°E"; a city's places with the country it lay in then.
+- Layout: groups divided by thin lines under plain headings; one-line rows; × to remove, the same everywhere; the
+  rarer Territory parts under "More"; the reset arrow only when a value differs; "Rename from this date" as ✎ beside
+  the name; the With list grouped by kind with a find box; group members with × and "+ Add the chosen"; pictures
+  can be dropped on the pictures part; "Put a city here…" for a clicked place; changes say what, how much and where
+  ("gains about 12,000 km² near Kiev").
+
+**Checked**: type check, unit tests, build; the country and event panels in the test browser.
+properties-89 (a faction's first group titled "Country") no longer arises: that group went with D547's ☰.
+
+### D548. Views and links, step 3i.2: views without clutter; Properties laid out to be read (18 December 2026)
+
+**Why**: 31 points of the review (3i.2) on the View button's place in each page, the map's own buttons, the globe's
+help and Properties' layout.
+
+**What**:
+- Views: shell-32's keys (1, 2, 3…, ` for the next); Presentation's View button reads "Shots show:" (views-17); the
+  globe's two plays named apart ("▶ Run the clock", "⏵ Play history"); the globe's help line in full for three
+  visits, then a ?; the status line keeps each page's help with the globe; the frame meter off at first; a blank
+  planet shows Terrain greyed with the reason. Side by side and Orbits only from the View button (views-21); the
+  galaxy's switch named "3D | Picture" as the View button (space-26, its second choice: kept on the map for the
+  render panel beside it); the preview with no shot on Presentation shows no Map Studio buttons (views-26).
+- Properties: the name, colour and Design… stay at the top while scrolling; the links group not on the Timeline page;
+  settings opened in place keep inside the panel, their headings no bigger than the group's; the group's Looks
+  paragraph one line; "Same look as its layer — change…"; the present-day borders tick also on a country's panel;
+  owners sorted by name; Getting started's words for flat maps. Properties and Looks share the column by what they
+  hold; under 1,000 pixels high they act as two tabs (flatcity-103 too).
+
+**Checked**: type check, unit tests, build; History at 1,916 × 1,118 with a country chosen.
+
+**Left**: views-10, views-11, views-12 (the Timeline's small map: its overlays, own framing, following an event: step
+3j with the preview's layout); views-39 (signs on places with maps: stage 4); mapstudio-94 (one corner for zoom
+buttons on every map: step 3j); mapstudio-20 (new maps open in Terrain: it changes the first look of every map and
+many tests: for the lead to place, recommended with 3j); properties-115 (the flat thing panel made like the others:
+step 3h's follow-up).
+
+### D547. Views and links, step 3i.1: Properties edited in place, with its rare settings behind one ☰ (18 December 2026)
+
+**Why**: 31 points of the review (3i.1): Properties cut off, names in boxes, rare settings on every country, removing
+done four ways (D485, `UI_REVIEW_PLAN.md` 3i.1).
+
+**What**:
+- New shared parts (`PropParts.tsx`): the name edited in place at the top (click, or F2; Enter keeps, Escape brings
+  back), the colour square that opens the colour picker, one ☰ for a thing's rare settings (type, locked, delete),
+  notes that grow with their text.
+- A country: its kinds only those that fit the map; "Go to its first/last date" when it has no land then; the five
+  changes nearest the date with "Show all (N)"; a change clicked opens its event with "← {country}" back.
+- Nothing chosen on History and the Timeline: the map's name, "Click a country, a city or an event to see it here",
+  the borders guide and the way to Map Studio (History) or the story in a few numbers (Timeline); the rest folded.
+  Getting started opens by itself only while the project is new; its brush step a link; "Versions and backups".
+- The speed of the working view only in Edit › Settings (dialogs-24, so properties-18 too). Precedence under "More",
+  "Wins over other events at the same moment". "Record into this event" moves the clock into the event. A group's
+  "Choose all" keeps the group shown. Deleting is a red button at the foot everywhere. The app says it is dark
+  (checkboxes, scroll bars). The globe's buttons in "Go to ▾" and "Camera ▾". The note when tiles cannot be fetched.
+
+**Checked**: type check, unit tests, build; in the test browser the country panel and its ☰. The workflow test's
+steps that used the moved parts were changed to match (the lead runs it).
+
+**Left**: properties-44's map outline on hover of a change (no outline drawing exists; stage 4). Leftovers done here:
+the CompareBar hint's "(D150)", the city map's "Countries" heading in Getting started, feedback-45.
+
+### D546. Space maps and planets, step 3f.7: own solar systems and a star's panel, worded once (18 December 2026)
+
+**Why.** The last of stage 3f: an own solar system named one action four ways, repeated its choices in notes and
+hid why a link was grey; a star's panel and the speed settings showed what does not apply.
+
+**What.**
+- Own solar system: the planet's menu without the general "Add a moon…", the rest under one "Add" heading (space-40);
+  the dialog's button "Add a star", as the menus say (41); a grey "Add a moon…" says to add a planet first (42); star
+  kinds "Sun-like star · as heavy as the Sun" (43); no line repeating "in the middle of the system" (44); the map
+  note only once its box is ticked, the rest in the box's hint (45); "1 au: the Earth's distance from the Sun" said in
+  the orbit's line (46); Remove marked as a removal (48); a planet's row "Distance", the date in its hint (49); a
+  moon says whose it is once (properties-94).
+- A star's panel: Held by with Give to… there (space-50, via D542's 51); Kind and Direction in words with the codes
+  in hints (100, 101, D542); the source folded to "Source" (102). The speed settings on a space map show only
+  Sharpness (116). Lists: "light-years" (89's last place).
+- Done earlier in this stage: 11, 14 to 16, 18, 29, 83, 85, 88, 89, 91 to 93, 117 (D540).
+
+**Checked.** Type check, build; the test browser: star kinds' words, a planet named "Star 1 b", the distance asked
+at once and kept (2 au), no map note until ticked. `npm test` (the whole suite).
+
+**Left.** space-65 across the whole app (see D544). The Galaxy Studio's 29 points, reworked in another session.
+
+### D545. Space maps and planets, step 3f.6: the looks' drawers and the tools' lists say what they do (18 December 2026)
+
+**Why.** The stars' look drawer offered a third copy of 3D or chart, "Back to…" before any change, "Chart:" on ten
+names, light-years on a solar system; Sizes and moons was titled otherwise and had two "Fit screen"; the tools'
+owner list was cut and could not make a new power.
+
+**What.**
+- How the stars look: on a solar system "How the solar system looks" with au for its chart (space-56 title, 60); the
+  map's own way (3D or chart, for shots and exports) folded, open when it differs from the View (21); "Back to…"
+  only after a change (63); the Charts group's names without "Chart:", and "These also show the map as a flat chart"
+  (62, 64); "The Sun as a star (photographed)" apart from "Telescope" (61); the tint's colour once it tints (68); the
+  realms' paragraph in the heading's hint, its hint plain (69, 70).
+- Sizes and moons: one name, "Fit the sizes" and "Fit the spacing", short choices with details in hints, amounts in
+  % on the label's line (space-77 to 80).
+- Star systems and Lanes: "Nobody", and "New country or faction…" at the list's end, made and given at once
+  (space-53, 54). Render sizes "Twice the screen" (32).
+- Done earlier in this stage: 9, 12, 17, 30, 31, 81, 86, 88, 98 (D540).
+
+**Checked.** Type check, build; the test browser: the drawer's title on a solar system, no "Back to" at first, the
+owner list (one picture).
+
+**Left.** space-58 (look pictures drawn as a solar system: new drawings), 66 (the reset ring alone under its slider
+in Sizes and moons: the shared reset control), 87 (the bottom row's heights: the row is gone from solar systems since
+D540, left for galaxies), 104 (an own body's colour in the Looks panel), 107 (a note atop Places on space maps) and
+115 (no tool rail on space maps in Map Studio): the last three are the Looks, lists and rail, shared with the
+History stage meanwhile.
+
+### D544. Space maps and planets, step 3f.5: the studio's and the looks' words, one form each (18 December 2026)
+
+**Why.** The Planet Studio said things twice (set by hand, edits waiting, new land), in jargon (First month, Events,
+km of water) and the looks of stars and galaxies mixed '1.6', '×1.00', 'none' and '100%'.
+
+**What.**
+- Planet Studio: the edits' kinds by short names, the long ones in hints (planets-72); Today at the time slider's end
+  (73); the status's first words, the rest in its hint (74); the models' line behind a ? (75); the new-land note
+  once, with Got it, and the mark a small dot with its words in the hint (76, 77); "Left alone, the tides would…"
+  with no tag when nothing was set (80); the kind started from stays marked "(changed)" (83); "my own value" once
+  (84); water as × the Earth's, the depth in the hint (87); biomes moved up with ↑, the note says so (88); "What
+  happened to the planet", "+ Geological event" (89); why Add this edit waits, beside it (90); edits waiting said
+  once (91); "Month 1 (like January)" (92); "· click a place to ask why" under the picture (93); the gravity's units
+  kept together (95); the orbit drawing in step 1 only (96).
+- Small headings in normal letters in the studio, the looks and the globe's sheet (planets-97, space-65 there).
+- How the stars look and How the galaxy looks: every amount in % (space-67); places "Symbols by kind" / "Stars" (71);
+  "Rings, and directions from the Sun", the rim's numbers explained in the hint (72); "Background" (73); "The bright
+  middle", the astronomers' name in the hint (74).
+
+**Checked.** Type check, build; the test browser: the studio's checks again, "Earth-like (changed)" (one picture).
+
+**Left.** planets-86 (marks on the slider's bands), 94 (one zone instead of two in What follows), 118 (a choice of
+light direction for relief shading: the shading's code takes one fixed sun); headings in capitals elsewhere in the
+app (space-65's "across the app"): a style shared by every screen, for the lead to decide with the other stages.
+The long suite's water and status assertions follow (not run here).
+
+### D543. Space maps and planets, step 3f.4: making a planet, from the gallery to the studio's keys (18 December 2026)
+
+**Why.** The gallery's planet forms were long paragraphs with jargon and two names for the same kinds; a blank planet
+said nothing of where to start; the studio forgot where one was, had no keys, and its column jumped once the history
+was worked out.
+
+**What.**
+- Gallery: the Earth through time and the Planet Studio say one line, the rest under "More about it", the sources in a
+  hint, "250 million years ago" (planets-70, 104); the quick planets "Ocean world" and "Hot desert", as the studio's
+  kinds (71); the blank map's size chosen stays marked (101).
+- A new blank planet says in one line where to start, until anything is drawn on it or it is given land (61).
+- Planet Studio: opens again at the step and layer last used, for this visit (78); keys 1 to 8 for the steps, Space
+  plays the history, the arrows step through it (79; the studio's key hook gains `other`); room kept under the
+  sliders of steps 1 and 4 for the marks that come (85).
+- "Test this computer…": "checks how long detailed planets take on this computer" (122).
+- Done earlier in this stage: 62, 63, 66, 107, 109 to 117, 123 (D540).
+
+**Checked.** Type check, build; the test browser: the blank planet's line, key 4 opens step 4.
+
+**Left.** planets-82 (dots along the polar edges in the Terrain view: a drawing fault to find in the relief's edge
+handling, a medium piece); planets-105 (the Timeline panel beside the gallery's first map: Properties' part done in
+D540, the panel's own is the Timeline stage's).
+
+### D542. Space maps and planets, step 3f.3: space maps' windows, tools and stars in plain words (18 December 2026)
+
+**Why.** Remaking stars silently gave held stars to other stars; a new moon vanished in its planet's dot; the space
+windows ignored Escape; a solar system's tools spoke of stars; a star's facts were astronomers' figures.
+
+**What.**
+- Other stars / Another galaxy: the button says how many held stars will become other stars, and after it a message
+  with Undo (space-28). A new moon brings the view close to its planet (39). "Give to…" under Held by, as the tool
+  gives (51).
+- How the stars look, How the galaxy looks and Sizes and moons close with Escape (75); Sizes and moons closes when
+  Side by side, the map or the page changes (76). On a flat chart the caption's note says what the numbers by the
+  names are (90).
+- On a solar system the Star systems tool is "Planets", its options and the status bar say "Click a planet", Lanes'
+  hint speaks of planets (history-76).
+- A star's facts: "a white star", "about 22 times as bright as the Sun", "behind, where the Sun has come from"; the
+  figures in hints (properties-95).
+
+**Checked.** Type check, build; the test browser: Escape closes the look, the tool is Planets, Give to… shown,
+Sirius's facts in words.
+
+**Left.** space-103 (the Looks page's parts for space maps: a medium piece of its own); space-105, 106 (fold Effects,
+Layers and Areas on space maps: the dock's tabs are being reworked by the History stage meanwhile, so left for after
+it, not to clash).
+
+### D541. Space maps and planets, step 3f.2: the Planet Studio speaks plainly and keeps its controls at hand (18 December 2026)
+
+**Why.** The studio's settings were textbook words, their values apart from their names, their why across the window,
+its name and Use button only in step 7, and the work under way said twice, far apart.
+
+**What.**
+- Each value at the end of its label; a click on it types an exact number (planets-35). Plain names with the term in
+  the hint: How oval the orbit is, Length of a day, How the surface moves… (planets-53). Carbon dioxide in parts in a
+  million, clouds and sea in %, air in bar with two digits (planets-46).
+- A setting's explanation just under it while it is the one moved; the side's box keeps presets and the rest (36).
+- Name and "Use this planet for a new map" in the head, seen from every step; edits still waiting said there (planets-7,
+  longwork-27 first half). The steps as two columns of tabs (52). Seed once, in step 3, with Another (34); More
+  settings only in steps 1 to 3 (54).
+- The work under way once, over the picture, with its bar and Stop (37, 43 first half). Layers in five groups (39).
+  What follows: its main lines, the rest under More (40). One name, Re-run the history, with why edits wait (42).
+- Help paragraphs of steps 7 and 8 behind a "?", a waiting edit's text and figures folded (45); no D-numbers in its
+  texts (33). An event as one sentence with × at its end (48); a biome's warmth and rain named (50). The plates' key
+  as swatches, totals in its hint (57). The card's heading as written, its scroll seen (58).
+- Gallery: the card is "Planet Studio" (planets-32). Own solar system: a planet named after its star with b, c, d
+  (else "Planet 2"); moons' planets with their distance; the distance asked at once, filled in (space-36, 37). How the
+  stars look: Planets first (space-57); Seen as and Lines down hidden while side by side (space-59).
+
+**Checked.** Type check, build; the test browser: value typed 1.52, the why under Distance, Another seed, 420 parts
+in a million and 50 %, no More in step 4, the picture's work note (one picture).
+
+**Left.** planets-38 (a sharper, larger picture: the engine draws 720 px), 41 (edits marked on the picture), 44
+(kinds with pictures), 47 (the card's monthly chart), 55 (events and edits as one list), 59 (readouts' words), the
+new map's progress in its middle (longwork-27): each a medium piece of its own. planets-43's heights before the
+climate need the engine to hand them over earlier.
+
+### D540. Space maps and planets, step 3f.1: space maps calm, findable and kept on this computer (18 December 2026)
+
+**Why.** Stage 3f of the interface plan (D486): the space maps and the planets. The space maps showed seeds, jargon and
+a row of buttons over the picture; their search found the wrong things; the solar scale was an Undo step.
+
+**What.** (Points from 3f.3 to 3f.7 done here too, where they sat in the same code.)
+- Space maps: the short caption at the bottom left, the full note under ☰ without the seed (space-9, 29, 81); Look…
+  and the zoom at the bottom right (space-8, 25, looks-140); remakes "Other stars…" without a number (29); an empty own
+  system shows no finder (34); no + Star on the Timeline (4); ⌂ "Whole map" (91).
+- The finder folded to a magnifier, × to clear, results wide enough, a body's kind once, one letter matching names
+  only, the Sun named "Sun" (shell-44, space-11 to 18, 92). Search names a body's map (119).
+- Solar system: Distances (true or compressed) a switch kept on this computer, not an Undo step, also in View
+  (mapstudio-131, space-19); new ones compressed (84). Right-click menus on space maps (input-15). View menu: Earth-only
+  guides hidden elsewhere (planets-49); "show" hidden on space maps (space-108). Map menu entries (space-110).
+- Galaxy: the render a small chip while it works, its size remembered (space-30, 31); names not overlapping arms
+  (82), larger (86); rings "N light-years", haloed, unlabelled near the middle (83, 89, 93, looks-141); no blue edge on
+  Render (88).
+- Globe: its date the map's, the clock folded to "Sun and sky", speeds in words (space-94, planets-16, 17, 62, 63);
+  one set of look names, "Globe look…" (18, 107, space-98); smoother sheet (109 to 117); flying over unlit (12).
+- Planet maps: the terrain's ☰ and the zoom in a corner (planets-19, 21); relief offer as buttons with a test
+  (20, 123); notes short with details in hints (65, 66, 119); "Today" for geological dates (24, 67); right click
+  opens the Planet Studio (28); a blank planet given land from Properties (planets-10, mapstudio-6); Properties
+  names the kind of map (space-56, 117).
+
+**Checked.** Type check, `npm test`, build; the test browser (solar, own, blank planet): every check passed.
+
+**Changes for the long suite** (not run here): space notes without seeds, "light-years", new solar maps compressed,
+`solar-scale` now two buttons, `galaxy-rendering` a chip, the studio's values in their units (D541).
+
+### D539. History page, step 3b.3: right clicks, notes after a stroke, the Time bar's marks (17 December 2026)
+
+**Why**: stage 3b.3 (37 points): what the map can do was hidden in tools; a stroke changed things silently.
+**What**: a right click on the map in History offers what is under the pointer (draw its land, rename, colour,
+show) and "Put a city here…", "Start an event here…"; with the place tool and nothing chosen, a new city or person
+there. Ctrl+Shift+click with the brushes picks up the owner under the pointer. After a stroke a note "Given to X
+from date" with Undo; a new event is no longer chosen away from the drawing. The events' menu: "Record into this
+event" first. The Time bar's ticks softer, the date's line plain; the steady date only while playing. Characters'
+places in words ("in Country"). Planned events in History: "press Record into this event, then draw on the map".
+Annexation in plain words ("One takes all the other holds", the rest on hover).
+**Checked**: as D537.
+**Left for later**: history-59 (Guides toggle), 62, 63, 67 (tab strips and zoom buttons: shared with Map Studio,
+3c), 86 (parcels → km²), 96 (recent owners first), 97 (a Border pen icon), 107, 108, 110 (the rest of the panels),
+114, 115, 132 (brush folds and a flow speed slider).
+
+### D538. History page, step 3b.2: answers kept, deletes with Undo, plain words (17 December 2026)
+
+**Why**: stage 3b.2 (37 points): the drawing box asked every time; deletes asked to confirm; words of the engine.
+**What**: the drawing boxes (territory, border points, areas and lines, split) sit at the side, say "From X on" /
+"As if always so" / "In an event", remember the last answer, and offer "Use this answer until I change the date"
+(`answers.ts`), which answers them by itself. Deleting a country, event, layer item or relationship, and a draft,
+happens at once with a note and Undo. Properties: a country's Territory first, "Holds land from X to Y · go there",
+Getting started a line once a country exists; Looks in History short (colour, the rest folded). The lines tool
+offers "+ New layer" and a line kind. Words: Regions "States"/"Countries", Advance "Advance"/"Buffer zone"/"Zones of
+control", "Slowed by mountains and seas", "conditions layer", the cities' source on hover. Regions only on maps of
+the Earth (not invented planets, the ancient Earth, flat or city maps). "Another shape" only once one is placed.
+**Checked**: as D537 (same commit of code).
+**Left for later** (no time in this step, each small): history-18, 30 (the hint strip and tool names on hover),
+history-33 (Give to's first owner), 68 (Disaster's last kind), 70, 71, 75 (folds into the layer's menu and Drafts ▾),
+78 (a note on planets with no land), 105, dialogs-54.
+
+### D537. History page, step 3b.1: the Time bar, the lists, a column fewer (17 December 2026)
+
+**Why**: the review's History points (stage 3b.1, 37 points): the Time bar said little, the lists took room, the
+drawing tools' strips ran to three lines.
+**What**: the Time bar: "● Record into…" (the events near the date first, typing finds any word of a name), while
+recording "Recording into" with the change length in a ▾ and Stop; Play with speeds and loop in a ▾; the strip with
+faint years, softer ticks, a chosen country's own ticks in its colour (`country-changes.ts`), hover names the event
+and who gains land, a red arrow when the date lies off the strip, "whole history". |◀ ▶| step change to change;
+PageUp/PageDown a year. The recording banner shows once (the Time bar in History). The lists: "Countries" with
+"+ Country" and a ▾ (new group, label style, today's countries, import borders); one-line rows; double-click shows a
+thing on the map (`go-there.ts`); the chosen row and the date's line in the events scroll into view; cities sorted
+by country. Looks a tab behind Properties in History; the lists column folds on windows 1,500 px wide or less
+(history-11). A new round map opens on its land. Conditions' timing and Disasters' ground and wind in a ▾
+(`FoldOut.tsx`); tool hints on one line, all on hover; "+ Character" and "+ City" in the place strip.
+**Decided**: Start stays visible in New event (only Type, Description and Groups fold); native choosers kept (tests
+and keyboards rely on them) with any-word typing; a country's ticks are its gains, renames and annexations, not
+its losses. The code of 3b.1 to 3b.3 shares files, so it is in this one commit; D538 and D539 say what is theirs.
+**Checked**: type check; `npm test` 1,316 pass; build; a browser run at 1,916 × 1,118 (History empty, the drawing
+box, the Disasters strip with the Play menu): two faults found and mended (the strip's years were cut by the
+status line: the strip 28 px; years doubled when zoomed close: whole years only). e2e files changed where testids
+moved (+ Country, the ▾ menus, the Play ▾); `workflows.e2e.ts` not run (the brief).
+**Not kept**: an always-reserved room for the event part of the drawing box (it left a large empty box).
+
+### D536. The Looks screen, step 3d.4: fewer squares and signs, one word for strength, city looks' leftovers (17 December 2026)
+
+**Why.** The review's last Looks points (D485) were small: buttons of signs only, three words for how strongly a
+thing shows, elevation always open, three fill buttons, a cramped foot, and two leftovers of city maps.
+
+**What.**
+- A look: Elevation and the fill's strength folded under "More", what elevation does said there (looks-66, -67);
+  "Strength of the fill (%)" beside the other strengths (looks-68); an effect's Copy and Remove in words
+  (looks-114); its changes over time in plain words: "Beat while the film plays", "How far", "One beat every
+  (seconds)", "Kind of beat", "How it speeds up" (looks-116); the foot in one column (looks-35).
+- Fill: a flag, a picture or a video behind one "Fill with a picture…" button (looks-64).
+- Fields from one left edge, an area's or line's controls in an even grid (looks-127, -128); messages kept clear of
+  the status line (looks-142); the parts' eyes without a button's fill.
+- Landed in 3d.1 and 3d.2: buttons shown only once usable (looks-80); one colour square at a country's head
+  (looks-117, -118); no repeated "Looks" heading (looks-121); "How its changes appear" for an event (looks-126); the
+  Label style window's preview a country of the project and resets named for what they reset (dialogs-94, -146);
+  "Not in this shot" on the Shots page (scale-28); Looks over Effects on the Shots page (looks-137); a drawing's part
+  named once (looks-132); sliders for the layer's strength (looks-69, in part).
+- City maps: the chosen look's colours as chips beside its name (flatcity-86; a picture per name in the list is not
+  possible in the computer's own list); the look's colours window kept within the map's height, never over the
+  timeline (flatcity-99).
+
+**Checked.** Type check; `npm test` 1,317 pass; build; the test browser on Looks and History (three effects, a press on
+the label opening Label, Fill with a picture). The vertical slice e2e stops at its fourth step, "Create a country",
+the same on the commit before this work: History's Countries panel is too short for the new country's form.
+
+**Left.** The label's font, size and colour outside Own look (looks-98); a size for the round marker (looks-124:
+the renderer); the status line's long tool help only at first (looks-96: with D500's help counts); the solar
+system's buttons and crowded names (looks-140, -141: the space map's own pass).
+
+### D535. The Looks screen, step 3d.3: the map answers, Parts says what is set, the words match (17 December 2026)
+
+**Why.** The review (D485) found Parts saying fixed phrases and colour codes, a person's marker named four ways, a
+drawing's mode in hard words, a drop box always showing, and the map not leading to a label's settings.
+
+**What.**
+- The stage (landed in 3d.1): no dark band past the poles (looks-4); keys A and F (looks-63); framings as buttons
+  (looks-113); Alone mutes the rest (looks-94, -147); ] and [ for the next thing (looks-90); a part lit on the map
+  while hovered (looks-91); the last design tool and drawing settings kept (looks-81, -86).
+- Parts (3d.1): a colour chip, not a code (looks-71); what is set now under each part (looks-72); the same names as
+  the Looks panel, a person's "Marker", a city's "Dot and name" (looks-73, -125); nothing chosen said plainly
+  (looks-74, -97); a group's note one line with a ? (looks-83); the panel's own name not repeated on History and the
+  Timeline (looks-136); the Effects panel's notes beside the names (looks-138); "making" buttons left out of the lists
+  on Looks (looks-75).
+- A press on the chosen country's label on the map brings its Label settings forward (looks-92; the border part
+  stays in Parts).
+- A country's effects open from the start, the summary "Effects: its own" or "same as its layer" (looks-38, -70).
+- Drawings: "The drawing" for Fundamentals (looks-130); "Fixed to the land, shown only inside the country" and
+  "Repeated over the whole country" (looks-131); the tools' line no longer says "fixed to the land" twice (looks-133);
+  "None: not filled" with what it means (looks-134); the drop box only while an effect is dragged (looks-79).
+- The ⑂ branches button hidden on the Looks page (looks-84); the Transitions' "Minimal" now "Territory only"
+  (looks-139); the label look's numbers in plain names and per cent (looks-123); the countries' swatches in line
+  and list headings on one line (looks-144, -145); the flag picker's credit to the Data sources window (looks-119).
+
+**Checked.** Type check; the unit tests of sequences and the stage; one e2e expectation for the new name.
+
+**Not kept.** Opening the border settings from a press on a border: a border is shared by two countries and the
+press already chooses one of them; left to the Border part.
+
+### D534. The Looks screen, step 3d.2: effects one line each, top first; borders and labels said plainly (17 December 2026)
+
+**Why.** The review (D485) found a country's effects listed bottom first, every setting open at once, the map's light
+asked three times, borders two folds deep with tips for words, and a label's text taken only on leaving the box.
+
+**What.**
+- Effects (`LookEditor`): listed top first, ↑ brings one forward (looks-41); each one line (on, name, strength), its
+  settings opened by a click; a stack of one or two, or an effect just added, opens (looks-39); dragged into order
+  by a grip (looks-40); "Light from" hidden while the map's light is used, the map's light asked once below the
+  effects (looks-26, -34). The summary says "Effects: its own" or "same as its layer" (looks-38, -70: Parts too).
+- Borders: a layer's borders between countries open at once; "Along coasts and unclaimed land", "own style", "Plain
+  border again" (looks-109, -110); "Own" beside a border's colour, "as the layer" for a width of 0 (looks-111); a
+  country's neighbours at the date listed first in Special borders (looks-33); "A line all round it" gives the
+  country a Stroke among its effects (looks-14).
+- Label: Enter takes the text and the preview follows the typing (looks-25); a line says the text replaces its name
+  at every date (looks-54); "Edit the look of all labels…" beside the heading, All labels on the Looks page (looks-104);
+  the preview on the country's colour with its name at the date (looks-78, scale-11, landed early).
+- The fill's sample a swatch, the fill buttons one size (looks-102, -65); colour boxes edged so dark ones show
+  (looks-88); the first drawing's line light and 3 wide (looks-87); the drawing tools say whether their line and fill
+  change the whole drawing or the next one (looks-112).
+- A city's own look drawn by the renderer (`cityItems`, `cityLookOf`: dot, sizes, its colour; session-2, looks-8).
+
+**Checked.** Type check; the unit tests of looks, borders, stage and layouts (27 pass; a test of a city's own look
+added); e2e expectations moved to the Looks page where History now shows the quick looks (workflows, vertical slice).
+
+**Left.** Space maps without the country parts (looks-17): countries and factions do own planets there (D110), so
+which parts to drop needs a look at each kind of space map; an in-app colour picker (looks-56); the list tabs'
+names (looks-47) to the texts pass.
+
+### D533. The Looks screen, step 3d.1: the stage frames anything, Parts holds everything, the panels sit together (17 December 2026)
+
+**Why.** The interface review (D485) found the Looks page hard to start on: the date could not be changed there, a
+thing chosen out of its time showed nothing, lists and Parts sat apart from the Looks panel, effects had no pictures,
+and the long help, the bright choice outline and the windows over the map got in the way.
+
+**What.**
+- The stage bar: ◀ date ▶ and a slider over the story (looks-1); a thing chosen out of its time moves the date to it,
+  with a message (looks-2); a choice is framed at once, the whole project on the first visit, never past the poles
+  (looks-3, -4); Alone, On the map, Far, Middle, Near only when the thing can be framed, as plain buttons (looks-29,
+  -62, -113); keys A (alone) and F (frame), ] and [ for the next thing (looks-90).
+- Any kind of thing can be designed: countries, people, cities, groups, layers, areas, events (`keptBy`, `looks-stage.ts`).
+  Alone mutes the rest in grey (looks-94, -147). The choice outline is faint on Looks and Shots (looks-5).
+- Layout (`looksDock`): the lists with Events among them at the left, folded below 1,600 pixels (looks-6, -100); Parts
+  above Looks above Effects at the right (looks-49, -51; the Shots page's column likewise, the Shot panel 220 high).
+- Parts: every part in the Looks panel's order, each with an eye, lit on the map while hovered (looks-58, -91); All
+  labels, All cities, The map as things to design instead of windows (looks-9, -16); recent things, its group, every
+  kind; what to do with nothing chosen (looks-97).
+- Looks panel: several chosen changed at once (looks-32); copy and paste a look, by parts, one undo step (looks-11,
+  -12); a city's own dot, sizes and colour, drawn by the renderer (looks-8, -10); a person's marker in one group
+  (looks-108); History and Timeline show the quick looks with "Open in the Looks studio" (looks-18); the Show window
+  and the sky and galaxy looks inside the panel (looks-60, -16).
+- Effects: a small picture and a note for each, previewed on the map after a short rest of the pointer (looks-13,
+  -44, -138); those that cannot take the chosen thing dimmed, the suiting folder opened (looks-42); graphics only in
+  Presentation (looks-43); the foot says what a double-click does (looks-22, -23, -82).
+- Design tools: with no country chosen a press chooses the one under it (looks-30); Text types on the map (looks-31);
+  the last tool and drawing settings are kept (looks-81, -86); the flag picker beside the panel with Done (looks-103).
+
+**Checked.** Type check; `npm test` (one layout expectation updated for the new docks); build; the Mongol example in
+the test browser at 1,916 × 1,118 (stage date and slider, effect pictures and preview, a country chosen, faint outline).
+
+**Not kept / left.** The line between Looks and Effects following their contents (looks-45): docks have fixed sizes; the
+user drags it. City-map roads and buildings in this panel (looks-52): city maps have their own Look panel (D387).
+Symbol and picture markers for cities (part of looks-8): left.
+
+### D532. Map Studio, step 3c.3: less in the way, plainer words (18 December 2026)
+
+**Why.** Step 3c.3 of the interface plan (D486): small things that stood in the way in Map Studio.
+
+**What.**
+- **Tool strip** (mapstudio-13): left out of Map Studio where Select is the only tool (solar systems, star maps,
+  galaxies, blank planets); the options bar already hid with Select in hand.
+- **A layer's Properties** (mapstudio-103, -105, -49): "‹ <map>" at the top goes back to the map's settings; no
+  Design… in Map Studio (History and the Looks studio keep it); the coast's label above its list.
+- **River** (mapstudio-124, -126): "Width ×" before its number; the help on moving points in the title's hover.
+- **New map** (mapstudio-128, -129): cards at least 250 pixels wide, each description one line (the whole in the
+  hover); "Variation" with ⟳ for planets, invented stars and galaxies.
+- **Scale bar** (mapstudio-95): one chip on every map, dark over the globe, pale on a flat map's paper.
+- **Flat and city maps** (flatcity-67, flatcity-129 partly): "Flat, at 20 m · ground detail every 20 m"; "Ground
+  detail: 20 m · nothing drawn yet"; a thing without a name names its kind once.
+- Built with 3c.1 and 3c.2 (D530, D531): mapstudio-21, -29, -30, -39, -41, -55, -71, -76, -93, -96, -97, -98, -99,
+  -112, -113, -118, -122, -33, dialogs-57 (the data notes out of the working windows), -85, -119, -120, -164,
+  properties-57.
+
+**Checked.** Type check; `npm test` (1,315 pass); build; a scratch browser run (Earth and the solar system at 1,700 × 950): the
+tool strip there and gone, the layer's back link and no Design…, the gallery's cards; two pictures looked at.
+
+**Left.** mapstudio-43 (New map: "It is on [map] as …", linking as it is made: a form of the link window inside the
+gallery, medium); mapstudio-115 (one name and table for sea levels on flat maps and the Earth); flatcity-129's words
+for a road's height and "Make its close-up real", and the ticks' spacing (the texts pass).
+
+### D531. Map Studio, step 3c.2: the Terrain bar by hand, cities added in one place, a start year (18 December 2026)
+
+**Why.** Step 3c.2 of the interface plan (D486). The Terrain bar hid its brushes in a list of 16, forgot the user's
+strength when another brush was taken, and gave its help twice; What is shown added dozens of cities to the history;
+a new map always opened in 2000.
+
+**What.**
+- **Terrain** (mapstudio-19, -50, -51, -52, -53, -54, -55, -60, -123): the eight common brushes as buttons (keys 1 to
+  8), the rest under More… in groups (Shape, Even out, Land and sea); [ and ] change the size, Shift+[ and ] the
+  strength, and a small slider sits beside each box; each brush keeps its own size and strength while the app is open;
+  Alt reverses Raise and Lower; "Changes: at every date / from … on"; the help only in the hover and the status
+  line; "Remove all N strokes (with M drawn rivers)" in the bar's ⋯, with Undo; Paint a biome only on generated and
+  simulated planets; "Shape the terrain (T)" in This map.
+- **Cities** (mapstudio-118, -119, dialogs-85): the rule one sentence above its slider; "No" and "None"; the cities
+  the rules would show but the map lacks are added through Add today's cities, opened with those rules.
+- **New map** (session-14, mapstudio-82): "The story starts in [year]" for the Earth, flat, city and planet maps: the
+  map opens there, the time bar round it; after the first visit the gallery's texts are two lines with "More about
+  this kind".
+- **Solar systems** (mapstudio-131, space-23, mapstudio-87): "Distances: True | Compressed" shows which is on; the
+  Orbits button is no longer lit in Side by side; an empty own system offers + Star and + Planet in its card only.
+- Built with 3c.1 (D530): mapstudio-17, -35, -38, -42, -44, -46, -48, -63, -65, -66, -70, -75, -84, -100, -101, -121,
+  mapstudio-110, dialogs-26, -118, flatcity-85. Already so (D498, D515): mapstudio-89 (the flat map's look in one
+  chooser, Send to… in File).
+- e2e tests follow the moved controls (brush buttons, the ⧉ windows, File › Export data).
+
+**Checked.** Type check; `npm test` (1,315 pass); build; a scratch browser run (Earth at 1,700 × 950; the solar system): start
+year 1453 with the bar 1353 to 1553, the brush buttons, no biome on the Earth, strength kept, ] and 2, the words,
+the Distances switch and a plain Orbits button; two pictures looked at.
+
+**Left.** mapstudio-115 (one name and table for sea levels on flat maps and the Earth: a shared table, step 3c.3 or
+later); the Distances switch in the View menu and out of Undo (mapstudio-131, partly).
+
+### D530. Map Studio, step 3c.1: the ground first, a slim line of time, floating windows, maps and layers by hand (18 December 2026)
+
+**Why.** Step 3c.1 of the interface plan (D486; 37 points). Map Studio carried History's things (the full Timeline,
+countries' editors, statistics), repeated each setting as a link and a group, locked the map behind the windows whose
+effect is seen on it, and left maps and layers without renaming, order or a menu. Two faults found on city maps too.
+
+**What.**
+- **Layout** (mapstudio-1, -11, -12, -88, -10, shell-27, flatcity-85): Maps over Layers; History's slim time bar (no
+  recording on this page; "▴ Timeline" unfolds the full one over it); on windows under 1,600 pixels the side columns
+  start folded. A flat or city map has its own Map Studio layout (`map-flat`): only the tools left of the map, Maps and
+  Layers as tabs over Properties. The gallery is a large window over the map (Window › New map still opens its tab).
+  A project opens on the map. Old first layouts are replaced; ones arranged by hand stay.
+- **A panel only where its things can be** (the lead's fault): `panelFits`: on a flat map Countries holds districts
+  and owners, so it is "Districts" in History and Looks and left out of Map Studio and the Timeline (the layout keeps
+  it); no Statistics there. Drawn only: the Window menu and `openPanel` follow it.
+- **Windows beside the map** (mapstudio-2, -75): What the map shows, Sea level over time and Prepare the Earth's
+  heights float at the right without darkening or locking the map (`DialogFrame beside`); the area to prepare is
+  outlined on the map and follows it.
+- **Properties, nothing chosen** (mapstudio-22, -23, -26, -31, -32, -120, -6, dialogs-25, dialogs-37): This map,
+  What the map shows (its Terrain fold first), Sea level, "Calendar: Julian", Links, Speed; each fold a ⧉ to its own
+  window; no repeated links, no statistics (Map menu, Timeline), no credits (a faint link at the foot, Help menu). The
+  Earth box says what it does; on a generated planet it waits under More. A blank planet: "Give it land…" (the
+  generated planet's sliders, seed and picture; `setWorldPlanet`, one undo). Getting started fits the page.
+- **Chosen things** (mapstudio-85, -59): a country, city or event is a short summary with "Open in History ›"; a
+  clicked place says land or sea and its height or depth.
+- **What the map shows** (mapstudio-68, -73, -74, -116): the ground's rows first, the history's folded; short names
+  in the panel; the terrain's settings in a fold at the top with "Prepare the Earth's heights…".
+- **Sea level** (mapstudio-61, dialogs-116): a small curve whose points drag; replacing or clearing dates says Undo.
+- **Calendar** (mapstudio-108, -109): "Use this calendar" stays at the foot; Close was not shown in place already.
+- **Maps and Layers** (mapstudio-4, -28, -36, -37, -45, -47, -102): rename in place (double-click; the title too); a ⋯
+  menu; the grey note a word or none; a layer's menu (Rename, Move up and down, Delete saying what is on it, Undo);
+  "drawing here" on one layer only, with a territory tool, in History; + Layer greyed without a map.
+- **Terrain** (mapstudio-7, -57, -58): the brush's circle before the stroke; the Terrain tool turns the Terrain view
+  on; "Ground only" in the bar hides countries, borders, names, cities, characters while working here.
+- Shared with later steps and built here (same code): the magnifier search, no map chooser, the Map, History and Help
+  menus, View keys, headings in normal letters, the link window's defaults (dialogs-41), the city words on flat maps (D531, D532).
+- City maps' Roads (the lead's fault): the width's box keeps its "m" beside it; the words wrap above them.
+
+**Checked.** Type check; `npm test` (1,315; two layout tests brought to the new layout); build; a scratch browser run (Mongols, a city at 1,440 × 900): the layout's tabs,
+no chooser, the magnifier, the Properties' text, layer kinds and menu, a map renamed in place, the summary, the sea
+curve beside the map (pointer passes through), Countries left out on a city in Map Studio and "Districts" in History;
+three pictures looked at.
+
+**Not kept.** A render-time move of Maps and Layers into the right column on flat maps (clicks on its tabs would act on
+the real layout): a second kept layout instead. Lakes and rivers named at a clicked place: no cheap lookup; left out.
+
+### D529. Shots and Export, step 3e.3: pictures on the shots, renaming in place, plainer words, an export's own name (17 December 2026)
+
+**Why.** Step 3e.3 of the interface plan (D486), 36 points: shots found only by name, words in capitals or twice,
+seconds written two ways, export folders named by world time, a long name cut in the Name box.
+
+**What.**
+- **Shots**: a small picture of each shot (taken from the preview, kept on this computer) on its clip and in the
+  list; a double-click on a name renames it there; clips have a least width, the number before the name (left out
+  when the name starts with it), the name hidden on a very narrow clip; the list's heading gone; its width 250 on
+  both pages.
+- **+ Shot**: starts at the chosen event's dates, else where the last shot ends (not the hidden working date); a
+  hover hint says which.
+- **Pages**: Shots | Export over the preview, out of the studio bar (the map chooser no longer jumps); Alt+5 switches
+  them; with no shot chosen the status line says "Choose a shot on the left, or make one with + Shot"; guides on the
+  preview from a small ☰ (thirds, a safe margin for titles).
+- **Effects** on the Shots page open on Graphics and Transitions, the others folded; its note speaks of the preview.
+- **Words**: headings in normal letters; no "Size"/"Position" twice; "(seconds)" everywhere; "Show the date"; one
+  name, Pacing, for the same choice, in one order; the Sound note starts with "Not put into exported videos"; the
+  restyle tick says what it does; "My own colour"; "Which history"; "News banner"; braces' help once, above the
+  boxes; the Map look note names the other pages; the frame line shows the date to the shot's precision; ⏮ ⏭ hints.
+- **Export**: the folder is named with the computer's clock ("Shot 1, 16 December 2026, 12.43") and keeps every
+  letter; a video file takes the shot's name; the result says where in words and the file's name (the full path
+  folded under it); "No transparency or layers" said once.
+- **Name boxes** (a country, an event, a shot) grow to two lines for a long name.
+
+**Checked.** Type check; `npm test` (1,315; the Presentation layouts' expected sizes brought up to date); build;
+`vertical-slice.e2e.ts` (copy, port 4851); the scratch script (pictures on clips, the pages' switch, the export
+page) in three pictures.
+
+**Left.** None of the 36.
+
+### D528. Shots and Export, step 3e.2: shots reordered, copied and deleted in place; the panel for the shot alone (17 December 2026)
+
+**Why.** Step 3e.2 of the interface plan (D486), 36 points and one left from stage 2 (flatcity-18): shots could not be
+put in order or copied, Delete did nothing, the Shot panel shared its column, the star map's boxes cut their values.
+
+**What.**
+- **Shots as things**: dragged into a new order in the list or along the clips (one undo step); a right-click menu on
+  both (Rename…, Duplicate, Move up/down, Export…, Delete); Delete and Backspace delete the chosen shot (Undo brings it
+  back); each row says its map when there are several, and on the Export page when it was last exported.
+- **A new shot** takes size, frame rate, file and grid from the shot before; with none, a film (MP4) where this
+  computer can make one.
+- **The Shot panel** takes the whole right column; Looks and Effects folded at its foot open when a country is
+  clicked on the preview; the Shots list folded to a strip (the clips choose shots, "+ Shot" and "+ Whole history"
+  first among them); the shot timeline 96 high; the name and the history shown above five short tabs (All, Camera,
+  Map look, Text, Sound); a tab of one group shows it open.
+- **Play**: a Loop tick; ⏮ ⏭; "Fill the frame" beside Reset camera; the date keeps still but leaves room only for
+  the months and days the shot shows; an ellipsis after a cut word, never "….".
+- **Export page**: Width and Height only for a custom size ("Custom size…" in the list); the summary starts with
+  time ("60 seconds (1,801 pictures) at 1920 × 1080, about 4.6 GB"); "Quick test export (¼ size)"; "Show the export
+  folder" always beside Where; the result scrolled into view; with no shot, "Export data…" and "Export a poster…".
+- **Menus**: in Presentation the Map and History menus leave out what cannot be done there; the View button reads
+  "Shots show:"; its note names the Globe projection.
+- **Search** on the Shots or Export page stays there: a place frames the preview, an event is chosen for + Shot.
+- **Star maps' Shots**: the date and ease boxes take the room from their labels; the export starts with the full
+  picture alone ("Tick every layer" for all); Delete shot apart from the still's button.
+- **Send to…** (flat and city maps) on the Export page too (flatcity-18; the Sheet panel's button is stage 3h's).
+
+**Checked.** As D529 (the same run); `star-map.e2e.ts` ticks every layer before its export check.
+
+**Tried and not kept.** Nothing new.
+
+**Left.** None of the 36; flatcity-18's Sheet-panel button belongs to stage 3h.
+
+### D527. Shots and Export, step 3e.1: the export always in reach, groups in the order of the work, the preview to work on (17 December 2026)
+
+**Why.** Step 3e.1 of the interface plan (D486), 37 points and one left from stage 1 (input-15): the Export button
+scrolled away, twenty groups open at once, the shot's texts set only in the panel, cut-off choices.
+
+**What.**
+- **Export page**: the size estimate, "Quick test export" and Export pinned at the panel's foot; only the file's
+  settings and the export there (frame rate, format, motion blur left to it); the separate parts under one closed
+  line ("Each part on its own"); a map in space lists only its own layers; plain words ("your video editor",
+  "Land", "Texts (the date, title, text boxes and callouts)"); "This computer can make this video."
+- **Save this frame**: as a picture (1 to 3 times the shot's size, with or without texts), or as a poster; File ›
+  Export a poster… works in Presentation. The poster dialog starts from the last paper, sharpness and file; Close
+  beside Export poster; a larger preview.
+- **The Shot panel** opens on Camera; in All only Timing and Camera open; the groups in the order of the work
+  (Timing, Camera, Map look, Transitions, Text, Current events box, Sound, then the file); short names and notes
+  under the lists in place of long option names; "Use an event's dates"; "From the event …" as a link back; the
+  events box's styling folded under "Style…"; the name and a text's words change as typed.
+- **Delete shot** at once, Undo brings it back; on the Shots page apart from Export….
+- **Arriving** opens the last shot (kept on this computer), or the first.
+- **A Shot menu** (New shot Ctrl+Shift+N, Whole history, Duplicate Ctrl+Shift+D, Delete, Play Space, Play all,
+  Export Ctrl+Shift+X, Save this frame); arrows step a frame (Shift: a second), Home and End go to the ends.
+- **The preview**: dimmed outside the frame; a click on a text, the date or the events box opens its settings; a
+  double-click types in a text there; a callout's tip dragged; a right-click that did not move opens Choose this
+  country, Add a text here, Reset the camera (input-15); with no shots, "Make a shot of this view".
+- **One playhead**: the clips only (the chosen clip wider); Play all.
+- **Looks**: "Click a country on the preview…" here; "Everywhere" tinted.
+- **No decision numbers** in what the user reads (the Sound note, the history chooser).
+
+**Checked.** As D529 (the same run).
+
+**Left.** None of the 37. present-40 was already met by D502 (the export's bar and Stop in the status bar).
+
+
 ### D526. Building a city, step 3h.7: the panels show their choices as pictures and keep the rare ones folded (18 December 2026)
 
 **Why.** The second half of stage 3h's last 64 points: the building panels asked for words where a picture or a
@@ -605,6 +1619,7 @@ the Event fold, the timeline sliding to a far event chosen.
 
 **Not done.** Turning nesting off for a whole group (scale-2's second half): the event-level choice covers the case
 met. The points D495 already met (the small map bare) were checked, not changed.
+
 
 ### D517. Building a city, step 3h.5: makers dim until they have something, plainer labels, a band moves down (18 December 2026)
 

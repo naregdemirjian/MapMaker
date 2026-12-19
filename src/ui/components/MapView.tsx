@@ -1,3 +1,15 @@
+import { strokeNote } from './Dialogs.tsx';
+import { featureMenu } from './ContextMenu.tsx';
+
+/** (D537, history-41, history-51) A new city or person, named, placed where the map was clicked (from the date viewed). */
+async function newThingHere(type: 'settlement' | 'character', ll: [number, number]): Promise<void> {
+  const name = await store.askText(type === 'settlement' ? 'New city' : 'New character', 'Its name', '', 'Create');
+  if (!name?.trim()) return;
+  const id = store.execute((wd) => cmd.createEntity(wd, { type_id: type, name: name.trim() }));
+  if (!id) return;
+  store.execute((wd) => cmd.placeCharacter(wd, { spaceId: store.spaceId, entity: id, lon: ll[0], lat: ll[1], mode: placementMode() }));
+  store.set({ selection: { kind: 'entity', id }, multi: null, placeValue: id });
+}
 import { ownersInRect, ownersAlong, ownerAtScreen, type MapAt } from '../map-select.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { FlatSideView } from './FlatSide.tsx';
@@ -6,6 +18,7 @@ import { branchName } from '../../temporal-engine/branches.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FrameMeter } from '../frame-meter.ts';
 import { useLive, useStore, store } from '../store.ts';
+import { brushKey } from '../sculpt-brush.ts';
 import { controlsKey } from '../keys.ts';
 import {
   makeView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
@@ -27,7 +40,10 @@ import { periodChangesNow, GAINED_COLOR, LOST_COLOR } from './CountryHistory.tsx
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, simplify, smooth, type Pt, dedupe, ringFromMapPoints } from '../../render-engine/stroke.ts';
 import { geoCentroid } from 'd3-geo';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
-import { cameraAt, timeAt, overlaysAt, drawOverlays, withStillCamera, unspun, moveOverlay, shotTransitions, trailsStart, type ShotSettings, type OverlayRect } from '../../presentation/sequence.ts';
+import { cameraAt, timeAt, overlaysAt, drawOverlays, withStillCamera, unspun, moveOverlay, shotTransitions, trailsStart, newTextBox, resetCamera, type ShotSettings, type OverlayRect } from '../../presentation/sequence.ts';
+import { scheduleShotPicture } from '../shot-actions.ts';
+import { PreviewExtras } from './Presentation.tsx';
+import { unfoldFor } from '../shell/dock.ts';
 import { shotLooksAt } from '../../presentation/shot-looks.ts';
 import { transitionOptions, drawShotOverlays, lookStyles, overlayKeepOut } from '../../presentation/export-driver.ts';
 import { finishLook } from '../../presentation/looks.ts';
@@ -58,15 +74,19 @@ import { smartInputFor } from '../smart-input.ts';
 import { reachAt } from './Reach.tsx';
 import { SmartAdjustPanel } from './SmartBrush.tsx';
 import { aloneWorld, keptBy } from '../stage.ts';
+import { previewWorld, litWorld, looksMenu } from '../looks-stage.ts';
+import { focusPart, type Part } from '../panels/LookParts.tsx';
 import { boxShape, brushPath, screenPath, traceSegs, drawingAt, withoutRepeats, textBox, hitsShape, type LL as DrawLL, type Pt as DrawPt, type DrawAnchor, type TextShape } from '../../domain/drawings.ts';
 import { drawingNow } from '../panels/DrawingLooks.tsx';
 import { CompareBar } from './CompareBar.tsx';
 import { QuietMenu, QuietViews, mapCalm, PreviewChoices, usePreviewFollow } from './QuietMenu.tsx';
-import type { AdjustState } from '../store.ts';
+import { TerrainSection } from './ShowDialog.tsx';
+import type { AdjustState, MenuItem } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { flatten, hitTest, splitPiece, moveAnchor, moveHandle, mirror, type Anchor, type Hit } from '../bezier-path.ts';
 import { wheelPixels, touchpadOn, spaceHeld, spaceUsed } from '../gestures.ts';
 import { openMenu, entityMenu } from './ContextMenu.tsx';
+import { vertexAnswered } from './Dialogs.tsx';
 
 type Drag =
   | { kind: 'none' }
@@ -82,6 +102,8 @@ type Drag =
   | { kind: 'bz'; target: 'pen' | 'shape'; mode: 'new' | 'anchor' | 'handle'; index: number; which?: 'i' | 'o'; from: Pt; ll0: Pt; start: Anchor[]; moved: number; closeOnUp?: boolean }
   // A text or the current-events box dragged on the shot preview.
   | { kind: 'overlay'; id: string; x: number; y: number; from: { x: number; y: number } }
+  // (present-35, D527) A callout's pointer tip dragged to another place on the preview.
+  | { kind: 'callout-tip'; id: string; moved: number }
   // A character's marker dragged to a new place (from the date being viewed).
   | { kind: 'character'; entity: string; from: Pt; moved: number }
   // The border eraser's stroke (map positions).
@@ -93,7 +115,7 @@ type Drag =
   // A point or a handle of the drawing chosen moved with Select (D252): its anchors as they were and as they are now.
   | { kind: 'draw-edit'; owner: string; drawingId: string; shape: number; hit: Hit; start: DrawAnchor[]; now: DrawAnchor[]; closed: boolean; ll0: Pt; from: Pt; moved: number; alt: boolean; text: TextShape | null }
   // A stroke of the sculpting brush (map positions; D98).
-  | { kind: 'sculpt'; points: Pt[] }
+  | { kind: 'sculpt'; points: Pt[]; alt?: boolean }
   // A stroke of the Disasters tool's brush (map positions; D233): many disasters scattered along it.
   | { kind: 'scatter'; points: Pt[] }
   // A freehand area or line on a feature layer (map positions).
@@ -116,6 +138,10 @@ type Drag =
 let overlayRects: OverlayRect[] = [];
 /** The same, for the tests. */
 export function shotOverlayRects(): OverlayRect[] { return overlayRects; }
+/** (present-35) A callout's tip being dragged: the place it points at, shown before it is kept. */
+let tipDrag: { id: string; at: [number, number] } | null = null;
+const withAnchor = (sh: ShotSettings, id: string, at: [number, number]): ShotSettings => ({ ...sh, overlays: sh.overlays.map((o) => (o.id === id && o.box ? { ...o, box: { ...o.box, anchor: at } } : o)) });
+const withTip = (sh: ShotSettings): ShotSettings => (tipDrag ? withAnchor(sh, tipDrag.id, tipDrag.at) : sh);
 
 export function currentShot(): ShotSettings | null {
   const w = store.world;
@@ -138,11 +164,13 @@ export function frameRect(shot: ShotSettings, w: number, h: number) {
  * viewed (or in the event being recorded). One undo step.
  */
 /** A stroke of the sculpting brush (D98), kept in the base world or from the date viewed. */
-function sculptStroke(points: Pt[]): void {
+function sculptStroke(points: Pt[], alt = false): void {
   const s = store, b = s.sculpt;
+  // (mapstudio-53) Alt held: Raise lowers and Lower raises.
+  const tool = alt && b.tool === 'raise' ? 'lower' : alt && b.tool === 'lower' ? 'raise' : b.tool;
   if (!points.length || !s.world) return;
   // (An outline needs three points to enclose anything; a river two, from its source to its mouth: D169.)
-  if ((OUTLINE_TOOLS.includes(b.tool) && points.length < 3) || (b.tool === 'river' && points.length < 2)) { s.toast(b.tool === 'river' ? 'Draw the river from its source to its mouth.' : 'Draw round the shape to make it land or sea.', 'info'); return; }
+  if ((OUTLINE_TOOLS.includes(b.tool) && points.length < 3) || (b.tool === 'river' && points.length < 2)) { s.toast(b.tool === 'river' ? 'Draw from source to mouth.' : 'Draw round the area.', 'info'); return; }
   if (b.tool === 'river') {
     // (A river, D220: kept as the points where the stroke turns, to within a quarter of its valley's width.)
     const R = (s.world.get('map_space', s.spaceId)?.radius_m ?? 6371008.8) / 1000;
@@ -150,7 +178,7 @@ function sculptStroke(points: Pt[]): void {
     return;
   }
   s.execute((wd) => cmd.addTerrainStamp(wd, s.spaceId, {
-    tool: b.tool, path: points.map((q) => [q[0], q[1]] as [number, number]), radiusKm: b.radiusKm, strength: b.strength,
+    tool, path: points.map((q) => [q[0], q[1]] as [number, number]), radiusKm: b.radiusKm, strength: b.strength,
     seed: 1 + Math.floor(Math.random() * 999_999), from: b.dated && Number.isFinite(s.time.day) ? { day: s.time.day, ms: s.time.ms } : null,
     ...(b.tool === 'biome' ? { biome: b.biome } : {}),
     // (The brush's tip, D218: for the brushes that paint with one, not outlines, rivers or biomes.)
@@ -161,7 +189,7 @@ function sculptStroke(points: Pt[]): void {
 /** A river through these points (D220), from its source, with the settings in the options bar; then chosen. */
 function addRiver(path: Array<[number, number]>, drawn: 'pen' | 'brush'): void {
   const s = store, b = s.sculpt;
-  if (path.length < 2 || !s.world) { s.toast('Draw the river from its source to its mouth.', 'info'); return; }
+  if (path.length < 2 || !s.world) { s.toast('Draw from source to mouth.', 'info'); return; }
   const id = s.execute((wd) => cmd.addTerrainStamp(wd, s.spaceId, {
     tool: 'river', path, radiusKm: b.radiusKm, strength: b.strength, river: { ...b.river, drawn },
     seed: 1 + Math.floor(Math.random() * 999_999), from: b.dated && Number.isFinite(s.time.day) ? { day: s.time.day, ms: s.time.ms } : null,
@@ -339,6 +367,14 @@ function compareTerrain<T extends { grid: unknown; key: string; seaLevel?: numbe
 
 export function MapView() {
   const s = useLive();
+  // (D530, mapstudio-57) The Terrain tool taken in Map Studio while the view is Map: the Terrain view, to see the ground.
+  useEffect(() => {
+    const st = store, sp = st.world?.get('map_space', st.spaceId);
+    if (st.tool === 'sculpt' && st.pageNow() === 'map' && sp && terrainSourceOf(sp) && st.flatView(sp.id) === 'map' && st.viewsNow().some((v) => v.id === 'terrain' && !v.disabled)) {
+      st.setFlatView(sp.id, 'terrain');
+      st.toast('The Terrain view is on, to see the ground as it is shaped (View › Map goes back).');
+    }
+  }, [s.tool]);
   /** The view last drawn and when it last changed; the timer that sharpens the picture once it rests. */
   const motion = useRef({ sig: '', at: 0, timer: 0 });
   const fadeFrame = useRef(0);
@@ -379,7 +415,11 @@ export function MapView() {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
+  // (D533, looks-31) Words being typed on the map with the Text tool, where it was clicked.
+  const [typing, setTyping] = useState<{ x: number; y: number; at: [number, number] } | null>(null);
   const drag = useRef<Drag>({ kind: 'none' });
+  /** (input-15) How far the last right-drag on a shot's preview moved (a right-click that did not move opens its menu). */
+  const rightMoved = useRef(0);
   const wheelTimer = useRef(0);
   /** Points of a line or area clicked out on a feature layer, as map positions (longitude, latitude). */
   const [polygon, setPolygon] = useState<Pt[]>([]);
@@ -475,9 +515,12 @@ export function MapView() {
     // What the map shows (D84): while working, or (the shot's preview) in exports.
     const space = s.world.get('map_space', s.spaceId);
     const where = shot ? 'export' as const : 'working' as const;
-    const on = (k: Parameters<typeof shown>[2]) => shown(space, where, k);
+    // (D530, mapstudio-58) Map Studio's "Ground only": countries, borders, names, cities and characters out of sight
+    // while working there (what the map shows is not changed).
+    const groundOnly = !shot && s.mode !== 'present' && s.groundOnly && s.pageNow() === 'map';
+    const on = (k: Parameters<typeof shown>[2]) => !(groundOnly && (k === 'borders' || k === 'names' || k === 'cities' || k === 'characters' || k === 'features' || k === 'fields')) && shown(space, where, k);
     const show = { lakes: on('lakes'), coastline: on('coastline'), rivers: on('rivers'), minLakeKm2: minLakeKm2(space) };
-    const passes = new Set<PassName>(['background', 'land', 'fills']);
+    const passes = new Set<PassName>(groundOnly ? ['background', 'land'] : ['background', 'land', 'fills']);
     // Terrain (D95), the sea level of the moment (D96) and generated planets (D97, whose land and sea
     // are their terrain's): Earth's heights loaded, a planet's made, on first use.
     // (D439) While working, the View button decides: the Terrain view draws it (with the map's own look, or the first),
@@ -606,8 +649,10 @@ export function MapView() {
     const overlaid = shot ? (s.presentOverlay ? moveOverlay(shot, s.presentOverlay.id, s.presentOverlay.dx, s.presentOverlay.dy, s.presentOverlay.from) : shot) : null;
     // (With the shot's own looks, and its keyed settings at the frame shown: D239, D240.)
     // (In the Looks studio, the thing designed alone on the stage, D249: the other countries muted.)
-    const kept = !shot && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection) : null;
-    const looked = shot ? shotLooksAt(s.world, shot, s.shotFrame) : kept ? aloneWorld(s.world, kept) : s.world;
+    const kept = !shot && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine) : null;
+    const looked0 = shot ? shotLooksAt(s.world, shot, s.shotFrame) : kept ? aloneWorld(s.world, kept) : s.world;
+    // (D533, looks-13) An effect shown on countries before it is given: its row rested on, or dragged over one.
+    const looked = s.fxPreview ? previewWorld(looked0, s.fxPreview) : !shot && s.partLit && s.pageNow() === 'looks' ? litWorld(looked0, s.selection, s.partLit) : looked0;
     const keepOut = overlaid && (namesOn || citiesOn) ? overlayKeepOut(looked, overlaid, s.shotFrame, time, frame.w, frame.h, view, s.engineFor(overlaid.branch)) : undefined;
     try {
       s.renderer.render(ctx, view, looked, shot ? s.engineFor(shot.branch) : s.engine, s.spaceId, time, { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : undefined, mediaSeconds: shot ? s.shotFrame / shot.fps : 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut });
@@ -637,11 +682,31 @@ export function MapView() {
       if (shotLook?.finish) finishLook(ctx, frame.x * dpr, frame.y * dpr, frame.w * dpr, frame.h * dpr, shotLook.look, (frame.w * dpr) / 1920);
       const o = s.presentOverlay;
       // (D506, present-4) Paused on the Shots page, texts show fully, to be edited; playing and the export fade them.
-      overlayRects = drawShotOverlays(ctx, frame.w, frame.h, looked, o ? moveOverlay(shot, o.id, o.dx, o.dy, o.from) : shot, s.shotFrame, time, view, s.engineFor(shot.branch), s.pageNow() === 'shots' && !s.playing);
+      overlayRects = drawShotOverlays(ctx, frame.w, frame.h, looked, withTip(o ? moveOverlay(shot, o.id, o.dx, o.dy, o.from) : shot), s.shotFrame, time, view, s.engineFor(shot.branch), s.pageNow() === 'shots' && !s.playing);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // (present-34, D527) The map outside the shot's frame dimmed: what is filmed stands out (terrain and globe too).
+      ctx.fillStyle = 'rgba(8,10,14,0.62)';
+      ctx.fillRect(0, 0, size.w, frame.y);
+      ctx.fillRect(0, frame.y + frame.h, size.w, size.h - frame.y - frame.h);
+      ctx.fillRect(0, frame.y, frame.x, frame.h);
+      ctx.fillRect(frame.x + frame.w, frame.y, size.w - frame.x - frame.w, frame.h);
       ctx.strokeStyle = 'rgba(255,255,255,0.35)';
       ctx.lineWidth = 1;
       ctx.strokeRect(frame.x - 0.5, frame.y - 0.5, frame.w + 1, frame.h + 1);
+      // (present-77, D529) Guides on demand: the thirds, and a safe margin for titles (a tenth of the frame in from each edge).
+      if (s.shotGuides.thirds || s.shotGuides.safe) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,214,102,0.7)';
+        ctx.setLineDash([6, 4]);
+        if (s.shotGuides.thirds) for (const k of [1, 2]) {
+          ctx.beginPath(); ctx.moveTo(frame.x + (frame.w * k) / 3, frame.y); ctx.lineTo(frame.x + (frame.w * k) / 3, frame.y + frame.h); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(frame.x, frame.y + (frame.h * k) / 3); ctx.lineTo(frame.x + frame.w, frame.y + (frame.h * k) / 3); ctx.stroke();
+        }
+        if (s.shotGuides.safe) ctx.strokeRect(frame.x + frame.w * 0.1, frame.y + frame.h * 0.1, frame.w * 0.8, frame.h * 0.8);
+        ctx.restore();
+      }
+      // (present-63, D529) A small picture of the shot for its clip and its row, once the preview rests on it.
+      if (s.shotId && !s.playing && !moving && !s.presentOverlay) scheduleShotPicture(s.shotId, c, { x: frame.x * dpr, y: frame.y * dpr, w: frame.w * dpr, h: frame.h * dpr });
       return;
     }
     // Comparing two dates or two timelines (D150): the other drawn by its own renderer, laid on the right of the
@@ -757,7 +822,7 @@ export function MapView() {
       if (drawn.length) {
         ctx.save();
         if (v.rotation) { ctx.translate(v.width / 2, v.height / 2); ctx.rotate((v.rotation * Math.PI) / 180); ctx.translate(-v.width / 2, -v.height / 2); }
-        ctx.strokeStyle = '#ffd166'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        ctx.strokeStyle = (s.pageNow() === 'looks' || s.pageNow() === 'shots') ? 'rgba(255, 209, 102, 0.45)' : '#ffd166'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         for (const f of drawn) {
           if (f.kind === 'point') { ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 5, 0, Math.PI * 2); ctx.stroke(); continue; }
           ctx.lineWidth = 2;
@@ -794,7 +859,9 @@ export function MapView() {
         : s.multi?.kind === 'entity' && s.multi.ids.includes(sel.id) ? s.multi.ids : [sel.id]);
       const faces: number[] = [];
       for (const [f, st] of states) if (st.value && ids.has(st.value)) faces.push(f);
-      s.renderer.withFaces(ctx, v, arr, faces, (p, px) => { ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5 * px; ctx.setLineDash([6 * px, 4 * px]); ctx.stroke(p); });
+      // On the Looks page the outline is faint, so the look itself is seen (looks-5).
+      const faint = s.pageNow() === 'looks' || s.pageNow() === 'shots';
+      s.renderer.withFaces(ctx, v, arr, faces, (p, px) => { ctx.strokeStyle = faint ? 'rgba(255, 209, 102, 0.45)' : '#ffd166'; ctx.lineWidth = (faint ? 1.2 : 2.5) * px; ctx.setLineDash(faint ? [3 * px, 5 * px] : [6 * px, 4 * px]); ctx.stroke(p); });
     }
     // An effect dragged from the Effects panel (D238): the country it would be given to, lit and outlined.
     if (s.effectHover && s.layerId) {
@@ -947,7 +1014,8 @@ export function MapView() {
       drawAnchors(ctx, shape.current, proj);
     }
     // Today's states and provinces as guides (D206; the working view only).
-    if (s.guideStates && !presentation) { const gx = regionIndex('regions'); if (gx) drawStateGuides(ctx, v, gx); }
+    // (planets-49) Only over the Earth: never the Earth's provinces over an invented world.
+    if (s.guideStates && !presentation && basemapSourceOf(s.world?.get('map_space', s.spaceId)) === 'natural-earth') { const gx = regionIndex('regions'); if (gx) drawStateGuides(ctx, v, gx); }
     // The region picker: the chosen regions filled lightly, the one under the pointer outlined, the box being dragged.
     if (s.tool === 'regions') {
       const ix = regionIndex(s.regionLevel);
@@ -1121,6 +1189,18 @@ export function MapView() {
       ctx.stroke();
       ctx.restore();
     }
+    // (D530, mapstudio-75) Prepare the Earth's heights open beside the map: the area it would prepare, outlined.
+    if (s.dialog === 'prepare-heights' && !presentation) {
+      ctx.save(); ctx.strokeStyle = 'rgba(255, 214, 102, 0.9)'; ctx.lineWidth = 2; ctx.setLineDash([8, 5]);
+      ctx.strokeRect(6, 6, v.width - 12, v.height - 12); ctx.restore();
+    }
+    // (D530, mapstudio-7) The terrain brush's circle at its true size on the ground, under the pointer before the stroke.
+    if (s.tool === 'sculpt' && !presentation && cursor && drag.current.kind === 'none' && !OUTLINE_TOOLS.includes(s.sculpt.tool) && !(s.sculpt.tool === 'river' && s.riverDraft.length)) {
+      const sp = s.world?.get('map_space', s.spaceId);
+      const px = Math.max(2, (s.sculpt.radiusKm / ((sp?.radius_m ?? 6371008.8) / 1000)) / radiansPerPixel(v));
+      ctx.save(); ctx.strokeStyle = 'rgba(255, 214, 102, 0.85)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]);
+      ctx.beginPath(); ctx.arc(cursor[0], cursor[1], px, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
     // The Disasters tool's brush (D233): its reach round the pointer, and the band of its stroke.
     if (s.tool === 'disaster' && s.disaster.many && !presentation) {
       const px = s.disaster.brushKm / 6371.0088 / radiansPerPixel(v);
@@ -1175,10 +1255,10 @@ export function MapView() {
     const rings: ReturnType<typeof lonLatToVec>[][] = [];
     for (const r of screenRings) {
       const ll = r.map((p) => screenToLonLat(view, p[0], p[1]));
-      if (ll.some((x) => !x)) { store.toast('Part of the shape is outside the map. Draw inside the map area.', 'refusal'); return; }
+      if (ll.some((x) => !x)) { store.toast('Draw inside the map.', 'refusal'); return; }
       rings.push((ll as [number, number][]).map(([lo, la]) => lonLatToVec(lo, la)));
     }
-    if (!rings.length) { store.toast('The shape is too small. Zoom in or draw a larger area.', 'refusal'); return; }
+    if (!rings.length) { store.toast('Too small: zoom in or draw larger.', 'refusal'); return; }
     const origin = screenToLonLat(view, originScreen[0], originScreen[1]) ?? [0, 0];
     const sample = interiorSample(screenRings[0]);
     const sampleLL = sample ? screenToLonLat(view, sample[0], sample[1]) : null;
@@ -1191,9 +1271,9 @@ export function MapView() {
       const at = compare(store.time, start) > 0 ? store.time : null;
       // As long as the recording bar says (D86); an expansion spreads from where the drawing began.
       const transition = recordTransition(store.recordLength, origin);
-      store.execute((world, engine) => cmd.paintTerritory(world, engine, {
+      if (store.did((world, engine) => cmd.paintTerritory(world, engine, {
         spaceId: store.spaceId, layerId, rings, value: store.paintValue, snap: snapRadians(), mode: { kind: 'new', eventId: ev.id, at }, transition,
-      }));
+      }))) strokeNote(store.paintValue, ev.id);
       return;
     }
     store.set({ pending: { kind: 'paint', spaceId: store.spaceId, layerId, rings, value: store.paintValue, sample: sampleLL, origin, snap: snapRadians() } });
@@ -1343,6 +1423,8 @@ export function MapView() {
     }
     // In the shot preview, a text or the events box under the pointer is picked up and moved.
     if (presentation && e.button === 0) {
+      const tip = calloutTipAt(p);
+      if (tip) { drag.current = { kind: 'callout-tip', id: tip, moved: 0 }; return; }
       const hit = overlayAt(p);
       if (hit) { drag.current = { kind: 'overlay', id: hit.id, x: p[0], y: p[1], from: { x: hit.x / frame.w, y: hit.y / frame.h } }; return; }
     }
@@ -1359,6 +1441,14 @@ export function MapView() {
     if (lookOnly) { drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: p[0], startY: p[1] }; return; }
     // (D381) A flat map's Build tool, and Select on a thing chosen on it.
     if (!presentation && !side && flatTakes() && flatDown(view, p, e)) { force((n) => n + 1); return; }
+    // (D539, history-95) A territory tool in hand: Ctrl+Shift+click picks up the owner under the pointer for Give to
+    // (not Alt, which the smart brush uses).
+    if (!presentation && e.button === 0 && (s.tool === 'lasso' || s.tool === 'polygon' || s.tool === 'pen') && (e.ctrlKey || e.metaKey) && e.shiftKey && s.layerId) {
+      const who = ownerAtScreen(mapAt(), p[0], p[1]);
+      const ok = !who || isCountry(who);
+      if (ok) { store.set({ paintValue: who }); if (s.tool === 'pen' && s.draft) store.setDraftOwner(s.draft.id, who); store.toast(`Give to: ${who ? store.world!.get('entity', who)?.name ?? '?' : 'nobody'}`); }
+      return;
+    }
     // A disaster chosen (D363): its mark under the pointer is picked up, and the disaster moved to where it is let go.
     // (With Select or the Disasters tool: there a click anywhere else places another.)
     if (!presentation && e.button === 0 && (s.tool === 'select' || s.tool === 'disaster') && store.selection?.kind === 'disaster') {
@@ -1380,7 +1470,7 @@ export function MapView() {
       const at = river.path.findIndex(([lon, lat]) => { const q = lonLatToScreen(view, lon, lat); return !!q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= 8; });
       if (at >= 0 && e.altKey) {
         if (river.path.length > 2) store.execute((wd) => cmd.updateTerrainStamp(wd, s.spaceId, river.id, { path: river.path.filter((_, i) => i !== at) }));
-        else store.toast('A river needs two points at least: its source and its mouth.', 'info');
+        else store.toast('A river needs two points.', 'info');
         return;
       }
       if (at >= 0) { drag.current = { kind: 'river-point', id: river.id, index: at, path: river.path.map(([x, y]) => [x, y] as [number, number]), x: p[0], y: p[1], moved: 0 }; return; }
@@ -1394,15 +1484,26 @@ export function MapView() {
     // Sculpting (D98): a stroke of the brush (a click for a crater or an island).
     if (!presentation && e.button === 0 && s.tool === 'sculpt') {
       const ll = screenToLonLat(view, p[0], p[1]);
-      if (ll) { drag.current = { kind: 'sculpt', points: [ll] }; force((n) => n + 1); }
+      if (ll) { drag.current = { kind: 'sculpt', points: [ll], alt: e.altKey }; force((n) => n + 1); }
       return;
+    }
+    // (D533, looks-30) With no country chosen, the first press of a design tool chooses the country under it, and draws there.
+    if (!presentation && e.button === 0 && (s.tool === 'draw-brush' || s.tool === 'draw-text' || s.tool === 'shape' || s.tool === 'draw-pen') && s.pageNow() === 'looks') {
+      const sel = s.selection, ent = sel?.kind === 'entity' ? s.world?.get('entity', sel.id) : null;
+      if (!ent || (ent.type_id !== 'polity' && ent.type_id !== 'faction')) {
+        const under = countryAtPage(e.clientX, e.clientY);
+        if (under) store.set({ selection: { kind: 'entity', id: under }, multi: null, drawingId: null });
+      }
     }
     // The Brush (S8, D256): a stroke painted by hand, on the design of the country chosen.
     if (!presentation && e.button === 0 && s.tool === 'draw-brush') { drag.current = { kind: 'draw-stroke', points: [p] }; return; }
     // The Text tool (S8, D253): a click writes words there, on the design of the country chosen.
     if (!presentation && e.button === 0 && s.tool === 'draw-text') {
       const ll = screenToLonLat(view, p[0], p[1]);
-      if (ll) void store.writeText([ll[0], ll[1]]);
+      // (D533, looks-31) The words typed right where clicked, on the map (not in a box that dims it).
+      // (The press's own focus change would take the cursor from the box just opened, closing it at once.)
+      e.preventDefault();
+      if (ll) { if (store.writeTextCheck()) setTyping({ x: p[0], y: p[1], at: [ll[0], ll[1]] }); }
       return;
     }
     // The Shapes tool (S8, D251): a box dragged out, a rectangle or an ellipse in it, into the design of the country chosen.
@@ -1448,7 +1549,7 @@ export function MapView() {
       const ll = screenToLonLat(view, p[0], p[1]);
       if (!ll) return;
       const layer = s.world.get('layer', s.fieldLayerId);
-      if (!layer || layer.kind !== 'field' || layer.space_id !== s.spaceId) { store.toast('Choose or make a field layer first (+ Layer, Conditions).', 'refusal'); return; }
+      if (!layer || layer.kind !== 'field' || layer.space_id !== s.spaceId) { store.toast('Choose or make a conditions layer first (+ Layer, Conditions).', 'refusal'); return; }
       store.execute((wd) => cmd.addFieldSource(wd, { layerId: layer.id, name: '', at: ll, mode: placementMode(), source: { ...s.fieldSource, form: 2, seed: 1 + Math.floor(Math.random() * 999_983) } }));
       // (D362: each of the shapes of D362, a shape of its own.)
       return;
@@ -1470,7 +1571,8 @@ export function MapView() {
     if (!presentation && e.button === 0 && s.tool === 'place') {
       const ll = screenToLonLat(view, p[0], p[1]);
       if (!ll) return;
-      if (!s.placeValue) { store.toast('Choose the character to place first.', 'refusal'); return; }
+      // (D537, history-41) Nothing chosen to place: the click offers a new city or a new character there.
+      if (!s.placeValue) { openMenu(e, [{ label: 'New city here…', testId: 'place-new-city', run: () => void newThingHere('settlement', ll) }, { label: 'New character here…', testId: 'place-new-character', run: () => void newThingHere('character', ll) }], 'Nothing chosen to place'); return; }
       const who = s.placeValue;
       const made = store.execute((wd) => cmd.placeCharacter(wd, { spaceId: s.spaceId, entity: who, lon: ll[0], lat: ll[1], mode: placementMode() }));
       // (D519, session-10) A city that stood long before: placed from the beginning in one go.
@@ -1502,6 +1604,13 @@ export function MapView() {
         const ll = screenToLonLat(view, p[0], p[1]);
         drag.current = { kind: 'draw-edit', owner: dn.owner, drawingId: dn.drawing.id, shape: k, hit, start: anchors, now: anchors, closed: sh.kind === 'path' && sh.closed, ll0: (ll ?? [0, 0]) as Pt, from: p, moved: 0, alt: e.altKey, text: sh.kind === 'text' ? sh : null };
         return;
+      }
+      // (D535, looks-92) A press on the chosen country's label brings its Label settings forward.
+      const chosenId = s.selection?.kind === 'entity' ? s.selection.id : null;
+      const lab = chosenId ? s.renderer.lastLabels.find((l) => l.entityId === chosenId) : undefined;
+      if (lab) {
+        const b = lab.box ?? [lab.x - lab.size * 2, lab.y - lab.size / 2, lab.x + lab.size * 2, lab.y + lab.size / 2];
+        if (lab.drawn !== false && p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]) focusPart({ id: 'label', name: 'Label', group: 'entity:label' } as Part);
       }
     }
     // Select tool: a character's marker is picked up (dragged to move it, clicked to select it). (Not with Ctrl held:
@@ -1547,13 +1656,73 @@ export function MapView() {
     if (store.tool !== 'select' || presentation || side || lookOnly || !store.layerId || !store.engine || flatTakes()) return null;
     try { const who = ownerAtScreen(mapAt(), x, y); return who && isCountry(who) ? who : null; } catch { return null; }
   }
+  /**
+   * (D537, history-51) In History, a right-click on the map, whatever tool is in hand: the menu of what is under the
+   * pointer (a city or a person, an area, line or point, or a country: chosen, with its own menu), and "Put a city here"
+   * and "Start an event here". False where it does not apply (other pages keep their menus).
+   */
+  function historyMenu(e: React.MouseEvent<HTMLCanvasElement>): boolean {
+    if (store.pageNow() !== 'history' || presentation || side || lookOnly || flatTakes() || !store.engine || !store.world) return false;
+    const p = local(e), w = store.world, ll = screenToLonLat(view, p[0], p[1]);
+    const items: MenuItem[] = [];
+    let title: string | undefined;
+    const thing = [...store.renderer.lastCharacters, ...store.renderer.lastCities].find((c) => { const q = lonLatToScreen(view, c.lon, c.lat); return !!q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= 11; });
+    const [ux, uy] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+    const feature = thing ? null : store.renderer.featureAt(ux, uy);
+    let who: string | null = null;
+    if (!thing && !feature && store.layerId) { try { const o = ownerAtScreen(mapAt(), p[0], p[1]); who = o && isCountry(o) ? o : null; } catch { who = null; } }
+    if (thing) { store.set({ selection: { kind: 'entity', id: thing.entity }, multi: null }); items.push(...entityMenu(w, [thing.entity])); title = w.get('entity', thing.entity)?.name; }
+    else if (feature) { store.set({ selection: { kind: 'feature', id: feature } }); items.push(...featureMenu(w, feature)); title = w.get('feature', feature)?.name; }
+    else if (who) {
+      const cur = store.chosen('entity'), ids = cur.includes(who) ? cur : [who];
+      if (!cur.includes(who)) store.set({ multi: null, selection: { kind: 'entity', id: who } });
+      items.push(...entityMenu(w, ids));
+      title = ids.length === 1 ? w.get('entity', who)?.name : `${ids.length} chosen`;
+    }
+    if (ll) {
+      if (items.length) items.push('divider');
+      items.push({ label: 'Put a city here…', testId: 'map-menu-city', run: () => void newThingHere('settlement', ll) });
+      items.push({ label: 'Start an event here…', testId: 'map-menu-event', run: () => store.set({ dialog: 'new-event' }) });
+    }
+    if (items.length) openMenu(e, items, title);
+    return true;
+  }
   /** A right-click that did not move, on a country: chosen (unless among those chosen), and its menu, as in the lists. */
   function countryMenu(e: React.MouseEvent<HTMLCanvasElement>): void {
+    if (historyMenu(e)) return;
     const p = local(e), who = countryAt(p[0], p[1]);
-    if (!who) return;
+    // (planets-28) On a simulated planet, elsewhere than on a country: its Planet Studio (what is chosen is let go, as before).
+    if (!who) {
+      const here = store.world?.get('map_space', store.spaceId);
+      if (simOf(here) && !presentation && !lookOnly && !drag.current.kind.startsWith('pan')) openMenu(e, [{ label: 'Open in the Planet Studio…', run: () => store.set({ dialog: 'planet-studio', studioSpaceId: store.spaceId }), testId: 'map-menu-planet-studio' }], here?.name);
+      return;
+    }
     const cur = store.chosen('entity'), ids = cur.includes(who) ? cur : [who];
     if (!cur.includes(who)) store.set({ multi: null, selection: { kind: 'entity', id: who } });
+    // (D533, looks-27) On the Looks page a short menu of designing: the rest of a country's menu is History's.
+    if (store.pageNow() === 'looks' && !presentation) { openMenu(e, looksMenu(who, ids), ids.length === 1 ? store.world!.get('entity', who)?.name : `${ids.length} chosen`); return; }
     openMenu(e, entityMenu(store.world!, ids), ids.length === 1 ? store.world!.get('entity', who)?.name : `${ids.length} chosen`);
+  }
+  /**
+   * (input-15, D527) A right-click on the shot's preview that did not move: a menu of what is under the pointer (the
+   * country there chosen, a text put there, the camera reset). A right-drag still moves the view.
+   */
+  function previewMenu(e: React.MouseEvent<HTMLCanvasElement>): void {
+    const sh = shot, id = store.shotId;
+    if (!sh || !id || rightMoved.current >= 4) return;
+    const p = local(e), ll = screenToLonLat(view, p[0], p[1]);
+    const who = ll ? shotCountryAt(sh, ll[0], ll[1]) : null;
+    const items: MenuItem[] = [];
+    if (who) items.push({ label: `Choose ${store.world?.get('entity', who)?.name ?? 'this country'}`, run: () => { store.set({ selection: { kind: 'entity', id: who }, multi: null }); if (store.pageNow() === 'shots') store.setDock(unfoldFor(store.dockNow(), 'looks')); }, testId: 'preview-menu-choose' });
+    if (p[0] >= 0 && p[1] >= 0 && p[0] <= frame.w && p[1] <= frame.h) items.push({ label: 'Add a text here', run: () => {
+      const now = currentShot();
+      if (!now) return;
+      const o = { ...newTextBox(now, 'Your text'), x: p[0] / frame.w, y: p[1] / frame.h };
+      store.execute((w) => cmd.updateSequence(w, id, { settings: { ...now, overlays: [...now.overlays, o] } }));
+      store.set({ shotFocus: { id: o.id, n: (store.shotFocus?.n ?? 0) + 1 } });
+    }, testId: 'preview-menu-text' });
+    items.push({ label: 'Reset the camera', run: () => { const now = currentShot(); if (now) store.execute((w) => cmd.updateSequence(w, id, { settings: withStillCamera(now, resetCamera(now)) })); store.set({ presentCamera: null }); }, testId: 'preview-menu-reset' });
+    openMenu(e, items, who ? store.world?.get('entity', who)?.name : undefined);
   }
   const mapAt = (): MapAt => ({ engine: store.engine!, world: store.world!, spaceId: store.spaceId, layerId: store.layerId, t: store.time, view });
   /** Several countries chosen (D189): in the lists and on the map; the last of them the one selected. */
@@ -1569,6 +1738,18 @@ export function MapView() {
     if (fresh.length) { d.ids = [...d.ids, ...fresh]; chooseCountries(d.ids); }
   }
 
+  /** (present-35) The callout whose pointer tip is under a point of the frame (within a few pixels), if any. */
+  function calloutTipAt(p: Pt): string | null {
+    const sh = shot;
+    if (!sh) return null;
+    for (const o of sh.overlays) {
+      const a = o.box?.anchor;
+      if (!a) continue;
+      const q = lonLatToScreen(view, a[0], a[1]);
+      if (q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= 9) return o.id;
+    }
+    return null;
+  }
   /** The text or events box drawn under a point of the frame (the topmost), if any. */
   function overlayAt(p: Pt): OverlayRect | null {
     for (let i = overlayRects.length - 1; i >= 0; i--) {
@@ -1613,6 +1794,7 @@ export function MapView() {
       return;
     }
     if (s.tool === 'disaster' && s.disaster.many && !presentation) setCursor(p);
+    if (s.tool === 'sculpt' && !presentation && d.kind === 'none') setCursor(p);
     if (d.kind === 'erase' || d.kind === 'feature' || d.kind === 'cut' || d.kind === 'sculpt' || d.kind === 'scatter') {
       const ll = screenToLonLat(view, p[0], p[1]);
       const last = d.points[d.points.length - 1];
@@ -1620,8 +1802,13 @@ export function MapView() {
       if (ll && (!ls || Math.hypot(p[0] - ls[0], p[1] - ls[1]) > 2)) { d.points.push(ll); force((n) => n + 1); if (e.altKey && (d.kind === 'feature' || d.kind === 'cut')) altPins.current.push(ll); }
       return;
     }
+    if (d.kind === 'callout-tip') {
+      const ll = screenToLonLat(view, p[0], p[1]);
+      if (ll) { tipDrag = { id: d.id, at: [ll[0], ll[1]] }; d.moved++; force((n) => n + 1); }
+      return;
+    }
     if (presentation && d.kind === 'none') {
-      const over = !!overlayAt(p);
+      const over = !!overlayAt(p) || !!calloutTipAt(p);
       if (over !== overOverlay) setOverOverlay(over);
     }
     if (!presentation && d.kind === 'none') {
@@ -1706,6 +1893,7 @@ export function MapView() {
     if (!presentation && !side && flatTakes() && flatUp(view, p)) { force((n) => n + 1); return; }
     // Framing the shot: the view dragged to becomes the shot's camera (still for the whole shot).
     if (presentation && d.kind === 'pan') {
+      rightMoved.current = e.button === 2 ? d.moved : 0;
       if (d.moved >= 4) { commitShotCamera(); return; }
       // A click on the preview (D239): the country there at the frame shown chosen, its looks in the Looks panel
       // (the topmost of the shot's layers holding the place); nothing there, nothing chosen.
@@ -1713,6 +1901,8 @@ export function MapView() {
       if (sh && ll) {
         const id = shotCountryAt(sh, ll[0], ll[1]);
         store.set({ selection: id ? { kind: 'entity', id } : null, multi: null });
+        // (present-26, D528) A country clicked: the Looks and Effects folded under the Shot panel open.
+        if (id && store.pageNow() === 'shots') store.setDock(unfoldFor(store.dockNow(), 'looks'));
       }
       return;
     }
@@ -1765,7 +1955,7 @@ export function MapView() {
       return;
     }
     if (d.kind === 'selpaint') { setCursor(null); return; }
-    if (d.kind === 'sculpt') { sculptStroke(d.points); force((n) => n + 1); return; }
+    if (d.kind === 'sculpt') { sculptStroke(d.points, d.alt); force((n) => n + 1); return; }
     if (d.kind === 'river-point') { if (d.moved > 3) store.execute((wd) => cmd.updateTerrainStamp(wd, store.spaceId, d.id, { path: d.path })); force((n) => n + 1); return; }
     if (d.kind === 'disaster-move') { if (d.moved > 3) store.execute((wd) => cmd.moveDisaster(wd, d.id, d.at)); force((n) => n + 1); return; }
     // A character dropped: it is there from the date being viewed (a click just selects it).
@@ -1781,11 +1971,22 @@ export function MapView() {
       const o = store.presentOverlay, sh = currentShot(), id = store.shotId;
       store.set({ presentOverlay: null });
       if (o && sh && id && (Math.abs(o.dx) > 1e-4 || Math.abs(o.dy) > 1e-4)) store.execute((w) => cmd.updateSequence(w, id, { settings: moveOverlay(sh, o.id, o.dx, o.dy, o.from) }));
+      // (present-36, D527) Clicked, not moved: its settings brought forward in the Shot panel.
+      else if (store.pageNow() === 'shots') store.set({ shotFocus: { id: d.id, n: (store.shotFocus?.n ?? 0) + 1 } });
+      return;
+    }
+    // (present-35) A callout's tip let go: the place it points at kept (one undo step).
+    if (d.kind === 'callout-tip') {
+      const t = tipDrag, sh = currentShot(), id = store.shotId;
+      tipDrag = null;
+      if (t && sh && id && d.moved > 0) store.execute((w) => cmd.updateSequence(w, id, { settings: withAnchor(sh, t.id, t.at) }));
+      force((n) => n + 1);
       return;
     }
     // A right-click (without dragging) deselects everything.
     // (D504: on a country its menu opens instead, from the canvas's right-click.)
-    if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 2) { if (!countryAt(d.startX, d.startY)) store.set({ selection: null }); return; }
+    // (D537) In History the right-click's menu chooses what is under the pointer: nothing let go here.
+    if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 2) { if (store.pageNow() !== 'history' && !countryAt(d.startX, d.startY)) store.set({ selection: null }); return; }
     // Ctrl-click (D189): the country there added to those chosen, or taken out of them.
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0 && s.tool === 'select' && (e.ctrlKey || e.metaKey) && s.layerId) {
       const who = ownerAtScreen(mapAt(), d.startX, d.startY);
@@ -1909,7 +2110,7 @@ export function MapView() {
         if (screen.length < 4) return;
         const loops = processLasso(screen, store.stroke);
         const parts = loops.map(back).filter((r) => r.length >= 3);
-        if (!parts.length) { store.toast('The shape is too small. Zoom in or draw a larger area.', 'refusal'); return; }
+        if (!parts.length) { store.toast('Too small: zoom in or draw larger.', 'refusal'); return; }
         startAdjust('feature', parts.map((r) => ({ stroke: r, closed: true })), (lines) => { if (lines) finishFeatureDrawing(layer.id, lines.filter((r) => r.length >= 3)); });
       } else {
         const line = simplify(smooth(dedupe(screen, 1), Math.min(2, store.stroke.smoothness), false), 0.6);
@@ -1943,7 +2144,10 @@ export function MapView() {
       const to = lonLatToVec(ll[0], ll[1]);
       // (A move for all time that would cross a border is refused; a move from a date may still do.)
       const check = store.world!.arrangement(store.spaceId).canMoveVertex(d.vid, to, snapRadians());
-      store.set({ pending: { kind: 'vertex', spaceId: store.spaceId, vertexId: d.vid, to, layerId: store.layerId, blocked: check.ok ? null : check.reason } });
+      const pend = { kind: 'vertex' as const, spaceId: store.spaceId, vertexId: d.vid, to, layerId: store.layerId, blocked: check.ok ? null : check.reason };
+      // (dialogs-7, D552) Asked once per tool; while recording, from the date viewed without asking.
+      if (vertexAnswered(pend)) return;
+      store.set({ pending: pend });
     }
   }
 
@@ -2060,6 +2264,7 @@ export function MapView() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
+      if (!presentation && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA' && brushKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); force((n) => n + 1); return; }
       if (!presentation && flatKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); force((n) => n + 1); return; }
       // (A line shown adjusted by the smart brush: Enter uses it, Esc drops the drawing.)
       if (store.adjust && (e.key === 'Enter' || e.key === 'Escape')) {
@@ -2128,6 +2333,12 @@ export function MapView() {
       store.openInHistory();
       return;
     }
+    // (present-37, D527) A text on the preview double-clicked: typed in there.
+    if (presentation && shot && s.pageNow() === 'shots') {
+      const hit = overlayAt(local(e)), o = hit ? shot.overlays.find((x) => x.id === hit.id) : null;
+      if (hit && o && (o.box || o.id === 'title')) store.set({ shotTyping: { id: o.id, x: frame.x + hit.x, y: frame.y + hit.y, w: hit.w, h: hit.h } });
+      return;
+    }
     if (presentation || lookOnly) return;
     if (!side && flatTakes() && flatDouble()) { force((n) => n + 1); return; }
     if (s.tool === 'sculpt' && store.riverDraft.length >= 2) { finishRiver(); return; }
@@ -2192,13 +2403,16 @@ export function MapView() {
         onPointerMove={onPointerMove}
         onPointerUp={(e) => { const moving = drag.current.kind === 'pan'; onPointerUp(e); if (moving) force((n) => n + 1); }}
         onDoubleClick={onDoubleClick}
-        onContextMenu={(e) => { e.preventDefault(); countryMenu(e); }}
+        onContextMenu={(e) => { e.preventDefault(); if (presentation) previewMenu(e); else countryMenu(e); }}
         data-testid="map-canvas"
       />
+      {typing && <TypeOnMap at={typing} onDone={(words) => { const t = typing; setTyping(null); if (words.trim()) store.drawShape({ kind: 'text', at: t.at, text: words, ...store.textStyle, angle: 0 }); }} />}
       {callout && <div className="pick-note" data-testid="callout-pick-note">Click the place the callout points to · Esc: not now</div>}
+      {presentation && <PreviewExtras frame={frame} />}
       {!presentation && <MapHud view={view} quiet={quiet} />}
       {!presentation && !quiet && <FlatSideView />}
       {!presentation && !quiet && <EmptySheetLine />}
+      {!presentation && !quiet && <BlankPlanetLine />}
       {!presentation && !quiet && s.adjust && <SmartAdjustPanel />}
       {!presentation && !quiet && s.compare.on && s.mode === 'world' && <CompareBar />}
       {s.viewSettings.showSpeed && (
@@ -2208,6 +2422,19 @@ export function MapView() {
         </div>
       )}
     </div>
+  );
+}
+
+/** (D533, looks-31) A box for words right on the map where the Text tool clicked: Enter writes them, Escape gives them up. */
+function TypeOnMap({ at, onDone }: { at: { x: number; y: number }; onDone: (words: string) => void }) {
+  const [v, setV] = useState('');
+  const done = useRef(false);
+  const finish = (words: string) => { if (done.current) return; done.current = true; onDone(words); };
+  const ts = store.textStyle;
+  return (
+    <input className="type-on-map" autoFocus value={v} placeholder="Type the words, then Enter" style={{ left: at.x, top: at.y, fontFamily: ts.font, fontWeight: ts.weight, fontStyle: ts.italic ? 'italic' : undefined }}
+      onChange={(e) => setV(e.target.value)} onBlur={() => finish(v)} data-testid="type-on-map"
+      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); finish(v); } else if (e.key === 'Escape') { e.preventDefault(); finish(''); } }} />
   );
 }
 
@@ -2229,7 +2456,7 @@ function TerrainLoading() {
     return () => window.clearInterval(id);
   }, []);
   return <>
-    {shown && <div className="scalebar space-note" data-testid="terrain-loading" title="The Earth's heights for this view at the screen's own sharpness, downloaded once and kept on this computer (Terrain Tiles on AWS Open Data).">{shown}</div>}
+    {shown && <div className="scalebar space-note" data-testid="terrain-loading" title="Sharper heights for this view; downloaded once, then kept on this computer.">{shown}</div>}
     {/* (D502, longwork-1) It can be clicked: View › Prepare the Earth's heights, where its full progress and Stop are. */}
     {ahead && <button className="scalebar space-note link-note" onClick={() => store.set({ dialog: 'prepare-heights' })} data-testid="terrain-preparing" title="View → Prepare the Earth's heights: what it is doing, and Stop (the map can be used meanwhile).">{ahead}</button>}
   </>;
@@ -2246,10 +2473,12 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
   const space = s.world?.get('map_space', s.spaceId);
   // (D381) A flat map's scale bar in its own unit.
   const flatUnit = flatOf(space)?.unit, flatScale = flatUnit ? roundLength(target * 1000, flatUnit) : null;
-  const paleoNote = isPaleoEarth(space) ? (s.paleo ? `${formatYear(gregorian.toCivil(s.time).year)} · ${paleoLabelAt(s.paleo, ageOf(s.time))}${glacialSeaAt(ageOf(s.time)) <= -1 ? ` · the sea ${Math.round(-glacialSeaAt(ageOf(s.time)))} m lower than today` : ''} · PALEOMAP (Scotese and Wright, 2018)` : 'Loading the Earth through time…') : null;
+  // (planets-66) The date and the period; whose maps they are on hover and in Data sources and credits.
+  const paleoNote = isPaleoEarth(space) ? (s.paleo ? `${formatYear(gregorian.toCivil(s.time).year)} · ${paleoLabelAt(s.paleo, ageOf(s.time))}${glacialSeaAt(ageOf(s.time)) <= -1 ? ` · the sea ${Math.round(-glacialSeaAt(ageOf(s.time)))} m lower than today` : ''}` : 'Loading the Earth through time…') : null;
   // A simulated planet (D156): how long ago, and that it is simulated (or how far its history has got).
   const sim = simOf(space), simSet = sim ? s.simFor(sim) : null;
-  const simNote = sim ? (simSet ? `${ageOf(s.time) < 0.5 ? 'Today' : `${Math.round(ageOf(s.time)).toLocaleString('en')} million years ago`} · ${sim.name}, simulated with simplified models` : `Simulating ${sim.name}'s history… ${Math.round((s.simProgress ?? 0) * 100)}%`) : null;
+  // (planets-65) The date alone; 'simulated with simplified models' in Properties › This map and on hover.
+  const simNote = sim ? (simSet ? `${ageOf(s.time) < 0.5 ? 'Today' : `${Math.round(ageOf(s.time)).toLocaleString('en')} million years ago`}` : `Simulating ${sim.name}'s history… ${Math.round((s.simProgress ?? 0) * 100)}%`) : null;
   // (D277) Its land in detail: made (and today's map drawn from it), being made, or to be made on request; (D285) at
   // the quality chosen, Standard (about 5 km) or High (about 2.5 km), the finest made used.
   const relief = sim && simSet ? s.reliefState(sim) : 'unavailable', quality = sim ? s.reliefQualityOf(sim) : null, making = sim ? s.reliefMakingOf(sim) : null;
@@ -2262,7 +2491,7 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
   // (D345) Made finer after the relief at 5 km was made this session, it is refined from that; else that is made first.
   const made = relief === 'ready' ? lastMaking() : null;
   const fromKept = !!sim && relief === 'ready' && quality === 'standard' && finerFromKept(sim), highSeconds = reliefSeconds('high', workers, fromKept);
-  const highTip = `Works out the planet's relief at about 2.5 km: ${fromKept ? 'each place refined from the relief at about 5 km' : 'first at about 5 km, then each place refined from it'} (the same land, valleys, coasts and lakes, with the finer valleys and ridges the finer cells can hold). ${sayMinutes(highSeconds)} here with its colours, by what this computer has shown; a file of about 45 MB kept with the project; drawn closer in before it gets smooth.`;
+  const highTip = `Works out the planet's relief at about 2.5 km: (the same land, valleys, coasts and lakes, with the finer valleys and ridges the finer cells can hold). ${sayMinutes(highSeconds)} here with its colours, by what this computer has shown; a file of about 45 MB kept with the project; drawn closer in before it gets smooth.`;
   // The Earth as photographed (D138): whose photographs they are.
   const hudLook = s.mode === 'present' ? terrainLook(space) : s.workingLook(space);
   const photographed = !!hudLook?.colours && hudLook.photo && !!PALETTES[hudLook.palette].cover && terrainSourceOf(space) === 'earth' && (s.mode !== 'present' || shown(space, 'export', 'terrain'));
@@ -2284,13 +2513,18 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
       {s.compare.on && s.mode === 'world' && <CompareBar />}
     </QuietMenu>
   );
-  return (
+  // (planets-19) + − ⌂ in one fixed corner of the map (before, after the notes, so they moved as the notes changed).
+  // (planets-21) With the Terrain view on, its look (relief, colours, sea floor) one click away behind a small ☰.
+  const terrainHere = !!space && space.kind === 'sphere' && s.mode === 'world' && s.flatView(space.id) === 'terrain' && !!terrainSourceOf(space);
+  return (<>
+    {terrainHere && <QuietMenu title="How the terrain looks: relief, colours, the sea floor"><TerrainSection spaceId={space!.id} look={terrainLook(space)} earth={terrainSourceOf(space) === 'earth'} planet={terrainSourceOf(space) === 'planet'} /></QuietMenu>}
+    <div className="hud-corner">{zoom}</div>
     <div className="map-hud">
       {flatScale ? <div className={`scalebar ${flatOf(space)?.look === 'topographic' || flatOf(space)?.look === 'old' ? 'on-paper' : ''}`} data-testid="scalebar"><div style={{ width: `${flatScale.metres / 1000 / kmPerPx}px` }} /><span>{flatScale.text}</span></div>
         : <div className="scalebar" data-testid="scalebar"><div style={{ width: `${nice / kmPerPx}px` }} /><span>{nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>}
       <TerrainLoading />
-      {paleoNote && <div className="scalebar space-note" data-testid="paleo-note">{paleoNote}</div>}
-      {simNote && <div className="scalebar space-note" data-testid="sim-note">{simNote}</div>}
+      {paleoNote && <div className="scalebar space-note" data-testid="paleo-note" title="The Earth's land and sea floor from PALEOMAP (Scotese and Wright, 2018): see Data sources and credits">{paleoNote}</div>}
+      {simNote && <div className="scalebar space-note" data-testid="sim-note" title={`${sim!.name}, simulated with simplified models: plate tectonics, isostasy, erosion and sediment, climate`}>{simNote}</div>}
       {relief !== 'unavailable' && relief !== 'loading' && <div className="scalebar space-note relief-note" data-testid="relief-note">
         {relief === 'ready' && <span title={`Today's land is drawn from the planet's relief at about ${quality === 'high' ? '2.5' : '5'} km: valleys cut by its rivers, plains filled by what they carry, coasts, shelves and volcanoes (kept with the project), coloured by its ground there: its climate brought down to the relief, snow lines, tree lines and mountain belts following it. Earlier moments are drawn from its history.${made ? ` ${sayMaking(made)}` : ''}`} data-testid="relief-ready" data-quality={quality ?? ''}>Today's land in detail ({quality === 'high' ? 'High, about 2.5 km' : 'about 5 km'}){s.groundMaking(sim) && !reliefJob ? ` · colouring it… ${Math.round((s.groundProgress ?? 0) * 100)}%` : ''}</span>}
         {/* (D502, longwork-25, -26) One count for the land and its colours, the starting estimate until the real time
@@ -2299,13 +2533,12 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
         {/* (longwork-24) Asked for while another planet's is made: it waits, and says so. */}
         {waiting && <span data-testid="relief-waiting">{relief === 'ready' ? ' · ' : ''}Waits for the land of {s.reliefWho?.name ?? 'another planet'}{otherJob?.share != null ? ` (${Math.floor(otherJob.share * 100)}%)` : ''}, then is made · <button className="link" onClick={() => s.dropReliefNext()} data-testid="relief-dont-wait">Don't wait</button>{otherJob?.stop && <> · <button className="link" onClick={() => void stopJob(otherJob.id)} data-testid="relief-stop-other">Stop that one</button></>}</span>}
         {relief === 'ready' && quality === 'standard' && !making && !waiting && <> · <button className="link" onClick={() => s.makeReliefFor(sim!, 'high')} title={highTip} data-testid="relief-finer">Make it finer (High, about 2.5 km, {sayMinutes(highSeconds)})</button></>}
-        {relief === 'ready' && closing && <span title="Closer in than the planet's map, the land in view is made finer where you look: its rivers cutting smaller valleys at each step (to about 150 m), kept on this computer for next time." data-testid="closeup-making" data-level={closing.level}> · Making a close-up ({closeLevelWords(closing.level, sim!.body.radiusKm)}{closing.level === 5 ? ', Extreme' : ''})… {Math.round(closing.share * 100)}%</span>}
-        {relief === 'none' && !making && !waiting && <>Make the land in detail: <button className="link" onClick={() => s.makeReliefFor(sim!, 'standard')} title={`Works out the planet's relief at about 5 km in the background: its rivers cutting valleys and filling plains over the uplift its plates make today, its coasts, shelves and volcanoes. ${sayMinutes(reliefSeconds('standard', workers))} here, a file of about 20 MB kept with the project.`} data-testid="relief-make">Standard (about 5 km, {sayMinutes(reliefSeconds('standard', workers))})</button> · <button className="link" onClick={() => s.makeReliefFor(sim!, 'high')} title={highTip} data-testid="relief-make-high">High (about 2.5 km, {sayMinutes(highSeconds)})</button></>}
+        {relief === 'ready' && closing && <span title="Finer land where you look, to about 150 m; kept on this computer." data-testid="closeup-making" data-level={closing.level}> · Making a close-up ({closeLevelWords(closing.level, sim!.body.radiusKm)}{closing.level === 5 ? ', Extreme' : ''})… {Math.round(closing.share * 100)}%</span>}
+        {relief === 'none' && !making && !waiting && <>Make the land in detail: <button className="small" onClick={() => s.makeReliefFor(sim!, 'standard')} title={`Works out the planet's relief at about 5 km in the background: its rivers cutting valleys and filling plains over the uplift its plates make today, its coasts, shelves and volcanoes. ${sayMinutes(reliefSeconds('standard', workers))} here, a file of about 20 MB kept with the project.`} data-testid="relief-make">Standard (about 5 km, {sayMinutes(reliefSeconds('standard', workers))})</button> <button className="small" onClick={() => s.makeReliefFor(sim!, 'high')} title={highTip} data-testid="relief-make-high">High (about 2.5 km, {sayMinutes(highSeconds)})</button> · <button className="link" onClick={() => s.set({ dialog: 'detail-test' })} title="Checks how long detailed planets take on this computer, so the times said here are its own" data-testid="relief-test">Test this computer…</button></>}
       </div>}
-      {photographed && <div className="scalebar space-note photo-credit" data-testid="photo-credit" title="The satellite look's photographs (Creative Commons Attribution 4.0): credit them where you publish pictures of them. See Data sources and credits.">{PHOTO_CREDIT}</div>}
-      {zoom}
+      {photographed && <div className="scalebar space-note photo-credit" data-testid="photo-credit" title="Credit these photographs when you publish (Creative Commons Attribution 4.0); see Data sources and credits.">{PHOTO_CREDIT}</div>}
     </div>
-  );
+  </>);
 }
 
 /** A point inside a screen polygon (centroid when inside, otherwise a nearby interior point). */
@@ -2373,6 +2606,15 @@ function drawAnchors(ctx: CanvasRenderingContext2D, anchors: Anchor[], project: 
     ctx.strokeRect(p[0] - r, p[1] - r, 2 * r, 2 * r);
   });
   ctx.restore();
+}
+
+/** (planets-61, D543) One plain line on a new blank planet, until something is drawn on it or it is given land. */
+function BlankPlanetLine() {
+  const s = useStore();
+  const sp = s.world?.get('map_space', s.spaceId);
+  if (!sp || sp.kind !== 'sphere' || terrainSourceOf(sp) !== null || (s.pageNow() !== 'map' && s.pageNow() !== 'history')) return null;
+  if (s.world!.all('effect').some((e) => e.space_id === sp.id)) return null;
+  return <div className="empty-sheet-line" data-testid="blank-planet-line">{s.pageNow() === 'map' ? 'A blank planet: give it land in Properties (Give it land…), or draw its countries in History.' : 'A blank planet: draw its countries and coasts with the tools at the left.'}</div>;
 }
 
 /** (flatcity-96) One plain line on a new, empty flat map in Map Studio, until something is made. */

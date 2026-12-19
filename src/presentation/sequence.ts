@@ -168,6 +168,8 @@ export interface ShotSettings {
   transitions?: ShotTransitions;
   /** The 'current events' box (absent: not shown). See events-box.ts. */
   eventsBox?: Partial<import('./events-box.ts').EventsBox>;
+  /** (journeys-19, D527) The event the shot was made from: named at the top of its panel, a link back to it. */
+  fromEvent?: string;
   /** The map's look in this shot (D108; absent: classic, the colours of the working view). See looks.ts. */
   look?: import('./looks.ts').ShotLook;
   /** The files written (D109): PNG (absent), or TIFF uncompressed or ZIP-compressed; or one video file (D121). */
@@ -200,11 +202,12 @@ export interface ShotSettings {
 
 export type ExportFormat = 'png' | 'tiff' | 'tiff-zip' | 'mp4' | 'webm';
 export const EXPORT_FORMATS: Array<{ id: ExportFormat; name: string; note: string; video?: boolean }> = [
-  { id: 'png', name: 'PNG', note: 'PNG image sequences, 8-bit with transparency: small, read by every editor.' },
-  { id: 'tiff', name: 'TIFF, uncompressed', note: 'TIFF image sequences, 8-bit with straight alpha, uncompressed: large (4 bytes a pixel), read by everything, quick to play in an editor.' },
-  { id: 'tiff-zip', name: 'TIFF, ZIP-compressed', note: 'TIFF image sequences, 8-bit with straight alpha, compressed with ZIP (Deflate, as Photoshop writes it): about as small as PNG.' },
-  { id: 'mp4', name: 'Video, MP4 (H.264)', video: true, note: 'One video file of the whole picture, ready to play and share: H.264 in MP4 plays on every computer, phone and website, and goes straight into Premiere. No transparency or layers.' },
-  { id: 'webm', name: 'Video, WebM (VP9)', video: true, note: 'One video file of the whole picture: VP9 in WebM, sharper than H.264 for its size, for the web and players such as VLC (not every editor reads it). No transparency or layers.' },
+  // (present-49, session-25, D527) Named by what they give, the technical words after.
+  { id: 'png', name: 'Pictures, small files (PNG)', note: 'A picture for each frame, see-through where nothing is drawn: small, read by every video editor (PNG, 8-bit with transparency).' },
+  { id: 'tiff', name: 'Pictures, quick to edit (TIFF)', note: 'A picture for each frame, see-through where nothing is drawn: large (4 bytes a pixel), read by everything, quick to play in a video editor (TIFF, 8-bit, straight alpha, uncompressed).' },
+  { id: 'tiff-zip', name: 'Pictures, quick to edit, smaller (TIFF, compressed)', note: 'As the TIFF pictures, about as small as PNG (compressed with ZIP, as Photoshop writes it).' },
+  { id: 'mp4', name: 'Film that plays everywhere (MP4)', video: true, note: 'One film of the whole picture, ready to play and share: plays on every computer, phone and website, and goes straight into a video editor (H.264 in MP4).' },
+  { id: 'webm', name: 'Film, sharper for its size (WebM)', video: true, note: 'One film of the whole picture, sharper for its size, for the web and players such as VLC; not every video editor reads it (VP9 in WebM).' },
 ];
 
 /** Whether a shot exports a video file rather than image sequences (D121). */
@@ -248,7 +251,7 @@ export interface ShotTransitions {
 /** Transition looks to start from (D137): each a style and how its fronts look; any part can then be changed. */
 export const TRANSITION_LOOKS: Array<{ id: string; name: string; note: string; set: Partial<ShotTransitions> }> = [
   { id: 'clean', name: 'Clean', note: 'A crisp front through the land with a fine glowing line: the default.', set: { style: 'border', roughness: 0, soft: 0, wake: 0, terrain: 0, easing: 'smooth', front: { show: true, color: '#ffe9a6', width: 2.2, glow: 10 } } },
-  { id: 'minimal', name: 'Minimal', note: 'Only the territory moving: no line, no glow.', set: { style: 'border', roughness: 0, soft: 0, wake: 0, terrain: 0, easing: 'smooth', front: { show: false, color: '#ffe9a6', width: 2.2, glow: 10 } } },
+  { id: 'minimal', name: 'Territory only', note: 'Only the territory moving: no line, no glow.', set: { style: 'border', roughness: 0, soft: 0, wake: 0, terrain: 0, easing: 'smooth', front: { show: false, color: '#ffe9a6', width: 2.2, glow: 10 } } },
   { id: 'soft', name: 'Soft tide', note: 'The colour comes in softly, with a gentle glow over the land just taken.', set: { style: 'border', roughness: 0.15, soft: 0.45, wake: 0.3, terrain: 0, easing: 'smooth', front: { show: false, color: 'auto', width: 1.6, glow: 8 } } },
   { id: 'ink', name: 'Ink', note: 'Spreading like ink: a ragged, soft edge and no line.', set: { style: 'border', roughness: 0.65, soft: 0.6, wake: 0, terrain: 0, easing: 'out', front: { show: false, color: 'auto', width: 1.6, glow: 6 } } },
   { id: 'campaign', name: 'Campaign', note: 'A ragged front line of fire, the land behind it glowing as it falls.', set: { style: 'border', roughness: 0.35, soft: 0.1, wake: 0.45, terrain: 0, easing: 'smooth', front: { show: true, color: '#ff7a45', width: 2.6, glow: 16 } } },
@@ -333,11 +336,12 @@ export function screenSecondsSince(shot: ShotSettings, frame: number, t0: Instan
 }
 
 export const RESOLUTIONS = [
-  { id: '1080p', name: 'HD 1920 x 1080', width: 1920, height: 1080 },
-  { id: '4k', name: 'UHD 4K 3840 x 2160', width: 3840, height: 2160 },
-  { id: '8k', name: '8K 7680 x 4320', width: 7680, height: 4320 },
-  { id: 'dci4k', name: 'DCI 4K 4096 x 2160', width: 4096, height: 2160 },
-  { id: 'scope', name: 'Scope 2.39:1 1920 x 804', width: 1920, height: 804 },
+  // (present-49) Plain names first, the trade's after.
+  { id: '1080p', name: 'Full HD, 1920 × 1080', width: 1920, height: 1080 },
+  { id: '4k', name: '4K, 3840 × 2160 (UHD)', width: 3840, height: 2160 },
+  { id: '8k', name: '8K, 7680 × 4320', width: 7680, height: 4320 },
+  { id: 'dci4k', name: 'Cinema 4K, 4096 × 2160 (DCI 4K)', width: 4096, height: 2160 },
+  { id: 'scope', name: 'Wide cinema, 1920 × 804 (Scope 2.39:1)', width: 1920, height: 804 },
 ];
 
 export const FRAME_RATES = [23.976, 24, 25, 29.97, 30, 48, 50, 60];
@@ -668,7 +672,32 @@ export function cuesAt(shot: ShotSettings, frame: number): ShotEffects {
 }
 
 /** An overlay to draw at a frame; a text box with how far it has come in and is from leaving (see textBoxState). */
-export interface OverlayDraw { overlay: Overlay; text: string; alpha: number; enter?: number; exit?: number }
+export interface OverlayDraw { overlay: Overlay; text: string; alpha: number; enter?: number; exit?: number; shows?: DateShows }
+
+/** (present-112) The month names a shot's date shows, and whether any day of it takes two figures. */
+export interface DateShows { months: string[]; twoFigureDays: boolean }
+const showsMemo = new WeakMap<Calendar, Map<string, DateShows>>();
+/** What a shot's date shows over the whole shot (looked at in sixty places, and at its ends). */
+export function dateShows(shot: ShotSettings, p: Precision, cal: Calendar): DateShows {
+  let memo = showsMemo.get(cal);
+  if (!memo) showsMemo.set(cal, (memo = new Map()));
+  const key = JSON.stringify([shot.time, shot.frames, p]);
+  let out = memo.get(key);
+  if (out) return out;
+  const months = new Set<string>();
+  let two = false;
+  const names = MONTH_NAMES.join('|'), re = new RegExp(`\\b(?:${names})\\b`, 'g'), day = new RegExp(`\\d{2}(?=\\s+(?:${names})\\b)`);
+  const n = Math.min(60, Math.max(1, shot.frames - 1));
+  for (let i = 0; i <= n; i++) {
+    const text = cal.format(timeAt(shot, Math.round((i / n) * (shot.frames - 1))), p);
+    for (const m of text.match(re) ?? []) months.add(m);
+    if (day.test(text)) two = true;
+  }
+  out = { months: [...months], twoFigureDays: two };
+  if (memo.size > 200) memo.clear();
+  memo.set(key, out);
+  return out;
+}
 
 /** The overlays at a frame, their {date} written in `cal` (the calendar of the shot's map, D149). */
 /** `full` (D506, present-4): every text that is on at the frame drawn fully, not part way in or out (while editing). */
@@ -685,7 +714,7 @@ export function overlaysAt(shot: ShotSettings, frame: number, t: Instant, cal: C
     if (frame < o.inFrame || frame > o.outFrame) continue;
     let alpha = 1;
     if (o.fade > 0 && !full) alpha = Math.min(1, (frame - o.inFrame + 1) / o.fade, (o.outFrame - frame + 1) / o.fade);
-    out.push({ overlay: o, text: write(o.text, o.datePrecision), alpha });
+    out.push({ overlay: o, text: write(o.text, o.datePrecision), alpha, shows: /\{date\}/.test(o.text) ? dateShows(shot, o.datePrecision, cal) : undefined });
   }
   return out;
 }
@@ -849,11 +878,13 @@ function drawTextBox(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingCon
  * widest month name; the rest as it is. The width is that of the steady layout (it does not change as the
  * figures and months do), and the runs are where each piece is drawn from the text's left end.
  */
-export function steadyLayout(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, text: string): { width: number; runs: Array<{ text: string; x: number; cell: number | null }> } {
+export function steadyLayout(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, text: string, shows?: DateShows): { width: number; runs: Array<{ text: string; x: number; cell: number | null }> } {
   let digit = 0;
   for (const d of '0123456789') digit = Math.max(digit, ctx.measureText(d).width);
   let month = 0;
-  for (const m of MONTH_NAMES) month = Math.max(month, ctx.measureText(m).width);
+  // (present-112, D528) Room only for the month names the shot shows.
+  for (const m of shows?.months.length ? shows.months : MONTH_NAMES) month = Math.max(month, ctx.measureText(m).width);
+  const dayFigures = shows && !shows.twoFigureDays ? 1 : 2;
   const runs: Array<{ text: string; x: number; cell: number | null }> = [];
   let x = 0;
   const months = MONTH_NAMES.join('|');
@@ -863,7 +894,7 @@ export function steadyLayout(ctx: CanvasRenderingContext2D | OffscreenCanvasRend
   for (let m = re.exec(text); m; m = re.exec(text)) {
     if (m.index > last) { const t = text.slice(last, m.index); runs.push({ text: t, x, cell: null }); x += ctx.measureText(t).width; }
     if (m[1] !== undefined) {
-      x += (2 - m[1].length) * digit;
+      x += Math.max(0, dayFigures - m[1].length) * digit;
       for (const d of m[1]) { runs.push({ text: d, x, cell: digit }); x += digit; }
     } else {
       const cell = /\d/.test(m[0]) ? digit : month;
@@ -889,7 +920,7 @@ export function drawOverlays(ctx: CanvasRenderingContext2D | OffscreenCanvasRend
     const x = o.x * width, y = o.y * height;
     // (Steady: a date's day and year keep their places, and the box its size, as the date changes. A text that
     // never changes, a title, is written as it is, D178: laid out steady, a month's name in it stood apart.)
-    const lay = /\{[^}]+\}/.test(o.text) ? steadyLayout(ctx, it.text) : { width: ctx.measureText(it.text).width, runs: [{ text: it.text, x: 0, cell: null }] };
+    const lay = /\{[^}]+\}/.test(o.text) ? steadyLayout(ctx, it.text, it.shows) : { width: ctx.measureText(it.text).width, runs: [{ text: it.text, x: 0, cell: null }] };
     const w = lay.width;
     const left = o.align === 'left' ? x : o.align === 'center' ? x - w / 2 : x - w;
     const gs = o.style ? graphicStyleOf(o.style) : null;

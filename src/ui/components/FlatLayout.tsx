@@ -9,7 +9,7 @@ import { layoutTried, layoutAsk, keepLayout, layoutWholeMap, peekTemplate } from
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
 import { MakerFoot } from './MakerFoot.tsx';
-import { HelpNote } from './Help.tsx';
+import { Help, HelpNote } from './Help.tsx';
 
 // A small picture of each layout (48 by 32, in lines; the wide roads heavier).
 const PICTURES: Record<LayoutId, string> = {
@@ -31,14 +31,14 @@ export function LayoutOptions({ f }: { f: FlatSettings }) {
   const N = t.numbers[t.id];
   const lot = t.id === 'grown' || t.id === 'rings' || (t.id === 'shore' && N.cross > 0) || (N.bends ?? 0) > 0 || (t.id === 'grid' && N.across > 0);
   const save = async () => {
-    const name = await s.askText('Save as my layout', 'Its name (this layout with its numbers and kinds, kept in this project)', kind.name, 'Save');
+    const name = await s.askText('Save as my layout', 'Name (kept in this project)', kind.name, 'Save');
     if (!name?.trim()) return;
     s.execute((w) => saveLayout(w, name, layoutAsk()));
   };
   return (
     <div className="layout-options" data-testid="layout-options">
       {/* (flatcity-115) "Save as my layout…" at the top, as Fill's "Save as my template…". */}
-      {place && <button className="small link layout-save-top" onClick={() => void save()} data-testid="layout-save" title="Keep this layout with its numbers and kinds under a name of yours, in this project">Save as my layout…</button>}
+      {place && <button className="small link layout-save-top" onClick={() => void save()} data-testid="layout-save" title="Save it with its numbers, to use again">Save as my layout…</button>}
       {/* (flatcity-61) A layout is shown on the map while the pointer rests on it, once an outline is given. */}
       <div className="layout-list" role="listbox" aria-label="Layouts" onMouseLeave={() => peekTemplate('layout', null)}>
         {LAYOUTS.map((l) => (
@@ -57,7 +57,7 @@ export function LayoutOptions({ f }: { f: FlatSettings }) {
       </div>
       <HelpNote id="tool-layout" times={0}><span data-testid="layout-cities">{kind.hint} As in {kind.cities}.</span></HelpNote>
       {!place ? <>
-        <span className="muted" data-testid="layout-hint">{n ? `${n} point${n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up` : 'Click round the part of the map to lay out; double-click to finish.'}</span>
+        <span className="muted" data-testid="layout-hint">{n ? `${n} point${n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up` : 'Click round an area; double-click to finish.'}</span>
         <button className="small" onClick={layoutWholeMap} data-testid="layout-whole">The whole map</button>
       </> : <>
         <KindChooser block="road" value={t.main} onChoose={(k) => set({ main: k.id })} testId="layout-main" label="Its roads drawn as" tag="-main" />
@@ -66,13 +66,13 @@ export function LayoutOptions({ f }: { f: FlatSettings }) {
         {kind.fields.map((fd) => fd.check
           ? <label key={fd.key} className="check inline" title={fd.hint}><input type="checkbox" checked={!!N[fd.key]} onChange={(e) => setNumber(fd.key, e.target.checked ? 1 : 0)} data-testid={`layout-n-${fd.key}`} /> {fd.label}</label>
           : <label key={fd.key} className="inline" title={fd.hint}>{fd.label} <input type="number" min={fd.min} max={fd.max} step={fd.step ?? (fd.unit === 'm' ? 10 : 1)} value={N[fd.key] ?? 0} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) setNumber(fd.key, Math.max(fd.min, Math.min(fd.max, v))); }} data-testid={`layout-n-${fd.key}`} />{fd.unit ? ` ${fd.unit}` : ''}</label>)}
-        {f.ground && <label className="inline" title="Main roads keep off ground steeper than this (0: they go anywhere). Wide roads go anywhere.">Steepest <input type="number" min={0} max={100} value={t.steep} onChange={(e) => set({ steep: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} data-testid="layout-steep" /> %</label>}
-        <label className="check inline" title="The roads inside the outline are taken away first (what of them lies outside stays): for giving a part of a city another layout"><input type="checkbox" checked={t.replace} onChange={(e) => set({ replace: e.target.checked })} data-testid="layout-replace" /> Replace roads there</label>
+        {f.ground && <label className="inline" title="Main roads avoid steeper slopes (0: no limit); wide roads go anywhere">Steepest <input type="number" min={0} max={100} value={t.steep} onChange={(e) => set({ steep: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} data-testid="layout-steep" /> %</label>}
+        <label className="check inline" title="First removes the roads inside the outline; roads outside it stay"><input type="checkbox" checked={t.replace} onChange={(e) => set({ replace: e.target.checked })} data-testid="layout-replace" /> Replace roads there</label>
         <span className="muted" data-testid="layout-count">{tried && (tried.made.roads.length || tried.made.greens.length)
           ? `${tried.made.roads.length.toLocaleString('en')} road${tried.made.roads.length === 1 ? '' : 's'}, ${formatLength(tried.km * 1000, f.unit)}${tried.made.greens.length ? `, ${tried.made.greens.length} greens` : ''}`
-          : tried?.made.note || 'Nothing fits in that outline: draw it larger, or make the distances smaller.'}</span>
-        {kind.centre && <span className="muted">Click or drag on the map to move the centre.</span>}
-        <MakerFoot id="layout" onKeep={keepLayout} keepTitle="Lay these roads on the map (Enter). One Undo takes the whole layout back." onAnother={() => set({ seed: t.seed + 1 })} anotherOff={!lot} anotherTitle={lot ? 'Another draw by lot: the same layout and numbers, bent and joined another way' : 'This layout, with these numbers, has nothing drawn by lot'} onBack={t.seed > 1 ? () => set({ seed: t.seed - 1 }) : null} onCancel={() => s.set({ flatLayout: null })} cancelTitle="Give this outline up (Esc); nothing is laid" />
+          : tried?.made.note || 'Nothing fits: draw larger or use smaller distances.'}</span>
+        {kind.centre && <span className="muted">Click or drag to move the centre. <Help text="Click or drag on the map to move the layout's centre." /></span>}
+        <MakerFoot id="layout" onKeep={keepLayout} keepTitle="Lay these roads on the map (Enter). One Undo takes the whole layout back." onAnother={() => set({ seed: t.seed + 1 })} anotherOff={!lot} anotherTitle={lot ? 'Same layout, bent and joined another way' : 'Nothing here varies by chance'} onBack={t.seed > 1 ? () => set({ seed: t.seed - 1 }) : null} onCancel={() => s.set({ flatLayout: null })} cancelTitle="Give this outline up (Esc); nothing is laid" />
       </>}
     </div>
   );

@@ -48,7 +48,8 @@ export function search(world: World, engine: Engine | null, text: string, limit 
   const out: SearchResult[] = [];
   const add = (r: Omit<SearchResult, 'score'>, score: number) => { if (score > 0) out.push({ ...r, score }); };
   for (const e of world.all('entity')) {
-    const what = TYPE_NAMES[e.type_id] ?? 'Entity';
+    // (space-119) A map's own body named by what the map is: a solar system is no planet or moon.
+    const what = e.type_id === 'body' ? mapKindOf(world, e.id) : TYPE_NAMES[e.type_id] ?? 'Entity';
     let score = nameScore(e.name, q) * 10, context = '';
     if (!score && engine) {
       // Any name it went by (Constantinople, Byzantium).
@@ -60,7 +61,8 @@ export function search(world: World, engine: Engine | null, text: string, limit 
   const layerName = new Map(world.all('layer').map((l) => [l.id, l]));
   for (const f of world.all('feature')) {
     const l = layerName.get(f.layer_id);
-    const what = `${l?.kind === 'area' ? 'Area' : l?.kind === 'line' ? 'Line' : l?.kind === 'field' ? 'Source' : 'Point'} on ${l?.name ?? 'a layer'}`;
+    // (shell-90) In plain words: 'A point in “Battles and sieges”'.
+    const what = `${l?.kind === 'area' ? 'An area' : l?.kind === 'line' ? 'A line' : l?.kind === 'field' ? 'A source' : 'A point'} in “${l?.name ?? 'a layer'}”`;
     let score = nameScore(f.name, q) * 10, context = '';
     if (!score) { const s = snippet(f.notes, q); if (s) { score = 2; context = s; } }
     add({ kind: 'feature', id: f.id, title: f.name, what, context }, score);
@@ -82,4 +84,17 @@ export function search(world: World, engine: Engine | null, text: string, limit 
   // Best first; among equals, shorter names (closer matches) first, then alphabetical.
   out.sort((a, b) => b.score - a.score || a.title.length - b.title.length || a.title.localeCompare(b.title));
   return out.slice(0, limit);
+}
+
+/** What a map's body is, by its map: a solar system, a galaxy, stars, a flat map, else a planet or moon. */
+function mapKindOf(world: World, bodyId: string): string {
+  const sp = world.all('map_space').find((m) => m.body_id === bodyId);
+  if (!sp) return TYPE_NAMES.body;
+  // (shell-90) A map's own world says which map it is the ground of, not 'Planet or moon'.
+  if (sp.kind === 'sphere') return 'Map of a planet';
+  if (sp.kind === 'plane') return 'Flat map';
+  try {
+    const cat = (JSON.parse(sp.settings || '{}') as { space?: { catalogue?: string } }).space?.catalogue;
+    return cat === 'solar' ? 'Solar system' : cat === 'galaxy' ? 'Galaxy' : 'Map of stars';
+  } catch { return 'Map of space'; }
 }

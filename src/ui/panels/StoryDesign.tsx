@@ -3,6 +3,7 @@
 // section (lines, stops, names, cards, longer events, layout, collapsing, background), each field put back to the
 // theme's with one click, and a box to find a setting by name. Chosen: the event, line or thing placed that is
 // chosen, its own look. Added: the pictures, notes, words and lines placed, in a list.
+import { Help } from '../components/Help.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { useLive, store } from '../store.ts';
 import { Api } from '../api.ts';
@@ -151,16 +152,16 @@ export function StoryDesignPanel() {
 
   const story = (
     <div className="sd-top">
-      <select value={id ?? ''} onChange={(e) => store.set({ storyId: e.target.value, storyDraft: null, storyItem: null })} title="The story line viewed: each has its own look, and its own pictures, notes and lines" data-testid="sd-which">
+      <select value={id ?? ''} onChange={(e) => store.set({ storyId: e.target.value, storyDraft: null, storyItem: null })} title="Which story line to show" data-testid="sd-which">
         {all.length ? all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>) : <option value="">Story line</option>}
       </select>
-      <button className="small" title="A new story line: its own look, pictures, notes and lines (the events are the same)" onClick={async () => {
-        const n = await store.askText('New story line', 'Name of the story line (for example "The war, for the book")', '', 'Create');
+      <button className="small" title="New story line: same events; its own look, pictures and notes" onClick={async () => {
+        const n = await store.askText('New story line', 'Name, e.g. "For the book"', '', 'Create');
         if (n) { const made = store.execute((w) => createStory(w, n)); if (made) store.set({ storyId: made, storyItem: null }); }
       }} data-testid="sd-new">New</button>
-      <button className="small" title="Save the story line as a picture to publish (reference pictures are left out)" onClick={(e) => openMenu(below(e), [
+      <button className="small" title="Save as a picture (reference pictures left out)" onClick={(e) => openMenu(below(e), [
         { label: 'As a picture (PNG)…', run: () => storyExport('png') },
-        { label: 'As a drawing that stays sharp at any size (SVG)…', run: () => storyExport('svg') },
+        { label: 'As a drawing, sharp at any size (SVG)…', run: () => storyExport('svg') },
         // (D518, storyline-6) Crowded events printed by name, not as "2 events" (the gathering on screen stays).
         { heading: 'Naming every event (none gathered)' },
         { label: 'As a picture (PNG), every event named…', testId: 'sd-export-named-png', run: () => storyExport('png', true) },
@@ -207,7 +208,7 @@ export function StoryDesignPanel() {
           </button>
         ))}
       </div>
-      <input type="search" className="sd-find" placeholder="Find a setting (for example: curve, font, card)" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.stopPropagation()} data-testid="sd-find" />
+      <input type="search" className="sd-find" placeholder="Find a setting" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.stopPropagation()} data-testid="sd-find" />
       {!q && (
         <section className="sd-sec">
           <header onClick={() => setOpen((o) => ({ ...o, shown: !o.shown }))}><span>{open.shown ? '▾' : '▸'}</span><b>What is shown <small>lines, spacing, hidden events</small></b></header>
@@ -298,7 +299,7 @@ export function StoryDesignPanel() {
         {itemField(it, 'Pattern', 'dash', DASH)}
         {itemField(it, 'Arrows', 'arrow', O([['none', 'None'], ['end', 'At its end'], ['both', 'At both ends']]))}
         {itemField(it, 'Bend', 'curve', R(-2, 2, 0.05))}
-        <p className="sd-note">Drag its ends onto an event, a picture or a note to join it there; drag its middle to bend it.</p>
+        <p className="sd-note">Drag its ends to join, its middle to bend.<Help text="Drag an end onto an event, picture or note; drag the middle to bend." /></p>
       </>}
       {it.kind !== 'link' && <Row label="Locked in place"><input type="checkbox" checked={!!it.locked} onChange={(e) => changeStory(setItem(it.id, { locked: e.target.checked } as Partial<StoryItem>), e.target.checked ? 'Lock in place' : 'Unlock')} data-testid="sd-item-locked" /></Row>}
       <div><button className="small danger" onClick={() => removeItems([it.id])} data-testid="sd-item-delete">Delete</button></div>
@@ -335,13 +336,13 @@ export function StoryDesignPanel() {
         <Row label="Stop size" changed={l.size !== undefined} reset={() => set({ size: undefined }, 'Stop size: the look\'s')}><Range value={l.size ?? st.stops.size} min={4} max={40} step={1} unit="px" onPreview={(v) => set({ size: v }, '', true)} onCommit={(v) => set({ size: v }, 'Stop size')} /></Row>
         <Row label="Stop colour" changed={!!l.color} reset={() => set({ color: undefined }, 'Stop colour: the look\'s')}><Colour value={l.color ?? st.stops.color} onPreview={(v) => set({ color: v }, '', true)} onCommit={(v) => set({ color: v }, 'Stop colour')} testId="sd-ev-color" /></Row>
         <Row label="Hidden here"><input type="checkbox" checked={!!l.hidden} onChange={(e) => set({ hidden: e.target.checked || undefined }, e.target.checked ? 'Hide an event on the story line' : 'Show an event on the story line')} data-testid="sd-ev-hidden" /></Row>
-        <p className="sd-note" style={{ marginTop: 8 }}>Its description and pictures (shown on its card):</p>
+        <p className="sd-note" style={{ marginTop: 8 }}>Description and pictures</p>
         <Words value={ev.description ?? ''} rows={4} placeholder="What happened" onCommit={(v) => store.execute((w) => cmd.updateEvent(w, ev.id, { description: v }))} testId="sd-ev-description" />
         <PicturesSection holder={{ kind: 'event', id: ev.id }} />
       </div>
     );
   };
-  const chosen = item ? itemEditor(item) : lineChosen ? lineEditor(lineChosen) : event ? eventEditor(event) : <p className="sd-note">Click an event, a line, or something placed on the story line to change it here.</p>;
+  const chosen = item ? itemEditor(item) : lineChosen ? lineEditor(lineChosen) : event ? eventEditor(event) : <p className="sd-note">Nothing chosen: click something on the story line.</p>;
 
   // ---- Added ----
   // (D519, storyline-25) Adding to the story line shows it first: with the Timeline on Tracks these did nothing.

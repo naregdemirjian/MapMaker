@@ -1,55 +1,94 @@
 // The Looks studio's stage (S7, D249), as drawn: over the map, the thing designed, drawn alone or on the map, and
 // framed far, middle or near (at the date viewed, from its outline then). Alone, the other countries are muted: their
 // colours, looks, fills and names left out (stage.ts), so that what is designed stands out as it will look.
+// (D533) The bar names whatever is chosen, holds the date viewed with a slider and steps, and shows Alone and the
+// framings only when something is chosen they work on; every kind of thing can be framed (looks-stage.ts).
+import { useEffect, useRef } from 'react';
 import { useStore, store } from '../store.ts';
-import { makeView } from '../../render-engine/camera.ts';
-import { territoryPolygons } from '../../domain/data-export.ts';
-import { boxOf, middleOf, keptBy, FILL, type Framing } from '../stage.ts';
+import { keyWords } from '../keys.ts';
+import { DateField } from '../inputs.tsx';
+import { stepChange } from './Timeline.tsx';
+import { fromApproxYear, toApproxYear } from '../../core-time/index.ts';
+import { frameThing as frameAny, frameProject, framable, noteDesigned } from '../looks-stage.ts';
+import type { Framing } from '../stage.ts';
 
 /** The thing designed framed in the map (D249): its outline at the date viewed, taking `FILL[which]` of the view. */
-export function frameThing(which: Framing): boolean {
-  const s = store, w = s.world, engine = s.engine;
-  const keep = w ? keptBy(w, s.selection) : null;
-  if (!w || !engine || !keep) return false;
-  const polys = [...territoryPolygons(w, engine, s.spaceId, s.layerId, s.time)].filter(([owner]) => keep.has(owner)).flatMap(([, p]) => p);
-  const box = boxOf(polys);
-  if (!box) { s.toast('Nothing of it is on the map at the date viewed.'); return false; }
-  const [lon, lat] = middleOf(box);
-  const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="map-canvas"]');
-  const width = canvas?.clientWidth || 1200, height = canvas?.clientHeight || 800;
-  // Its outline at zoom 0, then the zoom that makes it take the share wanted (each step of zoom doubles the scale).
-  const v = makeView({ ...s.camera, lon, lat, zoom: 0, meridian: undefined }, width, height);
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const p of polys) for (const ring of p) for (const q of ring) {
-    const xy = v.projection([q[0], q[1]]);
-    if (!xy || !Number.isFinite(xy[0]) || !Number.isFinite(xy[1])) continue;
-    x0 = Math.min(x0, xy[0]); x1 = Math.max(x1, xy[0]); y0 = Math.min(y0, xy[1]); y1 = Math.max(y1, xy[1]);
-  }
-  const ext = Math.max((x1 - x0) / width, (y1 - y0) / height);
-  const zoom = Number.isFinite(ext) && ext > 0 ? Math.max(-1, Math.min(22, Math.log2(FILL[which] / ext))) : s.camera.zoom;
-  s.setCamera({ ...s.camera, lon, lat, zoom, meridian: undefined });
-  return true;
+export function frameThing(which: Framing): boolean { return frameAny(which); }
+
+/** Whether the last press was on the map itself (a thing chosen there is in view already: it is not framed again). */
+let pressedOnMap = 0;
+if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) => { pressedOnMap = (e.target as Element | null)?.closest?.('[data-testid="map-canvas"]') ? performance.now() : 0; }, true);
+
+/** The name of what is chosen, of any kind (looks-21). */
+function chosenName(s: ReturnType<typeof useStore>): string | null {
+  const w = s.world!, sel = s.selection;
+  if (s.multi?.kind === 'entity' && s.multi.ids.length > 1) return `${s.multi.ids.length} chosen`;
+  if (sel?.kind === 'entity') return w.get('entity', sel.id)?.name ?? null;
+  if (sel?.kind === 'group') return w.get('entity_group', sel.id)?.name ?? null;
+  if (sel?.kind === 'layer') { const l = w.get('layer', sel.id); return l ? `Layer: ${l.name}` : null; }
+  if (sel?.kind === 'feature') { const f = w.get('feature', sel.id); return f ? f.name || 'Unnamed' : null; }
+  if (sel?.kind === 'event') { const e = w.get('event', sel.id); return e ? `Event: ${e.name}` : null; }
+  return null;
+}
+
+/** (looks-1) The date viewed on the Looks page: the steps to the changes before and after, the date, and a slider. */
+function StageDate() {
+  const s = useStore();
+  const span = s.historyYears() ?? s.timeline;
+  const pad = Math.max(1, (span.end - span.start) * 0.05);
+  const lo = Math.floor(span.start - pad), hi = Math.ceil(span.end + pad);
+  const year = Number.isFinite(s.time.day) ? toApproxYear(s.time) : lo;
+  return (
+    <span className="stage-date" data-testid="stage-date">
+      <button className="small" onClick={() => stepChange(-1)} title="To the change before" data-testid="stage-date-back">◀</button>
+      <DateField value={s.time} onChange={(t) => t && s.setTime(t)} testId="stage-date-field" />
+      <button className="small" onClick={() => stepChange(1)} title="To the next change" data-testid="stage-date-on">▶</button>
+      <input type="range" min={lo} max={hi} step={Math.max(0.01, (hi - lo) / 600)} value={Math.min(hi, Math.max(lo, year))}
+        onChange={(e) => s.setTime(fromApproxYear(Number(e.target.value)), true)} onPointerUp={() => s.notify()}
+        title="Drag through the history" aria-label="The date viewed" data-testid="stage-date-slider" />
+    </span>
+  );
 }
 
 export function StageBar() {
   const s = useStore();
   const w = s.world;
-  if (!w) return null;
-  const keep = keptBy(w, s.selection);
   const sel = s.selection;
-  const name = sel?.kind === 'entity' ? w.get('entity', sel.id)?.name : sel?.kind === 'group' ? w.get('entity_group', sel.id)?.name : null;
+  const selKey = sel && 'id' in sel ? `${sel.kind}:${String(sel.id)}` : '';
+  // (looks-3) Chosen in the lists or in Parts, it is framed as Middle frames it; chosen on the map, it is in view.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      // (Opened on the project's own land, not on the whole world small, when the map is as it was first shown.)
+      if (!sel && s.cameraAtHome()) frameProject();
+      return;
+    }
+    if (!selKey) return;
+    noteDesigned(store.selection);
+    if (store.designAll) store.set({ designAll: null });
+    if (performance.now() - pressedOnMap < 1500) return;
+    frameAny('middle', true);
+  }, [selKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!w) return null;
+  const name = chosenName(s);
+  const can = framable(w, sel);
   return (
     <div className="stage-bar" data-testid="stage-bar">
-      <span className="stage-name">{name ?? 'Choose something to design'}</span>
-      <span className="seg" role="group" aria-label="How it is shown">
-        <button className={`small ${s.stageAlone ? 'on' : ''}`} disabled={!keep} onClick={() => s.set({ stageAlone: true })} aria-pressed={s.stageAlone} title="It alone: the other countries muted, their looks and names left out" data-testid="stage-alone">Alone</button>
-        <button className={`small ${!s.stageAlone ? 'on' : ''}`} onClick={() => s.set({ stageAlone: false })} aria-pressed={!s.stageAlone} title="On the map, with everything else as it is" data-testid="stage-on-map">On the map</button>
-      </span>
-      <span className="seg" role="group" aria-label="How close">
-        {(['far', 'middle', 'near'] as const).map((f) => (
-          <button key={f} className="small" disabled={!keep} onClick={() => frameThing(f)} title={f === 'far' ? 'Seen from afar, small among the rest' : f === 'middle' ? 'All of it, filling the view' : 'Closer than all of it: its borders and fill up close'} data-testid={`stage-${f}`}>{f === 'far' ? 'Far' : f === 'middle' ? 'Middle' : 'Near'}</button>
-        ))}
-      </span>
+      <span className="stage-name" data-testid="stage-name">{name ?? ''}</span>
+      <StageDate />
+      {can && <>
+        <span className="seg" role="group" aria-label="How it is shown">
+          <button className={`small ${s.stageAlone ? 'on' : ''}`} onClick={() => s.set({ stageAlone: true })} aria-pressed={s.stageAlone} title={keyWords('It alone: everything else pale and faint, other countries\' looks and names left out (A)')} data-testid="stage-alone">Alone</button>
+          <button className={`small ${!s.stageAlone ? 'on' : ''}`} onClick={() => s.set({ stageAlone: false })} aria-pressed={!s.stageAlone} title={keyWords('On the map, with everything else as it is (A)')} data-testid="stage-on-map">On the map</button>
+        </span>
+        {/* (looks-113) One-time zooms: plain buttons, not a lasting choice. */}
+        <span className="stage-frames" role="group" aria-label="Frame it">
+          {(['far', 'middle', 'near'] as const).map((f) => (
+            <button key={f} className="small" onClick={() => frameAny(f)} title={f === 'far' ? 'Frame it seen from afar, small among the rest' : f === 'middle' ? keyWords('Frame all of it, filling the view (F)') : 'Frame it closer than all of it: its borders and fill up close'} data-testid={`stage-${f}`}>{f === 'far' ? 'Far' : f === 'middle' ? 'Middle' : 'Near'}</button>
+          ))}
+        </span>
+      </>}
     </div>
   );
 }

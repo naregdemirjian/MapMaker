@@ -59,6 +59,15 @@ const isVideo = (s: ExportSettings) => s.format === 'mp4' || s.format === 'webm'
 const safe = (s: string) => s.replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'shot';
 
 /**
+ * (session-22, D529) A name as a folder or file may carry it on every system: every letter of every alphabet kept, only
+ * the signs no system allows (and control characters) left out; no dot or space at the end.
+ */
+export const plainName = (s: string): string => s.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 120) || 'Shot';
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** (session-22) The computer's own date and time, plainly: "16 December 2026, 12.43". */
+export const localStamp = (d: Date): string => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
+
+/**
  * An SVG frame (D115): written into the export folder (the project's, or the one the shot chooses)
  * as "<shot>_frame<number>.svg", never over a file already there. Returns its path.
  */
@@ -79,18 +88,19 @@ export function writeSvgFrame(projectDir: string, exportDir: string | null | und
 }
 
 export function startJob(projectDir: string, settings: ExportSettings): ExportJob {
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  // Never reuse a folder: two exports of the same shot started in the same second get _2, _3, ...
+  // (session-22, D529) Named plainly, every letter kept, in this computer's own time: "Whole history, preview, 16
+  // December 2026, 12.43". Never reuse a folder: two exports of the same shot started in the same minute get (2), (3)...
   const root = exportRoot(projectDir, settings.exportDir);
-  let id = `${safe(settings.shotName)}_${stamp}`;
-  for (let n = 2; existsSync(join(root, id)); n++) id = `${safe(settings.shotName)}_${stamp}_${n}`;
+  const base = `${plainName(settings.shotName.replace(/\s*\(preview\)$/, ', preview'))}, ${localStamp(new Date())}`;
+  let id = base;
+  for (let n = 2; existsSync(join(root, id)); n++) id = `${base} (${n})`;
   const dir = join(root, id);
   let video: ExportJob['video'];
   try {
     if (isVideo(settings)) {
       // One file: the video (D121), written as the browser encodes it.
       mkdirSync(dir, { recursive: true });
-      video = { file: join(dir, `${safe(settings.shotName)}.${settings.format}`), bytes: 0 };
+      video = { file: join(dir, `${plainName(settings.shotName)}.${settings.format}`), bytes: 0 };
       writeFileSync(video.file, new Uint8Array(0));
     } else for (const p of settings.passes) mkdirSync(join(dir, safe(p.name)), { recursive: true });
   } catch (e) {

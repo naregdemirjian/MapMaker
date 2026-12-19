@@ -1,11 +1,17 @@
 // Areas, lines and points on feature layers (D71): the tool's options above the map, the question
 // asked once something is drawn, the panel of a chosen feature, the list of features, and the dialog
 // that makes a layer of any kind.
+import { deletedNote, openMenu, featureMenu } from './ContextMenu.tsx';
 import { ThingMaps } from './Links.tsx';
+import { PropGroup } from '../shell/Group.tsx';
+import { GrowText } from '../panels/PropParts.tsx';
 import { settled } from '../keep-typed.ts';
 import { RangeReset } from '../shell/Reset.tsx';
 import { SmartBrushControls } from './SmartBrush.tsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { keptAnswer, lastAnswer, rememberAnswer, stopKeeping } from '../answers.ts';
+import { nameMatches } from '../name-match.ts';
+import { showOnMap } from '../go-there.ts';
 import { DesignButton } from '../panels/Looks.tsx';
 import { useStore, store, type PendingEdit } from '../store.ts';
 import { toolIfHere } from '../tools.ts';
@@ -42,9 +48,19 @@ function recordedMode(): cmd.EditMode | null {
   return { kind: 'new', eventId: rec.id, at: compare(s.time, start) > 0 ? s.time : null };
 }
 
+/** (D538, history-39) The kind of line the next drawing makes, chosen in the tool's row (kept for this session). */
+export type LineKind = 'plain' | 'arrow' | 'front' | 'missile';
+let lineKindNow: LineKind = 'plain';
+export const lineKindStyle = (k: LineKind = lineKindNow): FeatureStyle | undefined =>
+  k === 'arrow' ? { look: 'arrow' } as FeatureStyle : k === 'front' ? { teeth: 'left' } as FeatureStyle : k === 'missile' ? { look: 'missile' } as FeatureStyle : undefined;
+/** (D537, history-37) The kind of layer made last from this tool: the New layer box opens on it (else on Lines). */
+let lastFeatureKind: FeatureKind = 'line';
+
 /** The features tool's options: which layer, how to draw, and what the next drawing is for. */
 export function FeatureToolOptions() {
   const s = useStore();
+  const [lineKind, setLineKind] = useState<LineKind>(lineKindNow);
+  const newLayer = () => s.set({ dialog: 'new-layer', newLayerKind: lastFeatureKind });
   const layers = featureLayers(s);
   const layer = layers.find((l) => l.id === s.featureLayerId) ?? null;
   useEffect(() => { if (!layer && layers.length) s.set({ featureLayerId: layers[0].id }); }, [layer, layers.length]);
@@ -52,13 +68,23 @@ export function FeatureToolOptions() {
   const reshaping = s.reshapeId ? s.world?.get('feature', s.reshapeId) : null;
   return (
     <div className="toolbar sub" data-testid="feature-options">
-      <label className="inline">Layer
-        <select value={layer?.id ?? ''} onChange={(e) => { if (e.target.value === '+') s.set({ dialog: 'new-layer' }); else s.set({ featureLayerId: e.target.value, reshapeId: null }); }} data-testid="feature-layer">
-          {!layers.length && <option value="">No layer yet</option>}
+      {/* (D537, history-36) With no layer yet, a plain button to make one, not a chooser of nothing. */}
+      {!layers.length ? <button className="small primary" onClick={newLayer} data-testid="feature-new-layer">+ New layer</button> : <label className="inline">Layer
+        <select value={layer?.id ?? ''} onChange={(e) => { if (e.target.value === '+') newLayer(); else s.set({ featureLayerId: e.target.value, reshapeId: null }); }} data-testid="feature-layer">
           {layers.map((l) => <option key={l.id} value={l.id}>{l.name} ({KIND_NAME[l.kind as FeatureKind].many.toLowerCase()})</option>)}
           <option value="+">New layer…</option>
         </select>
-      </label>
+      </label>}
+      {kind === 'line' && !reshaping && (
+        <label className="inline" title="What the next line drawn is: changed afterwards in its Looks">Kind
+          <select value={lineKind} onChange={(e) => { lineKindNow = e.target.value as LineKind; setLineKind(lineKindNow); }} data-testid="feature-line-kind">
+            <option value="plain">A plain line</option>
+            <option value="arrow">A campaign arrow</option>
+            <option value="front">A front line</option>
+            <option value="missile">A missile</option>
+          </select>
+        </label>
+      )}
       {kind && kind !== 'point' && (
         <label className="inline">Draw
           <select value={s.featureDraw} onChange={(e) => s.set({ featureDraw: e.target.value as 'freehand' | 'clicks' })} data-testid="feature-draw">
@@ -67,13 +93,14 @@ export function FeatureToolOptions() {
           </select>
         </label>
       )}
+      {/* (D539, history-72) Right after the other options, not alone at the far end. */}
+      {kind && kind !== 'point' && s.featureDraw === 'freehand' && <SmartBrushControls />}
       {reshaping
         ? <span className="muted" data-testid="reshaping">Drawing a new shape for “{reshaping.name}”. <button className="small" onClick={() => s.set({ reshapeId: null })}>Cancel</button></span>
         : <span className="muted">{!kind ? 'Make a layer of areas, lines or points first.'
-          : kind === 'point' ? 'Click the map to put a point there.'
+          : kind === 'point' ? 'Click to place a point.'
           : s.featureDraw === 'clicks' ? `Click the ${kind === 'area' ? 'corners' : 'points'}; double-click or Enter to finish; Esc to cancel.`
           : kind === 'area' ? 'Draw around an area.' : 'Draw the line.'}</span>}
-      {kind && kind !== 'point' && s.featureDraw === 'freehand' && <SmartBrushControls />}
     </div>
   );
 }
@@ -89,7 +116,7 @@ export function finishFeatureDrawing(layerId: string, parts: Array<Array<[number
   if (rec) {
     if (reshape) s.execute((w, e) => cmd.reshapeFeature(w, e, { feature: reshape, parts, mode: rec }));
     else {
-      const id = s.execute((w) => cmd.createFeature(w, { layerId, name: nextName(layer.name, layer.kind as FeatureKind), parts, mode: rec }));
+      const id = s.execute((w) => cmd.createFeature(w, { layerId, name: nextName(layer.name, layer.kind as FeatureKind), parts, mode: rec, style: layer.kind === 'line' ? lineKindStyle() : undefined }));
       if (id) s.set({ selection: { kind: 'feature', id } });
     }
     s.set({ reshapeId: null });
@@ -116,8 +143,11 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
   const [name, setName] = useState(() => (layer ? nextName(layer.name, kind) : ''));
   const [owner, setOwner] = useState('');
   // New features exist from the date viewed by default; a new shape, likewise, from that date.
-  const [choice, setChoice] = useState<'change' | 'always' | 'correct' | 'event'>('change');
-  const [target, setTarget] = useState<string>(() => (s.lastPaintEvent && w.get('event', s.lastPaintEvent) ? s.lastPaintEvent : 'new-event'));
+  // (D537, history-6) The answer given last is ticked again; one kept for this date answers without asking.
+  const q = feature ? 'reshape' : 'feature', kept = keptAnswer(q), last = lastAnswer(q);
+  const [choice, setChoice] = useState<'change' | 'always' | 'correct' | 'event'>(() => ((kept ?? last)?.choice as 'change' | 'always' | 'correct' | 'event' | undefined) ?? 'change');
+  const [keep, setKeep] = useState(!!kept);
+  const [target, setTarget] = useState<string>(() => (kept?.target && (kept.target === 'new-event' || w.get('event', kept.target)) ? kept.target : s.lastPaintEvent && w.get('event', s.lastPaintEvent) ? s.lastPaintEvent : 'new-event'));
   const [evName, setEvName] = useState(feature ? `${feature.name} changes` : '');
   const [end, setEnd] = useState<Instant | null>(null);
   // How it appears over its event's length (D79): a line draws itself, an area grows, a point fades in.
@@ -132,6 +162,7 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
   // (D496) × and Escape put the drawing aside (a note brings it back); a click beside does nothing; Cancel drops it.
   const aside = () => s.putAside();
   const confirm = () => {
+    rememberAnswer(q, { choice, target: choice === 'event' ? target : undefined }, keep);
     let mode: cmd.EditMode;
     if (choice === 'always') mode = { kind: 'correct', t: NEG_INF };
     else if (choice === 'correct') mode = { kind: 'correct', t: s.time };
@@ -142,6 +173,7 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
       if (!evId) return;
       mode = { kind: 'new', eventId: evId };
       s.set({ lastPaintEvent: evId });
+      rememberAnswer(q, { choice, target: evId }, keep);
     } else {
       const ev = w.get('event', target);
       if (!ev) { s.toast('That event no longer exists: choose another.', 'refusal'); return; }
@@ -154,7 +186,7 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
       if (!s.did((wd, en) => cmd.reshapeFeature(wd, en, { feature: feature.id, parts: p.parts, mode, anim: mode.kind === 'new' && anim ? anim : null }))) return;
       s.set({ selection: { kind: 'feature', id: feature.id }, reshapeId: null });
     } else {
-      const id = s.execute((wd) => cmd.createFeature(wd, { layerId: p.layerId, name, entity: owner || undefined, parts: p.parts, mode, anim: mode.kind === 'new' && anim ? anim : null }));
+      const id = s.execute((wd) => cmd.createFeature(wd, { layerId: p.layerId, name, entity: owner || undefined, parts: p.parts, mode, anim: mode.kind === 'new' && anim ? anim : null, style: kind === 'line' ? lineKindStyle() : undefined }));
       if (!id) return;
       s.set({ selection: { kind: 'feature', id } });
     }
@@ -163,8 +195,12 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
   // Enter or Space applies, Escape puts the drawing aside (the app's shared keys, D497).
   useAnswerKeys(confirm, aside);
   const what = KIND_NAME[kind].one;
+  const auto = useRef(!!kept && (!!feature || !!name));
+  useEffect(() => { if (auto.current) { auto.current = false; confirm(); } }, []);
+  if (auto.current) return null;
   return (
-    <div className="modal-back">
+    // (D537, history-4) At the side of the map, the map left bright, as Advance's question is.
+    <div className="modal-back side">
       <div className="modal" role="dialog" aria-label="feature" data-testid="feature-prompt">
         <div className="modal-head"><h2>{feature ? `A new shape for “${feature.name}”` : `A new ${what} on “${layer?.name ?? ''}”`}</h2><button className="close" onClick={aside} aria-label="Close">×</button></div>
         {!feature && <>
@@ -177,24 +213,25 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
           </label>
         </>}
         <div className={`choice ${choice === 'change' ? 'on' : ''}`} onClick={() => setChoice('change')} data-testid="feature-choice-change">
-          <b>{feature ? `A new shape from ${fmt(s.time)}` : `It exists from ${fmt(s.time)}`}</b>
-          <div className="muted">{feature ? 'Earlier dates keep the shape they had.' : 'Not shown before this date.'} No event is made.</div>
+          {/* (D537, history-7) The words every question of when shares: From … on, As if always so, In an event. */}
+          <b>From {fmt(s.time)} on</b>
+          <div className="muted">No event is made; {feature ? 'earlier dates keep the shape they had.' : 'not shown before this date.'}</div>
         </div>
         {feature && inForce?.parts && (
           <div className={`choice ${choice === 'correct' ? 'on' : ''}`} onClick={() => setChoice('correct')} data-testid="feature-choice-correct">
-            <b>Correct the shape it has now (since {inForce.t.day === -Infinity ? 'the beginning' : fmt(inForce.t)})</b>
-            <div className="muted">Redraws that shape wherever it shows; other periods stay as they are.</div>
+            <b>As if always so (since {inForce.t.day === -Infinity ? 'the beginning' : fmt(inForce.t)})</b>
+            <div className="muted">Redraws the shape it has had since then, as if it had always been so; other periods stay as they are.</div>
           </div>
         )}
         {!feature && (
           <div className={`choice ${choice === 'always' ? 'on' : ''}`} onClick={() => setChoice('always')} data-testid="feature-choice-always">
-            <b>It has always been there</b>
-            <div className="muted">Shown at every date, from the beginning of time (until you end it).</div>
+            <b>As if always so</b>
+            <div className="muted">It has always been there: shown at every date, from the beginning (until you end it).</div>
           </div>
         )}
         <div className={`choice ${choice === 'event' ? 'on' : ''}`} onClick={() => setChoice('event')} data-testid="feature-choice-event">
-          <b>Part of an event</b>
-          <div className="muted">{feature ? 'The new shape comes with the event.' : `The ${what} appears with the event.`}</div>
+          <b>In an event</b>
+          {!feature && <div className="muted">{`The ${what} appears with the event.`}</div>}
           {choice === 'event' && (
             <div className="choice-body" onClick={(ev) => ev.stopPropagation()}>
               <label>Event
@@ -208,13 +245,15 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
                 <label>Ends (optional)<DateField value={end} allowEmpty suggest={s.time} onChange={setEnd} testId="feature-event-end" /></label>
               </>}
               {(target === 'new-event' ? !!end : w.get('event', target)?.end_day !== null) && (
-                <label>How it appears over the event
+                <label>Appears
                   <AnimSelect kind={kind} value={anim} onChange={setAnim} testId="feature-anim" />
                 </label>
               )}
             </div>
           )}
         </div>
+        <label className="check keep-answer" title="The next drawings on this layer at this date go in the same way, without this question"><input type="checkbox" checked={keep} onChange={(ev) => { setKeep(ev.target.checked); if (!ev.target.checked) stopKeeping(q); }} data-testid="feature-keep-answer" /> Use this answer until I change the date</label>
+        <div className="muted small-note">Recording into an event (in the Time bar) puts what you draw into it without this question.</div>
         <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" onClick={confirm} data-testid="confirm-feature">Apply <span className="key">Enter</span></button></div>
       </div>
     </div>
@@ -226,7 +265,7 @@ function AnimSelect({ kind, value, onChange, testId }: { kind: FeatureKind; valu
   return (
     <select value={value} onChange={(ev) => onChange(ev.target.value as FeatureAnimStyle | '')} data-testid={testId}>
       <option value="">At once</option>
-      {kind !== 'point' && <option value="draw">{kind === 'line' ? 'Draws itself (an arrow\'s head travels)' : 'Its outline draws itself'}</option>}
+      {kind !== 'point' && <option value="draw">{kind === 'line' ? 'Draws itself' : 'Its outline draws itself'}</option>}
       <option value="grow">{kind === 'point' ? 'Grows' : 'Grows from its middle'}</option>
       <option value="fade">Fades in</option>
     </select>
@@ -257,7 +296,7 @@ export function FeatureLookSection({ id }: { id: string }) {
     <>
       <div className="look-grid">
         <label className="inline">Colour <Keyed path={['style', 'color']} value={own.color ?? color} label="Colour" testId="feature-color"><input type="color" value={own.color ?? color} onChange={(ev) => look({ color: ev.target.value })} data-testid="feature-color" /></Keyed></label>
-        {own.color && <button className="small" onClick={() => look({ color: undefined } as FeatureStyle)} title={ownerColor ? "Use the colour of the country it belongs to" : "Use the layer's colour"}>{ownerColor ? "Country's colour" : "Layer's colour"}</button>}
+        {own.color && <button className="small" onClick={() => look({ color: undefined } as FeatureStyle)} title={ownerColor ? "Back to its country's colour" : "Use the layer's colour"}>{ownerColor ? "Country's colour" : "Layer's colour"}</button>}
         {kind === 'area' && <>
           <label className="inline" title="0: outline only">Fill <Keyed path={['style', 'fillOpacity']} value={st.fillOpacity ?? 0.25} label="Fill" testId="feature-fill"><input type="range" min={0} max={1} step={0.05} value={st.fillOpacity ?? 0.25} onChange={(ev) => look({ fillOpacity: Number(ev.target.value) })} /></Keyed><RangeReset def={0.25} value={st.fillOpacity ?? 0.25} /></label>
           <label className="inline">Pattern
@@ -273,7 +312,7 @@ export function FeatureLookSection({ id }: { id: string }) {
           </label>
         </>}
         {kind === 'line' && (
-          <label className="inline" title="A campaign arrow is a broad arrow along the line, narrowing to its tail; drawn in an event with a length, it grows along its path. A missile is seen only while its line draws itself: a glowing head and trail flying along it, gone when it arrives">Drawn as
+          <label className="inline" title="Campaign arrow: broad, grows as the line draws itself. Missile: seen only while its line draws itself.">Drawn as
             <select value={st.look ?? 'line'} onChange={(ev) => { const v = ev.target.value as FeatureStyle['look']; look(v === 'arrow' && (st.width ?? 3) < 8 ? { look: v, width: 18 } : v === 'line' && (st.width ?? 3) > 20 ? { look: v, width: 3 } : { look: v }); }} data-testid="feature-look">
               <option value="line">A line</option><option value="arrow">A campaign arrow</option><option value="missile">A missile (seen only in flight)</option>
             </select>
@@ -288,15 +327,15 @@ export function FeatureLookSection({ id }: { id: string }) {
           </label>}
         </>}
         {kind === 'line' && <>
-          <label className="inline" title="Marks moving along the line the way it was drawn, as a shot plays (still while world-building): for migrations, supply lines, trade and campaigns">Flowing
+          <label className="inline" title="Marks moving the way the line was drawn, when a shot plays (still while editing)">Marks moving along it
             <select value={st.flow ?? 'none'} onChange={(ev) => look({ flow: ev.target.value as FeatureStyle['flow'] })} data-testid="feature-flow">
-              <option value="none">Nothing</option><option value="dashes">Dashes</option><option value="chevrons">Chevrons</option><option value="dots">Dots</option>
+              <option value="none">None (a still line)</option><option value="dashes">Dashes</option><option value="chevrons">Chevrons</option><option value="dots">Dots</option>
             </select>
           </label>
           {st.flow && st.flow !== 'none' && <label className="inline" title="How fast the marks move (pixels a second in a 1920-wide frame)">at <input type="number" min={0} max={2000} step={5} value={st.flowSpeed ?? 40} onChange={(ev) => look({ flowSpeed: Math.max(0, Number(ev.target.value)) })} style={{ width: '4.5em' }} data-testid="feature-flow-speed" /> px/s</label>}
         </>}
         {kind === 'line' && !arrowLook && <>
-          <label className="inline" title="Teeth along the line: a front line facing that way">Front teeth
+          <label className="inline" title="Teeth along the line, as on a front line, pointing the way it faces">Teeth of a front line
             <select value={st.teeth ?? 'none'} onChange={(ev) => look({ teeth: ev.target.value as FeatureStyle['teeth'] })} data-testid="feature-teeth">
               <option value="none">None</option><option value="left">On the left</option><option value="right">On the right</option>
             </select>
@@ -344,7 +383,9 @@ export function FeaturePanel({ id }: { id: string }) {
     <div className="panel" data-testid="feature-panel">
       <h3><span className="swatch big" style={{ background: color }} /> {f.name}<DesignButton /></h3>
       <div className="muted">{KIND_NAME[kind].one[0].toUpperCase() + KIND_NAME[kind].one.slice(1)} on “{layer.name}” · {now ? `shown on ${fmt(s.time)}` : `not there on ${fmt(s.time)}`}</div>
-      <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== f.name && s.execute((wd) => cmd.updateFeature(wd, id, { name }))} data-testid="feature-panel-name" data-keep="" /></label>
+      {/* (D550, properties-81) In groups that fold, as every other panel. */}
+      <PropGroup id="feature:it" title={KIND_NAME[kind].one[0].toUpperCase() + KIND_NAME[kind].one.slice(1)}>
+      <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== f.name && s.execute((wd) => cmd.updateFeature(wd, id, { name }))} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur(); else if (ev.key === 'Escape') { setName(f.name); } }} data-testid="feature-panel-name" data-keep="" /></label>
       <label>Belongs to
         <select value={f.entity_id} onChange={(ev) => s.execute((wd) => cmd.updateFeature(wd, id, { entity_id: ev.target.value }))} data-testid="feature-panel-owner">
           <option value="">Nobody in particular</option>
@@ -358,17 +399,19 @@ export function FeaturePanel({ id }: { id: string }) {
           </select>
         </label>
       )}
-      <h4>Shapes over time</h4>
+      </PropGroup>
+      <PropGroup id="feature:shapes" title="Shapes over time">
       {steps.map((x) => {
         const ev = w.get('event', x.eventId);
         const inEvent = ev && !isBaseEvent(ev.id) ? ev.name : null;
         return (
           <div key={x.effectId} className="row" data-testid="feature-step">
-            <span className="date">{x.t.day === -Infinity ? 'From the beginning' : fmt(x.t)}</span> {x.parts ? 'shape' : 'ends'}{inEvent ? ` · ${inEvent}` : ''}
+            {/* (D550, properties-82) Said as what happens. */}
+            <span className="date">{x.t.day === -Infinity ? '' : fmt(x.t)}</span> {x.t.day === -Infinity ? (x.parts ? 'Its shape from the start' : 'It ends') : x.parts ? (x === steps[0] ? 'Its shape from then' : 'A new shape') : 'It ends'}{inEvent ? ` · ${inEvent}` : ''}
             <span className="row-tools">
               {x.t.day !== -Infinity && <button className="small" onClick={() => s.setTime(x.t)}>Go to</button>}
               {!inEvent && x.t.day !== -Infinity && x.parts && x === steps[0] && <button className="small" title="Shown from the beginning of time instead of from this date" onClick={() => s.execute((wd) => cmd.shapeFromBeginning(wd, x.effectId))}>From the beginning</button>}
-              {steps.length > 1 && <button className="small danger" title="Remove this step" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, x.effectId))}>×</button>}
+              {steps.length > 1 && <button className="remove-x" title="Remove this step" aria-label="Remove this step" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, x.effectId))}>×</button>}
             </span>
             {/* In an event with a length, the shape can appear over it (D79). */}
             {inEvent && x.parts && ev!.end_day !== null && kind && (
@@ -382,29 +425,41 @@ export function FeaturePanel({ id }: { id: string }) {
       {!steps.length && <div className="muted">No shape (its event was deleted). Draw it again.</div>}
       <div className="buttons">
         <button onClick={() => s.set({ tool: 'feature', featureLayerId: f.layer_id, reshapeId: id })} data-testid="feature-reshape">Draw a new shape…</button>
-        {now && <button onClick={() => s.execute((wd, en) => cmd.endFeature(wd, en, { feature: id, mode: { kind: 'change', t: s.time } }))} data-testid="feature-end" title="It no longer exists from the date viewed (until given a new shape)">Ends on {fmt(s.time)}</button>}
+        {now && <button onClick={() => s.execute((wd, en) => cmd.endFeature(wd, en, { feature: id, mode: { kind: 'change', t: s.time } }))} data-testid="feature-end" title="It no longer exists from the date viewed (until given a new shape)">End it on {fmt(s.time)}</button>}
       </div>
-      <label>Notes<textarea rows={4} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== f.notes && s.execute((wd) => cmd.updateFeature(wd, id, { notes }))} data-keep="" /></label>
+      </PropGroup>
+      <PropGroup id="feature:notes" title="Notes and pictures">
+      <GrowText value={notes} onChange={setNotes} onBlur={() => notes !== f.notes && s.execute((wd) => cmd.updateFeature(wd, id, { notes }))} placeholder="Add a note…" />
       <PicturesSection holder={{ kind: 'feature', id }} />
-      <button className="danger" onClick={() => { if (confirm(`Delete "${f.name}" and all its shapes?`)) { s.execute((wd) => cmd.deleteFeatures(wd, [id])); s.set({ selection: null }); } }} data-testid="feature-delete">Delete</button>
-      {/* (D441) An area's own maps: a new one, or one that exists linked to it. */}
+      </PropGroup>
+      {/* (D550, properties-80) Delete last, as on every other thing (its map's line before it). */}
       {kind === 'area' && <ThingMaps thing={{ feature: id }} />}
+      {/* (D538) Deleted at once, with a note and Undo. */}
+      <button className="danger" onClick={() => { if (s.did((wd) => cmd.deleteFeatures(wd, [id]))) { s.set({ selection: null }); deletedNote(`“${f.name}”`); } }} data-testid="feature-delete">Delete</button>
     </div>
   );
 }
 
 /** The features of the map being viewed, layer by layer (those not there at the date viewed are dimmed). */
-export function FeatureRows() {
+export function FeatureRows({ filter = '' }: { filter?: string } = {}) {
   const s = useStore();
   const w = s.world!, e = s.engine!;
   const layers = featureLayers(s);
   // (flatcity-95) On a flat or city map this is a second, separate way to draw: the map's own roads, land and buildings are not in it.
-  if (!layers.length) return <div className="muted pad">None yet. Make a layer of areas, lines or points (+ Layer), then draw with the <b>Areas, lines &amp; points</b> tool{s.pageNow() === 'history' ? '' : ' on the History page'}.{w.get('map_space', s.spaceId)?.kind === 'plane' ? ' On this map they are drawn apart from its own roads, land and buildings (Map Studio\'s building tools), which are not listed here.' : ''}</div>;
-  return (
+  // (D538, history-101) The advice names the button the list really has.
+  if (!layers.length) return <div className="muted pad">None yet. Press <b>+ Draw</b> to make a layer of areas, lines or points, then draw with the <b>Areas, lines &amp; points</b> tool{s.pageNow() === 'history' ? '' : ' on the History page'}.{w.get('map_space', s.spaceId)?.kind === 'plane' ? ' On this map they are drawn apart from its own roads, land and buildings (Map Studio\'s building tools), which are not listed here.' : ''}</div>;
+  // (D535, looks-146) Said once above the list: dimmed rows are not there at the date viewed.
+  const someGone = layers.some((l) => { const here = new Set(e.featuresAt(l.id, s.time).map((x) => x.feature)); return w.all('feature').some((f) => f.layer_id === l.id && !here.has(f.id)); });
+  let shown = 0;
+  const out = (
     <>
+      {someGone && <div className="muted small-hint" data-testid="features-dim-note">Dimmed: not there on {fmt(s.time)}.</div>}
       {layers.map((l) => {
         const here = new Set(e.featuresAt(l.id, s.time).map((x) => x.feature));
-        const list = w.all('feature').filter((f) => f.layer_id === l.id).sort((a, b) => a.created_seq - b.created_seq);
+        // (D538, history-102) The filter by name, as the other lists have.
+        const list = w.all('feature').filter((f) => f.layer_id === l.id && (!filter.trim() || nameMatches(f.name, filter))).sort((a, b) => a.created_seq - b.created_seq);
+        shown += list.length;
+        if (filter.trim() && !list.length) return null;
         return (
           <div key={l.id} className="feature-group">
             <div className="group-head muted">{l.name}</div>
@@ -412,7 +467,12 @@ export function FeatureRows() {
               const color = featureColor(l.kind as FeatureKind, l.style, f.style, f.entity_id ? w.get('entity', f.entity_id)?.color : null);
               const sel = s.selection?.kind === 'feature' && s.selection.id === f.id;
               return (
-                <div key={f.id} className={`row ${sel ? 'sel' : ''} ${here.has(f.id) ? '' : 'dim'}`} onClick={() => s.set({ selection: { kind: 'feature', id: f.id } })} data-testid="feature-row" title={here.has(f.id) ? '' : `Not there on ${fmt(s.time)}`}>
+                <div key={f.id} className={`row ${sel ? 'sel' : ''} ${here.has(f.id) ? '' : 'dim'}`} onClick={() => s.set({ selection: { kind: 'feature', id: f.id } })}
+                  // (D537, history-47) A double-click goes there, and to a date when it is there.
+                  onDoubleClick={() => showOnMap('feature', f.id)}
+                  // (D538, history-103) Its own right-click menu, as countries and events have.
+                  onContextMenu={(ev) => { s.set({ selection: { kind: 'feature', id: f.id } }); openMenu(ev, featureMenu(w, f.id), f.name); }}
+                  data-testid="feature-row" title={here.has(f.id) ? `${f.name} (double-click: show it on the map)` : `Not there on ${fmt(s.time)} (double-click: go to a date when it is)`}>
                   <span className="swatch" style={{ background: color }} /><span className="row-name">{f.name}</span>
                 </div>
               );
@@ -423,6 +483,8 @@ export function FeatureRows() {
       })}
     </>
   );
+  if (filter.trim() && !shown) return <div className="muted list-none" data-testid="list-nothing">Nothing called “{filter.trim()}”.</div>;
+  return out;
 }
 
 /** A new layer of any kind: territory, areas, lines, points, or conditions (fields, D102). */
@@ -445,15 +507,15 @@ export function NewLayerDialog() {
     const id = s.execute((wd) => cmd.createLayer(wd, s.spaceId, n, kind));
     if (!id) return;
     if (kind === 'partition') s.set({ layerId: id });
-    else s.set({ featureLayerId: id, tool: toolIfHere('feature', s.pageNow(), s.tool), reshapeId: null });
+    else { lastFeatureKind = kind; s.set({ featureLayerId: id, tool: toolIfHere('feature', s.pageNow(), s.tool), reshapeId: null }); }
     close();
   };
   const kinds: Array<{ id: 'partition' | FeatureKind | 'field'; name: string; hint: string }> = [
-    { id: 'partition', name: 'Territory', hint: 'Each place has one holder at a time, with borders between them: religion, military control, language.' },
+    { id: 'partition', name: 'Territory', hint: 'One holder per place: religion, military control, language.' },
     { id: 'area', name: 'Areas', hint: `Shapes that may overlap: ${KIND_NAME.area.example}.` },
     { id: 'line', name: 'Lines', hint: `${KIND_NAME.line.example[0].toUpperCase()}${KIND_NAME.line.example.slice(1)}.` },
     { id: 'point', name: 'Points', hint: `${KIND_NAME.point.example[0].toUpperCase()}${KIND_NAME.point.example.slice(1)}.` },
-    ...(round ? [{ id: 'field' as const, name: 'Conditions', hint: 'Radiation, fire, smoke and ash, floods, destruction or a heatmap: sources that rise, last and fade by themselves, coloured by strength.' }] : []),
+    ...(round ? [{ id: 'field' as const, name: 'Conditions', hint: 'Radiation, fire, floods, heatmaps: rising and fading by themselves.' }] : []),
   ];
   useEscapeCloses(close);
   return (
@@ -467,7 +529,7 @@ export function NewLayerDialog() {
           </div>
         ))}
         {kind === 'field' && <FieldTypeChoice value={fieldType} onChange={setFieldType} />}
-        <label>Name<input autoFocus value={name} placeholder={kind === 'partition' ? 'for example "Military control"' : kind === 'field' ? `for example "${FIELD_TYPES[fieldType].name}"` : `for example "${kind === 'area' ? 'Claims' : kind === 'line' ? 'Front lines' : 'Battles'}"`} onChange={(ev) => setName(ev.target.value)} onKeyDown={(ev) => ev.key === 'Enter' && create()} data-testid="new-layer-name" /></label>
+        <label>Name<input autoFocus value={name} placeholder={`e.g. ${kind === 'partition' ? 'Territory' : kind === 'field' ? FIELD_TYPES[fieldType].name : KIND_NAME[kind].many}`} onChange={(ev) => setName(ev.target.value)} onKeyDown={(ev) => ev.key === 'Enter' && create()} data-testid="new-layer-name" /></label>
         <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" onClick={create} data-testid="create-layer">Create layer</button></div>
       </div>
     </div>

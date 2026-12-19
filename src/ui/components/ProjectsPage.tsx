@@ -1,10 +1,11 @@
 // The projects popup (D440; a whole page before, D372): a window in the middle at the start, as in DaVinci Resolve's
-// project manager, and again over the open project (File › Projects…), where it closes without changing anything.
+// project manager, and again over the open project (File › Open or start a project…), where it closes without changing anything.
 // In the desktop app the window itself is that small at the start and made full once a project is open.
 // Plain tiles of the projects with their small
 // pictures (as in DaVinci Resolve's project manager), a few words beside them, and more on a right click (as in
 // After Effects): open, rename, duplicate, show in its folder, copy its location, information, delete. A deleted
 // project waits 30 days in Recently deleted and can be restored from there.
+import { Help } from './Help.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { useWindowKeys, keyWords } from '../keys.ts';
@@ -91,13 +92,18 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   const close = () => s.set({ dialog: null });
   const [view, setView] = useState<View>('home');
   const [filter, setFilter] = useState('');
-  const [chosen, setChosen] = useState<string | null>(null);
+  // (start-2, D552) A project chosen from the start: the open one over it, else the last one worked on (the list is
+  // newest first), so Enter or "Carry on" opens it.
+  const [chosen, setChosen] = useState<string | null>(() => openId ?? s.projects[0]?.id ?? null);
+  const firstPick = useRef(chosen !== null);
+  useEffect(() => { if (!firstPick.current && s.projects.length) { firstPick.current = true; setChosen(openId ?? s.projects[0].id); } }, [s.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const [infoOn, setInfoOn] = useState(() => { try { return localStorage.getItem('mapmaker.projectInfo') === '1'; } catch { return false; } });
   const [details, setDetails] = useState<ProjectDetails | null>(null);
   const [deleted, setDeleted] = useState<DeletedProject[]>([]);
-  const [asking, setAsking] = useState<'new' | { del: ProjectInfo; backups: number } | { purge: DeletedProject } | { versions: ProjectInfo } | null>(null);
+  // (start-42, D554) File › New project…: the New project window at once.
+  const [asking, setAsking] = useState<'new' | { del: ProjectInfo; backups: number } | { purge: DeletedProject } | { versions: ProjectInfo } | null>(() => { const n = store.projectsAsNew; store.projectsAsNew = false; return n ? 'new' : null; });
   const [examples, setExamples] = useState<Array<{ id: string; name: string; about: string }>>([]);
   const [building, setBuilding] = useState('');
   useJobs();
@@ -142,11 +148,13 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   const open = (p: ProjectInfo) => { if (renaming !== p.id) void s.switchProject(p.id); };
   /** The open project's folder is in use: renamed or deleted only once it is closed. */
   const inUse = (p: ProjectInfo, what: string) => { if (p.id !== openId) return false; s.toast(`“${p.name}” is open. Close it first (File › Close project) to ${what} it.`); return true; };
-  const startRename = (p: ProjectInfo) => { setChosen(p.id); if (inUse(p, 'rename')) return; setRenaming(p.id); setNewName(p.name); };
+  // (start-27, D555) The open project is renamed too: closed, renamed and opened again (the window comes back over it).
+  const startRename = (p: ProjectInfo) => { setChosen(p.id); setRenaming(p.id); setNewName(p.name); };
   const finishRename = async (p: ProjectInfo, keep: boolean) => {
     setRenaming(null);
     const name = newName.trim();
     if (!keep || !name || name === p.name) return;
+    if (p.id === openId) { void s.renameOpenProject(name).then(() => s.showProjects()); return; }
     try { const r = await Api.renameProject(p.id, name); carryKept(p.id, r.id, 'moved'); await refresh(); setChosen(r.id); } catch (e) { fail(e); }
   };
   const duplicate = async (p: ProjectInfo) => {
@@ -163,7 +171,8 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     try { await Api.deleteProject(p.id); setChosen(null); await refresh(); s.result(`“${p.name}” is in Recently deleted for 30 days.`); } catch (e) { fail(e); }
   };
   const restore = async (d: DeletedProject) => {
-    try { const r = await Api.restoreProject(d.key); await refresh(); s.result(`“${r.name}” is back among the projects.`); } catch (e) { fail(e); }
+    // (start-38) Back on the first page, the restored project chosen, ready to open.
+    try { const r = await Api.restoreProject(d.key); await refresh(); setView('home'); setFilter(''); setChosen(r.id); s.result(`“${r.name}” is back among the projects.`); } catch (e) { fail(e); }
   };
   const purge = async (d: DeletedProject) => {
     setAsking(null);
@@ -203,13 +212,13 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   };
 
   const menuFor = (p: ProjectInfo): MenuItem[] => [
-    { label: p.id === openId ? 'Go back to it' : 'Open', shortcut: 'Enter', run: () => open(p), testId: 'pm-open' },
+    { label: p.id === openId ? 'Back to the project' : 'Open', shortcut: 'Enter', run: () => open(p), testId: 'pm-open' },
     ...(p.id === openId ? [{ label: 'Close project', run: () => void s.closeProjectAsked(), testId: 'pm-close' }] : []),
     'divider',
-    { label: 'Rename', shortcut: 'F2', disabled: p.id === openId, run: () => startRename(p), testId: 'pm-rename' },
+    { label: 'Rename', shortcut: 'F2', run: () => startRename(p), testId: 'pm-rename' },
     { label: 'Duplicate', shortcut: 'Ctrl+D', run: () => void duplicate(p), testId: 'pm-duplicate' },
     'divider',
-    { label: 'Set thumbnail…', run: () => choosePicture(p), testId: 'pm-thumbnail' },
+    { label: 'Set thumbnail… (or drop a picture on the tile)', run: () => choosePicture(p), testId: 'pm-thumbnail' },
     ...(p.ownThumb ? [{ label: 'Use the map as thumbnail', run: () => void mapPicture(p), testId: 'pm-thumbnail-map' }] : []),
     'divider',
     { label: 'Show in folder', run: () => reveal(p), testId: 'pm-reveal' },
@@ -219,7 +228,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     // (D498, continuity-14) Information counts them; here they are, also of a project that is not open.
     { label: 'Versions and backups…', run: () => setAsking({ versions: p }), testId: 'pm-versions' },
     'divider',
-    { label: 'Delete…', shortcut: 'Del', danger: true, disabled: p.id === openId, run: () => void askDelete(p), testId: 'pm-delete' },
+    { label: p.id === openId ? 'Delete… (close it first)' : 'Delete…', shortcut: 'Del', danger: true, disabled: p.id === openId, run: () => void askDelete(p), testId: 'pm-delete' },
   ];
 
   // The keyboard on the tiles: arrows to choose, Enter to open, F2 to rename, Delete, Ctrl+D, Ctrl+I.
@@ -231,7 +240,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
     const i = projects.findIndex((p) => p.id === chosen);
     const p = projects[i];
-    const across = 3; // (as the tiles are laid out: three across in the popup, D440)
+    const across = projects.length <= 2 ? 2 : 3; // (as the tiles are laid out: three across in the popup, D440; two when few)
     const go = (j: number) => { const q = projects[Math.max(0, Math.min(projects.length - 1, j))]; if (q) { setChosen(q.id); e.preventDefault(); } };
     if (e.key === 'ArrowRight') go(i < 0 ? 0 : i + 1);
     else if (e.key === 'ArrowLeft') go(i < 0 ? 0 : i - 1);
@@ -249,7 +258,11 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
   // are the popup's own, D440, by the app's shared routing, D497: none reaches the project open behind it.)
   useWindowKeys((e) => { onKey(e); return true; });
 
-  const heading = view === 'home' ? 'Recent' : view === 'examples' ? 'Examples' : 'Recently deleted';
+  // (start-21) The first page has one name, in the column and as its heading.
+  const heading = view === 'home' ? 'Your projects' : view === 'examples' ? 'Examples' : 'Recently deleted';
+  // (start-17) The filter only where a list is long (or while it holds words).
+  const listLength = view === 'home' ? s.projects.length : view === 'examples' ? examples.length : deleted.length;
+  const filterShown = listLength > 8 || !!filter;
   const facts: Array<[string, string]> = details ? [
     ['Maps', details.maps.length ? details.maps.join(', ') : 'None yet'],
     ['Events', String(details.events)],
@@ -266,27 +279,31 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     <div className={`pp-back${over ? ' over' : ''}`} data-testid="projects-popup" onPointerDown={(e) => { if (over && e.target === e.currentTarget) close(); }}>
     <div className="pp" role="dialog" aria-label="Projects" data-testid="projects-page">
       <header className="pp-head">
-        <Globe /><span className="pp-title">{over ? 'Projects' : 'Map Maker'}</span>{!over && <span className="pp-version">{s.appVersion}</span>}
+        {/* (start-41) The version number is in Help › About Map Maker. */}
+        <Globe /><span className="pp-title">{over ? 'Projects' : 'Map Maker'}</span>
         {over && <button className="pp-close" aria-label="Close" title="Close (Esc)" onClick={close} data-testid="pp-close">×</button>}
       </header>
       <div className="pp-body">
         <nav className="pp-nav">
           <button className="primary" onClick={() => setAsking('new')} data-testid="project-new">New project</button>
           <div className="pp-sep" />
-          {(['home', 'examples', 'deleted'] as View[]).map((v) => (
+          {/* (start-37) Recently deleted shows once something is in it. */}
+          {(['home', 'examples', 'deleted'] as View[]).filter((v) => v !== 'deleted' || deleted.length > 0 || view === 'deleted').map((v) => (
             <button key={v} className={`pp-navlink${view === v ? ' on' : ''}`} onClick={() => { setView(v); setRenaming(null); }} data-testid={`pp-view-${v}`}>
-              {v === 'home' ? 'Home' : v === 'examples' ? 'Examples' : 'Recently deleted'}
+              {v === 'home' ? 'Your projects' : v === 'examples' ? 'Examples' : 'Recently deleted'}
               {v === 'deleted' && deleted.length > 0 && <span className="pp-count">{deleted.length}</span>}
             </button>
           ))}
-          <button className="pp-folder" title={s.projectsDir} onClick={() => { Api.showProjectsFolder().catch(fail); }} data-testid="pp-projects-folder">Projects folder…</button>
+          <button className="pp-folder" title={s.projectsDir} onClick={() => { Api.showProjectsFolder().catch(fail); }} data-testid="pp-projects-folder">Show projects folder</button>
         </nav>
         <main className="pp-main">
           <div className="pp-bar">
             <h1>{heading}</h1>
-            <label className="pp-filter">Filter<input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={`Filter ${heading.toLowerCase()}`} aria-label="Filter" data-testid="pp-filter" /></label>
-            {view === 'home' && (
-              <button className={`pp-icon${infoOn ? ' on' : ''}`} aria-label="Information" aria-pressed={infoOn} title={keyWords('Information (Ctrl+I)')} onClick={() => setInfoOn(!infoOn)} data-testid="pp-info-toggle">
+            {/* (dialogs-126, start-17, start-18) The box alone with its grey hint, only for a long list; it and the
+                Information button keep their places on every page (the button is hidden, not taken out, off Home). */}
+            <label className="pp-filter" style={filterShown ? undefined : { visibility: 'hidden' }}><input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={`Filter ${heading.toLowerCase()}`} aria-label="Filter" data-testid="pp-filter" tabIndex={filterShown ? 0 : -1} /></label>
+            {(
+              <button className={`pp-icon${infoOn ? ' on' : ''}`} style={view === 'home' ? undefined : { visibility: 'hidden' }} tabIndex={view === 'home' ? 0 : -1} aria-label="Information" aria-pressed={infoOn} title={keyWords('Information (Ctrl+I)')} onClick={() => setInfoOn(!infoOn)} data-testid="pp-info-toggle">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg> Information
               </button>
             )}
@@ -295,26 +312,37 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             {view === 'home' && <>
               {/* (D499, feedback-10) The projects could not be read: said so, with Try again, not "No projects yet". */}
               {s.appUnreachable && <div className="pp-empty" data-testid="pp-unreachable">The projects cannot be read: Map Maker’s service did not answer. <button className="small" onClick={() => { s.loadApp().catch(() => undefined); }} data-testid="pp-try-again">Try again</button></div>}
-              {!s.projects.length && !s.appUnreachable && <div className="pp-empty">No projects yet. Make one with <b>New project</b>, or build one of the <a onClick={() => setView('examples')}>examples</a>.</div>}
+              {/* (start-1, D552) The very first start: two big choices, not one line in an empty box. */}
+              {!s.projects.length && !s.appUnreachable && <div className="pp-welcome" data-testid="pp-welcome">
+                <button className="pp-big" onClick={() => setAsking('new')} data-testid="pp-welcome-new"><span className="pp-big-icon">+</span><b>Start a new project</b><small>Choose its first map: the Earth, a planet of your own, a city, the stars…</small></button>
+                <button className="pp-big" onClick={() => setView('examples')} data-testid="pp-welcome-examples"><span className="pp-big-icon"><Globe size={30} /></span><b>Open an example</b><small>A finished project to look through and change</small></button>
+              </div>}
+              {/* (start-2) The project chosen opens with one click or Enter. */}
+              {current && !filter.trim() && <div className="pp-carry-row"><button className="primary pp-carry" onClick={() => open(current)} data-testid="pp-carry-on" title={current.name}>{current.id === openId ? 'Go back to' : 'Carry on with'} “{current.name}” <span className="key">Enter</span></button></div>}
               {s.projects.length > 0 && !projects.length && <div className="pp-empty">No project's name has “{filter}” in it.</div>}
               {/* Few projects, bigger tiles: most people have one or two, and each should stand out. */}
               {/* Each project a card (D374): a strip naming its world and years, its picture, its name and what is in it. */}
-              <div className="pp-grid" ref={grid} data-testid="pp-grid">
+              {/* (dialogs-68, start-24) One or two projects: two across, larger. */}
+              <div className={`pp-grid${projects.length <= 2 ? ' few' : ''}`} ref={grid} data-testid="pp-grid">
                 {projects.map((p) => {
                   const d = cards[`${p.id}|${p.modified}`];
                   return (
                   <div key={p.id} className={`project-row pp-tile${p.id === chosen ? ' on' : ''}${p.id === openId ? ' open-now' : ''}`} data-testid={`project-${p.id}`} title={p.name}
                     onClick={() => setChosen(p.id)} onDoubleClick={() => open(p)}
-                    onContextMenu={(e) => { setChosen(p.id); openMenu(e, menuFor(p), p.name); }}
+                    // (start-28) No title over the menu: the tile names the project.
+                    onContextMenu={(e) => { setChosen(p.id); openMenu(e, menuFor(p)); }}
                     onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.currentTarget.classList.add('drop'); } }}
                     onDragLeave={(e) => e.currentTarget.classList.remove('drop')}
                     onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) void setPicture(p, f); }}>
                     <div className="pp-card-head">
                       <KindIcon kind={d?.kind ?? null} />
-                      <span className="pp-card-kind">{d ? (d.maps.length ? d.maps[0] + (d.maps.length > 1 ? ` +${d.maps.length - 1}` : '') : 'No map yet') : ''}</span>
+                      {/* (dialogs-70, start-25) In plain letters: 'Earth and 2 more maps'. */}
+                      <span className="pp-card-kind" title={d?.maps.join(', ')}>{d ? (d.maps.length ? d.maps[0] + (d.maps.length > 1 ? ` and ${d.maps.length - 1} more ${d.maps.length === 2 ? 'map' : 'maps'}` : '') : 'No map yet') : ''}</span>
                       {p.id === openId ? <span className="pp-card-open" data-testid="pp-open-now">Open now</span> : <span className="pp-card-span">{d?.span ?? ''}</span>}
                     </div>
                     <Thumb p={p} stamp={s.thumbsAt} />
+                    {/* (start-22, D555) One click opens: an Open button on the tile under the pointer (a click elsewhere chooses it). */}
+                    {renaming !== p.id && <button className="pp-tile-open" onClick={(e) => { e.stopPropagation(); open(p); }} onDoubleClick={(e) => e.stopPropagation()} data-testid={`pp-tile-open-${p.id}`}>{p.id === openId ? 'Go back to it' : 'Open'}</button>}
                     <div className="pp-card-foot">
                       <div className="pp-card-text">
                         {renaming === p.id
@@ -323,10 +351,11 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
                               onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') void finishRename(p, true); if (e.key === 'Escape') { e.preventDefault(); void finishRename(p, false); } }}
                               onBlur={() => void finishRename(p, true)} aria-label="Project name" data-testid="pp-rename" />
                           : <span className="pp-name">{p.name}</span>}
-                        <span className="pp-meta">{d ? `${d.events} ${d.events === 1 ? 'event' : 'events'} · ${d.shots} ${d.shots === 1 ? 'shot' : 'shots'} · ` : ''}{when(p.modified)}</span>
+                        {/* (start-26) Counts that are zero left out; Information lists every count. */}
+                        <span className="pp-meta">{d && d.events ? `${d.events} ${d.events === 1 ? 'event' : 'events'} · ` : ''}{d && d.shots ? `${d.shots} ${d.shots === 1 ? 'shot' : 'shots'} · ` : ''}{when(p.modified)}</span>
                       </div>
                       <button className="pp-more" aria-label="More" title="More" data-testid={`pp-more-${p.id}`}
-                        onClick={(e) => { e.stopPropagation(); setChosen(p.id); const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => undefined }, menuFor(p), p.name); }}
+                        onClick={(e) => { e.stopPropagation(); setChosen(p.id); const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => undefined }, menuFor(p)); }}
                         onDoubleClick={(e) => e.stopPropagation()}>⋯</button>
                     </div>
                   </div>
@@ -336,7 +365,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             </>}
             {view === 'examples' && (
               <div className="pp-rows">
-                <p className="muted pp-note">Finished projects made from an outline, to explore and change: each is built anew in your projects folder (it takes a few seconds).</p>
+                <p className="muted pp-note"><Help text="Finished projects to explore and change; Build and open makes your own copy." /></p>
                 {examples.filter((x) => match(x.name)).map((x) => (
                   <div key={x.id} className="pp-row example-row">
                     <div><b>{x.name}</b><div className="muted">{x.about}</div></div>
@@ -347,14 +376,15 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             )}
             {view === 'deleted' && (
               <div className="pp-rows">
-                <p className="muted pp-note">Deleted projects are kept here for 30 days, then removed for good. They are in the folder “Recently deleted” inside your projects folder.</p>
-                {!deleted.length && <div className="pp-empty">Nothing was deleted in the last 30 days.</div>}
+                <p className="muted pp-note">Deleted projects are kept here for 30 days, then removed for good.</p>
+                {!deleted.length && <div className="pp-empty">Nothing here.</div>}
                 {deleted.filter((d) => match(d.name)).map((d) => (
                   <div key={d.key} className="pp-row" data-testid={`deleted-${d.key}`}>
                     <div><b>{d.name}</b><div className="muted">Deleted {when(d.deleted).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())} · removed for good in {daysLeft(d.deleted)} {daysLeft(d.deleted) === 1 ? 'day' : 'days'}</div></div>
                     <span className="pp-row-tools">
                       <button onClick={() => void restore(d)} data-testid={`restore-${d.key}`}>Restore</button>
-                      <button onClick={() => setAsking({ purge: d })} data-testid={`purge-${d.key}`}>Delete for good…</button>
+                      {/* (start-39) Set apart from Restore, in red. */}
+                      <button className="pp-purge" onClick={() => setAsking({ purge: d })} data-testid={`purge-${d.key}`}>Delete for good…</button>
                     </span>
                   </div>
                 ))}
@@ -363,21 +393,24 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
           </div>
           <footer className="pp-foot">
             {/* (starmap-124) One New project (at the top), one close (×, Esc); a project's place is under Information. */}
-            <span className="muted pp-where" title={s.projectsDir}>{view === 'home' && current ? '' : s.projectsDir ? `Projects are stored in ${s.projectsDir}` : ''}</span>
-            <button className="pp-open" disabled={view !== 'home' || !current} onClick={() => current && open(current)} data-testid="pp-open">{current && current.id === openId ? 'Go back to it' : 'Open'}</button>
+            {/* (dialogs-67, D555) No folder path here (Projects folder… shows it on hover); (start-16) Open only when it can open. */}
+            <span className="pp-where" />
+            {view === 'home' && current && <button className="pp-open" onClick={() => open(current)} data-testid="pp-open">{current.id === openId ? 'Go back to it' : 'Open'}</button>}
           </footer>
         </main>
         {infoOn && view === 'home' && (
           <aside className="pp-info" aria-label="Information" data-testid="pp-info">
             <div className="pp-info-head">Information</div>
-            {!current && <div className="muted">Choose a project to see what is in it.</div>}
+            {!current && <div className="muted">Choose a project.</div>}
             {current && <>
               <div className="pp-info-name">{current.name}</div>
               <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
               <div className="pp-sep" />
               <div className="muted">Location</div>
-              <div className="pp-path" data-testid="pp-path">{current.dir}</div>
-              <div className="pp-links"><a onClick={() => reveal(current)} data-testid="pp-reveal">Show in folder</a><a onClick={() => copyPath(current)}>Copy</a></div>
+              {/* (start-32) Lines broken at the slashes, not inside a name. */}
+              <div className="pp-path" data-testid="pp-path">{current.dir.split(/(?<=[\\/])/).map((part, i) => <span key={i}>{part}<wbr /></span>)}</div>
+              {/* (start-34) Real buttons: reached with Tab. */}
+              <div className="pp-links"><button className="link" onClick={() => reveal(current)} data-testid="pp-reveal">Show in folder</button><button className="link" onClick={() => copyPath(current)} data-testid="pp-copy">Copy</button></div>
             </>}
           </aside>
         )}
@@ -389,7 +422,6 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
         <Modal title="Delete project" onClose={() => setAsking(null)}>
           <p><b>Delete “{asking.del.name}”?</b></p>
           <p className="muted">It is kept in Recently deleted for 30 days{asking.backups ? `, with its ${asking.backups} ${asking.backups === 1 ? 'backup' : 'backups'},` : ''} and can be restored from there.</p>
-          <div className="pp-path">{asking.del.dir}</div>
           <div className="modal-actions"><button onClick={() => setAsking(null)}>Cancel</button><button className="pp-danger" autoFocus onClick={() => void remove(asking.del)} data-testid="pp-delete-ok">Delete</button></div>
         </Modal>
       )}
@@ -408,19 +440,19 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
 
 function NewProject({ onClose }: { onClose: () => void }) {
   const s = useStore();
-  const [name, setName] = useState('');
+  // (dialogs-72) A name is there already, selected, so typing replaces it.
+  const [name, setName] = useState(() => { const taken = new Set(s.projects.map((p) => p.name)); let n = 'New project', i = 2; while (taken.has(n)) n = `New project ${i++}`; return n; });
   const [busy, setBusy] = useState(false);
+  // (start-12, start-13, D552) The name is optional: left empty, the project takes its first map's name.
   const create = async () => {
-    if (!name.trim()) { s.toast('Give the project a name.', 'refusal'); return; }
     setBusy(true);
     try { await s.createProject(name.trim()); } catch (e) { s.toast((e as Error).message, 'error'); setBusy(false); }
   };
   return (
     <Modal title="New project" onClose={() => { if (!busy) onClose(); }}>
-      <label>Project name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void create(); }} placeholder="e.g. The Long Night" data-testid="project-name" /></label>
-      <p className="muted small-note">It opens in Map Studio, where you choose its first map: the Earth, the Earth through time, a planet of your own, a plan, the stars…</p>
-      <p className="muted small-note">Kept in {s.projectsDir}</p>
-      <div className="modal-actions"><button onClick={onClose} disabled={busy}>Cancel</button><button className="primary" disabled={busy} onClick={create} data-testid="project-create">Create project</button></div>
+      <label>Project name (you can leave it empty)<input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void create(); }} placeholder="Named after its first map" data-testid="project-name" /></label>
+      <p className="muted small-note" title={`Kept in ${s.projectsDir}`}>Next you choose its first map: the Earth, the Earth through time, a planet of your own, a plan, the stars… It can be renamed at any time.</p>
+      <div className="modal-actions"><button onClick={onClose} disabled={busy}>Cancel</button><button className="primary" disabled={busy} onClick={create} data-testid="project-create">Choose its first map <span className="key">Enter</span></button></div>
     </Modal>
   );
 }

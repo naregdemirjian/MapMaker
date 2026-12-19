@@ -61,14 +61,15 @@ export const holds = (n: DockNode, panel: PanelId): boolean => contains(n, panel
 
 /**
  * (D501) A side column folded to a thin strip, or opened again: a part of a row of the layout (a group or a column of
- * groups) that does not hold the viewer. Anything else is left as it is.
+ * groups) that does not hold the viewer; (D528) or a group of a column, folded to a thin bar at its place (Presentation's
+ * Looks and Effects under the Shot panel). Anything holding the viewer is left as it is.
  */
 export function foldNode(l: DockLayout, id: string, folded: boolean): DockLayout {
   let ok = false;
   const visit = (n: DockNode): DockNode => {
     if (n.kind !== 'split') return n;
     const kids = n.children.map((c) => {
-      if (c.id === id && n.dir === 'row' && !contains(c, VIEWER)) { ok = true; return folded ? { ...c, folded: true } : (({ folded: _f, ...rest }) => rest as DockNode)(c); }
+      if (c.id === id && !contains(c, VIEWER)) { ok = true; return folded ? { ...c, folded: true } : (({ folded: _f, ...rest }) => rest as DockNode)(c); }
       return visit(c);
     });
     return { ...n, children: kids };
@@ -218,6 +219,26 @@ export function resizeAt(l: DockLayout, splitId: string, index: number, by: numb
     const kids = [...n.children];
     if (a.size > 0 || b.size <= 0) kids[index] = { ...a, size: Math.round(measured[0] + d) };
     if (b.size > 0) kids[index + 1] = { ...b, size: Math.round(measured[1] - d) };
+    return { ...n, children: kids };
+  });
+  return withRoot(l, normalize(root));
+}
+
+/**
+ * (shell-62) The edge between children `index` and `index + 1` of split `splitId` double-clicked: the two take the
+ * sizes they had in `originals` (the page's saved layout, then its first), found there by the panels they hold. A part the original
+ * has not in that shape keeps its size.
+ */
+export function resetSizesAt(l: DockLayout, splitId: string, index: number, ...originals: DockLayout[]): DockLayout {
+  const key = (n: DockNode) => [...panelsIn(n)].sort().join('|');
+  const was = new Map<string, number>();
+  // (The first layout named that holds a part decides its size.)
+  const walk = (n: DockNode) => { if (!was.has(key(n))) was.set(key(n), n.size); if (n.kind === 'split') n.children.forEach(walk); };
+  for (const o of originals) walk(o.root);
+  const root = mapNode(l.root, (n) => {
+    if (n.kind !== 'split' || n.id !== splitId || index < 0 || index + 1 >= n.children.length) return n;
+    const kids = [...n.children];
+    for (const i of [index, index + 1]) { const size = was.get(key(kids[i])); if (size !== undefined) kids[i] = { ...kids[i], size }; }
     return { ...n, children: kids };
   });
   return withRoot(l, normalize(root));

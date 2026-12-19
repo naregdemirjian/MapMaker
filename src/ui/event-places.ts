@@ -82,3 +82,21 @@ export function boxInView(cam: Camera, box: PlaceBox, width: number, height: num
     return box.south >= b.south && box.north <= b.north && inLon(box.west) && inLon(box.east);
   } catch { return true; }
 }
+
+/**
+ * (D537, history-22, history-47) Where land is held on a map at a date: by the countries given, or (none given) by
+ * any country. About 3,000 faces are sampled, however many there are.
+ */
+export function landBox(world: World, engine: Engine, spaceId: string, layerId: string, t: Parameters<Engine['partitionState']>[2], ids?: Set<string>): PlaceBox | null {
+  const faces: number[] = [];
+  for (const [f, st] of engine.partitionState(spaceId, layerId, t)) {
+    if (!st.value || (ids && !ids.has(st.value))) continue;
+    if (!ids) { const ty = world.get('entity', st.value)?.type_id; if (ty !== 'polity' && ty !== 'faction') continue; }
+    faces.push(f);
+  }
+  if (!faces.length) return null;
+  const arr = world.arrangement(spaceId), pts: Array<[number, number]> = [];
+  const step = Math.max(1, Math.ceil(faces.length / 3000));
+  for (let i = 0; i < faces.length; i += step) for (const ring of arr.faceRingsLonLat(faces[i])) for (let k = 0; k < ring.length; k += Math.max(1, Math.floor(ring.length / 8))) pts.push(ring[k]);
+  return boxOf(pts);
+}

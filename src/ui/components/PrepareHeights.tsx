@@ -32,9 +32,9 @@ const kmText = (km: number) => { const p = 10 ** Math.max(0, Math.floor(Math.log
 export function heightsEndWords(job: PrepareJob): { text: string; ok: boolean } {
   const got = job.bytes > 0 ? `${sizeText(job.bytes)} downloaded` : 'nothing new downloaded';
   if (job.stopped) return { text: `Stopped (${got}, kept).`, ok: true };
-  if (job.failed > 0 && job.bytes === 0) return { text: `Nothing was downloaded: ${job.failed >= job.total ? `none of the ${job.total.toLocaleString()} pieces could be had` : `${job.failed.toLocaleString()} of the ${job.total.toLocaleString()} pieces could not be had`} (no internet?). The heights are not ready for use offline.`, ok: false };
-  if (job.failed > 0) return { text: `Not all here: ${job.failed.toLocaleString()} of ${job.total.toLocaleString()} pieces could not be had (offline?), ${got}.`, ok: false };
-  return { text: `Done: all ${job.total.toLocaleString()} pieces here (${got}).`, ok: true };
+  if (job.failed > 0 && job.bytes === 0) return { text: `Nothing was downloaded: ${job.failed >= job.total ? `none of the ${job.total.toLocaleString()} parts could be downloaded` : `${job.failed.toLocaleString()} of the ${job.total.toLocaleString()} parts could not be downloaded`} (no internet?). The heights are not ready for use offline.`, ok: false };
+  if (job.failed > 0) return { text: `Not all here: ${job.failed.toLocaleString()} of ${job.total.toLocaleString()} parts could not be downloaded (no internet?), ${got}.`, ok: false };
+  return { text: `Done: all ${job.total.toLocaleString()} parts downloaded (${got}).`, ok: true };
 }
 
 /** The request that started a preparing, to start it again ("Try again"). */
@@ -68,7 +68,7 @@ export function watchHeights(): void {
       }
       handle.update(j.phase === 'overview'
         ? { share: j.made / Math.max(1, j.toMake), step: 'Making the overview' }
-        : { share: j.done / Math.max(1, j.total), step: `${j.done.toLocaleString()} of ${j.total.toLocaleString()} pieces (${sizeText(j.bytes)})` });
+        : { share: j.done / Math.max(1, j.total), step: `${j.done.toLocaleString()} of ${j.total.toLocaleString()} parts (${sizeText(j.bytes)})` });
     } else if (handle && j && j.started === started) {
       const h = handle, end = heightsEndWords(j);
       handle = null;
@@ -114,7 +114,7 @@ export function PrepareHeightsDialog() {
   // Each choice: every zoom from 7 to this one.
   const options = (est?.zooms ?? []).map((e, i, all) => {
     const upTo = all.slice(0, i + 1), bytes = upTo.reduce((n, z) => n + z.bytes, 0), tiles = upTo.reduce((n, z) => n + z.tiles, 0), kept = upTo.reduce((n, z) => n + z.kept, 0);
-    const why = bytes > MOST_BYTES ? 'too large: zoom in to a smaller area' : free !== null && bytes > free - SPARE_BYTES ? 'not enough free space' : '';
+    const why = bytes > MOST_BYTES ? 'too large: zoom in' : free !== null && bytes > free - SPARE_BYTES ? 'not enough free space' : '';
     return { z: e.z, bytes, tiles, kept, why };
   });
   const chosen = zmax ?? [...options].reverse().find((o) => !o.why && o.bytes <= 1.5e9)?.z ?? options.find((o) => !o.why)?.z ?? null;
@@ -122,6 +122,8 @@ export function PrepareHeightsDialog() {
   const areaSize = area ? `${kmText((area.east - area.west) * 111.32 * cos)} × ${kmText((area.north - area.south) * 111.32)}` : '';
   const start = (req: Parameters<typeof startPreparing>[0]) => { setError(''); startPreparing(req).catch((e) => setError((e as Error).message)); };
   const worldLeft = st ? st.total - st.kept : 0;
+  // (dialogs-62) The view takes in the whole round of the Earth (or nearly): no area to choose in it.
+  const wholeInView = !!area && area.east - area.west >= 300;
   // (longwork-17, -18) How the last one ended, under the button that started it, with "Try again" when pieces failed.
   const lastLine = (kind: 'world' | 'area') => {
     if (running || !job || job.kind !== kind) return null;
@@ -129,15 +131,15 @@ export function PrepareHeightsDialog() {
     return <p className={end.ok ? 'muted' : 'warn-text'} data-testid="prepare-last">{end.text}{!end.ok && <> <button className="small" onClick={() => start(againOf(job))} data-testid="prepare-again">Try again</button></>}</p>;
   };
   return (
-    <DialogFrame title="Prepare the Earth's heights" testId="prepare-dialog" onClose={close}>
-      <HelpNote id="prepare-heights"><p className="muted">Download the heights ahead, so the terrain is sharp at once and also works offline. They are kept on this computer (Terrain Tiles on AWS Open Data). You can go on working meanwhile, and close this window.</p></HelpNote>
+    <DialogFrame title="Prepare the Earth's heights" testId="prepare-dialog" onClose={close} beside>
+      <HelpNote id="prepare-heights"><p className="muted">Download the heights ahead, so the terrain is sharp at once and also works offline. They come from a free public collection of the Earth's heights and are kept on this computer. You can go on working meanwhile, and close this window.</p></HelpNote>
       {running && job && (
         <section data-testid="prepare-running">
           <h3>{job.kind === 'world' ? 'Preparing the whole Earth' : 'Preparing the area'}</h3>
           <JobBar share={job.phase === 'overview' ? job.made / Math.max(1, job.toMake) : job.done / Math.max(1, job.total)}
-            words={job.phase === 'overview' ? `Making the overview… ${Math.floor((100 * job.made) / Math.max(1, job.toMake))}%` : `${job.done.toLocaleString()} of ${job.total.toLocaleString()} pieces (${sizeText(job.bytes)})`}
+            words={job.phase === 'overview' ? `Making the overview… ${Math.floor((100 * job.made) / Math.max(1, job.toMake))}%` : `${job.done.toLocaleString()} of ${job.total.toLocaleString()} downloads (${sizeText(job.bytes)})`}
             onStop={() => void stopPreparing()} stopTitle="Stop (what is in is kept)" stopTestId="prepare-stop" />
-          {job.failed > 0 && <p className="muted">{job.failed.toLocaleString()} could not be had so far (offline?).</p>}
+          {job.failed > 0 && <p className="muted">{job.failed.toLocaleString()} could not be downloaded so far (no internet?).</p>}
         </section>
       )}
       {!(running && job?.kind === 'world') && <section>
@@ -145,33 +147,37 @@ export function PrepareHeightsDialog() {
         {st?.overview
           ? <p data-testid="prepare-world-ready">Ready: every view wider than about {closest(7)} is drawn at once, also offline.</p>
           : <>
-            <p>About {sizeText(Math.max(0, worldLeft) * PIECE + OVERVIEW)} ({(st?.total ?? 16384).toLocaleString()} pieces{st && st.kept ? `, ${st.kept.toLocaleString()} already here` : ''}). Then every view wider than about {closest(7)} is drawn at once, also offline.</p>
-            <div className="modal-actions"><button className="primary" disabled={running || !st} onClick={() => start({ kind: 'world' })} data-testid="prepare-world">Prepare the whole Earth</button></div>
+            {/* (dialogs-86) The count of pieces in the hover only. */}
+            <p data-testid="prepare-world-size" title={`${(st?.total ?? 16384).toLocaleString()} pieces${st && st.kept ? `, ${st.kept.toLocaleString()} already here` : ''}`}>About {sizeText(Math.max(0, worldLeft) * PIECE + OVERVIEW)} to download{st && st.kept ? ', part of it already here' : ''}. Then every view wider than about {closest(7)} is drawn at once, also offline.</p>
+            <div className="modal-actions prepare-part"><button className="primary" disabled={running || !st} onClick={() => start({ kind: 'world' })} data-testid="prepare-world">Prepare the whole Earth</button></div>
           </>}
         {lastLine('world')}
       </section>}
-      <section>
+      {/* (dialogs-62) With the whole Earth in view "this area" is the whole Earth again: said how to choose one instead. */}
+      {wholeInView ? <section data-testid="prepare-zoom-in"><h3>An area in full detail</h3><p className="muted">Zoom in on your area to prepare it in full detail.</p></section> : <section>
         <h3>This area in full detail</h3>
         {!area ? <p className="muted">Show the area on the map first.</p> : (
           <>
-            <p>The area in view, about {areaSize}.</p>
+            {/* (D530, mapstudio-75) The map stays free beside this window: the area is what is in view, outlined there. */}
+            <p data-testid="prepare-area-words">The area outlined on the map, about {areaSize}: move or zoom the map to choose another.</p>
             {!est ? <p className="muted">Working out the size…</p> : (
-              <label className="range-row">Down to views about this wide
+              <label className="range-row">Sharp down to views this wide
                 <select value={chosen ?? ''} onChange={(e) => setZmax(Number(e.target.value))} data-testid="prepare-zoom">
                   {options.map((o) => (
-                    <option key={o.z} value={o.z} disabled={!!o.why}>
+                    <option key={o.z} value={o.z} disabled={!!o.why} title={`${o.tiles.toLocaleString()} pieces`}>
                       {closest(o.z)}: {o.bytes > 0 ? `about ${sizeText(o.bytes)}` : 'all here already'}{o.why ? ` (${o.why})` : ''}
                     </option>
                   ))}
                 </select>
               </label>
             )}
-            {pick && <p className="muted" data-testid="prepare-area-size">{pick.tiles.toLocaleString()} pieces{pick.kept ? `, ${pick.kept.toLocaleString()} already here` : ''}; about {sizeText(pick.bytes)} to download.{free !== null ? ` Free on this computer: ${sizeText(free)}.` : ''}</p>}
-            <div className="modal-actions"><button className="primary" disabled={running || !pick || !!pick.why || pick.bytes === 0} onClick={() => area && pick && start({ kind: 'area', area, zmax: pick.z })} data-testid="prepare-area">Prepare this area</button></div>
+            {pick && <p className="muted" data-testid="prepare-area-size" title={`${pick.tiles.toLocaleString()} pieces${pick.kept ? `, ${pick.kept.toLocaleString()} already here` : ''}`}>About {sizeText(pick.bytes)} to download{pick.kept ? ', part of it already here' : ''}.{free !== null && <> Free on this computer: <span className="nowrap">{sizeText(free)}.</span></>}</p>}
+            {/* (dialogs-58, dialogs-62) Blue only for the likely step: the whole Earth first; once it is here, an area. */}
+            <div className="modal-actions prepare-part"><button className={st?.overview ? 'primary' : ''} disabled={running || !pick || !!pick.why || pick.bytes === 0} onClick={() => area && pick && start({ kind: 'area', area, zmax: pick.z })} data-testid="prepare-area">Prepare this area</button></div>
             {lastLine('area')}
           </>
         )}
-      </section>
+      </section>}
       {error && <p className="error" data-testid="prepare-error">{error}</p>}
       <div className="modal-actions close-only"><button onClick={close}>Close</button></div>
     </DialogFrame>

@@ -126,7 +126,8 @@ try {
     assert.equal(map.projection, 'flat', 'seen in plan');
     assert.deepEqual([map.width, map.height], [2000, 1200], 'its size in metres');
     assert.equal(map.things, 0, 'nothing on it yet');
-    assert.match((await page.locator('.list-panel .row', { hasText: 'Old Town' }).textContent()) ?? '', /flat, 2 × 1\.2 km/);
+    // (On a flat map the Maps list waits behind Layers: the map's size is said in Properties.)
+    assert.match((await page.getByTestId('map-kind-line').textContent()) ?? '', /flat map, 2 × 1\.2 km/);
     assert.equal(await page.getByTestId('basemap-toggle').count(), 0, 'no Earth geography for a flat map');
     // The city tools are offered.
     for (const id of ['roads', 'buildings', 'layout', 'fill', 'strip', 'site', 'skyline', 'years', 'find']) await page.getByTestId(`build-${id}`).waitFor();
@@ -475,7 +476,8 @@ try {
   await step('Export data: the 3D file, the .osm file and the GeoPackage, of the whole map and of the part in view', async () => {
     /** The three files written from the Export data window; the app's words about them and where they are. */
     const write = async (part: boolean) => {
-      await page.getByTestId('open-data-export').click();
+      await page.getByTestId('menu-file').click(); // (D530: in the File menu)
+      await page.getByTestId('command-data-export').click();
       await page.getByTestId('data-export-dialog').waitFor();
       for (const k of ['map', 'events', 'entities', 'relations', 'features']) await page.getByTestId(`data-${k}`).uncheck();
       for (const k of ['gltf', 'osm', 'gpkg']) await page.getByTestId(`data-${k}`).check();
@@ -543,7 +545,8 @@ try {
   });
 
   await step('A city kept by the square (60,000 buildings): far pictures at the home zoom, its things near in; dragged, the edge keeps its houses', async () => {
-    // A second map, from "+ Map" in the list of maps.
+    // A second map, from "+ Map" in the list of maps (on a flat map behind Layers: its tab first).
+    await page.getByTestId('dock-tab-maps').click();
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-city').check();
     await page.getByTestId('new-map-name').fill('Metropolis');

@@ -80,6 +80,8 @@ try {
     // (A new project has no map yet: its first is chosen in Map Studio's gallery, D235. Drawn on in History.)
     await page.getByTestId('new-map-earth').check();
     await page.getByTestId('new-map-create').click();
+    // (mapstudio-20, D552) A new Earth opens in its Terrain view; these steps were written for the Map view.
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; if (s.viewNow() === 'terrain') s.chooseView('map'); return s.viewNow() === 'map'; });
     await page.getByTestId('studio-history').click();
     await page.getByTestId('map-canvas').waitFor();
     assert.ok(existsSync(join(PROJECTS, 'Desktop Test.mapmaker', 'project.db')));
@@ -89,7 +91,7 @@ try {
     assert.ok(full.max || (full.size[0] >= full.area[0] - 8 && full.size[1] >= full.area[1] - 8), `the window made full once a project is open (${JSON.stringify(full)})`);
     await page.waitForFunction(() => (window as any).__mapmaker.store.basemap, null, { timeout: 20000 });
     await page.getByTestId('dock-tab-countries').click();
-    await page.getByRole('button', { name: '+ New' }).click();
+    await page.getByTestId('new-country').click();
     await page.getByTestId('new-entity-name').fill('Desktop Country');
     await page.getByTestId('new-entity-create').click();
     await page.getByTestId('entity-panel').waitFor();

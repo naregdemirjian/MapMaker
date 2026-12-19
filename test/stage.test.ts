@@ -25,15 +25,15 @@ test('alone: the other countries muted, without looks, fills or names; the kept 
   assert.equal(other.color, MUTED);
   const st = JSON.parse(other.style);
   assert.equal(st.label.hidden, true);
-  assert.equal(st.look, undefined);
-  assert.equal(v.get('entity', c)!.color, world.get('entity', c)!.color, 'a city as it is');
+  assert.deepEqual(st.look, { elevation: 0, opacity: 0.3, effects: [] }, 'pale and faint, no effects of its own');
+  assert.equal(v.get('entity', c)!.color, MUTED, 'a city not designed pale too (D533)');
   assert.equal(world.get('entity', b)!.color === MUTED, false, 'the world itself untouched');
 });
 
-test('what a thing keeps on the stage: a country itself, a group with its members, nothing for the rest', () => {
+test('what a thing keeps on the stage: a country or a city itself, a group with its members', () => {
   const { world, a, c } = project();
   assert.deepEqual([...keptBy(world, { kind: 'entity', id: a })!], [a]);
-  assert.equal(keptBy(world, { kind: 'entity', id: c }), null, 'a city is drawn among the rest');
+  assert.deepEqual([...keptBy(world, { kind: 'entity', id: c })!], [c], 'a city alone too (D533)');
   assert.equal(keptBy(world, null), null);
 });
 
@@ -45,4 +45,13 @@ test('the box of an outline, across 180° too, and its middle', () => {
   assert.deepEqual(middleOf(box), [180, -17]);
   assert.deepEqual(middleOf([10, 40, 20, 50]), [15, 45]);
   assert.equal(boxOf([]), null);
+});
+
+test('a city keeps a look of its own, merged and cleared by parts, one undo step each (D534)', () => {
+  const { world, c } = project();
+  cmd.setCityLook(world, c, { dot: 'square', dotSize: 2 });
+  cmd.setCityLook(world, c, { colored: true });
+  assert.deepEqual(cmd.entityStyle(world.get('entity', c)!).cityLook, { dot: 'square', dotSize: 2, colored: true });
+  cmd.setCityLook(world, c, { dot: undefined, dotSize: undefined, colored: undefined });
+  assert.equal(cmd.entityStyle(world.get('entity', c)!).cityLook, undefined);
 });

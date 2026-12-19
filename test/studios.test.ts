@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STUDIOS, PAGES, PANELS, studioOf, presents, drawsOn, isPage, panelOn, defaultDock, homeDock, cleanDocks, loadPage, type Page } from '../src/ui/shell/studios.ts';
-import { panelsOf, sameShape, stack, split, openPanel, removePanel, VIEWER, type DockNode } from '../src/ui/shell/dock.ts';
+import { panelsOf, sameShape, stack, split, openPanel, removePanel, holderOf, VIEWER, type DockNode } from '../src/ui/shell/dock.ts';
 import { toolsFor, toolForKey, toolOnPage } from '../src/ui/tools.ts';
 import { World } from '../src/world-model/world.ts';
 import * as cmd from '../src/domain/commands.ts';
@@ -40,12 +40,14 @@ test('every panel has a name and the pages it opens in; the viewer opens everywh
 
 test('each page opens with its own layout, holding only panels it can hold, the viewer among them', () => {
   const want: Record<Page, string> = {
-    map: '(([tools]@44 | [maps*,layers]@230 | [viewer*,gallery] | [properties]@350) / [timeline]@130)',
-    history: '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | ([properties] / [looks])@310) / [timebar]@84)',
-    timeline: '(([viewer]@260 / [groups*,types])@290 | [timeline*,event-table,event-outline] | [properties*,looks,story-design]@320)',
-    looks: '([tools]@44 | [parts*,countries,layers,places,areas]@250 | [viewer] | ([looks] / [effects]@300)@380)',
-    shots: '(([shots]@250 | [viewer] | ([shot] / [looks*,effects])@330) / [shot-timeline]@150)',
-    export: '(([shots]@230 | [viewer] | [export]@380) / [shot-timeline]@110)',
+    map: '(([tools]@44 | ([maps]@190 / [layers])@230 | [viewer] | [properties]@350) / [timebar]@84)',
+    history: '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | [properties*,looks]@310) / [timebar]@84)',
+    // (shell-10, D553) the small map a share of the column's height.
+    timeline: '(([viewer] / [groups*,types])@320 | [timeline*,event-table,event-outline] | [properties*,looks,story-design]@320)',
+    looks: '([tools]@44 | [countries*,layers,places,areas,events]@230 | [viewer] | ([parts]@210 / [looks] / [effects]@260)@380)',
+    // (D527) the shots list and Looks/Effects folded; the strip of clips needs less height; (D536) Looks over Effects.
+    shots: '(([shots]@250 | [viewer] | ([shot] / [looks] / [effects]@220)@330) / [shot-timeline]@96)',
+    export: '(([shots]@250 | [viewer] | [export]@380) / [shot-timeline]@96)',
   };
   for (const { id } of PAGES) {
     const l = defaultDock(id);
@@ -58,19 +60,21 @@ test('each page opens with its own layout, holding only panels it can hold, the 
   }
 });
 
-test('History\'s time bar (D244): History\'s alone; the timeline opened there goes under the map, over the time bar', () => {
-  assert.ok(panelOn('timebar', 'history') && !['map', 'timeline', 'looks', 'shots', 'export'].some((p) => panelOn('timebar', p as Page)));
+test('History\'s time bar (D244, D530): History\'s and Map Studio\'s; the timeline opened there goes under the map, over the time bar', () => {
+  assert.ok(panelOn('timebar', 'history') && panelOn('timebar', 'map') && !['timeline', 'looks', 'shots', 'export'].some((p) => panelOn('timebar', p as Page)));
   assert.ok(panelOn('timeline', 'history'), 'the full timeline can still be opened in History');
   // Not in History's first layout: placed where homeDock puts it, not floating.
   const first = defaultDock('history');
   const opened = openPanel(first, 'timeline', homeDock('history'));
-  assert.equal(sig(opened.root), '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | ([properties] / [looks])@310) / [timeline]@190 / [timebar]@84)');
+  assert.equal(sig(opened.root), '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | [properties*,looks]@310) / [timeline]@190 / [timebar]@84)');
   assert.deepEqual(opened.floats, []);
   // The time bar closed and opened again: back under the map.
   const closed = removePanel(first, 'timebar');
   assert.equal(sig(openPanel(closed, 'timebar', first).root), sig(first.root));
   // The other pages: their first layouts (the Timeline's home also places the three lists it starts without, D501).
-  for (const p of ['map', 'looks', 'shots', 'export'] as Page[]) assert.ok(sameShape(homeDock(p), defaultDock(p)), p);
+  for (const p of ['looks', 'shots', 'export'] as Page[]) assert.ok(sameShape(homeDock(p), defaultDock(p)), p);
+  // (D530) Map Studio's home also places the full Timeline over its line of time, and the gallery beside the map.
+  assert.ok(holderOf(homeDock('map'), 'timeline') && holderOf(homeDock('map'), 'gallery') && !holderOf(defaultDock('map'), 'gallery'));
 });
 
 test('the layouts kept, made valid page by page: nothing kept, the first layouts; a panel of another page dropped', () => {

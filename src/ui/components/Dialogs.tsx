@@ -22,18 +22,20 @@ import { useEscapeCloses, useAnswerKeys } from '../keys.ts';
 import { keptKind } from '../drafts.ts';
 import { useForm, useField, useInstantField, LeftOff } from './Kept.tsx';
 import { plainFailure } from '../messages.ts';
-import { HelpNote } from './Help.tsx';
+import { HelpNote, Help } from './Help.tsx';
+import { keptAnswer, lastAnswer, rememberAnswer, stopKeeping } from '../answers.ts';
+import { openMenu } from './ContextMenu.tsx';
 
 /**
  * A dialog over the app; `side`: at the right, the map left to be seen (what it asks about is drawn on the map, D222).
  * `stay`: a click beside it does nothing (D496: a question about something just drawn, which a reach for the map must
  * not throw away); otherwise a click beside closes it as × does.
  */
-export function Modal({ title, children, onClose, wide, side, stay, testId }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean; side?: boolean; stay?: boolean; testId?: string }) {
+export function Modal({ title, children, onClose, wide, side, stay, testId, className }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean; side?: boolean; stay?: boolean; testId?: string; className?: string }) {
   useEscapeCloses(onClose);
   return (
     <div className={`modal-back${side ? ' side' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && !stay && onClose()}>
-      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-label={title} data-testid={testId}>
+      <div className={`modal ${wide ? 'wide' : ''} ${className ?? ''}`} role="dialog" aria-label={title} data-testid={testId}>
         <div className="modal-head"><h2>{title}</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
         {children}
       </div>
@@ -48,6 +50,17 @@ export function EditPrompt() {
   return p.kind === 'paint' ? <PaintPrompt p={p} /> : p.kind === 'feature' ? <FeaturePrompt p={p} /> : p.kind === 'split' ? <SplitPrompt p={p} /> : <VertexPrompt p={p} />;
 }
 
+/**
+ * (D537, history-52) What a stroke did, in a short note that goes by itself, with Undo: "Given to Golden Horde from
+ * 11 April 1241 · in “Battle of Mohi”".
+ */
+export function strokeNote(value: string | null, eventId: string | null): void {
+  const w = store.world;
+  if (!w) return;
+  const who = value ? w.get('entity', value)?.name ?? 'someone' : null, ev = eventId ? w.get('event', eventId) : null;
+  store.result(`${who ? `Given to ${who}` : 'Left to nobody'} from ${fmt(store.time)}${ev ? ` · in “${ev.name}”` : ''}`, { label: 'Undo', run: () => store.undo() });
+}
+
 function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   const s = useStore();
   const w = s.world!, e = s.engine!;
@@ -55,7 +68,10 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   // A correction is the most common meaning, so it is chosen; Enter applies. (session-7, D497) But with the date moved
   // on since the last drawing, a new change is meant: that is chosen, with a new event (or the one starting that day).
   const moved = !!s.lastPaintTime && compare(s.lastPaintTime, s.time) !== 0;
-  const [choice, setChoice] = useState<'new' | 'correct'>(moved ? 'new' : 'correct');
+  // (D537, history-6) The answer given last, at the same date (or kept until the date changes), is ticked again.
+  const q = p.give ? 'give' : 'paint', kept = keptAnswer(q), last = lastAnswer(q);
+  const [choice, setChoice] = useState<'new' | 'correct'>(() => kept ? kept.choice as 'new' | 'correct' : last && !moved ? last.choice as 'new' | 'correct' : moved ? 'new' : 'correct');
+  const [keep, setKeep] = useState(!!kept);
   // A new change goes into an existing event when there is an obvious one: the event the last drawing
   // went into, the selected event, or an event starting at the date being viewed.
   const [target, setTarget] = useState<string>(() => {
@@ -65,6 +81,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     // (D519, session-6) The event drawn into last only for a drawing at its own dates (else 'A new event…', with it
     // next in the list): years later, for another country, it was offered still.
     const atItsDates = (id: string) => { const x = w.get('event', id)!; return compare(fromStore(x.start_day, x.start_ms), s.time) === 0 || lasts(id); };
+    if (kept?.target && (kept.target === 'new-event' || ok(kept.target))) return kept.target;
     if (ok(s.lastPaintEvent) && atItsDates(s.lastPaintEvent!)) return s.lastPaintEvent!;
     if (s.selection?.kind === 'event' && ok(s.selection.id) && (!moved || lasts(s.selection.id))) return s.selection.id;
     const now = w.all('event').find((x) => listedHere(x) && compare(fromStore(x.start_day, x.start_ms), s.time) === 0);
@@ -85,8 +102,8 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   };
   const events = (() => { const l = eventsHere(), i = l.findIndex((x) => x.id === s.lastPaintEvent); return i > 0 ? [l[i], ...l.slice(0, i), ...l.slice(i + 1)] : l; })();
 
-  let periodTo = 'the end of time';
-  let lasts = 'Nothing later changes this area yet, so the change lasts until you record a later one.';
+  let periodTo: string | null = null;
+  let lasts = 'Lasts until a later change.';
   if (p.sample) {
     const face = w.arrangement(p.spaceId).locate(lonLatToVec(p.sample[0], p.sample[1]));
     const next = e.nextChange(p.spaceId, p.layerId, [face], s.time);
@@ -100,6 +117,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   // (D496) × and Escape put the drawing aside (a note brings it back); a click beside does nothing; Cancel drops it.
   const aside = () => s.putAside();
   const confirm = () => {
+    rememberAnswer(q, { choice, target: choice === 'new' ? target : undefined }, keep);
     const transition: TransitionSpec | null = style === 'instant' ? null
       : style === 'border' ? { style: 'border', easing: 'smooth' }
       : style === 'advance' ? { style: 'advance', origin: p.origin, easing: 'smooth' }
@@ -110,12 +128,12 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     if (g) {
       const give = { spaceId: p.spaceId, layerId: p.layerId, polygons: g.polygons, value: p.value, onlyFrom: g.onlyFrom, label: g.label };
       // (D496) Refused (a locked country, an event since deleted): the question and the drawing stay, the reason in a message.
-      if (choice === 'correct') { if (!s.did((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'change', t: s.time } }))) return; }
+      if (choice === 'correct') { if (!s.did((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'change', t: s.time } }))) return; strokeNote(p.value, null); }
       else if (target === 'new-event') {
         if (end && compare(end, s.time) < 0) { s.toast('The event cannot end before it starts.', 'refusal'); return; }
         const r = s.execute((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'change', t: s.time }, newEvent: { name: evName, start: s.time, end, type_id: evType }, transition: end ? transition : null }));
         if (!r) return;
-        if (r.eventId) s.set({ selection: { kind: 'event', id: r.eventId }, lastPaintEvent: r.eventId });
+        if (r.eventId) { s.set({ lastPaintEvent: r.eventId }); rememberAnswer(q, { choice, target: r.eventId }, keep); strokeNote(p.value, r.eventId); }
       } else {
         const ev = w.get('event', target);
         if (!ev) { s.toast('That event no longer exists: choose another.', 'refusal'); return; }
@@ -123,6 +141,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
         const at = compare(s.time, start) > 0 ? s.time : null;
         if (!s.did((wd, en) => cmd.giveLand(wd, en, { ...give, mode: { kind: 'new', eventId: target, at }, transition: ev.end_day !== null ? transition : null }))) return;
         s.set({ lastPaintEvent: target });
+        strokeNote(p.value, target);
       }
       s.set({ lastPaintTime: s.time });
       close();
@@ -131,11 +150,16 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
     if (choice === 'correct') {
       // From the date being viewed on, without an event (earlier dates stay as they are).
       if (!s.did((wd, en) => cmd.paintTerritory(wd, en, { ...base, mode: { kind: 'change', t: s.time } }))) return;
+      strokeNote(p.value, null);
     } else if (target === 'new-event') {
       if (end && compare(end, s.time) < 0) { s.toast('The event cannot end before it starts.', 'refusal'); return; }
       const r = s.execute((wd, en) => cmd.paintWithNewEvent(wd, en, { name: evName, start: s.time, end, type_id: evType }, { ...base, transition: end ? transition : null }));
       if (!r) return;
-      s.set({ selection: { kind: 'event', id: r.eventId }, lastPaintEvent: r.eventId });
+      // (D539, history-81) The country drawn for stays in Properties and Looks; the new event is named in the note.
+      s.set({ lastPaintEvent: r.eventId });
+      strokeNote(p.value, r.eventId);
+      // (A kept answer goes on into the event just made, not a new one for every stroke.)
+      rememberAnswer(q, { choice, target: r.eventId }, keep);
     } else {
       const ev = w.get('event', target);
       if (!ev) { s.toast('That event no longer exists: choose another.', 'refusal'); return; }
@@ -143,6 +167,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       const at = compare(s.time, start) > 0 ? s.time : null;
       if (!s.did((wd, en) => cmd.paintTerritory(wd, en, { ...base, mode: { kind: 'new', eventId: target, at }, transition: ev.end_day !== null ? transition : null }))) return;
       s.set({ lastPaintEvent: target });
+      strokeNote(p.value, target);
     }
     // A border-pen draft is done once it has been applied (and only then: a refused Apply keeps it, D496).
     if (p.draftId && !s.offline) s.discardDraft(p.draftId);
@@ -156,16 +181,30 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   const nameBox = useRef<HTMLInputElement>(null);
   const naming = choice === 'new' && target === 'new-event';
   useEffect(() => { if (naming) { nameBox.current?.focus(); nameBox.current?.select(); } }, [naming]);
+  // (D537, history-6) An answer kept for this date: applied at once, without the question.
+  const auto = useRef(!!kept);
+  useEffect(() => { if (auto.current) { auto.current = false; confirm(); } }, []);
+  if (auto.current) return null;
+  const at = fmt(s.time, s.time.ms ? 'minute' : 'day');
+  // (D537, history-7, history-128) The words every question of when shares: "From … on", "In an event"; the period
+  // written plainly: "From 11 April 1241 on", or "… until 1250" when a later change ends it.
+  const fromWords = `From ${fmt(s.time)} ${periodTo ? `until ${periodTo}` : 'on'}`;
   return (
-    <Modal title={p.give ? 'What does this change mean?' : 'What does this drawing mean?'} onClose={aside} side={!!p.give} stay testId="paint-prompt">
+    // (D537, history-4, dialogs-12) At the side of the map, the map left bright, as Advance's question is.
+    <Modal title={p.give ? 'What does this change mean?' : 'What does this drawing mean?'} onClose={aside} side stay testId="paint-prompt">
+      {/* (D539, history-127) No time of day when it is midnight. */}
       {p.give
-        ? <p className="muted" data-testid="reach-what">{p.give.what} Looking at <b>{fmt(s.time, 'minute')}</b>.</p>
-        : <p className="muted">You drew an area for <b>{who}</b> while looking at <b>{fmt(s.time, 'minute')}</b>.</p>}
+        ? <p className="muted" data-testid="reach-what">{p.give.what} Looking at <b>{at}</b>.</p>
+        : <p className="muted">You drew an area for <b>{who}</b> while looking at <b>{at}</b>.</p>}
+      <div className={`choice ${choice === 'correct' ? 'on' : ''}`} onClick={() => setChoice('correct')} data-testid="choice-correct">
+        <b data-testid="correct-words">{fromWords}</b>
+        <div className="muted" data-testid="correct-explained">No event is made; earlier dates stay as they are. {lasts}</div>
+      </div>
       <div className={`choice ${choice === 'new' ? 'on' : ''}`} onClick={() => setChoice('new')} data-testid="choice-new">
-        <b>A new change from {fmt(s.time)}</b>
-        <div className="muted" data-testid="new-change-lasts">History before this date stays as it is. {lasts}</div>
-        {choice === 'new' && (
-          <div className="choice-body" onClick={(ev) => ev.stopPropagation()}>
+        <b>In an event, from {fmt(s.time)}</b>
+        <div className="muted" data-testid="new-change-lasts">A change of an event (a new one or one already made), named in shots. History before this date stays as it is.</div>
+        {/* (D539, history-129) The event's choices keep their room when not chosen, so the box and its buttons stay put. */}
+          <div className={`choice-body${choice === 'new' ? '' : ' room-only'}`} aria-hidden={choice !== 'new'} onClick={(ev) => ev.stopPropagation()}>
             <label>Event
               <select value={target} onChange={(ev) => { setTarget(ev.target.value); typeChanged(ev.target.value, evType); }} data-testid="event-target">
                 <option value="new-event">A new event…</option>
@@ -205,25 +244,59 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
               </label>
             )}
           </div>
-        )}
       </div>
-      <div className={`choice ${choice === 'correct' ? 'on' : ''}`} onClick={() => setChoice('correct')} data-testid="choice-correct">
-        <b>Correct this period ({fmt(s.time)} – {periodTo})</b>
-        <div className="muted" data-testid="correct-explained">Changes the map from {fmt(s.time)} on, without making an event; earlier dates stay as they are. {lasts}</div>
-      </div>
-      <HelpNote id="border-points-note" times={1}><div className="muted small-note">Correcting a border's shape for all time is done by dragging its points with the Border points tool.</div></HelpNote>
-      <div className="modal-actions"><button onClick={close} data-testid="cancel-edit">Cancel</button><button className="primary" onClick={confirm} data-testid="confirm-edit">Apply <span className="key">Enter</span> <span className="key">Space</span></button></div>
+      {/* (D537, history-6) The answer kept for the next strokes at this date; recording skips the question altogether. */}
+      <label className="check keep-answer" title="The next drawings at this date go in the same way, without this question; changing the date asks again">
+        <input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); if (!e.target.checked) stopKeeping(q); }} data-testid="keep-answer" /> Use this answer until I change the date
+      </label>
+      <div className="muted small-note">Recording into an event (in the Time bar) puts what you draw into it without this question.</div>
+      {/* (D538, history-130) Behind a ?, not said every time; (dialogs-168) Apply shows Enter alone. */}
+      <div className="modal-actions"><Help label="Correcting for all time">To reshape a border for all time, drag its points with the Border points tool.</Help><span className="spacer" /><button onClick={close} data-testid="cancel-edit">Cancel</button><button className="primary" onClick={confirm} data-testid="confirm-edit">Apply <span className="key">Enter</span></button></div>
     </Modal>
   );
+}
+
+/**
+ * A border point moved, as `choice` says: for all time, or from the date viewed (D77). False when refused (the reason
+ * said in a message).
+ */
+export function moveVertexAs(p: Extract<PendingEdit, { kind: 'vertex' }>, choice: 'all' | 'dated'): boolean {
+  const s = store;
+  if (choice === 'all') {
+    if (p.blocked) { s.toast(p.blocked, 'refusal'); return false; }
+    // (D496) Refused (a locked country beside it): the question and the moved point stay.
+    return !!s.did((w, en) => cmd.moveVertex(w, { spaceId: p.spaceId, vertexId: p.vertexId, to: p.to, snap: 1e-9, guard: p.layerId ? { engine: en, layerId: p.layerId, t: s.time } : undefined }));
+  }
+  if (!p.layerId) { s.toast('This map has no layer for countries.', 'refusal'); return false; }
+  const r = s.execute((w, e) => cmd.moveBorderFrom(w, e, { spaceId: p.spaceId, layerId: p.layerId!, vertexId: p.vertexId, to: p.to, t: s.time, mode: placementMode(), snap: 1e-9 }));
+  return r !== undefined;
+}
+
+/**
+ * (dialogs-7, D552) A border point dragged is asked about once: the answer holds until another tool is taken (the
+ * store forgets it then), and while an event is recorded into the point moves from the date viewed without asking.
+ * True when it was moved without the question.
+ */
+export function vertexAnswered(p: Extract<PendingEdit, { kind: 'vertex' }>): boolean {
+  const choice = store.recordEventId && p.layerId ? 'dated' : store.vertexAnswer;
+  if (!choice || (choice === 'all' && p.blocked)) return false;
+  return moveVertexAs(p, choice);
 }
 
 function VertexPrompt({ p }: { p: Extract<PendingEdit, { kind: 'vertex' }> }) {
   const s = useStore();
   const close = () => s.set({ pending: null });
   // From a date when an event is being recorded or when a move for all time is not possible; else for all time (D77).
-  const [choice, setChoice] = useState<'all' | 'dated'>(s.recordEventId || p.blocked ? 'dated' : 'all');
+  // (D537, history-43) Away from the start of the history, a move from the date viewed is ticked: one for all time
+  // rewrites every earlier and later date too. (history-6) The answer given last is ticked again.
+  const first = s.engine?.changeInstants().find((t) => Number.isFinite(t.day));
+  const atStart = !first || compare(s.time, first) <= 0;
+  const kept = keptAnswer('vertex'), last = lastAnswer('vertex');
+  const [choice, setChoice] = useState<'all' | 'dated'>(() => s.recordEventId || p.blocked ? 'dated' : kept ? kept.choice as 'all' | 'dated' : last ? last.choice as 'all' | 'dated' : atStart ? 'all' : 'dated');
+  const [keep, setKeep] = useState(!!kept);
   const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null;
   const confirm = () => {
+    rememberAnswer('vertex', { choice }, keep);
     if (choice === 'all') {
       if (p.blocked) { s.toast(p.blocked, 'refusal'); return; }
       // (D496) Refused (a locked country beside it): the question and the moved point stay.
@@ -235,16 +308,20 @@ function VertexPrompt({ p }: { p: Extract<PendingEdit, { kind: 'vertex' }> }) {
     }
     close();
   };
+  const auto = useRef(!!kept && !p.blocked);
+  useEffect(() => { if (auto.current) { auto.current = false; confirm(); } }, []);
+  if (auto.current) return null;
   return (
-    <Modal title="Move this border point?" onClose={() => s.putAside()} stay testId="vertex-prompt">
+    <Modal title="Move this border point?" onClose={() => s.putAside()} side stay testId="vertex-prompt">
       <div className={`choice ${choice === 'all' ? 'on' : ''} ${p.blocked ? 'disabled' : ''}`} onClick={() => setChoice('all')} data-testid="vertex-choice-all">
         <b>Correct the border's shape for all time</b>
-        <div className="muted">{p.blocked ? `Not possible here: ${p.blocked}` : 'Every date where this border exists shows the new position. Nothing else about history changes.'}</div>
+        <div className="muted">{p.blocked ? `Not possible here: ${p.blocked}` : 'Nothing else in history changes.'}</div>
       </div>
       <div className={`choice ${choice === 'dated' ? 'on' : ''}`} onClick={() => setChoice('dated')} data-testid="vertex-choice-dated">
         <b>Move it from {fmt(s.time)} on{rec ? `, in “${rec.name}”` : ''}</b>
-        <div className="muted">Before then the border runs as it did; from then on through the new place, and the land between changes hands. For a point on a border between two countries.</div>
+        <div className="muted">The land between changes hands. Only for a border between two countries.</div>
       </div>
+      <label className="check keep-answer" title="The next points moved at this date go the same way, without this question"><input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); if (!e.target.checked) stopKeeping('vertex'); }} data-testid="vertex-keep-answer" /> Use this answer until I change the date</label>
       <div className="modal-actions">
         <button onClick={close}>Cancel</button>
         <button className="primary" data-testid="confirm-vertex" onClick={confirm}>{choice === 'all' ? 'Correct for all time' : `Move from ${fmt(s.time)}`}</button>
@@ -257,7 +334,7 @@ function VertexPrompt({ p }: { p: Extract<PendingEdit, { kind: 'vertex' }> }) {
 export const newSeed = () => 1 + Math.floor(Math.random() * 999_999);
 
 /** The settings of a generated planet (D97), with a picture of it that follows them. */
-export function PlanetChooser({ value, onChange }: { value: PlanetParams; onChange: (p: PlanetParams) => void }) {
+export function PlanetChooser({ value, onChange, radius }: { value: PlanetParams; onChange: (p: PlanetParams) => void; radius?: React.ReactNode }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const set = (patch: Partial<PlanetParams>) => onChange(planetParamsOf({ ...value, ...patch })!);
   const choose = (preset: PlanetPreset) => onChange(planetParamsOf({ ...PLANET_PRESETS[preset].params, seed: value.seed, preset })!);
@@ -280,16 +357,21 @@ export function PlanetChooser({ value, onChange }: { value: PlanetParams; onChan
   );
   return (
     <div className="planet-chooser" data-testid="planet-chooser">
+      {/* (planets-68, D553) The kind of planet first, under its label; then the radius; the picture large, beside the sliders. */}
+      <div className="planet-type-label">Kind of planet</div>
       <div className="presets">
         {(Object.keys(PLANET_PRESETS) as PlanetPreset[]).map((p) => (
           <button key={p} className={`small ${value.preset === p ? 'on' : ''}`} title={PLANET_PRESETS[p].about} onClick={() => choose(p)} data-testid={`planet-preset-${p}`}>{PLANET_PRESETS[p].name}</button>
         ))}
       </div>
-      <canvas ref={canvas} width={360} height={180} className="planet-preview" data-testid="planet-preview" />
+      {radius}
+      <div className="planet-body">
+      <canvas ref={canvas} width={480} height={240} className="planet-preview" data-testid="planet-preview" />
+      <div className="planet-sliders">
       <div className="planet-seed">
-        <label>Seed<input type="number" min={1} value={value.seed} onChange={(e) => Number.isFinite(Number(e.target.value)) && set({ seed: Number(e.target.value) })} data-testid="planet-seed" /></label>
-        <button onClick={() => set({ seed: newSeed() })} data-testid="planet-another" title="Another planet with these settings">Another</button>
-        <span className="muted">The same seed and settings always make the same planet.</span>
+        {/* (mapstudio-129) "Variation" with ⟳ for another; the same number and settings always make the same planet. */}
+        <label title="The same variation and settings always make the same planet">Variation<input type="number" min={1} value={value.seed} onChange={(e) => Number.isFinite(Number(e.target.value)) && set({ seed: Number(e.target.value) })} data-testid="planet-seed" /></label>
+        <button className="small" onClick={() => set({ seed: newSeed() })} data-testid="planet-another" title="Another planet with these settings" aria-label="Another variation">⟳</button>
       </div>
       {!gas && <>
         {slider('sea', 'Sea', 0.98)}
@@ -300,6 +382,8 @@ export function PlanetChooser({ value, onChange }: { value: PlanetParams; onChan
         {slider('ice', 'Ice caps', 1)}
       </>}
       {slider('roughness', gas ? 'Turbulence' : 'Roughness', 1)}
+      </div>
+      </div>
     </div>
   );
 }
@@ -312,7 +396,7 @@ export function DataSourcesDialog() {
   const close = () => s.set({ dialog: null });
   return (
     <Modal title="Data sources" onClose={close} wide>
-      <p className="muted">Real-world data that Map Maker ships with. Each export lists the credit lines for the data it shows in its manifest and compositing guide.</p>
+      <p className="muted">Real-world data in Map Maker; each export credits what it shows.</p>
       {error && <p className="error">{error}</p>}
       {!records && !error && <p className="muted">Loading…</p>}
       {records?.map((d) => (
@@ -327,7 +411,13 @@ export function DataSourcesDialog() {
           </tbody></table>
         </div>
       ))}
-      <div className="modal-actions"><button className="primary" onClick={close}>Close</button></div>
+      {/* (D535, looks-119) The flags' credit, here with the rest (no longer at the foot of the flag picker). */}
+      {records && <div className="dataset" data-testid="dataset-flags"><h4>Flags of today's nations</h4><table className="kv"><tbody>
+        <tr><th>Used for</th><td>A country filled with a flag (Looks, Colour and fill, Choose a flag…); optional, any picture of your own works too</td></tr>
+        <tr><th>Licence</th><td>MIT</td></tr>
+        <tr><th>Credit line</th><td>Flag drawings: flag-icons</td></tr>
+      </tbody></table></div>}
+      <div className="modal-actions"><button className="primary" onClick={close} data-testid="data-sources-close">Close</button></div>
     </Modal>
   );
 }
@@ -349,7 +439,7 @@ export function NewEventDialog() {
   const [name, setName] = useField(form, 'name', '');
   // (D518, timeline-39) The type used last.
   const [type, setType] = useField(form, 'type', w.get('event_type', s.lastEventType) ? s.lastEventType : 'general', (t) => !!w.get('event_type', t));
-  const [start, setStart] = useInstantField(form, 'start', () => s.time);
+  const [start, setStart] = useInstantField(form, 'start', () => (s.time.ms % 3_600_000 === 0 ? s.time : { day: s.time.day, ms: 0 })); // (dialogs-155, D556) the playhead stopped mid-day: the day itself
   const [end, setEnd] = useInstantField(form, 'end', null);
   // Until an end is typed in, it follows the type's usual length (D75).
   const [endTyped, setEndTyped] = useField(form, 'endTyped', false);
@@ -365,12 +455,21 @@ export function NewEventDialog() {
   const groups = groupsKept.filter((g) => !!w.get('event_group', g));
   const close = () => s.closeKept('new-event', s.spaceId, form.changed);
   const cancel = () => { form.done(); s.set({ dialog: null }); };
-  const create = (draw = false) => {
+  const [moreOpen, setMoreOpen] = useState(() => { try { return localStorage.getItem('mapmaker.newEventMore') === '1'; } catch { return false; } });
+  useEffect(() => { try { localStorage.setItem('mapmaker.newEventMore', moreOpen ? '1' : '0'); } catch { /* storage may be unavailable */ } }, [moreOpen]);
+  const create = (draw = false, another = false) => {
     if (!start) { s.toast('Give the event a start date.', 'refusal'); return; }
     const id = s.execute((wd) => cmd.createEvent(wd, { name, type_id: type, start, end, description: desc, groups }));
     if (!id) return;
     form.done();
     s.lastEventType = type;
+    // (dialogs-100) Made, and the window opened afresh for the next one (its type kept, at the date of this one).
+    if (another) {
+      s.set({ dialog: null, time: start, selection: { kind: 'event', id } });
+      setTimeout(() => s.set({ dialog: 'new-event' }), 0);
+      s.toast(`Made “${name || 'the event'}”.`);
+      return;
+    }
     // (D518, journeys-6, journeys-20) Drawing into it is History's: from another page it opens History with the
     // Territory brush in hand, never a drawing tool left on a page that does not show it.
     if ((draw || record) && s.pageNow() !== 'history') { s.set({ dialog: null, time: start }); s.drawInHistory(id); return; }
@@ -379,16 +478,22 @@ export function NewEventDialog() {
   return (
     <Modal title="New event" onClose={close} testId="new-event-dialog">
       <LeftOff draft={form} />
-      <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Fall of the Northern March" data-testid="event-name" /></label>
-      <label>Type<span className="row-inline"><TypeDot typeId={type} /><TypeSelect value={type} onChange={(t) => { setType(t); follow(t, start); }} testId="event-type" /></span></label>
+      {/* (D537, history-29) Enter in the name makes the event. */}
+      <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); create(); } }} placeholder="e.g. Fall of the Northern March" data-testid="event-name" /></label>
       <label>Starts<DateField value={start} onChange={(t) => { setStart(t); follow(type, t); }} testId="event-start" /></label>
       <label>Ends (optional)<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="event-end" /></label>
-      <label>Description<textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="event-desc" /></label>
-      {w.all('event_group').length > 0 && <><h4>Groups</h4><GroupChecks value={groups} onChange={setGroups} /></>}
+      {/* (D538, history-66) The type, the words and the groups under "More" (open again once opened). */}
+      <details className="more-fold" open={moreOpen} onToggle={(e) => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="event-more">
+        <summary>More: {w.get('event_type', type)?.name ?? 'type'}{desc ? ', description' : ''}{groups.length ? `, ${groups.length} group${groups.length === 1 ? '' : 's'}` : ''}</summary>
+        <label>Type<span className="row-inline"><TypeDot typeId={type} /><TypeSelect value={type} onChange={(t) => { setType(t); follow(t, start); }} testId="event-type" /></span></label>
+        <label>Description<textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="event-desc" /></label>
+        {w.all('event_group').length > 0 && <><h4>Groups</h4><GroupChecks value={groups} onChange={setGroups} /></>}
+      </details>
       {/* (D523, timeline-98) Nothing is drawn on the Timeline page: "Create and draw in History ↗" does it there. */}
-      {s.pageNow() !== 'timeline' && <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event</label>}
+      {s.pageNow() !== 'timeline' && <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event{record && s.tool === 'select' && s.pageNow() === 'history' ? <span className="muted"> (the Territory brush is taken up)</span> : null}</label>}
       <div className="modal-actions"><button onClick={cancel} data-testid="event-cancel">Cancel</button>
         {s.pageNow() === 'timeline' && <button onClick={() => create(true)} title="Make the event, then draw its changes in History (its Territory brush in hand)" data-testid="event-create-draw">Create and draw in History ↗</button>}
+        <button onClick={() => create(false, true)} title="Make this event and open the window again for the next one" data-testid="event-create-another">Create and add another</button>
         <button className="primary" onClick={() => create()} data-testid="event-create">Create event</button></div>
     </Modal>
   );
@@ -398,6 +503,15 @@ export function NewEventDialog() {
  * Versions and backups: of the project open, or (D498, continuity-14: from a project's ⋯ menu in the Projects window) of
  * another one, which is not opened for it: its versions and backups are read, made and restored where it is kept.
  */
+/** (dialogs-73, D555) A moment written as the rest of the app writes it: "Today, 10:32", "16 December 2026, 10:47". */
+export function stamp(iso: string): string {
+  const d = new Date(iso), now = new Date();
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return `Today, ${time}`;
+  if (d.toDateString() === new Date(now.getTime() - 86_400_000).toDateString()) return `Yesterday, ${time}`;
+  return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, ${time}`;
+}
+
 export function VersionsDialog({ project, onClose }: { project?: { id: string; name: string }; onClose?: () => void } = {}) {
   const s = useStore();
   const id = project?.id ?? s.projectId;
@@ -437,11 +551,14 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
     try { await Api.showFolder(id!, 'project'); } catch (e) { s.toast(`The project's folder could not be shown: ${why(e)}`, 'error'); }
   };
   const applyRestore = async (what: string, call: () => Promise<{ diffs: Parameters<NonNullable<typeof s.world>['applyDiffs']>[0]; journal: typeof s.journal }>) => {
-    if (!confirm(`Restore ${what}? The whole project goes back to that moment: every map in it, not only the map in view. This is added as a new step, so you can undo it.`)) return;
+    // (dialogs-47, D553) No grey browser question. The open project: restored at once, a step Undo takes back (said in
+    // the note). A project not open: asked in a note of the app's own, its button restoring it.
     if (other) {
       // (A project that is not open: restored where it is kept; it shows it when it is opened.)
-      try { await call(); s.result(`Restored ${what} in “${project!.name}”.`); } catch (e) { s.toast(`Could not restore ${what}: ${why(e)}`, 'error'); }
-      await refresh();
+      s.toast(`Restore ${what} in “${project!.name}”? The whole project goes back to that moment, every map in it.`, 'info', { label: 'Restore', run: () => void (async () => {
+        try { await call(); s.result(`Restored ${what} in “${project!.name}”.`); } catch (e) { s.toast(`Could not restore ${what}: ${why(e)}`, 'error'); }
+        await refresh();
+      })() });
       return;
     }
     await s.flush();
@@ -450,7 +567,7 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
       s.world!.applyDiffs(r.diffs);
       s.journal = r.journal;
       s.validateSelection();
-      s.result(`Restored ${what}.`);
+      s.result(`Restored ${what}: the whole project, every map in it, is back at that moment.`, { label: 'Undo', run: () => s.undo() });
     } catch (e) {
       s.toast(`Could not restore ${what}: ${(e as Error).message}`, 'error');
       await s.reloadFromDisk();
@@ -458,24 +575,40 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
     s.notify();
     await refresh();
   };
-  const restore = (v: VersionInfo) => applyRestore(`"${v.label}"`, () => Api.restoreVersion(id!, v.id));
+  const restore = (v: VersionInfo) => applyRestore(`“${v.label}”`, () => Api.restoreVersion(id!, v.id));
+  // (dialogs-75, D555) A version renamed in place, or removed (asked in a note: its saved copy goes for good).
+  const [renaming, setRenaming] = useState<{ id: number; label: string } | null>(null);
+  const rename = async () => {
+    if (!renaming) return;
+    const r = renaming; setRenaming(null);
+    if (!r.label.trim()) return;
+    try { setVersions(await Api.renameVersion(id!, r.id, r.label.trim())); } catch (e) { s.toast(`The version could not be renamed: ${why(e)}`, 'error'); }
+  };
+  const remove = (v: VersionInfo) => s.toast(`Delete the version “${v.label}”? Its saved copy goes for good; the project itself does not change.`, 'info', { label: 'Delete', run: () => void (async () => {
+    try { setVersions(await Api.deleteVersion(id!, v.id)); s.result(`Deleted the version “${v.label}”.`); } catch (e) { s.toast(`The version could not be deleted: ${why(e)}`, 'error'); }
+  })() });
   // (D498, continuity-24) The step is named with the time as written here, by this computer's clock: one backup, one time.
-  const restoreBackup = (b: BackupInfo) => { const when = new Date(b.created_at).toLocaleString(); return applyRestore(`the backup from ${when}`, () => Api.restoreBackup(id!, b.file.split(/[\\/]/).pop()!, when)); };
+  const restoreBackup = (b: BackupInfo) => { const when = stamp(b.created_at); return applyRestore(`the backup from ${when}`, () => Api.restoreBackup(id!, b.file.split(/[\\/]/).pop()!, when)); };
   return (
     <Modal title={other ? `Versions and backups of “${project!.name}”` : 'Versions and backups'} onClose={close} wide testId="versions">
-      <p className="muted">Everything is saved automatically as you work. A version is a named restore point you can return to at any time.</p>
+      <p className="muted">Saved as you work; versions are named restore points.</p>
       <div className="row-form">
         <input value={label} placeholder="Version name, e.g. Before rewriting the war" onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
         <button className="primary" onClick={save}>Save version</button>
       </div>
       <h4>Versions</h4>
-      <div className="list">{versions.map((v) => <div key={v.id} className="row"><span>{v.label}</span>{!v.label.startsWith('Version of ') && <span className="muted"> · {new Date(v.created_at).toLocaleString()}</span>}<button className="small" onClick={() => restore(v)}>Restore</button></div>)}{!versions.length && !unread && <div className="muted">No named versions yet.</div>}{unread && <div className="muted" data-testid="versions-unread">The versions could not be read: {unread}</div>}</div>
+      <div className="list">{versions.map((v) => <div key={v.id} className="row version-row" data-testid={`version-${v.id}`}>{renaming?.id === v.id
+        ? <input autoFocus value={renaming.label} onChange={(e) => setRenaming({ id: v.id, label: e.target.value })} onBlur={rename} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); void rename(); } if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }} data-testid="version-rename-box" />
+        : <span onDoubleClick={() => setRenaming({ id: v.id, label: v.label })} title="Double-click to rename">{v.label}</span>}{!v.label.startsWith('Version of ') && <span className="muted"> · {stamp(v.created_at)}</span>}<span className="row-hover-actions"><button className="small link" onClick={() => setRenaming({ id: v.id, label: v.label })} data-testid="version-rename">Rename</button><button className="small link" onClick={() => remove(v)} data-testid="version-delete">Delete</button></span><button className="small" onClick={() => restore(v)}>Restore</button></div>)}{!versions.length && !unread && <div className="muted">No named versions yet.</div>}{unread && <div className="muted" data-testid="versions-unread">The versions could not be read: {unread}</div>}</div>
       <h4>Automatic backups</h4>
       <HelpNote id="backups"><p className="muted">Taken automatically every hour while you work, and when the project is first opened after Map Maker starts (unless one was taken in the last five minutes). The newest 24 are kept, then one a day for 30 days and one a week for a year.</p></HelpNote>
-      <div className="list">{backups.map((b) => <div key={b.file} className="row"><span>{new Date(b.created_at).toLocaleString()}</span><span className="muted"> · {(b.bytes / 1024).toFixed(0)} KB</span><button className="small" onClick={() => restoreBackup(b)}>Restore</button></div>)}{!backups.length && !unread && <div className="muted">No backups yet.</div>}{unread && <div className="muted">The backups could not be read: {unread}</div>}</div>
+      <div className="list">{backups.map((b) => <div key={b.file} className="row" title={`${(b.bytes / 1024).toFixed(0)} KB`}><span>{new Date(b.created_at).toLocaleString()}</span><button className="small" onClick={() => restoreBackup(b)}>Restore</button></div>)}{!backups.length && !unread && <div className="muted">No backups yet.</div>}{unread && <div className="muted">The backups could not be read: {unread}</div>}</div>
       <div className="modal-actions">
         <button onClick={backUp}>Back up now</button>
-        <button onClick={showFolder}>Show project folder</button>
+        {/* (dialogs-77, dialogs-127) The folder in a small ⋯ menu, named as everywhere: Show in folder. */}
+        <button className="small" aria-label="More" title="More" data-testid="versions-more"
+          onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => undefined }, [{ label: 'Show in folder', run: () => void showFolder(), testId: 'versions-show-folder' }]); }}>⋯</button>
+        <span className="spacer" />
         <button onClick={close}>Close</button>
       </div>
     </Modal>
@@ -490,17 +623,21 @@ export function HealthDialog() {
   const close = () => s.set({ dialog: null });
   const goto = (eventId: string) => {
     const ev = w.get('event', eventId);
-    if (ev) s.set({ selection: { kind: 'event', id: eventId }, time: isBaseEvent(eventId) ? s.time : fromStore(ev.start_day, ev.start_ms), dialog: null });
+    // (dialogs-35, D552) The list stays open beside the map, so problems are mended one after another.
+    if (ev) s.set({ selection: { kind: 'event', id: eventId }, time: isBaseEvent(eventId) ? s.time : fromStore(ev.start_day, ev.start_ms) });
   };
-  const kinds: Record<string, string> = { stale: 'Worked out from older history', simultaneous: 'Same place, same moment', overlap: 'Overlapping changes', broken: 'Broken reference' };
+  // (dialogs-55, D552) Plain words for the stale kind and its two answers.
+  const kinds: Record<string, string> = { stale: 'Earlier history changed under it', simultaneous: 'Same place, same moment', overlap: 'Overlapping changes', broken: 'Broken reference' };
+  // (dialogs-36) Upkeep only when there is something to tidy.
+  const tidy = (() => { try { return w.arrangement(s.spaceId).hasUnreferenced(w.referencedFaces(s.spaceId)); } catch { return false; } })();
   return (
-    <Modal title="History Health" onClose={close} wide>
-      <HelpNote id="health"><p className="muted">Problems in the history are listed here and never fixed silently. You decide what happens.</p></HelpNote>
-      {conflicts.length === 0 && <div className="ok-box">No problems found. History is consistent.</div>}
+    <Modal title="History health" onClose={close} wide side testId="health-dialog">
+      <Help text="Problems are listed here, never fixed silently: you decide." />
+      {conflicts.length === 0 && <div className="ok-box">No problems found.</div>}
       {conflicts.some((c) => c.kind === 'broken' && /no longer exists/.test(c.message)) && (
         <div className="conflict broken">
           <div><b>Countries or characters that were deleted are still in history.</b></div>
-          <div className="muted">Their land is shown as nobody's. Removing them gives it back to whoever held it before.</div>
+          <Help text="Their land, now shown as nobody's, goes back to whoever held it before." />
           <div className="buttons"><button onClick={() => {
             // (D498, feedback-40) What went is said, with Undo in reach: before, the box just disappeared.
             const n = s.execute((wd) => cmd.purgeDeletedOwners(wd));
@@ -514,23 +651,23 @@ export function HealthDialog() {
           <div className="muted">{c.message}</div>
           <div className="buttons">
             {c.kind === 'stale' && <>
-              <button onClick={() => s.execute((wd, en) => cmd.keepAsStored(wd, en, c.effectId))} data-testid="keep-stored">Keep as stored</button>
-              <button onClick={() => s.execute((wd, en) => cmd.reapplyIntent(wd, en, c.effectId))} data-testid="reapply">Re-apply intention</button>
+              <button onClick={() => s.execute((wd, en) => cmd.keepAsStored(wd, en, c.effectId))} data-testid="keep-stored" title="Keep the land as this change gave it when it was drawn">Keep the land as drawn</button>
+              <button onClick={() => s.execute((wd, en) => cmd.reapplyIntent(wd, en, c.effectId))} data-testid="reapply" title="Work the change out again from the history as it is now, as it was meant">Draw it again on today's history</button>
             </>}
             <button onClick={() => goto(c.eventId)}>Show event</button>
             {c.otherEventId && <button onClick={() => goto(c.otherEventId!)}>Show other event</button>}
           </div>
         </div>
       ))}
-      <h3>Upkeep</h3>
+      {tidy && <><h3>Upkeep</h3>
       <div className="conflict upkeep" data-testid="tidy-section">
         <div><b>Tidy unused borders</b>{(() => { const space = w.get('map_space', s.spaceId); return space ? <> · {space.name}</> : null; })()}</div>
-        <HelpNote id="health-parcels"><div className="muted">Every border ever drawn stays in the map's parcels, also when the change that drew it was deleted or drawn over. Those that no change tells apart on either side are taken away, so the map stays quick on long projects. History stays exactly as it is, in every branch and every version of an event; undo brings them back.</div></HelpNote>
+        <div className="muted">Keeps long projects quick. History is unchanged.<Help text="Only borders that no change uses are removed; every branch and event version stays." /></div>
         <div className="buttons"><button onClick={() => {
           const r = s.execute((wd) => cmd.tidyParcels(wd, s.spaceId));
-          if (r) s.result(r.borders ? `Took away ${r.borders} unused border section${r.borders === 1 ? '' : 's'}: ${r.parcels} parcel${r.parcels === 1 ? '' : 's'} made whole again. History is unchanged.` : 'Nothing to tidy: every border is one some change tells apart.');
+          if (r) s.result(r.borders ? `Took away ${r.borders} unused border section${r.borders === 1 ? '' : 's'}: ${r.parcels} parcel${r.parcels === 1 ? '' : 's'} made whole again. History is unchanged.` : 'Nothing to tidy.');
         }} data-testid="tidy-parcels">Tidy this map</button></div>
-      </div>
+      </div></>}
       <div className="modal-actions"><button onClick={close}>Close</button></div>
     </Modal>
   );
@@ -562,7 +699,7 @@ export function OfflineNotice() {
     const lost = s.unsaved.length;
     const ok = await s.reloadFromDisk();
     setTrying(null);
-    if (ok && !lost) s.result('Reconnected. The project was reloaded from disk.');
+    if (ok && !lost) s.result('Reconnected; project reloaded.');
   };
   // (feedback-11) The cause in plain words; the computer's own words in a small Details line.
   const cause = plainFailure(s.offline);

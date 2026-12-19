@@ -1,4 +1,5 @@
 // How a country's territory is filled: its colour, a picture (a flag or your own), or a video.
+import { Help } from './Help.tsx';
 import { RangeReset } from '../shell/Reset.tsx';
 import { useEffect, useState } from 'react';
 import { useStore, store } from '../store.ts';
@@ -40,8 +41,9 @@ function FlagPicker({ onPick, onClose, current }: { onPick: (code: string) => vo
   const shown = (flags ?? []).filter((f) => !q.trim() || f.name.toLowerCase().includes(q.trim().toLowerCase()) || f.code === q.trim().toLowerCase());
   useEscapeCloses(onClose);
   return (
-    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal wide" role="dialog" aria-label="Choose a flag" data-testid="flag-picker">
+    // (D533, looks-103) Beside the map, which is not dimmed: a flag clicked shows on the country at once; Done closes.
+    <div className="modal-back see-through at-left">
+      <div className="modal flag-picker-side" role="dialog" aria-label="Choose a flag" data-testid="flag-picker">
         <div className="modal-head"><h2>Flags of today's nations</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
         <input autoFocus placeholder="Search, e.g. Japan" value={q} onChange={(e) => setQ(e.target.value)} data-testid="flag-search" />
         <div className="flag-grid">
@@ -52,7 +54,7 @@ function FlagPicker({ onPick, onClose, current }: { onPick: (code: string) => vo
             </button>
           ))}
         </div>
-        <p className="muted">Flag drawings: flag-icons (MIT). Using them is optional; you can also use any picture of your own.</p>
+        <div className="modal-actions"><button className="primary" onClick={onClose} data-testid="flag-done">Done</button></div>
       </div>
     </div>
   );
@@ -83,6 +85,8 @@ function FillEditor({ fill, swatch, save, setShown, group }: { fill: cmd.Country
   const s = useStore();
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
+  // (D536, looks-64) A flag, a picture or a video behind one button while the fill is the colour.
+  const [choosing, setChoosing] = useState(false);
   const kind = fill?.kind ?? 'color';
   const upload = async (file: File | undefined, k: 'image' | 'video') => {
     if (!file) return;
@@ -97,7 +101,7 @@ function FillEditor({ fill, swatch, save, setShown, group }: { fill: cmd.Country
     <div className="country-fill" data-testid="country-fill">
       <h4>Fill</h4>
       <div className="fill-now">
-        <FillSwatch entity={swatch} /> {group ? 'Its members filled with' : 'Filled with'} {kind === 'color' ? (group ? 'their colours (or fills of their own)' : 'its colour') : kind === 'image' ? (fill?.asset?.startsWith('data/flags/') ? 'a flag' : 'a picture') : 'a video'}
+        <FillSwatch entity={swatch} /> {group ? 'Its members filled with' : 'Filled with'} {kind === 'color' ? (group ? 'their colours' : 'its colour') : kind === 'image' ? (fill?.asset?.startsWith('data/flags/') ? 'a flag' : 'a picture') : 'a video'}
         {kind !== 'color' && <button className="small" onClick={() => save(null)} data-testid="fill-color">{group ? 'Their colours' : 'Use the colour'}</button>}
       </div>
       {kind !== 'color' && fill?.asset && (
@@ -105,11 +109,11 @@ function FillEditor({ fill, swatch, save, setShown, group }: { fill: cmd.Country
           <input type="checkbox" checked={!fill.off} onChange={(ev) => setShown(ev.target.checked)} data-testid="fill-shown" /> Show the {kind === 'video' ? 'video' : 'picture'} (off: {group ? 'their colours' : 'its colour'}, the {kind === 'video' ? 'video' : 'picture'} is kept)
         </label>
       )}
-      <div className="buttons">
+      {kind === 'color' && !choosing ? <div className="buttons"><button className="small" onClick={() => setChoosing(true)} data-testid="fill-picture-open">Fill with a picture…</button></div> : <div className="buttons">
         <button className="small" onClick={() => setPicking(true)} data-testid="choose-flag">Choose a flag…</button>
         <label className="file-button small">Picture of your own…<input type="file" accept="image/*" onChange={(ev) => upload(ev.target.files?.[0], 'image')} data-testid="fill-upload-picture" /></label>
         <label className="file-button small">Video…<input type="file" accept="video/*" onChange={(ev) => upload(ev.target.files?.[0], 'video')} data-testid="fill-upload-video" /></label>
-      </div>
+      </div>}
       {busy && <p className="muted">Adding the file to the project…</p>}
       {fill && (fill.kind === 'image' || fill.kind === 'video') && <>
         <label>How it covers the territory<select value={fill.fit === 'cover' && fill.asset?.startsWith('data/flags/') ? 'fill' : fill.fit ?? 'fill'} onChange={(ev) => save({ ...fill, fit: ev.target.value as cmd.CountryFill['fit'] })} data-testid="fill-fit">
@@ -135,11 +139,11 @@ function FillEditor({ fill, swatch, save, setShown, group }: { fill: cmd.Country
             <label>Speed<input type="number" min={0.05} max={20} step={0.05} value={fill.speed ?? 1} onChange={(ev) => Number(ev.target.value) > 0 && save({ ...fill, speed: Number(ev.target.value) })} /></label>
             <label>Start at (s)<input type="number" min={0} step={0.1} value={fill.start ?? 0} onChange={(ev) => Number(ev.target.value) >= 0 && save({ ...fill, start: Number(ev.target.value) })} /></label>
           </div>
-          <p className="muted">The video plays in Presentation and in exports, from the start of each shot. While drawing, its first frame is shown.</p>
+          <Help text="Plays in Presentation and exports from each shot's start; while drawing, its first frame shows." />
         </>}
-        <p className="muted">{group ? 'A member with a fill of its own keeps it. Where' : 'Where'} a picture cannot be shown yet, the country's colour is used.</p>
+        <p className="muted">Where a picture cannot be shown yet, the country's colour is used.{group && <Help text="A member with a fill of its own keeps it." />}</p>
       </>}
-      {picking && <FlagPicker current={fill?.asset} onClose={() => setPicking(false)} onPick={(code) => { save({ ...(fill?.kind === 'image' ? fill : {}), kind: 'image', asset: `data/flags/${code}.svg`, fit: fill?.kind === 'image' ? fill.fit ?? 'fill' : 'fill' }); setPicking(false); }} />}
+      {picking && <FlagPicker current={fill?.asset} onClose={() => setPicking(false)} onPick={(code) => { save({ ...(fill?.kind === 'image' ? fill : {}), kind: 'image', asset: `data/flags/${code}.svg`, fit: fill?.kind === 'image' ? fill.fit ?? 'fill' : 'fill' }); }} />}
     </div>
   );
 }

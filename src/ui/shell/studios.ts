@@ -3,15 +3,15 @@
 // shown in the Map panel's place.) Each page has its own arrangement of docking panels (dock.ts): the one worked in, kept on this
 // computer, and the one saved with Save workspace, which Reset workspace returns to (else to the page's first).
 // Only data and pure functions here (the panels themselves are drawn by shell/panels.tsx).
-import { stack, split, cleanLayout, sameShape, VIEWER, type DockLayout, type PanelId } from './dock.ts';
+import { stack, split, cleanLayout, sameShape, VIEWER, type DockLayout, type DockNode, type PanelId } from './dock.ts';
 
 export type Studio = 'map' | 'history' | 'timeline' | 'looks' | 'present';
 export type Page = 'map' | 'history' | 'timeline' | 'looks' | 'shots' | 'export';
 
 export const STUDIOS: Array<{ id: Studio; name: string; hint: string; pages: Page[] }> = [
-  { id: 'map', name: 'Map Studio', hint: 'The ground: the maps of this project and how each is set up', pages: ['map'] },
+  { id: 'map', name: 'Map Studio', hint: 'Make maps; set up their ground', pages: ['map'] },
   { id: 'history', name: 'History', hint: 'Who holds what, when: countries and their borders, places, areas, conditions and disasters', pages: ['history'] },
-  { id: 'timeline', name: 'Timeline', hint: 'Events in order: when they happen, their groups and types, alternative timelines', pages: ['timeline'] },
+  { id: 'timeline', name: 'Timeline', hint: 'Events in order; groups, types, branches', pages: ['timeline'] },
   { id: 'looks', name: 'Looks', hint: 'How each thing is drawn, designed in depth', pages: ['looks'] },
   { id: 'present', name: 'Presentation', hint: 'Shots, then the export', pages: ['shots', 'export'] },
 ];
@@ -38,7 +38,7 @@ export function closableOn(id: PanelId, page: string): boolean { return panelInf
 
 export interface PanelInfo { id: PanelId; title: string; pages: Page[]; hint: string; minW?: number; minH?: number; closable?: boolean }
 export const PANELS: PanelInfo[] = [
-  { id: VIEWER, title: 'Map', pages: [...WORLD, ...SHOTS], hint: 'The map being viewed, in the view chosen with the View button (in Presentation, the shot’s preview)', minW: 200, minH: 120, closable: false },
+  { id: VIEWER, title: 'Map', pages: [...WORLD, ...SHOTS], hint: 'The map, as set by the View button', minW: 200, minH: 120, closable: false },
   { id: 'tools', title: 'Tools', pages: ['map', 'history', 'looks'], hint: 'The tools to draw on the map with', minW: 40 },
   { id: 'gallery', title: 'New map', pages: ['map'], hint: 'Every kind of map: choose one, set it up, create it', minW: 260 },
   { id: 'maps', title: 'Maps', pages: WORLD, hint: 'The maps of this project' },
@@ -48,37 +48,77 @@ export const PANELS: PanelInfo[] = [
   { id: 'areas', title: 'Areas', pages: WORLD, hint: 'Areas, lines and points drawn on feature layers' },
   { id: 'events', title: 'Events', pages: WORLD, hint: 'The events of the timeline being viewed' },
   { id: 'properties', title: 'Properties', pages: WORLD, hint: 'What is selected (with nothing selected, the map)' },
-  { id: 'looks', title: 'Looks', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'How the thing chosen is drawn: its colour, fill, borders, label, marker (Design, Ctrl+D); in Shots, everywhere or this shot only', minW: 200 },
-  { id: 'effects', title: 'Effects', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'Every effect, in folders: drag one onto a country on the map, into the Looks panel or onto a row of the lists; double-click gives it to what is chosen', minW: 170 },
+  { id: 'looks', title: 'Looks', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'How the chosen thing is drawn: colour, borders, label (Ctrl+D)', minW: 200 },
+  { id: 'effects', title: 'Effects', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'Every effect, in folders: drag one onto a country on the map (in Shots, the preview), into the Looks panel or onto a row of the lists; double-click gives it to what is chosen', minW: 170 },
   { id: 'timeline', title: 'Timeline', pages: WORLD, hint: 'The date viewed, playing history, and the events on their tracks' },
   // (History's compact time bar, D244: the full timeline is the Timeline studio's, and opened here from the Window menu.)
-  { id: 'timebar', title: 'Time', pages: ['history'], hint: 'One line of time: the event drawn into, the date viewed and the changes near it, playing history; Open Timeline for the events themselves', minH: 84 },
+  // (D530, mapstudio-1, shell-27) Map Studio has the same slim line of time: the ground needs only the date.
+  { id: 'timebar', title: 'Time', pages: ['map', 'history'], hint: 'The date viewed, the event drawn into, playing history', minH: 84 },
   // (The Timeline studio's own, D241.)
-  { id: 'groups', title: 'Groups', pages: ['timeline'], hint: 'The groups of events: each a track of the timeline, shown or not, its colour, name and place', minW: 200 },
-  { id: 'types', title: 'Types', pages: ['timeline'], hint: 'Event types: their colours, how territory drawn into their events spreads, how long a new one lasts', minW: 200 },
-  { id: 'branches', title: 'Branches', pages: ['timeline'], hint: 'Alternative timelines: the one viewed, a new one from the date viewed, each changed or deleted', minW: 200 },
-  { id: 'statistics', title: 'Statistics', pages: ['timeline'], hint: 'Numbers kept over time on the map viewed, shown counting in shots as {name}', minW: 200 },
-  { id: 'calendar', title: 'Calendar', pages: ['timeline'], hint: 'The calendar the map viewed is dated in: the Gregorian, or one of its own (its months, leap years, eras, week and day)', minW: 240 },
-  { id: 'event-outline', title: 'Outline', pages: ['timeline'], hint: 'The events as an outline, chapter by chapter: each under the longer one that holds it; folded, opened and gone through with the arrow keys', minW: 280 },
-  { id: 'story-design', title: 'Story line design', pages: WORLD, hint: 'The story line: its look in every part (themes, lines, stops, names, cards, collapsing, background), the event or line chosen, and the pictures, notes, words and lines placed on it', minW: 260 },
-  { id: 'event-table', title: 'Table', pages: ['timeline'], hint: 'The events as a table: dates, names, types and groups changed in place; drawn or still to draw; a list read or written as a CSV file', minW: 320 },
+  { id: 'groups', title: 'Groups', pages: ['timeline'], hint: 'Event groups, each a timeline track: show, colour, name', minW: 200 },
+  { id: 'types', title: 'Types', pages: ['timeline'], hint: 'Event types: colours, how territory spreads, default length', minW: 200 },
+  { id: 'branches', title: 'Branches', pages: ['timeline'], hint: 'Alternative timelines: view, branch off, edit, delete', minW: 200 },
+  { id: 'statistics', title: 'Statistics', pages: ['timeline'], hint: 'Numbers over time, shown counting in shots', minW: 200 },
+  { id: 'calendar', title: 'Calendar', pages: ['timeline'], hint: 'This map\'s calendar: the Gregorian, or your own months and eras', minW: 240 },
+  { id: 'event-outline', title: 'Outline', pages: ['timeline'], hint: 'Events as an outline, each inside the longer one holding it', minW: 280 },
+  { id: 'story-design', title: 'Story line design', pages: WORLD, hint: 'The story line\'s look, and what is placed on it', minW: 260 },
+  { id: 'event-table', title: 'Table', pages: ['timeline'], hint: 'Events as a table: edit in place; import or export a list', minW: 320 },
   // (The Looks studio's own, D248.)
-  { id: 'parts', title: 'Parts', pages: ['looks'], hint: 'The thing designed and its parts, top to bottom as they are drawn; a part chosen brings its settings forward in the Looks panel', minW: 200 },
+  { id: 'parts', title: 'Parts', pages: ['looks'], hint: 'The thing\'s parts as drawn; choose one to edit it in Looks', minW: 200 },
   { id: 'shots', title: 'Shots', pages: SHOTS, hint: 'The shots of this project' },
-  { id: 'shot', title: 'Shot', pages: ['shots'], hint: 'The settings of the shot chosen' },
+  // (shell-115) Names that cannot be mixed up: the list of shots, one shot's settings, the shots as clips.
+  { id: 'shot', title: 'Shot settings', pages: ['shots'], hint: 'The settings of the shot chosen' },
   { id: 'export', title: 'Export', pages: ['export'], hint: 'What is exported, how and where' },
-  { id: 'shot-timeline', title: 'Shot timeline', pages: SHOTS, hint: 'The shots as clips, and the frame shown' },
+  { id: 'shot-timeline', title: 'Clips', pages: SHOTS, hint: 'The shots as clips, and the frame shown' },
 ];
 export const panelInfo = (id: PanelId): PanelInfo | undefined => PANELS.find((p) => p.id === id);
 /** Whether a panel can be opened in a page. */
 export const panelOn = (id: PanelId, page: Page): boolean => !!panelInfo(id)?.pages.includes(page);
 
-/** Each page's first arrangement: what Reset workspace returns to until another is saved. */
-export function defaultDock(page: Page): DockLayout {
+/**
+ * (D530) Whether a panel's things can be on the map viewed: a panel shows only where they can. A flat or city map has
+ * no countries: its districts and owners are the Countries panel's there, worked on in History (and designed in Looks),
+ * so the panel is left out of Map Studio and the Timeline on such a map; nor has it statistics. Left out is only not
+ * drawn: the layout keeps the panel, and it is back on a map that can hold its things.
+ */
+export function panelFits(id: PanelId, page: Page, space: { kind: string } | null | undefined): boolean {
+  if (space?.kind !== 'plane') return true;
+  if (id === 'countries') return page === 'history' || page === 'looks';
+  return id !== 'statistics';
+}
+
+/**
+ * (D530, mapstudio-88) The arrangements kept: one for each page, and a second for Map Studio on a flat or city map,
+ * where only the tools stand left of the map and Maps and Layers are tabs above Properties at the right.
+ */
+export type DockKey = Page | 'map-flat';
+export const DOCK_KEYS: DockKey[] = [...PAGES.map((p) => p.id), 'map-flat'];
+/** The page an arrangement is of. */
+export const pageOfKey = (k: DockKey): Page => (k === 'map-flat' ? 'map' : k);
+
+/**
+ * Each page's first arrangement: what Reset workspace returns to until another is saved. (shell-29, D553) On a window
+ * narrower than 1,600 points (a laptop's 1,440) the side columns start narrower, so the map keeps about two thirds of
+ * the width; their least widths still hold, and a column dragged wider keeps its width.
+ */
+export function defaultDock(page: DockKey): DockLayout {
+  const l = firstDock(page);
+  const w = typeof window === 'undefined' ? 0 : window.innerWidth;
+  if (!w || w >= 1600) return l;
+  const k = Math.max(0.75, (w / 1600) ** 2);
+  const narrow = (n: DockNode, across: boolean): DockNode => {
+    const size = across && n.size > 60 ? Math.round(n.size * k) : n.size;
+    return n.kind === 'stack' ? { ...n, size } : { ...n, size, children: n.children.map((c) => narrow(c, n.dir === 'row')) };
+  };
+  return { ...l, root: narrow(l.root, false) };
+}
+function firstDock(page: DockKey): DockLayout {
   const lists = (front: PanelId, panels: PanelId[], width: number) => stack(panels, width, front);
   switch (page) {
+    case 'map-flat':
+      return { root: split('col', [split('row', [stack(['tools'], 44), stack([VIEWER]), split('col', [stack(['maps', 'layers'], 220, 'layers'), stack(['properties'])], 350)]), stack(['timebar'], 84)]), floats: [] };
     case 'map':
-      return { root: split('col', [split('row', [stack(['tools'], 44), lists('maps', ['maps', 'layers'], 230), stack([VIEWER, 'gallery']), stack(['properties'], 350)]), stack(['timeline'], 130)]), floats: [] };
+      return mapDock(narrowWindow());
     case 'history':
       // (One line of time under the map, D244: organising events is the Timeline studio's work.)
       return { root: split('col', [historyTop(), stack(['timebar'], 84)]), floats: [] };
@@ -88,20 +128,49 @@ export function defaultDock(page: Page): DockLayout {
       // (the ⑂ button), Statistics and Calendar open into the same group from its ≡ menu and the Window menu.
       return timelineDock(['groups', 'types']);
     case 'looks':
-      // (As drawn, D248: the thing's parts at the left, before the lists; the stage; its Looks over the Effects panel.)
-      return { root: split('row', [stack(['tools'], 44), lists('parts', ['parts', 'countries', 'layers', 'places', 'areas'], 250), stack([VIEWER]), split('col', [stack(['looks']), stack(['effects'], 300)], 380)]), floats: [] };
+      return looksDock();
     case 'shots':
-      // (The Looks and Effects panels beside the shot, under its settings, D239.)
-      return { root: split('col', [split('row', [stack(['shots'], 250), stack([VIEWER]), split('col', [stack(['shot']), stack(['looks', 'effects'])], 330)]), stack(['shot-timeline'], 150)]), floats: [] };
+      // (The Looks and Effects panels beside the shot, under its settings, D239.) (D528, present-26, -27, -76) The Shots
+      // list folded to a strip (the clips under the preview choose shots, "+ Shot" first among them); the Shot panel the
+      // whole column, Looks and Effects folded at its foot until a country is clicked; the timeline only as tall as it needs.
+      // (D536, looks-137) Looks over Effects, one above the other, so an effect can be dragged into the Looks panel.
+      return { root: split('col', [split('row', [{ ...stack(['shots'], 250), folded: true }, stack([VIEWER]), split('col', [stack(['shot']), { ...stack(['looks']), folded: true }, { ...stack(['effects'], 220), folded: true }], 330)]), stack(['shot-timeline'], 96)]), floats: [] };
     case 'export':
-      return { root: split('col', [split('row', [stack(['shots'], 230), stack([VIEWER]), stack(['export'], 380)]), stack(['shot-timeline'], 110)]), floats: [] };
+      // (present-108) The Shots list as wide as on the Shots page.
+      return { root: split('col', [split('row', [stack(['shots'], 250), stack([VIEWER]), stack(['export'], 380)]), stack(['shot-timeline'], 96)]), floats: [] };
   }
+}
+
+/** (D530, mapstudio-12) A laptop's window or smaller: Map Studio's side columns start folded to slim edges. */
+const narrowWindow = (): boolean => typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1600;
+
+/**
+ * Map Studio's first arrangement (D530): the tools; Maps over Layers, one above the other (mapstudio-11); the map
+ * (the gallery of new maps is a window over it now, flatcity-85); Properties; under them History's slim line of time
+ * (mapstudio-1, shell-27; the full Timeline from its ≡ menu, the Window menu or the Timeline page). On a small window
+ * the two side columns start folded to slim edges that open with one click (mapstudio-12).
+ */
+function mapDock(narrow = false): DockLayout {
+  const left = split('col', [stack(['maps'], 190), stack(['layers'])], 230), right = stack(['properties'], 350);
+  if (narrow) { left.folded = true; right.folded = true; }
+  return { root: split('col', [split('row', [stack(['tools'], 44), left, stack([VIEWER]), right]), stack(['timebar'], 84)]), floats: [] };
+}
+
+/**
+ * The Looks page (D248; D533): the lists at the left, Events among them (looks-6), folded to a strip on a laptop
+ * (looks-100); the stage; at the right the thing's Parts right over its Looks, over the Effects panel (looks-49).
+ */
+function looksDock(): DockLayout {
+  const narrow = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1600;
+  const lists = { ...stack(['countries', 'layers', 'places', 'areas', 'events'], 230, 'countries'), ...(narrow ? { folded: true } : {}) };
+  return { root: split('row', [stack(['tools'], 44), lists, stack([VIEWER]), split('col', [stack(['parts'], 210), stack(['looks']), stack(['effects'], 260)], 380)]), floats: [] };
 }
 
 function timelineDock(own: PanelId[]): DockLayout {
   // (D518, timeline-28) Properties has the whole right column, Looks and Story line design one tab away beside it;
-  // (timeline-95) the small map taller, nearer the Earth's shape, over the Groups tab.
-  return { root: split('row', [split('col', [stack([VIEWER], 260), stack(own, 0, 'groups')], 290), stack(['timeline', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };
+  // (timeline-95) the small map taller, nearer the Earth's shape, over the Groups tab; (shell-10, D553) a share of the
+  // column's height (half), not a fixed strip, and the column a little wider.
+  return { root: split('row', [split('col', [stack([VIEWER], 0), stack(own, 0, 'groups')], 320), stack(['timeline', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };
 }
 /** The Timeline page's arrangement before D518: Properties over Looks and Story line design. */
 function timelineDockD501(own: PanelId[]): DockLayout {
@@ -115,16 +184,28 @@ function timelineDockD501(own: PanelId[]): DockLayout {
  */
 function historyTop(all = false) {
   const lists: PanelId[] = all ? ['countries', 'places', 'events', 'areas', 'layers', 'maps', 'effects'] : ['countries', 'places', 'events', 'areas'];
-  return split('row', [stack(['tools'], 44), stack(lists, 270, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]);
+  // (D537, history-10) Looks a tab behind Properties, which gets the whole height ("Design…" and Ctrl+D bring Looks
+  // forward). (history-11) On a small window (a laptop's 1,440 pixels or less) the lists start folded to a thin strip.
+  const listStack = stack(lists, 270, 'countries');
+  if (!all && smallWindow()) listStack.folded = true;
+  return split('row', [stack(['tools'], 44), listStack, stack([VIEWER]), stack(['properties', 'looks'], 310, 'properties')]);
+}
+/** (D537) A window of a laptop's size or smaller, when the first layouts are made. */
+const smallWindow = () => typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth <= 1500;
+/** History's arrangement of D501 (Properties over Looks), for an untouched layout to become the new one. */
+function historyD501() {
+  return { root: split('col', [split('row', [stack(['tools'], 44), stack(['countries', 'places', 'events', 'areas'], 270, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] } as DockLayout;
 }
 
 /**
  * Where a panel goes when it is opened in a page whose first arrangement does not hold it (else it would float): in
  * History, the timeline under the map, over the time bar (D244). The page's first arrangement otherwise.
  */
-export function homeDock(page: Page): DockLayout {
+export function homeDock(page: DockKey): DockLayout {
   if (page === 'history') return { root: split('col', [historyTop(true), stack(['timeline'], 190), stack(['timebar'], 84)]), floats: [] };
   if (page === 'timeline') return timelineDock(['groups', 'types', 'branches', 'statistics', 'calendar']);
+  // (D530) In Map Studio the full Timeline goes over the line of time, as in History; the gallery beside the map.
+  if (page === 'map') { const d = mapDock(); return { root: split('col', [split('row', [stack(['tools'], 44), split('col', [stack(['maps'], 190), stack(['layers'])], 230), stack([VIEWER, 'gallery']), stack(['properties'], 350)]), stack(['timeline'], 190), stack(['timebar'], 84)]), floats: d.floats }; }
   return defaultDock(page);
 }
 
@@ -132,29 +213,45 @@ export function homeDock(page: Page): DockLayout {
  * The first layouts before D501, by page: a layout still as it was at first (never arranged by hand) becomes the new
  * first one, so the fewer tabs reach those who never changed them. One arranged by hand is never changed.
  */
-const BEFORE_D501: Partial<Record<Page, () => DockLayout[]>> = {
-  history: () => [ ({ root: split('col', [split('row', [stack(['tools'], 44), stack(['layers', 'countries', 'places', 'areas', 'events', 'maps', 'effects'], 250, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] })],
+const BEFORE_D501: Partial<Record<DockKey, () => DockLayout[]>> = {
+  // (D530) Map Studio's first layout before: Maps and Layers as two tabs, the gallery beside the map, the full Timeline.
+  map: () => [({ root: split('col', [split('row', [stack(['tools'], 44), stack(['maps', 'layers'], 230, 'maps'), stack([VIEWER, 'gallery']), stack(['properties'], 350)]), stack(['timeline'], 130)]), floats: [] })],
+  // (D528) Presentation's first layouts before stage 3e: replaced only where they are still exactly as they were at first.
+  shots: () => [({ root: split('col', [split('row', [stack(['shots'], 250), stack([VIEWER]), split('col', [stack(['shot']), stack(['looks', 'effects'])], 330)]), stack(['shot-timeline'], 150)]), floats: [] })],
+  export: () => [({ root: split('col', [split('row', [stack(['shots'], 230), stack([VIEWER]), stack(['export'], 380)]), stack(['shot-timeline'], 110)]), floats: [] })],
+  // (D537) And History's of D501, Properties over Looks: the new one, Looks a tab behind Properties.
+  history: () => [ ({ root: split('col', [split('row', [stack(['tools'], 44), stack(['layers', 'countries', 'places', 'areas', 'events', 'maps', 'effects'], 250, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] }), historyD501()],
   // (D518) And the Timeline page's of D501, never arranged by hand: the new one.
   timeline: () => [timelineDockD501(['groups', 'types', 'branches', 'statistics', 'calendar']), timelineDockD501(['groups', 'types'])],
+  // (D533) The Looks page's first one before D533.
+  looks: () => [{ root: split('row', [stack(['tools'], 44), stack(['parts', 'countries', 'layers', 'places', 'areas'], 250, 'parts'), stack([VIEWER]), split('col', [stack(['looks']), stack(['effects'], 300)], 380)]), floats: [] }],
 };
+
+/** Two layouts alike in every part: their groups, sizes and folds (not the groups' own ids). */
+function sameExactly(a: DockLayout, b: DockLayout): boolean {
+  const sig = (n: DockLayout['root']): string => `${n.size}${n.folded ? 'f' : ''}` + (n.kind === 'stack' ? `[${n.panels.join(',')}:${n.active}]` : `${n.dir}(${n.children.map(sig).join(' ')})`);
+  return sig(a.root) === sig(b.root) && !a.floats.length && !b.floats.length;
+}
 
 /** A page's arrangement now, and the one saved for it (null: none saved; Reset returns to the first). */
 export interface PageDock { live: DockLayout; saved: DockLayout | null }
-export type Docks = Record<Page, PageDock>;
+export type Docks = Record<DockKey, PageDock>;
 
 /** Whatever was kept, made valid page by page. */
 export function cleanDocks(raw: unknown): Docks {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const out = {} as Docks;
-  for (const { id } of PAGES) {
+  for (const id of DOCK_KEYS) {
     const v = (r[id] && typeof r[id] === 'object' ? r[id] : {}) as Record<string, unknown>;
-    const known = (p: PanelId) => panelOn(p, id);
+    const known = (p: PanelId) => panelOn(p, pageOfKey(id));
     const first = defaultDock(id);
     // (Every page holds its viewer: the map.)
     const required = [VIEWER];
     const saved = v.saved ? cleanLayout(v.saved, known, first, required) : null;
     const live = cleanLayout(v.live, known, saved ?? first, required), before = BEFORE_D501[id]?.() ?? [];
-    out[id] = { live: before.some((b) => sameShape(live, b)) && !live.floats.length ? first : live, saved };
+    // (Presentation's pages: only a layout still exactly as it was at first, its sizes too.)
+    const exact = id === 'shots' || id === 'export';
+    out[id] = { live: before.some((b) => (exact ? sameExactly(live, b) : sameShape(live, b))) && !live.floats.length ? first : live, saved };
   }
   return out;
 }

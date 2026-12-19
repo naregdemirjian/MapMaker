@@ -1,16 +1,21 @@
 // The tool strip down the left edge and the options bar of the tool in hand (D198, D205); the options of each tool
 // (tidy stage, D213: moved here from Panels.tsx).
+import { Help } from '../components/Help.tsx';
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { FlatToolOptions, BuildTools, buildToolsLeft } from '../components/FlatBuild.tsx';
-import { useStore, DEFAULT_STROKE, type Tool } from '../store.ts';
+import { useStore, store, DEFAULT_STROKE, type Tool } from '../store.ts';
+import { FoldOut } from '../components/FoldOut.tsx';
 import { keyWords } from '../keys.ts';
 import * as cmd from '../../domain/commands.ts';
 import { SCULPT_TOOLS, tipped } from '../../terrain/sculpt.ts';
+import { COMMON_BRUSHES, MORE_BRUSHES, chooseBrush } from '../sculpt-brush.ts';
+import { openMenu } from '../components/ContextMenu.tsx';
 import { BrushTipControl } from '../components/BrushTip.tsx';
 import { RiverSettings } from '../components/RiverPanel.tsx';
 import { BIOMES, type Biome } from '../../terrain/biomes.ts';
 import { fromStore, compare } from '../../core-time/index.ts';
-import { sculptOf, isSpaceMap, terrainSourceOf } from '../../world-model/world-settings.ts';
+import { sculptOf, isSpaceMap, terrainSourceOf, planetOf, simOf } from '../../world-model/world-settings.ts';
 import { overSeaOf } from '../../render-engine/border-look.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
 import { RecordLengthControls } from '../components/RecordLength.tsx';
@@ -21,7 +26,7 @@ import { SmartBrushControls } from '../components/SmartBrush.tsx';
 import { RegionToolOptions } from '../components/Regions.tsx';
 import { ReachToolOptions } from '../components/Reach.tsx';
 import { RangeReset } from './Reset.tsx';
-import { TOOLS, toolsFor, stackOf, type ToolInfo } from '../tools.ts';
+import { TOOLS, toolsFor, stackOf, toolSaid, solarMap, type ToolInfo } from '../tools.ts';
 import { ToolIcon } from './ToolIcon.tsx';
 import { fmt } from '../inputs.tsx';
 import { outlinerLists } from '../panels/Lists.tsx';
@@ -37,7 +42,7 @@ function PenControls() {
   const others = s.drafts.filter((x) => x.id !== d?.id);
   return (
     <div className="pen-controls" data-testid="pen-controls">
-      <select value={s.penCurves ? 'curves' : 'freehand'} onChange={(e) => s.set({ penCurves: e.target.value === 'curves' })} title="Curves, as Photoshop's pen: click for a corner, press and drag for a curve, click the line to add a point, drag points and handles to reshape it (Alt: one handle alone). Freehand: drag or click, as a brush." data-testid="pen-mode">
+      <select value={s.penCurves ? 'curves' : 'freehand'} onChange={(e) => s.set({ penCurves: e.target.value === 'curves' })} title="Curves: like Photoshop's pen. Freehand: like a brush." data-testid="pen-mode">
         <option value="curves">Curves</option><option value="freehand">Freehand</option>
       </select>
       {d ? <>
@@ -46,9 +51,10 @@ function PenControls() {
         <button className="small" disabled={!d.pieces.length} onClick={() => s.penUndoPiece()} title={keyWords('Ctrl+Z or Backspace (with the pen, undo only touches the draft)')} data-testid="draft-undo">{d.curve?.length ? 'Take back last point' : 'Take back last piece'}</button>
         <button className="small" onClick={() => s.penRedoPiece()} title={keyWords('Ctrl+Y')} data-testid="draft-redo">Put back</button>
         <button className="small primary" disabled={d.points.length < 3} onClick={() => s.finishDraft()} data-testid="draft-finish">Finish <span className="key">Enter</span></button>
-        <button className="small danger" onClick={() => { if (confirm(`Discard "${d.name}"?`)) s.discardDraft(d.id); }} data-testid="draft-discard">Discard</button>
+        {/* (D537, history-90, D539 history-107) At once, with Undo in the note; called Delete, as everywhere. */}
+        <button className="small danger" onClick={() => { const copy = d; s.discardDraft(d.id); s.result(`Deleted “${copy.name}”`, { label: 'Undo', run: () => s.restoreDraft(copy) }); }} data-testid="draft-discard">Delete draft</button>
         <button className="small" onClick={() => s.newDraft()} title="Keep this draft and start another">New draft</button>
-      </> : <span className="muted">{s.penCurves ? 'Click for a corner, press and drag for a curve; click the line to add a point. Carry on whenever you like.' : 'Press on the map to start a border. Let go and carry on whenever you like.'}</span>}
+      </> : <span className="muted">{s.penCurves ? 'Click for a corner, drag for a curve' : 'Press and drag to draw a border'}<Help text={s.penCurves ? 'Click: corner. Drag: curve. Click the line: add a point. Enter finishes.' : 'Drag to draw; let go and carry on any time; Enter finishes.'} /></span>}
       {others.length > 0 && (
         <select value="" onChange={(e) => e.target.value && s.resumeDraft(e.target.value)} title="Carry on with another draft" data-testid="draft-resume">
           <option value="">Other drafts ({others.length})…</option>
@@ -84,15 +90,19 @@ export function ToolStrip() {
   );
 }
 
-function ToolButton({ t, stacked, onPointerDown, holdsPen }: { t: ToolInfo; stacked?: boolean; onPointerDown?: (e: React.PointerEvent) => void; holdsPen?: boolean }) {
+function ToolButton({ t: given, stacked, onPointerDown, holdsPen }: { t: ToolInfo; stacked?: boolean; onPointerDown?: (e: React.PointerEvent) => void; holdsPen?: boolean }) {
   const s = useStore();
+  const t = toolSaid(given, solarMap(s.world, s.spaceId));
   // (D496) An unfinished border draft is kept between visits, but showed only once the Border pen was picked up: a
   // small dot on the pen's button (or on the stack that holds it) says one is waiting.
   const waiting = (t.id === 'pen' || holdsPen) && s.tool !== 'pen' ? s.drafts.filter((d) => d.points.length > 0).length : 0;
-  return (
-    <button className={`tool ${s.tool === t.id ? 'on' : ''} ${stacked ? 'stacked' : ''} ${waiting ? 'waiting' : ''}`} title={`${t.name} (${t.key})${stacked ? ' · hold or rest the pointer on it for the others' : ''}\n${t.hint}${waiting ? `\n${waiting === 1 ? 'A border draft is waiting' : `${waiting} border drafts are waiting`}: the Border pen carries on with ${waiting === 1 ? 'it' : 'them'}.` : ''}`} aria-label={t.name} aria-pressed={s.tool === t.id}
+  // (shell-61) The tool's name and key beside it at once on hover (the system's slow hint keeps the rest).
+  const [near, setNear] = useState<DOMRect | null>(null);
+  return (<>
+    {near && createPortal(<div className="tool-name-tip" style={{ left: near.right + 6, top: near.top + near.height / 2 }} data-testid="tool-name-tip">{t.name} <span className="key">{t.key}</span></div>, document.body)}
+    <button onPointerEnter={(e) => setNear(e.currentTarget.getBoundingClientRect())} onPointerLeave={() => setNear(null)} className={`tool ${s.tool === t.id ? 'on' : ''} ${stacked ? 'stacked' : ''} ${waiting ? 'waiting' : ''}`} title={`${t.name} (${t.key})${stacked ? ' · hold for the others' : ''}\n${t.hint}${waiting ? `\n${waiting === 1 ? 'A border draft is waiting' : `${waiting} border drafts are waiting`}: the Border pen carries on with ${waiting === 1 ? 'it' : 'them'}.` : ''}`} aria-label={t.name} aria-pressed={s.tool === t.id}
       onClick={() => { s.leaveGlobe(); s.set({ tool: t.id }); }} onPointerDown={onPointerDown} data-testid={`tool-${t.id}`}><ToolIcon id={t.id} />{waiting > 0 && <span className="tool-waiting" data-testid="draft-waiting" />}</button>
-  );
+  </>);
 }
 
 /** The last tool used of each stack: the one it shows. */
@@ -141,7 +151,14 @@ export function ToolOptions() {
   const w = s.world!;
   const owners = outlinerLists(s).political;
   const rec = s.recordEventId ? w.get('event', s.recordEventId) : null;
-  const tool = TOOLS.find((t) => t.id === s.tool);
+  const found = TOOLS.find((t) => t.id === s.tool), solar = solarMap(w, s.spaceId);
+  // (space-54, D545) A new country or faction made from the tool's list, and given at once.
+  const newOwner = () => { void s.askText('New country or faction', 'Its name', '', 'Make it').then((name) => {
+    if (!name?.trim()) return;
+    const id = s.execute((wd) => cmd.createEntity(wd, { type_id: 'polity', name: name.trim() }));
+    if (id) s.set({ paintValue: id });
+  }); };
+  const tool = found && toolSaid(found, solar);
   // (Words of explanation cut short to one line: the whole of them on hovering.)
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => { for (const el of bar.current?.querySelectorAll<HTMLElement>('.toolbar.sub > .muted') ?? []) { const t = el.textContent ?? ''; if (el.title !== t) el.title = t; } });
@@ -163,23 +180,25 @@ export function ToolOptions() {
       {s.tool === 'systems' && isSpaceMap(w.get('map_space', s.spaceId)) && (
         <div className="toolbar sub" data-testid="systems-options">
           <label className="inline">Give to
-            <select value={s.paintValue ?? ''} onChange={(e) => s.set({ paintValue: e.target.value || null })} data-testid="systems-owner">
-              <option value="">Nobody (no longer held)</option>
+            <select value={s.paintValue ?? ''} onChange={(e) => (e.target.value === '__new' ? newOwner() : s.set({ paintValue: e.target.value || null }))} data-testid="systems-owner">
+              <option value="" title="No longer held">Nobody</option>
               {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              <option value="__new">New country or faction…</option>
             </select>
           </label>
-          <span className="muted" data-testid="systems-hint">Click a star, or hold Ctrl and drag a box around several: {s.paintValue ? `held by ${w.get('entity', s.paintValue)?.name ?? '?'}` : 'held by nobody'} from {rec ? `"${rec.name}"` : fmt(s.time)}.</span>
+          <span className="muted" data-testid="systems-hint">{solar ? 'Click a planet' : 'Click a star'}, or hold Ctrl and drag a box around several: {s.paintValue ? `held by ${w.get('entity', s.paintValue)?.name ?? '?'}` : 'held by nobody'} from {rec ? `"${rec.name}"` : fmt(s.time)}.</span>
         </div>
       )}
       {s.tool === 'lanes' && isSpaceMap(w.get('map_space', s.spaceId)) && (
         <div className="toolbar sub" data-testid="lanes-options">
           <label className="inline">Belonging to
-            <select value={s.paintValue ?? ''} onChange={(e) => s.set({ paintValue: e.target.value || null })} data-testid="lanes-owner">
+            <select value={s.paintValue ?? ''} onChange={(e) => (e.target.value === '__new' ? newOwner() : s.set({ paintValue: e.target.value || null }))} data-testid="lanes-owner">
               <option value="">Nobody in particular</option>
               {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              <option value="__new">New country or faction…</option>
             </select>
           </label>
-          <span className="muted" data-testid="lanes-hint">Click a star, then another: a lane between them from {rec ? `"${rec.name}"${rec.end_day !== null ? ', growing from the first star to the second over the event' : ''}` : fmt(s.time)}.</span>
+          <span className="muted" data-testid="lanes-hint">{solar ? 'Click a planet' : 'Click a star'}, then another: a lane between them from {rec ? `"${rec.name}"` : fmt(s.time)}.{rec && rec.end_day !== null && <Help text="Click two stars: a lane growing from the first to the second over the event" />}</span>
         </div>
       )}
       {(s.tool === 'lasso' || s.tool === 'polygon' || s.tool === 'pen') && (
@@ -198,13 +217,15 @@ export function ToolOptions() {
               <summary title="How freehand outlines are cleaned up">Brush settings ▾</summary>
               <div className="popover">
                 <label title="Rounds the corners of your outline">Smoothing <input type="range" min={0} max={4} step={1} value={s.stroke.smoothness} onChange={(e) => s.set({ stroke: { ...s.stroke, smoothness: Number(e.target.value) } })} /><RangeReset def={DEFAULT_STROKE.smoothness} value={s.stroke.smoothness} /></label>
-                <label title="Adds natural-looking irregularity. It is fixed once drawn and never changes afterwards.">Irregularity <input type="range" min={0} max={20} step={1} value={s.stroke.irregularity} onChange={(e) => s.set({ stroke: { ...s.stroke, irregularity: Number(e.target.value), seed: (s.stroke.seed % 9973) + 1 } })} /><RangeReset def={DEFAULT_STROKE.irregularity} value={s.stroke.irregularity} /></label>
+                <label title="Natural-looking irregularity, fixed once drawn">Irregularity <input type="range" min={0} max={20} step={1} value={s.stroke.irregularity} onChange={(e) => s.set({ stroke: { ...s.stroke, irregularity: Number(e.target.value), seed: (s.stroke.seed % 9973) + 1 } })} /><RangeReset def={DEFAULT_STROKE.irregularity} value={s.stroke.irregularity} /></label>
                 <label title="Higher keeps more of the small wiggles in your outline">Detail <input type="range" min={0.3} max={6} step={0.1} value={7 - s.stroke.precision} onChange={(e) => s.set({ stroke: { ...s.stroke, precision: 7 - Number(e.target.value) } })} /><RangeReset def={7 - DEFAULT_STROKE.precision} value={7 - s.stroke.precision} /></label>
               </div>
             </details>
           )}
         </div>
       )}
+    {/* (D537, history-43) Border points changes a border at every date (unless asked otherwise after a drag): said in its row. */}
+    {s.tool === 'vertex' && <div className="toolbar sub" data-testid="vertex-options"><span className="muted">Changes all dates: drag a border point (after the drag you can choose to move it from the date viewed instead).</span></div>}
     {s.tool === 'feature' && <FeatureToolOptions />}
     {(s.tool === 'shape' || s.tool === 'draw-pen' || s.tool === 'draw-text' || s.tool === 'draw-brush') && <DrawToolOptions />}
     {s.tool === 'sculpt' && <SculptToolOptions />}
@@ -226,18 +247,29 @@ export function ToolOptions() {
             ))}
           </select>
         </label>
+        {/* (D537, history-40) Make one here, then click the map to place it. */}
+        {(['character', 'settlement'] as const).map((type) => (
+          <button key={type} className="small" data-testid={`place-new-${type}`} onClick={async () => {
+            const name = await store.askText(type === 'settlement' ? 'New city' : 'New character', 'Its name', '', 'Create');
+            if (!name?.trim()) return;
+            const id = store.execute((wd) => cmd.createEntity(wd, { type_id: type, name: name.trim() }));
+            if (id) store.set({ placeValue: id, selection: { kind: 'entity', id }, multi: null });
+          }}>{type === 'settlement' ? '+ City' : '+ Character'}</button>
+        ))}
         {(() => { const city = s.placeValue ? w.get('entity', s.placeValue)?.type_id === 'settlement' : false; const start = city && s.placeFromStart && !s.recordEventId; return <>
-          <span className="muted">{s.placeValue ? `Click the map to put ${w.get('entity', s.placeValue)?.name ?? 'them'} there ${start ? 'from the beginning' : `from ${fmt(s.time)} on`}.` : 'Choose a character or a city, or make one (+ Character, + City).'}</span>
+          <span className="muted">{s.placeValue ? `Click the map to put ${w.get('entity', s.placeValue)?.name ?? 'them'} there ${start ? 'from the beginning' : `from ${fmt(s.time)} on`}.` : 'Or add one in Places'}</span>
           {city && !s.recordEventId && <label title="A city that stood before the history begins: there from the beginning (else from the date viewed)"><input type="checkbox" checked={s.placeFromStart} onChange={(e) => s.set({ placeFromStart: e.target.checked })} data-testid="place-from-start" /> From the beginning</label>}
         </>; })()}
       </div>
     )}
-    {rec && (
+    {/* (D537, history-44) In History the Time bar says it, with Stop: said once. Elsewhere one slim piece, the change
+        length in a ▾, the long explanation only the first time. */}
+    {rec && !(s.pageNow() === 'history' && s.panelOpen('timebar')) && (
       <div className="record-banner" data-testid="recording">
         {/* (D499, scale-19) The name first, all of it on hover; the explanation gives way. */}
         <span className="rec-text" title={`Recording into “${rec.name}”`}>● Recording into “{rec.name}”</span>
         <RecordWords rec={rec} />
-        <RecordLengthControls />
+        <FoldOut label="Each change ▾" title="How long each change you record takes" testId="record-length-more"><RecordLengthControls /></FoldOut>
         <button onClick={() => s.set({ recordEventId: null })} title={keyWords('Stop recording into this event (Ctrl+Shift+E)')} data-testid="record-stop">Stop <span className="key">{keyWords('Ctrl+Shift+E')}</span></button>
       </div>
     )}
@@ -256,20 +288,33 @@ function SculptToolOptions() {
   const info = SCULPT_TOOLS.find((t) => t.id === b.tool)!;
   const set = (patch: Partial<typeof b>) => s.set({ sculpt: { ...b, ...patch } });
   const uses = info.strength > 0, river = b.tool === 'river';
+  // (mapstudio-60) Painted biomes show only in a generated or simulated planet's satellite look.
+  const biomes = !!planetOf(space) || !!simOf(space);
+  const more = MORE_BRUSHES.map((g) => ({ ...g, ids: g.ids.filter((id) => id !== 'biome' || biomes || b.tool === 'biome') }));
+  const rivers = strokes.filter((x) => x.tool === 'river').length;
+  const name = (id: string) => SCULPT_TOOLS.find((t) => t.id === id)!;
+  // (mapstudio-55) Taking every stroke away is in the bar's ⋯, said in full (drawn rivers are strokes too), with Undo.
+  const clearAll = (e: React.MouseEvent) => openMenu(e, [{ label: strokes.length ? `Remove all ${strokes.length} stroke${strokes.length === 1 ? '' : 's'}${rivers ? ` (with ${rivers} drawn river${rivers === 1 ? '' : 's'})` : ''}` : 'No strokes to remove', disabled: !strokes.length, run: () => { const n = strokes.length; if (s.execute((wd) => cmd.clearTerrainStamps(wd, s.spaceId))) s.toast(`${n} stroke${n === 1 ? '' : 's'} removed.`, 'info', { label: 'Undo', run: () => s.undo() }); } }], 'Terrain');
   return (
     <div className="toolbar sub sculpt-options" data-testid="sculpt-options">
-      <label className="inline">Brush
-        <select value={b.tool} onChange={(e) => { const t = SCULPT_TOOLS.find((x) => x.id === e.target.value)!; set({ tool: t.id, strength: t.strength || b.strength, ...(t.id === 'river' ? { radiusKm: 30 } : b.tool === 'river' ? { radiusKm: 300 } : {}) }); s.set({ riverDraft: [] }); }} title={info.hint} data-testid="sculpt-brush">
-          {SCULPT_TOOLS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
-      </label>
+      {/* (mapstudio-52) The common brushes as buttons with their keys; the rest under More, in groups. */}
+      <span className="seg sculpt-brushes" role="group" aria-label="Brush" title={info.hint}>
+        {COMMON_BRUSHES.map((id, i) => <button key={id} className={`small ${b.tool === id ? 'on' : ''}`} aria-pressed={b.tool === id} onClick={() => chooseBrush(id)} title={`${name(id).name} (${i + 1})\n${name(id).hint}`} data-testid={`sculpt-brush-${id}`}>{name(id).name}</button>)}
+      </span>
+      <select className={COMMON_BRUSHES.includes(b.tool) ? '' : 'on'} value={COMMON_BRUSHES.includes(b.tool) ? '' : b.tool} onChange={(e) => e.target.value && chooseBrush(e.target.value as typeof b.tool)} title={COMMON_BRUSHES.includes(b.tool) ? 'The other brushes' : info.hint} data-testid="sculpt-brush">
+        <option value="">More…</option>
+        {COMMON_BRUSHES.includes(b.tool) ? null : <option value={b.tool} hidden>{info.name}</option>}
+        {more.map((g) => <optgroup key={g.group} label={g.group}>{g.ids.map((id) => <option key={id} value={id}>{name(id).name}</option>)}</optgroup>)}
+      </select>
       {river && <RiverDrawOptions />}
-      {!river && <label className="inline" title={b.tool === 'coast-land' || b.tool === 'coast-sea' ? 'How ragged the coast is: the size of its bays and headlands' : river ? 'How wide the valley it cuts is, either side' : 'The brush\'s radius on the ground'}>{river ? 'Valley' : 'Size'}
+      {!river && <label className="inline" title={`${b.tool === 'coast-land' || b.tool === 'coast-sea' ? 'How ragged the coast is: the size of its bays and headlands' : 'The brush\'s radius on the ground'} ([ and ])`}>Size
+        <input type="range" className="brush-slider" min={0} max={1} step={0.001} value={Math.log(b.radiusKm) / Math.log(5000)} onChange={(e) => set({ radiusKm: Math.max(1, Math.round(5000 ** Number(e.target.value))) })} aria-label="Size" data-testid="sculpt-size-slider" />
         <input type="number" min={1} max={5000} step={10} value={b.radiusKm} onChange={(e) => Number(e.target.value) > 0 && set({ radiusKm: Math.min(5000, Number(e.target.value)) })} data-testid="sculpt-size" /> km
       </label>}
       {uses && !river && (
-        <label className="inline" title={b.tool === 'land' ? 'How high the new land stands' : b.tool === 'coast-land' ? 'How high the land rises inland' : b.tool === 'sea' || b.tool === 'coast-sea' ? 'How deep the new sea is' : river ? 'How deep it cuts its valley into the ground (0: the ground as it is; its water shows whatever the height)' : 'How much the brush raises or lowers'}>{b.tool === 'land' || b.tool === 'coast-land' ? 'Height' : b.tool === 'sea' || b.tool === 'coast-sea' ? 'Depth' : river ? 'Cuts' : 'Strength'}
-          <input type="number" min={river ? 0 : 1} max={10000} step={river ? 10 : 50} value={b.strength} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && (v > 0 || (river && v === 0))) set({ strength: Math.min(10000, v) }); }} data-testid="sculpt-strength" /> m
+        <label className="inline" title={`${b.tool === 'land' ? 'How high the new land stands' : b.tool === 'coast-land' ? 'How high the land rises inland' : b.tool === 'sea' || b.tool === 'coast-sea' ? 'How deep the new sea is' : 'How much the brush raises or lowers'} (Shift+[ and ])${b.tool === 'raise' || b.tool === 'lower' ? `; hold Alt to ${b.tool === 'raise' ? 'lower' : 'raise'} instead` : ''}`}>{b.tool === 'land' || b.tool === 'coast-land' ? 'Height' : b.tool === 'sea' || b.tool === 'coast-sea' ? 'Depth' : 'Strength'}
+          <input type="range" className="brush-slider" min={0} max={1} step={0.001} value={Math.log(b.strength) / Math.log(10000)} onChange={(e) => set({ strength: Math.max(1, Math.round(10000 ** Number(e.target.value))) })} aria-label="Strength" data-testid="sculpt-strength-slider" />
+          <input type="number" min={1} max={10000} step={50} value={b.strength} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v > 0) set({ strength: Math.min(10000, v) }); }} data-testid="sculpt-strength" /> m
         </label>
       )}
       {river && <RiverSettings value={b.river} onChange={(patch) => set({ river: { ...b.river, ...patch } })} idPrefix="river" />}
@@ -281,14 +326,14 @@ function SculptToolOptions() {
           </select>
         </label>
       )}
-      <label className="inline" title="A change to the base world holds at every date; a dated change holds from the date viewed on">Changes
+      {/* (mapstudio-54) "At every date" rather than "the base world". (mapstudio-19: the brush's help is in its hover hint; one help line, the status line's.) */}
+      <label className="inline" title="A change at every date holds whatever date is viewed; a dated change holds from the date viewed on">Changes
         <select value={b.dated ? 'dated' : 'base'} onChange={(e) => set({ dated: e.target.value === 'dated' })} data-testid="sculpt-when">
-          <option value="base">the base world</option>
+          <option value="base">at every date</option>
           <option value="dated">from {fmt(s.time)} on</option>
         </select>
       </label>
-      <span className="muted">{info.hint}.</span>
-      {strokes.length > 0 && <button className="link" onClick={() => s.execute((wd) => cmd.clearTerrainStamps(wd, s.spaceId))} data-testid="sculpt-clear" title="Take every stroke away (one step, which can be undone)">Remove all {strokes.length} stroke{strokes.length === 1 ? '' : 's'}</button>}
+      <button className="small row-more" onClick={clearAll} title="More: remove all strokes" aria-label="More for Terrain" data-testid="sculpt-more">⋯</button>
     </div>
   );
 }
@@ -305,7 +350,7 @@ function RiverDrawOptions() {
     <span className="inline river-draw">
       <span className="seg" role="group" aria-label="Draw the river with">
         <button className={`small ${pen ? 'on' : ''}`} onClick={() => draw('pen')} title="Click its points one by one, from its source to its mouth" data-testid="river-draw-pen">Pen</button>
-        <button className={`small ${pen ? '' : 'on'}`} onClick={() => draw('brush')} title="Draw it in one stroke; it is kept as the points where it turns" data-testid="river-draw-brush">Brush</button>
+        <button className={`small ${pen ? '' : 'on'}`} onClick={() => draw('brush')} title="Draw it in one stroke" data-testid="river-draw-brush">Brush</button>
       </span>
       {pen && n > 0 && <>
         <span className="muted" data-testid="river-draft-count">{n} point{n === 1 ? '' : 's'}</span>
@@ -330,9 +375,22 @@ function WrapsCoast() {
   const over = overSeaOf(owner.style);
   return (
     <label className="check inline" title={`Ticked: ${owner.name}'s land ends at the coast, its border wrapping round it. Unticked: its land and border carry on over the sea where drawn (a sea claim, waters of its own); for all of ${owner.name}'s land`}>
-      <input type="checkbox" checked={!over} onChange={(e) => s.execute((wd) => cmd.setEntityOverSea(wd, owner.id, !e.target.checked))} data-testid="paint-wraps-coast" /> Wraps round the coast
+      {/* (D537, history-34) Said as what it is: the country's own setting, for all its land at every date. */}
+      <input type="checkbox" checked={!over} onChange={(e) => s.execute((wd) => cmd.setEntityOverSea(wd, owner.id, !e.target.checked))} data-testid="paint-wraps-coast" /> {owner.name}’s land wraps round coasts (all dates)
     </label>
   );
+}
+
+/** (D537) Whether recording's long explanation has been shown already (once, in an earlier recording). */
+let wordsShownNow = '';
+function recordWordsSeen(): boolean {
+  const id = store.recordEventId ?? '';
+  try {
+    if (localStorage.getItem('mapmaker.recordWordsSeen') === '1') return wordsShownNow !== id;
+    localStorage.setItem('mapmaker.recordWordsSeen', '1');
+  } catch { /* storage may be unavailable */ }
+  wordsShownNow = id;
+  return false;
 }
 
 /**
@@ -353,5 +411,7 @@ function RecordWords({ rec }: { rec: { start_day: number; start_ms: number } }) 
     </span>
   );
   const words = `Everything you draw is added to this event${c > 0 ? `, as a change on ${fmt(s.time)}` : ''}.`;
+  // (D537, history-44) Said in full the first time only; then on hovering the name.
+  if (recordWordsSeen()) return null;
   return <span className="muted-red" title={words} data-testid="record-words">{words}</span>;
 }

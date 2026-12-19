@@ -1,6 +1,7 @@
 // Looks of your own (D413): at the side, with the map in view. The app's five looks stay as they are; a look of
 // yours is made from one of them, and each colour changed shows on the map at once (and on every map that uses the
 // look). Kept in the library, so it goes out and in with a pack.
+import { useEscapeCloses } from '../keys.ts';
 import { useStore } from '../store.ts';
 import { flatOf, setFlat, type FlatLookId } from '../../domain/flat.ts';
 import { LOOK_PARTS, myLook, myLooks, makeLookFor, changeLook, deleteLook, type MyLook } from '../../domain/flat-looks.ts';
@@ -20,6 +21,8 @@ export function FlatLookDialog() {
   const s = useStore();
   const w = s.world, f = flatOf(w?.get('map_space', s.spaceId));
   const close = () => s.set({ dialog: null });
+  // (dialogs-13, D552) Esc closes it, as it does every other window.
+  useEscapeCloses(close);
   if (!w || !f) return null;
   const spaceId = s.spaceId, mine = myLook(w, f.own), baseId = mine?.base ?? f.look, base = PALETTES[baseId], pal = paletteOf(w, f) as unknown as Record<string, unknown>;
   const baseName = APP_LOOKS.find((l) => l.id === baseId)?.name ?? 'Topographic';
@@ -33,9 +36,9 @@ export function FlatLookDialog() {
   const one = (key: string, name: string, optional?: boolean, hint?: string) => {
     const now = pal[key] as string | undefined, was = (base as unknown as Record<string, string | undefined>)[key];
     return (
-      <div key={key} className="look-row" title={hint ?? (optional && !now ? 'Off: each kind shows its own colour' : undefined)}>
+      <div key={key} className="look-row" title={hint}>
         <span className="look-name">{name}</span>
-        {optional && !was && <input type="checkbox" checked={!!now} title="Off: each kind shows its own colour" onChange={(e) => set(key, e.target.checked ? '#888888' : null)} data-testid={`look-on-${key}`} />}
+        {optional && !was && <input type="checkbox" checked={!!now} onChange={(e) => set(key, e.target.checked ? '#888888' : null)} data-testid={`look-on-${key}`} />}
         {now ? <input type="color" value={hexOf(now)} onChange={(e) => set(key, withAlpha(e.target.value, now))} data-testid={`look-${key}`} /> : <span className="muted small">each kind's own</span>}
         {(!optional || !!was) && back(key)}
       </div>
@@ -52,13 +55,14 @@ export function FlatLookDialog() {
     );
   };
   return (
-    <div className="modal-back see-through">
+    // (D536, flatcity-99) Kept within the map's own height, so it never covers the timeline below the map.
+    <div className="modal-back see-through" style={viewerBox()}>
       <div className="modal flat-look" role="dialog" aria-label="The look's colours" data-testid="flat-look-dialog">
         <div className="modal-head"><h2>The look's colours</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
         {!mine && <>
           <p className="muted">{baseName} is one of the app's looks and stays as it is. To change its colours, make a look of your own from it: this map is then drawn in yours.</p>
           <div className="buttons"><button className="primary" onClick={() => void make()} data-testid="look-make">Make a look of my own from {baseName}…</button></div>
-          {myLooks(w).length > 0 && <p className="muted">Or choose one of yours under Look, at the top.</p>}
+          {myLooks(w).length > 0 && <p className="muted">Yours are under Look.</p>}
         </>}
         {mine && <>
           <label className="look-title">Name<input key={mine.id} defaultValue={mine.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== mine.name) s.execute((wd) => changeLook(wd, mine.id, { name: v })); e.target.value = myLook(s.world, mine.id)?.name ?? mine.name; }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} data-testid="look-name" /></label>
@@ -108,6 +112,21 @@ export function LookChooser({ spaceId }: { spaceId: string }) {
           <option value="__colours" data-testid="flat-look-colours">Change its colours…</option>
         </select>
       </label>
+      {/* (D536, flatcity-86) The chosen look's colours beside its name: paper, land, water, buildings, ink. */}
+      <LookChips pal={paletteOf(w, f)} />
     </>
   );
+}
+
+/** A look's main colours as small chips (D536, flatcity-86). */
+function LookChips({ pal }: { pal: ReturnType<typeof paletteOf> }) {
+  const cs = [pal.paper, pal.land[Math.floor(pal.land.length / 2)] ?? pal.paper, pal.water, pal.building, pal.ink];
+  return <span className="look-chips" data-testid="flat-look-chips" title="The look's colours: paper, land, water, buildings, ink">{cs.map((c, i) => <span key={i} className="swatch" style={{ background: c }} />)}</span>;
+}
+
+/** The window placed over the map alone (D536, flatcity-99): from the map's top to its bottom, scrolling within. */
+function viewerBox(): React.CSSProperties | undefined {
+  const r = document.querySelector('[data-testid=map-canvas]')?.getBoundingClientRect();
+  if (!r || r.height < 200) return undefined;
+  return { top: r.top, bottom: window.innerHeight - r.bottom, height: 'auto', ['--modal-max' as string]: `${Math.round(r.height - 24)}px` };
 }

@@ -9,6 +9,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **Texts, list A (D561)**: the flat and city map screens' 252 texts shortened to the review's words; longer ones behind a `<Help>` ?.
 - **The plan to build the whole interface review (17 December 2026, D486, `docs/UI_REVIEW_PLAN.md`)**: six stages,
   about 80 steps, a model and an effort for each. Stage 0 done (D494): the work list
   `docs/research/ui-review/worklist.py`, its `CHECKLIST.md`, photographs by `scripts/ui-shots/`. The Galaxy Studio added to both (D493): its Undo,
@@ -51,11 +52,23 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `alt`, `shift`, `move`, `zoom`; a pinch is Ctrl without the Ctrl key down); `zoomFactor`, `turnBy` by distance;
   `touchpadOn()` (Settings); `spaceHeld()`/`spaceUsed()` for the hand (Space's play on key-up in `App.tsx`); a moved
   right press swallows the `contextmenu` event for every view.
+- **The Looks screen (stage 3d)**: step 3d.1 (D533): `src/ui/looks-stage.ts` (framing any thing with a date search,
+  `withinMap`, copy and paste of looks, `previewWorld`, `litWorld`, `looksMenu`, kept drawing settings); `keptBy` of
+  every kind (`stage.ts`); `store.fxPreview`, `designAll`, `partLit`; `EntityStyle.cityLook` drawn by `cityItems`.
+  Step 3d.2 (D534): `LookEditor` lists effects top first, folded to one line, dragged in order; `neighboursOf` and
+  `OwnOutline` in `BorderEditor.tsx`; the label's text taken on Enter.
+  Step 3d.3 (D535): `body.effect-dragging` while an effect is dragged; a press on the chosen label calls `focusPart`.
+  Step 3d.4 (D536): `.look-more` folds elevation; `fill-picture-open`; `LookChips` and `viewerBox` in `FlatLooks.tsx`.
 - **Star maps' screen (stage 3g)**: step 3g.1 (D509): `starKeys` in `App.tsx`; `store.starSizes` (columns dragged, `Grip` in
   `StarWorkspace.tsx`); `newPowerNow`, `WhenSwitch` (Territory), `deleteNow` (StarPanels); `NameBox` on the map.
   Step 3g.2 (D510): `starTimelineSlim`; `LastChange` (UndoButtons, both screens); `store.pointerNote` for refusals by the pointer.
   Step 3g.3 (D511): free text may stand up to `TEXT_MARGIN` (1.25) of the map's reach (`addPlace`, `updatePlace`).
   Step 3g.4 (D512): `drawStarGrid(…, avoid)` places ring labels clear of stars; the rail's area stack (`AREA_TOOLS`).
+- **History page (stage 3b)**: step 3b.1 (D537): `TimeBar.tsx` (record chooser, strip with years and a country's own
+  ticks, `country-changes.ts`), `FoldOut.tsx`, `HistoryPlayControls({folded})`, lists' ▾ menus (`Lists.tsx`), Looks a
+  tab behind Properties (`studios.ts`, `historyD501`). Step 3b.2 (D538): `answers.ts` (kept answers in the drawing
+  boxes), `go-there.ts` (`showOnMap`), deletes with Undo (`deletedNote`). Step 3b.3 (D539): right-click menus on the
+  map in History (`historyMenu`), `strokeNote`, PageUp/PageDown a year.
 - **Worst faults (stage 2)**: step 2.1 (D505): a project opens inside its story (`store.timeInStory`); a story line's
   placed things carry the zoom they were placed at (`z`, `itemScale`, `itemBox(…, step)`), and a double-click or
   right-click on them is routed by `itemUnder`; `changeOwners(s, f)` sums a change's land per country.
@@ -68,6 +81,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 2.4 (D508): Properties shows `ManyChosen` over the last one clicked (the right-click menu's actions);
   `store.takeTool(patch)` opens History when the page lacks the tool; `selectHint(w, space, page)` fits the Select
   tool's line; `QuickStart` has steps per kind of map (own system, space, flat, round; the star screen its own).
+- **Shots and Export (stage 3e)**: step 3e.1 (D527): `src/ui/shot-actions.ts` (make, copy, delete, move, rename,
+  pictures, last shot, exported); `runFramePicture` (export-driver); `PreviewExtras`, `TypeInPlace` (Presentation).
+  Step 3e.2 (D528): `cmd.orderSequences`, `cmd.duplicateSequence`; `store.shotFocus`, `playAll`, `playLoop`; the Shot menu.
+  Step 3e.3 (D529): `dateShows` (room for the date); `plainName`, `localStamp` (writer.ts); `textarea.name-box`.
 - **Flat and city maps (stage 3h)**: step 3h.1 (D513): `components/MakerFoot.tsx` (every maker's Keep, ◀, Try another,
   Cancel; `useKeptFold` for "More numbers"); `flat-tool-state.ts` `rememberStep` (the tool per map; `store.mapChanged`).
   Step 3h.2 (D514): `STEP_HOW` (the status line), `flatEditKey` (Ctrl+C, Ctrl+V, arrows; from `App.tsx`), `CornerMenu`.
@@ -76,6 +93,42 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 3h.5 (D517): makers `.idle` (Stamp, Repeat); Send to… choice in local storage; menus keep the tick room.
   Step 3h.6 (D525): `flat-tool.ts` `hoverNow` (lit before a click), `tell` (messages by the pointer), `takeStep` and `STEP_KEYS`, `selectDown` (Ctrl, side middles, turn and size handles, `flatThingsAt`), `chooseMade`.
   Step 3h.7 (D526): the building panels: template pictures and peeks, folds (Find's rules, Years, rare tools, Strip's bands), the kind window, the Library at the side, Search finds a flat map's names.
+- **Views, globe and Properties (stage 3i)**: step 3i.1 (D547): `panels/PropParts.tsx` (`NameInPlace`, `ColourSquare`,
+  `MoreSettings` ☰, `GrowText`); `store.propBack`; F2 names; `aboutKm2`, `momentText`, `nearCity` in `ChangePanel.tsx`.
+  Step 3i.2 (D548): the View button (keys 1–9 and `, hints, `menu-why` for disabled menu items); `Dock.tsx` pairs
+  Properties over Looks; `terrain/missing.ts` says once that tiles cannot be fetched. Step 3i.3 (D549): event panel
+  (`EventGroupTags`, "+ Renaming", "+ Annexation"), group members' ×, pictures dropped, disasters' `Compass`.
+  Step 3i.4 (D550): solar views gain `chart`; `galaxyRenderAsk`; star panel in folding groups. Step 3i.5 (D551): the
+  globe's "Go to ▾" and "Camera ▾"; `link-actions.ts` `linkPlaceText`; `store.linkBack` and `goLinkBack` (Alt+←).
+- **Space maps and planets (stage 3f)**: step 3f.1 (D540): `SpaceView.tsx` (`StarFinder`, `SolarScale`, `RenderChip`, the map's
+  right-click menu, `.hud-corner`); a solar system's Distances kept on this computer (`KeptSpaceView.scale`,
+  `store.chooseSolarScale`); `catalogue.solarKind`; `cmd.setPlanetLand` (Properties `PlanetLand`); globe `GlobeTimePanel`.
+  Step 3f.2 (D541): the Planet Studio's `Slider` (value typed, `scale`, `hint`), `explainedHere`, `LAYER_GROUPS`, the
+  head's name and Use, `.studio-working`; `OwnSystem` names and distance at once; `SkyLook` Planets first.
+  Step 3f.3 (D542): `tools.toolSaid`/`solarMap` (tools in a solar system's words); `bringSpaceViewTo`; `Stars.tsx` facts in words and Give to.
+  Step 3f.4 (D543): `StudioKeys.other`; the studio's `lastPlace`; `BlankPlanetLine` (MapView); `.gallery-more`.
+  Texts pass, list C (D563): 181 texts of the studio, globe, stars, galaxy look, disasters and presentation in the review's words; legends of squares drawn in colour (`legendMarks`).
+  Step 3f.5 (D544): the studio's `shortStatus`, `fromKind`, `landNotedOnce`; looks' amounts all `pct`.
+  Step 3f.6 (D545): `SkyLook` `changedFromPreset`, `sky-seen` fold; Tools' `newOwner`; `SolarRow` words.
+  Step 3f.7 (D546): `ownMenuItems` (an Add heading), `OwnBodyFacts` Distance; Settings' `land` (space maps: Sharpness only).
+- **Menus, start screen, windows (stage 3j, second half)**: step 3j.6 (D557): `dock.resetSizesAt`, `store.dialogBack`, `store.keepVersionNow`, Statistics `pastedValues`.
+  Step 3j.7 (D558): `MenuBar.menuKeys`/`openBarMenu` (Alt+letter), `shell/arrangements.ts`, menu headings (`#`) and `note`, `Search` recent and Show all.
+  Step 3j.8 (D559): `Bars.mapSign`, `UndoButtons icons`, `Shell.useAltHeld`, the tool's name tip, the View menu in `viewsNow` order.
+  Step 3j.9 (D560): `ProjectsPage` (few tiles, `Back to the project`, filter only for long lists), `MapGallery` (`nameFor`, last kind, dropped picture).
+  Texts pass, flat star maps (D562): 215 texts in `src/ui/star/` shortened, moved into `Help` ?s or removed.
+  Texts pass, list D (D564): about 370 words shortened or moved behind a faint ? (`Help`); `KindNote` takes a `tip`; `globeTip` (Links); the tool hints in `tools.ts` and the View hints in `map-views.ts` are the short ones.
+- **Menus, bars, the start and windows (stage 3j)**: step 3j.1 (D552): `window-drag.ts` (every `.modal` moves by its
+  title row, kept by name); `DialogFrame side`; `store.autoNamed`, `renameOpenProject`, `vertexAnswer`, `showPart`;
+  `firstMapOnly` (Dock.tsx); `lastChoices`/`keepChoices` (AddCountries.tsx) keep a window's last choices.
+  Step 3j.2 (D553): `useOneRow` (Bars.tsx); `store.bigPanel`, `shutGroups`/`groupShut`, `putBack`; `whyNot`
+  (commands.ts) and `MenuItem.why`; `closeWithNote` (Dock.tsx); `defaultDock` narrower below 1,600 points.
+  Step 3j.3 (D554): `SavedMark`, the Undo list (UndoButtons.tsx); `save-now`, `new-project` commands; `KindNote`
+  (MapGallery.tsx); `globeShown` false on the Timeline page.
+  Step 3j.4 (D555): versions renamed and deleted (`renameVersion`, `deleteVersion`: PATCH and DELETE on
+  `versions/:id`); `stamp()` (Dialogs.tsx) writes moments as "Today, 10:32"; Settings' `settings-fine` fold; `Go`
+  links in Getting started (Properties.tsx); a project's places are its settlements and features (projects.ts).
+  Step 3j.5 (D556): `.check-why` (a setting's few words under it); `find-box` (a typed box with suggestions, no ▼);
+  Getting started in `DialogFrame`; the drawing's question fixed at its top (`paint-prompt`).
 - **Timeline (stage 3a)**: step 3a.1 (D518): the preview's camera is `${spaceId}#preview` (`store.cameraKey`);
   `event-places.ts` (`eventsBox`, `cameraOn`, `boxInView`) frames events; `store.frameEvents`, `openInHistory`,
   `timelineLit`, `chooseShot`; `PreviewChoices`/`usePreviewFollow` in `QuietMenu.tsx`; an event's `apart` flag
@@ -93,6 +146,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   the size); Ctrl+F on the Timeline page is caught in `Search.tsx`; the small map (`lookOnly`) draws no city names.
   Step 3a.7 (D524): `closableOn(id, page)` (studios.ts); the view record's `zoom` ({space, start, end}) restored
   after `fitTimeline` on opening; the Table's Shots column in localStorage `mapmaker.table.shots`.
+- **Map Studio (stage 3c)**: step 3c.1 (D530): `studios.ts` `mapDock` (Maps over Layers, History's time bar, folded on small windows), `DockKey` `map-flat` (a flat map's own Map Studio layout), `panelFits` (a panel only on maps that can hold its things; `Dock.tsx` leaves the others out of sight); the gallery a window (`openGallery`); `DialogFrame` `beside`; Properties `MapPanel` by the page's work, `StudioSummary`, `GroundHere`, `GiveLand`; Lists `MapRows`, `LayerRow`; `map-ops.ts` `deleteWorldLayer`, `moveWorldLayer`, `orderMaps`, `showLayers`.
+  Step 3c.2 (D531): `sculpt-brush.ts` (brush buttons and keys 1 to 8, [ ] and Shift+[ ], each brush's own size and strength; Alt reverses Raise and Lower in `MapView`); `Tools.tsx` `SculptToolOptions` (sliders, More… in groups, ⋯ to remove strokes); Cities' rule in one line, Add today's cities opened with the shown rules (`citiesStart`); the gallery's start year (`storyYear`) and short texts after the first visit; the solar Distances switch.
+  Step 3c.3 (D532): `Dock.tsx` leaves the tool strip out where Select is the only tool; layer Properties' `layer-back-to-map`, no Design… in Map Studio; River panel help in its title; "Variation" with ⟳ (`Dialogs.tsx`, `MapGallery.tsx`); wider gallery cards; one scale bar chip; a flat map's ground in plain words.
 - **Long jobs (step 1.8, D502)**: `src/ui/jobs.ts` (the rules and the jobs under way) and `components/Jobs.tsx`
   (`JobsPlace` at the right of the status bar and the star map's hint bar, `JobBar`/`JobLine` the one progress bar,
   `JobQuestionWindow`). A long job calls `startJob({ kind, key, name, share, guess, stop, losesWork, open, here,

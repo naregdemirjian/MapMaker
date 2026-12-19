@@ -24,6 +24,11 @@ const HEAT: Array<[number, RGB]> = [[0, [30, 40, 110]], [0.33, [70, 150, 200]], 
 const BOUNDARY: RGB[] = [[34, 44, 56], [232, 93, 74], [74, 144, 232], [94, 194, 106]];
 const CRUST: RGB[] = [[20, 20, 20], [45, 95, 138], [184, 154, 106], [192, 80, 77]];
 /** Crust history bits, the most telling first: impact, flood basalt, suture, hotspot, accreted, rift, arc. */
+/** The colours of the ■ marks of a legend, in order (a legend of squares shows each in its colour). */
+export const LEGEND_SWATCHES: Partial<Record<LayerId, RGB[]>> = {
+  history: [[240, 240, 240], [150, 40, 40], [150, 90, 200], [240, 210, 60], [230, 140, 50], [60, 200, 210], [210, 80, 80]],
+  water: [[70, 140, 210], [150, 210, 210], [226, 214, 176], [70, 150, 110], [200, 190, 90], [245, 248, 252]],
+};
 const TAGS: Array<[number, RGB]> = [[64, [240, 240, 240]], [4, [150, 40, 40]], [1, [150, 90, 200]], [8, [240, 210, 60]], [2, [230, 140, 50]], [16, [60, 200, 210]], [32, [210, 80, 80]]];
 
 /**
@@ -97,20 +102,20 @@ export function colourLayer(layer: LayerId, values: Float32Array, width: number,
     legend = 'Blue: oceanic crust · tan: continental · red: volcanic arcs';
   } else if (layer === 'crustAge') {
     for (let k = 0; k < values.length; k++) put(k, ramp(AGE, values[k]));
-    legend = 'Age of the crust: red young (at ridges) to blue old; continents (billions of years) darkest';
+    legend = 'Red young, blue old; continents darkest';
   } else if (layer === 'crustThickness') {
     for (let k = 0; k < values.length; k++) put(k, ramp(HEAT, Math.min(1, values[k] / 70)));
     legend = `Thickness of the crust: ${Math.round(range.min)} km (blue) to ${Math.round(range.max)} km (red)`;
   } else if (layer === 'boundaries') {
     for (let k = 0; k < values.length; k++) put(k, BOUNDARY[values[k] | 0] ?? BOUNDARY[0]);
-    legend = 'Plates parting (red: ridges, rifts) · closing (blue: trenches, collisions) · sliding past (green: transforms)';
+    legend = 'Red: parting · blue: closing · green: sliding past';
   } else if (layer === 'history') {
     for (let k = 0; k < values.length; k++) {
       const t = values[k] | 0;
       const hit = TAGS.find(([bit]) => t & bit);
       put(k, hit ? hit[1] : [40, 52, 64]);
     }
-    legend = 'What made the crust: white impacts · dark red flood basalts · purple sutures · yellow hotspot tracks · orange accreted · cyan rifts · red arcs';
+    legend = '■ impacts · ■ flood basalts · ■ sutures · ■ hotspot tracks · ■ accreted · ■ rifts · ■ arcs';
   } else if (layer === 'sediment') {
     for (let k = 0; k < values.length; k++) put(k, ramp([[0, [30, 34, 40]], [0.5, [120, 100, 70]], [3, [220, 190, 130]], [10, [255, 240, 200]]], values[k]));
     legend = `Sediment laid down: up to ${range.max.toFixed(1)} km`;
@@ -120,10 +125,10 @@ export function colourLayer(layer: LayerId, values: Float32Array, width: number,
       const t = Math.max(0, Math.log10(Math.max(1, values[k])) - 4) / Math.max(0.1, top - 4);
       put(k, ramp([[0, [18, 24, 32]], [0.4, [30, 70, 120]], [0.8, [70, 150, 230]], [1, [200, 240, 255]]], t));
     }
-    legend = 'Water draining through: the brighter, the larger the river (where rain falls, by latitude)';
+    legend = 'Brighter: more water, larger rivers';
   } else if (layer === 'temperature' || layer === 'temperatureMonth') {
     for (let k = 0; k < values.length; k++) put(k, ramp(TEMPERATURE, values[k]));
-    legend = `Temperature at the surface: ${Math.round(range.min).toLocaleString('en')} °C to ${Math.round(range.max).toLocaleString('en')} °C${range.max > 50 ? ' (above 50 °C: dark red, then purple and pink, white at 3,000 °C)' : ''}${range.min < -50 ? ' (below −50 °C: violet darkening to black)' : ''}`;
+    legend = `Temperature at the surface: ${Math.round(range.min).toLocaleString('en')} °C to ${Math.round(range.max).toLocaleString('en')} °C${range.max > 50 ? ' (over 50 °C: dark red → purple → pink → white at 3,000 °C)' : ''}${range.min < -50 ? ' (below −50 °C: violet darkening to black)' : ''}`;
   } else if (layer === 'precipitation' || layer === 'precipitationMonth') {
     const yearly = layer === 'precipitation';
     const RAIN: Array<[number, RGB]> = yearly
@@ -133,7 +138,7 @@ export function colourLayer(layer: LayerId, values: Float32Array, width: number,
     legend = `Rain and snow ${yearly ? 'over the year' : 'in the month'}: ${Math.round(range.min)} to ${Math.round(range.max).toLocaleString('en')} mm (brown dry, green, blue wet)`;
   } else if (layer === 'currents') {
     for (let k = 0; k < values.length; k++) put(k, ramp([[-5, [40, 90, 200]], [-1, [120, 150, 190]], [0, [60, 66, 74]], [1, [200, 150, 110]], [5, [220, 70, 40]]], values[k]));
-    legend = 'The sea\'s currents: red where they warm the surface (western sides of oceans, the high-latitude drift), blue where they cool it (eastern sides)';
+    legend = 'Red: warming · blue: cooling';
   } else if (layer === 'runoff') {
     for (let k = 0; k < values.length; k++) put(k, ramp([[0, [190, 170, 130]], [50, [200, 200, 150]], [200, [120, 180, 150]], [600, [50, 140, 190]], [1500, [30, 70, 160]], [3000, [20, 30, 110]]], values[k]));
     legend = `Water running off the land: up to ${Math.round(range.max).toLocaleString('en')} mm a year (what the rain leaves after evaporation)`;
@@ -148,14 +153,14 @@ export function colourLayer(layer: LayerId, values: Float32Array, width: number,
     // Kinds of water (hydrology.ts WATER): land, sea, lake, salt lake, salt flat, river, floodplain, wetland, delta, ice.
     const KIND: RGB[] = [[58, 62, 56], [18, 46, 92], [70, 140, 210], [150, 210, 210], [226, 214, 176], [60, 120, 230], [90, 170, 150], [70, 150, 110], [200, 190, 90], [245, 248, 252]];
     for (let k = 0; k < values.length; k++) put(k, KIND[values[k] | 0] ?? KIND[0]);
-    legend = 'Blue lakes and rivers · pale teal salt lakes · sand salt flats · green wetlands and floodplains · gold deltas · white ice sheets';
+    legend = '■ lakes and rivers · ■ salt lakes · ■ salt flats · ■ wetlands · ■ deltas · ■ ice sheets';
   } else if (layer === 'iceThickness') {
     for (let k = 0; k < values.length; k++) put(k, values[k] < 1 ? [40, 48, 56] : ramp([[1, [170, 200, 225]], [500, [205, 225, 242]], [2000, [235, 244, 252]], [4000, [255, 255, 255]]], values[k]));
     legend = `Ice sheets: up to ${Math.round(range.max).toLocaleString('en')} m thick`;
   } else if (layer === 'provenance') {
     // (D161) Crust made by events placed on the timeline (edits) against the simulation's own.
     for (let k = 0; k < values.length; k++) put(k, (values[k] | 0) & 128 ? [240, 150, 40] : [64, 82, 100]);
-    legend = 'Orange: made by events you placed on the timeline (edits) · blue-grey: the simulation\'s own';
+    legend = 'Orange: your edits · blue-grey: the simulation\'s own';
   } else if (layer === 'koppen') {
     for (let k = 0; k < values.length; k++) { const i = values[k] | 0; put(k, i ? (KOPPEN[i - 1][2] as unknown as RGB) : [16, 30, 52]); }
     const seen = new Set<number>();
@@ -176,7 +181,7 @@ export function colourLayer(layer: LayerId, values: Float32Array, width: number,
     legend = `Rock at the surface: ${[...counts].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([i]) => ROCK_INFO[ROCK_IDS[i]].name.toLowerCase()).join(', ')}… (from what each place's crust has been through)`;
   } else if (layer === 'ice') {
     for (let k = 0; k < values.length; k++) put(k, ramp([[0, [40, 60, 50]], [0.3, [120, 150, 170]], [0.7, [200, 220, 235]], [1, [250, 252, 255]]], values[k]));
-    legend = 'Ice and snow: the share of the year a place lies under them';
+    legend = 'White: covered all year · dark: never';
   } else {
     const span = range.max - range.min || 1;
     for (let k = 0; k < values.length; k++) put(k, ramp(HEAT, (values[k] - range.min) / span));

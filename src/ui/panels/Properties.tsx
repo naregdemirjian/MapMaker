@@ -8,12 +8,13 @@ import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../components/FlatBuild.tsx';
 import { useStore, store, type DialogName, type MenuItem, type AppStore } from '../store.ts';
 import { storyNow } from '../story-state.ts';
-import { entityMenu, eventMenu, deleteChanges } from '../components/ContextMenu.tsx';
+import { entityMenu, eventMenu, deleteChanges, deleteEntitiesAsked, deleteEventsAsked } from '../components/ContextMenu.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
-import { isBaseEvent, MAIN_BRANCH, type EffectRow } from '../../world-model/schema.ts';
-import { basemapSourceOf, worldSettings, terrainSourceOf, isSpaceMap, isGeologicalMap, simOf, statisticsOf, spaceSettingsOf } from '../../world-model/world-settings.ts';
+import { isBaseEvent, MAIN_BRANCH, type EffectRow, type MapSpaceRow } from '../../world-model/schema.ts';
+import { seaLevelPoints, sculptOf, basemapSourceOf, worldSettings, terrainSourceOf, isSpaceMap, isGeologicalMap, simOf, statisticsOf, spaceSettingsOf, planetOf } from '../../world-model/world-settings.ts';
+import { SolarScale } from '../components/SpaceView.tsx';
 import { parseJSON, isUntracked, resolutionOf, type TransitionSpec } from '../../temporal-engine/engine.ts';
 import type { World } from '../../world-model/world.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
@@ -23,12 +24,12 @@ import { CountryFillSection, FillSwatch } from '../components/CountryFill.tsx';
 import { groupMembers, lookedEntity } from '../../domain/group-looks.ts';
 import { CountryLookSection, LayerLookSection } from '../components/LookEditor.tsx';
 import { CountryBordersSection, LayerBordersSection } from '../components/BorderEditor.tsx';
-import { CharacterSection } from '../components/Characters.tsx';
+import { CharacterSection, placementMode } from '../components/Characters.tsx';
 import { changeSpanText } from '../components/RecordLength.tsx';
-import { ChangePanel, changesOf, describeEffect, animationName, changeOwners } from '../components/ChangePanel.tsx';
+import { ChangePanel, changesOf, describeEffect, animationName, changeOwners, aboutKm2, momentText } from '../components/ChangePanel.tsx';
 import { eventScreenSeconds, eventTransitionLook, TRANSITION_LOOKS } from '../../presentation/sequence.ts';
 import { CountryHistorySection } from '../components/CountryHistory.tsx';
-import { NamesSection } from '../components/Names.tsx';
+import { NamesSection, renameFromAsked } from '../components/Names.tsx';
 import { FeaturePanel } from '../components/Features.tsx';
 import { RelationsSection } from '../components/Relations.tsx';
 import { PicturesSection } from '../components/Pictures.tsx';
@@ -42,7 +43,18 @@ import { DisasterPanel } from '../components/Disasters.tsx';
 import { disasterThings } from '../../domain/disaster-things.ts';
 import { coastBorderOf, overSeaOf, COAST_BORDERS, type CoastBorder } from '../../render-engine/border-look.ts';
 import { PropGroup } from '../shell/Group.tsx';
-import { HelpNote } from '../components/Help.tsx';
+import { sculpted } from '../../terrain/sculpt-cache.ts';
+import { stampsAt } from '../../terrain/sculpt.ts';
+import { heightAt } from '../../terrain/grid.ts';
+import { seaLevelAt } from '../../terrain/sea-level.ts';
+import { Modal, PlanetChooser, newSeed } from '../components/Dialogs.tsx';
+import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
+import { globeScope } from '../map-views.ts';
+import { NameInPlace, ColourSquare, MoreSettings, GrowText } from './PropParts.tsx';
+import { renameMap } from '../../domain/links.ts';
+import { HelpNote, Help } from '../components/Help.tsx';
+import { countryChangeTimes } from '../country-changes.ts';
+import { showOnMap } from '../go-there.ts';
 import { DesignButton } from './Looks.tsx';
 import { InlineDialog } from '../shell/DialogFrame.tsx';
 import { ShowDialog } from '../components/ShowDialog.tsx';
@@ -57,44 +69,106 @@ import { listedHere } from '../events-here.ts';
 import { endAfter } from '../../domain/event-types.ts';
 
 /**
- * The setting-up of the map being viewed: its geography, terrain and lakes, sea level, calendar, statistics,
- * the look of its stars, its planet. In Properties with nothing selected (D202).
+ * The setting-up of the map being viewed, in Map Studio's Properties with nothing selected (D202): the look of its stars,
+ * its planet, its geography. (D530, mapstudio-22, -23, dialogs-25) The links that repeated the folded groups below
+ * (what the map shows, sea level, calendar, statistics) are gone: each group opens in its own window from its title.
+ * Present-day borders stay in View › Guides (mapstudio-30); the credits are in Help (mapstudio-29).
  */
 function MapSetup() {
   const s = useStore();
   const currentSpace = s.world!.get('map_space', s.spaceId);
+  const [giving, setGiving] = useState(false);
+  const source = terrainSourceOf(currentSpace);
+  // (D530, mapstudio-6) A blank planet: all sea, with a way to give it land of its own.
+  const blank = !!currentSpace && currentSpace.kind === 'sphere' && !isSpaceMap(currentSpace) && !source && !isGeologicalMap(currentSpace);
   return (
     <>
-        {currentSpace && isSpaceMap(currentSpace) && (
-          <button className="link pad-link" onClick={() => s.set({ dialog: 'sky-look' })} data-testid="open-sky-look" title="The stars' colours, shapes, glows and spikes, the sky, the lines and names, a flat chart, and how realms are drawn">How the stars look…</button>
-        )}
+        {/* (space-56) Named as the drawer it opens: the solar system's, the galaxy's or the stars'. */}
+        {currentSpace && isSpaceMap(currentSpace) && (() => { const c = spaceSettingsOf(currentSpace)?.catalogue; return (
+          <button className="link pad-link" onClick={() => s.set({ dialog: 'sky-look' })} data-testid="open-sky-look" title="Colours, shapes, glows, the sky, the lines and names, a flat chart, and how realms are drawn">{c === 'solar' ? 'How the solar system looks…' : c === 'galaxy' ? 'How the galaxy looks…' : 'How the stars look…'}</button>
+        ); })()}
+        {/* (space-8, mapstudio-131) A solar system's distances here too (a way to see it, not a step of Undo). */}
+        {currentSpace && spaceSettingsOf(currentSpace)?.catalogue === 'solar' && s.seenSpace(currentSpace)?.layout !== 'side-by-side' && <SolarScale spaceId={currentSpace.id} scale={s.seenSpace(currentSpace)?.scale === 'true' ? 'true' : 'compressed'} />}
         {currentSpace && spaceSettingsOf(currentSpace)?.galaxy?.kind === 'invented' && (
           <button className="link pad-link" onClick={() => s.set({ dialog: 'galaxy-studio', studioSpaceId: currentSpace.id })} data-testid="open-galaxy-studio" title="Its shape, arms and star systems, in the Galaxy Studio">Edit the galaxy…</button>
         )}
-        {currentSpace && simOf(currentSpace) && (
-          <button className="link pad-link" onClick={() => s.set({ dialog: 'planet-studio', studioSpaceId: currentSpace.id })} data-testid="open-planet-studio" title="The planet's star, orbit, interior, air, water and history: change them and simulate its history again">Open in the Planet Studio…</button>
+        {/* (planets-28) The Planet Studio from every page, not only Map Studio. */}
+        {currentSpace && simOf(currentSpace) && <OpenPlanetStudio spaceId={currentSpace.id} />}
+        {/* (mapstudio-123) The Terrain tool named where the map is described, besides its icon and key T. */}
+        {currentSpace && source && currentSpace.kind === 'sphere' && !isSpaceMap(currentSpace) && !isGeologicalMap(currentSpace) && s.pageNow() === 'map' && s.tool !== 'sculpt' && (
+          <button className="link pad-link" onClick={() => s.set({ tool: 'sculpt' })} title="Raise and lower ground, draw ranges, valleys, rivers, paint land and sea (the Terrain tool, T)" data-testid="shape-terrain">Shape the terrain (T)</button>
         )}
-        {currentSpace && currentSpace.kind !== 'plane' && !isSpaceMap(currentSpace) && (
+        {/* (D530, mapstudio-6; planets-10) A blank planet given land of its own; a generated one's land made again. */}
+        {currentSpace && !isGeologicalMap(currentSpace) && !isSpaceMap(currentSpace) && <PlanetLand spaceId={currentSpace.id} />}
+        {currentSpace && currentSpace.kind !== 'plane' && !isSpaceMap(currentSpace) && !isGeologicalMap(currentSpace) && source !== 'planet' && source !== 'sim' && (
           <div className="world-options">
-            {!isGeologicalMap(currentSpace) && <label className="check" title="Land, lakes and coastlines from Natural Earth, drawn under the territories">
-              <input type="checkbox" data-testid="basemap-toggle" checked={basemapSourceOf(currentSpace) === 'natural-earth'}
-                onChange={(e) => s.execute((wd) => cmd.setWorldBasemap(wd, currentSpace.id, e.target.checked ? 'natural-earth' : 'none'))} /> Earth's geography
-            </label>}
-            {basemapSourceOf(currentSpace) === 'natural-earth' && (
-              <label className="check" title="Today's country borders as a drawing aid. Never exported.">
-                <input type="checkbox" data-testid="reference-borders-toggle" checked={s.referenceBorders} onChange={(e) => s.set({ referenceBorders: e.target.checked })} /> Present-day borders (guide)
-              </label>
-            )}
-            <button className="link" onClick={() => s.set({ dialog: 'show' })} data-testid="open-show-lakes" title="Terrain, which lakes are shown (from what size), coastlines, and the rest">Terrain, lakes and what is shown…</button>
-            {basemapSourceOf(currentSpace) === 'natural-earth' && (
-              <button className="link" onClick={() => s.set({ dialog: 'sea-level' })} data-testid="open-sea-level" title="The sea higher or lower than today's at dates you choose; the coasts follow it">Sea level over time…</button>
-            )}
-            <button className="link" onClick={() => s.panelOrDialog('calendar', 'calendar')} data-testid="open-calendar" title="The calendar this map's dates are written, typed and chosen in: the Gregorian, or one of its own">Calendar: {calendarNow().name}…</button>
-            <button className="link" onClick={() => s.panelOrDialog('statistics', 'statistics')} data-testid="open-statistics" title="Numbers kept over time (an economy, an army, the dead of a war), shown counting in shots' texts as {name}">Statistics ({statisticsOf(currentSpace).length})…</button>
-            <button className="link" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources">Data sources and credits</button>
+            <EarthLandBox space={currentSpace} />
           </div>
         )}
     </>
+  );
+}
+
+/**
+ * (D530, mapstudio-32) The box that lays Natural Earth's land, lakes and coasts on a map, named for what it does: on an
+ * Earth map the real Earth's own; elsewhere laying them on. On a generated planet (where ticking it shows the Earth's
+ * land and heights instead of its own) it waits under "More" at the foot.
+ */
+function EarthLandBox({ space }: { space: MapSpaceRow }) {
+  const s = useStore();
+  const sp = s.world!.get('map_space', space.id)!;
+  const on = basemapSourceOf(sp) === 'natural-earth';
+  const earthMap = on && globeScope(sp) === 'earth';
+  return (
+    <label className="check" title="Land, lakes and coastlines from Natural Earth, drawn under the territories; untick to leave them out (ticked again, they are back)">
+      <input type="checkbox" data-testid="basemap-toggle" checked={on}
+        onChange={(e) => s.execute((wd) => cmd.setWorldBasemap(wd, sp.id, e.target.checked ? 'natural-earth' : 'none'))} /> {earthMap ? 'The real Earth\'s land, lakes and coasts' : 'Lay the real Earth\'s land on this map'}
+    </label>
+  );
+}
+
+/** (space-56, planets-65) What the map is, in a few words. */
+function mapKindLine(sp: MapSpaceRow): string {
+  if (isSpaceMap(sp)) { const st = spaceSettingsOf(sp); return st?.catalogue === 'solar' ? (st.own ? 'A solar system of your own' : 'Our solar system') : st?.catalogue === 'galaxy' ? (st.galaxy?.kind === 'milkyway' ? 'The Milky Way' : 'A galaxy of your own') : st?.catalogue === 'invented' ? 'A map of invented stars' : 'The stars around the Sun'; }
+  if (sp.kind === 'plane') return `A flat map, ${flatSizeText(sp)}`;
+  const r = `radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`;
+  return simOf(sp) ? `A planet simulated with simplified models (plate tectonics, isostasy, erosion and sediment, climate), ${r}` : `A globe, ${r}`;
+}
+
+/** (planets-28) The Planet Studio opened on a simulated planet's map. */
+function OpenPlanetStudio({ spaceId }: { spaceId: string }) {
+  return <button className="link pad-link" onClick={() => store.set({ dialog: 'planet-studio', studioSpaceId: spaceId })} data-testid="open-planet-studio" title="Change the planet's star, orbit, air, water or history, and simulate again">Open in the Planet Studio…</button>;
+}
+
+/**
+ * (planets-10) A generated planet's land made again from its sliders, seed and preview, as it was made; (mapstudio-6) a
+ * blank planet given land of its own the same way. What is drawn on it stays; Undo brings the land before back.
+ */
+function PlanetLand({ spaceId }: { spaceId: string }) {
+  const s = useStore();
+  const sp = s.world?.get('map_space', spaceId);
+  const [open, setOpen] = useState(false);
+  const was = sp ? planetOf(sp) : null;
+  const [params, setParams] = useState<PlanetParams | null>(null);
+  if (!sp || sp.kind !== 'sphere' || flatOf(sp)) return null;
+  const source = terrainSourceOf(sp);
+  if (source && source !== 'planet') return null;
+  const blank = !source;
+  const start = () => { setParams(was ?? planetParamsOf({ seed: newSeed(), preset: 'earthlike' })); setOpen(true); };
+  if (!open || !params) return (
+    <div className="planet-land-offer">
+      <button className="link pad-link" onClick={start} data-testid="planet-land-open" title={blank ? 'Continents, seas and mountains for this planet, from sliders and a seed, as a generated planet has (what you drew stays)' : 'Its continents, seas and mountains made again from the sliders, seed and preview it was made with'}>{blank ? 'Give it land…' : 'Change this planet\'s land…'}</button>
+      {blank && <div className="muted small-note">A blank planet is all sea: give it land here, or draw on it in History.</div>}
+    </div>
+  );
+  return (
+    <div className="planet-land" data-testid="planet-land">
+      <PlanetChooser value={params} onChange={setParams} />
+      <div className="row-buttons">
+        <button className="primary small" onClick={() => { if (s.execute((w) => cmd.setPlanetLand(w, spaceId, params))) setOpen(false); }} data-testid="planet-land-apply">{blank ? 'Give it this land' : 'Use this land'}</button>
+        <button className="small" onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+    </div>
   );
 }
 
@@ -103,8 +177,7 @@ function LayerPanel({ id }: { id: string }) {
   const s = useStore();
   const w = s.world!;
   const layer = w.get('layer', id);
-  const [name, setName] = useState(layer?.name ?? '');
-  useEffect(() => { setName(layer?.name ?? ''); }, [id, layer?.name]);
+  const focusKey = useFocusRequest(s.focusName);
   if (!layer) return null;
   const currentSpace = w.get('map_space', layer.space_id);
   const feat = isFeatureKind(layer.kind), field = layer.kind === 'field';
@@ -112,10 +185,12 @@ function LayerPanel({ id }: { id: string }) {
   const layers = feat || field ? [] : [layer];
   return (
     <div className="panel" data-testid="layer-panel">
-      <h3>{layer.name}{(layer.kind === 'partition' || isFeatureKind(layer.kind)) && <DesignButton />}</h3>
+      {/* (mapstudio-105) Back to the map's own settings; (mapstudio-103) its looks are History's and the Looks studio's, not Map Studio's. */}
+      {s.pageNow() === 'map' && currentSpace && <button className="link back-to-map" onClick={() => s.set({ selection: null })} title="Back to this map's settings" data-testid="layer-back-to-map">‹ {currentSpace.name}</button>}
+      <h3 className="name-top"><NameInPlace value={layer.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => cmd.updateLayer(wd, id, { name: n }))} testId="layer-name" />{(layer.kind === 'partition' || isFeatureKind(layer.kind)) && s.pageNow() !== 'map' && <DesignButton />}</h3>
       <PropGroup id="layer:layer" title="Layer">
-        <div className="muted">{field ? 'Conditions (radiation, fire, floods, heatmaps)' : feat ? (layer.kind === 'area' ? 'Areas' : layer.kind === 'line' ? 'Lines' : 'Points') : layer.kind === 'partition' ? 'Territory: each place held by one country at a time' : 'Territory'}</div>
-        <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== layer.name && s.execute((wd) => cmd.updateLayer(wd, id, { name: name.trim() }))} data-testid="layer-name" data-keep="" /></label>
+        {/* (D549, properties-84) What the layer holds, in words. */}
+        <div className="muted">{field ? 'Conditions (radiation, fire, floods, heatmaps)' : feat ? (layer.kind === 'area' ? 'Areas: each drawn shape with its own name and owner, changing shape over time' : layer.kind === 'line' ? 'Lines: roads, routes, rivers or fronts, each with its own course over time' : 'Points: places marked, each where it stands over time') : layer.kind === 'partition' ? <>Territory<Help text="Each place is held by one country at a time." /></> : 'Territory'}</div>
         <label className="check"><input type="checkbox" checked={!!layer.visible} onChange={(ev) => s.execute((wd) => cmd.updateLayer(wd, id, { visible: ev.target.checked ? 1 : 0 }))} data-testid="layer-visible" /> Shown on the map</label>
       </PropGroup>
       {layers.length > 0 && currentSpace && terrainSourceOf(currentSpace) && <PropGroup id="layer:coast" title="Coast">
@@ -123,13 +198,13 @@ function LayerPanel({ id }: { id: string }) {
           const st = parseJSON<{ clipToLand?: boolean; coastBorder?: string }>(l.style, {}), mode = coastBorderOf(st);
           return (
             <div key={`clip-${l.id}`} className="layer-option">
-              <label className="check" title="Territory painted over the sea or lakes is not shown there. Untick for sea claims or maritime zones (or let one country's land carry on over the sea, in its panel).">
+              <label className="check" title="Hides territory over sea and lakes. Untick for sea claims, or allow it per country">
                 <input type="checkbox" data-testid="clip-to-land" checked={st.clipToLand !== false}
                   onChange={(e) => s.execute((wd) => cmd.setLayerClipToLand(wd, l.id, e.target.checked))} /> Territory ends at the coast
               </label>
               {/* How the borders meet the coast (D221): along the coastline, as drawn, or not at all. */}
               {st.clipToLand !== false && (
-                <label className="inline" title={COAST_BORDERS.find((m) => m.id === mode)!.hint}>Borders at the coast
+                <label className="coast-border-label" title={COAST_BORDERS.find((m) => m.id === mode)!.hint}>Borders at the coast
                   <select value={mode} onChange={(e) => s.execute((wd) => cmd.setLayerCoastBorder(wd, l.id, e.target.value as CoastBorder))} data-testid="coast-border">
                     {COAST_BORDERS.map((m) => <option key={m.id} value={m.id} title={m.hint}>{m.name}</option>)}
                   </select>
@@ -151,32 +226,38 @@ function GroupPanel({ id }: { id: string }) {
   const s = useStore();
   const w = s.world!;
   const g = w.get('entity_group', id);
-  const [name, setName] = useState(g?.name ?? '');
-  useEffect(() => setName(g?.name ?? ''), [id, g?.name]);
+  const focusKey = useFocusRequest(s.focusName);
   if (!g) return null;
   const members = groupMembers(w, id);
   const political = members.filter((e) => e.type_id === 'polity' || e.type_id === 'faction').map((e) => e.id);
+  const chosenNow = s.chosen('entity'), allChosen = members.length > 1 && members.every((m) => chosenNow.includes(m.id));
   return (
     <div className="panel" data-testid="group-panel">
-      <h3><span className="swatch big" style={{ background: g.color }} /> {g.name}<DesignButton /></h3>
-      <PropGroup id="group:identity" title="Group">
-        <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name.trim() !== g.name && s.execute((wd) => cmd.renameEntityGroup(wd, id, name.trim()))} data-testid="group-name" data-keep="" /></label>
-        {political.length > 0 && (
-          <label className="check" title="While locked, drawing over its countries leaves their land out, and they cannot be split, merged or annexed">
-            <input type="checkbox" checked={political.every((m) => cmd.isLocked(w, m))} onChange={(ev) => s.execute((wd) => cmd.setLocked(wd, political, ev.target.checked))} data-testid="group-locked" /> Locked: the land and borders of its countries stay as they are
+      <h3 className="name-top"><ColourSquare color={g.color} onPick={(c) => s.execute((wd) => cmd.setEntityGroupColor(wd, id, c))} testId="group-colour" /><NameInPlace value={g.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => cmd.renameEntityGroup(wd, id, n))} testId="group-name" /><DesignButton /></h3>
+      {political.length > 0 && <PropGroup id="group:identity" title="Group">
+        {(
+          <label className="check" title="Drawing skips their land; they can't be split, merged or annexed">
+            <input type="checkbox" checked={political.every((m) => cmd.isLocked(w, m))} onChange={(ev) => s.execute((wd) => cmd.setLocked(wd, political, ev.target.checked))} data-testid="group-locked" /> Lock its countries' land and borders
           </label>
         )}
-      </PropGroup>
+      </PropGroup>}
       <PropGroup id="group:members" title={`In it (${members.length})`}>
         {members.map((e) => (
           <div key={e.id} className="row" onClick={() => s.set({ selection: { kind: 'entity', id: e.id }, multi: null })} data-testid={`group-member-${e.name}`}>
             <FillSwatch entity={lookedEntity(w, e)} />{e.name}
+            {/* (D549, properties-64) Taken out with a small ×. */}
+            <button className="remove-x" title={`Take ${e.name} out of the group`} aria-label={`Take ${e.name} out of the group`} onClick={(ev) => { ev.stopPropagation(); s.execute((wd) => cmd.setEntitiesGroup(wd, [e.id], '')); }} data-testid={`group-member-out-${e.name}`}>×</button>
           </div>
         ))}
+        {(() => { const add = chosenNow.filter((c) => w.get('entity', c)?.group_id !== id); return add.length > 0 && <button className="small" onClick={() => s.execute((wd) => cmd.setEntitiesGroup(wd, add, id))} data-testid="group-add-chosen" title="Put what is chosen on the map into this group">+ Add the {add.length === 1 ? 'one' : add.length} chosen</button>; })()}
         {!members.length && <p className="muted">Nothing yet: choose countries, right-click, Move to "{g.name}".</p>}
-        {members.length > 1 && <button className="small" onClick={() => s.set({ multi: { kind: 'entity', ids: members.map((e) => e.id) }, selection: { kind: 'entity', id: members[0].id } })} data-testid="group-select-all">Choose all {members.length}</button>}
+        {/* (D547, properties-35) All its members chosen, the group still shown: the right-click menu and Delete act on them. */}
+        {members.length > 1 && (allChosen
+          ? <p className="muted small-text" data-testid="group-all-chosen">All {members.length} chosen on the map. <button className="link" onClick={() => s.set({ multi: null })}>Choose none</button></p>
+          : <button className="small" onClick={() => s.set({ multi: { kind: 'entity', ids: members.map((e) => e.id) } })} data-testid="group-select-all">Choose all {members.length}</button>)}
       </PropGroup>
-      <button onClick={() => { s.execute((wd) => cmd.deleteEntityGroup(wd, id)); s.set({ selection: null }); }} title="What is in it stays, in no group" data-testid="group-delete">Delete the group (keep what is in it)</button>
+      {/* (D547, properties-49) Deleting looks the same everywhere: a red button at the foot. */}
+      <button className="danger" onClick={() => { s.execute((wd) => cmd.deleteEntityGroup(wd, id)); s.set({ selection: null }); }} title="What is in it stays, in no group" data-testid="group-delete">Delete group only</button>
     </div>
   );
 }
@@ -192,8 +273,10 @@ export function Inspector() {
     <div className="properties-panel" ref={box}>
       <ManyChosen />
       {!sel && !s.flatMany.length && (storyItemHere(s) ? <StoryItemPanel /> : <MapPanel />)}
-      {sel?.kind === 'entity' && <EntityPanel id={sel.id} />}
-      {sel?.kind === 'event' && <EventPanel id={sel.id} />}
+      {/* (D530, mapstudio-85) On Map Studio a country, city or event chosen is a short summary; its editors are History's. */}
+      {(sel?.kind === 'entity' || sel?.kind === 'event') && s.pageNow() === 'map' && <StudioSummary kind={sel.kind} id={sel.id} />}
+      {sel?.kind === 'entity' && s.pageNow() !== 'map' && <EntityPanel id={sel.id} />}
+      {sel?.kind === 'event' && s.pageNow() !== 'map' && <EventPanel id={sel.id} />}
       {sel?.kind === 'point' && <PointPanel lon={sel.lon} lat={sel.lat} />}
       {sel?.kind === 'feature' && <FeaturePanel id={sel.id} />}
       {sel?.kind === 'disaster' && <DisasterPanel id={sel.id} />}
@@ -221,6 +304,27 @@ function StoryItemPanel() {
       <h2>{kind}{words ? `: ${words.split('\n')[0].slice(0, 60)}` : ''}</h2>
       <p className="muted">On the story line. Its settings are in Story line design.</p>
       <button className="small" onClick={() => { store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); }} data-testid="story-item-settings">Its settings…</button>
+    </div>
+  );
+}
+
+/**
+ * (D530, mapstudio-85) A country, city or event chosen on Map Studio, in short: its name, kind, colour and dates, its
+ * own map ("Create a map…", "Link a map…"), and "Open in History ›" for the full panel (History's and the Timeline's).
+ */
+function StudioSummary({ kind, id }: { kind: 'entity' | 'event'; id: string }) {
+  const s = useStore();
+  const w = s.world!;
+  const e = kind === 'entity' ? w.get('entity', id) : null, ev = kind === 'event' ? w.get('event', id) : null;
+  if (!e && !ev) return null;
+  const type = e ? w.get('entity_type', e.type_id)?.name : ev ? w.get('event_type', ev.type_id)?.name : '';
+  const span = ev ? `${fmt(fromStore(ev.start_day, ev.start_ms), 'day')}${ev.end_day !== null && ev.end_day !== undefined ? ` – ${fmt(fromStore(ev.end_day, ev.end_ms ?? 0), 'day')}` : ''}` : '';
+  return (
+    <div className="panel studio-summary" data-testid="studio-summary">
+      <h3>{e ? <span className="swatch big" style={{ background: e.color }} /> : <TypeDot typeId={ev!.type_id} />} {e?.name ?? ev?.name}</h3>
+      <div className="muted">{type}{span ? ` · ${span}` : ''}</div>
+      {e && e.type_id !== 'body' && <ThingMaps thing={{ entity: id }} />}
+      <button className="primary small" onClick={() => s.jumpTo('history')} data-testid="open-in-history">Open in History ›</button>
     </div>
   );
 }
@@ -255,66 +359,157 @@ function ManyChosen() {
   );
 }
 
-/** A settings window shown in place in Properties (D209), folded at first; while the same window is open over everything, a note instead. */
-function InlineSettings({ id, title, dialog, children }: { id: string; title: string; dialog: DialogName; children: React.ReactNode }) {
+/**
+ * A settings window shown in place in Properties (D209), folded at first; while the same window is open over everything,
+ * a note instead. (D530, dialogs-25) A small ⧉ on its title opens it in its own window.
+ */
+function InlineSettings({ id, title, dialog, children, open }: { id: string; title: string; dialog: DialogName; children: React.ReactNode; open?: () => void }) {
   const s = useStore();
   return (
-    <PropGroup id={id} title={title} folded>
+    <PropGroup id={id} title={title} folded action={<button className="link prop-window" onClick={() => (open ? open() : s.set({ dialog }))} title={`Open ${title.replace(/:.*/, '')} in its own window`} aria-label={`Open ${title} in its own window`} data-testid={`window-${id.replace(':', '-')}`}>⧉</button>}>
       {s.dialog === dialog ? <p className="muted">Open in its own window.</p> : <InlineDialog.Provider value={true}>{children}</InlineDialog.Provider>}
     </PropGroup>
   );
 }
 
+/** (D530, mapstudio-122) What a map of space is, in words: "Our solar system, on the date viewed". */
+function spaceWords(sp: MapSpaceRow): string {
+  const st = spaceSettingsOf(sp);
+  if (!st) return 'A map of space';
+  if (st.catalogue === 'galaxy') return st.galaxy?.kind === 'invented' ? 'A galaxy of your own' : 'The Milky Way';
+  if (st.catalogue === 'solar') {
+    if (!st.own) return 'Our solar system, on the date viewed';
+    const own = ownSystemOn(sp), n = (k: string) => own?.bodies.filter((b) => b.kind === k).length ?? 0;
+    const part = (k: string, one: string, many: string) => (n(k) ? `${n(k)} ${n(k) === 1 ? one : many}` : '');
+    const said = [part('star', 'star', 'stars'), part('planet', 'planet', 'planets'), part('moon', 'moon', 'moons')].filter(Boolean).join(', ');
+    return `Your own solar system: ${said || 'empty yet'}`;
+  }
+  return `Stars within ${Math.round(st.radiusLy).toLocaleString()} light-years`;
+}
+
 /**
  * The map being viewed, in Properties when nothing is selected (D202): what it is, and in Map Studio its setting-up
  * (D235: its geography, terrain and lakes, sea level and calendar are set up there only; elsewhere a link leads there).
+ * (D530, mapstudio-31) In Map Studio by the page's work: the ground first (the map, its terrain and what it shows, its
+ * sea level), then its calendar and its links to other maps; its statistics are the Timeline's and Map › Statistics…
+ * (mapstudio-26); the credits a faint link at the foot (mapstudio-29).
  */
 function MapPanel() {
   const s = useStore();
-  const sp = s.world!.get('map_space', s.spaceId);
+  const w = s.world!;
+  const sp = w.get('map_space', s.spaceId);
+  const focusKey = useFocusRequest(s.focusName);
   if (!sp) return <QuickStart />;
-  const studio = s.pageNow() === 'map';
-  return (
-    <div className="panel" data-testid="map-panel">
-      <h3>{sp.name}</h3>
+  const page = s.pageNow(), studio = page === 'map';
+  const source = terrainSourceOf(sp);
+  const generated = source === 'planet' || source === 'sim';
+  // (planets-65) A simulated planet said as one.
+  const kindLine = isSpaceMap(sp) ? spaceWords(sp) : source === 'earth' && sp.kind !== 'plane' ? 'The Earth (a globe)' : mapKindLine(sp);
+  const show = <InlineSettings id="map:show" title="What the map shows" dialog="show"><ShowDialog /></InlineSettings>;
+  const calendar = <InlineSettings id="map:calendar" title={isGeologicalMap(sp) ? 'Dates: millions of years ago' : `Calendar: ${calendarNow().name}`} dialog="calendar" open={() => s.panelOrDialog('calendar', 'calendar')}><CalendarDialog /></InlineSettings>;
+  // (D547, history-17) On History and the Timeline, nothing chosen: the map's name, what a click shows here, the guide
+  // and the way to Map Studio (History) or the story in a few numbers (Timeline); the rest folded under "About this map".
+  const brief = page === 'history' || page === 'timeline';
+  const guide = basemapSourceOf(sp) === 'natural-earth' && (
+    <label className="check" title="Today's country borders as a drawing aid. Never exported. Also in View › Guides.">
+      <input type="checkbox" data-testid="reference-borders-toggle" checked={s.referenceBorders} onChange={(e) => s.set({ referenceBorders: e.target.checked })} /> Present-day borders (guide)
+    </label>
+  );
+  const about = <>
       <PropGroup id="map:map" title="This map">
-        <div className="muted">{isSpaceMap(sp) ? 'A map of space' : sp.kind === 'plane' ? `A flat map, ${flatSizeText(sp)}` : `A globe, radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`}</div>
+        <div className="muted" data-testid="map-kind-line">{kindLine}</div>
         {studio ? <>
           {flatOf(sp) && <FlatMapProperties />}
           <div className="map-setup" data-testid="map-setup"><MapSetup /></div>
-          {/* (flatcity-106) On a flat map the fold "What is shown" below (and View › What the map shows…) has it. */}
-          {!flatOf(sp) && <button className="link" onClick={() => s.set({ dialog: 'show' })} data-testid="map-open-show" title="What the map shows while you work and in presentations and exports">What the map shows…</button>}
         </> : <>
-          {basemapSourceOf(sp) === 'natural-earth' && (
-            <label className="check" title="Today's country borders as a drawing aid. Never exported.">
-              <input type="checkbox" data-testid="reference-borders-toggle" checked={s.referenceBorders} onChange={(e) => s.set({ referenceBorders: e.target.checked })} /> Present-day borders (guide)
-            </label>
-          )}
-          <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio…</button>
+          {/* (planets-28) The Planet Studio from every page, not only Map Studio. */}
+          {simOf(sp) && <OpenPlanetStudio spaceId={sp.id} />}
+          {page !== 'history' && guide}
+          {page !== 'history' && <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio…</button>}
         </>}
       </PropGroup>
-      {/* (D441) What this map is on another map, and the maps of its own places. */}
       {/* (D451) A solar system of the user's own: what it holds. */}
       <OwnBodiesGroup />
-      <MapLinkGroup />
-      {/* The map's settings in place (D209), folded until opened; each also opens in its own window from the menus. */}
+      {/* (D548, views-16) Links are not shown on the Timeline page; in Map Studio further down. */}
+      {!studio && page !== 'timeline' && <MapLinkGroup />}
+      {/* The map's settings in place (D209), folded until opened; each also opens in its own window from its title and the menus.
+          (D547, dialogs-24) The speed of the working view is in Edit › Settings only. */}
       {flatOf(sp) ? (
-        // (flatcity-50) On a flat map the three rarer settings wait under one "More" at the foot.
+        // (flatcity-50) On a flat map the rarer settings wait under one "More" at the foot.
         <PropGroup id="map:more" title="More" folded>
-          <InlineSettings id="map:show" title="What is shown" dialog="show"><ShowDialog /></InlineSettings>
-          {studio && <InlineSettings id="map:calendar" title="Calendar" dialog="calendar"><CalendarDialog /></InlineSettings>}
-          <InlineSettings id="map:speed" title="Speed of the working view" dialog="settings"><SettingsDialog /></InlineSettings>
+          {show}
+          {studio && calendar}
         </PropGroup>
       ) : <>
-        {!isSpaceMap(sp) && <InlineSettings id="map:show" title="What is shown" dialog="show"><ShowDialog /></InlineSettings>}
+        {!isSpaceMap(sp) && show}
         {studio && basemapSourceOf(sp) === 'natural-earth' && <InlineSettings id="map:sea" title="Sea level over time" dialog="sea-level"><SeaLevelDialog /></InlineSettings>}
-        {studio && !isSpaceMap(sp) && <InlineSettings id="map:calendar" title="Calendar" dialog="calendar"><CalendarDialog /></InlineSettings>}
+        {studio && !isSpaceMap(sp) && calendar}
         {/* (D520, properties-21) Not on the Timeline page: its Statistics tab beside Groups shows the same. */}
-        {!isSpaceMap(sp) && sp.kind !== 'plane' && s.pageNow() !== 'timeline' && <InlineSettings id="map:statistics" title="Statistics" dialog="statistics"><StatisticsDialog /></InlineSettings>}
-        <InlineSettings id="map:speed" title="Speed of the working view" dialog="settings"><SettingsDialog /></InlineSettings>
+        {!studio && !isSpaceMap(sp) && sp.kind !== 'plane' && page !== 'timeline' && <InlineSettings id="map:statistics" title="Statistics" dialog="statistics"><StatisticsDialog /></InlineSettings>}
       </>}
-      <PropGroup id="map:start" title="Getting started"><QuickStart folds /></PropGroup>
+      {/* (D441) What this map is on another map, and the maps of its own places. */}
+      {studio && <MapLinkGroup />}
+      {/* (D530, mapstudio-32) On a generated planet the Earth's land, which would show instead of its own, waits here. */}
+      {studio && generated && <PropGroup id="map:earth-more" title="More" folded><div className="world-options"><EarthLandBox space={sp} /></div></PropGroup>}
+  </>;
+  return (
+    <div className="panel" data-testid="map-panel">
+      <h3 className="name-top"><NameInPlace value={sp.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => renameMap(wd, sp.id, n))} testId="map-name" title="The map's name: click to change it" /></h3>
+      {brief ? <>
+        <p className="muted" data-testid="map-panel-hint">Click a country, a city or an event to see it here.</p>
+        {page === 'history' && <div className="map-brief">
+          {guide}
+          <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio…</button>
+        </div>}
+        {page === 'timeline' && <StorySummary />}
+        {/* (D550, properties-58) A new event in view on the Timeline page, at the date viewed. */}
+        {page === 'timeline' && <button className="small" onClick={() => s.set({ dialog: 'new-event' })} data-testid="map-new-event" title="A new event starting on the date viewed (Ctrl+E)">+ New event on {momentText(s.time)}…</button>}
+        <PropGroup id="map:about" title="About this map" folded>{about}</PropGroup>
+      </> : about}
+      <StartGroup />
+      {studio && <button className="link faint-credits" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources" title="Where the map's data comes from (also Help › Data sources and credits…)">Credits</button>}
     </div>
+  );
+}
+
+/** (D547, history-17) The Timeline page, nothing chosen: the story in a few numbers. */
+function StorySummary() {
+  const s = useStore(), w = s.world!;
+  const facts = eventFacts(w);
+  const evs = w.all('event').filter((ev) => !isBaseEvent(ev.id) && listedHere(ev));
+  if (!evs.length) return <p className="muted" data-testid="story-summary">No events yet: double-click empty time on the timeline for one.</p>;
+  let first = fromStore(evs[0].start_day, evs[0].start_ms), last = first;
+  for (const ev of evs) {
+    const a = fromStore(ev.start_day, ev.start_ms), b = ev.end_day !== null ? fromStore(ev.end_day, ev.end_ms ?? 0) : a;
+    if (compare(a, first) < 0) first = a;
+    if (compare(b, last) > 0) last = b;
+  }
+  const toDraw = evs.filter((ev) => !facts.has(ev.id)).length, groups = w.all('event_group').length;
+  return (
+    <div className="story-summary" data-testid="story-summary">
+      <div>{fmt(first, 'year')} to {fmt(last, 'year')}</div>
+      <div>{evs.length.toLocaleString('en')} {evs.length === 1 ? 'event' : 'events'}{toDraw ? `, ${toDraw.toLocaleString('en')} still to draw` : ''}</div>
+      {groups > 0 && <div>{groups} {groups === 1 ? 'group' : 'groups'}</div>}
+    </div>
+  );
+}
+
+const START_KEY = 'mapmaker.startFolded';
+/**
+ * (D547, dialogs-38) Getting started opens by itself only while the project is new (no country, city or event yet);
+ * then it waits folded in the same place. Folded by hand once, it stays folded in every project.
+ */
+function StartGroup() {
+  const s = useStore(), w = s.world!;
+  let byHand = false;
+  try { byHand = localStorage.getItem(START_KEY) === '1'; } catch { /* storage may be unavailable */ }
+  const fresh = !byHand && !w.all('entity').some((e) => e.type_id !== 'body') && !w.all('event').some((ev) => !isBaseEvent(ev.id));
+  // (D537, history-16) Once the map has a country: one line with its ? (Help › Getting started shows it too).
+  if (!fresh && w.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction'))
+    return <div className="muted start-line" data-testid="quick-start-line">Getting started <Help label="Getting started"><QuickStart /></Help></div>;
+  return (
+    <PropGroup id={fresh ? 'map:start-new' : 'map:start'} title="Getting started" folded={!fresh}
+      onToggle={(open) => { if (fresh && !open) try { localStorage.setItem(START_KEY, '1'); } catch { /* storage may be unavailable */ } }}><QuickStart folds /></PropGroup>
   );
 }
 
@@ -323,13 +518,43 @@ function MapPanel() {
  * its building tools, so its first steps are those; the country steps are History's. In the Properties panel it is
  * first-day help: in full on the first visit, then one line with its ? (`folds`); Help › Getting started shows it all.
  */
+/** (dialogs-106, D555) A step's place named as a link that goes there (closing Help › Getting started if open). */
+function Go({ to, children }: { to: () => void; children: React.ReactNode }) {
+  return <button className="link step-go" onClick={() => { if (store.dialog === 'getting-started') store.set({ dialog: null }); to(); }}>{children}</button>;
+}
+
 export function QuickStart({ folds = false }: { folds?: boolean }) {
   const sp = store.world?.get('map_space', store.spaceId);
   const flat = !!flatOf(sp);
   // (D508, history-14) Each kind of map its own first steps: a solar system of the user's own is filled with bodies;
   // other space maps with powers, their star systems and lanes; flat and city maps with the building tools.
   const own = isSpaceMap(sp) && !!ownSystemOn(sp), space = isSpaceMap(sp) && !own;
-  const steps = own ? (
+  const solar = space && spaceSettingsOf(sp!)?.catalogue === 'solar';
+  // (D547, properties-52) The File menu's name, and a link that opens that window.
+  const versions = <>Use <button className="link" onClick={() => store.set({ dialog: 'versions' })} data-testid="start-versions">Versions and backups</button> to keep named restore points.</>;
+  // (D530, dialogs-37) Before any map: choosing one; in Map Studio on a globe: the ground's own steps.
+  const ground = !!sp && !flat && !isSpaceMap(sp) && store.pageNow() === 'map';
+  const steps = !sp ? (
+    <div className="panel">
+      <h3>Getting started</h3>
+      <ol className="steps">
+        <li><b>Choose a first map</b> in the gallery: the Earth, a planet of your own, a city, the stars…</li>
+        <li>Set it up here in Map Studio, then draw its history in <b>History</b>.</li>
+      </ol>
+      <button className="small" onClick={() => store.openGallery()} data-testid="quick-start-gallery">Open the gallery</button>
+    </div>
+  ) : ground ? (
+    <div className="panel">
+      <h3>Getting started</h3>
+      <ol className="steps">
+        <li>Choose a map in <b>Maps</b>, or make another with <b>+ Map</b>.</li>
+        <li>Shape its ground with the <b>Terrain</b> tool (T), and its look in <b>What the map shows</b>.</li>
+        <li>Set its <b>sea level over time</b> and its <b>calendar</b>, if they are not the usual.</li>
+        <li>Then draw its history: <button className="link" onClick={() => store.jumpTo('history')} data-testid="quick-start-history">Go to History ›</button></li>
+      </ol>
+      <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')} {versions}</p>
+    </div>
+  ) : own ? (
     <div className="panel">
       <h3>Getting started</h3>
       <ol className="steps">
@@ -339,21 +564,31 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
       </ol>
       <p className="muted">Drag to turn the view, the wheel to come closer. Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')}</p>
     </div>
+  ) : solar ? (
+    <div className="panel">
+      <h3>Getting started</h3>
+      <ol className="steps">
+        <li>Click a planet or a moon to see it here: its map of its own, or a link to one.</li>
+        <li>Choose <b>View › Globe</b> to see a planet as a globe, or <b>Side by side</b> for the planets in a row.</li>
+        <li>Drag the red line in the Time bar at the bottom: the planets go round to that date.</li>
+      </ol>
+      <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')} {versions}</p>
+    </div>
   ) : space ? (
     <div className="panel">
       <h3>Getting started</h3>
       <ol className="steps">
-        <li>Create a power under <b>Countries and factions</b> (+ New).</li>
+        <li>Create a power under <Go to={() => store.openPanel('countries')}>Countries and factions</Go> (+ New).</li>
         <li>Pick the <b>Star systems</b> tool (S), choose the power, and click stars to give them to it ({keyWords('Ctrl and a drag for a box of them')}).</li>
         <li>Pick <b>Lanes</b> (N) and click a star, then another: a lane between them.</li>
-        <li>Add an <b>event</b>, move the red playhead on the timeline, and give stars again: the realms now change at that date.</li>
+        <li>Add an <b>event</b>, drag the red line in the Time bar at the bottom to a date, and give stars again: the realms now change at that date.</li>
       </ol>
-      <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')} Use <b>Versions</b> to keep named restore points.</p>
+      <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')} {versions}</p>
     </div>
   ) : flat ? (
     <div className="panel">
       <h3>Getting started</h3>
-      {store.pageNow() !== 'map' && <p className="muted">The building tools are in <b>Map Studio</b>; here, <b>Districts and owners</b> take land as countries do.</p>}
+      {store.pageNow() !== 'map' && <p className="muted">The building tools are in <b>Map Studio</b>; here, <b>districts and owners</b> take land.</p>}
       <ol className="steps">
         <li><b>Ground</b>: the heights, hills and the coast.</li>
         <li><b>Layout</b> for the main roads of a whole city, or <b>Roads</b> to draw them one by one.</li>
@@ -367,17 +602,23 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
   ) : (
     <div className="panel">
       <h3>Getting started</h3>
-      <ol className="steps">
-        <li>Create a country under <b>{sp?.kind === 'plane' ? 'Districts and owners' : 'Countries and factions'}</b> (+ New).</li>
-        <li>Pick the <b>Territory brush</b>, choose who gets the land, and draw around an area.</li>
-        <li>Say what the drawing means: a change from the current date, or a correction.</li>
-        <li>Add an <b>event</b>, move the red playhead on the timeline, and draw again: history now changes at that date.</li>
-        <li>Drag the playhead to see the map before and after.</li>
-      </ol>
-      <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')} Use <b>Versions</b> to keep named restore points.</p>
+      {/* (D547, history-60, properties-24) Fitted to the page: the Timeline has no brush, so its steps are events; on
+          other pages than History the brush is a link that opens History with it in hand. */}
+      {store.pageNow() === 'timeline' ? <ol className="steps">
+        <li>Double-click empty time on the timeline for an <b>event</b>, or right-click it.</li>
+        <li>Give it a name, a type and its dates in this panel.</li>
+        <li>Draw its changes in History: <b>Draw in History ↗</b> in its Properties.</li>
+      </ol> : <ol className="steps">
+        <li>{sp?.kind === 'plane' ? <>Create a district or an owner under <b>Districts and owners</b> (+ New).</> : <>Create a country under <b>Countries and factions</b> (+ New).</>}</li>
+        <li>Pick the {store.pageNow() === 'history' ? <b>Territory brush</b> : <button className="link" onClick={() => store.takeTool({ tool: 'lasso' })} data-testid="start-brush" title="History, with the Territory brush in hand">Territory brush ↗</button>}, choose who gets the land, and draw around an area.</li>
+        <li>Choose: a change, or a correction.<Help text="After drawing, say if it is a change from this date or a correction." /></li>
+        <li>Add an <b>event</b>, drag the red line in the Time bar at the bottom to its date, and draw again: history now changes at that date.</li>
+        <li>Drag the red line to see the map before and after.</li>
+      </ol>}
+      <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')} {versions}</p>
     </div>
   );
-  return folds ? <HelpNote id={own ? 'start-own' : space ? 'start-space' : flat ? 'start-flat' : 'start'} times={1} testId="quick-start">{steps}</HelpNote> : steps;
+  return folds ? <HelpNote id={!sp ? 'start-none' : ground ? 'start-ground' : own ? 'start-own' : solar ? 'start-solar' : space ? 'start-space' : flat ? 'start-flat' : 'start'} times={1} testId="quick-start">{steps}</HelpNote> : steps;
 }
 
 /** A country's land carrying on over the sea where drawn (D221), where its layer otherwise ends at the coast. */
@@ -386,8 +627,8 @@ function OverSeaOption({ id }: { id: string }) {
   const e = s.world!.get('entity', id);
   if (!e) return null;
   return (
-    <label className="check" title="Where its layer ends at the coast, this country's land and border still carry on over the sea where they were drawn: a sea claim, waters of its own">
-      <input type="checkbox" checked={overSeaOf(e.style)} onChange={(ev) => s.execute((wd) => cmd.setEntityOverSea(wd, id, ev.target.checked))} data-testid="country-over-sea" /> Its land carries on over the sea where drawn
+    <label className="check" title="Its land and border go on over the sea where drawn: a sea claim">
+      <input type="checkbox" checked={overSeaOf(e.style)} onChange={(ev) => s.execute((wd) => cmd.setEntityOverSea(wd, id, ev.target.checked))} data-testid="country-over-sea" /> Land over the sea
     </label>
   );
 }
@@ -416,23 +657,59 @@ function EntityEvents({ id }: { id: string }) {
   const evs = w.all('event').filter((ev) => !isBaseEvent(ev.id) && listedHere(ev) && facts.get(ev.id)?.involves.includes(id)).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
   if (!evs.length) return <div className="muted">None yet.</div>;
   return <>{evs.map((ev) => (
-    <div key={ev.id} className="row" onClick={() => s.set({ selection: { kind: 'event', id: ev.id }, multi: null, time: fromStore(ev.start_day, ev.start_ms) })} data-testid={`entity-event-${ev.name}`}>
+    <div key={ev.id} className="row" onClick={() => s.set({ selection: { kind: 'event', id: ev.id }, multi: null, time: fromStore(ev.start_day, ev.start_ms), propBack: { to: ev.id, from: id, name: w.get('entity', id)?.name ?? '' } })} data-testid={`entity-event-${ev.name}`}>
       <span className="date">{fmt(fromStore(ev.start_day, ev.start_ms))}</span> {ev.name}
     </div>
   ))}</>;
 }
+
+/**
+ * (D539, history-58) A country with no land on the date viewed: when it does hold land, and a way there
+ * ("Holds land from 1206 to 1368 · go there").
+ */
+let heldMemo: { key: string; text: string | null } | null = null;
+function HeldLand({ id }: { id: string }) {
+  const s = useStore();
+  const w = s.world!, e = s.engine!;
+  const key = `${w.serial}|${w.tableRevision('effect')}|${s.branch}|${s.spaceId}|${s.layerId}|${id}`;
+  if (heldMemo?.key !== key) {
+    let text: string | null = null;
+    try {
+      const own = countryChangeTimes(w, id), holds = (t: Instant) => { for (const st of e.partitionState(s.spaceId, s.layerId, t).values()) if (st.value === id) return true; return false; };
+      const first = own.find((t) => holds(t));
+      if (first) {
+        // (Its land's end: the first change after its last own one at which it holds none, looked for among the next few.)
+        const last = own[own.length - 1];
+        const later = e.changeInstants().filter((t) => compare(t, last) > 0).slice(0, 60);
+        const end = later.find((t) => !holds(t));
+        text = `Holds land from ${fmt(first, 'year')}${end ? ` to ${fmt(end, 'year')}` : ' on'}`;
+      }
+    } catch { text = null; }
+    heldMemo = { key, text };
+  }
+  if (!heldMemo.text) return null;
+  return <div className="muted" data-testid="held-land">{heldMemo.text} · <button className="link" onClick={() => showOnMap('entity', id)} data-testid="held-land-go">go there</button></div>;
+}
+
+/** (D547, properties-31) The kinds a thing can be on this map: planets and neutral zones only where they belong. */
+function typesHere(w: World, spaceId: string, now: string) {
+  const sp = w.get('map_space', spaceId), space = !!sp && isSpaceMap(sp);
+  return w.all('entity_type').filter((t) => t.id === now || (t.id === 'body' ? space : t.id === 'zone' ? space : true));
+}
+
+/** How many territorial changes are listed before "Show all" (D547, properties-34). */
+const NEAREST = 5;
 
 function EntityPanel({ id }: { id: string }) {
   const onTimeline = useStore().pageNow() === 'timeline';
   const s = useStore();
   const w = s.world!;
   const e = w.get('entity', id);
-  const [name, setName] = useState(e?.name ?? '');
   const [notes, setNotes] = useState(e?.notes ?? '');
-  useEffect(() => { setName(e?.name ?? ''); setNotes(e?.notes ?? ''); }, [id, e?.name, e?.notes]);
+  const [allChanges, setAllChanges] = useState(false);
+  useEffect(() => { setNotes(e?.notes ?? ''); }, [id, e?.notes]);
   // (D502, input-25) Double-clicked on the map or the story line: its name ready for typing.
-  const nameBox = useRef<HTMLInputElement>(null), focusKey = useFocusRequest(s.focusName);
-  useEffect(() => { if (focusKey) { nameBox.current?.focus(); nameBox.current?.select(); } }, [focusKey]);
+  const focusKey = useFocusRequest(s.focusName);
   if (!e) return null;
   const radius = w.get('map_space', s.spaceId)?.radius_m ?? 6371000;
   let areaSr = 0, parcels = 0;
@@ -442,43 +719,77 @@ function EntityPanel({ id }: { id: string }) {
   }
   const changes = w.rows('effect').filter((f) => resolutionOf(f).set.some(([, v]) => v === id) && inTimelineHere(w, f));
   const political = e.type_id === 'polity' || e.type_id === 'faction';
+  const history = s.pageNow() === 'history';
+  const placeLike = e.type_id === 'character' || e.type_id === 'settlement';
+  const rows = changeRows(w, changes);
+  // (D547, properties-34) The few changes nearest the date viewed, in order; all of them one click away.
+  const t0 = s.time.day + s.time.ms / 864e5;
+  const near = new Set(rows.map((r, i) => ({ i, d: r.time ? Math.abs(r.time.day + r.time.ms / 864e5 - t0) : Infinity })).sort((a, b) => a.d - b.d).slice(0, NEAREST).map((x) => x.i));
+  const shown = allChanges || rows.length <= NEAREST + 1 ? rows : rows.filter((_, i) => near.has(i));
+  const timed = rows.filter((r) => r.time).map((r) => r.time!);
+  const openEvent = (eventId: string, time: Instant | null) => s.set({ selection: { kind: 'event', id: eventId }, time: time ?? s.time, propBack: { to: eventId, from: id, name: e.name } });
+  const kindName = political ? (e.type_id === 'faction' ? 'faction' : 'country') : e.type_id === 'settlement' ? 'city' : e.type_id === 'character' ? 'character' : e.type_id === 'unit' ? 'unit' : 'one';
   return (
     <div className="panel" data-testid="entity-panel">
-      <h3><span className="swatch big" style={{ background: e.color }} /> {e.name}{(() => { const at = s.engine?.nameAt(id, s.time); return at && at !== e.name ? <span className="muted" title="Its name on the date viewed" data-testid="entity-name-at"> · {at}</span> : null; })()}<DesignButton /></h3>
-      <PropGroup id="entity:identity" title={political ? 'Country' : e.type_id === 'character' ? 'Character' : e.type_id === 'settlement' ? 'City' : 'Identity'}>
-      <label>Name<input ref={nameBox} value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEntity(wd, id, { name: name.trim() }))} data-testid="entity-name" data-keep="" /></label>
-      <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { type_id: ev.target.value }))}>{w.all('entity_type').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-      {(e.type_id === 'polity' || e.type_id === 'faction') && (
-        <label className="check" title="While locked, drawing over it leaves its land out, it is given no land, and it cannot be split, merged or annexed, nor its border points moved">
-          <input type="checkbox" checked={cmd.isLocked(w, id)} onChange={(ev) => s.execute((wd) => cmd.setLocked(wd, [id], ev.target.checked))} data-testid="entity-locked" /> Locked: its land and borders stay as they are
-        </label>
-      )}
-      </PropGroup>
-      {/* (D441) A country's or a city's own maps: a new one, or one that exists linked to it. */}
-      <ThingMaps thing={{ entity: id }} />
-      <PropGroup id="entity:notes" title="Notes and pictures">
-      <label>Notes<textarea rows={5} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} data-testid="entity-notes" data-keep="" /></label>
-      <PicturesSection holder={{ kind: 'entity', id }} />
-      </PropGroup>
+      <h3 className="name-top"><ColourSquare color={e.color} onPick={(c) => s.execute((wd) => cmd.updateEntity(wd, id, { color: c }))} testId="entity-colour" /><NameInPlace value={e.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => cmd.updateEntity(wd, id, { name: n }))} testId="entity-name" />{(() => { const at = s.engine?.nameAt(id, s.time); return at && at !== e.name ? <span className="muted" title="Its name on the date viewed" data-testid="entity-name-at"> · {at}</span> : null; })()}{e.type_id !== 'body' && <button className="icon-btn small" onClick={() => void renameFromAsked(id)} title="Rename from a date: a new name from then on, the old one kept before" data-testid="entity-rename-from-top">✎</button>}<DesignButton />
+        {/* (D547, properties-43) Its rarely used settings in one ☰: its type, locked, deleting (also on the right-click menu, and Delete). */}
+        <MoreSettings>
+          <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { type_id: ev.target.value }))} data-testid="entity-type">{typesHere(w, s.spaceId, e.type_id).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+          {political && (
+            <label className="check" title="Drawing skips its land; it can't gain land, be split, merged, annexed or reshaped">
+              <input type="checkbox" checked={cmd.isLocked(w, id)} onChange={(ev) => s.execute((wd) => cmd.setLocked(wd, [id], ev.target.checked))} data-testid="entity-locked" /> Lock its land and borders
+            </label>
+          )}
+          {/* (D547, properties-16) The right-click menu's question and words; (D537, history-90) at once, with "Deleted … · Undo". */}
+          <button className="danger" onClick={() => { deleteEntitiesAsked([id]); if (!store.world?.get('entity', id)) s.set({ selection: null }); }} data-testid="entity-delete">Delete this {kindName}</button>
+        </MoreSettings>
+      </h3>
+      {/* (D537, history-53) Its main group straight under its name: a country's Territory, a city's or a person's place;
+          its notes after (folded in History), its maps at the end (D547, properties-30). (D539, history-88) Territory only
+          for countries and factions: a planet, a moon or a habitat has none. */}
       {/* (D520, timeline-82) On the Timeline page: first the events it takes part in; its map parts folded. */}
       {onTimeline && <PropGroup id="entity:events" title="Its events"><EntityEvents id={id} /></PropGroup>}
-      {e.type_id !== 'character' && e.type_id !== 'settlement' && <PropGroup id={onTimeline ? 'entity:territory-folded' : 'entity:territory'} title="Territory" folded={onTimeline}>
-      {e.type_id !== 'character' && e.type_id !== 'settlement' && <div className="stat">On {fmt(s.time)}: {parcels ? `${Math.round(areaSr * (radius / 1000) ** 2).toLocaleString()} km²` : 'no territory'} </div>}
-      {(e.type_id === 'polity' || e.type_id === 'faction') && <button onClick={() => s.takeTool({ paintValue: id, tool: 'lasso' })} title={s.pageNow() === 'history' ? undefined : 'History, with the Territory brush in hand'} data-testid="draw-territory-for">Draw territory for {e.name}{s.pageNow() === 'history' ? '' : ' ↗'}</button>}
-      {e.type_id !== 'character' && e.type_id !== 'settlement' && <h4>Territorial changes</h4>}
-      {changeRows(w, changes).map((r) => (
-        <div key={r.key} className="row" onClick={() => s.set({ selection: { kind: 'event', id: r.eventId }, time: r.time ?? s.time })}>
-          {r.time ? <><span className="date">{fmt(r.time)}</span> {r.label}</> : r.label}
+      {political && <PropGroup id={onTimeline ? 'entity:territory-folded' : 'entity:territory'} title="Territory" folded={onTimeline}>
+      <div className="stat" data-testid="entity-area" title={parcels ? `${Math.round(areaSr * (radius / 1000) ** 2).toLocaleString('en')} km²` : undefined}>On {fmt(s.time)}: {parcels ? aboutKm2(areaSr * (radius / 1000) ** 2) : 'no territory'}</div>
+      {!parcels && <HeldLand id={id} />}
+      {/* (D547, properties-33) No land on the date viewed: the way to its time. */}
+      {!parcels && timed.length > 0 && <div className="buttons" data-testid="entity-go-time">
+        <button className="small" onClick={() => s.setTime(timed[0])}>Go to {fmt(timed[0])}</button>
+        {timed.length > 1 && compare(timed[timed.length - 1], timed[0]) !== 0 && <button className="small" onClick={() => s.setTime(timed[timed.length - 1])}>Go to {fmt(timed[timed.length - 1])}</button>}
+      </div>}
+      <div className="buttons">
+        <button onClick={() => s.takeTool({ paintValue: id, tool: 'lasso' })} title={s.pageNow() === 'history' ? undefined : 'History, with the Territory brush in hand'} data-testid="draw-territory-for">Draw territory for {e.name}{s.pageNow() === 'history' ? '' : ' ↗'}</button>
+        {/* (D548, properties-91) The drawing guide beside the brush (also in View › Guides). */}
+        {s.pageNow() === 'history' && basemapSourceOf(w.get('map_space', s.spaceId)) === 'natural-earth' && <label className="check" title="Today's country borders as a drawing aid. Never exported. Also in View › Guides.">
+          <input type="checkbox" checked={s.referenceBorders} onChange={(ev) => s.set({ referenceBorders: ev.target.checked })} data-testid="entity-borders-guide" /> Present-day borders (guide)
+        </label>}
+      </div>
+      <h4>Territorial changes</h4>
+      {shown.map((r) => (
+        <div key={r.key} className="row one-line" onClick={() => openEvent(r.eventId, r.time)} title={r.label}>
+          {r.time ? <><span className="date">{fmt(r.time)}</span><span className="cut">{r.label}</span></> : <span className="cut">{r.label}</span>}
         </div>
       ))}
-      {!changes.length && e.type_id !== 'character' && e.type_id !== 'settlement' && <div className="muted">None yet.</div>}
-      {political && <CountryHistorySection id={id} />}
-      {political && <OverSeaOption id={id} />}
+      {shown.length < rows.length && <button className="link" onClick={() => setAllChanges(true)} data-testid="entity-changes-all">Show all ({rows.length})</button>}
+      {allChanges && rows.length > NEAREST + 1 && <button className="link" onClick={() => setAllChanges(false)}>Only the nearest</button>}
+      {!changes.length && <div className="muted">None yet.</div>}
+      {/* (D549, properties-62) The two rarer parts folded under "More". */}
+      <details className="more-fold" data-testid="entity-territory-more"><summary>More</summary>
+        <CountryHistorySection id={id} />
+        <OverSeaOption id={id} />
+      </details>
       </PropGroup>}
-      {(e.type_id === 'character' || e.type_id === 'settlement') && <PropGroup id={onTimeline ? 'entity:onmap-folded' : 'entity:onmap'} title="On the map" folded={onTimeline}><CharacterSection id={id} /></PropGroup>}
+      {placeLike && <PropGroup id={onTimeline ? 'entity:onmap-folded' : 'entity:onmap'} title="Where it is" folded={onTimeline}><CharacterSection id={id} /></PropGroup>}
+      <PropGroup id={history ? 'entity:notes-history' : 'entity:notes'} title="Notes and pictures" folded={history}>
+      {/* (D547, properties-32) As tall as its text; one line while empty. */}
+      <GrowText value={notes} onChange={setNotes} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} placeholder="Add a note…" testId="entity-notes" />
+      <PicturesSection holder={{ kind: 'entity', id }} />
+      </PropGroup>
       {e.type_id !== 'body' && <PropGroup id="entity:relations" title="Relationships"><RelationsSection id={id} /></PropGroup>}
       {e.type_id !== 'body' && <PropGroup id="entity:names" title="Names over time"><NamesSection id={id} /></PropGroup>}
-      <button className="danger" onClick={() => { if (confirm(`Delete ${e.name}? Events that refer to it will be flagged in History Health.`)) { s.execute((wd) => cmd.deleteEntity(wd, id)); s.set({ selection: null }); } }}>Delete</button>
+      {/* (D441) A country's or a city's own maps: a new one, or one that exists linked to it. (D547, properties-30,
+          views-105) At the end, and one short line while it has none. */}
+      <ThingMaps thing={{ entity: id }} />
     </div>
   );
 }
@@ -509,18 +820,50 @@ function changeRows(w: World, changes: EffectRow[]): Array<{ key: string; eventI
   return rows.sort((a, b) => (a.time ? (b.time ? compare(a.time, b.time) : 1) : b.time ? -1 : 0));
 }
 
+/** (D550, properties-75) How a change will be seen, in words that do not contradict themselves. */
+function changeSeen(style: string | undefined, span: string): string {
+  const anim = animationName(style);
+  if (span.startsWith('at once on ')) return `Seen at once on ${span.slice(11)} (${anim.toLowerCase()} needs a length to be seen)`;
+  return `${anim}, ${span.replace(/^(.*?) to /, 'from $1 to ')}`;
+}
+
+/** (D548, scale-8) Countries by name, those the event already changes first. */
+function ownersFor(w: World, eventId: string, owners: Array<{ id: string; name: string }>): Array<{ id: string; name: string }> {
+  const inIt = new Set<string>();
+  for (const f of changesOf(w, eventId)) for (const [, v] of resolutionOf(f).set) if (v) inIt.add(v);
+  return [...owners].sort((a, b) => Number(inIt.has(b.id)) - Number(inIt.has(a.id)) || a.name.localeCompare(b.name));
+}
+
+/** (D550, properties-77) An event's groups as small labels, each with its ×, and "+ Group" for the list of them all. */
+function EventGroupTags({ eventId }: { eventId: string }) {
+  const s = useStore(), w = s.world!;
+  const [open, setOpen] = useState(false);
+  const now = cmd.groupsOfEvent(w, eventId).map((g) => w.get('event_group', g)).filter((g) => !!g);
+  return (
+    <div className="event-groups-here" data-testid="event-group-tags">
+      <span className="field-label">Groups</span>
+      <span className="group-tags">
+        {now.map((g) => <span key={g!.id} className="group-tag"><span className="swatch" style={{ background: g!.color }} />{g!.name}
+          <button className="remove-x" title={`Take it out of ${g!.name}`} aria-label={`Take it out of ${g!.name}`} onClick={() => s.execute((wd) => cmd.setEventGroups(wd, eventId, cmd.groupsOfEvent(w, eventId).filter((x) => x !== g!.id)))}>×</button></span>)}
+        <button className="small" onClick={() => setOpen(!open)} aria-expanded={open} data-testid="event-group-add">{open ? 'Done' : '+ Group'}</button>
+      </span>
+      {open && <GroupChecks eventId={eventId} />}
+    </div>
+  );
+}
+
 function EventPanel({ id }: { id: string }) {
   const s = useStore();
   const w = s.world!;
   const e = w.get('event', id);
-  const [name, setName] = useState(e?.name ?? '');
   const [desc, setDesc] = useState(e?.description ?? '');
   const [annexFrom, setAnnexFrom] = useState('');
   const [annexTo, setAnnexTo] = useState('');
-  useEffect(() => { setName(e?.name ?? ''); setDesc(e?.description ?? ''); }, [id, e?.name, e?.description]);
+  const [form, setForm] = useState<'rename' | 'annex' | null>(null);
+  useEffect(() => { setDesc(e?.description ?? ''); }, [id, e?.description]);
+  useEffect(() => { setForm(null); }, [id]);
   // (D502, input-25) Double-clicked on the map or the story line: its name ready for typing.
-  const nameBox = useRef<HTMLInputElement>(null), focusKey = useFocusRequest(s.focusName);
-  useEffect(() => { if (focusKey) { nameBox.current?.focus(); nameBox.current?.select(); } }, [focusKey]);
+  const focusKey = useFocusRequest(s.focusName);
 
   if (!e) return null;
   const base = isBaseEvent(id);
@@ -528,11 +871,15 @@ function EventPanel({ id }: { id: string }) {
   const start = fromStore(e.start_day, e.start_ms);
   const end = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : null;
   const variants = e.variant_group ? w.all('event').filter((x) => x.variant_group === e.variant_group) : [];
-  const owners = w.all('entity').filter((x) => x.type_id === 'polity' || x.type_id === 'faction');
+  const owners = ownersFor(w, id, w.all('entity').filter((x) => x.type_id === 'polity' || x.type_id === 'faction'));
   // (D518, journeys-11) While it is recorded into, its changes come just under its name and dates.
   const recording = !base && s.recordEventId === id;
   const presentFolded = s.pageNow() === 'history' || s.pageNow() === 'timeline';
   const makeShot = <button onClick={() => s.shotOfEvent(id)} title="A shot of its time, of the map as you see it, in Presentation" data-testid="make-shot">Make a shot ↗</button>;
+  // (D547, properties-45) Recording starts with the clock inside the event: at its start if the clock is outside it.
+  const inside = compare(s.time, start) >= 0 && compare(s.time, end ?? start) <= 0;
+  // (D547, properties-9) Opened from a country's Territory: the way back to it.
+  const back = s.propBack?.to === id && w.get('entity', s.propBack.from) ? s.propBack : null;
   // (D518, timeline-87) On the Timeline page its map work is folded, one click away.
   const changesGroup = (
       <PropGroup id={s.pageNow() === 'timeline' ? 'event:changes-tl' : 'event:changes'} title="Changes" folded={s.pageNow() === 'timeline'}>
@@ -542,9 +889,14 @@ function EventPanel({ id }: { id: string }) {
         const shifts = !base && cmd.borderShiftsOf(w, f.id);
         return (
           <div key={f.id} className="effect">
-            <button className="change-row" onClick={() => s.set({ selection: { kind: 'change', id: f.id } })} data-testid="change-row" title="Its animation, how long it takes and its border shifts, in Properties">
-              {isUntracked(f) && <span className="date">{fmt(fromStore(f.at_day!, f.at_ms ?? 0))} · </span>}{describeEffect(s, f)}
-            </button>
+            <div className="change-line">
+              <button className="change-row" onClick={() => s.set({ selection: { kind: 'change', id: f.id } })} data-testid="change-row" title="Its animation, how long it takes and its border shifts, in Properties">
+                {isUntracked(f) && <span className="date">{momentText(fromStore(f.at_day!, f.at_ms ?? 0))} · </span>}{describeEffect(s, f)}
+              </button>
+              {base && isUntracked(f) && <button className="small" onClick={() => s.setTime(fromStore(f.at_day!, f.at_ms ?? 0))}>Go to</button>}
+              {/* (D550, properties-76; D547, properties-49) One small × at the end of the row, as every remove. */}
+              {(!base || isUntracked(f)) && <button className="remove-x" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, f.id))} title="Remove this change" aria-label="Remove this change" data-testid="change-remove">×</button>}
+            </div>
             {f.kind === 'assign' && (() => {
               // (D505, history-55) Many countries in one change (the starting map): each with its area, folded.
               const owners = changeOwners(s, f);
@@ -556,31 +908,41 @@ function EventPanel({ id }: { id: string }) {
                 </details>
               );
             })()}
-            {(span || shifts) && <div className="muted change-sum">{span && <>{animationName(style)} · <span data-testid="change-span">{span}</span></>}{shifts && <span>{span ? ' · ' : ''}border shifts</span>}</div>}
-            <div className="effect-tools">
-              {base && isUntracked(f) && <button className="small" onClick={() => s.setTime(fromStore(f.at_day!, f.at_ms ?? 0))}>Go to</button>}
-              {(!base || isUntracked(f)) && <button className="small danger" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, f.id))}>Remove</button>}
-            </div>
+            {(span || shifts) && <div className="muted change-sum">{span && <span data-testid="change-span">{changeSeen(style, span)}</span>}{shifts && <span>{span ? ' · ' : ''}border shifts</span>}</div>}
           </div>
         );
       })}
       {/* (D521, properties-71) The button that is there named; on a page that says 'Planned' above, nothing more. */}
-      {!effects.length && s.pageNow() === 'history' && <div className="muted">No changes yet. Use “Record into this event” and draw on the map.</div>}
+      {!effects.length && s.pageNow() === 'history' && <div className="muted">No changes yet.</div>}
       {!effects.length && s.pageNow() !== 'history' && <div className="muted">No changes yet.</div>}
-      {!base && owners.length > 0 && <RenameInEvent eventId={id} owners={owners} />}
-      {!base && owners.length >= 2 && (
+      {/* (D547, properties-42) The renaming and annexation forms open from two small buttons. */}
+      {!base && owners.length > 0 && <div className="buttons change-adds">
+        <button className={`small ${form === 'rename' ? 'on' : ''}`} onClick={() => setForm(form === 'rename' ? null : 'rename')} data-testid="event-add-rename">+ Renaming</button>
+        {owners.length >= 2 && <button className={`small ${form === 'annex' ? 'on' : ''}`} onClick={() => setForm(form === 'annex' ? null : 'annex')} data-testid="event-add-annex">+ Annexation</button>}
+      </div>}
+      {!base && owners.length > 0 && form === 'rename' && <RenameInEvent eventId={id} owners={owners} />}
+      {!base && owners.length >= 2 && form === 'annex' && (
         <div className="annex">
-          <h4>Annexation (keeps its intention)</h4>
-          <select value={annexTo} onChange={(ev) => setAnnexTo(ev.target.value)}><option value="">Who annexes…</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
-          <select value={annexFrom} onChange={(ev) => setAnnexFrom(ev.target.value)}><option value="">…everything held by</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
-          <button disabled={!annexFrom || !annexTo || annexFrom === annexTo} onClick={() => s.execute((wd, en) => cmd.annex(wd, en, { spaceId: s.spaceId, layerId: s.layerId, eventId: id, from: annexFrom, to: annexTo }))}>Add annexation</button>
+          <h4 title="The one takes everything the other holds at this date, even if the other's land is redrawn later (the annexation keeps its intention)">One takes all the other holds</h4>
+          <select value={annexTo} onChange={(ev) => setAnnexTo(ev.target.value)}><option value="">Who takes it…</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+          <select value={annexFrom} onChange={(ev) => setAnnexFrom(ev.target.value)}><option value="">…all the land of</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+          <button disabled={!annexFrom || !annexTo || annexFrom === annexTo} title={!annexFrom || !annexTo ? 'Choose who takes it and whose land first' : undefined} onClick={() => { if (s.execute((wd, en) => cmd.annex(wd, en, { spaceId: s.spaceId, layerId: s.layerId, eventId: id, from: annexFrom, to: annexTo }))) { setAnnexFrom(''); setAnnexTo(''); setForm(null); } }}>Add annexation</button>
         </div>
       )}
       </PropGroup>
   );
   return (
     <div className="panel" data-testid="event-panel">
-      <h3>{base ? 'Starting map and changes without an event' : e.name}{!base && <DesignButton />}</h3>
+      {back && <button className="link back-link" onClick={() => s.set({ selection: { kind: 'entity', id: back.from }, propBack: null })} data-testid="prop-back">← {w.get('entity', back.from)!.name}</button>}
+      <h3 className="name-top">{base ? <>Starting map<Help text="The map before any event, plus changes made without an event." /></> : <>
+        {/* (D550, properties-78) The event type's colour beside its name, as a country's. */}
+        <TypeDot typeId={e.type_id} />
+        <NameInPlace value={e.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { name: n }))} testId="event-panel-name" />
+        <DesignButton />
+        <MoreSettings>
+          <button className="danger" onClick={() => { deleteEventsAsked([id]); if (!store.world?.get('event', id)) s.set({ selection: null, recordEventId: s.recordEventId === id ? null : s.recordEventId }); }} data-testid="event-delete">Delete this event</button>
+        </MoreSettings>
+      </>}</h3>
       {w.all('branch').length > 0 && (() => {
         // Which timeline it belongs to (D150): the one viewed, or the history it shares.
         const owner = e.branch_id || MAIN_BRANCH, row = w.get('branch', owner);
@@ -598,26 +960,23 @@ function EventPanel({ id }: { id: string }) {
       ))}
       {!base && <>
         <PropGroup id="event:event" title="Event">
-        <label>Name<input ref={nameBox} value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))}
-          onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur(); } }} data-testid="event-panel-name" data-keep="" /></label>
-        <label>Type<span className="row-inline"><TypeDot typeId={e.type_id} /><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: t }))} testId="event-panel-type" /><button className="small" onClick={() => s.panelOrDialog('types', 'event-types')} title="Make, change and delete event types">Types…</button></span></label>
+        <label>Type<span className="row-inline"><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: t }))} testId="event-panel-type" /><button className="small" onClick={() => s.panelOrDialog('types', 'event-types')} title="Make, change and delete event types">Types…</button></span></label>
         <label>Starts<DateField value={start} onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
         <label>Ends<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>
         {/* (D521, timeline-86) Or how long it lasts: its end set from its start. */}
         <LastsField start={start} onEnd={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} />
         {/* (D518, timeline-27) In the order the timeline uses them: name, type, dates, groups; the rest after. */}
-        {w.all('event_group').length > 0 && <div className="event-groups-here"><span className="field-label">Groups</span><GroupChecks eventId={id} /></div>}
-        <label title="When two events change the same place at the same instant, the higher precedence wins">Precedence<NumberField value={e.precedence} def={0} step={1} onCommit={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { precedence: Math.round(n) }))} /></label>
+        {w.all('event_group').length > 0 && <EventGroupTags key={id} eventId={id} />}
         {/* Planned (D243): nothing drawn into it yet, as the table and the timeline's dashed bar say. */}
-        {!eventFacts(s.world!).has(id) && <p className="muted small-text" data-testid="event-planned">Planned: nothing is drawn into it yet. Draw its changes in History.</p>}
+        {!eventFacts(s.world!).has(id) && <p className="muted small-text" data-testid="event-planned">{s.pageNow() === 'history' ? 'Planned: press Record into this event, then draw on the map.' : 'Planned: nothing drawn yet.'}</p>}
         <div className="buttons">
           {s.recordEventId === id
             // (D502, journeys-10) The way back to drawing stays beside Stop on a page with no drawing tools.
-            ? <><button onClick={() => s.set({ recordEventId: null })}>Stop recording</button>{s.pageNow() !== 'history' && <button className="primary" onClick={() => s.drawInHistory(id)} title="History, with every territory you draw going into this event" data-testid="draw-in-history">Draw in History ↗</button>}</>
+            ? <><button onClick={() => s.set({ recordEventId: null })}>Stop recording</button>{s.pageNow() !== 'history' && <button className="primary" onClick={() => s.drawInHistory(id)} title="Opens History, recording into this event" data-testid="draw-in-history">Draw in History ↗</button>}</>
             // (D508, properties-10) Its tools are History's: in Map Studio too the button opens History.
             : s.pageNow() === 'history'
-              ? <button onClick={() => s.set({ recordEventId: id, time: compare(s.time, start) < 0 ? start : s.time, tool: s.tool === 'select' ? 'lasso' : s.tool })} title="Every territory you draw goes into this event, without asking" data-testid="record-event">Record into this event</button>
-              : <button className="primary" onClick={() => s.drawInHistory(id)} title="History, with every territory you draw going into this event" data-testid="draw-in-history">Draw in History ↗</button>}
+              ? <button onClick={() => s.set({ recordEventId: id, time: inside ? s.time : start, tool: s.tool === 'select' ? 'lasso' : s.tool })} title="Every territory you draw goes into this event, without asking (the clock goes to its start if it is outside it)" data-testid="record-event">Record into this event</button>
+              : <button className="primary" onClick={() => s.drawInHistory(id)} title="Opens History, recording into this event" data-testid="draw-in-history">Draw in History ↗</button>}
           {!presentFolded && makeShot}
           {/* (D524, timeline-123) On the Timeline page a click on the bar goes to its start already. */}
           {s.pageNow() !== 'timeline' && <button onClick={() => s.setTime(start)}>Go to start</button>}
@@ -625,9 +984,14 @@ function EventPanel({ id }: { id: string }) {
         </div>
         {/* (D518, journeys-7) Another event is being recorded into: said, so strokes are not thought to go into this one. */}
         {s.recordEventId && s.recordEventId !== id && w.get('event', s.recordEventId) && <p className="note-warn small-text" data-testid="event-recording-other">Now recording into {w.get('event', s.recordEventId)!.name}. {s.pageNow() === 'history' ? 'Record into this event switches to this one.' : 'Draw in History ↗ switches to this one.'}</p>}
+        {/* (D547, history-83) The rare one, folded. */}
+        <details className="more-fold" data-testid="event-more"><summary>More</summary>
+          <label title="When two events change the same place at the same moment, the higher number wins">Wins over other events at the same moment<NumberField value={e.precedence} def={0} step={1} onCommit={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { precedence: Math.round(n) }))} /></label>
+        </details>
         </PropGroup>
-        <PropGroup id="event:description" title="Description and pictures">
-        <label>Description<textarea rows={4} value={desc} onChange={(ev) => setDesc(ev.target.value)} onBlur={() => desc !== e.description && s.execute((wd) => cmd.updateEvent(wd, id, { description: desc }))} data-testid="event-panel-desc" data-keep="" /></label>
+        <PropGroup id="event:description" title="Notes and pictures">
+        {/* (D547, properties-32, properties-97) As tall as its text; the same name as a country's notes. */}
+        <GrowText value={desc} onChange={setDesc} onBlur={() => desc !== e.description && s.execute((wd) => cmd.updateEvent(wd, id, { description: desc }))} placeholder="Add a note…" testId="event-panel-desc" />
         <PicturesSection holder={{ kind: 'event', id }} />
         </PropGroup>
         {recording && changesGroup}
@@ -638,7 +1002,7 @@ function EventPanel({ id }: { id: string }) {
           // In presentations (D92): following the clock, or taking its own time on screen.
           const own = eventScreenSeconds(e.presentation);
           return (
-            <label title="In a presentation, its changes can take a set time on screen from the moment they happen, however fast the clock runs (a one-day battle in a shot of centuries, say)">{/* (D523, properties-102) The heading says it. */}
+            <label title="Give its changes a set time on screen, however fast the clock runs">{/* (D523, properties-102) The heading says it. */}
               <span className="row-inline" aria-label="In presentations">
                 <select value={own ? 'own' : 'clock'} onChange={(ev) => s.execute((wd) => cmd.setEventScreenSeconds(wd, id, ev.target.value === 'own' ? 2 : null))} data-testid="event-screen">
                   <option value="clock">Follows the clock</option>
@@ -663,7 +1027,8 @@ function EventPanel({ id }: { id: string }) {
       </>}
       {!recording && changesGroup}
       {!base && <>
-        <PropGroup id="event:versions" title="Alternative versions">
+        {/* (D547, properties-41) Folded unless it has some. */}
+        <PropGroup id={variants.length > 1 ? 'event:versions' : 'event:versions-none'} title={variants.length > 1 ? `Alternative versions (${variants.length})` : 'Alternative versions'} folded={variants.length < 2}>
         {variants.map((v) => (
           <div key={v.id} className={`row ${v.id === id ? 'sel' : ''}`}>
             <span onClick={() => s.set({ selection: { kind: 'event', id: v.id } })}>{v.name}</span>
@@ -672,7 +1037,6 @@ function EventPanel({ id }: { id: string }) {
         ))}
         <button onClick={async () => { const n = await s.askText('Alternative version', 'Name of the alternative version', `${e.name} (alternative)`, 'Create'); if (n) { const nid = s.execute((wd) => cmd.createVariant(wd, id, n)); if (nid) s.set({ selection: { kind: 'event', id: nid } }); } }}>Create alternative version</button>
         </PropGroup>
-        <button className="danger" onClick={() => { if (confirm(`Delete the event "${e.name}" and its changes?`)) { s.execute((wd) => cmd.deleteEvent(wd, id)); s.set({ selection: null, recordEventId: s.recordEventId === id ? null : s.recordEventId }); } }}>Delete event</button>
       </>}
     </div>
   );
@@ -699,7 +1063,27 @@ function RenameInEvent({ eventId, owners }: { eventId: string; owners: Array<{ i
         {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
       </select>
       <input value={name} placeholder={who ? `New name of ${now}` : 'New name'} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} data-testid="rename-event-name" />
-      <button disabled={!who || !name.trim() || name.trim() === now} onClick={add} title="From the event's start the country is called so (its label on the map too)" data-testid="rename-event-add">Add renaming</button>
+      <button disabled={!who || !name.trim() || name.trim() === now} onClick={add} title={!who ? 'Choose the country first' : 'Renames the country (and its map label) from the event\'s start'} data-testid="rename-event-add">Add renaming</button>
+    </div>
+  );
+}
+
+/**
+ * (D530, mapstudio-59) On Map Studio a click on a place shows its ground: land or sea, its height or depth (the map's
+ * terrain with its strokes, at the sea level of the date viewed).
+ */
+function GroundHere({ lon, lat }: { lon: number; lat: number }) {
+  const s = useStore();
+  const space = s.world!.get('map_space', s.spaceId);
+  const ground = terrainSourceOf(space) ? s.terrainOf(space, s.time) : null;
+  if (!ground) return terrainSourceOf(space) ? <div className="muted" data-testid="point-ground">Reading the ground…</div> : null;
+  const carved = sculpted(ground.grid, ground.key, stampsAt(sculptOf(space), s.time), (space?.radius_m ?? 6371008.8) / 1000);
+  const h = heightAt((carved ?? ground).grid, lon, lat), sea = seaLevelAt(seaLevelPoints(space), s.time), above = h - sea;
+  const m = (v: number) => `${Math.round(Math.abs(v)).toLocaleString()} m`;
+  return (
+    <div className="stat" data-testid="point-ground">
+      {above >= 0 ? <><b>Land</b>, {m(above)} above the sea</> : <><b>Sea</b>, {m(above)} deep</>}
+      {Math.abs(sea) > 0.5 && <span className="muted"> (the sea {m(sea)} {sea > 0 ? 'above' : 'below'} today's)</span>}
     </div>
   );
 }
@@ -718,15 +1102,26 @@ function PointPanel({ lon, lat }: { lon: number; lat: number }) {
   return (
     <div className="panel" data-testid="point-panel">
       <h3>Place</h3>
-      <div className="muted">{lat.toFixed(4)}°, {lon.toFixed(4)}°</div>
+      {/* (D549, properties-74) As the rest of the app writes a position. */}
+      <div className="muted" data-testid="point-where">{Math.abs(lat).toFixed(2)}°{lat >= 0 ? 'N' : 'S'}, {Math.abs(lon).toFixed(2)}°{lon >= 0 ? 'E' : 'W'}</div>
+      {s.pageNow() === 'map' && <GroundHere lon={lon} lat={lat} />}
       <div className="stat" data-testid="point-owner">
-        On {fmt(s.time, 'minute')}: {owner ? <><span className="swatch" style={{ background: owner.color }} /> <b>{owner.name}</b></> : <b>nobody</b>}
+        On {momentText(s.time)}: {owner ? <><span className="swatch" style={{ background: owner.color }} /> <b>{owner.name}</b></> : <b>nobody</b>}
       </div>
       {ev && <div>Since {isBaseEvent(ev.id)
         ? (a!.t.day === -Infinity ? 'the starting map' : <>{fmt(a!.t, 'day')} (<a onClick={() => s.set({ selection: { kind: 'event', id: ev.id } })}>a change without an event</a>)</>)
         : <>{fmt(a!.t, 'day')} (<a onClick={() => s.set({ selection: { kind: 'event', id: ev.id } })}>{ev.name}</a>)</>}</div>}
       <div>{next ? <>Until {fmt(next, 'day')}</> : 'No later change recorded'}</div>
-      {owner && <button onClick={() => s.set({ selection: { kind: 'entity', id: owner.id } })}>Open {owner.name}</button>}
+      <div className="buttons">
+        {owner && <button onClick={() => s.set({ selection: { kind: 'entity', id: owner.id } })}>Open {owner.name}</button>}
+        {/* (D549, properties-85) A city founded where the click was, on the date viewed. */}
+        <button onClick={async () => {
+          const name = await s.askText('Put a city here', 'Name of the city', '', 'Put it here');
+          if (!name?.trim()) return;
+          const cid = s.execute((wd) => cmd.createEntity(wd, { type_id: 'settlement', name: name.trim() }));
+          if (cid) { s.execute((wd) => cmd.placeCharacter(wd, { spaceId: s.spaceId, entity: cid, lon, lat, mode: placementMode() })); s.set({ selection: { kind: 'entity', id: cid } }); }
+        }} data-testid="point-put-city">Put a city here…</button>
+      </div>
     </div>
   );
 }

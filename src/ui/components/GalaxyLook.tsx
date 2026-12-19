@@ -1,6 +1,7 @@
 // How a galaxy map looks (D434): the galaxy as photographed (its brightness, dust, young stars, glowing gas, bulge,
 // single stars, far galaxies and glow), and the map drawn over it as an atlas of the galaxy: its lines, its places'
 // symbols, its star systems and names, and its realms. Docked at the side, so the map changes in view as the look does.
+import { useEscapeCloses } from '../keys.ts';
 import { useLayoutEffect, useRef } from 'react';
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
@@ -9,6 +10,7 @@ import { DEFAULT_SKY, NAME_FONTS, type SkyLook, type NameFont, type RealmStyle }
 import { APPEARANCE_PARTS, DEFAULT_APPEARANCE, appearanceOf, sameAppearance, currentRender, type GalaxyAppearance } from '../../space/galaxy-look.ts';
 import { placeMark, ATLAS_COLOURS } from '../../space/galaxy-marks.ts';
 import { Slider } from './LabelStyles.tsx';
+import { Help } from './Help.tsx';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const FONTS: Array<[NameFont, string]> = [['sans', 'Plain'], ['serif', 'Serif'], ['mono', 'Typewriter'], ['display', 'Rounded']];
@@ -44,10 +46,12 @@ function Legend({ background }: { background: string }) {
   return <canvas ref={ref} className="galaxy-legend" style={{ width: W, height: H }} data-testid="galaxy-legend" />;
 }
 
-export function GalaxyLookDialog({ onStars }: { onStars: () => void }) {
+export function GalaxyLookDialog({ onStars, inPanel }: { onStars: () => void; inPanel?: boolean }) {
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const settings = spaceSettingsOf(space);
+  // (space-75, D542; dialogs-13, D552) Escape closes it, as the app's other windows.
+  useEscapeCloses(() => s.set({ dialog: null }), !inPanel);
   if (!space || !settings?.galaxy) return null;
   const g = settings.galaxy;
   const look = settings.look ?? DEFAULT_SKY;
@@ -69,39 +73,39 @@ export function GalaxyLookDialog({ onStars }: { onStars: () => void }) {
   );
   const stale = render && !sameAppearance(appearanceOf(render.appearance), app);
   return (
-    <div className="modal-back see-through">
-      <div className="modal sky-look" role="dialog" aria-label="How the galaxy looks" data-testid="galaxy-look-dialog">
-        <div className="modal-head"><h2>How the galaxy looks</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
-        <p className="muted">The galaxy as photographed, and the map drawn over it. The 3D view shows each change as you make it; a render keeps the look it was made with until it is rendered again.</p>
+    <div className={inPanel ? 'sky-look-panel' : 'modal-back see-through'}>
+      <div className={inPanel ? 'sky-look in-panel' : 'modal sky-look'} role={inPanel ? undefined : 'dialog'} aria-label="How the galaxy looks" data-testid={inPanel ? 'galaxy-look-panel' : 'galaxy-look-dialog'}>
+        {!inPanel && <div className="modal-head"><h2>How the galaxy looks</h2><button className="close" onClick={close} aria-label="Close">×</button></div>}
+        <p className="muted">The galaxy's look <Help text="Changes show at once in 3D; a render keeps its look until rendered again." /></p>
 
         <h4>The galaxy</h4>
         {APPEARANCE_PARTS.map((p) => (
-          <label key={p.key} className="sky-row" title={p.tip}>{p.label}
-            <Slider value={app[p.key]} def={DEFAULT_APPEARANCE[p.key]} min={p.min} max={p.max} step={p.key === 'exposure' ? 0.05 : 0.05} onCommit={(v) => setApp({ [p.key]: v }, `Galaxy: ${p.label.toLowerCase()}`)} format={p.key === 'exposure' ? (v) => `×${v.toFixed(2)}` : (v) => (v ? pct(v) : 'none')} testId={`galaxy-look-${p.key}`} />
+          <label key={p.key} className="sky-row" title={p.key === 'core' ? `Bulge and bar: ${p.tip}` : p.tip}>{p.key === 'core' ? 'The bright middle' : p.label}
+            <Slider value={app[p.key]} def={DEFAULT_APPEARANCE[p.key]} min={p.min} max={p.max} step={p.key === 'exposure' ? 0.05 : 0.05} onCommit={(v) => setApp({ [p.key]: v }, `Galaxy: ${p.label.toLowerCase()}`)} format={pct} testId={`galaxy-look-${p.key}`} />
           </label>
         ))}
-        {!sameAppearance(app, DEFAULT_APPEARANCE) && <div className="sky-actions"><button onClick={() => setApp({ ...DEFAULT_APPEARANCE }, 'Galaxy: as it looks at first')} data-testid="galaxy-look-reset" title="Every part of the galaxy's look as it is at first">As at first</button></div>}
-        {stale && <p className="muted small-note" data-testid="galaxy-look-stale">The render was made with another look: render again from the 3D view to see this one in it.</p>}
+        {!sameAppearance(app, DEFAULT_APPEARANCE) && <div className="sky-actions"><button onClick={() => setApp({ ...DEFAULT_APPEARANCE }, 'Galaxy look reset')} data-testid="galaxy-look-reset" title="Reset all the galaxy's sliders">As at first</button></div>}
+        {stale && <p className="muted small-note" data-testid="galaxy-look-stale">The render is out of date: render again from the 3D view.</p>}
 
         <h4>The map</h4>
-        {choice('Places drawn as', 'galaxyMarks', [['atlas', 'An atlas\'s symbols for their kinds'], ['stars', 'Stars (as a map of the stars draws them)']], 'Nebulae, clusters, the remains of supernovae, black holes and the rest each by its own symbol, or all as stars')}
+        {choice('Places drawn as', 'galaxyMarks', [['atlas', 'Symbols by kind'], ['stars', 'Stars']], 'Each kind its own symbol, or all as stars')}
         {look.galaxyMarks === 'atlas' && <Legend background={look.background} />}
         {look.galaxyMarks === 'stars' && <div className="sky-actions"><button onClick={onStars} data-testid="galaxy-look-stars" title="Their colours, shapes, glows and spikes">How the stars are drawn…</button></div>}
-        {choice('Lines', 'galaxyGrid', [['atlas', 'Rings, and lines of longitude from the Sun'], ['rings', 'Rings round the middle'], ['none', 'None']], 'Rings round the middle every so many light-years; the lines of galactic longitude run out from the Sun every 30°, 0° toward the middle')}
+        {choice('Lines', 'galaxyGrid', [['atlas', 'Rings, and directions from the Sun'], ['rings', 'Rings round the middle'], ['none', 'None']], 'Rings round the middle every so many light-years; directions out from the Sun every 30° (galactic longitude: 0° toward the middle, the numbers round the rim)')}
         {choice('Star systems', 'galaxySystems', [['all', 'All'], ['held', 'Only those held'], ['none', 'None']], 'Which of the map\'s star systems are drawn (the one chosen always is)')}
         {look.galaxyGrid !== 'none' && <>{colour('Lines\' colour', 'grid')}{slider('Lines\' strength', 'gridOpacity', 0, 1, 0.02)}</>}
         {colour('Names', 'names')}
         {choice('Lettering', 'nameFont', FONTS)}
-        {colour('Space', 'background', 'The colour round the galaxy where nothing is drawn (the render keeps its own)')}
+        {colour('Background', 'background', 'Background colour (a render keeps its own)')}
 
         <h4>Realms</h4>
-        {choice('Drawn as', 'realms', REALMS, 'How the star systems countries and factions hold are shown')}
+        {choice('Drawn as', 'realms', REALMS, "How countries' and factions' systems are shown")}
         {look.realms !== 'none' && <>
           {slider('Fill', 'realmFill', 0, 1, 0.02)}
           {look.realms === 'borders' && slider('Border', 'realmBorder', 0, 8, 0.1, (v) => (v ? v.toFixed(1) : 'none'))}
           {look.realms === 'borders' && slider('Glow along the edges', 'realmGlow', 0, 2, 0.05, (v) => (v ? v.toFixed(2) : 'none'))}
         </>}
-        <div className="modal-actions"><button className="primary" onClick={close} data-testid="galaxy-look-close">Close</button></div>
+        {!inPanel && <div className="modal-actions"><button onClick={close} data-testid="galaxy-look-close">Done</button></div>}
       </div>
     </div>
   );

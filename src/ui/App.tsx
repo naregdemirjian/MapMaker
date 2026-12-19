@@ -1,3 +1,4 @@
+import { TILES_MISSING } from '../terrain/missing.ts';
 import { removeItems } from './story-state.ts';
 import { CalendarDialog } from './components/CalendarDialog.tsx';
 import { StatisticsDialog } from './components/StatisticsDialog.tsx';
@@ -6,10 +7,11 @@ import { FlatLibraryDialog } from './components/FlatLibrary.tsx';
 import { FlatLookDialog } from './components/FlatLooks.tsx';
 import { BranchesDialog } from './components/Branches.tsx';
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { StudioBar, StatusBar } from './shell/Shell.tsx';
 import { DockArea } from './shell/Dock.tsx';
 import { hasTools } from './shell/studios.ts';
-import { arrowStep } from '../core-time/steps.ts';
+import { arrowStep, stepDate } from '../core-time/steps.ts';
 import { add, fromApproxYear, toApproxYear, instant, MS_PER_DAY } from '../core-time/index.ts';
 import { calendarNow } from './calendar-now.ts';
 import { useStore, store } from './store.ts';
@@ -18,7 +20,7 @@ import { setPageKeys, controlsKey, useEscapeCloses, somethingOpen } from './keys
 import { eventsHere } from './events-here.ts';
 import { chooseAllFlat, flatEditKey } from './flat-tool.ts';
 import { countriesOf } from './components/SplitMerge.tsx';
-import { TopBar } from './shell/Bars.tsx';
+import { TopBar, useOneRow } from './shell/Bars.tsx';
 import { Messages, BusyCover } from './components/Messages.tsx';
 import { ToolOptions } from './shell/Tools.tsx';
 import { BuildBar, buildToolsLeft } from './components/FlatBuild.tsx';
@@ -29,6 +31,7 @@ import { DetailTestDialog } from './components/DetailTest.tsx';
 import { PrepareHeightsDialog } from './components/PrepareHeights.tsx';
 import { PosterDialog } from './components/PosterDialog.tsx';
 import { commandForKey, penHasPoints } from './commands.ts';
+import { menuKeys, openBarMenu } from './shell/MenuBar.tsx';
 import { toolForKey } from './tools.ts';
 import { ShowDialog } from './components/ShowDialog.tsx';
 import { SeaLevelDialog } from './components/SeaLevelDialog.tsx';
@@ -50,11 +53,13 @@ import { MergeDialog } from './components/SplitMerge.tsx';
 import { GiveRegionsDialog } from './components/Regions.tsx';
 import { ZonesDialog } from './components/Reach.tsx';
 import { ProjectsPage } from './components/ProjectsPage.tsx';
-import { LinkDialog } from './components/Links.tsx';
+import { LinkDialog, goLinkBack } from './components/Links.tsx';
 import { OwnBodyDialog } from './components/OwnSystem.tsx';
 import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
 import { ShotPlayer } from './components/Presentation.tsx';
+import { currentShot } from './components/MapView.tsx';
+import { deleteShot } from './shot-actions.ts';
 import { StarWorkspace, StarShotsScreen, starFoldClass } from './star/StarWorkspace.tsx';
 import { AddStarsDialog } from './star/StarDialogs.tsx';
 import { ImportStarsDialog } from './star/ImportStars.tsx';
@@ -62,13 +67,14 @@ import { ReframeDialog } from './star/Reframe.tsx';
 import { NetworkDialog } from './star/Routes.tsx';
 import { ThemeGallery } from './star/Style.tsx';
 import { NewMapDialog } from './components/MapGallery.tsx';
+import { DialogFrame } from './shell/DialogFrame.tsx';
 import { spaceDown, spaceHeld, spaceUp } from './gestures.ts';
 
 /** Help › Getting started, as a window (Escape closes it, as every window, D497). */
 function GettingStarted() {
   const close = () => store.set({ dialog: null });
-  useEscapeCloses(close);
-  return <div className="modal-back" onClick={close}><div className="modal" role="dialog" aria-label="Getting started" data-testid="getting-started-dialog" onClick={(e) => e.stopPropagation()}><QuickStart /><div className="modal-actions"><button onClick={close}>Close</button></div></div></div>;
+  // (dialogs-105, D556) The usual frame: a × at the top right, the title in the head; Close at the bottom too.
+  return <DialogFrame title="Getting started" testId="getting-started-dialog" className="getting-started" onClose={close}><QuickStart /><div className="modal-actions"><button onClick={close}>Close</button></div></DialogFrame>;
 }
 
 /** The story line's tools by their letters (as written on their buttons). */
@@ -135,6 +141,12 @@ function starSizeVars(s: typeof store): React.CSSProperties | undefined {
 
 export function App() {
   const s = useStore();
+  // (D548, feedback-45) Photographs or finer heights not downloaded: said once, on the bottom line.
+  useEffect(() => {
+    const said = () => store.toast('No internet, it seems: the map\'s photographs and finer heights wait until they can be downloaded; it shows what it has meanwhile.', 'info');
+    window.addEventListener(TILES_MISSING, said);
+    return () => window.removeEventListener(TILES_MISSING, said);
+  }, []);
   useEffect(() => {
     s.loadApp().catch((e: Error) => s.toast(`Cannot reach the Map Maker service: ${e.message}`, 'error'));
     // The app's say in the shared routing of keys (keys.ts, D497), which decides whose each key is: with a window, a
@@ -183,11 +195,18 @@ export function App() {
         if (mod && !e.altKey && e.key.toLowerCase() === 'a') e.preventDefault();
         // (D501) The map alone, and back: the same key as on every other map.
         if (!mod && !e.altKey && e.key === '\\') { e.preventDefault(); store.toggleBare(); }
+        // (dialogs-110, D552) The keyboard shortcuts, here too.
+        if (!mod && !e.altKey && e.key === '?') { e.preventDefault(); store.set({ dialog: 'shortcuts' }); }
         starKeys(e, mod);
         return;
       }
       // (flatcity-25, -28) A flat map's copy, paste and nudge keys, before the commands' and the date's.
       if (!store.pending && store.mode === 'world' && flatEditKey(e)) { e.preventDefault(); return; }
+      // (shell-81) Alt and a menu's letter opens that menu of the bar (the arrows and Enter go on from there).
+      if (e.altKey && !mod && !e.shiftKey && /^Key[A-Z]$/.test(e.code)) {
+        const letter = e.code.slice(3).toLowerCase(), keys = menuKeys(), id = Object.keys(keys).find((k) => keys[k] === letter);
+        if (id && openBarMenu(id)) { e.preventDefault(); return; }
+      }
       // The commands' shortcuts (with the border pen, undo and redo act on the draft being drawn only, never on the project).
       if (!store.pending) {
         const c = commandForKey(e);
@@ -208,6 +227,20 @@ export function App() {
         }
         // A plain letter takes its tool in hand (while nothing is being drawn or asked, in a page that draws on the map).
         const page = store.pageNow();
+        // (D548, shell-32) 1, 2, 3…: the map's views in the View button's order; ` the next one. (Not on the Timeline
+        // page, whose small map has its views in its ☰.)
+        if (store.world && !mod && !e.altKey && !e.shiftKey && page !== 'timeline' && (/^[1-9]$/.test(e.key) || e.key === '`')) {
+          const views = store.viewsNow().filter((v) => !v.disabled);
+          const all = store.viewsNow(), now = all.findIndex((v) => v.on);
+          const want = e.key === '`' ? views[(views.indexOf(all[now]) + 1) % Math.max(1, views.length)] : all[Number(e.key) - 1];
+          if (want && !want.disabled && all.length > 1) { e.preventDefault(); store.chooseView(want.id); return; }
+        }
+        // (D551, views-102) Alt+←: back down the link last gone up.
+        if (e.key === 'ArrowLeft' && e.altKey && !mod && goLinkBack()) { e.preventDefault(); return; }
+        // (D547, properties-27) F2: the name of the thing chosen, ready for typing at the top of Properties.
+        if (e.key === 'F2' && !mod && store.selection && ['entity', 'event', 'layer', 'group'].includes(store.selection.kind)) {
+          e.preventDefault(); store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); return;
+        }
         // (input-26, D497) The story line's four tools have letters too: V Choose, N Note, T Words, L Line.
         if (page === 'timeline' && store.timelineView === 'story' && store.world && !mod && !e.altKey && STORY_KEYS[e.key.toLowerCase()]) {
           e.preventDefault();
@@ -234,6 +267,23 @@ export function App() {
       }
       // (journeys-25, D497) Alt+← goes back after a jump to another page, Alt+→ forward again (when there is such a way).
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.altKey && !mod && !e.shiftKey && (e.key === 'ArrowLeft' ? store.goBack() : store.goForward())) { e.preventDefault(); return; }
+      // (present-32, D527) In Presentation the arrows step the shot a frame (with Shift, a second); Home and End go to its ends.
+      if (store.mode === 'present' && store.shotId && !mod && !e.altKey && !store.pending && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End')) {
+        const sh = currentShot();
+        if (sh) {
+          e.preventDefault();
+          const by = (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? Math.max(1, Math.round(sh.fps)) : 1);
+          const f = e.key === 'Home' ? 0 : e.key === 'End' ? sh.frames - 1 : Math.max(0, Math.min(sh.frames - 1, store.shotFrame + by));
+          store.set({ shotFrame: f, presentCamera: null, playing: false });
+          return;
+        }
+      }
+      // (present-23, D528) Delete (or Backspace) in Presentation: the shot chosen, at once; Undo brings it back.
+      if ((e.key === 'Delete' || (e.key === 'Backspace' && !mod && !e.altKey)) && store.mode === 'present' && store.shotId && !store.pending && !store.selection) {
+        e.preventDefault();
+        deleteShot(store.shotId);
+        return;
+      }
       // Left and right arrows step the date viewed: a day; Ctrl, a week; Ctrl+Shift, a month; Ctrl+Shift+Alt, a year.
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && store.mode === 'world' && !store.pending) {
         const t = store.time;
@@ -250,6 +300,13 @@ export function App() {
             store.setTime(unit < 365 ? add(t, d * Math.round(unit)) : (() => { const y = fromApproxYear(toApproxYear(t) + d * unit / 365.2425); return instant(Math.round(y.day + y.ms / MS_PER_DAY)); })());
           } else store.setTime(arrowStep(t, e.key === 'ArrowRight' ? 1 : -1, e, calendarNow()));
         }
+      }
+      // (D539, history-93) Page Up and Page Down: a year back or on (a box being typed in keeps its own).
+      if ((e.key === 'PageUp' || e.key === 'PageDown') && store.mode === 'world' && !store.pending && !mod && !e.altKey && !e.shiftKey && Number.isFinite(store.time.day)) {
+        e.preventDefault();
+        if (store.historyPlay.on) store.set({ historyPlay: { ...store.historyPlay, on: false } });
+        store.setTime(stepDate(store.time, 'year', e.key === 'PageDown' ? 1 : -1, calendarNow()));
+        return;
       }
       // Delete: everything chosen in the lists (the Border points tool uses Delete for points). Backspace too
       // (input-11: a Mac laptop's delete key sends it), but for a drawing tool in hand, where it only takes back points.
@@ -286,6 +343,7 @@ export function App() {
     return () => { window.removeEventListener('keydown', key); window.removeEventListener('keyup', keyUp); window.removeEventListener('mouseup', side); };
   }, []);
 
+  const oneRow = useOneRow();
   if (!s.world) return <><ProjectsPage /><AskDialog /><ContextMenu /><Messages />{s.busy && <BusyCover text={s.busy} />}</>;
   const page = s.pageNow();
   // (D390) On a flat map the building tools and their choices are at the left: no bars for them along the top.
@@ -294,16 +352,18 @@ export function App() {
   // (D482) A star map has a screen of its own (the star-maps overhaul, D452 to D481): its modes Stars, Territory, Style
   // and Shots along the top; every other map has the studios.
   const star = s.onStarMap;
+  const sharedLook = (el: React.ReactElement) => (star ? createPortal(el, document.body) : el);
   return (
     <div className={`${star ? (s.mode === 'world' ? `app star-screen star-ws star-${s.starMode}` : 'app star-screen mode-present') : `app mode-${s.mode} page-${page}`}${s.bare ? ' bare' : ''}${star ? starFoldClass(s.starFold) : ''}`} style={star && !s.bare ? starSizeVars(s) : undefined}>
       {star ? (s.mode === 'world' ? <StarWorkspace /> : <StarShotsScreen />) : <>
         <TopBar />
         {/* (D501) The map alone: the menu bar stays, the studios' bar, the tools' bars and the status line go. */}
-        {!s.bare && <StudioBar />}
+        {!s.bare && !oneRow && <StudioBar />}
         {!s.bare && page === 'map' && !left && <BuildBar />}
         {/* (D198) The options bar keeps its row whichever tool is in hand, Select too: the map never moves when the tool
-            changes (flatcity-108 hid it with Select, and the map jumped by its height at each change of tool). */}
-        {!s.bare && hasTools(page) && (!left || s.recordEventId) && <ToolOptions />}
+            changes (flatcity-108 hid it with Select, and the map jumped by its height at each change of tool).
+            (looks-48, D553) Not in the Globe view, where tools do not draw. */}
+        {!s.bare && hasTools(page) && !s.globeShown() && (!left || s.recordEventId) && <ToolOptions />}
         <DockArea />
         {!s.bare && <StatusBar />}
         <HistoryPlayer />
@@ -312,7 +372,8 @@ export function App() {
       <EditPrompt />
       <AskDialog />
       <ContextMenu />
-      {s.dialog === 'projects' && <ProjectsPage over />}
+      {/* (dialogs-64) The windows the star screen shares with the studios look the same there: drawn outside its own styles. */}
+      {s.dialog === 'projects' && sharedLook(<ProjectsPage over />)}
       {s.dialog === 'planet-studio' && <PlanetStudio />}
       {s.dialog === 'galaxy-studio' && <GalaxyStudio />}
       {s.dialog === 'new-event' && <NewEventDialog />}
@@ -333,8 +394,8 @@ export function App() {
       {s.dialog === 'merge' && <MergeDialog />}
       {s.dialog === 'give-regions' && <GiveRegionsDialog />}
       {s.dialog === 'zones' && <ZonesDialog />}
-      {s.dialog === 'versions' && <VersionsDialog />}
-      {s.dialog === 'health' && <HealthDialog />}
+      {s.dialog === 'versions' && sharedLook(<VersionsDialog />)}
+      {s.dialog === 'health' && sharedLook(<HealthDialog />)}
       {s.dialog === 'data-sources' && <DataSourcesDialog />}
       {s.dialog === 'settings' && <SettingsDialog />}
       {s.dialog === 'shortcuts' && <ShortcutsDialog />}

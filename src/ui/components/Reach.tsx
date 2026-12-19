@@ -40,9 +40,9 @@ export function ReachToolOptions() {
     <div className="toolbar sub" data-testid="reach-options">
       <label className="inline">Make
         <select value={r.mode} onChange={(e) => set({ mode: e.target.value as typeof r.mode })} data-testid="reach-mode">
-          <option value="advance">An advance into a neighbour</option>
-          <option value="buffer">A buffer zone along a border</option>
-          <option value="zones">Zones of control round a country's cities</option>
+          <option value="advance">Advance</option>
+          <option value="buffer">Buffer zone</option>
+          <option value="zones">Zones of control</option>
         </select>
       </label>
       {r.mode !== 'zones' && <>
@@ -52,22 +52,22 @@ export function ReachToolOptions() {
           {owners.map((o) => { const locked = cmd.isLocked(w, o.id); return <option key={o.id} value={o.id} disabled={locked}>{o.name}{locked ? ' (locked)' : ''}</option>; })}
         </select>
       </label>
-      <label className="inline" title="How far the advance reaches into the neighbour's land, or the zone reaches either side of the border, by travel through the land">Distance
+      <label className="inline" title="How far it reaches over land (a buffer zone: each side of the border).">Distance
         <input type="number" min={REACH_KM.min} max={REACH_KM.max} step={REACH_KM.step} value={r.km} style={{ width: '5.5em' }}
           onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) set({ km: Math.max(REACH_KM.min, Math.min(REACH_KM.max, v)) }); }} data-testid="reach-km" /> km
         <RangeReset def={REACH_KM.start} value={r.km} />
       </label>
       </>}
       {heights && (
-        <label className="inline" title="How much mountains, rough ground and water to cross slow the way: none, the distance as the crow flies over the land; all, a range or a sea holds it up">Minding the land
+        <label className="inline" title="How much mountains and water slow it (none: as the crow flies).">Slowed by mountains and seas
           <input type="range" min={0} max={1} step={0.05} value={r.mind} onChange={(e) => set({ mind: Number(e.target.value) })} data-testid="reach-mind" />
           <RangeReset def={MIND_DEFAULT} value={r.mind} />
         </label>
       )}
-      <span className="muted" data-testid="reach-hint">{r.mode === 'advance'
-        ? who ? `Click the land of the country ${who} advances into.` : 'Choose who advances, then click the land of the neighbour.'
-        : r.mode === 'buffer' ? 'Click on or beside a border between two countries.'
-        : 'Click a country: its land divided among its cities, each taking the land nearest it by travel.'}</span>
+      <span className="muted tool-hint" data-testid="reach-hint">{r.mode === 'advance'
+        ? who ? `Click the land of the country ${who} advances into.` : 'Choose who advances.'
+        : r.mode === 'buffer' ? 'Click beside a border.'
+        : 'Click a country to divide it among its cities.'}</span>
     </div>
   );
 }
@@ -143,7 +143,7 @@ export function reachAt(view: View, ll: [number, number]): void {
     return;
   }
   const pair = borderNear(arr, of, ll[0], ll[1], (12 * radiansPerPixel(view) * 180) / Math.PI);
-  if (!pair) { s.toast('Click on or beside a border between two countries.', 'refusal'); return; }
+  if (!pair) { s.toast('Click beside a border.', 'refusal'); return; }
   const [A, B] = pair;
   const locked = pair.find((o) => cmd.isLocked(w, o));
   if (locked) { s.toast(`${name(locked)} is locked: unlock it to make a zone on its land.`, 'refusal'); return; }

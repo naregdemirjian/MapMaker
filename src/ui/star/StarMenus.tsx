@@ -150,9 +150,9 @@ function search(text: string): Found[] {
     const id = s.execute((wd) => cmd.createAlliance(wd, s.layerId, name));
     if (id) s.set({ selection: { kind: 'alliance', id }, focusName: s.focusName + 1 });
   }), 'alliance,pact,federation,bloc');
-  command('borders', 'Borders of this map: reach, roundness, gaps', territory(() => s.set({ selection: null, tool: 'select' })), 'borders,reach,roundness,bridging,gap,known space');
-  command('when-setup', 'Claims: set up or correct how things stand', territory(() => s.set({ claimWhen: 'setup' })), 'set up,correct');
-  command('when-change', 'Claims: record a change on the map\'s date', territory(() => s.set({ claimWhen: 'change' })), 'change on,conquest,annex');
+  command('borders', 'Borders of this map', territory(() => s.set({ selection: null, tool: 'select' })), 'borders,reach,roundness,bridging,gap,known space');
+  command('when-setup', 'Claims: set up / correct', territory(() => s.set({ claimWhen: 'setup' })), 'set up,correct');
+  command('when-change', 'Claims: change on this date', territory(() => s.set({ claimWhen: 'change' })), 'change on,conquest,annex');
   command('home', 'Show the whole map', () => s.goHome(), 'home,zoom out,fit');
   command('world', 'New world or star map…', () => s.set({ dialog: 'new-world' }), 'new map');
   // (D500, starmap-26) The switch for every help text: on, all shown in full again; off, each folded to its small ?.
@@ -220,7 +220,7 @@ export function Palette() {
   return (
     <div className="palette-back" onMouseDown={(e) => e.target === e.currentTarget && close()} data-testid="palette">
       <div className="palette">
-        <input autoFocus value={text} placeholder="Find a star, group, route, place, power, tool or command…" data-testid="palette-input"
+        <input autoFocus value={text} placeholder="Find a star, power, tool…" data-testid="palette-input"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             // (Ctrl+K, which opened the finder, shuts it too: while it is open the keys are its own, D497.)

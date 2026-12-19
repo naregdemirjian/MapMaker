@@ -4,6 +4,7 @@
 // minute (longwork-9, -10); stopped, its half-made folder is taken away (longwork-5); failed, the panel says so with
 // "Try again" (longwork-4); done, "Show in folder" opens the export's own folder (longwork-12) and a video has
 // "Open it" (longwork-16). Before it starts, the time it takes here, once one has been timed (longwork-31).
+import { useEffect, useRef } from 'react';
 import { store, useStore } from '../store.ts';
 import { Api } from '../api.ts';
 import { startJob, jobFor, endOf, forgetEnd, guessSeconds, learnPace, timeWords, useJobs } from '../jobs.ts';
@@ -64,20 +65,25 @@ export function startShotExport(o: {
  * The export's own place in the shot's panel: its progress with Stop while it runs (for this shot only), else its two
  * buttons and the time it takes here, then what came of the last one (saved, failed, stopped).
  */
-export function ShotExportPlace({ shotId, buttons, resultText }: { shotId: string; buttons: React.ReactNode; resultText: (r: ExportResult) => React.ReactNode }) {
+export function ShotExportPlace({ shotId, buttons, resultText, where = 'this project\'s exports folder' }: { shotId: string; buttons: React.ReactNode; resultText: (r: ExportResult) => React.ReactNode; where?: string }) {
   useJobs();
   const s = useStore();
+  const box = useRef<HTMLDivElement>(null);
   const job = jobFor('film', shotId);
   const end = endOf('film', shotId);
   const other = jobFor('film');
   const r = end?.how === 'done' ? (end.result as ExportResult) : null;
   const failed = end?.how === 'failed' ? (end.result as { error: string; again: () => void } | undefined) : null;
+  // (session-1, D528) The result in view as it comes, with its buttons.
+  useEffect(() => { if (r && !job) box.current?.scrollIntoView({ block: 'nearest' }); }, [r, !!job]);
   return <>
     {job ? <JobLine job={job} testId="export-progress" stopTestId="export-stop" stopTitle="Stop the export (its unfinished folder is taken away)" />
       : <>{buttons}{other && other.key !== shotId && <p className="muted" data-testid="export-elsewhere">{other.name} is being exported: <button className="link" onClick={() => other.open?.()}>show it</button>.</p>}</>}
     {r && !job && (
-      <div className="ok-box" data-testid="export-result">{resultText(r)}<br />
-        <span className="path" data-testid={r.file ? 'export-video-file' : undefined}>{r.file ?? r.dir}</span><br />
+      <div className="ok-box" data-testid="export-result" ref={box}>{resultText(r)}<br />
+        {/* (session-21, D529) Where, in words, with the file's name; the full path on hover. */}
+        <span className="muted" title={r.file ?? r.dir} data-testid="export-path">Saved in {where}: <b>{(r.file ?? r.dir).split(/[\\/]/).pop()}</b></span>
+        <details className="full-path"><summary>The full path</summary><span className="path" data-testid={r.file ? 'export-video-file' : undefined}>{r.file ?? r.dir}</span></details>
         <button onClick={() => void Api.showFolder(s.projectId!, 'exports', r.dir)} data-testid="export-show-folder">Show in folder</button>
         {r.file && <button onClick={() => void Api.openFile(s.projectId!, r.file!).catch((e: Error) => s.toast(e.message, 'refusal'))} data-testid="export-open">Open it</button>}
         <button className="link" onClick={() => forgetEnd('film', shotId)} title="Put this away">×</button>

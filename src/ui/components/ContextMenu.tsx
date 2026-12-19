@@ -2,9 +2,11 @@
 // Countries and groups: hide or show labels, pictures off or on, move to a group, delete. Events:
 // delete, add to a group, go to. Every action is one undo step, however many it changes.
 import { thingMenuItems } from '../link-actions.ts';
+import { showOnMap } from '../go-there.ts';
 import { useEffect } from 'react';
 import { useEscapeCloses, keyWords } from '../keys.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
+import { lookMenuItems } from '../looks-stage.ts';
 import * as cmd from '../../domain/commands.ts';
 import { fromStore } from '../../core-time/index.ts';
 import type { World } from '../../world-model/world.ts';
@@ -28,14 +30,18 @@ export function ContextMenu() {
   // Kept inside the window.
   // (flatcity-100) Where some items have a tick, all keep its room, so their words line up.
   const ticks = m.items.some((it) => it !== 'divider' && !('heading' in it) && it.checked !== undefined);
-  const x = Math.min(m.x, window.innerWidth - 260), y = Math.min(m.y, window.innerHeight - 30 - m.items.length * 28);
+  // (A menu of the menu bar stays under its name, never over the bar: one too long for the window scrolls.)
+  const bar = !!m.bar;
+  const x = Math.min(m.x, window.innerWidth - 260), y = bar ? m.y : Math.min(m.y, window.innerHeight - 30 - m.items.length * 28);
   return (
-    <div className="context-menu" style={{ left: x, top: Math.max(4, y) }} role="menu" data-testid="context-menu" onContextMenu={(e) => e.preventDefault()}>
+    <div className="context-menu" style={{ left: x, top: Math.max(4, y), ...(bar ? { maxHeight: window.innerHeight - m.y - 8, overflowY: 'auto' } : {}) }} role="menu" data-testid="context-menu" onContextMenu={(e) => e.preventDefault()}>
       {m.title && <div className="menu-title">{m.title}</div>}
       {m.items.map((it, i) => it === 'divider' ? <hr key={i} />
         : 'heading' in it ? <div key={i} className="menu-heading">{it.heading}</div>
-        : <button key={i} role="menuitem" className={it.danger ? 'danger' : ''} disabled={it.disabled} data-testid={it.testId} onClick={() => { store.set({ menu: null }); it.run(); }}>
-            {(ticks || it.checked !== undefined) && <span className="menu-check">{it.checked ? '✓' : ''}</span>}{it.label}{it.shortcut && <span className="menu-key">{keyWords(it.shortcut)}</span>}
+        : <button key={i} role="menuitem" className={`${it.danger ? 'danger' : ''}${it.indent ? ' indent' : ''}`} disabled={it.disabled} data-testid={it.testId} onClick={() => { store.set({ menu: null }); it.run(); }}>
+            {(ticks || it.checked !== undefined) && <span className="menu-check">{it.checked ? '✓' : ''}</span>}{it.label}{it.note && <span className="menu-key menu-note">{it.note}</span>}{it.shortcut && <span className={`menu-key${it.note ? ' after' : ''}`}>{keyWords(it.shortcut)}</span>}
+            {/* (D551, views-76) A greyed item says why. */}
+            {it.disabled && it.why && <small className="menu-why">{it.why}</small>}
           </button>)}
     </div>
   );
@@ -55,18 +61,45 @@ export function entityMenu(w: World, ids: string[]): MenuItem[] {
   if (!ents.length) return [];
   const political = ents.filter((e) => e.type_id === 'polity' || e.type_id === 'faction');
   const items: MenuItem[] = [];
+  // (D537, history-49) The everyday ones first, for one: draw its land (or place it), rename, colour, show on the map.
+  if (ents.length === 1) {
+    const e = ents[0], country = political.length === 1, history = store.pageNow() === 'history';
+    if (country) items.push({ label: history ? 'Draw its land' : 'Draw its land in History ↗', testId: 'menu-draw-land', run: () => {
+      if (!history) store.jumpTo('history');
+      store.set({ selection: { kind: 'entity', id: e.id }, multi: null, paintValue: e.id, tool: store.tool === 'polygon' || store.tool === 'pen' ? store.tool : 'lasso' });
+    } });
+    else if (e.type_id === 'settlement' || e.type_id === 'character') items.push({ label: history ? 'Place it on the map' : 'Place it on the map in History ↗', testId: 'menu-place', run: () => {
+      if (!history) store.jumpTo('history');
+      store.set({ selection: { kind: 'entity', id: e.id }, multi: null, placeValue: e.id, tool: 'place' });
+    } });
+    items.push({ label: 'Rename…', shortcut: 'F2', testId: 'menu-rename', run: async () => {
+      const name = await store.askText('Rename', `New name of ${e.name} (for a name at a date only, use Names over time in Properties)`, e.name, 'Rename');
+      if (name?.trim() && name.trim() !== e.name) store.execute((wd) => cmd.updateEntity(wd, e.id, { name: name.trim() }));
+    } });
+    if (country) items.push({ label: 'Colour…', testId: 'menu-colour', run: () => {
+      store.set({ selection: { kind: 'entity', id: e.id }, multi: null });
+      // (The colour well opened straight away, where the Looks panel shows it.)
+      store.openPanel('looks');
+      setTimeout(() => (document.querySelector('input[type=color][data-testid=entity-color]') as HTMLInputElement | null)?.click(), 80);
+    } });
+    items.push({ label: 'Show on the map', testId: 'menu-show-on-map', run: () => showOnMap('entity', e.id) });
+    items.push('divider');
+  }
   if (political.length) {
     const hidden = political.filter((e) => cmd.entityStyle(e).label?.hidden).length;
     const pids = political.map((e) => e.id);
-    if (hidden < political.length) items.push({ label: 'Hide labels', run: () => store.execute((wd) => cmd.setLabelsHidden(wd, pids, true)), testId: 'menu-hide-labels' });
-    if (hidden > 0) items.push({ label: 'Show labels', run: () => store.execute((wd) => cmd.setLabelsHidden(wd, pids, false)), testId: 'menu-show-labels' });
+    // (D533, looks-11) The look copied, and pasted onto every country chosen.
+    items.push(...lookMenuItems(political[political.length - 1].id, political.map((e) => e.id)), 'divider');
+    // (D538, history-106) One country: "its label".
+    if (hidden < political.length) items.push({ label: political.length === 1 ? 'Hide its label' : 'Hide labels', run: () => store.execute((wd) => cmd.setLabelsHidden(wd, pids, true)), testId: 'menu-hide-labels' });
+    if (hidden > 0) items.push({ label: political.length === 1 ? 'Show its label' : 'Show labels', run: () => store.execute((wd) => cmd.setLabelsHidden(wd, pids, false)), testId: 'menu-show-labels' });
     const pictured = political.filter((e) => cmd.entityStyle(e).fill?.asset);
     const off = pictured.filter((e) => cmd.entityStyle(e).fill?.off).length;
     if (pictured.length && off < pictured.length) items.push({ label: 'Use colours (pictures off)', run: () => store.execute((wd) => cmd.setFillsShown(wd, pids, false)), testId: 'menu-pictures-off' });
     if (off > 0) items.push({ label: 'Show their pictures again', run: () => store.execute((wd) => cmd.setFillsShown(wd, pids, true)), testId: 'menu-pictures-on' });
     // Locking (D87): their land and borders stay as they are until unlocked.
     const locked = political.filter((e) => cmd.isLocked(w, e.id)).length;
-    if (locked < political.length) items.push({ label: 'Lock (land and borders stay as they are)', run: () => store.execute((wd) => cmd.setLocked(wd, pids, true)), testId: 'menu-lock' });
+    if (locked < political.length) items.push({ label: 'Lock land and borders', run: () => store.execute((wd) => cmd.setLocked(wd, pids, true)), testId: 'menu-lock' });
     if (locked > 0) items.push({ label: 'Unlock', run: () => store.execute((wd) => cmd.setLocked(wd, pids, false)), testId: 'menu-unlock' });
     const others = w.all('entity').filter((e) => (e.type_id === 'polity' || e.type_id === 'faction') && !pids.includes(e.id) && !cmd.isLocked(w, e.id)).map((e) => e.id);
     if (others.length) items.push({ label: `Lock all the others (${others.length})`, run: () => store.execute((wd) => cmd.setLocked(wd, others, true)), testId: 'menu-lock-others' });
@@ -76,7 +109,7 @@ export function entityMenu(w: World, ids: string[]): MenuItem[] {
   const groups = w.all('entity_group').sort((a, b) => a.sort_order - b.sort_order);
   items.push({ heading: 'Group' });
   items.push({ label: `New group from ${ents.length === 1 ? 'this' : `these ${ents.length}`}…`, testId: 'menu-new-group', run: async () => {
-    const name = await store.askText('New group', 'Name of the group (for example "My nations" or "Europe")', '', 'Create group');
+    const name = await store.askText('New group', 'Name (e.g. Europe)', '', 'Create group');
     if (name) store.execute((wd) => cmd.createEntityGroup(wd, name, ents.map((e) => e.id)));
   } });
   for (const g of groups) if (ents.some((e) => e.group_id !== g.id)) items.push({ label: `Move to “${g.name}”`, run: () => store.execute((wd) => cmd.setEntitiesGroup(wd, ents.map((e) => e.id), g.id)), testId: `menu-move-${g.name}` });
@@ -89,14 +122,23 @@ export function entityMenu(w: World, ids: string[]): MenuItem[] {
   return items;
 }
 
-export function deleteEntitiesAsked(ids: string[], ask = true): void {
+/**
+ * (D537, history-90) Deleting works one way everywhere: at once, as the Delete key does, with a short note
+ * "Deleted … · Undo" (Undo brings everything back, land included). `_ask` is kept for its callers; nothing asks.
+ */
+export function deleteEntitiesAsked(ids: string[], _ask = true): void {
   const w = store.world!;
   const names = ids.map((id) => w.get('entity', id)?.name).filter(Boolean);
   if (!names.length) return;
-  const what = names.length === 1 ? `“${names[0]}”` : `these ${names.length}`;
-  if (ask && !confirm(`Delete ${what}? They are taken out of history too: land they held goes back to its previous holders. Undo brings everything back.`)) return;
-  store.execute((wd) => cmd.deleteEntities(wd, ids));
+  const what = names.length === 1 ? `“${names[0]}”` : `${names.length}`;
+  if (!store.did((wd) => cmd.deleteEntities(wd, ids))) return;
   store.set({ selection: null, multi: null });
+  deletedNote(what);
+}
+
+/** (D537) The note after a deletion: what went, and Undo. */
+export function deletedNote(what: string): void {
+  store.result(`Deleted ${what}`, { label: 'Undo', run: () => store.undo() });
 }
 
 /** The changes chosen (on the timeline's strip of changes, D376) taken out: one undo step, no question asked. */
@@ -128,7 +170,7 @@ export function groupMenu(w: World, groupId: string, memberIds: string[]): MenuI
     const name = await store.askText('Rename group', 'New name of the group', g.name, 'Rename');
     if (name && name !== g.name) store.execute((wd) => cmd.renameEntityGroup(wd, groupId, name));
   } });
-  items.push({ label: 'Delete the group (keep what is in it)', testId: 'menu-delete-group', run: () => store.execute((wd) => cmd.deleteEntityGroup(wd, groupId)) });
+  items.push({ label: 'Delete group only', testId: 'menu-delete-group', run: () => store.execute((wd) => cmd.deleteEntityGroup(wd, groupId)) });
   if (memberIds.length) items.push({ label: `Delete the group and the ${memberIds.length} in it`, danger: true, testId: 'menu-delete-group-all', run: () => {
     deleteEntitiesAsked(memberIds);
     if (!w.all('entity').some((e) => e.group_id === groupId)) store.execute((wd) => cmd.deleteEntityGroup(wd, groupId));
@@ -156,6 +198,11 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
   const evs = ids.map((id) => w.get('event', id)).filter((e): e is NonNullable<typeof e> => !!e);
   if (!evs.length) return [];
   const items: MenuItem[] = [];
+  // (D537, history-50) Recording into it first, in History (else only in its Properties).
+  if (evs.length === 1 && store.pageNow() === 'history') {
+    const on = store.recordEventId === evs[0].id;
+    items.push({ label: on ? 'Stop recording into it' : 'Record into this event', testId: 'menu-record-into', run: () => store.recordInto(on ? null : evs[0].id) });
+  }
   if (evs.length === 1) items.push({ label: 'Go to its start', // (D524, timeline-149) apart from 'Go to the date clicked'
      run: () => store.set({ time: fromStore(evs[0].start_day, evs[0].start_ms), selection: { kind: 'event', id: evs[0].id }, multi: null }) });
   // (D521, timeline-70) Rename and Draw in History from the menu.
@@ -163,6 +210,7 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
     items.push({ label: 'Rename', shortcut: 'F2', testId: 'menu-event-rename', run: () => { store.set({ selection: { kind: 'event', id: evs[0].id }, multi: null }); store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); } });
     if (store.pageNow() !== 'history') items.push({ label: 'Draw in History ↗', testId: 'menu-event-draw', run: () => store.drawInHistory(evs[0].id) });
   }
+  if (evs.length === 1 && store.pageNow() === 'history') items.push({ label: 'Show on the map', testId: 'menu-event-show', run: () => showOnMap('event', evs[0].id) });
   // (D521, timeline-54) The chosen brought into view on the timeline.
   items.push({ label: evs.length === 1 ? 'Zoom to it' : 'Zoom to them', shortcut: 'F', testId: 'menu-zoom-chosen', run: () => store.zoomTimelineTo(evs.map((e) => e.id)) });
   // (D521, timeline-69) The groups ticked where the events are in them: a click adds or takes out.
@@ -177,15 +225,33 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
   items.push('divider');
   // (A hand-over to Presentation, D245: "Make a shot of these events".)
   items.push({ label: evs.length === 1 ? 'Make a shot of it ↗' : `Make a shot of these ${evs.length} events ↗`, testId: 'menu-shot-of-events', run: () => store.shotOfEvents(evs.map((e) => e.id)) });
-  items.push({ label: evs.length === 1 ? 'Delete this event' : `Delete ${evs.length} events`, danger: true, testId: 'menu-delete-events', run: () => { deleteEventsAsked(evs.map((e) => e.id), false); store.result(evs.length === 1 ? `“${evs[0].name}” deleted (Undo brings it back).` : `${evs.length} events deleted (Undo brings them back).`); } }); // (D520, timeline-53: as the Delete key, no question)
+  items.push({ label: evs.length === 1 ? 'Delete this event' : `Delete ${evs.length} events`, danger: true, testId: 'menu-delete-events', run: () => deleteEventsAsked(evs.map((e) => e.id), false) }); // (D520, timeline-53: as the Delete key, no question)
   return items;
 }
 
-export function deleteEventsAsked(ids: string[], ask = true): void {
+/** (D537, history-90) At once, with "Deleted … · Undo", as the Delete key. */
+export function deleteEventsAsked(ids: string[], _ask = true): void {
   const w = store.world!;
   const evs = ids.map((id) => w.get('event', id)).filter(Boolean);
   if (!evs.length) return;
-  if (ask && !confirm(evs.length === 1 ? `Delete the event “${evs[0]!.name}” and its changes? Undo brings it back.` : `Delete these ${evs.length} events and their changes? Undo brings them back.`)) return;
-  store.execute((wd) => cmd.deleteEvents(wd, ids));
-  store.set({ selection: null, multi: null });
+  if (!store.did((wd) => cmd.deleteEvents(wd, ids))) return;
+  store.set({ selection: null, multi: null, recordEventId: store.recordEventId && ids.includes(store.recordEventId) ? null : store.recordEventId });
+  deletedNote(evs.length === 1 ? `the event “${evs[0]!.name}”` : `${evs.length} events`);
+}
+
+/** (D538, history-103) Actions for an area, line or point of the Areas list (and the map). */
+export function featureMenu(w: World, id: string): MenuItem[] {
+  const f = w.get('feature', id);
+  if (!f) return [];
+  const history = store.pageNow() === 'history';
+  return [
+    { label: 'Show on the map', testId: 'menu-feature-show', run: () => showOnMap('feature', id) },
+    ...(history ? [{ label: 'Draw a new shape for it', testId: 'menu-feature-reshape', run: () => store.set({ selection: { kind: 'feature', id }, featureLayerId: f.layer_id, tool: 'feature', reshapeId: id }) } as MenuItem] : []),
+    { label: 'Rename…', testId: 'menu-feature-rename', run: async () => {
+      const name = await store.askText('Rename', `New name of ${f.name}`, f.name, 'Rename');
+      if (name?.trim() && name.trim() !== f.name) store.execute((wd) => cmd.updateFeature(wd, id, { name: name.trim() }));
+    } },
+    'divider',
+    { label: 'Delete', danger: true, testId: 'menu-feature-delete', run: () => { if (store.did((wd) => cmd.deleteFeatures(wd, [id]))) { store.set({ selection: null }); deletedNote(`“${f.name}”`); } } },
+  ];
 }

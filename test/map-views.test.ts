@@ -23,8 +23,9 @@ test('each kind of map offers the ways it can be seen, and no more', () => {
   assert.deepEqual(ids(space(w, earth)), ['map', 'terrain', 'globe'], 'a planet map: Map, Terrain, Globe');
   assert.deepEqual(ids(space(w, earth), true), ['map', 'terrain'], 'in Presentation: what the shots can show');
   assert.deepEqual(ids(space(w, flat)), ['map'], 'a flat map: Map');
-  assert.deepEqual(ids(space(w, solar)), ['orbits', 'row', 'globe']);
-  assert.deepEqual(ids(space(w, solar), true), ['orbits', 'row']);
+  // (D548, space-20) The orbits' flat chart is a view of its own.
+  assert.deepEqual(ids(space(w, solar)), ['orbits', 'chart', 'row', 'globe']);
+  assert.deepEqual(ids(space(w, solar), true), ['orbits', 'chart', 'row']);
   assert.deepEqual(ids(space(w, stars)), ['3d', 'chart']);
   assert.equal(globeScope(space(w, earth)), 'earth');
   assert.equal(globeScope(space(w, solar)), 'solar');
@@ -32,7 +33,8 @@ test('each kind of map offers the ways it can be seen, and no more', () => {
   assert.equal(globeScope(space(w, stars)), null);
   // A round map with nothing of its own: no heights to show, and no world for the globe (said, not hidden).
   const bare = apply(w, cmd.createWorld(w, 'Bare', 3000));
-  assert.deepEqual(ids(space(w, bare)), ['map', 'globe!']);
+  // (D548, planets-51) Terrain greyed too, with its reason.
+  assert.deepEqual(ids(space(w, bare)), ['map', 'terrain!', 'globe!']);
   assert.match(globeProblem(space(w, bare))!, /Earth and planets/);
   assert.equal(globeProblem(space(w, earth)), null);
 });

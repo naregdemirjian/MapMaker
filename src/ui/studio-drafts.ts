@@ -148,7 +148,7 @@ export function applyGalaxy(work: GalaxySettings, name: string, spaceId: string 
     const after = s.world?.get('map_space', spaceId);
     const lost = hadRender && !!after && !spaceSettingsOf(after)?.galaxy?.render;
     dropDraft('galaxy', spaceId);
-    s.result(lost ? 'Applied to the map, as one step (Undo takes it back). Its finished picture was of the old shape: Look… makes a new one.' : 'Applied to the map, as one step (Undo takes it back).');
+    s.result(lost ? 'Applied. The finished picture shows the old shape: Render… makes a new one.' : 'Applied to the map, as one step (Undo takes it back).');
     return true;
   }
   const id = s.execute((w) => cmd.createSpaceMap(w, name.trim() || 'A galaxy', 'galaxy', undefined, g));

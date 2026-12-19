@@ -2,6 +2,7 @@
 // stars) and the dialog that adds more stars to a map already made.
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.ts';
+import { Help } from '../components/Help.tsx';
 import { useEscapeCloses } from '../keys.ts';
 import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, STAR_MAP_RADIUS_LY } from '../../world-model/star-map.ts';
 import { loadStarFile, seedsFromCatalogue, findCatalogueStar, catalogueDistance, centreName, CATALOGUE_REACH_LY, type StarSeed, type StarFile } from '../../world-model/stars.ts';
@@ -14,10 +15,10 @@ import * as cmd from '../../domain/commands.ts';
 export type StarSource = 'empty' | 'generated' | 'real' | 'list';
 
 const SOURCES: Array<{ id: StarSource; name: string; text: string }> = [
-  { id: 'generated', name: 'Generated stars', text: 'An invented star field made from a few choices. You see it before it is made, and can re-roll it until you like it.' },
-  { id: 'empty', name: 'An empty map', text: 'No stars at all. Place every star yourself with the Add star tool.' },
-  { id: 'real', name: 'The real stars', text: 'The catalogued stars out to 100 light-years from the Sun (978 within 50, 4,049 within 100), exactly where they are measured to be. Rename, hide, rank and add to them freely.' },
-  { id: 'list', name: 'From a spreadsheet', text: 'Your own list of stars: a CSV or Excel file, or cells copied from a spreadsheet, with names, positions, types and groups.' },
+  { id: 'generated', name: 'Generated stars', text: 'Invented from a few choices; re-roll until you like it.' },
+  { id: 'empty', name: 'An empty map', text: 'Place every star yourself.' },
+  { id: 'real', name: 'The real stars', text: 'Real stars to 100 light-years from the Sun, at their measured places.' },
+  { id: 'list', name: 'From a spreadsheet', text: 'Your own list: a CSV or Excel file, or pasted cells.' },
 ];
 
 /** The generator's choices, with the preview beside them. `maxRadius` keeps a field inside a map that already exists. */
@@ -32,10 +33,10 @@ function GeneratorForm({ options, onChange, seeds, fixedRadius }: { options: Sta
           <label>How many stars<input type="number" min={2} max={STAR_FIELD_MAX} value={options.count} onChange={(e) => set({ count: Math.round(num(e.target.value, 1, STAR_FIELD_MAX, options.count)) })} data-testid="gen-count" /></label>
           <label title="How far from the centre the stars reach">Reach (light-years)<input type="number" min={STAR_MAP_MIN_RADIUS_LY} max={fixedRadius ?? STAR_MAP_MAX_RADIUS_LY} value={options.radiusLy} onChange={(e) => set({ radiusLy: num(e.target.value, 1, fixedRadius ?? STAR_MAP_MAX_RADIUS_LY, options.radiusLy) })} data-testid="gen-radius" /></label>
         </div>
-        <label className="slider" title="Flat keeps every star on the map's plane. Thick spreads them far above and below it, so stars that look close can be far apart.">
+        <label className="slider" title="Thick: stars above and below the map; close-looking ones may be far apart.">
           <span>Flat</span><input type="range" min={0} max={1} step={0.05} value={options.thickness} onChange={(e) => set({ thickness: Number(e.target.value) })} data-testid="gen-thickness" /><span>Thick</span><output className="slider-num">{Math.round(options.thickness * 100)} %</output>
         </label>
-        <label className="slider" title="Even spreads the stars out. Clustered gathers them into dense knots with empty space between: natural borders.">
+        <label className="slider" title="Clustered: dense knots with empty space between, like natural borders.">
           <span>Even</span><input type="range" min={0} max={1} step={0.05} value={options.clustering} onChange={(e) => set({ clustering: Number(e.target.value) })} data-testid="gen-clustering" /><span>Clustered</span><output className="slider-num">{Math.round(options.clustering * 100)} %</output>
         </label>
         <label>Kinds of star<select value={options.mix} onChange={(e) => set({ mix: e.target.value as StarMix })} data-testid="gen-mix">
@@ -53,8 +54,8 @@ function GeneratorForm({ options, onChange, seeds, fixedRadius }: { options: Sta
       <div className="generator-preview">
         <FieldPreview seeds={seeds} radiusLy={Math.max(1, options.radiusLy)} />
         <div className="buttons">
-          <button onClick={() => set({ seed: options.seed + 1 })} title="Another pattern from the same choices" data-testid="gen-reroll">Try another</button>
-          <span className="muted">Pattern {options.seed}</span>
+          {/* (start-65) The pattern's number in the button's hover. */}
+          <button onClick={() => set({ seed: options.seed + 1 })} title={`Another pattern from the same choices (this is pattern ${options.seed})`} data-testid="gen-reroll">Try another</button>
         </div>
         {names && <div className="muted small-note" data-testid="gen-names">Names like {names}…</div>}
       </div>
@@ -108,7 +109,7 @@ function RealChoices({ file, centre, setCentre, reach, setReach }: { file: StarF
             {short ? ` The catalogue reaches ${CATALOGUE_REACH_LY} light-years from the Sun, so the side of the map away from the Sun is complete only to ${Math.max(0, CATALOGUE_REACH_LY - cut.fromSun).toFixed(0)} light-years.` : ''}
           </p>
         ) : <p className="error" data-testid="real-summary">{cut.problem}</p>}
-        <p className="muted">Their positions start locked, so the map stays accurate; any star can be unlocked. The centre of the galaxy is at the top.</p>
+        <p className="muted"><Help text="Real stars start locked (any can be unlocked). The galaxy's centre is at the top." label="About real stars" /></p>
       </div>
       <div className="generator-preview"><FieldPreview seeds={cut.seeds} radiusLy={cut.reach} /></div>
     </div>
@@ -116,7 +117,7 @@ function RealChoices({ file, centre, setCentre, reach, setReach }: { file: StarF
 }
 
 /** The star-map half of the New world dialog. */
-export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string) => void; onCancel: () => void }) {
+export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string) => void; onCancel?: () => void }) {
   const s = useStore();
   const [name, setName] = useState('');
   const [source, setSource] = useState<StarSource>('generated');
@@ -145,7 +146,7 @@ export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string)
       }
       if (source === 'list') {
         const read = reader.result?.stars ?? [];
-        if (!read.length) throw new Error(reader.table ? 'No stars could be read from that list yet: say which columns hold the positions.' : 'Open a spreadsheet first, or paste its cells.');
+        if (!read.length) throw new Error(reader.table ? 'No stars read: choose the position columns.' : 'Open a spreadsheet first, or paste its cells.');
         stars = read.map((x) => x.seed); groupsOf = read.map((x) => x.groups);
         radiusLy = Math.max(STAR_MAP_MIN_RADIUS_LY, Math.ceil(stars.reduce((m, x) => Math.max(m, Math.hypot(x.x, x.y)), 0) - 1e-6));
         if (reader.fileName) fallback = reader.fileName.replace(/\.[^.]+$/, '');
@@ -160,7 +161,7 @@ export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string)
   };
   return (
     <>
-      <p className="muted">A star map is a flat map in light-years, seen from above. It has its own stars, territories and history, drawn and animated exactly as on a planet.</p>
+      {/* (start-69) Name first, then the short note, as in every kind's form. */}
       <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={source === 'real' ? 'Nearby stars' : 'Star map'} data-testid="new-world-name" /></label>
       <h4>Which stars to start with</h4>
       {SOURCES.map((o) => (
@@ -170,7 +171,7 @@ export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string)
           {source === o.id && o.id === 'generated' && <div className="choice-body" onClick={(e) => e.stopPropagation()}><GeneratorForm options={options} onChange={setOptions} seeds={seeds} /></div>}
           {source === o.id && o.id === 'empty' && (
             <div className="choice-body" onClick={(e) => e.stopPropagation()}>
-              <label title="How far the map reaches from its centre. It can be changed later.">The map reaches (light-years)<input type="number" min={STAR_MAP_MIN_RADIUS_LY} max={STAR_MAP_MAX_RADIUS_LY} value={radius} onChange={(e) => setRadius(e.target.value)} data-testid="new-map-radius" /></label>
+              <label title="Can be changed later.">The map reaches (light-years)<input type="number" min={STAR_MAP_MIN_RADIUS_LY} max={STAR_MAP_MAX_RADIUS_LY} value={radius} onChange={(e) => setRadius(e.target.value)} data-testid="new-map-radius" /></label>
             </div>
           )}
           {source === o.id && o.id === 'real' && <RealChoices file={file} centre={realCentre} setCentre={setRealCentre} reach={realReach} setReach={setRealReach} />}
@@ -178,8 +179,10 @@ export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string)
         </div>
       ))}
       <div className="modal-actions">
-        <button onClick={onCancel}>Cancel</button>
-        <button className="primary" disabled={busy} onClick={() => void create()} data-testid="create-world">Create star map</button>
+        {/* (start-63, D553) No Cancel in the gallery: another card is one click away. */}
+        {onCancel && <button onClick={onCancel}>Cancel</button>}
+        {/* (start-66) From a spreadsheet: only once stars are read from it. */}
+        <button className="primary" disabled={busy || (source === 'list' && !reader.result?.stars.length)} title={source === 'list' && !reader.result?.stars.length ? 'Open a spreadsheet or paste its cells first' : undefined} onClick={() => void create()} data-testid="create-world">Create star map</button>
       </div>
     </>
   );
@@ -226,7 +229,7 @@ export function AddStarsDialog() {
           <p className="muted">These are added to the {scene.stars.length.toLocaleString()} {scene.stars.length === 1 ? 'star' : 'stars'} already on the map, as one step you can undo. They arrive selected, so you can group or adjust them at once.</p>
           <GeneratorForm options={options} onChange={setOptions} seeds={seeds} fixedRadius={cfg.radiusLy} />
         </> : (
-          <p className="muted" data-testid="add-real-text">{realBlocked || `Adds the ${real!.length.toLocaleString()} catalogued ${real!.length === 1 ? 'star' : 'stars'} within ${cfg.radiusLy} light-years of ${centre} that ${real!.length === 1 ? 'is' : 'are'} not on the map yet, exactly where they are measured to be${scene.hasReal ? '' : ', with the Sun where this map puts it'}. Their positions start locked. Stars already on the map stay as they are. The catalogue goes ${CATALOGUE_REACH_LY} light-years from the Sun.`}</p>
+          <p className="muted" data-testid="add-real-text">{realBlocked || `Adds the ${real!.length.toLocaleString()} catalogued ${real!.length === 1 ? 'star' : 'stars'} within ${cfg.radiusLy} light-years of ${centre} that ${real!.length === 1 ? 'is' : 'are'} not on the map yet, exactly where they are measured to be. Their positions start locked. Stars already on the map stay as they are. The catalogue goes ${CATALOGUE_REACH_LY} light-years from the Sun.`}{!realBlocked && !scene.hasReal && <Help text="Placed around where this map puts the Sun." label="About placement" />}</p>
         )}
         <div className="modal-actions">
           <button onClick={close}>Cancel</button>

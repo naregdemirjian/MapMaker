@@ -79,7 +79,7 @@ export function give(item: EffectItem, targets: Target[]): { ok: boolean; messag
     return { ok: true, message: `${item.name} given to the drawing “${d.name}”.` };
   }
   const recv = receiverOf(first);
-  if (!recv) return { ok: false, message: `Effects are for countries; a person's or a city's looks are in its Looks panel.` };
+  if (!recv) return { ok: false, message: `Effects are for countries; for people and cities, use the Looks panel.` };
   // (Borders belong to a layer: given to a country or a group, the layer drawn on.)
   if (item.folder === 'borders' && (recv === 'country' || recv === 'group')) {
     const layer = w.get('layer', s.layerId);

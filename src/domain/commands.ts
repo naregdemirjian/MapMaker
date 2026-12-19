@@ -190,6 +190,25 @@ export function createPlanet(world: World, name: string, radiusKm: number, param
 }
 
 /**
+ * (planets-10, mapstudio-6) A planet map's land from the generated planet's settings (sliders, seed): a generated
+ * planet's changed, or a blank planet given land of its own. What is drawn on it stays. Undo brings the land before
+ * back. Not for the Earth, the Earth through time or a simulated planet: their land comes from elsewhere.
+ */
+export function setPlanetLand(world: World, spaceId: string, params: PlanetParams): CommandResult<boolean> {
+  const space = world.get('map_space', spaceId);
+  if (!space || space.kind !== 'sphere') throw new Error('That map no longer exists.');
+  const source = terrainSourceOf(space);
+  if (source && source !== 'planet') throw new Error('This map\'s land comes from the Earth or from its history, not from these settings.');
+  const planet = planetParamsOf(params);
+  if (!planet) throw new Error('Those are not settings for a planet.');
+  const preset = PLANET_PRESETS[planet.preset], was = worldSettings(space);
+  return run(world, source ? `Change the land of "${space.name}"` : `Give "${space.name}" land`, (tx) => {
+    tx.update('map_space', { ...space, settings: JSON.stringify({ ...was, planet, ...(was.terrain ? {} : { terrain: terrainLookOf({ palette: preset.palette, relief: preset.relief }) }) }) });
+    return true;
+  });
+}
+
+/**
  * A simulated planet (D156): a round map of the planet's radius whose land and sea, mountains and sea floor at
  * the moment shown come from the simulated history of its definition (the same every time), drawn with relief.
  */
@@ -288,7 +307,7 @@ export function updateTerrainStamp(world: World, spaceId: string, id: string, pa
   const old = all.find((st) => st.id === id);
   if (!old) throw new Error('That stroke is no longer on the map.');
   const path = patch.path ? patch.path.filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[1]) <= 90).map(([lon, lat]) => [Math.round(lon * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5] as [number, number]) : old.path;
-  if (old.tool === 'river' && path.length < 2) throw new Error('A river needs two points at least: its source and its mouth.');
+  if (old.tool === 'river' && path.length < 2) throw new Error('A river needs two points.');
   const [next] = cleanStamps([{ ...old, ...patch, path, rev: (old.rev ?? 0) + 1 }]);
   if (!next) throw new Error('Those are not settings for this stroke.');
   return run(world, old.tool === 'river' ? 'Change a river' : 'Change a stroke of the terrain', (tx) => {
@@ -330,7 +349,9 @@ export function createSpaceMap(world: World, name: string, catalogue: 'nearby' |
     // (A new solar system, D208: true to scale, as photographed, side by side as a poster.)
     // (A solar system of one's own, D451: nothing in it; every orbit with room, until true distances are asked for.)
     const sp = catalogue === 'solar' && own ? { catalogue: 'solar', radiusLy: 50, scale: 'compressed', look: presetLook('photographic'), own: { bodies: [], next: FIRST_OWN_ID } }
-      : catalogue === 'solar' ? { catalogue: 'solar', radiusLy: 50, scale: 'true', look: presetLook('photographic'), row: { sizes: 'poster', spacing: 'even', moons: 'none', chosen: [] } }
+      // (space-84) A new solar system opens with its distances compressed, as one of one's own does: true to scale the
+      // inner planets crowd round the Sun and their names pile up. (Kept maps keep theirs.)
+      : catalogue === 'solar' ? { catalogue: 'solar', radiusLy: 50, scale: 'compressed', look: presetLook('photographic'), row: { sizes: 'poster', spacing: 'even', moons: 'none', chosen: [] } }
       : catalogue === 'invented' ? { catalogue: 'invented', radiusLy: invented!.radiusLy, invented: { ...invented, seed: Math.round(invented!.seed), count: Math.round(invented!.count) } }
       : catalogue === 'galaxy' ? { catalogue: 'galaxy', radiusLy: galaxy!.kind === 'milkyway' ? 60000 : Math.round(galaxy!.radiusLy * 1.2), galaxy: galaxyRecord(galaxy!) }
       : { catalogue: 'nearby', radiusLy: 50 };
@@ -1939,6 +1960,23 @@ export interface EntityStyle {
   ownColor?: boolean;
   /** Drawings by hand (D251): parts of its design drawn in the Looks studio, fixed to the land. */
   drawings?: Drawing[];
+  /** (D534, looks-8, session-2) A city's own marker: its dot (as all cities' when unset), its sizes, and its colour shown. */
+  cityLook?: CityLook;
+}
+
+/** A city's own marker (D534): the dot's kind, the dot's and the name's sizes (1: as all cities), its colour drawn. */
+export interface CityLook { dot?: 'map' | 'filled' | 'ring' | 'square'; dotSize?: number; nameSize?: number; colored?: boolean }
+
+/** A city's own marker set (D534): unset parts are as all cities'. One undo step. */
+export function setCityLook(world: World, id: string, patch: Partial<CityLook>): CommandResult {
+  const e = world.get('entity', id);
+  if (!e) throw new Error('That city no longer exists.');
+  const st = entityStyle(e);
+  const next = Object.fromEntries(Object.entries({ ...(st.cityLook ?? {}), ...patch }).filter(([, v]) => v !== undefined && v !== null && v !== false)) as CityLook;
+  return run(world, `The marker of ${e.name}`, (tx) => {
+    const { cityLook: _c, ...rest } = st;
+    tx.patch('entity', id, { style: JSON.stringify(Object.keys(next).length ? { ...rest, cityLook: next } : rest) });
+  });
 }
 
 export function entityStyle(e: { style?: string } | null | undefined): EntityStyle {
@@ -5673,4 +5711,27 @@ export function updateSequence(world: World, id: string, patch: { name?: string;
 
 export function deleteSequence(world: World, id: string): CommandResult {
   return run(world, 'Delete shot', (tx) => tx.remove('sequence', id));
+}
+
+/** (present-10, D528) The shots put in a new order: `ids` in the order wanted, given the places (created_seq) they hold now. One step. */
+export function orderSequences(world: World, ids: string[]): CommandResult {
+  return run(world, 'Put the shots in a new order', (tx) => {
+    const rows = ids.map((id) => world.get('sequence', id)).filter((r): r is NonNullable<typeof r> => !!r);
+    const places = rows.map((r) => r.created_seq).sort((a, b) => a - b);
+    rows.forEach((r, i) => { if (r.created_seq !== places[i]) tx.patch('sequence', r.id, { created_seq: places[i] }); });
+  });
+}
+
+/** (present-11, D528) A copy of a shot (its look, texts and settings), placed just after it. One step. */
+export function duplicateSequence(world: World, id: string, name: string): CommandResult<string> {
+  const was = world.get('sequence', id);
+  if (!was) throw new Error('No such shot.');
+  return run(world, `Duplicate the shot "${was.name}"`, (tx) => {
+    const all = world.all('sequence').sort((a, b) => a.created_seq - b.created_seq);
+    const after = all.slice(all.findIndex((r) => r.id === id) + 1), next = world.nextSeq('sequence');
+    const copy = newId('seq');
+    after.forEach((r, i) => tx.patch('sequence', r.id, { created_seq: after[i + 1]?.created_seq ?? next }));
+    tx.insert('sequence', { id: copy, name, created_seq: after[0]?.created_seq ?? next, settings: was.settings });
+    return copy;
+  });
 }

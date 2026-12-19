@@ -1,3 +1,4 @@
+import { countryChangeTimes, chosenCountry } from '../country-changes.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, useLive, store } from '../store.ts';
 import {
@@ -1100,19 +1101,19 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
         {story && (() => {
           const st = storyNow(s.world!), all = storiesOf(s.world!), id = storyIdOf(s.world!);
           return <>
-            {all.length > 1 && <select value={id ?? ''} onChange={(e) => store.set({ storyId: e.target.value, storyDraft: null, storyItem: null })} title="The story line viewed: each has its own look, and its own pictures, notes and lines" aria-label="Story line" data-testid="story-which">
+            {all.length > 1 && <select value={id ?? ''} onChange={(e) => store.set({ storyId: e.target.value, storyDraft: null, storyItem: null })} title="Which story line to show" aria-label="Story line" data-testid="story-which">
               {all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>}
-            <select value={st.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'A line per group')} title="What a line is: the whole story on one line, or a line for each group of events" aria-label="Lines" data-testid="story-lines">
+            <select value={st.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'A line per group')} title="One line for the whole story, or one per group" aria-label="Lines" data-testid="story-lines">
               <option value="one">A line for: the whole story</option><option value="groups">A line for: each group</option>
             </select>
-            <select value={st.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Spacing by time')} title="How time is laid out: in order with the same room for each moment (long gaps squeezed), or true to time" aria-label="Spacing" data-testid="story-ruler">
+            <select value={st.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Spacing by time')} title="Even (long gaps squeezed) or true to time" aria-label="Spacing" data-testid="story-ruler">
               <option value="even">Spacing: even, in order</option><option value="time">Spacing: true to time</option>
             </select>
             {/* (D523, storyline-42, timeline-137) Named for what it folds, and two buttons as in the Outline. */}
             <button className="small" onClick={() => storyFoldAll(true)} title="Longer events with events inside them: each folded to one stop" data-testid="story-fold">Fold long events</button>
             <button className="small" onClick={() => storyFoldAll(false)} disabled={!st.folded.length} title="Every folded event opened again" data-testid="story-open">Open all</button>
-            <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line: its look in every part, themes, pictures, notes and lines" data-testid="story-design-open">Story design…</button>
+            <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line" data-testid="story-design-open">Story design…</button>
           </>;
         })()}
         {/* (D499, journeys-9) Recording said here too, with Stop: the red edge on the timeline is explained. */}
@@ -1123,11 +1124,11 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
         <div className="spacer" />
         <input type="search" className="tl-find" placeholder="Find an event" value={s.timelineFind} onChange={(e) => { store.set({ timelineFind: e.target.value }); setFoundAt(-1); }}
           onKeyDown={(e) => { if (e.key === 'Escape') store.set({ timelineFind: '' }); else if (e.key === 'Enter' && found.length) { e.preventDefault(); const i = (foundAt + (e.shiftKey ? found.length - 1 : 1)) % found.length; setFoundAt(i); store.set({ selection: { kind: 'event', id: found[i] }, multi: null }); } }}
-          title="Events whose names hold what is typed stand out; the others are dimmed. Enter: the next one (Shift+Enter: the one before)" aria-label="Find an event on the timeline" data-testid="timeline-find" />
+          title="Matching events stand out; the rest are dimmed. Enter: the next one (Shift+Enter: the one before)" aria-label="Find an event on the timeline" data-testid="timeline-find" />
         {find && <span className="muted tl-found" data-testid="timeline-found">{found.length ? `${foundAt >= 0 ? `${foundAt + 1} of ` : ''}${found.length}` : 'none'}</span>}
         {find && !story && <button className={`small ${findOnly ? 'on' : ''}`} onClick={() => setFindOnly((v) => !v)} aria-pressed={findOnly} title="Show only the events found, so they get the rows and their names" data-testid="timeline-find-only">Only these</button>}
         {!story && <><button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
-          title="Snapping: the playhead and the events dragged are drawn to the starts and ends of events and the dates of changes nearby (hold Alt to go without)">Snap</button>
+          title="Snap to nearby event ends and changes (hold Alt to skip)">Snap</button>
         <button className={`small ${s.timelineRipple ? 'on' : ''}`} onClick={() => store.set({ timelineRipple: !s.timelineRipple })} aria-pressed={s.timelineRipple} data-testid="timeline-ripple"
           title="Move later events too: moving an event (or those chosen), or its end, moves every event shown after it by as much; stretching those chosen moves those after them along (lit when on)">Move later events too</button></>}
         <GroupFilter />
@@ -1165,7 +1166,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
               );
             })}
           </div>
-          <button className="tl-other-head" style={{ height: otherH }} aria-expanded={otherOpen} onClick={() => { if (roomy) toggleOther(); else store.toast('Make the timeline taller (or open the Timeline studio) to see every change named.'); }} title="Every change, also those made without an event (disasters, drawing at a date…), named after its event; and where branches split off. Click one to choose it; Delete takes it out" data-testid="track-other">
+          <button className="tl-other-head" style={{ height: otherH }} aria-expanded={otherOpen} onClick={() => { if (roomy) toggleOther(); else store.toast('Drag the timeline taller, or open the Timeline studio.'); }} title="Every change and where branches split; click to choose, Delete removes it" data-testid="track-other">
             <span className="twisty" aria-hidden="true">{otherOpen ? '▾' : '▸'}</span>{otherOpen ? <span className="tl-other-names"><span>All changes{marks.length ? ` (${marks.length})` : ''}</span>{hasBranches && <span>Branches</span>}</span> : <span>{hasBranches ? 'All changes, branches' : 'All changes'}</span>}
           </button>
         </div>
@@ -1325,7 +1326,7 @@ export function storySpeed(): number | null {
   return best;
 }
 
-export function HistoryPlayControls() {
+export function HistoryPlayControls({ folded }: { folded?: boolean } = {}) {
   const s = useStore();
   const p = s.historyPlay;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1336,10 +1337,25 @@ export function HistoryPlayControls() {
     s.set({ historyPlay: { ...p, on: !p.on, ...(fit ? { yearsPerSecond: fit } : {}) } });
     if (p.on) s.setTime(s.time);
   };
+  const play = <button className={p.on ? 'on small' : 'small'} onClick={toggle} title={p.on ? 'Pause (Space)' : 'Play history from the date viewed (Space)'} data-testid="history-play">{/* (D551, views-30) Under the globe's own clock, said apart. */}{p.on ? '⏸ Pause' : s.globeShown() ? '⏵ Play history' : '⏵ Play'}</button>;
+  // (D537, history-27) In History's Time bar the speed and the loop wait in a small ▾ beside Play.
+  if (folded) {
+    const fit = fitSpeed, i = fit ? HISTORY_SPEEDS.findIndex((x) => x.yps === fit) : -1;
+    const near = i < 0 ? HISTORY_SPEEDS : HISTORY_SPEEDS.slice(Math.max(0, i - 3), i + 4);
+    const speed = HISTORY_SPEEDS.find((x) => x.yps === p.yearsPerSecond);
+    const open = (e: React.MouseEvent) => openMenu(e, [
+      { heading: i < 0 ? 'Speed' : 'Speed (for this story)' },
+      ...near.map((x) => ({ label: x.label, checked: x.yps === p.yearsPerSecond, testId: `history-speed-${x.yps}`, run: () => s.set({ historyPlay: { ...store.historyPlay, yearsPerSecond: x.yps }, speedChosen: true }) })),
+      ...(i < 0 ? [] : [{ label: 'Other speeds…', testId: 'history-speed-more', run: () => { const r = (ev: MouseEvent) => openMenu(ev, HISTORY_SPEEDS.map((x) => ({ label: x.label, checked: x.yps === store.historyPlay.yearsPerSecond, testId: `history-speed-${x.yps}`, run: () => store.set({ historyPlay: { ...store.historyPlay, yearsPerSecond: x.yps }, speedChosen: true }) })), 'Speed'); r(e.nativeEvent); } }]),
+      'divider',
+      { label: 'Play in a loop', checked: p.loop, testId: 'history-loop', run: () => s.set({ historyPlay: { ...store.historyPlay, loop: !store.historyPlay.loop } }) },
+    ]);
+    return <>{play}<button className="small tb-play-more" onClick={open} aria-haspopup="menu" title={`Speed: ${speed?.label ?? `${p.yearsPerSecond} years/s`}${p.loop ? ' · in a loop' : ''}`} data-testid="history-play-more">{p.loop ? '⟳ ' : ''}▾</button></>;
+  }
   return (
     <>
-      <button className={p.on ? 'on small' : 'small'} onClick={toggle} title={p.on ? 'Pause (Space)' : 'Play history from the date viewed (Space)'} data-testid="history-play">{p.on ? '⏸ Pause' : '⏵ Play'}</button>
-      <select value={p.yearsPerSecond} onChange={(e) => s.set({ historyPlay: { ...p, yearsPerSecond: Number(e.target.value) }, speedChosen: true })} title="How fast history plays (years of history a second)" data-testid="history-speed">
+      {play}
+      <select value={p.yearsPerSecond} onChange={(e) => s.set({ historyPlay: { ...p, yearsPerSecond: Number(e.target.value) }, speedChosen: true })} title="How fast history plays" data-testid="history-speed">
         {(() => {
           // (D524, history-65) The speeds that suit this story first (three either side of the fitting one); the rest below.
           const fit = fitSpeed, i = fit ? HISTORY_SPEEDS.findIndex((x) => x.yps === fit) : -1;
@@ -1349,7 +1365,8 @@ export function HistoryPlayControls() {
           return <><optgroup label="For this story">{near.map(opt)}</optgroup><optgroup label="Others">{rest.map(opt)}</optgroup></>;
         })()}
       </select>
-      <button className={p.loop ? 'on small' : 'small'} onClick={() => s.set({ historyPlay: { ...p, loop: !p.loop } })} title="At the end of the timeline, start again from its beginning" data-testid="history-loop">⟳</button>
+      {/* (D539, history-118) Its word on it: a bare ⟳ read as 'reload'. */}
+      <button className={p.loop ? 'on small' : 'small'} onClick={() => s.set({ historyPlay: { ...p, loop: !p.loop } })} title="Play in a loop: at the end of the timeline, start again from its beginning" aria-pressed={p.loop} data-testid="history-loop">⟳ Loop</button>
     </>
   );
 }
@@ -1360,7 +1377,8 @@ export function stepChange(dir: 1 | -1) {
   // (D521, timeline-44) On the Timeline page: from event to event (their starts), not through every change.
   const times = store.pageNow() === 'timeline'
     ? [...new Set(w.all('event').filter((x) => !isBaseEvent(x.id) && listedHere(x) && cmd.eventShown(w, x.id, eventFilterSet())).map((x) => `${x.start_day}:${x.start_ms}`))].map((k) => { const [d, m] = k.split(':').map(Number); return fromStore(d, m); }).sort(compare)
-    : e.changeInstants();
+    // (D539, history-92) With one country chosen in History: its own changes.
+    : (() => { const c = store.pageNow() === 'history' ? chosenCountry() : null, own = c ? countryChangeTimes(w, c) : []; return own.length ? own : e.changeInstants(); })();
   const t = store.time;
   const next = dir > 0 ? times.find((x) => compare(x, t) > 0) : [...times].reverse().find((x) => compare(x, t) < 0);
   if (next) store.setTime(next);

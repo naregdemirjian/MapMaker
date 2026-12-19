@@ -1,5 +1,6 @@
 import { makeRegionMap } from './region-maps.ts';
 import { createRoot } from 'react-dom/client';
+import { moveableWindows } from './window-drag.ts';
 import { setGalaxyGL } from '../space/galaxy-gl.ts';
 import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow } from '../space/galaxy-pictures.ts';
 import { galaxyVolume, setGalaxyVolume, setDesignDraft, loseCardForTest, shotOf, faceShot } from '../space/galaxy-volume.ts';
@@ -55,6 +56,12 @@ const withAllLists = (n: dock.DockNode): dock.DockNode => n.kind === 'stack'
     : n.panels.includes('groups') ? dock.split('col', [n, ...LISTS.map((p) => dock.stack([p]))], n.size)
     // (In History, the timeline in place of the time bar, D244, as the steps written before it expect.)
     : n.panels.includes('timebar') ? dock.stack(['timeline'], 190) : n)
+  // (A column of lists alone, as Map Studio's Maps over Layers (D530), becomes the one column of them all.)
+  : n.children.every((c) => c.kind === 'stack' && c.panels.every((p) => LISTS.includes(p))) ? dock.split('col', LISTS.map((p) => dock.stack([p])), n.size)
+  // (In the Timeline studio, the small map its fixed height of before D553 over its panels and all the lists, which
+  // would not fit under half the column.)
+  : n.dir === 'col' && n.children.some((c) => c.kind === 'stack' && c.panels.includes('groups'))
+    ? { ...n, children: n.children.map((c) => (c.kind === 'stack' && c.panels.includes(dock.VIEWER) ? { ...c, size: 260 } : withAllLists(c))) }
   : { ...n, children: n.children.map(withAllLists) };
 
 /** The working map's view as it is shown (it may hold a meridian while the map moves), or the camera's own for that size. */
@@ -348,4 +355,5 @@ guardWindow(() => store.appDesktop);
 watchHeights();
 // (D503) The interface size kept on this computer.
 applyUiSize();
+moveableWindows();
 createRoot(document.getElementById('root')!).render(<App />);

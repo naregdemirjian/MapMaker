@@ -35,8 +35,8 @@ function LengthField({ value, onChange, testId }: { value: types.EventLength | n
   };
   return (
     <span className="type-length">
-      <input type="number" min={1} placeholder="–" title="Empty: a new event of the type happens at once" value={n} onChange={(e) => { setN(e.target.value); if (!(e.nativeEvent as Event & { inputType?: string }).inputType) commit(e.target.value, unit); }} onBlur={() => commit(n, unit)} onKeyDown={(e) => e.key === 'Enter' && commit(n, unit)} data-testid={`${testId}-n`} />
-      <select value={unit} onChange={(e) => commit(n, e.target.value as types.LengthUnit)} data-testid={`${testId}-unit`}>
+      <input type="number" min={1} placeholder="at once" title="How long its new events last; empty: a moment" value={n} onChange={(e) => { setN(e.target.value); if (!(e.nativeEvent as Event & { inputType?: string }).inputType) commit(e.target.value, unit); }} onBlur={() => commit(n, unit)} onKeyDown={(e) => e.key === 'Enter' && commit(n, unit)} data-testid={`${testId}-n`} />
+      <select value={unit} disabled={!String(n).trim()} onChange={(e) => commit(n, e.target.value as types.LengthUnit)} data-testid={`${testId}-unit`}>
         <option value="day">days</option><option value="month">months</option><option value="year">years</option>
       </select>
     </span>
@@ -80,16 +80,17 @@ export function EventTypesBody({ compact }: { compact?: boolean }) {
               <span className="type-actions">
                 <button className="small" title="A copy of this type to change" onClick={() => s.execute((wd) => types.copyEventType(wd, t.id))} data-testid={`type-copy-${t.name}`}>Copy</button>
                 {!fixed && <button className="small danger" onClick={() => {
-                  if (n && !confirm(`Delete the type "${t.name}"? Its ${n === 1 ? 'event becomes a plain event' : `${n} events become plain events`}. Undo brings it back.`)) return;
-                  s.execute((wd) => types.deleteEventTypes(wd, [t.id]));
+                  if (s.execute((wd) => types.deleteEventTypes(wd, [t.id])) === undefined) return;
+                  if (n) s.result(`Deleted the type "${t.name}": its ${n === 1 ? 'event is now a plain event' : `${n} events are now plain events`}.`, { label: 'Undo', run: () => s.undo() });
                 }} data-testid={`type-delete-${t.name}`}>Delete</button>}
+                {fixed && <span className="muted small-note" title="Every event without a type of its own is a plain event, so this type cannot be deleted" data-testid={`type-kept-${t.name}`}>kept</span>}
               </span>
             </div>
           );
         })}
       </div>
       <div className="group-new">
-        <input placeholder="New type, e.g. Siege, Coronation, Plague" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="new-type-name" />
+        <input placeholder="New type, e.g. Siege" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="new-type-name" />
         <button className="small" onClick={create} disabled={!newName.trim()} data-testid="new-type-create">+ Type</button>
       </div>
     </>

@@ -1,6 +1,7 @@
 // Kinds of your own (D392): in a tool's panel, the kind is chosen, made new and changed; a chosen thing is saved as
 // a kind. A kind is a named set of settings: change it and everything of that kind follows.
 import { useState } from 'react';
+import { Help } from './Help.tsx';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store.ts';
 import { flatOf, updateThing, type Thing } from '../../domain/flat.ts';
@@ -76,14 +77,14 @@ function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id
         <label>Width<span className="with-unit"><input type="number" min={0.1} max={2000} step={0.5} value={road.width} onChange={(ev) => set({ width: num(ev.target.value, 0.1, 2000, road.width) })} data-testid="kind-width" /> m</span></label>
         <label>Colour<input type="color" value={hexOf(road.fill)} onChange={(ev) => set({ fill: ev.target.value, own: true })} data-testid="kind-colour" /></label>
         {road.style === 'road' && <label>Edges<input type="color" value={hexOf(road.casing, '#8a8a8a')} onChange={(ev) => set({ casing: ev.target.value, own: true })} /></label>}
-        <label title="Lines with a higher number are drawn over those with a lower one">Drawn above others<input type="number" min={0} max={99} step={1} value={road.rank} onChange={(ev) => set({ rank: Math.round(num(ev.target.value, 0, 99, road.rank)) })} /></label>
+        <label title="Higher numbers are drawn on top.">Drawn above others<input type="number" min={0} max={99} step={1} value={road.rank} onChange={(ev) => set({ rank: Math.round(num(ev.target.value, 0, 99, road.rank)) })} /></label>
         <label className="check" title="Off: it leaves the map when it would be thinner than a hair"><input type="checkbox" checked={road.hideBelow === 0} onChange={(ev) => set({ hideBelow: ev.target.checked ? 0 : 0.25 })} /> Shown from far out</label>
         <label title="How high it stands (a wall, a deck): any number. Empty: not said">Height<span className="with-unit"><input type="number" value={road.height ?? ''} onChange={(ev) => set({ height: blank(ev.target.value) })} data-testid="kind-height" /> m</span></label>
-        <label title="What lines of this kind do where they cross the sea, a lake or a river: made by itself as they are drawn">Over water<select value={overWater(road)} onChange={(ev) => set({ water: ev.target.value })} data-testid="kind-water"><option value="bridge">A bridge</option><option value="tunnel">A tunnel</option><option value="none">Runs on as it is</option></select></label>
-        <label title="What lines of this kind do with the lines they meet: join them (the pen lands on them), or pass over them (drawn on top, as a flyover) or under them">Roads and rivers it meets<select value={meetsOf(road)} onChange={(ev) => set({ meets: ev.target.value })} data-testid="kind-meets"><option value="join">Joins them</option><option value="over">Passes over</option><option value="under">Passes under</option></select></label>
-        <b className="kind-group" data-testid="kind-close" title="What lies beside and on lines of this kind when one comes near, where the map shows the close-up (the tick at the top). Drawn from these numbers each time, the same every time; nothing is added to the map. Empty or 0: none">Close-up</b>
+        <label title="Made by itself where these lines cross water">Over water<select value={overWater(road)} onChange={(ev) => set({ water: ev.target.value })} data-testid="kind-water"><option value="bridge">A bridge</option><option value="tunnel">A tunnel</option><option value="none">Runs on as it is</option></select></label>
+        <label title="Where these lines meet others: join them, pass over (a flyover) or under">Roads and rivers it meets<select value={meetsOf(road)} onChange={(ev) => set({ meets: ev.target.value })} data-testid="kind-meets"><option value="join">Joins them</option><option value="over">Passes over</option><option value="under">Passes under</option></select></label>
+        <b className="kind-group" data-testid="kind-close" title="Drawn close in, when Close-up is ticked at the top. Empty or 0: none">Close-up</b>
         {road.style === 'road' && <label title="A pavement at either side of the carriageway, so wide">Pavement<span className="with-unit"><input type="number" min={0} max={100} step={0.5} value={road.pave || ''} onChange={(ev) => set({ pave: blank(ev.target.value) ?? 0 })} data-testid="kind-pave" /> m</span></label>}
-        {road.style === 'road' && <label title="How many lanes are marked on it: lines between them, the middle one solid from four lanes on. Empty, 0 or 1: no lines">Lanes<input type="number" min={0} max={16} step={1} value={road.lanes || ''} onChange={(ev) => set({ lanes: blank(ev.target.value) ?? 0 })} data-testid="kind-lanes" /></label>}
+        {road.style === 'road' && <label title="Lane lines; solid middle from 4 lanes. 0 or 1: none">Lanes<input type="number" min={0} max={16} step={1} value={road.lanes || ''} onChange={(ev) => set({ lanes: blank(ev.target.value) ?? 0 })} data-testid="kind-lanes" /></label>}
         <label title="A tree at either side, one every so many metres">Trees every<span className="with-unit"><input type="number" min={0} max={1000} step={1} value={road.treesEvery || ''} onChange={(ev) => set({ treesEvery: blank(ev.target.value) ?? 0 })} data-testid="kind-trees-every" /> m</span></label>
         <label title="A lamp every so many metres, at one side and the other in turn">Lamps every<span className="with-unit"><input type="number" min={0} max={1000} step={1} value={road.lampsEvery || ''} onChange={(ev) => set({ lampsEvery: blank(ev.target.value) ?? 0 })} data-testid="kind-lamps-every" /> m</span></label>
       </>}
@@ -106,7 +107,7 @@ function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id
         <label title="How high buildings of this kind stand: any number. Empty: not said">Height<span className="with-unit"><input type="number" value={bld.height ?? ''} onChange={(ev) => set({ height: blank(ev.target.value) })} data-testid="kind-height" /> m</span></label>
         <label title="Their floors: any number. Empty: not said">Floors<input type="number" value={bld.floors ?? ''} onChange={(ev) => set({ floors: blank(ev.target.value) })} data-testid="kind-floors" /></label>
         <b className="kind-group" title="Drawn only when you come near, on maps that show the close-up; nothing is added to the map">Close-up</b>
-        <label title="The roof drawn on buildings of this kind close in. A ridge or a hipped roof shows on buildings of four corners; a flat roof's edge on any. The front is the side at the street on houses the makers lay, and the side drawn first on one drawn by hand">Roof<select value={roofOfKind(bld.roof) ?? ''} onChange={(ev) => set({ roof: ev.target.value })} data-testid="kind-roof"><option value="">None</option>{ROOFS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+        <label title="Drawn close in. Ridged and hipped roofs need four corners. Front: the street side, or the first side drawn.">Roof<select value={roofOfKind(bld.roof) ?? ''} onChange={(ev) => set({ roof: ev.target.value })} data-testid="kind-roof"><option value="">None</option>{ROOFS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
       </>}
       {block === 'name' && <>
         <label title="How large the letters are on the ground, on this map">Size<span className="with-unit"><input type="number" min={0.1} max={1e6} value={sizeForMap(nm.size, long)} onChange={(ev) => set({ size: Math.round((num(ev.target.value, 0.1, 1e6, nm.size) / Math.max(0.05, long / 6000)) * 100) / 100 })} data-testid="kind-size" /> m</span></label>
@@ -125,7 +126,7 @@ function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id
         {e.starter && e.changed && <button className="small link" onClick={() => { s.execute((w) => resetKind(w, block, k.id)); onChoose(kindsOf(s.world!).get(block, k.id)); }} title="This kind as it came with Map Maker" data-testid="kind-reset">As it came</button>}
       </div>
       {joining && <label>Join {k.name} into<select value="" onChange={(ev) => { const into = ev.target.value; if (!into) return; s.execute((w) => joinKind(w, block, k.id, into)); setJoining(false); onChoose(kindsOf(s.world!).get(block, into)); }} data-testid="kind-join-into"><option value="">choose a kind…</option>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
-      <p className="muted small">Everything of this kind follows. One thing can still differ: its own settings win.</p>
+      <p className="muted small">Changes here reach everything of this kind. <Help text="Changes reach everything of this kind; a thing's own settings still win." /></p>
     </div>
   );
 }
@@ -162,7 +163,7 @@ export function SaveAsKind({ thing }: { thing: Thing }) {
       return { label: `Save as the kind ${name.trim()}`, diffs: [...a.diffs, ...b.diffs], result: a.result };
     });
   };
-  return <button className="small" onClick={() => void save()} title="A new kind with this thing's settings, to draw more of the same; change the kind later and they all follow" data-testid="save-as-kind">Save as a kind…</button>;
+  return <button className="small" onClick={() => void save()} title="A new kind from this thing, to draw more like it" data-testid="save-as-kind">Save as a kind…</button>;
 }
 
 /** The kinds a chosen thing can be: those in the list, and its own if that was deleted since. */

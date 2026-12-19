@@ -181,6 +181,8 @@ export interface StudioKeys {
   escape?: () => boolean;
   /** Escape with nothing inside open: the studio closes (its work is kept as a draft, D496). */
   close?: () => void;
+  /** (D543) Any other key outside a field: true when the studio used it. */
+  other?: (e: KeyboardEvent) => boolean;
 }
 
 /**
@@ -198,6 +200,7 @@ export function useStudioKeys(keys: StudioKeys): void {
       else if (!keys.escape?.()) keys.close?.();
     } else if (what === 'undo') { e.preventDefault(); keys.undo?.(); }
     else if (what === 'redo') { e.preventDefault(); keys.redo?.(); }
+    else if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && keys.other?.(e)) e.preventDefault();
     // (Every other key: the studio's own controls have had it, and nothing behind gets it. Ctrl+Z with nothing of the
     // studio's to undo: nothing at all, rather than the browser's own.)
     return true;
@@ -259,8 +262,13 @@ function mainButton(win: HTMLElement): HTMLButtonElement | null {
 
 const plain = (e: KeyboardEvent) => !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
 
+/** (shell-81) The menu bar's step to the menu beside the open one (set by the menu bar; false when none of its is open). */
+export const menuBar: { step: ((dir: -1 | 1) => boolean) | null } = { step: null };
+
 /** An open menu takes the arrows (comfort-18): down and up walk its entries, round and round; Enter picks the one in hand. */
 function menuArrows(e: KeyboardEvent): boolean {
+  // (shell-81) Left and right: the menu beside, in the menu bar.
+  if (plain(e) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && menuBar.step?.(e.key === 'ArrowLeft' ? -1 : 1)) { e.preventDefault(); return true; }
   if (!plain(e) || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End')) return false;
   const menus = [...document.querySelectorAll<HTMLElement>('[role="menu"]')].filter(seen), menu = menus[menus.length - 1];
   if (!menu || ownKey(holderOf(e.target), e)) return false;
@@ -448,6 +456,9 @@ export const onMac = (): boolean => typeof navigator !== 'undefined' && /Mac|iPh
 
 /** A shortcut or a hint as this computer writes it (input-32): on a Mac the Command sign in place of Ctrl, Option in place of Alt. */
 export function keyWords(text: string, mac: boolean = onMac()): string {
+  // (dialogs-108) A key alone that is a stop or a comma is named, not shown as a lone mark.
+  if (text === ',') return 'Comma';
+  if (text === '.') return 'Full stop';
   return mac ? text.replace(/\bCtrl\+/g, '⌘').replace(/\bCtrl\b/g, '⌘').replace(/\bAlt\+/g, '⌥').replace(/\bAlt\b/g, 'Option') : text;
 }
 

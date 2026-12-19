@@ -6,6 +6,7 @@ import { flatOf, thingById, shownThing, standsIn, updateThing, niceStep } from '
 import { sideView, sideItemAt, type SideItem, type SideView } from '../../domain/flat-side.ts';
 import { heightStep } from '../../domain/flat-skyline.ts';
 import { paletteOf, heightColour } from '../../render-engine/flat-draw.ts';
+import { Help } from './Help.tsx';
 import { chooseFlat } from '../flat-tool.ts';
 
 const HEAD = 26, HIGH = 250, LEFT = 52, RIGHT = 26, FOOT = 20, TOP = 12;
@@ -90,9 +91,9 @@ export function FlatSideView() {
     <div className="flat-side" style={{ height: HIGH }} data-testid="flat-side">
       <div className="flat-side-head">
         <b>Side view</b>
-        <span className="muted" data-testid="flat-side-said">{side.drawing ? 'Let go where the line ends.' : view ? `A to B ${Math.round(view.length).toLocaleString('en')} m · ${view.items.filter((i) => i.kind === 'building').length.toLocaleString('en')} buildings${view.more ? ` (the ${view.more.toLocaleString('en')} farthest left out)` : ''}${said ? ` · ${said}` : ' · click a building to choose it; drag its top to set its height'}` : ''}</span>
+        <span className="muted" data-testid="flat-side-said">{side.drawing ? 'Let go where the line ends.' : view ? `A to B ${Math.round(view.length).toLocaleString('en')} m · ${view.items.filter((i) => i.kind === 'building').length.toLocaleString('en')} buildings${view.more ? ` (the ${view.more.toLocaleString('en')} farthest left out)` : ''}${said ? ` · ${said}` : ' · drag a building\'s top to set its height'}` : ''}{view && !side.drawing && !said && <> <Help text="Click a building to choose it; drag its top to set its height." /></>}</span>
         <span className="grow" />
-        <label className="inline" title="How far either side of the line a building may stand to be shown">Within m <input type="number" min={1} max={5000} step={10} value={side.band} onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 1) set({ band: Math.min(5000, n) }); }} data-testid="flat-side-band" /></label>
+        <label className="inline" title="Shows buildings up to this far from the line">Within m <input type="number" min={1} max={5000} step={10} value={side.band} onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 1) set({ band: Math.min(5000, n) }); }} data-testid="flat-side-band" /></label>
         <label className="inline" title="Heights drawn taller than they are, to read a long line">Heights<select value={tall} onChange={(e) => set({ tall: Number(e.target.value) })} data-testid="flat-side-tall">{[1, 2, 4, 10].map((n) => <option key={n} value={n}>{n === 1 ? 'true' : `× ${n}`}</option>)}</select></label>
         <button className="small" onClick={() => set({ line: [side.line[2], side.line[3], side.line[0], side.line[1]] })} title="Look from the other side of the line" data-testid="flat-side-turn">Other side</button>
         <button className="small" onClick={() => s.set({ flatSide: null })} title="Close the side view" data-testid="flat-side-close">Close</button>

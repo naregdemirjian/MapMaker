@@ -73,7 +73,7 @@ export function TopBar() {
   return (
     <header className="topbar">
       <div className="brand">Map Maker</div>
-      <div className="project-name" title={s.projectDir}>{s.projectId}</div>
+      <button className="project-name" title={`${s.projectId}: open or start a project`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
       {star ? (
         // A star map has four modes; each shows only the tools for that kind of work.
         <div className="seg modes" data-testid="star-modes">
@@ -88,7 +88,7 @@ export function TopBar() {
           <button className={s.mode === 'present' ? 'on' : ''} onClick={() => s.set({ mode: 'present' })} data-testid="mode-present">Presentation</button>
         </div>
       )}
-      <select value={s.spaceId} onChange={(e) => s.switchSpace(e.target.value)} title="Which map you are looking at (the other maps open in the studios)" data-testid="world-select">
+      <select value={s.spaceId} onChange={(e) => s.switchSpace(e.target.value)} title="Switch map (other kinds open in the studios)" data-testid="world-select">
         {spaces.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
       </select>
       {star && <button title="Add another map to this project: any kind (the gallery)" onClick={() => s.set({ dialog: 'new-world' })} data-testid="new-world">+ Map</button>}
@@ -96,15 +96,15 @@ export function TopBar() {
       {(s.mode === 'world' || star) && (
         <div className={`datebar${s.mode !== 'world' ? ' off' : ''}`} title={s.mode !== 'world' ? "A shot shows the dates of its own history keys; the map's date is set in Stars, Territory and Style" : undefined}>
           {/* (starmap-121) Grey when there is no earlier or later change. */}
-          <button onClick={() => stepChange(-1)} title={hasChange(-1) ? 'Previous change' : 'No earlier change'} disabled={s.mode !== 'world' || !hasChange(-1)}>◀</button>
+          <button onClick={() => stepChange(-1)} title={hasChange(-1) ? 'Previous change' : 'No earlier change'} disabled={s.mode !== 'world' || !hasChange(-1)}>|◀</button>
           <DateField value={s.time} onChange={(t) => t && s.mode === 'world' && s.setTime(t)} testId="current-date" />
-          <button onClick={() => stepChange(1)} title={hasChange(1) ? 'Next change' : 'No later change'} disabled={s.mode !== 'world' || !hasChange(1)}>▶</button>
+          <button onClick={() => stepChange(1)} title={hasChange(1) ? 'Next change' : 'No later change'} disabled={s.mode !== 'world' || !hasChange(1)}>▶|</button>
           {star && s.starMode === 'territory' && <WhenSwitch />}
         </div>
       )}
       <div className="spacer" />
       {star && <button title={keyWords('Find any star, group, power, tool or command (Ctrl+F or Ctrl+K)')} onClick={() => s.set({ palette: true })} data-testid="open-palette">{keyWords('Search… (Ctrl+F)')}</button>}
-      <UndoButtons />
+      <UndoButtons icons />
       {/* (starmap-18) History Health comes into the bar by itself, with its count, when something needs fixing. */}
       {conflicts.length > 0 && <button className="warn" onClick={() => s.set({ dialog: 'health' })} data-testid="health-bar">History Health ({conflicts.length})</button>}
       {/* (dialogs-121, starmap-18, -19) Versions, History Health, Projects, Settings, the keys and Getting started in a ☰ at
@@ -129,17 +129,17 @@ export function TopBar() {
 }
 
 export const STAR_MODES: Array<{ id: StarMode; name: string; hint: string }> = [
-  { id: 'stars', name: 'Stars', hint: 'Stars: add, name, rank, group and arrange the stars themselves' },
-  { id: 'territory', name: 'Territory', hint: 'Territory: who holds what, and how that changes over time' },
-  { id: 'style', name: 'Style', hint: 'Style: how the map is drawn' },
+  { id: 'stars', name: 'Stars', hint: 'Add, name, rank, group and arrange stars' },
+  { id: 'territory', name: 'Territory', hint: 'Who holds what, and when it changes' },
+  { id: 'style', name: 'Style', hint: 'How the map is drawn' },
 ];
 
 /** The territory tools (the same on a planet and on a star map), with their one-letter keys on a star map. */
 export const TOOLS: Array<{ id: Tool; name: string; hint: string; key: string; icon: string }> = [
   { id: 'select', name: 'Select', key: 'V', icon: '➤', hint: 'Click to inspect a place; drag to move the map; wheel to zoom; Alt+wheel to rotate.' },
-  { id: 'lasso', name: 'Territory brush', key: 'B', icon: '✎', hint: 'Draw around an area freehand. It is given to the owner chosen on the right.' },
+  { id: 'lasso', name: 'Territory brush', key: 'B', icon: '✎', hint: 'Draw round an area; it goes to the one chosen in “Give to”.' },
   { id: 'polygon', name: 'Precise shape', key: 'P', icon: '⬠', hint: 'Click points; double-click or Enter to finish; Esc to cancel.' },
-  { id: 'vertex', name: 'Border points', key: 'E', icon: '◇', hint: 'Drag a border point to correct the border shape for all time. Double-click a border to add a point; Delete removes the point under the cursor.' },
+  { id: 'vertex', name: 'Border points', key: 'E', icon: '◇', hint: 'Drag a point to reshape a border (all dates); double-click adds, Delete removes.' },
 ];
 
 /** The countries and factions that can hold territory, in the order they are listed (and numbered) everywhere. */
@@ -301,7 +301,7 @@ export function LayersSection() {
   const starCfg = starMapSettings(currentSpace);
   // (D507, starmap-73) The app's own name box: the desktop app has no browser prompt().
   return (
-    <Section title="Layers" onAdd={async () => { const name = await s.askText('New layer', 'Name of the new layer (for example "Religion" or "Military control")', '', 'Make it'); if (name?.trim()) { const id = s.execute((wd) => cmd.createLayer(wd, s.spaceId, name.trim())); if (id) s.set({ layerId: id }); } }} addLabel="Layer">
+    <Section title="Layers" onAdd={async () => { const name = await s.askText('New layer', 'New layer\'s name, e.g. Religion', '', 'Make it'); if (name?.trim()) { const id = s.execute((wd) => cmd.createLayer(wd, s.spaceId, name.trim())); if (id) s.set({ layerId: id }); } }} addLabel="Layer">
         {layers.map((l) => (
           <div key={l.id} className={`row ${l.id === s.layerId ? 'sel' : ''}`}>
             <input type="checkbox" checked={!!l.visible} title="Show or hide" onChange={(e) => s.execute((wd) => cmd.updateLayer(wd, l.id, { visible: e.target.checked ? 1 : 0 }))} />

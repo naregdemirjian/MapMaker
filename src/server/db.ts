@@ -410,6 +410,19 @@ export class ProjectDb {
     return { id, label, kind, created_at, journal_seq: head };
   }
 
+  /** (dialogs-75, D555) A named version renamed, or removed with its file. */
+  renameVersion(id: number, label: string): void {
+    this.db.prepare('UPDATE version SET label = ? WHERE id = ?').run(label, id);
+  }
+
+  deleteVersion(id: number): void {
+    const v = this.db.prepare('SELECT file FROM version WHERE id = ?').get(id) as { file: string } | undefined;
+    if (!v) throw new ConflictError('Unknown version');
+    this.db.prepare('DELETE FROM version WHERE id = ?').run(id);
+    const file = join(this.dir, 'versions', v.file);
+    if (v.file && existsSync(file)) unlinkSync(file);
+  }
+
   versions(): VersionInfo[] {
     return this.db.prepare('SELECT id, label, kind, created_at, journal_seq FROM version ORDER BY id DESC').all() as unknown as VersionInfo[];
   }

@@ -25,17 +25,17 @@ export type PresetName = 'best' | 'balanced' | 'fastest';
 export const PRESETS: Record<PresetName, { name: string; about: string; settings: Omit<ViewSettings, 'showSpeed'> }> = {
   best: {
     name: 'Best looking',
-    about: 'Everything is drawn again, at full sharpness, for every movement. For fast computers or small projects.',
+    about: 'Drawn afresh at every move: fast computers',
     settings: { resolution: 1, detail: 'fine', whileMoving: 'redraw', names: 'place', coast: 'full' },
   },
   balanced: {
     name: 'Balanced',
-    about: 'Full sharpness when the map is still; while it moves, the picture is moved along and sharpened when it stops.',
+    about: 'Sharp at rest, quick while moving',
     settings: { resolution: 1, detail: 'normal', whileMoving: 'carry', names: 'hold', coast: 'full' },
   },
   fastest: {
     name: 'Fastest',
-    about: 'For large projects on slower computers: a slightly softer picture, simpler outlines and coasts, names hidden while the map moves.',
+    about: 'Large projects, slower computers',
     settings: { resolution: 0.75, detail: 'coarse', whileMoving: 'carry', names: 'hide', coast: 'medium' },
   },
 };

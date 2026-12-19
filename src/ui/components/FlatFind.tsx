@@ -9,7 +9,7 @@ import { fillsOf } from '../../domain/flat-fill.ts';
 import { changeThings } from '../../domain/flat-stamps.ts';
 import { FIND_WHAT, hasKinds, findThings, ruleCount, keptQuestions, keepQuestion, dropQuestion, type Question } from '../../domain/flat-find.ts';
 import { chooseFlat, flatManyThings } from '../flat-tool.ts';
-import { HelpNote } from './Help.tsx';
+import { Help } from './Help.tsx';
 
 const BLOCK: Record<string, KindBlock> = { building: 'building', road: 'road', area: 'area' };
 const closed = (k: string) => k === 'building' || k === 'area' || k === 'lake';
@@ -46,7 +46,7 @@ export function FindOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }
     <input type="number" min={min} value={q[key] ?? ''} placeholder={key === 'steeper' ? 'any' : ''} title={hint} onChange={(e) => set({ [key]: e.target.value === '' || !Number.isFinite(Number(e.target.value)) ? undefined : Number(e.target.value) } as Partial<Question>)} data-testid={`find-${key}`} />
   );
   const keep = async () => {
-    const name = await s.askText('Keep this question', 'Its name (it stays on this map; its count follows the map)', '', 'Keep');
+    const name = await s.askText('Keep this question', 'Name (a live count on this map)', '', 'Keep');
     if (name?.trim()) s.execute((wd) => keepQuestion(wd, spaceId, name, q));
   };
   const unit = what.size === 'length' ? 'm' : 'm²';
@@ -55,7 +55,7 @@ export function FindOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }
   const shown = (id: string) => asked.includes(id) || !!has[id];
   return (
     <div className="layout-options find-options" data-testid="find-options">
-      <HelpNote id="tool-find" times={0}>Ask by rule; every rule you give must hold. What is found can be chosen, and then moved, changed, locked, copied or deleted together.</HelpNote>
+      <Help text="Every rule must hold. Choose what's found to move, change, lock or delete it together." />
       <label className="inline">What<select value={q.what} onChange={(e) => set({ what: e.target.value as Question['what'], kind: undefined })} data-testid="find-what">{FIND_WHAT.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
       {hasKinds(q.what) && <label className="inline">Kind<select value={q.kind ?? ''} onChange={(e) => set({ kind: e.target.value || undefined })} data-testid="find-kind"><option value="">any</option>{kinds.listed(BLOCK[q.what], q.kind ?? '').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
       {what.size && shown('size') && <div className="find-row" title={what.size === 'length' ? 'Its length' : 'The ground it covers'}><span>Size</span>{number('sizeMin', 'At least so big', 0)}<span>to</span>{number('sizeMax', 'At most so big', 0)}<span>{unit}</span></div>}
@@ -73,16 +73,16 @@ export function FindOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }
       </div>}
       {shown('inside') && (q.inside
         ? <span className="muted" data-testid="find-inside-now">Inside {q.inside.length === 1 ? 'the outline' : `the ${q.inside.length} outlines`} you gave. <button className="small link" onClick={() => set({ inside: undefined })} data-testid="find-inside-off">Anywhere</button></span>
-        : <button className="small" disabled={!rings().length} onClick={() => set({ inside: rings() })} title="Only what lies inside the areas, lakes or buildings chosen now (choose them with Select, Shift and a click for several; then come back here)" data-testid="find-inside">Inside what is chosen</button>)}
+        : <button className="small" disabled={!rings().length} onClick={() => set({ inside: rings() })} title="Only inside the chosen areas, lakes or buildings (choose with Select; Shift-click several)" data-testid="find-inside">Inside what is chosen</button>)}
       {shown('made') && <label className="inline">Made<select value={q.made ?? ''} onChange={(e) => set({ made: e.target.value || undefined })} data-testid="find-made"><option value="">any way</option><option value="hand">by hand</option><option value="fill">by a fill</option>{fills.map((x) => <option key={x.id} value={x.id}>by fill {x.n}: {x.name}</option>)}</select></label>}
       {shown('locked') && <label className="inline">Locked<select value={q.locked === undefined ? '' : q.locked ? 'yes' : 'no'} onChange={(e) => set({ locked: e.target.value === '' ? undefined : e.target.value === 'yes' })} data-testid="find-locked"><option value="">either</option><option value="yes">locked</option><option value="no">not locked</option></select></label>}
       {shown('name') && <label className="inline">Name has<input type="text" value={q.name ?? ''} placeholder="any" onChange={(e) => set({ name: e.target.value || undefined })} data-testid="find-name" /></label>}
       {/* (flatcity-40) The other rules are added one by one, as they are asked for. */}
       {RULES.some((r) => !shown(r.id) && r.ok(q.what, !!f.ground)) && <label className="inline find-add"><select value="" onChange={(e) => { if (e.target.value) setAsked([...asked, e.target.value]); }} data-testid="find-add"><option value="">+ Add a rule…</option>{RULES.filter((r) => !shown(r.id) && r.ok(q.what, !!f.ground)).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
-      <b data-testid="find-count">{ids ? `${ids.length.toLocaleString('en')} found` : 'Give a rule, or a sort of thing.'}</b>
-      <button className="small primary" disabled={!ids?.length} onClick={() => chooseFlat(ids!)} title="Choose all that was found: their outlines show on the map, and what can be done to them is at the right" data-testid="find-choose">Choose them</button>
+      <b data-testid="find-count">{ids ? `${ids.length.toLocaleString('en')} found` : 'Choose what to find above'}</b>
+      <button className="small primary" disabled={!ids?.length} onClick={() => chooseFlat(ids!)} title="Chooses all found; change them together at the right" data-testid="find-choose">Choose them</button>
       <div className="layout-buttons">
-        <button className="small" disabled={!ids} onClick={() => void keep()} title="Keep this question on this map under a name: a counter of your own, always up to date" data-testid="find-keep">Keep it…</button>
+        <button className="small" disabled={!ids} onClick={() => void keep()} title="Keep this question on this map, with a live count" data-testid="find-keep">Keep it…</button>
         <button className="small" disabled={!rules && q.what === 'any'} onClick={() => { setAsked([]); s.set({ flatTool: { ...s.flatTool, find: { q: { what: 'any' } } } }); }} data-testid="find-clear">Start again</button>
       </div>
       {kept.length > 0 && <div className="find-kept" data-testid="find-kept">
@@ -91,7 +91,7 @@ export function FindOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }
           const show = !big || counted[k.id], n = show ? findThings(w, spaceId, k.q).length : null;
           return (
             <div key={k.id} className="find-kept-row" data-testid={`find-kept-${k.name}`}>
-              <button className="small link" onClick={() => { s.set({ flatTool: { ...s.flatTool, find: { q: k.q } } }); setCounted({ ...counted, [k.id]: true }); }} title="Ask this question again: its rules above, what it finds to choose">{k.name}</button>
+              <button className="small link" onClick={() => { s.set({ flatTool: { ...s.flatTool, find: { q: k.q } } }); setCounted({ ...counted, [k.id]: true }); }} title="Ask this question again; its rules return above">{k.name}</button>
               <b data-testid={`find-kept-n-${k.name}`}>{n === null ? '…' : n.toLocaleString('en')}</b>
               <button className="small link" onClick={() => s.execute((wd) => dropQuestion(wd, spaceId, k.id))} title="Let this question go" data-testid={`find-kept-out-${k.name}`}>×</button>
             </div>
@@ -124,7 +124,7 @@ export function ManyChange({ things }: { things: readonly Thing[] }) {
         <label className="inline" title="A height of their own for the buildings among them, metres (empty: their kind's again)">Height <input type="number" min={0} value={height} style={{ width: 70, flex: 'none' }} onChange={(e) => setHeight(e.target.value)} data-testid="many-height" /> m</label>
         <button className="small" disabled={!free} onClick={() => { const b = things.filter((t) => t.kind === 'building').map((t) => t.id), h = height.trim() === '' ? null : Math.max(0, Number(height) || 0); s.execute((wd) => changeThings(wd, b, { height: h }, h === null ? 'Heights as their kinds say' : `Make ${b.length.toLocaleString('en')} buildings ${h} m high`)); }} data-testid="many-height-set">Set</button>
       </div>}
-      <div className="many-row" title="The year they were built and the year they were gone (empty: none). The map then shows them only in their years">
+      <div className="many-row" title="Years built and gone (empty: none); the map shows them only then">
         <label className="inline">Built <input type="number" value={built} style={{ width: 62, flex: 'none' }} onChange={(e) => setBuilt(e.target.value)} data-testid="many-built" /></label>
         <label className="inline">gone <input type="number" value={gone} style={{ width: 62, flex: 'none' }} onChange={(e) => setGone(e.target.value)} data-testid="many-gone" /></label>
         <button className="small" disabled={!free} onClick={() => s.execute((wd) => changeThings(wd, ids, { built: year(built), gone: year(gone) }, year(built) === null && year(gone) === null ? 'Take their years away' : 'Set their years'))} data-testid="many-years-set">Set</button>

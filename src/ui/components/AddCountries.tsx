@@ -26,7 +26,13 @@ keptKind('add-countries', {
   brief: true,
 });
 
+/** (dialogs-17, D552) The last choices made here, kept on this computer and offered next time. */
+interface AddChoices { territories: 'own' | 'part' | 'none'; colours: 'map' | 'distinct'; flags: boolean; as: 'start' | 'event' | 'change'; withCities: boolean; cityFilter: CityFilter }
+export const lastChoices = <T,>(key: string): Partial<T> => { try { return JSON.parse(localStorage.getItem(`mapmaker.last.${key}`) ?? '{}') as Partial<T>; } catch { return {}; } };
+export const keepChoices = (key: string, v: object) => { try { localStorage.setItem(`mapmaker.last.${key}`, JSON.stringify(v)); } catch { /* storage may be unavailable */ } };
+
 export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
+  const last = useMemo(() => lastChoices<AddChoices>('add-countries'), []);
   const s = useStore();
   const w = s.world!;
   const [all, setAll] = useState<CountryShape[] | null>(null);
@@ -37,13 +43,13 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
   // (D496) What is ticked and chosen is kept as it is chosen: ×, Escape and a click beside close the window and lose
   // nothing; only Cancel throws it away.
   const form = useForm('add-countries', s.spaceId);
-  const [territories, setTerritories] = useField<'own' | 'part' | 'none'>(form, 'territories', 'own');
+  const [territories, setTerritories] = useField<'own' | 'part' | 'none'>(form, 'territories', last.territories ?? 'own');
   const [chosenList, setChosenList] = useField<string[]>(form, 'chosen', []);
   const chosen = useMemo(() => new Set(chosenList), [chosenList]);
   const setChosen = (next: Set<string> | ((cur: Set<string>) => Set<string>)) => setChosenList((cur) => [...(typeof next === 'function' ? next(new Set(cur)) : next)]);
-  const [colours, setColours] = useField<'map' | 'distinct'>(form, 'colours', 'map');
-  const [flags, setFlags] = useField(form, 'flags', false);
-  const [as, setAs] = useField<'start' | 'event' | 'change'>(form, 'as', 'start');
+  const [colours, setColours] = useField<'map' | 'distinct'>(form, 'colours', last.colours ?? 'map');
+  const [flags, setFlags] = useField(form, 'flags', last.flags ?? false);
+  const [as, setAs] = useField<'start' | 'event' | 'change'>(form, 'as', last.as ?? 'start');
   const [eventName, setEventName] = useField(form, 'eventName', '');
   // Who gets the land: each chosen country becomes a country of its own, or all of it goes to one
   // of the project's countries (to add Greece's borders to a country of your own, say).
@@ -55,8 +61,8 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
   }, (id) => owners.some((e) => e.id === id));
   const into = target === 'into' ? owners.find((e) => e.id === intoId) ?? null : null;
   // Their cities too (D173), chosen as a map would show them.
-  const [withCities, setWithCities] = useField(form, 'withCities', false);
-  const [cityFilter, setCityFilter] = useField<CityFilter>(form, 'cityFilter', { minSharePct: 5, capitals: 'national', economic: 2, minPopulation: 0, only: null });
+  const [withCities, setWithCities] = useField(form, 'withCities', last.withCities ?? false);
+  const [cityFilter, setCityFilter] = useField<CityFilter>(form, 'cityFilter', last.cityFilter ?? { minSharePct: 5, capitals: 'national', economic: 2, minPopulation: 0, only: null });
   const close = () => s.closeKept('add-countries', s.spaceId, form.changed);
   const cancel = () => { form.done(); onClose(); };
   useEffect(() => { loadCountries().then(setAll, (e: Error) => setError(e.message)); }, []);
@@ -84,39 +90,48 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
     }));
     const layerId = s.layerId;
     if (!layerId) { s.toast('This map has no layer for countries.', 'refusal'); return; }
+    keepChoices('add-countries', { territories, colours, flags, as, withCities, cityFilter });
     s.set({ busy: `Adding ${list.length} ${list.length === 1 ? 'country' : 'countries'}…` });
-    // Let the message show before the work starts.
-    setTimeout(() => {
+    // (feedback-42, D552) With their cities ticked, the cities are added in the same step as the countries: one Undo
+    // takes back both, and the note says how many of each (or that the cities could not be added).
+    const places = withCities && !into ? loadPlaces().catch(() => null) : Promise.resolve(null);
+    void places.then((pl) => setTimeout(() => {
+      const label = withCities && !into ? `Add ${list.length} ${list.length === 1 ? 'country' : 'countries'} and their cities` : undefined;
+      s.beginGesture();
       const r = s.execute((wd, en) => cmd.addCountries(wd, en, {
         spaceId: s.spaceId, layerId, countries,
         mode: as === 'change' ? { kind: 'change', t: s.time } : { kind: 'correct', t: NEG_INF },
         newEvent: as === 'event' ? { name: eventName.trim() || (into ? `${list.length === 1 ? list[0].name : 'Land'} joins ${into.name}` : 'Present-day borders'), start: s.time } : undefined,
         into: into?.id,
       }));
-      s.set({ busy: null });
+      let cities = '';
       if (r && withCities && !into) {
-        const names = new Set(list.map((c) => c.name));
-        void loadPlaces().then((places) => {
-          const picked = pickPlaces(places, names, cityFilter);
-          if (picked.length) s.execute((wd) => cmd.addCities(wd, { spaceId: s.spaceId, places: picked, mode: r.eventId ? { kind: 'new', eventId: r.eventId } : as === 'change' ? { kind: 'change', t: s.time } : { kind: 'correct', t: NEG_INF } }));
-        });
+        if (!pl) cities = ' Their cities could not be added: the list of cities could not be read.';
+        else {
+          const picked = pickPlaces(pl, new Set(list.map((c) => c.name)), cityFilter);
+          const c = picked.length ? s.execute((wd) => cmd.addCities(wd, { spaceId: s.spaceId, places: picked, mode: r.eventId ? { kind: 'new', eventId: r.eventId } : as === 'change' ? { kind: 'change', t: s.time } : { kind: 'correct', t: NEG_INF } })) : null;
+          cities = picked.length && c === undefined ? ' Their cities could not be added.' : '';
+          if (c) cities = ` and ${c.length.toLocaleString()} ${c.length === 1 ? 'city' : 'cities'}`;
+        }
       }
+      s.endGesture(false, label);
+      s.set({ busy: null });
       if (r) {
-        s.result(into ? `Added the land of ${list.length === 1 ? list[0].name : `${list.length} countries`} to ${into.name}.` : `Added ${list.length} ${list.length === 1 ? 'country' : 'countries'}.`);
+        s.result(into ? `Added the land of ${list.length === 1 ? list[0].name : `${list.length} countries`} to ${into.name}.` : cities.startsWith(' and') ? `Added ${list.length.toLocaleString()} ${list.length === 1 ? 'country' : 'countries'}${cities}.` : `Added ${list.length} ${list.length === 1 ? 'country' : 'countries'}.${cities}`);
         if (r.eventId) s.set({ selection: { kind: 'event', id: r.eventId } });
         form.done();
         onClose();
       }
-    }, 30);
+    }, 30));
   };
 
   useEscapeCloses(close);
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal wide" role="dialog" aria-label="Add today's countries" data-testid="add-countries">
+      <div className="modal wide add-countries" role="dialog" aria-label="Add today's countries" data-testid="add-countries">
         <div className="modal-head"><h2>Add today's countries</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
         <LeftOff draft={form} />
-        <p className="muted">Present-day countries and their borders (Natural Earth, 1:50m). Choose some or all; you can change them like any other country afterwards.</p>
+        <p className="muted">Present-day countries and their borders (from Natural Earth, at a scale fit for whole continents). Choose some or all; you can change them like any other country afterwards.</p>
         {error && <p className="error">{error}</p>}
         {!all && !error && <p className="muted">Loading…</p>}
         {all && <>
@@ -124,9 +139,9 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
             <input placeholder="Search, e.g. Peru" value={q} onChange={(e) => setQ(e.target.value)} data-testid="country-search" />
             <label className="inline" title="Greenland, Puerto Rico, Hong Kong, New Caledonia and the like">Territories
               <select value={territories} onChange={(e) => setTerritories(e.target.value as typeof territories)} data-testid="countries-territories">
-                <option value="own">as countries of their own (their own flags)</option>
-                <option value="part">as part of their nation (Greenland with Denmark)</option>
-                <option value="none">left out</option>
+                <option value="own">On their own</option>
+                <option value="part">With their nation</option>
+                <option value="none">Left out</option>
               </select>
             </label>
           </div>
@@ -135,9 +150,9 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
               const names = pool.filter((c) => c.continent === ct).map((c) => c.name);
               if (!names.length) return null;
               const allOn = names.every((n) => chosen.has(n));
-              return <button key={ct} className={`small ${allOn ? 'on' : ''}`} onClick={() => toggle(names, !allOn)} data-testid={`continent-${ct}`}>{ct} ({names.length})</button>;
+              return <button key={ct} className={`small ${allOn ? 'on' : ''}`} onClick={() => toggle(names, !allOn)} data-testid={`continent-${ct}`}>{ct === 'Seven seas (open ocean)' ? 'Open ocean' : ct} ({names.length})</button>;
             })}
-            <button className="small" onClick={() => toggle(shown.map((c) => c.name), true)} data-testid="choose-all-shown">All shown</button>
+            <button className="small" onClick={() => toggle(shown.map((c) => c.name), true)} data-testid="choose-all-shown">Tick all listed</button>
             <button className="small" onClick={() => setChosen(new Set())}>None</button>
           </div>
           <div className="country-list">
@@ -146,36 +161,37 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
                 <input type="checkbox" checked={chosen.has(c.name)} onChange={(e) => toggle([c.name], e.target.checked)} data-testid={`country-${c.name}`} />
                 {c.flag ? <img src={`data/flags/${c.flag}.svg`} alt="" loading="lazy" /> : <span className="noflag" />}
                 <span>{c.name}</span>
-                <span className="muted">{c.continent}{target === 'own' && existing.has(c.name.toLowerCase()) ? ' · already in the project (it will be used)' : ''}</span>
+                <span className="muted">{c.continent}{target === 'own' && existing.has(c.name.toLowerCase()) ? ' · in project' : ''}</span>
               </label>
             ))}
           </div>
           <h4>Who gets the land</h4>
-          <label className="check"><input type="radio" name="target" checked={target === 'own'} onChange={() => setTarget('own')} /> Each becomes a country of its own</label>
+          <label className="check"><input type="radio" name="target" checked={target === 'own'} onChange={() => setTarget('own')} /> Separate countries</label>
           <label className="check"><input type="radio" name="target" checked={target === 'into'} onChange={() => setTarget('into')} disabled={!owners.length} data-testid="countries-into" /> Add the land to one of your countries{!owners.length ? ' (there are none yet)' : ''}</label>
           {target === 'into' && <label>Country<select value={intoId} onChange={(e) => setIntoId(e.target.value)} data-testid="countries-into-target">
             {owners.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select></label>}
-          {target === 'own' && <>
+          {/* (dialogs-90, dialogs-143, D552) How they look and their cities, each under its own heading, folded under More. */}
+          {target === 'own' && <details className="more-fold" data-testid="add-countries-more" open={flags || withCities || colours !== 'map'}>
+            <summary>More: how they look, their cities</summary>
             <h4>How they look</h4>
             <label>Colours<select value={colours} onChange={(e) => setColours(e.target.value as 'map' | 'distinct')}>
               <option value="map">Map colours (neighbours always differ)</option><option value="distinct">A different colour for each</option>
             </select></label>
             <label className="check"><input type="checkbox" checked={flags} onChange={(e) => setFlags(e.target.checked)} data-testid="countries-flags" /> Fill each with its flag</label>
-          </>}
-          {target === 'own' && <>
-            <label className="check"><input type="checkbox" checked={withCities} onChange={(e) => setWithCities(e.target.checked)} data-testid="countries-with-cities" /> Add their cities and capitals too</label>
+            <h4>Their cities</h4>
+            <label className="check"><input type="checkbox" checked={withCities} onChange={(e) => setWithCities(e.target.checked)} data-testid="countries-with-cities" /> Add their cities too</label>
             {withCities && <CityFilterControls value={cityFilter} onChange={setCityFilter} testId="countries-cities-filter" />}
-          </>}
+          </details>}
           <h4>When</h4>
-          <label className="check"><input type="radio" name="when" checked={as === 'start'} onChange={() => setAs('start')} /> Part of the starting map (they exist from the beginning)</label>
+          <label className="check"><input type="radio" name="when" checked={as === 'start'} onChange={() => setAs('start')} data-testid="countries-as-start" /> From the beginning</label>
           <label className="check"><input type="radio" name="when" checked={as === 'change'} onChange={() => setAs('change')} data-testid="countries-as-change" /> From {fmt(s.time)} on, without an event</label>
           <label className="check"><input type="radio" name="when" checked={as === 'event'} onChange={() => setAs('event')} data-testid="countries-as-event" /> A change on {fmt(s.time)}, as a new event</label>
           {as === 'event' && <label>Event name<input value={eventName} onChange={(e) => setEventName(e.target.value)} placeholder={into ? `${chosen.size === 1 ? [...chosen][0] : 'Land'} joins ${into.name}` : 'Present-day borders'} /></label>}
         </>}
         <div className="modal-actions">
           <button onClick={cancel} data-testid="add-countries-cancel">Cancel</button>
-          <button className="primary" disabled={!chosen.size} onClick={add} data-testid="add-countries-go">{into ? `Add to ${into.name}` : `Add ${chosen.size} ${chosen.size === 1 ? 'country' : 'countries'}`}</button>
+          <button className="primary" disabled={!chosen.size} onClick={add} data-testid="add-countries-go">{!chosen.size ? 'Choose countries to add' : into ? `Add to ${into.name}` : `Add ${chosen.size} ${chosen.size === 1 ? 'country' : 'countries'}`}</button>
         </div>
       </div>
     </div>

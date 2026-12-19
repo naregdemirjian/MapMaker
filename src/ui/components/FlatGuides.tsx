@@ -5,14 +5,14 @@ import { useStore } from '../store.ts';
 import { setFlat, formatLength, type FlatSettings, type Guide } from '../../domain/flat.ts';
 import { guideName, partsOf } from '../../domain/flat-guides.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
-import { HelpNote } from './Help.tsx';
+import { Help, HelpNote } from './Help.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const DRAW: Array<[FlatToolState['guides']['draw'], string, string]> = [
-  ['ways', 'Spokes round a centre', 'Press at the centre and drag where the first way goes (a click: to the north).'],
-  ['line', 'Line', 'Press at one place on the line and drag to another: it runs on across the map.'],
-  ['circle', 'Circle', 'Press at its centre and drag out to its edge.'],
-  ['grid', 'Grid', 'Press at one crossing and drag to the next: that far apart, and turned that way.'],
+  ['ways', 'Spokes round a centre', 'Drag from the centre along the first way.'],
+  ['line', 'Line', 'Drag between two points on the line.'],
+  ['circle', 'Circle', 'Drag from centre to edge.'],
+  ['grid', 'Grid', 'Drag from one crossing to the next.'],
 ];
 
 /** The line every tool shows while symmetry is on: nothing is put in many parts without the user seeing why. */
@@ -22,7 +22,7 @@ export function SymmetryNote({ f, full }: { f: FlatSettings; full?: boolean }) {
   if (!g) return null;
   return (
     <span className="sym-note" data-testid="symmetry-on">
-      <b>Symmetry is on: {partsOf(g)} parts.</b> {full ? 'What you draw, place, change, move or delete in one part is so in the others.' : 'What you do in one part is done in the others.'}
+      <b>Symmetry is on: {partsOf(g)} parts.</b> <Help text="What you do in one part is done in all the others." />
       <button className="small" onClick={() => s.execute((w) => setFlat(w, s.spaceId, { symmetry: null }, 'Make the parts separate'))} title="Symmetry ends: each part is its own from now on, to change by itself" data-testid="symmetry-separate">Make separate</button>
     </span>
   );
@@ -42,7 +42,7 @@ export function GuideOptions({ f, spaceId }: { f: FlatSettings; spaceId: string 
       {t.draw === 'ways' && <label className="inline" title="How many spokes go out from the centre, evenly round it">Spokes <input type="number" min={1} max={72} value={t.n} onChange={(e) => set({ n: Math.round(num(e.target.value, 1, 72, 8)) })} data-testid="guide-n" /></label>}
       <HelpNote id="tool-guides" times={0}><span data-testid="guide-hint">{DRAW.find((d) => d[0] === t.draw)![2]} Guides are drawn over the map only: they are never part of it.</span></HelpNote>
       <label className="check inline"><input type="checkbox" checked={f.guidesShown} onChange={(e) => save({ guidesShown: e.target.checked }, e.target.checked ? 'Show the guides' : 'Hide the guides')} data-testid="guides-shown" /> Show the guides</label>
-      <label className="check inline" title="A place clicked near a guide lands on it: first where two guides cross or at a centre. Hold Alt to draw free of them."><input type="checkbox" checked={f.snap} disabled={!f.guidesShown} onChange={(e) => save({ snap: e.target.checked }, e.target.checked ? 'Pens land on the guides' : 'Pens free of the guides')} data-testid="guides-snap" /> Pens land on them</label>
+      <label className="check inline" title="A click near a guide lands on it, crossings first. Hold Alt to draw freely."><input type="checkbox" checked={f.snap} disabled={!f.guidesShown} onChange={(e) => save({ snap: e.target.checked }, e.target.checked ? 'Pens land on the guides' : 'Pens free of the guides')} data-testid="guides-snap" /> Pens land on them</label>
       {f.guides.length > 0 && (
         <div className="guide-list" data-testid="guide-list">
           {f.guides.map((g, i) => {
@@ -64,14 +64,14 @@ export function GuideOptions({ f, spaceId }: { f: FlatSettings; spaceId: string 
                     <label className="inline">Apart <input type="number" min={0.01} step="any" value={g.step} onChange={(e) => change(g.id, { step: num(e.target.value, 0.01, 1e7, g.step) })} data-testid={`guide-step-${i}`} /> m</label>
                     <label className="inline" title="Degrees clockwise from north">Turned <input type="number" min={-360} max={360} value={g.angle} onChange={(e) => change(g.id, { angle: num(e.target.value, -360, 360, g.angle) })} data-testid={`guide-angle-${i}`} /> °</label>
                   </>}
-                  {can && <button className={`small ${sym ? 'on' : ''}`} aria-pressed={sym} onClick={() => save({ symmetry: sym ? null : { guide: g.id, run: `s${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}` } }, sym ? 'Make the parts separate' : 'Symmetry on')} title={sym ? 'Symmetry ends: each part is its own from now on' : g.kind === 'line' ? 'What you draw on one side of this line appears mirrored on the other, as you work' : `What you draw in one part appears in all ${partsOf(g)}, as you work`} data-testid={`guide-sym-${i}`}>{sym ? 'Symmetry is on' : g.kind === 'line' ? 'Symmetry: mirror' : `Symmetry: ${partsOf(g)} parts`}</button>}
+                  {can && <button className={`small ${sym ? 'on' : ''}`} aria-pressed={sym} onClick={() => save({ symmetry: sym ? null : { guide: g.id, run: `s${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}` } }, sym ? 'Make the parts separate' : 'Symmetry on')} title={sym ? 'Symmetry ends: each part is its own from now on' : g.kind === 'line' ? 'Mirrors what you draw across this line' : `What you draw in one part appears in all ${partsOf(g)}, as you work`} data-testid={`guide-sym-${i}`}>{sym ? 'Symmetry is on' : g.kind === 'line' ? 'Symmetry: mirror' : `Symmetry: ${partsOf(g)} parts`}</button>}
                 </div>
               </div>
             );
           })}
         </div>
       )}
-      {on ? <SymmetryNote f={f} full /> : <HelpNote id="tool-symmetry" times={0}><span>Symmetry: draw ways round a centre, or a line as a mirror, and press its "Symmetry". What you then draw in one part appears in the others, until you make them separate.</span></HelpNote>}
+      {on ? <SymmetryNote f={f} full /> : <HelpNote id="tool-symmetry" times={0}><span>For symmetry: draw ways or a line, then press its "Symmetry". <Help text="Draw ways round a centre or a mirror line, then press its Symmetry button." /></span></HelpNote>}
     </div>
   );
 }

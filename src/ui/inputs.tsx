@@ -18,10 +18,10 @@ export const fmt = (t: Instant, precision: 'year' | 'day' | 'minute' = 'day') =>
  * (an event's end at its start): shown greyed in it, and where the arrows and the calendar begin. `live`: arrow steps apply at once
  * (the date viewed); otherwise on Enter or on leaving the field, as typing does.
  */
-export function DateField({ value, onChange, placeholder, allowEmpty, testId, suggest, live, steady, cal: calendar }: { cal?: Calendar; value: Instant | null; onChange: (t: Instant | null) => void; placeholder?: string; allowEmpty?: boolean; testId?: string; suggest?: Instant | null; live?: boolean; steady?: { yearSizer: string; dayOnly: boolean } }) {
+export function DateField({ value, onChange, placeholder, allowEmpty, testId, suggest, live, steady, cal: calendar, yearOnly, autoFocus }: { cal?: Calendar; value: Instant | null; onChange: (t: Instant | null) => void; placeholder?: string; allowEmpty?: boolean; testId?: string; suggest?: Instant | null; live?: boolean; steady?: { yearSizer: string; dayOnly: boolean }; /** (D530, mapstudio-113) Written as its year only. */ yearOnly?: boolean; autoFocus?: boolean }) {
   // (In the calendar of the map being viewed, D149, unless another is given: written, read, stepped and chosen in it.)
   const cal = calendar ?? calendarNow();
-  const show = (t: Instant) => cal.format(t, t.ms ? 'minute' : 'day');
+  const show = (t: Instant) => cal.format(t, yearOnly ? 'year' : t.ms ? 'minute' : 'day');
   const [text, setText] = useState(value ? show(value) : '');
   const [bad, setBad] = useState(false);
   const [open, setOpen] = useState(false);
@@ -55,9 +55,9 @@ export function DateField({ value, onChange, placeholder, allowEmpty, testId, su
   return (
     <span className="date-field">
       <input
-        className={`${bad ? 'date-input bad' : 'date-input'}${steadyShown ? ' steady-under' : ''}`} value={text} placeholder={(allowEmpty && !value && placeholder) || (suggested ?? placeholder ?? (cal === gregorian ? 'e.g. 14 May 1203, 500 BCE, 2241-03-02' : `e.g. ${cal.format(cal.fromCivil({ year: 1, month: 1, day: 1 }), 'day')}`))}
+        autoFocus={autoFocus} className={`${bad ? 'date-input bad' : 'date-input'}${steadyShown ? ' steady-under' : ''}`} value={text} placeholder={(allowEmpty && !value && placeholder) || (suggested ?? placeholder ?? (cal === gregorian ? 'e.g. 14 May 1203, 500 BCE, 2241-03-02' : `e.g. ${cal.format(cal.fromCivil({ year: 1, month: 1, day: 1 }), 'day')}`))}
         onChange={(e) => setText(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); commit(); }} onKeyDown={key}
-        title={keyWords(cal === gregorian ? 'Dates: 14 May 1203 · May 1203 · 1203 · 500 BCE · 2241-03-02T04:05 · c. 3000 BCE. Up and down arrows here: a day (Shift: a month, Alt: a year). Anywhere else, left and right arrows: a day (Ctrl: a week, Ctrl+Shift: a month, Ctrl+Shift+Alt: a year)' : `Dates in the ${cal.name} calendar: ${cal.format(cal.fromCivil({ year: 12, month: 1, day: 3 }), 'day')} · ${cal.format(cal.fromCivil({ year: 12 }), 'month')} · ${cal.yearLabel(12)} · 12-1-3 (its own year, month and day numbers). Up and down arrows here: a day (Shift: a month, Alt: a year). Anywhere else, left and right arrows: a day (Ctrl: a week, Ctrl+Shift: a month, Ctrl+Shift+Alt: a year)`)} data-testid={testId}
+        title={keyWords(cal === gregorian ? 'e.g. 14 May 1203, 1203, 500 BCE. ↑↓: a day (Shift: month, Alt: year).' : `Dates in the ${cal.name} calendar: ${cal.format(cal.fromCivil({ year: 12, month: 1, day: 3 }), 'day')} · ${cal.format(cal.fromCivil({ year: 12 }), 'month')} · ${cal.yearLabel(12)} · 12-1-3 (its own year, month and day numbers). Up and down arrows here: a day (Shift: a month, Alt: a year). Anywhere else, left and right arrows: a day (Ctrl: a week, Ctrl+Shift: a month, Ctrl+Shift+Alt: a year)`)} data-testid={testId}
       />
       {steadyShown && <SteadyDate t={value!} yearSizer={steady!.yearSizer} dayOnly={steady!.dayOnly} />}
       <button type="button" className="date-calendar-button" title="Choose on a calendar" onClick={() => setOpen(!open)} data-testid={testId ? `${testId}-calendar` : undefined} tabIndex={-1}>

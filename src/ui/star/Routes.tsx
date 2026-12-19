@@ -2,6 +2,7 @@
 // on the right, and the dialog that joins many stars with routes at once.
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, store } from '../store.ts';
+import { Help } from '../components/Help.tsx';
 import { useEscapeCloses, keyWords } from '../keys.ts';
 import { NumberField, DateField } from './StarPanels.tsx';
 import { TextField, useFocusRequest } from './StarInspector.tsx';
@@ -48,7 +49,7 @@ function stopName(stop: RouteStop, byId: Map<string, Star>): string {
 function NewKind({ onMade, testId }: { onMade?: (id: string) => void; testId: string }) {
   const s = useStore();
   const [open, setOpen] = useState(false);
-  if (!open) return <button className="small" onClick={() => setOpen(true)} title="Make a kind of route of this map's own: a smuggling run, a pilgrim road. It gets its own look in Style mode." data-testid={testId}>+ New kind</button>;
+  if (!open) return <button className="small" onClick={() => setOpen(true)} title="Your own route kind (e.g. smuggling runs), styled in Style mode." data-testid={testId}>+ New kind</button>;
   return (
     <TextField value="" placeholder="Name of the new kind" focusKey={1} testId={`${testId}-name`} onCommit={(name) => {
       setOpen(false);
@@ -70,7 +71,7 @@ export function RouteOptions() {
   const length = draft.length > 1 ? routeLength(stopPoints({ stops: draft }, scene.byId)) : 0;
   return (
     <>
-      <label className="inline" title="What sort of route it is. Each kind has its own look, set in Style mode.">Kind
+      <label className="inline" title="Each kind has its own look, set in Style mode.">Kind
         <select value={type.id} onChange={(e) => s.set({ newRoute: { ...s.newRoute, type: e.target.value } })} data-testid="route-type">
           {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
@@ -111,12 +112,12 @@ export function PlaceOptions() {
         </label>
       )}
       {p.kind === 'range' && <>
-        <label className="inline" title="How far the ring reaches from its star: how far a ship can go, how far a signal carries">Reach
+        <label className="inline" title="Radius round its star: a ship's range, a signal's reach.">Reach
           <NumberField value={p.radius} min={0.1} max={500} step={1} onCommit={(n) => s.set({ newPlace: { ...p, radius: n } })} testId="place-radius-new" /> ly
         </label>
-        <span className="muted">A range ring sits at a star: click the star.</span>
+        <span className="muted">Click a star.</span>
       </>}
-      {p.kind !== 'range' && <span className="muted">Click a star to put it there, or an empty place for open space.</span>}
+      {p.kind !== 'range' && <span className="muted">Click a star or empty space.</span>}
     </>
   );
 }
@@ -211,7 +212,7 @@ export function RoutePanel({ route }: { route: Route }) {
         <label title={ROUTE_PATHS.map((p) => `${p[1]}: ${p[2]}`).join('\n')}>Travels<select value={route.path} onChange={(e) => up({ path: e.target.value as RoutePath })} data-testid="route-panel-path">{ROUTE_PATHS.map((p) => <option key={p[0]} value={p[0]}>{p[1]}</option>)}</select></label>
       </div>
       <div className="stat column" data-testid="route-facts">
-        <div><b>{length.toFixed(1)} light-years</b> through {route.stops.length} stops{route.path === 'jump' ? '; each jump crosses its distance at once' : ''}</div>
+        <div><b>{length.toFixed(1)} light-years</b> through {route.stops.length} stops</div>
         {years !== null && <div>{yearsText(years)} to travel{route.speed > 0 ? ` at ${route.speed} light-years a year` : ''}</div>}
       </div>
       <h4>Stops</h4>
@@ -229,14 +230,14 @@ export function RoutePanel({ route }: { route: Route }) {
       <div className="buttons"><button className="small" onClick={() => setStops([...route.stops].reverse())} data-testid="route-reverse">Reverse its direction</button></div>
       <h4>When it is there</h4>
       <div className="two">
-        <label title="Before this date it is not on the map. Empty: always there.">Opens<DateField value={route.opens} allowEmpty placeholder="Always" onChange={(t) => up({ opens: t })} testId="route-opens" /></label>
-        <label title="From this date it is gone. Empty: never closes.">Closes<DateField value={route.closes} allowEmpty placeholder="Never" onChange={(t) => up({ closes: t })} testId="route-closes" /></label>
+        <label title="Not on the map before this date.">Opens<DateField value={route.opens} allowEmpty placeholder="Always" onChange={(t) => up({ opens: t })} testId="route-opens" /></label>
+        <label title="Gone from this date on.">Closes<DateField value={route.closes} allowEmpty placeholder="Never" onChange={(t) => up({ closes: t })} testId="route-closes" /></label>
       </div>
       <h4>Travelling along it</h4>
-      <label title="How fast ships go along it, in light-years a year. With a speed, its travel time is written on it when its kind labels routes with time.">Speed (light-years a year)
+      <label title="Sets its travel time, written on the route if its kind shows times.">Speed (light-years a year)
         <NumberField value={route.speed} min={0} max={1e6} step={0.5} onCommit={(n) => up({ speed: n })} testId="route-speed" />
       </label>
-      <label className="check" title="Something moves along the route between two dates: a fleet, a ship, an expedition. The line draws itself on behind it.">
+      <label className="check" title="A fleet or ship moves along it between two dates, the line growing behind.">
         <input type="checkbox" checked={!!route.travel} onChange={(e) => (e.target.checked ? startTravel() : up({ travel: null }))} data-testid="route-traveller" /> A traveller moves along it
       </label>
       {route.travel && <>
@@ -245,7 +246,7 @@ export function RoutePanel({ route }: { route: Route }) {
           <label>Sets off<DateField value={route.travel.from} onChange={(t) => t && moveDeparture(t)} testId="route-depart" /></label>
           <label>Arrives<DateField value={route.travel.to} onChange={(t) => t && moveArrival(t)} testId="route-arrive" /></label>
         </div>
-        <p className="muted small">Between these dates it moves from the first stop to the last. Its marker, and how the line draws on, are set in Style mode under Routes.</p>
+        <p className="muted small"><Help text="Moves from first to last stop. Marker and line: Style mode › Routes." label="About the journey" /></p>
       </>}
       <label className="check"><input type="checkbox" checked={route.visible} onChange={(e) => up({ visible: e.target.checked })} data-testid="route-visible" /> Show it on the map</label>
       <Notes value={route.notes} onCommit={(notes) => up({ notes })} testId="route-notes" />
@@ -310,11 +311,11 @@ export function PlacePanel({ place }: { place: Place }) {
           <label title="Across the map: right is positive">Across (ly)<NumberField value={place.x} step={0.5} onCommit={(n) => up({ x: n })} testId="place-x" /></label>
           <label title="Up the map: up is positive">Up (ly)<NumberField value={place.y} step={0.5} onCommit={(n) => up({ y: n })} testId="place-y" /></label>
         </div>}
-      <p className="muted small">Drag it with the Move tool (M); drop it on a star to put it there.</p>
+      <p className="muted small"><Help text="Drag it with the Move tool (M); drop it on a star to attach it." label="About placing it" /></p>
       <h4>When it is there</h4>
       <div className="two">
-        <label title={place.kind === 'battle' ? 'The day of the battle: it is on the map from then, with its year beside its name' : 'Before this date it is not on the map. Empty: always there.'}>{place.kind === 'battle' ? 'Fought on' : 'Appears'}<DateField value={place.opens} allowEmpty placeholder="Always" onChange={(t) => up({ opens: t })} testId="place-opens" /></label>
-        <label title="From this date it is gone. Empty: never.">Vanishes<DateField value={place.closes} allowEmpty placeholder="Never" onChange={(t) => up({ closes: t })} testId="place-closes" /></label>
+        <label title={place.kind === 'battle' ? 'Battle day: shown from then, with its year.' : 'Not on the map before this date.'}>{place.kind === 'battle' ? 'Fought on' : 'Appears'}<DateField value={place.opens} allowEmpty placeholder="Always" onChange={(t) => up({ opens: t })} testId="place-opens" /></label>
+        <label title="Gone from this date on.">Vanishes<DateField value={place.closes} allowEmpty placeholder="Never" onChange={(t) => up({ closes: t })} testId="place-closes" /></label>
       </div>
       <label className="check"><input type="checkbox" checked={place.visible} onChange={(e) => up({ visible: e.target.checked })} data-testid="place-visible" /> Show it on the map</label>
       <Notes value={place.notes} onCommit={(notes) => up({ notes })} testId="place-notes" />
@@ -376,9 +377,9 @@ export function RegionPanel({ region }: { region: Region }) {
 // ---------------------------------------------------------------- joining many stars at once
 
 const HOW_WORDS: Array<{ id: NetworkHow['kind']; name: string; note: string }> = [
-  { id: 'web', name: 'The shortest web', note: 'The fewest, shortest routes that still reach every star: a backbone with no loops.' },
-  { id: 'within', name: 'Every pair within a distance', note: 'A route between every two stars that are really (in space) no further apart than this.' },
-  { id: 'nearest', name: 'Each to its nearest', note: 'Every star joined to its nearest few neighbours.' },
+  { id: 'web', name: 'The shortest web', note: 'Fewest, shortest routes reaching every star, with no loops; measured in space.' },
+  { id: 'within', name: 'Every pair within a distance', note: 'Joins every two stars within this distance of each other in space.' },
+  { id: 'nearest', name: 'Each to its nearest', note: 'Joins each star to its nearest few neighbours in space.' },
 ];
 
 export function NetworkDialog() {
@@ -429,13 +430,13 @@ export function NetworkDialog() {
             {HOW_WORDS.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
           </select>
         </label>
-        <p className="muted small">{HOW_WORDS.find((h) => h.id === how)!.note} Distances are real ones, in space, not across the flat map.</p>
+        <p className="muted small"><Help text={HOW_WORDS.find((h) => h.id === how)!.note} label="About this way of joining" /></p>
         {how === 'within' && <label>No further apart than (light-years)<NumberField value={distance} min={0.5} max={200} step={0.5} onCommit={setDistance} testId="network-distance" /></label>}
         {how === 'nearest' && <label>How many neighbours each<NumberField value={count} min={1} max={6} step={1} onCommit={(n) => setCount(Math.round(n))} testId="network-count" /></label>}
         <label>Kind of route
           <select value={type} onChange={(e) => setType(e.target.value)} data-testid="network-type">{types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
         </label>
-        <div className="stat" data-testid="network-count-result">{stars.length < 2 ? 'Choose at least two stars.' : fresh ? `Makes ${fresh} new ${fresh === 1 ? typeName : `${typeName}s`}, as one step you can undo.` : 'Nothing new to join: those stars are already joined that way.'}</div>
+        <div className="stat" data-testid="network-count-result">{stars.length < 2 ? 'Choose at least two stars.' : fresh ? `Makes ${fresh} new ${fresh === 1 ? typeName : `${typeName}s`}, as one step you can undo.` : 'Already joined that way.'}</div>
         <div className="modal-actions">
           <button onClick={close}>Cancel</button>
           <button className="primary" disabled={!fresh} onClick={make} data-testid="network-confirm">Join them</button>

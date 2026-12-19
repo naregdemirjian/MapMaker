@@ -232,7 +232,7 @@ const alphaOf = (c: string) => { const m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c); 
 export interface GraphicTemplate { id: string; name: string; style: GraphicStyle; colors: { text: string; accent: string; title: string; background: string; backgroundOpacity: number; font: string } }
 export const GRAPHIC_TEMPLATES: GraphicTemplate[] = [
   {
-    id: 'news', name: 'News lower third',
+    id: 'news', name: 'News banner',
     style: { ...DEFAULT_GRAPHIC, panel: { ...DEFAULT_GRAPHIC.panel, shape: 'square', shadow: { color: '#000000', opacity: 0.45, blur: 14, x: 0, y: 6 }, accent: { side: 'left', color: '#d62828', width: 10 } }, text: { ...DEFAULT_GRAPHIC.text, upper: false }, stagger: 0.12 },
     colors: { text: '#111827', accent: '#d62828', title: '#d62828', background: '#ffffff', backgroundOpacity: 0.95, font: 'Segoe UI' },
   },

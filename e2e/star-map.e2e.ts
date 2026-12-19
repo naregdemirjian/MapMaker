@@ -1567,6 +1567,7 @@ try {
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('sequence')[0]?.settings.includes('"frames":6'));
     await h.saved();
     await h.screenshot('shots');
+    await page.getByTestId('shot-passes-all').click(); // (D528: the full picture alone at first)
     await page.getByTestId('export-preview').click();
     await page.getByTestId('export-result').waitFor({ timeout: 300000 });
     const dir = ((await page.locator('[data-testid=export-result] .path').textContent()) ?? '').trim();
@@ -1622,6 +1623,7 @@ try {
     await page.getByTestId('set-end-view').click();
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('sequence')[0]?.settings.includes('"tilt":50'));
     await h.saved();
+    await page.getByTestId('shot-passes-all').click();
     await page.getByTestId('export-preview').click();
     await page.getByTestId('export-result').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
     await page.getByTestId('export-result').waitFor({ timeout: 300000 });
@@ -1750,6 +1752,7 @@ try {
     await h.screenshot('shot-with-cues');
 
     // Export, with a matte for each power.
+    await page.getByTestId('shot-passes-all').click();
     await page.getByTestId('shot-mattes').check();
     await page.getByTestId('export-preview').click();
     await page.getByTestId('export-result').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
@@ -1823,7 +1826,7 @@ try {
     // A poster still of the frame shown: A3 at 150 pixels per inch, drawn in two strips.
     await page.getByTestId('still-size').selectOption('a3');
     await setNumber('still-dpi', '150');
-    assert.match(await text('still-pixels'), /2480 x 1754 pixels/);
+    assert.match(await text('still-pixels'), /2,480 × 1,754 pixels/);
     await page.getByTestId('export-still').click();
     await page.getByTestId('still-result').waitFor({ timeout: 300000 });
     const file = ((await page.locator('[data-testid=still-result] .path').textContent()) ?? '').trim();
@@ -1863,7 +1866,7 @@ try {
     assert.ok(Math.abs(sun.distance - 25.04) < 0.01, 'the Sun is 25 light-years from Vega');
     assert.ok((await stars()).every((x) => x.distance <= 30 + 1e-6 && x.locked));
     assert.equal((await settings()).radiusLy, 30);
-    assert.match(await text('map-reach'), /^Reaches 30 light-years from Vega; the galactic centre is at the top\.$/);
+    assert.match(await text('map-reach'), /^Reaches 30 light-years from Vega\.$/);
     // A star list pasted from a spreadsheet: columns guessed from the headings, a bad row left out, a star beyond the edge.
     await openStarList();
     await page.getByTestId('import-stars').click();
@@ -1923,7 +1926,7 @@ try {
     assert.ok(after.length === 273 && (await settings()).radiusLy > 30, 'every star stayed, and the map grew to take them');
     await page.keyboard.press('Escape');
     await page.getByTestId('map-panel').waitFor();
-    assert.match(await text('map-reach'), /from Waypoint One; turned, so the compass shows the way to the galactic centre\.$/);
+    assert.match(await text('map-reach'), /from Waypoint One\.$/);
     const { cx, cy } = await h.centre();
     const mid = await where('Waypoint One');
     assert.ok(Math.hypot(mid[0] - cx, mid[1] - cy) < 1.5, 'the view shows the map from its new centre');
@@ -1957,7 +1960,7 @@ try {
   await h.step('Close and reopen: both star maps are as they were left; Earth is untouched', async () => {
     await page.getByTestId('mode-stars').click();
     await page.reload();
-    await page.getByText('Star Map Test').dblclick(); // (D482: the projects window opens a project on a double click)
+    await page.getByTestId('project-Star Map Test').dblclick(); // (D482: the projects window opens a project on a double click)
     await page.getByTestId('map-canvas').waitFor();
     await page.getByTestId('world-select').selectOption({ label: 'Local space' });
     await page.getByTestId('tool-rail').waitFor();

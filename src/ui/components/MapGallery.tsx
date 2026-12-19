@@ -1,15 +1,18 @@
 // The gallery of maps (D235): every kind of map there is, as cards by family (planets, flat maps, space; D354: families
 // that open into choices of their own); the one chosen shows its settings, and Create makes it. A panel of Map Studio (from the New map dialog it
 // replaces), in front when a project has no map yet; Map › New map… and the Maps list's "+ Map" open it.
-import { useState } from 'react';
+import { Help } from './Help.tsx';
+import { useEffect, useRef, useState } from 'react';
 // (start-47, D497: the number boxes here are the shared one, which waits for Enter or for the box to be left. Before,
 // emptying a box put its smallest value back at once, so 300 typed after it became 2,300.)
 import { NumberField } from '../inputs.tsx';
-import { createFlatPlan } from '../../domain/flat.ts';
+import { createFlatPlan, addThings } from '../../domain/flat.ts';
+import { Api } from '../api.ts';
 import { NewFlatForm, newFlatSize } from './FlatBuild.tsx';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { gregorian, PRESENT_YEAR } from '../../core-time/index.ts';
+import { isBaseEvent } from '../../world-model/schema.ts';
 import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
 import { spaceCamera } from '../../space/space-view.ts';
 import { PlanetChooser, newSeed, Modal } from './Dialogs.tsx';
@@ -23,51 +26,74 @@ export type MapKind = 'earth' | 'round' | 'paleo' | 'planet' | 'sim' | 'flat' | 
 interface KindCard { id: MapKind | GroupId; name: string; blurb: string; icon: string; beta?: string }
 type GroupId = 'newplanet' | 'starmap' | 'galaxies';
 
-const PLANET_BETA = 'In beta: making planets is still being developed, because of how complex it is. What you make works and is kept, but the results will keep improving.';
+/** (dialogs-140) The Earth through time is in beta too, marked the same way. */
+const PALEO_BETA = 'In beta: the Earth through time is still being developed. What you make works and is kept, but the results will keep improving.';
+const PLANET_BETA = 'In beta: what you make works and is kept; results keep improving.';
 
 /** The families that open into choices of their own (D354, the user's layout of 6 December 2026). */
 export const GROUPS: Record<GroupId, { title: string; kinds: KindCard[] }> = {
-  newplanet: { title: 'Create a new planet: how to begin', kinds: [
-    { id: 'round', name: 'Blank map', blurb: 'A planet or moon of any size with nothing on it yet', icon: 'blank' },
-    { id: 'planet', name: 'Generated map', blurb: 'Continents, seas and mountains shaped by sliders and choices, to look as you want', icon: 'planet' },
-    { id: 'sim', name: 'Historically and scientifically generated', blurb: 'Its star, orbit, air and water described; its continents shaped over a history you can change (the Planet Studio)', icon: 'sim' },
+  newplanet: { title: 'How to begin', kinds: [
+    { id: 'round', name: 'Blank map', blurb: 'A globe of plain sea, any size, whose ground cannot be shaped: land and mountains come with Generated map', icon: 'blank' },
+    { id: 'planet', name: 'Generated map', blurb: 'Land and seas shaped by sliders', icon: 'planet' },
+    { id: 'sim', name: 'Historically and scientifically generated', blurb: 'Shaped by its star, air and history', icon: 'sim' },
   ] },
   starmap: { title: 'Star map', kinds: [
     // (D482) The star maps of D452 to D481: flat, tiltable, with territories, routes, styles and shots of their own.
-    { id: 'starworld', name: 'Star map with borders', blurb: 'Real or invented stars on a flat map you can tilt: powers and their borders through time, routes, styles and shots', icon: 'stars' },
-    { id: 'stars', name: 'The stars around the Sun', blurb: 'Every known star within 50 light-years, in three dimensions', icon: 'stars' },
-    { id: 'invented', name: 'Custom star map', blurb: 'An invented star map, made from a seed', icon: 'stars' },
+    { id: 'starworld', name: 'Star map with borders', blurb: 'A flat map of real or invented stars: powers and their borders through time, routes, styles and shots', icon: 'starflat' },
+    { id: 'stars', name: 'The stars around the Sun', blurb: 'In 3D: every known star within 50 light-years', icon: 'stars' },
+    { id: 'invented', name: 'Custom star map', blurb: 'In 3D: an invented star map, made from a seed', icon: 'stars3' },
   ] },
   galaxies: { title: 'Galaxies', kinds: [
-    { id: 'milkyway', name: 'The Milky Way', blurb: 'The whole galaxy, its arms and best-known places, with star systems to hold', icon: 'galaxy' },
-    { id: 'galaxy', name: 'Custom galaxy', blurb: 'A galaxy of your own: designed in the Galaxy Studio, or made at once from a few settings', icon: 'galaxy', beta: GALAXY_BETA },
+    { id: 'milkyway', name: 'The Milky Way', blurb: 'Its real arms and famous places', icon: 'galaxy' },
+    { id: 'galaxy', name: 'Custom galaxy', blurb: 'Your own galaxy, designed step by step', icon: 'galaxy2', beta: GALAXY_BETA },
   ] },
 };
 
 /** The kinds of map, by family, in the order of the gallery (D354). The ready-made places (D175) are no longer offered. */
 export const GALLERY: Array<{ title: string; kinds: KindCard[] }> = [
   { title: 'Planets', kinds: [
-    { id: 'earth', name: 'Earth', blurb: 'Today’s land, seas, lakes and rivers: a globe to draw history on', icon: 'earth' },
-    { id: 'newplanet', name: 'Create a new planet', blurb: 'Blank, generated from sliders, or generated from its history', icon: 'planet', beta: PLANET_BETA },
-    { id: 'paleo', name: 'Earth through time', blurb: 'Its continents, seas and mountains from 540 million years ago to today. In beta.', icon: 'paleo' },
+    { id: 'earth', name: 'Earth', blurb: 'Today’s land and seas, to draw history on', icon: 'earth' },
+    { id: 'newplanet', name: 'Create a new planet', blurb: 'Blank, from sliders, or from its history', icon: 'planet', beta: PLANET_BETA },
+    { id: 'paleo', name: 'Earth through time', blurb: 'Its land and seas over 540 million years', icon: 'paleo', beta: PALEO_BETA },
   ] },
   { title: 'Flat', kinds: [
-    { id: 'flat', name: 'Blank flat map', blurb: 'Seen from above, true to scale, any rectangle: ground, water, roads, buildings, symbols, names', icon: 'flat' },
-    { id: 'region', name: 'Region', blurb: 'A flat map 500 × 350 km, blank', icon: 'flat' },
-    { id: 'city', name: 'City', blurb: 'A flat map 20 × 14 km, blank', icon: 'flat' },
+    { id: 'flat', name: 'Blank flat map', blurb: 'Any size, true to scale, from above', icon: 'flat' },
+    { id: 'region', name: 'Region', blurb: '500 × 350 km, blank', icon: 'region' },
+    { id: 'city', name: 'City', blurb: '20 × 14 km, blank', icon: 'city' },
   ] },
   { title: 'Space', kinds: [
-    { id: 'solar', name: 'Our solar system', blurb: 'The Sun and the planets where they are on the date viewed', icon: 'solar' },
-    { id: 'customsolar', name: 'Custom solar system', blurb: 'Blank: your own stars, planets and moons, each on the orbit you give it', icon: 'solar' },
-    { id: 'starmap', name: 'Star map', blurb: 'The stars around the Sun, or a star map of your own', icon: 'stars' },
-    { id: 'galaxies', name: 'Galaxies', blurb: 'The Milky Way, or a galaxy of your own', icon: 'galaxy' },
+    { id: 'solar', name: 'Our solar system', blurb: 'Real planets on the date shown', icon: 'solar' },
+    { id: 'customsolar', name: 'Custom solar system', blurb: 'Blank: add your own stars, planets, moons', icon: 'solar2' },
+    { id: 'starmap', name: 'Star map', blurb: 'A flat star map with borders, or the stars around the Sun or your own in 3D', icon: 'starflat' },
+    { id: 'galaxies', name: 'Galaxies', blurb: 'Milky Way or your own', icon: 'galaxy' },
   ] },
 ];
 const isGroup = (id: string): id is GroupId => id in GROUPS;
+/** A project name not taken yet (`mine`, the project being renamed, may keep its own). */
+export function freeProjectName(wanted: string, taken: string[], mine: string | null): string {
+  const used = new Set(taken.filter((x) => x !== mine).map((x) => x.toLowerCase()));
+  let n = wanted.trim() || 'New project';
+  for (let i = 2; used.has(n.toLowerCase()); i++) n = `${wanted.trim()} (${i})`;
+  return n;
+}
 const groupOf = (k: MapKind): GroupId | null => (Object.keys(GROUPS) as GroupId[]).find((g) => GROUPS[g].kinds.some((c) => c.id === k)) ?? null;
 /** Every kind of map on offer, with its card. */
 const ALL_KINDS = [...GALLERY.flatMap((sec) => sec.kinds), ...Object.values(GROUPS).flatMap((g) => g.kinds)].filter((k) => !isGroup(k.id));
 
+/** (start-55, planets-99) The name a map gets when its Name box is left empty, shown in the box in grey. */
+const DEFAULT_NAMES: Partial<Record<MapKind, string>> = {
+  earth: 'Earth', round: 'New map', planet: 'New planet', paleo: 'The Earth through time', flat: 'New flat map', region: 'New region', city: 'New city',
+  stars: 'Nearby stars', solar: 'The solar system', customsolar: 'A solar system', invented: 'Invented stars', milkyway: 'The Milky Way', galaxy: 'A galaxy',
+};
+const nameFor = (k: MapKind, typed: string) => typed.trim() || DEFAULT_NAMES[k] || 'New map';
+/** (start-69) What each kind's Create button makes. */
+const CREATE_WORDS: Partial<Record<MapKind, string>> = {
+  earth: 'Create the Earth', round: 'Create blank planet', planet: 'Create planet', paleo: 'Create the Earth through time', flat: 'Create flat map', region: 'Create region map',
+  city: 'Create city map', stars: 'Create star map', invented: 'Create star map', solar: 'Create the solar system', customsolar: 'Create solar system', milkyway: 'Create the Milky Way',
+};
+/** (mapstudio-80) The kind of map made last: the gallery opens on it. */
+const LAST_KIND = 'mapmaker.lastMapKind';
+const lastKind = (): MapKind | null => { try { const k = localStorage.getItem(LAST_KIND); return k && ALL_KINDS.some((c) => c.id === k) ? k as MapKind : null; } catch { return null; } };
 const WORLD_PRESETS = [
   { name: 'Earth', km: 6371.0088 }, { name: 'Moon', km: 1737.4 }, { name: 'Mars', km: 3389.5 }, { name: 'Mercury', km: 2439.7 },
   { name: 'Venus', km: 6051.8 }, { name: 'Ganymede', km: 2634.1 }, { name: 'Titan', km: 2574.7 },
@@ -90,43 +116,91 @@ function KindIcon({ icon }: { icon: string }) {
       {icon === 'flat' && <><rect x="5" y="5" width="22" height="22" {...c} /><path d="M5 12h22M5 19h22M12 5v22M19 5v22" {...c} strokeWidth={1} /></>}
       {icon === 'solar' && <><circle cx="16" cy="16" r="3" {...c} /><circle cx="16" cy="16" r="8" {...c} strokeWidth={1} /><circle cx="16" cy="16" r="13" {...c} strokeWidth={1} /><circle cx="24" cy="16" r="1.8" fill="currentColor" /><circle cx="7" cy="9" r="1.5" fill="currentColor" /></>}
       {icon === 'stars' && <path d="M8 8l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM22 6l.8 1.6 1.6.8-1.6.8L22 11l-.8-1.6-1.6-.8 1.6-.8zM20 20l1.2 2.4 2.4 1.2-2.4 1.2L20 27l-1.2-2.2-2.4-1.2 2.4-1.2z" {...c} />}
+      {icon === 'city' && <><path d="M4 27h24M6 27V14h6v13M12 27V8h7v19M19 27V12h7v15" {...c} /><path d="M14.5 12h2M14.5 16h2M14.5 20h2M8 18h2M21.5 16h2M21.5 20h2" {...c} strokeWidth={1} /></>}
+      {icon === 'starflat' && <><path d="M3 24l7-5 8 3 11-8" {...c} strokeWidth={1} strokeDasharray="2 2" /><path d="M9 7l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM23 9l.8 1.6 1.6.8-1.6.8L23 14l-.8-1.6-1.6-.8 1.6-.8z" {...c} /><rect x="3" y="3" width="26" height="26" {...c} strokeWidth={1} /></>}
+      {icon === 'stars3' && <><path d="M16 4l11 6v12l-11 6-11-6V10zM16 16l11-6M16 16v12M16 16L5 10" {...c} strokeWidth={1} /><circle cx="16" cy="16" r="1.6" fill="currentColor" /><circle cx="22" cy="19" r="1.1" fill="currentColor" /><circle cx="10" cy="14" r="1.1" fill="currentColor" /></>}
+      {icon === 'solar2' && <><circle cx="16" cy="16" r="3" {...c} strokeDasharray="2 1.5" /><circle cx="16" cy="16" r="9" {...c} strokeWidth={1} strokeDasharray="3 2" /><path d="M24 8v4M22 10h4" {...c} /></>}
+      {icon === 'galaxy2' && <><path d="M16 16c2-3 7-2 7 2s-5 8-10 6-7-9-3-14 13-5 15 1M16 16c-2 3-7 2-7-2" {...c} strokeDasharray="3 1.5" /><path d="M25 25v4M23 27h4" {...c} /></>}
       {icon === 'galaxy' && <path d="M16 16c2-3 7-2 7 2s-5 8-10 6-7-9-3-14 13-5 15 1M16 16c-2 3-7 2-7-2" {...c} />}
     </svg>
   );
 }
 
+/**
+ * (start-70, D553) A kind's note: its first sentence, the rest under More… (sources and fine print kept there).
+ */
+function KindNote({ testId, lead, children, tip }: { testId: string; lead?: React.ReactNode; children?: React.ReactNode; tip?: string }) {
+  // (D564) A kind's note that is a short line, or none, with the rest behind a "?".
+  if (tip !== undefined) return <p className="muted" data-testid={testId}>{lead}{children}<Help text={tip} /></p>;
+  const parts = Array.isArray(children) ? children : [children];
+  const text = parts.map((c) => (typeof c === 'string' ? c : '')).join('');
+  const plain = parts.every((c) => typeof c === 'string');
+  const cut = plain ? text.search(/\.\s/) : -1;
+  if (cut < 0 || cut > text.length - 20) return <p className="muted" data-testid={testId}>{lead}{children}</p>;
+  return (
+    <div className="kind-note" data-testid={testId}>
+      <p className="muted">{lead}{text.slice(0, cut + 1)}</p>
+      <details className="more-fold"><summary>More…</summary><p className="muted">{text.slice(cut + 2)}</p></details>
+    </div>
+  );
+}
+
 /** The gallery panel: the cards, the chosen kind's settings, and Create. */
+/** (session-14) The kinds of map a story is set on (not the sky's, nor the Earth through geological time, nor a designed planet). */
+const storyYear = (k: MapKind) => k === 'earth' || k === 'flat' || k === 'region' || k === 'city' || k === 'planet' || k === 'round';
+
 export function MapGallery() {
   const s = useStore();
   // (A project with a map already: a blank planet chosen, its family open; a new project: the Earth.)
-  const [kind, setKind] = useState<MapKind>(() => (s.onStarMap ? 'starworld' : s.world?.all('map_space').length ? 'round' : 'earth')); // (starmap-60) from a star map: a star map
+  const [kind, setKind] = useState<MapKind>(() => lastKind() ?? (s.onStarMap ? 'starworld' : s.world?.all('map_space').length ? 'round' : 'earth')); // (starmap-60) from a star map: a star map
   const [group, setGroup] = useState<GroupId | null>(() => groupOf(kind));
   const [name, setName] = useState('');
+  // (mapstudio-82) After the first visit the explanations are short: two lines, with "More about this kind".
+  const [seen] = useState(() => { try { return localStorage.getItem('mapmaker.gallery-seen') === '1'; } catch { return false; } });
+  const [more, setMore] = useState(false);
+  // (session-14) Optional: the year the story starts in; the map opens there, the time bar around it.
+  const [startYear, setStartYear] = useState('');
+  useEffect(() => () => { try { localStorage.setItem('mapmaker.gallery-seen', '1'); } catch { /* (no storage) */ } }, []);
+  // (mapstudio-81) A blank planet starts at the Earth's size whichever way the gallery is opened.
+  /** (mapstudio-77) The name was filled in by a size button, not typed. */
+  const [autoName, setAutoName] = useState(false);
   const [km, setKm] = useState('6371');
+  const [betaOpen, setBetaOpen] = useState<string | null>(null);
   const [inv, setInv] = useState({ seed: newSeed(), count: 300, radiusLy: 50, shape: 'sphere' as 'sphere' | 'disc' });
   const [gal, setGal] = useState({ seed: newSeed(), systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true });
   const [flatForm, setFlatForm] = useState({ width: '6', height: '4', unit: 'm', ownName: '', ownMetres: '', ground: true });
   const [planet, setPlanet] = useState<PlanetParams>(() => planetParamsOf({ seed: newSeed(), preset: 'earthlike' })!);
   const empty = !s.world?.all('map_space').length;
+  // (start-12, D552) A project made without a name: an optional name here; left empty, the first map's.
+  const naming = empty && !!s.autoNamed && s.autoNamed === s.projectId;
+  const [projectName, setProjectName] = useState('');
   const create = () => {
+    // (Read afresh: the project opened again under its new name is no longer one to name.)
+    if (naming && store.autoNamed === store.projectId && kind !== 'sim' && kind !== 'starworld') {
+      const wanted = projectName.trim() || name.trim() || DEFAULT_NAMES[kind] || 'New project';
+      s.autoNamed = null;
+      void s.renameOpenProject(freeProjectName(wanted, s.projects.map((p) => p.id), s.projectId)).then(() => create());
+      return;
+    }
     // A simulated planet (D156) is described in the Planet Studio, which makes its map.
     if (kind === 'sim') { s.set({ dialog: 'planet-studio', studioSpaceId: null, studioName: name.trim() }); return; }
     // (A star map with borders is made by its own form, below.)
     if (kind === 'starworld') return;
     const id = kind === 'milkyway' || kind === 'galaxy'
-      ? s.execute((w) => cmd.createSpaceMap(w, name.trim() || (kind === 'milkyway' ? 'The Milky Way' : 'A galaxy'), 'galaxy', undefined, { ...gal, kind: kind === 'milkyway' ? 'milkyway' : 'invented', seed: kind === 'milkyway' ? 1 : gal.seed }))
+      ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), 'galaxy', undefined, { ...gal, kind: kind === 'milkyway' ? 'milkyway' : 'invented', seed: kind === 'milkyway' ? 1 : gal.seed }))
       : kind === 'stars' || kind === 'solar' || kind === 'customsolar' || kind === 'invented'
-      ? s.execute((w) => cmd.createSpaceMap(w, name.trim() || (kind === 'solar' ? 'The solar system' : kind === 'customsolar' ? 'A solar system' : kind === 'invented' ? 'Invented stars' : 'Nearby stars'), kind === 'stars' ? 'nearby' : kind === 'customsolar' ? 'solar' : kind, kind === 'invented' ? inv : undefined, undefined, kind === 'customsolar'))
+      ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), kind === 'stars' ? 'nearby' : kind === 'customsolar' ? 'solar' : kind, kind === 'invented' ? inv : undefined, undefined, kind === 'customsolar'))
       : kind === 'flat' || kind === 'region' || kind === 'city'
-      ? (() => { const size = newFlatSize(flatForm); if (!size) { s.toast('Give the map a width and a height (and its unit a name and a length).', 'refusal'); return null; } return s.execute((w) => createFlatPlan(w, { name: name.trim() || (kind === 'region' ? 'New region' : kind === 'city' ? 'New city' : 'New flat map'), ...size, ground: flatForm.ground })); })()
+      ? (() => { const size = newFlatSize(flatForm); if (!size) { s.toast('Give the map a width and a height (and its unit a name and a length).', 'refusal'); return null; } return s.execute((w) => createFlatPlan(w, { name: nameFor(kind, name), ...size, ground: flatForm.ground })); })()
       : kind === 'paleo'
-      ? s.execute((w) => cmd.createPaleoEarth(w, name.trim() || 'The Earth through time'))
+      ? s.execute((w) => cmd.createPaleoEarth(w, nameFor(kind, name)))
       : kind === 'planet'
-      ? s.execute((w) => cmd.createPlanet(w, name.trim() || 'New planet', Number(km), planet))
+      ? s.execute((w) => cmd.createPlanet(w, nameFor(kind, name), Number(km), planet))
       : kind === 'earth'
-      ? s.execute((w) => cmd.createWorld(w, name.trim() || 'Earth', 6371.0088, 'natural-earth'))
-      : s.execute((w) => cmd.createWorld(w, name.trim() || 'New map', Number(km), 'none'));
+      ? s.execute((w) => cmd.createWorld(w, nameFor(kind, name), 6371.0088, 'natural-earth'))
+      : s.execute((w) => cmd.createWorld(w, nameFor(kind, name), Number(km), 'none'));
     if (!id) return;
+    made(kind, s.world!.get('map_space', id)?.name ?? nameFor(kind, name));
     const space = isSpaceKind(kind);
     const flat = kind === 'flat' || kind === 'region' || kind === 'city';
     s.set({ spaceId: id, layerId: s.world!.all('layer').find((l) => l.space_id === id && l.kind === 'partition')?.id ?? s.world!.all('layer').find((l) => l.space_id === id)?.id ?? '', selection: null, ...(space ? { tool: 'select' as const } : {}),
@@ -136,24 +210,78 @@ export function MapGallery() {
     if (space) s.setCamera(spaceCamera());
     // The Earth through geological time (D134): its timeline from 540 million years ago to today, at Pangaea.
     if (kind === 'paleo') { s.fitTimeline(); s.setTime(gregorian.fromCivil({ year: PRESENT_YEAR - 250_000_000 })); }
+    const y = Math.round(Number(startYear));
+    if (storyYear(kind) && startYear.trim() && Number.isFinite(y)) {
+      s.setTime(gregorian.fromCivil({ year: y }));
+      const tl = s.timeline, empty = !s.world!.all('event').some((e) => !isBaseEvent(e.id));
+      s.set({ timeline: empty ? { start: y - 100, end: y + 100 } : { start: Math.min(tl.start, y - 20), end: Math.max(tl.end, y + 20) } });
+    }
+    setStartYear('');
+    // (mapstudio-20, D552) A new map with heights opens in its Terrain view (the view only: nothing of the map changes).
+    if (!space && !flat && s.viewsNow().some((v) => v.id === 'terrain' && !v.disabled)) s.chooseView('terrain');
+    firstStep(kind, empty);
     setName('');
     if (s.dialog === 'new-world') s.set({ dialog: null });
     shown();
   };
   /** (D482) A star map with borders made: open on its own screen, in its Stars mode. */
   const openStar = (id: string) => {
+    made('starworld', s.world!.get('map_space', id)?.name ?? 'Star map');
     s.switchSpace(id);
     s.set({ dialog: null, mode: 'world', starMode: 'stars', starTool: 'select' });
     setName('');
     shown();
   };
+  /** (mapstudio-80, start-74) The kind made is remembered; a message names the map, with Undo in case the wrong kind was chosen. */
+  const made = (k: MapKind, mapName: string) => {
+    try { localStorage.setItem(LAST_KIND, k); } catch { /* storage may be unavailable */ }
+    s.result(`Made “${mapName}”.`, { label: 'Undo', run: () => void store.undo() });
+  };
+  /** (start-75) A picture dropped on the gallery: a flat map of its shape, the picture laid underneath to trace. */
+  const dropPicture = async (file: File) => {
+    if (!s.projectId) return;
+    try {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.src = url;
+      await img.decode().catch(() => { throw new Error(`“${file.name}” is not a picture Map Maker can read.`); });
+      const ratio = img.naturalHeight / Math.max(1, img.naturalWidth);
+      URL.revokeObjectURL(url);
+      const up = await Api.uploadAsset(s.projectId, file);
+      const kindNow: MapKind = kind === 'region' || kind === 'city' ? kind : 'flat';
+      const size = newFlatSize({ ...flatForm, height: String(Number(flatForm.width) * ratio) });
+      if (!size) { s.toast('Give the map a width first.', 'refusal'); return; }
+      const id = s.execute((w) => createFlatPlan(w, { name: name.trim() || file.name.replace(/\.[^.]+$/, ''), ...size, ground: flatForm.ground }));
+      if (!id) return;
+      s.set({ spaceId: id, layerId: s.world!.all('layer').find((l) => l.space_id === id)?.id ?? '', selection: null, tool: 'build', flatTool: { ...s.flatTool, step: 'ground' }, flatDraft: [] });
+      s.execute((w) => addThings(w, id, [{ kind: 'picture', props: { file: up.file, on: 'ground', w: size.width, h: size.width * ratio, rot: 0, opacity: 0.5, blend: 'source-over', trace: true }, geom: [0, 0] }], 'Put a picture to trace'));
+      made(kindNow, s.world!.get('map_space', id)?.name ?? 'New flat map');
+      setName('');
+      if (s.dialog === 'new-world') s.set({ dialog: null });
+      shown();
+    } catch (e) { s.toast((e as Error).message, 'error'); }
+  };
+  /**
+   * (start-77, D552) Right after a map is made, a note naming its first step, with a button, that goes by itself (an
+   * own solar system shows its own card; the star maps their own screen).
+   */
+  const firstStep = (k: MapKind, first: boolean) => {
+    const hist = { label: 'Go to History', run: () => store.jumpTo('history') };
+    if (!first) { if (k !== 'customsolar') s.toast('A new map. To reach it from another map, link the two (Map › Link this map to another…).', 'info', { label: 'Link it…', run: () => store.askLink({ mode: 'map', spaceId: store.spaceId }) }); return; }
+    if (k === 'earth') s.toast('Next: draw who holds what in History, or add today’s countries (Map › Add today’s countries…).', 'info', hist);
+    else if (k === 'round') s.toast('A globe of plain sea: draw countries on it in History.', 'info', hist);
+    else if (k === 'planet' || k === 'paleo') s.toast('Next: draw countries and their history in History.', 'info', hist);
+    else if (k === 'flat' || k === 'region' || k === 'city') s.toast(k === 'city' ? 'Start with Layout at the left: the streets first.' : 'Start with Ground at the left.', 'info');
+  };
+  // (mapstudio-79, D553) A double-click on a card, or Enter on it or in the Name box, makes the map with its usual settings.
+  const createRef = useRef(create);
+  createRef.current = create;
   /** The map made: in front, where the gallery was. */
   const shown = () => store.openPanel(VIEWER);
   const pick = (k: MapKind) => {
     setKind(k);
+    if (autoName) { setName(''); setAutoName(false); }
     setGroup(groupOf(k));
-    if (k === 'round') setKm('3000');
-    if (k === 'planet') setKm('6371');
+    if (k === 'round' || k === 'planet') setKm('6371');
     if (k === 'flat' || k === 'region' || k === 'city') { const [fw, fh] = FLAT_KM[k] ?? [6, 4]; setFlatForm((f) => ({ ...f, width: String(fw), height: String(fh) })); }
   };
   /** A family's card opens its choices beneath, the first of them chosen (or the one already chosen in it). */
@@ -161,20 +289,35 @@ export function MapGallery() {
   const card = (k: KindCard) => {
     const on = isGroup(k.id) ? group === k.id : k.id === kind;
     return (
-      <label key={k.id} className={`map-card ${on ? 'on' : ''} ${isGroup(k.id) ? 'group' : ''}`} title={k.blurb}>
+      <label key={k.id} className={`map-card ${on ? 'on' : ''} ${isGroup(k.id) ? 'group' : ''}`}
+        onDoubleClick={() => { if (!isGroup(k.id) && k.id !== 'starworld') setTimeout(() => createRef.current(), 0); }}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !isGroup(k.id) && k.id !== 'starworld') { e.preventDefault(); createRef.current(); } }}>
         {/* (The card is a choice like any other: its radio covers it.) */}
         <input type="radio" name={isGroup(k.id) ? 'map-group' : 'map-kind'} checked={on} onChange={() => (isGroup(k.id) ? open(k.id) : pick(k.id as MapKind))} data-testid={`new-map-${k.id}`} />
         <KindIcon icon={k.icon} />
-        <span className="map-card-name">{k.name}{isGroup(k.id) && <span className="map-card-more" aria-hidden="true">{"\u00a0›"}</span>}{k.beta && <span className="beta" title={k.beta} data-testid={`beta-${k.id}`}>Beta <span className="beta-q">?</span></span>}</span>
-        <span className="map-card-blurb">{k.blurb}</span>
+        <span className="map-card-name">{k.name}{isGroup(k.id) && <span className="map-card-more" aria-hidden="true">{"\u00a0›"}</span>}</span>
+        {/* (start-54) The badge on a line of its own (the title stays whole); its ? opens the note on a click too. */}
+        {k.beta && <span className="beta" title={k.beta} data-testid={`beta-${k.id}`} role="button" tabIndex={0}
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); setBetaOpen(betaOpen === k.id ? null : k.id); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setBetaOpen(betaOpen === k.id ? null : k.id); } }}>Beta <span className="beta-q">?</span></span>}
+        <span className="map-card-blurb" title={typeof k.blurb === 'string' ? k.blurb : undefined}>{k.blurb}</span>
+        {k.beta && betaOpen === k.id && <span className="map-card-beta-note" data-testid={`beta-note-${k.id}`}>{k.beta}</span>}
       </label>
     );
   };
   return (
-    <div className="map-gallery" data-testid="map-gallery">
+    <div className={`map-gallery ${seen && !more ? 'brief' : ''}`} data-testid="map-gallery"
+      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files') && !(e.target as HTMLElement).closest('[data-testid=list-import]')) e.preventDefault(); }}
+      onDrop={(e) => { const f = e.dataTransfer.files[0]; if (!f || (e.target as HTMLElement).closest('[data-testid=list-import]')) return; e.preventDefault(); if (f.type.startsWith('image/')) void dropPicture(f); else s.toast('Drop a picture (an old map, a sketch) to start a flat map with it laid underneath.', 'refusal'); }}>
+      {/* (start-45, mapstudio-78, D552) The cards at the left; the chosen kind's settings and Create beside them, always
+          in view (under them, fixed at the panel's foot, where the panel is narrow). (dialogs-87) No heading that says the
+          title again; (start-53) the shared things said only when a map is added. */}
+      <div className="map-gallery-grid">
+      <div className="map-gallery-cards">
       <div className="map-gallery-head">
-        <h3>{empty ? 'Choose the first map of this project' : 'A new map'}</h3>
-        <p className="muted">Each map has its own ground, layers and territorial history; events and countries are shared by the whole project.</p>
+        {empty && <h3>Choose your first map</h3>}
+        {!empty && <p className="muted">All maps share the project's events and countries.</p>}
+        {naming && <label className="map-gallery-project">Project name (optional)<input value={projectName} onChange={(e) => setProjectName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') create(); }} placeholder="Named after its first map" data-testid="gallery-project-name" /></label>}
       </div>
       {GALLERY.map((sec) => (
         <section key={sec.title} className="map-gallery-section">
@@ -188,56 +331,59 @@ export function MapGallery() {
           )}
         </section>
       ))}
+      </div>
       <div className="map-gallery-form" data-testid="map-gallery-form">
-        <h4>{ALL_KINDS.find((k) => k.id === kind)?.name}</h4>
-        {kind === 'starworld' ? <NewStarMapForm key="starworld" onDone={openStar} onCancel={() => pick('stars')} /> : <>
-        <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'flat' || kind === 'city' ? 'e.g. Old Town' : kind === 'region' ? 'e.g. The Lowlands' : kind === 'earth' ? 'Earth' : kind === 'stars' ? 'e.g. Nearby stars' : kind === 'solar' || kind === 'customsolar' ? 'e.g. The solar system' : kind === 'invented' ? 'e.g. The Veyran Reach' : kind === 'milkyway' ? 'e.g. The Milky Way' : kind === 'galaxy' ? 'e.g. The Far Spiral' : 'e.g. Aster Prime'} data-testid="new-map-name" /></label>
+        <h4>{ALL_KINDS.find((k) => k.id === kind)?.name}{seen && <button className="link kind-more" onClick={() => setMore(!more)} data-testid="new-map-more-about">{more ? 'Less' : 'More about this kind'}</button>}</h4>
+        {kind === 'starworld' ? <NewStarMapForm key="starworld" onDone={openStar} /> : <>
+        <label>Name<input value={name} onChange={(e) => { setName(e.target.value); setAutoName(false); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); create(); } }} placeholder={nameFor(kind, '')} data-testid="new-map-name" /></label>
+        {storyYear(kind) && <label className="inline story-year" title="Leave it empty to start in 2000; the date can be changed at any time on the time bar">The story starts in <input type="number" step={1} value={startYear} placeholder="2000" onChange={(e) => setStartYear(e.target.value)} data-testid="new-map-start-year" /></label>}
         {kind === 'milkyway' || kind === 'galaxy' ? <>
           {kind === 'galaxy' && <div className="galaxy-design" data-testid="new-map-galaxy-design">
             <button className="primary" onClick={() => s.set({ dialog: 'galaxy-studio', studioSpaceId: null, studioName: name.trim() })} data-testid="new-map-galaxy-studio">Design a galaxy…</button>
-            <p className="muted">The Galaxy Studio: your galaxy seen in three dimensions while you set it, step by step.</p>
-            {readDraft('galaxy', 'new') && <p className="gallery-kept" data-testid="new-map-galaxy-kept">Your galaxy design from before is kept: the studio goes on where you left off.</p>}
+            <p className="muted">The Galaxy Studio<Help text="Your galaxy seen in 3D while you set it, step by step." /></p>
+            {readDraft('galaxy', 'new') && <p className="gallery-kept" data-testid="new-map-galaxy-kept">Your design from before is kept.</p>}
             <h5>Make one now</h5>
           </div>}
           <div className="two">
             <label>Star systems<NumberField min={0} max={5000} step={1} value={gal.systems} onCommit={(n) => setGal({ ...gal, systems: Math.round(n) })} testId="new-map-galaxy-systems" /></label>
             {kind === 'galaxy' && <>
               <label>Arms<NumberField min={1} max={8} step={1} value={gal.arms} onCommit={(n) => setGal({ ...gal, arms: Math.round(n) })} testId="new-map-galaxy-arms" /></label>
-              <label>Winding (degrees)<NumberField min={4} max={40} value={gal.pitch} onCommit={(n) => setGal({ ...gal, pitch: n })} title="How far the arms open out: small, tightly wound; large, open" testId="new-map-galaxy-pitch" /></label>
+              {/* (start-60) How the arms wind, as a slider from tight to open (the degrees beside it). */}
+              <label className="slider" title={`How far the arms open out: ${gal.pitch}°`}>Winding<span className="range-line"><span className="muted">Tight</span><input type="range" min={4} max={40} step={1} value={gal.pitch} onChange={(e) => setGal({ ...gal, pitch: Number(e.target.value) })} data-testid="new-map-galaxy-pitch" /><span className="muted">Open</span></span></label>
               <label>Radius (light-years)<NumberField min={1000} max={500000} step={1000} value={gal.radiusLy} onCommit={(n) => setGal({ ...gal, radiusLy: n })} testId="new-map-galaxy-radius" /></label>
-              <label>Seed<NumberField min={1} step={1} value={gal.seed} onCommit={(n) => setGal({ ...gal, seed: Math.round(n) })} testId="new-map-galaxy-seed" /></label>
+              <label title="The same variation and settings always make the same galaxy">Variation<span className="variation"><NumberField min={1} step={1} value={gal.seed} onCommit={(n) => setGal({ ...gal, seed: Math.round(n) })} testId="new-map-galaxy-seed" /><button type="button" className="small" onClick={() => setGal({ ...gal, seed: newSeed() })} title="Another variation" aria-label="Another variation" data-testid="new-map-galaxy-seed-again">⟳</button></span></label>
               <label className="check"><input type="checkbox" checked={gal.bar} onChange={(e) => setGal({ ...gal, bar: e.target.checked })} /> A bar across the middle</label>
             </>}
           </div>
-          <p className="muted" data-testid="new-map-galaxy-note">{kind === 'milkyway'
-            ? 'Its arms as mapped by radio astronomers, the Sun where it is, and 33 places (nebulae, clusters, remnants, notable stars, the black hole at the middle, the Magellanic Clouds), with star systems of your own along the arms to give to countries and factions and join with lanes.'
-            : 'A spiral galaxy made from the seed, with a home system half way out and star systems along its arms to give to countries and factions and join with lanes.'}</p>
+          <KindNote testId="new-map-galaxy-note" tip={kind === 'milkyway' ? 'Real arms, the Sun and 33 famous places, plus your own star systems.' : 'Home system half way out; star systems along the arms for countries and lanes.'}></KindNote>
         </> : kind === 'invented' ? <>
           <div className="two">
             <label>Stars<NumberField min={2} max={3000} step={1} value={inv.count} onCommit={(n) => setInv({ ...inv, count: Math.round(n) })} testId="new-map-invented-count" /></label>
             <label>Reaching (light-years)<NumberField min={5} max={5000} value={inv.radiusLy} onCommit={(n) => setInv({ ...inv, radiusLy: n })} testId="new-map-invented-radius" /></label>
-            <label>Seed<NumberField min={1} step={1} value={inv.seed} onCommit={(n) => setInv({ ...inv, seed: Math.round(n) })} testId="new-map-invented-seed" /></label>
+            <label title="The same variation and settings always make the same stars">Variation<span className="variation"><NumberField min={1} step={1} value={inv.seed} onCommit={(n) => setInv({ ...inv, seed: Math.round(n) })} testId="new-map-invented-seed" /><button type="button" className="small" onClick={() => setInv({ ...inv, seed: newSeed() })} title="Another variation" aria-label="Another variation" data-testid="new-map-invented-seed-again">⟳</button></span></label>
             <label>Shape<select value={inv.shape} onChange={(e) => setInv({ ...inv, shape: e.target.value as 'sphere' | 'disc' })}><option value="sphere">A sphere round the home star</option><option value="disc">A flat disc</option></select></label>
           </div>
-          <p className="muted" data-testid="new-map-invented-note">Stars round a home star, most of them red dwarfs as around the Sun, with names of their own (the faintest numbered). The same seed gives the same stars; held stars and lanes work as on the real map.</p>
+          <KindNote testId="new-map-invented-note" tip={"Mostly red dwarfs round a home star, named or numbered. Same seed, same stars."}></KindNote>
         </>
-        : kind === 'sim' ? <>{readDraft('planet', 'new') && <p className="gallery-kept" data-testid="new-map-sim-kept">Your planet design from before is kept: the studio goes on where you left off.</p>}<p className="muted" data-testid="new-map-sim-note">The Planet Studio opens: choose a starting point (Earth-like, a supercontinent, a young volcanic world, a frozen or desert world, an ocean world, a tidally locked planet, a super-Earth, a hothouse…), change what you like step by step, see what follows (its year, gravity, sunlight, temperature, winds, interior) and why, simulate its history and explore it, then use it for a map whose land and sea follow its history through time.</p></>
-        : kind === 'paleo' ? <p className="muted" data-testid="new-map-paleo-note"><b>In beta.</b> The Earth's land and sea floor at 109 moments from 540 million years ago to today (the PALEOMAP PaleoDEMs of C. R. Scotese and N. Wright, 2018), changing steadily between them: Pangaea coming together and breaking up, oceans opening and closing, mountains rising; over the last 128,000 years the seas of the ice ages (land bridges where the sea was lower). Coasts are where the land meets the sea of each moment. Dates before 10,000 BCE are written as how long ago they were: type "250 Ma" or "21,000 years ago".</p>
-        : kind === 'customsolar' ? <p className="muted" data-testid="new-map-customsolar-note">A solar system that starts with nothing in it. Add a star, planets and moons; each gets the orbit you give it (or the usual: the Earth's, the Moon's) and goes round as the date changes. A planet can have its own map made with it, and a planet map you have can be linked in as a new planet. Give them to countries and factions, join them with lanes, as on a star map.</p>
-        : kind === 'solar' ? <p className="muted" data-testid="new-map-solar-note">The planets and Pluto on their orbits, where they are on any date from their orbital elements (JPL): they move as the date changes. Give them to countries and factions, join them with lanes, as on a star map.</p>
-        : kind === 'stars' ? <p className="muted" data-testid="new-map-stars-note">982 stars from the HYG database: real positions, colours by type, names. Drag to turn the view, scroll to zoom, click a star to see what it is.</p>
-        : kind === 'earth' ? <p className="muted" data-testid="new-map-earth-note">The Earth as it is today (Natural Earth): land, seas, lakes, rivers and coastlines, with today's country borders as a guide to draw over. Its terrain, sea level and calendar are set up here in Map Studio; its history is drawn in History.</p>
+        : kind === 'sim' ? <>{readDraft('planet', 'new') && <p className="gallery-kept" data-testid="new-map-sim-kept">Your planet design from before is kept: the studio goes on where you left off.</p>}<KindNote testId="new-map-sim-note" tip={"Opens the Planet Studio: pick a start, change it, simulate its history, make its map."}>Pick a starting world, change it, then simulate its history.</KindNote></>
+        : kind === 'paleo' ? <KindNote testId="new-map-paleo-note" lead={<><b>In beta.</b> </>}>The Earth's land and sea floor at 109 moments from 540 million years ago to today (the PALEOMAP PaleoDEMs of C. R. Scotese and N. Wright, 2018), changing steadily between them: Pangaea coming together and breaking up, oceans opening and closing, mountains rising; over the last 128,000 years the seas of the ice ages (land bridges where the sea was lower). Coasts are where the land meets the sea of each moment. Dates before 10,000 BCE are written as how long ago they were: type "250 Ma" or "21,000 years ago".</KindNote>
+        : kind === 'customsolar' ? <KindNote testId="new-map-customsolar-note" tip={"Starts empty: add stars, planets and moons; a planet can get its own map."}></KindNote>
+        : kind === 'solar' ? <KindNote testId="new-map-solar-note" tip={"The planets and Pluto, moving with the date; give them to countries and factions."}></KindNote>
+        : kind === 'stars' ? <KindNote testId="new-map-stars-note" tip={"982 real stars. Drag to turn, scroll to zoom, click a star."}></KindNote>
+        : kind === 'earth' ? <KindNote testId="new-map-earth-note" tip={"Today's land, seas and rivers, with today's borders as a guide to draw over."}>Set up its ground in Map Studio; draw its history in History.</KindNote>
         : kind === 'flat' || kind === 'region' || kind === 'city' ? <>
           <NewFlatForm value={flatForm} onChange={setFlatForm} />
         </> : <>
-          <label>Radius (km)<input type="number" value={km} onChange={(e) => setKm(e.target.value)} data-testid="new-map-radius" /></label>
-          {kind === 'round' && <div className="presets">{WORLD_PRESETS.map((p) => <button key={p.name} className="small" onClick={() => { setName(p.name); setKm(String(p.km)); }}>{p.name}</button>)}</div>}
-          {kind === 'planet' && <PlanetChooser value={planet} onChange={setPlanet} />}
+          {kind !== 'planet' && <label>Radius (km)<input type="number" value={km} onChange={(e) => setKm(e.target.value)} data-testid="new-map-radius" /></label>}
+          {/* (mapstudio-81) Sizes written the app's way; the one in use lit; (mapstudio-77) a name typed is kept. */}
+          {kind === 'round' && <div className="presets">{WORLD_PRESETS.map((p) => <button key={p.name} className={`small${Math.round(Number(km)) === Math.round(p.km) ? ' on' : ''}`} title={`${Math.round(p.km).toLocaleString()} km`} onClick={() => { if (!name.trim() || autoName) { setName(p.name); setAutoName(true); } setKm(String(Math.round(p.km))); }}>{p.name}</button>)}</div>}
+          {kind === 'planet' && <PlanetChooser value={planet} onChange={setPlanet} radius={<label>Radius (km)<input type="number" value={km} onChange={(e) => setKm(e.target.value)} data-testid="new-map-radius" /></label>} />}
         </>}
         <div className="map-gallery-actions">
-          <button className={kind === 'galaxy' ? '' : 'primary'} onClick={create} data-testid="new-map-create">{kind === 'sim' ? 'Open the Planet Studio' : kind === 'galaxy' ? 'Make one now' : 'Create map'}</button>
+          <button className={kind === 'galaxy' ? '' : 'primary'} onClick={create} data-testid="new-map-create">{kind === 'sim' ? 'Open the Planet Studio' : kind === 'galaxy' ? 'Make one now' : CREATE_WORDS[kind] ?? 'Create map'}</button>
         </div>
         </>}
+      </div>
       </div>
     </div>
   );
@@ -246,5 +392,6 @@ export function MapGallery() {
 /** (D482) The gallery over a star map's screen, which has no studios to show it in: the star map's "+ Map" button. */
 export function NewMapDialog() {
   const s = useStore();
-  return <Modal title="New map" wide onClose={() => s.set({ dialog: null })}><MapGallery /></Modal>;
+  // (dialogs-138) Wide enough for the cards of a family in one row.
+  return <Modal title="New map" wide className="gallery" onClose={() => s.set({ dialog: null })}><MapGallery /></Modal>;
 }

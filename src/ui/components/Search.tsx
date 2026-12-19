@@ -1,6 +1,7 @@
 // The search box (top bar) and the data export dialog (Stage 4).
+import { lastChoices, keepChoices } from './AddCountries.tsx';
 import { keyWords } from '../keys.ts';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { search, fold, type SearchResult } from '../../domain/search.ts';
@@ -16,15 +17,48 @@ import { flatGltf, UNKNOWN_HEIGHT } from '../../domain/flat-3d.ts';
 import { flatOsm } from '../../domain/flat-osm.ts';
 import { flatLayers } from '../../domain/flat-gpkg.ts';
 import { spaceScene } from '../../space/scene.ts';
-import { findStars, type Star } from '../../space/catalogue.ts';
+import { findStars, solarKind, type Star } from '../../space/catalogue.ts';
 import { cameraToStar } from '../../space/space-view.ts';
 import { exoplanetsNow, planetSize } from '../../space/exoplanets.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 import { COMMANDS, canRun, type Command } from '../commands.ts';
+import { toolsFor } from '../tools.ts';
+import type { AppStore } from '../store.ts';
+
+function presentResult(r: SearchResult): void {
+  const s = store, w = s.world!, e = s.engine!;
+  const frameAt = (lon: number, lat: number) => {
+    const cam = s.presentCamera ?? s.camera;
+    s.set({ presentCamera: { ...cam, lon, lat, zoom: Math.max(cam.zoom, 2) }, playing: false });
+  };
+  if (r.kind === 'event') {
+    s.set({ selection: { kind: 'event', id: r.id } });
+    s.toast('Chosen: + Shot makes a shot of this event, from its first day to its last.');
+    return;
+  }
+  if (r.kind === 'entity' || r.kind === 'relation') {
+    const id = r.kind === 'entity' ? r.id : w.get('relation', r.id)?.a;
+    const at = id ? e.charactersAt(s.spaceId, s.time).find((c) => c.entity === id) : undefined;
+    if (at) frameAt(at.lon, at.lat);
+    else if (id) s.toast('Not on this map at this frame’s date.');
+    return;
+  }
+  if (r.kind === 'feature') {
+    const f = w.get('feature', r.id);
+    const shape = f ? e.featuresAt(f.layer_id, s.time).find((x) => x.feature === r.id)?.parts ?? null : null;
+    if (!shape?.[0]?.length) { s.toast('Not on this map at this frame’s date.'); return; }
+    let x = 0, y = 0, n = 0;
+    for (const p of shape) for (let i = 0; i + 1 < p.length; i += 2) { x += p[i]; y += p[i + 1]; n++; }
+    frameAt(((x / n + 540) % 360) - 180, y / n);
+  }
+}
 
 /** Go to what was found: choose it, and bring the date and the view to where it can be seen. */
 export function goToResult(r: SearchResult): void {
   const s = store, w = s.world!, e = s.engine!;
+  // (D528, present-30) On the Shots or Export page the search stays there: a place frames the preview, an event is
+  // chosen (+ Shot then takes its dates); nothing sends the user out to the History page.
+  if (s.mode === 'present') { presentResult(r); return; }
   if (r.kind === 'entity') {
     s.set({ selection: { kind: 'entity', id: r.id }, mode: 'world' });
     const ent = w.get('entity', r.id);
@@ -54,7 +88,8 @@ export function goToResult(r: SearchResult): void {
     if (shape?.[0]?.length) {
       let x = 0, y = 0, n = 0;
       for (const p of shape) for (let i = 0; i + 1 < p.length; i += 2) { x += p[i]; y += p[i + 1]; n++; }
-      s.setCamera({ ...s.camera, lon: ((x / n + 540) % 360) - 180, lat: y / n });
+      // (journeys-14, D553) Closed in on as well as brought to the middle.
+      s.setCamera({ ...s.camera, lon: ((x / n + 540) % 360) - 180, lat: y / n, zoom: Math.max(s.camera.zoom, 3) });
     }
     return;
   }
@@ -78,13 +113,19 @@ export function goToResult(r: SearchResult): void {
   else s.set({ layerId: l.id, mode: 'world' });
 }
 
+/** (shell-88) How many results show before 'Show all'. */
+const FIRST_SHOWN = 10;
+/** (shell-94) The last searches, kept on this computer. */
+const RECENT_KEY = 'mapmaker.recentSearches';
+const recentSearches = (): string[] => { try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 5) : []; } catch { return []; } };
+
 export function SearchBox() {
   const s = useStore();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(0);
   const box = useRef<HTMLDivElement | null>(null);
-  const found = useMemo(() => (q.trim() && s.world ? search(s.world, s.engine, q) : []), [q, s.world?.revision]);
+  const found = useMemo(() => (q.trim() && s.world ? search(s.world, s.engine, q, 200) : []), [q, s.world?.revision]);
   // On a map of space, its stars or planets too (D110, D113), after what the project holds.
   const settings = s.seenSpace(s.world?.get('map_space', s.spaceId));
   const stars = useMemo(() => {
@@ -94,7 +135,7 @@ export function SearchBox() {
     const cat = scene.cat;
     const kind = (st: Star) => (st.kind ? st.kind[0].toUpperCase() + st.kind.slice(1) : '');
     const what = (st: Star) => scene.unit === 'au'
-      ? (st.id === 0 ? 'The Sun' : st.kind === 'moon' ? kind(st) : st.id === 9 ? 'Dwarf planet' : 'Planet')
+      ? (() => { const k = solarKind(st); return k[0].toUpperCase() + k.slice(1); })()
       : scene.middle ? `${kind(st) || 'Star system'}${st.id ? `, ${Math.round(st.dist).toLocaleString('en-GB')} light-years away` : ''}`
       : st.id === 0 ? 'The Sun' : `Star, ${st.dist.toFixed(1)} light-years`;
     const out: Array<{ star: Star; title?: string; what: string; context: string }> = findStars(cat, q, 8).map((st) => ({ star: st, what: what(st), context: st.alt }));
@@ -121,10 +162,45 @@ export function SearchBox() {
   const commands = useMemo(() => {
     const want = fold(q.trim()).split(/\s+/).filter(Boolean);
     if (!want.length) return [];
-    return COMMANDS.filter((c) => (!c.visible || c.visible(store)) && canRun(c) && want.every((wd) => fold(c.name).includes(wd))).slice(0, 6).map((c) => ({ cmd: c }));
+    const cmds = COMMANDS.filter((c) => (!c.visible || c.visible(store)) && canRun(c) && want.every((wd) => fold(c.name).includes(wd))).slice(0, 6);
+    // (shell-34, D553) The map's tools by name too ("terrain", "pen"): taken in hand, in History where they are History's.
+    const tools: Command[] = s.world && s.spaceId && s.mode === 'world' && !s.onStarMap
+      ? toolsFor(s.world, s.spaceId, 'history').concat(toolsFor(s.world, s.spaceId, 'map').filter((t) => !toolsFor(s.world!, s.spaceId, 'history').some((h) => h.id === t.id)))
+        .filter((t) => want.every((wd) => fold(t.name).includes(wd))).slice(0, 4)
+        .map((t) => ({ id: `tool-${t.id}`, name: t.name, shortcut: t.key, run: (st: AppStore) => st.takeTool({ tool: t.id }) }))
+      : [];
+    return [...cmds, ...tools].map((c) => ({ cmd: c }));
   }, [q, s.mode, s.spaceId]);
-  const results: Array<{ r: SearchResult } | { thing: Thing } | { star: Star; title?: string; what: string; context: string } | { cmd: Command }> = [...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...stars, ...commands];
-  useEffect(() => setAt(0), [q]);
+  // (shell-89) On a map of space its own stars, planets and moons come first, before what other maps hold.
+  const mixed: Array<{ r: SearchResult } | { thing: Thing } | { star: Star; title?: string; what: string; context: string } | { cmd: Command }> = settings
+    ? [...stars, ...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...commands]
+    : [...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...stars, ...commands];
+  // (shell-35, D553) Under a small heading by kind (countries, cities, points on layers, events…), the kind of the best
+  // match first; within a kind, the best match first. A city and a battle point of one name are under their own headings.
+  const groupOf = (item: (typeof mixed)[number]): string => 'thing' in item ? 'On this map' : 'cmd' in item ? (item.cmd.id.startsWith('tool-') ? 'Tools' : 'Commands') : 'star' in item ? 'In the sky'
+    : item.r.kind === 'event' ? 'Events' : item.r.kind === 'layer' ? 'Layers' : item.r.kind === 'relation' ? 'Relationships'
+    : item.r.kind === 'feature' ? (item.r.what.replace(/^\w+ on /, 'On ').replace(/^On (.*)$/, 'On the layer $1'))
+    : /^city|capital|town/i.test(item.r.what) ? 'Cities' : /^character/i.test(item.r.what) ? 'Characters' : /^countr|faction|state/i.test(item.r.what) ? 'Countries' : item.r.what;
+  const order: string[] = [];
+  for (const it of mixed) { const g = groupOf(it); if (!order.includes(g)) order.push(g); }
+  const all = order.flatMap((g) => mixed.filter((it) => groupOf(it) === g));
+  // (shell-88) About ten, then 'Show all'.
+  const [allShown, setAllShown] = useState(false);
+  const results = allShown ? all : all.slice(0, FIRST_SHOWN);
+  useEffect(() => { setAt(0); setAllShown(false); }, [q]);
+  // (shell-112) The result in hand kept in sight as the arrows move it.
+  const list = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { list.current?.querySelectorAll<HTMLElement>('[data-testid="search-result"]')[at]?.scrollIntoView({ block: 'nearest' }); }, [at]);
+  // (shell-94) The last few searches, offered when the empty box is clicked.
+  const [recent, setRecent] = useState<string[]>(recentSearches);
+  const remember = () => { const t = q.trim(); if (!t) return; const next = [t, ...recent.filter((x) => x !== t)].slice(0, 5); setRecent(next); try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* storage may be unavailable */ } };
+  // (shell-91) Where choosing one goes: another map, or another date.
+  const whereTo = (r: SearchResult): string => {
+    const w = s.world!;
+    if (r.kind === 'feature') { const l = w.get('layer', w.get('feature', r.id)?.layer_id ?? ''); if (l && l.space_id !== s.spaceId) return `on ${w.get('map_space', l.space_id)?.name ?? 'another map'}`; }
+    if (r.kind === 'event') { const ev = w.get('event', r.id); if (ev && Number.isFinite(ev.start_day)) { const t = fromStore(ev.start_day, ev.start_ms); if (compare(t, s.time)) return fmt(t); } }
+    return '';
+  };
   useEffect(() => {
     const away = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
     window.addEventListener('pointerdown', away);
@@ -145,6 +221,18 @@ export function SearchBox() {
     return () => window.removeEventListener('keydown', key);
   }, []);
   const pick = (item: (typeof results)[number]) => {
+    remember();
+    // (shell-36, D553) Where you were, for a Back in the note when the result has moved the date, the map or the view.
+    const was = { time: s.time, camera: s.camera, spaceId: s.spaceId, layerId: s.layerId, selection: s.selection };
+    if (!('cmd' in item)) setTimeout(() => {
+      if (store.time.day === was.time.day && store.time.ms === was.time.ms && store.spaceId === was.spaceId && store.camera.lon === was.camera.lon && store.camera.lat === was.camera.lat && store.camera.zoom === was.camera.zoom) return;
+      store.toast('Brought to what was found.', 'info', { label: 'Back', run: () => {
+        if (store.world?.get('map_space', was.spaceId)) store.set({ spaceId: was.spaceId, layerId: was.layerId });
+        store.set({ selection: was.selection });
+        store.setTime(was.time);
+        store.setCamera(was.camera);
+      } });
+    }, 0);
     if ('r' in item) goToResult(item.r);
     else if ('cmd' in item) { setOpen(false); setQ(''); (document.activeElement as HTMLElement | null)?.blur(); item.cmd.run(store); return; }
     else if ('thing' in item) {
@@ -161,30 +249,45 @@ export function SearchBox() {
     }
     setOpen(false); setQ(''); (document.activeElement as HTMLElement | null)?.blur();
   };
+  // (shell-95) A small magnifier that widens when clicked or with Ctrl+F (and while it holds words). (D530, mapstudio-17)
+  const wide = open || !!q;
   return (
-    <div className="search" ref={box}>
-      <input value={q} placeholder={keyWords('Search… (Ctrl+F)')} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} data-testid="search"
+    <div className={`search${wide ? ' wide' : ''}`} ref={box}>
+      <input value={q} placeholder={wide ? keyWords(settings ? (settings.catalogue === 'solar' ? 'Search, also planets and moons… (Ctrl+F)' : 'Search, also stars… (Ctrl+F)') : 'Search… (Ctrl+F)') : '⌕'} aria-label="Search" title={keyWords('Search the countries, places, events, layers, maps and commands (Ctrl+F or Ctrl+K)')} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} data-testid="search"
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i) => Math.min(results.length - 1, i + 1)); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }
           else if (e.key === 'Enter' && results[at]) { e.preventDefault(); pick(results[at]); }
-          else if (e.key === 'Escape') { setOpen(false); (e.target as HTMLInputElement).blur(); }
+          // (shell-92) Escape clears the words, and leaves the box.
+          else if (e.key === 'Escape') { setQ(''); setOpen(false); (e.target as HTMLInputElement).blur(); }
         }} />
+      {/* (shell-92) A small × clears the words. */}
+      {q && <button className="search-clear" aria-label="Clear the search" title="Clear" onPointerDown={(e) => e.preventDefault()} onClick={() => { setQ(''); box.current?.querySelector('input')?.focus(); }} data-testid="search-clear">×</button>}
+      {open && !q.trim() && recent.length > 0 && (
+        <div className="search-results" data-testid="search-recent">
+          <div className="muted pad small-note">Recent searches</div>
+          {recent.map((t) => <div key={t} className="search-result" onPointerDown={(e) => { e.preventDefault(); setQ(t); }} data-testid="search-recent-item">{t}</div>)}
+        </div>
+      )}
       {open && q.trim() && (
-        <div className="search-results" data-testid="search-results">
+        <div className="search-results" data-testid="search-results" ref={list}>
           {results.map((item, i) => {
+            const head = i === 0 || groupOf(results[i - 1]) !== groupOf(item) ? groupOf(item) : null;
             const key = 'r' in item ? `${item.r.kind}:${item.r.id}` : 'thing' in item ? `thing:${item.thing.id}` : 'cmd' in item ? `cmd:${item.cmd.id}` : `star:${item.star.id}:${item.title ?? ''}`;
             const title = 'r' in item ? item.r.title : 'thing' in item ? item.thing.name : 'cmd' in item ? item.cmd.name.replace(/…$/, '') : item.title ?? item.star.name;
-            const what = 'r' in item ? item.r.what : 'thing' in item ? `On this map (${item.thing.kind})` : 'cmd' in item ? `Command${item.cmd.shortcut ? ` (${keyWords(item.cmd.shortcut)})` : ''}` : item.what;
-            const context = 'r' in item ? item.r.context : 'thing' in item ? '' : 'cmd' in item ? '' : item.context;
+            const what = 'r' in item ? item.r.what : 'thing' in item ? `On this map (${item.thing.kind})` : 'cmd' in item ? `${item.cmd.id.startsWith('tool-') ? 'Tool' : 'Command'}${item.cmd.shortcut ? ` (${keyWords(item.cmd.shortcut)})` : ''}` : item.what;
+            const context = 'r' in item ? [whereTo(item.r), item.r.context].filter(Boolean).join(' · ') : 'thing' in item ? '' : 'cmd' in item ? '' : item.context;
             return (
-              <div key={key} className={`search-result ${i === at ? 'on' : ''}`} onPointerDown={(e) => { e.preventDefault(); pick(item); }} onPointerMove={() => i !== at && setAt(i)} data-testid="search-result">
+              <Fragment key={key}>{head && <div className="search-group">{head}</div>}<div className={`search-result ${i === at ? 'on' : ''}`} onPointerDown={(e) => { e.preventDefault(); pick(item); }} onPointerMove={() => i !== at && setAt(i)} data-testid="search-result">
                 <div><b>{title}</b> <span className="muted">· {what}</span></div>
                 {context && <div className="muted small-note">{context}</div>}
-              </div>
+              </div></Fragment>
             );
           })}
-          {!results.length && <div className="muted pad">Nothing found.</div>}
+          {/* (shell-88) The rest one click away. */}
+          {!allShown && all.length > results.length && <button className="link pad search-all" onPointerDown={(e) => e.preventDefault()} onClick={() => setAllShown(true)} data-testid="search-show-all">Show all ({all.length})</button>}
+          {/* (shell-114) What Search looks through. */}
+          {!results.length && <div className="muted pad">Nothing found among the countries, places, events, layers, maps and commands.</div>}
         </div>
       )}
     </div>
@@ -198,7 +301,9 @@ export function DataExportDialog() {
   const s = useStore();
   const w = s.world!, e = s.engine!;
   const [t, setT] = useState<Instant>(s.time);
-  const [which, setWhich] = useState({ map: true, events: true, entities: true, relations: true, features: true, gltf: false, osm: false, gpkg: false, part: false });
+  // (dialogs-17, D552) The ticks of the last export are offered again.
+  const [which, setWhichNow] = useState(() => ({ map: true, events: true, entities: true, relations: true, features: true, gltf: false, osm: false, gpkg: false, part: false, ...lastChoices<Record<string, boolean>>('data-export') }));
+  const setWhich = (v: typeof which) => { setWhichNow(v); keepChoices('data-export', v); };
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ dir: string; files: string[] } | null>(null);
@@ -251,27 +356,29 @@ export function DataExportDialog() {
     }
   };
   const box = (k: keyof typeof which, label: string, hint: string) => (
-    <label className="check" title={hint}><input type="checkbox" checked={which[k]} onChange={(ev) => setWhich({ ...which, [k]: ev.target.checked })} data-testid={`data-${k}`} /> {label}</label>
+    <label className="check" title={hint}><input type="checkbox" checked={which[k]} onChange={(ev) => setWhich({ ...which, [k]: ev.target.checked })} data-testid={`data-${k}`} /> {label}<span className="muted small-note check-why">{hint}</span></label>
   );
   useEscapeCloses(close);
   return (
     <div className="modal-back" onPointerDown={(ev) => ev.target === ev.currentTarget && close()}>
       <div className="modal" role="dialog" aria-label="Export data" data-testid="data-export-dialog">
         <div className="modal-head"><h2>Export data</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
-        <p className="muted">For GIS tools (QGIS, ArcGIS), spreadsheets and other software. The project itself stays the authoritative copy.</p>
-        {box('map', `The map “${space?.name ?? ''}” on the date below (GeoJSON)`, 'Territories joined owner by owner, areas, lines and points, cities and characters, as they are at that date')}
+        {/* (shell-109) The files named, with what they hold. */}
+        <p className="muted">Files other programs open: the map as GeoJSON (for QGIS, ArcGIS and other map programs), and the events, countries and relationships as tables (CSV, for spreadsheets). The project itself stays the authoritative copy.</p>
+        {box('map', `The map “${space?.name ?? ''}” on the date below (GeoJSON)`, 'Territories by owner, areas, lines, points, cities and characters at that date.')}
         <label className="indent">Date<DateField value={t} onChange={(v) => v && setT(v)} testId="data-date" /></label>
         {box('events', 'Events (CSV)', 'Name, type, start, end, groups, alternatives, description')}
         {box('entities', 'Countries, factions, characters and cities (CSV)', 'With their other names over time and notes')}
         {box('relations', 'Relationships (CSV)', 'One row for each period a relationship holds')}
         {box('features', 'Areas, lines and points over time (CSV)', 'One row for each dated shape or ending; the shapes themselves are in the GeoJSON')}
-        {flat && box('gltf', 'This flat map in 3D (glTF), as it stands in the date\'s year', 'For Blender, Houdini, Unreal and Unity: buildings raised to their heights on the ground and their levels, lines as wide as they are, areas, water, the ground and the sea; each kind a mesh under its own name, in metres')}
-        {flat && box('osm', 'This flat map as an OpenStreetMap file (.osm), as it stands in the date\'s year', 'For the city importers of 3D tools (Blender\'s Blosm, Houdini\'s Labs): buildings with their heights and floors, roads, areas, water and names, each with its kind\'s name; the map lies at latitude 0, longitude 0, true to size')}
-        {flat && box('gpkg', 'This flat map as a GeoPackage (.gpkg) for QGIS, as it stands in the date\'s year', 'One file that QGIS and other GIS tools open as layers: each kind a layer under its own name (Buildings: Hall, Lines: Street, Areas: Park…) with its things\' numbers as columns (height, floors, width, level, years built and gone); lakes, rivers, names, symbols and the ground\'s contours; in metres, with a spatial index')}
-        {flat && (which.gltf || which.osm || which.gpkg) && box('part', 'Only the part of the map in view', 'For a great city, which is too much for one file: zoom the map in to the part you need, then export; things that reach into the view are written whole')}
+        {flat && box('gltf', '3D model (glTF)', 'The map in the date\'s year, for Blender, Houdini, Unreal and Unity; in metres.')}
+        {flat && box('osm', 'This flat map as an OpenStreetMap file (.osm), as it stands in the date\'s year', 'The map in the date\'s year, for Blender\'s Blosm and Houdini\'s Labs; true to size.')}
+        {flat && box('gpkg', 'GeoPackage for QGIS (.gpkg)', 'The map in the date\'s year as QGIS layers, one per kind, heights as columns.')}
+        {flat && (which.gltf || which.osm || which.gpkg) && box('part', 'Only the part of the map in view', 'For a big city: zoom in to the part you need, then export.')}
         {done && <div className="ok-box" data-testid="data-export-result">Wrote {done.files.length} file{done.files.length === 1 ? '' : 's'}.{note && <><br /><span data-testid="data-export-note">{note}</span></>}<br /><span className="path">{done.dir}</span><br /><button onClick={() => Api.showFolder(s.projectId!, 'exports', done.dir)}>Show folder</button></div>}
+        {/* (dialogs-52, dialogs-80, D552) How the files write dates, in plain words, above the buttons. */}
+        <p className="muted small-note" data-testid="data-export-dates">The files write dates the usual way, year-month-day: {fmt(t)} is written {isoDate(t)}{/^-|^0000/.test(isoDate(t)) ? ' (years before Christ count back from 0, which is 1 BCE)' : ''}.</p>
         <div className="modal-actions"><button onClick={close}>Close</button><button className="primary" disabled={busy} onClick={run} data-testid="data-export-run">{busy ? 'Exporting…' : 'Export'}</button></div>
-        <p className="muted small-note">Dates are written as {isoDate(t)} (astronomical years: year 0 is 1 BCE). Shown on {fmt(t)}.{compare(t, s.time) ? '' : ''}</p>
       </div>
     </div>
   );

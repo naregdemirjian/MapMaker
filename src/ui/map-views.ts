@@ -64,12 +64,12 @@ export function globeScope(space: MapSpaceRow | null | undefined): 'earth' | 'in
 /** Why a planet map cannot be seen on the globe (null: it can). */
 export function globeProblem(space: MapSpaceRow | null | undefined): string | null {
   if (!space || globeScope(space)) return null;
-  return terrainSourceOf(space) === 'paleo' ? 'The globe does not show the Earth through time yet' : 'The globe shows the Earth and planets with land of their own';
+  return terrainSourceOf(space) === 'paleo' ? 'Earth through time: not yet.' : 'Only the Earth and planets the app made with land of their own have a globe: this planet has no land';
 }
 
-const MAP: ViewChoice = { id: 'map', name: 'Map', hint: 'The plain map: land, sea and what you drew' };
-const TERRAIN: ViewChoice = { id: 'terrain', name: 'Terrain', hint: 'The same map, with the heights of the land and the depths of the sea' };
-const GLOBE: ViewChoice = { id: 'globe', name: 'Globe', hint: 'The same map, on a globe in space' };
+const MAP: ViewChoice = { id: 'map', name: 'Map', hint: 'Land, sea and what you drew.' };
+const TERRAIN: ViewChoice = { id: 'terrain', name: 'Terrain', hint: 'With heights of the land and depths of the sea.' };
+const GLOBE: ViewChoice = { id: 'globe', name: 'Globe', hint: 'The same map on a globe in space.' };
 
 /**
  * The views a map offers: in the studios (`presenting` false) every way to see it; in Presentation, what its shots
@@ -79,28 +79,35 @@ export function viewsOf(space: MapSpaceRow | null | undefined, presenting: boole
   if (!space) return [];
   if (space.kind === 'space') {
     const cat = spaceSettingsOf(space)?.catalogue;
-    if (cat === 'solar' && spaceSettingsOf(space)?.own) return [{ id: 'orbits', name: 'Orbits', hint: 'Your stars, planets and moons where they are, going round' }];
+    // (D548, space-20) A solar system's flat chart of the orbits is a view too, ours and the user's own.
+    const chart: ViewChoice = { id: 'chart', name: 'Chart', hint: 'A flat chart of the orbits, seen straight down' };
+    if (cat === 'solar' && spaceSettingsOf(space)?.own) return [{ id: 'orbits', name: 'Orbits', hint: 'Your stars, planets and moons moving in their orbits.' }, chart];
     if (cat === 'solar') {
       return [
-        { id: 'orbits', name: 'Orbits', hint: 'The planets where they are, going round the Sun' },
-        { id: 'row', name: 'Side by side', hint: 'The Sun and the planets in a row, their moons below them' },
-        ...(presenting ? [] : [{ id: 'globe' as const, name: 'Globe', hint: 'One of its planets as a globe in space' }]),
+        { id: 'orbits', name: 'Orbits', hint: 'The planets where they are, going round the Sun.' },
+        chart,
+        { id: 'row', name: 'Side by side', hint: 'Sun and planets in a row, their moons below.' },
+        // (D551, views-73) Which planet, said.
+        ...(presenting ? [] : [{ id: 'globe' as const, name: 'Globe', hint: 'A planet as a globe (the Earth; choose another on the globe)' }]),
       ];
     }
     if (cat === 'galaxy') {
       return [
-        { id: '3d', name: '3D', hint: 'The galaxy in three dimensions, to turn round it' },
-        { id: 'picture', name: 'Picture', hint: 'Its render, seen flat as the map', ...(rendered ? {} : { disabled: 'No picture yet: Render… on the map makes one' }) },
+        { id: '3d', name: '3D', hint: 'The galaxy in 3D, to turn around.' },
+        // (D551, views-49) Without a picture, choosing it opens the Render… choices (the store does it).
+        { id: 'picture', name: 'Picture', hint: rendered ? 'Your render, shown flat.' : 'No picture yet: choose this to make one (Render…)' },
       ];
     }
     return [
       { id: '3d', name: '3D', hint: 'The stars in three dimensions' },
-      { id: 'chart', name: 'Chart', hint: 'A flat chart: the map seen straight down on its plane' },
+      { id: 'chart', name: 'Chart', hint: 'A flat chart, seen straight from above.' },
     ];
   }
   if (space.kind !== 'sphere') return [MAP];
   const out: ViewChoice[] = [MAP];
+  // (D548, planets-51) A planet without land of its own shows Terrain greyed too, with the reason.
   if (terrainSourceOf(space)) out.push(TERRAIN);
+  else out.push({ ...TERRAIN, disabled: 'Only the Earth and planets the app made with land of their own have heights: this planet has none' });
   if (!presenting) { const why = globeProblem(space); out.push(why ? { ...GLOBE, disabled: why } : GLOBE); }
   return out;
 }
@@ -112,7 +119,11 @@ export type SpaceLayout = 'orbits' | 'row';
  * the map is seen as a flat chart. Each with what the map itself kept then (when the map's own changes, through
  * Presentation, Look… or undo, it is followed again).
  */
-export interface KeptSpaceView { layout?: { view: SpaceLayout; was: SpaceLayout }; chart?: { view: boolean; was: boolean } }
+export type SolarScale = 'true' | 'compressed';
+/** (mapstudio-131) …and a solar system's distances, true to scale or compressed. */
+export interface KeptSpaceView { layout?: { view: SpaceLayout; was: SpaceLayout }; chart?: { view: boolean; was: boolean }; scale?: { view: SolarScale; was: SolarScale } }
+/** The distances a solar system keeps itself (null: not a solar system). */
+export const storedScale = (st: SpaceSettings | null | undefined): SolarScale | null => (st && st.catalogue === 'solar' ? (st.scale === 'true' ? 'true' : 'compressed') : null);
 
 /** The layout a solar system keeps itself (what its shots show): null for a map without the choice. */
 export function storedLayout(st: SpaceSettings | null | undefined): SpaceLayout | null {
@@ -127,6 +138,7 @@ export function keptSpaceView(st: SpaceSettings | null | undefined, kept: KeptSp
   if (!st || !kept) return out;
   if (kept.layout && kept.layout.was === storedLayout(st) && kept.layout.view !== kept.layout.was) out.layout = kept.layout;
   if (kept.chart && kept.chart.was === storedChart(st) && kept.chart.view !== kept.chart.was) out.chart = kept.chart;
+  if (kept.scale && kept.scale.was === storedScale(st) && kept.scale.view !== kept.scale.was) out.scale = kept.scale;
   return out;
 }
 
@@ -136,6 +148,7 @@ export function spaceSettingsSeen(st: SpaceSettings, kept: KeptSpaceView | undef
   let out = st;
   if (k.layout) out = { ...out, layout: k.layout.view === 'row' ? 'side-by-side' : 'orbits' };
   if (k.chart) out = { ...out, look: { ...(out.look ?? DEFAULT_SKY), chart: k.chart.view } };
+  if (k.scale) out = { ...out, scale: k.scale.view };
   return out;
 }
 
@@ -169,7 +182,9 @@ export function cleanKeptSpaceViews(raw: unknown): Record<string, KeptSpaceView>
     const k = v as KeptSpaceView | null, one: KeptSpaceView = {};
     if (k?.layout && layout(k.layout.view) && layout(k.layout.was)) one.layout = { view: k.layout.view, was: k.layout.was };
     if (k?.chart && typeof k.chart.view === 'boolean' && typeof k.chart.was === 'boolean') one.chart = { view: k.chart.view, was: k.chart.was };
-    if (one.layout || one.chart) out[id] = one;
+    const sc = (v: unknown) => v === 'true' || v === 'compressed';
+    if (k?.scale && sc(k.scale.view) && sc(k.scale.was)) one.scale = { view: k.scale.view, was: k.scale.was };
+    if (one.layout || one.chart || one.scale) out[id] = one;
   }
   return out;
 }
