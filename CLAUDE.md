@@ -93,7 +93,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
   link, delete); the globe zooms out only as far as they lead. The projects are a popup at the start.
 - **Custom solar systems (D451)** start blank: the user adds stars, planets, moons.
 - **Galaxy maps (D434, D435, D487)**: 3D photographs. **Galaxy Studio** (D488, `docs/research/galaxy-studio/`):
-  another session's (leave it alone); steps 1–5b done (D489–D491, D900–D906).
+  another session's (leave it alone); steps 1–5c done (D489–D491, D900–D907).
 - **Star maps with borders (D452 to D482, `docs/STAR_MAPS_PLAN.md`)**: flat, in light-years, a screen of their own
   (`src/ui/star/`); beside the 3D star maps (D110). Which to keep is the user's to say.
 

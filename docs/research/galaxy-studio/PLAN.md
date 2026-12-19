@@ -32,7 +32,7 @@ settings follow the big dials until you set them.
 2. **Endless variety.** 30 starting points, Surprise me, six variations at a time, seven kinds of extras, painting,
    every dial past nature.
 3. **Simple.** At most four decisions a screen; a pale band shows where real galaxies lie.
-4. **Together.** A bar starts the arms at its ends; a neighbour pulls out tails; what you set yourself stays.
+4. **Together.** A bar starts the arms at its ends; a neighbour pulls out tails (encounters, step 15: dropped by you on 19 December: too much); what you set yourself stays.
 5. **Fast.** The picture follows your finger (13–48 ms a picture without a graphics card, *measured*); a new kind of
    part takes seconds, once (0.4–1.0 s there, *measured*; your computer is timed at step 2).
 6. **A whole menu.** Closing never loses work; kept maps never change by themselves, except their look if you choose so
@@ -49,8 +49,8 @@ settings follow the big dials until you set them.
 | 18 | Surprise me |
 | 20 | round and lens-shaped galaxies |
 | 27 | rings |
-| 38 | encounters (Beta ?) |
-| 42 | everything, kind by kind |
+| — | encounters (step 15: dropped by you on 19 December: too much) |
+| 38 | everything, kind by kind (42 before step 15 was dropped) |
 
 **Pictures with this plan**: today's custom galaxies beside 19 real kinds; the quick picture beside the 3D; a fault seen
 in the app; four studio screens; the road map.
@@ -157,8 +157,8 @@ Below the dials: "More settings: 17 ▸", Shuffle this step, Lock this step, Bac
    holds still, with a scale bar and the Milky Way's outline, and reframes when you let go.
 3. **Arms.** Arms, How many ("4 + 1 drawn"), Winding, Tidy or fleecy, with the arms numbered on the picture.
 4. **Stars and dust.** Age of the old stars, Star birth, Dust.
-5. **Extras.** Seven Add pictures: Ring; Neighbour galaxy · Beta ?; Swept by a cluster's gas · Beta ?; Leftovers and
-   streamers; Jets and wind; Little galaxies; Your own touches.
+5. **Extras.** Seven Add pictures: Ring; Neighbour galaxy · Beta ?; Swept by a cluster's gas · Beta ? (these two with
+   step 15, dropped by you on 19 December: too much); Leftovers and streamers; Jets and wind; Little galaxies; Your own touches.
    Each becomes a card with at most three first settings, worked out to suit the galaxy; only the card being edited
    is open. Suggested cards are greyed with their reason ("Bars often have a ring at their ends · Add").
 6. **Photograph.** Camera (seven pictures of your galaxy: Hubble-like, Natural colour, Webb-like, Big ground telescope,
@@ -167,7 +167,7 @@ Below the dials: "More settings: 17 ▸", Shuffle this step, Lock this step, Bac
 
 A step with nothing built yet is hidden (Extras until step 11).
 
-**On the picture**, a neighbour is placed from above, its light coming when you let go. A click asks "What is this?"
+**On the picture**, a neighbour is placed from above, its light coming when you let go (step 15, dropped by you on 19 December: too much). A click asks "What is this?"
 ("An inner ring: where the bar's pull gathers gas · Put home here · Close in here"). Painting and drawing are modes with
 Done; handles show only on their own step.
 
@@ -199,8 +199,8 @@ it again (seconds).
 | Rings | Ring round a smooth core (Hoag's Object) · Collision ring (the Cartwheel) · Ring across the poles (NGC 4650A) | 11; 13 |
 | Lively | Ragged dwarf (NGC 4449) · Starburst (M82) · Blue compact dwarf | 12 |
 | Faint | Faint dwarf (Fornax) · Faint and wide (NGC 1052-DF2) · Ghostly giant (Malin 1) | 14 |
-| Together · Beta ? | Colliding pair (NGC 6670) · Tails (the Mice) · Long tail (the Tadpole) · Merging (NGC 6240) · Stripped (ESO 137-001) | 15 |
-| Beyond nature | Square spiral · Ring in a ring with jets · Arms both ways · Emerald and violet · Three dancing (Beta ?) | 9, 11, 14, 15 |
+| Together · Beta ? | Colliding pair (NGC 6670) · Tails (the Mice) · Long tail (the Tadpole) · Merging (NGC 6240) · Stripped (ESO 137-001) | 15: dropped by you on 19 December: too much |
+| Beyond nature | Square spiral · Ring in a ring with jets · Arms both ways · Emerald and violet · Three dancing (Beta ?; step 15, dropped by you on 19 December: too much) | 9, 11, 14 |
 | Yours | Where you left off · My galaxies · this project's galaxies | 1; My galaxies and this project's galaxies 7 |
 
 A start appears once its step can draw it, and says when its photograph is not in natural colours (the Cartwheel:
@@ -258,7 +258,7 @@ brighter in its middle. Nothing is forbidden; an odd mix gets one line.
 
 ### The mock-up screens
 
-Four pictures (1 Start, 2 Shape, 3 Extras, 4 Photograph) and the road map (17 steps, five phases, four checks by your
+Four pictures (1 Start, 2 Shape, 3 Extras, 4 Photograph) and the road map (17 steps, step 15 since dropped by you; five phases, four checks by your
 eye) come with this plan. The galaxy in them is drawn as today; new parts are outlines, camera pictures rough
 recolourings, times *estimates*.
 
@@ -347,8 +347,8 @@ L numbers are the links below, and Step is the build step.
 | Card | First settings | More settings | Speed | Step |
 |---|---|---|---|---|
 | Ring | Where (from the bar, L25); Tilt (up to across the poles, L35); Its light | own star birth, own dust, width, clumps, oval, off centre, spokes, tilt's direction (8) | a moment; seconds once tilted | 11, 13 |
-| Neighbour galaxy · Beta ? | Which; What happened (passing, head-on, falling in, across the poles, merging: L42); Stage of the meeting (L44) | size, in front ↔ behind, tilt, tails 0.2–6 R, one or two, bridge, star birth in tails, bends this galaxy, stirs the arms, torn apart (10) | seconds once, then a moment | 15 |
-| Swept by a cluster's gas · Beta ? | Strength; Direction; How long | tails' length, star birth in tails, gas cut short (3) (L43) | seconds once | 15 |
+| Neighbour galaxy · Beta ? | Which; What happened (passing, head-on, falling in, across the poles, merging: L42); Stage of the meeting (L44) | size, in front ↔ behind, tilt, tails 0.2–6 R, one or two, bridge, star birth in tails, bends this galaxy, stirs the arms, torn apart (10) | seconds once, then a moment | 15 (dropped by you, 19 December) |
+| Swept by a cluster's gas · Beta ? | Strength; Direction; How long | tails' length, star birth in tails, gas cut short (3) (L43) | seconds once | 15 (dropped by you, 19 December) |
 | Leftovers and streamers | What (shells, streams, streamers); How many (1–20); Their light | spread, sharpness, knots (3) (L36) | seconds once | 14, 15 |
 | Jets and wind | Jets (0–3 R); One side ↔ both; Wind (from star birth, L22) | jets' brightness, knots, lobes, tilt; wind's width (5) | seconds once | 14 |
 | Little galaxies | How many (0–30 [100]); Their size; Which kind (Magellanic Clouds, dwarfs, a mix: L19) | distance 1–10 R; in a plane ↔ everywhere (2) | seconds once | 14, 15 |
@@ -580,8 +580,8 @@ table by age (blue to near-infrared, the pink hydrogen line, 1–5 µm for Webb-
 - The dust's second lookup is turned and scaled, so it never repeats.
 - Outskirts get lone knots and arms that break up.
 - Tails and streams are tubes along curves, with knots; shells are caps with sharp edges; jets and wind are cones; the
-  3D texture keeps only broad haze. Proved on 1:1 A2 crops beside NGC 474 (step 14) and the Tadpole (step 15).
-- A little galaxy wider than about 40 px on screen is drawn as a small galaxy of its kind, not a point (step 15).
+  3D texture keeps only broad haze. Proved on 1:1 A2 crops beside NGC 474 (step 14) and the Tadpole (step 15, dropped by you on 19 December: too much).
+- A little galaxy wider than about 40 px on screen is drawn as a small galaxy of its kind, not a point (step 15, dropped by you on 19 December: too much).
 
 **One exposure per design**, metered face on from spread-out light only (not the bright point or single stars), serves
 every view, tile and frame, so elliptical middles do not burn and faint tails stay (a curve metered on mean light once
@@ -628,7 +628,7 @@ and SVG frame), posters, zoomable pictures and films.
 | State | What it holds | About |
 |---|---|---|
 | Studio at rest | layers at 2,048² (64 MiB), old light (16 MiB), scratch (< 20 MiB), the 3D at screen scaling (70 MiB at 1×, 160 MiB at 1.5×), close maps (≤ 4 × 43 MiB) | 200–450 MiB |
-| + off the plane; + each neighbour | haze and an occupancy grid; layers and points | + 20 MiB; + 64 MiB |
+| + off the plane; + each neighbour (step 15, dropped) | haze and an occupancy grid; layers and points | + 20 MiB; + 64 MiB |
 | A final job | 4,096² maps (256 MiB), bands (≤ 256 MiB) | 500 MiB |
 | Job beside the studio | the job and the flat quick picture | 600–700 MiB |
 
@@ -644,7 +644,7 @@ and SVG frame), posters, zoomable pictures and films.
   - During a final job the 3D waits; the flat picture follows only if it costs under 10 % (measured at step 6).
   - After a lost card the studio rebuilds and keeps the draft.
   - One fine-filtering rule applies everywhere.
-- **Neighbours.** Each Together start shows its time and "slower"; close maps only for the nearest galaxy; neighbours'
+- **Neighbours** (step 15, dropped by you on 19 December: too much). Each Together start shows its time and "slower"; close maps only for the nearest galaxy; neighbours'
   points capped; a warning past three neighbours; a two-galaxy fixture in the computer test.
 
 ## 5. How it fits the rest of the app
@@ -865,8 +865,8 @@ and the first visit's controls (at most 24, by section 2's rule).
 | Type check, `npm test` (designs, keys, links, chain, marks, riding, round trips, budget, fingerprints, credits), build, a look on fixed views | every part | minutes |
 | The every-setting sweep | steps adding settings | minutes |
 | The look kit (measures, contact and blind sheets, regression) | steps changing the look | about 11 min |
-| The galaxy workflow step, alone | steps 1, 3, 6, 7, 9, 15, 17 | about 10 min |
-| Windows build | steps 2, 8, 15, if you agree | — |
+| The galaxy workflow step, alone | steps 1, 3, 6, 7, 9, 17 (15 dropped) | about 10 min |
+| Windows build | steps 2, 8 (15 dropped), if you agree | — |
 
 Long suites never run unless you ask; the look kit and the workflow step run only if you agree (decision 10), on a
 snapshot of the code.
@@ -878,7 +878,7 @@ shipped pictures.
 
 Each step is something you can see and try, split into one-session parts. The riskiest come first: the studio's layout,
 speed on your card, realms that stay whole, then the look. The road map groups them in five phases: 1–3, the studio, the
-speed, the star systems; 4–6, the look and big pictures; 7, choosing; 8–14, more kinds; 15–17, beyond.
+speed, the star systems; 4–6, the look and big pictures; 7, choosing; 8–14, more kinds; 15–17, beyond (step 15, encounters, dropped by you on 19 December: too much).
 
 | # | What is built | You see at its end | What is measured | Sessions |
 |---|---|---|---|---|
@@ -900,7 +900,7 @@ speed, the star systems; 4–6, the look and big pictures; 7, choosing; 8–14, 
 | 12 | **Ragged galaxies and starbursts.** 12a: old light apart; off-centre bars. 12b: star birth in the middle or scattered | Ragged dwarf, Starburst, Blue compact dwarf | beside NGC 4449, M82, a blue compact dwarf | 2 |
 | 13 | **From the side.** 13a: warps, flares, thick discs, peanut-shaped middles. 13b: dust above the plane; polar rings; the glow round the middle | warped and peanut edges; a polar ring | beside NGC 891, NGC 4013, NGC 4650A | 2 |
 | 14 | **Around it, and faint galaxies.** 14a: halo, clusters, little galaxies, How faint, faint starts. 14b: sharp shells and streams; jets; wind. 14c: the bright point up to a quasar | faint outskirts; M82's wind; Fornax- and Malin-1-like galaxies; a quasar | the faint outskirts brought out; beside NGC 474, M87, Fornax, DF2 | 3 |
-| 15 | **Encounters, Beta ?** 15a: neighbours, What happened, Stage, placing. 15b: tails and bridges with knots; torn discs, with chaotic dust where the discs overlap. 15c: a cluster's gas. 15d: the Together starts, timed on your card | the Together starts beside NGC 6670, the Mice, the Tadpole, NGC 6240, ESO 137-001 | how lopsided they are; memory and time per start (Windows build) | 4 |
+| 15 | **Dropped by you on 19 December: too much.** Nothing of it was built. Was: **Encounters, Beta ?** 15a: neighbours, What happened, Stage, placing. 15b: tails and bridges with knots; torn discs, with chaotic dust where the discs overlap. 15c: a cluster's gas. 15d: the Together starts, timed on your card | the Together starts beside NGC 6670, the Mice, the Tadpole, NGC 6240, ESO 137-001 | how lopsided they are; memory and time per start (Windows build) | 0 (was 4) |
 | 16 | **Your own touches.** 16a: brushes, with Tint. 16b: drawn lines; your drawing as a start | painted arms with knots and lanes; your sketch as a galaxy | painted strokes stay on the galaxy when it changes; the same at every size | 2 |
 | 17 | **Mix, handles, places, pictures that reopen, films.** 17a: Mix with…, handles, places. 17b: films with smooth exposure | two starts mixed; a film round the galaxy | the beyond-nature galaxies reached in the counted clicks | 2 |
 
@@ -912,7 +912,8 @@ commit and push with `[skip ci]`; fingerprints for anything a user could keep.
 
 **Only where section 6 says:** the look kit, the sweep, the workflow step and Windows builds.
 
-**Totals:** 17 steps in 42 one-session parts; about 42 sessions (*estimate*; 39–47 likely).
+**Totals:** 16 steps in 38 one-session parts (step 15's four dropped by you on 19 December: too much); about 38 sessions (*estimate*; 35–43
+likely).
 
 ## 8. Risks and what I am not sure of
 
@@ -940,10 +941,11 @@ commit and push with `[skip ci]`; fingerprints for anything a user could keep.
 12. **Wrong or disliked links.** *Proof:* sources marked * are read before their step. *Fallback:* a disliked link is
     removed, not hidden.
 13. **Off-plane parts and neighbours** break six of today's assumptions (the map's extent, ray bounds, the thin sheet,
-    close maps, the points' sampler, the exposure). *Proof:* they come last, as Beta ?. *Fallback:* fewer neighbours.
+    close maps, the points' sampler, the exposure). *Proof:* they come last, as Beta ?. *Fallback:* fewer neighbours. (Neighbours went with step 15, dropped by you on 19 December: too much;
+    the parts off the plane remain, step 14.)
 14. **Webb-like may not convince.** *Proof:* beside Webb's M74. *Fallback:* left out of the first set.
 15. **Looks following the app** may change a look you liked. *Proof:* each change shown first. *Fallback:* option (a).
-16. **Time.** About 42 sessions (*estimate*). A step that grows is split, not thinned.
+16. **Time.** About 38 sessions (*estimate*; 42 before step 15 was dropped). A step that grows is split, not thinned.
 
 ## 9. Technical notes (for the build, not for reading)
 
@@ -1066,12 +1068,12 @@ and changes, with Help › Credits and a unit test.
 | 2 | The camera for new galaxies | Hubble-like, shown beside Natural colour at the look check | It matches the photographs you judge against |
 | 3 | Real photographs inside the app | Yes: about 25, each credited exactly, free licences only, with a credits page | You see your galaxy's real twin beside it |
 | 4 | Disk space so a finished picture can be re-coloured in seconds | Yes: keep the unprocessed light of each map's latest finished picture, up to 4,000 pixels wide (about 83 MB each, *estimate*) | A new camera on a finished picture then takes seconds, not hours |
-| 5 | Which kinds first after the spiral look | Round and lens-shaped; rings; ragged and starbursts; side views; faint galaxies; encounters last, "Beta ?" | Commonest and least strain first |
-| 6 | A Windows build after steps 2, 8 and 15, so the computer test runs on your computer | Yes | Every graphics card figure is a guess until then |
+| 5 | Which kinds first after the spiral look | Round and lens-shaped; rings; ragged and starbursts; side views; faint galaxies; encounters last, "Beta ?" (encounters, step 15, dropped by you on 19 December: too much) | Commonest and least strain first |
+| 6 | A Windows build after steps 2, 8 and 15 (step 15 since dropped by you), so the computer test runs on your computer | Yes | Every graphics card figure is a guess until then |
 | 7 | Your own drawing as a start | Yes: lines become arms and rings, colours strokes; nothing copied; photographs stay out | Your own design, made by the program |
 | 8 | If two tries at the look fall short | Learn patterns from the photographs' statistics, region by region, never their pixels, as for the planets' fine pattern; proved first on M51 | A second road to your first wish |
 | 9 | By eye | The studio's layout (step 1); the look (step 5, the plan waits); the variety sheet (step 7); the new way of drawing arms and older galaxies' new look (step 9) | Your eye outranks the numbers |
-| 10 | Two longer checks besides the fast ones: the look kit (about 11 minutes) where the look changes; the galaxy workflow step (about 10 minutes) at steps 1, 3, 6, 7, 9, 15, 17 | Yes, each on a snapshot of the code | Without them the look and the map's buttons go unjudged; your rule of 9 December allows fast checks only |
+| 10 | Two longer checks besides the fast ones: the look kit (about 11 minutes) where the look changes; the galaxy workflow step (about 10 minutes) at steps 1, 3, 6, 7, 9, 17 (15 dropped) | Yes, each on a snapshot of the code | Without them the look and the map's buttons go unjudged; your rule of 9 December allows fast checks only |
 
 ## 11. Faults found on the way
 
@@ -1113,7 +1115,8 @@ today's arms), 5 (grain), 5 and 13 (edge on) and 6 (exports).
 | 5b | Done, 19 December (D906) | galaxies made in the studio from now on take look 4 (`galaxy-camera.ts`; look 3's maps, clouds, dust and colours); those made at 5a keep look 3, older ones theirs (programs and the 15 stills unchanged; look 4's 3 kept). A Hubble-like camera: 96,000 stars in front fixed on the sky (from the galaxy's seed; a core in the picture's pixels, a halo and an upright cross of spikes growing with the picture; drawn by the sky's cells in view), the sky's level and grain in the light before the stretch (photon noise of light and sky, a floor, each colour apart, neighbours sharing half; seamless across tiles). One exposure per design, metered face on from its spread-out light (no bright point, single stars or far galaxies), for every view, draft, still, tile and face (7.88 for the default: before 6.7 tilted to 9.2 edge on). The dust: its 3D clumps never repeating (the fault of section 11, for look 4); in flat clouds (look 3's law seen from above, dimming every colour nearly alike from a few degrees of edge on), the young stars and gas inside their birth clouds: edge on the lane dark and grey (depth 0.74 → 0.49, the edges' colour 1.17 → 1.01, the shoulders' 0.81 → 1.05; the twins NGC 891, 4565, 4013, 5907: 0.18–0.57, 0.87–1.00, 0.89–1.01), and no orange cast at 3 to 8 degrees. Not kept: the plan's two trials of scattered light, a thicker dust layer, clouds 0.05 deep (an orange line under the lane). Face on, gates 5 → 5 of 5 (dust −0.0168, the band to −0.0161: thin), informing 15 → 16 of 19; the sky's level, grain and points within the twins' (grain a little stronger). A dial dragged answers in 0.24–0.40 s without a graphics card (the meter a slice at a time; the full maps after a longer rest). The kit: `edge.py`, `sky.py`, five edge-on photographs. Left: the lane's edges smooth and grey where the twins' are ragged and brown (dust above the plane: step 13b). **Beside the overhaul:** nothing of the screens touched, no new control (the stars in front follow Far galaxies; their own amount waits for the camera's step 10). Pictures in `step-5b/` |
 | 5c | Done, 19 December (D907) | the look check prepared; nothing in the app changed (no look, setting or record; the fingerprints and the 18 stills identical). The blind sheet: six look-4 renders (the default spiral from above, tilted, edge on; three other designs) and six Hubble photographs you have not seen, unlabelled, at 1,916 × 1,118, whole and a piece of each one pixel to one; the key kept apart. The new default spiral beside M51, M101, NGC 1300 and NGC 4414 at the same scale; the 1:1 kit: arm, inter-arm and middle pieces drawn at Hubble's own light-years a pixel beside its full M51 (6.06) and M101 (5.57). Older galaxies before and after (decision 1): today's eight kinds of custom galaxy and the Milky Way as drawn now and as look 4 would draw them on their own shapes (pictures only; the kit draws them, the app is not changed). Every start measured in one table (the kit's run gives 5b's figures to the digit; no control passes more than 1 of 5 gates): the default spiral, the one start so far, 5 of 5 gates and 16 of 19 informing; other designs made now 1 to 4 of 5 (section 11); today's default and the Milky Way 1 → 5 of 5 in look 4, today's 2 arms 1 → 2. Seen: at Hubble's own scale look 4's dust shows as straight strokes and its clouds as soft blobs (section 11). **Beside the overhaul:** nothing of the screens touched, no new control. Pictures in `step-5c/` |
 | | **The look check (waits for you)** | **The question:** do you confirm the look? First judge the blind sheet without its key (`step-5c/1-blind-whole.jpg`, `2-blind-one-to-one.jpg`: which are photographs?), then look at `3-look-sheet.jpg`, `4-one-to-one-M51.jpg`, `5-one-to-one-M101.jpg` and `8-every-start-measured.jpg`; the key is `step-5c/key/`. And decision 1, with `6-older-milky-way.jpg` and `7-older-custom.jpg`: should older galaxies take each approved look (recommended: looks follow the app, each new look shown to you first) or each keep its look until you press Bring up to date? Step 6 does not start until you answer |
-| 6–17 | Not started | each step gets its own row when it starts |
+| 15 | Dropped by you, 19 December: too much | encounters (galaxies colliding, tails, bridges, torn discs, a cluster's gas, the Together starts); nothing of it was built, so nothing is removed; the places leading to it are marked |
+| 6–14, 16, 17 | Not started | each step gets its own row when it starts |
 
 **Beside the interface overhaul (the user, 18 December).** While the overhaul runs on `claude/new-features`, only
 the parts that change how the galaxy is drawn or stored go on, on `claude/epic-hawking-sii9jx`, in this order: 2b, 3a,

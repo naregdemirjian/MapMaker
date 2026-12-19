@@ -109,6 +109,7 @@ photographs (two framed tighter). **Checked** (after merging the overhaul's nine
 kit's scripts alone too), `npm test` (1,405 pass), the build, the studio's browser check 9 of 9 (six in one run, which
 my own time limit stopped in the seventh; slices, face and ride then alone): the 18 stills identical; quick picture
 against the 3D as before (look 4's worst ring 0.7–1.0 levels in 255); no slice of 1,029 over 100 ms.
+Step 15 (encounters) dropped by the user, 19 December: too much.
 
 ### D906. The Galaxy Studio, step 5b: the camera's stars, sky and grain; one exposure for every view; the edge-on lane dark and grey (19 December 2026)
 
