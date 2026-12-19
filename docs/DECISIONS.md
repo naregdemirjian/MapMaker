@@ -61,6 +61,35 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D600. Room for names: small countries, gaps, people, the corner buttons, the Sun (scale-10, -14, -15, -16, words-62; 19 December 2026)
+
+**Why.** Interface review, left by D597 and D585: at world zoom names of small countries lay over their neighbours
+('Andorra' over France), names moved aside touched the next ('Haiti' over 'Dominican Republic'), a person's dot and
+name hid a country's name, + − ⌂ hid names under them; in a solar system zoomed out, Mercury, Venus, Sun and Earth
+piled on the Sun.
+
+**Plan.** What the user sees: at world zoom fewer, cleaner names; a small country's name comes back as the map closes
+in. How: a name drawn well larger than fits where it stands (below 0.8 of its size) may only take a place where it
+stays on its own country (5 × 3 points over its box: some on it, at most a quarter on another's land; the sea counts
+for neither, so islands keep theirs); with none it is left out (`staysOnOwn`, `LabelInfo.stays`, `strayed`; the
+globe leaves it out too). Could break: hurried frames (sampling only for those few names, once per place tried).
+
+**What.**
+- Countries' names keep a gap of a third of their size across and a quarter up and down (`spacedName`).
+- People's markers go in with cities' dots: a country's name keeps off them where it can; a person's name tries
+  eight places clear of the countries' and cities' names, else it is left out at that zoom (the marker stays),
+  as areas' names are (D353). `lastCharacters[].named` says which.
+- Off a shot, names and cities keep clear of + − ⌂ (`ui/corner-keep-out.ts`, the map's `keepOut`).
+- Space maps: names of the Sun, planets and moons keep off the other bodies' discs drawn large and stand beside their
+  own (`bodyDiscs`); with every name shown, still a little room between names. Star maps' stars as before.
+
+**Checked.** Type check; `npm test` (new `test/name-room.test.ts`, 4); build. Test browser, End of Empires at
+1,440 × 900: Andorra, San Marino, Vatican City, Monaco, Åland, Haiti gone at world zoom, the rest as before (picture
+looked at); 99 views (three zooms, eleven longitudes, three latitudes): no name under + − ⌂, no two names touching.
+Our solar system at zooms −1 and −2: no name on a disc, the Sun named above it (pictures looked at).
+**Tried and not kept.** Only "at most a quarter on another's land": 'Monaco' then floated in the sea off Italy
+(hence also: some of the box on its own land).
+
 ### D597. Stage 5, part 3: variants, the starting map, Branches, maps in Find, Show the exports folder (19 December 2026)
 
 **Why.** The last of stage 5's "same words" points (`docs/UI_REVIEW_PLAN.md`): one name per thing on every page.

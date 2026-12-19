@@ -400,9 +400,38 @@ export interface LabelInfo {
   angle?: number;
   /** (D566) Its text's width and height as placed (pixels), for picking it up. */
   w?: number; h?: number;
+  /**
+   * (scale-10) Drawn larger than its country's room (a small country seen from afar): whether a box (pixels) for it
+   * stays on its own country, not over another's land. A place where it would not is not taken; none, and it is left
+   * out at this zoom (`strayed`), coming back closer in.
+   */
+  stays?: (b: [number, number, number, number]) => boolean;
+  strayed?: boolean;
   /** Set when drawn: whether the label was drawn (not hidden by a larger one) and its box. */
   drawn?: boolean;
   box?: [number, number, number, number];
+}
+
+/**
+ * (scale-10) Whether a name's box (pixels) stays on its owner's country: of 5 × 3 points spread over it, some on the
+ * country and at most a quarter on another's land (the sea, or land of no one, counts for neither: an island's name
+ * over the sea stays, but not a name floating off its coast). `ownerAt`: whose land a pixel is (null: no one's).
+ */
+export function staysOnOwn(b: [number, number, number, number], owner: string, ownerAt: (x: number, y: number) => string | null | undefined): boolean {
+  let other = 0, own = 0, n = 0;
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) {
+    n++;
+    const v = ownerAt(b[0] + ((b[2] - b[0]) * (i + 0.5)) / 5, b[1] + ((b[3] - b[1]) * (j + 0.5)) / 3);
+    if (v === owner) own++;
+    else if (v) other++;
+  }
+  return own > 0 && other <= n / 4;
+}
+
+/** (scale-14) A country's name's box with the gap kept to another's (pixels; `size`: the name's size). */
+export function spacedName(b: [number, number, number, number], size: number): [number, number, number, number] {
+  const gx = 0.35 * size, gy = 0.25 * size;
+  return [b[0] - gx, b[1] - gy, b[2] + gx, b[3] + gy];
 }
 
 /** (D445) Names drawn pale on a dark or photographed globe: their colour and their edge. */
@@ -666,7 +695,7 @@ export class MapRenderer {
   private globePicture: { canvas: OffscreenCanvas; ctx: CanvasRenderingContext2D } | null = null;
   /** The characters drawn in the last frame, where (screen) and on the map, for picking and tests. */
   /** (r: how far the marker or icon reaches from its middle, in design pixels; icon: its icon, 'picture' or 'marker'.) */
-  lastCharacters: Array<{ entity: string; name: string; x: number; y: number; lon: number; lat: number; moving: boolean; r: number; icon: string; angle: number; mirror: boolean; color: string }> = [];
+  lastCharacters: Array<{ entity: string; name: string; x: number; y: number; lon: number; lat: number; moving: boolean; r: number; icon: string; angle: number; mirror: boolean; color: string; /** (scale-15) Whether its name had room. */ named?: boolean }> = [];
   /** How many units' arrows of advance the last frame drew (D90). */
   lastAdvances = 0;
   private unitStyles = new Map<string, { side: string | null; route: RouteStyle | null }>();
@@ -3019,7 +3048,7 @@ export class MapRenderer {
     // ones, then cities).
     const cities = placesText && layout.cities ? this.cityItems(view, engine, spaceId, t, entities) : [];
     this.placedTexts = null;
-    if (placesText) this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut);
+    if (placesText) this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut, undefined, opts.passes.has('characters') ? this.characterDots(view, engine, spaceId, t, entities) : []);
     // Areas, lines and points of the feature layers, over the territories and under the names. (Drawn after the
     // names are placed, D353, so that an area's or a point's name keeps off them; the names are drawn over.)
     // (D567, looks-93) Drawings by hand on a layer itself: over the whole map, cut by no border, under the names; shown
@@ -4505,7 +4534,8 @@ export class MapRenderer {
         const p = view.projection([lon, lat]);
         if (!p) continue;
         const fade = Math.min(1, (fc - 0.2) / 0.25);
-        labels.push({ ...l, x: p[0], y: p[1], size: l.size * f, drawn: false, box: undefined, style: fade < 1 ? { ...l.style, opacity: l.style.opacity * fade } : l.style });
+        if (l.strayed) continue;
+        labels.push({ ...l, x: p[0], y: p[1], size: l.size * f, drawn: false, box: undefined, stays: undefined, style: fade < 1 ? { ...l.style, opacity: l.style.opacity * fade } : l.style });
       }
       const cities: CityItem[] = [];
       for (const c of inner.lastCityItems) {
@@ -4574,7 +4604,9 @@ export class MapRenderer {
         const fade = Math.min(1, (p[2] - 0.3) / 0.25);
         let style = o.pale ? { ...l.style, color: PALE_TEXT, haloColor: PALE_HALO, haloWidth: Math.max(l.style.haloWidth, 0.14) } : l.style;
         if (fade < 1) style = { ...style, opacity: style.opacity * fade };
-        labels.push({ ...l, x: p[0], y: p[1], size: l.size * src.k, drawn: false, box: undefined, style });
+        // (scale-10) Left out on the flat picture for not staying on its own country: left out here too.
+        if (l.strayed) continue;
+        labels.push({ ...l, x: p[0], y: p[1], size: l.size * src.k, drawn: false, box: undefined, stays: undefined, style });
       }
       if (o.cities) for (const c of src.from.lastCityItems) {
         if (cityNamed.has(c.entity) || (src.keep && !src.keep(c.lon, c.lat))) continue;
@@ -6056,12 +6088,30 @@ export class MapRenderer {
       // Off the frame altogether (with room to spare for the text and for moving aside): not placed.
       const hw = 0.8 * size * Math.max(...lines.map((l) => textWidthEm(l, false, look.style.letterSpacing))) + size, hh = size * (1.5 + 2 * lines.length);
       if (p[0] + hw < 0 || p[0] - hw > view.width || p[1] + hh < 0 || p[1] - hh > view.height) continue;
-      out.push({ text: look.text, lines, x: p[0], y: p[1], size, style: look.style, entityId: id, priority: area, ...(look.angle ? { angle: look.angle } : {}) });
+      // (scale-10) Drawn well larger than fits where it stands: it may only stand where it stays on its own country.
+      const stays = fontPx < 0.8 * size ? this.staysOn(view, arr, states, id) : null;
+      out.push({ text: look.text, lines, x: p[0], y: p[1], size, style: look.style, entityId: id, priority: area, ...(look.angle ? { angle: look.angle } : {}), ...(stays ? { stays } : {}) });
     }
     return out;
   }
 
   private progressOf = new WeakMap<Map<number, FaceState>, Map<string, { w: number; p: number }>>();
+
+  /**
+   * (scale-10) Whether a label's box stays on its owner's country: of points spread over the box, some on it and at most
+   * a quarter on another's land (the sea, or land of no one, counts for neither: an island's name over the sea stays,
+   * but not a name floating off its coast). Null where the view cannot be turned back into places.
+   */
+  private staysOn(view: View, arr: Arrangement, states: Map<number, FaceState>, owner: string): ((b: [number, number, number, number]) => boolean) | null {
+    const inv = view.projection.invert?.bind(view.projection);
+    if (!inv) return null;
+    const ownerAt = (x: number, y: number): string | null | undefined => {
+      const ll = inv([x, y]);
+      if (!ll || !Number.isFinite(ll[0]) || !Number.isFinite(ll[1])) return null;
+      try { return states.get(arr.locate(lonLatToVec(ll[0], ll[1])))?.value; } catch { return null; }
+    };
+    return (b) => staysOnOwn(b, owner, ownerAt);
+  }
 
   private terrainMasks = new Map<string, LandMask>();
   /** Land and sea as a terrain's heights have them at a sea level (D179), at most a quarter-degree a cell, kept per terrain. */
@@ -6211,13 +6261,15 @@ export class MapRenderer {
    * label its centre, then a little above, below or to the side; a city name right of its dot, then
    * left, above or below. One that finds no free place is hidden.
    */
-  private placeTexts(ctx: CanvasRenderingContext2D, labels: LabelInfo[], cities: CityItem[], frame: [number, number] | null = null, keepOut: Array<[number, number, number, number]> = [], fits?: (b: [number, number, number, number]) => boolean): void {
+  private placeTexts(ctx: CanvasRenderingContext2D, labels: LabelInfo[], cities: CityItem[], frame: [number, number] | null = null, keepOut: Array<[number, number, number, number]> = [], fits?: (b: [number, number, number, number]) => boolean, otherDots: Array<[number, number, number, number]> = []): void {
     type Box = [number, number, number, number];
     // (Boxes are kept by the squares of the frame they reach into: with hundreds of names, looking
     // through all of them for each place tried took longer than drawing them.)
     const placed = new BoxGrid(), dotGrid = new BoxGrid();
     const dots: Box[] = cities.map((c) => [c.x - c.r, c.y - c.r, c.x + c.r, c.y + c.r]);
     for (const d of dots) dotGrid.add(d);
+    // (scale-15) People's dots too: a country's name keeps off them where it can, as off cities' dots.
+    for (const d of otherDots) dotGrid.add([d[0], d[1], d[2], d[3]]);
     const hits = (b: Box, grid: BoxGrid, except: Box | null = null) => grid.hits(b, except);
     // A shot's texts are there first (D178): names move aside from them, or are hidden.
     for (const k of keepOut) placed.add([k[0], k[1], k[2], k[3]]);
@@ -6245,17 +6297,25 @@ export class MapRenderer {
       l.w = w; l.h = h;
       if (l.pinned) { l.box = at(0, 0); l.drawn = true; placed.add(l.box); continue; }
       const tries: Array<[number, number]> = [[0, 0], [0, -0.75 * h], [0, 0.75 * h], [-0.3 * w, 0], [0.3 * w, 0], [0, -1.4 * h], [0, 1.4 * h]];
+      // (scale-14) Two countries' names keep a gap between them (touching, they read as one name).
+      const spaced = (b: Box): Box => spacedName(b, l.size);
       // First keeping clear of city dots too; failing that, only of other labels.
+      // (scale-10) A name larger than its country's room only where it stays on its own country.
+      const spots: Array<{ dx: number; dy: number; b: Box }> = [];
+      for (const [dx0, dy0] of tries) {
+        const into = intoFrame(at(dx0, dy0), w, h);
+        if (!into) continue;
+        const dx = dx0 + into[0], dy = dy0 + into[1], b = at(dx, dy);
+        if (!l.stays || l.stays(b)) spots.push({ dx, dy, b });
+      }
       let found: [number, number] | null = null;
       for (const avoidDots of [true, false]) {
-        for (const [dx0, dy0] of tries) {
-          const into = intoFrame(at(dx0, dy0), w, h);
-          if (!into) continue;
-          const dx = dx0 + into[0], dy = dy0 + into[1], b = at(dx, dy);
-          if (!hits(b, placed) && (!avoidDots || !hits(b, dotGrid)) && (!fits || fits(b))) { found = [dx, dy]; break; }
+        for (const { dx, dy, b } of spots) {
+          if (!hits(spaced(b), placed) && (!avoidDots || !hits(b, dotGrid)) && (!fits || fits(b))) { found = [dx, dy]; break; }
         }
         if (found) break;
       }
+      l.strayed = !!l.stays && !spots.length;
       if (!found) continue;
       l.x += found[0]; l.y += found[1];
       l.box = at(0, 0);
@@ -6285,6 +6345,21 @@ export class MapRenderer {
     }
     ctx.restore();
     this.placedTexts = placed;
+  }
+
+  /** (scale-15) Where people's markers will be drawn (boxes, view pixels), for the countries' names to keep off them. */
+  private characterDots(view: View, engine: Engine, spaceId: string, t: Instant, entities: Map<string, LabelEntity>): Array<[number, number, number, number]> {
+    const out: Array<[number, number, number, number]> = [];
+    const k = pointScale(view, 0.6, 1.3) * this.pointSizes.character;
+    for (const c of engine.charactersAt(spaceId, t)) {
+      const e = entities.get(c.entity);
+      if (!e || e.type_id === 'settlement') continue;
+      const p = view.projection([c.lon, c.lat]);
+      if (!p || p[0] < -40 || p[1] < -40 || p[0] > view.width + 40 || p[1] > view.height + 40) continue;
+      const r = 8 * k * view.unit * markerSizeOf(e.style);
+      out.push([p[0] - r, p[1] - r, p[0] + r, p[1] + r]);
+    }
+    return out;
   }
 
   /** Characters: a marker in the character's colour and its name beside it. Points, never territory. */
@@ -6366,10 +6441,15 @@ export class MapRenderer {
       ctx.font = `600 ${(20 * k * u).toFixed(1)}px "Segoe UI", Arial, sans-serif`;
       ctx.textBaseline = 'middle';
       const tw = ctx.measureText(e.name).width, th = 22 * k * u, gap = r + 5 * k * u;
-      const spots: Array<[number, number, CanvasTextAlign]> = [[p[0] + gap, p[1], 'left'], [p[0] - gap, p[1], 'right'], [p[0], p[1] - gap - th / 2, 'center'], [p[0], p[1] + gap + th / 2, 'center']];
+      const spots: Array<[number, number, CanvasTextAlign]> = [[p[0] + gap, p[1], 'left'], [p[0] - gap, p[1], 'right'], [p[0], p[1] - gap - th / 2, 'center'], [p[0], p[1] + gap + th / 2, 'center'],
+        [p[0] + gap * 0.7, p[1] - gap * 0.7 - th / 2, 'left'], [p[0] + gap * 0.7, p[1] + gap * 0.7 + th / 2, 'left'], [p[0] - gap * 0.7, p[1] - gap * 0.7 - th / 2, 'right'], [p[0] - gap * 0.7, p[1] + gap * 0.7 + th / 2, 'right']];
       const boxOf = ([x, y, align]: [number, number, CanvasTextAlign]): [number, number, number, number] => { const x0 = align === 'left' ? x : align === 'right' ? x - tw : x - tw / 2; return [x0, y - th / 2, x0 + tw, y + th / 2]; };
       const free = (bx: [number, number, number, number]) => placed.every((q) => bx[2] <= q[0] || bx[0] >= q[2] || bx[3] <= q[1] || bx[1] >= q[3]);
-      const spot = spots.find((sp) => free(boxOf(sp))) ?? spots[0];
+      // (scale-15) Clear of the countries' and cities' names too, as the names of areas keep (D353); where there is no
+      // such place the name is left out at this zoom (its marker stays), coming back closer in.
+      const spot = spots.find((sp) => free(boxOf(sp)) && !this.placedTexts?.hits(boxOf(sp)));
+      this.lastCharacters.push({ entity: c.entity, name: e.name, x: p[0], y: p[1], lon: c.lon, lat: c.lat, moving: c.moving, r: r / u, icon: drawn?.icon ?? 'marker', angle: drawn?.angle ?? 0, mirror: drawn?.mirror ?? false, color, named: !!spot });
+      if (!spot) continue;
       placed.push(boxOf(spot));
       ctx.textAlign = spot[2];
       ctx.lineWidth = 4 * k * u;
@@ -6377,7 +6457,6 @@ export class MapRenderer {
       ctx.strokeText(e.name, spot[0], spot[1]);
       ctx.fillStyle = '#ffffff';
       ctx.fillText(e.name, spot[0], spot[1]);
-      this.lastCharacters.push({ entity: c.entity, name: e.name, x: p[0], y: p[1], lon: c.lon, lat: c.lat, moving: c.moving, r: r / u, icon: drawn?.icon ?? 'marker', angle: drawn?.angle ?? 0, mirror: drawn?.mirror ?? false, color });
     }
     ctx.restore();
   }
