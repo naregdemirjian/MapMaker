@@ -49,6 +49,12 @@ export const DEFAULT_PAGE: StoryPage = { size: 'a4', portrait: false, margin: 0.
 export interface StorySettings {
   /** One line, a line for each group, or (D628) a line for each who takes part (its events' `takesPart`). */
   lines: 'one' | 'groups' | 'takesPart';
+  /**
+   * (D629) Where lines share a stop: true, they meet (come together into one stop and part after it); false, they stay
+   * apart, bridged. Missing in story lines kept before: bridged, as then (a line for each who takes part chosen anew
+   * starts meeting).
+   */
+  meet?: boolean;
   /** Even, true to time, or (D623) true to time with long quiet gaps squeezed. */
   ruler: 'even' | 'time' | 'squeezed';
   /** Longer events folded to one stop by hand. */
@@ -137,6 +143,7 @@ export function storySettings(world: World, id: string | null): StorySettings {
   const got = parseJSON<Partial<StorySettings>>(row?.settings ?? '{}', {});
   return {
     lines: got.lines === 'groups' || got.lines === 'takesPart' ? got.lines : 'one',
+    ...(typeof got.meet === 'boolean' ? { meet: got.meet } : {}),
     ruler: got.ruler === 'time' || got.ruler === 'squeezed' ? got.ruler : 'even',
     folded: Array.isArray(got.folded) ? got.folded.filter((x): x is string => typeof x === 'string') : [],
     variants: got.variants === 'faint' ? 'faint' : 'hide',

@@ -510,7 +510,7 @@ export class AppStore {
   storyTab: 'look' | 'chosen' | 'added' = 'look';
   storyRefs = true;
   /** The story line as laid out (for the tests, to fit it in view and to bring an event into view). */
-  storyLaid: { stops: Array<{ id: string; line: string; kind: string; x0: number; x1: number; y: number; within: number; gathered?: string[] }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; /** (D623) */ sections?: Array<{ id: string; x0: number; x1: number; row: number }>; top?: number; paths: number; strands: number; gaps: number; bridges: number; ox: number; oy: number; width: number; height: number; moments: number; view: { w: number; h: number }; crossings?: () => { stems: number; bends: number; which: string[] }; xOf?: (t: number) => number; /** (D627) The date at a place along the story line. */ tOf?: (x: number) => number } | null = null;
+  storyLaid: { stops: Array<{ id: string; line: string; kind: string; x0: number; x1: number; y: number; within: number; gathered?: string[] }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; /** (D623) */ sections?: Array<{ id: string; x0: number; x1: number; row: number }>; top?: number; paths: number; strands: number; gaps: number; bridges: number; /** (D629) Where lines meet, the lines' order, how tangled they are. */ meets?: number; order?: string[]; tangles?: () => { crossings: number; bends: number }; ox: number; oy: number; width: number; height: number; moments: number; view: { w: number; h: number }; crossings?: () => { stems: number; bends: number; which: string[] }; xOf?: (t: number) => number; /** (D627) The date at a place along the story line. */ tOf?: (x: number) => number } | null = null;
   /** Move everything after (D245): moving an event, or its end, moves the events after it by as much. */
   timelineRipple = false;
   /**
@@ -1076,6 +1076,8 @@ export class AppStore {
   citiesRules: import('../domain/places.ts').CityFilter | null = null;
   /** (D505) The group whose track was double-clicked: ticked in New event, so the event lands in that track. */
   newEventGroup: string | null = null;
+  /** (D629) Who takes part, already ticked in New event (opened beside their line on the story line). */
+  newEventTakesPart: import('../domain/takes-part.ts').TakesPart | null = null;
   /** The Planet Studio (D156): the simulated planet's map it edits (null: a new planet), and a name to start with. */
   studioSpaceId: string | null = null;
   studioName = '';

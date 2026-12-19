@@ -1181,7 +1181,11 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
         { label: 'The whole story', checked: st.lines === 'one', testId: 'story-lines-one', run: () => changeStory((x) => ({ ...x, lines: 'one' }), 'A line per group') },
         { label: 'Each group', checked: st.lines === 'groups', testId: 'story-lines-groups', run: () => changeStory((x) => ({ ...x, lines: 'groups' }), 'A line per group') },
         // (D628) A line for each country, character or name ticked as taking part in events (their Properties).
-        { label: 'Each who takes part', checked: st.lines === 'takesPart', testId: 'story-lines-parts', note: 'as ticked in each event\'s Properties', run: () => changeStory((x) => ({ ...x, lines: 'takesPart' }), 'A line for each who takes part') },
+        { label: 'Each who takes part', checked: st.lines === 'takesPart', testId: 'story-lines-parts', note: 'as ticked in each event\'s Properties', run: () => changeStory((x) => ({ ...x, lines: 'takesPart', meet: x.meet ?? true }), 'A line for each who takes part') },
+        // (D629) Where lines share a stop: they meet in one stop, or stay apart, bridged.
+        { heading: 'Where lines share a stop' },
+        { label: 'They meet', checked: st.meet === true, disabled: st.lines === 'one', testId: 'story-meet', run: () => changeStory((x) => ({ ...x, meet: true }), 'Story line: lines meet') },
+        { label: 'They stay apart, bridged', checked: st.meet !== true, disabled: st.lines === 'one', testId: 'story-bridged', run: () => changeStory((x) => ({ ...x, meet: false }), 'Story line: lines bridged') },
         { heading: 'Spacing' },
         { label: 'Even, in order', checked: st.ruler === 'even', testId: 'story-ruler-even', run: () => changeStory((x) => ({ ...x, ruler: 'even' }), 'Spacing by time') },
         { label: 'True to time', checked: st.ruler === 'time', testId: 'story-ruler-time', run: () => changeStory((x) => ({ ...x, ruler: 'time' }), 'Spacing by time') },

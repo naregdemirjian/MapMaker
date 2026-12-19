@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLive, store } from '../store.ts';
-import { toApproxYear, fromApproxYear, fromStore, instant, MS_PER_DAY, type Instant } from '../../core-time/index.ts';
+import { toApproxYear, fromApproxYear, fromStore, instant, compare, MS_PER_DAY, type Instant } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { listedHere } from '../events-here.ts';
 import * as cmd from '../../domain/commands.ts';
 import { eventFilterSet, sortedGroups } from './EventGroups.tsx';
-import { layoutStoryline, labelRect, storyCrossings, type SLEvent, type SLStop, type SLLaid, type SLMetrics } from '../storyline-layout.ts';
+import { layoutStoryline, labelRect, storyCrossings, lineCrossings, type SLEvent, type SLStop, type SLLaid, type SLMetrics } from '../storyline-layout.ts';
 import { openMenu, eventMenu } from './ContextMenu.tsx';
 import type { MenuItem } from '../store.ts';
 import { nameMatches } from '../name-match.ts';
@@ -117,7 +117,10 @@ export function itemBox(i: StoryItem, xOf: (t: number) => number, stack: string,
   return { x0, y0: i.y, x1: x0 + w, y1: i.y + lines.length * i.size * 1.2 };
 }
 
-interface Built { laid: SLLaid; labels: Map<string, Label>; info: Map<string, { name: string; color: string }>; inactive: Set<string>; names: Map<string, string>; f: Fonts; m: Partial<SLMetrics>; spans: Map<string, SectionSpan & { head: string; date: string }>; secFont: string; sub: string; keyData: KeyData; /** (D628) Who each one's line is for. */ parts: Map<string, TakesPart> }
+interface Built { laid: SLLaid; labels: Map<string, Label>; info: Map<string, LineInfo>; inactive: Set<string>; names: Map<string, string>; f: Fonts; m: Partial<SLMetrics>; spans: Map<string, SectionSpan & { head: string; date: string }>; secFont: string; sub: string; keyData: KeyData; /** (D628) Who each one's line is for. */ parts: Map<string, TakesPart> }
+
+/** A line's name and colour; (D629) for one who takes part, its name at its first event and its later names along it. */
+interface LineInfo { name: string; color: string; renames?: Array<{ t: number; name: string }> }
 
 /** (D623) A section added to the story line being viewed (one undo step). */
 export function addSection(sec: Omit<StorySection, 'id'>, label: string): void {
@@ -325,6 +328,8 @@ export function StoryLine() {
     const sectionEvents = new Set(settings.sections.map((x) => x.event).filter((x): x is string => !!x));
     // (D628) A line for each who takes part: who takes part in each event drawn, and the lines in the order they first do.
     const byParts = settings.lines === 'takesPart', partsOf: Array<{ t0: number; parts: TakesPart[] }> = [];
+    // (D629) The first and last dates each one takes part on (its name is shown as at the first, and as it changes).
+    const partSpan = new Map<string, { a: Instant; b: Instant }>();
     const partName = (one: TakesPart) => ('entity' in one ? world.get('entity', one.entity)?.name ?? '' : one.name);
     for (const e of world.all('event')) {
       if (!listedHere(e) || !cmd.eventShown(world, e.id, filter) || sectionEvents.has(e.id)) continue;
@@ -346,7 +351,11 @@ export function StoryLine() {
       labels.set(e.id, label);
       const gs = cmd.groupsOfEvent(world, e.id).filter((g) => known.has(g));
       const parts = byParts ? takesPartOf(e.presentation, world) : [];
-      if (parts.length) partsOf.push({ t0, parts });
+      if (parts.length) {
+        partsOf.push({ t0, parts });
+        const last = end ?? start;
+        for (const one of parts) { const k = partLine(one), had = partSpan.get(k); partSpan.set(k, had ? { a: compare(start, had.a) < 0 ? start : had.a, b: compare(last, had.b) > 0 ? last : had.b } : { a: start, b: last }); }
+      }
       const lines = settings.lines === 'groups' ? (gs.length ? gs : [cmd.UNGROUPED]) : byParts ? (parts.length ? parts.map(partLine) : [cmd.UNGROUPED]) : [ONE];
       evs.push({
         id: e.id, t0, t1: t1 !== null && t1 > t0 ? t1 : null, lines, kin: gs, box: { w: label.w, h: label.h },
@@ -386,11 +395,18 @@ export function StoryLine() {
     const sections = [...spans.values()].map((sp) => ({ id: sp.id, t0: sp.t0, t1: sp.t1, w: headW(sp) }));
     m.reach = Math.max(0, (size.h - 40 - (sections.length ? m.sectionHead : 0)) / Math.max(1, used.size) - st.layout.lineGap) / 2;
     const laid = layoutStoryline(evs.filter((e) => e.lines.some((l) => !settings.lineLooks[l]?.hidden)).map((e) => ({ ...e, lines: e.lines.filter((l) => !settings.lineLooks[l]?.hidden) })),
-      { ruler: settings.ruler, step, pxPerYear, lines, folded: new Set(settings.folded), m, sections });
-    const info = new Map<string, { name: string; color: string }>([[ONE, { name: '', color: st.lines.color }], [cmd.UNGROUPED, { name: 'Other events', color: st.lines.color }]]);
+      { ruler: settings.ruler, step, pxPerYear, lines, folded: new Set(settings.folded), m, sections, meet: settings.meet === true && settings.lines !== 'one' });
+    const info = new Map<string, LineInfo>([[ONE, { name: '', color: st.lines.color }], [cmd.UNGROUPED, { name: 'Other events', color: st.lines.color }]]);
     for (const g of groups) info.set(g.id, { name: g.name, color: g.color });
-    // (D628) Each one's line named as the map names it now (a typed name as first written), in its colour on the map.
-    for (const p of partList) info.set(p.line, { name: partName(p.one) || 'Someone', color: ('entity' in p.one ? world.get('entity', p.one.entity)?.color : '') || st.lines.color });
+    // (D628) Each one's line in its colour on the map. (D629) Named as the map names it at its first event (a typed
+    // name as first written), and where it is renamed along its line, the new name there.
+    const engine = store.engine;
+    for (const p of partList) {
+      const span = partSpan.get(p.line), ent = 'entity' in p.one ? p.one.entity : null;
+      const at = ent && span && engine ? engine.nameAt(ent, span.a) : null;
+      const renames = ent && span && engine ? engine.namesOf(ent).filter((r) => compare(r.t, span.a) > 0 && compare(r.t, span.b) <= 0).map((r) => ({ t: toApproxYear(r.t), name: r.name })) : [];
+      info.set(p.line, { name: (at ?? partName(p.one)) || 'Someone', color: (ent ? world.get('entity', ent)?.color : '') || st.lines.color, ...(renames.length ? { renames } : {}) });
+    }
     // (D627) A title's second line, and the key: each group's line and each type of event drawn (a colour in use, or an icon).
     const sub = first < last || evs.length ? `${yearText(first)}${last > first ? ` \u2013 ${yearText(last)}` : ''} \u00B7 ${evs.length} ${evs.length === 1 ? 'event' : 'events'}` : '';
     const keyData: KeyData = { lines: [], types: [] };
@@ -441,7 +457,7 @@ export function StoryLine() {
   };
   store.storyLaid = {
     stops: laid.stops, grounds: laid.grounds, lines: laid.lines, sections: laid.sections, top: laid.top, paths: laid.paths.length, strands: laid.paths.filter((p) => p.strand).length, gaps: laid.gaps.length,
-    bridges: laid.bridges.length, ox, oy, width: laid.width, height: laid.height, moments: laid.moments, view: size,
+    bridges: laid.bridges.length, meets: laid.meets.length, order: laid.lines.map((l) => l.id), tangles: () => lineCrossings(laid), ox, oy, width: laid.width, height: laid.height, moments: laid.moments, view: size,
     // (storyline-39, for the tests) Stems and bends running through names.
     crossings: () => storyCrossings(laid, st.stops.size),
     // (D623, for the tests) Where a date lies along the story line.
@@ -944,8 +960,10 @@ export function StoryLine() {
   /** A name's words (or card) in its box. */
   const label = (x: SLStop, l: Label, sel: boolean, nameColour?: string) => {
     const r = labelRect(x), nameFill = sel ? selC : colour(nameColour ?? st.names.color), dateFill = colour(st.names.dateColor);
-    const nameText = (top: number, cx: number, anchor: 'middle' | 'start') => l.lines.map((t, i) => <text key={`n${i}`} x={cx} y={top + f.nameLine * (i + 0.78)} textAnchor={anchor} style={{ font: f.name, fill: nameFill }}>{t}</text>);
-    const dateText = (top: number, cx: number, anchor: 'middle' | 'start') => st.names.dates ? <text x={cx} y={top + f.dateLine * 0.76} textAnchor={anchor} style={{ font: f.date, fill: dateFill }}>{l.date}</text> : null;
+    // (D629) Where lines meet, their bends can pass behind a name: a rim of the background keeps it readable.
+    const rim = laid.meets.length ? { paintOrder: 'stroke', stroke: colour(st.canvas.background, '#10161d'), strokeWidth: 4, strokeLinejoin: 'round' as const } : {};
+    const nameText = (top: number, cx: number, anchor: 'middle' | 'start') => l.lines.map((t, i) => <text key={`n${i}`} x={cx} y={top + f.nameLine * (i + 0.78)} textAnchor={anchor} style={{ font: f.name, fill: nameFill, ...rim }}>{t}</text>);
+    const dateText = (top: number, cx: number, anchor: 'middle' | 'start') => st.names.dates ? <text x={cx} y={top + f.dateLine * 0.76} textAnchor={anchor} style={{ font: f.date, fill: dateFill, ...rim }}>{l.date}</text> : null;
     if (!l.card) {
       const nh = l.lines.length * f.nameLine;
       return st.names.dateFirst ? <>{dateText(r.y0, x.labelX, 'middle')}{nameText(r.y0 + (st.names.dates ? f.dateLine : 0), x.labelX, 'middle')}</> : <>{nameText(r.y0, x.labelX, 'middle')}{dateText(r.y0 + nh, x.labelX, 'middle')}</>;
@@ -1041,6 +1059,21 @@ export function StoryLine() {
     );
   };
 
+  // (D629) Lines meeting: one stop drawn across them all (as a metro map's interchange).
+  const meetOf = new Map(laid.meets.map((mt) => [`${mt.id}|${mt.host}`, mt]));
+  const meetMark = (x: SLStop, c: string, z: number) => {
+    const mt = meetOf.get(`${x.id}|${x.line}`);
+    if (!mt) return null;
+    const r = z / 2 + 2;
+    // (Each line that comes to it drawn on, thin, so that it is seen to run through.)
+    return <>
+      <rect className="sl-meet" data-testid="sl-meet" x={mt.x0 - r} y={mt.y0 - r} width={mt.x1 - mt.x0 + 2 * r} height={mt.y1 - mt.y0 + 2 * r} rx={r} fill={fillOf(c)} stroke={c} strokeWidth={Math.max(1.5, st.stops.outline)} />
+      {mt.lines.slice(1).map((ln, i) => {
+        const y = mt.y0 + ((mt.y1 - mt.y0) * (i + 1)) / (mt.lines.length - 1), w = Math.max(1.5, (settings.lineLooks[ln]?.width ?? st.lines.width) * 0.6);
+        return <line key={ln} x1={mt.x0 - r + 2} x2={mt.x1 + r - 2} y1={y} y2={y} stroke={lineColour(ln)} strokeWidth={w} strokeLinecap="round" pointerEvents="none" />;
+      })}
+    </>;
+  };
   const stopEls = laid.stops.filter((x) => visible(Math.min(x.x0, x.labelX - x.w / 2), Math.max(x.x1, x.labelX + x.w / 2))).map((x) => {
     const own = settings.looks[x.id] ?? {};
     const c = x.kind === 'gathered' ? lineColour(x.line) : stopColour(x.id, x.line);
@@ -1080,6 +1113,7 @@ export function StoryLine() {
       const ph = Math.max(22, st.names.size + 12);
       return (
         <g key={key} className="sl-stop" opacity={dim(x.id)} {...common} data-testid={`sl-stop-${name}`}>
+          {meetMark(x, c, ph)}
           <rect className="sl-mark" x={x.x0 + GAP} y={x.y - ph / 2} width={Math.max(4, x.x1 - x.x0 - 2 * GAP)} height={ph} rx={ph / 2} fill={colour(st.collapse.fill)} stroke={c} strokeWidth={2} />
           {sel && <rect className="sl-halo" style={{ stroke: selC }} x={x.x0 - 4} y={x.y - ph / 2 - 4} width={x.x1 - x.x0 + 8} height={ph + 8} rx={ph / 2 + 4} />}
           {!exp && <text className="sl-twisty" x={x.x0 + 10} y={x.y + 4.5} style={{ fill: colour(st.collapse.text) }} onClick={(e) => { e.stopPropagation(); toggleFold(x.id); }}><title>Open it on the line</title>▸</text>}
@@ -1095,6 +1129,7 @@ export function StoryLine() {
       <g key={key} className="sl-stop" opacity={dim(x.id) * (moving?.ids.includes(x.id) ? 0.35 : 1)} {...common} data-testid={`sl-stop-${name}`}>
         {x.kind === 'folded' && <title>{`${x.within} events inside: zoom in to open it (double-click)`}</title>}
         {first && st.names.stemShow && <line x1={x.at ?? x.labelX} y1={x.y + x.side * mr} x2={x.at ?? x.labelX} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
+        {meetMark(x, c, stopSize)}
         {x.kind === 'folded' && <rect x={x.x0 + 3} y={x.y - mr - 3} width={x.x1 - x.x0} height={mr * 2} rx={Math.min(mr, 4)} fill={fillOf(c)} stroke={c} strokeWidth={1.5} opacity={0.6} />}
         {mark(x, c, own.shape, stopSize)}
         {/* (D627) The type's icon, in the stop's colour (white on a filled stop, if that is paler). */}
@@ -1163,9 +1198,11 @@ export function StoryLine() {
       })}
       {st.lines.ends !== 'none' && laid.lines.map((l) => {
         const c = lineColour(l.id), w = settings.lineLooks[l.id]?.width ?? st.lines.width;
+        // (D629) Where a line starts or ends in a meeting, its end is there.
+        const pts = laid.paths.find((p) => !p.strand && p.line === l.id)?.pts, [ax, ay] = pts?.[0] ?? [l.x0, l.y], [bx, by] = pts?.[pts.length - 1] ?? [l.x1, l.y];
         return st.lines.ends === 'arrow'
-          ? <path key={`e${l.id}`} d={`M${l.x1 - w * 1.5},${l.y - w * 2.2} L${l.x1 + w * 2.5},${l.y} L${l.x1 - w * 1.5},${l.y + w * 2.2} Z`} fill={c} />
-          : <g key={`e${l.id}`}><circle cx={l.x0} cy={l.y} r={w * 1.4} fill={c} /><circle cx={l.x1} cy={l.y} r={w * 1.4} fill={c} /></g>;
+          ? <path key={`e${l.id}`} d={`M${bx - w * 1.5},${by - w * 2.2} L${bx + w * 2.5},${by} L${bx - w * 1.5},${by + w * 2.2} Z`} fill={c} />
+          : <g key={`e${l.id}`}><circle cx={ax} cy={ay} r={w * 1.4} fill={c} /><circle cx={bx} cy={by} r={w * 1.4} fill={c} /></g>;
       })}
       {/* (D505, storyline-5) On screen a line's name stays in view at the left; in the saved picture, at the line's start. */}
       {laid.bridges.filter((b) => visible(b.x, b.x)).map((b) => <rect key={`b${b.id}`} className="sl-bridge" x={b.x - 9} y={b.y0 - 9} width={18} height={b.y1 - b.y0 + 18} rx={9} fill={colour(st.names.color)} fillOpacity={0.06} stroke={colour(st.names.color)} strokeOpacity={0.35} />)}
@@ -1195,12 +1232,22 @@ export function StoryLine() {
       {/* (D577, storyline-40) A line's name before its start; scrolled past it, pinned just above its line right of the
           tool strip (with a halo, so the line does not strike it through), and only while that line is in view. */}
       {st.layout.lineNames && laid.lines.map((l) => {
-        const name = info.get(l.id)?.name;
+        const li = info.get(l.id);
+        let name = li?.name;
         if (!name) return null;
         const font = `700 12px ${stack}`, left = ox + 48, nameW = name.length * 7.2;
-        if (exp || l.x0 - 8 - nameW >= left) return <text key={`n${l.id}`} x={l.x0 - 8} y={l.y + 4} textAnchor="end" style={{ font, fill: lineColour(l.id) }}>{name}</text>;
+        // (D629) Renamed along its line: the new name where it changes (a mark across the line, the name over it).
+        const renames = (li?.renames ?? []).map((r) => ({ ...r, x: laid.xOf(r.t) })).filter((r) => r.x > l.x0 && r.x < l.x1);
+        const marks = renames.filter((r) => exp || visible(r.x, r.x + 120)).map((r) => (
+          <g key={`rn${l.id}${r.t}`} className="sl-rename" pointerEvents="none" data-testid="sl-rename">
+            <line x1={r.x} x2={r.x} y1={l.y - 7} y2={l.y + 7} stroke={lineColour(l.id)} strokeWidth={2} />
+            <text x={r.x + 4} y={l.y - 8} style={{ font: `italic 600 11px ${stack}`, fill: lineColour(l.id), paintOrder: 'stroke', stroke: colour(st.canvas.background, '#10161d'), strokeWidth: 4, strokeLinejoin: 'round' }}>{r.name}</text>
+          </g>));
+        if (exp || l.x0 - 8 - nameW >= left) return <g key={`n${l.id}`}><text x={l.x0 - 8} y={l.y + 4} textAnchor="end" style={{ font, fill: lineColour(l.id) }}>{name}</text>{marks}</g>;
         if (l.x1 < left + 40 || l.x0 > ox + size.w) return null;
-        return <text key={`n${l.id}`} x={left + 6} y={l.y - 8} textAnchor="start" className="sl-line-pinned" style={{ font, fill: lineColour(l.id), paintOrder: 'stroke', stroke: colour(st.canvas.background, '#10161d'), strokeWidth: 4, strokeLinejoin: 'round' }} data-testid={`sl-line-name-${name}`}>{name}</text>;
+        // (Pinned at the left: the name it has there.)
+        for (const r of renames) if (r.x <= left + 6) name = r.name;
+        return <g key={`n${l.id}`}>{marks}<text key={`n${l.id}`} x={left + 6} y={l.y - 8} textAnchor="start" className="sl-line-pinned" style={{ font, fill: lineColour(l.id), paintOrder: 'stroke', stroke: colour(st.canvas.background, '#10161d'), strokeWidth: 4, strokeLinejoin: 'round' }} data-testid={`sl-line-name-${name}`}>{name}</text></g>;
       })}
       {items.filter((i) => !(i.kind === 'picture' && i.reference)).map(drawItem)}
       {!exp && (() => {
@@ -1255,8 +1302,10 @@ export function StoryLine() {
         if (under) { e.stopPropagation(); openWords(under); return; }
         if (tool !== 'select') return; const p = local(e); store.setTime(dayOf(laid.tOf(p.x + ox)));
         // (D520, storyline-71) Beside a group's line: that group already ticked in New event.
-        const near = settings.lines === 'groups' ? laid.lines.reduce<{ id: string; d: number } | null>((m, l) => { const d = Math.abs(l.y - (p.y + oy)); return d < 40 && (!m || d < m.d) ? { id: l.id, d } : m; }, null) : null;
-        if (near && near.id !== cmd.UNGROUPED && world.get('event_group', near.id)) store.newEventGroup = near.id;
+        const near = settings.lines !== 'one' ? laid.lines.reduce<{ id: string; d: number } | null>((m, l) => { const d = Math.abs(l.y - (p.y + oy)); return d < 40 && (!m || d < m.d) ? { id: l.id, d } : m; }, null) : null;
+        if (near && near.id !== cmd.UNGROUPED && settings.lines === 'groups' && world.get('event_group', near.id)) store.newEventGroup = near.id;
+        // (D629) Beside one who takes part's line: they are already ticked in New event.
+        if (near && settings.lines === 'takesPart') store.newEventTakesPart = built.parts.get(near.id) ?? null;
         store.set({ dialog: 'new-event' });
       }}
       onContextMenu={(e) => {

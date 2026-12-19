@@ -2202,11 +2202,12 @@ function insertEventIn(tx: Tx, e: EventInput): string {
   return id;
 }
 
-/** Create an event; `groups` puts it in those event groups in the same step. */
-export function createEvent(world: World, e: EventInput & { groups?: string[] }): CommandResult<string> {
+/** Create an event; `groups` puts it in those event groups in the same step; (D629) `presentation`, its settings there. */
+export function createEvent(world: World, e: EventInput & { groups?: string[]; presentation?: string }): CommandResult<string> {
   for (const g of e.groups ?? []) if (!world.get('event_group', g)) throw new Error('That group no longer exists.');
   return run(world, `Create event "${e.name}"`, (tx) => {
     const id = insertEventIn(tx, e);
+    if (e.presentation) tx.patch('event', id, { presentation: e.presentation });
     for (const g of e.groups ?? []) insertMember(tx, g, id);
     return id;
   });

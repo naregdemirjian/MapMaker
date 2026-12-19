@@ -75,6 +75,12 @@ export interface SLOptions {
   m?: Partial<SLMetrics>;
   /** (D623) Sections: bands behind all the lines, their headings over them. */
   sections?: SLSectionIn[];
+  /**
+   * (D629) Where lines share a stop: they meet (the lines ordered so that those meeting often lie side by side, and
+   * each comes over to the highest of them, runs beside it through one stop and goes back after). Else (missing:
+   * as before) each line has the stop and they are bridged.
+   */
+  meet?: boolean;
 }
 
 /**
@@ -100,11 +106,18 @@ export interface SLGround { id: string; line: string; x0: number; x1: number; y0
 export interface SLPath { line: string; pts: Array<[number, number]>; strand: boolean }
 /** One event on several lines: its stops joined. */
 export interface SLBridge { id: string; x: number; y0: number; y1: number }
+/**
+ * (D629) Lines meeting at one stop: the event's stop on `host` (the highest of them), the others come over to it and
+ * run beside it, one under another, from x0 to x1; drawn as one stop from y0 (the host's) to y1.
+ */
+export interface SLMeet { id: string; host: string; lines: string[]; x0: number; x1: number; y0: number; y1: number }
 /** A long quiet gap squeezed (even ruler, or squeezed true time). */
 export interface SLGap { x: number; years: number }
 export interface SLLine { id: string; y: number; x0: number; x1: number; top: number; bottom: number }
 export interface SLLaid {
   stops: SLStop[]; grounds: SLGround[]; paths: SLPath[]; bridges: SLBridge[]; gaps: SLGap[]; lines: SLLine[];
+  /** (D629) Where lines meet (none unless asked). */
+  meets: SLMeet[];
   /** (D623) The sections, and the room over the lines their headings take (0: none). */
   sections: SLSection[]; top: number;
   width: number; height: number;
@@ -504,10 +517,19 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
 }
 
 /** The story line laid out: each line with its events, one under another; an event on several lines bridged. */
-export function layoutStoryline(events: SLEvent[], o: SLOptions): SLLaid {
+export function layoutStoryline(events: SLEvent[], o: SLOptions, namedBelow: ReadonlySet<string> = new Set()): SLLaid {
   const m: SLMetrics = { ...METRICS, ...o.m };
   const trees = new Map<string, Node[]>();
-  for (const line of o.lines) trees.set(line, nestEvents(events.filter((e) => e.lines.includes(line))));
+  // (D629) Lines that meet: in the order where those meeting often lie close; an event shared named on the highest of
+  // its lines only (above it: the others come in under it), so the others keep no room for its name.
+  const order = o.meet ? orderLines(events, o.lines) : o.lines;
+  const rank = new Map(order.map((l, i) => [l, i]));
+  const onLine = (e: SLEvent, line: string): SLEvent => {
+    if (!o.meet || e.lines.length < 2) return e;
+    const host = e.lines.reduce((a, b) => ((rank.get(b) ?? Infinity) < (rank.get(a) ?? Infinity) ? b : a));
+    return host === line ? (e.side ? e : { ...e, side: -1 }) : namedBelow.has(e.id) ? e : { ...e, box: { w: m.stop, h: 1 }, side: undefined };
+  };
+  for (const line of order) trees.set(line, nestEvents(events.filter((e) => e.lines.includes(line)).map((e) => onLine(e, line))));
   // Zoomed out: longer events too short to show what is in them (or their title) folded by themselves. (Judged on
   // the room the ruler would give them with every event shown.)
   const auto = new Set<string>();
@@ -569,7 +591,7 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions): SLLaid {
     cellOf = cells(level);
   }
   const ctx = (line: string, c: CellOf | null): Ctx => ({ even: o.ruler === 'even', line, xOf: r.xOf, m, folded: o.folded, auto, cellOf: c });
-  const layLines = (c: CellOf | null) => o.lines.filter((line) => trees.get(line)!.length).map((line) => ({ line, b: sequence(trees.get(line)!, ctx(line, c), { n: 0 }) }));
+  const layLines = (c: CellOf | null) => order.filter((line) => trees.get(line)!.length).map((line) => ({ line, b: sequence(trees.get(line)!, ctx(line, c), { n: 0 }) }));
   let blocks = layLines(cellOf);
   // (D569, storyline-35) Where the view has room above and below the line: smaller cells, each half the last, as long
   // as the names, stacked one over another, stay within that room (or within what the first cells took already).
@@ -598,7 +620,7 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions): SLLaid {
   }
   const rows = placedSecs.length ? Math.max(...placedSecs.map((p) => p.row)) + 1 : 0;
   const top = rows ? rows * m.sectionHead + 4 : 0;
-  const laid: SLLaid = { stops: [], grounds: [], paths: [], bridges: [], gaps: r.gaps, lines: [], sections: [], top, width: r.width, height: 0, xOf: r.xOf, tOf: r.tOf, moments: r.ms.length };
+  const laid: SLLaid = { stops: [], grounds: [], paths: [], bridges: [], gaps: r.gaps, lines: [], meets: [], sections: [], top, width: r.width, height: 0, xOf: r.xOf, tOf: r.tOf, moments: r.ms.length };
   let y = 12 + top;
   for (const { line, b } of blocks) {
     const at = y + b.up, x0 = b.x0 - 34, x1 = b.x1 + 34;
@@ -632,12 +654,212 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions): SLLaid {
       if (x1 - x0 >= 1) laid.sections.push({ id: s.id, x0, x1, row, t0: s.t0, t1: s.t1, cut0: a < lx0, cut1: b > lx1 });
     }
   }
+  // (D629) Lines meeting at the stops they share.
+  if (o.meet) {
+    meetAt(laid, m);
+    // (Where the highest line has no stop of its own for an event, gathered or folded away there, it is named on a
+    // lower line after all: laid again once, with room for its name there.)
+    if (!namedBelow.size) {
+      const has = new Set(laid.stops.map((s) => `${s.id}|${s.line}`)), need = new Set<string>(), byId = new Map(events.map((e) => [e.id, e]));
+      for (const s of laid.stops) {
+        if (s.kind === 'gathered') continue;
+        const e = byId.get(s.id);
+        if (!e || e.lines.length < 2) continue;
+        const host = e.lines.reduce((a, b) => ((rank.get(b) ?? Infinity) < (rank.get(a) ?? Infinity) ? b : a));
+        if (host !== s.line && !has.has(`${s.id}|${host}`)) need.add(s.id);
+      }
+      if (need.size) return layoutStoryline(events, o, need);
+    }
+  }
   // One event on several lines: its stops joined.
   const places = new Map<string, Array<{ x: number; y: number }>>();
   for (const s of laid.stops) if (s.kind !== 'gathered') { const l = places.get(s.id) ?? []; l.push({ x: s.x0, y: s.y }); places.set(s.id, l); }
   for (const g of laid.grounds) { const l = places.get(g.id) ?? []; l.push({ x: g.x0 + m.groundPad, y: g.y }); places.set(g.id, l); }
   for (const [id, l] of places) if (l.length > 1) laid.bridges.push({ id, x: l[0].x, y0: Math.min(...l.map((p) => p.y)), y1: Math.max(...l.map((p) => p.y)) });
+  // (D629) Zoomed out: stops gathered on several lines that hold the same events joined too (each set of them once).
+  const gathered = laid.stops.filter((s) => s.kind === 'gathered');
+  if (gathered.length > 1) {
+    const by = new Map<string, number[]>();
+    gathered.forEach((g, i) => { for (const id of g.gathered ?? []) { const l = by.get(id) ?? []; if (!l.includes(i)) l.push(i); by.set(id, l); } });
+    const done = new Set<string>();
+    for (const l of by.values()) {
+      if (l.length < 2 || new Set(l.map((i) => gathered[i].line)).size < 2) continue;
+      const key = [...l].sort((a, b) => a - b).join(',');
+      if (done.has(key)) continue;
+      done.add(key);
+      const gs = l.map((i) => gathered[i]), top = gs.reduce((a, b) => (b.y < a.y ? b : a));
+      const a = Math.max(...gs.map((g) => g.x0)), b = Math.min(...gs.map((g) => g.x1));
+      laid.bridges.push({ id: `${top.id}|${key}`, x: a <= b ? (a + b) / 2 : top.x0, y0: Math.min(...gs.map((g) => g.y)), y1: Math.max(...gs.map((g) => g.y)) });
+    }
+  }
   return laid;
+}
+
+/**
+ * (D629) The order of the lines where they meet: each line slid up or down to where the lines it shares stops with lie
+ * closest (the sum, over each two lines, of the stops they share times how many lines lie between them, the least):
+ * fewer lines crossed on the way to a meeting, shorter bends. From the order given (the order they first appear),
+ * moving a line only for a real gain, so equal choices keep it and an event added moves little. Lines sharing nothing
+ * keep their places (Other events stays last).
+ */
+export function orderLines(events: readonly SLEvent[], lines: readonly string[]): string[] {
+  const n = lines.length, idx = new Map(lines.map((l, i) => [l, i]));
+  const W = Array.from({ length: n }, () => new Float64Array(n));
+  for (const e of events) {
+    const ls = [...new Set(e.lines.map((l) => idx.get(l)).filter((i): i is number => i !== undefined))];
+    if (ls.length < 2) continue;
+    const w = 1 / (ls.length - 1);
+    for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) { W[ls[i]][ls[j]] += w; W[ls[j]][ls[i]] += w; }
+  }
+  const moving = lines.map((_, i) => i).filter((i) => W[i].some((v) => v > 0));
+  if (moving.length < 3) return lines.slice();
+  // The places the lines that move may take (theirs to begin with), and the lines in them.
+  const slots = moving.slice(), at = moving.slice();
+  const k = at.length;
+  for (let pass = 0; pass < 12; pass++) {
+    let moved = false;
+    for (const li of moving) {
+      const p = at.indexOf(li);
+      let best = -1e-9, bestAt: number[] | null = null;
+      for (const dir of [1, -1]) {
+        const arr = at.slice();
+        let acc = 0;
+        for (let q = p; dir > 0 ? q < k - 1 : q > 0; q += dir) {
+          // Swapped with its neighbour: the two keep their distance; each other line comes a step closer to one and
+          // goes a step further from the other (a step as long as the slots lie apart).
+          const nb = q + dir, j = arr[nb], g = Math.abs(slots[nb] - slots[q]);
+          let d = 0;
+          for (let r = 0; r < k; r++) {
+            if (r === q || r === nb) continue;
+            const o = arr[r], behind = dir > 0 ? r < q : r > q;
+            d += (behind ? 1 : -1) * g * (W[li][o] - W[j][o]);
+          }
+          acc += d; arr[q] = j; arr[nb] = li;
+          if (acc < best) { best = acc; bestAt = arr.slice(); }
+        }
+      }
+      if (bestAt) { for (let i = 0; i < k; i++) at[i] = bestAt[i]; moved = true; }
+    }
+    if (!moved) break;
+  }
+  const out = lines.slice();
+  slots.forEach((slot, i) => { out[slot] = lines[at[i]]; });
+  return out;
+}
+
+/**
+ * (D629) Lines meeting: each event on several lines as one stop, on the highest of them (where it is named); every
+ * other line that has it on its own line comes over in a bend, runs under it (one under another, in their order, so
+ * they cross none of each other) through the stop, and goes back after. Meetings of the same two lines with nothing of
+ * either's between are run together (the line stays with the other, however far). A stop on a strand or in a box
+ * (not on its line itself) stays bridged.
+ */
+function meetAt(laid: SLLaid, m: SLMetrics): void {
+  const axis = new Map(laid.lines.map((l) => [l.id, l]));
+  const by = new Map<string, SLStop[]>();
+  for (const s of laid.stops) if (s.kind !== 'gathered') { const l = by.get(s.id) ?? []; l.push(s); by.set(s.id, l); }
+  const gap = Math.max(m.line + 4, 8), lead = m.stop / 2 + 3;
+  interface Visit { x0: number; x1: number; y: number; host: string }
+  const visits = new Map<string, Visit[]>(), gone = new Set<SLStop>();
+  for (const [id, l] of by) {
+    if (l.length < 2) continue;
+    const sorted = [...l].sort((a, b) => a.y - b.y), host = sorted[0];
+    const come = sorted.slice(1).filter((s) => { const a = axis.get(s.line); return a && Math.abs(s.y - a.y) < 0.5 && s.line !== host.line && !laid.grounds.some((g) => g.line === s.line && s.x0 >= g.x0 && s.x0 <= g.x1); });
+    if (!come.length) continue;
+    come.forEach((s, i) => {
+      gone.add(s);
+      const v = visits.get(s.line) ?? [];
+      v.push({ x0: Math.min(host.x0, s.x0) - lead, x1: Math.max(host.x1, s.x1) + lead, y: host.y + (i + 1) * gap, host: host.line });
+      visits.set(s.line, v);
+    });
+    laid.meets.push({ id, host: host.line, lines: [host.line, ...come.map((s) => s.line)], x0: host.x0, x1: host.x1, y0: host.y, y1: host.y + come.length * gap });
+  }
+  if (!gone.size) return;
+  laid.stops = laid.stops.filter((s) => !gone.has(s));
+  // What each line has of its own along it (stops, boxes, strands): a bend keeps off them.
+  const own = new Map<string, Array<[number, number]>>();
+  const add = (line: string, a: number, b: number) => { const l = own.get(line) ?? []; l.push([a, b]); own.set(line, l); };
+  for (const s of laid.stops) add(s.line, s.x0 - m.stop / 2, s.x1 + m.stop / 2);
+  for (const g of laid.grounds) add(g.line, g.x0, g.x1);
+  for (const p of laid.paths) if (p.strand) add(p.line, Math.min(...p.pts.map((q) => q[0])), Math.max(...p.pts.map((q) => q[0])));
+  const between = (line: string, a: number, b: number) => (own.get(line) ?? []).some(([x0, x1]) => x1 > a && x0 < b);
+  for (const [line, vs] of visits) {
+    const ln = axis.get(line)!, y = ln.y;
+    vs.sort((a, b) => a.x0 - b.x0);
+    // Visits run together where they are to the same line, near, with nothing of either line's between.
+    const runs: Visit[][] = [];
+    for (const v of vs) {
+      const last = runs[runs.length - 1], p = last?.[last.length - 1];
+      if (p && p.host === v.host && !between(line, p.x1, v.x0) && !between(v.host, p.x1 + lead, v.x0 - lead)) last.push(v);
+      else runs.push([v]);
+    }
+    const mine = own.get(line) ?? [];
+    const pts: Array<[number, number]> = [];
+    let prev = -Infinity;
+    runs.forEach((run, ri) => {
+      const a = run[0].x0, b = run[run.length - 1].x1;
+      const before = Math.max(-Infinity, ...mine.filter(([, x1]) => x1 <= a).map(([, x1]) => x1));
+      const after = Math.min(Infinity, ...mine.filter(([x0]) => x0 >= b).map(([x0]) => x0));
+      const xs = Math.min(a, Math.max(prev, Math.min(a - 8, Math.max(a - m.bend, before + 2)))), xe = Math.max(b + 8, Math.min(b + m.bend, after - 2));
+      // (A line starts on its own level, where its name is, even when its first stop is a meeting; one with nothing of
+      // its own after its last meeting ends in it.)
+      const endsIn = ri === runs.length - 1 && after === Infinity;
+      if (ri === 0) pts.push([Math.min(ln.x0, xs), y]);
+      pts.push([xs, y]);
+      for (const v of run) pts.push([v.x0, v.y], [v.x1, v.y]);
+      if (!endsIn) pts.push([xe, y]);
+      if (ri === runs.length - 1 && !endsIn) pts.push([Math.max(ln.x1, xe), y]);
+      prev = xe;
+    });
+    const i = laid.paths.findIndex((p) => !p.strand && p.line === line);
+    if (i >= 0) laid.paths[i] = { line, strand: false, pts };
+  }
+}
+
+/**
+ * (D629) How tangled the lines are: each crossing of one line by another (or by a bridge between stops of other lines)
+ * and each bend of a line off its level and back. The lines' own strands are left out (the same either way).
+ */
+export function lineCrossings(laid: Pick<SLLaid, 'paths' | 'bridges' | 'stops' | 'meets'>): { crossings: number; bends: number } {
+  type Seg = [number, number, number, number];
+  const segsOf = new Map<string, Seg[]>();
+  let bends = 0;
+  for (const p of laid.paths) {
+    if (p.strand) continue;
+    const l = segsOf.get(p.line) ?? [];
+    for (let i = 1; i < p.pts.length; i++) l.push([p.pts[i - 1][0], p.pts[i - 1][1], p.pts[i][0], p.pts[i][1]]);
+    segsOf.set(p.line, l);
+    for (let i = 1; i < p.pts.length - 1; i++) {
+      const [ax, ay] = p.pts[i - 1], [bx, by] = p.pts[i], [cx, cy] = p.pts[i + 1];
+      if (Math.abs((bx - ax) * (cy - by) - (by - ay) * (cx - bx)) > 1e-6) bends++;
+    }
+  }
+  // (Counted as two bends: the corners at the start and end of a slope, as the eye sees one bend.)
+  bends = Math.round(bends / 2);
+  const cross = (s: Seg, t: Seg): boolean => {
+    const d = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    const d1 = d(t[0], t[1], t[2], t[3], s[0], s[1]), d2 = d(t[0], t[1], t[2], t[3], s[2], s[3]);
+    const d3 = d(s[0], s[1], s[2], s[3], t[0], t[1]), d4 = d(s[0], s[1], s[2], s[3], t[2], t[3]);
+    return ((d1 > 1e-9 && d2 < -1e-9) || (d1 < -1e-9 && d2 > 1e-9)) && ((d3 > 1e-9 && d4 < -1e-9) || (d3 < -1e-9 && d4 > 1e-9));
+  };
+  const lines = [...segsOf.keys()];
+  let crossings = 0;
+  for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+    const A = segsOf.get(lines[i])!, B = segsOf.get(lines[j])!;
+    for (const s of A) for (const t of B) {
+      if (Math.max(s[0], s[2]) < Math.min(t[0], t[2]) || Math.max(t[0], t[2]) < Math.min(s[0], s[2])) continue;
+      if (cross(s, t)) crossings++;
+    }
+  }
+  // A bridge crosses every line it passes that is not one of its own.
+  const linesOf = new Map<string, Set<string>>();
+  for (const s of laid.stops) { const k = s.kind === 'gathered' ? null : s.id; if (k) { const l = linesOf.get(k) ?? new Set(); l.add(s.line); linesOf.set(k, l); } }
+  for (const b of laid.bridges) {
+    const mine = linesOf.get(b.id) ?? new Set<string>();
+    const seg: Seg = [b.x, b.y0 + 0.5, b.x, b.y1 - 0.5];
+    for (const [line, segs] of segsOf) if (!mine.has(line) && segs.some((t) => cross(seg, t) || (t[1] === t[3] && t[1] > seg[1] && t[1] < seg[3] && Math.min(t[0], t[2]) < b.x && Math.max(t[0], t[2]) > b.x))) crossings++;
+  }
+  return { crossings, bends };
 }
 
 /**

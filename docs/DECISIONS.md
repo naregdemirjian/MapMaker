@@ -61,6 +61,50 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D629. Story line step 3: lines meeting at the stops they share; four small mends of D628 (19 December 2026)
+
+**Why.** `docs/STORYLINE_PLAN.md` step 3 (D377's foundation: "where lines share a stop: meet, or stay apart, bridged").
+
+**What.**
+- **Where lines share a stop: They meet / They stay apart, bridged** (`StorySettings.meet`; the bar's ☰ and the design
+  panel, with a line per group or per who takes part). Missing in kept story lines: bridged, as before. Choosing "Each
+  who takes part" anew sets meeting; the Metro chart meets (its note now says only rows wait).
+- **The order of the lines** (`orderLines`): each line slid up or down to where the lines it shares stops with lie
+  closest (the shares of each two lines times the lines between them, least; adjacent swaps, O(n³) a pass). From the
+  given order, moving only for a real gain: ties keep the order, an event added moves little. Lines sharing nothing
+  keep their places (Other events last). Bridged story lines keep the given order (unchanged).
+- **The meeting** (`meetAt`): one stop, on the highest of its lines, named there (above it); each other line that has
+  it on its own line comes over in a bend, runs under it (in their order, so they cross none of each other) through
+  the stop, and goes back. Drawn as one stop across them (a metro interchange) with each line through it. Two meetings
+  of the same lines with nothing of either between: the line stays with the other. A line starts on its own level by
+  its name; one with nothing after its last meeting ends in it. A stop on a strand or in a box stays bridged. Lower
+  lines keep no room for the shared stop's name, unless it is gathered away on the highest (then laid once more with
+  the room). Where lines meet, names get a rim of the background (bends pass behind them).
+- `lineCrossings` counts crossings (a line or a bridge across another line) and bends; `storyLaid.tangles` gives it.
+- **Mends of D628:** (a) a line of a thing of the map is named as at its first event, and where it is renamed along
+  the line the new name stands over it (pinned at the left: the name it has there); (b) zoomed out, gathered stops on
+  two lines holding the same events are bridged (both settings); (c) a typed name matches the one thing whose name
+  begins with it as whole words ("Kublai": Kublai Khan; "Möngke" with two Möngkes stays a name); (d) a double-click
+  beside one who takes part's line opens New event with them ticked (× to take out), kept in the same undo step.
+
+**Checked.** `test/story-meet.test.ts` (8: order, steadiness, one stop and the bends, staying together, a box bridged,
+gathered joined, gathered on the highest named below, speed, setting, mends). Type check; `npm test`; build. Test
+browser 1,916 × 1,118 (`story/3-meeting/`), bridged → meeting, the same story line:
+- Mongols, 22 events ticked (9 lines + Other events): at Fit (much gathered) crossings 1 → 0, bends 0 → 3, bridges
+  5 → 3; three steps closer: crossings 4 → 0, bends 0 → 8, 6 meetings, bridges 7 → 1, height 1,641 → 1,475 px; stems
+  through names 6 → 8 (bends behind names: hence the rim). Great Khanate named so, "Yuan dynasty" and "Northern Yuan"
+  over its line; Kublai bundled with it 1260 to 1294.
+- An invented history of 10 events (Aria, Bren, the Northern League, Cato): crossings 3 → 0, bends 0 → 9, bridges 4 →
+  0, height 683 → 567 px; one event more: no line moved. "Aria returns" by a double-click beside Aria's line: Aria ticked.
+- Time: the setting switched and drawn again in 20 to 56 ms; the layout alone 5 ms (150 events, 9 lines), 28 to 56 ms
+  (1,500 events, 24 or 60 lines, gathering on).
+
+**Not kept / known.** On random histories (no structure) meeting crosses more than bridging (150 events, 9 lines: 105
+→ 212): a line between is crossed going and coming back; no order helps there. The lines keep their rows all along
+(steady, as D377 asked); lines changing rows over time (Tanahashi and Ma) would cut crossings more, at the cost of
+steadiness. Shared events inside longer events' boxes, on strands, or gathered on one line only stay bridged; a bend
+can pass behind a name.
+
 ### D628. Story line step 2, second half: a line for each who takes part (19 December 2026)
 
 **Why.** `docs/STORYLINE_PLAN.md` step 2: who takes part is kept on events (D624); now the story line draws it.

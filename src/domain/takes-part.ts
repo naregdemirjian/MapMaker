@@ -54,7 +54,8 @@ export function setTakesPart(world: World, eventId: string, list: TakesPart[], l
 
 /**
  * What a typed name stands for: a thing of the map of that name (its letters' case aside; also a name it has had,
- * if `alsoCalled` gives them), else the name itself.
+ * if `alsoCalled` gives them); (D629) else the one thing whose name begins with it as whole words ("Kublai": the map's
+ * "Kublai Khan"; never a guess between several); else the name itself.
  */
 export function fromTyped(world: World, typed: string, alsoCalled?: (entityId: string) => string[]): TakesPart | null {
   const n = typed.trim();
@@ -62,7 +63,10 @@ export function fromTyped(world: World, typed: string, alsoCalled?: (entityId: s
   const low = n.toLowerCase();
   const things = world.all('entity').filter((x) => canTakePart(x.type_id));
   const hit = things.find((x) => x.name.toLowerCase() === low) ?? (alsoCalled && things.find((x) => alsoCalled(x.id).some((a) => a.toLowerCase() === low)));
-  return hit ? { entity: hit.id } : { name: n };
+  if (hit) return { entity: hit.id };
+  const starts = (name: string) => { const l = name.toLowerCase(); return l.startsWith(low) && !/[\p{L}\p{N}]/u.test(l.charAt(low.length)); };
+  const some = things.filter((x) => starts(x.name) || (alsoCalled?.(x.id).some(starts) ?? false));
+  return some.length === 1 ? { entity: some[0].id } : { name: n };
 }
 
 /** One added (at the end), or taken out if already there; the new list. */
