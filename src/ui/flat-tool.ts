@@ -547,7 +547,7 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       const r = tool.repeat;
       if (r.where === 'chosen') return true;
       // (citybuild-30) Nothing to repeat yet: the click starts nothing; the panel says what to do.
-      if (!repeatStamps().length) { tell('Nothing to repeat yet: see the Repeat panel at the left.', 'info'); return true; }
+      if (!repeatStamps().length) { tell('Nothing to repeat yet: choose what to repeat in Copies, at the left.', 'info'); return true; }
       // A ring: the press is its centre, the drag its radius.
       if (r.where === 'ring') { setRepeatPlace({ centre: q }); drag = { kind: 'radius', from: q }; redraw(); return true; }
       // A line or an area on the map, clicked; or drawn, click by click.

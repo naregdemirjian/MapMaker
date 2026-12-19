@@ -1,6 +1,7 @@
 // The Repeat tool's panel (D397): what is repeated (the things chosen, the project's stamps: one, or several drawn
 // by lot), where (along a line, in an area, round a ring, on the things chosen), how often and how varied; and
 // Try another, Keep, Cancel. It is tried on the map as the numbers change; nothing is on the map until Keep.
+import { LenInput } from './LenInput.tsx';
 import { useStore } from '../store.ts';
 import type { FlatSettings } from '../../domain/flat.ts';
 import { myStamps, stampById } from '../../domain/flat-stamps.ts';
@@ -28,7 +29,9 @@ export function RepeatOptions({ f }: { f: FlatSettings }) {
   const where = (id: RepeatWhere) => { s.set({ flatDraft: [] }); set({ where: id, ...(id === 'chosen' ? { own: false } : {}) }); };
   const lot = t.scatter > 0 || t.turnBy > 0 || t.sizeBy > 0 || whats > 1;
   const number = (key: 'spacing' | 'rows' | 'angle' | 'side' | 'count' | 'radius' | 'scatter' | 'turnBy' | 'sizeBy', label: string, lo: number, hi: number, unit: string, hint: string, step = 1) => (
-    <label className="inline" title={hint}>{label} <input type="number" min={lo} max={hi} step={step} value={t[key]} onChange={(e) => set({ [key]: num(e.target.value, lo, hi, t[key]) } as Partial<FlatToolState['repeat']>)} data-testid={`repeat-${key}`} /> {unit}</label>
+    // (D619, flatcity-92) Lengths in the map's unit.
+    unit === 'm' ? <label className="inline" title={hint}>{label} <LenInput min={lo} max={hi} step={step} value={t[key]} onValue={(v) => set({ [key]: v } as Partial<FlatToolState['repeat']>)} testId={`repeat-${key}`} /></label>
+      : <label className="inline" title={hint}>{label} <input type="number" min={lo} max={hi} step={step} value={t[key]} onChange={(e) => set({ [key]: num(e.target.value, lo, hi, t[key]) } as Partial<FlatToolState['repeat']>)} data-testid={`repeat-${key}`} /> {unit}</label>
   );
   return (
     <div className="layout-options repeat-options" data-testid="repeat-options">

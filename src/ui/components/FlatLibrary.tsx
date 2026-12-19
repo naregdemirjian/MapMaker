@@ -81,7 +81,7 @@ export function FlatLibraryDialog({ onClose }: { onClose?: () => void } = {}) {
             {stamps.length === 0 && <div className="muted">None yet <Help text="Choose things with Select (Shift and a box), then &quot;Save as a stamp&quot;." /></div>}
             {stamps.map((m) => (
               <div key={m.id} className="library-kind">
-                <button className="small link library-name" onClick={() => take({ step: 'stamp', stamp: { ...s.flatTool.stamp, id: m.id } })} title="Place it: the Stamp tool comes in hand holding it" data-testid={`library-use-stamp-${m.id}`}>{m.name}</button>
+                <button className="small link library-name" onClick={() => take({ step: 'stamp', stamp: { ...s.flatTool.stamp, id: m.id } })} title="Place it: Copies comes in hand holding it" data-testid={`library-use-stamp-${m.id}`}>{m.name}</button>
                 <span className="muted small">{m.count.toLocaleString('en')} thing{m.count === 1 ? '' : 's'}, {Math.round(m.w).toLocaleString('en')} × {Math.round(m.h).toLocaleString('en')} m</span>
                 <button className="small link" onClick={() => s.execute((w) => deleteStamp(w, m.id))} data-testid={`library-stamp-delete-${m.id}`}>Delete</button>
               </div>

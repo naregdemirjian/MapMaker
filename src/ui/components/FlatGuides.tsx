@@ -1,6 +1,7 @@
 // The Guides tool's panel (D399): which guide is drawn next, the guides the map has (each with its numbers, taken
 // away with ×), whether they show and whether the pens land on them; and symmetry, round a guide of ways or across
 // a guide line, until "Make separate".
+import { LenInput, useFieldUnit } from './LenInput.tsx';
 import { useStore } from '../store.ts';
 import { setFlat, formatLength, type FlatSettings, type Guide } from '../../domain/flat.ts';
 import { guideName, partsOf } from '../../domain/flat-guides.ts';
@@ -59,9 +60,9 @@ export function GuideOptions({ f, spaceId }: { f: FlatSettings; spaceId: string 
                     <label className="inline" title="Which way the first one goes: degrees clockwise from north">First at <input type="number" min={-360} max={360} value={g.angle} disabled={sym} onChange={(e) => change(g.id, { angle: num(e.target.value, -360, 360, g.angle) })} data-testid={`guide-angle-${i}`} /> °</label>
                     <label className="check inline" title="For symmetry: each part also mirrored, as in a kaleidoscope (twice as many parts)"><input type="checkbox" checked={!!g.mirror} disabled={sym} onChange={(e) => change(g.id, { mirror: e.target.checked })} data-testid={`guide-mirror-${i}`} /> Mirrored too</label>
                   </>}
-                  {g.kind === 'circle' && <label className="inline">Radius <input type="number" min={0.01} step="any" value={g.r} onChange={(e) => change(g.id, { r: num(e.target.value, 0.01, 1e7, g.r) })} data-testid={`guide-radius-${i}`} /> m</label>}
+                  {g.kind === 'circle' && <label className="inline">Radius <LenInput min={0.01} max={1e7} step="any" value={g.r} onValue={(v) => change(g.id, { r: v })} testId={`guide-radius-${i}`} /></label>}
                   {g.kind === 'grid' && <>
-                    <label className="inline">Apart <input type="number" min={0.01} step="any" value={g.step} onChange={(e) => change(g.id, { step: num(e.target.value, 0.01, 1e7, g.step) })} data-testid={`guide-step-${i}`} /> m</label>
+                    <label className="inline">Apart <LenInput min={0.01} max={1e7} step="any" value={g.step} onValue={(v) => change(g.id, { step: v })} testId={`guide-step-${i}`} /></label>
                     <label className="inline" title="Degrees clockwise from north">Turned <input type="number" min={-360} max={360} value={g.angle} onChange={(e) => change(g.id, { angle: num(e.target.value, -360, 360, g.angle) })} data-testid={`guide-angle-${i}`} /> °</label>
                   </>}
                   {can && <button className={`small ${sym ? 'on' : ''}`} aria-pressed={sym} onClick={() => save({ symmetry: sym ? null : { guide: g.id, run: `s${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}` } }, sym ? 'Make the parts separate' : 'Symmetry on')} title={sym ? 'Symmetry ends: each part is its own from now on' : g.kind === 'line' ? 'Mirrors what you draw across this line' : `What you draw in one part appears in all ${partsOf(g)}, as you work`} data-testid={`guide-sym-${i}`}>{sym ? 'Symmetry is on' : g.kind === 'line' ? 'Symmetry: mirror' : `Symmetry: ${partsOf(g)} parts`}</button>}

@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { DialogFrame } from '../shell/DialogFrame.tsx';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
-import { flatOf } from '../../domain/flat.ts';
+import { flatOf, fieldUnit, toField } from '../../domain/flat.ts';
 import { SEND_TARGETS, SEND_SIZES, sendLayers, sendSize, sendFiles, drawSendLayer, type SendTarget } from '../../presentation/flat-send.ts';
 import { startJob, jobFor, endOf, useJobs } from '../jobs.ts';
 import { JobLine } from './Jobs.tsx';
@@ -103,7 +103,7 @@ export function FlatSendDialog() {
             {SEND_SIZES.map((n) => { const [a, b] = sendSize(f, n); return <option key={n} value={n}>{a.toLocaleString()} × {b.toLocaleString()} pixels</option>; })}
           </select>
         </label>
-        <span className="muted"> {(f.width / w).toLocaleString(undefined, { maximumFractionDigits: 2 })} m a pixel</span>
+        <span className="muted"> {/* (D619, flatcity-92) In the map's unit. */}{(fieldUnit(f.unit).metres === 1 ? f.width / w : toField(f.width / w, fieldUnit(f.unit))).toLocaleString(undefined, { maximumFractionDigits: 2 })} {fieldUnit(f.unit).short} a pixel</span>
         <p className="muted" data-testid="send-layers">{layers.length} layers in {groups.length} groups, the same as in Layers: {groups.join(', ')}. Hidden layers go too, hidden. A where-file goes beside, saying which metres each pixel shows.</p>
         {job && <JobLine job={job} testId="send-busy" stopTestId="send-stop" stopTitle="Stop sending (nothing is written)" />}
         {done && !job && <div className="send-done" data-testid="send-done">

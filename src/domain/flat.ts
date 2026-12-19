@@ -70,6 +70,25 @@ export function formatLength(metres: number, unit: FlatUnit): string {
 }
 const trim = (n: number) => (Math.abs(n) >= 100 ? Math.round(n).toLocaleString('en') : Math.abs(n) >= 10 ? n.toFixed(1).replace(/\.0$/, '') : n.toPrecision(2).replace(/\.?0+$/, ''));
 export { nice as niceStep };
+/**
+ * (D619, flatcity-92) The unit the tools' boxes take lengths and heights in, on a map measured in it: metres on a map in
+ * metres, feet on one in feet or miles (a road's width in miles would be no help), yards, or the user's own unit.
+ * What is kept is metres, always: only the boxes change.
+ */
+export interface FieldUnit { short: string; metres: number }
+export function fieldUnit(unit: FlatUnit | null | undefined): FieldUnit {
+  const u = unit ?? UNITS[0];
+  if (u.id === 'mi' || u.id === 'ft') return { short: 'ft', metres: 0.3048 };
+  return { short: u.short, metres: u.metres };
+}
+/** Metres as a number in the box's unit (metres untouched; other units to two decimals). */
+export function toField(metres: number, fu: FieldUnit): number {
+  return fu.metres === 1 ? metres : Math.round((metres / fu.metres) * 100) / 100;
+}
+/** A number typed in the box's unit, as metres. */
+export function fromField(n: number, fu: FieldUnit): number {
+  return fu.metres === 1 ? n : n * fu.metres;
+}
 
 // ------------------------------------------------------------------------------------------------ layers by kind
 
@@ -106,8 +125,9 @@ export const MAKE_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = 
   { id: 'site', name: 'Site', hint: 'One bounded place inside an outline you give: a park, a square, a sports ground, a school, a cemetery, a car park, a market; templates measured on real cities to start from, every number yours to change' },
   { id: 'skyline', name: 'Skyline', hint: 'Heights for the buildings you have: click where the city peaks, say how high it stands there and how far the heights fall away; each building inside gets its height from the peaks, its footprint and a draw by lot' },
   { id: 'connect', name: 'Connect', hint: 'Click two places or more: a line of the kind you choose finds its way between them, round hills, over water as its kind says, off buildings' },
-  { id: 'stamp', name: 'Stamp', hint: 'Things you chose and saved together, placed again with one click: turned, at any size, their lines joined to what they meet' },
-  { id: 'repeat', name: 'Repeat', hint: 'A stamp, or the things you chose, placed again and again: along a line, in an area, round a ring, on the things chosen; as often and as varied as you say' },
+  // (D619, flatcity-21) Stamp and Repeat are one tool, Copies: placed once with each click (a stamp), or again and again.
+  { id: 'stamp', name: 'Copies', hint: 'The things you chose, or a stamp you saved, placed again: once with each click (turned, at any size, their lines joined to what they meet), or again and again along a line, in an area, round a ring' },
+  { id: 'repeat', name: 'Copies', hint: 'A stamp, or the things you chose, placed again and again: along a line, in an area, round a ring, on the things chosen; as often and as varied as you say' },
   { id: 'divide', name: 'Divide', hint: 'A block or an area cut into lots along its streets, as areas, as lines between them, or both; or any area cut in two along a line you draw' },
   { id: 'years', name: 'Years', hint: 'Years for what stands on the map: draw where the town\'s edge lay at dates of your own; everything inside gets the year it was built, spread between the outlines. Then the timeline shows the town grow; nothing is made or moved' },
 ];

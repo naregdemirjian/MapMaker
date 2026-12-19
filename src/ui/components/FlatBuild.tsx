@@ -1,10 +1,11 @@
 // The flat maps' workspace (D381, D390): the building tools in a column at the left of Map Studio (the steps in
 // making order) with each step's options beside it, the look and Send to… along the top, the layers grouped by kind, and the properties of the map and of the thing chosen.
+import { LenInput, LenField, useFieldUnit } from './LenInput.tsx';
 import { sideAlong } from '../flat-views.ts';
 import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
-import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, seaYearMoved, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
+import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, seaYearMoved, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, fieldUnit, toField, fromField, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, autoInterval, hasGroundTiles, groundYears, groundYearGone } from '../../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
@@ -113,7 +114,28 @@ function useSteps() {
 const RARE_TOOLS: BuildStep[] = ['pictures', 'guides'];
 const CITY_MAKERS = new Set<BuildStep>(['layout', 'fill', 'strip', 'site', 'skyline', 'divide', 'years']);
 /** (flatcity-11, D573) The makers with no step of their own (Stamp, Repeat, Years): the others are chosen inside their step. */
-const OWN_MAKERS = MAKE_STEPS.filter((st) => homeStep(st.id) === st.id);
+// (D619, flatcity-21) Repeat is a way of Copies (the stamp's button), not a button of its own.
+const OWN_MAKERS = MAKE_STEPS.filter((st) => homeStep(st.id) === st.id && st.id !== 'repeat');
+const isCopies = (step: BuildStep) => step === 'stamp' || step === 'repeat';
+let lastCopies: BuildStep = 'stamp';
+/** Copies taken in hand: the way last used; with things chosen and no stamp, again and again (it repeats what is chosen). */
+function takeCopies(): void {
+  const s = store, stamps = s.world ? myStamps(s.world).length > 0 : false, chosen = s.selection?.kind === 'flat' || s.flatMany.length > 0;
+  takeStep(chosen && !stamps ? 'repeat' : lastCopies);
+}
+/** (D619) The two ways of Copies, at the top of its choices. */
+function CopiesWays() {
+  const s = useStore(), step = s.flatTool.step;
+  const way = (id: BuildStep) => { lastCopies = id; takeStep(id); };
+  return (
+    <div className="step-ways" data-testid="copies-ways">
+      <span className="seg">
+        <button className={`small ${step === 'stamp' ? 'on' : ''}`} onClick={() => way('stamp')} title="A stamp you saved, placed where you click: each click places another" data-testid="copies-once">Once with each click</button>
+        <button className={`small ${step === 'repeat' ? 'on' : ''}`} onClick={() => way('repeat')} title="A stamp, or the things you chose, placed again and again: along a line, in an area, round a ring" data-testid="copies-again">Again and again</button>
+      </span>
+    </div>
+  );
+}
 export function BuildTools() {
   const { s, here, go } = useSteps();
   // (flatcity-45) On a large region (50 km or more across) the city-sized makers fold under "More makers".
@@ -155,13 +177,12 @@ export function BuildTools() {
         <span className="build-title">Made for you</span>
         {[...OWN_MAKERS.filter((st) => !region || !CITY_MAKERS.has(st.id)), ...(region ? [null] : []), ...(region && (moreMakers || CITY_MAKERS.has(s.flatTool.step)) ? OWN_MAKERS.filter((st) => CITY_MAKERS.has(st.id)) : [])].map((st) => {
           if (!st) return <button key="more" className="build-step build-more" aria-expanded={moreMakers} onClick={() => setMoreMakers(!moreMakers)} title="Sized for a city: Years (Layout and Connect are under Roads; Fill, Divide and Skyline under Buildings; Strip and Site under Land)" data-testid="build-more-makers"><span className="build-name">{moreMakers ? '▾' : '▸'} More makers</span></button>;
-          const on = s.tool === 'build' && s.flatTool.step === st.id;
-          // (flatcity-53) Stamp is dim until a stamp exists, Repeat until something is chosen or a stamp exists (still open on a click).
+          const on = s.tool === 'build' && (s.flatTool.step === st.id || (st.id === 'stamp' && isCopies(s.flatTool.step)));
+          // (flatcity-53) Copies is dim until a stamp exists or something is chosen (still open on a click).
           const stamps = s.world ? myStamps(s.world).length > 0 : false;
-          const idle = (st.id === 'stamp' && !stamps) ? 'Save things you chose as a stamp first (Properties › Save as a stamp…)'
-            : (st.id === 'repeat' && !stamps && s.selection?.kind !== 'flat' && !s.flatMany.length) ? 'Choose something first, or save a stamp' : '';
+          const idle = (st.id === 'stamp' && !stamps && s.selection?.kind !== 'flat' && !s.flatMany.length) ? 'Choose something first, or save a stamp (Properties › Save as a stamp…)' : '';
           return (
-            <button key={st.id} className={`build-step ${on ? 'on' : ''} ${idle ? 'idle' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name}\n${idle || st.hint}`} data-testid={`build-${st.id}`}>
+            <button key={st.id} className={`build-step ${on ? 'on' : ''} ${idle ? 'idle' : ''}`} aria-pressed={on} onClick={() => (st.id === 'stamp' ? (isCopies(s.flatTool.step) && s.tool === 'build' ? undefined : takeCopies()) : go(st.id))} title={`${st.name}\n${idle || st.hint}`} data-testid={`build-${st.id}`}>
               <Icon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>
             </button>
           );
@@ -225,9 +246,9 @@ export function BuildBar() {
         );
       })}
       <span className="build-title build-title-make">Made for you</span>
-      {[...MAKE_STEPS, ...HELP_STEPS].map((st) => {
-        const on = s.tool === 'build' && s.flatTool.step === st.id;
-        return <button key={st.id} className={`build-step ${on ? 'on' : ''}`} onClick={() => go(st.id)} title={st.hint} data-testid={`build-${st.id}`}>{st.name}</button>;
+      {[...MAKE_STEPS.filter((st) => st.id !== 'repeat'), ...HELP_STEPS].map((st) => {
+        const on = s.tool === 'build' && (s.flatTool.step === st.id || (st.id === 'stamp' && isCopies(s.flatTool.step)));
+        return <button key={st.id} className={`build-step ${on ? 'on' : ''}`} onClick={() => (st.id === 'stamp' ? takeCopies() : go(st.id))} title={st.hint} data-testid={`build-${st.id}`}>{st.name}</button>;
       })}
       <button className="build-step" onClick={() => s.set({ dialog: 'flat-library' })} title="Your library: the kinds of this project in one place" data-testid="tool-library">Library</button>
     </div>
@@ -293,6 +314,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
     <div className={side ? 'flat-options side' : 'toolbar sub flat-options'} data-testid="flat-options">
       <b className="flat-step-name">{home.name}</b>
       {STEP_MAKERS[home.id] && <StepWays home={home.id} />}
+      {isCopies(t.step) && <CopiesWays />}
       {t.step === 'ground' && <GroundOptions f={f} spaceId={spaceId} />}
       {t.step === 'layout' && <LayoutOptions f={f} />}
       {t.step === 'fill' && <FillOptions f={f} />}
@@ -311,12 +333,12 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
         <span className="seg">{([['river', 'River'], ['stream', 'Stream'], ['lake', 'Fill a hollow'], ['draw-lake', 'Draw a lake']] as const).map(([id, name]) => <button key={id} className={`small ${t.water.mode === id ? 'on' : ''}`} onClick={() => { set('water', { mode: id }); s.set({ flatDraft: [] }); }} data-testid={`water-${id}`}>{name}</button>)}</span>
         {(t.water.mode === 'river' || t.water.mode === 'stream') && <>
           <label className="inline">Its way <select value={t.water.follow} onChange={(e) => set('water', { follow: e.target.value as 'downhill' | 'line' })} data-testid="water-follow"><option value="downhill">Finds its way downhill</option><option value="line">Follows my line</option></select></label>
-          {t.water.mode === 'river' && <><label className="inline" title="How wide it is at its source">Width at source <input type="number" min={0.5} max={5000} value={t.water.source} onChange={(e) => set('water', { source: num(e.target.value, 0.5, 5000, 2) })} /> m</label>
-          <label className="inline" title="How wide it is at its mouth (it widens on the way)">At mouth <input type="number" min={0.5} max={20000} value={t.water.mouth} onChange={(e) => set('water', { mouth: num(e.target.value, 0.5, 20000, 20) })} data-testid="water-mouth" /> m</label></>}
-          <label className="inline" title="How deep it cuts its valley into the ground (0: not at all)">Valley depth <input type="number" min={0} max={500} value={t.water.carve} onChange={(e) => set('water', { carve: num(e.target.value, 0, 500, 0) })} data-testid="water-carve" /> m</label>
+          {t.water.mode === 'river' && <><label className="inline" title="How wide it is at its source">Width at source <LenInput min={0.5} max={5000} value={t.water.source} onValue={(v) => set('water', { source: v })} /></label>
+          <label className="inline" title="How wide it is at its mouth (it widens on the way)">At mouth <LenInput min={0.5} max={20000} value={t.water.mouth} onValue={(v) => set('water', { mouth: v })} testId="water-mouth" /></label></>}
+          <label className="inline" title="How deep it cuts its valley into the ground (0: not at all)">Valley depth <LenInput min={0} max={500} value={t.water.carve} onValue={(v) => set('water', { carve: v })} testId="water-carve" /></label>
           <span className="muted">{t.water.follow === 'downhill' ? 'Click where it rises.' : 'Click its points from source to mouth.'}</span>
         </>}
-        {t.water.mode === 'lake' && <><label className="inline" title="How far the water rises above the place clicked">Rises <input type="number" min={0.1} max={1000} step={0.5} value={t.water.rise} onChange={(e) => set('water', { rise: num(e.target.value, 0.1, 1000, 3) })} data-testid="water-rise" /> m</label><span className="muted">Click in a hollow.</span></>}
+        {t.water.mode === 'lake' && <><label className="inline" title="How far the water rises above the place clicked">Rises <LenInput min={0.1} max={1000} step={0.5} value={t.water.rise} onValue={(v) => set('water', { rise: v })} testId="water-rise" /></label><span className="muted">Click in a hollow.</span></>}
         {t.water.mode === 'draw-lake' && <span className="muted">Click round the lake's shore.</span>}
         {drafting}
       </>}
@@ -328,9 +350,9 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
         {t.roads.mode === 'grid'
           ? <KindChooser block="road" value={t.roads.gridCls ?? 'street'} onChoose={(k) => set('roads', { gridCls: k.id })} testId="road-grid-class" />
           : <KindChooser block="road" value={t.roads.cls} onChoose={(k) => set('roads', { cls: k.id, width: k.width })} testId="road-class" />}
-        {t.roads.mode !== 'grid' && <label className="inline" title="The width of the next road drawn (its kind's own width is under Change…)">Width of the next road <span className="num-unit"><input type="number" min={0.5} max={200} step={0.5} value={t.roads.width} onChange={(e) => set('roads', { width: num(e.target.value, 0.5, 200, 8) })} data-testid="road-width" /> m</span></label>}
+        {t.roads.mode !== 'grid' && <label className="inline" title="The width of the next road drawn (its kind's own width is under Change…)">Width of the next road <span className="num-unit"><LenInput min={0.5} max={200} step={0.5} value={t.roads.width} onValue={(v) => set('roads', { width: v })} testId="road-width" /></span></label>}
         {t.roads.mode === 'grid' ? <>
-          <label className="inline" title="How far apart the streets are">Every <input type="number" min={10} max={5000} value={t.roads.spacing} onChange={(e) => set('roads', { spacing: num(e.target.value, 10, 5000, 70) })} /> m</label>
+          <label className="inline" title="How far apart the streets are">Every <LenInput min={10} max={5000} value={t.roads.spacing} onValue={(v) => set('roads', { spacing: v })} /></label>
           <label className="inline" title="How the grid is turned">Turned <input type="number" min={-90} max={90} value={t.roads.angle} onChange={(e) => set('roads', { angle: num(e.target.value, -90, 90, 0) })} />°</label>
           <span className="muted">Drag a rectangle: streets fill it.</span>
           {/* (flatcity-62) Three ways make grids: when to use this one. */}
@@ -351,15 +373,15 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
         </span>}
         <KindChooser block="building" value={t.buildings.cls} onChoose={(k) => set('buildings', { cls: k.id })} testId="building-class" />
         {t.buildings.mode === 'draw' ? null : <>
-          <label className="inline" title="How wide each house's front is (varied a little)">House width <input type="number" min={2} max={200} value={t.buildings.frontage} onChange={(e) => set('buildings', { frontage: num(e.target.value, 2, 200, 9) })} /> m</label>
-          <label className="inline" title="How deep the houses are">Deep <input type="number" min={2} max={200} value={t.buildings.depth} onChange={(e) => set('buildings', { depth: num(e.target.value, 2, 200, 11) })} /> m</label>
-          <label className="inline" title="The gap between houses (0: a terrace)">Gaps <input type="number" min={0} max={200} value={t.buildings.gap} onChange={(e) => set('buildings', { gap: num(e.target.value, 0, 200, 3) })} /> m</label>
+          <label className="inline" title="How wide each house's front is (varied a little)">House width <LenInput min={2} max={200} value={t.buildings.frontage} onValue={(v) => set('buildings', { frontage: v })} /></label>
+          <label className="inline" title="How deep the houses are">Deep <LenInput min={2} max={200} value={t.buildings.depth} onValue={(v) => set('buildings', { depth: v })} /></label>
+          <label className="inline" title="The gap between houses (0: a terrace)">Gaps <LenInput min={0} max={200} value={t.buildings.gap} onValue={(v) => set('buildings', { gap: v })} /></label>
         </>}
         <span className="muted">{t.buildings.mode === 'along' ? 'Click a road or street.' : t.buildings.mode === 'block' ? (t.buildings.pick !== false ? 'Click in a block of streets: houses along its edges, yards behind.' : 'Click round the block; Enter or a double-click finishes.') : <>Drag out a building, or click its corners. <Help text="Drag: a building squared to the street. Or click corners for any shape; double-click ends." /></>}</span>{drafting}
       </>}
       {t.step === 'symbols' && <>
         <SymbolPicker value={t.symbols.sym} onChange={(sym) => { set('symbols', { sym }); rememberSymbol(sym); }} />
-        <label className="inline" title="Its size on the ground (Auto: chosen for the map's size)">Size <input type="number" min={0} max={100000} value={t.symbols.size || ''} placeholder="Auto" onChange={(e) => set('symbols', { size: num(e.target.value, 0, 100000, 0) })} data-testid="symbol-size" /> m</label>
+        <label className="inline" title="Its size on the ground (Auto: chosen for the map's size)">Size <LenInput min={0} max={100000} value={t.symbols.size} zeroBlank onBlank={() => set('symbols', { size: 0 })} placeholder="Auto" onValue={(v) => set('symbols', { size: v })} testId="symbol-size" /></label>
         <span className="muted">Click to place it.</span>
       </>}
       {t.step === 'names' && <>
@@ -382,20 +404,19 @@ function SeaLevels({ g, spaceId }: { g: NonNullable<FlatSettings['ground']>; spa
   const s = useStore();
   const sp = s.world?.get('map_space', spaceId);
   const now = sp ? calendarOfSpace(sp).toCivil(s.time).year : 0, working = s.flatFromYear;
-  const level = (v: string, d: number) => num(v, -11000, 9000, d);
-  const shown = seaIn(g, now), seas = g.seas ?? [];
+  const shown = seaIn(g, now), seas = g.seas ?? [], fu = useFieldUnit();
   // (D619, mapstudio-115) One name and one table for the sea's levels over time, as on the Earth's maps ("Sea level over
   // time": a date or year, its level, ×; "Add a date"). Here a level holds from its year until the next (the Earth's
   // rises or falls steadily between its dates): said in the help.
   return <div className="sea-flat" data-testid="sea-flat">
     <div className="sea-flat-head">Sea level over time <Help label="About sea level over time">Ground below the sea's level is sea. The first row is the level at first; from each year below on, the sea stands at that year's level until the next year. The map shows the shore of the year the timeline stands at.</Help></div>
     <table className="sea-level-table sea-keys">
-      <thead><tr><th>From</th><th>Sea level (m)</th><th /></tr></thead>
+      <thead><tr><th>From</th><th>Sea level ({fu.short})</th><th /></tr></thead>
       <tbody>
         <tr>
           <td title={working ? `Working in ${now}: the number you type is the sea's level from ${now} on; before, it stays as it was` : 'The level before any year below'}>{working ? `${now} (working in it)` : 'At first'}</td>
-          <td><input type="number" step={1} value={working ? shown : g.sea}
-            onChange={(e) => s.execute((w) => (working ? seaFrom(w, spaceId, now, level(e.target.value, shown)) : setFlat(w, spaceId, { ground: { sea: level(e.target.value, 0) } }, 'Change the sea level')))} data-testid="ground-sea" /></td>
+          <td><LenInput unit={false} step={1} min={-11000} max={9000} value={working ? shown : g.sea}
+            onValue={(v) => s.execute((w) => (working ? seaFrom(w, spaceId, now, v) : setFlat(w, spaceId, { ground: { sea: v } }, 'Change the sea level')))} testId="ground-sea" /></td>
           <td />
         </tr>
         {seas.map((e) => (
@@ -403,7 +424,7 @@ function SeaLevels({ g, spaceId }: { g: NonNullable<FlatSettings['ground']>; spa
             <td><input type="number" step={1} defaultValue={e.year} key={`y${e.year}`} aria-label="From the year" data-testid={`sea-year-year-${e.year}`}
               onBlur={(ev) => { const y = Math.round(Number(ev.target.value)); if (Number.isFinite(y) && ev.target.value.trim() && y !== e.year) s.execute((w) => seaYearMoved(w, spaceId, e.year, y)); else ev.target.value = String(e.year); }}
               onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }} /></td>
-            <td><input type="number" step={1} value={e.sea} onChange={(ev) => s.execute((w) => seaFrom(w, spaceId, e.year, level(ev.target.value, e.sea)))} data-testid={`sea-year-level-${e.year}`} /></td>
+            <td><LenInput unit={false} step={1} min={-11000} max={9000} value={e.sea} onValue={(v) => s.execute((w) => seaFrom(w, spaceId, e.year, v))} testId={`sea-year-level-${e.year}`} /></td>
             <td><button className="link" onClick={() => s.execute((w) => seaFrom(w, spaceId, e.year, null))} title="Remove this year" aria-label="Remove this year" data-testid={`sea-year-remove-${e.year}`}>×</button></td>
           </tr>
         ))}
@@ -411,7 +432,7 @@ function SeaLevels({ g, spaceId }: { g: NonNullable<FlatSettings['ground']>; spa
     </table>
     {!seas.some((e) => e.year === now) && <button className="small sea-add" onClick={() => s.execute((w) => seaFrom(w, spaceId, now, shown))} data-testid="sea-year-add"
       title={`A new row from ${now} (the year the timeline shows); its year can be changed in the row`}>Add a date</button>}
-    {seas.length > 0 && shown !== g.sea && <span className="muted" data-testid="sea-year-now">The map shows {now}: the sea at {shown} m.</span>}
+    {seas.length > 0 && shown !== g.sea && <span className="muted" data-testid="sea-year-now">The map shows {now}: the sea at {toField(shown, fu)} {fu.short}.</span>}
   </div>;
 }
 
@@ -438,10 +459,12 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   const t = s.flatTool.ground;
   const set = (patch: Partial<FlatToolState['ground']>) => s.set({ flatTool: { ...s.flatTool, ground: { ...t, ...patch } } });
   if (!f.ground) return <><span className="muted">This map has no ground yet.</span><button className="small primary" onClick={() => s.execute((w) => setFlat(w, spaceId, { ground: {}, look: f.look === 'plain' ? 'topographic' : f.look }, 'Give the map its ground'))} data-testid="ground-on">Give it ground</button></>;
-  const g = f.ground;
+  const g = f.ground, fu = fieldUnit(f.unit), hm = (m: number) => `${Math.round(toField(m, fu))} ${fu.short}`;
   const hs = heightsOf(s.world!, spaceId);
   // (flatcity-79) Relief starts from the map's size (60 m on a city, some hundreds of metres on a region) until typed.
-  const relief = t.reliefSet ? t.relief : Math.max(60, Math.min(3000, Math.round(Math.max(f.width, f.height) / 1000 / 10) * 10));
+  const relief0 = Math.max(60, Math.min(3000, Math.round(Math.max(f.width, f.height) / 1000 / 10) * 10));
+  // (D619) On a map in another unit the first relief is a round number of it (200 ft, not 196.85).
+  const relief = t.reliefSet ? t.relief : fu.metres === 1 ? relief0 : fromField(Math.round(toField(relief0, fu) / 10) * 10, fu);
   // (Working in a year, what is made or brushed changes the ground from that year on, D426.)
   const sp = s.world?.get('map_space', spaceId), now = sp ? calendarOfSpace(sp).toCivil(s.time).year : 0, from = s.flatFromYear ? now : null;
   const [pic, setPic] = useState<{ grey: Float32Array; w: number; h: number; url: string; low: number; high: number } | null>(null);
@@ -461,7 +484,7 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
     <span className="seg">{([['make', 'Whole land'], ['brush', 'Brushes']] as const).map(([id, name]) => <button key={id} className={`small ${t.mode === id ? 'on' : ''}`} onClick={() => set({ mode: id })} data-testid={`ground-mode-${id}`}>{name}</button>)}</span>
     {t.mode === 'make' ? <>
       <label className="inline">Land <select value={t.recipe} onChange={(e) => set({ recipe: e.target.value as FlatToolState['ground']['recipe'] })} data-testid="ground-recipe" title={GROUND_RECIPES.find((r) => r.id === t.recipe)?.hint}>{GROUND_RECIPES.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-      <label className="inline" title="From the lowest ground to the highest">Relief <input type="number" min={1} max={9000} value={relief} onChange={(e) => set({ relief: num(e.target.value, 1, 9000, 60), reliefSet: true })} data-testid="ground-relief" /> m</label>
+      <label className="inline" title="From the lowest ground to the highest">Relief <LenInput min={1} max={9000} value={relief} onValue={(v) => set({ relief: v, reliefSet: true })} testId="ground-relief" /></label>
       <label className="inline seed" title="The same variant makes the same ground">Variant <input type="number" min={1} value={t.seed} onChange={(e) => set({ seed: Math.max(1, Math.round(Number(e.target.value) || 1)) })} data-testid="ground-seed" /></label>
       {/* (flatcity-69) Another one: another variant, made at once (as Try another in the makers). */}
       <button className="small seed-again" onClick={() => { const seed = 1 + Math.floor(Math.random() * 99999); set({ seed }); s.execute((w) => applyRecipe(w, spaceId, t.recipe, seed, relief, from)); }} title="Another variant of this land, made at once (one Undo takes it back)" data-testid="ground-another">Another one</button>
@@ -469,15 +492,15 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       <label className="file-button small" title="A height picture: dark low, light high (PNG, JPEG)">Height picture…<input type="file" accept="image/*" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} data-testid="ground-picture" /></label>
       {pic && <div className="height-picture" data-testid="ground-picture-form">
         <img src={pic.url} alt="The height picture" />
-        <label className="inline">Black is <input type="number" value={pic.low} onChange={(e) => setPic({ ...pic, low: Number(e.target.value) })} data-testid="ground-picture-low" /> m</label>
-        <label className="inline">White is <input type="number" value={pic.high} onChange={(e) => setPic({ ...pic, high: Number(e.target.value) })} data-testid="ground-picture-high" /> m</label>
+        <label className="inline">Black is <LenInput value={pic.low} onValue={(v) => setPic({ ...pic, low: v })} testId="ground-picture-low" /></label>
+        <label className="inline">White is <LenInput value={pic.high} onValue={(v) => setPic({ ...pic, high: v })} testId="ground-picture-high" /></label>
         <span className="names-row"><button className="small primary" disabled={!Number.isFinite(pic.low) || !Number.isFinite(pic.high)} onClick={() => { s.execute((w) => heightsFromPicture(w, spaceId, pic.grey, pic.w, pic.h, pic.low, pic.high, from)); setPic(null); }} data-testid="ground-picture-use">Use it</button>
           <button className="small" onClick={() => setPic(null)}>Cancel</button></span>
       </div>}
     </> : <>
       <label className="inline">Brush <select value={t.brush} onChange={(e) => set({ brush: e.target.value as FlatToolState['ground']['brush'] })} data-testid="ground-brush" title={GROUND_BRUSHES.find((b) => b.id === t.brush)?.hint}>{GROUND_BRUSHES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-      <label className="inline">Size <input type="number" min={1} max={1e6} value={t.radius} onChange={(e) => set({ radius: num(e.target.value, 1, 1e6, 150) })} data-testid="ground-size" /> m</label>
-      <label className="inline">Strength <input type="number" min={0.1} max={9000} value={t.strength} onChange={(e) => set({ strength: num(e.target.value, 0.1, 9000, 10) })} data-testid="ground-strength" /> m</label>
+      <label className="inline">Size <LenInput min={1} max={1e6} value={t.radius} onValue={(v) => set({ radius: v })} testId="ground-size" /></label>
+      <label className="inline">Strength <LenInput min={0.1} max={9000} value={t.strength} onValue={(v) => set({ strength: v })} testId="ground-strength" /></label>
     </>}
     <SeaLevels g={g} spaceId={spaceId} />
     <GroundYears spaceId={spaceId} now={now} from={from} />
@@ -486,7 +509,7 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
     </select></label>
     {/* (flatcity-37) The four switches are Layers › Ground's (Contours, Colours by height, Hill shading, Spot heights). */}
     {/* (flatcity-67) The ground's size in plain words. */}
-    {hs && <span className="muted" data-testid="ground-range">{Math.round(hs.min) === Math.round(hs.max) ? `Flat, at ${Math.round(hs.min)} m` : `${Math.round(hs.min)} to ${Math.round(hs.max)} m high`} · ground detail every {g.cell} m</span>}
+    {hs && <span className="muted" data-testid="ground-range">{Math.round(hs.min) === Math.round(hs.max) ? `Flat, at ${hm(hs.min)}` : `${Math.round(toField(hs.min, fu))} to ${hm(hs.max)} high`} · ground detail every {fu.metres === 1 ? `${g.cell} m` : hm(g.cell)}</span>}
   </>;
 }
 
@@ -737,7 +760,7 @@ export function FlatThingProperties({ id }: { id: string }) {
   const here = useFlat();
   const t = thingById(s.world!, id);
   if (!here || !t) return <div className="muted pad">That is no longer on the map.</div>;
-  const { f } = here;
+  const { f } = here, fu = fieldUnit(f.unit);
   const up = (patch: Record<string, unknown>, label: string) => s.execute((w) => updateThing(w, t.id, { props: patch }, label));
   const layers = f.layers.filter((l) => l.group === KIND_GROUP[t.kind]), locked = t.props.locked === true;
   const what = t.kind === 'road' ? roadClass(t.props.cls).name : t.kind === 'area' ? coverOf(t.props.cover).name : t.kind === 'building' ? buildingClass(t.props.cls).name : t.kind === 'name' ? nameKind(t.props.nk).name : t.kind === 'symbol' ? symbolName(String(t.props.sym)) : t.kind === 'picture' ? (t.props.pin ? 'Photo pin' : 'Picture') : t.kind === 'river' ? 'River' : 'Lake';
@@ -751,18 +774,18 @@ export function FlatThingProperties({ id }: { id: string }) {
       {layers.length > 1 && <label>Layer<select value={t.layer} onChange={(e) => s.execute((w) => updateThing(w, t.id, { layer: e.target.value }, 'Move to another layer'))}>{layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
       {t.kind === 'road' && <>
         <label>Kind<select value={roadClass(t.props.cls).id} onChange={(e) => up({ cls: e.target.value, width: undefined }, 'Change the road')} data-testid="flat-road-class">{kindOptions(s.world!, 'road', t.props.cls)}</select></label>
-        <label>Width (m)<NumberField min={0.5} step={0.5} def={roadClass(t.props.cls).width} value={Number(t.props.width ?? roadClass(t.props.cls).width)} onCommit={(n) => up({ width: num(String(n), 0.5, 500, 8) }, 'Change the width')} testId="flat-road-width" /></label>
+        <label>Width ({fu.short})<LenField min={0.5} step={0.5} def={roadClass(t.props.cls).width} value={Number(t.props.width ?? roadClass(t.props.cls).width)} onCommit={(n) => up({ width: num(String(n), 0.5, 500, 8) }, 'Change the width')} testId="flat-road-width" /></label>
         {overWater(roadClass(t.props.cls)) !== 'none' && <label className="check"><input type="checkbox" checked={t.props.bridges !== false} onChange={(e) => up({ bridges: e.target.checked }, 'Bridges')} /> {overWater(roadClass(t.props.cls)) === 'tunnel' ? 'Tunnels under water' : 'Bridges over water'}</label>}
         <label className="check"><input type="checkbox" checked={!!t.props.straight} onChange={(e) => up({ straight: e.target.checked }, 'Straight')} /> Straight</label>
         <label className="check"><input type="checkbox" checked={t.props.label !== false} onChange={(e) => up({ label: e.target.checked }, 'Name along it')} /> Its name along it</label>
       </>}
       {t.kind === 'river' && <div className="two">
-        <label>At its source (m)<NumberField min={0.5} def={2} value={Number(t.props.source ?? 2)} onCommit={(n) => up({ source: num(String(n), 0.5, 20000, 2) }, 'Change the river')} /></label>
-        <label>At its mouth (m)<NumberField min={0.5} def={12} value={Number(t.props.mouth ?? 12)} onCommit={(n) => up({ mouth: num(String(n), 0.5, 20000, 12) }, 'Change the river')} testId="flat-river-mouth" /></label>
+        <label>At its source ({fu.short})<LenField min={0.5} def={2} value={Number(t.props.source ?? 2)} onCommit={(n) => up({ source: num(String(n), 0.5, 20000, 2) }, 'Change the river')} /></label>
+        <label>At its mouth ({fu.short})<LenField min={0.5} def={12} value={Number(t.props.mouth ?? 12)} onCommit={(n) => up({ mouth: num(String(n), 0.5, 20000, 12) }, 'Change the river')} testId="flat-river-mouth" /></label>
       </div>}
       {t.kind === 'area' && <>
         <label>Kind<select value={coverOf(t.props.cover).id} onChange={(e) => up({ cover: e.target.value }, 'Change the land')} data-testid="flat-area-cover">{kindOptions(s.world!, 'area', t.props.cover)}</select></label>
-        <label>Spacing (m) <Help text="How far apart its trees or pattern marks are." /><NumberField min={1} def={coverOf(t.props.cover).spacing} value={Number(t.props.spacing ?? coverOf(t.props.cover).spacing)} onCommit={(n) => up({ spacing: num(String(n), 1, 10000, 10) }, 'Change the spacing')} /></label>
+        <label>Spacing ({fu.short}) <Help text="How far apart its trees or pattern marks are." /><LenField min={1} def={coverOf(t.props.cover).spacing} value={Number(t.props.spacing ?? coverOf(t.props.cover).spacing)} onCommit={(n) => up({ spacing: num(String(n), 1, 10000, 10) }, 'Change the spacing')} /></label>
         {/* (D549, properties-114) "Seed" in plain words, with a Shuffle beside the number. */}
         <label title="Which of the many ways the trees or the pattern are laid out">Arrangement<span className="row-inline"><NumberField min={1} def={1} value={Number(t.props.seed ?? 1)} onCommit={(n) => up({ seed: Math.max(1, Math.round(n || 1)) }, 'Change the arrangement')} /><button type="button" className="small" onClick={() => up({ seed: Number(t.props.seed ?? 1) + 1 }, 'Shuffle the arrangement')} title="Another arrangement" data-testid="flat-shuffle">Shuffle</button></span></label>
       </>}
@@ -773,14 +796,14 @@ export function FlatThingProperties({ id }: { id: string }) {
       {t.kind === 'symbol' && <>
         <label>Symbol</label><SymbolPicker value={String(t.props.sym ?? 'marker')} onChange={(sym) => up({ sym }, 'Change the symbol')} />
         <label title="Symbol: readable at any zoom. Crown or post: true size, hidden from far out.">Drawn as<select value={t.props.plan === 'crown' || t.props.plan === 'post' ? String(t.props.plan) : ''} onChange={(e) => up({ plan: e.target.value || undefined }, 'Change how it is drawn')} data-testid="flat-symbol-plan"><option value="">Its symbol</option><option value="crown">A tree's crown, true to size</option><option value="post">A post, true to size</option></select></label>
-        <label>Size on the ground (m)<NumberField min={0.1} def={30} value={Number(t.props.size ?? 30)} onCommit={(n) => up({ size: num(String(n), 0.1, 1e6, 30) }, 'Change the size')} testId="flat-symbol-size" /></label>
+        <label>Size on the ground ({fu.short})<LenField min={0.1} def={30} value={Number(t.props.size ?? 30)} onCommit={(n) => up({ size: num(String(n), 0.1, 1e6, 30) }, 'Change the size')} testId="flat-symbol-size" /></label>
         <label>Turned (°)<NumberField def={0} value={Number(t.props.rot ?? 0)} onCommit={(n) => up({ rot: num(String(n), -360, 360, 0) }, 'Turn the symbol')} /></label>
         <label>Colour<input type="color" value={String(t.props.colour ?? '#2b2620')} onChange={(e) => up({ colour: e.target.value }, 'Change the colour')} /></label>
         <OwnPicture value={t.props.file ? String(t.props.file) : ''} onChange={(file) => up({ file: file || undefined }, file ? 'Give the symbol a picture of your own' : 'Back to the drawn symbol')} />
       </>}
       {t.kind === 'name' && <>
         <label>Kind<select value={nameKind(t.props.nk).id} onChange={(e) => up({ nk: e.target.value }, 'Change the name')}>{kindOptions(s.world!, 'name', t.props.nk)}</select></label>
-        <label>Size on the ground (m)<NumberField min={0.5} def={nameKind(t.props.nk).size} value={Number(t.props.size ?? nameKind(t.props.nk).size)} onCommit={(n) => up({ size: num(String(n), 0.5, 1e6, 30) }, 'Change the size')} testId="flat-name-size" /></label>
+        <label>Size on the ground ({fu.short})<LenField min={0.5} def={nameKind(t.props.nk).size} value={Number(t.props.size ?? nameKind(t.props.nk).size)} onCommit={(n) => up({ size: num(String(n), 0.5, 1e6, 30) }, 'Change the size')} testId="flat-name-size" /></label>
         <label>Turned (°)<NumberField def={0} value={Number(t.props.rot ?? 0)} onCommit={(n) => up({ rot: num(String(n), -360, 360, 0) }, 'Turn the name')} /></label>
         <label className="check"><input type="checkbox" checked={!!t.props.fixed} onChange={(e) => up({ fixed: e.target.checked }, e.target.checked ? 'Keep it where it is' : 'Let it move out of the way')} /> Stays where put</label>
       </>}
@@ -788,7 +811,7 @@ export function FlatThingProperties({ id }: { id: string }) {
         {t.props.file ? <Thumb file={String(t.props.file)} big /> : null}
         {!t.props.pin && <>
           {t.props.on !== 'screen' ? <div className="two">
-            <label>Width (m)<NumberField min={0.1} value={Math.round(Number(t.props.w ?? 100) * 10) / 10} onCommit={(n) => { const w = num(String(n), 0.1, 1e7, 100), k = w / Number(t.props.w ?? 100); up({ w, h: Number(t.props.h ?? 100) * k }, 'Resize the picture'); }} testId="flat-picture-width" /></label>
+            <label>Width ({fu.short})<LenField min={0.1} value={Math.round(Number(t.props.w ?? 100) * 10) / 10} onCommit={(n) => { const w = num(String(n), 0.1, 1e7, 100), k = w / Number(t.props.w ?? 100); up({ w, h: Number(t.props.h ?? 100) * k }, 'Resize the picture'); }} testId="flat-picture-width" /></label>
             <label>Turned (°)<NumberField def={0} value={Number(t.props.rot ?? 0)} onCommit={(n) => up({ rot: num(String(n), -360, 360, 0) }, 'Turn the picture')} /></label>
           </div> : <label>Width (share of the frame)<NumberField min={0.02} max={1} step={0.01} value={Number(t.props.w ?? 0.25)} onCommit={(n) => up({ w: num(String(n), 0.02, 1, 0.25) }, 'Resize the picture')} /></label>}
           <label>Opacity<input type="range" min={0} max={1} step={0.05} value={Number(t.props.opacity ?? 1)} onChange={(e) => up({ opacity: Number(e.target.value) }, 'Change the opacity')} data-testid="flat-picture-opacity" /></label>
@@ -810,12 +833,12 @@ export function FlatThingProperties({ id }: { id: string }) {
       <PropGroup id="flat:actions" title="Arrange">
       <div className="buttons flat-thing-actions">
       {/* (flatcity-44) Repeat this…: the Repeat tool, with this thing as what is repeated. */}
-      {!(t.kind === 'picture' && t.props.on === 'screen') && <button className="small" onClick={() => { enterRepeat(); store.set({ tool: 'build', flatTool: { ...store.flatTool, step: 'repeat' }, flatDraft: [], selection: null }); }} title="Place it again and again: along a line, in an area, round a ring (the Repeat tool, with this ready)" data-testid="flat-thing-repeat">Repeat this…</button>}
+      {!(t.kind === 'picture' && t.props.on === 'screen') && <button className="small" onClick={() => { enterRepeat(); store.set({ tool: 'build', flatTool: { ...store.flatTool, step: 'repeat' }, flatDraft: [], selection: null }); }} title="Place it again and again: along a line, in an area, round a ring (Copies, with this ready)" data-testid="flat-thing-repeat">Repeat this…</button>}
       {/* (flatcity-41, D584) The side view along a street or river, or across a building. */}
       {(t.kind === 'road' || t.kind === 'river' || t.kind === 'building') && <button className="small" onClick={() => sideAlong(t)} title={t.kind === 'building' ? 'Its buildings seen from the side, along a line across it' : 'Its buildings seen from the side, along it from end to end'} data-testid="flat-thing-side">Side view {t.kind === 'building' ? 'across it' : 'along it'}</button>}
       {/* (flatcity-28) A copy of one thing, beside it and chosen (Ctrl+C, Ctrl+V do the same). */}
       <button className="small" onClick={() => pasteCopied([t.id])} title="A copy beside it, chosen: drag it where it belongs (Ctrl+C, then Ctrl+V)" data-testid="flat-thing-copy">Copy</button>
-      {!(t.kind === 'picture' && t.props.on === 'screen') && <button className="small" onClick={() => void saveAsStamp([t.id], t.name)} title="Place it again with the Stamp tool, anywhere, turned, at any size." data-testid="flat-thing-stamp">Save as a stamp…</button>}
+      {!(t.kind === 'picture' && t.props.on === 'screen') && <button className="small" onClick={() => void saveAsStamp([t.id], t.name)} title="Place it again with Copies, anywhere, turned, at any size." data-testid="flat-thing-stamp">Save as a stamp…</button>}
       </div>
       {t.kind !== 'name' && t.kind !== 'symbol' && !(t.kind === 'picture' && t.props.on === 'screen') && t.geom.length >= 4 && <TurnSize ids={[t.id]} free={!locked} onDone={(now) => { if (now[0]) s.set({ selection: { kind: 'flat', id: now[0] } }); }} />}
       <label className="check" title="Can't be moved, reshaped or deleted, by hand or by any tool."><input type="checkbox" checked={locked} onChange={(e) => up({ locked: e.target.checked ? true : undefined }, e.target.checked ? 'Lock' : 'Unlock')} data-testid="flat-thing-locked" /> Locked</label>
@@ -836,16 +859,17 @@ export function FlatThingLooks({ id }: { id: string }) {
   const t = thingById(s.world!, id);
   if (!here || !t) return <div className="muted pad">That is no longer on the map.</div>;
   const up = (patch: Record<string, unknown>, label: string) => s.execute((w) => updateThing(w, t.id, { props: patch }, label));
+  const fu = fieldUnit(here.f.unit);
   return (
     <div className="flat-thing flat-thing-looks" data-testid="flat-thing-looks">
       <h3>{t.name || t.kind}</h3>
       {t.kind === 'road' && <>
         <label>Kind<select value={roadClass(t.props.cls).id} onChange={(e) => up({ cls: e.target.value, width: undefined }, 'Change the road')}>{kindOptions(s.world!, 'road', t.props.cls)}</select></label>
-        <label>Width (m)<NumberField min={0.5} step={0.5} def={roadClass(t.props.cls).width} value={Number(t.props.width ?? roadClass(t.props.cls).width)} onCommit={(n) => up({ width: num(String(n), 0.5, 500, 8) }, 'Change the width')} testId="flat-looks-road-width" /></label>
+        <label>Width ({fu.short})<LenField min={0.5} step={0.5} def={roadClass(t.props.cls).width} value={Number(t.props.width ?? roadClass(t.props.cls).width)} onCommit={(n) => up({ width: num(String(n), 0.5, 500, 8) }, 'Change the width')} testId="flat-looks-road-width" /></label>
       </>}
       {t.kind === 'river' && <div className="two">
-        <label>At its source (m)<NumberField min={0.5} def={2} value={Number(t.props.source ?? 2)} onCommit={(n) => up({ source: num(String(n), 0.5, 20000, 2) }, 'Change the river')} /></label>
-        <label>At its mouth (m)<NumberField min={0.5} def={12} value={Number(t.props.mouth ?? 12)} onCommit={(n) => up({ mouth: num(String(n), 0.5, 20000, 12) }, 'Change the river')} /></label>
+        <label>At its source ({fu.short})<LenField min={0.5} def={2} value={Number(t.props.source ?? 2)} onCommit={(n) => up({ source: num(String(n), 0.5, 20000, 2) }, 'Change the river')} /></label>
+        <label>At its mouth ({fu.short})<LenField min={0.5} def={12} value={Number(t.props.mouth ?? 12)} onCommit={(n) => up({ mouth: num(String(n), 0.5, 20000, 12) }, 'Change the river')} /></label>
       </div>}
       {t.kind === 'area' && <label>Kind<select value={coverOf(t.props.cover).id} onChange={(e) => up({ cover: e.target.value }, 'Change the land')}>{kindOptions(s.world!, 'area', t.props.cover)}</select></label>}
       {t.kind === 'building' && <>
