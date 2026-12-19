@@ -4,6 +4,7 @@
 import { type Instant, type Calendar, compare, diff, add, fromApproxYear, instant, fromStore, MS_PER_DAY } from '../core-time/index.ts';
 import * as cmd from '../domain/commands.ts';
 import type { World } from '../world-model/world.ts';
+import { takesPartOf, setTakesPart, partOfLine, sameOne, type TakesPart } from '../domain/takes-part.ts';
 
 /** A date other events start or end at, where a stop dragged near it is drawn to. */
 export interface Snap { y: number; t: Instant }
@@ -70,6 +71,12 @@ export interface StopDrop {
   others: readonly string[];
   /** Whether the story line has a line for each group (else a line moved onto changes no group). */
   byGroups: boolean;
+  /**
+   * (D628) Whether it has a line for each who takes part: onto another one's line, the one of the line it left no longer
+   * takes part and that one does (onto Other events: only the one left). `partOf`: who a line is for (as written).
+   */
+  byParts?: boolean;
+  partOf?: (line: string) => TakesPart | null;
 }
 export interface DropPlan {
   /** The event dragged. */
@@ -78,6 +85,8 @@ export interface DropPlan {
   retime: cmd.Retimed[];
   /** Groups changed, each as moveEventToGroup takes it (null: no group). */
   groups: Array<{ id: string; from: string | null; to: string | null }>;
+  /** (D628) Who takes part, set anew for these events (lines for each who takes part). */
+  parts: Array<{ id: string; list: TakesPart[] }>;
   /** The event drawn on its own until now (its Properties' setting), put back with the others to go inside. */
   unApart: boolean;
   /** The undo step's name. */
@@ -100,8 +109,26 @@ export function planStopDrop(world: World, d: StopDrop, fmt: (t: Instant) => str
   const groups: DropPlan['groups'] = [];
   let unApart = false;
   let label: string;
-  const toLine = d.line !== null && d.line !== d.from && d.byGroups ? d.line : null;
-  if (toLine !== null) {
+  const toLine = d.line !== null && d.line !== d.from && (d.byGroups || d.byParts) ? d.line : null;
+  // (D628) Onto another one's line: who takes part changed, not the groups.
+  const parts: DropPlan['parts'] = [];
+  const partOf = (line: string) => (line === cmd.UNGROUPED ? null : d.partOf?.(line) ?? partOfLine(line));
+  const partName = (one: TakesPart) => ('entity' in one ? world.get('entity', one.entity)?.name ?? 'it' : one.name);
+  if (toLine !== null && d.byParts) {
+    const from = partOf(d.from), to = partOf(toLine);
+    for (const id of [d.id, ...d.others]) {
+      const e = world.get('event', id);
+      if (!e) continue;
+      const had = takesPartOf(e.presentation, world);
+      if (to && had.some((o) => sameOne(o, to))) {
+        if (id === d.id) throw new Error(`${partName(to)} already takes part in "${e.name}".`);
+        if (!from) continue;
+      }
+      const list = had.filter((o) => !from || !sameOne(o, from));
+      if (to && !list.some((o) => sameOne(o, to))) list.push(to);
+      if (list.length !== had.length || list.some((o, i) => !sameOne(o, had[i]))) parts.push({ id, list });
+    }
+  } else if (toLine !== null) {
     groups.push({ id: d.id, from: grp(d.from), to: grp(toLine) });
     for (const o of d.others) groups.push({ id: o, from: grp(d.from) !== null && cmd.groupsOfEvent(world, o).includes(d.from) ? d.from : null, to: grp(toLine) });
   }
@@ -125,6 +152,9 @@ export function planStopDrop(world: World, d: StopDrop, fmt: (t: Instant) => str
     if (apartGroup) throw new Error(`The events of "${world.get('event_group', apartGroup)?.name ?? 'its group'}" never go inside longer ones (the group's setting).`);
     unApart = cmd.eventApart(ev.presentation);
     label = `Put "${ev.name}" inside "${h.name}"`;
+  } else if (toLine !== null && d.byParts) {
+    const to = partOf(toLine), from = partOf(d.from), what = d.others.length ? `${d.others.length + 1} events` : `"${ev.name}"`;
+    label = to ? `${what} to ${partName(to)}` : `${from ? `${partName(from)} out of ` : ''}${what}`;
   } else if (toLine !== null) {
     const name = grp(toLine) ? world.get('event_group', toLine)?.name ?? 'the group' : 'no group';
     label = `${d.others.length ? `${d.others.length + 1} events` : `"${ev.name}"`} to ${grp(toLine) ? `"${name}"` : name}`;
@@ -138,7 +168,7 @@ export function planStopDrop(world: World, d: StopDrop, fmt: (t: Instant) => str
       retime.push({ id, start: by(fromStore(e.start_day, e.start_ms)), end: e.end_day !== null ? by(fromStore(e.end_day, e.end_ms ?? 0)) : null, carry: by });
     }
   }
-  return { id: d.id, retime, groups, unApart, label };
+  return { id: d.id, retime, groups, parts, unApart, label };
 }
 
 /**
@@ -147,6 +177,7 @@ export function planStopDrop(world: World, d: StopDrop, fmt: (t: Instant) => str
  */
 export function applyDrop(plan: DropPlan, run: (fn: (w: World) => cmd.CommandResult) => unknown): void {
   for (const g of plan.groups) run((w) => cmd.moveEventToGroup(w, g.id, g.from, g.to));
+  for (const p of plan.parts) run((w) => setTakesPart(w, p.id, p.list, plan.label));
   if (plan.retime.length) run((w) => cmd.retimeEvents(w, plan.retime, plan.label));
   if (plan.unApart) run((w) => cmd.setEventApart(w, plan.id, false));
 }

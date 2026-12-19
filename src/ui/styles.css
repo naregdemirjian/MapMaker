@@ -1534,6 +1534,11 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .story-design .sd-colour input[type=range] { flex: 1; }
 .story-design .sd-colour-opacity { flex: 1; display: flex; align-items: center; gap: 4px; }
 .story-design .sd-colour-opacity::before { content: 'Opacity'; font-size: 11px; opacity: 0.7; }
+/* (D628) In a narrow panel the opacity goes under the colour, its slider kept wide enough to use (it was squeezed to a few pixels, under its name). */
+.story-design .sd-colour-pick { flex: 1; min-width: 0; flex-wrap: wrap; row-gap: 4px; }
+.story-design .sd-colour-pick .sd-colour-opacity { flex: 1 1 120px; min-width: 120px; }
+.story-design .sd-colour-pick .sd-colour-opacity input[type=range] { flex: 1; min-width: 40px; }
+.story-design .sd-colour-pick .sd-colour-opacity::before { flex: none; }
 .story-design .sd-none { font-size: 11px; opacity: 0.75; }
 .story-design .sd-note { font-size: 12px; color: var(--muted); margin: 4px 0 8px; }
 .story-design .sd-list { display: grid; gap: 2px; }

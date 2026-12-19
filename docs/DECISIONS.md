@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D628. Story line step 2, second half: a line for each who takes part (19 December 2026)
+
+**Why.** `docs/STORYLINE_PLAN.md` step 2: who takes part is kept on events (D624); now the story line draws it.
+
+**What.**
+- **A line for: Each who takes part** (`StorySettings.lines: 'takesPart'`; design panel, the bar's ☰). Each one ticked
+  in an event's Properties has a line (`domain/takes-part.ts`: `partLine`, a thing of the map by its id, a typed name
+  whatever its letters' case); lines in the order they first take part (at one date by name), then Other events
+  (events with nobody ticked). An event with several is on each of their lines, joined by the existing bridge (lines
+  meeting is step 3). Named as the map names the thing now (a typed name as first written), in its map colour where
+  the look colours lines by group; hidden one by one as other lines (their look); the key lists them; the line's own
+  look in the Chosen tab ("Line").
+- **Dropped onto another one's line** (D626's drag): the one of the line it left no longer takes part and the one of
+  the line it lands on does; onto Other events, only the one left goes. Refused, saying so, where that one already
+  takes part. One undo step (`setTakesPart` through `applyDrop`). Others chosen with it follow the same rule.
+- **Pull out as a side story** in this mode turns the story line to a line per group, as from one story, and says so.
+- Old story lines read as before (`lines` missing or unknown: one story); no project format change.
+- **Mended:** in the narrow design panel the colour control's "Opacity" slider was squeezed to 6 px under its name;
+  the opacity now goes under the colour when room is short (slider at least 40 px).
+
+**Checked.** `test/story-parts.test.ts` (4: keys, order and names; setting kept, old read as before; an event on two
+lines bridged, nobody on Other events; drops: to another, refused, onto Other events, a typed name, one undo).
+Type check; `npm test` 1,397 pass; build. Test browser at 1,916 × 1,118: the Mongols with 16 events ticked
+(8 lines and Other events; Battle of the Indus bridged from Genghis Khan to Jalal ad-Din); an invented history of 6
+events (Aria, Bren, the Northern League, Cato; 3 bridges; a comet on Other events): "Cato crowned" dropped on Bren's
+line (Bren then, one undo back), "Aria meets Bren" onto Bren's line refused, "Aria leaves home" onto Other events;
+the key listing the five lines. Pictures: `story/2b-lines/`.
+
+**Not done / noticed.** A line is not named as at each date (Properties does that). Zoomed out, the same events
+gathered on two lines are not bridged (as with groups). A typed "Kublai" is a name, not the map's "Kublai Khan"
+(D624). Double-click by a participant's line does not tick them in New event.
+
 ### D627. Story line step 5: designs for publishing (ready-made charts, icons for types, a title and a key, a quote, page sizes)
 
 **Why.** The plan's step 5 (D377's "designs"): start a story line from one of the seven charts, and make it fit to publish.

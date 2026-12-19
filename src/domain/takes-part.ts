@@ -95,3 +95,49 @@ export function suggestedTakesPart(world: World, eventId: string): string[] {
   }
   return out;
 }
+
+// (D628, story line step 2, second half) A line for each who takes part: each one's line is named by a key, the
+// same for a thing of the map at every event (by its id) and for a typed name whatever its letters' case.
+const PART = 'part:';
+
+/** The story line's line of one who takes part. */
+export const partLine = (one: TakesPart) => ('entity' in one ? `${PART}e:${one.entity}` : `${PART}n:${one.name.toLowerCase()}`);
+/** Whether a line is one who takes part's. */
+export const isPartLine = (line: string | null | undefined): line is string => !!line && line.startsWith(PART);
+/** Who a line is for (a typed name in small letters: `sameOne` takes it as the same name); null: not such a line. */
+export function partOfLine(line: string | null | undefined): TakesPart | null {
+  if (!isPartLine(line)) return null;
+  const rest = line.slice(PART.length);
+  if (rest.startsWith('e:') && rest.length > 2) return { entity: rest.slice(2) };
+  if (rest.startsWith('n:') && rest.length > 2) return { name: rest.slice(2) };
+  return null;
+}
+
+/** One who takes part as a line: who, its key, and the date (in years) of the first event it is on. */
+export interface PartLine { line: string; one: TakesPart; first: number }
+
+/**
+ * The lines of those who take part in the events given (each event: its start in years, who takes part), in the order
+ * they first take part (at one date: by name); a typed name as first written.
+ */
+export function partLines(events: Iterable<{ t0: number; parts: readonly TakesPart[] }>, nameOf: (one: TakesPart) => string): PartLine[] {
+  const by = new Map<string, PartLine>();
+  for (const e of events) for (const one of e.parts) {
+    const line = partLine(one), had = by.get(line);
+    if (!had) by.set(line, { line, one, first: e.t0 });
+    else if (e.t0 < had.first) had.first = e.t0;
+  }
+  return [...by.values()].sort((a, b) => a.first - b.first || nameOf(a.one).localeCompare(nameOf(b.one)) || (a.line < b.line ? -1 : 1));
+}
+
+/** The name of one who takes part's line: a thing of the map's own name, or the name as typed at the first event it is on. */
+export function partLineName(world: World, line: string): string | null {
+  const one = partOfLine(line);
+  if (!one) return null;
+  if ('entity' in one) return world.get('entity', one.entity)?.name ?? null;
+  for (const e of world.all('event').sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms)) {
+    const hit = takesPartOf(e.presentation).find((o) => sameOne(o, one));
+    if (hit && 'name' in hit) return hit.name;
+  }
+  return one.name;
+}

@@ -25,6 +25,7 @@ import { iconPath, iconTransform } from '../story-icons.ts';
 import { pageOf, pageShape, pageFit, pagePixels } from '../story-pages.ts';
 import { pinAnchor, pinnedPlace, pinAt, moveTo, nearestEvent, type Anchor } from '../story-pin.ts';
 import { snapNear, dateAt, dropAt, planStopDrop, applyDrop, pullOut, type Snap, type DropPlan } from '../story-move.ts';
+import { takesPartOf, partLine, partLines, type TakesPart } from '../../domain/takes-part.ts';
 
 const ONE = '__story';
 /** (D627) The least a stop is drawn when a type has an icon on it (the icon needs room). */
@@ -116,7 +117,7 @@ export function itemBox(i: StoryItem, xOf: (t: number) => number, stack: string,
   return { x0, y0: i.y, x1: x0 + w, y1: i.y + lines.length * i.size * 1.2 };
 }
 
-interface Built { laid: SLLaid; labels: Map<string, Label>; info: Map<string, { name: string; color: string }>; inactive: Set<string>; names: Map<string, string>; f: Fonts; m: Partial<SLMetrics>; spans: Map<string, SectionSpan & { head: string; date: string }>; secFont: string; sub: string; keyData: KeyData }
+interface Built { laid: SLLaid; labels: Map<string, Label>; info: Map<string, { name: string; color: string }>; inactive: Set<string>; names: Map<string, string>; f: Fonts; m: Partial<SLMetrics>; spans: Map<string, SectionSpan & { head: string; date: string }>; secFont: string; sub: string; keyData: KeyData; /** (D628) Who each one's line is for. */ parts: Map<string, TakesPart> }
 
 /** (D623) A section added to the story line being viewed (one undo step). */
 export function addSection(sec: Omit<StorySection, 'id'>, label: string): void {
@@ -311,7 +312,7 @@ export function StoryLine() {
   }, []);
 
   const { items: _items, ...shape } = settings;
-  const key = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('meta'), world.tableRevision('event_group_member'), world.tableRevision('event_type'), s.branch, (s.eventFilter ?? ['*']).join(','),
+  const key = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('meta'), world.tableRevision('event_group_member'), world.tableRevision('event_type'), world.tableRevision('entity'), s.branch, (s.eventFilter ?? ['*']).join(','),
     step, JSON.stringify(shape), s.engine?.revision ?? 0, calendarNow().id ?? '', namesAll && exporting ? 'all' : '', Math.round(size.h / 40)].join('|');
   const built: Built = useMemo(() => {
     const f = fontsOf(st);
@@ -322,6 +323,9 @@ export function StoryLine() {
     const typesUsed = new Set<string>();
     // (D623) An event made a section is drawn as its band, not as a stop.
     const sectionEvents = new Set(settings.sections.map((x) => x.event).filter((x): x is string => !!x));
+    // (D628) A line for each who takes part: who takes part in each event drawn, and the lines in the order they first do.
+    const byParts = settings.lines === 'takesPart', partsOf: Array<{ t0: number; parts: TakesPart[] }> = [];
+    const partName = (one: TakesPart) => ('entity' in one ? world.get('entity', one.entity)?.name ?? '' : one.name);
     for (const e of world.all('event')) {
       if (!listedHere(e) || !cmd.eventShown(world, e.id, filter) || sectionEvents.has(e.id)) continue;
       const look = settings.looks[e.id] ?? {};
@@ -341,7 +345,9 @@ export function StoryLine() {
       typesUsed.add(e.type_id);
       labels.set(e.id, label);
       const gs = cmd.groupsOfEvent(world, e.id).filter((g) => known.has(g));
-      const lines = settings.lines === 'groups' ? (gs.length ? gs : [cmd.UNGROUPED]) : [ONE];
+      const parts = byParts ? takesPartOf(e.presentation, world) : [];
+      if (parts.length) partsOf.push({ t0, parts });
+      const lines = settings.lines === 'groups' ? (gs.length ? gs : [cmd.UNGROUPED]) : byParts ? (parts.length ? parts.map(partLine) : [cmd.UNGROUPED]) : [ONE];
       evs.push({
         id: e.id, t0, t1: t1 !== null && t1 > t0 ? t1 : null, lines, kin: gs, box: { w: label.w, h: label.h },
         titleW: textWidth(name, f.title) + (st.names.dates ? textWidth(date, f.date) + 12 : 0) + 30, pillW: textWidth(label.pill, f.name),
@@ -350,7 +356,8 @@ export function StoryLine() {
       });
       first = Math.min(first, t0); last = Math.max(last, t1 ?? t0);
     }
-    const lines = settings.lines === 'groups' ? [...groups.map((g) => g.id), cmd.UNGROUPED] : [ONE];
+    const partList = byParts ? partLines(partsOf, partName) : [];
+    const lines = settings.lines === 'groups' ? [...groups.map((g) => g.id), cmd.UNGROUPED] : byParts ? [...partList.map((p) => p.line), cmd.UNGROUPED] : [ONE];
     const pxPerYear = last > first ? (Math.max(4, evs.length) * step * 1.5) / (last - first) : 1;
     const m: Partial<SLMetrics> = {
       stem: st.names.stem, stop: Math.max(st.stops.size, Object.values(settings.typeLooks).some((t) => iconPath(t.icon)) ? ICON_STOP : 0), line: st.lines.width, laneGap: st.layout.laneGap, lineGap: st.layout.lineGap, bend: st.layout.bendLength,
@@ -382,16 +389,18 @@ export function StoryLine() {
       { ruler: settings.ruler, step, pxPerYear, lines, folded: new Set(settings.folded), m, sections });
     const info = new Map<string, { name: string; color: string }>([[ONE, { name: '', color: st.lines.color }], [cmd.UNGROUPED, { name: 'Other events', color: st.lines.color }]]);
     for (const g of groups) info.set(g.id, { name: g.name, color: g.color });
+    // (D628) Each one's line named as the map names it now (a typed name as first written), in its colour on the map.
+    for (const p of partList) info.set(p.line, { name: partName(p.one) || 'Someone', color: ('entity' in p.one ? world.get('entity', p.one.entity)?.color : '') || st.lines.color });
     // (D627) A title's second line, and the key: each group's line and each type of event drawn (a colour in use, or an icon).
     const sub = first < last || evs.length ? `${yearText(first)}${last > first ? ` \u2013 ${yearText(last)}` : ''} \u00B7 ${evs.length} ${evs.length === 1 ? 'event' : 'events'}` : '';
     const keyData: KeyData = { lines: [], types: [] };
-    if (settings.lines === 'groups') for (const l of lines) if (used.has(l) && !settings.lineLooks[l]?.hidden) keyData.lines.push({ kind: 'line', label: info.get(l)?.name || 'Other events', color: colour(settings.lineLooks[l]?.color ?? (st.lines.colorBy === 'group' ? info.get(l)?.color ?? st.lines.color : st.lines.color), '#6b9bd1') });
+    if (settings.lines !== 'one') for (const l of lines) if (used.has(l) && !settings.lineLooks[l]?.hidden) keyData.lines.push({ kind: 'line', label: info.get(l)?.name || 'Other events', color: colour(settings.lineLooks[l]?.color ?? (st.lines.colorBy === 'group' ? info.get(l)?.color ?? st.lines.color : st.lines.color), '#6b9bd1') });
     for (const t of eventTypesOf(world)) {
       if (!typesUsed.has(t.id)) continue;
       const icon = settings.typeLooks[t.id]?.icon, col = typeColor(world, t.id);
       if (icon || (st.stops.colorBy === 'type' && col)) keyData.types.push({ kind: 'type', label: t.name, color: colour(col ?? st.lines.color), ...(icon ? { icon } : {}) });
     }
-    return { laid, labels, info, inactive, names, f, m, spans, secFont, sub, keyData };
+    return { laid, labels, info, inactive, names, f, m, spans, secFont, sub, keyData, parts: new Map(partList.map((p) => [p.line, p.one])) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const { laid, labels, info, inactive, names, f, spans, secFont } = built;
@@ -405,7 +414,7 @@ export function StoryLine() {
 
   // Kept in view: sideways within the line's length, up and down in the middle when it all fits.
   // (With a line for each group: room at the left for their names.)
-  const lead = settings.lines === 'groups' && st.layout.lineNames ? 130 : 0;
+  const lead = settings.lines !== 'one' && st.layout.lineNames ? 130 : 0;
   const maxX = Math.max(0, laid.width + lead - size.w), ox = Math.max(0, Math.min(maxX, pan.x)) - lead;
   // (D519, storyline-70) Up and down as far as the things placed reach too: one dragged past the edge can be reached.
   let top = 0, bottom = laid.height;
@@ -552,7 +561,7 @@ export function StoryLine() {
     store.endGesture(false, `Pull out "${name}" as a side story`);
     if (!g) return;
     if (store.eventFilter) store.set({ eventFilter: [...store.eventFilter, g] });
-    if (one) store.toast('The story line now has a line for each group (Design: "A line for")', 'info');
+    if (one) store.toast(`The story line now has a line for each group${settings.lines === 'takesPart' ? ' (not for each who takes part)' : ''} (Design: "A line for")`, 'info');
   }
   /** (D568, storyline-20) A thing placed pinned to an event where it lies now (null: unpinned, left where it is). */
   function pinItem(id: string, event: string | null) {
@@ -752,7 +761,7 @@ export function StoryLine() {
     // (Into a box only one at a time, and not into its own; several chosen go to the date and line.)
     const box = target.box && !d.others.length ? target.box.id : null;
     try {
-      const plan = planStopDrop(world, { id: d.id, from: d.line, start, line: target.line, box, others: d.others, byGroups: settings.lines === 'groups' }, (t) => calendarNow().format(t, ev.precision === 'year' ? 'year' : 'day'));
+      const plan = planStopDrop(world, { id: d.id, from: d.line, start, line: target.line, box, others: d.others, byGroups: settings.lines === 'groups', byParts: settings.lines === 'takesPart', partOf: (line) => built.parts.get(line) ?? null }, (t) => calendarNow().format(t, ev.precision === 'year' ? 'year' : 'day'));
       return { plan, refused: null, at: plan.retime[0]?.start ?? fromStore(ev.start_day, ev.start_ms), box, line: target.line };
     } catch (err) {
       return { plan: null, refused: (err as Error).message, at: start, box, line: target.line };
@@ -788,8 +797,10 @@ export function StoryLine() {
       const r = stopDrop(d, p, e.altKey), cal = calendarNow(), ev = world.get('event', d.id)!;
       const when = cal.format(r.at, ev.precision === 'year' || ev.precision === 'decade' || ev.precision === 'century' ? 'year' : ev.precision === 'month' ? 'month' : 'day');
       const g = r.box ? laid.grounds.find((x) => x.id === r.box) : null, ln = laid.lines.find((l) => l.id === r.line);
-      const across = !r.box && settings.lines === 'groups' && r.line !== null && r.line !== d.line;
-      const where = r.box ? ` · inside "${names.get(r.box) ?? 'it'}"` : across ? ` · onto ${r.line === cmd.UNGROUPED ? 'Other events' : `"${info.get(r.line!)?.name ?? 'the line'}"`}` : '';
+      const across = !r.box && settings.lines !== 'one' && r.line !== null && r.line !== d.line;
+      // (D628) Onto Other events from one's line, with a line for each who takes part: that one no longer takes part.
+      const leaves = across && settings.lines === 'takesPart' && r.line === cmd.UNGROUPED;
+      const where = r.box ? ` · inside "${names.get(r.box) ?? 'it'}"` : leaves ? ` · ${info.get(d.line)?.name ?? 'it'} no longer takes part` : across ? ` · onto ${r.line === cmd.UNGROUPED ? 'Other events' : `"${info.get(r.line!)?.name ?? 'the line'}"`}` : '';
       const gy = g ? Math.max(g.y0 + 10, Math.min(g.y1 - 10, p.y + oy)) : across && ln ? ln.y : d.sy;
       setMoving({ ids: [d.id, ...d.others], x: laid.xOf(toApproxYear(r.at)), y: gy, px: p.x, py: p.y, box: r.box, line: across ? r.line : null, tip: r.refused ?? `${d.others.length ? `${d.others.length + 1} events: ` : ''}${when}${where}`, refused: !!r.refused });
     }
@@ -848,7 +859,7 @@ export function StoryLine() {
       dropped.current = performance.now();
       const r = stopDrop(d, p, e.altKey);
       if (r.refused || !r.plan) { if (r.refused) store.toast(r.refused, 'refusal'); return; }
-      if (!r.plan.retime.length && !r.plan.groups.length && !r.plan.unApart) return;
+      if (!r.plan.retime.length && !r.plan.groups.length && !r.plan.parts.length && !r.plan.unApart) return;
       doDrop(r.plan, r.box);
       if (!d.others.length) store.set({ selection: { kind: 'event', id: d.id }, multi: null });
       return;

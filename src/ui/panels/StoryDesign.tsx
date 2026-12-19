@@ -27,6 +27,7 @@ import { PAGES, pageOf, pageLabel, pagePixels } from '../story-pages.ts';
 import { eventTypes, eventsByType, typeColor } from '../../domain/event-types.ts';
 import { newItem } from '../../domain/story.ts';
 import { titleBox } from '../components/StoryDesignItems.tsx';
+import { isPartLine, partLineName } from '../../domain/takes-part.ts';
 
 // (D523, timeline-138) Sizes as plain numbers: 'px' is screen talk; other units (°, %) stay.
 const fmt = (v: number, unit?: string) => `${Math.round(v * 100) / 100}${unit && unit !== 'px' ? unit : ''}`;
@@ -59,7 +60,7 @@ function Colour({ value, onPreview, onCommit, testId }: { value: string; onPrevi
     return () => el.removeEventListener('change', change);
   }, []);
   return (
-    <span className="sd-colour">
+    <span className="sd-colour sd-colour-pick">
       <input ref={ref} type="color" value={rgb} onChange={(e) => onPreview(`${e.target.value}${hex(alpha)}`)} data-testid={testId} />
       {/* (D522, storyline-52) The slider named; a colour seen through wholly says so. */}
       <span className="sd-colour-opacity" title="Opacity">
@@ -222,7 +223,7 @@ export function StoryDesignPanel() {
 
   const tabs = (
     <div className="sd-tabs" role="tablist">
-      {([['look', 'Look'], ['chosen', item ? (item.kind === 'link' ? 'Drawn line' : ITEM_NAMES[item.kind]) : lineChosen ? 'Group line' : event ? 'Event' : 'Chosen'], ['added', `Added${settings.items.length ? ` (${settings.items.length})` : ''}`]] as const).map(([k, n]) => (
+      {([['look', 'Look'], ['chosen', item ? (item.kind === 'link' ? 'Drawn line' : ITEM_NAMES[item.kind]) : lineChosen ? (isPartLine(lineChosen) ? 'Line' : 'Group line') : event ? 'Event' : 'Chosen'], ['added', `Added${settings.items.length ? ` (${settings.items.length})` : ''}`]] as const).map(([k, n]) => (
         <button key={k} className={`small ${tab === k ? 'on' : ''}`} role="tab" aria-selected={tab === k} onClick={() => store.set({ storyTab: k })} data-testid={`sd-tab-${k}`}>{n}</button>
       ))}
     </div>
@@ -257,7 +258,7 @@ export function StoryDesignPanel() {
         <section className="sd-sec">
           <header onClick={() => setOpen((o) => ({ ...o, shown: !o.shown }))}><span>{open.shown ? '▾' : '▸'}</span><b>What is shown <small>lines, spacing, hidden events</small></b></header>
           {open.shown && <div className="sd-fields">
-            <Row label="A line for"><select value={settings.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'A line per group')} data-testid="sd-lines"><option value="one">The whole story</option><option value="groups">Each group</option></select></Row>
+            <Row label="A line for" tip="Each who takes part: a line for each country, character or name ticked in an event's Properties (Who takes part); an event with several is on each of their lines, joined"><select value={settings.lines} onChange={(e) => { const v = e.target.value as StorySettings['lines']; changeStory((x) => ({ ...x, lines: v }), v === 'takesPart' ? 'A line for each who takes part' : 'A line per group'); }} data-testid="sd-lines"><option value="one">The whole story</option><option value="groups">Each group</option><option value="takesPart">Each who takes part</option></select></Row>
             <Row label="Spacing" tip="True to time, long gaps squeezed: true distances, but a long quiet stretch given little room (and marked)"><select value={settings.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as StorySettings['ruler'] }), 'Spacing of the story line')} data-testid="sd-ruler"><option value="even">Even, in order</option><option value="time">True to time</option><option value="squeezed">True to time, long gaps squeezed</option></select></Row>
             <Row label="Other versions of events" tip="Events kept as other versions in alternative timelines (not the one in use)"><select value={settings.variants} onChange={(e) => changeStory((x) => ({ ...x, variants: e.target.value as 'hide' | 'faint' }), 'Story line: other versions')} data-testid="sd-variants"><option value="hide">Left out</option><option value="faint">Shown faint</option></select></Row>
             {hidden.length > 0 && <Row label={`${hidden.length} ${hidden.length === 1 ? 'event' : 'events'} hidden`}><button className="small" onClick={() => changeStory((x) => ({ ...x, looks: Object.fromEntries(Object.entries(x.looks).map(([k, l]) => [k, { ...l, hidden: undefined }])) }), 'Show the hidden events')} data-testid="sd-unhide">Show them again</button></Row>}
@@ -422,7 +423,7 @@ export function StoryDesignPanel() {
   const lineEditor = (line: string) => {
     const ll: LineLook = settings.lineLooks[line] ?? {};
     const set = (patch: Partial<LineLook>, label: string, preview = false) => (preview ? previewStory : (c: (x: StorySettings) => StorySettings) => changeStory(c, label))((x) => ({ ...x, lineLooks: { ...x.lineLooks, [line]: { ...(x.lineLooks[line] ?? {}), ...patch } } }));
-    const name = line === '__story' ? 'The story line' : line === cmd.UNGROUPED ? 'Other events' : world.get('event_group', line)?.name ?? 'A line';
+    const name = line === '__story' ? 'The story line' : line === cmd.UNGROUPED ? 'Other events' : isPartLine(line) ? partLineName(world, line) ?? 'A line' : world.get('event_group', line)?.name ?? 'A line';
     return (
       <div className="sd-fields">
         <p className="sd-note"><b>{name}</b>: its own look on this story line (else the look's).</p>
