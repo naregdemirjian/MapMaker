@@ -363,6 +363,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
             : <span className="muted" data-testid="road-meets">Passes {meetsOf(roadClass(t.roads.cls))} the lines it meets (its kind says so).</span>}
           {overWater(roadClass(t.roads.cls)) !== 'none' && <label className="check inline" title="Added wherever the line crosses water."><input type="checkbox" checked={t.roads.bridges} onChange={(e) => set('roads', { bridges: e.target.checked })} data-testid="road-bridges" /> {overWater(roadClass(t.roads.cls)) === 'tunnel' ? 'Tunnels under water' : 'Bridges over water'}</label>}
           <label className="check inline"><input type="checkbox" checked={t.roads.straight} onChange={(e) => set('roads', { straight: e.target.checked })} /> Straight</label>
+          <label className="check inline" title="Your points are places to join: the road goes round steep ground, water and buildings between them, and you keep it or not (Connect, under More makers)"><input type="checkbox" checked={!!t.roads.findWay} onChange={(e) => set('roads', { findWay: e.target.checked })} data-testid="road-find-way" /> Find the way round hills</label>
           {drafting || <span className="muted">Click its points; double-click to finish. Hold Alt to draw free of all help; press I to pick up the kind under the mouse.</span>}
         </>}
       </>}

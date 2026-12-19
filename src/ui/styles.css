@@ -2525,6 +2525,8 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 .sky-seen-more > summary { cursor: pointer; color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
 .range-row .range-head { display: flex; justify-content: space-between; gap: 8px; }
 /* (start-72) A new flat map's size: width × height and the unit, in one row. */
+.flat-starts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.flat-starts > .muted { margin-right: 4px; }
 .flat-size-row { display: flex; align-items: flex-end; gap: 8px; }
 .flat-size-row label { flex: 1; min-width: 0; }
 .flat-size-row label:last-child { flex: 0 0 auto; }
