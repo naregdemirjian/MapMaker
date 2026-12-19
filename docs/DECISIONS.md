@@ -61,6 +61,17 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D908. The Galaxy Studio: the look confirmed; decision 1, looks follow the app (the user, 19 December 2026)
+
+**Why.** The look check after step 5 (PLAN §7; D907's sheets): the plan waited for the user's eye and decision 1.
+
+**What.** The user confirmed look 4 (the new default spiral beside Hubble's, the blind sheet, the 1:1 kit, every
+start measured) and chose decision 1 (b): kept galaxies take each approved look, shown to the user first; their
+shapes, star systems, names and kept renders stay frozen; fingerprints are renewed only with a decision entry. Nothing
+changes now: today's and older galaxies keep their looks until step 9c gives them the new one on their own shapes
+(D907's pictures showed it), before and after shown again. The faults D907 found stay listed (PLAN §11: look 4 passes
+every gate on the default design only; close in, straight dust strokes and soft blobs). Step 6 may start.
+
 ### D907. The Galaxy Studio, step 5c: the look check prepared: the blind sheet, the look sheet and the 1:1 kit, older galaxies before and after, every start measured (19 December 2026)
 
 **Why.** The plan (D488), step 5's last part (beside the overhaul, PLAN §12): before the user confirms the look and

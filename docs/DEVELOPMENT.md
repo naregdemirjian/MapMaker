@@ -1292,6 +1292,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   more (D141 and D146 withdrawn); close in the ground is the smooth surface through the heights with its exact
   slope, drawn as it is; relief fades where one cell of the heights fills the view; a generated planet's land cover
   changes by degrees with its warmth and moisture instead of in flat patches.
+- **The Galaxy Studio: the look confirmed, 19 December** (D908): the user confirmed look 4 and chose decision 1 (b),
+  looks follow the app; older galaxies take the new look at step 9c, on their own shapes; nothing in the app changed.
 - **The Galaxy Studio, step 5c, 19 December** (D907; beside the interface overhaul): the look check prepared; nothing
   in the app changes (no look, setting or record; the fingerprints and the 18 stills identical). The judging kit's new
   scripts: `blind.py` with `blind.json` and `fetch-blind.sh` (the blind sheet: six look-4 renders and six Hubble
