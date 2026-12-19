@@ -1,16 +1,21 @@
 // The judging kit's renders (D903): today's galaxies drawn face on by the app's own 3D (`GalaxyVolume.render`, as a
 // render or poster draws them), in the test browser. Bundled for the browser by `shoot.mjs`; it changes nothing in the app.
-import { GalaxyVolume, faceShot } from '../../../../src/space/galaxy-volume.ts';
+import { GalaxyVolume, faceShot, shotOf } from '../../../../src/space/galaxy-volume.ts';
+import { makeSpaceView } from '../../../../src/space/space-view.ts';
 import { DEFAULT_APPEARANCE, type GalaxyAppearance } from '../../../../src/space/galaxy-look.ts';
 import { galaxyModel, type GalaxySettings } from '../../../../src/space/galaxy.ts';
 import { pictureExtent } from '../../../../src/space/galaxy-picture.ts';
 import { newDesign } from '../../../../src/space/galaxy-design.ts';
 
-/** Today's galaxies the kit measures, by name: the studio's new spiral at its defaults (pattern 1, names 1), and the three of the stills (D489). */
+/** Today's galaxies the kit measures, by name: the studio's new spiral at its defaults (pattern 1, names 1), and the three of the stills (D489); two more of the studio's (D905). */
 function galaxyNamed(name: string): GalaxySettings {
   const six = (seed: number, arms: number, pitch: number, bar: boolean): GalaxySettings => ({ kind: 'invented', seed, systems: 600, arms, pitch, radiusLy: 50000, bar });
   switch (name) {
     case 'studio-default': { const g = six(1, 4, 14, true); return { ...g, v: 2, design: newDesign(g, 1) }; }
+    // (Step 5a, D905: two more made in the studio now, to see its look on other designs.)
+    case 'studio-default-look2': { const g = six(1, 4, 14, true), d = newDesign(g, 1); return { ...g, v: 2, design: { ...d, gen: { ...d.gen, look: 2 } } }; }
+    case 'studio-two-arms': { const g = six(3, 2, 14, false); return { ...g, v: 2, design: newDesign(g, 5) }; }
+    case 'studio-eight-arms': { const g = { ...six(77, 8, 32, false), radiusLy: 120000 }; return { ...g, v: 2, design: newDesign(g, 9) }; }
     case 'own-default': return six(1, 4, 14, true);
     case 'own-two-arms': return six(3, 2, 14, false);
     case 'milkyway': return { kind: 'milkyway', seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
@@ -32,6 +37,8 @@ export interface Job {
   galaxy: string | GalaxySettings;
   /** The picture's side (px); how far it reaches from the middle, in the galaxy's picture extents (1: 1.2 radii, the face-on picture's). */
   size: number; reach?: number;
+  /** (D905) Seen from a camera of the map (its longitude, latitude, zoom and turn) instead of face on, `height` px high. */
+  camera?: { lon: number; lat: number; zoom: number; rotation: number }; height?: number;
   samples: number; map?: number; tile?: number; smallSamples?: number; background?: boolean;
   look?: Partial<GalaxyAppearance>;
 }
@@ -42,7 +49,8 @@ export interface Job {
   const extent = pictureExtent(galaxyModel(g)) * (j.reach ?? 1);
   const look = { ...DEFAULT_APPEARANCE, ...j.look };
   const t0 = performance.now();
-  const r = await vol.render(g, look, faceShot(j.size, extent), { samples: j.samples, map: j.map, tile: j.tile ?? 256, smallSamples: j.smallSamples, background: j.background });
+  const shot = j.camera ? shotOf(makeSpaceView({ ...j.camera, projection: 'equirectangular' } as never, j.size, j.height ?? j.size, galaxyModel(g).radiusLy)) : faceShot(j.size, extent);
+  const r = await vol.render(g, look, shot, { samples: j.samples, map: j.map, tile: j.tile ?? 256, smallSamples: j.smallSamples, background: j.background });
   return { ms: Math.round(performance.now() - t0), extent, exposure: r.exposure, renderer: vol.renderer, png: await base64(r.canvas) };
 };
 (window as unknown as { ready: boolean }).ready = true;

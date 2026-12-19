@@ -30,11 +30,18 @@ size against 0.1 radii round it); pink and blue knots by hue contrast (a tenth p
 the slope of knot sizes and the biggest over the typical one; dust on the arms (darker and redder features, from 3 px,
 on the brighter half of each ring) and how much of it lies along them; arm contrast and order (round rings of the
 galaxy's plane); the outskirts at 1.6 to 2.6 radii, point sources apart (their light, clumps, colour, point sources).
-The new measures read colours above the sky (each colour less its own).
+The new measures read colours above the sky (each colour less its own). Step 5a's (D905): dust as dark places redder than
+the light round them (on the arms, places darker by a twentieth at a knot's size than the light within 0.05 radii, their
+colour against that light's with its brighter places, the knots, left out; the mean, signed: plain noise has none on
+average, so it gates), and the long dust features' width and length (px at the judging scale; they inform). Not kept
+(trial 1): dust darker and redder on the arms' inner side than their outer, across each ridge of the arms: Hubble's twins
+do not agree (M51 0.09 redder inside, NGC 1300 0.04 bluer), and noise comes within.
 
 ## Running it
 
-The renders of today's galaxies (about 40 minutes without a graphics card; `jobs.json`):
+The renders of today's galaxies (about 40 minutes without a graphics card; `jobs.json`; a job may name a camera of the
+map instead of face on, `camera` and `height`, and `render.ts` knows two more studio galaxies, `studio-two-arms` and
+`studio-eight-arms`, and the default as made at step 4b, `studio-default-look2`):
 
 ```bash
 node docs/research/galaxy-studio/kit/shoot.mjs docs/research/galaxy-studio/kit/jobs.json <scratch>/renders

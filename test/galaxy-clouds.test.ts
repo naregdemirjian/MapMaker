@@ -1,8 +1,9 @@
 // Look 2's star clouds (D904; the Galaxy Studio's step 4b; the plan D488, section 4, "The look: texture at every scale"):
 // sizes in light-years whatever the galaxy's size; glowing regions in chains on the arms' inner side, just outside the
 // dust lanes; the arms drawn as chains of clouds carrying most of their young light; laid in slices. Only studio
-// galaxies made from step 4b on are drawn so: today's galaxies, every older one and their drawing programs and keys are
-// unchanged. Look 2 is frozen once released: its fingerprints are renewed only with a decision entry
+// galaxies made at step 4b are drawn so (from step 5a on, look 3: look 2's clouds and the dust they place, D905,
+// test/galaxy-dust.test.ts): today's galaxies, every older one and their drawing programs and keys are unchanged. Look 2
+// is frozen once released: its fingerprints are renewed only with a decision entry
 // (GALAXY_FINGERPRINTS=write npm test -- test/galaxy-clouds.test.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,7 +20,8 @@ import * as GLSL from '../src/space/galaxy-glsl.ts';
 import { keyOf } from '../src/planet/state/hash.ts';
 
 const SIX = { kind: 'invented' as const, seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
-const studio = (g: Omit<GalaxySettings, 'v' | 'design'> = SIX, names = 1): GalaxySettings => ({ ...g, v: 2, design: newDesign(g, names) });
+/** A studio galaxy of look 2 (made at step 4b: its record says look 2). */
+const studio = (g: Omit<GalaxySettings, 'v' | 'design'> = SIX, names = 1): GalaxySettings => { const d = newDesign(g, names); return { ...g, v: 2, design: { ...d, gen: { ...d.gen, look: 2 } } }; };
 const cloudsOf = (g: GalaxySettings, clusters = true) => starClouds(galaxyModel(g) as StudioModel, noiseSeedOf(g), clusters);
 const sha = (x: string | ArrayBufferView): string => createHash('sha256').update(typeof x === 'string' ? x : new Uint8Array(x.buffer, x.byteOffset, x.byteLength)).digest('hex');
 const median = (l: number[]): number => { const s = [...l].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
@@ -48,9 +50,10 @@ function acrossArm(m: StudioModel, x: number, y: number): number {
   return best;
 }
 
-test('look 2 for studio galaxies made from step 4b on; look 1 for today\'s and every one made before, their keys as they were (D904)', () => {
-  assert.equal(DESIGN_GEN.look, 2);
-  assert.equal(galaxyLookOf(studio()), 2, 'a new studio galaxy');
+test('look 2 for studio galaxies made at step 4b (look 3 from step 5a on); look 1 for today\'s and every one made before, their keys as they were (D904, D905)', () => {
+  assert.equal(DESIGN_GEN.look, 3);
+  assert.equal(galaxyLookOf({ ...SIX, v: 2, design: newDesign(SIX, 1) }), 3, 'a new studio galaxy');
+  assert.equal(galaxyLookOf(studio()), 2, 'one made at step 4b');
   assert.equal(galaxyLookOf(SIX), 1, 'today\'s galaxy of one\'s own');
   assert.equal(galaxyLookOf({ ...SIX, kind: 'milkyway' }), 1, 'the Milky Way');
   assert.equal(galaxyLookOf({ ...SIX, v: 2, design: newDesign(SIX, 1, 0) }), 1, 'an older galaxy brought into the studio');

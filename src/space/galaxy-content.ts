@@ -7,6 +7,7 @@ import { samplePointOf, type GalaxyModel } from './galaxy.ts';
 import { cloudsOf, pictureExtent } from './galaxy-picture.ts';
 import { MAX_ARMS } from './galaxy-glsl.ts';
 import { DEFAULT_APPEARANCE, type GalaxyAppearance } from './galaxy-look.ts';
+import { CAMERA, mixColour, PART_POPULATIONS } from './galaxy-ages.ts';
 
 const RAD = Math.PI / 180;
 
@@ -85,8 +86,12 @@ export interface VolumeParams {
   inner: number; bulgeSize: number; discSize: number;
 }
 
-/** The numbers of a galaxy's parts in space, from its model and how it looks. */
-export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_APPEARANCE): VolumeParams {
+/**
+ * The numbers of a galaxy's parts in space, from its model and how it looks; `version`, the look that draws it: from look 3
+ * (D905), its colours from star ages and the dust dimming each camera band by its own amount (galaxy-ages.ts), each part
+ * as bright as before.
+ */
+export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_APPEARANCE, version: 1 | 2 | 3 = 1): VolumeParams {
   const R = m.radiusLy, S = R / 60000, E = pictureExtent(m);
   // (Thicknesses as the Milky Way's: an old thin disc whose light falls by e every 900 light-years up from the plane,
   // a thick one three times that, young stars and gas in layers a quarter and a fifth as thick, the dust in one less
@@ -100,6 +105,15 @@ export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_AP
   const bar = m.bar;
   const barH = bar ? Math.max(th * 1.1, bar.width * 0.38) : 1;
   const barAngle = bar ? Math.PI - bar.angle * RAD : 0;
+  const colours = {
+    old: [1.0, 0.86, 0.68], oldOut: [0.92, 0.88, 0.84], young: [0.62, 0.76, 1.0], hii: [1.0, 0.34, 0.5],
+    bulge: [1.12, 1.0, 0.8], bar: [1.6, 1.42, 1.1], core: [3.3, 3.2, 2.85], halo: [0.86, 0.84, 0.8],
+  };
+  if (version >= 3) {
+    // (Each part's colour from its stars' ages, as bright as before: the picture's weighing of its light kept.)
+    const lum = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    for (const k of Object.keys(PART_POPULATIONS) as Array<keyof typeof PART_POPULATIONS>) colours[k] = mixColour(PART_POPULATIONS[k]).map((x) => x * lum(colours[k]));
+  }
   return {
     E, R, S, zMax: Math.max(th * 12, bulge * 4), rMax: R * 1.18,
     h,
@@ -109,11 +123,8 @@ export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_AP
     bar: bar ? [bar.half, bar.width, Math.cos(barAngle), Math.sin(barAngle)] : [0, 0, 1, 0],
     barI: [bar ? (1 / (Math.sqrt(Math.PI) * barH)) * look.core : 0, barH, coreI * look.core, 0],
     dust: [look.dust, 0.85, 4200 * S, 0.12],
-    kappa: [0.75, 1, 1.3],
-    colours: {
-      old: [1.0, 0.86, 0.68], oldOut: [0.92, 0.88, 0.84], young: [0.62, 0.76, 1.0], hii: [1.0, 0.34, 0.5],
-      bulge: [1.12, 1.0, 0.8], bar: [1.6, 1.42, 1.1], core: [3.3, 3.2, 2.85], halo: [0.86, 0.84, 0.8],
-    },
+    kappa: version >= 3 ? [...CAMERA.kappa] : [0.75, 1, 1.3],
+    colours,
     inner: innerOf(m), bulgeSize: bulge, discSize: m.disc,
   };
 }

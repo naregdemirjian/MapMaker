@@ -9,6 +9,7 @@
 import type { SpaceView, Vec3 } from './space-view.ts';
 import { galaxyModel, galaxyLookOf, noiseSeedOf, type GalaxyModel, type GalaxySettings, type StudioModel } from './galaxy.ts';
 import { starCloudsOf, CLOUD_FLOATS } from './galaxy-clouds.ts';
+import { cloudsAndDustOf } from './galaxy-dust.ts';
 import { newDesign } from './galaxy-design.ts';
 import * as GLSL from './galaxy-glsl.ts';
 import { galaxyShapeKey } from './galaxy-look.ts';
@@ -193,8 +194,8 @@ interface Prepared {
   /** Rows of the maps painted so far; how many of the clouds are laid on (look 1: all at once, then 1); whether the smaller copies are made too. */
   rows: number; clouds: number; done: boolean;
   stars: WebGLVertexArrayObject; starBuf: WebGLBuffer; starCount: number;
-  /** The look that draws it (D904); look 2's clouds on the card (galaxy-clouds.ts: CLOUD_FLOATS each), how many, and their numbers. */
-  look: 1 | 2; cloud2: { buf: WebGLBuffer; n: number; data: Float32Array } | null;
+  /** The look that draws it (D904, D905); look 2's clouds (look 3's with its dust) on the card (galaxy-clouds.ts: CLOUD_FLOATS each), how many, and their numbers. */
+  look: 1 | 2 | 3; cloud2: { buf: WebGLBuffer; n: number; data: Float32Array } | null;
 }
 
 /** What the computer test measured on the card (D900; ms, each slice waited for). */
@@ -629,7 +630,7 @@ export class GalaxyVolume {
   /** A galaxy's maps on the card, to paint (`size` texels across), and its single stars (`stars` of them; none: 0). */
   private makePrepared(g: GalaxySettings, size: number, stars: number): Prepared | null {
     const gl = this.gl, key = volumeKey(g);
-    const model = galaxyModel(g), seed = seedOf(g), params = volumeParams(model, DEFAULT_APPEARANCE), look = galaxyLookOf(g);
+    const look = galaxyLookOf(g), model = galaxyModel(g), seed = seedOf(g), params = volumeParams(model, DEFAULT_APPEARANCE, look);
     const levels = Math.floor(Math.log2(size)) + 1;
     const tex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -656,12 +657,14 @@ export class GalaxyVolume {
     gl.enableVertexAttribArray(aCol);
     gl.vertexAttribPointer(aCol, 3, gl.FLOAT, false, 24, 12);
     gl.bindVertexArray(null);
-    // Look 2's clouds (D904): made once for the galaxy, the same for its whole maps and its close ones.
+    // Look 2's clouds (D904), look 3's with the dust they place (D905): made once for the galaxy, the same for its whole
+    // maps and its close ones.
     let cloud2: Prepared['cloud2'] = null;
     if (look >= 2) {
       this.two();
+      if (look >= 3) this.three();
       // (Maps too coarse for the smallest clusters, the studio's draft ones, without them: their light in their groups.)
-      const data = starCloudsOf(key, model as StudioModel, seed, size >= 1024), buf = gl.createBuffer()!;
+      const data = look >= 3 ? cloudsAndDustOf(key, model as StudioModel, seed, size >= 1024) : starCloudsOf(key, model as StudioModel, seed, size >= 1024), buf = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       cloud2 = { buf, n: data.length / CLOUD_FLOATS, data };
@@ -790,7 +793,7 @@ export class GalaxyVolume {
 
   /** Paints rows y0..y1 of a galaxy's face-on maps (the whole galaxy's or a close one's). */
   private paintStrip(p: Prepared, into: Painted, y0: number, y1: number): void {
-    const gl = this.gl, P = p.look >= 2 ? this.two().map : this.prog.map, m = p.model, q = p.params;
+    const gl = this.gl, P = p.look >= 3 ? this.three().map : p.look >= 2 ? this.two().map : this.prog.map, m = p.model, q = p.params;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.fb);
     gl.viewport(0, 0, into.size, into.size);
     gl.enable(gl.SCISSOR_TEST);
@@ -835,9 +838,9 @@ export class GalaxyVolume {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  /** Lays `n` of look 2's clouds from `first` onto a galaxy's maps (the whole galaxy's or a close one's: D904). */
+  /** Lays `n` of look 2's clouds (look 3's and its dust: D905) from `first` onto a galaxy's maps (the whole galaxy's or a close one's: D904). */
   private layClouds2(p: Prepared, into: Painted, first: number, n: number): void {
-    const gl = this.gl, two = this.two(), P = two.cloud, c = p.cloud2!;
+    const gl = this.gl, two = p.look >= 3 ? this.three() : this.two(), P = two.cloud, c = p.cloud2!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.fb);
     gl.viewport(0, 0, into.size, into.size);
     gl.enable(gl.BLEND);
@@ -884,9 +887,38 @@ export class GalaxyVolume {
     gl.bindVertexArray(null);
     this.look2 = { map, cloud, volume, quick, vao, aCloud, aMore };
     // (Used once, on a tiny galaxy of look 2, without waiting: no slice is sent before it is done, D900.)
+    const small: GalaxySettings = { kind: 'invented', seed: 1, systems: 0, arms: 2, pitch: 14, radiusLy: 5000, bar: true }, d = newDesign(small, 1);
+    this.warmWith({ ...small, v: 2, design: { ...d, gen: { ...d.gen, look: 2 } } });
+    return this.look2;
+  }
+
+  /**
+   * Look 3's programs (D905: its maps and its clouds with their dust; its 3D and quick picture are look 2's, its colours
+   * and the dust's dimming by band given to them), made when a galaxy of look 3 is first made ready and used once at once
+   * on a tiny one, as look 2's.
+   */
+  private look3: { map: Prog; cloud: Prog; vao: WebGLVertexArrayObject; aCloud: number; aMore: number } | null = null;
+  private three(): { map: Prog; cloud: Prog; vao: WebGLVertexArrayObject; aCloud: number; aMore: number } {
+    if (this.look3) return this.look3;
+    const gl = this.gl;
+    const map = this.program(GLSL.FULLSCREEN_VS, GLSL.MAP3_FS, 'map (look 3)'), cloud = this.program(GLSL.CLOUD3_VS, GLSL.CLOUD3_FS, 'cloud (look 3)');
+    const vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    const corners = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const aCorner = gl.getAttribLocation(cloud.p, 'a_corner'), aCloud = gl.getAttribLocation(cloud.p, 'a_cloud'), aMore = gl.getAttribLocation(cloud.p, 'a_more');
+    gl.enableVertexAttribArray(aCorner);
+    gl.vertexAttribPointer(aCorner, 2, gl.FLOAT, false, 8, 0);
+    gl.enableVertexAttribArray(aCloud);
+    gl.vertexAttribDivisor(aCloud, 1);
+    gl.enableVertexAttribArray(aMore);
+    gl.vertexAttribDivisor(aMore, 1);
+    gl.bindVertexArray(null);
+    this.look3 = { map, cloud, vao, aCloud, aMore };
     const small: GalaxySettings = { kind: 'invented', seed: 1, systems: 0, arms: 2, pitch: 14, radiusLy: 5000, bar: true };
     this.warmWith({ ...small, v: 2, design: newDesign(small, 1) });
-    return this.look2;
+    return this.look3;
   }
 
   /** The camera's uniforms, for a tile at (x0, y0) of w by h of the shot. */

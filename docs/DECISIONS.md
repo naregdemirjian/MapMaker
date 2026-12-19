@@ -61,6 +61,52 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D905. The Galaxy Studio, step 5a: dust placed by the star clouds; colours from star ages; a dust gate plain noise fails (19 December 2026)
+
+**Why.** The plan (D488), step 5's first part (beside the overhaul, PLAN §12). Look 2's dust was look 1's noise (broad
+smooth lanes, a swirl into the middle), its middle orange (0.68 blue over red against the twins' 0.82–0.90), its
+knot-size slope just short (−1.06), and no dust measure told dust from plain noise (D903).
+
+**What** (galaxies made in the studio from now on: look 3, `gen.look` 3; those made at step 4b keep look 2, today's and
+older ones look 1; programs, clouds and stills of both unchanged). `galaxy-dust.ts`: the dust as pieces laid on the maps
+like the clouds, placed by look 2's complexes as laid (recorded without drawing a random number): each arm's lane on its
+inner edge hugging the complexes, 300–600 ly wide, deeper by them, wandering and broken, with a soft shoulder inside;
+a fainter second lane within the arm; feathers at about 50° to the circle and a filament inside each spur; dark clouds
+and short filaments among the clusters; a web of thin filaments (sharp or soft) over the inner disc and into the middle;
+a bar's lanes on its leading side, soft-edged; the middle's own small spiral. Sizes in light-years (none wider than R/80); edges
+ragged and depth lumpy from where they lie. The maps' own dust only a faint haze: no swirl, no lanes of noise, no threads
+(`MAP3_FS`; `CLOUD3_*`). `galaxy-ages.ts`: four populations (old 10 Gyr, middle-aged 2, young 0.1, newborn 0.003), their
+B−V and V−I from a table by age (rounded from Bruzual and Charlot 2003); a Hubble-like camera (I, V, B as red, green,
+blue), the picture's colour narrowed to 0.4 of the light's in the logarithm about the middle-aged (measured on the
+twins); the dust dims each band by its own law (0.60, 1, 1.34); each part a mix (the middle 90 % old, the disc old and
+middle-aged, the arms' young light 60 % young, 40 % newborn), as bright as before. Look 3's 3D and quick picture are
+look 2's programs.
+
+**The dust gate.** Trial 1, the plan's edge measure (darker, redder on the arms' inner side than their outer, across each
+ridge): the twins disagree (M51 0.09 redder inside, NGC 1300 0.04 bluer, M101 and NGC 4414 about 0); noise within 0.02:
+not kept. Trial 2, dark places on the arms redder than the light round them (knots left out of it; a signed mean): twins
+−0.022 to −0.067, every control at their texture within ±0.007: **gates** (`dust_red`; at twice the texture one reaches it).
+
+**Measured** (the kit, face on, 16 samples, before → now): gates 2 → 5 of 5: middle's colour 0.68 → 0.82 (pass
+0.81–0.91), small-scale colour variety 0.106 → 0.108, knot-size slope −1.06 → −1.13, biggest knot 6.0 → 7.2, dust
+−0.011 → −0.017 (pass to −0.016); no control passes more than one. Informing 13 → 15 of 19: blue knots 81 → 102, the
+dust features' width 8.1 → 4.3 px (3.0–4.7); outside still: spectrum slope −2.22, dust along the arms 0.97 (0.42–0.77),
+the dust features 24 px long (13–19), the outskirts' light (step 14). Today's galaxies pass the dust gate too (−0.028 to
+−0.044): look 1's dust is red-brown and its young light has no gaps. Clouds and dust made in 88 ms in Node (the dust 46).
+
+**Checked.** Type check (the kit's render script too), `npm test` (1,347 pass), the build, the studio's browser check
+whole (9 of 9): today's 9 and look 2's 3 stills identical, look 3's 3 kept; quick picture against the 3D, look 3: worst
+ring 1.2–1.6 levels in 255 (the mark 3), colour within 0.010; the face-on picture against a render 1.9; slices: none of
+655 over 100 ms. Edge on, the lane as deep as look 2's (0.96, 0.95), its edges more orange; in the test browser's
+studio (no graphics card, a smaller picture made larger) thin lanes blur into orange smudges: both for 5b's lane edges
+and developing (a red band of 0.70 made them a little browner but failed the dust gate, −0.015).
+
+**Not kept** (11 renders): lanes 200–450 ly with no shoulder (thin red wires); a web of short scattered strokes
+(scratches); filaments 70–160 ly (finer than the judging scale's pixel: unseen); lanes 250–450 ly, more broken (their
+widths and lengths came to the twins', 3.9 and 18 px, but the dust gate failed, −0.014, colour variety fell to 0.101); a
+bar's lanes sharp-edged and deep (on a bar fainter than the middle, thin orange lines drawn across it).
+Left: the 3D's dust lumps still repeat every 4,200 ly at the Milky Way's size (look 2's programs; for 5b).
+
 ### D904. The Galaxy Studio, step 4b: star clouds of every size in light-years; glowing regions in chains; the arms drawn as chains of star clouds (18 December 2026)
 
 **Why.** The plan (D488), step 4's second part (beside the overhaul, PLAN §12). Young light was noise on a smooth band,

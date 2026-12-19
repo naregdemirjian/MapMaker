@@ -77,7 +77,7 @@ const C = {
 } as const;
 
 /** A seeded stream of numbers in [0, 1) (mulberry32), from up to four whole numbers. */
-function stream(a: number, b: number, c: number, d: number): () => number {
+export function stream(a: number, b: number, c: number, d: number): () => number {
   let s = hash4(a, b, c, d);
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -87,9 +87,9 @@ function stream(a: number, b: number, c: number, d: number): () => number {
   };
 }
 /** About a normal number (the sum of four uniform ones, scaled: within ±3.5). */
-const gauss = (u: () => number): number => (u() + u() + u() + u() - 2) * 1.7320508;
-const clamp = (x: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, x));
-const sm = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const gauss = (u: () => number): number => (u() + u() + u() + u() - 2) * 1.7320508;
+export const clamp = (x: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, x));
+export const sm = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** A size between lo and hi, larger ones rarer as a power: N(larger than D) as D to the -g. */
 export const sizeOf = (u: number, lo: number, hi: number, g: number): number => law(lo, hi, g)(u);
 /** The same law as a function of u, worked out once for its bounds. */
@@ -124,16 +124,16 @@ class Clouds {
 }
 
 /** An arm as the clouds are laid along it. */
-interface Arm { a: GalaxyArm; tan: number; sp: number; cp: number; k: number }
-const armOf = (a: GalaxyArm, k: number): Arm => ({ a, k, tan: Math.tan(a.pitch * RAD), sp: Math.sin(a.pitch * RAD), cp: Math.cos(a.pitch * RAD) });
+export interface Arm { a: GalaxyArm; tan: number; sp: number; cp: number; k: number }
+export const armOf = (a: GalaxyArm, k: number): Arm => ({ a, k, tan: Math.tan(a.pitch * RAD), sp: Math.sin(a.pitch * RAD), cp: Math.cos(a.pitch * RAD) });
 /** The arm's angle (degrees, as the shaders' beta) at a radius; its radius at an angle. */
-const betaAt = (f: Arm, r: number): number => f.a.betaRef - Math.log(r / f.a.rRef) / f.tan / RAD;
-const radiusAt = (f: Arm, beta: number): number => f.a.rRef * Math.exp(-(beta - f.a.betaRef) * RAD * f.tan);
+export const betaAt = (f: Arm, r: number): number => f.a.betaRef - Math.log(r / f.a.rRef) / f.tan / RAD;
+export const radiusAt = (f: Arm, beta: number): number => f.a.rRef * Math.exp(-(beta - f.a.betaRef) * RAD * f.tan);
 /**
  * A place in the arm's frame (before the push): from where the arm passes radius r, `u` light-years along it (outward)
  * and `v` across it (outward positive: the maps' distance from the arm, `d`); and the way along the arm there (radians).
  */
-function onArm(f: Arm, r: number, u: number, v: number): { x: number; y: number; way: number } {
+export function onArm(f: Arm, r: number, u: number, v: number): { x: number; y: number; way: number } {
   const rr = Math.max(1, r + u * f.sp), th = Math.PI - betaAt(f, rr) * RAD, c = Math.cos(th), s = Math.sin(th);
   // (Along: sin p outward and cos p round; across: cos p outward, sin p back.)
   return { x: rr * c + v * (f.cp * c + f.sp * s), y: rr * s + v * (f.cp * s - f.sp * c), way: Math.atan2(f.sp * s + f.cp * c, f.sp * c - f.cp * s) };
@@ -143,7 +143,7 @@ function onArm(f: Arm, r: number, u: number, v: number): { x: number; y: number;
  * The arm's young light at a radius, as the face-on maps draw it (MAP_FS: its ridge and broad part across it, on
  * average): per light-year along it; its width there; how much its ends, the bar and the disc's edge leave of it.
  */
-function armLight(m: StudioModel, f: Arm, r: number, inner: number): { lam: number; w: number; fade: number } {
+export function armLight(m: StudioModel, f: Arm, r: number, inner: number): { lam: number; w: number; fade: number } {
   const R = m.radiusLy, a = f.a, beta = betaAt(f, r);
   const edge = 1 - sm(0.84, 1.07, r / R);
   const w = a.width * (0.6 + 0.5 * Math.min(1, r / (R * 0.5))) * (0.8 + 0.55 * a.weight);
@@ -154,7 +154,7 @@ function armLight(m: StudioModel, f: Arm, r: number, inner: number): { lam: numb
 }
 
 /** Where a place of the arms' frame is drawn: the point the 3D's push takes onto it (from a first guess). */
-function drawnAt(m: StudioModel, qx: number, qy: number, gx = qx, gy = qy): [number, number] {
+export function drawnAt(m: StudioModel, qx: number, qy: number, gx = qx, gy = qy): [number, number] {
   let x = gx, y = gy;
   for (let i = 0; i < 16; i++) {
     const [dx, dy] = pushAt(m, x, y), ex = x + dx - qx, ey = y + dy - qy;
@@ -164,6 +164,13 @@ function drawnAt(m: StudioModel, qx: number, qy: number, gx = qx, gy = qy): [num
   return [x, y];
 }
 
+/**
+ * A complex as laid (look 3's dust is placed by them, galaxy-dust.ts: D905): its arm, where it lies along it (the radius
+ * its middle crosses) and across it (light-years, outward positive), its size across and its half-axes along and across
+ * the arm, the arm's width there, its young light; where it is drawn; its spur's way and start (drawn), if it has one.
+ */
+export interface Complex { k: number; rc: number; D: number; v: number; ha: number; hb: number; w: number; L: number; x: number; y: number; way: number; spur: { way: number; x: number; y: number; n: number } | null }
+
 /** A group (or a spur's or a lone knot): drawn, its own glow, and its clusters' later (when the galaxy is not too large). */
 interface Group { x: number; y: number; a: number; b: number; angle: number; light: number; key: [number, number, number] }
 
@@ -172,7 +179,7 @@ interface Group { x: number; y: number; a: number; b: number; angle: number; lig
  * numbers each is drawn with (CLOUD_FLOATS each), as many as there are. `clusters` false: none of the smallest, their
  * light left in their groups (for maps too coarse to hold them: the studio's draft maps).
  */
-export function starClouds(m: StudioModel, seed: number, clusters = true): Float32Array {
+export function starClouds(m: StudioModel, seed: number, clusters = true, seen?: Complex[]): Float32Array {
   const out = new Clouds(), groups: Group[] = [];
   const R = m.radiusLy, inner = m.bar ? m.bar.half * 0.8 : m.bulge * 2.2;
   const hi = Math.min(C.complex.hi, C.complex.ofRadius * R), lo = Math.min(C.complex.lo, hi / 3);
@@ -212,11 +219,14 @@ export function starClouds(m: StudioModel, seed: number, clusters = true): Float
     const angle = q.way + (u() - 0.5) * 0.35;
     // Its spur: small groups trailing from its outer side, more open than the arm (a share of its light).
     let own = L;
+    const was: Complex = { k: f.k, rc, D, v, ha, hb, w, L, x: cx, y: cy, way: q.way, spur: null };
+    seen?.push(was);
     if (u() < C.spur.share) {
       const n = C.spur.least + Math.floor(u() * (C.spur.more + 1)), turn = (C.spur.turn[0] + C.spur.turn[1] * u()) * RAD;
       const sl = L * C.spur.light;
       own -= sl;
       const way = q.way + turn, start = onArm(f, rc, 0, v + hb + 200);
+      if (seen) { const [sx, sy] = drawnAt(m, start.x, start.y, start.x + shift[0], start.y + shift[1]); was.spur = { way, x: sx, y: sy, n }; }
       let at = 0, sum = 0;
       for (let i = 0; i < n; i++) sum += Math.pow(0.75, i);
       for (let i = 0; i < n; i++) {

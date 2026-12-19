@@ -94,10 +94,11 @@ export function galaxyCatalogue(g: GalaxySettings): StarCatalogue {
 }
 
 /**
- * The look that draws a galaxy (D904): look 2 (star clouds of every size in light-years, glowing regions in chains) for
- * studio galaxies of shape 1 made from step 4b on; look 1 for today's and every other.
+ * The look that draws a galaxy (D904, D905): look 3 (look 2's clouds, the dust they place, colours from star ages) for
+ * studio galaxies of shape 1 made from step 5a on; look 2 (star clouds of every size in light-years, glowing regions in
+ * chains) for those made at step 4b; look 1 for today's and every other.
  */
-export const galaxyLookOf = (g: GalaxySettings): 1 | 2 => lookOf(studioDesign(g));
+export const galaxyLookOf = (g: GalaxySettings): 1 | 2 | 3 => lookOf(studioDesign(g));
 
 /** The seed of a galaxy's clouds, dust, single stars and the arms' push: today's from its pattern number; shape 1's its disc's (D902). */
 export function noiseSeedOf(g: GalaxySettings): number {

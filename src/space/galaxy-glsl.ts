@@ -953,6 +953,49 @@ export const QUICK2_FS = lookTwo(QUICK_FS, [
 ]);
 
 /**
+ * Look 3's maps (D905; galaxy-dust.ts lays its dust): look 2's, but for the dust they paint themselves: only the disc's
+ * own faint dust, a little more along the arms, a faint haze between them and its soft wisps; no lanes of noise, no swirl
+ * into the middle, no threads (the lanes, feathers, dark clouds, the web into the middle, a bar's lanes and the middle's
+ * spiral are laid on after, placed by the star clouds). The close maps' dark clouds within as before.
+ */
+export const MAP3_FS = lookTwo(MAP2_FS, [[
+  `  float tau = dustEnv * (lane * (0.5 + 1.1 * max(0.0, dA) + 0.5 * max(0.0, dR) + 0.5 * max(0.0, blot)) * (1.5 + 1.3 * (1.0 - sm(0.25, 0.6, rho)))
+    + threads * (0.3 + 0.8 * min(1.2, armBroad)) + gap * 0.5 * (0.75 - 0.5 * puff)
+    + pow(max(0.0, wisps + 0.05), 2.0) * 1.6 * (0.12 + min(1.0, lane) + 0.25 * min(1.0, armBroad))) + swirl;
+`,
+  `  float tau = dustEnv * (0.06 + 0.22 * min(1.0, armBroad) + gap * 0.25 * (0.75 - 0.5 * puff) + pow(max(0.0, wisps + 0.05), 2.0) * 0.6 * (0.3 + min(1.0, armBroad))) * (0.6 + 0.8 * (1.0 - sm(0.2, 0.7, rho)));
+`]]);
+/** Look 3's clouds (D905): look 2's, and its dust (kinds 3 and 4: galaxy-dust.ts) into the maps' dust. */
+export const CLOUD3_VS = lookTwo(CLOUD2_VS, [
+  ['out vec2 v_q, v_h;', 'out vec2 v_q, v_h, v_w;'],
+  ['flat out float v_lum, v_heart, v_kind, v_turn, v_big;', 'flat out float v_lum, v_heart, v_kind, v_turn, v_big, v_b;'],
+  ['  v_kind = a_more.y; v_turn = a_more.w; v_big = min(ab.x, ab.y) / u_px;', '  v_kind = a_more.y; v_turn = a_more.w; v_big = min(ab.x, ab.y) / u_px; v_w = p; v_b = ab.y;'],
+]);
+export const CLOUD3_FS = lookTwo(CLOUD2_FS, [
+  ['in vec2 v_q, v_h;', 'in vec2 v_q, v_h, v_w;'],
+  ['flat in float v_lum, v_heart, v_kind, v_turn, v_big;', 'flat in float v_lum, v_heart, v_kind, v_turn, v_big, v_b;'],
+  ['uniform uint u_seed;', 'uniform uint u_seed;\nuniform float u_px;'],
+  ['  if (d2 > 8.0) discard;\n', `  if (d2 > 8.0) discard;
+  if (v_kind > 2.5) {
+    // Dust (look 3): a piece of a lane or filament (kind 3), long, and flat across with sharp edges; a dark cloud (kind 4),
+    // round and soft; a piece of a soft filament (kind 5). Its edges ragged and its depth lumpy as finely as the map holds
+    // (nothing on average), from where it lies, so that a lane's pieces share them.
+    float lumps = 0.0, amp = 1.0, l = 2.0 * v_b, edgeN = 0.0;
+    for (int i = 0; i < 5; i++) {
+      if (l < u_px * 2.2) break;
+      float n = noise2(v_w / l + vec2(float(i) * 7.7, float(i) * 3.1), u_seed * 7u + 9u);
+      lumps += amp * n;
+      if (i < 3) edgeN += amp * noise2(v_w / l + vec2(41.3 - float(i) * 5.1, 17.9), u_seed * 7u + 10u);
+      amp *= 0.6; l *= 0.5;
+    }
+    float across = v_q.y / (1.0 + 0.45 * edgeN), shape = v_kind < 3.5 ? exp(-v_q.x * v_q.x) * exp(-across * across * across * across) : v_kind < 4.5 ? exp(-2.0 * d2) : exp(-v_q.x * v_q.x) * exp(-2.0 * across * across);
+    o = vec4(0.0, 0.0, v_lum * shape * max(0.0, 1.0 + 1.1 * lumps), 0.0);
+    return;
+  }
+`],
+]);
+
+/**
  * Single stars: points in space, each as bright as its light at the camera's distance spread over a pixel's patch
  * of the galaxy, dimmed by the dust between it and the camera; a soft round spot a little over a pixel wide.
  */

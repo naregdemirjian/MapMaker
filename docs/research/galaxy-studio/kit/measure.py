@@ -270,6 +270,28 @@ def measure(a):
         aligned = float(n[is_long & (diff < np.radians(30))].sum())
     out['dust_long_px'] = int(long_)
     out['dust_aligned'] = round(aligned / long_, 3) if long_ >= 50 else None
+    # The long ones' width and length (px at the judging scale: a bar's length from its second moment, its width its area
+    # over that), medians.
+    if len(dk):
+        length = np.sqrt(12 * l1)
+        keep = (n >= 8) & (length / np.maximum(n / np.maximum(length, 1e-6), 1e-6) > 3)
+        if keep.sum() >= 10:
+            out['dust_width_px'] = round(float(np.median(n[keep] / length[keep])), 2)
+            out['dust_length_px'] = round(float(np.median(length[keep])), 1)
+
+    # Dust as dark places redder than the light round them (step 5a, D905): on the arms, the places darker by a twentieth
+    # at a knot's size (1.5 px) than the light within 0.05 of the radius, their colour (log blue over red, at 1.5 px)
+    # against that light's with its brighter places (the knots) left out; the mean, signed. Plain noise, grey or in the
+    # twins' colours, has none on average (its dark places are as often bluer), nor a JPEG's colour blocks.
+    Lk = luminance(np.dstack([gblur(Ra, 1.5), gblur(Ga, 1.5), gblur(Ba, 1.5)]))
+    Lr = luminance(np.dstack([gblur(Ra, 0.05 * rh), gblur(Ga, 0.05 * rh), gblur(Ba, 0.05 * rh)]))
+    dlk = np.log((Lk + EPS_SKY) / (Lr + EPS_SKY))
+    Bk, Rk = gblur(Ba, 1.5), gblur(Ra, 1.5)
+    wk = (dlk < 0.05).astype(np.float64)
+    around = lambda v: gblur(v * wk, 0.05 * rh) / np.maximum(gblur(wk, 0.05 * rh), 1e-6)
+    dck = np.log((Bk + EPS_SKY) / (Rk + EPS_SKY)) - np.log((around(Bk) + EPS_SKY) / (around(Rk) + EPS_SKY))
+    darkk = arms & (dlk < -0.05) & (Lk > 0.02)
+    out['dust_red'] = round(float(dck[darkk].mean()), 4) if darkk.sum() > 100 else None
 
     # Arm contrast: round each ring of the galaxy's plane (0.4 to 1.6 radii), the light smoothed over 0.03 of the radius,
     # its brightest tenth over its faintest (90th over 10th percentile), the median over the rings. And the share of each
