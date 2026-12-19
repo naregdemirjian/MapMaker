@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**1998 done, 14 not kept, 5 to do** of 2017.
+**1998 done, 15 not kept, 4 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -71,7 +71,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 3j.8 | Menus and bars, the start and projects, windows | 32 | 31 |
 | 3j.9 | Menus and bars, the start and projects, windows | 32 | 32 |
 | 4 | Big additions | 10 | 10 |
-| 5 | One name for each thing; the checklist closed | 93 | 92 |
+| 5 | One name for each thing; the checklist closed | 93 | 93 |
 
 ## 1.1. Quiet maps: a preview shows only the picture, one faint ☰
 
@@ -2257,7 +2257,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `words-121` P3 remove: The closing line 'This map uses the Gregorian calendar. Choose a calendar above…' repeats the heading, which a… — D595-D597
 - [x] `words-122` P3 change: Each tool's whole hint shows twice, in its button's hover and on the bottom line once it is chosen (and the ba… — D595-D597
 - [x] `words-124` P3 words: 'Version' means two things: a saved restore point (File › Versions and backups) and an event's 'Alternative ve… — D595-D597
-- [ ] `words-126` P3 words: 'Studio' names both the pages (Map Studio) and a separate window (the Planet Studio); give the window another …
+- [-] `words-126` P3 words: 'Studio' names both the pages (Map Studio) and a separate window (the Planet Studio); give the window another … — The user, 19 December: keep the name Planet Studio
 - [x] `words-129` P3 words: The map says '+ Star / + Planet / + Moon' while Properties says 'Add a star… / Add a planet… / Add a moon…'; u… — D595-D597
 - [x] `words-130` P3 words: The map button 'Look…' and the Properties link 'How the stars look…' open the same window under two names. — D595-D597
 - [x] `words-133` P3 words: Some tab hovers use technical words: 'shown counting in shots as {name}', 'a CSV file', 'feature layers'. — D595-D597
