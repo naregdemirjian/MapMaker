@@ -61,6 +61,211 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D609. The star map's top bar arranged as the main screen's (words-153); the date stamp's gaps left (starmap-89; 19 December 2026)
+
+**Why.** Interface review: the star screen put the project's name at the left and Versions, History Health and
+Projects in a ☰ of its own, where the main screen has its menus at the left and the project's name at the right.
+
+**Plan.** What the user sees: on a star map, File, Events and Help at the left, as on the main screen, with the
+same lines (New project, Open or start a project, Close project, Save now, Versions and backups, Keep a version now,
+Settings; History Health; Getting started, help texts, Keyboard shortcuts, Data sources, About); then the modes,
+the map, the date, Search and Undo as before; the project's name at the right; no "Map Maker" word, no ☰. History
+Health still comes into the bar with its count when something needs mending. How: `STAR_MENUS` (the main commands)
+drawn by the main `MenuBar`; the menus drawn outside the star screen's own styles, as its shared windows are
+(dialogs-64). Could break: Alt and a letter do not open these menus (the main screen's keys are for its own menus).
+
+**starmap-89, left.** The date stamp's wide gaps ("1   January   2010") were not seen here: its text has plain spaces
+and the canvas measures normal spaces in each of the fonts offered (Rajdhani's bold, at 24 px, 5.3 px a space; Inter,
+Cinzel alike); Rajdhani ships only weights 400 and 600, so a bold asks the computer for one. It needs a look on the
+user's computer, as the review said.
+
+**Checked.** Type check; `npm test` (new `test/star-bar.test.ts`); build; in the test browser a new star map: the
+bar's parts in order, File's lines, History Health opened from Events, Help (one picture looked at).
+
+### D608. Actions are buttons, links only jumps (words-155; 19 December 2026)
+
+**Why.** Interface review: some actions were blue text links (in Properties, under the lists) and others buttons, with
+no clear rule ("Change…" a link beside a "+ Moon" button).
+
+**Plan.** What the user sees: what changes something or opens a window to change it is a small button; what goes
+somewhere (another page ↗, another map's Open, a country's name, a date, "go there", ← back) stays a blue link.
+Changed: Properties' "Edit the galaxy…", "Shape the terrain (T)", "Open in the Planet Studio…", the planet's land
+offer, "Choose none", "Show all (n)" and "Only the nearest"; the links of maps: "Link this map to another…", "Change
+the link…", "Unlink", "Place it", "Create a map of it", "Link a map to it…"; a system's "Change…"; the Events list's
+"show all"; the star map inspector's "give that name back", "+ New group…", "Select these n too". Kept as links: the
+jumps, the windows' ⧉ and Credits. Could break: a row that now wraps (the buttons are a little wider).
+
+**Checked.** Type check; `npm test` (new `test/buttons-links.test.ts`: the actions are buttons, the jumps links);
+build; one look at Map Studio's Properties in the test browser.
+
+### D607. Timeline, Story line, Table and Outline as one row of tabs (timeline-136; 19 December 2026)
+
+**Why.** Interface review: the four ways to see the events were reached by two different switches: Tracks or Story
+line inside the Timeline tab, and the Table and Outline tabs beside it. D574 left it: it needed the timeline's
+state split per panel.
+
+**Plan.** What the user sees: on the Timeline page one row of tabs, Timeline, Story line, Table, Outline; the Story
+line is a tab of its own, so it can be dragged beside the tracks (both shown at once) like any tab. The switch inside
+the Timeline tab is gone (the star map's own timeline keeps it). Choosing the Story line tab brings its design panel
+forward, and the Timeline tab Properties, as the switch did. How: a panel 'story-line' (all world pages), drawn by
+the same component with a `view`; the store's `timelineView` now says which of the two was shown or clicked in last
+(the keys, hints and Properties follow it, as before); asked for from elsewhere (a key, the design panel's Add
+buttons, a project opened on it) its tab comes forward. Layouts kept on this computer get the tab beside Timeline
+(`withTabAfter`). Could break: a layout arranged by hand (the tab lands beside Timeline wherever it is); both shown
+at once, the hidden tracks of the story line's tab must not speak for the tracks (they no longer write the tracks'
+positions).
+
+**Checked.** Type check; `npm test` (`test/studios.test.ts`: the first layout and kept ones); build; in the test
+browser on the Mongols example: the row of four tabs; the Story line tab shows the line and its design, the Timeline
+tab the tracks and Properties; asked for from the store the tab comes forward; the Story line in a group of its own
+under the tracks, both shown, a click in each makes it the one in use.
+
+### D606. Adding every country at once works again; the busy cover's count not built (feedback-33; 19 December 2026)
+
+**Why.** Interface review (feedback-33): the cover "Adding 242 countries…" should say a count and the work run in
+pieces so the window does not freeze. Measuring it found a fault: adding all 242 of today's countries to a new Earth
+map failed with "Maximum call stack size exceeded", and the cover stayed up for good.
+
+**What.** The fault: the changes of one step held together (D552: the countries and their cities one Undo) were
+joined with a spread push; the hundred thousand changes of all countries overflowed it. Now they are joined one by one
+(`ui/append-all.ts`). Measured in the test browser (a new Earth map, every country): before, the error; after, 242
+countries in about 10 seconds, one step, the same land (1,623 pieces, 243 owners).
+
+**Tried and not kept** (two trials): the countries added in pieces of 20, then of 60, the count said between them
+("Adding countries: 120 of 242"). The land came out the same, but the work took 2.5 to 3 times as long (32 and 25
+seconds against 10 to 11), and the window still stopped for up to 4.6 seconds at a time: each piece costs about two
+seconds whatever its size. A count needs the work to say how far it has come without handing back the window between
+pieces (in a worker), not cheap. The small box with a moving sign was already done (D499).
+
+**Checked.** Type check; `npm test` (new `test/append-all.test.ts`); build; the scratch run above.
+
+### D605. Kept main roads seen whole drawn bold, with their edges (flatcity-89; 19 December 2026)
+
+**Why.** Interface review (a fault): after Layout › Keep, seen whole, the main roads turned into pale yellow
+hairlines, fainter than the plain roads, though the try showed them bold orange.
+
+**Plan.** What the user sees: seen whole, a main road stays a yellow road with dark edges, plainly bolder than the
+plain roads; close in nothing changes. Cause: a road thinner than 2.2 pixels is drawn without edges, and a thin main
+road keeps its pale yellow while a thin plain road is drawn in the dark edge colour. How: a main road is never drawn
+under 2.6 pixels (`roadWidthPx`, `MAIN_MIN_PX`), so its edges are always drawn. Every map's main roads look so seen
+from far (a drawing rule; nothing kept changes). Could break: very dense main roads seen from very far read heavier.
+
+**Checked.** Type check; `npm test` (a new case in `test/flat-looks.test.ts`); build; in the test browser: a city of
+20 x 12 km, the "Mesh of motorways" layout tried and kept, seen whole: before, pale hairlines; after, bold yellow roads
+with brown edges (pictures looked at).
+
+### D604. A group whose events never sit inside one another (scale-2; 19 December 2026)
+
+**Why.** Interface review: a short event is drawn inside a longer one only because of its dates (the independences
+of 1960 as nameless ticks inside "The Algerian War"; the Outline filing "Gandhi assassinated" under "The first
+Kashmir war"). D518 gave the right click "Not inside …" for one event, which the Outline and the story line already
+follow; turning it off for a whole group was left.
+
+**Plan.** What the user sees: a right click on a group's track has "Events inside longer ones", ticked; unticked,
+none of that group's events is drawn inside another on its track, in its Outline chapter or on the story line (an
+event in several groups stands apart on the story line when any of its groups says so). One undo step. How: a list
+of such groups in the project's settings (`meta` 'groups_apart'; `groupsApart`, `setGroupApart`), read where each
+event's own mark was. Kept projects: no list, all as before. Could break: the tracks' and story line's caches (they
+now follow the settings table too).
+
+**Checked.** Type check; `npm test` (a new case in `test/event-groups.test.ts`); build; in the test browser on the
+Mongols example: a track holding 7 events inside others, unticked: none inside; undo: 7 again.
+
+### D603. Story line: several things chosen; stems and bends kept off names (storyline-16, storyline-39; 19 December 2026)
+
+**Why.** Interface review: on the story line only one note, words or picture could be chosen at a time, so tidying
+meant moving each alone (storyline-16); and when zooming, the thin stems from a name to its stop, and the bends of
+lines, ran through other names (storyline-39).
+
+**Plan.** What the user sees: Ctrl+click adds a note, words, picture or line to those chosen (or takes it out); a
+box drawn round things chooses them all (only where it holds none are events chosen, as before). Dragging one of
+them moves them all by as much, locked ones staying; the arrow keys too; the right-click menu says "Lock these 3 in
+place" and "Delete these 3"; Delete and the Lock command act on all. One step to undo each. Names: when a name is
+placed, a place where its stem runs through no name already placed comes first, then one where it lies over fewer
+stems of what follows, then the nearest (it may slide along its stem as before). Could break: the room the names
+take (the D569 test of names stacking in the room), one-thing choosing (handles show only when one is chosen).
+
+**Measured** (the Mongols example, 1,916 x 1,118, six zoom steps; stems through other names / bend segments through
+names): before 219 / 80; with the stem rule 147 / 59; with the rule against lying over later stems too 131 / 62
+(kept). The first zoom step (gathered stacks) is as before, about 45 there. Tried and not kept: treating the drawn
+stems as things names must avoid: it broke the names' room (D569's test, 19 instead of three times as many).
+
+**Checked.** Type check; `npm test` (new `test/story-chosen.test.ts`; `test/storyline.test.ts` 12 of 12); build;
+in the test browser: two notes chosen with Ctrl+click and by a box, moved together (both 40 up), locked, deleted.
+
+### D602. The chosen country, person or event kept across maps (journeys-17; 19 December 2026)
+
+**Why.** Interface review: switching maps (the map chooser, the Maps list, a copy of the map) dropped the choice and
+Properties showed the new map, though countries, people and events belong to the whole project.
+
+**Plan.** What the user sees: France chosen on one map stays chosen on another; Properties keeps showing it. How:
+`openMap` and `switchSpace` keep a choice of a country, person, city, event or group of countries while it exists
+(`ui/kept-choice.ts`, `keptAcrossMaps`); anything of one map's own (a road, a river, a star, a layer) is dropped as
+before. Onto or off a star map nothing is kept (its working state starts afresh, D482). Could break: a panel reading
+the chosen country against the new map's layer (a country with no land there shows its Properties without land).
+
+**Checked.** Type check; `npm test` (new `test/kept-choice.test.ts`); build. Test browser, End of Empires: Spain chosen,
+Map › Copy this map: on the copy Spain still chosen, Properties showing it (picture looked at); back on the first map,
+still chosen.
+
+### D601. The Timeline's small map: folded to its tab, filled, its own views (timeline-93, -94, views-11; 19 December 2026)
+
+**Why.** Interface review, left by D573 and D586: on the Timeline page the small map could be neither folded nor
+closed; the Earth sat between dark bands in its squarish panel; choosing Globe there turned History's map into a globe.
+
+**Plan.** What the user sees: a ▾ on the small map's tab folds it down to its tab (the panels under it take the room);
+a click on the tab, or Window › Small map, brings it back; the Earth fills the panel from top to bottom; no Globe
+among its views. How: the dock's "fold a group down to its tabs" (shell-20) now also takes the map's group, on the
+Timeline page only (`canFoldGroup`); the Window menu's `small-map` toggles it. The small map's camera of a round map is
+read closed in just enough to fill the height, and no further north or south than a pole (`fillingCamera`, in the
+store's `camera` while previewing; nothing stored). Could break: the map's portal while folded (it stays mounted,
+out of the page, and is put back on opening); a camera zoomed out past the fill (read as the fill).
+
+**What.**
+- Folding, not closing: the map can never be closed (the viewer is moved, not closed); folded to its tab is how it is
+  put away, and kept on this computer as other folded groups are.
+- The globe is never shown on the Timeline page (shell-9), so it is not offered there and Ctrl+3 does nothing there.
+  The small map's place and zoom (D518) and its Map or Terrain (D575) were already its own.
+- **Already done**: timeline-133 (the date's spaced parts): since D539 the date at rest is one text ("1 January
+  2000"); the steady cells only while history plays, where they keep the figures from jumping.
+
+**Checked.** Type check; `npm test` (new `test/small-map.test.ts`, 2; 1,338 of 1,339 pass: a planet's history timed
+too slow, 29 s, with other work running on the machine; no planet code touched); build. Test browser, a new Earth
+map, Timeline page at 1,440 × 900: the small map filled (no band; picture looked at), no Globe in its views, the date
+one text; folded by ▾ and opened by a click on its tab; Window › Small map folds and opens it; zoomed and moved,
+History's map where it was.
+**Not done.** Sizing the panel to the map's shape instead: the panel's height is the user's (an edge dragged); filling
+works at any size.
+
+### D600. Room for names: small countries, gaps, people, the corner buttons, the Sun (scale-10, -14, -15, -16, words-62; 19 December 2026)
+
+**Why.** Interface review, left by D597 and D585: at world zoom names of small countries lay over their neighbours
+('Andorra' over France), names moved aside touched the next ('Haiti' over 'Dominican Republic'), a person's dot and
+name hid a country's name, + − ⌂ hid names under them; in a solar system zoomed out, Mercury, Venus, Sun and Earth
+piled on the Sun.
+
+**Plan.** What the user sees: at world zoom fewer, cleaner names; a small country's name comes back as the map closes
+in. How: a name drawn well larger than fits where it stands (below 0.8 of its size) may only take a place where it
+stays on its own country (5 × 3 points over its box: some on it, at most a quarter on another's land; the sea counts
+for neither, so islands keep theirs); with none it is left out (`staysOnOwn`, `LabelInfo.stays`, `strayed`; the
+globe leaves it out too). Could break: hurried frames (sampling only for those few names, once per place tried).
+
+**What.**
+- Countries' names keep a gap of a third of their size across and a quarter up and down (`spacedName`).
+- People's markers go in with cities' dots: a country's name keeps off them where it can; a person's name tries
+  eight places clear of the countries' and cities' names, else it is left out at that zoom (the marker stays),
+  as areas' names are (D353). `lastCharacters[].named` says which.
+- Off a shot, names and cities keep clear of + − ⌂ (`ui/corner-keep-out.ts`, the map's `keepOut`).
+- Space maps: names of the Sun, planets and moons keep off the other bodies' discs drawn large and stand beside their
+  own (`bodyDiscs`); with every name shown, still a little room between names. Star maps' stars as before.
+
+**Checked.** Type check; `npm test` (new `test/name-room.test.ts`, 4); build. Test browser, End of Empires at
+1,440 × 900: Andorra, San Marino, Vatican City, Monaco, Åland, Haiti gone at world zoom, the rest as before (picture
+looked at); 99 views (three zooms, eleven longitudes, three latitudes): no name under + − ⌂, no two names touching.
+Our solar system at zooms −1 and −2: no name on a disc, the Sun named above it (pictures looked at).
+**Tried and not kept.** Only "at most a quarter on another's land": 'Monaco' then floated in the sea off Italy
+(hence also: some of the box on its own land).
+
 ### D598. The workflows test after stages 4 and 5: two faults mended, the test brought up to date (19 December 2026)
 
 **Why.** Since the last whole run (134 of 134) stage 4, the leftovers and stage 5 were merged; a run before stage 5

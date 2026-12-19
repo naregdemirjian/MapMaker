@@ -217,3 +217,27 @@ test('a version 2 file gains entity styles when opened; its old undo history sti
     reg3.closeAll();
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('event groups (D604, scale-2): a group whose events never sit inside one another; undoable', async () => {
+  const { nest } = await import('../src/ui/timeline-layout.ts');
+  const { outline } = await import('../src/domain/event-outline.ts');
+  const { world, ev } = project();
+  const war = cmd.createEvent(world, { name: 'The Algerian War', start: Y(1954), end: Y(1962) }).result as string;
+  const mali = ev('Mali independent', 1960);
+  const g = cmd.createEventGroup(world, 'Africa').result;
+  cmd.setEventGroups(world, war, [g]); cmd.setEventGroups(world, mali, [g]);
+  assert.equal(cmd.groupsApart(world).size, 0);
+  const r = cmd.setGroupApart(world, g, true);
+  assert.deepEqual([...cmd.groupsApart(world)], [g]);
+  // As the tracks and the Outline read it: each event apart when its group is.
+  const flat = cmd.groupsApart(world);
+  const bars = [{ id: war, x0: 0, x1: 800, labelW: 50, track: g }, { id: mali, x0: 600, x1: 608, labelW: 50, track: g, span: [600, 600] as [number, number] }];
+  assert.equal(nest(bars).top.length, 1, 'inside the war while the group nests');
+  assert.equal(nest(bars.map((b) => ({ ...b, apart: flat.has(b.track) }))).top.length, 2, 'on its own lane once the group says so');
+  const roots = outline([{ id: war, name: 'War', start: 0, end: 3000, apart: flat.has(g) }, { id: mali, name: 'Mali', start: 2000, end: null, apart: flat.has(g) }]);
+  assert.equal(roots.length, 2, 'the Outline files it beside the war, not under it');
+  world.applyDiffs(invertDiffs(r.diffs));
+  assert.equal(cmd.groupsApart(world).size, 0, 'undo brings nesting back');
+  cmd.setGroupApart(world, g, true); cmd.deleteEventGroup(world, g);
+  assert.equal(cmd.groupsApart(world).size, 0, 'a deleted group counts no more');
+});

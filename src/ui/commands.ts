@@ -15,9 +15,11 @@ import { calendarNow } from './calendar-now.ts';
 import { flatTakeBack } from './flat-tool.ts';
 import { FLAT_TICKS, flatNow, setFlatTick } from './flat-views.ts';
 import { helpTextsOn, setHelpTexts } from './help.ts';
-import { removeItems, chosenItem, orderItem, duplicateItem, lockItem } from './story-state.ts';
+import { removeItems, chosenItem, chosenItems, orderItem, duplicateItem, lockItems, storyNow } from './story-state.ts';
 /** (D519, storyline-27) A thing placed on the story line is what is chosen (as the Delete key takes it, App.tsx). */
 const storyPlaced = (s: AppStore) => (s.world ? chosenItem(s.world) : null);
+/** (storyline-16) Every thing placed that is chosen (several, or the one). */
+const storyAllChosen = (s: AppStore) => { const w = s.world; if (!w) return []; const ids = new Set(chosenItems()); return storyNow(w).items.filter((i) => ids.has(i.id)); };
 const storyItemChosen = (s: AppStore) => s.pageNow() === 'timeline' && s.timelineView === 'story' && !s.selection && !s.multi && !!s.storyItem && !s.storyItem.startsWith('line:');
 import { Api } from './api.ts';
 import { canSize, offeredSizes, setUiSize, stepSize, uiSizeNow } from './ui-size.ts';
@@ -152,12 +154,13 @@ export const COMMANDS: Command[] = [
   // (continuity-14, D498) Right after a mistake Undo cannot mend: the versions and backups, found where Undo is.
   { id: 'versions-back', name: 'Go back to an earlier version…', run: dialog('versions') },
   { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (storyItemChosen(s) || s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0),
-    run: (s) => { if (storyItemChosen(s)) { removeItems([s.storyItem!]); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); } },
+    run: (s) => { if (storyItemChosen(s)) { removeItems(chosenItems()); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); } },
   // (D522, storyline-28) A placed thing chosen on the story line: what its own menu does, in the Edit menu too.
   { id: 'story-duplicate', name: 'Duplicate', visible: (s) => storyItemChosen(s), enabled: (s) => storyPlaced(s)?.kind !== 'link', run: (s) => { const it = storyPlaced(s); if (it) duplicateItem(it); } },
   { id: 'story-front', name: 'Bring to the front', visible: (s) => storyItemChosen(s), run: (s) => { const it = storyPlaced(s); if (it) orderItem(it, true); } },
   { id: 'story-back', name: 'Send to the back', visible: (s) => storyItemChosen(s), run: (s) => { const it = storyPlaced(s); if (it) orderItem(it, false); } },
-  { id: 'story-lock', name: 'Lock in place', visible: (s) => storyItemChosen(s), enabled: (s) => storyPlaced(s)?.kind !== 'link', checked: (s) => { const it = storyPlaced(s); return !!it && it.kind !== 'link' && !!it.locked; }, run: (s) => { const it = storyPlaced(s); if (it) lockItem(it); } },
+  // (storyline-16) With several chosen, all of them (all unlocked when all are locked).
+  { id: 'story-lock', name: 'Lock in place', visible: (s) => storyItemChosen(s), enabled: (s) => storyAllChosen(s).some((i) => i.kind !== 'link'), checked: (s) => { const all = storyAllChosen(s).filter((i) => i.kind !== 'link'); return all.length > 0 && all.every((i) => 'locked' in i && !!i.locked); }, run: (s) => lockItems(storyAllChosen(s)) },
   { id: 'merge', name: 'Merge countries…', nameNow: (s) => (space(s)?.kind === 'plane' ? 'Merge districts…' : 'Merge countries…'), enabled: (s) => world(s) && politicalChosen(s).length >= 2, run: (s) => s.set({ dialog: 'merge', mergeIds: politicalChosen(s) }) },
   { id: 'design', name: 'Looks of what is chosen…', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
   // (D533, looks-11, -63, -90) The look copied and pasted; on the Looks page, Alone, the framing, the next country.
@@ -268,6 +271,9 @@ export const COMMANDS: Command[] = [
     run: (s) => { if (st.id === 'present' && s.studioNow() === 'present') s.setPage(s.pageNow() === 'shots' ? 'export' : 'shots'); else s.setStudio(st.id); } })),
   ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: p.name, indent: true, checked: (s) => s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
   ...PANEL_COMMANDS,
+  // (timeline-93) The Timeline page's small map folded down to its tab, or open again (as its tab's ▾ and a click on it).
+  { id: 'small-map', name: 'Small map', visible: (s) => s.pageNow() === 'timeline' && s.mode === 'world', checked: (s) => { const h = holderOf(s.dockNow(), VIEWER); return !!h && !s.groupShut(h.panels[0]); },
+    run: (s) => { const h = holderOf(s.dockNow(), VIEWER); if (h) s.shutGroup(h.panels[0], !s.groupShut(h.panels[0])); } },
   // (D501, shell-8) Every panel and bar out of sight but the map (in Presentation, the shot's preview), and back.
   { id: 'map-alone', name: 'Show the map alone', shortcut: '\\', checked: (s) => s.bare, run: (s) => s.toggleBare() },
   // (shell-53) Each side column of panels hidden or shown by itself (folded to its thin strip, as its ‹ › does).
@@ -310,8 +316,18 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
   { id: 'history', name: 'Events', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },
   // (shell-70, shell-71) Small headings; Presentation once, its Shots and Export under it.
-  { id: 'window', name: 'Window', items: ['#Studios', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`)] : [`studio-${st.id}`])), '#Panels', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
+  { id: 'window', name: 'Window', items: ['#Studios', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`)] : [`studio-${st.id}`])), '#Panels', 'small-map', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
   { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'detail-test' /* (dialogs-111, D556) apart, as troubleshooting */, '-', 'about'] },
+];
+
+/**
+ * (D609, words-153) The star map's screen has its menus where the main screen has its own, at the left: the lines of
+ * the main menus that work there (the project, versions, settings, History Health, help), the same commands.
+ */
+export const STAR_MENUS: typeof MENUS = [
+  { id: 'star-file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', '-', 'versions', 'save-version', '-', 'settings'] },
+  { id: 'star-history', name: 'Events', items: ['health'] },
+  { id: 'star-help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'about'] },
 ];
 
 export const canRun = (c: Command, s: AppStore = store): boolean => !c.enabled || c.enabled(s);
@@ -350,7 +366,7 @@ export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
   const out: MenuItem[] = [];
   // (shell-67) The views in the order the View button lists them for the map open (a solar system: Orbits, Side by
   // side, Globe), the rest after.
-  let items = MENUS.find((m) => m.id === menu)!.items;
+  let items = (MENUS.find((m) => m.id === menu) ?? STAR_MENUS.find((m) => m.id === menu))!.items;
   if (menu === 'view') {
     const order = s.viewsNow().map((v) => `view-${v.id}`);
     const rank = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length + VIEW_NAMES.findIndex(([v]) => `view-${v}` === id) : i; };

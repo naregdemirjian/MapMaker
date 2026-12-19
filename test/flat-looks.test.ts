@@ -84,3 +84,16 @@ test('one of the app\'s looks chosen again, a look deleted, a look in a pack', (
   assert.equal(paletteOf(w, f2), PALETTES.old);
   assert.equal(lookKey(w, f2), 'old');
 });
+
+test('flat roads (D605, flatcity-89): a main road seen whole keeps its edges, bolder than a plain road', async () => {
+  const { roadWidthPx, MAIN_MIN_PX } = await import('../src/render-engine/flat-draw.ts');
+  const { roadClass } = await import('../src/domain/flat-things.ts');
+  const main = roadClass('main'), road = roadClass('road');
+  // A 20 km city seen whole on a screen 1,916 pixels wide: some 0.1 px a metre.
+  const a = 0.1;
+  assert.ok(roadWidthPx(main, main.width, a) >= 2.2, 'wide enough for its edges (drawn from 2.2 px)');
+  assert.ok(roadWidthPx(main, main.width, a) > roadWidthPx(road, road.width, a), 'wider than a plain road');
+  assert.equal(roadWidthPx(main, main.width, 2), main.width * 2, 'close in, its true width');
+  assert.equal(roadWidthPx(road, road.width, a), road.minPx, 'a plain road as before');
+  assert.equal(MAIN_MIN_PX, 2.6);
+});

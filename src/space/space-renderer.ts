@@ -1191,16 +1191,25 @@ export class SpaceRenderer {
     let written = 0;
     // (A galaxy map as an atlas, D434: names clear of the places' symbols, tinted as their kinds.)
     const atlas = !!o.atlas && look.galaxyMarks === 'atlas';
+    // (words-62) Names keep off the discs of the Sun and the planets drawn large (not their own): zoomed out, the inner
+    // planets stand on the Sun, and their names, piled on it, are left out until they have room.
+    // (Only bodies with sizes of their own, the Sun, planets and moons: a star map's stars keep their names as before.)
+    const sized = new Set(placed.filter((p) => p.s.size).map((p) => p.s.id));
+    const discs = bodyDiscs(this.lastStars.filter((d) => sized.has(d.id)), 2.5 * u);
     for (const { s, x, y } of order) {
       const z = heights && !s.minor && s.around === undefined && Math.abs(s.z) >= 0.05 ? s.z : null;
-      const w0 = ctx.measureText(s.name).width, gap = (atlas ? (s.minor ? 5 : 9.5) : 6) * u;
+      // (words-62) Beside its own disc when it is drawn large (before, a name started over the Sun's disc).
+      const own = discs.find((d) => d.id === s.id), ownR = own ? (own.box[2] - own.box[0]) / 2 : 0;
+      const w0 = ctx.measureText(s.name).width, gap = Math.max((atlas ? (s.minor ? 5 : 9.5) : 6) * u, ownR + 2 * u);
       const w = w0 + (z === null ? 0 : 3 * u + this.heightWidth(ctx, z, size, look));
       // Right of the star, else left, above or below: the first place no name has taken.
-      const places: Array<[number, number]> = [[x + gap, y], [x - gap - w, y], [x - w / 2, y - size], [x - w / 2, y + size]];
+      const lift = Math.max(size, ownR + size * 0.6);
+      const places: Array<[number, number]> = [[x + gap, y], [x - gap - w, y], [x - w / 2, y - lift], [x - w / 2, y + lift]];
       // (Each name keeps a little room round it, D180: names packed edge to edge made a carpet of letters.)
-      const px = o.names === 'all' ? 0 : size * 0.9, py = o.names === 'all' ? 0 : size * 0.4;
+      // (words-62: with every name shown, still a little room, so two names do not read as one.)
+      const px = o.names === 'all' ? size * 0.3 : size * 0.9, py = o.names === 'all' ? size * 0.1 : size * 0.4;
       const free = places.map(([bx, by]) => [bx, by - size / 2, bx + w, by + size / 2] as [number, number, number, number])
-        .find((box) => !boxes.some((b) => !(box[2] + px < b[0] || box[0] - px > b[2] || box[3] + py < b[1] || box[1] - py > b[3])));
+        .find((box) => !boxes.some((b) => !(box[2] + px < b[0] || box[0] - px > b[2] || box[3] + py < b[1] || box[1] - py > b[3])) && !discs.some((d) => d.id !== s.id && overlaps(box, d.box)));
       if (!free) continue;
       if (o.names !== 'all' && ++written > most) break;
       boxes.push(free);
@@ -1214,6 +1223,14 @@ export class SpaceRenderer {
       this.lastNames.push(s.name);
     }
   }
+}
+
+/**
+ * (words-62) The discs drawn at least `least` pixels across (the Sun and planets close enough to show as discs), as
+ * boxes with a little room round them (a photographed body is drawn a quarter larger), for names to keep off.
+ */
+export function bodyDiscs(stars: Array<{ id: number; x: number; y: number; r: number }>, least: number): Array<{ id: number; box: [number, number, number, number] }> {
+  return stars.filter((d) => d.r >= least).map((d) => { const r = d.r * 1.25 + 1.5; return { id: d.id, box: [d.x - r, d.y - r, d.x + r, d.y + r] as [number, number, number, number] }; });
 }
 
 /** Whether two boxes (left, top, right, bottom) overlap. */

@@ -21,6 +21,12 @@ import { imageNow, videoNow, animationNow, isAnimation, mayAnimate, type MediaCh
 export type FlatPass = 'flat-ground' | 'flat-water' | 'flat-land' | 'flat-pictures' | 'flat-roads' | 'flat-buildings' | 'flat-symbols' | 'flat-names' | 'flat-sheet';
 export const FLAT_PASSES: FlatPass[] = ['flat-ground', 'flat-water', 'flat-land', 'flat-pictures', 'flat-roads', 'flat-buildings', 'flat-symbols', 'flat-names', 'flat-sheet'];
 export const FLAT_UNDER: FlatPass[] = ['flat-ground', 'flat-water', 'flat-land', 'flat-pictures'];
+/** (D605) The least width of a main road, px: enough for its edges to be drawn (they are from 2.2 px). */
+export const MAIN_MIN_PX = 2.6;
+/** How wide a road is drawn, px: its width at this scale, but never under its kind's least (a main road's, D605). */
+export function roadWidthPx(k: { minPx: number; main?: boolean }, metres: number, pxPerMetre: number): number {
+  return Math.max(k.main ? Math.max(k.minPx, MAIN_MIN_PX) : k.minPx, metres * pxPerMetre);
+}
 export const FLAT_OVER: FlatPass[] = ['flat-roads', 'flat-buildings', 'flat-symbols', 'flat-names', 'flat-sheet'];
 
 /** A square is drawn from far pictures when it is under this many pixels a side and the view holds more things than this. */
@@ -919,7 +925,9 @@ export class FlatPainter {
     // Lower classes first, then casings of all, then fills, so junctions of a class merge.
     const ranked = [...roads].sort((a, b) => roadClass(a.props.cls).rank - roadClass(b.props.cls).rank);
     const paths = new Map<Thing, Path2D>();
-    const widthPx = (t: Thing) => { const k = roadClass(t.props.cls); return Math.max(k.minPx, Number(t.props.width ?? k.width) * x.a); };
+    // ((D605, flatcity-89) A main road seen whole keeps its edges: never thinner than a plain road's dark hairline, as
+    // the layout's try showed it, bold; before, a pale yellow hairline fainter than the plain roads.)
+    const widthPx = (t: Thing) => { const k = roadClass(t.props.cls); return roadWidthPx(k, Number(t.props.width ?? k.width), x.a); };
     // (A look of its own recolours the roads: their fills, casings, tracks and railways.)
     const fillOf = (k: ReturnType<typeof roadClass>) => (k.own ? undefined : k.main ? pal.mainRoad : k.style === 'road' ? pal.roadFill : k.style === 'dash' ? pal.track : k.style === 'rail' ? pal.rail : undefined) ?? k.fill;
     const casingOf = (k: ReturnType<typeof roadClass>) => (pal.mainRoad && !k.own ? pal.roadCasing : k.casing ?? pal.roadCasing);

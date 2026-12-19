@@ -38,13 +38,14 @@ menuBar.step = (dir) => {
   return openBarMenu(shown[(at + dir + shown.length) % shown.length].id);
 };
 
-export function MenuBar() {
+/** `menus`: (D609) the star map's screen passes its own few. */
+export function MenuBar({ menus = MENUS }: { menus?: typeof MENUS }) {
   const s = useStore();
   return (
     <div className="menubar-menus" role="menubar">
-      {MENUS.filter((m) => !m.when || m.when(s)).map((m) => (
+      {menus.filter((m) => !m.when || m.when(s)).map((m) => (
         <button key={m.id} role="menuitem" aria-haspopup="menu" aria-expanded={s.menu?.bar === m.id} className={`menubar-menu ${s.menu?.bar === m.id ? 'open' : ''}`} data-testid={`menu-${m.id}`}
-          title={keyWords(`Alt+${menuKeys()[m.id].toUpperCase()}`)}
+          title={menuKeys()[m.id] ? keyWords(`Alt+${menuKeys()[m.id].toUpperCase()}`) : undefined}
           onClick={(e) => { if (s.menu?.bar === m.id) store.set({ menu: null }); else open(m.id, e.currentTarget); }}
           // (With a menu open, the others open as the pointer passes over them.)
           onPointerEnter={(e) => { if (s.menu?.bar && s.menu.bar !== m.id) open(m.id, e.currentTarget); }}>{m.name}</button>

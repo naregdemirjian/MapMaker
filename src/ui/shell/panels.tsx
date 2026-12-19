@@ -61,7 +61,8 @@ export function PanelContent({ id }: { id: PanelId }) {
     case 'looks': return <LooksPanel />;
     case 'effects': return <EffectsPanel />;
     case 'properties': return <Inspector />;
-    case 'timeline': return <Timeline head={<DateBar />} />;
+    case 'timeline': return <Timeline view="tracks" head={<DateBar />} />;
+    case 'story-line': return <Timeline view="story" head={<DateBar />} />;
     case 'timebar': return <TimeBar />;
     case 'shots': return <ShotsPanel />;
     case 'shot': return <ShotEditor />;

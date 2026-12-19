@@ -665,6 +665,9 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
 .world-options { padding: 4px 10px 8px; display: flex; flex-direction: column; gap: 6px; }
 button.link { background: none; border: none; padding: 0; color: var(--accent-text); text-align: left; cursor: pointer; font-size: 12px; }
 button.link:hover { text-decoration: underline; }
+/* (D608, words-155) Actions are buttons, links only jumps: an action of Properties that stood alone as a link, a small button on its own line. */
+button.small.prop-act { display: block; margin: 4px 0 8px; }
+.link-line button.small { margin: 0 4px; }
 .dataset { margin: 10px 0 14px; }
 .dataset h4 { margin: 0 0 6px; }
 table.kv { border-collapse: collapse; width: 100%; font-size: 13px; }

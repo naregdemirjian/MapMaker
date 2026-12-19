@@ -5,7 +5,7 @@ import { calendarNow } from '../calendar-now.ts';
 import { listedHere } from '../events-here.ts';
 import * as cmd from '../../domain/commands.ts';
 import { eventFilterSet, sortedGroups } from './EventGroups.tsx';
-import { layoutStoryline, labelRect, type SLEvent, type SLStop, type SLLaid, type SLMetrics } from '../storyline-layout.ts';
+import { layoutStoryline, labelRect, storyCrossings, type SLEvent, type SLStop, type SLLaid, type SLMetrics } from '../storyline-layout.ts';
 import { openMenu, eventMenu } from './ContextMenu.tsx';
 import type { MenuItem } from '../store.ts';
 import { nameMatches } from '../name-match.ts';
@@ -13,7 +13,7 @@ import { typeColor } from '../../domain/event-types.ts';
 import { Api } from '../api.ts';
 import { assetUrl } from '../../render-engine/assets.ts';
 import { newItem, type StoryItem, type StoryEnd, type StorySettings } from '../../domain/story.ts';
-import { storyNow, styleOf, changeStory, previewStory, setItem, removeItems, storyIdOf, orderItem, duplicateItem, lockItem } from '../story-state.ts';
+import { storyNow, styleOf, changeStory, previewStory, setItem, removeItems, storyIdOf, orderItem, duplicateItem, lockItem, lockItems, chosenItems, chosenOf, toggleChosen } from '../story-state.ts';
 import { linePath, linkPath, colour, FONTS, type StoryStyle, type FontId } from '../story-style.ts';
 import { textWidth, wrapText, fitText, fontsOf } from '../story-text.ts';
 import { wheelOf, wheelPixels, zoomFactor, spaceHeld, spaceUsed } from '../gestures.ts';
@@ -182,8 +182,8 @@ export function StoryLine() {
   const exportAsk = useRef<StoryExportAsk | null>(null);
   type Drag =
     | { kind: 'pan'; x: number; y: number; px: number; py: number }
-    | { kind: 'box'; x0: number; y0: number; base: string[] }
-    | { kind: 'move'; id: string; x: number; y: number; ix: number; iy: number; moved: boolean }
+    | { kind: 'box'; x0: number; y0: number; base: string[]; /** (storyline-16) Things placed chosen before, kept with Ctrl. */ items?: string[] }
+    | { kind: 'move'; id: string; x: number; y: number; ix: number; iy: number; moved: boolean; /** (storyline-16) The others chosen, moved with it. */ others?: Array<{ id: string; ix: number; iy: number }> }
     | { kind: 'resize'; id: string; x: number; y: number; w: number; h: number; left?: { ix: number; iy: number } }
     | { kind: 'link'; from: StoryEnd }
     | { kind: 'end'; id: string; which: 'from' | 'to' }
@@ -250,8 +250,9 @@ export function StoryLine() {
       if (!it || it.kind === 'link' || it.locked || !l) return;
       e.preventDefault(); e.stopPropagation();
       const k = e.shiftKey ? 10 : 1;
-      // (D568) Pinned: its distance from its event's stop changed.
-      changeStory(setItem(id, moveTo(it, l.xOf(it.t) + d[0] * k, it.y + d[1] * k, anchorNow.current, itemScale(it, store.story.step), l.tOf) as Partial<StoryItem>), 'Nudge on the story line');
+      // (D568) Pinned: its distance from its event's stop changed. (storyline-16: every thing chosen, but those locked.)
+      const all = chosenItems().map((x) => placedNow.current.find((i) => i.id === x)).filter((i): i is Exclude<StoryItem, { kind: 'link' }> => !!i && i.kind !== 'link' && !i.locked);
+      changeStory((st0) => all.reduce((acc, i) => setItem(i.id, moveTo(i, l.xOf(i.t) + d[0] * k, i.y + d[1] * k, anchorNow.current, itemScale(i, store.story.step), l.tOf) as Partial<StoryItem>)(acc), st0), 'Nudge on the story line');
     };
     // (D519, storyline-17) Ctrl+C and Ctrl+V for notes, words and pictures, also from one story line to another.
     const copyPaste = (e: KeyboardEvent): boolean => {
@@ -283,12 +284,12 @@ export function StoryLine() {
   }, []);
 
   const { items: _items, ...shape } = settings;
-  const key = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('event_group_member'), world.tableRevision('event_type'), s.branch, (s.eventFilter ?? ['*']).join(','),
+  const key = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('meta'), world.tableRevision('event_group_member'), world.tableRevision('event_type'), s.branch, (s.eventFilter ?? ['*']).join(','),
     step, JSON.stringify(shape), s.engine?.revision ?? 0, calendarNow().id ?? '', namesAll && exporting ? 'all' : '', Math.round(size.h / 40)].join('|');
   const built: Built = useMemo(() => {
     const f = fontsOf(st);
     const filter = eventFilterSet();
-    const groups = sortedGroups(world), known = new Set(groups.map((g) => g.id));
+    const groups = sortedGroups(world), known = new Set(groups.map((g) => g.id)), flat = cmd.groupsApart(world);
     const evs: SLEvent[] = [], labels = new Map<string, Label>(), inactive = new Set<string>(), names = new Map<string, string>();
     let first = Infinity, last = -Infinity;
     for (const e of world.all('event')) {
@@ -312,7 +313,7 @@ export function StoryLine() {
         id: e.id, t0, t1: t1 !== null && t1 > t0 ? t1 : null, lines, kin: gs, box: { w: label.w, h: label.h },
         titleW: textWidth(name, f.title) + (st.names.dates ? textWidth(date, f.date) + 12 : 0) + 30, pillW: textWidth(label.pill, f.name),
         side: look.side === 'above' ? -1 : look.side === 'below' ? 1 : undefined,
-        apart: look.apart === true || cmd.eventApart(e.presentation),
+        apart: look.apart === true || cmd.eventApart(e.presentation) || gs.some((g) => flat.has(g)),
       });
       first = Math.min(first, t0); last = Math.max(last, t1 ?? t0);
     }
@@ -372,6 +373,8 @@ export function StoryLine() {
   store.storyLaid = {
     stops: laid.stops, grounds: laid.grounds, lines: laid.lines, paths: laid.paths.length, strands: laid.paths.filter((p) => p.strand).length, gaps: laid.gaps.length,
     bridges: laid.bridges.length, ox, oy, width: laid.width, height: laid.height, moments: laid.moments, view: size,
+    // (storyline-39, for the tests) Stems and bends running through names.
+    crossings: () => storyCrossings(laid, st.stops.size),
   };
 
   // Saved as a picture: once drawn whole (off screen), measured, its pictures put inside it, and written to a file.
@@ -485,8 +488,20 @@ export function StoryLine() {
   function itemMenu(e: React.MouseEvent, given: StoryItem) {
     e.preventDefault(); e.stopPropagation();
     const it = placed.find((i) => i.id === given.id) ?? given;
-    chooseItem(it.id);
+    // (storyline-16) One of several chosen: locking and deleting are done to all of them.
+    const group = chosenItems();
+    const many = group.length > 1 && group.includes(it.id) ? group.map((id) => placed.find((i) => i.id === id)).filter((i): i is StoryItem => !!i) : null;
+    if (many) store.set({ storyItem: it.id }); else chooseItem(it.id);
     const locked = 'locked' in it && it.locked;
+    if (many) {
+      const allLocked = many.filter((i) => i.kind !== 'link').every((i) => 'locked' in i && i.locked);
+      openMenu(e, [
+        ...(many.some((i) => i.kind !== 'link') ? [{ label: allLocked ? `Unlock these ${many.length}` : `Lock these ${many.length} in place`, run: () => lockItems(many) }] : []),
+        'divider',
+        { label: `Delete these ${many.length}`, run: () => removeItems(many.map((i) => i.id)) },
+      ], `${many.length} things chosen`);
+      return;
+    }
     const near = it.kind !== 'link' && !it.pin ? nearestTo(it) : null;
     openMenu(e, [
       { label: 'Change it…', run: () => { store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); } },
@@ -580,8 +595,9 @@ export function StoryLine() {
       return;
     }
     if (tool === 'link') { const from = pointAt(p); drag.current = { kind: 'link', from }; setLinking({ from, x: p.x, y: p.y }); return; }
+    const keepItems = e.ctrlKey || e.metaKey ? chosenItems() : [];
     chooseItem(null);
-    drag.current = { kind: 'box', x0: p.x, y0: p.y, base: e.ctrlKey || e.metaKey ? [...chosen] : [] };
+    drag.current = { kind: 'box', x0: p.x, y0: p.y, base: e.ctrlKey || e.metaKey ? [...chosen] : [], items: keepItems };
     setBox({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
   }
   /** Pressed on a stop or a thing placed: with the line tool, a line drawn from it; else chosen, and moved. */
@@ -592,9 +608,23 @@ export function StoryLine() {
     wrap.current!.setPointerCapture(e.pointerId);
     if (tool === 'link') { drag.current = { kind: 'link', from: end }; setLinking({ from: end, x: p.x, y: p.y }); return; }
     if (!item) return;
-    chooseItem(item.id);
-    if (item.kind !== 'link' && !item.locked) drag.current = { kind: 'move', id: item.id, x: p.x, y: p.y, ix: laid.xOf(item.t), iy: item.y, moved: false };
+    // (storyline-16) Ctrl+click: added to the things chosen, or taken out of them.
+    if (e.ctrlKey || e.metaKey) { toggleChosen(item.id); return; }
+    // (One of several chosen: they are moved together, those locked staying where they are.)
+    const group = chosenItems();
+    if (group.length > 1 && group.includes(item.id)) store.set({ storyItem: item.id, selection: null, multi: null });
+    else chooseItem(item.id);
+    const others = group.length > 1 && group.includes(item.id)
+      ? group.filter((id) => id !== item.id).map((id) => placed.find((i) => i.id === id)).filter((i): i is Exclude<StoryItem, { kind: 'link' }> => !!i && i.kind !== 'link' && !i.locked).map((i) => ({ id: i.id, ix: laid.xOf(i.t), iy: i.y }))
+      : [];
+    if (item.kind !== 'link' && !item.locked) drag.current = { kind: 'move', id: item.id, x: p.x, y: p.y, ix: laid.xOf(item.t), iy: item.y, moved: false, ...(others.length ? { others } : {}) };
   }
+  /** (storyline-16) The things moved by a drag, each by as much as the one held. */
+  const movedAll = (d: { id: string; x: number; y: number; ix: number; iy: number; others?: Array<{ id: string; ix: number; iy: number }> }, p: { x: number; y: number }) => (st0: StorySettings): StorySettings => {
+    let out = setItem(d.id, movedBy(d, p))(st0);
+    for (const o of d.others ?? []) out = setItem(o.id, movedBy({ id: o.id, x: d.x, y: d.y, ix: o.ix, iy: o.iy }, p))(out);
+    return out;
+  };
   /** (D568) Where a thing dragged goes: its date and height, and, pinned, its distance from its event. */
   const movedBy = (d: { id: string; x: number; y: number; ix: number; iy: number }, p: { x: number; y: number }): Partial<StoryItem> => {
     const it = placed.find((i) => i.id === d.id);
@@ -611,7 +641,7 @@ export function StoryLine() {
       if (!d.moved && Math.hypot(p.x - d.x, p.y - d.y) < 3) return;
       d.moved = true;
       const patch = movedBy(d, p);
-      previewStory(setItem(d.id, patch));
+      previewStory(movedAll(d, p));
       // (D577, storyline-68) Lined up with another thing or an event: a guide line shows it.
       const it = placed.find((i) => i.id === d.id);
       const nb = it && it.kind !== 'link' ? itemBox({ ...it, ...patch } as StoryItem, laid.xOf, stack, step) : null;
@@ -655,7 +685,7 @@ export function StoryLine() {
     drag.current = null;
     const p = local(e);
     if (guides.xs.length || guides.ys.length) setGuides({ xs: [], ys: [] });
-    if (d?.kind === 'move') { if (d.moved) changeStory(setItem(d.id, movedBy(d, p)), 'Move on the story line'); return; }
+    if (d?.kind === 'move') { if (d.moved) changeStory(movedAll(d, p), d.others?.length ? `Move ${d.others.length + 1} things on the story line` : 'Move on the story line'); return; }
     if (d?.kind === 'resize' || d?.kind === 'bend') { const draft = store.storyDraft; if (draft) changeStory(() => draft, d.kind === 'resize' ? 'Resize on the story line' : 'Bend a line'); return; }
     if (d?.kind === 'end') {
       const to = targetAt(e.clientX, e.clientY, d.id) ?? pointAt(p);
@@ -677,6 +707,15 @@ export function StoryLine() {
     // (D523, storyline-21) A click on empty space moves the date and lets go of a chosen event too (Ctrl keeps it).
     if (Math.abs(p.x - d.x0) < 3 && Math.abs(p.y - d.y0) < 3) { store.setTime(dayOf(laid.tOf(p.x + ox))); if (!d.base.length && (store.selection?.kind === 'event' || store.multi)) store.set({ selection: null, multi: null }); return; }
     const xa = Math.min(d.x0, p.x) + ox, xb = Math.max(d.x0, p.x) + ox, ya = Math.min(d.y0, p.y) + oy, yb = Math.max(d.y0, p.y) + oy;
+    // (storyline-16) Things placed inside the box are chosen (Ctrl: with those chosen before); lines with both ends in
+    // it. Only where it holds none are events chosen, as before.
+    const inBox = (b: { x0: number; y0: number; x1: number; y1: number } | null) => !!b && b.x0 >= xa && b.x1 <= xb && b.y0 >= ya && b.y1 <= yb;
+    const caught = placed.filter((it) => !(it.kind === 'picture' && it.reference) && (it.kind === 'link' ? [spot(it.from, placed), spot(it.to, placed)].every((q) => !!q && q.x >= xa && q.x <= xb && q.y >= ya && q.y <= yb) : inBox(itemBox(it, laid.xOf, stack, step)))).map((it) => it.id);
+    if (caught.length) {
+      const list = [...new Set([...(d.items ?? []), ...caught])];
+      store.set({ storyMany: list, storyItem: list[list.length - 1], storyTab: 'chosen', selection: null, multi: null });
+      return;
+    }
     const ids = new Set(d.base);
     for (const x of laid.stops) if (x.x1 + 8 >= xa && x.x0 - 8 <= xb && x.y + 10 >= ya && x.y - 10 <= yb) for (const id of x.gathered ?? [x.id]) ids.add(id);
     const list = [...ids];
@@ -706,6 +745,9 @@ export function StoryLine() {
   const items = placed;
   const showRefs = s.storyRefs && !exp;
   const chosenItem = exp ? null : s.storyItem;
+  // (storyline-16) Every thing chosen marked; the handles (size, ends, bend) only on one chosen alone.
+  const chosenSet = new Set(exp ? [] : chosenOf(s.storyItem, s.storyMany));
+  const alone = chosenSet.size <= 1;
 
   /** A stop's mark: its shape, or a bar for one that lasts. */
   const mark = (x: SLStop, c: string, shapeOwn?: string, sizeOwn?: number) => {
@@ -742,7 +784,7 @@ export function StoryLine() {
 
   /** A thing placed, drawn. */
   const drawItem = (it: StoryItem) => {
-    const sel = chosenItem === it.id;
+    const marked = chosenSet.has(it.id), sel = marked && alone;
     if (it.kind === 'link') {
       const a = spot(it.from, items), b = spot(it.to, items);
       if (!a || !b) return null;
@@ -768,7 +810,7 @@ export function StoryLine() {
     const b = itemBox(it, laid.xOf, stack)!, shown = itemBox(it, laid.xOf, stack, step)!, k = itemScale(it, step);
     if (!visible(shown.x0, shown.x1)) return null;
     const ax = laid.xOf(it.t);
-    const common = { transform: k < 1 ? `translate(${ax},${it.y}) scale(${k}) translate(${-ax},${-it.y})` : undefined, className: `sl-item ${it.locked ? 'locked' : ''} ${sel ? 'chosen' : ''}`, 'data-sl-item': it.id, onPointerDown: (e: React.PointerEvent) => downOn(e, { item: it.id }, it), onContextMenu: (e: React.MouseEvent) => itemMenu(e, it),
+    const common = { transform: k < 1 ? `translate(${ax},${it.y}) scale(${k}) translate(${-ax},${-it.y})` : undefined, className: `sl-item ${it.locked ? 'locked' : ''} ${marked ? 'chosen' : ''}`, 'data-sl-item': it.id, onPointerDown: (e: React.PointerEvent) => downOn(e, { item: it.id }, it), onContextMenu: (e: React.MouseEvent) => itemMenu(e, it),
       onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); openWords(it); } };
     // (D523, storyline-72) Chosen words have a corner handle too: dragged, their size follows.
     const handle = sel && !it.locked && it.kind === 'text' ? <rect className="sl-handle" x={b.x1 - 6} y={b.y1 - 6} width={12} height={12} rx={2}
@@ -780,7 +822,7 @@ export function StoryLine() {
       </>
       : sel && !it.locked && it.kind === 'picture' ? <rect className="sl-handle" x={b.x0 + it.w - 6} y={(it.kind === 'picture' ? b.y0 + it.h : b.y1) - 6} width={12} height={12} rx={2}
       onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); const p = local(e); drag.current = { kind: 'resize', id: it.id, x: p.x, y: p.y, w: it.w, h: it.kind === 'picture' ? it.h : 0 }; }}><title>Drag to resize · Shift: free shape</title></rect> : null;
-    const outline = sel ? <rect className="sl-chosen" x={b.x0 - 4} y={b.y0 - 4} width={b.x1 - b.x0 + 8} height={b.y1 - b.y0 + 8} rx={4} /> : null;
+    const outline = marked ? <rect className="sl-chosen" x={b.x0 - 4} y={b.y0 - 4} width={b.x1 - b.x0 + 8} height={b.y1 - b.y0 + 8} rx={4} /> : null;
     if (it.kind === 'picture') {
       const clip = `slc-${it.id}`;
       return (
