@@ -284,12 +284,12 @@ export function StoryLine() {
   }, []);
 
   const { items: _items, ...shape } = settings;
-  const key = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('event_group_member'), world.tableRevision('event_type'), s.branch, (s.eventFilter ?? ['*']).join(','),
+  const key = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('meta'), world.tableRevision('event_group_member'), world.tableRevision('event_type'), s.branch, (s.eventFilter ?? ['*']).join(','),
     step, JSON.stringify(shape), s.engine?.revision ?? 0, calendarNow().id ?? '', namesAll && exporting ? 'all' : '', Math.round(size.h / 40)].join('|');
   const built: Built = useMemo(() => {
     const f = fontsOf(st);
     const filter = eventFilterSet();
-    const groups = sortedGroups(world), known = new Set(groups.map((g) => g.id));
+    const groups = sortedGroups(world), known = new Set(groups.map((g) => g.id)), flat = cmd.groupsApart(world);
     const evs: SLEvent[] = [], labels = new Map<string, Label>(), inactive = new Set<string>(), names = new Map<string, string>();
     let first = Infinity, last = -Infinity;
     for (const e of world.all('event')) {
@@ -313,7 +313,7 @@ export function StoryLine() {
         id: e.id, t0, t1: t1 !== null && t1 > t0 ? t1 : null, lines, kin: gs, box: { w: label.w, h: label.h },
         titleW: textWidth(name, f.title) + (st.names.dates ? textWidth(date, f.date) + 12 : 0) + 30, pillW: textWidth(label.pill, f.name),
         side: look.side === 'above' ? -1 : look.side === 'below' ? 1 : undefined,
-        apart: look.apart === true || cmd.eventApart(e.presentation),
+        apart: look.apart === true || cmd.eventApart(e.presentation) || gs.some((g) => flat.has(g)),
       });
       first = Math.min(first, t0); last = Math.max(last, t1 ?? t0);
     }

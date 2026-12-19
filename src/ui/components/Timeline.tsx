@@ -346,13 +346,14 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [find, world.serial, world.tableRevision('event'), s.eventFilter]);
 
-  const layKey = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('event_group_member'), world.tableRevision('branch'), s.branch, s.spaceId,
+  const layKey = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('meta'), world.tableRevision('event_group_member'), world.tableRevision('branch'), s.branch, s.spaceId,
     (s.eventFilter ?? ['*']).join(','), s.collapsed.filter((k) => k.startsWith('tl:')).join(','), start, end, w, h, preview?.key ?? '', s.engine?.revision ?? 0, onlyFound ? find : ''].join('|');
   const lay = useMemo((): Laid => {
     const filter = eventFilterSet();
     const groups = sortedGroups(world), order = new Map(groups.map((g, i) => [g.id, i]));
     const info: Laid['info'] = new Map();
     const evs: TLEvent[] = [], snaps: number[] = [];
+    const flat = cmd.groupsApart(world);
     for (const e of world.all('event')) {
       if (!listedHere(e) || !cmd.eventShown(world, e.id, filter)) continue;
       if (onlyFound && !nameMatches(e.name, find)) continue;
@@ -367,7 +368,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       if (!moved) { snaps.push(ys); if (ye !== ys) snaps.push(ye); }
       const x0 = xOf(ys), x1 = Math.max(xOf(ye), x0 + 8);
       if (x1 < -300 || x0 > w + 300) continue;
-      for (const track of tracks) evs.push({ id: e.id, x0, x1, labelW: nameWidth(e.variant_group && !e.variant_active ? `${e.name} (inactive variant)` : e.name), track, span: [x0, xOf(ye)], apart: cmd.eventApart(e.presentation) });
+      for (const track of tracks) evs.push({ id: e.id, x0, x1, labelW: nameWidth(e.variant_group && !e.variant_active ? `${e.name} (inactive variant)` : e.name), track, span: [x0, xOf(ye)], apart: flat.has(track) || cmd.eventApart(e.presentation) });
     }
     // (D521, timeline-59) A group shown has its track from the start, empty, to drag events into or double-click in.
     for (const g of groups) if (!info.has(g.id) && (!filter || filter.has(g.id))) info.set(g.id, { name: g.name, color: g.color, total: 0 });
@@ -1144,6 +1145,8 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
         { label: 'New event in this group…', testId: 'track-new-event', run: () => { store.newEventGroup = id; store.set({ dialog: 'new-event' }); } },
         { label: 'Rename…', testId: 'track-rename', run: async () => { const n = await store.askText('Rename group', 'New name of the group', g.name, 'Rename'); if (n?.trim() && n.trim() !== g.name) store.execute((wd) => cmd.updateEventGroup(wd, id, { name: n.trim() })); } },
         { label: 'Colour…', testId: 'track-colour', run: () => { const el = document.createElement('input'); el.type = 'color'; el.value = g.color; el.style.position = 'fixed'; el.style.opacity = '0'; document.body.appendChild(el); el.addEventListener('change', () => { store.execute((wd) => cmd.updateEventGroup(wd, id, { color: el.value })); el.remove(); }); el.addEventListener('blur', () => setTimeout(() => el.remove(), 500)); el.click(); } },
+        // (D604, scale-2) A group whose events only overlap by their dates (a year's independences in a long war).
+        { label: 'Events inside longer ones', checked: !cmd.groupsApart(store.world!).has(id), testId: 'track-nesting', run: () => store.execute((wd) => cmd.setGroupApart(wd, id, !cmd.groupsApart(wd).has(id))) },
         { label: 'Delete the group (its events stay)', danger: true, testId: 'track-delete', run: () => { store.execute((wd) => cmd.deleteEventGroup(wd, id)); if (store.eventFilter) store.set({ eventFilter: store.eventFilter.filter((x) => x !== id) }); store.result(`The group "${g.name}" deleted: its events stay (Undo brings it back).`); } });
     }
     items.push('divider',

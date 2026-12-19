@@ -61,6 +61,23 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D604. A group whose events never sit inside one another (scale-2; 19 December 2026)
+
+**Why.** Interface review: a short event is drawn inside a longer one only because of its dates (the independences
+of 1960 as nameless ticks inside "The Algerian War"; the Outline filing "Gandhi assassinated" under "The first
+Kashmir war"). D518 gave the right click "Not inside …" for one event, which the Outline and the story line already
+follow; turning it off for a whole group was left.
+
+**Plan.** What the user sees: a right click on a group's track has "Events inside longer ones", ticked; unticked,
+none of that group's events is drawn inside another on its track, in its Outline chapter or on the story line (an
+event in several groups stands apart on the story line when any of its groups says so). One undo step. How: a list
+of such groups in the project's settings (`meta` 'groups_apart'; `groupsApart`, `setGroupApart`), read where each
+event's own mark was. Kept projects: no list, all as before. Could break: the tracks' and story line's caches (they
+now follow the settings table too).
+
+**Checked.** Type check; `npm test` (a new case in `test/event-groups.test.ts`); build; in the test browser on the
+Mongols example: a track holding 7 events inside others, unticked: none inside; undo: 7 again.
+
 ### D603. Story line: several things chosen; stems and bends kept off names (storyline-16, storyline-39; 19 December 2026)
 
 **Why.** Interface review: on the story line only one note, words or picture could be chosen at a time, so tidying

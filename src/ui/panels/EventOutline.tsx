@@ -42,11 +42,12 @@ export function EventOutlinePanel() {
     if (order.has(m.group_id) && (cur === undefined || order.get(m.group_id)! < order.get(cur)!)) first.set(m.event_id, m.group_id);
   }
   const day = (d: number, ms: number) => d + ms / MS_PER_DAY;
-  const key = [w.serial, w.tableRevision('event'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), s.branch, s.eventFilter?.join(',') ?? '*'].join('|');
+  const flat = cmd.groupsApart(w);
+  const key = [w.serial, w.tableRevision('event'), w.tableRevision('meta'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), s.branch, s.eventFilter?.join(',') ?? '*'].join('|');
   const chapters = useMemo(() => [...groups.map((g) => ({ id: g.id, name: g.name, color: g.color })), { id: '', name: 'Other events', color: '#4f7ca8' }]
     .map((c) => {
       const mine = events.filter((e) => (first.get(e.id) ?? '') === c.id);
-      return { ...c, count: mine.length, roots: outline(mine.map((e) => ({ id: e.id, name: e.name, start: day(e.start_day, e.start_ms), end: e.end_day !== null ? day(e.end_day, e.end_ms ?? 0) : null, apart: cmd.eventApart(e.presentation) }))) };
+      return { ...c, count: mine.length, roots: outline(mine.map((e) => ({ id: e.id, name: e.name, start: day(e.start_day, e.start_ms), end: e.end_day !== null ? day(e.end_day, e.end_ms ?? 0) : null, apart: flat.has(c.id) || cmd.eventApart(e.presentation) }))) };
     })
     .filter((c) => c.count),
   // eslint-disable-next-line react-hooks/exhaustive-deps
