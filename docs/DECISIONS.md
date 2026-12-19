@@ -61,6 +61,20 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D617. A new star map's four ways to start: four small cards, a larger preview (start-62; 19 December 2026)
+
+**Plan.** What the user sees: in Map Studio › New map › Star map › Star map with borders, the four ways to start
+(Generated, Empty, The real stars, From a spreadsheet) as four small cards in one row at the top, each a small picture
+and its name, with what the chosen one is in a line under them; its settings below, then its preview as wide as the
+form (an empty map shows its empty disc too). Before (D541) the cards were two by two with their texts, and the preview
+260 pixels. How: the preview's side comes from the form's width (between 260 and 440, followed as the panel is sized)
+and the preview is drawn at that size, so it stays sharp (`PreviewSize` in `FieldPreview.tsx`). What could break: the
+other previews (Add stars, re-centring, a spreadsheet read into a map: still 260, the default); the cards' test ids
+(kept).
+
+**Checked.** Type check, build; a scratch browser run at 1,916 × 1,118: the four cards in one row, the generated, empty,
+real and spreadsheet forms each looked at (the preview 370 pixels in the gallery's side panel).
+
 ### D615. A picture of the project before Restore (dialogs-44; 19 December 2026)
 
 **Plan.** What the user sees: Restore in Versions and backups first shows a small picture of the project as it was at

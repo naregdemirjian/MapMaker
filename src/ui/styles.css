@@ -2658,6 +2658,14 @@ input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 .star-source-card .muted { font-size: 11.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .star-source-card.on { outline: 2px solid var(--accent, #4f8fe6); background: var(--panel2, rgba(79,143,230,0.12)); }
 .star-source-body { display: flex; flex-direction: column; gap: 6px; }
+/* (D617, start-62) Four small cards in one row, each a picture and a name; what the chosen one is in a line under them;
+   its preview below the settings, as wide as the form. */
+.star-source-cards.four { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 2px; }
+.star-source-cards.four .star-source-card { align-items: center; text-align: center; min-height: 0; padding: 6px 4px; gap: 4px; font-size: 11.5px; line-height: 1.2; }
+.star-source-about { margin: 0 0 6px; font-size: 12px; }
+.star-source-body .generator { display: flex; flex-direction: column; gap: 8px; }
+.star-source-body .generator-preview { display: flex; flex-direction: column; gap: 6px; }
+.star-source-body .field-preview { display: block; border: 1px solid var(--line); border-radius: 8px; }
 /* (D575, timeline-49) The timeline's bar on one row at a laptop's width: the drag modes as buttons only where there is room (always in its ☰). */
 .tl-head { container-type: inline-size; container-name: tlhead; }
 .tl-head .tl-wide-only { display: inline-flex; gap: 5px; }

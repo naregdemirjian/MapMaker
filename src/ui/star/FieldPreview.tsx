@@ -1,16 +1,20 @@
 // A small picture of a star field as the map will show it, seen from above (or edge-on, to show
 // heights): used wherever stars are about to be made or moved (generated, the real ones, read from a
 // spreadsheet, or a map re-centred and turned).
-import { useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef } from 'react';
 import { isStarClass, type StarSeed } from '../../world-model/stars.ts';
 import { STAR_COLOURS, starRadius } from '../../render-engine/stars.ts';
 
-export function FieldPreview({ seeds, radiusLy, testId = 'field-preview', side = false, height = 260 }: { seeds: readonly StarSeed[]; radiusLy: number; testId?: string; side?: boolean; height?: number }) {
+/** (D617, start-62) The preview's side where a form has room for a larger one (the new star map's form); 260 elsewhere. */
+export const PreviewSize = createContext(260);
+
+export function FieldPreview({ seeds, radiusLy, testId = 'field-preview', side = false, height: tall }: { seeds: readonly StarSeed[]; radiusLy: number; testId?: string; side?: boolean; height?: number }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const size = useContext(PreviewSize), height = tall ?? size;
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const dpr = window.devicePixelRatio || 1, size = 260;
+    const dpr = window.devicePixelRatio || 1;
     c.width = size * dpr; c.height = height * dpr;
     const ctx = c.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -31,6 +35,6 @@ export function FieldPreview({ seeds, radiusLy, testId = 'field-preview', side =
       ctx.beginPath(); ctx.arc(mid + s.x * k, midY - (side ? s.z ?? 0 : s.y) * k, Math.max(0.7, starRadius(s.abs_mag ?? 9, 0, s.rank ?? 0) * 0.55), 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
-  }, [seeds, radiusLy, side, height]);
-  return <canvas ref={ref} className="field-preview" style={{ width: 260, height }} data-testid={testId} />;
+  }, [seeds, radiusLy, side, height, size]);
+  return <canvas ref={ref} className="field-preview" style={{ width: size, height }} data-testid={testId} />;
 }
