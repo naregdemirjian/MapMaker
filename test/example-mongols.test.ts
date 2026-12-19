@@ -15,6 +15,8 @@ import { J } from '../src/examples/mongols.ts';
 import { statisticsOf } from '../src/world-model/world-settings.ts';
 import { fillStatistics } from '../src/presentation/statistics.ts';
 import { lonLatToVec } from '../src/geo-kernel/vec.ts';
+import { countryLines } from '../src/domain/story-countries.ts';
+import { characterJourneys, journeyMeetings } from '../src/domain/story-journeys.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -62,6 +64,15 @@ test('the Mongol example builds into a whole history of over a hundred events, i
     assert.equal(world.all('sequence').length, 9);
     const stats = statisticsOf(space);
     assert.equal(fillStatistics('{Lands under Mongol rule}', stats, J(1259)), '24.0 million');
+    // (D625) The story line's readings: countries' lines from the land, characters' meetings from their places.
+    const lines = countryLines(world, engine);
+    const line = (n: string) => lines.find((l) => name(l.entity) === n)!;
+    assert.deepEqual([line('Mongol Empire').end, line('Mongol Empire').spans[0].ends], [J(1260, 5, 5), 'split']);
+    assert.deepEqual(['Golden Horde', 'Chagatai Khanate', 'Ilkhanate', 'Great Khanate'].map((n) => name(line(n).parent)), Array(4).fill('Mongol Empire'));
+    assert.deepEqual([name(line('Jalayirids').parent), name(line('Jalayirids').joined), name(line('Ming dynasty').parent)], ['Ilkhanate', 'Timurid Empire', 'Great Khanate']);
+    assert.equal(line('Kingdom of Hungary').spans.length, 2, 'occupied and given up');
+    const meets = journeyMeetings(world, characterJourneys(world, engine));
+    assert.ok(meets.some((m) => m.who.map(name).join() === 'Kublai Khan,Marco Polo' && m.from && m.from.day === J(1275, 9, 1).day), 'Marco Polo at Kublai\'s court');
     reg.closeAll();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

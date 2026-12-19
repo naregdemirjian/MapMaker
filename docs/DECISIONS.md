@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D625. Story line steps 8 and 9, the readings: countries' lines and characters' journeys (19 December 2026)
+
+**Why.** Steps 8 and 9 of `docs/STORYLINE_PLAN.md` draw "a line for each country (from the map)" and "a line for each
+character". Their layout waits for steps 2 and 3; what they read from the project does not (Group A, beside step 1). Two
+new files, read-only, nothing kept, no interface: a user sees nothing yet.
+
+**What.**
+- `domain/story-countries.ts`, `countryLines(world, engine)`: each holder of land on any parcel layer, from its first
+  land to its last (null: from the beginning, to the end), as spans (a country conquered and freed has two). A span's
+  `from` is who held most of the land it began with; its `into` who took most of what it held last; `ends` is
+  `joined` (to a country there before), `split` (to countries beginning at that moment: it broke up into its
+  breakaways) or `gone` (to nobody). The line's `parent` is the user's "successor of" if given (`parentBy`), else the
+  first span's `from`; `joined` only for `ends: joined`; `breakaways`, `merges` and `names` (renames) per line. Land
+  is followed change by change, looking again only at the parcels each touches (`engine.faceState`).
+- `domain/story-journeys.ts`, `characterJourneys` and `journeyMeetings`: a character's stays read from its placements:
+  waiting at a place (until it appears elsewhere, leaves, or for good), or only the moment it arrives where it travels
+  on at once (as the map moves it). One place: the nearest city placed then within `nearKm` (50), named as then; else
+  two places that near each other, named after the country holding the land there, else degrees. A meeting: two or
+  more at one place at overlapping times, gathered.
+- Both read again only when the history or the maps change (kept per engine with its revision).
+
+**Checked.** Unit tests: `test/story-countries.test.ts` (3: a built history with a breakaway, a union by annexation,
+a split, a land conquered and freed, a country on nobody's land, a successor said by the user, a rename, a branch);
+`test/story-journeys.test.ts` (2: waiting, travelling on, leaving, a city's name as at the date, three meeting, two
+places 29 km apart). The Mongols example (`test/example-mongols.test.ts`, assertions added): 41 lines; the Mongol
+Empire split in 1260 into the four khanates; Jalayirids from the Ilkhanate into the Timurids; Ming from the Great
+Khanate; Hungary two spans; Marco Polo meets Kublai at his capital 1275 to 1287 (9 meetings, among them Batu and
+William of Rubruck at Sarai twice). Speed on it: countries 19 ms once the map is drawn (the first reading of a new
+world's parcel outlines costs 0.8 s, which the map pays anyway); journeys 73 ms, again 3 ms.
+
+**Tried and not kept.** The land's main taker as "joined" in every case: the Mongol Empire "joined" the Great Khanate
+and the Ilkhanate the Muzaffarids; hence `split`. **Noticed:** in the example Zhongdu and Dadu stand 6 km apart and
+Zhongdu is never taken away, so Kublai's Dadu reads "Zhongdu" (the example's data, left alone).
+
 ### D624. Who takes part in an event, kept on it (story line step 2, first half; 19 December 2026)
 
 **Why.** The story line's step 2 (`docs/STORYLINE_PLAN.md`): "a line for each who takes part" needs who takes part
