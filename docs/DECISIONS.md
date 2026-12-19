@@ -61,6 +61,29 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D622. Final check of the interface review: six small faults (19 December 2026)
+
+**Plan.** The last look at both sizes (1,916 × 1,118; 1,366 × 768) found small faults. Mend each if cheap; Galaxy Studio and
+the faint zoom buttons (D495) left alone.
+
+**Done** (each looked at in the test browser at both sizes):
+1. **New-map gallery**: the Custom galaxy card's middle is its Beta "?" badge, which swallowed the click. It now picks the
+   card as well as opening its note (the same for Create a new planet and Earth through time, which had the same fault).
+2. **Looks page, the date twice**: the top bar's date chip (D553) was made for pages with no time bar; the Looks page's
+   stage bar (looks-1, D249) has its own ◀ date ▶. The chip is left out there (still shown on a space map's Looks page,
+   which has no stage bar).
+3. **Timeline's small map of a solar system, edge-on**: its own camera (`#preview`) began as the Earth's, level; now a
+   space map's begins as the main map's, from above at an angle.
+4. **Laptop: Shots | Export over the shot's title**: under 1,500 px the switch sits in the top left corner.
+5. **"Choose a shot on the left"** with the list folded to a strip, or no shots: the words now say "No shots yet: + Shot,
+   below, makes one", or point to the clips below and the Shots strip (also the status line).
+6. **Laptop, small ones**: the star map's play-speed box was 40 px wide, reading "5 )": it is wider now; the tab rows of
+   the shot's settings (All, Camera, Map look, Text, Sound) fit on one line.
+
+**Not mended.** "Story line design" still wraps to a second tab row in the Timeline page's right column at 1,366 px (it
+needs about 270 px; the column is 245; tabs wrapping rather than being cut is D553's choice). The star map's "Made Star
+map" message covers the timeline's right end for its few seconds (it is the usual message, and goes by itself).
+
 ### D620. The four browser suites green after D600–D619; three small faults mended (19 December 2026)
 
 **Plan.** Run the four browser suites after the two merges (D600–D619) and mend what they and the helpers found; each

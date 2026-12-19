@@ -2716,3 +2716,14 @@ input[type=color].unset { opacity: 0.35; }
 .sea-flat .sea-level-table { table-layout: fixed; margin: 2px 0; }
 .sea-flat .sea-level-table th:last-child, .sea-flat .sea-level-table td:last-child { width: 22px; }
 .sea-flat .sea-level-table input[type=number] { width: 100%; min-width: 0; box-sizing: border-box; }
+
+/* (D622) At a laptop's size the frame starts ten pixels under the top and the shot's title sits at the top middle: the
+   Shots | Export switch goes to the top left corner there, off the title. */
+@media (max-width: 1500px) { .present-pages { left: 8px; transform: none; } }
+/* (D622) At a laptop's size the right column's tab rows ("Properties, Looks, Story line design"; "All, Camera, Map look,
+   Text, Sound") fit on one line: a little less room between tabs. */
+@media (max-width: 1500px) {
+  .dock-tab { padding: 0 5px; }
+  .dock-tab.on { padding-right: 2px; }
+  .list-tab { padding: 6px 5px; }
+}

@@ -21,7 +21,7 @@ import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, flatOf } from '../../domain/flat.t
 import { FlatTop } from '../components/FlatBuild.tsx';
 import { UndoButtons, LastChange, SavedMark } from '../components/UndoButtons.tsx';
 import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour, startSideLine } from '../flat-views.ts';
-import { terrainSourceOf } from '../../world-model/world-settings.ts';
+import { terrainSourceOf, isSpaceMap } from '../../world-model/world-settings.ts';
 import { globeScope } from '../map-views.ts';
 
 /** The studios, and what belongs to every one of them: the map viewed, search, undo and redo, the page's layout. */
@@ -62,7 +62,8 @@ export function StudioBar() {
       {page === 'map' && s.world && !s.onStarMap && <label className={`small ground-only${s.groundOnly ? ' on' : ''}`} title="Hide countries, borders, names, cities and characters while working here (What the map shows is not changed)" data-testid="ground-only">
         <input type="checkbox" checked={s.groundOnly} onChange={(e) => s.set({ groundOnly: e.target.checked })} /> Ground only</label>}
       {/* (shell-39, D553) Where no time bar or timeline shows the date (the Looks page), a small chip says it and changes it. */}
-      {s.mode === 'world' && (s.world?.all('map_space').length ?? 0) > 0 && !visiblePanels(s.dockNow()).some((p) => p === 'timebar' || p === 'timeline' || p === 'shot-timeline')
+      {/* (D622) Not where the Looks stage bar over the map already shows the date. */}
+      {s.mode === 'world' && (s.world?.all('map_space').length ?? 0) > 0 && !(page === 'looks' && !s.globeShown() && s.world?.get('map_space', s.spaceId) && !isSpaceMap(s.world.get('map_space', s.spaceId)!)) && !visiblePanels(s.dockNow()).some((p) => p === 'timebar' || p === 'timeline' || p === 'shot-timeline')
         && <span className="date-chip" title="The date the map is shown at: type another to change it" data-testid="date-chip"><CurrentDate /></span>}
       <div className="spacer" />
       <FlatTop />
@@ -223,7 +224,7 @@ export function StatusBar() {
   const quiet = !useHelp().on || (!!tool && tool.id !== 'select' && !presents(page) && hasTools(page) && !globeHere && seen >= TOOL_HINT_TIMES);
   const hint = (
         // (present-70, D529) With no shot chosen, how to choose one; the framing hint steps aside after a few visits.
-        presents(page) ? (!s.shotId ? 'Choose a shot on the left, or make one with + Shot.' : framingVisits() > 5 ? <><b>Presentation</b> · {page === 'shots' ? 'Shots' : 'Export'}</> : <>Drag to frame; drag the title, date and boxes to place them.<Help text="Drag and scroll to frame the shot; drag the title, date and boxes to place." /></>)
+        presents(page) ? (!s.shotId ? 'Choose a shot in the clips below or the Shots strip on the left, or make one with + Shot.' : framingVisits() > 5 ? <><b>Presentation</b> · {page === 'shots' ? 'Shots' : 'Export'}</> : <>Drag to frame; drag the title, date and boxes to place them.<Help text="Drag and scroll to frame the shot; drag the title, date and boxes to place." /></>)
           // (D548, timeline-97) The globe's help only where the globe is the page's map: on the Timeline its own help; on a
           // solar system its own views.
           : globeHere ? <><b>Globe view</b> · {solarGlobe ? 'A planet of this solar system as a globe in space. Drag to turn it, right-drag to look around, scroll to come closer; Space runs its clock. To see the whole system again, choose View › Orbits or Side by side.' : 'This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Plain map or Terrain (or take a tool in hand).'}</>
