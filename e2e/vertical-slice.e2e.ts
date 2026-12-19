@@ -463,10 +463,13 @@ try {
     page.once('dialog', (d) => void d.accept());
     await page.getByTestId('menu-file').click(); await page.getByTestId('command-versions').click();
     await page.locator('.modal .row', { hasText: 'Two countries drawn' }).getByRole('button', { name: 'Restore' }).click();
+    // (dialogs-44) What going back takes back is said first; Restore under it.
+    await page.getByTestId('restore-changes').waitFor();
+    await page.getByTestId('restore-confirm').click();
     await waitOwner(P.conq, '1451', A);
     assert.equal(await page.locator('.list-panel .row', { hasText: EVENT }).count(), 0, 'the event recorded after that version is gone');
     // (dialogs-74) A backup's size in its row's hover only.
-    assert.ok((await page.locator('.modal .row[title$="KB"]').getByRole('button', { name: 'Restore' }).count()) >= 1, 'automatic backups can be restored too');
+    assert.ok((await page.locator('.modal .row[title$="KB"]').getByRole('button', { name: 'Restore', exact: true }).count()) >= 1, 'automatic backups can be restored too');
     await screenshot('versions-and-backups');
     await page.locator('.modal-actions').getByRole('button', { name: 'Close' }).click();
     await saved();

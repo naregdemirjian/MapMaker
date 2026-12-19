@@ -237,6 +237,8 @@ export function LookPartsPanel() {
   const nothingYet = !w.all('entity').length && !w.all('feature').length;
   const sp = w.get('map_space', s.spaceId);
   const spaceParts = !sel && isSpaceMap(sp) && (!s.designAll || s.designAll === 'map') ? skyParts(spaceSettingsOf(sp)?.catalogue === 'solar') : null;
+  // (looks-17) On a space map, what is about countries only once the project has powers.
+  const political = w.get('map_space', s.spaceId)?.kind !== 'space' || w.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
   // (looks-81) A new drawing begins with the design tool used last.
   const lastTool = s.tool === 'shape' || s.tool === 'draw-pen' || s.tool === 'draw-brush' || s.tool === 'draw-text' ? s.tool : (s.lastDesignTool ?? 'shape');
   return (
@@ -293,8 +295,8 @@ export function LookPartsPanel() {
           }}><span className="part-name">{k.label}</span></button></li>
         ))}
         {/* (Kept for the way to the layer viewed, D248.) */}
-        {w.get('layer', s.layerId) && !(sel?.kind === 'layer' && sel.id === s.layerId) && <li><button className="part-row" onClick={() => choose('layer', s.layerId)} data-testid="parts-other-layer"><span className="part-name">Layer: {w.get('layer', s.layerId)!.name}</span></button></li>}
-        {WHOLE.filter((x) => x.id !== 'cities' || w.all('entity').some((e) => e.type_id === 'settlement')).map((x) => (
+        {political && w.get('layer', s.layerId) && !(sel?.kind === 'layer' && sel.id === s.layerId) && <li><button className="part-row" onClick={() => choose('layer', s.layerId)} data-testid="parts-other-layer"><span className="part-name">Layer: {w.get('layer', s.layerId)!.name}</span></button></li>}
+        {WHOLE.filter((x) => (x.id !== 'cities' || w.all('entity').some((e) => e.type_id === 'settlement')) && (x.id !== 'labels' || political)).map((x) => (
           <li key={x.id}><button className={`part-row ${whole?.id === x.id ? 'on' : ''}`} onClick={() => s.set({ selection: null, multi: null, designAll: x.id, drawingId: null })} data-testid={`parts-all-${x.id}`}><span className="part-name">{x.name}</span><span className="part-holds muted">{x.id === 'map' && isSpaceMap(sp) ? 'stars, sky, lines and names, realms' : x.holds}</span></button></li>
         ))}
       </ul>

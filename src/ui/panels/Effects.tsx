@@ -148,7 +148,10 @@ export function EffectsPanel() {
   // (present-67, D529) On the Shots page the folders made for shots first and open, the others folded below (one click away).
   const shots = s.pageNow() === 'shots';
   const SHOT_FOLDERS: string[] = ['graphics', 'transitions'];
-  const shown = FOLDERS.filter((f) => present || f.id !== 'graphics');
+  // (looks-17) On a space map with no powers, no folders for countries, their borders or labels.
+  const sp = s.world.get('map_space', s.spaceId);
+  const political = sp?.kind !== 'space' || s.world.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
+  const shown = FOLDERS.filter((f) => (present || f.id !== 'graphics') && (political || !['countries', 'borders', 'labels'].includes(f.id)));
   const folders = shots ? [...shown.filter((f) => SHOT_FOLDERS.includes(f.id)), ...shown.filter((f) => !SHOT_FOLDERS.includes(f.id))] : shown;
   const foldKey = (id: string) => (shots ? `fxs:${id}` : `fx:${id}`);
   return (

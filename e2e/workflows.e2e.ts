@@ -7293,7 +7293,8 @@ try {
     await page.getByTestId('command-original-layout').click();
     assert.equal(Math.round((await box('[data-testid="dock-stack-properties-looks"]')).width), 310, 'the first layout');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('mapmaker.docks')!).history.saved), null);
-    // The status bar says what the tool in hand does.
+    // The status bar says what the tool in hand does (looks-96: in full the first few times, then its name and a ?).
+    await page.evaluate(() => localStorage.removeItem('mapmaker.toolHintSeen'));
     await h.chooseTool('lasso');
     assert.match((await page.getByTestId('status-hint').textContent())!, /^Territory brush \(B\) · Draw around an area/);
     await page.getByTestId('tool-select').click();

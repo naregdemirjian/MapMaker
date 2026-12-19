@@ -263,6 +263,12 @@ function pairOf(node: DockSplit): [number, number] | null {
   if (a.kind !== 'stack' || b.kind !== 'stack' || a.size > 0 || b.size > 0) return null;
   return a.active === 'properties' && b.active === 'looks' ? [0, 1] : null;
 }
+/** (looks-45) The place in a column of a Looks group followed by an Effects group, neither sized by hand (else -1). */
+function autoLooksAt(node: DockSplit): number {
+  const i = node.children.findIndex((c) => c.kind === 'stack' && c.active === 'looks' && c.size <= 0 && !c.folded);
+  const next = node.children[i + 1];
+  return i >= 0 && next?.kind === 'stack' && next.active === 'effects' && next.size <= 0 && !next.folded ? i : -1;
+}
 const designable = (sel: ReturnType<typeof useStore>['selection']) => !!sel && sel.kind !== 'change' && sel.kind !== 'point';
 function useWindowHeight(): number {
   const [h, setH] = useState(window.innerHeight);
@@ -277,6 +283,21 @@ function NodeView({ node, page, top, inCol = false }: { node: DockNode; page: Pa
   const [want, setWant] = useState<'properties' | 'looks' | null>(null);
   const sel = st.selection, selKey = sel ? `${sel.kind}:${'id' in sel ? sel.id : ''}` : '';
   useEffect(() => { setWant(null); }, [selKey]);
+  // (looks-45) On the Looks page, Looks over Effects with neither sized by hand: the line between them follows what
+  // Looks holds (up to two thirds of the column), Effects taking the rest.
+  const auto = node.kind === 'split' && node.dir === 'col' ? autoLooksAt(node) : -1;
+  const [fit, setFit] = useState(0);
+  useEffect(() => {
+    if (auto < 0) return;
+    const tick = () => {
+      const el = document.querySelector('.looks-panel');
+      const h = el ? [...el.children].reduce((n, c) => n + (c as HTMLElement).offsetHeight, 0) + TAB_H + 14 : 0;
+      setFit((f) => (Math.abs(f - h) > 6 ? h : f));
+    };
+    tick();
+    const t = setInterval(tick, 400);
+    return () => clearInterval(t);
+  }, [auto]);
   if (node.kind === 'stack') return <StackView s={node} page={page} top={top.has(node.id)} inCol={inCol} />;
   const pair = pairOf(node);
   const compact = height < 1000, hasLooks = designable(sel) || page === 'looks';
@@ -307,6 +328,10 @@ function NodeView({ node, page, top, inCol = false }: { node: DockNode; page: Pa
                 onPointerDownCapture={() => setWant(i === 1 ? 'looks' : 'properties')} title="Click to open it">
                 <NodeView node={c} page={page} top={top} inCol={!row} />
               </div>
+            : auto === i && fit > 0
+            ? <div className="dock-cell fits" data-least={least(c)} style={{ flex: `0 1 ${Math.max(fit, least(c))}px`, minHeight: least(c), maxHeight: '67%' }} data-testid="dock-looks-fits">
+              <NodeView node={c} page={page} top={top} inCol={!row} />
+            </div>
             : <div className="dock-cell" data-least={least(c)}
               style={{ flex: c.size > 0 && !(node.children.length === 2 && node.children.some(shut)) ? `0 0 ${Math.max(c.size, least(c))}px` : `${pair ? share[i] : 1} 1 0px`, [row ? 'minWidth' : 'minHeight']: least(c) }}>
               <NodeView node={c} page={page} top={top} inCol={!row} />
@@ -472,7 +497,8 @@ export function DockArea() {
   // (D530) Panels whose things the map viewed cannot hold are left out of sight (the layout itself keeps them).
   // (mapstudio-13) In Map Studio, where Select is the only tool (solar systems, star maps, galaxies, blank planets), no tool strip.
   const onlySelect = page === 'map' && !!s.world && toolsFor(s.world, s.spaceId, 'map').every((t) => t.id === 'select');
-  const layout = panelsOf(s.dockNow()).reduce((l, p) => (panelFits(p, page, sp) && !(onlySelect && p === 'tools') ? l : removePanel(l, p)), s.dockNow());
+  const powers = sp?.kind !== 'space' || !!s.world?.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
+  const layout = panelsOf(s.dockNow()).reduce((l, p) => (panelFits(p, page, sp, powers) && !(onlySelect && p === 'tools') ? l : removePanel(l, p)), s.dockNow());
   const top = topStacks(layout.root);
   // (D501) The map alone: its group only, filling the area, the map in front; the rest is as it was, out of sight. (The
   // panels' contents stay in the same place in the tree, so the map is not drawn again from nothing.)

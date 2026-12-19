@@ -164,20 +164,20 @@ export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string)
       {/* (start-69) Name first, then the short note, as in every kind's form. */}
       <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={source === 'real' ? 'Nearby stars' : 'Star map'} data-testid="new-world-name" /></label>
       <h4>Which stars to start with</h4>
-      {SOURCES.map((o) => (
-        <div key={o.id} className={`choice ${source === o.id ? 'on' : ''}`} onClick={() => setSource(o.id)} data-testid={`star-source-${o.id}`}>
-          <label className="check"><input type="radio" name="star-source" checked={source === o.id} onChange={() => setSource(o.id)} /> <b>{o.name}</b></label>
-          <div className="muted">{o.text}</div>
-          {source === o.id && o.id === 'generated' && <div className="choice-body" onClick={(e) => e.stopPropagation()}><GeneratorForm options={options} onChange={setOptions} seeds={seeds} /></div>}
-          {source === o.id && o.id === 'empty' && (
-            <div className="choice-body" onClick={(e) => e.stopPropagation()}>
-              <label title="Can be changed later.">The map reaches (light-years)<input type="number" min={STAR_MAP_MIN_RADIUS_LY} max={STAR_MAP_MAX_RADIUS_LY} value={radius} onChange={(e) => setRadius(e.target.value)} data-testid="new-map-radius" /></label>
-            </div>
-          )}
-          {source === o.id && o.id === 'real' && <RealChoices file={file} centre={realCentre} setCentre={setRealCentre} reach={realReach} setReach={setRealReach} />}
-          {source === o.id && o.id === 'list' && <div className="choice-body" onClick={(e) => e.stopPropagation()}><ListChoices reader={reader} /></div>}
-        </div>
-      ))}
+      {/* (start-62) The four ways to start as small cards in a row; the chosen one's settings below them. */}
+      <div className="star-source-cards" role="radiogroup">
+        {SOURCES.map((o) => (
+          <button key={o.id} type="button" role="radio" aria-checked={source === o.id} className={`star-source-card ${source === o.id ? 'on' : ''}`} onClick={() => setSource(o.id)} title={o.text} data-testid={`star-source-${o.id}`}>
+            <b>{o.name}</b><span className="muted">{o.text}</span>
+          </button>
+        ))}
+      </div>
+      <div className="star-source-body" onClick={(e) => e.stopPropagation()} data-testid="star-source-body">
+        {source === 'generated' && <GeneratorForm options={options} onChange={setOptions} seeds={seeds} />}
+        {source === 'empty' && <label title="Can be changed later.">The map reaches (light-years)<input type="number" min={STAR_MAP_MIN_RADIUS_LY} max={STAR_MAP_MAX_RADIUS_LY} value={radius} onChange={(e) => setRadius(e.target.value)} data-testid="new-map-radius" /></label>}
+        {source === 'real' && <RealChoices file={file} centre={realCentre} setCentre={setRealCentre} reach={realReach} setReach={setRealReach} />}
+        {source === 'list' && <ListChoices reader={reader} />}
+      </div>
       <div className="modal-actions">
         {/* (start-63, D553) No Cancel in the gallery: another card is one click away. */}
         {onCancel && <button onClick={onCancel}>Cancel</button>}

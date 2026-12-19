@@ -3,7 +3,7 @@
 // fails, the local change is reversed and the project reloaded from disk.
 import { useKinds } from '../domain/flat-kinds.ts';
 import { DEFAULT_FLAT_TOOL, rememberedStep, type FlatToolState } from './flat-tool-state.ts';
-import { flatOf, flatFit, radiusOf } from '../domain/flat.ts';
+import { flatOf, flatFit, radiusOf, mapYears } from '../domain/flat.ts';
 import { loadSmart, saveSmart, type SmartSettings } from './smart-settings.ts';
 import { useSyncExternalStore } from 'react';
 import { WAIT_MOST, addMessage, keepInLog, openWindow, plainFailure, readingMs, groupText, quotedOnce, type Message, type MessageKind, type MessageAction, type MessageOptions } from './messages.ts';
@@ -39,7 +39,7 @@ import type { SculptTool, BrushTip } from '../terrain/sculpt.ts';
 import { ROUND_TIP } from '../terrain/sculpt.ts';
 import { DEFAULT_RIVER, type RiverSpec } from '../terrain/river-course.ts';
 import type { Biome } from '../terrain/biomes.ts';
-import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSettingsOf, isSpaceMap, type SpaceSettings } from '../world-model/world-settings.ts';
+import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSettingsOf, isSpaceMap, calendarOfSpace, type SpaceSettings } from '../world-model/world-settings.ts';
 import type { LinkAsk } from '../domain/links.ts';
 import type { OwnBodyAsk } from '../domain/own-system.ts';
 import { currentRender, type GalaxyRender } from '../space/galaxy-look.ts';
@@ -185,7 +185,7 @@ export type MeasureEnd = { starId: string } | { x: number; y: number };
 export interface ContextMenu { x: number; y: number; starId: string | null; at: [number, number] | null }
 
 export type PendingEdit =
-  | { kind: 'paint'; spaceId: string; layerId: string; rings: Vec3[][]; value: string | null; sample: [number, number] | null; origin: [number, number]; snap: number; draftId?: string; give?: ReachGive }
+  | { kind: 'paint'; spaceId: string; layerId: string; rings: Vec3[][]; value: string | null; sample: [number, number] | null; origin: [number, number]; snap: number; draftId?: string; give?: ReachGive; smart?: boolean }
   /** A border point dragged: moved for all time (refused with `blocked` when that would cross a border), or from the date viewed (D77). */
   | { kind: 'vertex'; spaceId: string; vertexId: number; to: Vec3; layerId?: string | null; blocked?: string | null }
   /** An area, line or point drawn with the features tool: a new feature, or a new shape for one (`reshape`). Parts in longitude, latitude. */
@@ -955,6 +955,8 @@ export class AppStore {
   reach: { mode: 'advance' | 'buffer' | 'zones'; km: number; mind: number } = { mode: 'advance', km: 50, mind: 0.6 };
   /** A country's land being divided among its cities (D223), while the dialog for it is open. */
   zonesDraft: ZonesDraft | null = null;
+  /** (properties-44) The land of the change a pointer rests on in Properties, outlined on the map (rings as lon, lat). */
+  hoverLand: Array<Array<[number, number]>> | null = null;
   /** The region picker (D78): which regions are offered, and those chosen (indices into them). */
   regionLevel: 'regions' | 'countries' = 'regions';
   regionPicks: number[] = [];
@@ -2176,9 +2178,24 @@ export class AppStore {
    * again, the shot of that name follows the history's dates now instead of a second one beside it; (session-16) it
    * opens on its last frame, where the countries stand; (session-26) the History menu makes it too.
    */
+  /**
+   * (session-5) Every moment the map viewed changes: the history's changes, and on a flat or city map the years in which
+   * its things are built or gone (in the map's calendar), each once, in order.
+   */
+  changeTimes(): Instant[] {
+    const base = this.engine?.changeInstants() ?? [];
+    const sp = this.world?.get('map_space', this.spaceId);
+    if (!this.world || sp?.kind !== 'plane') return base;
+    const years = mapYears(this.world, this.spaceId);
+    if (!years.length) return base;
+    const cal = calendarOfSpace(sp), seen = new Set(base.map((t) => `${t.day}:${t.ms}`));
+    const more = years.map((y) => cal.fromCivil({ year: y })).filter((t) => !seen.has(`${t.day}:${t.ms}`));
+    return [...base, ...more].sort(compare);
+  }
+
   shotOfWholeHistory(openIt = false, format?: ShotSettings['format']): string | null {
     const w = this.world;
-    const times = (this.engine?.changeInstants() ?? []).filter((t) => Number.isFinite(t.day));
+    const times = this.changeTimes().filter((t) => Number.isFinite(t.day));
     if (!w || !times.length) { this.toast('No history yet: draw or import some.', 'refusal'); return null; }
     const first = times[0], last = times[times.length - 1];
     const span = Math.max(1, last.day - first.day), pad = Math.max(30, Math.round(span * 0.02));

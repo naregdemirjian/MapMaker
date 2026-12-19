@@ -5,6 +5,7 @@ import { StatisticsDialog } from './components/StatisticsDialog.tsx';
 import { FlatSendDialog } from './components/FlatSend.tsx';
 import { FlatLibraryDialog } from './components/FlatLibrary.tsx';
 import { FlatLookDialog } from './components/FlatLooks.tsx';
+import { ColourSwatches } from './components/ColourSwatches.tsx';
 import { BranchesDialog } from './components/Branches.tsx';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
@@ -371,6 +372,7 @@ export function App() {
         <ShotPlayer />
       </>}
       <EditPrompt />
+      <ColourSwatches />
       <AskDialog />
       <ContextMenu />
       {/* (dialogs-64) The windows the star screen shares with the studios look the same there: drawn outside its own styles. */}

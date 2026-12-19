@@ -39,6 +39,23 @@ export function RiverSettings({ value, onChange, idPrefix }: { value: RiverSpec;
   );
 }
 
+/** (looks-52) A river drawn on the map, in the Looks panel: its width (its water is the map's water colour). */
+export function RiverLooks({ id, spaceId }: { id: string; spaceId: string }) {
+  const s = useStore();
+  const st = sculptOf(s.world!.get('map_space', spaceId)).find((x) => x.id === id && x.tool === 'river');
+  if (!st) return <p className="muted">This river is no longer on the map.</p>;
+  const spec = st.river ?? LEGACY_RIVER;
+  return (
+    <div className="river-looks" data-testid="river-looks">
+      <h3>River</h3>
+      <label className="inline" title="Width at its mouth (×1: usual); narrower upstream.">Width ×
+        <NumberField min={0.2} max={6} step={0.1} def={1} value={spec.width} onCommit={(v) => s.execute((wd) => cmd.updateTerrainStamp(wd, spaceId, id, { river: { ...spec, width: v } }))} testId="river-looks-width" />
+      </label>
+      <p className="muted small-hint">Its water is drawn in the colour of the map's water (The map itself, in Parts).</p>
+    </div>
+  );
+}
+
 /** A river chosen on the map (D220). */
 export function RiverPanel({ id, spaceId }: { id: string; spaceId: string }) {
   const s = useStore();

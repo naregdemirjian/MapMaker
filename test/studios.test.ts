@@ -44,7 +44,7 @@ test('each page opens with its own layout, holding only panels it can hold, the 
     history: '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | [properties*,looks]@310) / [timebar]@84)',
     // (shell-10, D553) the small map a share of the column's height.
     timeline: '(([viewer] / [groups*,types])@320 | [timeline*,event-table,event-outline] | [properties*,looks,story-design]@320)',
-    looks: '([tools]@44 | [countries*,layers,places,areas,events]@230 | [viewer] | ([parts]@210 / [looks] / [effects]@260)@380)',
+    looks: '([tools]@44 | [countries*,layers,places,areas,events]@230 | [viewer] | ([parts]@210 / [looks] / [effects])@380)',
     // (D527) the shots list and Looks/Effects folded; the strip of clips needs less height; (D536) Looks over Effects.
     shots: '(([shots]@250 | [viewer] | ([shot] / [looks] / [effects]@220)@330) / [shot-timeline]@96)',
     export: '(([shots]@250 | [viewer] | [export]@380) / [shot-timeline]@96)',

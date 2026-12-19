@@ -81,9 +81,14 @@ export const panelOn = (id: PanelId, page: Page): boolean => !!panelInfo(id)?.pa
  * so the panel is left out of Map Studio and the Timeline on such a map; nor has it statistics. Left out is only not
  * drawn: the layout keeps the panel, and it is back on a map that can hold its things.
  */
-export function panelFits(id: PanelId, page: Page, space: { kind: string } | null | undefined): boolean {
+export function panelFits(id: PanelId, page: Page, space: { kind: string } | null | undefined, powers = true): boolean {
   // (space-105, -106, D583) A map of space takes no drops and draws on no layer: Effects, Layers and Areas are folded there.
-  if (space?.kind === 'space') return id !== 'effects' && id !== 'layers' && id !== 'areas';
+  // (looks-17) Its Looks page: no countries' lists unless the project has powers; no places.
+  if (space?.kind === 'space') {
+    if (page === 'looks' && id === 'countries') return powers;
+    if (page === 'looks' && id === 'places') return false;
+    return id !== 'effects' && id !== 'layers' && id !== 'areas';
+  }
   if (space?.kind !== 'plane') return true;
   if (id === 'countries') return page === 'history' || page === 'looks';
   return id !== 'statistics';
@@ -165,7 +170,7 @@ function mapDock(narrow = false): DockLayout {
 function looksDock(): DockLayout {
   const narrow = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1600;
   const lists = { ...stack(['countries', 'layers', 'places', 'areas', 'events'], 230, 'countries'), ...(narrow ? { folded: true } : {}) };
-  return { root: split('row', [stack(['tools'], 44), lists, stack([VIEWER]), split('col', [stack(['parts'], 210), stack(['looks']), stack(['effects'], 260)], 380)]), floats: [] };
+  return { root: split('row', [stack(['tools'], 44), lists, stack([VIEWER]), split('col', [stack(['parts'], 210), stack(['looks']), stack(['effects'])], 380)]), floats: [] };
 }
 
 function timelineDock(own: PanelId[]): DockLayout {

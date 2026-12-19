@@ -117,6 +117,22 @@ export function changeOwners(s: S, f: EffectRow, area = true): Array<{ id: strin
   return [...by.values()].sort((a, b) => (area ? b.km2 - a.km2 : 0) || b.parcels - a.parcels);
 }
 
+/** (properties-44) The rings of the land a change gives, to outline it on the map (at most a few thousand pieces). */
+export function changeRings(s: S, f: EffectRow): Array<Array<[number, number]>> | null {
+  const w = s.world!;
+  if (f.kind !== 'assign' || !f.space_id || f.space_id !== s.spaceId) return null;
+  const arr = w.arrangements.get(f.space_id);
+  if (!arr) return null;
+  const res = parseJSON<Resolution>(f.resolution, { set: [] });
+  const out: Array<Array<[number, number]>> = [];
+  let n = 0;
+  for (const [faces] of res.set) for (const leaf of leafDescendants(arr, faces)) {
+    if (++n > 4000) return out;
+    for (const r of arr.faceRingsLonLat(leaf)) if (r.length >= 3) out.push(r as Array<[number, number]>);
+  }
+  return out.length ? out : null;
+}
+
 /** The middle of the land a change gives, as longitude and latitude (where an expansion starts from at first). */
 export function regionCentre(s: S, f: EffectRow): [number, number] {
   const w = s.world!;

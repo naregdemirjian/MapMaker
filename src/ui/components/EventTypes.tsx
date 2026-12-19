@@ -55,10 +55,11 @@ export function EventTypesBody({ compact }: { compact?: boolean }) {
   };
   return (
     <>
-      <HelpNote id={compact ? 'types-panel' : 'types'} times={compact ? 1 : 3}><p className="muted">A type is a template for its events: their colour on the timeline and in the lists, how the
-        territory drawn into them spreads, and how long a new one lasts (you can still change each event).</p></HelpNote>
+      <HelpNote id={compact ? 'types-panel' : 'types'} times={compact ? 1 : 3}><p className="muted">A type is a template for its events: their colour on the timeline and in the lists, how land
+        drawn into them changes hands over the event's time (all at once, from the border, from where you started, in patches, or
+        fading in), and how long a new one lasts. You can still change each event.</p></HelpNote>
       <div className={`type-table ${compact ? 'compact' : ''}`}>
-        {!compact && <div className="type-row head"><span>Colour</span><span>Name</span><span>Territory drawn into it spreads</span><span>A new one lasts</span><span>Events</span><span /></div>}
+        {!compact && <div className="type-row head"><span>Colour</span><span>Name</span><span title="How land drawn into its events changes hands over the event's time">How drawn land changes hands</span><span>A new one lasts</span><span>Events</span><span /></div>}
         {types.eventTypes(w).map((t) => {
           const st = types.typeSettings(t);
           const fixed = types.FIXED_TYPES.has(t.id);
@@ -71,11 +72,11 @@ export function EventTypesBody({ compact }: { compact?: boolean }) {
               </span>
               <input key={t.name} defaultValue={t.name} onBlur={(e) => { const v = e.target.value; if (v.trim() && v.trim() !== t.name) { if (s.execute((wd) => types.updateEventType(wd, t.id, { name: v })) === undefined) e.target.value = t.name; } else e.target.value = t.name; }}
                 onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} data-testid={`type-name-${t.name}`} />
-              <select value={st.spread ?? ''} onChange={(e) => s.execute((wd) => types.updateEventType(wd, t.id, { spread: (e.target.value || null) as types.Spread | null }))} title="How territory drawn into its events spreads" data-testid={`type-spread-${t.name}`}>
-                <option value="">{compact ? 'Spreads: chosen each time' : '(chosen each time)'}</option>
+              <label className="type-spread">{compact && <span className="muted small-note">Drawn land changes hands</span>}<select value={st.spread ?? ''} onChange={(e) => s.execute((wd) => types.updateEventType(wd, t.id, { spread: (e.target.value || null) as types.Spread | null }))} title="How land drawn into its events changes hands over the event's time" data-testid={`type-spread-${t.name}`}>
+                <option value="">You choose for each event</option>
                 {types.SPREADS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-              </select>
-              <LengthField key={`${t.id}:${st.length?.n ?? ''}:${st.length?.unit ?? ''}`} value={st.length} onChange={(v) => { const cur = st.length ?? null; if (JSON.stringify(cur) !== JSON.stringify(v)) s.execute((wd) => types.updateEventType(wd, t.id, { length: v })); }} testId={`type-length-${t.name}`} />
+              </select></label>
+              <label className="type-lasts">{compact && <span className="muted small-note">A new one lasts</span>}<LengthField key={`${t.id}:${st.length?.n ?? ''}:${st.length?.unit ?? ''}`} value={st.length} onChange={(v) => { const cur = st.length ?? null; if (JSON.stringify(cur) !== JSON.stringify(v)) s.execute((wd) => types.updateEventType(wd, t.id, { length: v })); }} testId={`type-length-${t.name}`} /></label>
               <span className="muted" title="Its events">{compact ? `${n} event${n === 1 ? '' : 's'}` : n}</span>
               <span className="type-actions">
                 <button className="small" title="A copy of this type to change" onClick={() => s.execute((wd) => types.copyEventType(wd, t.id))} data-testid={`type-copy-${t.name}`}>Copy</button>
@@ -90,7 +91,7 @@ export function EventTypesBody({ compact }: { compact?: boolean }) {
         })}
       </div>
       <div className="group-new">
-        <input placeholder="New type, e.g. Siege" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="new-type-name" />
+        <input placeholder="New type, e.g. Siege" title="Name a new type, e.g. Siege, Coronation, Plague" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="new-type-name" />
         <button className="small" onClick={create} disabled={!newName.trim()} data-testid="new-type-create">+ Type</button>
       </div>
     </>

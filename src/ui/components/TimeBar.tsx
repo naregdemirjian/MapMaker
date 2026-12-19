@@ -124,7 +124,7 @@ function TimeStrip() {
   /** The change nearest a place on the strip, if one is within a few pixels. */
   const tickNear = (x: number): Instant | null => {
     let best: Instant | null = null, bd = 5;
-    for (const t of s.engine?.changeInstants() ?? []) { const d = Math.abs(xOf(toApproxYear(t)) - x); if (d < bd) { bd = d; best = t; } }
+    for (const t of s.changeTimes()) { const d = Math.abs(xOf(toApproxYear(t)) - x); if (d < bd) { bd = d; best = t; } }
     return best;
   };
 
@@ -193,7 +193,7 @@ function TimeStrip() {
     ctx.font = FONT;
     // The changes near the date. (D539, history-125) Softer than the date's mark. (history-92) With a country chosen,
     // its own changes taller, in its colour.
-    const times = s.engine?.changeInstants() ?? [];
+    const times = s.changeTimes();
     ctx.fillStyle = own ? 'rgba(255,209,102,0.3)' : 'rgba(255,209,102,0.6)';
     for (const t of times) {
       const x = xOf(toApproxYear(t));
@@ -268,7 +268,7 @@ function TimeStrip() {
   function timeAt(x: number, e?: { altKey: boolean }): Instant {
     let y = start + (Math.max(0, Math.min(w, x)) / Math.max(1, w)) * (end - start);
     if (e && store.timelineSnap && !e.altKey) {
-      const snaps = [...(store.engine?.changeInstants() ?? []).map(toApproxYear), ...(ev ? [ys, ye] : [])].sort((p, q) => p - q);
+      const snaps = [...(store.changeTimes()).map(toApproxYear), ...(ev ? [ys, ye] : [])].sort((p, q) => p - q);
       y = snap(y, snaps, (7 / Math.max(1, w)) * (end - start));
     }
     const t = fromApproxYear(y);

@@ -61,6 +61,129 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D592. Leftovers L3, part 4: faults from the stages' notes mended (19 December 2026)
+
+**Why**: the faults noted during stages 1 to 4, each checked first; the small ones still there are mended here.
+
+**What**:
+- **No Earth heights or Earth guides on a flat or city map**: File › Prepare the Earth's heights and View › Guides were
+  offered on a city map (its space has the Earth's radius); a flat map is never the Earth's ground now.
+- **A star not on the map** (chosen on another map, or taken away): its Properties say "This star is not on this map"
+  instead of "Loading the stars…" for ever.
+- **An event on the Timeline page with no changes yet**: its Changes group stands open (D518 folds it only once it has
+  some), so it says what it has and offers what to add.
+- **The Export page's summary**: "working out the size…. It takes…" lost its doubled stop ("working out the size. It
+  takes about 6 min here.").
+
+**Checked and already mended**: the compare bar's "(D150)" in its hover; the messages' time column wrapping; the
+road width box; a city map's Countries panel in Map Studio and on the Timeline.
+
+**Left** (each needs more than a mend): a stay in a text box split after a 4-second pause (the journal would need to
+amend its last step while the same stay goes on); a number the map refuses staying in its box; old hand-arranged
+layouts keeping seven History tabs (a kept layout is the user's; Reset workspace gives the new one); the brush size;
+Solar Distances as an Undo step; lake and river names on a click; Presentation's search and Send to…; story line
+notes placed while Fit still zooms; a job failing shown twice; `\` under AltGr.
+
+**Checked**: type check, build, `npm test`; a scratch script: a city map's File menu without the Earth's heights, an
+event's Changes group open on the Timeline.
+
+### D591. Leftovers L3, part 3: a city map's years count as changes, a new Earth opens in History, a planet's history waited for in the middle (19 December 2026)
+
+**Why**: points of the start, session, properties and long-work screens left open by stage 3.
+
+**What**:
+- **A city or flat map's years are changes (session-5)**: the years in which its things are built or gone (in the map's
+  calendar) join the history's changes (`changeTimes` in the store): the time bar's and the timeline's ticks and
+  snapping, the keys , and . and ◀ ▶, "+ Whole history" and its menu items now know them.
+- **A new Earth opens in History (start-81)**: its ground is ready-made, so after Create it is History, with its note
+  naming the Territory brush; planets and flat maps stay in Map Studio to build their ground.
+- **A planet's history waited for in the middle of its map (longwork-27)**: "Working out Veyra's history", a bar, the
+  share done and the time left, over the empty map until it is done (the line at the bottom stays). The note beside
+  "Use this planet for a new map" that edits wait was already there (D541).
+- **A flat or city map's Properties like the others (properties-115)**: its actions in an "Arrange" group as small
+  buttons in a row, not full-width and centred; ↺ on road width, a river's widths, spacing, arrangement, sizes and turns.
+- **A new star map's four ways to start as cards (start-62)**: Generated, Empty, The real stars, From a spreadsheet as
+  four small cards in a row, the chosen one's settings below them.
+
+**Left**: start-40 (a project dropped on the Projects window): there is no one-file project to drop, a project is a
+folder; plan: read a dropped "….mapmaker" folder through the browser's folder entries, send its files to a new
+service call that writes them into a new folder under a free name (refusing any path with ..), then list it.
+start-92 (the Milky Way's names near the Sun cross the arm names): the galaxy's marks are drawn by code the Galaxy
+Studio overhaul of another session is changing; left to it.
+
+**Checked**: type check, build; a scratch script: a city map with a building built in 1850 and a road gone in 1900 —
+both years among the changes, "." from 1800 goes to 1850, a whole-history shot made; the road in the Looks panel and
+its Properties with Arrange; a new Earth on the History page.
+
+### D590. Leftovers L3, part 2: the Looks screen: a city's own symbol, space maps without countries, swatches in every colour box (19 December 2026)
+
+**Why**: the Looks screen's points left open by step 3d.
+
+**What**:
+- **A city's own symbol or picture (looks-8)**: a city chosen in Looks has the person's icon chooser (titled Symbol;
+  "Its dot" for none): an icon of the set or a picture of one's own, plain or on a disc, sized, drawn in place of its
+  dot about three dots across, with its name beside it. Its dot kind and sizes were D534's.
+- **A person's round marker has a size (looks-124)**: a Size slider while no icon is chosen (`markerSize` in its style,
+  30 to 400 %); the icons keep their own.
+- **Space maps' Looks page without countries (looks-17)**: on a solar system or another space map, with no powers in
+  the project, the Countries, Places and Areas lists, "Layer: Political" and "All labels" in Parts and the Countries,
+  Borders and Labels folders of Effects are left out of sight (the layout keeps them; back once a power exists).
+  The status line's Select hint there was already a space map's own.
+- **Looks over Effects follows what Looks holds (looks-45)**: on the Looks page, with neither sized by hand, Looks is as
+  tall as its content (up to two thirds of the column) and Effects has the rest; dragging the edge sizes them by hand as
+  before. The first layout's Effects no longer has a fixed 260 pixels (a layout already kept keeps its sizes).
+- **Widths and colours of flat-map things and drawn rivers in Looks (looks-52)**: a road's kind and width, a river's
+  widths, an area's kind, a building's kind and colour, a symbol's colour, and The map's look…; a river drawn on a
+  round map: its width.
+- **Swatches in every colour box (looks-56)**: every colour box offers the project's colours (most used first) and the
+  last eight chosen (kept on this computer) as the picker's suggestions; the browser's picker already shows each move on
+  the map. A picker of the app's own was not built: the suggestions give the asked choices in every box at once.
+- **A tool's long help the first four times (looks-96)**: then the status line names the tool and its key, its help
+  behind a ? (counted per tool on this computer).
+- **A label's font, size and colour at hand (looks-98)**: above the fold, which now reads "More of its look".
+
+**Already done**: looks-47 and start-97 (the lists' tabs wrap to a second row, every name whole); shell-49 (a quiet
+"Saved" after each change and Ctrl+S, D553).
+
+**Checked**: type check, `npm test` (studios test follows the first layout), build; a scratch script: a city given a
+ship (kept, drawn), Looks fitting its content, the label's quick row, 24 swatches on the colour boxes, the marker's
+size, a solar system's Looks page without Countries, Places or the political layer.
+
+### D589. Leftovers L3, part 1: the drawing question in one step, a restore that says what it takes back, windows' words (19 December 2026)
+
+**Why**: points of the interface review left open by stages 1 to 3 (dialogs, Properties, the Timeline page).
+
+**What**:
+- **The smart brush and the question are one step (dialogs-43)**: a stroke of the Territory brush with the smart brush on
+  opens the question of what it means at once, with the adjusted line tuned beside it (its panel moves to the map's
+  left and loses its own buttons); the question offers "The adjusted line (yellow)" or "My line as drawn", and Apply
+  uses the one chosen. Recording into an event or a kept answer still skip the question (the old two-step way stays then).
+- **Keep drawing into this event (dialogs-6)**: with "In an event" chosen, the keep box reads "Keep drawing into this
+  event without asking"; ticked, Apply turns on recording into that event (the Time bar shows and stops it).
+- **Restore says what it takes back (dialogs-44)**: Restore in Versions and backups first lists, under the row, the
+  changes made since (named as Undo names them, six and "and N more"), then Restore or Cancel. A project not open is
+  asked the same way (no second question in a note).
+- **A change pointed at in Properties is outlined on the map (properties-44)**: its land filled faintly and edged in
+  yellow while the pointer rests on its row (the words were done in D547).
+- **Words**: an event type's spreading said plainly ("How drawn land changes hands", "You choose for each event"), the
+  Types tab's boxes labelled ("Drawn land changes hands", "A new one lasts") (dialogs-157); "Tidy unused borders"
+  explained without parcels and "pieces of land" in its note and the star maps' change list (dialogs-54); the window
+  of What the map shows… named as its menu item (dialogs-46); headings inside windows in one look, small capitals
+  (dialogs-124); in Names and labels, "Size of all cities" at the head of the cities' dot and name sizes, with how the
+  three work together (dialogs-29); New event's More line names the groups ("in Genghis Khan") (dialogs-32).
+- **The Timeline page, nothing chosen (shell-4)**: "Choose an event to see it here.", the story's numbers and + New
+  event; About this map and Getting started stay on the other pages.
+
+**Already done before**: dialogs-20 (the poster window at the side, the map moved under it, D552; an outline of the
+sheet on the map is not drawn: the sheet always holds the whole view, so its edge lies outside the map).
+
+**Left**: dialogs-44's small picture of the map at a version (no picture is kept with a version: plan, save the
+project's picture beside each version when it is made and show it in the question).
+
+**Checked**: type check, `npm test`, build; a scratch browser script on the Mongols example: the hover outline (one
+ring, seen on the map), the types dialog and tab, the restore question, a smart stroke giving both panels, the keep
+box's words and recording turned on after Apply. vertical-slice's restore step follows the new question (not run).
+
 ### D588. A new flat or city map linked as it is made (mapstudio-43; leftovers, 19 December 2026)
 
 **Why.** Interface review, left open: a city or region map could be linked only after it was made (its right-click

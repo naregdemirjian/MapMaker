@@ -79,7 +79,7 @@ export function ShotsPanel() {
   const [over, setOver] = useState<string | null>(null);
   useEffect(() => askMp4(), []);
   // (D499, session-18) With no dated change "+ Whole history" is grey, its reason on hover, so "+ Shot" is the clear choice.
-  const hasHistory = (s.engine?.changeInstants() ?? []).some((t) => Number.isFinite(t.day));
+  const hasHistory = s.changeTimes().some((t) => Number.isFinite(t.day));
   // (present-21) Which map each shot is on, where the shots are on more than one.
   const mapOf = (sh: { settings: string }) => settingsOf(sh)?.spaceId ?? '';
   const many = new Set(shots.map(mapOf)).size > 1;
@@ -646,7 +646,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
       {/* (present-6, D527) The page's main action pinned at the foot of the Export panel, always in view. */}
       {exportPage && <div className="export-foot" data-testid="export-foot">
         <p className="muted" data-testid="export-summary">{shownSecs.toLocaleString('en')} seconds ({shot.frames.toLocaleString('en')} pictures{!video && pictures > 1 ? ` × ${pictures} parts` : ''}) at {shot.width} × {shot.height}
-          {estimate?.key === estimateKey ? <>, <b data-testid="export-size">{video ? 'at most ' : ''}about {formatBytes(estimate.bytes)}</b></> : passes.length || video ? ', working out the size…' : ''}.{exportGuessWords(exportUnits(shot.frames, pictures, shot.width, shot.height))}</p>
+          {estimate?.key === estimateKey ? <>, <b data-testid="export-size">{video ? 'at most ' : ''}about {formatBytes(estimate.bytes)}</b></> : passes.length || video ? ', working out the size' : ''}.{exportGuessWords(exportUnits(shot.frames, pictures, shot.width, shot.height))}</p>
         <ShotExportPlace shotId={row.id} where={shot.exportDir ? 'the folder chosen under Where' : 'this project\'s exports folder'}
           buttons={<div className="buttons">
             <button onClick={() => void doExport(0.25)} disabled={videoBlocked} data-testid="export-preview" title="A quick test at a quarter of the size, to check before the full export">Quick test export (¼ size)</button>
@@ -1079,7 +1079,7 @@ function ShotClips() {
   const drag = useRef(false);
   const pictures = useShotPictures();
   const [renaming, setRenaming] = useState<string | null>(null);
-  const hasHistory = (s.engine?.changeInstants() ?? []).some((t) => Number.isFinite(t.day));
+  const hasHistory = s.changeTimes().some((t) => Number.isFinite(t.day));
   const [dragged, setDragged] = useState<string | null>(null);
   const w = s.world;
   if (!w) return null;

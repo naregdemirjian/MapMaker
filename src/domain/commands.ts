@@ -1928,6 +1928,8 @@ export interface EntityStyle {
   drawings?: Drawing[];
   /** (D534, looks-8, session-2) A city's own marker: its dot (as all cities' when unset), its sizes, and its colour shown. */
   cityLook?: CityLook;
+  /** (looks-124) A person's round marker's size (1: as at first). */
+  markerSize?: number;
 }
 
 /** A city's own marker (D534): the dot's kind, the dot's and the name's sizes (1: as all cities), its colour drawn. */
@@ -2008,7 +2010,7 @@ export function setCityAlwaysShown(world: World, id: string, on: boolean): Comma
 }
 
 /** Change parts of an entity's look. `label: null` returns its label to the general style. */
-export function setEntityStyle(world: World, id: string, patch: { label?: CountryLabel | null; fill?: CountryFill | null; icon?: CharacterIcon | null; side?: string | null; route?: RouteStyle | null }): CommandResult {
+export function setEntityStyle(world: World, id: string, patch: { label?: CountryLabel | null; fill?: CountryFill | null; icon?: CharacterIcon | null; side?: string | null; route?: RouteStyle | null; markerSize?: number | null }): CommandResult {
   const e = world.get('entity', id);
   if (!e) throw new Error('That country no longer exists.');
   const next: EntityStyle = { ...entityStyle(e) };
@@ -2026,6 +2028,11 @@ export function setEntityStyle(world: World, id: string, patch: { label?: Countr
     const icon = cleanIcon(patch.icon);
     if (patch.icon && !icon) throw new Error('That icon is not known.');
     if (icon) next.icon = icon; else delete next.icon;
+  }
+  if (patch.markerSize !== undefined) {
+    if (patch.markerSize === null || patch.markerSize === 1) delete next.markerSize;
+    else if (!(patch.markerSize >= 0.3 && patch.markerSize <= 4)) throw new Error('A marker is 30 % to 400 % of its usual size.');
+    else next.markerSize = patch.markerSize;
   }
   if (patch.side !== undefined) {
     const side = patch.side ? world.get('entity', patch.side) : null;

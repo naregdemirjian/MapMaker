@@ -348,7 +348,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     }
     // (D521, timeline-59) A group shown has its track from the start, empty, to drag events into or double-click in.
     for (const g of groups) if (!info.has(g.id) && (!filter || filter.has(g.id))) info.set(g.id, { name: g.name, color: g.color, total: 0 });
-    for (const t of s.engine!.changeInstants()) snaps.push(toApproxYear(t));
+    for (const t of s.changeTimes()) snaps.push(toApproxYear(t));
     snaps.sort((x, y) => x - y);
     // The groups in their order, then the events in no group ("Other events" beside groups, "Events" alone).
     const ids = [...groups.map((g) => g.id).filter((id) => info.has(id)), ...(info.has(cmd.UNGROUPED) ? [cmd.UNGROUPED] : [])];
@@ -815,7 +815,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   /** A change's tick in the strip under the events, clicked (D210): to its date, and the change chosen, in Properties. */
   function pickChange(x: number): boolean {
     let best: Instant | null = null, bd = 6;
-    for (const t of store.engine!.changeInstants()) { const d = Math.abs(xOf(toApproxYear(t)) - x); if (d < bd) { bd = d; best = t; } }
+    for (const t of store.changeTimes()) { const d = Math.abs(xOf(toApproxYear(t)) - x); if (d < bd) { bd = d; best = t; } }
     if (!best) return false;
     const sel = store.selection, world = store.world!;
     const prefer = sel?.kind === 'event' ? sel.id : sel?.kind === 'change' ? world.get('effect', sel.id)?.event_id ?? null : null;
@@ -1378,7 +1378,7 @@ export function stepChange(dir: 1 | -1) {
   const times = store.pageNow() === 'timeline'
     ? [...new Set(w.all('event').filter((x) => !isBaseEvent(x.id) && listedHere(x) && cmd.eventShown(w, x.id, eventFilterSet())).map((x) => `${x.start_day}:${x.start_ms}`))].map((k) => { const [d, m] = k.split(':').map(Number); return fromStore(d, m); }).sort(compare)
     // (D539, history-92) With one country chosen in History: its own changes.
-    : (() => { const c = store.pageNow() === 'history' ? chosenCountry() : null, own = c ? countryChangeTimes(w, c) : []; return own.length ? own : e.changeInstants(); })();
+    : (() => { const c = store.pageNow() === 'history' ? chosenCountry() : null, own = c ? countryChangeTimes(w, c) : []; return own.length ? own : store.changeTimes(); })();
   const t = store.time;
   const next = dir > 0 ? times.find((x) => compare(x, t) > 0) : [...times].reverse().find((x) => compare(x, t) < 0);
   if (next) store.setTime(next);

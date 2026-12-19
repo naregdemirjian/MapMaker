@@ -6120,7 +6120,11 @@ export class MapRenderer {
       const size = nameAt >= MIN_CITY_NAME && (always || imp !== null || UNRATED_CITY >= bar) ? nameAt * u : 0;
       // (A city just past the bar fades in rather than popping in, and all of them as the map is closed in on.)
       const alpha = always ? 1 : (imp === null || !cs.fade ? 1 : Math.min(1, 0.3 + (0.7 * (imp - bar)) / 0.12)) * shown;
-      out.push({ entity: c.entity, name: e.name, lon: c.lon, lat: c.lat, x: p[0], y: p[1], r: cs.dots || own?.dot ? dotAt * (own?.dotSize ?? 1) * u : 0, size: size * (own?.nameSize ?? 1), dot: own?.dot, color: own?.colored ? e.color : undefined, tx: p[0], ty: p[1], align: 'left', drawn: false, weight: f >= 0.3 ? [700, 600, 500][cls] : 500, capital: meta?.capital === 'national', alpha, rank: always ? 100 + (imp ?? 0) : imp ?? 99 });
+      // (looks-8) A symbol or picture of its own: drawn in place of the dot, about three dots across.
+      let icon = e.style ? this.iconStyles.get(e.style) : null;
+      if (icon === undefined && e.style) { if (this.iconStyles.size > 2000) this.iconStyles.clear(); icon = iconOfStyle(e.style); this.iconStyles.set(e.style, icon); }
+      const across = icon ? dotAt * (own?.dotSize ?? 1) * u * 4.2 * (icon.size ?? 1) : 0;
+      out.push({ entity: c.entity, name: e.name, lon: c.lon, lat: c.lat, x: p[0], y: p[1], r: icon ? across / 2 : cs.dots || own?.dot ? dotAt * (own?.dotSize ?? 1) * u : 0, ...(icon ? { icon, iconAcross: across } : {}), size: size * (own?.nameSize ?? 1), dot: own?.dot, color: own?.colored ? e.color : undefined, tx: p[0], ty: p[1], align: 'left', drawn: false, weight: f >= 0.3 ? [700, 600, 500][cls] : 500, capital: meta?.capital === 'national', alpha, rank: always ? 100 + (imp ?? 0) : imp ?? 99 });
     }
     // The most important first (they are named first where names crowd), then a steady order (the same every frame).
     return out.sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name) || a.entity.localeCompare(b.entity));
@@ -6135,7 +6139,16 @@ export class MapRenderer {
     for (const c of items) {
       ctx.globalAlpha = c.alpha;
       const ink = c.color ?? cs.color;
-      if (c.r > 0) {
+      if (c.icon && c.iconAcross) {
+        const def = c.icon.set ? iconById(c.icon.set) : undefined, img = !def && c.icon.asset ? imageNow(c.icon.asset) : null, A = c.iconAcross;
+        if (c.icon.look === 'badge') {
+          ctx.beginPath(); ctx.arc(c.x, c.y, A / 2, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill();
+          if (def) drawIcon(ctx, def, c.x, c.y, A * 0.66, { color: '#ffffff', detail: ink });
+          else if (img) { ctx.save(); ctx.clip(); drawImageFit(ctx, img, c.x - A / 2, c.y - A / 2, A, A, 'cover'); ctx.restore(); }
+          ctx.beginPath(); ctx.arc(c.x, c.y, A / 2, 0, Math.PI * 2); ctx.lineWidth = Math.max(1, 1.6 * u); ctx.strokeStyle = cs.haloColor; ctx.stroke();
+        } else if (def) drawIcon(ctx, def, c.x, c.y, A, { color: ink, detail: 'rgba(10,16,24,0.88)', halo: 3.5 });
+        else if (img) drawImageFit(ctx, img, c.x - A / 2, c.y - A / 2, A, A, 'contain');
+      } else if (c.r > 0) {
         ctx.beginPath();
         switch (c.dot ?? cs.dotStyle) {
           case 'map': {
@@ -6336,7 +6349,8 @@ export class MapRenderer {
       if (!p || p[0] < -80 || p[1] < -80 || p[0] > view.width + 80 || p[1] > view.height + 80) continue;
       const color = colorOf(e);
       const drawn = this.drawCharacterIcon(ctx, view, c, p, k, color, e.style);
-      const r = drawn ? drawn.r : 8 * k * u;
+      // (looks-124) The round marker's own size.
+      const r = drawn ? drawn.r : 8 * k * u * markerSizeOf(e.style);
       if (!drawn) {
         ctx.shadowColor = 'rgba(0,0,0,0.55)';
         ctx.shadowBlur = 6 * u;
@@ -6631,8 +6645,22 @@ interface CityItem {
   weight: number; capital: boolean; alpha: number; rank: number;
   /** Its own dot and colour (D534), over the look of all cities. */
   dot?: string; color?: string;
+  /** (looks-8) Its own symbol or picture, drawn in place of the dot (as across, in design pixels times the unit). */
+  icon?: CharacterIcon; iconAcross?: number;
 }
 
+const markerSizes = new Map<string, number>();
+/** (looks-124) A person's round marker's own size (1: as at first), from its stored style. */
+function markerSizeOf(style: string | undefined): number {
+  if (!style) return 1;
+  let v = markerSizes.get(style);
+  if (v === undefined) {
+    try { const m = (JSON.parse(style) as { markerSize?: number }).markerSize; v = typeof m === 'number' && m >= 0.3 && m <= 4 ? m : 1; } catch { v = 1; }
+    if (markerSizes.size > 4000) markerSizes.clear();
+    markerSizes.set(style, v);
+  }
+  return v;
+}
 const cityLooks = new Map<string, { dot?: string; dotSize?: number; nameSize?: number; colored?: boolean } | null>();
 /** A city's own look, from its style (D534; read once for each style text). */
 function cityLookOf(style: string | undefined): { dot?: string; dotSize?: number; nameSize?: number; colored?: boolean } | null {

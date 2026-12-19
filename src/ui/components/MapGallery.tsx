@@ -231,6 +231,9 @@ export function MapGallery() {
     setName('');
     if (s.dialog === 'new-world') s.set({ dialog: null });
     shown();
+    // (start-81) A new Earth's ground is ready-made: it opens in History, where its story is drawn (planets and flat
+    // maps stay in Map Studio to build their ground).
+    if (kind === 'earth') s.setPage('history');
   };
   /** (D482) A star map with borders made: open on its own screen, in its Stars mode. */
   const openStar = (id: string) => {
@@ -275,7 +278,7 @@ export function MapGallery() {
   const firstStep = (k: MapKind, first: boolean) => {
     const hist = { label: 'Go to History', run: () => store.jumpTo('history') };
     if (!first) { if (k !== 'customsolar') s.toast('A new map. To reach it from another map, link the two (Map › Link this map to another…).', 'info', { label: 'Link it…', run: () => store.askLink({ mode: 'map', spaceId: store.spaceId }) }); return; }
-    if (k === 'earth') s.toast('Next: draw who holds what in History, or add today’s countries (Map › Add today’s countries…).', 'info', hist);
+    if (k === 'earth') s.toast('Next: draw who holds what with the Territory brush (B), or add today’s countries (Map › Add today’s countries…).', 'info');
     else if (k === 'round') s.toast('A globe of plain sea: draw countries on it in History.', 'info', hist);
     else if (k === 'planet' || k === 'paleo') s.toast('Next: draw countries and their history in History.', 'info', hist);
     else if (k === 'flat' || k === 'region' || k === 'city') s.toast(k === 'city' ? 'Start with Layout at the left: the streets first.' : 'Start with Ground at the left.', 'info');
