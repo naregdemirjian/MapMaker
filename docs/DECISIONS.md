@@ -61,6 +61,28 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D570. Several shots exported in one go, or joined as one film (present-41) (18 December 2026)
+
+**Why.** The review (present-41): one shot at a time is slow, and a story told in several shots had to be joined by
+hand in another program.
+**Plan.** What the user sees: on the Export page, a fold "Several shots at once…" under the export buttons (and on
+the page with no shot chosen): every shot with a tick, its length and size; All and None; "Join them in order as one
+film"; Quick test (¼ size) and "Export 2 shots" (or "… as one film"). How: one long job (the status bar's, with
+Stop) that runs each shot's own export in turn (its own file kind, size, parts and folder), or, joined, one export
+whose frames are the first shot's, then the next's, each drawn with its own map, look and camera, at the first
+shot's size, frame rate and file kind (a video, or the whole picture as one set of pictures). Shots of another size
+or frame rate cannot be joined, and the fold says which and why. What could break: the single shot's export (its
+data loading was moved into `shotData`, shared by both); a shot's own sound is not carried into a joined film.
+**What.** `joinProblem` (`sequence.ts`); `runJoinedExport` and `shotData` (`export-driver.ts`);
+`startSeveralExport` (`ExportJob.tsx`, one job at a time, kept running on other pages); `SeveralShots`
+(`Presentation.tsx`); the ticks and the join kept while the app is open, never in the project.
+**Checked.** Unit test of `joinProblem` (the same, one shot, another size, another frame rate). In the test browser
+(the Mongols, two shots made half a second long): the fold lists the nine shots; All ticks them; two shots at ¼ size
+made two folders of 15 pictures; joined, one folder of 30; as WebM films, one joined film (81 KB); another size gives
+the reason and the button waits; one shot alone still exports its 15 pictures. Type check, `npm test`, build.
+**Not kept.** Joining finished files afterwards (a second pass over the videos): it needs a muxer the app does not
+have, and pictures would be copied twice; drawing the shots into one export does it in one pass.
+
 ### D568. A note, picture or words pinned to an event on the story line (storyline-20) (18 December 2026)
 
 **Why.** The review (storyline-20): a caption kept its date and height when 'A line for: each group' or the spacing
