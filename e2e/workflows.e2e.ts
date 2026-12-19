@@ -536,7 +536,7 @@ try {
     // (The side drawn beside the river: what lies near it, away from the corners.)
     const eastSide = (line: number[][]) => line.filter((p) => p[1] > 48.45 && p[1] < 48.85 && distToRhine(p) < 0.12);
     await page.getByTestId('paint-owner').selectOption({ label: A });
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Smart brush ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Brush ▾');
     await page.getByTestId('smart-brush').locator('summary').click();
     await page.getByTestId('smart-on').check();
     await page.getByTestId('smart-geography').check();
@@ -544,7 +544,7 @@ try {
     for (const k of ['coasts', 'ridges', 'borders', 'lines']) await page.getByTestId('smart-brush').getByTestId(`smart-${k}`).fill('0');
     await page.getByTestId('smart-brush').getByTestId('smart-rivers').fill('80');
     await page.getByTestId('smart-brush').locator('summary').click();
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Geography-aware brush ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Brush · Smart: Geography ▾');
     await h.drawLasso(stroke);
     // Shown adjusted, the stroke beside it, before anything is asked.
     await page.getByTestId('smart-adjust').waitFor();
@@ -633,7 +633,7 @@ try {
     await page.getByTestId('smart-brush').getByTestId('smart-towns').fill('100');
     await page.getByTestId('smart-brush').getByTestId('smart-radius').fill('24');
     await page.getByTestId('smart-brush').locator('summary').click();
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Strategic brush ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Smart brush: Strategic ▾');
     const { cx, cy } = await h.centre();
     await drawLine([cx - 200, cy], [cx + 200, cy]);
     await page.waitForFunction(() => !!(window as any).__mapmaker.store.adjust?.result);
@@ -667,7 +667,7 @@ try {
     await page.getByTestId('smart-geography').check();
     await page.getByTestId('smart-on').uncheck();
     await page.getByTestId('smart-brush').locator('summary').click();
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Smart brush ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Brush ▾');
     await page.getByTestId('tool-select').click();
     await page.evaluate((c) => (window as any).__mapmaker.store.setCamera(c), keep);
   });

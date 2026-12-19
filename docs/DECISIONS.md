@@ -61,6 +61,28 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D579. Leftovers: History's words and small panels (19 December 2026)
+
+**Why.** Leftover History points of step 3b (list L1): words of the program's inside, several words for one act,
+one brush with two menus and three names, a speed in pixels.
+
+**What.**
+- "Parcels" no longer said (history-86): "pieces of land" in Tidy this map's message and the border shifts' help, "pieces
+  of space" on star maps. (The change rows already say km², D505.)
+- The red buttons that take a thing away in History's panels say "Delete" (history-107): a change, a river, a stroke,
+  a disaster, border shifts, a drawing. Buttons that take a part off a thing ("Remove" a picture from a box) stay.
+- In a row of buttons the red one no longer sits 10 pixels lower (history-108): the margin it had is dropped there.
+- Border shifts' two paragraphs of help behind a "?" (history-110). A character's and a city's help were already
+  behind one once placed (D549), the disaster's too.
+- One name, "Smart brush", with its state after it: "Smart brush: Geography ▾" (history-114); with the territory brush
+  its settings and the smart brush's are one "Brush ▾" (history-115), "Brush · Smart: Geography ▾" while on.
+- The speed of flowing marks on a line: a slider from slow to fast, the number on hover (history-132).
+
+**Already done.** history-105: the Effects list scrolls clear of its hint (seen: the last folder ends above it).
+
+**Checked.** Type check, build, a test browser run: the brush's one menu, the Effects list, Delete in the change panel.
+The workflow test's brush names were brought up to date (not run here).
+
 ### D578. Leftovers: the History page's drawing tools (19 December 2026)
 
 **Why.** Leftover History points of steps 3b.2 and 3b.3 (list L1): tools hidden in stacks that opened on a hover, a

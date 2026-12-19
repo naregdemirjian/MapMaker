@@ -208,7 +208,7 @@ export function ChangePanel({ id }: { id: string }) {
           {at && <button onClick={() => s.setTime(at)} data-testid="change-goto">Go to its date</button>}
           <button disabled={i <= 0} onClick={() => choose(list[i - 1])} data-testid="change-prev" title="The change before it in the event">Previous</button>
           <button disabled={i < 0 || i >= list.length - 1} onClick={() => choose(list[i + 1])} data-testid="change-next" title="The change after it in the event">Next</button>
-          <button className="danger" onClick={() => { s.execute((wd) => cmd.deleteEffect(wd, f.id)); if (!s.world!.get('effect', f.id)) s.set({ selection: { kind: 'event', id: ev.id } }); }} data-testid="change-remove">Remove</button>
+          <button className="danger" onClick={() => { s.execute((wd) => cmd.deleteEffect(wd, f.id)); if (!s.world!.get('effect', f.id)) s.set({ selection: { kind: 'event', id: ev.id } }); }} data-testid="change-remove">Delete</button>
         </div>
       </PropGroup>
       {animatable && (

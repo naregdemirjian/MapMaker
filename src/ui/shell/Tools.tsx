@@ -246,17 +246,13 @@ export function ToolOptions() {
           {/* (D578, history-59) Today's borders as a guide, where it is wanted: while drawing (on the Earth's maps). */}
           {basemapSourceOf(w.get('map_space', s.spaceId)) === 'natural-earth' && <label className="check inline" title="Today's states and provinces drawn faintly over the map, to draw along (never part of it). Also in View › Guides." data-testid="territory-guides"><input type="checkbox" checked={s.guideStates} onChange={(e) => s.set({ guideStates: e.target.checked })} /> Guides</label>}
           {s.tool === 'pen' && <PenControls />}
-          {((s.tool === 'pen' && !s.penCurves) || s.tool === 'lasso') && <SmartBrushControls />}
-          {s.tool === 'lasso' && (
-            <details className="brush-settings">
-              <summary title="How freehand outlines are cleaned up">Brush settings ▾</summary>
-              <div className="popover">
+          {/* (D579, history-115) The territory brush: its settings and the smart brush's under one "Brush ▾". */}
+          {s.tool === 'pen' && !s.penCurves && <SmartBrushControls />}
+          {s.tool === 'lasso' && <SmartBrushControls brush={<>
                 <label title="Rounds the corners of your outline">Smoothing <input type="range" min={0} max={4} step={1} value={s.stroke.smoothness} onChange={(e) => s.set({ stroke: { ...s.stroke, smoothness: Number(e.target.value) } })} /><RangeReset def={DEFAULT_STROKE.smoothness} value={s.stroke.smoothness} /></label>
                 <label title="Natural-looking irregularity, fixed once drawn">Irregularity <input type="range" min={0} max={20} step={1} value={s.stroke.irregularity} onChange={(e) => s.set({ stroke: { ...s.stroke, irregularity: Number(e.target.value), seed: (s.stroke.seed % 9973) + 1 } })} /><RangeReset def={DEFAULT_STROKE.irregularity} value={s.stroke.irregularity} /></label>
                 <label title="Higher keeps more of the small wiggles in your outline">Detail <input type="range" min={0.3} max={6} step={0.1} value={7 - s.stroke.precision} onChange={(e) => s.set({ stroke: { ...s.stroke, precision: 7 - Number(e.target.value) } })} /><RangeReset def={7 - DEFAULT_STROKE.precision} value={7 - s.stroke.precision} /></label>
-              </div>
-            </details>
-          )}
+              </>} />}
         </div>
       )}
     {/* (D537, history-43) Border points changes a border at every date (unless asked otherwise after a drag): said in its row. */}

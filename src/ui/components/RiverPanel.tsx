@@ -58,7 +58,7 @@ export function RiverPanel({ id, spaceId }: { id: string; spaceId: string }) {
       <p className="muted" data-testid="river-sel-when">{st.from ? `From ${fmt(fromStore(st.from.day, st.from.ms))} on.` : 'At every date.'}</p>
       <div className="buttons">
         <button onClick={() => update({ seed: 1 + Math.floor(Math.random() * 999_999) })} title="The same river winding and branching another way" data-testid="river-sel-reshape">Another shape</button>
-        <button className="danger" onClick={() => { s.execute((wd) => cmd.removeTerrainStamp(wd, spaceId, id)); s.set({ selection: null }); }} data-testid="river-sel-delete">Remove the river</button>
+        <button className="danger" onClick={() => { s.execute((wd) => cmd.removeTerrainStamp(wd, spaceId, id)); s.set({ selection: null }); }} data-testid="river-sel-delete">Delete the river</button>
       </div>
     </div>
   );
@@ -93,7 +93,7 @@ export function StrokePanel({ id, spaceId }: { id: string; spaceId: string }) {
       <div className="buttons">
         <button onClick={() => resize(0.8)} title="The whole stroke smaller, about its middle" data-testid="stroke-smaller">Smaller</button>
         <button onClick={() => resize(1.25)} title="The whole stroke larger, about its middle" data-testid="stroke-larger">Larger</button>
-        <button className="danger" onClick={() => { s.execute((wd) => cmd.removeTerrainStamp(wd, spaceId, id)); s.set({ selection: null }); }} data-testid="stroke-delete">Remove the stroke</button>
+        <button className="danger" onClick={() => { s.execute((wd) => cmd.removeTerrainStamp(wd, spaceId, id)); s.set({ selection: null }); }} data-testid="stroke-delete">Delete the stroke</button>
       </div>
     </div>
   );

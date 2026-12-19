@@ -665,7 +665,7 @@ export function HealthDialog() {
         <div className="muted">Keeps long projects quick. History is unchanged.<Help text="Only borders that no change uses are removed; every branch and event version stays." /></div>
         <div className="buttons"><button onClick={() => {
           const r = s.execute((wd) => cmd.tidyParcels(wd, s.spaceId));
-          if (r) s.result(r.borders ? `Took away ${r.borders} unused border section${r.borders === 1 ? '' : 's'}: ${r.parcels} parcel${r.parcels === 1 ? '' : 's'} made whole again. History is unchanged.` : 'Nothing to tidy.');
+          if (r) s.result(r.borders ? `Took away ${r.borders} unused border section${r.borders === 1 ? '' : 's'}: ${r.parcels} piece${r.parcels === 1 ? '' : 's'} of land made whole again. History is unchanged.` : 'Nothing to tidy.');
         }} data-testid="tidy-parcels">Tidy this map</button></div>
       </div></>}
       <div className="modal-actions"><button onClick={close}>Close</button></div>

@@ -444,7 +444,7 @@ function describeEffect(s: ReturnType<typeof useStore>, f: EffectRow): string {
   const arr = f.space_id ? w.arrangements.get(f.space_id) : undefined;
   const parts = res.set.map(([faces, v]) => {
     const n = arr ? leafDescendants(arr, faces).size : faces.length;
-    return `${n} parcel${n === 1 ? '' : 's'} → ${name(v)}`;
+    return `${n} piece${n === 1 ? '' : 's'} of space → ${name(v)}`;
   });
   return `${layer}: ${parts.join('; ')}${when}`;
 }
