@@ -277,7 +277,7 @@ export function Timeline() {
       let lane = laneEnds.findIndex((le) => le < x0 - 4);
       if (lane === -1) { lane = laneEnds.length; laneEnds.push(0); }
       ctx.font = '11px "Segoe UI", Inter, Arial, sans-serif';
-      const label = e.variant_group && !e.variant_active ? `${e.name} (inactive alternative)` : e.name;
+      const label = e.variant_group && !e.variant_active ? `${e.name} (inactive variant)` : e.name;
       const tw = ctx.measureText(label).width;
       laneEnds[lane] = Math.max(x1, x0 + tw + 10);
       const y = top + 6 + lane * LANE;

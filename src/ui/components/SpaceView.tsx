@@ -440,7 +440,7 @@ export function SpaceView() {
   </> : null;
   // (space-34) An empty system of one's own shows only its card: nothing to find, scale or chart yet.
   const empty = !!scene.own && !cat?.stars.length;
-  const lookButton = space ? <button className="small" onClick={() => { if (store.pageNow() === 'looks') { store.set({ selection: null, multi: null, designAll: 'map' }); store.openPanel('looks'); } else store.set({ dialog: 'sky-look' }); }} data-testid="space-look" title={galaxy ? 'How the galaxy looks: light, dust, gas, lines, names, realms.' : scene.unit === 'au' ? 'How the solar system looks: colours, glows, the sky, lines and names, realms' : 'How the stars look: colours, shapes, glows, the sky, lines and names, realms'}>Look…</button> : null;
+  const lookButton = space ? <button className="small" onClick={() => { if (store.pageNow() === 'looks') { store.set({ selection: null, multi: null, designAll: 'map' }); store.openPanel('looks'); } else store.set({ dialog: 'sky-look' }); }} data-testid="space-look" title={galaxy ? 'How the galaxy looks: light, dust, gas, lines, names, realms.' : scene.unit === 'au' ? 'How the solar system looks: colours, glows, the sky, lines and names, realms' : 'How the stars look: colours, shapes, glows, the sky, lines and names, realms'}>Looks…</button> : null;
   // (The ways to see the map: none of them changes what it holds, D498, and none is a step of Undo. (space-19) The
   // views (Orbits, Side by side, 3D, Chart) are the View button's, and in a quiet map's ☰; on the map itself none.)
   const ways = space && !empty ? <>

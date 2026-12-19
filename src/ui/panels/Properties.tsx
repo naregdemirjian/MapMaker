@@ -83,10 +83,10 @@ function MapSetup() {
   const blank = !!currentSpace && currentSpace.kind === 'sphere' && !isSpaceMap(currentSpace) && !source && !isGeologicalMap(currentSpace);
   return (
     <>
-        {/* (space-56) Named as the drawer it opens: the solar system's, the galaxy's or the stars'. */}
-        {currentSpace && isSpaceMap(currentSpace) && (() => { const c = spaceSettingsOf(currentSpace)?.catalogue; return (
-          <button className="link pad-link" onClick={() => s.set({ dialog: 'sky-look' })} data-testid="open-sky-look" title="Colours, shapes, glows, the sky, the lines and names, a flat chart, and how realms are drawn">{c === 'solar' ? 'How the solar system looks…' : c === 'galaxy' ? 'How the galaxy looks…' : 'How the stars look…'}</button>
-        ); })()}
+        {/* (words-130) "Looks…", as the map's own button names the same window. */}
+        {currentSpace && isSpaceMap(currentSpace) && (
+          <button className="small" onClick={() => s.set({ dialog: 'sky-look' })} data-testid="open-sky-look" title="Colours, shapes, glows, the sky, the lines and names, a flat chart, and how realms are drawn">Looks…</button>
+        )}
         {/* (space-8, mapstudio-131) A solar system's distances here too (a way to see it, not a step of Undo). */}
         {currentSpace && spaceSettingsOf(currentSpace)?.catalogue === 'solar' && s.seenSpace(currentSpace)?.layout !== 'side-by-side' && <SolarScale spaceId={currentSpace.id} scale={s.seenSpace(currentSpace)?.scale === 'true' ? 'true' : 'compressed'} />}
         {currentSpace && spaceSettingsOf(currentSpace)?.galaxy?.kind === 'invented' && (
@@ -811,13 +811,13 @@ function changeRows(w: World, changes: EffectRow[]): Array<{ key: string; eventI
   const rows: Array<{ key: string; eventId: string; time: Instant | null; label: string }> = [];
   const seen = new Set<string>();
   for (const f of changes) {
-    if (isUntracked(f)) { rows.push({ key: f.id, eventId: f.event_id, time: fromStore(f.at_day!, f.at_ms ?? 0), label: 'Change without an event' }); continue; }
+    if (isUntracked(f)) { rows.push({ key: f.id, eventId: f.event_id, time: fromStore(f.at_day!, f.at_ms ?? 0), label: 'Without an event (kept with the starting map)' }); continue; }
     if (seen.has(f.event_id)) continue;
     seen.add(f.event_id);
     const ev = w.get('event', f.event_id);
     if (!ev) continue;
     rows.push(isBaseEvent(ev.id)
-      ? { key: ev.id, eventId: ev.id, time: null, label: 'Starting map (from the beginning)' }
+      ? { key: ev.id, eventId: ev.id, time: null, label: 'The starting map' }
       : { key: ev.id, eventId: ev.id, time: fromStore(ev.start_day, ev.start_ms), label: ev.name });
   }
   return rows.sort((a, b) => (a.time ? (b.time ? compare(a.time, b.time) : 1) : b.time ? -1 : 0));
@@ -938,7 +938,7 @@ function EventPanel({ id }: { id: string }) {
   return (
     <div className="panel" data-testid="event-panel">
       {back && <button className="link back-link" onClick={() => s.set({ selection: { kind: 'entity', id: back.from }, propBack: null })} data-testid="prop-back">← {w.get('entity', back.from)!.name}</button>}
-      <h3 className="name-top">{base ? <>Starting map<Help text="The map before any event, plus changes made without an event." /></> : <>
+      <h3 className="name-top">{base ? <>The starting map<Help text="The map before any event; changes made without an event are kept with it." /></> : <>
         {/* (D550, properties-78) The event type's colour beside its name, as a country's. */}
         <TypeDot typeId={e.type_id} />
         <NameInPlace value={e.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { name: n }))} testId="event-panel-name" />
@@ -1034,14 +1034,14 @@ function EventPanel({ id }: { id: string }) {
       {!recording && changesGroup}
       {!base && <>
         {/* (D547, properties-41) Folded unless it has some. */}
-        <PropGroup id={variants.length > 1 ? 'event:versions' : 'event:versions-none'} title={variants.length > 1 ? `Alternative versions (${variants.length})` : 'Alternative versions'} folded={variants.length < 2}>
+        <PropGroup id={variants.length > 1 ? 'event:versions' : 'event:versions-none'} title={variants.length > 1 ? `Variants of this event (${variants.length})` : 'Variants of this event'} folded={variants.length < 2}>
         {variants.map((v) => (
           <div key={v.id} className={`row ${v.id === id ? 'sel' : ''}`}>
             <span onClick={() => s.set({ selection: { kind: 'event', id: v.id } })}>{v.name}</span>
-            {v.variant_active ? <span className="muted"> · active</span> : <button className="small" onClick={() => s.execute((wd) => cmd.activateVariant(wd, v.id))}>Use this version</button>}
+            {v.variant_active ? <span className="muted"> · active</span> : <button className="small" onClick={() => s.execute((wd) => cmd.activateVariant(wd, v.id))}>Use this variant</button>}
           </div>
         ))}
-        <button onClick={async () => { const n = await s.askText('Alternative version', 'Name of the alternative version', `${e.name} (alternative)`, 'Create'); if (n) { const nid = s.execute((wd) => cmd.createVariant(wd, id, n)); if (nid) s.set({ selection: { kind: 'event', id: nid } }); } }}>Create alternative version</button>
+        <button onClick={async () => { const n = await s.askText('New variant', 'Name of the variant', `${e.name} (variant)`, 'Create'); if (n) { const nid = s.execute((wd) => cmd.createVariant(wd, id, n)); if (nid) s.set({ selection: { kind: 'event', id: nid } }); } }}>+ Variant</button>
         </PropGroup>
       </>}
     </div>

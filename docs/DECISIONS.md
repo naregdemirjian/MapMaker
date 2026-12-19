@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D597. Stage 5, part 3: variants, the starting map, Branches, maps in Find, Show the exports folder (19 December 2026)
+
+**Why.** The last of stage 5's "same words" points (`docs/UI_REVIEW_PLAN.md`): one name per thing on every page.
+
+**What.**
+- One name each: an event's **variants** ("+ Variant", "Use this variant", "(inactive variant)"; words-129, 130,
+  124), **the starting map** for changes without an event (Timeline, Properties, Split and merge, star Territory and
+  Features; timeline-115, history-87), **⑂ Branches** for alternative timelines (tab, menu, window, row; words-138).
+- Plain tab hints for Areas, Statistics, Table (words-133); latitude and longitude with N/S/E/W on the star map
+  (words-68); sky looks and own systems' buttons small and named alike, "Looks…" (words-141).
+- Find finds the project's **maps** (they open) and, on Earth maps, today's countries and cities (the map goes there;
+  session-15; regions and rivers not yet); a layer reads `A layer of "X"`.
+- Section heads one weight; the Events list's empty line quiet (words-89, 90); the Effects panel's drag tips gone
+  once an effect has been given (words-100, kept on this computer).
+- **File › Show the exports folder** (session-23); the map chooser cuts long names with "…" and shows the whole on
+  hover (scale-17); a long right-click menu scrolls inside the window, so Delete stays in reach (scale-20); a copy
+  of a map opens where its map was seen (journeys-23).
+- Stored keys, test ids and kept projects unchanged.
+
+**Already done, found by looking**: words-135 (no jargon left in the hints), 145 (D530), 13 (the last change in the
+bottom line), 75 (D539), 24 (Properties | Looks tabs), 79 (one New project, starmap-124), 33 (D552: the first map is
+the gallery alone), 34 (present-70, present-88: one line before the first shot), 101 (looks-17: no country folders on
+a space map without powers), 156 (starmap-105: ring labels step around stars' names).
+
+**Left**: words-62 (solar names at the centre: the space map's labels), scale-14, 15, 16 (label room at world zoom:
+the label placer), words-153 (the star screen's top bar: a rearrangement), words-155 (links against buttons: the
+jumps now carry ↗, a full rule is wider), journeys-17 (a chosen country across maps: countries belong to a map's
+layer), words-126 (another name for the Planet Studio: the user's).
+
+**Checked.** Type check; `npm test`; build; a test browser at 1,440 × 900 on the Mongols: File menu, Find, a copy at
+zoom 4 and the same place, a 60-item menu inside the window.
+
 ### D596. Stage 5, part 2: the Timeline's words, one name for the New map window and the views, plain words for jumps and pictures (19 December 2026)
 
 **Why**: stage 5 of the interface plan, "Same words everywhere" (the review's "words" points, second group).

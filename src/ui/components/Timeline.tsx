@@ -184,10 +184,10 @@ const CH_LANE = 16, CH_LANES = 3, CH_TOP = 3, BRANCH_ROW = 18, OTHER_OPEN = CH_T
 /** A change on the strip of changes (D376): where it lies, its lane (-1: no room, a tick only) and its label. */
 export interface ChangeMark { id: string; x: number; x1: number; lane: number; label: string }
 
-/** What a change is, shortly, for its mark (D376): its event's name (or "No event"), then what it does. */
+/** What a change is, shortly, for its mark (D376): its event's name (or "Without an event"), then what it does. */
 function changeLabel(world: NonNullable<typeof store.world>, f: { id: string; event_id: string; kind: string }): string {
   const ev = world.get('event', f.event_id), row = world.get('effect', f.id)!;
-  const owner = !ev ? 'No event' : isBaseEvent(f.event_id) ? (row.at_day === null ? 'Starting map' : 'No event') : ev.name;
+  const owner = !ev ? 'Without an event' : isBaseEvent(f.event_id) ? (row.at_day === null ? 'The starting map' : 'Without an event') : ev.name;
   let what = '';
   try { what = describeEffect(store, row); } catch { what = f.kind; }
   what = what.replace(/ \(at [^)]*\)$/, '').replace(/^: /, '');
@@ -202,7 +202,7 @@ function changeLabel(world: NonNullable<typeof store.world>, f: { id: string; ev
   }
   // (D524, timeline-107) A change of no event named by itself; places not as coordinates ("is at 45.44°N, 12.32°E": "moves").
   what = what.replace(/ is at -?[\d.]+°[NS],? -?[\d.]+°[EW]$/, ' moves').replace(/ at -?[\d.]+°[NS],? -?[\d.]+°[EW]/, '');
-  const label = owner === 'No event' ? (what || f.kind) : `${owner} · ${what || f.kind}`;
+  const label = owner === 'Without an event' ? (what || f.kind) : `${owner} · ${what || f.kind}`;
   return label.length > 70 ? `${label.slice(0, 68)}…` : label;
 }
 // (D503, comfort-3) 12 pixels, as the track names beside them.
@@ -367,7 +367,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       if (!moved) { snaps.push(ys); if (ye !== ys) snaps.push(ye); }
       const x0 = xOf(ys), x1 = Math.max(xOf(ye), x0 + 8);
       if (x1 < -300 || x0 > w + 300) continue;
-      for (const track of tracks) evs.push({ id: e.id, x0, x1, labelW: nameWidth(e.variant_group && !e.variant_active ? `${e.name} (inactive alternative)` : e.name), track, span: [x0, xOf(ye)], apart: cmd.eventApart(e.presentation) });
+      for (const track of tracks) evs.push({ id: e.id, x0, x1, labelW: nameWidth(e.variant_group && !e.variant_active ? `${e.name} (inactive variant)` : e.name), track, span: [x0, xOf(ye)], apart: cmd.eventApart(e.presentation) });
     }
     // (D521, timeline-59) A group shown has its track from the start, empty, to drag events into or double-click in.
     for (const g of groups) if (!info.has(g.id) && (!filter || filter.has(g.id))) info.set(g.id, { name: g.name, color: g.color, total: 0 });
@@ -585,7 +585,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
           if (b.label) {
             // (Inside at its start where there is room before the first event within it; else after it.)
             // (D503, comfort-11) The event recorded into: a ● before its name, not its red edge alone.
-            const label = `${s.recordEventId === e.id ? '● ' : ''}${inactive ? `${e.name} (inactive alternative)` : e.name}`, tw = nameWidth(label);
+            const label = `${s.recordEventId === e.id ? '● ' : ''}${inactive ? `${e.name} (inactive variant)` : e.name}`, tw = nameWidth(label);
             const inside = (b.kids?.[0]?.x0 ?? b.x1) - b.x0 > tw + 8;
             // (D503, comfort-4) Inside a bar: dark or light letters by how bright the bar is.
             ctx.fillStyle = planned || inactive ? (selected ? '#ffd166' : '#f0f0f0') : inside ? inkOn(colour) : '#e6e6e6';
@@ -1176,7 +1176,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       { label: 'Their group', checked: store.timelineBarsBy === 'group', testId: 'timeline-bars-group', run: () => store.setTimelineDisplay({ barsBy: 'group' }) },
       'divider',
       { label: 'Show the strip of changes', checked: otherOpen, disabled: !roomy, why: 'Drag the timeline taller first', testId: 'timeline-strip', run: toggleOther },
-      { label: 'Show the Branches row', checked: store.timelineBranchRow, disabled: !world.all('branch').length, why: 'No branch yet', testId: 'timeline-branch-row', run: () => store.setTimelineDisplay({ branchRow: !store.timelineBranchRow }) },
+      { label: 'Show the ⑂ Branches row', checked: store.timelineBranchRow, disabled: !world.all('branch').length, why: 'No branch yet', testId: 'timeline-branch-row', run: () => store.setTimelineDisplay({ branchRow: !store.timelineBranchRow }) },
     ];
   }
   /** Closer in or further out about a place along the timeline (its middle, from the buttons). */

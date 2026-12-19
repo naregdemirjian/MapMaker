@@ -9,6 +9,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **Stage 5, same words (D597)**: variants, the starting map, ⑂ Branches named alike; maps and today's places in Find; File › Show the exports folder; long menus scroll; a map's copy opens at its view.
 - **Stage 5, same words (D596)**: the Timeline's words (deep-time ruler in years ago, speeds in words, + Group asks); `createShot(from)` and + Shot ▾; "New map…", "Plain map", "Theme", "Photo-like picture…" everywhere; ↗ on every jump.
 - **Stage 5, same words (D595)**: the land tools' names and keys alike on star maps; keys in the tool column's corners, names behind its "Aa" (`shortToolName`); Give to by 1–9, 0 and I (`ui/give-keys.ts`); "Each stroke" on the land tools' bar (`setAlways` in `answers.ts`); one word per thing in lists and menus.
 - **Leftovers L3 (D589, D590)**: the smart brush's line chosen in the drawing question (`PendingEdit.smart`), keep drawing into an event, Restore lists what it takes back, a change hovered outlined (`hoverLand`); a city's own symbol, space maps' Looks without countries (`panelFits` with powers), Looks fitting its content (`autoLooksAt`), colour swatches (`ColourSwatches`); (D591) a flat map's years among the changes (`changeTimes`), a new Earth in History, `SimWait`, star map sources as cards; (D592) faults: no Earth menus on flat maps, a missing star, Timeline Changes open while empty, Export summary stop.

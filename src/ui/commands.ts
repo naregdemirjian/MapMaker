@@ -19,6 +19,7 @@ import { removeItems, chosenItem, orderItem, duplicateItem, lockItem } from './s
 /** (D519, storyline-27) A thing placed on the story line is what is chosen (as the Delete key takes it, App.tsx). */
 const storyPlaced = (s: AppStore) => (s.world ? chosenItem(s.world) : null);
 const storyItemChosen = (s: AppStore) => s.pageNow() === 'timeline' && s.timelineView === 'story' && !s.selection && !s.multi && !!s.storyItem && !s.storyItem.startsWith('line:');
+import { Api } from './api.ts';
 import { canSize, offeredSizes, setUiSize, stepSize, uiSizeNow } from './ui-size.ts';
 import { createShot, wholeHistoryShot, duplicateShot, deleteShot, shotsInOrder, chooseShot } from './shot-actions.ts';
 import { copyLook, pasteLook, lookCopied, framable, frameThing, designNext } from './looks-stage.ts';
@@ -138,6 +139,9 @@ export const COMMANDS: Command[] = [
   // (flatcity-18) A flat or city map's layers for Photoshop, Illustrator, Inkscape, After Effects: also in File.
   { id: 'flat-send', name: 'Send to…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-send') },
   { id: 'export-poster', name: 'Export a poster…', enabled: (s) => !!s.world && !!space(s) && !isSpaceMap(space(s)), run: dialog('poster') },
+  // (session-23) The films, posters and data exported, found from any page (before, only right after an export).
+  { id: 'show-exports', name: 'Show the exports folder', enabled: (s) => !!s.projectId,
+    run: (s) => { void Api.showFolder(s.projectId!, 'exports').catch((e) => s.toast(`The exports folder could not be shown: ${e instanceof Error ? e.message : String(e)}`, 'error')); } },
   // Edit
   // The app's one Undo (D498): in a studio its own steps; while something is drawn, its last point (or the try shown);
   // else the project's last step. (With the Border pen in hand, undo takes back points of its drawing only, the user's
@@ -235,7 +239,7 @@ export const COMMANDS: Command[] = [
   // (input-22, D497) Stopping a recording has a key of its own (Esc rightly leaves a recording on).
   { id: 'stop-recording', name: 'Stop recording into the event', shortcut: 'Ctrl+Shift+E', enabled: (s) => world(s) && !!s.recordEventId, run: (s) => s.set({ recordEventId: null }) },
   { id: 'event-types', name: 'Event types…', enabled: world, run: (s) => s.panelOrDialog('types', 'event-types') },
-  { id: 'branches', name: 'Branches (alternative timelines)…', enabled: world, run: (s) => s.panelOrDialog('branches', 'branches') },
+  { id: 'branches', name: '⑂ Branches (alternative timelines)…', enabled: world, run: (s) => s.panelOrDialog('branches', 'branches') },
   { id: 'play', name: 'Play or pause', shortcut: 'Space', keyedElsewhere: true, run: (s) => {
     if (world(s)) { const p = s.historyPlay; s.set({ historyPlay: { ...p, on: !p.on } }); if (p.on) s.setTime(s.time); } else if (s.shotId) s.set({ playing: !s.playing });
   } },
@@ -297,7 +301,7 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s: AppStore) => boolean }> = [
   // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
-  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send', '-', 'prepare-heights'] },
+  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'import-borders', 'data-export', 'export-poster', 'flat-send', 'show-exports', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states'] },
   // (shell-76) Delete this map at the foot, set apart, in red.

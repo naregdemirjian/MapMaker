@@ -394,7 +394,7 @@ export function ListPanel({ list }: { list: ListKind }) {
         <FeatureRows filter={filter} />
       </Section>}
       {/* (D538, history-123) In History the Time bar has "+ Event": the list's own waits in its ▾ (elsewhere it keeps the button). */}
-      {on('events') && <Section title="Events" onAdd={looksPage || (s.pageNow() === 'history' && s.panelOpen('timebar')) ? undefined : () => s.set({ dialog: 'new-event' })} addLabel="Event" addHint="A new event at the date being viewed"
+      {on('events') && <Section title="Events" quiet onAdd={looksPage || (s.pageNow() === 'history' && s.panelOpen('timebar')) ? undefined : () => s.set({ dialog: 'new-event' })} addLabel="Event" addHint="A new event at the date being viewed"
         // (words-28) The list's occasional commands in its ▾, not as links under it.
         menu={looksPage ? undefined : () => [...(s.pageNow() === 'history' && s.panelOpen('timebar') ? [{ label: 'New event…', shortcut: 'Ctrl+E', testId: 'events-new', run: () => s.set({ dialog: 'new-event' }) }] : []), { label: 'Event types…', testId: 'open-event-types', run: () => s.panelOrDialog('types', 'event-types') }]} menuTestId="events-more">
         <EventRows sig={eventSig} filter={filter} />

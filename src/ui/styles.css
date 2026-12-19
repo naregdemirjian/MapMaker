@@ -61,7 +61,7 @@ a { color: var(--accent-text); cursor: pointer; }
 .map-chooser { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; }
 /* (journeys-25, D497) The way back after a jump to another page. */
 .studio-bar button.back-jump { margin-left: 10px; white-space: nowrap; border-color: var(--accent); }
-.map-chooser select { height: 24px; padding: 1px 6px; max-width: 200px; }
+.map-chooser select { height: 24px; padding: 1px 6px; max-width: 320px; text-overflow: ellipsis; }
 /* (D441) Links between maps: the crumb beside the map's name, and what Properties say of them. */
 .map-crumb { height: 24px; padding: 0 8px; border: none; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .map-crumb b { color: var(--accent-text); font-weight: 600; }
@@ -251,7 +251,7 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .alt-held .studio-tab .alt-key { display: inline; }
 button.undo-icon { font-size: 15px; line-height: 1; padding: 2px 7px; min-width: 28px; }
 .map-chooser .map-sign { color: var(--muted); margin-right: 3px; cursor: default; }
-.map-chooser .map-only { padding: 0 6px; white-space: nowrap; }
+.map-chooser .map-only { padding: 0 6px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .view-caret { color: var(--muted); font-size: 10px; }
 .view-icon { display: inline-block; flex: none; width: 26px; height: 18px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.18); background: linear-gradient(90deg, #27425e 52%, #5c7550 52%); }
 .view-icon-terrain { background: linear-gradient(120deg, #1d3a5c 0 30%, #4f7a4a 30% 55%, #a08a5c 55% 80%, #f0f0f0 80%); }
@@ -426,7 +426,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .datebar input { width: 210px; text-align: center; font-weight: 600; }
 .spacer { flex: 1; }
 .section { border-bottom: 1px solid var(--line); }
-.section-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px 4px; font-size: 12px; letter-spacing: 0.01em; color: var(--muted); }
+.section-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px 4px; font-size: 12px; letter-spacing: 0.01em; font-weight: 600; color: var(--muted); }
 .section-head button { white-space: nowrap; flex: none; }
 .section-body { padding: 0 4px 8px; }
 .row { padding: 5px 8px; border-radius: 2px; cursor: pointer; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

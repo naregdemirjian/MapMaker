@@ -2570,7 +2570,7 @@ export function setFillsShown(world: World, ids: string[], shown: boolean): Comm
 
 /** Make an alternative version of an event (story planning): the copy becomes the active version. */
 export function createVariant(world: World, eventId: string, name: string): CommandResult<string> {
-  return run(world, `Create alternative "${name}"`, (tx) => {
+  return run(world, `Create the variant "${name}"`, (tx) => {
     const ev = world.get('event', eventId);
     if (!ev || isBaseEvent(ev.id)) throw new Error('Choose an event first.');
     const group = ev.variant_group ?? newId('alt');

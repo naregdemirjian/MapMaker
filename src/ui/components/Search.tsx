@@ -1,5 +1,7 @@
 // The search box (top bar) and the data export dialog (Stage 4).
-import { lastChoices, keepChoices } from './AddCountries.tsx';
+import { lastChoices, keepChoices, loadCountries } from './AddCountries.tsx';
+import { loadPlaces } from './Cities.tsx';
+import { basemapSourceOf } from '../../world-model/world-settings.ts';
 import { keyWords } from '../keys.ts';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
@@ -58,6 +60,7 @@ export function goToResult(r: SearchResult): void {
   const s = store, w = s.world!, e = s.engine!;
   // (D528, present-30) On the Shots or Export page the search stays there: a place frames the preview, an event is
   // chosen (+ Shot then takes its dates); nothing sends the user out to the History page.
+  if (r.kind === 'map') { if (s.world?.get('map_space', r.id)) { s.set({ mode: 'world' }); s.openMap(r.id); } return; }
   if (s.mode === 'present') { presentResult(r); return; }
   if (r.kind === 'entity') {
     s.set({ selection: { kind: 'entity', id: r.id }, mode: 'world' });
@@ -138,7 +141,8 @@ export function SearchBox() {
       ? (() => { const k = solarKind(st); return k[0].toUpperCase() + k.slice(1); })()
       : scene.middle ? `${kind(st) || 'Star system'}${st.id ? `, ${Math.round(st.dist).toLocaleString('en-GB')} light-years away` : ''}`
       : st.id === 0 ? 'The Sun' : `Star, ${st.dist.toFixed(1)} light-years`;
-    const out: Array<{ star: Star; title?: string; what: string; context: string }> = findStars(cat, q, 8).map((st) => ({ star: st, what: what(st), context: st.alt }));
+    // (words-141) A planet or moon on one line: "Moon · a moon of Earth".
+    const out: Array<{ star: Star; title?: string; what: string; context: string }> = findStars(cat, q, 8).map((st) => (scene.unit === 'au' && st.alt ? { star: st, what: st.alt, context: '' } : { star: st, what: what(st), context: st.alt }));
     // Planets of other stars (D118), by name: choosing one chooses its star.
     if (settings.catalogue === 'nearby') {
       // (Every word asked for begins a word of the name: "proxima b" finds Proxima Centauri b.)
@@ -158,6 +162,30 @@ export function SearchBox() {
     return thingsOf(s.world, s.spaceId).filter((t) => t.name && fold(t.name).includes(want)).slice(0, 12);
   }, [q, s.spaceId, s.world?.revision]);
   
+  // (session-15) On an Earth map, today's countries and cities too, from the app's own data: choosing one moves the map
+  // there (nothing is added to the map).
+  const earth = !!space && basemapSourceOf(space) === 'natural-earth';
+  const [todayData, setTodayData] = useState<{ countries: Array<{ name: string; lon: number; lat: number; span: number }>; cities: Array<{ name: string; lon: number; lat: number; country: string }> } | null>(null);
+  useEffect(() => {
+    if (!earth || todayData || !q.trim()) return;
+    void Promise.all([loadCountries().catch(() => []), loadPlaces().catch(() => [])]).then(([cs, ps]) => setTodayData({
+      countries: cs.map((c) => {
+        const big = c.polygons.map((p) => p[0] ?? []).sort((a, b) => b.length - a.length)[0] ?? [];
+        let x0 = 180, x1 = -180, y0 = 90, y1 = -90;
+        for (const [x, y] of big) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        return { name: c.name, lon: (x0 + x1) / 2, lat: (y0 + y1) / 2, span: Math.max(x1 - x0, y1 - y0) };
+      }),
+      cities: ps.map((p) => ({ name: p.name, lon: p.lon, lat: p.lat, country: p.country })),
+    }));
+  }, [earth, q]);
+  const today = useMemo(() => {
+    if (!earth || !todayData || !q.trim()) return [];
+    const want = fold(q.trim()), starts = (n: string) => fold(n).startsWith(want);
+    const cs = todayData.countries.filter((c) => starts(c.name)).slice(0, 4).map((c) => ({ today: { name: c.name, what: 'Country today', lon: c.lon, lat: c.lat, zoom: Math.max(1.5, Math.min(6, Math.log2(200 / Math.max(c.span, 1)))) } }));
+    const ps = todayData.cities.filter((c) => starts(c.name)).slice(0, 5).map((c) => ({ today: { name: c.name, what: `City today, ${c.country}`, lon: c.lon, lat: c.lat, zoom: 6 } }));
+    return [...cs, ...ps];
+  }, [earth, todayData, q]);
+
   // (starmap-47) Tools and commands by name too, as the star map's Find does: after the map's own things.
   const commands = useMemo(() => {
     const want = fold(q.trim()).split(/\s+/).filter(Boolean);
@@ -172,13 +200,14 @@ export function SearchBox() {
     return [...cmds, ...tools].map((c) => ({ cmd: c }));
   }, [q, s.mode, s.spaceId]);
   // (shell-89) On a map of space its own stars, planets and moons come first, before what other maps hold.
-  const mixed: Array<{ r: SearchResult } | { thing: Thing } | { star: Star; title?: string; what: string; context: string } | { cmd: Command }> = settings
+  type Today = { name: string; what: string; lon: number; lat: number; zoom: number };
+  const mixed: Array<{ r: SearchResult } | { thing: Thing } | { star: Star; title?: string; what: string; context: string } | { cmd: Command } | { today: Today }> = settings
     ? [...stars, ...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...commands]
-    : [...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...stars, ...commands];
+    : [...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...stars, ...today, ...commands];
   // (shell-35, D553) Under a small heading by kind (countries, cities, points on layers, events…), the kind of the best
   // match first; within a kind, the best match first. A city and a battle point of one name are under their own headings.
-  const groupOf = (item: (typeof mixed)[number]): string => 'thing' in item ? 'On this map' : 'cmd' in item ? (item.cmd.id.startsWith('tool-') ? 'Tools' : 'Commands') : 'star' in item ? 'In the sky'
-    : item.r.kind === 'event' ? 'Events' : item.r.kind === 'layer' ? 'Layers' : item.r.kind === 'relation' ? 'Relationships'
+  const groupOf = (item: (typeof mixed)[number]): string => 'today' in item ? 'Places today (the map goes there)' : 'thing' in item ? 'On this map' : 'cmd' in item ? (item.cmd.id.startsWith('tool-') ? 'Tools' : 'Commands') : 'star' in item ? 'In the sky'
+    : item.r.kind === 'event' ? 'Events' : item.r.kind === 'layer' ? 'Layers' : item.r.kind === 'map' ? 'Maps' : item.r.kind === 'relation' ? 'Relationships'
     : item.r.kind === 'feature' ? (item.r.what.replace(/^\w+ on /, 'On ').replace(/^On (.*)$/, 'On the layer $1'))
     : /^city|capital|town/i.test(item.r.what) ? 'Cities' : /^character/i.test(item.r.what) ? 'Characters' : /^countr|faction|state/i.test(item.r.what) ? 'Countries' : item.r.what;
   const order: string[] = [];
@@ -233,7 +262,8 @@ export function SearchBox() {
         store.setCamera(was.camera);
       } });
     }, 0);
-    if ('r' in item) goToResult(item.r);
+    if ('today' in item) { s.setCamera({ ...s.camera, lon: item.today.lon, lat: item.today.lat, zoom: Math.max(s.camera.zoom, item.today.zoom) }); }
+    else if ('r' in item) goToResult(item.r);
     else if ('cmd' in item) { setOpen(false); setQ(''); (document.activeElement as HTMLElement | null)?.blur(); item.cmd.run(store); return; }
     else if ('thing' in item) {
       const g = item.thing.geom;
@@ -273,10 +303,10 @@ export function SearchBox() {
         <div className="search-results" data-testid="search-results" ref={list}>
           {results.map((item, i) => {
             const head = i === 0 || groupOf(results[i - 1]) !== groupOf(item) ? groupOf(item) : null;
-            const key = 'r' in item ? `${item.r.kind}:${item.r.id}` : 'thing' in item ? `thing:${item.thing.id}` : 'cmd' in item ? `cmd:${item.cmd.id}` : `star:${item.star.id}:${item.title ?? ''}`;
-            const title = 'r' in item ? item.r.title : 'thing' in item ? item.thing.name : 'cmd' in item ? item.cmd.name.replace(/…$/, '') : item.title ?? item.star.name;
-            const what = 'r' in item ? item.r.what : 'thing' in item ? `On this map (${item.thing.kind})` : 'cmd' in item ? `${item.cmd.id.startsWith('tool-') ? 'Tool' : 'Command'}${item.cmd.shortcut ? ` (${keyWords(item.cmd.shortcut)})` : ''}` : item.what;
-            const context = 'r' in item ? [whereTo(item.r), item.r.context].filter(Boolean).join(' · ') : 'thing' in item ? '' : 'cmd' in item ? '' : item.context;
+            const key = 'today' in item ? `today:${item.today.what}:${item.today.name}` : 'r' in item ? `${item.r.kind}:${item.r.id}` : 'thing' in item ? `thing:${item.thing.id}` : 'cmd' in item ? `cmd:${item.cmd.id}` : `star:${item.star.id}:${item.title ?? ''}`;
+            const title = 'today' in item ? item.today.name : 'r' in item ? item.r.title : 'thing' in item ? item.thing.name : 'cmd' in item ? item.cmd.name.replace(/…$/, '') : item.title ?? item.star.name;
+            const what = 'today' in item ? item.today.what : 'r' in item ? item.r.what : 'thing' in item ? `On this map (${item.thing.kind})` : 'cmd' in item ? `${item.cmd.id.startsWith('tool-') ? 'Tool' : 'Command'}${item.cmd.shortcut ? ` (${keyWords(item.cmd.shortcut)})` : ''}` : item.what;
+            const context = 'today' in item ? '' : 'r' in item ? [whereTo(item.r), item.r.context].filter(Boolean).join(' · ') : 'thing' in item ? '' : 'cmd' in item ? '' : item.context;
             return (
               <Fragment key={key}>{head && <div className="search-group">{head}</div>}<div className={`search-result ${i === at ? 'on' : ''}`} onPointerDown={(e) => { e.preventDefault(); pick(item); }} onPointerMove={() => i !== at && setAt(i)} data-testid="search-result">
                 <div><b>{title}</b> <span className="muted">· {what}</span></div>

@@ -79,13 +79,14 @@ export function MapChooser() {
   if (!spaces.length) return null;
   const here = spaces.find((sp) => sp.id === s.spaceId);
   const sign = here && mapSign(here);
+  // (scale-17) Long names cut with '…', the whole name on hover.
   return (
     <span className="map-chooser">
       {sign && <span className="map-sign" title={sign.words} data-testid="map-sign">{sign.sign}</span>}
       {/* (shell-98) One map: its name alone, no list of one; (shell-97) '+ New map…' at the foot of the list. (D551,
           views-101) Linked maps under their wider map, as in the Maps list. */}
-      {spaces.length === 1 ? <span className="map-only" title="The project's one map; File › New map… adds another" data-testid="map-only">{spaces[0].name}</span>
-        : <select value={s.spaceId} onChange={(e) => (e.target.value === '+new' ? s.openGallery() : switchSpace(e.target.value))} title="Which map you are looking at" data-testid="map-select">
+      {spaces.length === 1 ? <span className="map-only" title={`${spaces[0].name}: the project's one map; File › New map… adds another`} data-testid="map-only">{spaces[0].name}</span>
+        : <select value={s.spaceId} onChange={(e) => (e.target.value === '+new' ? s.openGallery() : switchSpace(e.target.value))} title={`${here?.name ?? ''}: the map you are looking at`} data-testid="map-select">
           {mapTree(w).map(({ space: sp, depth }) => <option key={sp.id} value={sp.id}>{depth ? `${'\u00a0\u00a0'.repeat(depth)}└ ${sp.name}` : sp.name}</option>)}
           <option disabled>──────────</option>
           <option value="+new">+ New map…</option>

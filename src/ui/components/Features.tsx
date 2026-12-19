@@ -215,7 +215,7 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
         <div className={`choice ${choice === 'change' ? 'on' : ''}`} onClick={() => setChoice('change')} data-testid="feature-choice-change">
           {/* (D537, history-7) The words every question of when shares: From … on, As if always so, In an event. */}
           <b>From {fmt(s.time)} on</b>
-          <div className="muted">No event is made; {feature ? 'earlier dates keep the shape they had.' : 'not shown before this date.'}</div>
+          <div className="muted">Without an event; {feature ? 'earlier dates keep the shape they had.' : 'not shown before this date.'}</div>
         </div>
         {feature && inForce?.parts && (
           <div className={`choice ${choice === 'correct' ? 'on' : ''}`} onClick={() => setChoice('correct')} data-testid="feature-choice-correct">

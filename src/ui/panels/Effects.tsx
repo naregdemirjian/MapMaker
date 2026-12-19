@@ -10,7 +10,7 @@ import { useStore, store } from '../store.ts';
 import { openMenu } from '../components/ContextMenu.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { catalogue, filterItems, givesTo, FOLDERS, type EffectItem, type FolderId, type Receiver } from '../../render-engine/effects-catalogue.ts';
-import { chosenTargets, giveToChosen, targetsText, type Target } from '../effects.ts';
+import { chosenTargets, giveToChosen, targetsText, effectUsed, type Target } from '../effects.ts';
 import { startEffectDrag } from '../effect-drag.ts';
 import { downloadLooks, pickLooksFile } from '../components/LookEditor.tsx';
 
@@ -103,6 +103,8 @@ function footText(targets: Target[], recv: Receiver | null): React.ReactNode {
     const layer = w.get('layer', s.layerId);
     return <>Double-click an effect to give it to <b>{targetsText(targets)}</b>, or drag it onto something.{(recv === 'country' || recv === 'group') && layer ? <> A border effect restyles <b>all borders of {layer.name}</b>.</> : null}</>;
   }
+  // (words-100) Until the first effect has been given; after, each effect's hover says the same.
+  if (effectUsed()) return null;
   if (s.pageNow() === 'shots') return 'Drag an effect onto a country on the preview or into the Looks panel; Graphics and Transitions dropped on the preview go to the shot.';
   // (looks-82) With nothing chosen, the Looks panel says once how to choose; here only how effects are given.
   return 'Drag an effect onto a country on the map or onto a row of the lists.';
@@ -178,7 +180,7 @@ export function EffectsPanel() {
         })}
         {!items.length && <p className="muted">No effect is called that.</p>}
       </div>
-      <p className="effects-foot muted" data-testid="effects-foot">{footText(targets, recv)}</p>
+      {(() => { const t = footText(targets, recv); return t ? <p className="effects-foot muted" data-testid="effects-foot">{t}</p> : null; })()}
     </div>
   );
 }

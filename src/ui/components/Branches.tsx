@@ -32,7 +32,7 @@ export function BranchSwitcher() {
           Branches… or the Timeline page's Branches. Never on Map Studio, the page of the ground, (D535, looks-84) nor
           on the Looks page, which designs looks, not history. */}
       {tree.length > 1 && s.pageNow() !== 'map' && s.pageNow() !== 'looks' && <button className="small" onClick={() => s.panelOrDialog('branches', 'branches')} data-testid="open-branches" aria-label="Branches"
-        title="Branches: alternative histories that split off at a date">⑂ Branches</button>}
+        title="Branches: alternative timelines that split off at a date">⑂ Branches</button>}
     </span>
   );
 }
@@ -45,7 +45,7 @@ export function BranchesDialog() {
   return (
     <div className="modal-back" onPointerDown={(ev) => ev.target === ev.currentTarget && close()}>
       <div className="modal wide branches-dialog" role="dialog" aria-label="Branches" data-testid="branches-dialog">
-        <div className="modal-head"><h2>Branches</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>⑂ Branches</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
         <BranchesBody onDone={close} />
       </div>
     </div>
@@ -73,7 +73,7 @@ export function BranchesBody({ onDone }: { onDone?: () => void }) {
   const own = (id: string) => w.all('event').filter((e) => e.branch_id === id && !isBaseEvent(e.id)).length;
   return (
     <>
-        <p className="muted">A branch is an alternative history from a date on.<Help text="Shares all before its date, live; own events after. Countries, cities and characters are shared." /></p>
+        <p className="muted">A branch is an alternative timeline from a date on.<Help text="Shares all before its date, live; own events after. Countries, cities and characters are shared." /></p>
         <div className="branch-list">
           {tree.map((b) => {
             const r = b.row;

@@ -221,7 +221,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
         : <p className="muted">You drew an area for <b>{who}</b> while looking at <b>{at}</b>.</p>}
       <div className={`choice ${choice === 'correct' ? 'on' : ''}`} onClick={() => setChoice('correct')} data-testid="choice-correct">
         <b data-testid="correct-words">{fromWords}</b>
-        <div className="muted" data-testid="correct-explained">No event is made; earlier dates stay as they are. {lasts}</div>
+        <div className="muted" data-testid="correct-explained">Without an event (kept with the starting map); earlier dates stay as they are. {lasts}</div>
       </div>
       <div className={`choice ${choice === 'new' ? 'on' : ''}`} onClick={() => setChoice('new')} data-testid="choice-new">
         <b>In an event, from {fmt(s.time)}</b>

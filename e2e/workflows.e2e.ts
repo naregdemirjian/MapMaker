@@ -185,14 +185,14 @@ try {
     await page.getByTestId('recording').getByRole('button', { name: 'Stop' }).click();
     await h.waitOwner(P.aEdge, '1850', B);
     await page.getByTestId('group-head-event:versions-none').click(); // (folded while it has none, D547)
-    await page.getByRole('button', { name: 'Create alternative version' }).click();
+    await page.getByRole('button', { name: '+ Variant' }).click();
     await page.getByTestId('ask-input').fill('Border treaty (no cession)');
     await page.getByTestId('ask-ok').click();
     await page.getByTestId('event-panel').getByText('Border treaty (no cession)').first().waitFor();
     // In the alternative, the cession is removed.
     await page.getByTestId('event-panel').getByRole('button', { name: 'Remove' }).first().click();
     await h.waitOwner(P.aEdge, '1850', A);
-    await page.getByTestId('event-panel').getByRole('button', { name: 'Use this version' }).click();
+    await page.getByTestId('event-panel').getByRole('button', { name: 'Use this variant' }).click();
     await h.waitOwner(P.aEdge, '1850', B);
     assert.equal(await h.ownerAt(P.aEdge, '1750'), A, 'earlier history is the same in both versions');
     await h.screenshot('alternative-versions');

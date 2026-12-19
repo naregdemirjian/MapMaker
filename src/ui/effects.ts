@@ -65,6 +65,17 @@ const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
  * layer drawn on, where borders belong. Returns what was done, or why not.
  */
 export function give(item: EffectItem, targets: Target[]): { ok: boolean; message: string } {
+  const r = giveNow(item, targets);
+  if (r.ok) markEffectUsed();
+  return r;
+}
+
+/** (words-100) Whether an effect has ever been given on this computer: the Effects panel's drag tip then steps aside. */
+const USED_KEY = 'mapmaker.effectUsed';
+export const effectUsed = (): boolean => { try { return globalThis.localStorage?.getItem(USED_KEY) === '1'; } catch { return false; } };
+function markEffectUsed(): void { try { globalThis.localStorage?.setItem(USED_KEY, '1'); } catch { /* storage may be unavailable */ } }
+
+function giveNow(item: EffectItem, targets: Target[]): { ok: boolean; message: string } {
   // (Looks read and given as the Looks panel does: in Presentation, this shot's own when changing this shot only, D239.)
   const s = store, w = s.lookWorld;
   if (!w) return { ok: false, message: 'Open a project first.' };

@@ -328,7 +328,7 @@ try {
     await page.getByTestId('choice-new').waitFor();
     // (D539) How long the change lasts is said once, under the correction.
     assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /Lasts until a later change/);
-    assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /No event is made; earlier dates stay as they are/);
+    assert.match((await page.getByTestId('correct-explained').textContent()) ?? '', /Without an event \(kept with the starting map\); earlier dates stay as they are/);
     assert.match((await page.getByTestId('correct-words').textContent()) ?? '', /900/);
     await screenshot('what-does-this-drawing-mean');
     await page.getByTestId('choice-correct').click();
