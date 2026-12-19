@@ -1,5 +1,6 @@
 // Any height, any level, a year built and gone (D393): the map's levels (in Layers), and a chosen thing's height,
 // level and years (in its settings). Nothing here is checked or limited: the numbers are the user's.
+import { LenInput, UnitShort } from './LenInput.tsx';
 import { useState } from 'react';
 import { useStore } from '../store.ts';
 import { groundYears } from '../../domain/flat-ground.ts';
@@ -38,7 +39,7 @@ function LevelRow({ f, spaceId, id }: { f: FlatSettings; spaceId: string; id: st
     <div className="flat-level-row" data-testid="level-row">
       <input type="radio" name="flat-level-front" checked={f.front === l.id} onChange={() => s.execute((w) => setFlat(w, spaceId, { front: l.id }, 'Bring a level to the front'))} title="In front: drawn in full, and what you draw goes here" />
       <span className="flat-layer-name" title="Double-click to rename" onDoubleClick={async () => { const n = await s.askText('Rename level', 'Name of the level', l.name, 'Rename'); if (n?.trim()) s.execute((w) => changeLevel(w, spaceId, l.id, { name: n })); }}>{l.name}</span>
-      <label className="inline" title="Metres above ground (minus: below); for side view, 3D"><input type="number" value={l.z} onChange={(e) => { const z = typed(e.target.value); if (z !== undefined) s.execute((w) => changeLevel(w, spaceId, l.id, { z })); }} data-testid="level-z" /> m</label>
+      <label className="inline" title="Metres above ground (minus: below); for side view, 3D"><LenInput value={l.z} onValue={(z) => s.execute((w) => changeLevel(w, spaceId, l.id, { z }))} onBlank={() => undefined} testId="level-z" /></label>
       <button className="small link" onClick={() => s.execute((w) => deleteLevel(w, spaceId, l.id))} title="Take the level away: what lay on it lies on the ground then">×</button>
     </div>
   );
@@ -58,7 +59,7 @@ export function ThingStanding({ thing, level = true }: { thing: Thing; level?: b
   return (
     <div className="flat-standing" data-testid="flat-standing">
       {tall && <div className="two">
-        <label title={thing.kind === 'road' ? 'Given a height, the line stands as a wall from the ground up (a wall, an aqueduct) in 3D. Empty: flat on the ground, as a road (or its kind\'s)' : 'How high it stands: any number. Empty: its kind\'s'}>{thing.kind === 'road' ? 'Height as a wall (m)' : 'Height (m)'}<input type="number" value={numOrBlank(p.height)} placeholder={k?.height !== undefined ? String(k.height) : ''} onChange={(e) => up({ height: typed(e.target.value) }, 'Change the height')} data-testid="thing-height" /></label>
+        <label title={thing.kind === 'road' ? 'Given a height, the line stands as a wall from the ground up (a wall, an aqueduct) in 3D. Empty: flat on the ground, as a road (or its kind\'s)' : 'How high it stands: any number. Empty: its kind\'s'}>{thing.kind === 'road' ? 'Height as a wall' : 'Height'} (<UnitShort />)<LenInput unit={false} value={typeof p.height === 'number' ? p.height : null} placeholder={k?.height !== undefined ? k.height : ''} onValue={(v) => up({ height: v }, 'Change the height')} onBlank={() => up({ height: undefined }, 'Change the height')} testId="thing-height" /></label>
         {thing.kind === 'building' && <label title="Its floors: any number. Empty: its kind's">Floors<input type="number" value={numOrBlank(p.floors)} placeholder={k?.floors !== undefined ? String(k.floors) : ''} onChange={(e) => up({ floors: typed(e.target.value) }, 'Change the floors')} data-testid="thing-floors" /></label>}
       </div>}
       {level && f.levels.length > 0 && <label>Level<select value={typeof p.lvl === 'string' && (p.lvl === GROUND_LEVEL || f.levels.some((l) => l.id === p.lvl)) ? p.lvl : ''} onChange={(e) => up({ lvl: e.target.value || undefined }, 'Move to another level')} data-testid="thing-level">

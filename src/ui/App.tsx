@@ -39,7 +39,7 @@ import { SeaLevelDialog } from './components/SeaLevelDialog.tsx';
 import { SkyLookDialog } from './components/SkyLook.tsx';
 import { SolarRowDialog } from './components/SolarRow.tsx';
 import { BorderShiftsDialog } from './components/BorderShifts.tsx';
-import { EditPrompt, NewEventDialog, VersionsDialog, HealthDialog, DataSourcesDialog, OfflineNotice, AskDialog } from './components/Dialogs.tsx';
+import { EditPrompt, NewEventDialog, VersionsDialog, HealthDialog, DataSourcesDialog, OfflineNotice, ElsewhereNotice, AskDialog } from './components/Dialogs.tsx';
 import { PlanetStudio } from './components/PlanetStudio.tsx';
 import { GalaxyStudio } from './components/GalaxyStudio.tsx';
 import { LabelStyleDialog } from './components/LabelStyles.tsx';
@@ -348,7 +348,7 @@ export function App() {
   }, []);
 
   const oneRow = useOneRow();
-  if (!s.world) return <><ProjectsPage /><AskDialog /><ContextMenu /><Messages />{s.busy && <BusyCover text={s.busy} />}</>;
+  if (!s.world) return <><ProjectsPage /><AskDialog /><ElsewhereNotice /><ContextMenu /><Messages />{s.busy && <BusyCover text={s.busy} />}</>;
   const page = s.pageNow();
   // (D390) On a flat map the building tools and their choices are at the left: no bars for them along the top.
   const left = buildToolsLeft(s);
@@ -376,7 +376,6 @@ export function App() {
       </>}
       <EditPrompt />
       <ColourSwatches />
-      <AskDialog />
       {/* ((D609) The menus too: the star screen's menu bar opens the same menus as the main screen's, drawn alike.) */}
       {sharedLook(<ContextMenu />)}
       {/* (dialogs-64) The windows the star screen shares with the studios look the same there: drawn outside its own styles. */}
@@ -422,7 +421,10 @@ export function App() {
       {s.dialog === 'network' && s.onStarMap && <NetworkDialog />}
       {s.dialog === 'themes' && s.onStarMap && <ThemeGallery />}
       {s.dialog === 'new-world' && <NewMapDialog />}
+      {/* (D614) A line of text asked for is over every window (it is asked from them, as Save a copy elsewhere does). */}
+      <AskDialog />
       <OfflineNotice />
+      <ElsewhereNotice />
       <Messages />
       {s.busy && <BusyCover text={s.busy} />}
     </div>

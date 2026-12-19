@@ -1,6 +1,6 @@
 // Where a star map's stars come from: the choices of a new star map (empty, generated, or the real
 // stars) and the dialog that adds more stars to a map already made.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { Help } from '../components/Help.tsx';
 import { useEscapeCloses } from '../keys.ts';
@@ -8,7 +8,7 @@ import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, STAR_M
 import { loadStarFile, seedsFromCatalogue, findCatalogueStar, catalogueDistance, centreName, CATALOGUE_REACH_LY, type StarSeed, type StarFile } from '../../world-model/stars.ts';
 import { GALACTIC_AXES, DEFAULT_FRAME, frameJSON, isDefaultFrame, type StarMapFrame } from '../../world-model/star-frame.ts';
 import { generateStarField, DEFAULT_STAR_FIELD, STAR_FIELD_MAX, type StarFieldOptions, type StarMix, type StarNaming } from '../../world-model/star-generator.ts';
-import { FieldPreview } from './FieldPreview.tsx';
+import { FieldPreview, PreviewSize } from './FieldPreview.tsx';
 import { ListChoices, useListReader } from './ImportStars.tsx';
 import * as cmd from '../../domain/commands.ts';
 
@@ -116,6 +116,18 @@ function RealChoices({ file, centre, setCentre, reach, setReach }: { file: StarF
   );
 }
 
+/** (D617) A small picture for each way to start a star map. */
+function SourceIcon({ id }: { id: StarSource }) {
+  const dots = id === 'generated' ? [[8, 9], [15, 6], [21, 12], [11, 17], [18, 20], [6, 22], [24, 23]] : id === 'real' ? [[16, 16], [10, 10], [22, 9], [9, 21], [23, 22], [15, 7], [6, 15]] : [];
+  return (
+    <svg className="star-source-icon" viewBox="0 0 30 30" width="30" height="30" aria-hidden="true">
+      <circle cx="15" cy="15" r="13" fill="#05070f" stroke="rgba(150,180,255,0.35)" />
+      {dots.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === 0 && id === 'real' ? 2 : 1.2} fill={i % 3 === 0 ? '#ffd27a' : '#cfe0ff'} />)}
+      {id === 'list' && <g stroke="#cfe0ff" strokeWidth="1"><path d="M8 10h14M8 15h14M8 20h14" /><path d="M13 7v16" /></g>}
+    </svg>
+  );
+}
+
 /** The star-map half of the New world dialog. */
 export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string) => void; onCancel?: () => void }) {
   const s = useStore();
@@ -129,6 +141,16 @@ export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string)
   const file = useStarFile(source === 'real');
   const reader = useListReader(DEFAULT_FRAME);
   const seeds = useMemo(() => (source === 'generated' ? generateStarField(options) : []), [source, options]);
+  // (D617) The preview as wide as the form (between 260 and 440 pixels), drawn at that size.
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const [preview, setPreview] = useState(260);
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setPreview(Math.max(260, Math.min(440, Math.floor(el.clientWidth - 2)))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const create = async () => {
     setBusy(true);
     try {
@@ -164,19 +186,26 @@ export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string)
       {/* (start-69) Name first, then the short note, as in every kind's form. */}
       <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={source === 'real' ? 'Nearby stars' : 'Star map'} data-testid="new-world-name" /></label>
       <h4>Which stars to start with</h4>
-      {/* (start-62) The four ways to start as small cards in a row; the chosen one's settings below them. */}
-      <div className="star-source-cards" role="radiogroup">
+      {/* (start-62, D617) The four ways to start as four small cards in one row at the top (each its small picture and
+          name; what it is in a line under them); the chosen one's settings below, its preview as large as the form is wide. */}
+      <div className="star-source-cards four" role="radiogroup">
         {SOURCES.map((o) => (
           <button key={o.id} type="button" role="radio" aria-checked={source === o.id} className={`star-source-card ${source === o.id ? 'on' : ''}`} onClick={() => setSource(o.id)} title={o.text} data-testid={`star-source-${o.id}`}>
-            <b>{o.name}</b><span className="muted">{o.text}</span>
+            <SourceIcon id={o.id} /><b>{o.name}</b>
           </button>
         ))}
       </div>
-      <div className="star-source-body" onClick={(e) => e.stopPropagation()} data-testid="star-source-body">
-        {source === 'generated' && <GeneratorForm options={options} onChange={setOptions} seeds={seeds} />}
-        {source === 'empty' && <label title="Can be changed later.">The map reaches (light-years)<input type="number" min={STAR_MAP_MIN_RADIUS_LY} max={STAR_MAP_MAX_RADIUS_LY} value={radius} onChange={(e) => setRadius(e.target.value)} data-testid="new-map-radius" /></label>}
-        {source === 'real' && <RealChoices file={file} centre={realCentre} setCentre={setRealCentre} reach={realReach} setReach={setRealReach} />}
-        {source === 'list' && <ListChoices reader={reader} />}
+      <p className="muted star-source-about" data-testid="star-source-about">{SOURCES.find((o) => o.id === source)?.text}</p>
+      <div className="star-source-body" ref={bodyRef} onClick={(e) => e.stopPropagation()} data-testid="star-source-body">
+        <PreviewSize.Provider value={preview}>
+          {source === 'generated' && <GeneratorForm options={options} onChange={setOptions} seeds={seeds} />}
+          {source === 'empty' && <>
+            <label title="Can be changed later.">The map reaches (light-years)<input type="number" min={STAR_MAP_MIN_RADIUS_LY} max={STAR_MAP_MAX_RADIUS_LY} value={radius} onChange={(e) => setRadius(e.target.value)} data-testid="new-map-radius" /></label>
+            <div className="generator-preview"><FieldPreview seeds={[]} radiusLy={Math.max(STAR_MAP_MIN_RADIUS_LY, Number(radius) || STAR_MAP_RADIUS_LY)} testId="empty-preview" /></div>
+          </>}
+          {source === 'real' && <RealChoices file={file} centre={realCentre} setCentre={setRealCentre} reach={realReach} setReach={setRealReach} />}
+          {source === 'list' && <ListChoices reader={reader} />}
+        </PreviewSize.Provider>
       </div>
       <div className="modal-actions">
         {/* (start-63, D553) No Cancel in the gallery: another card is one click away. */}

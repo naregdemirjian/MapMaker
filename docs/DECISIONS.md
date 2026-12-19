@@ -61,6 +61,210 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D619. One sea-level table; Copies; the map's unit in every tool; the Planet Studio picture at its size (mapstudio-115, flatcity-21, flatcity-92, planets-38; planets-82 left; 19 December 2026)
+
+**Plans.** (1) mapstudio-115: a flat map's Ground tool showed "Sea level", "From 2000" rows and "+ Sea level from a
+year…"; now it is one table named as on the Earth's maps, **Sea level over time**: From | Sea level | ×, the first row
+"At first" (or the year worked in), then a row per year, each year editable (moved with its level, one Undo), and
+**Add a date**. The rule stays: on a flat map a level holds from its year until the next (said in its help). Could
+break: the years' levels (same commands; the move is a new `seaYearMoved`). (2) flatcity-21: Stamp and Repeat are one
+tool, **Copies**, at the stamp's place among the makers; at its top two ways, **Once with each click** (the stamp) and
+**Again and again** (Repeat: along a line, in an area, round a ring, on what is chosen). Both tools stay as they were
+underneath (their steps, keys, "Repeat this…", "Save as a stamp…", the Library's stamps). Copies is taken in the way last
+used; with things chosen and no stamp, Again and again. (3) flatcity-92: on a map measured in feet, miles, yards or an
+own unit, the boxes of the tools take it: feet on maps in feet or miles (a road's width in miles helps no one), yards,
+the own unit; what is kept is metres, always, so nothing kept changes and a map in metres has the boxes it had (same
+numbers, same emptying). Covered: Ground (relief, height picture, brush size and strength, the sea table, the ground's
+range line), Water, Roads (width, grid spacing), Buildings (fronts, depth, gaps), Symbols' size, Connect, Fill, Strip,
+Repeat, Guides, levels, a thing's widths, sizes and height in Properties and Looks, the kinds' widths and heights, and
+Send's "a pixel". A new map in feet starts its relief at a round number (200 ft). (4) planets-38: the picture fills the
+studio's middle (as wide as the room, within the window's height, no 1,080 px cap) and is worked out at the width shown
+(720 to 1,440 pixels, steps of 90, a moment after the window stops changing); the overlays follow. Could break: speed
+(a larger picture costs more: capped at 1,440); clicks on the picture (read by share of its box, unchanged).
+
+**Checked.** Unit tests: the sea year moved and undone; the boxes' unit and its round trip (12 ft in, 12 ft out; metres
+untouched); the picture's width rule. Test browser (1,916 × 1,118): the sea table moved a year to 1850, typed 12, removed
+it (pictured); Copies: no Repeat button of its own, the two ways switch the tools, Copies lit while repeating
+(pictured); a map in feet: road width shown 26.25 ft, 20 typed kept as 6.096 m, the sea table and ground line in feet
+(pictured); Planet Studio drew 1,260 pixels for 1,262 shown, and 720 in a small window (pictured).
+
+**Not done.** The map's contours and spot heights on the drawing itself stay in metres ("Auto (5 m)"), as do a few
+boxes of the makers given in other units (per cent, degrees). The Planet Studio picture is sharp, but its land is still
+the model's coarse cells (Preview), which a larger picture shows plainly.
+
+**planets-82, left.** Reproduced in the test browser: on a generated planet's Terrain view, a coast near the south pole
+carries a row of black dots along its edge (and faint dotted arcs over the sea near the north). Turning off coastlines,
+lakes, rivers, the fine pattern or areas did not show the cause in two trials; the planets drawn were random each time,
+so the same coast could not be looked at twice. Next: fix the planet's seed, then find which layer draws the dots.
+
+### D618. Places with a map of their own: a sign, a double-click opens it; linking by dragging (views-39, views-100; 19 December 2026)
+
+**Plan.** What the user sees: on a planet or flat map (History, Map Studio), each city, country and area that has a map
+of its own linked to it carries a small map sign (after a city's name, after a country's name, at an area's middle;
+with a number when it has several); a click on the sign, or a double-click on the place with Select, opens that map
+(several: a small menu), with the way back as from a link. "Signs on places with a map of their own" in What the map
+shows turns them off (while working only: never in shots or exports; the row shows where some place has a map). A map
+dragged from the Maps list onto a city, country or area on the map, or onto a planet, moon or star of a map of space,
+is linked as that place at once, said with Undo; onto another map in the list it still opens the link window (D530).
+How: the signs are small buttons over the map, placed from the frame last drawn (cities' name boxes, countries' label
+places, areas' middles), looked at again a few times a second while any exist; the drop reads the place under the
+pointer (a city's dot, an area, else the land's country) and makes the link with `linkMap`. What could break: a
+double-click on a place without a map (still readies its name in Properties, D502); the map's other drops (only a
+dragged map is taken); a ring of links (refused, said); kept maps (a sign is drawn, nothing is stored; the setting is
+on unless turned off).
+
+**What.** `ui/own-map-signs.ts` (where the signs stand), `ui/own-maps.ts` (`placeAt`, `ownMapsHere`, `openOwnMap`,
+`linkDropped`, `MAP_DRAG_TYPE`), `components/OwnMapSigns.tsx`; MapView's double-click and drop; SpaceView's drop; the
+Maps list's rows carry their map while dragged; `ShowSet.ownMaps`.
+
+**Checked.** `test/own-maps.test.ts` (one sign a place, its maps together, none for a place not drawn). A scratch
+browser run on a new Earth: Paris placed and a city map made; the map dropped on Paris (linked as the city), its sign
+after the name (picture looked at), a double-click on Paris opened it, the sign gone once turned off.
+
+### D617. A new star map's four ways to start: four small cards, a larger preview (start-62; 19 December 2026)
+
+**Plan.** What the user sees: in Map Studio › New map › Star map › Star map with borders, the four ways to start
+(Generated, Empty, The real stars, From a spreadsheet) as four small cards in one row at the top, each a small picture
+and its name, with what the chosen one is in a line under them; its settings below, then its preview as wide as the
+form (an empty map shows its empty disc too). Before (D541) the cards were two by two with their texts, and the preview
+260 pixels. How: the preview's side comes from the form's width (between 260 and 440, followed as the panel is sized)
+and the preview is drawn at that size, so it stays sharp (`PreviewSize` in `FieldPreview.tsx`). What could break: the
+other previews (Add stars, re-centring, a spreadsheet read into a map: still 260, the default); the cards' test ids
+(kept).
+
+**Checked.** Type check, build; a scratch browser run at 1,916 × 1,118: the four cards in one row, the generated, empty,
+real and spreadsheet forms each looked at (the preview 370 pixels in the gallery's side panel).
+
+### D616. A project's folder dropped on the Projects window (start-40; 19 December 2026)
+
+**Plan.** What the user sees: a project received from someone (its "….mapmaker" folder, from a USB stick, a synced
+folder, or Save a copy elsewhere, D614) dragged onto the Projects window: a dashed frame says "Drop a project's folder to
+add it"; dropped, "Adding “Atlas”… 12 of 40 files" over the window, then the project among the others, chosen, under
+its name or the next free one ("Atlas (2)", said in the message). How: a project is a folder, not one file, so the
+dropped folder is read through the browser's folder entries (taken from the drop at once) and each file sent to the
+service at its place in the folder; the service puts them into a hidden folder of its own and, once the last has come,
+checks that `project.db` reads and moves the folder in among the projects. What could break: a path that leads outside
+the folder ("..", a root, a drive: refused, `incomingPath`); a folder that is no project, or a damaged file (refused,
+nothing left behind); a file dropped instead of the folder (said); kept projects (never touched: a new folder).
+
+**What.** `ProjectRegistry.incomingStart/File/Finish/Cancel`, `incomingPath`; the service's `incoming` calls;
+`ui/project-drop.ts`; the drop on `ProjectsPage`. On the way, the app's "type a line" question now stands over every
+window (it was under the Versions window when asked from there).
+
+**Checked.** `test/project-drop.test.ts` (paths; a project added as "Atlas (2)" with its versions; a folder of photos and
+a damaged file refused, nothing left). A scratch browser run: Save a copy elsewhere into a folder (typed: no folder
+picker here), then that folder dropped on the Projects window (the drop made by script with the folder's real files):
+added as "Carried (2)", chosen; one picture looked at.
+
+### D615. A picture of the project before Restore (dialogs-44; 19 December 2026)
+
+**Plan.** What the user sees: Restore in Versions and backups first shows a small picture of the project as it was at
+that version or backup, above what changed since (D589). How: no picture was kept with a version, and drawing a stored
+version off-screen has no cheap way; so the project's own picture (the one its Projects tile shows) is now copied
+beside each version's and backup's file as it is made ("version-00003.jpg" beside "version-00003.db"), a fresh one
+taken first when a version is kept from the open project (waited for 4 seconds at most). The question shows it; one
+made before this has none, and the question is as before. What could break: the backups' list (it reads only ".db"
+files), their pruning and a version's deletion (each takes its picture with it), Save a copy elsewhere (copies them).
+
+**What.** `ProjectDb.pictureBeside`, `versionPicture`, `backupPicture`; the service's `versions/<id>/picture` and
+`backups/picture?name=` (204 when none); `store.pictureNow` (Ctrl+S's version too); `RestorePicture` in the question.
+
+**Checked.** `test/version-pictures.test.ts` (a version keeps the picture of its moment, a backup its own, none before
+any picture, a strange name refused, deleted with its version). A scratch browser run: a version saved on a new Earth,
+Restore: the picture shown (640 px), one picture looked at.
+
+### D614. Save a copy elsewhere (continuity-29; 19 December 2026)
+
+**Plan.** What the user sees: in File › Versions and backups, beside "Back up now", "Save a copy elsewhere…": a folder
+is chosen (a USB stick, a synced folder; the one chosen last time offered first) and the whole project, its versions
+and all its backups, is copied there in one step as "<Name>.mapmaker"; a message says where, and that the folder can be
+dropped on the Projects window to open it on another computer (D616). How: the service copies the database as it is
+(its own connection, `VACUUM INTO`), the versions and backups (keeping their times, which date them) and the pictures
+into a half-made folder beside the target, then puts it in place; a copy made there before is replaced only once the
+new one is whole. What could break: Map Maker's own projects folder chosen (refused: Duplicate is for that), a folder
+inside the project (refused), a folder of that name that is no project (refused, nothing touched); exports are not
+copied (films can be large; they are made again from the project).
+
+**What.** `ProjectRegistry.copyTo`, the service's `copy-to` call, `Api.copyProjectTo`; the button in `VersionsDialog`
+(where the computer has no folder picker, the folder is typed).
+
+**Checked.** `test/copy-elsewhere.test.ts` (the copy opens as a project with its change, versions and every backup with
+its time; a second copy replaces the first, nothing half-made left; the three refusals).
+
+### D613. One project open in two windows: said, and offered to only look (continuity-27; 19 December 2026)
+
+**Plan.** What the user sees: opening a project that another window (another tab, or the browser version beside the
+desktop app) has open asks first: "“Atlas” is open in another window", with Only look (the default), Work on it here
+and Cancel. Only looking, a line at the top says so, with "Work on it here" (asked again if the other window still has
+it; the project is read again first); every change is refused with a note. A window working on a project hears within
+15 seconds that another works on it too: a red line at the top, with "Only look here". How: each window says to the
+service every 15 seconds that it has its project open (and whether only looking), and that it has gone when it closes
+the project or the page goes (by beacon); the service counts the other windows working on it (`server/presence.ts`; one
+not heard from for 45 seconds is gone). The window keeps its name across a reload (in the tab's storage), so reloading
+is not taken for a second window. What could break: a reload asking about itself (the kept name); a closed window still
+counted (45 seconds at most); opening from the Projects window (the question shows there too).
+
+**What.** `Presence` and the `presence` call of the service; `Api.presence`, `WINDOW_ID`; the store's `elsewhere`,
+`lookingOnly`, `alsoOpen`, `workHere`, `sayPresence`; `execute` and Undo/Redo refuse while only looking;
+`ElsewhereNotice` in Dialogs.
+
+**Checked.** `test/presence.test.ts`. A scratch browser run, two windows on one project: the second asked (picture
+looked at), Only look: the line, a change refused (nothing changed); both working: the first window's red line; gone
+once the second closed; a reload not asked about itself.
+
+### D612. A fresh picture when the window closes or reloads (continuity-28; 19 December 2026)
+
+**Plan.** What the user sees: a project left by closing or reloading the window shows on its Projects tile as it was
+at that moment, not as at the last pause in work (pictures every ten minutes) or a bare globe. How: the usual picture
+is drawn anew and takes a second, longer than a closing page has; so as the page goes (`pagehide`) the map already on
+screen (the largest map canvas) is drawn small at once (480 × 270, its middle), made a JPEG of at most 60 KB and sent
+by beacon, which the browser sends even as the page goes. What could break: a map not yet drawn (only after 3 seconds
+open); a picture the user chose (left alone, by the page and by the service); a beacon's 64 KB limit (the quality is
+lowered until it fits).
+
+**What.** `thumbnailOnLeave` in `ui/thumbnail.ts` (with `cover-crop.ts`); the service takes a POST of the app's own
+picture (a JPEG, at most 256 KB) and keeps it unless the user chose one.
+
+**Checked.** `test/thumbnail-leave.test.ts` (the crop; the service keeps a JPEG, refuses other bytes, leaves the user's
+own). A scratch browser run: a new Earth project reloaded after five seconds: its picture written as the page went
+(18 KB), seen on its tile.
+
+### D611. The desktop app's settings not tied to its address (continuity-11; 19 December 2026)
+
+**Plan.** What the user sees: nothing, except that layouts, views, places and choices stay as they were when the desktop
+app had to take another address (its usual one taken by the browser version, say). How: the browser keeps them per
+address; the desktop app now keeps every "mapmaker.…" setting in a file of its own data as well. The page reads the
+file first (one quick request to this computer before anything reads a setting), the file winning over the browser's
+copy, and sends each change after a second (and on leaving, by beacon). What could break: a setting read before the
+file is in place (the module is imported first by the app); a large value (each at most 512 KB is kept); the browser
+version and the tests (the service offers no file there: nothing changes).
+
+**What.** `src/server/kept-settings.ts` (read, change: a whole new file put in place), the service's
+`/api/kept-settings` (GET gives `values: null` where no file is kept), `ServerOptions.settingsFile` set by the desktop
+app (`kept-settings.json` in its data folder); `src/ui/kept-settings.ts` (`startMerge`, and `setItem`/`removeItem`
+of local storage followed).
+
+**Checked.** Type check; `test/kept-settings.test.ts` (3 tests: the file's keys, the merge at start, the service with
+and without a file). Not run in the desktop app itself (no Electron window here).
+
+### D610. The desktop window where it was, and the Mac's menus (continuity-18, continuity-20; 19 December 2026)
+
+**Plan.** What the user sees: the desktop window opens, small with the projects alone (D440, kept), on the screen it was
+last on; when a project opens it comes back to the size and place it had with a project open last time (filling the
+screen only if it did, or if nothing is kept). On a Mac the menu bar has Map Maker's app menu (About, Hide, Quit with
+Cmd+Q), Edit (Cmd+Z, X, C, V, A in text boxes) and Window. How: the screen's id and the window's own bounds with a project
+open are written to a small file in the app's own data on each move, resize and close; worked out in
+`src/desktop/window-place.ts`, without Electron, so that it can be tested. What could break: a screen unplugged or made
+smaller since (then the main screen, and the old place only if most of it still lies on a screen, moved inside it);
+the Mac's Edit menu taking Cmd+Z from the map (the page has the key first; the menu acts only on text boxes).
+
+**What.** `readPlace`, `startRect`, `projectRect` and `menuTemplate` in `window-place.ts`; `main.ts` uses them (no
+`center: true` now; the start rectangle is given). Windows and Linux keep no menu bar, as before.
+
+**Checked.** Type check; `test/window-place.test.ts` (4 tests: broken files, the screen gone, the place moved inside its
+screen, the menus by system). **Not run on a real desktop** (no Electron window here): the Mac's menus and the window's
+place are checked only by the tests.
+
 ### D609. The star map's top bar arranged as the main screen's (words-153); the date stamp's gaps left (starmap-89; 19 December 2026)
 
 **Why.** Interface review: the star screen put the project's name at the left and Versions, History Health and

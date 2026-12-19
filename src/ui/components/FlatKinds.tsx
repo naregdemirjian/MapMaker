@@ -1,5 +1,6 @@
 // Kinds of your own (D392): in a tool's panel, the kind is chosen, made new and changed; a chosen thing is saved as
 // a kind. A kind is a named set of settings: change it and everything of that kind follows.
+import { LenInput } from './LenInput.tsx';
 import { useState } from 'react';
 import { Help } from './Help.tsx';
 import { createPortal } from 'react-dom';
@@ -74,43 +75,43 @@ function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id
       <label>Name<input value={k.name} onChange={(ev) => ev.target.value.trim() && set({ name: ev.target.value })} data-testid="kind-name" /></label>
       {block === 'road' && <>
         <label>Drawn as<select value={road.style} onChange={(ev) => set({ style: ev.target.value })} data-testid="kind-style">{LINE_STYLES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
-        <label>Width<span className="with-unit"><input type="number" min={0.1} max={2000} step={0.5} value={road.width} onChange={(ev) => set({ width: num(ev.target.value, 0.1, 2000, road.width) })} data-testid="kind-width" /> m</span></label>
+        <label>Width<span className="with-unit"><LenInput min={0.1} max={2000} step={0.5} value={road.width} onValue={(v) => set({ width: v })} testId="kind-width" /></span></label>
         <label>Colour<input type="color" value={hexOf(road.fill)} onChange={(ev) => set({ fill: ev.target.value, own: true })} data-testid="kind-colour" /></label>
         {road.style === 'road' && <label>Edges<input type="color" value={hexOf(road.casing, '#8a8a8a')} onChange={(ev) => set({ casing: ev.target.value, own: true })} /></label>}
         <label title="Higher numbers are drawn on top.">Drawn above others<input type="number" min={0} max={99} step={1} value={road.rank} onChange={(ev) => set({ rank: Math.round(num(ev.target.value, 0, 99, road.rank)) })} /></label>
         <label className="check" title="Off: it leaves the map when it would be thinner than a hair"><input type="checkbox" checked={road.hideBelow === 0} onChange={(ev) => set({ hideBelow: ev.target.checked ? 0 : 0.25 })} /> Shown from far out</label>
-        <label title="How high it stands (a wall, a deck): any number. Empty: not said">Height<span className="with-unit"><input type="number" value={road.height ?? ''} onChange={(ev) => set({ height: blank(ev.target.value) })} data-testid="kind-height" /> m</span></label>
+        <label title="How high it stands (a wall, a deck): any number. Empty: not said">Height<span className="with-unit"><LenInput value={road.height} onValue={(v) => set({ height: v })} onBlank={() => set({ height: undefined })} testId="kind-height" /></span></label>
         <label title="Made by itself where these lines cross water">Over water<select value={overWater(road)} onChange={(ev) => set({ water: ev.target.value })} data-testid="kind-water"><option value="bridge">A bridge</option><option value="tunnel">A tunnel</option><option value="none">Runs on as it is</option></select></label>
         <label title="Where these lines meet others: join them, pass over (a flyover) or under">Roads and rivers it meets<select value={meetsOf(road)} onChange={(ev) => set({ meets: ev.target.value })} data-testid="kind-meets"><option value="join">Joins them</option><option value="over">Passes over</option><option value="under">Passes under</option></select></label>
         <b className="kind-group" data-testid="kind-close" title="Drawn close in, when Close-up is ticked at the top. Empty or 0: none">Close-up</b>
-        {road.style === 'road' && <label title="A pavement at either side of the carriageway, so wide">Pavement<span className="with-unit"><input type="number" min={0} max={100} step={0.5} value={road.pave || ''} onChange={(ev) => set({ pave: blank(ev.target.value) ?? 0 })} data-testid="kind-pave" /> m</span></label>}
+        {road.style === 'road' && <label title="A pavement at either side of the carriageway, so wide">Pavement<span className="with-unit"><LenInput min={0} max={100} step={0.5} value={road.pave} zeroBlank onValue={(v) => set({ pave: v })} onBlank={() => set({ pave: 0 })} testId="kind-pave" /></span></label>}
         {road.style === 'road' && <label title="Lane lines; solid middle from 4 lanes. 0 or 1: none">Lanes<input type="number" min={0} max={16} step={1} value={road.lanes || ''} onChange={(ev) => set({ lanes: blank(ev.target.value) ?? 0 })} data-testid="kind-lanes" /></label>}
-        <label title="A tree at either side, one every so many metres">Trees every<span className="with-unit"><input type="number" min={0} max={1000} step={1} value={road.treesEvery || ''} onChange={(ev) => set({ treesEvery: blank(ev.target.value) ?? 0 })} data-testid="kind-trees-every" /> m</span></label>
-        <label title="A lamp every so many metres, at one side and the other in turn">Lamps every<span className="with-unit"><input type="number" min={0} max={1000} step={1} value={road.lampsEvery || ''} onChange={(ev) => set({ lampsEvery: blank(ev.target.value) ?? 0 })} data-testid="kind-lamps-every" /> m</span></label>
+        <label title="A tree at either side, one every so many metres">Trees every<span className="with-unit"><LenInput min={0} max={1000} step={1} value={road.treesEvery} zeroBlank onValue={(v) => set({ treesEvery: v })} onBlank={() => set({ treesEvery: 0 })} testId="kind-trees-every" /></span></label>
+        <label title="A lamp every so many metres, at one side and the other in turn">Lamps every<span className="with-unit"><LenInput min={0} max={1000} step={1} value={road.lampsEvery} zeroBlank onValue={(v) => set({ lampsEvery: v })} onBlank={() => set({ lampsEvery: 0 })} testId="kind-lamps-every" /></span></label>
       </>}
       {block === 'area' && <>
         <label>Colour<input type="color" value={hexOf(cover.fill)} onChange={(ev) => set({ fill: ev.target.value, own: true, film: undefined })} data-testid="kind-colour" /></label>
         <label>Pattern<select value={cover.pattern} onChange={(ev) => set({ pattern: ev.target.value })} data-testid="kind-pattern">{PATTERNS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
         {cover.pattern !== 'none' && <>
           <label>Pattern's colour<input type="color" value={hexOf(cover.mark)} onChange={(ev) => set({ mark: ev.target.value, treeEdge: ev.target.value, tree: mix(cover.fill, ev.target.value, 0.45), own: true })} /></label>
-          <label>Spacing<span className="with-unit"><input type="number" min={1} max={10000} value={cover.spacing} onChange={(ev) => set({ spacing: num(ev.target.value, 1, 10000, cover.spacing) })} data-testid="kind-spacing" /> m</span></label>
+          <label>Spacing<span className="with-unit"><LenInput min={1} max={10000} value={cover.spacing} onValue={(v) => set({ spacing: v })} testId="kind-spacing" /></span></label>
         </>}
         <label className="check"><input type="checkbox" checked={!!cover.edge} onChange={(ev) => set({ edge: ev.target.checked ? hexOf(cover.mark) : undefined, dash: undefined })} /> A line round it</label>
         <b className="kind-group" title="Drawn only when you come near, on maps that show the close-up; nothing is added to the map">Close-up</b>
-        <label title="A hedge round its edge, so wide. Empty or 0: none">Hedge<span className="with-unit"><input type="number" min={0} max={50} step={0.5} value={cover.hedge || ''} onChange={(ev) => set({ hedge: blank(ev.target.value) ?? 0 })} data-testid="kind-hedge" /> m</span></label>
-        <label title="A tree round its edge every so many metres. Empty or 0: none">Trees every<span className="with-unit"><input type="number" min={0} max={1000} step={1} value={cover.edgeTrees || ''} onChange={(ev) => set({ edgeTrees: blank(ev.target.value) ?? 0 })} data-testid="kind-edge-trees" /> m</span></label>
+        <label title="A hedge round its edge, so wide. Empty or 0: none">Hedge<span className="with-unit"><LenInput min={0} max={50} step={0.5} value={cover.hedge} zeroBlank onValue={(v) => set({ hedge: v })} onBlank={() => set({ hedge: 0 })} testId="kind-hedge" /></span></label>
+        <label title="A tree round its edge every so many metres. Empty or 0: none">Trees every<span className="with-unit"><LenInput min={0} max={1000} step={1} value={cover.edgeTrees} zeroBlank onValue={(v) => set({ edgeTrees: v })} onBlank={() => set({ edgeTrees: 0 })} testId="kind-edge-trees" /></span></label>
       </>}
       {block === 'building' && <>
         <label className="check" title="Off: the colour of the map's look"><input type="checkbox" checked={!!bld.colour} onChange={(ev) => set({ colour: ev.target.checked ? '#8f7b69' : undefined })} data-testid="kind-own-colour" /> A colour of its own</label>
         {bld.colour && <label>Colour<input type="color" value={hexOf(bld.colour)} onChange={(ev) => set({ colour: ev.target.value })} data-testid="kind-colour" /></label>}
         <label className="check" title="Drawn stronger, and kept on the map from far out"><input type="checkbox" checked={bld.landmark} onChange={(ev) => set({ landmark: ev.target.checked })} /> A landmark</label>
-        <label title="How high buildings of this kind stand: any number. Empty: not said">Height<span className="with-unit"><input type="number" value={bld.height ?? ''} onChange={(ev) => set({ height: blank(ev.target.value) })} data-testid="kind-height" /> m</span></label>
+        <label title="How high buildings of this kind stand: any number. Empty: not said">Height<span className="with-unit"><LenInput value={bld.height} onValue={(v) => set({ height: v })} onBlank={() => set({ height: undefined })} testId="kind-height" /></span></label>
         <label title="Their floors: any number. Empty: not said">Floors<input type="number" value={bld.floors ?? ''} onChange={(ev) => set({ floors: blank(ev.target.value) })} data-testid="kind-floors" /></label>
         <b className="kind-group" title="Drawn only when you come near, on maps that show the close-up; nothing is added to the map">Close-up</b>
         <label title="Drawn close in. Ridged and hipped roofs need four corners. Front: the street side, or the first side drawn.">Roof<select value={roofOfKind(bld.roof) ?? ''} onChange={(ev) => set({ roof: ev.target.value })} data-testid="kind-roof"><option value="">None</option>{ROOFS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
       </>}
       {block === 'name' && <>
-        <label title="How large the letters are on the ground, on this map">Size<span className="with-unit"><input type="number" min={0.1} max={1e6} value={sizeForMap(nm.size, long)} onChange={(ev) => set({ size: Math.round((num(ev.target.value, 0.1, 1e6, nm.size) / Math.max(0.05, long / 6000)) * 100) / 100 })} data-testid="kind-size" /> m</span></label>
+        <label title="How large the letters are on the ground, on this map">Size<span className="with-unit"><LenInput min={0.1} max={1e6} value={sizeForMap(nm.size, long)} onValue={(v) => set({ size: Math.round((v / Math.max(0.05, long / 6000)) * 100) / 100 })} testId="kind-size" /></span></label>
         <label>Letters<select value={nm.font.includes('Georgia') ? 'serif' : 'sans'} onChange={(ev) => set({ font: ev.target.value === 'serif' ? SERIF : SANS })}><option value="serif">With serifs</option><option value="sans">Plain</option></select></label>
         <label className="check"><input type="checkbox" checked={Number(nm.weight) >= 600} onChange={(ev) => set({ weight: ev.target.checked ? '600' : '400' })} /> Bold</label>
         <label className="check"><input type="checkbox" checked={nm.italic} onChange={(ev) => set({ italic: ev.target.checked })} /> Slanted</label>

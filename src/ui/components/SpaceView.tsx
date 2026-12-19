@@ -3,6 +3,7 @@
 // forward and back), the wheel zooms, a click
 // chooses a star. In presentation mode it shows the shot's frame, its texts and its look, and
 // framing it sets the shot's still camera, as on other maps.
+import { MAP_DRAG_TYPE, linkDropped } from '../own-maps.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLive, store, type MenuItem } from '../store.ts';
 import { controlsKey } from '../keys.ts';
@@ -455,7 +456,10 @@ export function SpaceView() {
 
   return (
     <div className="map-wrap" ref={wrapRef}>
-      <canvas ref={canvasRef} className="map-canvas" style={{ width: size.w, height: size.h, cursor: "grab" }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onDoubleClick={onDoubleClick} onContextMenu={(e) => e.preventDefault()} data-testid="map-canvas" data-space="stars" />
+      <canvas ref={canvasRef} className="map-canvas" style={{ width: size.w, height: size.h, cursor: "grab" }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onDoubleClick={onDoubleClick} onContextMenu={(e) => e.preventDefault()} data-testid="map-canvas" data-space="stars"
+        // (D618, views-100) A map from the Maps list dropped on a planet, moon, star or star system: linked as that one.
+        onDragOver={(e) => { if (presentation || lookOnly || ![...e.dataTransfer.types].includes(MAP_DRAG_TYPE)) return; e.preventDefault(); const p = local(e); e.dataTransfer.dropEffect = renderer.current.starAt(p[0], p[1]) !== null ? 'link' : 'none'; }}
+        onDrop={(e) => { const id = e.dataTransfer.getData(MAP_DRAG_TYPE); if (!id || presentation || lookOnly) return; e.preventDefault(); const p = local(e), hit = renderer.current.starAt(p[0], p[1]), st = hit !== null ? cat?.byId.get(hit) : undefined; if (st) linkDropped(id, { thing: { body: st.id, name: st.name }, name: st.name }); else store.toast('Drop the map on a planet, a moon or a star to link it there.', 'refusal'); }} />
       {!bare && <QuietMenu>
         {noteLine}
         {quiet && finder}

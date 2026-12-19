@@ -13,6 +13,8 @@ import { saveAsset, serveAsset } from './assets.ts';
 import { PosterFile, TileSetFile, type PosterSettings } from '../export/poster-file.ts';
 import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRelief, saveRelief } from './foundations.ts';
 import { CloseupStore, CLOSE_TILE_LIMIT } from './closeups.ts';
+import { readKept, changeKept } from './kept-settings.ts';
+import { Presence } from './presence.ts';
 import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-prepare.ts';
 import { EXAMPLES } from '../examples/index.ts';
 import { startStill, writeStillRows, finishStill, abortStill, type StillJob, type StillSettings } from '../export/still.ts';
@@ -39,6 +41,8 @@ export interface ServerOptions {
    * open (as in DaVinci Resolve). The browser version has no window of its own to size.
    */
   windowFull?: () => void;
+  /** (D611, continuity-11) The desktop app: the interface's kept settings also in this file (not tied to the address). */
+  settingsFile?: string;
 }
 
 /** The system folder picker for the browser version: Windows' own dialog, or zenity on Linux. */
@@ -90,6 +94,13 @@ async function json<T>(req: IncomingMessage): Promise<T> {
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   sendText(res, status, JSON.stringify(body));
+}
+
+/** (D615) A kept JPEG, or 204 when there is none. */
+function sendPicture(res: ServerResponse, bytes: Buffer | null): void {
+  if (!bytes) { res.writeHead(204, { 'cache-control': 'no-store' }); res.end(); return; }
+  res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': bytes.length, 'cache-control': 'no-cache' });
+  res.end(bytes);
 }
 
 /** Send JSON that is already text. */
@@ -178,6 +189,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     } catch { return null; }
   };
 
+  const presence = new Presence();
   const closeups = new CloseupStore(opts.closeupDir ?? join(opts.projectsDir, '.planet-closeups'), opts.closeupCap);
   const stills = new Map<string, StillJob>();
 
@@ -205,6 +217,16 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       return;
     }
 
+    // (D611, continuity-11) The interface's kept settings, where the app keeps them in a file: read at start, changes sent.
+    if (parts[1] === 'kept-settings') {
+      if (method === 'GET') return send(res, 200, { values: opts.settingsFile ? readKept(opts.settingsFile) : null });
+      if (method === 'POST') {
+        if (!opts.settingsFile) return send(res, 200, { ok: false });
+        const body = await json<{ set?: Record<string, unknown>; remove?: unknown[] }>(req);
+        changeKept(opts.settingsFile, body.set && typeof body.set === 'object' ? body.set : {}, Array.isArray(body.remove) ? body.remove : []);
+        return send(res, 200, { ok: true });
+      }
+    }
     if (parts[1] === 'app' && method === 'GET') return send(res, 200, { version: opts.appVersion, projectsDir: registry.root, platform: process.platform, desktop: !!opts.windowFull });
     // The computer's processor and memory, for the test of what it can do (D272); shown to the user only.
     if (parts[1] === 'system' && method === 'GET') {
@@ -299,6 +321,13 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (parts.length === 4 && parts[3] === 'restore' && method === 'POST') return send(res, 200, registry.restore(parts[2]));
       if (parts.length === 3 && method === 'DELETE') { registry.purge(parts[2]); return send(res, 200, { ok: true }); }
     }
+    // (D616, start-40) A project folder dropped on the Projects window: begun, its files one by one, finished (or given up).
+    if (parts[1] === 'incoming') {
+      if (parts.length === 2 && method === 'POST') return send(res, 201, { token: registry.incomingStart(String((await json<{ name?: string }>(req)).name ?? 'Project')) });
+      if (parts.length === 3 && method === 'PUT') { const b = await readBody(req, 4 * 1024 * 1024 * 1024); registry.incomingFile(parts[2], url.searchParams.get('path') ?? '', new Uint8Array(b.buffer, b.byteOffset, b.byteLength)); return send(res, 200, { ok: true }); }
+      if (parts.length === 4 && parts[3] === 'finish' && method === 'POST') return send(res, 201, registry.incomingFinish(parts[2]));
+      if (parts.length === 3 && method === 'DELETE') { registry.incomingCancel(parts[2]); return send(res, 200, { ok: true }); }
+    }
     if (parts[1] !== 'projects') throw new HttpError(404, 'Unknown API');
 
     if (parts.length === 2) {
@@ -321,6 +350,23 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (!body.name || !body.name.trim()) throw new HttpError(400, 'Give the project a name.');
       return send(res, 200, registry.rename(id, body.name));
     }
+    // (D613, continuity-27) Which windows have it open: asked before opening, said every 15 seconds while open, and gone
+    // (a beacon as a window closes: always a POST, `gone`). Each answer says how many other windows work on it.
+    if (action === 'presence') {
+      const win = url.searchParams.get('window') ?? '';
+      if (!/^[\w-]{1,40}$/.test(win)) throw new HttpError(400, 'Which window?');
+      if (method === 'POST') {
+        const body = await json<{ looking?: boolean; gone?: boolean }>(req);
+        if (body.gone) presence.gone(id, win); else presence.here(id, win, !!body.looking);
+      } else if (method === 'DELETE') presence.gone(id, win);
+      else if (method !== 'GET') throw new HttpError(405, 'Not here');
+      return send(res, 200, { others: presence.others(id, win) });
+    }
+    // (D614, continuity-29) Save a copy elsewhere: the whole project into a folder the user chose.
+    if (action === 'copy-to' && method === 'POST') {
+      const body = await json<{ folder?: string }>(req);
+      return send(res, 200, registry.copyTo(id, String(body.folder ?? '')));
+    }
     if (action === 'duplicate' && method === 'POST') return send(res, 201, registry.duplicate(id));
     if (action === 'delete' && method === 'POST') return send(res, 200, registry.remove(id));
     if (action === 'details' && method === 'GET') return send(res, 200, registry.details(id));
@@ -336,6 +382,13 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       // (`?own=1`: a picture the user chose, D373; made a JPEG of at most 1,280 × 720 by the app before it is sent.)
       const own = url.searchParams.get('own') === '1';
       if (method === 'PUT') { registry.saveThumbnail(id, await readBody(req, 8 * 1024 * 1024), own); return send(res, 200, { ok: true }); }
+      // (D612, continuity-28) The picture sent by the closing window's beacon (always a POST): the app's own, a JPEG.
+      if (method === 'POST' && !own) {
+        const bytes = await readBody(req, 256 * 1024);
+        if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new HttpError(400, 'Not a picture.');
+        if (!registry.hasOwnThumbnail(id)) registry.saveThumbnail(id, bytes);
+        return send(res, 200, { ok: true });
+      }
       if (method === 'DELETE' && own) { registry.removeOwnThumbnail(id); return send(res, 200, { ok: true }); }
     }
     const db = registry.get(id);
@@ -400,6 +453,8 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
         return send(res, 201, db.createVersion(body.label?.trim() || 'Saved version'));
       }
       if (parts[5] === 'restore' && method === 'POST') return send(res, 200, db.restoreVersion(Number(parts[4])));
+      // (D615, dialogs-44) The picture kept with it (none: 204).
+      if (parts[5] === 'picture' && method === 'GET') return sendPicture(res, db.versionPicture(Number(parts[4])));
       // (dialogs-75, D555) Renamed or removed.
       if (parts.length === 5 && method === 'PATCH') {
         const body = await json<{ label: string }>(req);
@@ -409,6 +464,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (parts.length === 5 && method === 'DELETE') { db.deleteVersion(Number(parts[4])); return send(res, 200, db.versions()); }
     }
     if (action === 'backups') {
+      if (parts[4] === 'picture' && method === 'GET') return sendPicture(res, db.backupPicture(url.searchParams.get('name') ?? ''));
       if (parts[4] === 'restore' && method === 'POST') return send(res, 200, db.restoreBackup(url.searchParams.get('name') ?? '', url.searchParams.get('when') ?? ''));
       if (method === 'GET') return send(res, 200, db.backups());
       if (method === 'POST') return send(res, 201, db.backupNow());

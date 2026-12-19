@@ -1,7 +1,7 @@
 // The folder of projects. Each project is a folder "<Name>.mapmaker" holding project.db,
 // versions/, backups/ and exports/. Copying the folder moves the whole project.
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ProjectDb, isHealthyDatabase, listBackups } from './db.ts';
 import { BASE_EVENT_ID, type MapSpaceRow } from '../world-model/schema.ts';
@@ -54,6 +54,18 @@ function folderBytes(dir: string): number {
     try { n += e.isDirectory() ? folderBytes(f) : statSync(f).size; } catch { /* a file gone meanwhile */ }
   }
   return n;
+}
+
+/**
+ * (D616) A path inside a dropped project's folder, as its parts, or null when it could lead outside it or is no name a
+ * file can have ("..", ".", an empty part, a drive or a root, characters Windows does not allow, too deep or too long).
+ */
+export function incomingPath(rel: string): string[] | null {
+  if (typeof rel !== 'string' || !rel || rel.length > 400 || rel.startsWith('/') || rel.includes('\\')) return null;
+  const parts = rel.split('/');
+  if (parts.length > 8) return null;
+  for (const p of parts) if (!p || p === '.' || p === '..' || p.length > 120 || /[<>:"|?*\u0000-\u001f]/.test(p)) return null;
+  return parts;
 }
 
 export function safeFolderName(name: string): string {
@@ -200,6 +212,90 @@ export class ProjectRegistry {
     if (existsSync(join(from, 'versions'))) cpSync(join(from, 'versions'), join(dir, 'versions'), { recursive: true });
     for (const f of [THUMB, OWN_THUMB]) if (existsSync(join(from, f))) copyFileSync(join(from, f), join(dir, f));
     return { id: copy, name: copy, dir, modified: statSync(join(dir, 'project.db')).mtime.toISOString() };
+  }
+
+  /**
+   * (D614, continuity-29) The whole project (its world, versions, backups and pictures; not its exports) copied into a
+   * folder elsewhere (a USB stick, a synced folder) in one step, as "<Name>.mapmaker". A copy made there before is
+   * replaced (only once the new one is whole). Map Maker's own projects folder, or the project's own, is refused.
+   */
+  copyTo(id: string, folder: string): { dir: string; replaced: boolean } {
+    const from = this.existing(id);
+    if (!folder || !isAbsolute(folder) || !existsSync(folder) || !statSync(folder).isDirectory()) throw Object.assign(new Error('That folder cannot be found.'), { status: 400 });
+    const there = resolve(folder), root = resolve(this.root);
+    if (there === root) throw Object.assign(new Error('That is Map Maker\'s own projects folder: choose a folder elsewhere (or use Duplicate on the Projects window).'), { status: 400 });
+    if (there === resolve(from) || there.startsWith(resolve(from) + sep)) throw Object.assign(new Error('That folder is inside the project itself: choose one elsewhere.'), { status: 400 });
+    const target = join(there, safeFolderName(id) + EXT);
+    const part = `${target}.part-${process.pid}`;
+    rmSync(part, { recursive: true, force: true });
+    mkdirSync(part, { recursive: true });
+    try {
+      // (The database as it is now, open or not, on a connection of its own.)
+      const db = new DatabaseSync(join(from, 'project.db'));
+      try { db.prepare('VACUUM INTO ?').run(join(part, 'project.db')); } finally { db.close(); }
+      // (The backups keep their times: their dates are read from them.)
+      for (const d of ['versions', 'backups']) if (existsSync(join(from, d))) cpSync(join(from, d), join(part, d), { recursive: true, preserveTimestamps: true });
+      for (const f of [THUMB, OWN_THUMB, 'drafts.json']) if (existsSync(join(from, f))) copyFileSync(join(from, f), join(part, f));
+    } catch (e) {
+      rmSync(part, { recursive: true, force: true });
+      throw Object.assign(new Error(`The copy could not be written there: ${(e as Error).message}`), { status: 400 });
+    }
+    let replaced = false;
+    if (existsSync(target)) {
+      if (!existsSync(join(target, 'project.db'))) { rmSync(part, { recursive: true, force: true }); throw Object.assign(new Error(`There is already a folder called “${safeFolderName(id) + EXT}” there that is not a project.`), { status: 409 }); }
+      const old = `${target}.old-${process.pid}`;
+      renameSync(target, old);
+      renameSync(part, target);
+      rmSync(old, { recursive: true, force: true });
+      replaced = true;
+    } else renameSync(part, target);
+    return { dir: target, replaced };
+  }
+
+  /** (D616, start-40) Projects being added from a dropped folder: where their files are put until the last has come. */
+  private incoming = new Map<string, { dir: string; name: string }>();
+
+  /** A dropped project's folder begins to come (`name`: its folder's name, ".mapmaker" left out). */
+  incomingStart(name: string): string {
+    const token = Math.random().toString(36).slice(2, 12);
+    const dir = join(this.root, '.incoming', token);
+    mkdirSync(dir, { recursive: true });
+    this.incoming.set(token, { dir, name: safeFolderName(name.replace(/\.mapmaker$/i, '')) });
+    return token;
+  }
+
+  /** One of its files, at its place in the folder; a path that could lead outside it is refused. */
+  incomingFile(token: string, rel: string, bytes: Uint8Array): void {
+    const inc = this.incoming.get(token);
+    if (!inc) throw Object.assign(new Error('This project is no longer being added.'), { status: 404 });
+    const parts = incomingPath(rel);
+    if (!parts) throw Object.assign(new Error(`Not a file of a project: ${rel.slice(0, 80)}`), { status: 400 });
+    const file = join(inc.dir, ...parts);
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(file, bytes);
+  }
+
+  /** The last file has come: it is a project if its database reads; then it joins the projects under a free name. */
+  incomingFinish(token: string): ProjectInfo {
+    const inc = this.incoming.get(token);
+    if (!inc) throw Object.assign(new Error('This project is no longer being added.'), { status: 404 });
+    this.incoming.delete(token);
+    const db = join(inc.dir, 'project.db'), has = existsSync(db);
+    if (!has || !isHealthyDatabase(db)) {
+      rmSync(inc.dir, { recursive: true, force: true });
+      throw Object.assign(new Error(has ? 'That project\'s file is damaged: it was not added.' : 'That folder is not a Map Maker project (it has no project.db).'), { status: 400 });
+    }
+    const id = this.freeName(this.root, inc.name);
+    renameSync(inc.dir, this.dirOf(id));
+    return { id, name: id, dir: this.dirOf(id), modified: statSync(join(this.dirOf(id), 'project.db')).mtime.toISOString() };
+  }
+
+  /** Adding it given up: what came is taken away. */
+  incomingCancel(token: string): void {
+    const inc = this.incoming.get(token);
+    if (!inc) return;
+    this.incoming.delete(token);
+    rmSync(inc.dir, { recursive: true, force: true });
   }
 
   /** A project moved to Recently deleted, where it is kept for 30 days and can be restored. */

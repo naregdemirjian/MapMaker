@@ -19,6 +19,16 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 - **D603** (19 December): story line: several things chosen at once (Ctrl+click, a box), moved, locked, deleted together; stems and bends kept off names.
 - **The Timeline's small map (D601)**: folds to its tab there (`canFoldGroup`, Window › Small map), fills its panel (`fillingCamera`), no Globe; **the choice kept across maps (D602)**: `ui/kept-choice.ts`.
 - **Room for names (D600)**: small countries' names only on their own country (`staysOnOwn`), gaps between names (`spacedName`), people's dots and names kept clear, + − ⌂ kept clear (`ui/corner-keep-out.ts`), solar names off the discs (`bodyDiscs`).
+- **Desktop window (D610)**: opens on its last screen, a project brings back its size and place (`desktop/window-place.ts`); the Mac has its app, Edit and Window menus.
+- **Settings beside the address (D611)**: the desktop app keeps the interface's settings in a file too (`server/kept-settings.ts`, `ui/kept-settings.ts`, imported first).
+- **Picture on leaving (D612)**: the closing or reloading window sends the map's picture by beacon (`thumbnailOnLeave`).
+- **Two windows (D613)**: the service counts windows with a project open (`server/presence.ts`); the second is asked, Only look (`lookingOnly`), lines at the top (`ElsewhereNotice`).
+- **Save a copy elsewhere (D614)**: Versions and backups copies the whole project into a chosen folder (`ProjectRegistry.copyTo`).
+- **A project's folder dropped (D616)**: on the Projects window, read through the folder entries and sent file by file (`ui/project-drop.ts`, the service's `incoming`).
+- **A picture before Restore (D615)**: the project's picture kept beside each version and backup (`pictureBeside`), shown in the Restore question.
+- **A new star map's start (D617)**: four small cards in one row, the preview as wide as the form (`PreviewSize`).
+- **Places with maps (D618)**: a sign on each (`OwnMapSigns`, off in What the map shows), a double-click opens the map; a map dropped from the Maps list on a place links it (`ui/own-maps.ts`).
+- **One sea-level table, Copies, the map's unit in every tool, Planet Studio's picture at its size (D619)**: flat maps' sea levels in one table as on the Earth; Stamp and Repeat one tool; boxes in feet, yards or an own unit; the studio picture fills the middle. planets-82 left (reproduced, cause not found).
 - **Stage 5, same words (D597)**: variants, the starting map, ⑂ Branches named alike; maps and today's places in Find; File › Show the exports folder; long menus scroll; a map's copy opens at its view.
 - **Stage 5, same words (D596)**: the Timeline's words (deep-time ruler in years ago, speeds in words, + Group asks); `createShot(from)` and + Shot ▾; "New map…", "Plain map", "Theme", "Photo-like picture…" everywhere; ↗ on every jump.
 - **Stage 5, same words (D595)**: the land tools' names and keys alike on star maps; keys in the tool column's corners, names behind its "Aa" (`shortToolName`); Give to by 1–9, 0 and I (`ui/give-keys.ts`); "Each stroke" on the land tools' bar (`setAlways` in `answers.ts`); one word per thing in lists and menus.

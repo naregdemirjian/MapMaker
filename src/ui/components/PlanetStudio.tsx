@@ -4,6 +4,7 @@
 // planet used for a map whose land and sea follow its history on the map's time axis.
 // A planet always on screen (D257): seen from space from the moment the studio opens, its history made by itself
 // whenever what the land is made from changes, and what the picture waits for said over it.
+import { pictureWidth } from '../studio-size.ts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../store.ts';
 import { definitionFromPreset, newDefinition, definitionProblems, PRESETS, WORLD_KINDS, EARTH_WATER_KM, type PlanetDefinition, type PresetId, type GeoEventKind, type GeoEvent } from '../../planet/model/definition.ts';
@@ -388,6 +389,17 @@ export function PlanetStudio() {
   const [playing, setPlaying] = useState(false);
   const [legend, setLegend] = useState('');
   const canvas = useRef<HTMLCanvasElement>(null), before = useRef<HTMLCanvasElement>(null);
+  // (D619, planets-38) The picture fills the free middle and is worked out at the size it is shown (720 to 1,440 pixels
+  // across, in steps of 90), a moment after the window stops changing: sharp, not a small picture stretched.
+  const [px, setPx] = useState(720);
+  useEffect(() => {
+    const el = canvas.current?.parentElement;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let t = 0;
+    const ro = new ResizeObserver(() => { clearTimeout(t); t = window.setTimeout(() => setPx(pictureWidth(el.clientWidth, window.devicePixelRatio || 1)), 300); });
+    ro.observe(el);
+    return () => { clearTimeout(t); ro.disconnect(); };
+  }, []);
   const keyNow = useMemo(() => planetPipeline().keyOf('tectonics', def, simParams(def)), [def]);
   const stale = !!run && run.key !== keyNow;
   // A planet always on screen (D257). The history is made by itself: on opening, and a moment after the last change
@@ -644,7 +656,7 @@ export function PlanetStudio() {
       setWhereShare(area / all);
     }, () => {});
     return () => { live = false; };
-  }, [where, changed]);
+  }, [where, changed, px]);
 
   // (D274) Today's plate boundaries and volcanoes over the picture, from the history (none at an earlier moment).
   const [plates, setPlates] = useState(false);
@@ -668,7 +680,7 @@ export function PlanetStudio() {
       setPlatesText(featuresInWords(f, (v) => fmt(v)));
     }, () => {});
     return () => { live = false; };
-  }, [plates, run, shown, today]);
+  }, [plates, run, shown, today, px]);
 
   // The history made by itself (D257): at once on opening, and half a second after the last change to what the land
   // is made from (a run under way for other settings is dropped for it).
@@ -732,7 +744,7 @@ export function PlanetStudio() {
       c.dataset.drawn = `${layer}:${which}:${r.key}`;
     }, failed));
     return () => { live = false; };
-  }, [run, layer, frame, month, of]);
+  }, [run, layer, frame, month, of, px]);
 
   // The picture before the last change, beside it (D161).
   useEffect(() => {
@@ -1058,10 +1070,10 @@ export function PlanetStudio() {
           <div className={`studio-picture ${run && (working || pending.count > 0) && layer !== 'insolation' ? 'behind' : ''}`}>
             {/* (planets-37, -43, D541) The work under way said once, over the picture, with its bar and Stop. */}
             {progress !== null && <div className="studio-working" data-testid="studio-working"><span data-testid="studio-status">{status}</span><span className="studio-job" data-testid="studio-progress"><JobBar share={progress} words={[`${Math.floor(progress * 100)} %`, leftWords(secondsLeft({ share: progress, started: runStarted.current }, performance.now()))].filter(Boolean).join(', ')} onStop={() => abort.current?.abort()} stopTestId="studio-cancel" stopTitle="Stop simulating the history" /></span></div>}
-            <canvas ref={canvas} width={720} height={360} className="studio-canvas" data-testid="studio-canvas" onClick={explainAt} title={run ? (step === 'edit' ? 'Click to choose the place for an edit' : 'Click a place: why is it as it is?') : ''} />
+            <canvas ref={canvas} width={px} height={px / 2} className="studio-canvas" data-testid="studio-canvas" onClick={explainAt} title={run ? (step === 'edit' ? 'Click to choose the place for an edit' : 'Click a place: why is it as it is?') : ''} />
             {/* (D264) Where the surface is of another kind than before the last change: marked over the picture. */}
-            <canvas ref={over} width={720} height={360} className="studio-canvas studio-where" data-testid="studio-where-canvas" style={{ display: where && changed ? 'block' : 'none' }} />
-            <canvas ref={platesCanvas} width={720} height={360} className="studio-canvas studio-where" data-testid="studio-plates-canvas" style={{ display: plates && today ? 'block' : 'none' }} />
+            <canvas ref={over} width={px} height={px / 2} className="studio-canvas studio-where" data-testid="studio-where-canvas" style={{ display: where && changed ? 'block' : 'none' }} />
+            <canvas ref={platesCanvas} width={px} height={px / 2} className="studio-canvas studio-where" data-testid="studio-plates-canvas" style={{ display: plates && today ? 'block' : 'none' }} />
             {/* (planets-41, D585) The place chosen for an edit, and every edit waiting, marked on the picture. */}
             <div className="studio-pins" aria-hidden="true">
               {step === 'edit' && place && <i className="studio-pin place" style={pinAt(place.at)} data-testid="studio-pin-place" title="The place chosen" />}

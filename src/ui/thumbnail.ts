@@ -1,10 +1,11 @@
 // A project's small picture for the projects page (D372): the working view, taken a little after the project opens,
-// every ten minutes while it is open and nothing is being done, and as it is closed. Kept in the project's folder;
+// every ten minutes while it is open and nothing is being done, as it is closed, and as the window closes (D612). Kept in the project's folder;
 // never part of its history. None is taken while the user's own picture is the project's (D373).
 import { store } from './store.ts';
 import { shownMapView } from './components/MapView.tsx';
 import { drawThumbnail } from '../presentation/poster.ts';
 import { Api } from './api.ts';
+import { coverCrop } from './cover-crop.ts';
 
 const W = 640, H = 360;
 
@@ -28,13 +29,47 @@ export async function takeThumbnail(): Promise<void> {
 
 let lastTouch = 0;
 
+/** (D612) A beacon carries at most 64 KB: the picture is made smaller in quality until it fits. */
+export const BEACON_LIMIT = 60_000;
+
+/**
+ * (D612, continuity-28) The picture as the window closes or reloads: drawn at once from the map as it is on screen (a
+ * picture made the usual way takes a second, longer than a closing page has), and sent by the beacon the browser sends
+ * even as the page goes. Only when the map has been on screen for a few seconds (else the one kept before stays).
+ */
+export function thumbnailOnLeave(openedAt: number, now = performance.now()): void {
+  const s = store, id = s.projectId;
+  if (!id || now - openedAt < 3000 || s.projects.find((p) => p.id === id)?.ownThumb) return;
+  // (The largest map on screen: the working one, not the Timeline page's small one.)
+  const map = [...document.querySelectorAll<HTMLCanvasElement>('canvas.map-canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+  if (!map || !map.width || !map.height) return;
+  const w = 480, h = 270, c = coverCrop(map.width, map.height, w, h);
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  g.drawImage(map, c.x, c.y, c.w, c.h, 0, 0, w, h);
+  for (const q of [0.75, 0.55, 0.35]) {
+    const url = canvas.toDataURL('image/jpeg', q);
+    const bin = atob(url.slice(url.indexOf(',') + 1));
+    if (bin.length > BEACON_LIMIT) continue;
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    try { navigator.sendBeacon?.(`/api/projects/${encodeURIComponent(id)}/thumbnail`, new Blob([bytes], { type: 'image/jpeg' })); } catch { /* the one before stays */ }
+    return;
+  }
+}
+
 export function watchThumbnails(): void {
   for (const ev of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(ev, () => { lastTouch = performance.now(); }, { capture: true, passive: true });
   let open: string | null = null;
+  let openedAt = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  window.addEventListener('pagehide', () => thumbnailOnLeave(openedAt));
   store.subscribe(() => {
     if (store.projectId === open) return;
     open = store.projectId;
+    openedAt = performance.now();
     clearTimeout(timer);
     // (Later ones only while nothing is being done: a picture can take a second or two to draw.)
     if (open) timer = setTimeout(function again(first = true) {
@@ -43,4 +78,5 @@ export function watchThumbnails(): void {
     }, 20_000);
   });
   store.beforeClose = () => { void takeThumbnail(); };
+  store.freshPicture = takeThumbnail;
 }

@@ -2378,6 +2378,7 @@ export class AppStore {
     try {
       await this.flush();
       const label = this.journal.undoLabel ? `After “${this.journal.undoLabel}”` : 'Version';
+      await this.pictureNow();
       await Api.createVersion(id, label);
       this.result(`Version kept: ${label}. File › Versions and backups… returns to it.`);
     } catch (e) { this.toast(`The version could not be saved: ${(e as Error).message}`, 'error'); }
@@ -2392,12 +2393,56 @@ export class AppStore {
   /** (start-42) The Projects window opened by File › New project…: its New project window open at once. */
   projectsAsNew = false;
 
+  /**
+   * (D613, continuity-27) The project is open in another window (another tab, or the browser version beside the desktop
+   * app): only looking at it here changes nothing; working in both makes each change in one throw away the next made
+   * in the other. `elsewhere` is the question asked before it opens; `lookingOnly` that it was opened only to look;
+   * `alsoOpen` how many other windows work on the open project now (said in a line at the top).
+   */
+  elsewhere: { id: string; resolve: (how: 'look' | 'work' | null) => void } | null = null;
+  lookingOnly = false;
+  alsoOpen = 0;
+  private refuseLooking(): void {
+    this.toast('You are only looking at this project here (it is open in another window): nothing is changed. “Work on it here” at the top lets you change it.', 'refusal');
+    this.notify();
+  }
+  /** Working on the project in this window after all (asked again if another window still works on it). */
+  async workHere(): Promise<void> {
+    const id = this.projectId;
+    if (!id || !this.lookingOnly) return;
+    const others = await Api.presence(id).then((r) => r.others, () => 0);
+    if (others && !confirm('This project is still open in another window. Changes made in both windows throw each other away: close it there first.\n\nWork on it here anyway?')) return;
+    // (Read again first: the other window may have changed it since it was opened here.)
+    await this.openProject(id, 'Reading the project again…');
+    this.set({ lookingOnly: false });
+    this.sayPresence();
+  }
+  /** Says this window has the open project (every 15 seconds, main.tsx), and hears how many others work on it. */
+  sayPresence(): void {
+    const id = this.projectId;
+    if (!id) return;
+    Api.presence(id, { looking: this.lookingOnly }).then((r) => { if (this.projectId === id && r.others !== this.alsoOpen) this.set({ alsoOpen: r.others }); }, () => undefined);
+  }
+
   /** Open a project; if its file is damaged, offer to recover it from its newest healthy backup. */
   async openOrRecover(id: string) {
     // (D496) What a project just closed still has to write is written first: it may be this one, opened again.
     try { await this.queue; } catch { /* a failed save has said so itself */ }
+    // (D613) Open in another window: asked first whether only to look.
+    let looking = false;
+    if (id !== this.projectId) {
+      const others = await Api.presence(id).then((r) => r.others, () => 0);
+      if (others) {
+        const how = await new Promise<'look' | 'work' | null>((resolve) => this.set({ elsewhere: { id, resolve } }));
+        this.set({ elsewhere: null });
+        if (!how) return;
+        looking = how === 'look';
+      }
+    }
     try {
       await this.openProject(id);
+      if (looking) this.set({ lookingOnly: true });
+      this.sayPresence();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'damaged') {
         // (D581, continuity-9) Which backup, its date and what it holds, said before; no programmer's cause.
@@ -2419,6 +2464,7 @@ export class AppStore {
   }
 
   async openProject(id: string, cover = 'Opening project…') {
+    const before = this.projectId;
     this.busy = cover;
     this.notify();
     try {
@@ -2467,6 +2513,9 @@ export class AppStore {
       this.starCompare = { at: null, ghost: false, gains: false };
       this.halted = false;
       this.offline = null;
+      // (D613) Opened to work unless openOrRecover says otherwise; the window that had a project before says it has gone.
+      if (before !== id) { this.lookingOnly = false; if (before) Api.presenceGone(before).catch(() => undefined); }
+      this.alsoOpen = 0;
       this.fitTimeline();
       // (D524, timeline-114) The timeline's zoom kept with the project's view comes back (on the same map).
       { const z = this.keptZoom; this.keptZoom = null; if (z && z.space === this.spaceId) this.timeline = { start: z.start, end: z.end }; }
@@ -2600,6 +2649,14 @@ export class AppStore {
 
   /** Called as a project is closed, while it is still there (its small picture is taken, D372). */
   beforeClose: (() => void) | null = null;
+  /** (D615) The project's picture taken now (before a version is kept, so that the version keeps it), set by thumbnail.ts. */
+  freshPicture: (() => Promise<void>) | null = null;
+  /** (D615) A picture taken now, waited for at most a few seconds (a version is never held up long for it). */
+  async pictureNow(): Promise<void> {
+    const take = this.freshPicture;
+    if (!take) return;
+    await Promise.race([take().catch(() => undefined), new Promise((r) => setTimeout(r, 4000))]);
+  }
   /** When a project's small picture was last kept (the projects page fetches them anew). */
   thumbsAt = 0;
 
@@ -2625,6 +2682,10 @@ export class AppStore {
     this.unsaved = [];
     this.offlineTried = null;
     this.offlineLooking = false;
+    // (D613) This window no longer has it open.
+    if (this.projectId) Api.presenceGone(this.projectId).catch(() => undefined);
+    this.lookingOnly = false;
+    this.alsoOpen = 0;
     this.projectId = null;
     setFoundationProject(null);
     this.reliefStates.clear();
@@ -2678,6 +2739,8 @@ export class AppStore {
   execute<T>(fn: (w: World, e: Engine) => CommandResult<T>): T | undefined {
     if (!this.world || !this.engine || !this.projectId) return undefined;
     if (this.halted) { this.toast('Changes cannot be saved right now, so editing is paused.', 'refusal'); return undefined; }
+    // (D613, continuity-27) Opened only to look (it is open in another window): nothing is changed here.
+    if (this.lookingOnly) { this.refuseLooking(); return undefined; }
     // An undo or redo on its way changes the map when it arrives: a change made meanwhile would be built on what is about to go.
     // (D580, feedback-44) So a change made meanwhile waits and is made right after it, on the map as it then is.
     if (this.stepping) { this.queue = this.queue.then(() => { this.execute(fn); }); return undefined; }
@@ -3033,6 +3096,7 @@ export class AppStore {
 
   private historyStep(which: 'undo' | 'redo') {
     if (!this.projectId || this.halted) return;
+    if (this.lookingOnly) { this.refuseLooking(); return; }
     const id = this.projectId, world = this.world;
     this.stepping++;
     this.queue = this.queue.then(async () => {

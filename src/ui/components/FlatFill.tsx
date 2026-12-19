@@ -2,6 +2,7 @@
 // change), where (a block or an area clicked, or an area drawn), and, once there is an area, what the recipe
 // makes there, with Keep, Try another, Cancel. It is tried on the map as the numbers change; nothing is on the map
 // until Keep.
+import { LenInput } from './LenInput.tsx';
 import { useStore } from '../store.ts';
 import type { FlatSettings } from '../../domain/flat.ts';
 import { FILL_TEMPLATES, STANDS, templateOf, sameRecipe, myRecipes, saveRecipe, deleteRecipe, lengthOf, type Recipe, type Stand } from '../../domain/flat-fill.ts';
@@ -31,7 +32,9 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
     if (id) set({ template: `my:${id}` });
   };
   const number = (key: 'short' | 'long' | 'bent' | 'closes' | 'fronts' | 'width' | 'depth' | 'gap' | 'unequal' | 'row' | 'open' | 'askew' | 'cover' | 'joined' | 'onFront' | 'gates', label: string, lo: number, hi: number, unit: string, hint: string, step = 1) => (
-    <label className="inline" title={hint}>{label} <input type="number" min={lo} max={hi} step={step} value={r[key] ?? 0} onChange={(e) => rec({ [key]: num(e.target.value, lo, hi, r[key] ?? 0) } as Partial<Recipe>)} data-testid={`fill-${key}`} /> {unit}</label>
+    // (D619, flatcity-92) Lengths in the map's unit.
+    unit === 'm' ? <label className="inline" title={hint}>{label} <LenInput min={lo} max={hi} step={step} value={r[key] ?? 0} onValue={(v) => rec({ [key]: v } as Partial<Recipe>)} testId={`fill-${key}`} /></label>
+      : <label className="inline" title={hint}>{label} <input type="number" min={lo} max={hi} step={step} value={r[key] ?? 0} onChange={(e) => rec({ [key]: num(e.target.value, lo, hi, r[key] ?? 0) } as Partial<Recipe>)} data-testid={`fill-${key}`} /> {unit}</label>
   );
   const hectares = made ? made.area / 10000 : 0, paint = s.world ? paintOf(s.world, s.spaceId) : null;
   const old = !place && !n ? fillOld() : null;
@@ -67,7 +70,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
       </span>
       {t.paint && <>
         <label className="inline" title="Share of lots built where you paint (100: all, 0: none)">Built <input type="number" min={0} max={100} step={5} value={t.dense} onChange={(e) => set({ dense: num(e.target.value, 0, 100, t.dense) })} data-testid="fill-dense" /> %</label>
-        <label className="inline" title={`The brush's radius. The paint is in broad strokes: its cells are ${paint ? Math.round(paint.cell).toLocaleString('en') : '?'} m on this map`}>Brush <input type="number" min={1} max={20000} step={10} value={t.brush} onChange={(e) => set({ brush: num(e.target.value, 1, 20000, t.brush) })} data-testid="fill-brush" /> m</label>
+        <label className="inline" title={`The brush's radius. The paint is in broad strokes: its cells are ${paint ? Math.round(paint.cell).toLocaleString('en') : '?'} m on this map`}>Brush <LenInput min={1} max={20000} step={10} value={t.brush} onValue={(v) => set({ brush: v })} testId="fill-brush" /></label>
         <span className="muted" data-testid="fill-paint-hint">Drag on the map; 100 % clears the paint. <Help text="Drag on the map. Darker: fewer buildings. 100 % clears the paint." /></span>
         <button className="small link" disabled={!paint?.any} onClick={() => s.execute((w) => clearPaint(w, s.spaceId))} data-testid="fill-paint-clear" title="Take all the paint off this map (what is built stays)">Clear the paint</button>
       </>}

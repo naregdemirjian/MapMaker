@@ -60,6 +60,21 @@ async function call<T>(method: string, path: string, body?: unknown, raw?: Uint8
 
 const p = (id: string) => `/api/projects/${encodeURIComponent(id)}`;
 
+/**
+ * (D613, continuity-27) This window, among those that may have a project open: kept by the tab across a reload (the page
+ * before is this same window, not another), new for a new tab or a tab duplicated (which copies the tab's storage).
+ */
+export const WINDOW_ID = ((): string => {
+  const fresh = Math.random().toString(36).slice(2, 12);
+  try {
+    const reload = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
+    const kept = sessionStorage.getItem('mapmaker.window');
+    if (reload && kept && /^[\w-]{1,40}$/.test(kept)) return kept;
+    sessionStorage.setItem('mapmaker.window', fresh);
+  } catch { /* no storage: a new one each time */ }
+  return fresh;
+})();
+
 export const Api = {
   /** `desktop`: the installed app (D499: its notices name what can stop saving there, not the browser version's window). */
   app: () => call<{ version: string; projectsDir: string; platform: string; desktop?: boolean }>('GET', '/api/app'),
@@ -71,6 +86,13 @@ export const Api = {
   createProject: (name: string, world?: { name: string; radiusKm: number } | null) => call<ProjectInfo>('POST', '/api/projects', { name, world }),
   // The projects page (D372).
   renameProject: (id: string, name: string) => call<ProjectInfo>('POST', `${p(id)}/rename`, { name }),
+  /** (D616, start-40) A dropped project folder added: begun, each file sent at its place, finished (or given up). */
+  incomingStart: (name: string) => call<{ token: string }>('POST', '/api/incoming', { name }),
+  incomingFile: (token: string, path: string, bytes: Blob) => call<{ ok: boolean }>('PUT', `/api/incoming/${token}?path=${encodeURIComponent(path)}`, undefined, bytes),
+  incomingFinish: (token: string) => call<ProjectInfo>('POST', `/api/incoming/${token}/finish`),
+  incomingCancel: (token: string) => call<{ ok: boolean }>('DELETE', `/api/incoming/${token}`),
+  /** (D614) The whole project copied into a folder elsewhere (a copy made there before replaced). */
+  copyProjectTo: (id: string, folder: string) => call<{ dir: string; replaced: boolean }>('POST', `${p(id)}/copy-to`, { folder }),
   duplicateProject: (id: string) => call<ProjectInfo>('POST', `${p(id)}/duplicate`),
   deleteProject: (id: string) => call<DeletedProject>('POST', `${p(id)}/delete`),
   projectDetails: (id: string) => call<ProjectDetails>('GET', `${p(id)}/details`),
@@ -88,6 +110,9 @@ export const Api = {
     if (!res.ok) throw new ApiError(res.status, `The project's picture was not kept (${res.status})`);
   },
   removeOwnThumbnail: (id: string) => call<{ ok: boolean }>('DELETE', `${p(id)}/thumbnail?own=1`),
+  /** (D613) How many other windows work on a project; `here`: this one says it has it open (and whether only looking). */
+  presence: (id: string, here?: { looking: boolean }) => call<{ others: number }>(here ? 'POST' : 'GET', `${p(id)}/presence?window=${WINDOW_ID}`, here),
+  presenceGone: (id: string) => call<{ others: number }>('DELETE', `${p(id)}/presence?window=${WINDOW_ID}`),
   open: (id: string) => call<{ id: string; snapshot: Snapshot; journal: JournalState; dir: string }>('GET', p(id)),
   recover: (id: string) => call<{ restoredFrom: string; damagedFolder: string }>('POST', `${p(id)}/recover`),
   recoverPreview: (id: string) => call<{ backup: { createdAt: string; maps: number; countries: number; events: number } | null }>('GET', `${p(id)}/recover`),
