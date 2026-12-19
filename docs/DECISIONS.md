@@ -61,6 +61,42 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D620. The four browser suites green after D600–D619; three small faults mended (19 December 2026)
+
+**Plan.** Run the four browser suites after the two merges (D600–D619) and mend what they and the helpers found; each
+failure judged: the test out of date with an intended change, or the app at fault (the app mended, nothing removed).
+
+**Found and mended in the app.**
+- *A list's rows out of reach.* In a small group (the workflows test puts every list in a group of its own down the
+  left), the Events list's filter box and its "hidden by the group filter" line (made a button by D608, a little taller)
+  took the whole group, leaving its rows and "+ Event" no height: nothing could be scrolled to them (four steps
+  failed: event groups, working with many, branches, event types). Now a list keeps at least 64 pixels for its rows and
+  the panel scrolls instead.
+- *Where one was looking not kept on a reload.* The view (the group filter, the date, the camera) was written half a
+  second after the *last* change; the window's small steady changes could put it off past a reload (the event-groups
+  step failed about one run in two, alone). Now it is written half a second after the first change not yet kept, and at
+  once as the page goes.
+- *Alt and a letter on the star map's screen* (D609's File, Events, Help): Alt+F, Alt+E, Alt+H open them; the arrows go
+  from one to the next among the star map's own menus.
+- *Contours of flat maps in feet or miles* (D619 left them in metres): the lines at round feet (Auto picks 5, 10,
+  25 ft…), labelled in feet, the spot heights too; the Contours choice reads "Auto (10 ft)", "every 25 ft"; the legend
+  and the GeoPackage's lines are the map's own. Kept in metres as before (a map in metres is unchanged).
+- *The chosen start card of a new star map* went solid blue under the pointer (the general rule for a chosen button):
+  it stays a card with its blue frame.
+- *Planet Studio's first picture worked out twice* (D619): drawn at 720 pixels, then at once again at the size shown
+  (a third of a second later); the "Every slider" step waited for a picture of the first size. Its size is now taken
+  before anything is drawn.
+
+**Test out of date (one).** The studios step looked for the Timeline page's group of tabs by its old name; D607 put
+the story line among them (`dock-stack-timeline-story-line-event-table-event-outline`).
+
+**Checked.** Type check, `npm test` (1,367), build. Vertical slice 25 of 25, star map 20 of 20, city maps 11 of 11,
+workflows: see below. Test browser at 1,916 × 1,118: a map in feet (contour labels 150 and 200, spot heights to
+214 ft; the choice's words), the star cards (the chosen one under the pointer), Alt+F/E/H on a star map.
+
+**Not a fault of the app.** Runs where a project "is open in another window" was asked after a reload: test runs of
+mine left running had their browsers still talking to the next run's service on the same port. Stopped; not seen since.
+
 ### D619. One sea-level table; Copies; the map's unit in every tool; the Planet Studio picture at its size (mapstudio-115, flatcity-21, flatcity-92, planets-38; planets-82 left; 19 December 2026)
 
 **Plans.** (1) mapstudio-115: a flat map's Ground tool showed "Sea level", "From 2000" rows and "+ Sea level from a

@@ -7181,7 +7181,7 @@ try {
     assert.equal(await store('s.pageNow()'), 'timeline');
     { const v = (await box('[data-testid="dock-stack-viewer"]')).height, g = (await box('[data-testid^="dock-stack-groups"]')).height;
       assert.ok(Math.abs(v - g) < 40, `the small map half its column (D553: ${v} and ${g})`); }
-    assert.ok((await box('[data-testid="dock-stack-timeline-event-table-event-outline"]')).height > 1.6 * (await box('[data-testid="dock-stack-viewer"]')).height, 'the timeline (with the table, D242) takes the room');
+    assert.ok((await box('[data-testid="dock-stack-timeline-story-line-event-table-event-outline"]')).height > 1.6 * (await box('[data-testid="dock-stack-viewer"]')).height, 'the timeline (with the story line, D607, and the table, D242) takes the room');
     assert.equal(await page.getByTestId('tool-strip').count(), 0);
     assert.equal(await page.getByTestId('options-bar').count(), 0);
     assert.equal(await store('s.tool'), 'select');

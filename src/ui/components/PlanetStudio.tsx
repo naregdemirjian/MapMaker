@@ -5,7 +5,7 @@
 // A planet always on screen (D257): seen from space from the moment the studio opens, its history made by itself
 // whenever what the land is made from changes, and what the picture waits for said over it.
 import { pictureWidth } from '../studio-size.ts';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../store.ts';
 import { definitionFromPreset, newDefinition, definitionProblems, PRESETS, WORLD_KINDS, EARTH_WATER_KM, type PlanetDefinition, type PresetId, type GeoEventKind, type GeoEvent } from '../../planet/model/definition.ts';
 import { derive, type Derived, type WaterFate } from '../../planet/model/physics.ts';
@@ -392,6 +392,12 @@ export function PlanetStudio() {
   // (D619, planets-38) The picture fills the free middle and is worked out at the size it is shown (720 to 1,440 pixels
   // across, in steps of 90), a moment after the window stops changing: sharp, not a small picture stretched.
   const [px, setPx] = useState(720);
+  // ((D620) Its first size taken before anything is drawn, so that the first picture is not worked out at 720 pixels
+  // and again at once at the size shown.)
+  useLayoutEffect(() => {
+    const el = canvas.current?.parentElement;
+    if (el && el.clientWidth > 0) setPx(pictureWidth(el.clientWidth, window.devicePixelRatio || 1));
+  }, []);
   useEffect(() => {
     const el = canvas.current?.parentElement;
     if (!el || typeof ResizeObserver === 'undefined') return;

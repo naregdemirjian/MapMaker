@@ -1299,17 +1299,29 @@ export class AppStore {
     this.notifyLive();
   }
 
-  /** Remember where the user was looking (per project, in this browser), so reopening returns there. */
+  /**
+   * Remember where the user was looking (per project, in this browser), so reopening returns there. (D620) Half a second
+   * after the first change not yet kept, not after the last: the window's steady small changes (a toast, the saving
+   * note) no longer put it off again and again; and at once as the window goes (`saveViewNow`, main.tsx).
+   */
   private saveViewSoon() {
     const id = this.projectId;
-    if (!id) return;
-    clearTimeout(this.viewTimer);
+    if (!id || this.viewTimer !== undefined) return;
     this.viewTimer = setTimeout(() => {
+      this.viewTimer = undefined;
       if (this.projectId !== id) return;
+      this.saveViewNow();
+    }, 500);
+  }
+  /** (D620) The view kept now (as the window closes or reloads). */
+  saveViewNow() {
+    const id = this.projectId;
+    if (!id) return;
+    {
       try {
         localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
       } catch { /* storage may be unavailable */ }
-    }, 500);
+    }
   }
 
   /** (D496) What was chosen when the project was last left: chosen again as it opens. */
