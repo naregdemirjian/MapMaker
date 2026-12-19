@@ -91,6 +91,8 @@ export function deleteFlat(ids: readonly string[]): boolean {
   return done;
 }
 function addOnLevel(world: World, things: NewThing[], label?: string) { return addThings(world, store.spaceId, onLevel(world, things), label); }
+/** (Bringing in, the flat maps' later step 2) Things from a file, as anything made here: in the year worked in, on the level in front. */
+export const ontoHere = (world: World, things: NewThing[]): NewThing[] => onLevel(world, things);
 
 export function flatThingAt(view: View, p: Pt): string | null { return flatThingsAt(view, p, true)[0] ?? null; }
 /** (citybuild-37) Every thing under a place of the view, the one a click takes first, then the next (a house, its lot, the land). */

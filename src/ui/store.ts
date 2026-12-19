@@ -104,6 +104,7 @@ export type DialogName =
   | 'event-types'
   | 'galaxy-studio'
   | 'flat-send'
+  | 'flat-bring'
   | 'flat-library'
   | 'flat-look'
   | 'getting-started'
