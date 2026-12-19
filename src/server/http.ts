@@ -96,6 +96,13 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   sendText(res, status, JSON.stringify(body));
 }
 
+/** (D615) A kept JPEG, or 204 when there is none. */
+function sendPicture(res: ServerResponse, bytes: Buffer | null): void {
+  if (!bytes) { res.writeHead(204, { 'cache-control': 'no-store' }); res.end(); return; }
+  res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': bytes.length, 'cache-control': 'no-cache' });
+  res.end(bytes);
+}
+
 /** Send JSON that is already text. */
 function sendText(res: ServerResponse, status: number, text: string): void {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -446,6 +453,8 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
         return send(res, 201, db.createVersion(body.label?.trim() || 'Saved version'));
       }
       if (parts[5] === 'restore' && method === 'POST') return send(res, 200, db.restoreVersion(Number(parts[4])));
+      // (D615, dialogs-44) The picture kept with it (none: 204).
+      if (parts[5] === 'picture' && method === 'GET') return sendPicture(res, db.versionPicture(Number(parts[4])));
       // (dialogs-75, D555) Renamed or removed.
       if (parts.length === 5 && method === 'PATCH') {
         const body = await json<{ label: string }>(req);
@@ -455,6 +464,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (parts.length === 5 && method === 'DELETE') { db.deleteVersion(Number(parts[4])); return send(res, 200, db.versions()); }
     }
     if (action === 'backups') {
+      if (parts[4] === 'picture' && method === 'GET') return sendPicture(res, db.backupPicture(url.searchParams.get('name') ?? ''));
       if (parts[4] === 'restore' && method === 'POST') return send(res, 200, db.restoreBackup(url.searchParams.get('name') ?? '', url.searchParams.get('when') ?? ''));
       if (method === 'GET') return send(res, 200, db.backups());
       if (method === 'POST') return send(res, 201, db.backupNow());

@@ -61,6 +61,23 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D615. A picture of the project before Restore (dialogs-44; 19 December 2026)
+
+**Plan.** What the user sees: Restore in Versions and backups first shows a small picture of the project as it was at
+that version or backup, above what changed since (D589). How: no picture was kept with a version, and drawing a stored
+version off-screen has no cheap way; so the project's own picture (the one its Projects tile shows) is now copied
+beside each version's and backup's file as it is made ("version-00003.jpg" beside "version-00003.db"), a fresh one
+taken first when a version is kept from the open project (waited for 4 seconds at most). The question shows it; one
+made before this has none, and the question is as before. What could break: the backups' list (it reads only ".db"
+files), their pruning and a version's deletion (each takes its picture with it), Save a copy elsewhere (copies them).
+
+**What.** `ProjectDb.pictureBeside`, `versionPicture`, `backupPicture`; the service's `versions/<id>/picture` and
+`backups/picture?name=` (204 when none); `store.pictureNow` (Ctrl+S's version too); `RestorePicture` in the question.
+
+**Checked.** `test/version-pictures.test.ts` (a version keeps the picture of its moment, a backup its own, none before
+any picture, a strange name refused, deleted with its version). A scratch browser run: a version saved on a new Earth,
+Restore: the picture shown (640 px), one picture looked at.
+
 ### D616. A project's folder dropped on the Projects window (start-40; 19 December 2026)
 
 **Plan.** What the user sees: a project received from someone (its "….mapmaker" folder, from a USB stick, a synced

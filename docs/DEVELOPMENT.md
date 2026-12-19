@@ -15,6 +15,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 - **Two windows (D613)**: the service counts windows with a project open (`server/presence.ts`); the second is asked, Only look (`lookingOnly`), lines at the top (`ElsewhereNotice`).
 - **Save a copy elsewhere (D614)**: Versions and backups copies the whole project into a chosen folder (`ProjectRegistry.copyTo`).
 - **A project's folder dropped (D616)**: on the Projects window, read through the folder entries and sent file by file (`ui/project-drop.ts`, the service's `incoming`).
+- **A picture before Restore (D615)**: the project's picture kept beside each version and backup (`pictureBeside`), shown in the Restore question.
 - **Stage 5, same words (D597)**: variants, the starting map, ⑂ Branches named alike; maps and today's places in Find; File › Show the exports folder; long menus scroll; a map's copy opens at its view.
 - **Stage 5, same words (D596)**: the Timeline's words (deep-time ruler in years ago, speeds in words, + Group asks); `createShot(from)` and + Shot ▾; "New map…", "Plain map", "Theme", "Photo-like picture…" everywhere; ↗ on every jump.
 - **Stage 5, same words (D595)**: the land tools' names and keys alike on star maps; keys in the tool column's corners, names behind its "Aa" (`shortToolName`); Give to by 1–9, 0 and I (`ui/give-keys.ts`); "Each stroke" on the land tools' bar (`setAlways` in `answers.ts`); one word per thing in lists and menus.

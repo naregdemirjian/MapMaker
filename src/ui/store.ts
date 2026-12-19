@@ -2364,6 +2364,7 @@ export class AppStore {
     try {
       await this.flush();
       const label = this.journal.undoLabel ? `After “${this.journal.undoLabel}”` : 'Version';
+      await this.pictureNow();
       await Api.createVersion(id, label);
       this.result(`Version kept: ${label}. File › Versions and backups… returns to it.`);
     } catch (e) { this.toast(`The version could not be saved: ${(e as Error).message}`, 'error'); }
@@ -2634,6 +2635,14 @@ export class AppStore {
 
   /** Called as a project is closed, while it is still there (its small picture is taken, D372). */
   beforeClose: (() => void) | null = null;
+  /** (D615) The project's picture taken now (before a version is kept, so that the version keeps it), set by thumbnail.ts. */
+  freshPicture: (() => Promise<void>) | null = null;
+  /** (D615) A picture taken now, waited for at most a few seconds (a version is never held up long for it). */
+  async pictureNow(): Promise<void> {
+    const take = this.freshPicture;
+    if (!take) return;
+    await Promise.race([take().catch(() => undefined), new Promise((r) => setTimeout(r, 4000))]);
+  }
   /** When a project's small picture was last kept (the projects page fetches them anew). */
   thumbsAt = 0;
 

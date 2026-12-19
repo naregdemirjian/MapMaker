@@ -541,6 +541,13 @@ export function stamp(iso: string): string {
   return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, ${time}`;
 }
 
+/** (D615) A version's or backup's picture, left out when none was kept with it (older ones). */
+function RestorePicture({ src }: { src: string }) {
+  const [none, setNone] = useState(false);
+  if (none) return null;
+  return <img className="restore-picture" src={src} alt="The project as it was then" onError={() => setNone(true)} onLoad={(e) => { if (!(e.target as HTMLImageElement).naturalWidth) setNone(true); }} data-testid="restore-picture" />;
+}
+
 export function VersionsDialog({ project, onClose }: { project?: { id: string; name: string }; onClose?: () => void } = {}) {
   const s = useStore();
   const id = project?.id ?? s.projectId;
@@ -563,7 +570,7 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
   useEffect(() => { void refresh(); }, []);
   const save = async () => {
     try {
-      if (!other) await s.flush();
+      if (!other) { await s.flush(); await s.pictureNow(); }
       // (Unnamed: after the last change made before it; the time stands beside it in the list.)
       await Api.createVersion(id!, label.trim() || (!other && s.journal.undoLabel ? `After “${s.journal.undoLabel}”` : 'Version'));
     } catch (e) { s.toast(`The version could not be saved: ${why(e)}`, 'error'); return; }
@@ -629,16 +636,19 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
     await refresh();
   };
   // (dialogs-44) Before Restore: what going back undoes, the changes made since (named as in Undo), then Restore.
-  const [asking, setAsking] = useState<{ key: string; what: string; run: () => Promise<void>; changes: string[] | null; more: number } | null>(null);
-  const ask = async (key: string, what: string, since: (h: { seq: number; created_at: string }) => boolean, run: () => Promise<void>) => {
-    setAsking({ key, what, run, changes: null, more: 0 });
+  const [asking, setAsking] = useState<{ key: string; what: string; run: () => Promise<void>; changes: string[] | null; more: number; picture?: string } | null>(null);
+  const ask = async (key: string, what: string, since: (h: { seq: number; created_at: string }) => boolean, run: () => Promise<void>, picture?: string) => {
+    setAsking({ key, what, run, changes: null, more: 0, picture });
     let changes: string[] = [];
     try { changes = (await Api.history(id!)).filter((h) => h.state === 'done' && since(h)).map((h) => h.label); } catch { /* unread: the question without the list */ }
     setAsking((a) => (a?.key === key ? { ...a, changes: changes.slice(0, 6), more: Math.max(0, changes.length - 6) } : a));
   };
-  const restore = (v: VersionInfo) => ask(`v${v.id}`, `“${v.label}”`, (h) => h.seq > v.journal_seq, () => applyRestore(`“${v.label}”`, () => Api.restoreVersion(id!, v.id), true));
+  const pic = `/api/projects/${encodeURIComponent(id ?? '')}`;
+  const restore = (v: VersionInfo) => ask(`v${v.id}`, `“${v.label}”`, (h) => h.seq > v.journal_seq, () => applyRestore(`“${v.label}”`, () => Api.restoreVersion(id!, v.id), true), `${pic}/versions/${v.id}/picture`);
   const askBox = (key: string) => asking?.key === key && (
     <div className="restore-ask" data-testid="restore-ask">
+      {/* (D615, dialogs-44) The project's picture as it was then (kept with the version or backup since 19 December 2026). */}
+      {asking.picture && <RestorePicture src={asking.picture} />}
       <div>Go back to {asking.what}? The whole project, every map in it, returns to that moment.</div>
       {asking.changes === null ? <div className="muted">Reading what changed since…</div>
         : asking.changes.length ? <><div className="muted">This takes back {asking.changes.length + asking.more === 1 ? 'the change' : `the ${asking.changes.length + asking.more} changes`} made since:</div>
@@ -659,7 +669,7 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
     try { setVersions(await Api.deleteVersion(id!, v.id)); s.result(`Deleted the version “${v.label}”.`); } catch (e) { s.toast(`The version could not be deleted: ${why(e)}`, 'error'); }
   })() });
   // (D498, continuity-24) The step is named with the time as written here, by this computer's clock: one backup, one time.
-  const restoreBackup = (b: BackupInfo) => { const when = stamp(b.created_at); return ask(b.file, `the backup from ${when}`, (h) => h.created_at > b.created_at, () => applyRestore(`the backup from ${when}`, () => Api.restoreBackup(id!, b.file.split(/[\\/]/).pop()!, when), true)); };
+  const restoreBackup = (b: BackupInfo) => { const when = stamp(b.created_at), name = b.file.split(/[\\/]/).pop()!; return ask(b.file, `the backup from ${when}`, (h) => h.created_at > b.created_at, () => applyRestore(`the backup from ${when}`, () => Api.restoreBackup(id!, name, when), true), `${pic}/backups/picture?name=${encodeURIComponent(name)}`); };
   return (
     <Modal title={other ? `Versions and backups of “${project!.name}”` : 'Versions and backups'} onClose={close} wide testId="versions">
       <p className="muted">Saved as you work; versions are named restore points.</p>

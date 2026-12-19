@@ -78,4 +78,5 @@ export function watchThumbnails(): void {
     }, 20_000);
   });
   store.beforeClose = () => { void takeThumbnail(); };
+  store.freshPicture = takeThumbnail;
 }
