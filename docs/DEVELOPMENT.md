@@ -119,6 +119,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Texts pass, list D (D564): about 370 words shortened or moved behind a faint ? (`Help`); `KindNote` takes a `tip`; `globeTip` (Links); the tool hints in `tools.ts` and the View hints in `map-views.ts` are the short ones.
   Stage 4, big additions: a sculpted stroke chosen with Select, moved, resized by its handle, deleted (D565: `terrain/stroke-edit.ts`, `StrokePanel`, selection `stroke`).
   A country's label dragged and turned on the Looks page, kept as its label's `at` and `angle`, drawn `pinned` (D566).
+  Drawings on a layer, over the whole map, cut by no border (D567: `drawingsOfOwner`, `drawTarget`, the layer's `drawings`).
 - **Menus, bars, the start and windows (stage 3j)**: step 3j.1 (D552): `window-drag.ts` (every `.modal` moves by its
   title row, kept by name); `DialogFrame side`; `store.autoNamed`, `renameOpenProject`, `vertexAnswer`, `showPart`;
   `firstMapOnly` (Dock.tsx); `lastChoices`/`keepChoices` (AddCountries.tsx) keep a window's last choices.

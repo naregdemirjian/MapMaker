@@ -61,6 +61,31 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D567. Drawings over the whole map, on a layer, not cut by a country's borders (19 December 2026)
+
+**Why.** Interface review, stage 4 (looks-93): every drawing (pen, shapes, brush, text) belonged to one country and was
+cut at its borders; with nothing chosen the tools only showed a message. A symbol at sea or an arrow across borders
+could not be drawn.
+**Plan (before building).** The user sees: with a design tool on the Looks page, a press at sea (no country there and
+none chosen) draws over the whole map, on the layer worked on; a layer chosen in the Layers list draws on it the same
+way; with a country chosen, 'Draw over the whole map' in the options bar switches to its layer. The options bar says
+where it draws. Such a drawing is drawn over all the countries and their borders, under the names, shown with its
+layer. With Select a click on it chooses it (with its layer); its looks are those of any drawing (line, fill, opacity,
+blend, effects, texts), less 'pattern that follows the country'; it is among the layer's parts; Delete takes it away.
+Kept in the layer's style (`drawings`), so kept projects are as before. What could break: a country's drawings (same
+commands), the layer's other looks (kept), patterns (a layer has none).
+**What.** The drawing commands take a country or a layer (`drawnOn` returns the owner; `drawingsOfOwner`); a layer's
+drawing is always 'fixed' (a pattern refused). The renderer paints the layers' drawings before the areas, lines and
+points (the `features` pass), clipped only to the globe's disc. `drawingNow`, `drawTarget`, `store.drawOwner`, the
+Looks panel, the parts, the effects given to a drawing and the click that chooses one accept a layer.
+(With it, for D566: a country's Label part says 'placed by hand' and no longer counts a place as a look of its own.)
+**Checked.** `test/drawings.test.ts` (one test more: on a layer, its other looks kept, never a pattern). In the test
+browser on a project with countries: a rectangle drawn on unclaimed land with nothing chosen went to the layer, the
+options bar said so; a country chosen, 'Draw over the whole map', a rectangle across several countries drawn whole
+(picture looked at: not cut); with Select a click on the first chose it, its looks shown, Delete took it away. Type
+check, `npm test`, build.
+**Not done.** No separate 'map itself' owner: a map always has a layer, and the layer is what is shown or hidden.
+
 ### D566. A country's label put by hand and turned, kept with the country (19 December 2026)
 
 **Why.** Interface review, stage 4 (looks-55): labels were placed only by the map; putting a name where you want it is

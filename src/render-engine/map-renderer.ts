@@ -3022,6 +3022,17 @@ export class MapRenderer {
     if (placesText) this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut);
     // Areas, lines and points of the feature layers, over the territories and under the names. (Drawn after the
     // names are placed, D353, so that an area's or a point's name keeps off them; the names are drawn over.)
+    // (D567, looks-93) Drawings by hand on a layer itself: over the whole map, cut by no border, under the names; shown
+    // with their layer, the lowest layer's first.
+    if (opts.passes.has('features')) {
+      const drawn = opts.layerIds.map((id) => world.get('layer', id)).filter((l) => l?.space_id === spaceId).map((l) => drawingsOf(parseJSON<{ drawings?: unknown }>(l!.style, {}).drawings).filter((d) => drawingShows(d) && d.mode === 'land')).filter((list) => list.length);
+      if (drawn.length) {
+        ctx.save();
+        if (clipSphere) ctx.clip(sphere);
+        for (const list of drawn) paintDrawings(ctx, this.scratch(ctx), list, projectLL, u);
+        ctx.restore();
+      }
+    }
     if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, u, clipSphere ? sphere : null);
     else this.lastFeatures = [];
     // (D381) A flat map's roads, buildings, symbols, names, pictures on the screen and its sheet.

@@ -23,6 +23,13 @@ export interface Part { id: string; name: string; group: string; inner?: string;
 
 const on = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const political = (t?: string) => t === 'polity' || t === 'faction';
+/** (D567, looks-93) A layer's drawings by hand, over the whole map (the last drawn uppermost), as parts. */
+function layerDrawingParts(id: string): Part[] {
+  const s = store, w = s.lookWorld ?? s.world;
+  if (!w) return [];
+  return cmd.drawingsOfOwner(w, id).slice().reverse().map((d) => ({ id: `drawing:${d.id}`, name: d.name, group: 'drawing:fundamentals', holds: `over the whole map${d.stroke ? ', a line' : ''}${d.fill ? ', filled' : ''}`, chip: d.fill ?? d.stroke?.color, drawing: d.id,
+    shown: d.on, toggle: (v: boolean) => s.executeLooks((wd) => cmd.updateDrawing(wd, id, d.id, { on: v })) }));
+}
 
 /** What is designed, and its parts (null: nothing chosen that has looks). */
 export function partsOf(w: World, sel: ReturnType<typeof useStore>['selection']): { name: string; kind: string; parts: Part[] } | null {
@@ -36,7 +43,7 @@ export function partsOf(w: World, sel: ReturnType<typeof useStore>['selection'])
       const fx = look?.effects ?? [];
       const layer = w.get('layer', s.layerId);
       const pairs = layer?.kind === 'partition' ? (layerBordersOf(parseJSON<{ borders?: unknown }>(layer.style, {}).borders)?.pairs ?? []).filter((p) => p.a === e.id || p.b === e.id).length : 0;
-      const labelOwn = Object.keys(st.label ?? {}).filter((k) => k !== 'hidden' && k !== 'text').length;
+      const labelOwn = Object.keys(st.label ?? {}).filter((k) => k !== 'hidden' && k !== 'text' && k !== 'at' && k !== 'angle').length;
       const picture = st.fill && st.fill.kind !== 'color' ? (st.fill.kind === 'image' ? (st.fill.asset?.startsWith('data/flags/') ? 'a flag' : 'a picture') : 'a video') : null;
       const anyOn = fx.some((x) => x.on);
       return {
@@ -48,7 +55,7 @@ export function partsOf(w: World, sel: ReturnType<typeof useStore>['selection'])
           { id: 'effects', name: look ? 'Effects: its own' : 'Effects: same as its layer', group: 'entity:look', inner: '.country-look', holds: !look ? '' : fx.length ? fx.map((x) => EFFECT_NAMES[x.kind]).join(', ') : 'none',
             ...(look && fx.length ? { shown: anyOn, toggle: (v: boolean) => s.executeLooks((wd) => cmd.setCountryLook(wd, e.id, { ...look, effects: look.effects.map((x) => ({ ...x, on: v })) })) } : {}) },
           { id: 'border', name: 'Border', group: 'entity:look', inner: '.country-borders', holds: pairs ? on(pairs, 'special border', 'special borders') : 'as its layer\'s' },
-          { id: 'label', name: 'Label', group: 'entity:label', holds: st.label?.hidden ? 'hidden' : `${st.label?.text ? `“${st.label.text}”, ` : ''}${labelOwn ? 'its own look' : 'as all labels'}`,
+          { id: 'label', name: 'Label', group: 'entity:label', holds: st.label?.hidden ? 'hidden' : `${st.label?.text ? `“${st.label.text}”, ` : ''}${labelOwn ? 'its own look' : 'as all labels'}${st.label?.at ? ', placed by hand' : ''}`,
             shown: !st.label?.hidden, toggle: (v: boolean) => s.executeLooks((wd) => cmd.setEntityStyle(wd, e.id, { label: { ...(st.label ?? {}), hidden: v ? undefined : true } })) },
           // (Its drawings by hand, D251: the last drawn uppermost.) (looks-132) Named once.
           ...cmd.drawingsOfEntity(e).slice().reverse().map((d) => ({ id: `drawing:${d.id}`, name: d.name, group: 'drawing:fundamentals', holds: `${d.mode === 'pattern' ? 'repeated over it' : 'on the land'}${d.stroke ? ', a line' : ''}${d.fill ? ', filled' : ''}`, chip: d.fill ?? d.stroke?.color, drawing: d.id,
@@ -81,13 +88,14 @@ export function partsOf(w: World, sel: ReturnType<typeof useStore>['selection'])
     // (looks-99) A layer of areas, lines or points, or of conditions, has no look of its own: its things, each with theirs.
     if (isFeatureKind(l.kind) || l.kind === 'field') {
       const things = w.all('feature').filter((f) => f.layer_id === l.id);
-      return { name: l.name, kind: 'Layer', parts: things.slice(0, 12).map((f) => ({ id: `feature:${f.id}`, name: f.name || 'Unnamed', group: '', holds: 'its own look' })) };
+      return { name: l.name, kind: 'Layer', parts: [...layerDrawingParts(l.id), ...things.slice(0, 12).map((f) => ({ id: `feature:${f.id}`, name: f.name || 'Unnamed', group: '', holds: 'its own look' }))] };
     }
     const st = parseJSON<{ fill?: string; fillOpacity?: number; borders?: unknown; look?: unknown }>(l.style, {});
     const b = layerBordersOf(st.borders);
     return { name: l.name, kind: 'Layer', parts: [
       { id: 'fill', name: 'Fill and look', group: 'layer:fill', holds: `${({ solid: 'Solid', hatch: 'Stripes', cross: 'Crossed stripes', dots: 'Dots' } as Record<string, string>)[st.fill ?? 'solid'] ?? 'Solid'}, ${Math.round((st.fillOpacity ?? 0.78) * 100)} %${st.look ? ', with effects' : ''}` },
       { id: 'borders', name: 'Borders and front lines', group: 'layer:borders', holds: b?.between || b?.coast ? 'styled' : 'a plain line' },
+      ...layerDrawingParts(l.id),
     ] };
   }
   if (sel?.kind === 'feature') {
@@ -219,8 +227,8 @@ export function LookPartsPanel() {
               </li>
             ))}
           </ul>
-          {sel?.kind === 'entity' && (what.kind === 'Country' || what.kind === 'Faction') && (
-            <button className="small parts-add" onClick={() => { const cur = s.selection; if (cur?.kind !== 'entity') return; const id = s.executeLooks((wd) => cmd.addDrawing(wd, cur.id, { stroke: s.drawNew.stroke, fill: s.drawNew.fill })); if (id !== undefined) { s.set({ drawingId: id, tool: lastTool }); s.design(); } }}
+          {((sel?.kind === 'entity' && (what.kind === 'Country' || what.kind === 'Faction')) || sel?.kind === 'layer') && (
+            <button className="small parts-add" onClick={() => { const cur = s.selection; if (cur?.kind !== 'entity' && cur?.kind !== 'layer') return; const id = s.executeLooks((wd) => cmd.addDrawing(wd, cur.id, { stroke: s.drawNew.stroke, fill: s.drawNew.fill })); if (id !== undefined) { s.set({ drawingId: id, tool: lastTool }); s.design(); } }}
               title="A new drawing, part of its design, drawn on the map with the design tool used last" data-testid="parts-add-drawing">+ Drawing</button>
           )}
           {/* (looks-80) Shown once there are effects of its own to save. */}

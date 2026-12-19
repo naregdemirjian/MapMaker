@@ -1581,9 +1581,12 @@ export function MapView() {
     // (D533, looks-30) With no country chosen, the first press of a design tool chooses the country under it, and draws there.
     if (!presentation && e.button === 0 && (s.tool === 'draw-brush' || s.tool === 'draw-text' || s.tool === 'shape' || s.tool === 'draw-pen') && s.pageNow() === 'looks') {
       const sel = s.selection, ent = sel?.kind === 'entity' ? s.world?.get('entity', sel.id) : null;
-      if (!ent || (ent.type_id !== 'polity' && ent.type_id !== 'faction')) {
+      // (D567, looks-93) A layer chosen: drawn on over the whole map. Nothing chosen and no country under the press (at
+      // sea): drawn over the whole map too, on the layer worked on.
+      if (sel?.kind !== 'layer' && (!ent || (ent.type_id !== 'polity' && ent.type_id !== 'faction'))) {
         const under = countryAtPage(e.clientX, e.clientY);
         if (under) store.set({ selection: { kind: 'entity', id: under }, multi: null, drawingId: null });
+        else if (s.layerId && s.world?.get('layer', s.layerId)) store.set({ selection: { kind: 'layer', id: s.layerId }, multi: null, drawingId: null });
       }
     }
     // The Brush (S8, D256): a stroke painted by hand, on the design of the country chosen.
@@ -2185,9 +2188,17 @@ export function MapView() {
       // holding the place designed (the sea: nothing).
       if (store.pageNow() === 'looks' && s.tool === 'select') {
         const sel = store.selection, w = store.lookWorld ?? store.world!;
-        const own = sel?.kind === 'entity' ? cmd.drawingsOfEntity(w.get('entity', sel.id)) : [];
-        const hit = own.length ? drawingAt(own, (ll) => lonLatToScreen(view, ll[0], ll[1]) as DrawPt | null, [d.startX, d.startY], view.unit) : null;
+        const proj = (ll: DrawPt) => lonLatToScreen(view, ll[0], ll[1]) as DrawPt | null;
+        const own = sel?.kind === 'entity' || sel?.kind === 'layer' ? cmd.drawingsOfOwner(w, sel.id) : [];
+        const hit = own.length ? drawingAt(own, proj, [d.startX, d.startY], view.unit) : null;
         if (hit) { store.set({ drawingId: hit.id }); return; }
+        // (D567, looks-93) A drawing over the whole map, on a layer shown: chosen with its layer.
+        for (const id of w.all('layer').filter((l) => l.space_id === store.spaceId && l.visible).sort((a, b) => b.sort_order - a.sort_order).map((l) => l.id)) {
+          if (sel?.kind === 'layer' && sel.id === id) continue;
+          const list = cmd.drawingsOfOwner(w, id);
+          const h = list.length ? drawingAt(list, proj, [d.startX, d.startY], view.unit) : null;
+          if (h) { store.set({ selection: { kind: 'layer', id }, multi: null, drawingId: h.id }); return; }
+        }
         const at = screenToLonLat(view, d.startX, d.startY);
         const owner = at && store.engine && store.layerId ? store.engine.valueAtPoint(store.spaceId, store.layerId, lonLatToVec(at[0], at[1]), store.time) : null;
         store.set({ selection: owner ? { kind: 'entity', id: owner } : null });

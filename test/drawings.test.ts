@@ -193,3 +193,28 @@ test('the brush (D256): a stroke made light, then smooth through its points; a s
   assert.deepEqual(segs.at(-1)!.to.map(Math.round), [200, Math.round(20 * Math.sin(200 / 30))]);
   assert.equal(brushPath([[5, 5]], unproject), null);
 });
+
+test('a drawing on a layer itself (D567, looks-93): over the whole map, its own drawings, never a pattern, its other looks kept', () => {
+  const { world, a } = project0();
+  const layer = world.all('layer')[0];
+  assert.ok(layer, 'the project has a layer');
+  const before = JSON.parse(layer.style || '{}');
+  const arrow = { kind: 'path' as const, closed: false, anchors: [{ p: [-20, 0] as LL }, { p: [20, 5] as LL }] };
+  const id = cmd.addDrawingShape(world, layer.id, null, arrow, { stroke: { color: '#ffffff', width: 4 } }).result;
+  const list = cmd.drawingsOfOwner(world, layer.id);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].mode, 'land');
+  assert.deepEqual(list[0].shapes[0], arrow);
+  assert.deepEqual(cmd.drawingsOfOwner(world, a), [], 'the country has none of it');
+  const after = JSON.parse(world.get('layer', layer.id)!.style);
+  for (const [k, v] of Object.entries(before)) assert.deepEqual(after[k], v, `the layer's ${k} kept`);
+  // (A layer's drawing follows no country: never a pattern.)
+  cmd.updateDrawing(world, layer.id, id, { mode: 'pattern', tile: [10, 10] });
+  assert.equal(cmd.drawingsOfOwner(world, layer.id)[0].mode, 'land');
+  assert.throws(() => cmd.setDrawing(world, layer.id, id, { ...list[0], mode: 'pattern', tile: [10, 10] }, 'x'), /follows no country/);
+  cmd.addDrawing(world, layer.id);
+  cmd.removeDrawing(world, layer.id, id);
+  assert.equal(cmd.drawingsOfOwner(world, layer.id).length, 1);
+  assert.deepEqual(cmd.drawingsOfOwner(world, 'nothing'), []);
+  assert.throws(() => cmd.addDrawingShape(world, 'nothing', null, arrow), /no longer exists/);
+});

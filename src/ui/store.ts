@@ -12,7 +12,7 @@ import { flatten, anchorIndices, type Anchor } from './bezier-path.ts';
 import { World } from '../world-model/world.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
 import { defaultShot, shotTransitions, type ShotSettings, type Ease } from '../presentation/sequence.ts';
-import { takeLockedSkipped, lockedSkippedIds, updateSequence, createSequence, addDrawingShape, drawingsOfEntity, removeDrawing, type CommandResult } from '../domain/commands.ts';
+import { takeLockedSkipped, lockedSkippedIds, updateSequence, createSequence, addDrawingShape, drawingsOfOwner, removeDrawing, type CommandResult } from '../domain/commands.ts';
 import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind, type LL as DrawLL } from '../domain/drawings.ts';
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
 import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
@@ -2080,10 +2080,11 @@ export class AppStore {
    * new one over its others (then chosen), made with the line and fill set for a new drawing. One undo step.
    */
   drawShape(shape: DrawShape) {
-    const sel = this.selection, w = this.lookWorld ?? this.world;
-    const e = sel?.kind === 'entity' && w ? w.get('entity', sel.id) : null;
-    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country first: click it with Select.'); return; }
-    const chosen = this.drawingId ? drawingsOfEntity(e).find((d) => d.id === this.drawingId) ?? null : null;
+    // (D567, looks-93) A country's design, or a layer's drawings over the whole map.
+    const e = this.drawOwner();
+    if (!e) { this.toast('Choose a country first: click it with Select.'); return; }
+    const w = (this.lookWorld ?? this.world)!;
+    const chosen = this.drawingId ? drawingsOfOwner(w, e.id).find((d) => d.id === this.drawingId) ?? null : null;
     // (A pattern, D254, holds a tile, not the land: laid on the land again to be drawn into.)
     if (chosen?.mode === 'pattern') { this.toast(`"${chosen.name}" is a pattern that follows ${e.name}: lay it on the land (in its Looks) to draw into it.`); return; }
     const into = chosen ? chosen.id : null;
@@ -2092,16 +2093,21 @@ export class AppStore {
   }
   /** (D533) Whether the Text tool can write on a design now (a country chosen), else why not, said. */
   writeTextCheck(): boolean {
-    const sel = this.selection, w = this.lookWorld ?? this.world;
-    const e = sel?.kind === 'entity' && w ? w.get('entity', sel.id) : null;
-    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country first: click it with Select.'); return false; }
+    if (!this.drawOwner()) { this.toast('Choose a country first: click it with Select.'); return false; }
     return true;
+  }
+  /** (D567) What the design tools draw on: the country chosen, or the layer chosen (over the whole map); its name. */
+  drawOwner(): { id: string; name: string } | null {
+    const sel = this.selection, w = this.lookWorld ?? this.world;
+    if (!w) return null;
+    if (sel?.kind === 'layer') { const l = w.get('layer', sel.id); return l ? { id: l.id, name: `the layer "${l.name}" (over the whole map)` } : null; }
+    const e = sel?.kind === 'entity' ? w.get('entity', sel.id) : null;
+    return e && (e.type_id === 'polity' || e.type_id === 'faction') ? { id: e.id, name: e.name } : null;
   }
   /** Words written at a place with the Text tool (D253), asked for, then drawn as a shape is. */
   async writeText(at: DrawLL) {
-    const sel = this.selection, w = this.lookWorld ?? this.world;
-    const e = sel?.kind === 'entity' && w ? w.get('entity', sel.id) : null;
-    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country first: click it with Select.'); return; }
+    const e = this.drawOwner();
+    if (!e) { this.toast('Choose a country first: click it with Select.'); return; }
     const words = await this.askText('Text', `The words, written on the design of ${e.name}`, '', 'Write');
     if (words) this.drawShape({ kind: 'text', at, text: words, ...this.textStyle, angle: 0 });
   }

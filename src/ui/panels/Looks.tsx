@@ -496,7 +496,7 @@ export function LooksPanel() {
       {/* (looks-16, -60) The map's own look: a map of space's stars, sky, lines and names; another map's terrain, relief, lakes and what is shown. */}
       {whole === 'map' && (space && isSpaceMap(space) ? <div className="panel" data-testid="looks-space"><SkyLookDialog inPanel /></div> : <div className="panel" data-testid="looks-map-itself"><h3>The map itself</h3><ShowDialog inPanel /></div>)}
       {sel?.kind === 'entity' && (multi ? <MultiLooks ids={multi} /> : drawingNow(s) ? <DrawingLooks owner={sel.id} drawing={drawingNow(s)!.drawing} /> : <EntityLooks id={sel.id} />)}
-      {sel?.kind === 'layer' && <LayerLooks id={sel.id} />}
+      {sel?.kind === 'layer' && (drawingNow(s) ? <DrawingLooks owner={sel.id} drawing={drawingNow(s)!.drawing} /> : <LayerLooks id={sel.id} />)}
       {sel?.kind === 'feature' && <FeatureLooks id={sel.id} />}
       {sel?.kind === 'event' && <EventLooks id={sel.id} />}
       {sel?.kind === 'group' && <GroupLooks id={sel.id} />}
