@@ -309,7 +309,7 @@ export function MapGallery() {
         <span className="map-card-name">{k.name}{isGroup(k.id) && <span className="map-card-more" aria-hidden="true">{"\u00a0›"}</span>}</span>
         {/* (start-54) The badge on a line of its own (the title stays whole); its ? opens the note on a click too. */}
         {k.beta && <span className="beta" title={k.beta} data-testid={`beta-${k.id}`} role="button" tabIndex={0}
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); setBetaOpen(betaOpen === k.id ? null : k.id); }}
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (!on) (isGroup(k.id) ? open(k.id) : pick(k.id as MapKind)); setBetaOpen(betaOpen === k.id ? null : k.id); }}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setBetaOpen(betaOpen === k.id ? null : k.id); } }}>Beta <span className="beta-q">?</span></span>}
         <span className="map-card-blurb" title={typeof k.blurb === 'string' ? k.blurb : undefined}>{k.blurb}</span>
         {k.beta && betaOpen === k.id && <span className="map-card-beta-note" data-testid={`beta-note-${k.id}`}>{k.beta}</span>}

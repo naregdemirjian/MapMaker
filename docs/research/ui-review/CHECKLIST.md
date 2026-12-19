@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**1998 done, 15 not kept, 4 to do** of 2017.
+**1999 done, 15 not kept, 3 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -43,7 +43,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 3f.1 | Space maps, planets and the Galaxy Studio | 31 | 31 |
 | 3f.2 | Space maps, planets and the Galaxy Studio | 31 | 30 |
 | 3f.3 | Space maps, planets and the Galaxy Studio | 31 | 31 |
-| 3f.4 | Space maps, planets and the Galaxy Studio | 31 | 30 |
+| 3f.4 | Space maps, planets and the Galaxy Studio | 31 | 31 |
 | 3f.5 | Space maps, planets and the Galaxy Studio | 31 | 31 |
 | 3f.6 | Space maps, planets and the Galaxy Studio | 31 | 31 |
 | 3f.7 | Space maps, planets and the Galaxy Studio | 30 | 30 |
@@ -1268,7 +1268,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `planets-71` P3 words: Where the gallery's quick planets and the studio's kinds are alike, give them the same name: the gallery's 'Oc… — Done in step 3f.4
 - [x] `planets-78` P3 change: Reopen the studio at the step and picture layer last used. — Done in step 3f.4
 - [x] `planets-79` P3 add: Add keys: 1 to 8 for the steps, Space to play the history, arrows to step through it. — Done in step 3f.4
-- [ ] `planets-82` P3 fault: Along the map's top and bottom edges the polar coast is drawn as a row of black dots and short dark dashes.
+- [x] `planets-82` P3 fault: Along the map's top and bottom edges the polar coast is drawn as a row of black dots and short dark dashes. — D621
 - [x] `planets-85` P3 fault: When the first history is done, tipping-point marks appear under the sliders and push the whole column down by… — Done in step 3f.4
 
 ## 3f.5. Space maps, planets and the Galaxy Studio

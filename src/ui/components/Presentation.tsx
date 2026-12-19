@@ -222,7 +222,12 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
     // (present-61) Headed as its tab, one short line; (present-58) on the Export page what needs no shot is still here.
     return <div className="shot-settings"><div className="panel">
       <h3>{only === 'export' ? 'Export' : 'Shot'}</h3>
-      <p className="muted" data-testid="no-shot-line">{only === 'export' ? 'Choose a shot on the left to export it.' : 'Choose a shot on the left.'}</p>
+      <p className="muted" data-testid="no-shot-line">{(() => {
+        // (D622) The list on the left may be folded to a strip: say where the shots are, or that there are none.
+        const none = !w.all('sequence').length;
+        return only === 'export' ? (none ? 'No shots yet: + Shot, below, makes one to export.' : 'Choose a shot to export: in the clips below, or in the Shots strip on the left.')
+          : none ? 'No shots yet: + Shot, below, makes one.' : 'Choose a shot: in the clips below, or in the Shots strip on the left.';
+      })()}</p>
       {only === 'export' && <NoShotExports />}
     </div></div>;
   }

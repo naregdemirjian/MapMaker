@@ -8,11 +8,11 @@ change it when the user changes a wish.
 - **The work is on the branch `claude/youthful-lovelace-81yw8i`** (14 December): every line folded there, to D481
   (D482). A pull request to `main` waits for the user. Base work on it, or on a branch from it named here.
   **`claude/new-features`** (16 December): D483 on.
-- **The interface review** (D485, D493, `docs/research/ui-review/`): 2,017 points, every text; all to be built (plan:
+- **The interface review** (D485, D493, `docs/research/ui-review/`): 2,017 points; built to D622, 3 left (plan:
   `docs/UI_REVIEW_PLAN.md`, D486). Check a screen there first.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D620.**
+  trying a thing again. **The next number is D623.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 

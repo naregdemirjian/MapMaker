@@ -116,7 +116,7 @@
 .star-screen .time-tools { flex: none; width: 196px; padding: 6px 8px; border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
 .star-screen .time-tools .line { display: flex; gap: 4px; }
 .star-screen .time-tools .line button { flex: 1; padding: 3px 4px; white-space: nowrap; }
-.star-screen .time-tools .line select { flex: 1; min-width: 0; width: auto; margin: 0; padding: 2px 4px; }
+.star-screen .time-tools .line select { flex: 2.2 1 0; min-width: 0; width: auto; margin: 0; padding: 2px 4px; }
 .star-screen .time-tools .marked { font-size: 12px; line-height: 1.35; }
 .star-screen .time-tools .marked button.link { display: block; }
 .star-screen .shot-timeline { display: flex; align-items: center; }

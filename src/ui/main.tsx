@@ -356,6 +356,8 @@ watchThumbnails();
 // it), and that it has gone as the page goes.
 setInterval(() => store.sayPresence(), 15_000);
 window.addEventListener('pagehide', () => {
+  // (D620) Where the user was looking kept at once, not half a second later (the page may be gone by then).
+  store.saveViewNow();
   const id = store.projectId;
   if (id) navigator.sendBeacon?.(`/api/projects/${encodeURIComponent(id)}/presence?window=${WINDOW_ID}`, new Blob([JSON.stringify({ gone: true })], { type: 'application/json' }));
 });

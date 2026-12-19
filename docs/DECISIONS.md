@@ -406,6 +406,92 @@ another galaxy never ends (one galaxy's maps on the card at a time; older, the p
 
 **Checked:** type check; `npm test`; the build; test browser: stills (9 identical), studio, keys, agree, drag, slices
 (new); pictures in `docs/research/galaxy-studio/step-2b/`.
+### D622. Final check of the interface review: six small faults (19 December 2026)
+
+**Plan.** The last look at both sizes (1,916 × 1,118; 1,366 × 768) found small faults. Mend each if cheap; Galaxy Studio and
+the faint zoom buttons (D495) left alone.
+
+**Done** (each looked at in the test browser at both sizes):
+1. **New-map gallery**: the Custom galaxy card's middle is its Beta "?" badge, which swallowed the click. It now picks the
+   card as well as opening its note (the same for Create a new planet and Earth through time, which had the same fault).
+2. **Looks page, the date twice**: the top bar's date chip (D553) was made for pages with no time bar; the Looks page's
+   stage bar (looks-1, D249) has its own ◀ date ▶. The chip is left out there (still shown on a space map's Looks page,
+   which has no stage bar).
+3. **Timeline's small map of a solar system, edge-on**: its own camera (`#preview`) began as the Earth's, level; now a
+   space map's begins as the main map's, from above at an angle.
+4. **Laptop: Shots | Export over the shot's title**: under 1,500 px the switch sits in the top left corner.
+5. **"Choose a shot on the left"** with the list folded to a strip, or no shots: the words now say "No shots yet: + Shot,
+   below, makes one", or point to the clips below and the Shots strip (also the status line).
+6. **Laptop, small ones**: the star map's play-speed box was 40 px wide, reading "5 )": it is wider now; the tab rows of
+   the shot's settings (All, Camera, Map look, Text, Sound) fit on one line.
+
+**Not mended.** "Story line design" still wraps to a second tab row in the Timeline page's right column at 1,366 px (it
+needs about 270 px; the column is 245; tabs wrapping rather than being cut is D553's choice). The star map's "Made Star
+map" message covers the timeline's right end for its few seconds (it is the usual message, and goes by itself).
+
+### D621. No black dots along a planet's polar coasts in Terrain (planets-82; 19 December 2026)
+
+**What a user sees.** On a generated planet's Terrain view, a coast near a pole carried a row of black dots and short
+dark dashes. Now it is shaded as any other coast (pictured before and after).
+
+**Found.** A fixed planet (Earth-like, Variation 7: the typed number makes the same planet every time, checked pixel
+for pixel in three runs), the same place twice (110° W and 100° E, 84° S, zoom 4). Trial 1, in the terrain's shader:
+with the eastward slope's division by the cosine of the latitude held at 0.6, the dots went. Cause: a planet's heights
+are laid out on a grid of longitude and latitude (2,048 × 1,024) from cells of even size; near a pole a column is a
+tenth of a row on the ground, so the planet's coast comes out in steps one column wide, and each step's side was lit
+as a cliff ten times steeper than a row's: black.
+
+**Done.** On a planet's heights only (a flag the store sets on the grids of generated planets and Planet Studio's,
+`evenCells`), the slope eastward is measured across at least the ground of half a row northward: from 60° of latitude,
+in full from 75°; nearer the equator nothing changes (the planet at the equator: no pixel changed by more than 3 of
+255). Drawing only: no planet's heights change.
+
+**Tried and not kept.** The same rule on every grid: the Earth's Antarctic and Greenland mountains came out smeared
+east-west (its heights there are truly that fine). With the flag the Earth's Terrain view is unchanged to the pixel.
+
+**The faint arcs over the sea** (the second report): not a drawing fault. On the same planet one arc crosses 37° E at
+10.4° N, and the heights there have a ridge one cell wide, some 150 m above the sea floor beside it: the planet's own
+sea floor (as D344's straight lines and wedges), drawn truly. Left with D344.
+
+**Checked.** Type check, `npm test`, build; the test browser on the planet (two places at 84° S, one at the equator)
+and on the Earth (Antarctica, Greenland: no change). Not looked at: a Planet Studio planet (the same shader and flag).
+The staircase of the coast itself near the poles stays (the grid's columns, as before; only its dark dots are gone).
+
+### D620. The four browser suites green after D600–D619; three small faults mended (19 December 2026)
+
+**Plan.** Run the four browser suites after the two merges (D600–D619) and mend what they and the helpers found; each
+failure judged: the test out of date with an intended change, or the app at fault (the app mended, nothing removed).
+
+**Found and mended in the app.**
+- *A list's rows out of reach.* In a small group (the workflows test puts every list in a group of its own down the
+  left), the Events list's filter box and its "hidden by the group filter" line (made a button by D608, a little taller)
+  took the whole group, leaving its rows and "+ Event" no height: nothing could be scrolled to them (four steps
+  failed: event groups, working with many, branches, event types). Now a list keeps at least 64 pixels for its rows and
+  the panel scrolls instead.
+- *Where one was looking not kept on a reload.* The view (the group filter, the date, the camera) was written half a
+  second after the *last* change; the window's small steady changes could put it off past a reload (the event-groups
+  step failed about one run in two, alone). Now it is written half a second after the first change not yet kept, and at
+  once as the page goes.
+- *Alt and a letter on the star map's screen* (D609's File, Events, Help): Alt+F, Alt+E, Alt+H open them; the arrows go
+  from one to the next among the star map's own menus.
+- *Contours of flat maps in feet or miles* (D619 left them in metres): the lines at round feet (Auto picks 5, 10,
+  25 ft…), labelled in feet, the spot heights too; the Contours choice reads "Auto (10 ft)", "every 25 ft"; the legend
+  and the GeoPackage's lines are the map's own. Kept in metres as before (a map in metres is unchanged).
+- *The chosen start card of a new star map* went solid blue under the pointer (the general rule for a chosen button):
+  it stays a card with its blue frame.
+- *Planet Studio's first picture worked out twice* (D619): drawn at 720 pixels, then at once again at the size shown
+  (a third of a second later); the "Every slider" step waited for a picture of the first size. Its size is now taken
+  before anything is drawn.
+
+**Test out of date (one).** The studios step looked for the Timeline page's group of tabs by its old name; D607 put
+the story line among them (`dock-stack-timeline-story-line-event-table-event-outline`).
+
+**Checked.** Type check, `npm test` (1,367), build. On one snapshot of the commit: workflows 134 of 134 (before: six steps
+failed for these causes), vertical slice 25 of 25, star map 20 of 20, city maps 11 of 11. Test browser at 1,916 × 1,118: a map in feet (contour labels 150 and 200, spot heights to
+214 ft; the choice's words), the star cards (the chosen one under the pointer), Alt+F/E/H on a star map.
+
+**Not a fault of the app.** Runs where a project "is open in another window" was asked after a reload: test runs of
+mine left running had their browsers still talking to the next run's service on the same port. Stopped; not seen since.
 
 ### D619. One sea-level table; Copies; the map's unit in every tool; the Planet Studio picture at its size (mapstudio-115, flatcity-21, flatcity-92, planets-38; planets-82 left; 19 December 2026)
 

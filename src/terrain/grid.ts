@@ -27,6 +27,11 @@ export interface ElevationGrid {
    * land everywhere while the map's own sea level is 0 (`noSeaAt`).
    */
   noSea?: boolean;
+  /**
+   * (D621) Its columns near the poles hold nothing finer than its rows: a planet's heights (now or in its history), laid
+   * out from cells of even size (the terrain's slopes eastward are measured there across as much ground as northward).
+   */
+  evenCells?: boolean;
 }
 
 /** Whether a terrain has no sea at a sea level (D271): a dry world's, unless the map itself has raised a sea over it. */

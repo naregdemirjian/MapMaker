@@ -50,6 +50,7 @@ import { setExportTerrain, setSolarLayout, setSkyLook, setSolarScale } from '../
 import { DEFAULT_SKY } from '../space/sky-look.ts';
 import type { TerrainLook } from '../terrain/look.ts';
 import { pictureCamera } from '../space/galaxy-picture-view.ts';
+import { spaceCamera } from '../space/space-view.ts';
 import { simTerrain, simParams, simCover, simCoverFrame, simRunoff, quickPlanetCover, setFoundationProject, defaultWorkers } from './planet-engine.ts';
 import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief, makeGround, makeLakes, bestLoaded, QUALITIES, GROUND_VERSION, reliefParts, reliefSeconds, finerFromKept, type ReliefQuality } from './planet-relief.ts';
 import type { PlanetLakes } from '../planet/detail/lakes.ts';
@@ -1299,17 +1300,29 @@ export class AppStore {
     this.notifyLive();
   }
 
-  /** Remember where the user was looking (per project, in this browser), so reopening returns there. */
+  /**
+   * Remember where the user was looking (per project, in this browser), so reopening returns there. (D620) Half a second
+   * after the first change not yet kept, not after the last: the window's steady small changes (a toast, the saving
+   * note) no longer put it off again and again; and at once as the window goes (`saveViewNow`, main.tsx).
+   */
   private saveViewSoon() {
     const id = this.projectId;
-    if (!id) return;
-    clearTimeout(this.viewTimer);
+    if (!id || this.viewTimer !== undefined) return;
     this.viewTimer = setTimeout(() => {
+      this.viewTimer = undefined;
       if (this.projectId !== id) return;
+      this.saveViewNow();
+    }, 500);
+  }
+  /** (D620) The view kept now (as the window closes or reloads). */
+  saveViewNow() {
+    const id = this.projectId;
+    if (!id) return;
+    {
       try {
         localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
       } catch { /* storage may be unavailable */ }
-    }, 500);
+    }
   }
 
   /** (D496) What was chosen when the project was last left: chosen again as it opens. */
@@ -1511,8 +1524,10 @@ export class AppStore {
       if (!sim) return null;
       // (Today, D277: the planet's relief at about 5 km, where it has been made.)
       const relief = def && ageOf(t) < 0.5 ? this.reliefOf(def) : null;
+      if (relief?.base) relief.base.evenCells = true; // (D621)
       if (relief?.base) return { grid: relief.base, key: `sim:${sim.key}:paleo:0.0000:relief:${this.reliefKeyOf(def!)}${relief.lakes ? ':lakes' : ''}` };
       const at = paleoGridAt(sim.set, ageOf(t));
+      at.grid.evenCells = true; // (D621)
       return { grid: at.grid, key: `sim:${sim.key}:${at.key}` };
     }
     if (source === 'earth') {
@@ -1522,7 +1537,7 @@ export class AppStore {
     const params = source === 'planet' ? planetOf(space) : null;
     if (!params) return null;
     const key = planetKey(params), have = this.planets.get(key);
-    if (have && have !== 'making') return { grid: have, key };
+    if (have && have !== 'making') { have.evenCells = true; return { grid: have, key }; }
     if (!have) this.makePlanet(params, key);
     return null;
   }
@@ -1891,7 +1906,7 @@ export class AppStore {
         // (D537, history-22) A round map with no view kept opens on the land its countries hold at the date viewed (the
         // Mongols fill the view, not a corner of it); the whole world when none is held. Kept once the history is read.
         const land = !picture && !flat ? this.landCamera() : null;
-        c = picture ? pictureCamera() : flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), this.mapSize[0], this.mapSize[1]) : {}) } : land ?? defaultCamera();
+        c = picture ? pictureCamera() : flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), this.mapSize[0], this.mapSize[1]) : {}) } : isSpaceMap(here) ? spaceCamera() /* (D622) a space map seen from above at an angle, on the Timeline's small map too */ : land ?? defaultCamera();
         if (land !== undefined) this.cameras.set(key, c);
       }
       // (timeline-94) The Timeline's small map of a round map filled from top to bottom: no dark bands over the Earth.
