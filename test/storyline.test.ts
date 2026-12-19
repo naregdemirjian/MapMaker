@@ -120,6 +120,25 @@ test('story line: zoomed out, crowded events are gathered into one stop; zooming
   assert.equal(layoutStoryline(Array.from({ length: 8 }, (_, k) => ev(`s${k}`, 1)), opts()).stops.filter((s) => s.kind === 'gathered').length, 1);
 });
 
+test('story line (D569): zoomed out, names stack in the room above and below before events are gathered', () => {
+  const evs = Array.from({ length: 300 }, (_, k) => ev(`e${k}`, 1000 + k));
+  for (const ruler of ['even', 'time'] as const) {
+    const o = (reach: number) => opts({ step: 4, ruler, pxPerYear: 4, m: { reach } });
+    const one = layoutStoryline(evs, o(0));
+    let last = one.stops.length;
+    for (const reach of [100, 300]) {
+      const l = layoutStoryline(evs, o(reach));
+      assertNoOverlap(l);
+      assert.ok(l.stops.length >= last, `${ruler}, room ${reach}: no fewer named (${l.stops.length})`);
+      assert.equal(l.stops.reduce((n, s) => n + (s.kind === 'gathered' ? s.within : 1), 0), 300, 'every event in one of them');
+      const line = l.lines[0];
+      assert.ok(line.y - line.top <= reach && line.bottom - line.y <= reach, `${ruler}, room ${reach}: within the room`);
+      last = l.stops.length;
+    }
+    assert.ok(last >= one.stops.length * 3, `${ruler}: with room, several times as many named (${one.stops.length} to ${last})`);
+  }
+});
+
 test('story line: zoomed out, a longer event too short to open folds by itself, and opens again zoomed in', () => {
   const inside = Array.from({ length: 6 }, (_, k) => ev(`b${k}`, 1001 + k));
   const alone = layoutStoryline([ev('war', 1000, 1010), ...inside], opts({ step: 10 }));

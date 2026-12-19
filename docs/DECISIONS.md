@@ -61,6 +61,26 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D569. The story line zoomed out uses the room above and below before gathering (storyline-35) (18 December 2026)
+
+**Why.** The review (storyline-35): after Fit, the Mongols' 117 events showed 13 stops, 12 of them gathered counts,
+while most of the area stood empty. The whole story at a glance said almost nothing.
+**Plan.** What the user sees: zoomed out, names stand two, three or more deep above and below the line, as far as
+the view has room, and only what still does not fit is gathered. How: the layout learns the room (`reach`, from the
+view's height shared among the lines with events) and, after laying the line with the usual cells, tries cells half
+as large, then half again, keeping each as long as no line's names reach further than that room (or than the usual
+cells took already). Cells stay powers of two, so zooming in still splits each gathered stop in two. What could
+break: nothing kept changes (a view only); names must still never meet; the picture saved and zooming must stay fast.
+**What.** `SLMetrics.reach` (0: as before) in `storyline-layout.ts`; `StoryLine.tsx` gives it from the view's height
+and lays the line again when that changes by 40 points.
+**Checked.** The Mongols at Fit, 1,916 × 1,118: 13 stops (12 gathered) before, 48 after (45 small gatherings, most
+"+ 1"), the line 719 of the view's 978 points tall; names do not meet (picture looked at). A unit test: 300 events,
+room 100 and 300, even and by time: every event in a stop, no names meet, within the room, three times as many
+named. 1,500 events lay out in under 60 ms. `npm test`, type check, build.
+**Not kept.** A fixed number of rows turned straight into smaller cells: names stacked greedily grow taller than
+the rows (a sixth of the events named took 590 points), so each finer size is now tried and measured instead. On
+histories whose longer events already fill the room, nothing changes.
+
 ### D564. Texts pass, list D: Earth maps, history, dialogs, panels, shell, commands, tools (18 December 2026)
 
 **Why.** Plan D486, stage 3's texts: the interface review chose shorter words (`texts-D.json`, 386 texts).

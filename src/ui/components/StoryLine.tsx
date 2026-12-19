@@ -267,7 +267,7 @@ export function StoryLine() {
 
   const { items: _items, ...shape } = settings;
   const key = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('event_group_member'), world.tableRevision('event_type'), s.branch, (s.eventFilter ?? ['*']).join(','),
-    step, JSON.stringify(shape), s.engine?.revision ?? 0, calendarNow().id ?? '', namesAll && exporting ? 'all' : ''].join('|');
+    step, JSON.stringify(shape), s.engine?.revision ?? 0, calendarNow().id ?? '', namesAll && exporting ? 'all' : '', Math.round(size.h / 40)].join('|');
   const built: Built = useMemo(() => {
     const f = fontsOf(st);
     const filter = eventFilterSet();
@@ -307,6 +307,10 @@ export function StoryLine() {
       gather: st.collapse.on && !(namesAll && exporting) ? st.collapse.room : 0,
       gatherBox: { w: Math.ceil(Math.max(Math.min(st.names.maxWidth, 150), textWidth('888 events', f.name), st.names.dates ? textWidth('8888 – 8888', f.date) * 1.3 : 0)) + 4, h: f.nameLine + (st.names.dates ? f.dateLine : 0) },
     };
+    // (D569, storyline-35) Zoomed out, names stacked in the room the view has above and below each line before
+    // crowded events are gathered: the view's height shared among the lines that have events.
+    const used = new Set(evs.flatMap((e) => e.lines.filter((l) => !settings.lineLooks[l]?.hidden)));
+    m.reach = Math.max(0, (size.h - 40) / Math.max(1, used.size) - st.layout.lineGap) / 2;
     const laid = layoutStoryline(evs.filter((e) => e.lines.some((l) => !settings.lineLooks[l]?.hidden)).map((e) => ({ ...e, lines: e.lines.filter((l) => !settings.lineLooks[l]?.hidden) })),
       { ruler: settings.ruler, step, pxPerYear, lines, folded: new Set(settings.folded), m });
     const info = new Map<string, { name: string; color: string }>([[ONE, { name: '', color: st.lines.color }], [cmd.UNGROUPED, { name: 'Other events', color: st.lines.color }]]);

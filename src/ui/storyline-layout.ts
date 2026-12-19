@@ -40,8 +40,13 @@ export interface SLMetrics {
   gather: number;
   /** The box of a gathered stop's words. */
   gatherBox: { w: number; h: number };
+  /**
+   * (D569, storyline-35) How far names may stand from a line, on each side, before crowded events are gathered: the
+   * room the view has above and below it, where names are stacked one over another first (0: one row each side).
+   */
+  reach: number;
 }
-export const METRICS: SLMetrics = { stem: 14, stop: 13, line: 4.5, laneGap: 14, lineGap: 34, bend: 40, groundPad: 16, head: 24, pill: 26, pillText: 15, place: 'alternate', gather: 120, gatherBox: { w: 100, h: 30 } };
+export const METRICS: SLMetrics = { stem: 14, stop: 13, line: 4.5, laneGap: 14, lineGap: 34, bend: 40, groundPad: 16, head: 24, pill: 26, pillText: 15, place: 'alternate', gather: 120, gatherBox: { w: 100, h: 30 }, reach: 0 };
 
 export interface SLOptions {
   /** Even: every moment something starts gets the same room. Time: true distances. */
@@ -435,22 +440,30 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions): SLLaid {
   const r = ruler(shown.map((e) => e.t0), shown.map(endOf), o, room);
   // The cells crowded events are gathered in: a power of two of moments (even) or of years (time) at least the room
   // a name needs, on either side of the line (names go above and below in turn).
-  let cellOf: ((t: number) => number) | null = null;
+  const cells = (g: number): ((t: number) => number) => (o.ruler === 'even' ? (t) => Math.floor(momentIndex(r.ms, t) / g) : (t) => Math.floor(t / g));
+  let level = 0, cellOf: ((t: number) => number) | null = null;
   if (m.gather > 0 && r.ms.length) {
-    if (o.ruler === 'even') {
-      const g = 2 ** Math.max(0, Math.ceil(Math.log2(m.gather / Math.max(1e-6, 2 * o.step))));
-      cellOf = (t) => Math.floor(momentIndex(r.ms, t) / g);
-    } else {
-      const years = 2 ** Math.ceil(Math.log2(m.gather / Math.max(1e-12, 2 * o.pxPerYear)));
-      cellOf = (t) => Math.floor(t / years);
+    level = o.ruler === 'even' ? 2 ** Math.max(0, Math.ceil(Math.log2(m.gather / Math.max(1e-6, 2 * o.step)))) : 2 ** Math.ceil(Math.log2(m.gather / Math.max(1e-12, 2 * o.pxPerYear)));
+    cellOf = cells(level);
+  }
+  const ctx = (line: string, c: ((t: number) => number) | null): Ctx => ({ even: o.ruler === 'even', line, xOf: r.xOf, m, folded: o.folded, auto, cellOf: c });
+  const layLines = (c: ((t: number) => number) | null) => o.lines.filter((line) => trees.get(line)!.length).map((line) => ({ line, b: sequence(trees.get(line)!, ctx(line, c), { n: 0 }) }));
+  let blocks = layLines(cellOf);
+  // (D569, storyline-35) Where the view has room above and below the line: smaller cells, each half the last, as long
+  // as the names, stacked one over another, stay within that room (or within what the first cells took already).
+  if (cellOf && m.reach > 0) {
+    const most = (bs: typeof blocks) => Math.max(0, ...bs.map(({ b }) => Math.max(b.up, b.down)));
+    const limit = Math.max(m.reach, most(blocks));
+    for (let g = level / 2; o.ruler === 'time' ? g * o.pxPerYear * 2 >= 1 : g >= 1; g /= 2) {
+      const finer = layLines(cells(g));
+      if (most(finer) > limit) break;
+      blocks = finer;
+      if (o.ruler === 'even' && g === 1) break;
     }
   }
   const laid: SLLaid = { stops: [], grounds: [], paths: [], bridges: [], gaps: r.gaps, lines: [], width: r.width, height: 0, xOf: r.xOf, tOf: r.tOf, moments: r.ms.length };
   let y = 12;
-  for (const line of o.lines) {
-    const tree = trees.get(line)!;
-    if (!tree.length) continue;
-    const b = sequence(tree, { even: o.ruler === 'even', line, xOf: r.xOf, m, folded: o.folded, auto, cellOf }, { n: 0 });
+  for (const { line, b } of blocks) {
     const at = y + b.up, x0 = b.x0 - 34, x1 = b.x1 + 34;
     laid.lines.push({ id: line, y: at, x0, x1, top: y, bottom: at + b.down });
     laid.paths.push({ line, strand: false, pts: [[x0, at], [x1, at]] });
