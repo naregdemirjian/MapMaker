@@ -215,3 +215,61 @@ test('story line (D568): a note pinned to an event moves with its stop; unpinned
   const g = far.stops.find((s) => s.kind === 'gathered' && s.gathered!.includes('e5'))!;
   assert.deepEqual(at(far)('e5'), { x: g.x0, y: g.y });
 });
+
+test('story line (D623): true to time with long gaps squeezed: true distances within, a long quiet gap as long as eight usual distances, marked', () => {
+  const o = { ruler: 'squeezed' as const, step: 100, pxPerYear: 1 };
+  const r = ruler([1000, 1010, 1020, 1030, 2000, 2010], [], o);
+  assert.deepEqual(r.gaps.map((g) => Math.round(g.years)), [970]);
+  const d1 = r.xOf(1010) - r.xOf(1000), d2 = r.xOf(2010) - r.xOf(2000), d3 = r.xOf(1030) - r.xOf(1010);
+  assert.ok(Math.abs(r.xOf(2000) - r.xOf(1030) - 8 * d1) < 1e-6, 'the gap: as long as eight usual distances');
+  assert.ok(Math.abs(d1 - d2) < 1e-6 && Math.abs(d3 - 2 * d1) < 1e-6, 'true distances on either side');
+  assert.ok(d1 > 10, 'what is not squeezed gets the room given up');
+  assert.ok(Math.abs(r.width - (1010 + 2 * 70)) < 1e-6, 'as long as true time would be');
+  for (const t of [990, 1005, 1500, 2005, 2100]) assert.ok(Math.abs(r.tOf(r.xOf(t)) - t) < 1e-6, `${t}: its place has its date`);
+  assert.equal(r.segOf(1020), 0); assert.equal(r.segOf(2005), 1);
+  // Nothing long: as true to time.
+  const even = ruler([1000, 1010, 1020, 1030, 1040], [], o), time = ruler([1000, 1010, 1020, 1030, 1040], [], { ...o, ruler: 'time' });
+  assert.equal(even.gaps.length, 0);
+  for (const t of [1000, 1015, 1040]) assert.ok(Math.abs(even.xOf(t) - time.xOf(t)) < 1e-6);
+  // Laid out: the stops on either side of the gap eight usual distances apart.
+  const l = layoutStoryline([1000, 1010, 1020, 1030, 2000, 2010].map((t) => ev(`e${t}`, t)), opts({ ruler: 'squeezed', step: 100 }));
+  const at = (id: string) => l.stops.find((s) => s.id === id)!.x0;
+  assert.ok(Math.abs(at('e2000') - at('e1030') - 8 * (at('e1010') - at('e1000'))) < 1e-6);
+  assert.equal(l.gaps.length, 1);
+});
+
+test('story line (D623): sections: a band across the lines, its edge between stops on the even ruler, headings over the lines', () => {
+  const evs = [1000, 1010, 1020, 1030, 1040].map((t) => ev(`e${t}`, t));
+  const plain = layoutStoryline(evs, opts());
+  const l = layoutStoryline(evs, opts({ sections: [{ id: 'early', t0: 1000, t1: 1020, w: 120 }, { id: 'late', t0: 1020, t1: null, w: 120 }, { id: 'before', t0: 500, t1: 900, w: 80 }] }));
+  const at = (id: string) => l.stops.find((s) => s.id === id)!.x0;
+  assert.deepEqual(l.sections.map((s) => s.id), ['early', 'late'], 'one wholly before the story is left out');
+  const [early, late] = l.sections;
+  assert.ok(early.x0 < at('e1000') && early.x1 > at('e1010') && early.x1 < at('e1020'), 'what starts with a section lies inside it');
+  assert.equal(early.x1, late.x0);
+  assert.ok(Math.abs((at('e1020') - late.x0) - (late.x0 - at('e1010'))) < 1e-6, 'the edge half way between two stops');
+  assert.ok(late.cut1 && !late.cut0, 'the last runs to the end of the line');
+  assert.ok(Math.abs(l.width - plain.width) <= plain.width * 0.12, `the line grows hardly longer (${plain.width} to ${l.width})`);
+  assert.ok(l.top > 0 && l.lines[0].top >= l.top, 'the headings have room over the lines');
+  assert.equal(new Set(l.sections.map((s) => s.row)).size, 1, 'side by side, one row of headings');
+  // Two sections over the same years: two rows.
+  const two = layoutStoryline(evs, opts({ sections: [{ id: 'a', t0: 1000, t1: null, w: 300 }, { id: 'b', t0: 1000, t1: 1030, w: 300 }] }));
+  assert.deepEqual(two.sections.map((s) => s.row).sort(), [0, 1]);
+  assert.ok(two.top > l.top);
+  // By time: a section's edges at their dates.
+  const t = layoutStoryline(evs, opts({ ruler: 'time', pxPerYear: 10, sections: [{ id: 'x', t0: 1015, t1: 1035, w: 50 }] }));
+  assert.ok(Math.abs(t.sections[0].x0 - t.xOf(1015)) < 1e-3 && Math.abs(t.sections[0].x1 - t.xOf(1035)) < 1e-3);
+  // No sections: as before.
+  assert.equal(plain.top, 0); assert.equal(plain.sections.length, 0);
+});
+
+test('story line (D623): crowded events zoomed out are never gathered across a section edge', () => {
+  const many = Array.from({ length: 40 }, (_, k) => ev(`e${k}`, 1000 + k));
+  const l = layoutStoryline(many, opts({ step: 3, sections: [{ id: 's', t0: 1020, t1: null, w: 60 }] }));
+  const g = l.stops.filter((s) => s.kind === 'gathered');
+  assert.ok(g.length >= 2, 'gathered');
+  for (const s of g) {
+    const ts = s.gathered!.map((id) => Number(id.slice(1)) + 1000);
+    assert.ok(ts.every((t) => t < 1020) || ts.every((t) => t >= 1020), `${s.id} holds both sides`);
+  }
+});

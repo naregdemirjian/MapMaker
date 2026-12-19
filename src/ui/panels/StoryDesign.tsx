@@ -9,12 +9,16 @@ import { useLive, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { assetUrl } from '../../render-engine/assets.ts';
 import * as cmd from '../../domain/commands.ts';
-import { storiesOf, createStory, renameStory, deleteStory, type StoryItem, type StoryEnd, type StorySettings, type EventLook, type LineLook } from '../../domain/story.ts';
+import { storiesOf, createStory, renameStory, deleteStory, sectionsFromEras, type StoryItem, type StoryEnd, type StorySettings, type EventLook, type LineLook, type StorySection } from '../../domain/story.ts';
+import { DateField } from '../inputs.tsx';
+import { instant } from '../../core-time/index.ts';
+import { calendarNow } from '../calendar-now.ts';
+import { calendarDefOf } from '../../world-model/world-settings.ts';
 import type { World } from '../../world-model/world.ts';
 import { storyNow, storyIdOf, styleOf, changeStory, previewStory, setStyle, setItem, removeItems, chosenItem } from '../story-state.ts';
 import { THEMES, STYLE_SECTIONS, FONTS, colour, type Field, type StoryStyle } from '../story-style.ts';
 import { PicturesSection } from '../components/Pictures.tsx';
-import { Icon, STORY_ICONS, storyExport } from '../components/StoryLine.tsx';
+import { Icon, STORY_ICONS, storyExport, addSection } from '../components/StoryLine.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
 import { holderOf } from '../shell/dock.ts';
 
@@ -146,6 +150,8 @@ export function StoryDesignPanel() {
   // (D524, timeline-120) The sections open folded, but Themes (always shown above them).
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [find, setFind] = useState('');
+  // (D623) "Sections…" from a section's menu on the story line opens their list.
+  useEffect(() => { const show = () => setOpen((o) => ({ ...o, secList: true })); window.addEventListener('mapmaker:story-sections', show); return () => window.removeEventListener('mapmaker:story-sections', show); }, []);
   const tab = s.storyTab;
   const item = chosenItem(world);
   const lineChosen = s.storyItem?.startsWith('line:') ? s.storyItem.slice(5) : null;
@@ -229,7 +235,7 @@ export function StoryDesignPanel() {
           <header onClick={() => setOpen((o) => ({ ...o, shown: !o.shown }))}><span>{open.shown ? '▾' : '▸'}</span><b>What is shown <small>lines, spacing, hidden events</small></b></header>
           {open.shown && <div className="sd-fields">
             <Row label="A line for"><select value={settings.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'A line per group')} data-testid="sd-lines"><option value="one">The whole story</option><option value="groups">Each group</option></select></Row>
-            <Row label="Spacing"><select value={settings.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Spacing by time')} data-testid="sd-ruler"><option value="even">Even, in order</option><option value="time">True to time</option></select></Row>
+            <Row label="Spacing" tip="True to time, long gaps squeezed: true distances, but a long quiet stretch given little room (and marked)"><select value={settings.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as StorySettings['ruler'] }), 'Spacing of the story line')} data-testid="sd-ruler"><option value="even">Even, in order</option><option value="time">True to time</option><option value="squeezed">True to time, long gaps squeezed</option></select></Row>
             <Row label="Other versions of events" tip="Events kept as other versions in alternative timelines (not the one in use)"><select value={settings.variants} onChange={(e) => changeStory((x) => ({ ...x, variants: e.target.value as 'hide' | 'faint' }), 'Story line: other versions')} data-testid="sd-variants"><option value="hide">Left out</option><option value="faint">Shown faint</option></select></Row>
             {hidden.length > 0 && <Row label={`${hidden.length} ${hidden.length === 1 ? 'event' : 'events'} hidden`}><button className="small" onClick={() => changeStory((x) => ({ ...x, looks: Object.fromEntries(Object.entries(x.looks).map(([k, l]) => [k, { ...l, hidden: undefined }])) }), 'Show the hidden events')} data-testid="sd-unhide">Show them again</button></Row>}
             {/* (D522, storyline-64) Each hidden event by name, to show one again. */}
@@ -238,6 +244,12 @@ export function StoryDesignPanel() {
             ))}</div>}
             {hiddenLines.length > 0 && <Row label={`${hiddenLines.length} ${hiddenLines.length === 1 ? 'line' : 'lines'} hidden`}><button className="small" onClick={() => changeStory((x) => ({ ...x, lineLooks: Object.fromEntries(Object.entries(x.lineLooks).map(([k, l]) => [k, { ...l, hidden: undefined }])) }), 'Show the hidden lines')}>Show them again</button></Row>}
           </div>}
+        </section>
+      )}
+      {!q && (
+        <section className="sd-sec" data-testid="sd-sec-list">
+          <header onClick={() => setOpen((o) => ({ ...o, secList: !o.secList }))}><span>{open.secList ? '▾' : '▸'}</span><b>Sections{settings.sections.length ? ` (${settings.sections.length})` : ''} <small>ages, books: bands across all lines</small></b></header>
+          {open.secList && <SectionList world={world} settings={settings} st={st} />}
         </section>
       )}
       {STYLE_SECTIONS.map((sec) => {
@@ -403,6 +415,49 @@ export function StoryDesignPanel() {
       {story}
       {tabs}
       <div className="sd-body">{tab === 'look' ? look : tab === 'chosen' ? chosen : added}</div>
+    </div>
+  );
+}
+
+/**
+ * (D623) The sections of a story line: each named, from an event (its dates followed) or from dates of its own (no
+ * end: until the next begins), with a colour of its own if wanted; new ones from the date viewed, or the calendar's eras.
+ */
+function SectionList({ world, settings, st }: { world: World; settings: StorySettings; st: StoryStyle }) {
+  const cal = calendarNow();
+  const eras = (calendarDefOf(world.get('map_space', store.spaceId))?.eras ?? []).map((e) => ({ name: e.name, startDay: cal.fromCivil({ year: e.start }).day }));
+  const fresh = sectionsFromEras(settings.sections, eras);
+  const set = (id: string, patch: Partial<StorySection>, label: string) => changeStory((x) => ({ ...x, sections: x.sections.map((y) => {
+    if (y.id !== id) return y;
+    const next = { ...y, ...patch } as Record<string, unknown>;
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    return next as unknown as StorySection;
+  }) }), label);
+  const sorted = [...settings.sections].sort((a, b) => (a.event ? world.get('event', a.event)?.start_day ?? 0 : a.start ?? 0) - (b.event ? world.get('event', b.event)?.start_day ?? 0 : b.start ?? 0));
+  return (
+    <div className="sd-fields" data-testid="sd-sections">
+      {!sorted.length && <p className="sd-hint">A named stretch across all the lines: an age, a book. Right-click an event on the story line: <i>Make it a section</i> (it follows the event's dates); or right-click the line: <i>Start a section here</i>.</p>}
+      {sorted.map((sec) => {
+        const ev = sec.event ? world.get('event', sec.event) : null;
+        return (
+          <div key={sec.id} className="sd-section" data-testid="sd-section">
+            <div className="sd-section-head"><Words value={sec.name} placeholder={ev?.name ?? 'A name'} testId="sd-section-name" onCommit={(v) => set(sec.id, { name: v.trim() }, 'Rename a section')} />
+              <button className="small" title={sec.event ? 'Remove the section (its event is shown again)' : 'Remove the section'} aria-label="Remove the section" onClick={() => changeStory((x) => ({ ...x, sections: x.sections.filter((y) => y.id !== sec.id) }), 'Remove a section')} data-testid="sd-section-remove">✕</button></div>
+            {sec.event ? <Row label="Follows" tip="The section has the event's dates, and is drawn instead of it"><span className="sd-follows">{ev ? ev.name : 'An event no longer there'}</span></Row> : <>
+              <Row label="From"><DateField value={sec.start !== undefined ? instant(sec.start) : null} onChange={(t) => t && set(sec.id, { start: t.day }, 'A section\'s start')} testId="sd-section-start" /></Row>
+              <Row label="To" tip="Left empty: until the next section begins (or the story ends)"><DateField value={sec.end !== undefined ? instant(sec.end) : null} allowEmpty placeholder="Until the next" onChange={(t) => set(sec.id, { end: t ? t.day : undefined }, 'A section\'s end')} testId="sd-section-end" /></Row>
+            </>}
+            <Row label="Colour" changed={!!sec.color} reset={() => set(sec.id, { color: undefined }, 'A section\'s colour as the look\'s')}>
+              <Colour value={sec.color ?? st.sections.fill} onPreview={(v) => previewStory((x) => ({ ...x, sections: x.sections.map((y) => (y.id === sec.id ? { ...y, color: v } : y)) }))} onCommit={(v) => set(sec.id, { color: v }, 'A section\'s colour')} />
+            </Row>
+          </div>
+        );
+      })}
+      <div className="sd-row">
+        <button className="small" title="A section from the date viewed on, until the next one begins" onClick={async () => { const n = await store.askText('A new section', 'Its name (an age, a book…)', '', 'Add'); if (n?.trim()) addSection({ name: n.trim(), start: store.time.day }, 'Add a section'); }} data-testid="sd-section-add">+ From the date viewed</button>
+        <button className="small" disabled={!fresh.length} title={!eras.length ? 'The calendar of this map has no eras (a calendar of your own can have them)' : !fresh.length ? 'Its eras are sections already' : `A section for each era of the ${cal.name} calendar, each until the next`}
+          onClick={() => changeStory((x) => ({ ...x, sections: [...x.sections, ...sectionsFromEras(x.sections, eras)] }), 'Sections from the calendar\'s eras')} data-testid="sd-section-eras">From the calendar's eras</button>
+      </div>
     </div>
   );
 }

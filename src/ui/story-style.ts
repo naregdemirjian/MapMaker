@@ -15,6 +15,8 @@ export interface StoryStyle {
   cards: { show: 'off' | 'pictures' | 'all'; width: number; fill: string; border: string; radius: number; text: string; textSize: number; lines: number };
   grounds: { show: boolean; fill: string; opacity: number; border: string; borderWidth: number; radius: number; titleSize: number; titleColor: string; pad: number };
   collapse: { on: boolean; room: number; fill: string; text: string };
+  /** (D623) Sections: a band behind all the lines (every other one paler), their edges, a heading over each. */
+  sections: { bands: boolean; fill: string; opacity: number; edges: boolean; edgeColor: string; titleSize: number; titleColor: string; upper: boolean };
 }
 
 /** What the look starts as: the app's dark colours. */
@@ -27,6 +29,7 @@ export const DEFAULT_STYLE: StoryStyle = {
   cards: { show: 'off', width: 190, fill: '#18212b', border: '#2c3a4a', radius: 8, text: '#c3ced9', textSize: 11.5, lines: 4 },
   grounds: { show: true, fill: '#ffffff', opacity: 0.04, border: '#ffffff26', borderWidth: 1, radius: 14, titleSize: 13, titleColor: '#e8eef4', pad: 16 },
   collapse: { on: true, room: 120, fill: '#22303f', text: '#e8eef4' },
+  sections: { bands: true, fill: '#ffffff', opacity: 0.05, edges: true, edgeColor: '#ffffff40', titleSize: 14, titleColor: '#e8eef4', upper: true },
 };
 
 type Partial2<T> = { [K in keyof T]?: Partial<T[K]> };
@@ -39,7 +42,7 @@ export const THEMES: Array<{ id: string; name: string; style: StoryStyle }> = [
     canvas: { background: '#f6f3ec' }, lines: { color: '#2a6fb5', width: 4, strandWidth: 3.5 },
     stops: { fillColor: '#f6f3ec', fill: 'background' }, names: { color: '#1c2530', dateColor: '#6b7684', stemColor: '#1c253040' },
     cards: { fill: '#ffffff', border: '#d9d3c4', text: '#3a4450' }, grounds: { fill: '#1c2530', opacity: 0.04, border: '#1c253026', titleColor: '#1c2530' },
-    collapse: { fill: '#e6e0d2', text: '#1c2530' } }) },
+    collapse: { fill: '#e6e0d2', text: '#1c2530' }, sections: { fill: '#1c2530', opacity: 0.045, edgeColor: '#1c253040', titleColor: '#1c2530' } }) },
   { id: 'parchment', name: 'Parchment', style: theme({
     canvas: { background: '#ead9b5' }, layout: { place: 'alternate' },
     lines: { color: '#6b4a2b', colorBy: 'one', width: 3, strandWidth: 2.5, bend: 'step', corner: 4, cap: 'butt' },
@@ -47,20 +50,20 @@ export const THEMES: Array<{ id: string; name: string; style: StoryStyle }> = [
     names: { font: 'oldstyle', size: 15, color: '#3b2a1a', dateColor: '#8c2f1b', dateSize: 13, dateFirst: true, stem: 34, stemColor: '#3b2a1a', weight: 'bold' },
     cards: { fill: '#f3e6c8', border: '#6b4a2b', text: '#5a4027', radius: 2 },
     grounds: { fill: '#6b4a2b', opacity: 0.06, border: '#6b4a2b80', titleColor: '#3b2a1a', radius: 4 },
-    collapse: { fill: '#dcc79c', text: '#3b2a1a' } }) },
+    collapse: { fill: '#dcc79c', text: '#3b2a1a' }, sections: { fill: '#6b4a2b', opacity: 0.08, edgeColor: '#6b4a2b99', titleColor: '#8c2f1b', titleSize: 16 } }) },
   { id: 'metro', name: 'Metro', style: theme({
     canvas: { background: '#f4f1ea' }, layout: { laneGap: 26, bendLength: 60 },
     lines: { width: 11, strandWidth: 11, bend: 'metro', corner: 22, color: '#2a6fb5' },
     stops: { shape: 'circle', size: 20, outline: 4, fill: 'own', colorBy: 'one', color: '#1c2530', fillColor: '#ffffff' },
     names: { color: '#1c2530', dateColor: '#56677a', stemShow: false, stem: 18, stemColor: '#00000000' },
     cards: { fill: '#ffffff', border: '#1c2530', text: '#3a4450' }, grounds: { fill: '#1c2530', opacity: 0.04, border: '#1c253033', titleColor: '#1c2530' },
-    collapse: { fill: '#ffffff', text: '#1c2530' } }) },
+    collapse: { fill: '#ffffff', text: '#1c2530' }, sections: { fill: '#1c2530', opacity: 0.04, edgeColor: '#1c253033', titleColor: '#1c2530' } }) },
   { id: 'blueprint', name: 'Blueprint', style: theme({
     canvas: { background: '#123a63' }, lines: { color: '#d6ecff', colorBy: 'one', width: 2, strandWidth: 2, bend: 'straight', dash: 'solid', glow: 3 },
     stops: { shape: 'square', size: 10, outline: 2, colorBy: 'one', color: '#d6ecff', fillColor: '#123a63' },
     names: { font: 'mono', size: 12, weight: 'normal', color: '#ffffff', upper: true, dateColor: '#9cc6ee', stemColor: '#d6ecff66' },
     cards: { fill: '#0e3152', border: '#d6ecff66', text: '#cfe6ff' }, grounds: { fill: '#d6ecff', opacity: 0.05, border: '#d6ecff55', titleColor: '#ffffff', radius: 0 },
-    collapse: { fill: '#0e3152', text: '#ffffff' } }) },
+    collapse: { fill: '#0e3152', text: '#ffffff' }, sections: { fill: '#d6ecff', opacity: 0.06, edgeColor: '#d6ecff66', titleColor: '#ffffff' } }) },
 ];
 
 /** A look with changes laid over it, section by section; anything missing or of the wrong kind keeps the look's. */
@@ -167,6 +170,16 @@ export const STYLE_SECTIONS: Array<{ id: keyof StoryStyle; name: string; hint: s
     { key: 'room', label: 'Room each name needs', type: 'range', min: 40, max: 400, step: 5, unit: 'px', when: (s) => s.collapse.on },
     { key: 'fill', label: 'Gathered stop colour', type: 'color', when: (s) => s.collapse.on },
     { key: 'text', label: 'Its text colour', type: 'color', when: (s) => s.collapse.on },
+  ] },
+  { id: 'sections', name: 'Sections', hint: 'bands for ages or books, their headings', fields: [
+    { key: 'bands', label: 'Show the bands', type: 'toggle', tip: 'A band behind all the lines for each section, every other one paler' },
+    { key: 'fill', label: 'Band colour', type: 'color', when: (s) => s.sections.bands, tip: 'A section given a colour of its own keeps it' },
+    { key: 'opacity', label: 'Band opacity', type: 'range', min: 0, max: 0.5, step: 0.01, when: (s) => s.sections.bands },
+    { key: 'edges', label: 'Lines at the edges', type: 'toggle' },
+    { key: 'edgeColor', label: 'Edge colour', type: 'color', when: (s) => s.sections.edges },
+    { key: 'titleSize', label: 'Heading size', type: 'range', min: 8, max: 40, step: 0.5, unit: 'px' },
+    { key: 'titleColor', label: 'Heading colour', type: 'color' },
+    { key: 'upper', label: 'Headings in capitals', type: 'toggle' },
   ] },
   { id: 'canvas', name: 'Background', hint: 'colour, a picture behind everything', fields: [
     { key: 'background', label: 'Colour', type: 'color' },
