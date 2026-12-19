@@ -61,6 +61,26 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D571. Today's countries chosen by clicking them on a small world map (dialogs-28) (18 December 2026)
+
+**Why.** The review (dialogs-28): picking by place is faster than scrolling a long list of names.
+**Plan.** What the user sees: in "Add today's countries", beside the list, a small world map (84° N to 70° S): the
+countries listed in a faint land colour, those ticked in the accent colour; the one under the pointer lighter and
+named under the map; a click ticks it (or takes the tick off) and brings its row into view; the wheel goes closer
+about the pointer, a drag moves the map, "The whole world" goes back. With territories "With their nation", a click
+on Greenland ticks Denmark (and Greenland shows ticked with it); territories left out are drawn faintest and tick
+nothing. How: the same Natural Earth shapes the list has; a point found in an outline and not in its holes. What
+could break: the list's ticks, search, continents and Add (the map only calls the same toggle); the window grew to
+1,000 points wide (96 % of a small screen) so both fit.
+**What.** `src/ui/country-pick.ts` (`countryAt`, `pickedName`, the view: `toPx`, `toLonLat`, `zoomAt`, `keepIn`);
+`components/CountryMap.tsx`; `AddCountries.tsx` sets the list and the map side by side (`.country-pick`).
+**Checked.** Unit tests: a country with a hole and one inside it, an island territory, the sea; a territory ticking
+its nation or nothing; a place and its pixel agree, zooming keeps the place under the pointer, the view never passes
+the world. In the test browser (a new Earth map, 1,916 × 1,118): Brazil named on hover, ticked by a click, the tick
+taken off by a second; Greenland ticks Denmark; zoomed into Europe, "The whole world" shows; a drag ticks nothing;
+Add made Brazil and Denmark. Type check, `npm test`, build. Pictures looked at (the whole world, Europe close).
+**Not kept.** Land in the panel's grey: too close to the sea's colour; the text colour, faint, reads on both looks.
+
 ### D570. Several shots exported in one go, or joined as one film (present-41) (18 December 2026)
 
 **Why.** The review (present-41): one shot at a time is slow, and a story told in several shots had to be joined by

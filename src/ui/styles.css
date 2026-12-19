@@ -2466,6 +2466,14 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 .modal.add-countries { display: flex; flex-direction: column; }
 .modal.add-countries > * { flex: none; }
 .modal.add-countries > .country-list { flex: 1 1 auto; min-height: 140px; max-height: none; }
+/* (D571, dialogs-28) The list and the small world map side by side. */
+.modal.add-countries.wide { width: min(1000px, 96vw); }
+.modal.add-countries > .country-pick { flex: 1 1 auto; min-height: 140px; display: flex; gap: 10px; align-items: stretch; }
+.country-pick > .country-list { flex: 1 1 auto; min-width: 0; max-height: none; min-height: 140px; }
+.country-map { flex: none; display: flex; flex-direction: column; gap: 4px; align-self: flex-start; }
+.country-map canvas { display: block; border: 1px solid var(--line); border-radius: 2px; touch-action: none; }
+.country-map-foot { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 12px; }
+.country-map-foot .small { margin-left: auto; }
 .more-fold { margin: 8px 0; }
 .more-fold > summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 /* (start-44, D552) Before the first map: the gallery alone, across the window, without a tab row. */

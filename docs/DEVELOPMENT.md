@@ -114,6 +114,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 - **Big additions (stage 4)**: storyline-35 (D569): `SLMetrics.reach`, the story line's names stacked in the view's room before gathering.
   storyline-20 (D568): `story-pin.ts`, `StoryItem.pin`: a note, picture or words pinned to an event moves with its stop.
   present-41 (D570): `SeveralShots` (Export page), `startSeveralExport`, `runJoinedExport`/`shotData`, `joinProblem`: several shots in one go, or joined as one film.
+  dialogs-28 (D571): `country-pick.ts`, `CountryMap.tsx`: today's countries ticked by clicking them on a small world map beside the list.
 - **Menus, start screen, windows (stage 3j, second half)**: step 3j.6 (D557): `dock.resetSizesAt`, `store.dialogBack`, `store.keepVersionNow`, Statistics `pastedValues`.
   Step 3j.7 (D558): `MenuBar.menuKeys`/`openBarMenu` (Alt+letter), `shell/arrangements.ts`, menu headings (`#`) and `note`, `Search` recent and Show all.
   Step 3j.8 (D559): `Bars.mapSign`, `UndoButtons icons`, `Shell.useAltHeld`, the tool's name tip, the View menu in `viewsNow` order.
