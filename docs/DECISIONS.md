@@ -105,8 +105,10 @@ the default design. Today's 2 arms in look 4 misses the middle's colour (0.79), 
 strokes, its young clouds soft round blobs, single stars an even scatter, the middle's small spiral thin even lines;
 Hubble's lanes are ragged and its stars resolved. **Not kept:** the gap as the faintest place 15,000–18,000 light-years
 out (it picked a dark cloud: a fairer piece is midway between ridges); renders framed loosely beside tightly cut
-photographs (two framed tighter). **Checked.** Type check (the kit's scripts too), `npm test` (1,405 pass), the build,
-the studio's browser check (the 18 stills identical).
+photographs (two framed tighter). **Checked** (after merging the overhaul's nine new commits too): type check (the
+kit's scripts alone too), `npm test` (1,405 pass), the build, the studio's browser check 9 of 9 (six in one run, which
+my own time limit stopped in the seventh; slices, face and ride then alone): the 18 stills identical; quick picture
+against the 3D as before (look 4's worst ring 0.7–1.0 levels in 255); no slice of 1,029 over 100 ms.
 
 ### D906. The Galaxy Studio, step 5b: the camera's stars, sky and grain; one exposure for every view; the edge-on lane dark and grey (19 December 2026)
 

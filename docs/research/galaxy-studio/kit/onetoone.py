@@ -63,7 +63,15 @@ def pages(renders, photos, out):
             y += h + 12
         credit = {'M51': 'NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA) (CC BY 4.0)',
                   'M101': 'European Space Agency & NASA; K.D. Kuntz (GSFC), F. Bresolin (University of Hawaii), J. Trauger (JPL), J. Mould (NOAO), Y.-H. Chu (University of Illinois, Urbana), Davide De Martin (ESA/Hubble); CFHT, NOAO (CC BY 4.0)'}[t['name']]
-        d.text((16, y + 2), f"Hubble {t['id']}, full size ({t['width_px']:,} px across {t['fov_arcmin']}′, at {t['distance_ly'] / 1e6:.0f} million light-years as ESA/Hubble gives it): {credit}. For this sheet only, not in the app.", font=font(12), fill=INK2)
+        # (The credit wrapped to the page's width.)
+        words, line, ty = f"Hubble {t['id']}, full size ({t['width_px']:,} px across {t['fov_arcmin']}′, at {t['distance_ly'] / 1e6:.0f} million light-years as ESA/Hubble gives it): {credit}. For this sheet only, not in the app.".split(' '), '', y + 2
+        for wd in words:
+            if d.textlength((line + ' ' + wd).strip(), font=font(12)) > PAGE[0] - 32:
+                d.text((16, ty), line, font=font(12), fill=INK2)
+                ty, line = ty + 16, wd
+            else:
+                line = (line + ' ' + wd).strip()
+        d.text((16, ty), line, font=font(12), fill=INK2)
         sheet.save(os.path.join(out, f"onetoone-{t['name']}.jpg"), quality=92, subsampling=0)
         print(os.path.join(out, f"onetoone-{t['name']}.jpg"))
 

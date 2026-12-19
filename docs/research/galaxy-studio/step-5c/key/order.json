@@ -1,0 +1,170 @@
+[
+ {
+  "n": 1,
+  "kind": "render",
+  "name": "blind-eight-arms",
+  "piece": [
+   403,
+   565,
+   865,
+   909
+  ]
+ },
+ {
+  "n": 2,
+  "kind": "photograph",
+  "name": "NGC 3370",
+  "piece": [
+   56,
+   429,
+   518,
+   773
+  ],
+  "box": [
+   0,
+   0,
+   5939,
+   4456
+  ]
+ },
+ {
+  "n": 3,
+  "kind": "render",
+  "name": "blind-barred-two",
+  "piece": [
+   197,
+   330,
+   659,
+   674
+  ]
+ },
+ {
+  "n": 4,
+  "kind": "render",
+  "name": "blind-default-tilted",
+  "piece": [
+   279,
+   514,
+   741,
+   858
+  ]
+ },
+ {
+  "n": 5,
+  "kind": "photograph",
+  "name": "NGC 6814",
+  "piece": [
+   245,
+   444,
+   707,
+   788
+  ],
+  "box": [
+   0,
+   302,
+   3970,
+   3281
+  ]
+ },
+ {
+  "n": 6,
+  "kind": "photograph",
+  "name": "NGC 6503",
+  "piece": [
+   125,
+   649,
+   587,
+   993
+  ],
+  "box": [
+   0,
+   352,
+   4050,
+   3391
+  ]
+ },
+ {
+  "n": 7,
+  "kind": "render",
+  "name": "blind-default-above",
+  "piece": [
+   377,
+   559,
+   839,
+   903
+  ]
+ },
+ {
+  "n": 8,
+  "kind": "photograph",
+  "name": "NGC 1309",
+  "piece": [
+   276,
+   288,
+   738,
+   632
+  ],
+  "box": [
+   0,
+   235,
+   3440,
+   2816
+  ]
+ },
+ {
+  "n": 9,
+  "kind": "render",
+  "name": "blind-default-edge",
+  "piece": [
+   206,
+   286,
+   668,
+   630
+  ]
+ },
+ {
+  "n": 10,
+  "kind": "photograph",
+  "name": "NGC 1073",
+  "piece": [
+   188,
+   614,
+   650,
+   958
+  ],
+  "box": [
+   0,
+   145,
+   3892,
+   3065
+  ]
+ },
+ {
+  "n": 11,
+  "kind": "photograph",
+  "name": "NGC 3501",
+  "piece": [
+   219,
+   382,
+   681,
+   726
+  ],
+  "box": [
+   0,
+   551,
+   4004,
+   3555
+  ]
+ },
+ {
+  "n": 12,
+  "kind": "render",
+  "name": "blind-two-arms",
+  "piece": [
+   281,
+   181,
+   743,
+   525
+  ]
+ }
+]

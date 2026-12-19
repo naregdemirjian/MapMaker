@@ -23,11 +23,11 @@
    "credit": "NASA & ESA", "licence": "CC BY 4.0 (ESA/Hubble)"}
  ],
  "renders": [
-  {"name": "blind-default-above", "what": "The studio's default spiral (4 arms, winding 14°, a bar), look 4, from above"},
+  {"name": "blind-default-above", "what": "The default spiral (4 arms, winding 14°, a bar), look 4, from above"},
   {"name": "blind-default-tilted", "what": "The studio's default spiral, look 4, tilted 55°"},
   {"name": "blind-default-edge", "what": "The studio's default spiral, look 4, edge on (0.6° above its plane)"},
-  {"name": "blind-two-arms", "what": "A studio design: 2 arms, winding 14°, no bar (pattern 3), look 4, tilted 28°"},
-  {"name": "blind-eight-arms", "what": "A studio design: 8 arms, winding 32°, no bar, 240,000 light-years across (pattern 77), look 4, tilted 42°"},
-  {"name": "blind-barred-two", "what": "A studio design: 2 arms, winding 17°, a bar (pattern 12), look 4, tilted 15°"}
+  {"name": "blind-two-arms", "what": "Studio design: 2 arms, 14°, no bar (pattern 3), look 4, tilted 28°"},
+  {"name": "blind-eight-arms", "what": "Studio design: 8 arms, 32°, no bar, giant (pattern 77), look 4, tilted 42°"},
+  {"name": "blind-barred-two", "what": "Studio design: 2 arms, 17°, a bar (pattern 12), look 4, tilted 15°"}
  ]
 }
