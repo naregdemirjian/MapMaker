@@ -61,6 +61,29 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D624. Who takes part in an event, kept on it (story line step 2, first half; 19 December 2026)
+
+**Why.** The story line's step 2 (`docs/STORYLINE_PLAN.md`): "a line for each who takes part" needs who takes part
+to be said first. Its first half: kept on the event, and chosen in its Properties. The lines come later.
+
+**What.** `domain/takes-part.ts`: an event's `takesPart` in its presentation settings (as `apart` is): a list of
+things of the map (`{ entity }`: countries, factions, characters, cities, any kind but planets) or names typed in
+(`{ name }`, for anyone not on the map). Missing in old events: nobody chosen; emptied, the setting goes. One undo
+step each (`setTakesPart`); repeats and bad entries left out; things since deleted left out when read.
+`suggestedTakesPart` reads who its changes name (who gains land, annexes, is annexed, renamed, placed, both sides
+of a relationship, what a drawn shape stands for, who holds stars and lanes), in their order.
+Properties, under Event: **Who takes part** (folded when nobody is chosen and its changes name nobody): small labels
+with their ×, each named as on the event's date where it differs ("X (then Y)"); "In its changes: + name" buttons
+and "Add all"; a box to type a name (the map's names offered as you type; a name or a former name of a thing of the
+map means that thing, anything else is kept as typed). **Nothing is filled in unasked.**
+
+**Checked.** Unit tests (`test/takes-part.test.ts`, 4); type check; `npm test`; build. In the test browser at
+1,916 × 1,118 on the Mongols example: "The Uyghurs submit" offers Mongol Empire and Uyghurs of Qocho; one added,
+"Marco Polo" typed (found as the character), "song" kept as a name; Ctrl+Z took the last away.
+
+**Not done here.** The story line's lines per participant (step 2's second half, after step 1). A typed name is not
+matched to part of a thing's name ("song" is not "Southern Song"): the list offered while typing does that.
+
 ### D622. Final check of the interface review: six small faults (19 December 2026)
 
 **Plan.** The last look at both sizes (1,916 × 1,118; 1,366 × 768) found small faults. Mend each if cheap; Galaxy Studio and

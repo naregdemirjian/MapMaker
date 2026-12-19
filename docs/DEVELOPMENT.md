@@ -10,6 +10,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
 - **The workflows test after stages 4 and 5 (D598)**: the smart brush's pins work beside its question again (`Modal through`); a renaming names the country as it was just before; the test brought up to the new words and flows.
+- **D624** (19 December): who takes part in an event, kept on it and chosen in its Properties (its changes only suggest; `domain/takes-part.ts`); the story line's lines for them come later.
 - **D609** (19 December): the star map's top bar arranged as the main screen's (menus at the left, the project at the right).
 - **D608** (19 December): actions in Properties, the lists and the star map's inspector are buttons; blue links only for jumps.
 - **D607** (19 December): Timeline, Story line, Table and Outline as one row of tabs; the story line can sit beside the tracks.

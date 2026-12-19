@@ -2727,3 +2727,8 @@ input[type=color].unset { opacity: 0.35; }
   .dock-tab.on { padding-right: 2px; }
   .list-tab { padding: 6px 5px; }
 }
+/* (D624) Who takes part in an event, in its Properties. */
+.takes-part .group-tags { margin-bottom: 6px; }
+.takes-part-offered { margin: 4px 0 6px; }
+.takes-part-offered .field-label { display: block; color: var(--muted); margin-bottom: 3px; }
+.takes-part-add input { flex: 1; min-width: 0; }
