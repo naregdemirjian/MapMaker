@@ -1124,3 +1124,9 @@ the parts that change how the galaxy is drawn or stored go on, on `claude/epic-h
 them); a part that needs a new control leaves it for after the overhaul and notes it here. Each part takes in
 `claude/new-features` before it starts and before it pushes. Its decision entries are numbered from D900 up, so they
 never take the overhaul's numbers (D900, D901, …).
+
+**Fully automatic from step 6 (the user, 19 December: "stop asking me questions, I want all this to be automated").**
+Step 6 starts once the interface overhaul on `claude/new-features` is finished. Then every part runs in order, one
+part a session, with no question to the user: where the plan says "you confirm" or "you decide", the session takes
+the recommended choice, records it, and sends the pictures; it carries on unless the user says otherwise. Step 15 is
+dropped. No Windows builds: where the plan wants one measured there, it is noted as not measured.
