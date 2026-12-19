@@ -3,7 +3,7 @@
 // look). Kept in the library, so it goes out and in with a pack.
 import { useEscapeCloses } from '../keys.ts';
 import { useStore } from '../store.ts';
-import { flatOf, setFlat, type FlatLookId } from '../../domain/flat.ts';
+import { flatOf, setFlat, MARK_NAMES, type FlatLookId } from '../../domain/flat.ts';
 import { LOOK_PARTS, myLook, myLooks, makeLookFor, changeLook, deleteLook, type MyLook } from '../../domain/flat-looks.ts';
 import { PALETTES, paletteOf } from '../../render-engine/flat-draw.ts';
 import { hexOf } from './FlatKinds.tsx';
@@ -77,6 +77,15 @@ export function FlatLookDialog() {
             <button className="small link danger" onClick={() => { s.execute((wd) => deleteLook(wd, mine.id)); }} title={`The maps drawn in it show ${baseName} again`} data-testid="look-delete">Delete this look</button>
           </div>
         </>}
+        <section className="look-group" data-testid="look-marks">
+          <h4>Drawn parts</h4>
+          {MARK_NAMES.map((m) => (
+            <label key={m.id} className="look-row" title={m.hint}>
+              <span className="look-name">{m.name}</span>
+              <input type="checkbox" checked={f.marks[m.id]} onChange={(e) => s.execute((wd) => setFlat(wd, spaceId, { marks: { [m.id]: e.target.checked } }, `${m.name} ${e.target.checked ? 'on' : 'off'}`))} data-testid={`look-mark-${m.id}`} />
+            </label>
+          ))}
+        </section>
         {GROUPS.map((g) => (
             <section key={g} className="look-group">
               <h4>{g}</h4>
