@@ -1289,6 +1289,19 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   more (D141 and D146 withdrawn); close in the ground is the smooth surface through the heights with its exact
   slope, drawn as it is; relief fades where one cell of the heights fills the view; a generated planet's land cover
   changes by degrees with its warmth and moisture instead of in flat patches.
+- **The Galaxy Studio, step 5c, 19 December** (D907; beside the interface overhaul): the look check prepared; nothing
+  in the app changes (no look, setting or record; the fingerprints and the 18 stills identical). The judging kit's new
+  scripts: `blind.py` with `blind.json` and `fetch-blind.sh` (the blind sheet: six look-4 renders and six Hubble
+  photographs the user had not seen, in one 4:3 frame at the screen's height, shuffled from a seed, whole and one pixel
+  to one; the key written apart), `look.py` (the new default spiral beside the four twins), `onetoone.py` with
+  `onetoone.json` (the 1:1 kit: arm, inter-arm and middle pieces drawn at Hubble's own light-years a pixel beside its full
+  M51 and M101), `older.py` (older galaxies now and in look 4), `starts.py` (every start measured in one table against
+  the last run's bands and controls); `render.ts` knows more designs (`studio-barred-two`, `studio-three-open`,
+  `studio-six-arms`, today's six kinds `own-…`, any design as `studio:pattern,arms,winding,bar,size,names`), a job's
+  `target` and `older4`. `older/galaxy.ts` and `older/galaxy-look.ts` stand between the renderer and the app's
+  galaxy modules in the kit's bundle only (`shoot.mjs`'s plugin): a marked older galaxy is drawn as look 4 on its own
+  shape (its painted arms among its arms, the push's seed as `ride.noise`, its shape key apart); unmarked galaxies go
+  through unchanged (`KIT_NO_OLDER=1` leaves it out: the same pictures byte for byte). The jobs: `kit/jobs-5c.json`.
 - **The Galaxy Studio, step 5b, 19 December** (D906; beside the interface overhaul): galaxies made in the studio from
   now on are drawn with look 4 (`gen.look` 4; `lookOf` and `galaxyLookOf` give 1 to 4, typed `GalaxyLook`; one made at step
   5a keeps look 3, its programs and stills unchanged). Look 4 is look 3's maps, clouds, dust and colours through a

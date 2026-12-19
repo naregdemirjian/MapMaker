@@ -61,6 +61,53 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D907. The Galaxy Studio, step 5c: the look check prepared: the blind sheet, the look sheet and the 1:1 kit, older galaxies before and after, every start measured (19 December 2026)
+
+**Why.** The plan (D488), step 5's last part (beside the overhaul, PLAN §12): before the user confirms the look and
+answers decision 1, the blind sheet, the new spiral beside Hubble's four with the 1:1 kit, older galaxies before and
+after, and the starts measured again (PLAN §6). Nothing in the app changes: no look, setting or record.
+
+**What** (the judging kit; pictures in `docs/research/galaxy-studio/step-5c/`). *The blind sheet* (`blind.py`,
+`blind.json`, `fetch-blind.sh`): six look-4 renders (the default spiral from above, tilted 55°, edge on; 2 arms; 8 arms
+open and giant; 2 arms and a bar) and six Hubble photographs the user had not seen (NGC 1309, 6814, 3370, 6503, 3501,
+1073), each in one 4:3 frame at the screen's height (1,490 × 1,118: renders drawn so, 32 samples; photographs cut round
+the galaxy from full size and made smaller, never larger), shuffled from a seed; page 1 whole, page 2 a piece of each one
+pixel to one cut by one rule (0.8 half-light radii out on the long axis); the key apart (`step-5c/key/`, with the
+credits). *The look sheet* (`look.py`): the default spiral beside the four twins at the judging scale, whole and one
+pixel to one. *The 1:1 kit* (`onetoone.py`, `onetoone.json`): arm, gap and middle pieces drawn at Hubble's own scale
+beside its full M51 (6.06 light-years a pixel, at ESA/Hubble's 25 million light-years) and M101 (5.57, 23 million): the
+arms where the model's ridges lie (crossed beside M51, followed beside M101), the gap midway between two ridges 15,000
+light-years out, the middle. *Older galaxies before and after* (`older.py`, `older/`): today's eight kinds of custom
+galaxy tilted, the Milky Way from above and tilted, now (look 1) and as look 4 would draw them on their own shapes:
+their arms (the Milky Way's painted far side too) carry look 4's clouds and the dust they place, with its colours and
+camera; arms, bar, middle and places their own. `shoot.mjs` puts `older/` between the renderer and the app's galaxy
+modules in the kit's bundle only; an unmarked galaxy goes through the app's code (three pictures identical byte for
+byte with and without it). *Every start* (`starts.py`; `kit/results/starts-5c.md`): one table against the run's bands.
+
+**Measured** (the kit, face on, 1,280 px, 16 samples). The run gives step 5b's figures to the last digit (four renders,
+every measure and control). Gates passed of 5 (informing of 19), no control more than 1 of 5:
+
+| The studio now (look 4) | Gates | Informing | Today's galaxies | Now (look 1) | In look 4 |
+|---|---|---|---|---|---|
+| The default spiral (the one start) | 5 | 16 | Today's default | 1 (8) | 5 (16) |
+| 2 arms, no bar | 2 | 15 | Today's 2 arms | 1 (9) | 2 (14) |
+| 2 arms and a bar | 1 | 16 | The Milky Way | 1 (8) | 5 (16) |
+| 3 arms, open, small | 2 | 15 | | | |
+| 6 arms and a bar, large | 4 | 14 | | | |
+| 8 arms, open, giant | 2 | 16 | | | |
+
+The other designs miss on small-scale colour variety (four: 0.090–0.096, the band from 0.100), the biggest knot over the
+typical (three: 4.4–4.9, from 5.26), the dust (three: −0.0159 twice, the band to −0.0161; the giant −0.006), the
+middle's colour (two: 0.78, from 0.81) and the knot-size slope (two: −1.06, −1.03, from −1.07): look 4 was tuned on
+the default design. Today's 2 arms in look 4 misses the middle's colour (0.79), colour variety (0.088), biggest knot (4.7).
+
+**Seen** (mine; the user's eye decides). At Hubble's own scale (the 1:1 kit) look 4's dust filaments are straight
+strokes, its young clouds soft round blobs, single stars an even scatter, the middle's small spiral thin even lines;
+Hubble's lanes are ragged and its stars resolved. **Not kept:** the gap as the faintest place 15,000–18,000 light-years
+out (it picked a dark cloud: a fairer piece is midway between ridges); renders framed loosely beside tightly cut
+photographs (two framed tighter). **Checked.** Type check (the kit's scripts too), `npm test` (1,405 pass), the build,
+the studio's browser check (the 18 stills identical).
+
 ### D906. The Galaxy Studio, step 5b: the camera's stars, sky and grain; one exposure for every view; the edge-on lane dark and grey (19 December 2026)
 
 **Why.** The plan (D488), step 5's second part (beside the overhaul, PLAN §12). Look 3 had a black sky without grain or

@@ -1,0 +1,33 @@
+{
+ "about": "The blind sheet (D907; the plan, section 6, 'Your eye and the blind sheet'): photographs the user had not seen, mixed with look-4 renders. Each photograph is ESA/Hubble's full-size JPEG as published; fetch-blind.sh downloads them again and checks them. For the sheets only, never in the app.",
+ "seed": 5,
+ "frame": [1490, 1118],
+ "photographs": [
+  {"name": "NGC 1309", "galaxy": "NGC 1309, a spiral seen face on", "view": "face on", "id": "opo0607a",
+   "source": "https://esahubble.org/images/opo0607a/", "download": "https://cdn.esahubble.org/archives/images/large/opo0607a.jpg", "size": [3440, 3208], "sha256": "632990fac483e632d1e5b150bdc2c74cd9fc26bcc23890a7c4f17afdd45affc8",
+   "credit": "NASA, ESA, The Hubble Heritage Team (STScI/AURA) and A. Riess (STScI)", "licence": "NASA/STScI Hubble Heritage: not under copyright in the United States, credit asked; hosted by ESA/Hubble"},
+  {"name": "NGC 6814", "galaxy": "NGC 6814, a spiral seen face on", "view": "face on", "id": "potw1619a",
+   "source": "https://esahubble.org/images/potw1619a/", "download": "https://cdn.esahubble.org/archives/images/large/potw1619a.jpg", "size": [3970, 3970], "sha256": "98d0964ad407ee5121da2cce53330817151034ea99998f7cc0d19ba279914145",
+   "credit": "ESA/Hubble & NASA; acknowledgement: Judy Schmidt (Geckzilla)", "licence": "CC BY 4.0 (ESA/Hubble)"},
+  {"name": "NGC 3370", "galaxy": "NGC 3370, a spiral seen tilted", "view": "tilted", "id": "opo0324a",
+   "source": "https://esahubble.org/images/opo0324a/", "download": "https://cdn.esahubble.org/archives/images/large/opo0324a.jpg", "size": [6031, 4456], "sha256": "198b74f48dc5d7677fce78074d9b80ba5290be72d9c1ec277a62e286f3738dfc",
+   "credit": "NASA/ESA, The Hubble Heritage Team and A. Riess (STScI)", "licence": "NASA/STScI Hubble Heritage: not under copyright in the United States, credit asked; hosted by ESA/Hubble"},
+  {"name": "NGC 6503", "galaxy": "NGC 6503, a small spiral seen tilted", "view": "tilted", "id": "heic1513a",
+   "source": "https://esahubble.org/images/heic1513a/", "download": "https://cdn.esahubble.org/archives/images/large/heic1513a.jpg", "size": [4050, 3391], "sha256": "b9ced693067693a652411a3e9d325585c8941788e04e68877e42ffb7d4ef1e41",
+   "credit": "NASA, ESA", "licence": "CC BY 4.0 (ESA/Hubble)"},
+  {"name": "NGC 3501", "galaxy": "NGC 3501, a spiral seen edge on", "view": "edge on", "id": "potw1429a",
+   "source": "https://esahubble.org/images/potw1429a/", "download": "https://cdn.esahubble.org/archives/images/large/potw1429a.jpg", "size": [4004, 3764], "sha256": "5b83cba098e0863793bdc7dff49eb45e50cd6d28b67473b2a1546fe31488a4c2",
+   "credit": "ESA/Hubble & NASA; acknowledgement: Nick Rose", "licence": "CC BY 4.0 (ESA/Hubble)"},
+  {"name": "NGC 1073", "galaxy": "NGC 1073, a barred spiral seen face on", "view": "face on", "id": "heic1202a",
+   "source": "https://esahubble.org/images/heic1202a/", "download": "https://cdn.esahubble.org/archives/images/large/heic1202a.jpg", "size": [3892, 3065], "sha256": "b763860423982f3105e444dd6a9080d233c0745f44562fdfba742d120b67c4e7",
+   "credit": "NASA & ESA", "licence": "CC BY 4.0 (ESA/Hubble)"}
+ ],
+ "renders": [
+  {"name": "blind-default-above", "what": "The studio's default spiral (4 arms, winding 14°, a bar), look 4, from above"},
+  {"name": "blind-default-tilted", "what": "The studio's default spiral, look 4, tilted 55°"},
+  {"name": "blind-default-edge", "what": "The studio's default spiral, look 4, edge on (0.6° above its plane)"},
+  {"name": "blind-two-arms", "what": "A studio design: 2 arms, winding 14°, no bar (pattern 3), look 4, tilted 28°"},
+  {"name": "blind-eight-arms", "what": "A studio design: 8 arms, winding 32°, no bar, 240,000 light-years across (pattern 77), look 4, tilted 42°"},
+  {"name": "blind-barred-two", "what": "A studio design: 2 arms, winding 17°, a bar (pattern 12), look 4, tilted 15°"}
+ ]
+}

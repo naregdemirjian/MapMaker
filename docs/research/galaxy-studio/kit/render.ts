@@ -10,6 +10,9 @@ import { newDesign } from '../../../../src/space/galaxy-design.ts';
 /** Today's galaxies the kit measures, by name: the studio's new spiral at its defaults (pattern 1, names 1), and the three of the stills (D489); two more of the studio's (D905); the default as made at steps 4b and 5a (D905, D906). */
 function galaxyNamed(name: string): GalaxySettings {
   const six = (seed: number, arms: number, pitch: number, bar: boolean): GalaxySettings => ({ kind: 'invented', seed, systems: 600, arms, pitch, radiusLy: 50000, bar });
+  // (D907) Any design made in the studio now, by its six settings: "studio:pattern,arms,winding,bar 0 or 1,size,names".
+  const m = /^studio:(\d+),(\d+),([\d.]+),([01]),(\d+),(\d+)$/.exec(name);
+  if (m) { const g = { ...six(+m[1], +m[2], +m[3], m[4] === '1'), radiusLy: +m[5] }; return { ...g, v: 2, design: newDesign(g, +m[6]) }; }
   switch (name) {
     case 'studio-default': { const g = six(1, 4, 14, true); return { ...g, v: 2, design: newDesign(g, 1) }; }
     // (Step 5a, D905: two more made in the studio now, to see its look on other designs.)
@@ -18,6 +21,17 @@ function galaxyNamed(name: string): GalaxySettings {
     case 'studio-default-look3': { const g = six(1, 4, 14, true), d = newDesign(g, 1); return { ...g, v: 2, design: { ...d, gen: { ...d.gen, look: 3 } } }; }
     case 'studio-two-arms': { const g = six(3, 2, 14, false); return { ...g, v: 2, design: newDesign(g, 5) }; }
     case 'studio-eight-arms': { const g = { ...six(77, 8, 32, false), radiusLy: 120000 }; return { ...g, v: 2, design: newDesign(g, 9) }; }
+    // (Step 5c, D907: a few more of the studio's designs, made now, for the blind sheet and the table of starts.)
+    case 'studio-barred-two': { const g = six(12, 2, 17, true); return { ...g, v: 2, design: newDesign(g, 12) }; }
+    case 'studio-three-open': { const g = { ...six(21, 3, 24, false), radiusLy: 35000 }; return { ...g, v: 2, design: newDesign(g, 21) }; }
+    case 'studio-six-arms': { const g = { ...six(33, 6, 20, true), radiusLy: 80000 }; return { ...g, v: 2, design: newDesign(g, 33) }; }
+    // (Today's custom galaxies of other kinds, D907: the six of today-custom-galaxies.jpg, D488.)
+    case 'own-two-tight-bar': return six(5, 2, 8, true);
+    case 'own-two-open': return six(7, 2, 26, false);
+    case 'own-six-arms': return six(9, 6, 16, false);
+    case 'own-one-arm': return six(11, 1, 18, false);
+    case 'own-eight-open-bar': return six(13, 8, 30, true);
+    case 'own-four-round': return six(15, 4, 5, false);
     case 'own-default': return six(1, 4, 14, true);
     case 'own-two-arms': return six(3, 2, 14, false);
     case 'milkyway': return { kind: 'milkyway', seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
@@ -43,15 +57,20 @@ export interface Job {
   camera?: { lon: number; lat: number; zoom: number; rotation: number }; height?: number;
   samples: number; map?: number; tile?: number; smallSamples?: number; background?: boolean;
   look?: Partial<GalaxyAppearance>;
+  /** (D907) An older galaxy drawn as look 4 would draw it, on its own shape (older/galaxy.ts): decision 1's "after". */
+  older4?: boolean;
+  /** (D907) The camera's point to circle, if not the galaxy's middle (light-years). */
+  target?: [number, number, number];
 }
 
 (window as unknown as { run: (j: Job) => Promise<unknown> }).run = async (j: Job) => {
   vol ??= new GalaxyVolume();
-  const g = typeof j.galaxy === 'string' ? galaxyNamed(j.galaxy) : j.galaxy;
+  const g0 = typeof j.galaxy === 'string' ? galaxyNamed(j.galaxy) : j.galaxy;
+  const g: GalaxySettings = j.older4 ? { ...g0, older4: true } as GalaxySettings : g0;
   const extent = pictureExtent(galaxyModel(g)) * (j.reach ?? 1);
   const look = { ...DEFAULT_APPEARANCE, ...j.look };
   const t0 = performance.now();
-  const shot = j.camera ? shotOf(makeSpaceView({ ...j.camera, projection: 'equirectangular' } as never, j.size, j.height ?? j.size, galaxyModel(g).radiusLy)) : faceShot(j.size, extent);
+  const shot = j.camera ? shotOf(makeSpaceView({ ...j.camera, ...(j.target ? { target: j.target } : {}), projection: 'equirectangular' } as never, j.size, j.height ?? j.size, galaxyModel(g).radiusLy)) : faceShot(j.size, extent);
   const r = await vol.render(g, look, shot, { samples: j.samples, map: j.map, tile: j.tile ?? 256, smallSamples: j.smallSamples, background: j.background });
   return { ms: Math.round(performance.now() - t0), extent, exposure: r.exposure, renderer: vol.renderer, png: await base64(r.canvas) };
 };

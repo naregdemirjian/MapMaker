@@ -1,0 +1,13 @@
+{
+ "about": "The 1:1 kit (D907; the plan, section 6): arm, inter-arm and middle pieces of the studio's default spiral beside Hubble's full M51 and M101 at the same light-years a pixel. Hubble's pixel: the field of view over the picture's width (ESA/Hubble's pages) at the distance ESA/Hubble gives. Pieces' middles in the full pictures' pixels (x right, y down), chosen by eye as typical: an arm crossed or followed, the disc between arms at a like radius, the very middle. The render's pieces: the galaxy seen from straight above, the camera circling the piece's middle (light-years in the galaxy's plane), at the twin's light-years a pixel.",
+ "piece": [934, 300],
+ "twins": [
+  {"name": "M51", "id": "heic0506a", "fov_arcmin": 9.56, "width_px": 11477, "distance_ly": 25000000, "ly_per_px": 6.057,
+   "pieces": {"arm": [7150, 3300], "gap": [6500, 3600], "middle": [4400, 3830]}},
+  {"name": "M101", "id": "heic0602a", "fov_arcmin": 13.20, "width_px": 15852, "distance_ly": 23000000, "ly_per_px": 5.571,
+   "pieces": {"arm": [8300, 4150], "gap": [10400, 5000], "middle": [7740, 6300]}}
+ ],
+ "render": {"galaxy": "studio-default", "radius_ly": 50000, "samples": 32,
+   "why": "Chosen on its face-on render as Hubble's were: beside M51 an arm crossed (its lane, clusters and glowing gas), beside M101 an arm followed; between the arms the middle between two arms' ridges 15,000 light-years out, the first round from the galaxy's x axis, where the 3D draws it (not the faintest place: that picks a dark cloud); the very middle. Galactic x to the right, y up.",
+   "pieces": {"M51": {"arm": [14500, 7000], "gap": [7260, 13820], "middle": [0, 0]}, "M101": {"arm": [-5000, 14500], "gap": [7260, 13820], "middle": [0, 0]}}}
+}

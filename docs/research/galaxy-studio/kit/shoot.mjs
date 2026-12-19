@@ -16,7 +16,13 @@ const [jobsFile, outArg] = process.argv.slice(2);
 if (!jobsFile || !outArg) { console.error('usage: node shoot.mjs <jobs.json> <out folder>'); process.exit(2); }
 const out = resolve(outArg), jobs = JSON.parse(readFileSync(jobsFile, 'utf8'));
 mkdirSync(out, { recursive: true });
-await build({ entryPoints: [join(here, 'render.ts')], bundle: true, format: 'iife', platform: 'browser', target: 'chrome120', outfile: join(out, 'render.js'), logLevel: 'warning' });
+// (D907) Between the renderer and the app's galaxy modules, the kit's preview of decision 1 (older/): an older galaxy a
+// job marks `older4` drawn as look 4 would draw it, on its own shape; every other galaxy goes straight through
+// (KIT_NO_OLDER=1 leaves it out: the same pictures of every unmarked galaxy, byte for byte).
+const older = { name: 'older4', setup(b) {
+  b.onResolve({ filter: /^\.\/galaxy(-look)?\.ts$/ }, (a) => (a.importer.replace(/\\/g, '/').endsWith('/src/space/galaxy-volume.ts') ? { path: join(here, 'older', a.path.slice(2)) } : undefined));
+} };
+await build({ entryPoints: [join(here, 'render.ts')], bundle: true, format: 'iife', platform: 'browser', target: 'chrome120', outfile: join(out, 'render.js'), logLevel: 'warning', plugins: process.env.KIT_NO_OLDER ? [] : [older] });
 writeFileSync(join(out, 'index.html'), '<!doctype html><html><body style="background:#000"><script src="render.js"></script></body></html>');
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });

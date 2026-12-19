@@ -58,6 +58,62 @@ python3 -I docs/research/galaxy-studio/kit/edge.py "NGC 891=docs/research/galaxy
 python3 -I docs/research/galaxy-studio/kit/sky.py "M51=docs/research/galaxy-studio/kit/refs/heic0506a.jpg" "now=<render.png>"
 ```
 
+## The look check's sheets (step 5c, D907)
+
+Nothing in the app changes; the pictures are in `../step-5c/`.
+
+- **The blind sheet** (`blind.py`, `blind.json`): six look-4 renders (`blind-*` jobs: the default spiral from above,
+  tilted and edge on; three other designs) and six Hubble photographs the user had not seen, all in one 4:3 frame at the
+  screen's height (1,490 × 1,118: a render drawn so; a photograph cut round its galaxy and made smaller, never larger),
+  shuffled from the seed; page 1 whole, page 2 a piece of each one pixel to one, cut by one rule (0.8 half-light radii
+  out along the long axis); the key apart (`key/`), the photographs' credits in it and in `blind.json`.
+- **The look sheet** (`look.py`): the new default spiral beside the four twins at the judging scale, whole and in
+  pieces one pixel to one, from `run.py`'s judged pictures.
+- **The 1:1 kit** (`onetoone.py`, `onetoone.json`): arm, inter-arm and middle pieces of the default spiral drawn at
+  Hubble's own scale beside its full M51 (6.06 light-years a pixel) and M101 (5.57), at ESA/Hubble's distances.
+- **Older galaxies before and after** (`older.py`; `older/`): a job marked `older4` draws one of today's galaxies as
+  look 4 would, on its own shape: its arms (the Milky Way's painted far side too) carry look 4's star clouds and the
+  dust they place, with its colours and camera; its arms, bar, middle and places are its own. `shoot.mjs` puts
+  `older/` between the renderer and the app's galaxy modules for the kit's bundle only; an unmarked galaxy goes through
+  the app's own code (the same pictures byte for byte without it: `KIT_NO_OLDER=1`). Decision 1's pictures, not the app.
+- **Every start in one table** (`starts.py`): each render named measured against the last run's bands, standings and
+  controls, gates first.
+
+```bash
+sh docs/research/galaxy-studio/kit/fetch-blind.sh <scratch>/photos
+```
+
+```bash
+node docs/research/galaxy-studio/kit/shoot.mjs <jobs.json> <scratch>/renders
+```
+
+```bash
+python3 -I docs/research/galaxy-studio/kit/onetoone.py jobs <scratch>/onetoone-jobs.json
+```
+
+```bash
+python3 -I docs/research/galaxy-studio/kit/blind.py <scratch>/renders <scratch>/photos <scratch>/sheets
+```
+
+```bash
+python3 -I docs/research/galaxy-studio/kit/onetoone.py pages <scratch>/renders <scratch>/photos <scratch>/sheets
+```
+
+```bash
+python3 -I docs/research/galaxy-studio/kit/older.py <scratch>/renders <scratch>/sheets
+```
+
+```bash
+python3 -I docs/research/galaxy-studio/kit/look.py <scratch>/out <scratch>/sheets/look.jpg
+```
+
+```bash
+python3 -I docs/research/galaxy-studio/kit/starts.py <scratch>/out <scratch>/renders <scratch>/starts.md studio-default="The default" ...
+```
+
+The jobs of step 5c are in `jobs-5c.json` (renders of the blind sheet, older galaxies, the table of starts); the 1:1
+kit's are written by `onetoone.py jobs`.
+
 ## Running it
 
 The renders of today's galaxies (about 40 minutes without a graphics card; `jobs.json`; a job may name a camera of the
