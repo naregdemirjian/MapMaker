@@ -9,6 +9,7 @@ import { Help } from './Help.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { useWindowKeys, keyWords } from '../keys.ts';
+import { droppedFolder, droppedName, addDroppedProject } from '../project-drop.ts';
 import { Api, type DeletedProject, type ProjectDetails, type ProjectInfo } from '../api.ts';
 import { openMenu } from './ContextMenu.tsx';
 import { Modal, VersionsDialog } from './Dialogs.tsx';
@@ -275,9 +276,35 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     ['Size', size(details.bytes)],
   ] : [];
 
+  // (D616, start-40) A project's folder received from someone, dropped here: added under a free name, then chosen.
+  const [dropping, setDropping] = useState(false);
+  const isFiles = (e: React.DragEvent) => [...e.dataTransfer.types].includes('Files');
+  const onDrop = (e: React.DragEvent) => {
+    if (!isFiles(e)) return;
+    e.preventDefault();
+    setDropping(false);
+    const dir = droppedFolder(e.dataTransfer);
+    if (typeof dir === 'string') { s.toast(dir, 'refusal'); return; }
+    void (async () => {
+      store.set({ busy: `Adding “${droppedName(dir.name)}”…` });
+      try {
+        const p = await addDroppedProject(dir, (done, all) => store.set({ busy: `Adding “${droppedName(dir.name)}”… ${done} of ${all} files` }));
+        await refresh();
+        setView('home');
+        setChosen(p.id);
+        s.result(p.id === droppedName(dir.name) ? `Added “${p.id}”.` : `Added as “${p.id}” (a project called “${droppedName(dir.name)}” is here already).`);
+      } catch (err) { s.toast(`The project could not be added: ${(err as Error).message}`, 'error'); }
+      finally { store.set({ busy: null }); }
+    })();
+  };
+
   return (
     <div className={`pp-back${over ? ' over' : ''}`} data-testid="projects-popup" onPointerDown={(e) => { if (over && e.target === e.currentTarget) close(); }}>
-    <div className="pp" role="dialog" aria-label="Projects" data-testid="projects-page">
+    <div className="pp" role="dialog" aria-label="Projects" data-testid="projects-page"
+      onDragOver={(e) => { if (!isFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (!dropping) setDropping(true); }}
+      onDragLeave={(e) => { if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false); }}
+      onDrop={onDrop}>
+      {dropping && <div className="pp-drop" data-testid="pp-drop">Drop a project’s folder to add it</div>}
       <header className="pp-head">
         {/* (start-41) The version number is in Help › About Map Maker. */}
         <Globe /><span className="pp-title">{over ? 'Projects' : 'Map Maker'}</span>

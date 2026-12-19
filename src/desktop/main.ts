@@ -7,7 +7,9 @@ import { app, BrowserWindow, shell, Menu, dialog, screen, ipcMain } from 'electr
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
+import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { createAppServer } from '../server/http.ts';
+import { readPlace, startRect, projectRect, menuTemplate, type WindowPlace } from './window-place.ts';
 
 declare const __APP_VERSION__: string;
 const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
@@ -54,17 +56,41 @@ if (!app.requestSingleInstanceLock()) {
   // (D440) The window opens small, with the projects alone in it, and is made full once a project is open.
   // (Once: a window the user then makes smaller stays as they left it when another project is opened.)
   let madeFull = false;
+  // (D610, continuity-18) The screen the window was last on, and its size and place with a project open, kept in the
+  // app's own data between runs.
+  const placeFile = join(app.getPath('userData'), 'window-place.json');
+  const place: WindowPlace = (() => { try { return readPlace(readFileSync(placeFile, 'utf8')); } catch { return {}; } })();
+  const keepPlace = () => {
+    const w = window;
+    if (!w || w.isDestroyed() || w.isMinimized() || w.isFullScreen()) return;
+    place.displayId = screen.getDisplayMatching(w.getBounds()).id;
+    if (madeFull) { place.bounds = w.getNormalBounds(); place.maximized = w.isMaximized(); }
+    try {
+      mkdirSync(dirname(placeFile), { recursive: true });
+      writeFileSync(`${placeFile}.tmp`, JSON.stringify(place));
+      renameSync(`${placeFile}.tmp`, placeFile);
+    } catch { /* the place is not worth a fault */ }
+  };
+  let placeTimer: ReturnType<typeof setTimeout> | null = null;
+  const keepPlaceSoon = () => { if (placeTimer) clearTimeout(placeTimer); placeTimer = setTimeout(() => { placeTimer = null; keepPlace(); }, 800); };
   const windowFull = () => {
     if (madeFull || !window || window.isDestroyed()) return;
     madeFull = true;
     if (window.isMaximized() || window.isFullScreen()) return;
+    // (D610) The size and place it had with a project open last time, when that is still on a screen.
+    const kept = projectRect(place, screen.getAllDisplays());
+    if (kept) {
+      window.setBounds(kept.bounds);
+      if (kept.maximized) window.maximize();
+      return;
+    }
     window.maximize();
     // (Where nothing maximises windows, as on a Linux screen without a window manager: the whole work area.)
     setTimeout(() => {
       if (window && !window.isDestroyed() && !window.isMaximized() && !window.isFullScreen()) window.setBounds(screen.getDisplayMatching(window.getBounds()).workArea);
     }, 500);
   };
-  const { server, registry } = createAppServer({ projectsDir, staticDir, appVersion: version, chooseFolder, windowFull, tileCacheDir: join(app.getPath('userData'), 'terrain-tiles'), photoCacheDir: join(app.getPath('userData'), 'photo-tiles') });
+  const { server, registry } = createAppServer({ projectsDir, staticDir, appVersion: version, chooseFolder, windowFull, settingsFile: join(app.getPath('userData'), 'kept-settings.json'), tileCacheDir: join(app.getPath('userData'), 'terrain-tiles'), photoCacheDir: join(app.getPath('userData'), 'photo-tiles') });
 
   const listen = (port: number, attempts = 20): Promise<string> => new Promise((resolve, reject) => {
     const onError = (e: NodeJS.ErrnoException) => {
@@ -88,8 +114,10 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     console.log(`Map Maker ${version} is running at ${url} (projects: ${projectsDir})`);
+    // (D610) Small and centred, with the projects alone in it, on the screen it was last on.
+    const start = startRect(place, screen.getAllDisplays(), screen.getPrimaryDisplay(), START_SIZE);
     window = new BrowserWindow({
-      width: START_SIZE[0], height: START_SIZE[1], center: true, minWidth: 1000, minHeight: 640, title: 'Map Maker', backgroundColor: '#1d1d1d', show: false,
+      x: start.x, y: start.y, width: start.width, height: start.height, minWidth: 1000, minHeight: 640, title: 'Map Maker', backgroundColor: '#1d1d1d', show: false,
       // No title bar of the system's own (white on Windows) above Map Maker's top bar (D214): the top bar is the title
       // bar, the window's minimise, maximise and close buttons drawn over its right end in its colours (on a Mac, the
       // three buttons at its left), and the bar leaves room for them.
@@ -144,6 +172,8 @@ if (!app.requestSingleInstanceLock()) {
         else window.setProgressBar(j.share == null ? 2 : Math.max(0.01, Math.min(1, j.share)));
       }, () => undefined);
     }, 2000);
+    for (const ev of ['move', 'resize', 'maximize', 'unmaximize'] as const) window.on(ev as 'move', keepPlaceSoon);
+    window.on('close', () => { if (placeTimer) { clearTimeout(placeTimer); placeTimer = null; } keepPlace(); });
     window.on('closed', () => { clearInterval(bar); window = null; });
     await window.loadURL(url);
   };
@@ -160,6 +190,9 @@ if (!app.requestSingleInstanceLock()) {
     server.close();
   });
 
-  Menu.setApplicationMenu(null);
+  // (D610, continuity-20) No menu bar on Windows and Linux (the top bar is the app's menu); on a Mac the standard app,
+  // Edit and Window menus, so that Cmd+Q quits and Cmd+C, Cmd+V work in text boxes.
+  const menu = menuTemplate(process.platform);
+  Menu.setApplicationMenu(menu ? Menu.buildFromTemplate(menu as Electron.MenuItemConstructorOptions[]) : null);
   void app.whenReady().then(open);
 }

@@ -3,7 +3,7 @@
 // Every change arrives as row diffs, is verified against the stored rows, applied atomically and
 // written to a persistent journal that powers undo, redo and version history.
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
-import { mkdirSync, existsSync, readdirSync, statSync, unlinkSync, renameSync } from 'node:fs';
+import { mkdirSync, existsSync, readdirSync, statSync, unlinkSync, renameSync, copyFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { TABLES, TABLE_NAMES, SCHEMA_VERSION, STAR_BUILD_FORMAT_OFFSET, type RowDiff, type TableName, type AnyRow, type MapSpaceRow, type EntityTypeRow, invertDiffs, withDefaults } from '../world-model/schema.ts';
@@ -397,6 +397,27 @@ export class ProjectDb {
     this.db.prepare('VACUUM INTO ?').run(file);
   }
 
+  /**
+   * (D615, dialogs-44) The project's picture as it is now (the app's own, taken while it is open), kept beside a version's
+   * or a backup's file with the same name: shown in the question before Restore. None when the project has none yet.
+   */
+  private pictureBeside(file: string): void {
+    const pic = join(this.dir, 'thumbnail.jpg');
+    try { if (existsSync(pic)) copyFileSync(pic, file.replace(/\.db$/, '.jpg')); } catch { /* a version without its picture */ }
+  }
+
+  /** (D615) The picture kept with a version, or with a backup (by its file's name); null when none was kept. */
+  versionPicture(id: number): Buffer | null {
+    const v = this.db.prepare('SELECT file FROM version WHERE id = ?').get(id) as { file: string } | undefined;
+    const f = v?.file ? join(this.dir, 'versions', v.file.replace(/\.db$/, '.jpg')) : '';
+    return f && existsSync(f) ? readFileSync(f) : null;
+  }
+  backupPicture(name: string): Buffer | null {
+    if (!/^backup-[\w.\-]+\.db$/.test(name)) return null;
+    const f = join(this.backupDir(), name.replace(/\.db$/, '.jpg'));
+    return existsSync(f) ? readFileSync(f) : null;
+  }
+
   createVersion(label: string, kind: 'named' | 'auto' = 'named'): VersionInfo {
     const dir = join(this.dir, 'versions');
     mkdirSync(dir, { recursive: true });
@@ -407,6 +428,7 @@ export class ProjectDb {
     const file = `version-${String(id).padStart(5, '0')}.db`;
     this.db.prepare('UPDATE version SET file = ? WHERE id = ?').run(file, id);
     this.copyTo(join(dir, file));
+    this.pictureBeside(join(dir, file));
     return { id, label, kind, created_at, journal_seq: head };
   }
 
@@ -421,6 +443,8 @@ export class ProjectDb {
     this.db.prepare('DELETE FROM version WHERE id = ?').run(id);
     const file = join(this.dir, 'versions', v.file);
     if (v.file && existsSync(file)) unlinkSync(file);
+    const pic = file.replace(/\.db$/, '.jpg');
+    if (v.file && existsSync(pic)) unlinkSync(pic);
   }
 
   versions(): VersionInfo[] {
@@ -464,6 +488,7 @@ export class ProjectDb {
     const file = join(dir, `backup-${stamp}.db`);
     this.copyTo(tmp);
     renameSync(tmp, file);
+    this.pictureBeside(file);
     this.lastBackup = Date.now();
     this.editsSinceBackup = 0;
     this.pruneBackups();
@@ -503,7 +528,7 @@ export class ProjectDb {
       const wk = Math.floor(Date.parse(b.created_at) / (7 * 86_400_000));
       if (age <= 366 && !weeks.has(String(wk))) { weeks.add(String(wk)); keep.add(b.file); }
     }
-    for (const b of list) if (!keep.has(b.file)) { try { unlinkSync(b.file); } catch { /* ignore */ } }
+    for (const b of list) if (!keep.has(b.file)) { for (const f of [b.file, b.file.replace(/\.db$/, '.jpg')]) { try { if (existsSync(f)) unlinkSync(f); } catch { /* ignore */ } } }
   }
 
   backups(): BackupInfo[] { return listBackups(this.dir); }

@@ -44,6 +44,21 @@ export function panelsOf(l: DockLayout): PanelId[] {
   return out;
 }
 
+/**
+ * (timeline-93) Whether a group of a column can fold down to its tabs: any but the map's, and on the Timeline page the
+ * small map's too (the timeline is the work there; one click on its tab, or Window › Small map, brings it back).
+ */
+/**
+ * (D607) A tab put just after another in the group holding it, where the layout lacks it (a panel added in an update,
+ * shown where it belongs); a layout without `after`, or with the tab already, is left as it is.
+ */
+export function withTabAfter(l: DockLayout, after: PanelId, tab: PanelId): DockLayout {
+  if (holderOf(l, tab) || !holderOf(l, after)) return l;
+  const put = <T extends { panels: PanelId[] }>(x: T): T => (x.panels.includes(after) ? { ...x, panels: [...x.panels.slice(0, x.panels.indexOf(after) + 1), tab, ...x.panels.slice(x.panels.indexOf(after) + 1)] } : x);
+  return { root: mapNode(l.root, (n) => (n.kind === 'stack' ? put(n) : n)), floats: l.floats.map(put) };
+}
+export const canFoldGroup = (panels: PanelId[], page: string): boolean => !panels.includes(VIEWER) || page === 'timeline';
+
 /** The groups not folded away (D501): those of a folded column are out of sight. */
 function* openStacks(n: DockNode): Generator<DockStack> {
   if (n.folded) return;

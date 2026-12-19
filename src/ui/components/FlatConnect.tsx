@@ -1,5 +1,6 @@
 // The Connect tool's panel (D398): the kind of line, what it keeps off, and, once two places or more are clicked,
 // what the way found is like, with Try another, Keep, Cancel. Nothing is on the map until Keep.
+import { LenInput, useFieldUnit } from './LenInput.tsx';
 import { useStore } from '../store.ts';
 import { formatLength, type FlatSettings } from '../../domain/flat.ts';
 import { roadClass, overWater, meetsOf } from '../../domain/flat-kinds.ts';
@@ -20,7 +21,7 @@ export function ConnectOptions({ f }: { f: FlatSettings }) {
   return (
     <div className="layout-options connect-options" data-testid="connect-options">
       <KindChooser block="road" value={t.cls} onChoose={(kind) => set({ cls: kind.id, width: kind.width })} testId="connect-class" />
-      <label className="inline">Width <input type="number" min={0.5} max={200} step={0.5} value={t.width} onChange={(e) => set({ width: num(e.target.value, 0.5, 200, 8) })} data-testid="connect-width" /> m</label>
+      <label className="inline">Width <LenInput min={0.5} max={200} step={0.5} value={t.width} onValue={(v) => set({ width: v })} testId="connect-width" /></label>
       {f.ground && <label className="inline" title="Avoids ground steeper than this where it can (0: goes straight over hills).">Steepest <input type="number" min={0} max={100} value={t.steep} onChange={(e) => set({ steep: num(e.target.value, 0, 100, 6) })} data-testid="connect-steep" /> %</label>}
       <label className="check inline" title="It goes round buildings, with a little room"><input type="checkbox" checked={t.offBuilt} onChange={(e) => set({ offBuilt: e.target.checked })} data-testid="connect-off-built" /> Keeps off buildings</label>
       <span className="muted" data-testid="connect-water">{water === 'bridge' ? 'Water: goes round, or bridges it where shorter.' : water === 'tunnel' ? 'Water: goes round, or tunnels under where shorter.' : 'Water: crosses it as if land.'}</span>

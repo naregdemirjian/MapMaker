@@ -69,7 +69,7 @@ export function MapLinkGroup() {
   if (!l && !below.length && w.all('map_space').length < 2) return null;
   if (!l && !below.length) return (
     <div className="link-line" data-testid="map-link-line" title="Link it to say what it is on another map of this project, for example: this map is the city of Karakorum on the map Earth. Its globe can then go out as far as its links lead.">
-      <span className="muted">Not linked</span> · <button className="link" disabled={!wider.length} onClick={() => s.askLink({ mode: 'map', spaceId: sp.id })} data-testid="map-link" title={wider.length ? undefined : 'No other map of this project can take it'}>Link this map to another…</button>
+      <span className="muted">Not linked</span> · <button className="small" disabled={!wider.length} onClick={() => s.askLink({ mode: 'map', spaceId: sp.id })} data-testid="map-link" title={wider.length ? undefined : 'No other map of this project can take it'}>Link this map to another…</button>
     </div>
   );
   return (
@@ -78,14 +78,14 @@ export function MapLinkGroup() {
         <div className="link-now" data-testid="map-link-now">This map is {linkPlace(w, sp, true)}.</div>
         <div className="link-actions">
           <button className="link" onClick={() => openThingOf(sp.id)} data-testid="map-link-open">Open {l.on.name}</button>
-          {placed === false && <button className="link" onClick={() => placeThingOf(sp.id)} data-testid="map-link-place" title={l.link.kind === 'city' ? `${thing?.name} is in the Places list but not on ${l.on.name} yet` : `${thing?.name} is in the Countries list but has no land on ${l.on.name} at this date`}>Place it on {l.on.name}</button>}
-          <button className="link" onClick={() => s.askLink({ mode: 'map', spaceId: sp.id })} data-testid="map-link-change">Change the link…</button>
-          <button className="link" onClick={() => s.execute((wd) => unlinkMap(wd, sp.id))} data-testid="map-link-unlink" title="Takes the link away and nothing else: both maps and the thing stay">Unlink</button>
+          {placed === false && <button className="small" onClick={() => placeThingOf(sp.id)} data-testid="map-link-place" title={l.link.kind === 'city' ? `${thing?.name} is in the Places list but not on ${l.on.name} yet` : `${thing?.name} is in the Countries list but has no land on ${l.on.name} at this date`}>Place it on {l.on.name}</button>}
+          <button className="small" onClick={() => s.askLink({ mode: 'map', spaceId: sp.id })} data-testid="map-link-change">Change the link…</button>
+          <button className="small" onClick={() => s.execute((wd) => unlinkMap(wd, sp.id))} data-testid="map-link-unlink" title="Takes the link away and nothing else: both maps and the thing stay">Unlink</button>
         </div>
         {/* (D551, views-104) The globe's reach is said when the link is made, and in the globe's own hint: not here. */}
         {sort === 'planet' && (globeScope(sp) === 'invented' || reach !== 'moon') && <span hidden data-testid="map-link-globe" />}
       </>}
-      {!l && <div className="link-line"><span className="muted">Not linked</span> · <button className="link" disabled={!wider.length} onClick={() => s.askLink({ mode: 'map', spaceId: sp.id })} data-testid="map-link"
+      {!l && <div className="link-line"><span className="muted">Not linked</span> · <button className="small" disabled={!wider.length} onClick={() => s.askLink({ mode: 'map', spaceId: sp.id })} data-testid="map-link"
         title="Link it to say what it is on another map of this project, for example: this map is the city of Karakorum on the map Earth">Link this map to another…</button></div>}
       {below.length > 0 && <>
         <div className="link-below-head muted">Maps linked to it</div>
@@ -119,9 +119,9 @@ export function ThingMaps({ thing }: { thing: LinkThing }) {
   const noMap = ownSys && ownBody ? mapProblem(ownSys, ownBody) : null;
   // (D549, properties-112) One wording for every thing: "Create a map of it…", "Link a map to it…".
   const actions = <>
-      {ownBody && !maps.length && <button className="link" disabled={!!noMap} onClick={() => makeBodyMapNow(on.id, ownBody.id)} data-testid="thing-map-make" title={noMap ?? 'Makes an Earth-like map for this size and orbit.'}>Create a map of it</button>}
-      {!space && <button className="link" onClick={() => s.askLink({ mode: 'create', thing, on: on.id })} data-testid="thing-map-create" title="A new flat map named after it, linked to it">Create a map of it…</button>}
-      <button className="link" onClick={() => s.askLink({ mode: 'attach', thing, on: on.id })} data-testid="thing-map-attach" title={space ? `A map of this project that exists already: ${kind === 'body' ? 'a planet map' : kind === 'star' ? 'a solar system' : 'a star map'}` : 'A flat map of this project that exists already'}>Link a map to it…</button>
+      {ownBody && !maps.length && <button className="small" disabled={!!noMap} onClick={() => makeBodyMapNow(on.id, ownBody.id)} data-testid="thing-map-make" title={noMap ?? 'Makes an Earth-like map for this size and orbit.'}>Create a map of it</button>}
+      {!space && <button className="small" onClick={() => s.askLink({ mode: 'create', thing, on: on.id })} data-testid="thing-map-create" title="A new flat map named after it, linked to it">Create a map of it…</button>}
+      <button className="small" onClick={() => s.askLink({ mode: 'attach', thing, on: on.id })} data-testid="thing-map-attach" title={space ? `A map of this project that exists already: ${kind === 'body' ? 'a planet map' : kind === 'star' ? 'a solar system' : 'a star map'}` : 'A flat map of this project that exists already'}>Link a map to it…</button>
   </>;
   // (D547, properties-30, views-105) No map of its own: one short line, at the end of Properties.
   if (!maps.length) return <div className="link-line thing-map-line" data-testid="thing-map-none"><span className="muted">No map of its own</span> · {actions}</div>;

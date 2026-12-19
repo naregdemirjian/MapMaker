@@ -19,7 +19,7 @@ import { cityFilterOf, type CityFilter } from '../domain/places.ts';
 export type BasemapSource = 'natural-earth' | 'none';
 
 /** What is shown on a map (D84): each true unless set false. */
-export interface ShowSet { /** (D352) A simulated planet's land seen from space with its fine pattern (learned from photographs of the Earth). */ grain?: boolean; lakes?: boolean; coastline?: boolean; rivers?: boolean; graticule?: boolean; borders?: boolean; names?: boolean; cities?: boolean; characters?: boolean; features?: boolean; fields?: boolean; terrain?: boolean }
+export interface ShowSet { /** (D352) A simulated planet's land seen from space with its fine pattern (learned from photographs of the Earth). */ grain?: boolean; lakes?: boolean; coastline?: boolean; rivers?: boolean; graticule?: boolean; borders?: boolean; names?: boolean; cities?: boolean; characters?: boolean; features?: boolean; fields?: boolean; terrain?: boolean; /** (D618, views-39) A small sign on each place with a map of its own (while working only). */ ownMaps?: boolean }
 export const SHOW_ITEMS: Array<{ key: keyof ShowSet; name: string }> = [
   { key: 'borders', name: 'Borders' },
   { key: 'names', name: 'Country names' },
@@ -32,6 +32,7 @@ export const SHOW_ITEMS: Array<{ key: keyof ShowSet; name: string }> = [
   { key: 'coastline', name: 'Coastlines' },
   { key: 'graticule', name: 'Latitude and longitude lines' },
   { key: 'terrain', name: 'Terrain' },
+  { key: 'ownMaps', name: 'Signs on places with a map of their own' },
   { key: 'grain', name: 'The land\'s fine pattern from space (learned from photographs of the Earth: Sentinel-2 cloudless by EOX; closer in, NASA\'s Blue Marble)' },
 ];
 /** While working, and in presentation and exports; lakes smaller than minLakeKm2 are not shown in either. */

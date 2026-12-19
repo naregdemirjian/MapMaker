@@ -1,6 +1,7 @@
 // The Strip tool's panel (D409): a template to start from, its bands (each the user's to change, take out or add
 // to), which side of the line they lie on, and, once a line is drawn, what they make along it, with Keep, Try
 // another, Cancel. It is tried on the map as the bands change; nothing is on the map until Keep.
+import { LenInput } from './LenInput.tsx';
 import { useState } from 'react';
 import { useStore } from '../store.ts';
 import { coverOf, roadClass, buildingClass } from '../../domain/flat-things.ts';
@@ -52,7 +53,9 @@ export function StripOptions({ f: _f }: { f: FlatSettings }) {
   const made = place && !n ? stripTried() : null, both = t.side === 2, side = place ? stripSideNow() : t.side === -1 ? -1 : 1, moved = made ? stripMoved() : 0;
   const tpl = STRIP_TEMPLATES.find((x) => x.id === t.template), asIs = !!tpl && JSON.stringify(tpl.bands) === JSON.stringify(t.bands);
   const width = (k: number, key: 'width' | 'depth' | 'gap' | 'unequal' | 'length' | 'every', label: string, lo: number, hi: number, unit: string, hint: string, step = 1) => (
-    <label className="inline" title={hint}>{label} <input type="number" min={lo} max={hi} step={step} value={(t.bands[k] as unknown as Record<string, number>)[key]} onChange={(e) => band(k, { [key]: num(e.target.value, lo, hi, (t.bands[k] as unknown as Record<string, number>)[key]) } as Partial<Band>)} data-testid={`strip-${k}-${key}`} /> {unit}</label>
+    // (D619, flatcity-92) Lengths in the map's unit.
+    unit === 'm' ? <label className="inline" title={hint}>{label} <LenInput min={lo} max={hi} step={step} value={(t.bands[k] as unknown as Record<string, number>)[key]} onValue={(v) => band(k, { [key]: v } as Partial<Band>)} testId={`strip-${k}-${key}`} /></label>
+      : <label className="inline" title={hint}>{label} <input type="number" min={lo} max={hi} step={step} value={(t.bands[k] as unknown as Record<string, number>)[key]} onChange={(e) => band(k, { [key]: num(e.target.value, lo, hi, (t.bands[k] as unknown as Record<string, number>)[key]) } as Partial<Band>)} data-testid={`strip-${k}-${key}`} /> {unit}</label>
   );
   return (
     <div className="layout-options strip-options" data-testid="strip-options">

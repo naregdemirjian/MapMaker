@@ -266,7 +266,22 @@ interface Laid {
  * strip for everything else (the dates of changes, where branches split off), folded to a line until wanted.
  * Above, play, the date viewed, a find box, snapping and zoom.
  */
-export function Timeline({ head }: { head?: React.ReactNode }) {
+/**
+ * (D607, timeline-136) The tracks or the story line made the one in use (its tab brought forward): on the Timeline page
+ * the design panel beside follows, as the switch inside the Timeline tab did (D519).
+ */
+function chooseView(v: 'tracks' | 'story'): void {
+  store.set({ timelineView: v });
+  if (store.pageNow() !== 'timeline') return;
+  if (v === 'story') store.openPanel('story-design');
+  else { const g = holderOf(store.dockNow(), 'story-design'); if (g && g.active === 'story-design') store.openPanel('properties'); }
+}
+
+/**
+ * `view`: (D607, timeline-136) the Timeline tab's tracks, or the Story line tab's line; unset (the star map's bar): as
+ * the store says.
+ */
+export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'tracks' | 'story' }) {
   const s = useLive();
   const ref = useRef<HTMLCanvasElement | null>(null);
   const wrap = useRef<HTMLDivElement | null>(null);
@@ -306,7 +321,9 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   const xOf = (y: number) => ((y - start) / (end - start)) * w;
   const yearAt = (x: number) => start + (x / w) * (end - start);
   const world = s.world!;
-  const story = s.timelineView === 'story';
+  const story = (view ?? s.timelineView) === 'story';
+  // ((D607) Two tabs now: the one shown last, or clicked in, is the one the keys and the hints follow.)
+  useEffect(() => { if (view && store.timelineView !== view) chooseView(view); }, []);
   const page = s.pageNow(), studio = page === 'timeline';
   // (The strip of changes is open unless folded, D376; D518, timeline-23: in the Timeline studio folded until opened.)
   // (Where the timeline is short, as under the map, folded to a line of ticks: the events keep their room.)
@@ -346,13 +363,14 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [find, world.serial, world.tableRevision('event'), s.eventFilter]);
 
-  const layKey = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('event_group_member'), world.tableRevision('branch'), s.branch, s.spaceId,
+  const layKey = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('meta'), world.tableRevision('event_group_member'), world.tableRevision('branch'), s.branch, s.spaceId,
     (s.eventFilter ?? ['*']).join(','), s.collapsed.filter((k) => k.startsWith('tl:')).join(','), start, end, w, h, preview?.key ?? '', s.engine?.revision ?? 0, onlyFound ? find : ''].join('|');
   const lay = useMemo((): Laid => {
     const filter = eventFilterSet();
     const groups = sortedGroups(world), order = new Map(groups.map((g, i) => [g.id, i]));
     const info: Laid['info'] = new Map();
     const evs: TLEvent[] = [], snaps: number[] = [];
+    const flat = cmd.groupsApart(world);
     for (const e of world.all('event')) {
       if (!listedHere(e) || !cmd.eventShown(world, e.id, filter)) continue;
       if (onlyFound && !nameMatches(e.name, find)) continue;
@@ -367,7 +385,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       if (!moved) { snaps.push(ys); if (ye !== ys) snaps.push(ye); }
       const x0 = xOf(ys), x1 = Math.max(xOf(ye), x0 + 8);
       if (x1 < -300 || x0 > w + 300) continue;
-      for (const track of tracks) evs.push({ id: e.id, x0, x1, labelW: nameWidth(e.variant_group && !e.variant_active ? `${e.name} (inactive variant)` : e.name), track, span: [x0, xOf(ye)], apart: cmd.eventApart(e.presentation) });
+      for (const track of tracks) evs.push({ id: e.id, x0, x1, labelW: nameWidth(e.variant_group && !e.variant_active ? `${e.name} (inactive variant)` : e.name), track, span: [x0, xOf(ye)], apart: flat.has(track) || cmd.eventApart(e.presentation) });
     }
     // (D521, timeline-59) A group shown has its track from the start, empty, to drag events into or double-click in.
     for (const g of groups) if (!info.has(g.id) && (!filter || filter.has(g.id))) info.set(g.id, { name: g.name, color: g.color, total: 0 });
@@ -413,7 +431,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [marksKey]);
   const chosenChanges = s.chosen('change'), chosenChangeSet = new Set(chosenChanges);
-  store.timelineChanges = marks;
+  if (!story) store.timelineChanges = marks;
   const maxScroll = Math.max(0, lay.height - tracksH);
   const scrolled = Math.min(scroll, maxScroll);
 
@@ -421,7 +439,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   const chosenIds = s.chosen('event'), chosenSet = new Set(chosenIds);
   const problemEvs = s.problemEvents();
   const span = chosenIds.length > 1 ? spanOf(chosenIds.map((id) => preview?.at.get(id) ?? yearsOf(id)).filter((x): x is { ys: number; ye: number | null } => !!x)) : null;
-  store.timelineLaid = { tracks: lay.tracks, top: RULER - scrolled, span: span ? [xOf(span.a), xOf(span.b)] : null };
+  if (!story) store.timelineLaid = { tracks: lay.tracks, top: RULER - scrolled, span: span ? [xOf(span.a), xOf(span.b)] : null };
 
   // (D518, journeys-13) The timeline follows what is in hand: on arrival, or when the date jumps from elsewhere (Search,
   // 'Go to start', a list), its years slide to bring the red line into view; a newly chosen event is brought into view
@@ -1074,7 +1092,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || store.pageNow() !== 'timeline' || store.timelineView !== 'tracks' || t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || store.pageNow() !== 'timeline' || store.timelineView !== 'tracks' || (view && view !== 'tracks') || t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
       const evs = store.chosen('event');
       if (e.key.toLowerCase() === 'f' && !e.shiftKey && evs.length) { e.preventDefault(); store.zoomTimelineTo(evs); }
       else if (e.key === 'Home') { e.preventDefault(); store.fitTimeline(); store.notify(); }
@@ -1144,6 +1162,8 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
         { label: 'New event in this group…', testId: 'track-new-event', run: () => { store.newEventGroup = id; store.set({ dialog: 'new-event' }); } },
         { label: 'Rename…', testId: 'track-rename', run: async () => { const n = await store.askText('Rename group', 'New name of the group', g.name, 'Rename'); if (n?.trim() && n.trim() !== g.name) store.execute((wd) => cmd.updateEventGroup(wd, id, { name: n.trim() })); } },
         { label: 'Colour…', testId: 'track-colour', run: () => { const el = document.createElement('input'); el.type = 'color'; el.value = g.color; el.style.position = 'fixed'; el.style.opacity = '0'; document.body.appendChild(el); el.addEventListener('change', () => { store.execute((wd) => cmd.updateEventGroup(wd, id, { color: el.value })); el.remove(); }); el.addEventListener('blur', () => setTimeout(() => el.remove(), 500)); el.click(); } },
+        // (D604, scale-2) A group whose events only overlap by their dates (a year's independences in a long war).
+        { label: 'Events inside longer ones', checked: !cmd.groupsApart(store.world!).has(id), testId: 'track-nesting', run: () => store.execute((wd) => cmd.setGroupApart(wd, id, !cmd.groupsApart(wd).has(id))) },
         { label: 'Delete the group (its events stay)', danger: true, testId: 'track-delete', run: () => { store.execute((wd) => cmd.deleteEventGroup(wd, id)); if (store.eventFilter) store.set({ eventFilter: store.eventFilter.filter((x) => x !== id) }); store.result(`The group "${g.name}" deleted: its events stay (Undo brings it back).`); } });
     }
     items.push('divider',
@@ -1189,10 +1209,10 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   }
 
   return (
-    <div className="timeline">
+    <div className="timeline" onPointerDownCapture={() => { if (view && store.timelineView !== view) store.set({ timelineView: view }); }}>
       <div className="tl-head" data-testid="timeline-head">
         {/* (D575, timeline-49, -50) Ordered by use, on one row at a laptop's width: Play and the date; + Event and Find;
-            zoom and Fit; Tracks or Story line; the ☰ of rare choices last. On the Timeline page Play's speed and loop
+            zoom and Fit; (D607: Tracks or Story line are tabs now); the ☰ of rare choices last. On the Timeline page Play's speed and loop
             wait behind its ▾, as in History's Time bar. */}
         <HistoryPlayControls folded={studio} />
         {head}
@@ -1218,10 +1238,10 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
         {s.timelineLit && s.world!.get('entity', s.timelineLit) && <span className="tl-lit" data-testid="timeline-lit">Events of {s.world!.get('entity', s.timelineLit)!.name} <button className="small" onClick={() => store.set({ timelineLit: null })} title="Light up no country's events" aria-label="Light up none">×</button></span>}
         {(() => { const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null; return rec ? <span className="tl-recording" title={`Everything drawn in History is added to “${rec.name}”`} data-testid="timeline-recording">● Recording into “{rec.name}” <button className="small" onClick={() => store.set({ recordEventId: null })} data-testid="timeline-record-stop">Stop</button></span> : null; })()}
         <div className="spacer" />
-        <span className="tl-views" role="group" aria-label="How the timeline is shown">
+        {!view && <span className="tl-views" role="group" aria-label="How the timeline is shown">
           <button className={`small ${story ? '' : 'on'}`} onClick={() => { store.set({ timelineView: 'tracks' }); if (studio && store.panelOpen('story-design')) store.openPanel('properties'); }} aria-pressed={!story} title="Events as bars on tracks, true to time" data-testid="timeline-view-tracks">Tracks</button>
           <button className={`small ${story ? 'on' : ''}`} onClick={() => { store.set({ timelineView: 'story' }); if (studio) store.openPanel('story-design'); }} aria-pressed={story} title="Events as stops on a line that splits where things happen at once" data-testid="timeline-view-story">Story line</button>
-        </span>
+        </span>}
         {story && (() => {
           const all = storiesOf(s.world!), id = storyIdOf(s.world!);
           return <>

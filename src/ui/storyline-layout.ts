@@ -254,6 +254,8 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
   // What a name must not meet: what is placed already (names, stops, grounds, strands, by height about the line),
   // and the grounds and folded stops still to come (on the line itself, as the first of a cluster is).
   const placed: Box[] = [], ahead: Array<Box & { c: number }> = [], bends: Box[] = [];
+  // (storyline-39) The names placed (their boxes with name and date), which a stem must not run through.
+  const namesPlaced: Box[] = [];
   clusters.forEach((cl, c) => {
     for (const it of cl) {
       if (it.kind === 'ground') ahead.push({ x0: it.x0, x1: it.x1, y0: -it.up, y1: it.down, c });
@@ -273,14 +275,28 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
     }
     const lanes = laneEnd.length;
     // Beside each lane, by distance from it: this cluster's grounds and folded stops, then its names as placed.
-    const sky = new Map<string, Placed[]>();
+    const sky = new Map<string, Placed[]>(), skyNames = new Map<string, Placed[]>();
     const put = (key: string, p: Placed) => { const l = sky.get(key) ?? []; l.push(p); sky.set(key, l); };
+    const putName = (key: string, p: Placed) => { put(key, p); const l = skyNames.get(key) ?? []; l.push(p); skyNames.set(key, l); };
+    /** (storyline-39) Whether a stem at x, from its stop out to distance d, runs through no name. */
+    const stemClear = (lane: number, side: -1 | 1, x: number, d: number): boolean => {
+      const names = [...(skyNames.get(`${lane}|${side}`) ?? [])];
+      if (lane === 0) for (const b of namesPlaced) { const p = across(b, side); if (p) names.push(p); }
+      return !names.some((b) => b.x0 + 1 < x && b.x1 - 1 > x && b.d1 > m.stop / 2 + 3 && b.d0 < d);
+    };
     for (const it of cluster) {
       if (it.kind === 'ground') { put(`${it.lane}|-1`, { x0: it.x0, x1: it.x1, d0: 0, d1: it.up }); put(`${it.lane}|1`, { x0: it.x0, x1: it.x1, d0: 0, d1: it.down }); }
       if (it.kind === 'folded') { put(`${it.lane}|-1`, { x0: it.x0, x1: it.x1, d0: 0, d1: m.pill / 2 }); put(`${it.lane}|1`, { x0: it.x0 - 6, x1: it.x1 + 6, d0: 0, d1: m.pill / 2 + m.pillText + 6 }); }
     }
-    /** The nearest distance from the lane's line at which a box of height h, from x0 to x1, meets nothing. */
-    const fit = (lane: number, side: -1 | 1, x0: number, x1: number, h: number, least: number): number => {
+    /**
+     * The nearest distance from the lane's line at which a box of height h, from x0 to x1, meets nothing; (storyline-39)
+     * with a stem at `stem`, the nearest where the stem runs through no name too, if there is one (`clear`).
+     */
+    const fitClear = (lane: number, side: -1 | 1, x0: number, x1: number, h: number, least: number, stem: number): { d: number; clear: boolean } => {
+      const d = fit(lane, side, x0, x1, h, least, (dd) => stemClear(lane, side, stem, dd));
+      return d !== null ? { d, clear: true } : { d: fit(lane, side, x0, x1, h, least)!, clear: false };
+    };
+    function fit(lane: number, side: -1 | 1, x0: number, x1: number, h: number, least: number, also?: (d: number) => boolean): number | null {
       const near = (sky.get(`${lane}|${side}`) ?? []).filter((b) => b.x1 > x0 && b.x0 < x1);
       if (lane === 0) {
         for (const b of placed) if (b.x1 > x0 && b.x0 < x1) { const p = across(b, side); if (p) near.push(p); }
@@ -288,9 +304,9 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
         for (const b of bends) if (b.x1 > x0 && b.x0 < x1) { const p = across(b, side); if (p) near.push(p); }
       }
       const tries = [least, ...near.map((b) => b.d1 + 4)].filter((d) => d >= least).sort((a, b) => a - b);
-      for (const d of tries) if (!near.some((b) => b.d0 < d + h && b.d1 > d)) return d;
-      return least;
-    };
+      for (const d of tries) if (!near.some((b) => b.d0 < d + h && b.d1 > d) && (!also || also(d))) return d;
+      return also ? null : least;
+    }
     for (const it of cluster) {
       if (it.kind === 'ground') continue;
       const n = it.n;
@@ -308,17 +324,27 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
       const strand = lanes > 1 && it.lane > 0;
       const wanted: -1 | 1 = n.e.side ?? (m.place === 'above' ? -1 : m.place === 'below' ? 1 : strand ? (it.lane % 2 ? -1 : 1) : (turn.n++ % 2 ? 1 : -1));
       const sides: Array<-1 | 1> = !n.e.side && m.place === 'alternate' && !strand ? [wanted, -wanted as -1 | 1] : [wanted];
-      let side = wanted, off = fit(it.lane, side, lx0, lx1, box.h, least), shift = 0;
-      for (const sd of sides.slice(1)) { const o = fit(it.lane, sd, lx0, lx1, box.h, least); if (o < off) { side = sd; off = o; } }
-      // (Where both sides are crowded, the name may slide along, its stem still under it, rather than stand far off.)
-      if (off > least && !gathered) {
+      // (storyline-39) A place where the stem runs through no name comes first; then one whose name lies over fewer
+      // stems of what follows in the cluster (they would run through it); then the nearest.
+      const after = cluster.slice(cluster.indexOf(it) + 1).filter((o) => o.kind !== 'ground' && o.lane === it.lane).map((o) => (o.point ? o.x0 : (o.x0 + Math.min(o.x1, o.x0 + 120)) / 2));
+      const over = (dx: number) => after.filter((x) => x > lx0 + dx + 8 && x < lx1 + dx - 8).length;
+      type Spot = { d: number; clear: boolean; over: number };
+      const better = (a: Spot, b: Spot) => (a.clear !== b.clear ? a.clear : a.over !== b.over ? a.over < b.over : a.d < b.d - 0.5);
+      const at = (sd: -1 | 1, dx: number): Spot => ({ ...fitClear(it.lane, sd, lx0 + dx, lx1 + dx, box.h, least, cx), over: over(dx) });
+      let best = at(wanted, 0), side = wanted, shift = 0;
+      for (const sd of sides.slice(1)) { const o = at(sd, 0); if (better(o, best)) { side = sd; best = o; } }
+      // (Where both sides are crowded, or its name would lie over the stems of what follows, the name may slide along,
+      // its stem still under it, rather than stand far off.)
+      if ((best.d > least || !best.clear || best.over > 0) && !gathered) {
         const most = Math.max(0, box.w / 2 - 14);
         for (const sd of sides) for (const dx of [-most / 2, most / 2, -most, most]) {
-          const o = fit(it.lane, sd, lx0 + dx, lx1 + dx, box.h, least);
-          if (o < off - 0.5) { side = sd; off = o; shift = dx; }
+          const o = at(sd, dx);
+          if (better(o, best)) { side = sd; best = o; shift = dx; }
         }
       }
-      put(`${it.lane}|${side}`, { x0: lx0 + shift, x1: lx1 + shift, d0: off, d1: off + box.h });
+      const off = best.d;
+      putName(`${it.lane}|${side}`, { x0: lx0 + shift, x1: lx1 + shift, d0: off, d1: off + box.h });
+
       const auto = c.auto.has(n.e.id) && n.kids.length > 0;
       it.stop = { id: n.e.id, line, kind: gathered ? 'gathered' : auto ? 'folded' : 'stop', x0: it.x0, x1: it.x1, y: 0, t0: n.e.t0, t1: n.end, lasting: !it.point, side, off, labelX: cx + shift, at: shift ? cx : undefined, w: box.w, h: box.h, within: gathered ? n.gathered!.length : auto ? countIn(n) : 0, gathered: n.gathered, auto: auto || undefined };
       const bare = (gathered ? m.stop + 4 : m.stop) / 2 + 6;
@@ -352,6 +378,8 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
         if (s.kind === 'folded' && !s.auto) placed.push({ x0: s.x0 - 6, x1: s.x1 + 6, y0: dy - m.pill / 2, y1: dy + m.pill / 2 + m.pillText + 6 });
         else {
           placed.push({ x0: r.x0 - 6, x1: r.x1 + 6, y0: r.y0, y1: r.y1 }, { x0: s.x0 - m.stop / 2, x1: s.x1 + m.stop / 2, y0: dy - m.stop / 2 - 2, y1: dy + m.stop / 2 + 2 });
+          namesPlaced.push({ x0: r.x0 - 6, x1: r.x1 + 6, y0: r.y0, y1: r.y1 });
+
           // (A ground holds the names of what is inside it.)
           out.x0 = Math.min(out.x0, r.x0 - 6); out.x1 = Math.max(out.x1, r.x1 + 6);
         }
@@ -492,4 +520,42 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions): SLLaid {
   for (const g of laid.grounds) { const l = places.get(g.id) ?? []; l.push({ x: g.x0 + m.groundPad, y: g.y }); places.set(g.id, l); }
   for (const [id, l] of places) if (l.length > 1) laid.bridges.push({ id, x: l[0].x, y0: Math.min(...l.map((p) => p.y)), y1: Math.max(...l.map((p) => p.y)) });
   return laid;
+}
+
+/**
+ * (storyline-39) What runs through a name: each stem (from a stop to its name) through another name, and each bend of
+ * a strand (where it leaves the line, and comes back) through a name. Names whose boxes overlap a bend only at their
+ * very edge (a pixel) do not count. `stop`: the stops' size (a stem starts at a stop's edge).
+ */
+export function storyCrossings(laid: Pick<SLLaid, 'stops' | 'paths'>, stop: number): { stems: number; bends: number; which: string[] } {
+  // (An event on several lines is named once, on the highest, as drawn.)
+  const top = new Map<string, number>();
+  for (const s of laid.stops) if (!top.has(s.id) || s.y < top.get(s.id)!) top.set(s.id, s.y);
+  const named = laid.stops.filter((s) => (s.kind !== 'folded' || s.auto) && (s.kind === 'gathered' || top.get(s.id) === s.y));
+  const rects = named.map((s) => ({ id: s.id, r: labelRect(s) }));
+  const inside = (r: { x0: number; y0: number; x1: number; y1: number }, pad = 1) => ({ x0: r.x0 + pad, y0: r.y0 + pad, x1: r.x1 - pad, y1: r.y1 - pad });
+  let stems = 0, bends = 0;
+  const which: string[] = [];
+  for (const s of named) {
+    const x = s.at ?? s.labelX, own = labelRect(s);
+    const ya = s.y + s.side * (stop / 2), yb = s.side < 0 ? own.y1 : own.y0;
+    const lo = Math.min(ya, yb), hi = Math.max(ya, yb);
+    for (const o of rects) {
+      if (o.id === s.id) continue;
+      const r = inside(o.r);
+      if (x > r.x0 && x < r.x1 && r.y0 < hi && r.y1 > lo) { stems++; which.push(`stem ${s.id} through ${o.id}`); }
+    }
+  }
+  const segHits = (ax: number, ay: number, bx: number, by: number, r: { x0: number; y0: number; x1: number; y1: number }): boolean => {
+    // (Sampled along the segment: enough for boxes the size of a name.)
+    const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay) / 3));
+    for (let i = 0; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, y = ay + ((by - ay) * i) / n; if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return true; }
+    return false;
+  };
+  for (const p of laid.paths) {
+    if (!p.strand || p.pts.length < 4) continue;
+    const segs = [[p.pts[0], p.pts[1]], [p.pts[p.pts.length - 2], p.pts[p.pts.length - 1]]];
+    for (const [a, b] of segs) for (const o of rects) if (segHits(a[0], a[1], b[0], b[1], inside(o.r, 2))) { bends++; which.push(`bend of ${p.line} through ${o.id}`); }
+  }
+  return { stems, bends, which };
 }

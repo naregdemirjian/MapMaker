@@ -2713,6 +2713,27 @@ export function eventApart(presentation: string | null | undefined): boolean {
   return parseJSON<Record<string, unknown>>(presentation ?? '', {})?.apart === true;
 }
 
+/**
+ * (D604, scale-2) The event groups whose events are never drawn inside one another by their dates alone (on the
+ * timeline's tracks, in the Outline's chapters and on the story line). Stored in meta 'groups_apart' (a list of ids).
+ */
+export function groupsApart(world: World): Set<string> {
+  const ids = parseJSON<unknown>(world.get('meta', 'groups_apart')?.value ?? '[]', []);
+  return new Set(Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string' && !!world.get('event_group', x)) : []);
+}
+
+/** (D604, scale-2) A group's events kept apart from one another (`true`), or drawn inside longer ones again. */
+export function setGroupApart(world: World, groupId: string, apart: boolean): CommandResult {
+  const g = world.get('event_group', groupId);
+  if (!g) throw new Error('That group no longer exists.');
+  const ids = groupsApart(world);
+  if (apart) ids.add(groupId); else ids.delete(groupId);
+  const value = JSON.stringify([...ids]);
+  return run(world, apart ? `"${g.name}": events never inside one another` : `"${g.name}": events inside longer ones again`, (tx) => {
+    if (world.get('meta', 'groups_apart')) tx.update('meta', { key: 'groups_apart', value }); else tx.insert('meta', { key: 'groups_apart', value });
+  });
+}
+
 export function setEventLook(world: World, id: string, look: string | null): CommandResult {
   const e = world.get('event', id);
   if (!e) throw new Error('That event no longer exists.');

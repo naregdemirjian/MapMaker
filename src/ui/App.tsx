@@ -31,7 +31,7 @@ import { ShortcutsDialog } from './shell/MenuBar.tsx';
 import { DetailTestDialog } from './components/DetailTest.tsx';
 import { PrepareHeightsDialog } from './components/PrepareHeights.tsx';
 import { PosterDialog } from './components/PosterDialog.tsx';
-import { commandForKey, penHasPoints } from './commands.ts';
+import { commandForKey, penHasPoints, STAR_MENUS } from './commands.ts';
 import { menuKeys, openBarMenu } from './shell/MenuBar.tsx';
 import { toolForKey, toolsFor } from './tools.ts';
 import { ShowDialog } from './components/ShowDialog.tsx';
@@ -39,7 +39,7 @@ import { SeaLevelDialog } from './components/SeaLevelDialog.tsx';
 import { SkyLookDialog } from './components/SkyLook.tsx';
 import { SolarRowDialog } from './components/SolarRow.tsx';
 import { BorderShiftsDialog } from './components/BorderShifts.tsx';
-import { EditPrompt, NewEventDialog, VersionsDialog, HealthDialog, DataSourcesDialog, OfflineNotice, AskDialog } from './components/Dialogs.tsx';
+import { EditPrompt, NewEventDialog, VersionsDialog, HealthDialog, DataSourcesDialog, OfflineNotice, ElsewhereNotice, AskDialog } from './components/Dialogs.tsx';
 import { PlanetStudio } from './components/PlanetStudio.tsx';
 import { GalaxyStudio } from './components/GalaxyStudio.tsx';
 import { LabelStyleDialog } from './components/LabelStyles.tsx';
@@ -111,6 +111,11 @@ function starKeys(e: KeyboardEvent, mod: boolean): void {
     const n = Number(e.code.slice(5));
     if (n === 4) store.set({ mode: 'present', contextMenu: null }); else store.setStarMode((['stars', 'territory', 'style'] as const)[n - 1]);
     return;
+  }
+  // (D620) Alt and a menu's letter opens that menu of the star map's own bar (D609), as on the main screen.
+  if (e.altKey && !e.shiftKey && /^Key[A-Z]$/.test(e.code)) {
+    const letter = e.code.slice(3).toLowerCase(), keys = menuKeys(), m = STAR_MENUS.find((x) => keys[x.id] === letter);
+    if (m && openBarMenu(m.id)) { e.preventDefault(); return; }
   }
   if (e.altKey) return;
   if (e.key === ' ' && !e.shiftKey) {
@@ -348,7 +353,7 @@ export function App() {
   }, []);
 
   const oneRow = useOneRow();
-  if (!s.world) return <><ProjectsPage /><AskDialog /><ContextMenu /><Messages />{s.busy && <BusyCover text={s.busy} />}</>;
+  if (!s.world) return <><ProjectsPage /><AskDialog /><ElsewhereNotice /><ContextMenu /><Messages />{s.busy && <BusyCover text={s.busy} />}</>;
   const page = s.pageNow();
   // (D390) On a flat map the building tools and their choices are at the left: no bars for them along the top.
   const left = buildToolsLeft(s);
@@ -376,8 +381,8 @@ export function App() {
       </>}
       <EditPrompt />
       <ColourSwatches />
-      <AskDialog />
-      <ContextMenu />
+      {/* ((D609) The menus too: the star screen's menu bar opens the same menus as the main screen's, drawn alike.) */}
+      {sharedLook(<ContextMenu />)}
       {/* (dialogs-64) The windows the star screen shares with the studios look the same there: drawn outside its own styles. */}
       {s.dialog === 'projects' && sharedLook(<ProjectsPage over />)}
       {s.dialog === 'planet-studio' && <PlanetStudio />}
@@ -421,7 +426,10 @@ export function App() {
       {s.dialog === 'network' && s.onStarMap && <NetworkDialog />}
       {s.dialog === 'themes' && s.onStarMap && <ThemeGallery />}
       {s.dialog === 'new-world' && <NewMapDialog />}
+      {/* (D614) A line of text asked for is over every window (it is asked from them, as Save a copy elsewhere does). */}
+      <AskDialog />
       <OfflineNotice />
+      <ElsewhereNotice />
       <Messages />
       {s.busy && <BusyCover text={s.busy} />}
     </div>

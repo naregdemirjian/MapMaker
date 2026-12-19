@@ -20,6 +20,8 @@ import { branchName } from '../../temporal-engine/branches.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FrameMeter } from '../frame-meter.ts';
 import { useLive, useStore, store } from '../store.ts';
+import { OwnMapSigns } from './OwnMapSigns.tsx';
+import { MAP_DRAG_TYPE, placeAt, ownMapsHere, openOwnMap, linkDropped, placesCanHaveMaps } from '../own-maps.ts';
 import { brushKey } from '../sculpt-brush.ts';
 import { controlsKey } from '../keys.ts';
 import {
@@ -94,6 +96,7 @@ import { wheelPixels, touchpadOn, spaceHeld, spaceUsed } from '../gestures.ts';
 import { openMenu, entityMenu } from './ContextMenu.tsx';
 import { vertexAnswered } from './Dialogs.tsx';
 import { keptAnswer } from '../answers.ts';
+import { cornerKeepOut } from '../corner-keep-out.ts';
 
 type Drag =
   | { kind: 'none' }
@@ -441,6 +444,7 @@ function compareTerrain<T extends { grid: unknown; key: string; seaLevel?: numbe
   return other ? { ...now, grid: other.grid, key: other.key, seaLevel, ...(other.key !== now.key && 'detail' in now ? { detail: null, nest: null } : {}) } : { ...now, seaLevel };
 }
 
+
 export function MapView() {
   const s = useLive();
   // (D530, mapstudio-57) The Terrain tool taken in Map Studio while the view is Map: the Terrain view, to see the ground.
@@ -729,7 +733,8 @@ export function MapView() {
     const looked0 = shot ? shotLooksAt(s.world, shot, s.shotFrame) : kept ? aloneWorld(s.world, kept) : s.world;
     // (D533, looks-13) An effect shown on countries before it is given: its row rested on, or dragged over one.
     const looked = s.fxPreview ? previewWorld(looked0, s.fxPreview) : !shot && s.partLit && s.pageNow() === 'looks' ? litWorld(looked0, s.selection, s.partLit) : looked0;
-    const keepOut = overlaid && (namesOn || citiesOn) ? overlayKeepOut(looked, overlaid, s.shotFrame, time, frame.w, frame.h, view, s.engineFor(overlaid.branch)) : undefined;
+    // (scale-16) Off a shot, names keep clear of + − ⌂ in the map's corner (they half hid the names under them).
+    const keepOut = overlaid && (namesOn || citiesOn) ? overlayKeepOut(looked, overlaid, s.shotFrame, time, frame.w, frame.h, view, s.engineFor(overlaid.branch)) : !shot && (namesOn || citiesOn) ? cornerKeepOut(wrapRef.current, canvasRef.current) : undefined;
     try {
       s.renderer.render(ctx, view, looked, shot ? s.engineFor(shot.branch) : s.engine, s.spaceId, time, { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : undefined, mediaSeconds: shot ? s.shotFrame / shot.fps : 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut });
     } catch (e) {
@@ -2572,6 +2577,11 @@ export function MapView() {
       }
     }
     if (s.tool === 'polygon' || (s.tool === 'feature' && polygon.length)) { finishPolygon(); return; }
+    // (D618, views-39) A city, country or area with a map of its own double-clicked with Select: that map opened.
+    if (s.tool === 'select' && !side && placesCanHaveMaps(s.world?.get('map_space', s.spaceId))) {
+      const place = placeAt(view, local(e)), maps = place ? ownMapsHere(place.thing) : [];
+      if (maps.length && openOwnMap(maps, e)) return;
+    }
     // (D502, input-25) A country, city or person double-clicked with Select: its name ready for typing in Properties,
     // as a double-click does on the star map and in the Outline and Table.
     if (s.tool === 'select' && store.selection?.kind === 'point' && store.layerId && store.engine) {
@@ -2605,6 +2615,8 @@ export function MapView() {
         onPointerMove={onPointerMove}
         onPointerUp={(e) => { const moving = drag.current.kind === 'pan'; onPointerUp(e); if (moving) force((n) => n + 1); }}
         onDoubleClick={onDoubleClick}
+        onDragOver={(e) => { if (presentation || lookOnly || side || ![...e.dataTransfer.types].includes(MAP_DRAG_TYPE) || !placesCanHaveMaps(s.world?.get('map_space', s.spaceId))) return; e.preventDefault(); e.dataTransfer.dropEffect = placeAt(view, local(e)) ? 'link' : 'none'; }}
+        onDrop={(e) => { const id = e.dataTransfer.getData(MAP_DRAG_TYPE); if (!id || presentation || lookOnly || side) return; e.preventDefault(); const place = placeAt(view, local(e)); if (place) linkDropped(id, place); else store.toast('Drop the map on a city, a country or an area to link it there.', 'refusal'); }}
         onContextMenu={(e) => { e.preventDefault(); if (presentation) previewMenu(e); else countryMenu(e); }}
         data-testid="map-canvas"
       />
@@ -2615,6 +2627,7 @@ export function MapView() {
       {/* (flatcity-42, D574) What is done most to the thing chosen, beside it on the map. */}
       {!presentation && !quiet && !side && <FlatChosenBar view={view} frame={frame} />}
       {!presentation && <WorkYearBadge />}
+      {!presentation && !lookOnly && !side && <OwnMapSigns view={view} frame={frame} />}
       {!presentation && !quiet && <FlatSideView />}
       {!presentation && !quiet && <EmptySheetLine />}
       {!presentation && !quiet && <BlankPlanetLine />}

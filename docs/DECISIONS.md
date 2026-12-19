@@ -360,6 +360,433 @@ another galaxy never ends (one galaxy's maps on the card at a time; older, the p
 **Checked:** type check; `npm test`; the build; test browser: stills (9 identical), studio, keys, agree, drag, slices
 (new); pictures in `docs/research/galaxy-studio/step-2b/`.
 
+### D619. One sea-level table; Copies; the map's unit in every tool; the Planet Studio picture at its size (mapstudio-115, flatcity-21, flatcity-92, planets-38; planets-82 left; 19 December 2026)
+
+**Plans.** (1) mapstudio-115: a flat map's Ground tool showed "Sea level", "From 2000" rows and "+ Sea level from a
+year…"; now it is one table named as on the Earth's maps, **Sea level over time**: From | Sea level | ×, the first row
+"At first" (or the year worked in), then a row per year, each year editable (moved with its level, one Undo), and
+**Add a date**. The rule stays: on a flat map a level holds from its year until the next (said in its help). Could
+break: the years' levels (same commands; the move is a new `seaYearMoved`). (2) flatcity-21: Stamp and Repeat are one
+tool, **Copies**, at the stamp's place among the makers; at its top two ways, **Once with each click** (the stamp) and
+**Again and again** (Repeat: along a line, in an area, round a ring, on what is chosen). Both tools stay as they were
+underneath (their steps, keys, "Repeat this…", "Save as a stamp…", the Library's stamps). Copies is taken in the way last
+used; with things chosen and no stamp, Again and again. (3) flatcity-92: on a map measured in feet, miles, yards or an
+own unit, the boxes of the tools take it: feet on maps in feet or miles (a road's width in miles helps no one), yards,
+the own unit; what is kept is metres, always, so nothing kept changes and a map in metres has the boxes it had (same
+numbers, same emptying). Covered: Ground (relief, height picture, brush size and strength, the sea table, the ground's
+range line), Water, Roads (width, grid spacing), Buildings (fronts, depth, gaps), Symbols' size, Connect, Fill, Strip,
+Repeat, Guides, levels, a thing's widths, sizes and height in Properties and Looks, the kinds' widths and heights, and
+Send's "a pixel". A new map in feet starts its relief at a round number (200 ft). (4) planets-38: the picture fills the
+studio's middle (as wide as the room, within the window's height, no 1,080 px cap) and is worked out at the width shown
+(720 to 1,440 pixels, steps of 90, a moment after the window stops changing); the overlays follow. Could break: speed
+(a larger picture costs more: capped at 1,440); clicks on the picture (read by share of its box, unchanged).
+
+**Checked.** Unit tests: the sea year moved and undone; the boxes' unit and its round trip (12 ft in, 12 ft out; metres
+untouched); the picture's width rule. Test browser (1,916 × 1,118): the sea table moved a year to 1850, typed 12, removed
+it (pictured); Copies: no Repeat button of its own, the two ways switch the tools, Copies lit while repeating
+(pictured); a map in feet: road width shown 26.25 ft, 20 typed kept as 6.096 m, the sea table and ground line in feet
+(pictured); Planet Studio drew 1,260 pixels for 1,262 shown, and 720 in a small window (pictured).
+
+**Not done.** The map's contours and spot heights on the drawing itself stay in metres ("Auto (5 m)"), as do a few
+boxes of the makers given in other units (per cent, degrees). The Planet Studio picture is sharp, but its land is still
+the model's coarse cells (Preview), which a larger picture shows plainly.
+
+**planets-82, left.** Reproduced in the test browser: on a generated planet's Terrain view, a coast near the south pole
+carries a row of black dots along its edge (and faint dotted arcs over the sea near the north). Turning off coastlines,
+lakes, rivers, the fine pattern or areas did not show the cause in two trials; the planets drawn were random each time,
+so the same coast could not be looked at twice. Next: fix the planet's seed, then find which layer draws the dots.
+
+### D618. Places with a map of their own: a sign, a double-click opens it; linking by dragging (views-39, views-100; 19 December 2026)
+
+**Plan.** What the user sees: on a planet or flat map (History, Map Studio), each city, country and area that has a map
+of its own linked to it carries a small map sign (after a city's name, after a country's name, at an area's middle;
+with a number when it has several); a click on the sign, or a double-click on the place with Select, opens that map
+(several: a small menu), with the way back as from a link. "Signs on places with a map of their own" in What the map
+shows turns them off (while working only: never in shots or exports; the row shows where some place has a map). A map
+dragged from the Maps list onto a city, country or area on the map, or onto a planet, moon or star of a map of space,
+is linked as that place at once, said with Undo; onto another map in the list it still opens the link window (D530).
+How: the signs are small buttons over the map, placed from the frame last drawn (cities' name boxes, countries' label
+places, areas' middles), looked at again a few times a second while any exist; the drop reads the place under the
+pointer (a city's dot, an area, else the land's country) and makes the link with `linkMap`. What could break: a
+double-click on a place without a map (still readies its name in Properties, D502); the map's other drops (only a
+dragged map is taken); a ring of links (refused, said); kept maps (a sign is drawn, nothing is stored; the setting is
+on unless turned off).
+
+**What.** `ui/own-map-signs.ts` (where the signs stand), `ui/own-maps.ts` (`placeAt`, `ownMapsHere`, `openOwnMap`,
+`linkDropped`, `MAP_DRAG_TYPE`), `components/OwnMapSigns.tsx`; MapView's double-click and drop; SpaceView's drop; the
+Maps list's rows carry their map while dragged; `ShowSet.ownMaps`.
+
+**Checked.** `test/own-maps.test.ts` (one sign a place, its maps together, none for a place not drawn). A scratch
+browser run on a new Earth: Paris placed and a city map made; the map dropped on Paris (linked as the city), its sign
+after the name (picture looked at), a double-click on Paris opened it, the sign gone once turned off.
+
+### D617. A new star map's four ways to start: four small cards, a larger preview (start-62; 19 December 2026)
+
+**Plan.** What the user sees: in Map Studio › New map › Star map › Star map with borders, the four ways to start
+(Generated, Empty, The real stars, From a spreadsheet) as four small cards in one row at the top, each a small picture
+and its name, with what the chosen one is in a line under them; its settings below, then its preview as wide as the
+form (an empty map shows its empty disc too). Before (D541) the cards were two by two with their texts, and the preview
+260 pixels. How: the preview's side comes from the form's width (between 260 and 440, followed as the panel is sized)
+and the preview is drawn at that size, so it stays sharp (`PreviewSize` in `FieldPreview.tsx`). What could break: the
+other previews (Add stars, re-centring, a spreadsheet read into a map: still 260, the default); the cards' test ids
+(kept).
+
+**Checked.** Type check, build; a scratch browser run at 1,916 × 1,118: the four cards in one row, the generated, empty,
+real and spreadsheet forms each looked at (the preview 370 pixels in the gallery's side panel).
+
+### D616. A project's folder dropped on the Projects window (start-40; 19 December 2026)
+
+**Plan.** What the user sees: a project received from someone (its "….mapmaker" folder, from a USB stick, a synced
+folder, or Save a copy elsewhere, D614) dragged onto the Projects window: a dashed frame says "Drop a project's folder to
+add it"; dropped, "Adding “Atlas”… 12 of 40 files" over the window, then the project among the others, chosen, under
+its name or the next free one ("Atlas (2)", said in the message). How: a project is a folder, not one file, so the
+dropped folder is read through the browser's folder entries (taken from the drop at once) and each file sent to the
+service at its place in the folder; the service puts them into a hidden folder of its own and, once the last has come,
+checks that `project.db` reads and moves the folder in among the projects. What could break: a path that leads outside
+the folder ("..", a root, a drive: refused, `incomingPath`); a folder that is no project, or a damaged file (refused,
+nothing left behind); a file dropped instead of the folder (said); kept projects (never touched: a new folder).
+
+**What.** `ProjectRegistry.incomingStart/File/Finish/Cancel`, `incomingPath`; the service's `incoming` calls;
+`ui/project-drop.ts`; the drop on `ProjectsPage`. On the way, the app's "type a line" question now stands over every
+window (it was under the Versions window when asked from there).
+
+**Checked.** `test/project-drop.test.ts` (paths; a project added as "Atlas (2)" with its versions; a folder of photos and
+a damaged file refused, nothing left). A scratch browser run: Save a copy elsewhere into a folder (typed: no folder
+picker here), then that folder dropped on the Projects window (the drop made by script with the folder's real files):
+added as "Carried (2)", chosen; one picture looked at.
+
+### D615. A picture of the project before Restore (dialogs-44; 19 December 2026)
+
+**Plan.** What the user sees: Restore in Versions and backups first shows a small picture of the project as it was at
+that version or backup, above what changed since (D589). How: no picture was kept with a version, and drawing a stored
+version off-screen has no cheap way; so the project's own picture (the one its Projects tile shows) is now copied
+beside each version's and backup's file as it is made ("version-00003.jpg" beside "version-00003.db"), a fresh one
+taken first when a version is kept from the open project (waited for 4 seconds at most). The question shows it; one
+made before this has none, and the question is as before. What could break: the backups' list (it reads only ".db"
+files), their pruning and a version's deletion (each takes its picture with it), Save a copy elsewhere (copies them).
+
+**What.** `ProjectDb.pictureBeside`, `versionPicture`, `backupPicture`; the service's `versions/<id>/picture` and
+`backups/picture?name=` (204 when none); `store.pictureNow` (Ctrl+S's version too); `RestorePicture` in the question.
+
+**Checked.** `test/version-pictures.test.ts` (a version keeps the picture of its moment, a backup its own, none before
+any picture, a strange name refused, deleted with its version). A scratch browser run: a version saved on a new Earth,
+Restore: the picture shown (640 px), one picture looked at.
+
+### D614. Save a copy elsewhere (continuity-29; 19 December 2026)
+
+**Plan.** What the user sees: in File › Versions and backups, beside "Back up now", "Save a copy elsewhere…": a folder
+is chosen (a USB stick, a synced folder; the one chosen last time offered first) and the whole project, its versions
+and all its backups, is copied there in one step as "<Name>.mapmaker"; a message says where, and that the folder can be
+dropped on the Projects window to open it on another computer (D616). How: the service copies the database as it is
+(its own connection, `VACUUM INTO`), the versions and backups (keeping their times, which date them) and the pictures
+into a half-made folder beside the target, then puts it in place; a copy made there before is replaced only once the
+new one is whole. What could break: Map Maker's own projects folder chosen (refused: Duplicate is for that), a folder
+inside the project (refused), a folder of that name that is no project (refused, nothing touched); exports are not
+copied (films can be large; they are made again from the project).
+
+**What.** `ProjectRegistry.copyTo`, the service's `copy-to` call, `Api.copyProjectTo`; the button in `VersionsDialog`
+(where the computer has no folder picker, the folder is typed).
+
+**Checked.** `test/copy-elsewhere.test.ts` (the copy opens as a project with its change, versions and every backup with
+its time; a second copy replaces the first, nothing half-made left; the three refusals).
+
+### D613. One project open in two windows: said, and offered to only look (continuity-27; 19 December 2026)
+
+**Plan.** What the user sees: opening a project that another window (another tab, or the browser version beside the
+desktop app) has open asks first: "“Atlas” is open in another window", with Only look (the default), Work on it here
+and Cancel. Only looking, a line at the top says so, with "Work on it here" (asked again if the other window still has
+it; the project is read again first); every change is refused with a note. A window working on a project hears within
+15 seconds that another works on it too: a red line at the top, with "Only look here". How: each window says to the
+service every 15 seconds that it has its project open (and whether only looking), and that it has gone when it closes
+the project or the page goes (by beacon); the service counts the other windows working on it (`server/presence.ts`; one
+not heard from for 45 seconds is gone). The window keeps its name across a reload (in the tab's storage), so reloading
+is not taken for a second window. What could break: a reload asking about itself (the kept name); a closed window still
+counted (45 seconds at most); opening from the Projects window (the question shows there too).
+
+**What.** `Presence` and the `presence` call of the service; `Api.presence`, `WINDOW_ID`; the store's `elsewhere`,
+`lookingOnly`, `alsoOpen`, `workHere`, `sayPresence`; `execute` and Undo/Redo refuse while only looking;
+`ElsewhereNotice` in Dialogs.
+
+**Checked.** `test/presence.test.ts`. A scratch browser run, two windows on one project: the second asked (picture
+looked at), Only look: the line, a change refused (nothing changed); both working: the first window's red line; gone
+once the second closed; a reload not asked about itself.
+
+### D612. A fresh picture when the window closes or reloads (continuity-28; 19 December 2026)
+
+**Plan.** What the user sees: a project left by closing or reloading the window shows on its Projects tile as it was
+at that moment, not as at the last pause in work (pictures every ten minutes) or a bare globe. How: the usual picture
+is drawn anew and takes a second, longer than a closing page has; so as the page goes (`pagehide`) the map already on
+screen (the largest map canvas) is drawn small at once (480 × 270, its middle), made a JPEG of at most 60 KB and sent
+by beacon, which the browser sends even as the page goes. What could break: a map not yet drawn (only after 3 seconds
+open); a picture the user chose (left alone, by the page and by the service); a beacon's 64 KB limit (the quality is
+lowered until it fits).
+
+**What.** `thumbnailOnLeave` in `ui/thumbnail.ts` (with `cover-crop.ts`); the service takes a POST of the app's own
+picture (a JPEG, at most 256 KB) and keeps it unless the user chose one.
+
+**Checked.** `test/thumbnail-leave.test.ts` (the crop; the service keeps a JPEG, refuses other bytes, leaves the user's
+own). A scratch browser run: a new Earth project reloaded after five seconds: its picture written as the page went
+(18 KB), seen on its tile.
+
+### D611. The desktop app's settings not tied to its address (continuity-11; 19 December 2026)
+
+**Plan.** What the user sees: nothing, except that layouts, views, places and choices stay as they were when the desktop
+app had to take another address (its usual one taken by the browser version, say). How: the browser keeps them per
+address; the desktop app now keeps every "mapmaker.…" setting in a file of its own data as well. The page reads the
+file first (one quick request to this computer before anything reads a setting), the file winning over the browser's
+copy, and sends each change after a second (and on leaving, by beacon). What could break: a setting read before the
+file is in place (the module is imported first by the app); a large value (each at most 512 KB is kept); the browser
+version and the tests (the service offers no file there: nothing changes).
+
+**What.** `src/server/kept-settings.ts` (read, change: a whole new file put in place), the service's
+`/api/kept-settings` (GET gives `values: null` where no file is kept), `ServerOptions.settingsFile` set by the desktop
+app (`kept-settings.json` in its data folder); `src/ui/kept-settings.ts` (`startMerge`, and `setItem`/`removeItem`
+of local storage followed).
+
+**Checked.** Type check; `test/kept-settings.test.ts` (3 tests: the file's keys, the merge at start, the service with
+and without a file). Not run in the desktop app itself (no Electron window here).
+
+### D610. The desktop window where it was, and the Mac's menus (continuity-18, continuity-20; 19 December 2026)
+
+**Plan.** What the user sees: the desktop window opens, small with the projects alone (D440, kept), on the screen it was
+last on; when a project opens it comes back to the size and place it had with a project open last time (filling the
+screen only if it did, or if nothing is kept). On a Mac the menu bar has Map Maker's app menu (About, Hide, Quit with
+Cmd+Q), Edit (Cmd+Z, X, C, V, A in text boxes) and Window. How: the screen's id and the window's own bounds with a project
+open are written to a small file in the app's own data on each move, resize and close; worked out in
+`src/desktop/window-place.ts`, without Electron, so that it can be tested. What could break: a screen unplugged or made
+smaller since (then the main screen, and the old place only if most of it still lies on a screen, moved inside it);
+the Mac's Edit menu taking Cmd+Z from the map (the page has the key first; the menu acts only on text boxes).
+
+**What.** `readPlace`, `startRect`, `projectRect` and `menuTemplate` in `window-place.ts`; `main.ts` uses them (no
+`center: true` now; the start rectangle is given). Windows and Linux keep no menu bar, as before.
+
+**Checked.** Type check; `test/window-place.test.ts` (4 tests: broken files, the screen gone, the place moved inside its
+screen, the menus by system). **Not run on a real desktop** (no Electron window here): the Mac's menus and the window's
+place are checked only by the tests.
+
+### D609. The star map's top bar arranged as the main screen's (words-153); the date stamp's gaps left (starmap-89; 19 December 2026)
+
+**Why.** Interface review: the star screen put the project's name at the left and Versions, History Health and
+Projects in a ☰ of its own, where the main screen has its menus at the left and the project's name at the right.
+
+**Plan.** What the user sees: on a star map, File, Events and Help at the left, as on the main screen, with the
+same lines (New project, Open or start a project, Close project, Save now, Versions and backups, Keep a version now,
+Settings; History Health; Getting started, help texts, Keyboard shortcuts, Data sources, About); then the modes,
+the map, the date, Search and Undo as before; the project's name at the right; no "Map Maker" word, no ☰. History
+Health still comes into the bar with its count when something needs mending. How: `STAR_MENUS` (the main commands)
+drawn by the main `MenuBar`; the menus drawn outside the star screen's own styles, as its shared windows are
+(dialogs-64). Could break: Alt and a letter do not open these menus (the main screen's keys are for its own menus).
+
+**starmap-89, left.** The date stamp's wide gaps ("1   January   2010") were not seen here: its text has plain spaces
+and the canvas measures normal spaces in each of the fonts offered (Rajdhani's bold, at 24 px, 5.3 px a space; Inter,
+Cinzel alike); Rajdhani ships only weights 400 and 600, so a bold asks the computer for one. It needs a look on the
+user's computer, as the review said.
+
+**Checked.** Type check; `npm test` (new `test/star-bar.test.ts`); build; in the test browser a new star map: the
+bar's parts in order, File's lines, History Health opened from Events, Help (one picture looked at).
+
+### D608. Actions are buttons, links only jumps (words-155; 19 December 2026)
+
+**Why.** Interface review: some actions were blue text links (in Properties, under the lists) and others buttons, with
+no clear rule ("Change…" a link beside a "+ Moon" button).
+
+**Plan.** What the user sees: what changes something or opens a window to change it is a small button; what goes
+somewhere (another page ↗, another map's Open, a country's name, a date, "go there", ← back) stays a blue link.
+Changed: Properties' "Edit the galaxy…", "Shape the terrain (T)", "Open in the Planet Studio…", the planet's land
+offer, "Choose none", "Show all (n)" and "Only the nearest"; the links of maps: "Link this map to another…", "Change
+the link…", "Unlink", "Place it", "Create a map of it", "Link a map to it…"; a system's "Change…"; the Events list's
+"show all"; the star map inspector's "give that name back", "+ New group…", "Select these n too". Kept as links: the
+jumps, the windows' ⧉ and Credits. Could break: a row that now wraps (the buttons are a little wider).
+
+**Checked.** Type check; `npm test` (new `test/buttons-links.test.ts`: the actions are buttons, the jumps links);
+build; one look at Map Studio's Properties in the test browser.
+
+### D607. Timeline, Story line, Table and Outline as one row of tabs (timeline-136; 19 December 2026)
+
+**Why.** Interface review: the four ways to see the events were reached by two different switches: Tracks or Story
+line inside the Timeline tab, and the Table and Outline tabs beside it. D574 left it: it needed the timeline's
+state split per panel.
+
+**Plan.** What the user sees: on the Timeline page one row of tabs, Timeline, Story line, Table, Outline; the Story
+line is a tab of its own, so it can be dragged beside the tracks (both shown at once) like any tab. The switch inside
+the Timeline tab is gone (the star map's own timeline keeps it). Choosing the Story line tab brings its design panel
+forward, and the Timeline tab Properties, as the switch did. How: a panel 'story-line' (all world pages), drawn by
+the same component with a `view`; the store's `timelineView` now says which of the two was shown or clicked in last
+(the keys, hints and Properties follow it, as before); asked for from elsewhere (a key, the design panel's Add
+buttons, a project opened on it) its tab comes forward. Layouts kept on this computer get the tab beside Timeline
+(`withTabAfter`). Could break: a layout arranged by hand (the tab lands beside Timeline wherever it is); both shown
+at once, the hidden tracks of the story line's tab must not speak for the tracks (they no longer write the tracks'
+positions).
+
+**Checked.** Type check; `npm test` (`test/studios.test.ts`: the first layout and kept ones); build; in the test
+browser on the Mongols example: the row of four tabs; the Story line tab shows the line and its design, the Timeline
+tab the tracks and Properties; asked for from the store the tab comes forward; the Story line in a group of its own
+under the tracks, both shown, a click in each makes it the one in use.
+
+### D606. Adding every country at once works again; the busy cover's count not built (feedback-33; 19 December 2026)
+
+**Why.** Interface review (feedback-33): the cover "Adding 242 countries…" should say a count and the work run in
+pieces so the window does not freeze. Measuring it found a fault: adding all 242 of today's countries to a new Earth
+map failed with "Maximum call stack size exceeded", and the cover stayed up for good.
+
+**What.** The fault: the changes of one step held together (D552: the countries and their cities one Undo) were
+joined with a spread push; the hundred thousand changes of all countries overflowed it. Now they are joined one by one
+(`ui/append-all.ts`). Measured in the test browser (a new Earth map, every country): before, the error; after, 242
+countries in about 10 seconds, one step, the same land (1,623 pieces, 243 owners).
+
+**Tried and not kept** (two trials): the countries added in pieces of 20, then of 60, the count said between them
+("Adding countries: 120 of 242"). The land came out the same, but the work took 2.5 to 3 times as long (32 and 25
+seconds against 10 to 11), and the window still stopped for up to 4.6 seconds at a time: each piece costs about two
+seconds whatever its size. A count needs the work to say how far it has come without handing back the window between
+pieces (in a worker), not cheap. The small box with a moving sign was already done (D499).
+
+**Checked.** Type check; `npm test` (new `test/append-all.test.ts`); build; the scratch run above.
+
+### D605. Kept main roads seen whole drawn bold, with their edges (flatcity-89; 19 December 2026)
+
+**Why.** Interface review (a fault): after Layout › Keep, seen whole, the main roads turned into pale yellow
+hairlines, fainter than the plain roads, though the try showed them bold orange.
+
+**Plan.** What the user sees: seen whole, a main road stays a yellow road with dark edges, plainly bolder than the
+plain roads; close in nothing changes. Cause: a road thinner than 2.2 pixels is drawn without edges, and a thin main
+road keeps its pale yellow while a thin plain road is drawn in the dark edge colour. How: a main road is never drawn
+under 2.6 pixels (`roadWidthPx`, `MAIN_MIN_PX`), so its edges are always drawn. Every map's main roads look so seen
+from far (a drawing rule; nothing kept changes). Could break: very dense main roads seen from very far read heavier.
+
+**Checked.** Type check; `npm test` (a new case in `test/flat-looks.test.ts`); build; in the test browser: a city of
+20 x 12 km, the "Mesh of motorways" layout tried and kept, seen whole: before, pale hairlines; after, bold yellow roads
+with brown edges (pictures looked at).
+
+### D604. A group whose events never sit inside one another (scale-2; 19 December 2026)
+
+**Why.** Interface review: a short event is drawn inside a longer one only because of its dates (the independences
+of 1960 as nameless ticks inside "The Algerian War"; the Outline filing "Gandhi assassinated" under "The first
+Kashmir war"). D518 gave the right click "Not inside …" for one event, which the Outline and the story line already
+follow; turning it off for a whole group was left.
+
+**Plan.** What the user sees: a right click on a group's track has "Events inside longer ones", ticked; unticked,
+none of that group's events is drawn inside another on its track, in its Outline chapter or on the story line (an
+event in several groups stands apart on the story line when any of its groups says so). One undo step. How: a list
+of such groups in the project's settings (`meta` 'groups_apart'; `groupsApart`, `setGroupApart`), read where each
+event's own mark was. Kept projects: no list, all as before. Could break: the tracks' and story line's caches (they
+now follow the settings table too).
+
+**Checked.** Type check; `npm test` (a new case in `test/event-groups.test.ts`); build; in the test browser on the
+Mongols example: a track holding 7 events inside others, unticked: none inside; undo: 7 again.
+
+### D603. Story line: several things chosen; stems and bends kept off names (storyline-16, storyline-39; 19 December 2026)
+
+**Why.** Interface review: on the story line only one note, words or picture could be chosen at a time, so tidying
+meant moving each alone (storyline-16); and when zooming, the thin stems from a name to its stop, and the bends of
+lines, ran through other names (storyline-39).
+
+**Plan.** What the user sees: Ctrl+click adds a note, words, picture or line to those chosen (or takes it out); a
+box drawn round things chooses them all (only where it holds none are events chosen, as before). Dragging one of
+them moves them all by as much, locked ones staying; the arrow keys too; the right-click menu says "Lock these 3 in
+place" and "Delete these 3"; Delete and the Lock command act on all. One step to undo each. Names: when a name is
+placed, a place where its stem runs through no name already placed comes first, then one where it lies over fewer
+stems of what follows, then the nearest (it may slide along its stem as before). Could break: the room the names
+take (the D569 test of names stacking in the room), one-thing choosing (handles show only when one is chosen).
+
+**Measured** (the Mongols example, 1,916 x 1,118, six zoom steps; stems through other names / bend segments through
+names): before 219 / 80; with the stem rule 147 / 59; with the rule against lying over later stems too 131 / 62
+(kept). The first zoom step (gathered stacks) is as before, about 45 there. Tried and not kept: treating the drawn
+stems as things names must avoid: it broke the names' room (D569's test, 19 instead of three times as many).
+
+**Checked.** Type check; `npm test` (new `test/story-chosen.test.ts`; `test/storyline.test.ts` 12 of 12); build;
+in the test browser: two notes chosen with Ctrl+click and by a box, moved together (both 40 up), locked, deleted.
+
+### D602. The chosen country, person or event kept across maps (journeys-17; 19 December 2026)
+
+**Why.** Interface review: switching maps (the map chooser, the Maps list, a copy of the map) dropped the choice and
+Properties showed the new map, though countries, people and events belong to the whole project.
+
+**Plan.** What the user sees: France chosen on one map stays chosen on another; Properties keeps showing it. How:
+`openMap` and `switchSpace` keep a choice of a country, person, city, event or group of countries while it exists
+(`ui/kept-choice.ts`, `keptAcrossMaps`); anything of one map's own (a road, a river, a star, a layer) is dropped as
+before. Onto or off a star map nothing is kept (its working state starts afresh, D482). Could break: a panel reading
+the chosen country against the new map's layer (a country with no land there shows its Properties without land).
+
+**Checked.** Type check; `npm test` (new `test/kept-choice.test.ts`); build. Test browser, End of Empires: Spain chosen,
+Map › Copy this map: on the copy Spain still chosen, Properties showing it (picture looked at); back on the first map,
+still chosen.
+
+### D601. The Timeline's small map: folded to its tab, filled, its own views (timeline-93, -94, views-11; 19 December 2026)
+
+**Why.** Interface review, left by D573 and D586: on the Timeline page the small map could be neither folded nor
+closed; the Earth sat between dark bands in its squarish panel; choosing Globe there turned History's map into a globe.
+
+**Plan.** What the user sees: a ▾ on the small map's tab folds it down to its tab (the panels under it take the room);
+a click on the tab, or Window › Small map, brings it back; the Earth fills the panel from top to bottom; no Globe
+among its views. How: the dock's "fold a group down to its tabs" (shell-20) now also takes the map's group, on the
+Timeline page only (`canFoldGroup`); the Window menu's `small-map` toggles it. The small map's camera of a round map is
+read closed in just enough to fill the height, and no further north or south than a pole (`fillingCamera`, in the
+store's `camera` while previewing; nothing stored). Could break: the map's portal while folded (it stays mounted,
+out of the page, and is put back on opening); a camera zoomed out past the fill (read as the fill).
+
+**What.**
+- Folding, not closing: the map can never be closed (the viewer is moved, not closed); folded to its tab is how it is
+  put away, and kept on this computer as other folded groups are.
+- The globe is never shown on the Timeline page (shell-9), so it is not offered there and Ctrl+3 does nothing there.
+  The small map's place and zoom (D518) and its Map or Terrain (D575) were already its own.
+- **Already done**: timeline-133 (the date's spaced parts): since D539 the date at rest is one text ("1 January
+  2000"); the steady cells only while history plays, where they keep the figures from jumping.
+
+**Checked.** Type check; `npm test` (new `test/small-map.test.ts`, 2; 1,338 of 1,339 pass: a planet's history timed
+too slow, 29 s, with other work running on the machine; no planet code touched); build. Test browser, a new Earth
+map, Timeline page at 1,440 × 900: the small map filled (no band; picture looked at), no Globe in its views, the date
+one text; folded by ▾ and opened by a click on its tab; Window › Small map folds and opens it; zoomed and moved,
+History's map where it was.
+**Not done.** Sizing the panel to the map's shape instead: the panel's height is the user's (an edge dragged); filling
+works at any size.
+
+### D600. Room for names: small countries, gaps, people, the corner buttons, the Sun (scale-10, -14, -15, -16, words-62; 19 December 2026)
+
+**Why.** Interface review, left by D597 and D585: at world zoom names of small countries lay over their neighbours
+('Andorra' over France), names moved aside touched the next ('Haiti' over 'Dominican Republic'), a person's dot and
+name hid a country's name, + − ⌂ hid names under them; in a solar system zoomed out, Mercury, Venus, Sun and Earth
+piled on the Sun.
+
+**Plan.** What the user sees: at world zoom fewer, cleaner names; a small country's name comes back as the map closes
+in. How: a name drawn well larger than fits where it stands (below 0.8 of its size) may only take a place where it
+stays on its own country (5 × 3 points over its box: some on it, at most a quarter on another's land; the sea counts
+for neither, so islands keep theirs); with none it is left out (`staysOnOwn`, `LabelInfo.stays`, `strayed`; the
+globe leaves it out too). Could break: hurried frames (sampling only for those few names, once per place tried).
+
+**What.**
+- Countries' names keep a gap of a third of their size across and a quarter up and down (`spacedName`).
+- People's markers go in with cities' dots: a country's name keeps off them where it can; a person's name tries
+  eight places clear of the countries' and cities' names, else it is left out at that zoom (the marker stays),
+  as areas' names are (D353). `lastCharacters[].named` says which.
+- Off a shot, names and cities keep clear of + − ⌂ (`ui/corner-keep-out.ts`, the map's `keepOut`).
+- Space maps: names of the Sun, planets and moons keep off the other bodies' discs drawn large and stand beside their
+  own (`bodyDiscs`); with every name shown, still a little room between names. Star maps' stars as before.
+
+**Checked.** Type check; `npm test` (new `test/name-room.test.ts`, 4); build. Test browser, End of Empires at
+1,440 × 900: Andorra, San Marino, Vatican City, Monaco, Åland, Haiti gone at world zoom, the rest as before (picture
+looked at); 99 views (three zooms, eleven longitudes, three latitudes): no name under + − ⌂, no two names touching.
+Our solar system at zooms −1 and −2: no name on a disc, the Sun named above it (pictures looked at).
+**Tried and not kept.** Only "at most a quarter on another's land": 'Monaco' then floated in the sea off Italy
+(hence also: some of the box on its own land).
+
+### D598. The workflows test after stages 4 and 5: two faults mended, the test brought up to date (19 December 2026)
+
+**Why.** Since the last whole run (134 of 134) stage 4, the leftovers and stage 5 were merged; a run before stage 5
+passed 67 of 134, most failing after one early fault.
+**App faults mended.**
+- **The smart brush's pins (D148) were lost in the one-step question (D589).** The question's window covered the
+  whole page (`modal-back side`), so a click on the map beside it pinned nothing. The window now lets the map beside
+  it take clicks while the adjusted line is shown (`Modal through`, `.modal-back.through`); clicks there only pin or
+  move the map, as before D589.
+- **A renaming said "Kingdom of Testa (then Testan Empire) is called Testan Empire".** The name on the event's date
+  (D587) already holds the new name; a renaming now gives the name just before the event (`describeEffect`).
+**Test out of date (the new behaviour meant).** "+ Event" twice on an empty timeline (D596's "No events yet…": by its
+test id); event rows without a year under the year headings (D587); the smart brush's question at once, Apply there
+(D589); a locked country under Last used and All in Give to (D578); "Aa" for the tools' names not a tool (D595);
+"Characters and cities list" (D595).
+**Checked.** Whole workflows run 134 of 134 (KEEP_GOING); vertical-slice 25 of 25 (its "+ Event" by test id too); type
+check, `npm test` (1,335), build.
+
 ### D597. Stage 5, part 3: variants, the starting map, Branches, maps in Find, Show the exports folder (19 December 2026)
 
 **Why.** The last of stage 5's "same words" points (`docs/UI_REVIEW_PLAN.md`): one name per thing on every page.

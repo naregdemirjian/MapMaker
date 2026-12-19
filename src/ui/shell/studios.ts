@@ -3,7 +3,7 @@
 // shown in the Map panel's place.) Each page has its own arrangement of docking panels (dock.ts): the one worked in, kept on this
 // computer, and the one saved with Save workspace, which Reset workspace returns to (else to the page's first).
 // Only data and pure functions here (the panels themselves are drawn by shell/panels.tsx).
-import { stack, split, cleanLayout, sameShape, VIEWER, type DockLayout, type DockNode, type PanelId } from './dock.ts';
+import { stack, split, cleanLayout, sameShape, withTabAfter, VIEWER, type DockLayout, type DockNode, type PanelId } from './dock.ts';
 
 export type Studio = 'map' | 'history' | 'timeline' | 'looks' | 'present';
 export type Page = 'map' | 'history' | 'timeline' | 'looks' | 'shots' | 'export';
@@ -51,6 +51,8 @@ export const PANELS: PanelInfo[] = [
   { id: 'looks', title: 'Looks', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'How the chosen thing is drawn: colour, borders, label (Ctrl+D)', minW: 200 },
   { id: 'effects', title: 'Effects', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'Every effect, in folders: drag one onto a country on the map (in Shots, the preview), into the Looks panel or onto a row of the lists; double-click gives it to what is chosen', minW: 170 },
   { id: 'timeline', title: 'Timeline', pages: WORLD, hint: 'The date viewed, playing history, and the events on their tracks' },
+  // (D607, timeline-136) The story line a tab of its own beside Timeline, Table and Outline (before, a switch inside the Timeline tab).
+  { id: 'story-line', title: 'Story line', pages: WORLD, hint: 'The events as stops on a line that splits where things happen at once' },
   // (History's compact time bar, D244: the full timeline is the Timeline studio's, and opened here from the Window menu.)
   // (D530, mapstudio-1, shell-27) Map Studio has the same slim line of time: the ground needs only the date.
   { id: 'timebar', title: 'Time', pages: ['map', 'history'], hint: 'The date viewed, the event drawn into, playing history', minH: 84 },
@@ -177,7 +179,7 @@ function timelineDock(own: PanelId[]): DockLayout {
   // (D518, timeline-28) Properties has the whole right column, Looks and Story line design one tab away beside it;
   // (timeline-95) the small map taller, nearer the Earth's shape, over the Groups tab; (shell-10, D553) a share of the
   // column's height (half), not a fixed strip, and the column a little wider.
-  return { root: split('row', [split('col', [stack([VIEWER], 0), stack(own, 0, 'groups')], 320), stack(['timeline', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };
+  return { root: split('row', [split('col', [stack([VIEWER], 0), stack(own, 0, 'groups')], 320), stack(['timeline', 'story-line', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };
 }
 /** The Timeline page's arrangement before D518: Properties over Looks and Story line design. */
 function timelineDockD501(own: PanelId[]): DockLayout {
@@ -258,7 +260,9 @@ export function cleanDocks(raw: unknown): Docks {
     const live = cleanLayout(v.live, known, saved ?? first, required), before = BEFORE_D501[id]?.() ?? [];
     // (Presentation's pages: only a layout still exactly as it was at first, its sizes too.)
     const exact = id === 'shots' || id === 'export';
-    out[id] = { live: before.some((b) => (exact ? sameExactly(live, b) : sameShape(live, b))) && !live.floats.length ? first : live, saved };
+    // ((D607, timeline-136) A layout kept from before the story line had a tab of its own: its tab put beside Timeline.)
+    const tab = (l: DockLayout) => (panelOn('story-line', pageOfKey(id)) ? withTabAfter(l, 'timeline', 'story-line') : l);
+    out[id] = { live: before.some((b) => (exact ? sameExactly(live, b) : sameShape(live, b))) && !live.floats.length ? first : tab(live), saved: saved && tab(saved) };
   }
   return out;
 }

@@ -6,7 +6,7 @@ import { invertDiffs } from '../src/world-model/schema.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
 import { planOf, lonLatOfPlan, UNITS, unitOf, roundLength, formatLength, createFlatPlan, flatOf, flatSizeText, setFlat, addThings, updateThing, removeThings, thingsOf, addLayer, changeLayer, deleteLayer, groundCellFor, sheetBox, flatFit, radiusOf } from '../src/domain/flat.ts';
-import { heightsOf, sculptGround, applyRecipe, contourLines, downhill, lakeOutline, carveAlong, heightAt, autoInterval, heightsFromPicture, spillLevel, spotHeights } from '../src/domain/flat-ground.ts';
+import { heightsOf, sculptGround, applyRecipe, contourLines, downhill, lakeOutline, carveAlong, heightAt, autoInterval, contourIntervalOf, heightsFromPicture, spillLevel, spotHeights } from '../src/domain/flat-ground.ts';
 import { streetGrid, housesAlong, fillBlock, riverOutline, waterIndex, isWaterAt, scatterInArea, ringArea, snapToRoad, blockAt, ringsOverlap, lineUp } from '../src/domain/flat-things.ts';
 import { mapGeoJSON } from '../src/domain/data-export.ts';
 import { SYMBOLS, symbolPaths } from '../src/render-engine/flat-symbols.ts';
@@ -254,4 +254,12 @@ test('the sheet: the whole map with its paper in view; a picture lined up by two
   const n = lineUp({ x: 0, y: 0, w: 100, h: 50, rot: 0 }, [-50, 0], [50, 0], [1000, 100], [1000, -100])!;
   assert.deepEqual([n.x, n.y, n.w, n.h, n.rot].map((v) => Math.round(v * 1000) / 1000), [1000, 0, 200, 100, 90]);
   assert.equal(lineUp({ x: 0, y: 0, w: 1, h: 1, rot: 0 }, [0, 0], [0, 0], [1, 1], [2, 2]), null);
+});
+
+test('(D620) contours on a map in feet: at round feet, the one set kept as it is', () => {
+  const hs = { min: 30, max: 65 };
+  assert.equal(contourIntervalOf({ interval: 0, sea: 0 }, hs), 5, 'metres: every 5 m');
+  const ft = contourIntervalOf({ interval: 0, sea: 0 }, hs, 0.3048);
+  assert.ok(Math.abs(ft / 0.3048 - 10) < 1e-9, `feet: every 10 ft (${ft} m)`);
+  assert.equal(contourIntervalOf({ interval: 3.048, sea: 0 }, hs, 0.3048), 3.048, 'an interval set is kept');
 });

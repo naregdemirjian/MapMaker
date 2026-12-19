@@ -88,7 +88,7 @@ function StarPanel({ star }: { star: Star }) {
       <h3 className="name-head" title="Click to rename"><span className="dot big" style={{ background: STAR_COLOURS[star.cls] }} /><TextField key={star.id} value={star.name} onCommit={(name) => up({ name })} testId="star-name" focusKey={focusKey} /></h3>
       {(renamed || star.designation) && (
         <div className="muted small-note" data-testid="star-original">
-          {renamed && <>Came as <b>{star.original}</b> · <button className="link" onClick={() => s.execute((w) => cmd.restoreStarName(w, star.id))} data-testid="star-restore-name">give that name back</button></>}
+          {renamed && <>Came as <b>{star.original}</b> · <button className="small" onClick={() => s.execute((w) => cmd.restoreStarName(w, star.id))} data-testid="star-restore-name">give that name back</button></>}
           {renamed && star.designation ? <br /> : null}{star.designation && <>Catalogue name: {star.designation}</>}
         </div>
       )}
@@ -107,7 +107,7 @@ function StarPanel({ star }: { star: Star }) {
         {scene.groups.map((g) => (
           <label key={g.id} className="check"><input type="checkbox" checked={g.members.has(star.id)} onChange={(e) => s.execute((w) => cmd.setStarGroupMembers(w, g.id, [star.id], e.target.checked))} data-testid="star-group-check" /><span className="swatch" style={{ background: g.color }} /> {g.name}</label>
         ))}
-        <button className="link" onClick={() => newGroup([star.id])} data-testid="star-new-group">+ New group with this star</button>
+        <button className="small" onClick={() => newGroup([star.id])} data-testid="star-new-group">+ New group with this star</button>
       </div>
       {/* (starmap-30) Type, brightness and position, seldom changed, under More. */}
       <details className="more-fold" data-testid="star-more">
@@ -159,7 +159,7 @@ function StarPanel({ star }: { star: Star }) {
       ))}
       {s.starNeighbourRange > 0 && !near.length && <div className="muted">None that near.</div>}
       {near.length > 40 && <div className="muted">…and {near.length - 40} more.</div>}
-      {near.length > 0 && <button className="link" onClick={() => growSelection(s.starNeighbourRange)} data-testid="star-select-near">Select these {near.length} too</button>}
+      {near.length > 0 && <button className="small" onClick={() => growSelection(s.starNeighbourRange)} data-testid="star-select-near">Select these {near.length} too</button>}
       <button className="danger" onClick={() => s.execute((w) => cmd.deleteStars(w, [star.id]))} data-testid="star-delete">Delete this star</button>
     </div>
   );
@@ -193,7 +193,7 @@ function BulkPanel({ stars }: { stars: Star[] }) {
           </div>
         );
       })}
-      <button className="link" onClick={() => newGroup(ids)} data-testid="bulk-new-group">+ New group of these {ids.length} stars</button>
+      <button className="small" onClick={() => newGroup(ids)} data-testid="bulk-new-group">+ New group of these {ids.length} stars</button>
       <h4>The stars themselves</h4>
       <label>Type<select value={cls ?? ''} onChange={(e) => e.target.value && up({ cls: e.target.value })} data-testid="bulk-type">{cls === null && <option value="">(mixed)</option>}{STAR_CLASSES.map((c) => <option key={c} value={c}>{STAR_CLASS_SHORT[c]}</option>)}</select></label>
       <div className="buttons">

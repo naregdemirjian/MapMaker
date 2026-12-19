@@ -4,9 +4,9 @@
 // year. Plan metres, x east and y north of the map's middle. Only what stands in the year asked and is shown.
 // The file itself is written by the server (`src/server/gpkg.ts`): a GeoPackage is a database.
 import type { World } from '../world-model/world.ts';
-import { flatOf, flatIn, eachThingIn, shownThing, standsIn, type Thing } from './flat.ts';
+import { flatOf, flatIn, eachThingIn, shownThing, standsIn, fieldUnit, type Thing } from './flat.ts';
 import { useKinds, roadClass, coverOf, buildingClass, heightOf, levelOf } from './flat-kinds.ts';
-import { heightsOf, contourLines, autoInterval } from './flat-ground.ts';
+import { heightsOf, contourLines, contourIntervalOf } from './flat-ground.ts';
 
 export type GpkgShape = 'POLYGON' | 'LINESTRING' | 'POINT';
 export type GpkgValue = string | number | null;
@@ -73,7 +73,7 @@ export function flatLayers(world: World, spaceId: string, year: number | null, b
   // The ground of the year: its contours, each with its height, and the shore as the contour at the sea's level.
   const hs = f.ground ? heightsOf(world, spaceId, year) : null;
   if (hs && f.ground && hs.max - hs.min > 0.01) {
-    const g = f.ground, interval = g.interval > 0 ? g.interval : autoInterval(Math.max(hs.max, g.sea) - Math.min(hs.min, g.sea));
+    const g = f.ground, interval = contourIntervalOf(g, hs, fieldUnit(f.unit).metres); // (D620: the map's lines; heights kept in metres)
     const l = layer('Ground: Contours', 'LINESTRING', [R('height_m'), I('below_sea')]);
     for (const c of contourLines(hs, interval, Math.max(1, Math.ceil(Math.max(hs.cols, hs.rows) / 2000)))) for (const line of c.lines) {
       if (line.length < 4) continue;

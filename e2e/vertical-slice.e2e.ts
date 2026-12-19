@@ -415,7 +415,7 @@ try {
   });
 
   await step('Create a historical event that changes the map', async () => {
-    await page.getByRole('button', { name: '+ Event' }).click();
+    await page.getByTestId('add-events').click();
     await page.getByTestId('event-name').fill(EVENT);
     await page.getByTestId('event-start').fill('1450');
     await page.getByTestId('event-start').press('Enter');

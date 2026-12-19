@@ -284,7 +284,7 @@ export function OwnBodyFacts({ spaceId, id }: { spaceId: string; id: number }) {
       {/* (space-38, D572) Its orbit shaped by hand too. */}
       {s.pageNow() === 'map' && body.kind !== 'star' && body.orbit.au > 0 && <p className="muted small-note" data-testid="own-body-drag-hint">Drag it on the map: along its orbit to move it there, out or in to change its distance.</p>}
       {s.pageNow() === 'map' && <div className="link-actions">
-        <button className="link" onClick={() => s.askBody({ spaceId, kind: body.kind, id })} data-testid="own-body-change">Change…</button>
+        <button className="small" onClick={() => s.askBody({ spaceId, kind: body.kind, id })} data-testid="own-body-change">Change…</button>
         {body.kind === 'planet' && <button className="small" onClick={() => s.askBody({ spaceId, kind: 'moon', around: id })} title={`A moon of ${body.name}`} data-testid="own-body-add-moon">+ Moon</button>}
       </div>}
       {/* (D547, properties-49) Removing looks as deleting does everywhere: a red button at the foot (in Map Studio, where the system is built). */}

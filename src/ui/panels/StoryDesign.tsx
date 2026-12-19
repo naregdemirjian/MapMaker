@@ -16,6 +16,7 @@ import { THEMES, STYLE_SECTIONS, FONTS, colour, type Field, type StoryStyle } fr
 import { PicturesSection } from '../components/Pictures.tsx';
 import { Icon, STORY_ICONS, storyExport } from '../components/StoryLine.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
+import { holderOf } from '../shell/dock.ts';
 
 // (D523, timeline-138) Sizes as plain numbers: 'px' is screen talk; other units (°, %) stay.
 const fmt = (v: number, unit?: string) => `${Math.round(v * 100) / 100}${unit && unit !== 'px' ? unit : ''}`;
@@ -366,9 +367,10 @@ export function StoryDesignPanel() {
   // ---- Added ----
   // (D519, storyline-25) Adding to the story line shows it first: with the Timeline on Tracks these did nothing.
   const onStory = (then: () => void) => {
-    if (store.timelineView === 'story' && store.panelOpen('timeline')) { then(); return; }
+    const g = holderOf(store.dockNow(), 'story-line');
+    if (store.timelineView === 'story' && g?.active === 'story-line') { then(); return; }
     store.set({ timelineView: 'story' });
-    store.openPanel('timeline');
+    store.openPanel('story-line');
     setTimeout(then, 120);
   };
   const show = (it: StoryItem) => { store.set({ storyItem: it.id, selection: null, multi: null }); window.dispatchEvent(new CustomEvent('mapmaker:story-show', { detail: it })); };
