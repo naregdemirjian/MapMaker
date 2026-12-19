@@ -61,6 +61,29 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D568. A note, picture or words pinned to an event on the story line (storyline-20) (18 December 2026)
+
+**Why.** The review (storyline-20): a caption kept its date and height when 'A line for: each group' or the spacing
+moved the events, and ended up over another line, away from the event it explains.
+**Plan.** What the user sees: right-click a note, picture or words, "Pin to "<the nearest event>"" (or in the Story
+line design panel, Chosen: "Pinned to … Unpin" / "Pin to the nearest event"); from then on it keeps its place beside
+that event's stop whatever moves the stop (lines for groups, spacing, folding, zoom, the stop gathered into a
+count); chosen, a faint dotted line shows which stop holds it. How: the thing keeps `pin: { event, dx, dy }`, its
+distance from the stop at the zoom it was placed at (shrunk with it further out, as the thing is), and its own date
+and height for where the event is not drawn (hidden, inside a folded event, deleted). Dragging, the arrow keys and
+Unpin change the distance or leave it where it is drawn. What could break: kept story lines (nothing is pinned until
+asked, so none change), drawn lines held to a pinned note (they follow it), copies (a duplicate is pinned 24 points
+lower; pasted into another story line, unpinned).
+**What.** `src/ui/story-pin.ts` (`pinAnchor`, `pinnedPlace`, `pinAt`, `moveTo`, `nearestEvent`); `StoryItem.pin`
+(`domain/story.ts`); `StoryLine.tsx` draws, moves and nudges things where they are drawn; the panel's row.
+**Checked.** A unit test on two layouts (one line, a line for each group): the pinned note beside its stop on both,
+half as far zoomed out to half size, its own place when the event is gone, dragged distance kept, by the gathered
+stop when gathered. In the test browser (the Mongols, two notes, one pinned by its menu): with a line for each group
+the event moved 183 points down; the pinned note moved with it to the point, the other kept its height; the dotted
+line shows; Unpin in the panel leaves it where it is; Pin again from the panel. Type check, `npm test`, build.
+**Not kept.** Pinning by dropping a thing on a stop: a drop already moves it, and a stop under a note is often met by
+chance; the menu asks plainly.
+
 ### D569. The story line zoomed out uses the room above and below before gathering (storyline-35) (18 December 2026)
 
 **Why.** The review (storyline-35): after Fit, the Mongols' 117 events showed 13 stops, 12 of them gathered counts,

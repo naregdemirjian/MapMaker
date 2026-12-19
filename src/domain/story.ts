@@ -13,6 +13,11 @@ interface ItemBase {
   id: string; t: number; y: number; locked?: boolean;
   /** (D505) The story line's zoom when it was placed: zoomed out further, it shrinks with the line (none: the first zoom). */
   z?: number;
+  /**
+   * (D568, storyline-20) Pinned to an event: drawn this far from its stop (in points at the zoom it was placed at),
+   * wherever the stop goes; `t` and `y` are where it lies when the event is not drawn.
+   */
+  pin?: { event: string; dx: number; dy: number };
 }
 export type StoryItem =
   | ItemBase & { kind: 'picture'; file: string; w: number; h: number; caption: string; reference: boolean; opacity: number; border: string; radius: number; /** (D522) The file's name, for lists. */ name?: string }

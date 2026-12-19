@@ -112,6 +112,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 3f.6 (D545): `SkyLook` `changedFromPreset`, `sky-seen` fold; Tools' `newOwner`; `SolarRow` words.
   Step 3f.7 (D546): `ownMenuItems` (an Add heading), `OwnBodyFacts` Distance; Settings' `land` (space maps: Sharpness only).
 - **Big additions (stage 4)**: storyline-35 (D569): `SLMetrics.reach`, the story line's names stacked in the view's room before gathering.
+  storyline-20 (D568): `story-pin.ts`, `StoryItem.pin`: a note, picture or words pinned to an event moves with its stop.
 - **Menus, start screen, windows (stage 3j, second half)**: step 3j.6 (D557): `dock.resetSizesAt`, `store.dialogBack`, `store.keepVersionNow`, Statistics `pastedValues`.
   Step 3j.7 (D558): `MenuBar.menuKeys`/`openBarMenu` (Alt+letter), `shell/arrangements.ts`, menu headings (`#`) and `note`, `Search` recent and Show all.
   Step 3j.8 (D559): `Bars.mapSign`, `UndoButtons icons`, `Shell.useAltHeld`, the tool's name tip, the View menu in `viewsNow` order.

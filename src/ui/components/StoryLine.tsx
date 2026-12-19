@@ -17,6 +17,7 @@ import { storyNow, styleOf, changeStory, previewStory, setItem, removeItems, sto
 import { linePath, linkPath, colour, FONTS, type StoryStyle, type FontId } from '../story-style.ts';
 import { textWidth, wrapText, fitText, fontsOf } from '../story-text.ts';
 import { wheelOf, wheelPixels, zoomFactor, spaceHeld, spaceUsed } from '../gestures.ts';
+import { pinAnchor, pinnedPlace, pinAt, moveTo, nearestEvent, type Anchor } from '../story-pin.ts';
 
 const ONE = '__story';
 /** A date as short as it can be said: its year alone on the first day of a year. */
@@ -186,11 +187,17 @@ export function StoryLine() {
   const drag = useRef<Drag | null>(null);
   /** The layout drawn last (for the keys, D519). */
   const laidNow = useRef<SLLaid | null>(null);
+  /** (D568) The things placed where they are drawn (pinned ones beside their events), and where an event is. */
+  const placedNow = useRef<StoryItem[]>([]);
+  const anchorNow = useRef<(event: string) => Anchor | null>(() => null);
   /** Where the view is (for pasting, D519). */
   const viewNow = useRef({ ox: 0, oy: 0, w: 800, h: 300 });
   /** A date held under the pointer while the room between moments changes. */
   const hold = useRef<null | { t: number; sx: number }>(null);
   const showItem = useRef<((it: StoryItem) => void) | null>(null);
+  /** (D568) Pin a thing placed to the event nearest it (from the design panel). */
+  const pinNow = useRef<((id: string) => void) | null>(null);
+  const unpinNow = useRef<((id: string) => void) | null>(null);
   const world = s.world!;
   const settings = storyNow(world);
   const st = styleOf(settings);
@@ -215,6 +222,10 @@ export function StoryLine() {
     // (A thing placed chosen in the design panel's list: brought into view.)
     const show = (e: Event) => { const it = (e as CustomEvent<StoryItem>).detail; showItem.current?.(it); };
     window.addEventListener('mapmaker:story-show', show);
+    const pinIt = (e: Event) => pinNow.current?.((e as CustomEvent<string>).detail);
+    window.addEventListener('mapmaker:story-pin', pinIt);
+    const unpin = (e: Event) => unpinNow.current?.((e as CustomEvent<string>).detail);
+    window.addEventListener('mapmaker:story-unpin', unpin);
     const save = (e: Event) => { const d = (e as CustomEvent<{ kind: 'png' | 'svg'; names: boolean }>).detail; setNamesAll(d.names); setExporting(d.kind); };
     window.addEventListener('mapmaker:story-export', save);
     // (Escape used, D497: only a press that gives nothing up here lets go of an event chosen, App.tsx.)
@@ -231,11 +242,12 @@ export function StoryLine() {
       if (!d || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
       const id = store.storyItem, w = store.world;
       if (!id || !w || store.selection || store.multi || store.timelineView !== 'story' || store.pageNow() !== 'timeline') return;
-      const it = storyNow(w).items.find((i) => i.id === id), l = laidNow.current;
+      const it = placedNow.current.find((i) => i.id === id), l = laidNow.current;
       if (!it || it.kind === 'link' || it.locked || !l) return;
       e.preventDefault(); e.stopPropagation();
       const k = e.shiftKey ? 10 : 1;
-      changeStory(setItem(id, { t: l.tOf(l.xOf(it.t) + d[0] * k), y: it.y + d[1] * k }), 'Nudge on the story line');
+      // (D568) Pinned: its distance from its event's stop changed.
+      changeStory(setItem(id, moveTo(it, l.xOf(it.t) + d[0] * k, it.y + d[1] * k, anchorNow.current, itemScale(it, store.story.step), l.tOf) as Partial<StoryItem>), 'Nudge on the story line');
     };
     // (D519, storyline-17) Ctrl+C and Ctrl+V for notes, words and pictures, also from one story line to another.
     const copyPaste = (e: KeyboardEvent): boolean => {
@@ -255,14 +267,15 @@ export function StoryLine() {
       e.preventDefault(); e.stopPropagation();
       const same = storyNow(w).items.some((i) => i.id === storyClip!.id);
       const at = same ? { t: storyClip.t, y: storyClip.y + 24 } : { t: l.tOf(v.ox + v.w / 2), y: v.oy + v.h / 2 };
-      const copy = { ...storyClip, id: newItem(storyClip.kind, { t: 0, y: 0 }).id, ...at } as StoryItem;
+      const pin = same && storyClip.pin ? { pin: { ...storyClip.pin, dy: storyClip.pin.dy + 24 } } : { pin: undefined };
+      const copy = { ...storyClip, id: newItem(storyClip.kind, { t: 0, y: 0 }).id, ...at, ...pin } as StoryItem;
       storyClip = copy;
       changeStory((x) => ({ ...x, items: [...x.items, copy] }), 'Paste on the story line');
       store.set({ storyItem: copy.id, selection: null, multi: null });
       return true;
     };
     window.addEventListener('keydown', nudge, true);
-    return () => { window.removeEventListener('keydown', nudge, true); ro.disconnect(); window.removeEventListener('mapmaker:story-home', home); window.removeEventListener('mapmaker:story-show', show); window.removeEventListener('mapmaker:story-export', save); window.removeEventListener('keydown', esc); };
+    return () => { window.removeEventListener('keydown', nudge, true); ro.disconnect(); window.removeEventListener('mapmaker:story-home', home); window.removeEventListener('mapmaker:story-show', show); window.removeEventListener('mapmaker:story-pin', pinIt); window.removeEventListener('mapmaker:story-unpin', unpin); window.removeEventListener('mapmaker:story-export', save); window.removeEventListener('keydown', esc); };
   }, []);
 
   const { items: _items, ...shape } = settings;
@@ -320,6 +333,10 @@ export function StoryLine() {
   }, [key]);
   const { laid, labels, info, inactive, names, f } = built;
   laidNow.current = laid;
+  // (D568, storyline-20) Things pinned to an event drawn beside its stop, wherever the layout has put it.
+  const anchorOf = (event: string) => pinAnchor(laid.stops, laid.grounds, event);
+  const placed: StoryItem[] = settings.items.map((it) => (it.kind === 'link' ? it : pinnedPlace(it, anchorOf, itemScale(it, step), laid.tOf)));
+  placedNow.current = placed; anchorNow.current = anchorOf;
 
   // Kept in view: sideways within the line's length, up and down in the middle when it all fits.
   // (With a line for each group: room at the left for their names.)
@@ -327,7 +344,7 @@ export function StoryLine() {
   const maxX = Math.max(0, laid.width + lead - size.w), ox = Math.max(0, Math.min(maxX, pan.x)) - lead;
   // (D519, storyline-70) Up and down as far as the things placed reach too: one dragged past the edge can be reached.
   let top = 0, bottom = laid.height;
-  for (const it of settings.items) { const b = it.kind === 'link' ? null : itemBox(it, laid.xOf, f.stack, step); if (b) { top = Math.min(top, b.y0 - 20); bottom = Math.max(bottom, b.y1 + 20); } }
+  for (const it of placed) { const b = it.kind === 'link' ? null : itemBox(it, laid.xOf, f.stack, step); if (b) { top = Math.min(top, b.y0 - 20); bottom = Math.max(bottom, b.y1 + 20); } }
   const oy = bottom - top <= size.h ? top - (size.h - (bottom - top)) / 2 : Math.max(top, Math.min(bottom - size.h, pan.y));
   viewNow.current = { ox, oy, w: size.w, h: size.h };
   useLayoutEffect(() => {
@@ -343,7 +360,8 @@ export function StoryLine() {
     const h = hold.current;
     if (h) { hold.current = null; setPan((p) => ({ ...p, x: laid.xOf(h.t) - h.sx + lead })); }
   }, [laid]);
-  showItem.current = (it) => {
+  showItem.current = (given) => {
+    const it = placed.find((i) => i.id === given.id) ?? given;
     const a = it.kind === 'link' ? null : itemBox(it, laid.xOf, fontsOf(st).stack, step);
     if (a) setPan({ x: (a.x0 + a.x1) / 2 - size.w / 2 + lead, y: (a.y0 + a.y1) / 2 - size.h / 2 });
   };
@@ -445,12 +463,30 @@ export function StoryLine() {
     ];
     openMenu(e, [...own, ...eventMenu(world, ids)], ids.length > 1 ? `${ids.length} events` : world.get('event', id)?.name);
   }
-  function itemMenu(e: React.MouseEvent, it: StoryItem) {
+  /** (D568, storyline-20) A thing placed pinned to an event where it lies now (null: unpinned, left where it is). */
+  function pinItem(id: string, event: string | null) {
+    const it = placed.find((i) => i.id === id);
+    if (!it || it.kind === 'link') return;
+    if (!event) { changeStory(setItem(id, { pin: undefined, t: it.t, y: it.y } as Partial<StoryItem>), 'Unpin from its event'); return; }
+    const a = anchorOf(event);
+    if (!a) return;
+    changeStory(setItem(id, { pin: pinAt(event, a, laid.xOf(it.t), it.y, itemScale(it, step)), t: it.t, y: it.y } as Partial<StoryItem>), `Pin to "${names.get(event) ?? 'an event'}"`);
+  }
+  /** The event nearest a thing placed (its stop nearest the thing's middle). */
+  const nearestTo = (it: StoryItem) => { const b = it.kind === 'link' ? null : itemBox(it, laid.xOf, stack, step); return b ? nearestEvent(laid.stops, b) : null; };
+  unpinNow.current = (id) => pinItem(id, null);
+  pinNow.current = (id) => { const it = placed.find((i) => i.id === id), ev = it ? nearestTo(it) : null; if (ev) pinItem(id, ev); else if (it) store.toast('No event on the story line to pin it to', 'info'); };
+  function itemMenu(e: React.MouseEvent, given: StoryItem) {
     e.preventDefault(); e.stopPropagation();
+    const it = placed.find((i) => i.id === given.id) ?? given;
     chooseItem(it.id);
     const locked = 'locked' in it && it.locked;
+    const near = it.kind !== 'link' && !it.pin ? nearestTo(it) : null;
     openMenu(e, [
       { label: 'Change it…', run: () => { store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); } },
+      // (D568, storyline-20) Pinned, it moves with its event's stop; unpinned, it stays where it is drawn now.
+      ...(it.kind !== 'link' && it.pin ? [{ label: `Unpin from "${fitText(names.get(it.pin.event) ?? 'its event', f.name, 220)}"`, run: () => pinItem(it.id, null) }] : []),
+      ...(near ? [{ label: `Pin to "${fitText(names.get(near) ?? 'the nearest event', f.name, 220)}"`, run: () => pinItem(it.id, near) }] : []),
       ...(it.kind !== 'link' ? [{ label: 'Draw a line from it', run: () => startLink({ item: it.id }, e) }, { label: locked ? 'Unlock' : 'Lock in place', run: () => lockItem(it) }] : []),
       { label: 'Bring to the front', run: () => orderItem(it, true) }, { label: 'Send to the back', run: () => orderItem(it, false) },
       ...(it.kind !== 'link' ? [{ label: 'Duplicate', run: () => duplicateItem(it) }] : []),
@@ -504,7 +540,7 @@ export function StoryLine() {
   const itemUnder = (e: React.MouseEvent): StoryItem | null => {
     for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
       const id = (el.closest('[data-sl-item]') as HTMLElement | SVGElement | null)?.dataset.slItem;
-      if (id) return settings.items.find((i) => i.id === id) ?? null;
+      if (id) return placed.find((i) => i.id === id) ?? null;
       if (el === wrap.current) break;
     }
     return null;
@@ -548,6 +584,12 @@ export function StoryLine() {
     chooseItem(item.id);
     if (item.kind !== 'link' && !item.locked) drag.current = { kind: 'move', id: item.id, x: p.x, y: p.y, ix: laid.xOf(item.t), iy: item.y, moved: false };
   }
+  /** (D568) Where a thing dragged goes: its date and height, and, pinned, its distance from its event. */
+  const movedBy = (d: { id: string; x: number; y: number; ix: number; iy: number }, p: { x: number; y: number }): Partial<StoryItem> => {
+    const it = placed.find((i) => i.id === d.id);
+    if (!it || it.kind === 'link') return {};
+    return moveTo(it, d.ix + p.x - d.x, d.iy + p.y - d.y, anchorOf, itemScale(it, step), laid.tOf) as Partial<StoryItem>;
+  };
   function onMove(e: React.PointerEvent<HTMLDivElement>) {
     const d = drag.current;
     if (!d) return;
@@ -557,17 +599,17 @@ export function StoryLine() {
     else if (d.kind === 'move') {
       if (!d.moved && Math.hypot(p.x - d.x, p.y - d.y) < 3) return;
       d.moved = true;
-      previewStory(setItem(d.id, { t: laid.tOf(d.ix + p.x - d.x), y: Math.round(d.iy + p.y - d.y) }));
+      previewStory(setItem(d.id, movedBy(d, p)));
     } else if (d.kind === 'resize') {
-      const it0 = settings.items.find((i) => i.id === d.id), k = it0 ? itemScale(it0, step) : 1;
+      const it0 = placed.find((i) => i.id === d.id), k = it0 ? itemScale(it0, step) : 1;
       const w = Math.max(40, Math.round(d.w + (p.x - d.x) / k));
       previewStory(setItem(d.id, (i) => (i.kind === 'text' ? { ...i, size: Math.max(6, Math.min(200, Math.round(d.h * (d.w + (p.x - d.x) / k) / d.w))) } : i.kind === 'picture' ? { ...i, w, h: e.shiftKey ? Math.max(30, Math.round(d.h + (p.y - d.y) / k)) : Math.round((w * d.h) / d.w) } : i.kind === 'note' ? { ...i, w } : i)));
     } else if (d.kind === 'link') setLinking((l) => (l ? { ...l, x: p.x, y: p.y } : l));
     else if (d.kind === 'end') previewStory(setItem(d.id, (i) => (i.kind === 'link' ? { ...i, [d.which]: pointAt(p) } : i)));
     else if (d.kind === 'bend') {
-      const it = settings.items.find((i) => i.id === d.id);
+      const it = placed.find((i) => i.id === d.id);
       if (it?.kind !== 'link') return;
-      const a = spot(it.from, settings.items), b = spot(it.to, settings.items);
+      const a = spot(it.from, placed), b = spot(it.to, placed);
       if (!a || !b) return;
       const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, q = pointAt(p);
       const along = ((q.y - (a.y + b.y) / 2) * dx - (laid.xOf(q.t) - (a.x + b.x) / 2) * dy) / len;
@@ -578,7 +620,7 @@ export function StoryLine() {
     const d = drag.current;
     drag.current = null;
     const p = local(e);
-    if (d?.kind === 'move') { if (d.moved) changeStory(setItem(d.id, { t: laid.tOf(d.ix + p.x - d.x), y: Math.round(d.iy + p.y - d.y) }), 'Move on the story line'); return; }
+    if (d?.kind === 'move') { if (d.moved) changeStory(setItem(d.id, movedBy(d, p)), 'Move on the story line'); return; }
     if (d?.kind === 'resize' || d?.kind === 'bend') { const draft = store.storyDraft; if (draft) changeStory(() => draft, d.kind === 'resize' ? 'Resize on the story line' : 'Bend a line'); return; }
     if (d?.kind === 'end') {
       const to = targetAt(e.clientX, e.clientY, d.id) ?? pointAt(p);
@@ -588,7 +630,7 @@ export function StoryLine() {
     if (d?.kind === 'link') {
       setLinking(null);
       const to = targetAt(e.clientX, e.clientY) ?? pointAt(p);
-      const a = spot(d.from, settings.items), b = spot(to, settings.items);
+      const a = spot(d.from, placed), b = spot(to, placed);
       if (!a || !b || Math.hypot(a.x - b.x, a.y - b.y) < 12 || JSON.stringify(d.from) === JSON.stringify(to)) return;
       const it = newItem('link', { t: 0, y: 0 }, { from: d.from, to, color: '' }); // (D519, storyline-11: no colour of its own: the theme's text colour, as notes)
       changeStory((x) => ({ ...x, items: [...x.items, it] }), 'Draw a line');
@@ -626,7 +668,7 @@ export function StoryLine() {
   };
   const fillOf = (c: string) => (st.stops.fill === 'solid' ? c : st.stops.fill === 'own' ? colour(st.stops.fillColor) : bg);
   const dashOf = (dash: string, w: number) => (dash === 'dashed' ? `${w * 3} ${w * 2}` : dash === 'dotted' ? `0.1 ${w * 2}` : undefined);
-  const items = settings.items;
+  const items = placed;
   const showRefs = s.storyRefs && !exp;
   const chosenItem = exp ? null : s.storyItem;
 
@@ -848,6 +890,15 @@ export function StoryLine() {
       {laid.bridges.filter((b) => visible(b.x, b.x)).map((b) => <rect key={`b${b.id}`} className="sl-bridge" x={b.x - 9} y={b.y0 - 9} width={18} height={b.y1 - b.y0 + 18} rx={9} fill={colour(st.names.color)} fillOpacity={0.06} stroke={colour(st.names.color)} strokeOpacity={0.35} />)}
       {stopEls}
       {items.filter((i) => !(i.kind === 'picture' && i.reference)).map(drawItem)}
+      {!exp && (() => {
+        // (D568) A thing pinned, chosen: a faint line to the stop of its event.
+        const it = items.find((i) => i.id === chosenItem);
+        if (!it || it.kind === 'link' || !it.pin) return null;
+        const a = anchorOf(it.pin.event), b = itemBox(it, laid.xOf, stack, step);
+        if (!a || !b) return null;
+        const qx = Math.max(b.x0, Math.min(b.x1, a.x)), qy = Math.max(b.y0, Math.min(b.y1, a.y));
+        return <g className="sl-pin" pointerEvents="none" data-testid="sl-pin"><line x1={a.x} y1={a.y} x2={qx} y2={qy} stroke={selC} strokeWidth={1.5} strokeDasharray="2 4" /><circle cx={a.x} cy={a.y} r={st.stops.size / 2 + 6} fill="none" stroke={selC} strokeWidth={1.5} strokeDasharray="3 3" /></g>;
+      })()}
       {linking && !exp && (() => { const a = spot(linking.from, items); return a ? <path d={linkPath(edge(a, { x: linking.x + ox, y: linking.y + oy }), [linking.x + ox, linking.y + oy], 0)} stroke="#ffd166" strokeWidth={2} strokeDasharray="6 4" fill="none" pointerEvents="none" /> : null; })()}
       {st.canvas.playhead && !exp && <path className="sl-playhead-top" d={`M${px - 6},${oy} L${px + 6},${oy} L${px},${oy + 8} Z`} />}
     </>
@@ -860,7 +911,7 @@ export function StoryLine() {
     const top = laid.stops.length ? Math.min(...laid.stops.map((x) => x.y)) : size.h / 2;
     const y = Math.max(oy + 10, top - 120 - 200);
     let x = ox + size.w / 2 - 130;
-    const boxes = settings.items.map((it) => (it.kind === 'link' ? null : itemBox(it, laid.xOf, f.stack, step))).filter((b): b is NonNullable<typeof b> => !!b);
+    const boxes = placed.map((it) => (it.kind === 'link' ? null : itemBox(it, laid.xOf, f.stack, step))).filter((b): b is NonNullable<typeof b> => !!b);
     for (let i = 0; i < 12 && boxes.some((b) => b.x0 < x + 270 && b.x1 > x - 10 && b.y0 < y + 210 && b.y1 > y - 10); i++) x += 280;
     return { t: laid.tOf(x), y };
   };
