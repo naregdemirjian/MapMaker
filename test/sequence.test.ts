@@ -293,3 +293,13 @@ test('a shot of a space map keeps the point its camera turns round between keys 
   const earth = defaultShot('space', { lon: 10, lat: 20, zoom: 1, rotation: 0, projection: 'equalEarth' }, t, t, 24, 10);
   assert.equal('target' in cameraAt(earth, 5), false);
 });
+
+test('shots joined as one film (D570): they must share the first one\'s size and frame rate', async () => {
+  const { joinProblem, defaultShot } = await import('../src/presentation/sequence.ts');
+  const a = { name: 'One', shot: { ...defaultShot('space', cam, Y(1900), Y(2000)), width: 1920, height: 1080, fps: 30 } };
+  const b = { name: 'Two', shot: { ...a.shot } };
+  assert.equal(joinProblem([a, b]), null);
+  assert.match(joinProblem([a]) ?? '', /two shots or more/);
+  assert.match(joinProblem([a, { name: 'Small', shot: { ...a.shot, width: 1280, height: 720 } }]) ?? '', /"Small" is 1280 × 720, the first 1920 × 1080/);
+  assert.match(joinProblem([a, b, { name: 'Fast', shot: { ...a.shot, fps: 60 } }]) ?? '', /"Fast" has 60/);
+});

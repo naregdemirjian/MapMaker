@@ -8,8 +8,8 @@ import { useStore, useLive, store } from '../store.ts';
 import { Api } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, fromJSONValue, toJSONValue, fromStore, compare, type Precision } from '../../core-time/index.ts';
-import { defaultShot, timeAt, cameraAt, RESOLUTIONS, FRAME_RATES, shotTransitions, withStillCamera, unspun, cameraMoves, resetCamera, newTextBox, textBoxOf, EXPORT_FORMATS, isVideoFormat, type ExportFormat, type ShotSettings, type Ease, type ShotTransitions, type Overlay, type TextBox, type TextEnter, type TextExit } from '../../presentation/sequence.ts';
-import { PASS_DEFS, runExport, exportPassesOf, estimateExportBytes, formatBytes, layerPassDefs, passDefsFor, runFramePicture } from '../../presentation/export-driver.ts';
+import { defaultShot, joinProblem, timeAt, cameraAt, RESOLUTIONS, FRAME_RATES, shotTransitions, withStillCamera, unspun, cameraMoves, resetCamera, newTextBox, textBoxOf, EXPORT_FORMATS, isVideoFormat, type ExportFormat, type ShotSettings, type Ease, type ShotTransitions, type Overlay, type TextBox, type TextEnter, type TextExit } from '../../presentation/sequence.ts';
+import { PASS_DEFS, runExport, runJoinedExport, exportPassesOf, estimateExportBytes, formatBytes, layerPassDefs, passDefsFor, runFramePicture } from '../../presentation/export-driver.ts';
 import { svgFrame } from '../../presentation/svg-frame.ts';
 import { planVideo } from '../../presentation/video-encoder.ts';
 import { VIDEO_QUALITIES, type VideoQuality } from '../../export/video-codecs.ts';
@@ -29,7 +29,8 @@ import { audioPlayer, audioPeaks, drawWaveform } from '../audio-track.ts';
 import { ShotKeys } from './ShotKeys.tsx';
 import type { ShotAudio } from '../../presentation/sequence.ts';
 import { Help, HelpNote } from './Help.tsx';
-import { startShotExport, ShotExportPlace, exportUnits, exportGuessWords } from './ExportJob.tsx';
+import { jobFor } from '../jobs.ts';
+import { startShotExport, startSeveralExport, SEVERAL, ShotExportPlace, exportUnits, exportGuessWords } from './ExportJob.tsx';
 import { openMenu } from './ContextMenu.tsx';
 import { keyWords } from '../keys.ts';
 import { PAGES, presents } from '../shell/studios.ts';
@@ -652,6 +653,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
             <button className="primary" onClick={() => void doExport(1)} disabled={videoBlocked} data-testid="export-full">{video ? 'Export video' : 'Export'}</button>
           </div>}
           resultText={(r) => resultWords(r, shot)} />
+        <SeveralShots />
       </div>}
     </div>
   );
@@ -671,7 +673,66 @@ function NoShotExports() {
   return <div className="buttons stack">
     <button onClick={() => s.set({ dialog: 'data-export' })} data-testid="export-data-button">Export data (GeoJSON, CSV)…</button>
     <button onClick={() => s.set({ dialog: 'poster' })} disabled={!space || isSpaceMap(space)} data-testid="export-poster-button">Export a poster…</button>
+    <SeveralShots />
   </div>;
+}
+
+/**
+ * (D570, present-41) Several shots, or all, ticked and exported one after another in one go: each as its own file or
+ * folder by its own settings, or joined in order as one film (at the first shot's size, frame rate and file kind).
+ * The ticks and the join are kept while the app is open.
+ */
+let severalTicked: string[] = [], severalJoin = false, severalMade = { count: 0, joined: false };
+function SeveralShots() {
+  const s = useStore();
+  const w = s.world!;
+  const rows = shotsInOrder(w);
+  const [ticked, setTickedNow] = useState<string[]>(severalTicked);
+  const [join, setJoinNow] = useState(severalJoin);
+  const setJoin = (v: boolean) => { severalJoin = v; setJoinNow(v); };
+  // (Open at first when shots are ticked already or their export runs; then as the user leaves it.)
+  const [startOpen] = useState(() => severalTicked.length > 0 || !!jobFor('film', SEVERAL));
+  const setTicked = (ids: string[]) => { severalTicked = ids; setTickedNow(ids); };
+  if (rows.length < 2) return null;
+  const list = rows.filter((r) => ticked.includes(r.id)).map((r) => ({ id: r.id, name: r.name, shot: settingsOf(r) })).filter((x): x is { id: string; name: string; shot: ShotSettings } => !!x.shot);
+  const problem = join && list.length ? joinProblem(list) : null;
+  const frames = list.reduce((n, x) => n + x.shot.frames, 0);
+  const units = list.reduce((n, x) => n + exportUnits(x.shot.frames, isVideoFormat(x.shot.format) ? 1 : exportPassesOf(x.shot).length, x.shot.width, x.shot.height), 0);
+  const go = async (scale: number) => {
+    await s.flush();
+    const projectId = s.projectId!, world = w, chosen = list.map((x) => ({ ...x, engine: s.engineFor(x.shot.branch) }));
+    const open = () => { store.jumpTo('export'); };
+    severalMade = { count: chosen.length, joined: join };
+    startSeveralExport({
+      count: chosen.length, frames, units: units * scale * scale, joined: join, open, here: () => store.pageNow() === 'export',
+      run: (i, r) => (join
+        ? runJoinedExport({ projectId, world, shots: chosen.map((x) => ({ name: x.name, shot: x.shot, engine: x.engine })), name: chosen.map((x) => x.name).join(' + ').slice(0, 80), scale, ...r })
+        : runExport({ projectId, world, engine: chosen[i].engine, shot: chosen[i].shot, shotName: chosen[i].name, passNames: exportPassesOf(chosen[i].shot), scale, ...r })),
+      each: (i) => { if (join) chosen.forEach((x) => noteExported(projectId, x.id)); else noteExported(projectId, chosen[i].id); },
+    });
+  };
+  return <details className="several-shots" data-testid="several-shots" open={startOpen || undefined}>
+    <summary>Several shots at once…</summary>
+    <div className="buttons">
+      <button className="small" onClick={() => setTicked(rows.map((r) => r.id))} data-testid="several-all">All {rows.length}</button>
+      <button className="small" onClick={() => setTicked([])} disabled={!ticked.length}>None</button>
+    </div>
+    <div className="several-list">
+      {rows.map((r) => {
+        const st = settingsOf(r);
+        return <label key={r.id} className="check"><input type="checkbox" checked={ticked.includes(r.id)} onChange={(e) => setTicked(e.target.checked ? rows.filter((x) => x.id === r.id || ticked.includes(x.id)).map((x) => x.id) : ticked.filter((x) => x !== r.id))} data-testid="several-tick" />
+          <span>{r.name}{st && <span className="muted"> · {secondsShown(st.frames, st.fps).toLocaleString('en')} s, {st.width} × {st.height}</span>}</span></label>;
+      })}
+    </div>
+    <label className="check" title="One film of the shots in the order of the list, at the first one's size, frame rate and file kind"><input type="checkbox" checked={join} onChange={(e) => setJoin(e.target.checked)} data-testid="several-join" /> Join them in order as one film</label>
+    {problem && <p className="muted" data-testid="several-problem">{problem}</p>}
+    <ShotExportPlace shotId={SEVERAL}
+      buttons={<div className="buttons">
+        <button onClick={() => void go(0.25)} disabled={!list.length || !!problem} data-testid="several-preview" title="A quick test at a quarter of the size">Quick test (¼ size)</button>
+        <button className="primary" onClick={() => void go(1)} disabled={!list.length || !!problem} data-testid="several-export">{!list.length ? 'Export the shots ticked' : join ? `Export ${list.length} shots as one film` : `Export ${list.length} shot${list.length > 1 ? 's' : ''}`}</button>
+      </div>}
+      resultText={(r) => (severalMade.joined ? <>{severalMade.count} shots joined as one {r.file ? 'film' : 'set of pictures'}: {r.frames.toLocaleString('en')} frames.</> : <>{severalMade.count} shots exported, each in its own folder: {r.frames.toLocaleString('en')} frames in all.</>)} />
+  </details>;
 }
 
 /**

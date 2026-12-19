@@ -61,6 +61,91 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D571. Today's countries chosen by clicking them on a small world map (dialogs-28) (18 December 2026)
+
+**Why.** The review (dialogs-28): picking by place is faster than scrolling a long list of names.
+**Plan.** What the user sees: in "Add today's countries", beside the list, a small world map (84° N to 70° S): the
+countries listed in a faint land colour, those ticked in the accent colour; the one under the pointer lighter and
+named under the map; a click ticks it (or takes the tick off) and brings its row into view; the wheel goes closer
+about the pointer, a drag moves the map, "The whole world" goes back. With territories "With their nation", a click
+on Greenland ticks Denmark (and Greenland shows ticked with it); territories left out are drawn faintest and tick
+nothing. How: the same Natural Earth shapes the list has; a point found in an outline and not in its holes. What
+could break: the list's ticks, search, continents and Add (the map only calls the same toggle); the window grew to
+1,000 points wide (96 % of a small screen) so both fit.
+**What.** `src/ui/country-pick.ts` (`countryAt`, `pickedName`, the view: `toPx`, `toLonLat`, `zoomAt`, `keepIn`);
+`components/CountryMap.tsx`; `AddCountries.tsx` sets the list and the map side by side (`.country-pick`).
+**Checked.** Unit tests: a country with a hole and one inside it, an island territory, the sea; a territory ticking
+its nation or nothing; a place and its pixel agree, zooming keeps the place under the pointer, the view never passes
+the world. In the test browser (a new Earth map, 1,916 × 1,118): Brazil named on hover, ticked by a click, the tick
+taken off by a second; Greenland ticks Denmark; zoomed into Europe, "The whole world" shows; a drag ticks nothing;
+Add made Brazil and Denmark. Type check, `npm test`, build. Pictures looked at (the whole world, Europe close).
+**Not kept.** Land in the panel's grey: too close to the sea's colour; the text colour, faint, reads on both looks.
+
+### D570. Several shots exported in one go, or joined as one film (present-41) (18 December 2026)
+
+**Why.** The review (present-41): one shot at a time is slow, and a story told in several shots had to be joined by
+hand in another program.
+**Plan.** What the user sees: on the Export page, a fold "Several shots at once…" under the export buttons (and on
+the page with no shot chosen): every shot with a tick, its length and size; All and None; "Join them in order as one
+film"; Quick test (¼ size) and "Export 2 shots" (or "… as one film"). How: one long job (the status bar's, with
+Stop) that runs each shot's own export in turn (its own file kind, size, parts and folder), or, joined, one export
+whose frames are the first shot's, then the next's, each drawn with its own map, look and camera, at the first
+shot's size, frame rate and file kind (a video, or the whole picture as one set of pictures). Shots of another size
+or frame rate cannot be joined, and the fold says which and why. What could break: the single shot's export (its
+data loading was moved into `shotData`, shared by both); a shot's own sound is not carried into a joined film.
+**What.** `joinProblem` (`sequence.ts`); `runJoinedExport` and `shotData` (`export-driver.ts`);
+`startSeveralExport` (`ExportJob.tsx`, one job at a time, kept running on other pages); `SeveralShots`
+(`Presentation.tsx`); the ticks and the join kept while the app is open, never in the project.
+**Checked.** Unit test of `joinProblem` (the same, one shot, another size, another frame rate). In the test browser
+(the Mongols, two shots made half a second long): the fold lists the nine shots; All ticks them; two shots at ¼ size
+made two folders of 15 pictures; joined, one folder of 30; as WebM films, one joined film (81 KB); another size gives
+the reason and the button waits; one shot alone still exports its 15 pictures. Type check, `npm test`, build.
+**Not kept.** Joining finished files afterwards (a second pass over the videos): it needs a muxer the app does not
+have, and pictures would be copied twice; drawing the shots into one export does it in one pass.
+
+### D569. The story line zoomed out uses the room above and below before gathering (storyline-35) (18 December 2026)
+
+**Why.** The review (storyline-35): after Fit, the Mongols' 117 events showed 13 stops, 12 of them gathered counts,
+while most of the area stood empty. The whole story at a glance said almost nothing.
+**Plan.** What the user sees: zoomed out, names stand two, three or more deep above and below the line, as far as
+the view has room, and only what still does not fit is gathered. How: the layout learns the room (`reach`, from the
+view's height shared among the lines with events) and, after laying the line with the usual cells, tries cells half
+as large, then half again, keeping each as long as no line's names reach further than that room (or than the usual
+cells took already). Cells stay powers of two, so zooming in still splits each gathered stop in two. What could
+break: nothing kept changes (a view only); names must still never meet; the picture saved and zooming must stay fast.
+**What.** `SLMetrics.reach` (0: as before) in `storyline-layout.ts`; `StoryLine.tsx` gives it from the view's height
+and lays the line again when that changes by 40 points.
+**Checked.** The Mongols at Fit, 1,916 × 1,118: 13 stops (12 gathered) before, 48 after (45 small gatherings, most
+"+ 1"), the line 719 of the view's 978 points tall; names do not meet (picture looked at). A unit test: 300 events,
+room 100 and 300, even and by time: every event in a stop, no names meet, within the room, three times as many
+named. 1,500 events lay out in under 60 ms. `npm test`, type check, build.
+**Not kept.** A fixed number of rows turned straight into smaller cells: names stacked greedily grow taller than
+the rows (a sixth of the events named took 590 points), so each finer size is now tried and measured instead. On
+histories whose longer events already fill the room, nothing changes.
+
+### D568. A note, picture or words pinned to an event on the story line (storyline-20) (18 December 2026)
+
+**Why.** The review (storyline-20): a caption kept its date and height when 'A line for: each group' or the spacing
+moved the events, and ended up over another line, away from the event it explains.
+**Plan.** What the user sees: right-click a note, picture or words, "Pin to "<the nearest event>"" (or in the Story
+line design panel, Chosen: "Pinned to … Unpin" / "Pin to the nearest event"); from then on it keeps its place beside
+that event's stop whatever moves the stop (lines for groups, spacing, folding, zoom, the stop gathered into a
+count); chosen, a faint dotted line shows which stop holds it. How: the thing keeps `pin: { event, dx, dy }`, its
+distance from the stop at the zoom it was placed at (shrunk with it further out, as the thing is), and its own date
+and height for where the event is not drawn (hidden, inside a folded event, deleted). Dragging, the arrow keys and
+Unpin change the distance or leave it where it is drawn. What could break: kept story lines (nothing is pinned until
+asked, so none change), drawn lines held to a pinned note (they follow it), copies (a duplicate is pinned 24 points
+lower; pasted into another story line, unpinned).
+**What.** `src/ui/story-pin.ts` (`pinAnchor`, `pinnedPlace`, `pinAt`, `moveTo`, `nearestEvent`); `StoryItem.pin`
+(`domain/story.ts`); `StoryLine.tsx` draws, moves and nudges things where they are drawn; the panel's row.
+**Checked.** A unit test on two layouts (one line, a line for each group): the pinned note beside its stop on both,
+half as far zoomed out to half size, its own place when the event is gone, dragged distance kept, by the gathered
+stop when gathered. In the test browser (the Mongols, two notes, one pinned by its menu): with a line for each group
+the event moved 183 points down; the pinned note moved with it to the point, the other kept its height; the dotted
+line shows; Unpin in the panel leaves it where it is; Pin again from the panel. Type check, `npm test`, build.
+**Not kept.** Pinning by dropping a thing on a stop: a drop already moves it, and a stop under a note is often met by
+chance; the menu asks plainly.
+
 ### D567. Drawings over the whole map, on a layer, not cut by a country's borders (19 December 2026)
 
 **Why.** Interface review, stage 4 (looks-93): every drawing (pen, shapes, brush, text) belonged to one country and was
@@ -218,6 +303,7 @@ first-time, so the long words are always one hover away, not only the first time
 
 **Checked.** Type check, `npm test`, build; no e2e test looks for the old words (grepped). Not looked at in the
 app browser.
+
 ### D560. Stage 3j.9: the projects window and the gallery's forms made plainer (17 December 2026)
 
 **Why.** The last 32 points of stage 3j: the projects window and the New map gallery's forms said things twice,

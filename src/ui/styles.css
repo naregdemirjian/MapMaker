@@ -2154,6 +2154,9 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .shot-foot { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); }
 .export-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--panel); border-top: 1px solid var(--line); }
 .frame-picture { display: flex; flex-direction: column; gap: 6px; }
+/* (D570) Several shots exported at once: the list scrolls when long. */
+.several-shots { display: flex; flex-direction: column; gap: 6px; }
+.several-shots .several-list { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow-y: auto; }
 .shot-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .shot-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .shot-pic { flex: none; width: 48px; height: 27px; object-fit: cover; border-radius: 2px; background: #2a2a2a; }
@@ -2463,6 +2466,14 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 .modal.add-countries { display: flex; flex-direction: column; }
 .modal.add-countries > * { flex: none; }
 .modal.add-countries > .country-list { flex: 1 1 auto; min-height: 140px; max-height: none; }
+/* (D571, dialogs-28) The list and the small world map side by side. */
+.modal.add-countries.wide { width: min(1000px, 96vw); }
+.modal.add-countries > .country-pick { flex: 1 1 auto; min-height: 140px; display: flex; gap: 10px; align-items: stretch; }
+.country-pick > .country-list { flex: 1 1 auto; min-width: 0; max-height: none; min-height: 140px; }
+.country-map { flex: none; display: flex; flex-direction: column; gap: 4px; align-self: flex-start; }
+.country-map canvas { display: block; border: 1px solid var(--line); border-radius: 2px; touch-action: none; }
+.country-map-foot { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 12px; }
+.country-map-foot .small { margin-left: auto; }
 .more-fold { margin: 8px 0; }
 .more-fold > summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 /* (start-44, D552) Before the first map: the gallery alone, across the window, without a tab row. */
