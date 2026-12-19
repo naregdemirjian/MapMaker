@@ -4,7 +4,7 @@
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { parseJSON, leafDescendants, effectTime, isUntracked, type Resolution, type TransitionSpec } from '../../temporal-engine/engine.ts';
-import { compare, fromStore, type Instant } from '../../core-time/index.ts';
+import { compare, fromStore, MS_PER_DAY, type Instant } from '../../core-time/index.ts';
 import { isBaseEvent, type EffectRow } from '../../world-model/schema.ts';
 import type { World } from '../../world-model/world.ts';
 import { PropGroup } from '../shell/Group.tsx';
@@ -68,7 +68,12 @@ export function describeEffect(s: S, f: EffectRow): string {
   }
   if (f.kind === 'rename') {
     const i = parseJSON<{ entity: string; name: string }>(f.intent, { entity: '', name: '' });
-    return `${name(i.entity)} is called ${i.name}`;
+    // (D598) Named as it was called just before: on the event's date it already has the new name (not "Testa (then
+    // Testan Empire) is called Testan Empire").
+    const e = w.get('entity', i.entity);
+    if (!e) return `${name(i.entity)} is called ${i.name}`;
+    const before = at && Number.isFinite(at.day) ? s.engine?.nameAt(i.entity, at.ms > 0 ? { day: at.day, ms: at.ms - 1 } : { day: at.day - 1, ms: MS_PER_DAY - 1 }) : null;
+    return `${before && before !== e.name ? `${e.name} (then ${before})` : e.name} is called ${i.name}`;
   }
   if (f.kind === 'relate') {
     const i = parseJSON<{ relation: string; on?: boolean }>(f.intent, { relation: '' });

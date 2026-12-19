@@ -61,6 +61,24 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D598. The workflows test after stages 4 and 5: two faults mended, the test brought up to date (19 December 2026)
+
+**Why.** Since the last whole run (134 of 134) stage 4, the leftovers and stage 5 were merged; a run before stage 5
+passed 67 of 134, most failing after one early fault.
+**App faults mended.**
+- **The smart brush's pins (D148) were lost in the one-step question (D589).** The question's window covered the
+  whole page (`modal-back side`), so a click on the map beside it pinned nothing. The window now lets the map beside
+  it take clicks while the adjusted line is shown (`Modal through`, `.modal-back.through`); clicks there only pin or
+  move the map, as before D589.
+- **A renaming said "Kingdom of Testa (then Testan Empire) is called Testan Empire".** The name on the event's date
+  (D587) already holds the new name; a renaming now gives the name just before the event (`describeEffect`).
+**Test out of date (the new behaviour meant).** "+ Event" twice on an empty timeline (D596's "No events yet…": by its
+test id); event rows without a year under the year headings (D587); the smart brush's question at once, Apply there
+(D589); a locked country under Last used and All in Give to (D578); "Aa" for the tools' names not a tool (D595);
+"Characters and cities list" (D595).
+**Checked.** Whole workflows run 134 of 134 (KEEP_GOING); vertical-slice 25 of 25 (its "+ Event" by test id too); type
+check, `npm test` (1,335), build.
+
 ### D597. Stage 5, part 3: variants, the starting map, Branches, maps in Find, Show the exports folder (19 December 2026)
 
 **Why.** The last of stage 5's "same words" points (`docs/UI_REVIEW_PLAN.md`): one name per thing on every page.

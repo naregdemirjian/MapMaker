@@ -34,10 +34,11 @@ import { openMenu } from './ContextMenu.tsx';
  * `stay`: a click beside it does nothing (D496: a question about something just drawn, which a reach for the map must
  * not throw away); otherwise a click beside closes it as × does.
  */
-export function Modal({ title, children, onClose, wide, side, stay, testId, className }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean; side?: boolean; stay?: boolean; testId?: string; className?: string }) {
+export function Modal({ title, children, onClose, wide, side, stay, through, testId, className }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean; side?: boolean; stay?: boolean; through?: boolean; testId?: string; className?: string }) {
   useEscapeCloses(onClose);
   return (
-    <div className={`modal-back${side ? ' side' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && !stay && onClose()}>
+    // (D598) `through`: the map beside the window still takes clicks (the smart brush's pins while its line is asked about).
+    <div className={`modal-back${side ? ' side' : ''}${through ? ' through' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && !stay && onClose()}>
       <div className={`modal ${wide ? 'wide' : ''} ${className ?? ''}`} role="dialog" aria-label={title} data-testid={testId}>
         <div className="modal-head"><h2>{title}</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
         {children}
@@ -214,7 +215,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
   const fromWords = `From ${fmt(s.time)} ${periodTo ? `until ${periodTo}` : 'on'}`;
   return (
     // (D537, history-4, dialogs-12) At the side of the map, the map left bright, as Advance's question is.
-    <Modal title={p.give ? 'What does this change mean?' : 'What does this drawing mean?'} onClose={aside} side stay testId="paint-prompt">
+    <Modal title={p.give ? 'What does this change mean?' : 'What does this drawing mean?'} onClose={aside} side stay through={!!(p.smart && s.adjust)} testId="paint-prompt">
       {/* (D539, history-127) No time of day when it is midnight. */}
       {p.give
         ? <p className="muted" data-testid="reach-what">{p.give.what} Looking at <b>{at}</b>.</p>

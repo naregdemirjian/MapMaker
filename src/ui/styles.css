@@ -574,6 +574,9 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
 .modal-back.blocking { z-index: 65; background: rgba(16,16,16,0.75); }
 .modal-back { position: fixed; inset: 0; background: rgba(16,16,16,0.6); display: flex; align-items: center; justify-content: center; z-index: 50; }
 .modal-back.side { background: rgba(16,16,16,0.12); justify-content: flex-end; align-items: flex-start; padding: 104px 28px 0 0; }
+/* (D598) The smart brush's question: the map beside it still takes the clicks that pin its line. */
+.modal-back.through { pointer-events: none; }
+.modal-back.through > .modal { pointer-events: auto; }
 .zone-cities { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; max-height: 190px; overflow-y: auto; margin: 6px 0 10px; }
 .modal { width: 470px; max-height: 88vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 16px 18px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
 .modal.wide { width: 640px; }

@@ -111,7 +111,7 @@ try {
     await h.drawLasso(blob(cx - 80, cy, 170, 130));
     await page.getByTestId('choice-correct').click();
     await page.getByTestId('confirm-edit').click();
-    await page.getByRole('button', { name: '+ Event' }).click();
+    await page.getByTestId('add-events').click();
     await page.getByTestId('event-name').fill('Occupation of the west');
     await page.getByTestId('event-start').fill('1700');
     await page.getByTestId('event-start').press('Enter');
@@ -173,7 +173,7 @@ try {
   });
 
   await h.step('Alternative versions of an event switch history back and forth', async () => {
-    await page.getByRole('button', { name: '+ Event' }).click();
+    await page.getByTestId('add-events').click();
     await page.getByTestId('event-name').fill('Border treaty');
     await page.getByTestId('event-start').fill('1800');
     await page.getByTestId('event-start').press('Enter');
@@ -199,7 +199,7 @@ try {
   });
 
   await h.step('Annexation, deleting an event, and undoing the deletion', async () => {
-    await page.getByRole('button', { name: '+ Event' }).click();
+    await page.getByTestId('add-events').click();
     await page.getByTestId('event-name').fill('Union');
     await page.getByTestId('event-start').fill('1900');
     await page.getByTestId('event-start').press('Enter');
@@ -224,7 +224,7 @@ try {
   });
 
   await h.step('A fade over the length of an event', async () => {
-    await page.getByRole('button', { name: '+ Event' }).click();
+    await page.getByTestId('add-events').click();
     await page.getByTestId('event-name').fill('Slow decline');
     await page.getByTestId('event-start').fill('2000');
     await page.getByTestId('event-end').fill('2010');
@@ -274,7 +274,7 @@ try {
   });
 
   await h.step('Event groups: make groups on the timeline, put events in several, filter what the timeline lists', async () => {
-    const listed = () => page.evaluate(() => Array.from(document.querySelectorAll('.list-panel .row')).map((r) => r.textContent ?? '').filter((t) => /\d{4}/.test(t)));
+    const listed = () => page.evaluate(() => Array.from(document.querySelectorAll('.list-panel .event-row')).map((r) => r.textContent ?? '')); // (D587: the rows under a year's heading give no year)
     const has = (rows: string[], name: string) => rows.some((r) => r.includes(name));
     const groupsOn = page.getByTestId('group-filter-button');
     await groupsOn.click();
@@ -303,7 +303,7 @@ try {
     assert.match(await groupsOn.innerText(), /1 of 2 groups/);
     // A new event made while filtering joins the shown group, so it stays visible.
     await page.locator('.group-popover .close').click();
-    await page.getByRole('button', { name: '+ Event' }).click();
+    await page.getByTestId('add-events').click();
     await page.getByTestId('event-name').fill('Second treaty');
     await page.getByTestId('event-start').fill('1960');
     assert.ok(await page.locator('.modal').getByTestId('event-group-Treaties').isChecked(), 'the shown group is pre-ticked');
@@ -546,10 +546,13 @@ try {
     await page.getByTestId('smart-brush').locator('summary').click();
     assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Brush · Smart: Geography ▾');
     await h.drawLasso(stroke);
-    // Shown adjusted, the stroke beside it, before anything is asked.
+    // Shown adjusted, the stroke beside it; (D589, dialogs-43) the question of what it means asked at once beside it,
+    // the adjusted line chosen there.
     await page.getByTestId('smart-adjust').waitFor();
     await page.waitForFunction(() => { const a = (window as any).__mapmaker.store.adjust; return a?.result && a.followed > 0; });
-    assert.equal(await page.getByTestId('confirm-edit').count(), 0, 'nothing asked yet');
+    await page.getByTestId('confirm-edit').waitFor();
+    assert.equal(await page.getByTestId('smart-use').count(), 0, 'one step: the panel has no buttons of its own');
+    assert.ok(await page.getByTestId('smart-line-adjusted').isChecked(), 'the adjusted line chosen');
     let a = await adjust();
     const followed = eastSide(a.result[0]);
     assert.ok(followed.length >= 10, `${followed.length} points beside the river`);
@@ -576,8 +579,7 @@ try {
     assert.ok(a.result[0].some((p: number[]) => Math.hypot(p[0] - pin[0], p[1] - pin[1]) < 1e-6), 'through the pin');
     await page.mouse.click(midPage[0] + 30, midPage[1]);
     await page.waitForFunction(() => { const a = (window as any).__mapmaker.store.adjust; return a?.pins.length === 0 && a.result; });
-    // Used: then the usual question, and the land is held up to the river and not across it.
-    await page.getByTestId('smart-use').click();
+    // Applied from the question: the land is held up to the river and not across it.
     await page.getByTestId('choice-correct').click();
     await page.getByTestId('confirm-edit').click();
     await h.saved();
@@ -1362,7 +1364,7 @@ try {
     await h.screenshot('event-types');
     await page.getByTestId('event-types-dialog').getByText('Close', { exact: true }).click();
     // A new event of the type lasts six months unless another end is typed in; it is coloured by its type.
-    await page.getByRole('button', { name: '+ Event' }).click();
+    await page.getByTestId('add-events').click();
     await page.getByTestId('event-name').fill('Siege of Proba');
     await page.getByTestId('event-start').fill('1 March 1950');
     await page.getByTestId('event-start').press('Enter');
@@ -1549,7 +1551,7 @@ try {
     await page.getByTestId('studio-history').click();
     await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: -30, lat: 45, zoom: 1.6, rotation: 0, projection: 'equirectangular' }));
     await h.setDate('1960');
-    await page.getByRole('button', { name: '+ Event' }).click();
+    await page.getByTestId('add-events').click();
     await page.getByTestId('event-name').fill('Western campaign');
     await page.getByTestId('event-start').fill('1960');
     await page.getByTestId('event-start').press('Enter');
@@ -2638,7 +2640,8 @@ try {
     await h.saved();
     assert.equal(await h.ownerAt(P.a, '1450'), held, 'the locked country keeps its land');
     // It is given no land: shown as locked, and not to be chosen, in the brush's list.
-    assert.equal(await page.getByTestId('paint-owner').locator('option', { hasText: `${held} (locked)` }).evaluate((o) => (o as HTMLOptionElement).disabled), true);
+    // ((D578) It may be listed twice: under Last used and under All.)
+    assert.deepEqual(await page.getByTestId('paint-owner').locator('option', { hasText: `${held} (locked)` }).evaluateAll((os) => [...new Set(os.map((o) => (o as HTMLOptionElement).disabled))]), [true]);
     // Unlocked from its panel.
     await page.evaluate((id) => (window as any).__mapmaker.store.set({ tool: 'select', selection: { kind: 'entity', id } }), ids[0]);
     await page.getByTestId('thing-more').click(); // (D547: behind the panel's ☰)
@@ -7312,7 +7315,7 @@ try {
 
   await h.step('Map Studio (D235): New map opens its gallery of every kind of map; the map made there; the ground\'s tools and the map\'s setting-up are Map Studio\'s', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
-    const tools = () => page.locator('[data-testid="tool-strip"] [data-testid^="tool-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')).filter((t) => !t!.startsWith('tool-stack')));
+    const tools = () => page.locator('[data-testid="tool-strip"] [data-testid^="tool-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')).filter((t) => !t!.startsWith('tool-stack') && t !== 'tool-names'));
     await page.getByTestId('studio-history').click();
     await h.chooseMap('Earth');
     const earth = await store('s.spaceId') as string;
@@ -10398,7 +10401,7 @@ try {
     assert.equal(await page.getByTestId('link-kind').inputValue(), 'city');
     assert.equal(await page.getByTestId('link-name').inputValue(), '', 'nothing made up (D530, dialogs-41)');
     await page.getByTestId('link-name').fill('Linkton');
-    assert.match(await page.getByTestId('link-note').textContent() ?? '', /is new: it is added to your Places list/);
+    assert.match(await page.getByTestId('link-note').textContent() ?? '', /is new: it is added to your Characters and cities list/); // (D595: the list's name)
     const on = (await page.getByTestId('link-on').locator('option:checked').textContent()) ?? '';
     await page.getByTestId('link-ok').click();
     await page.getByTestId('map-link-now').waitFor();
