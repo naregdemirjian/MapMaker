@@ -61,6 +61,67 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D574. A small bar beside what is chosen on a flat or city map (flatcity-42, 19 December 2026)
+
+**Why.** Interface review, stage 4: the tools are at the far left and the settings at the far right, so the eye crosses
+the screen for every small change to the thing just drawn.
+**Plan (before building).** What the user sees: in Map Studio, with something chosen on a flat or city map, a dark bar
+just under it: its kind (roads, land, buildings, names), Copy, turn left and right by 15°, Delete; with several
+chosen, how many, Copy, the turns, Delete. The full settings stay at the right. How: `chosenOnScreen(view)` in
+`flat-tool.ts` gives the things and their box on the screen; the bar stands under the box's middle, clear of the size
+handle; with no room below, above the turn handle; never off the map. It hides while a thing is dragged, out of view,
+in Presentation, on the Timeline's small map, side by side, and while a picture is lined up. What could break: clicks
+on the map near the thing (the bar is a sibling of the map, so it takes only its own clicks), the handles (it stands
+clear of them), locked things (turn and delete greyed, as in the settings).
+**What.** `ui/components/FlatChosenBar.tsx` (in `MapView`), `ui/chosen-bar.ts` (`kindOf`, `barPlace`, `BAR_TURN`),
+`.flat-chosen-bar`. Its actions are the settings' own: `updateThing` for the kind and a symbol's or name's turn,
+`transformThings` about the middle, `pasteCopied`, `deleteFlat` (working in a year, deleting is "gone from" as ever).
+**Checked.** `test/chosen-bar.test.ts` (2). Scratch browser run at 1,916 × 1,118 on a new city: a house drawn and
+chosen: the bar under it, centred; kind House to Barn; turned; copied (the copy chosen); Ctrl+A: "2 chosen"; deleted,
+the bar gone; Undo brings it back. Two pictures looked at. `e2e/city-maps.e2e.ts` passes with the bar there.
+**Tried and not kept.** Placing the bar by an estimated width (it stood off centre by 25 px): it is centred by CSS now.
+
+### D573. Each city maker inside the step it makes (flatcity-11, 19 December 2026)
+
+**Why.** Interface review, stage 4: 22 buttons in the tool column, and streets found in a second list ("Made for you")
+rather than under Roads.
+**Plan (before building).** What the user sees: the column keeps the steps (Ground to Sheet), then Stamp, Repeat and
+Years, then the aids (about 15 buttons, was 22). At the top of Roads: Draw, Street grid, and under "Made for you"
+Layout, Connect; Buildings: Draw one, Along a road, Houses round a block, then Fill, Divide, Skyline; Land: Draw, then
+Strip, Site. Choosing a maker lights its step in the column and shows the step's name over the maker's choices. How:
+the makers stay steps of their own inside (`flatTool.step` is still `layout`, so every option, key and kept step works
+as before); `STEP_MAKERS` and `homeStep` (`flat-tool-state.ts`) say where each sits; `StepWays` (FlatBuild) draws the
+row, replacing the Roads and Buildings rows it had. What could break: tests and habits that clicked a maker in the
+column (now one click inside its step; the e2e test opens the step first), the top bar shown while the Tools panel is
+closed (unchanged: it still lists every maker), a remembered maker (opens in its step).
+**What.** `flat-tool-state.ts` (`STEP_MAKERS`, `homeStep`), `FlatBuild.tsx` (`OWN_MAKERS`, `StepWays`, the step lit by
+`homeStep`), `.step-ways`. On a region the "More makers" fold now holds Years alone.
+**Checked.** `test/flat-step-makers.test.ts` (no maker lost; Stamp, Repeat, Years stay). Scratch browser run: the column
+has no maker that sits in a step; Roads › Layout lights Roads; Street grid, Connect, Fill, Along a road, Strip, Site
+and Land's Draw each take their tool. Two pictures looked at. `e2e/city-maps.e2e.ts` passes.
+
+### D572. A planet or moon dragged on one's own solar system (space-38, 19 December 2026)
+
+**Why.** Interface review, stage 4: an orbit could only be typed as numbers in a window; shaping by hand keeps the flow.
+**Plan (before building).** What the user sees: in Map Studio, on a custom solar system, the pointer turns to a move
+cross over a planet or moon; a drag along the orbit slides it round to where the pointer is (on the date viewed); a
+drag out or in sets its distance, and it keeps its place round its star. A note by the pointer says where it goes
+("2.56 au from Star 1; once round in 4.1 years · Esc: not now"); letting go keeps it as one step of Undo. How: the
+first 4 pixels say which of the two (along the line from what it goes round, or across it); along, the point of the
+orbit nearest the pointer on the screen (360 samples, then finer) gives the start; out, the distance is found by
+halving on a log scale, kept to three figures, with the start moved so its year's change does not carry it round.
+What could break: a click on a body (still chooses it), a drag on empty space (still turns the view), the view
+jumping while dragging (the map's reach is held until let go), stars (not dragged), other pages (Map Studio only).
+**What.** `space/own-system.ts`: `orbitWithPlace`, `orbitWithDistance`, `bodyDrawer`; the catalogue, orbits and
+rings take a held reach; `scene.ts` passes it. `ui/own-drag.ts`: `dragWay`, `draggedAlong`, `draggedOut`.
+`SpaceView.tsx`: the drag (`kind: 'body'`), the shown draft, Escape, the note (`BodyDragNote`, `.own-drag-note`); a
+body's panel says it can be dragged. A moon on a compressed map is drawn a step out for each moon, so there its
+distance grows with the pointer's distance (the note gives the km).
+**Checked.** `test/own-drag.test.ts` (3): place and distance kept as asked, true and compressed scales, a moon, the
+limits. Scratch browser run at 1,916 × 1,118: a planet dragged out 1.6 times on the chart reads 2.56 au (compressed:
+the square), Undo brings 1 au back; dragged a quarter round, it turned 90° on the screen, distance kept; a click still
+chooses it; a drag on empty space changes nothing. In 3D the note followed the pointer (picture looked at).
+
 ### D571. Today's countries chosen by clicking them on a small world map (dialogs-28) (18 December 2026)
 
 **Why.** The review (dialogs-28): picking by place is faster than scrolling a long list of names.

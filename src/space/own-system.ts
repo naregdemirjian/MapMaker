@@ -158,11 +158,16 @@ function onOrbit(o: OwnOrbit, E: number): P3 {
 /** Where a body is against what it goes round (au), `days` after the start of 2000 (Kepler's equation by Newton's method). */
 export function offsetAt(sys: OwnSystem, b: OwnBody, days: number): P3 {
   if (!(b.orbit.au > 0)) return [0, 0, 0];
+  return onOrbit(b.orbit, anomalyOn(sys, b, days));
+}
+
+/** A body's eccentric anomaly (radians), `days` after the start of 2000. */
+function anomalyOn(sys: OwnSystem, b: OwnBody, days: number): number {
   const P = periodDays(sys, b), o = b.orbit;
   const M = ((o.start - o.peri + (Number.isFinite(P) ? (360 * days) / P : 0)) % 360) * RAD;
   let E = M + o.e * Math.sin(M);
   for (let i = 0; i < 40; i++) { const d = (M - (E - o.e * Math.sin(E))) / (1 - o.e * Math.cos(E)); E += d; if (Math.abs(d) < 1e-11) break; }
-  return onOrbit(o, E);
+  return E;
 }
 
 /** Where every body is (au from the middle of the system) at an instant, by its number. */
@@ -207,7 +212,7 @@ const drawnSize = (b: OwnBody) => (b.kind === 'star' ? starClassOf(b.star).size 
 /** How far from its planet a moon is drawn: its true distance, or (compressed, where it would sit on its planet's dot) a step for each moon outward. */
 function moonDrawn(sys: OwnSystem, m: OwnBody, scale: SolarScale, R: number): number {
   if (scale === 'true') return m.orbit.au;
-  const rank = sys.bodies.filter((x) => x.kind === 'moon' && x.around === m.around && (x.orbit.au < m.orbit.au || (x.orbit.au === m.orbit.au && x.id < m.id))).length;
+  const rank = sys.bodies.filter((x) => x.kind === 'moon' && x.id !== m.id && x.around === m.around && (x.orbit.au < m.orbit.au || (x.orbit.au === m.orbit.au && x.id < m.id))).length;
   return 0.38 * (1 + 0.55 * rank) * (R / 50);
 }
 
@@ -226,8 +231,8 @@ function drawnPlaces(sys: OwnSystem, t: Instant, scale: SolarScale, R: number): 
 }
 
 /** The bodies of a system as a catalogue the space renderer draws (positions as drawn), at an instant. */
-export function ownCatalogue(sys: OwnSystem, t: Instant, scale: SolarScale): StarCatalogue {
-  const R = ownRadius(sys), { true: at, drawn } = drawnPlaces(sys, t, scale, R), by = new Map(sys.bodies.map((b) => [b.id, b]));
+export function ownCatalogue(sys: OwnSystem, t: Instant, scale: SolarScale, reach?: number): StarCatalogue {
+  const R = reach ?? ownRadius(sys), { true: at, drawn } = drawnPlaces(sys, t, scale, R), by = new Map(sys.bodies.map((b) => [b.id, b]));
   const stars: Star[] = sys.bodies.map((b) => {
     const q = drawn.get(b.id)!, p = at.get(b.id)!, cls = b.kind === 'star' ? starClassOf(b.star) : null, planet = b.kind === 'moon' ? by.get(b.around) : undefined;
     return {
@@ -240,8 +245,8 @@ export function ownCatalogue(sys: OwnSystem, t: Instant, scale: SolarScale): Sta
 }
 
 /** The orbits as drawn at an instant: each body's round what it goes round, where that is then. */
-export function ownOrbits(sys: OwnSystem, t: Instant, scale: SolarScale): Array<{ id: number; color: string; points: P3[]; small?: boolean }> {
-  const R = ownRadius(sys), { true: at, drawn } = drawnPlaces(sys, t, scale, R), out: Array<{ id: number; color: string; points: P3[]; small?: boolean }> = [];
+export function ownOrbits(sys: OwnSystem, t: Instant, scale: SolarScale, reach?: number): Array<{ id: number; color: string; points: P3[]; small?: boolean }> {
+  const R = reach ?? ownRadius(sys), { true: at, drawn } = drawnPlaces(sys, t, scale, R), out: Array<{ id: number; color: string; points: P3[]; small?: boolean }> = [];
   for (const b of sys.bodies) {
     if (!(b.orbit.au > 0)) continue;
     const c = at.get(b.around) ?? [0, 0, 0];
@@ -263,9 +268,50 @@ export function ownOrbits(sys: OwnSystem, t: Instant, scale: SolarScale): Array<
 }
 
 /** The rings of distance drawn on the map: round numbers of au, a handful of them. */
-export function ownRings(sys: OwnSystem, scale: SolarScale): Array<{ r: number; label: string }> {
-  const R = ownRadius(sys), step = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find((x) => R / x <= 6) ?? 1000;
+export function ownRings(sys: OwnSystem, scale: SolarScale, reach?: number): Array<{ r: number; label: string }> {
+  const R = reach ?? ownRadius(sys), step = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find((x) => R / x <= 6) ?? 1000;
   return Array.from({ length: Math.floor(R / step + 1e-9) }, (_, i) => { const au = step * (i + 1); return { r: Math.hypot(...ownScalePoint([au, 0, 0], scale, R)), label: `${Number(au.toPrecision(6))} au` }; });
+}
+
+// ------------------------------------------------------------------------------------- a body dragged (space-38, D572)
+
+const wrap360 = (v: number) => ((v % 360) + 360) % 360;
+
+/** The orbit that has a body at eccentric anomaly E (radians) at instant t: its start moved, the rest kept. */
+export function orbitWithPlace(sys: OwnSystem, b: OwnBody, t: Instant, E: number): OwnOrbit {
+  const P = periodDays(sys, b), o = b.orbit, days = centuriesSinceJ2000(t) * 36525;
+  const M = (E - o.e * Math.sin(E)) / RAD;
+  return { ...o, start: wrap360(M + o.peri - (Number.isFinite(P) ? (360 * days) / P : 0)) };
+}
+
+/**
+ * The orbit with another mean distance that keeps the body where it is on its orbit at instant t. (A new distance
+ * gives it another year, which alone would carry it far round its orbit by the date viewed.)
+ */
+export function orbitWithDistance(sys: OwnSystem, b: OwnBody, t: Instant, au: number): OwnOrbit {
+  const E = b.orbit.au > 0 ? anomalyOn(sys, b, centuriesSinceJ2000(t) * 36525) : 0;
+  return orbitWithPlace(sys, { ...b, orbit: { ...b.orbit, au } }, t, E);
+}
+
+/**
+ * Where a body would be drawn at instant t with another orbit (everything else as it is, the map's reach R kept), and
+ * where what it goes round is drawn. Null when it is not in the system.
+ */
+export function bodyDrawer(sys: OwnSystem, id: number, t: Instant, scale: SolarScale, R: number): { centre: P3; at: (orbit: OwnOrbit) => P3 } | null {
+  const b = sys.bodies.find((x) => x.id === id);
+  if (!b) return null;
+  const { true: at, drawn } = drawnPlaces(sys, t, scale, R), days = centuriesSinceJ2000(t) * 36525;
+  const ct = at.get(b.around) ?? [0, 0, 0] as P3, cd = b.kind === 'moon' ? drawn.get(b.around) ?? [0, 0, 0] as P3 : ownScalePoint(ct, scale, R);
+  return {
+    centre: cd,
+    at: (orbit) => {
+      const nb = { ...b, orbit }, off = offsetAt(sys, nb, days);
+      if (b.kind !== 'moon') return ownScalePoint([ct[0] + off[0], ct[1] + off[1], ct[2] + off[2]], scale, R);
+      if (scale === 'true') return [cd[0] + off[0], cd[1] + off[1], cd[2] + off[2]];
+      const d = Math.hypot(off[0], off[1], off[2]) || 1, r = moonDrawn(sys, nb, scale, R);
+      return [cd[0] + (off[0] / d) * r, cd[1] + (off[1] / d) * r, cd[2]];
+    },
+  };
 }
 
 /** A length of time in words: hours, days or years. */

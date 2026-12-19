@@ -100,3 +100,15 @@ export const STEP_HOW: Record<BuildStep, string> = {
   guides: 'Drag on the map to draw a guide',
   find: 'Choose what to find; what answers is counted, then chosen',
 };
+
+/**
+ * (flatcity-11, D573) The makers that belong to a step of drawing by hand: they are chosen at the top of that step
+ * (Roads: Draw, Street grid, Layout, Connect; Buildings: Draw one, Along a road, Fill, Divide, Skyline; Land: Draw,
+ * Strip, Site), not from a list of their own. Stamp, Repeat, Years and the aids stay tools of their own.
+ */
+export const STEP_MAKERS: Partial<Record<BuildStep, BuildStep[]>> = { roads: ['layout', 'connect'], buildings: ['fill', 'divide', 'skyline'], land: ['strip', 'site'] };
+/** The step a maker is chosen in, or the step itself (a step of its own). */
+export function homeStep(step: BuildStep): BuildStep {
+  for (const [home, makers] of Object.entries(STEP_MAKERS) as Array<[BuildStep, BuildStep[]]>) if (makers.includes(step)) return home;
+  return step;
+}

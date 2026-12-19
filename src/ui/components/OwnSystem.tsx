@@ -281,6 +281,8 @@ export function OwnBodyFacts({ spaceId, id }: { spaceId: string; id: number }) {
         {light && <tr><td>Light</td><td data-testid="own-fact-light">{light.earths >= 10 ? light.earths.toFixed(0) : light.earths >= 0.1 ? light.earths.toFixed(2) : light.earths.toPrecision(2)} times what the Earth gets</td></tr>}
         <tr><td>Radius</td><td>{Math.round(body.radiusKm).toLocaleString('en-GB')} km{body.kind !== 'star' ? ` (${(body.radiusKm / EARTH_RADIUS) < 0.1 ? (body.radiusKm / EARTH_RADIUS).toFixed(3) : (body.radiusKm / EARTH_RADIUS).toFixed(2)} of the Earth’s)` : ''}</td></tr>
       </tbody></table>
+      {/* (space-38, D572) Its orbit shaped by hand too. */}
+      {s.pageNow() === 'map' && body.kind !== 'star' && body.orbit.au > 0 && <p className="muted small-note" data-testid="own-body-drag-hint">Drag it on the map: along its orbit to move it there, out or in to change its distance.</p>}
       {s.pageNow() === 'map' && <div className="link-actions">
         <button className="link" onClick={() => s.askBody({ spaceId, kind: body.kind, id })} data-testid="own-body-change">Change…</button>
         {body.kind === 'planet' && <button className="link" onClick={() => s.askBody({ spaceId, kind: 'moon', around: id })} data-testid="own-body-add-moon">Add a moon…</button>}
