@@ -9250,8 +9250,8 @@
    "size": "small",
    "where": "Star map › Shots › preview › date stamp",
    "text": "The date stamp on the preview shows wide gaps between its words ('1   January   2010'); check it on the user's computer first, as it may come from the test browser's fonts.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "The user, 19 December: the date spacing looks good on their computer"
   },
   {
    "pid": "starmap-92",
