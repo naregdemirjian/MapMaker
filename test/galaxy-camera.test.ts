@@ -62,7 +62,8 @@ test('the dust\'s law through its flat clouds: look 3\'s straight down, nearly a
     assert.ok(l[0] >= last[0] && l[2] <= last[2], `greyer toward edge on (${deg}°)`);
     last = l;
   }
-  assert.ok(Math.abs(at(28)[2] - k[2]) < 0.02, 'tilted as the studio\'s views: hardly changed');
+  assert.ok(Math.abs(at(28)[2] - k[2]) < 0.05, 'tilted as the studio\'s views: hardly changed');
+  assert.ok(at(3)[2] / at(3)[0] < 1.3, 'three degrees from edge on: nearly grey (no orange cast)');
   assert.ok(at(0.5)[2] / at(0.5)[0] < 1.05, 'edge on: grey');
   assert.ok(DUST4.flat > 0 && DUST4.flat < 0.2);
   // The young stars' and glowing gas's light out of their birth clouds: all of it straight down, most kept in edge on.

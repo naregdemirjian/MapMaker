@@ -38,12 +38,13 @@ export const CAMERA4 = {
 /**
  * (Look 4's dust, D906.) Its flat clouds along the plane: one's depth seen straight down (visual light). Seen from above
  * the dust dims as look 3's; toward edge on each cloud a ray crosses grows opaque, so the light passes between them,
- * dimmed nearly alike in every colour (galaxy-glsl.ts, `kappaAt`): at 6 degrees from edge on the blue's law falls from
- * 1.34 of the visual's to 1.25, at half a degree to 1.00. `born`: the same for the flat clouds the young stars and the
+ * dimmed nearly alike in every colour (galaxy-glsl.ts, `kappaAt`): the blue's law 1.34 of the visual's straight down,
+ * 1.30 at 28 degrees above the plane, 1.14 at 6, 1.04 at 3, 1.00 at 1 and below (0.05 left a thin orange line under the
+ * lane edge on and an orange cast at 3 to 8 degrees). `born`: the same for the flat clouds the young stars and the
  * glowing gas were born in, seen from above none of their light kept, edge on most (`bornIn`: at 28 degrees above the
  * plane 3 % of it, at 6 degrees a quarter, at half a degree 97 %).
  */
-export const DUST4 = { flat: 0.05, born: 0.03 } as const;
+export const DUST4 = { flat: 0.15, born: 0.03 } as const;
 
 /** (Look 4) How much of the young stars' and glowing gas's light leaves their birth clouds along a ray whose share along the plane's normal is `rz`, as the programs' `bornIn`. */
 export const bornIn = (rz: number): number => Math.exp(-DUST4.born * (1 / Math.max(rz, 1e-4) - 1));
