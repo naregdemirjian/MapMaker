@@ -1523,8 +1523,10 @@ export class AppStore {
       if (!sim) return null;
       // (Today, D277: the planet's relief at about 5 km, where it has been made.)
       const relief = def && ageOf(t) < 0.5 ? this.reliefOf(def) : null;
+      if (relief?.base) relief.base.evenCells = true; // (D621)
       if (relief?.base) return { grid: relief.base, key: `sim:${sim.key}:paleo:0.0000:relief:${this.reliefKeyOf(def!)}${relief.lakes ? ':lakes' : ''}` };
       const at = paleoGridAt(sim.set, ageOf(t));
+      at.grid.evenCells = true; // (D621)
       return { grid: at.grid, key: `sim:${sim.key}:${at.key}` };
     }
     if (source === 'earth') {
@@ -1534,7 +1536,7 @@ export class AppStore {
     const params = source === 'planet' ? planetOf(space) : null;
     if (!params) return null;
     const key = planetKey(params), have = this.planets.get(key);
-    if (have && have !== 'making') return { grid: have, key };
+    if (have && have !== 'making') { have.evenCells = true; return { grid: have, key }; }
     if (!have) this.makePlanet(params, key);
     return null;
   }
