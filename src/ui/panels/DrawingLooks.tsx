@@ -17,9 +17,19 @@ import { toPattern, toLand, DRAWING_EFFECTS, type Drawing, type DrawStroke, type
 /** The drawing designed: of the country chosen, the one chosen in its parts (null: none, or no longer there). */
 export function drawingNow(s = store): { owner: string; drawing: Drawing } | null {
   const sel = s.selection, w = s.lookWorld ?? s.world;
-  if (!w || sel?.kind !== 'entity' || !s.drawingId) return null;
-  const d = cmd.drawingsOfEntity(w.get('entity', sel.id)).find((x) => x.id === s.drawingId);
+  // (D567, looks-93: a layer's drawings too, over the whole map.)
+  if (!w || (sel?.kind !== 'entity' && sel?.kind !== 'layer') || !s.drawingId) return null;
+  const d = cmd.drawingsOfOwner(w, sel.id).find((x) => x.id === s.drawingId);
   return d ? { owner: sel.id, drawing: d } : null;
+}
+
+/** (D567) Where the design tools draw now: the country chosen (cut by its borders) or the layer chosen (over the whole map). */
+export function drawTarget(s = store): { id: string; name: string; layer: boolean } | null {
+  const sel = s.selection, w = s.lookWorld ?? s.world;
+  if (!w) return null;
+  if (sel?.kind === 'layer') { const l = w.get('layer', sel.id); return l ? { id: l.id, name: l.name, layer: true } : null; }
+  const e = sel?.kind === 'entity' ? w.get('entity', sel.id) : null;
+  return e && (e.type_id === 'polity' || e.type_id === 'faction') ? { id: e.id, name: e.name, layer: false } : null;
 }
 
 /**
@@ -129,9 +139,11 @@ function DrawingEffects({ owner, d }: { owner: string; d: Drawing }) {
 /** A drawing chosen in the Looks studio's parts: its looks, in the Looks panel. */
 export function DrawingLooks({ owner, drawing: d }: { owner: string; drawing: Drawing }) {
   const s = useStore();
-  const e = s.lookWorld?.get('entity', owner);
-  if (!e) return null;
-  const list = cmd.drawingsOfEntity(e), at = list.findIndex((x) => x.id === d.id);
+  // (D567) A country's, or a layer's: drawn over the whole map.
+  const e = s.lookWorld?.get('entity', owner) ?? s.lookWorld?.get('layer', owner);
+  if (!e || !s.lookWorld) return null;
+  const onLayer = !s.lookWorld.get('entity', owner);
+  const list = cmd.drawingsOfOwner(s.lookWorld, owner), at = list.findIndex((x) => x.id === d.id);
   const set = (patch: Partial<Omit<Drawing, 'id' | 'shapes'>>) => s.executeLooks((wd) => cmd.updateDrawing(wd, owner, d.id, patch));
   return (
     <div className="panel" data-testid="looks-drawing">
@@ -149,8 +161,8 @@ export function DrawingLooks({ owner, drawing: d }: { owner: string; drawing: Dr
           </select>
         </label>
         <label className="check"><input type="checkbox" checked={d.on} onChange={(ev) => set({ on: ev.target.checked })} data-testid="drawing-on" /> Shown</label>
-        <label>This drawing is<ModeChoice owner={owner} d={d} testId="drawing-mode" /></label>
-        <p className="muted small-text">{d.shapes.length === 1 ? 'One shape' : `${d.shapes.length} shapes`}{d.mode === 'pattern' ? `, a pattern repeated over all of the land of ${e.name} wherever it lies. Lay it on the land again to draw into it.` : `, fixed to the land: the borders of ${e.name} cut it.`}</p>
+        {!onLayer && <label>This drawing is<ModeChoice owner={owner} d={d} testId="drawing-mode" /></label>}
+        <p className="muted small-text">{d.shapes.length === 1 ? 'One shape' : `${d.shapes.length} shapes`}{onLayer ? `, over the whole map: no border cuts it; shown with the layer "${e.name}".` : d.mode === 'pattern' ? `, a pattern repeated over all of the land of ${e.name} wherever it lies. Lay it on the land again to draw into it.` : `, fixed to the land: the borders of ${e.name} cut it.`}</p>
       </PropGroup>
       <DrawingEffects owner={owner} d={d} />
       {d.shapes.some((sh) => sh.kind === 'text') && (
@@ -177,9 +189,7 @@ export function DrawingLooks({ owner, drawing: d }: { owner: string; drawing: Dr
 export function DrawToolOptions() {
   const s = useStore();
   const now = drawingNow(s);
-  const sel = s.selection, w = s.world!;
-  const country = sel?.kind === 'entity' ? w.get('entity', sel.id) : null;
-  const designable = !!country && (country.type_id === 'polity' || country.type_id === 'faction');
+  const target = drawTarget(s);
   return (
     <div className="toolbar sub" data-testid="draw-options">
       {s.tool === 'draw-text' && <TextFields t={s.textStyle} prefix="text" set={(patch) => s.set({ textStyle: { ...s.textStyle, ...patch } })} />}
@@ -190,7 +200,7 @@ export function DrawToolOptions() {
           ))}
         </span>
       )}
-      {now && <label className="inline draw-field">This drawing is<ModeChoice owner={now.owner} d={now.drawing} testId="draw-mode" /></label>}
+      {now && target && !target.layer && <label className="inline draw-field">This drawing is<ModeChoice owner={now.owner} d={now.drawing} testId="draw-mode" /></label>}
       {/* (D534, looks-112) What the line and fill here change: the whole drawing, or the next one. */}
       <span className="muted" data-testid="draw-applies">{now ? `Line and fill of all of "${now.drawing.name}":` : 'Line and fill of the next drawing:'}</span>
       {now ? (
@@ -201,8 +211,10 @@ export function DrawToolOptions() {
         <LineAndFill stroke={s.drawNew.stroke} fill={s.drawNew.fill} prefix="draw" onStroke={(stroke) => s.set({ drawNew: { ...s.drawNew, stroke } })} onFill={(fill) => s.set({ drawNew: { ...s.drawNew, fill } })} />
       )}
       <span className="muted" data-testid="draw-into">
-        {!designable ? 'Choose a country to draw on its design.' : now?.drawing.mode === 'pattern' ? `"${now.drawing.name}" is a pattern that follows ${country!.name}: lay it on the land to draw into it.` : now ? `Into "${now.drawing.name}" of ${country!.name}.` : `Into a new drawing of ${country!.name}.`}
+        {!target ? 'Choose a country to draw on its design, or a layer to draw over the whole map.' : target.layer ? (now ? `Into "${now.drawing.name}", over the whole map (layer "${target.name}").` : `Into a new drawing over the whole map (layer "${target.name}"): no border cuts it.`) : now?.drawing.mode === 'pattern' ? `"${now.drawing.name}" is a pattern that follows ${target.name}: lay it on the land to draw into it.` : now ? `Into "${now.drawing.name}" of ${target.name}.` : `Into a new drawing of ${target.name}.`}
       </span>
+      {/* (D567, looks-93) A country chosen: its drawings are cut by its borders; one press draws over the whole map instead. */}
+      {target && !target.layer && s.layerId && <button className="small link" onClick={() => s.set({ selection: { kind: 'layer', id: s.layerId }, multi: null, drawingId: null })} title="Draw on the layer itself: a symbol at sea, an arrow across borders, cut by no country" data-testid="draw-whole-map">Draw over the whole map</button>}
     </div>
   );
 }

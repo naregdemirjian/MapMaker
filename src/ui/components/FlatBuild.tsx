@@ -9,7 +9,7 @@ import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoo
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
 import { assetUrl, imageNow, animationNow } from '../../render-engine/assets.ts';
-import { type FlatToolState } from '../flat-tool-state.ts';
+import { type FlatToolState, STEP_MAKERS, homeStep } from '../flat-tool-state.ts';
 import { useKeptFold, CornerMenu } from './MakerFoot.tsx';
 import { packedCounts } from '../../domain/flat-chunks.ts';
 import { KindChooser, SaveAsKind, kindOptions } from './FlatKinds.tsx';
@@ -110,6 +110,8 @@ function useSteps() {
  */
 const RARE_TOOLS: BuildStep[] = ['pictures', 'guides'];
 const CITY_MAKERS = new Set<BuildStep>(['layout', 'fill', 'strip', 'site', 'skyline', 'divide', 'years']);
+/** (flatcity-11, D573) The makers with no step of their own (Stamp, Repeat, Years): the others are chosen inside their step. */
+const OWN_MAKERS = MAKE_STEPS.filter((st) => homeStep(st.id) === st.id);
 export function BuildTools() {
   const { s, here, go } = useSteps();
   // (flatcity-45) On a large region (50 km or more across) the city-sized makers fold under "More makers".
@@ -140,7 +142,8 @@ export function BuildTools() {
         {/* (flatcity-57) The groups named by what differs: drawn by hand, or made for you from a few choices. */}
         <span className="build-title">By hand</span>
         {BUILD_STEPS.filter((st) => !folded(st.id)).map((st) => {
-          const on = s.tool === 'build' && s.flatTool.step === st.id, done = stepDone(st.id, f, spaceId);
+          // ((flatcity-11) A step is lit while one of its makers is in hand too.)
+          const on = s.tool === 'build' && homeStep(s.flatTool.step) === st.id, done = stepDone(st.id, f, spaceId);
           return (
             <button key={st.id} className={`build-step ${on ? 'on' : ''} ${done ? 'done' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name} (${STEP_KEYS[st.id]})${done ? ' (the map has some)' : ''}\n${st.hint}`} data-testid={`build-${st.id}`}>
               <Icon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>{done && <i className="build-dot" data-testid={`build-done-${st.id}`} />}
@@ -148,8 +151,8 @@ export function BuildTools() {
           );
         })}
         <span className="build-title">Made for you</span>
-        {[...MAKE_STEPS.filter((st) => !region || !CITY_MAKERS.has(st.id)), ...(region ? [null] : []), ...(region && (moreMakers || CITY_MAKERS.has(s.flatTool.step)) ? MAKE_STEPS.filter((st) => CITY_MAKERS.has(st.id)) : [])].map((st) => {
-          if (!st) return <button key="more" className="build-step build-more" aria-expanded={moreMakers} onClick={() => setMoreMakers(!moreMakers)} title="The makers sized for a city: Layout, Fill, Strip, Site, Skyline, Divide, Years" data-testid="build-more-makers"><span className="build-name">{moreMakers ? '▾' : '▸'} More makers</span></button>;
+        {[...OWN_MAKERS.filter((st) => !region || !CITY_MAKERS.has(st.id)), ...(region ? [null] : []), ...(region && (moreMakers || CITY_MAKERS.has(s.flatTool.step)) ? OWN_MAKERS.filter((st) => CITY_MAKERS.has(st.id)) : [])].map((st) => {
+          if (!st) return <button key="more" className="build-step build-more" aria-expanded={moreMakers} onClick={() => setMoreMakers(!moreMakers)} title="Sized for a city: Years (Layout and Connect are under Roads; Fill, Divide and Skyline under Buildings; Strip and Site under Land)" data-testid="build-more-makers"><span className="build-name">{moreMakers ? '▾' : '▸'} More makers</span></button>;
           const on = s.tool === 'build' && s.flatTool.step === st.id;
           // (flatcity-53) Stamp is dim until a stamp exists, Repeat until something is chosen or a stamp exists (still open on a click).
           const stamps = s.world ? myStamps(s.world).length > 0 : false;
@@ -271,11 +274,14 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
   const t = s.flatTool;
   const set = <K extends keyof FlatToolState>(k: K, patch: Partial<FlatToolState[K]>) => s.set({ flatTool: { ...t, [k]: { ...(t[k] as object), ...patch } } });
   const step = [...BUILD_STEPS, ...MAKE_STEPS, ...HELP_STEPS].find((x) => x.id === t.step)!;
+  // (flatcity-11, D573) A maker is shown under the step it makes: the step's name, its ways at the top.
+  const home = [...BUILD_STEPS].find((x) => x.id === homeStep(t.step)) ?? step;
   const n = s.flatDraft.length / 2;
   const drafting = n > 0 && <span className="muted" data-testid="flat-draft">{n} point{n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up</span>;
   return (
     <div className={side ? 'flat-options side' : 'toolbar sub flat-options'} data-testid="flat-options">
-      <b className="flat-step-name">{step.name}</b>
+      <b className="flat-step-name">{home.name}</b>
+      {STEP_MAKERS[home.id] && <StepWays home={home.id} />}
       {t.step === 'ground' && <GroundOptions f={f} spaceId={spaceId} />}
       {t.step === 'layout' && <LayoutOptions f={f} />}
       {t.step === 'fill' && <FillOptions f={f} />}
@@ -308,8 +314,6 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
         <span className="muted">{n ? '' : <>Click round the area. <Help text="Click round an area; its trees and pattern keep off roads, houses and water." /></>}</span>{drafting}
       </>}
       {t.step === 'roads' && <>
-        {/* (citybuild-27) Switching between Draw and Street grid drops a half-drawn road's points. */}
-        <span className="seg">{([['road', 'Draw'], ['grid', 'Street grid']] as const).map(([id, name]) => <button key={id} className={`small ${t.roads.mode === id ? 'on' : ''}`} onClick={() => { if (t.roads.mode !== id) s.set({ flatDraft: [] }); set('roads', { mode: id }); }} data-testid={`roads-${id}`}>{name}</button>)}</span>
         {t.roads.mode === 'grid'
           ? <KindChooser block="road" value={t.roads.gridCls ?? 'street'} onChoose={(k) => set('roads', { gridCls: k.id })} testId="road-grid-class" />
           : <KindChooser block="road" value={t.roads.cls} onChoose={(k) => set('roads', { cls: k.id, width: k.width })} testId="road-class" />}
@@ -330,7 +334,6 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
         </>}
       </>}
       {t.step === 'buildings' && <>
-        <span className="seg">{([['along', 'Along a road'], ['block', 'Houses round a block'], ['draw', 'Draw one']] as const).map(([id, name]) => <button key={id} className={`small ${t.buildings.mode === id ? 'on' : ''}`} title={id === 'block' ? 'Houses along the edges of a block, yards behind (to fill a block with streets and buildings by a template: Fill)' : undefined} onClick={() => { set('buildings', { mode: id, ...(id === 'block' ? fillNumbers(s.flatTool) : {}) }); s.set({ flatDraft: [] }); }} data-testid={`buildings-${id}`}>{name}</button>)}</span>
         {t.buildings.mode === 'block' && <span className="seg" data-testid="buildings-block-how">
           <button className={`small ${t.buildings.pick !== false ? 'on' : ''}`} onClick={() => { set('buildings', { pick: true }); s.set({ flatDraft: [] }); }} data-testid="buildings-block-pick" title="Click inside a block closed in by streets: houses along its edges">Click a block</button>
           <button className={`small ${t.buildings.pick === false ? 'on' : ''}`} onClick={() => set('buildings', { pick: false })} data-testid="buildings-block-draw" title="Click round any block by hand; Enter or a double-click finishes">Draw round it</button>
@@ -497,6 +500,37 @@ const RECENT_KEY = 'mapmaker.recentSymbols';
 const recentSymbols = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as string[]; } catch { return []; } };
 function rememberSymbol(id: string): void { try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recentSymbols().filter((x) => x !== id)].slice(0, 8))); } catch { /* (not kept) */ } }
 /** (flatcity-31) Houses round a block start from Fill's chosen template: its fronts and depth. */
+/**
+ * (flatcity-11, D573) The ways of a step at its top: its own (drawn by hand) and the makers that make what it makes, one
+ * click each. A maker chosen here is the same tool it was in the list of makers.
+ */
+const STEP_OWN_WAYS: Partial<Record<BuildStep, Array<{ id: string; name: string; title?: string }>>> = {
+  roads: [{ id: 'road', name: 'Draw' }, { id: 'grid', name: 'Street grid' }],
+  buildings: [{ id: 'draw', name: 'Draw one' }, { id: 'along', name: 'Along a road' }, { id: 'block', name: 'Houses round a block', title: 'Houses along the edges of a block, yards behind (to fill a block with streets and buildings by a template: Fill)' }],
+  land: [{ id: 'draw', name: 'Draw' }],
+};
+function StepWays({ home }: { home: BuildStep }) {
+  const s = useStore(), t = s.flatTool, inHome = t.step === home;
+  const modeOf = (): string => (home === 'roads' ? t.roads.mode : home === 'buildings' ? t.buildings.mode : 'draw');
+  const own = (id: string) => {
+    // (citybuild-27) Switching ways drops a half-drawn line's points.
+    if (!inHome) takeStep(home);
+    const ft = store.flatTool;
+    if (home === 'roads') s.set({ flatTool: { ...ft, roads: { ...ft.roads, mode: id as 'road' | 'grid' } }, flatDraft: [] });
+    else if (home === 'buildings') s.set({ flatTool: { ...ft, buildings: { ...ft.buildings, mode: id as 'draw' | 'block' | 'along', ...(id === 'block' ? fillNumbers(ft) : {}) } }, flatDraft: [] });
+  };
+  return (
+    <div className="step-ways" data-testid={`step-ways-${home}`}>
+      <span className="seg">{(STEP_OWN_WAYS[home] ?? []).map((w) => <button key={w.id} className={`small ${inHome && modeOf() === w.id ? 'on' : ''}`} title={w.title} onClick={() => own(w.id)} data-testid={`${home}-${w.id}`}>{w.name}</button>)}</span>
+      <span className="muted step-ways-label">Made for you</span>
+      <span className="seg step-makers" title="Made for you from a few choices: then yours to change">{(STEP_MAKERS[home] ?? []).map((id) => {
+        const m = MAKE_STEPS.find((x) => x.id === id)!;
+        return <button key={id} className={`small ${t.step === id ? 'on' : ''}`} onClick={() => takeStep(id)} title={m.hint} data-testid={`build-${id}`}>{m.name}</button>;
+      })}</span>
+    </div>
+  );
+}
+
 function fillNumbers(ft: FlatToolState): Partial<FlatToolState['buildings']> {
   const r = ft.fill.recipe;
   return r.width > 0 && r.depth > 0 ? { frontage: r.width, depth: r.depth, gap: Math.max(0, r.gap) } : {};

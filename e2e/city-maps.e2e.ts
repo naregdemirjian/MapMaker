@@ -130,7 +130,14 @@ try {
     assert.match((await page.getByTestId('map-kind-line').textContent()) ?? '', /flat map, 2 × 1\.2 km/);
     assert.equal(await page.getByTestId('basemap-toggle').count(), 0, 'no Earth geography for a flat map');
     // The city tools are offered.
-    for (const id of ['roads', 'buildings', 'layout', 'fill', 'strip', 'site', 'skyline', 'years', 'find']) await page.getByTestId(`build-${id}`).waitFor();
+    for (const id of ['roads', 'buildings', 'land', 'years', 'find']) await page.getByTestId(`build-${id}`).waitFor();
+    // ((flatcity-11, D573) The makers are chosen inside the step they make: Layout under Roads, Fill and Skyline under
+    // Buildings, Strip and Site under Land.)
+    for (const [home, makers] of [['roads', ['layout', 'connect']], ['buildings', ['fill', 'divide', 'skyline']], ['land', ['strip', 'site']]] as const) {
+      await page.getByTestId(`build-${home}`).click();
+      for (const m of makers) await page.getByTestId(`build-${m}`).waitFor();
+    }
+    await page.getByTestId('tool-select').click();
     await h.screenshot('new-city-map');
   });
 
@@ -160,6 +167,7 @@ try {
 
   await step('Layout: an outline clicked, layouts tried, a grid of main roads kept', async () => {
     const before = await counts();
+    await page.getByTestId('build-roads').click(); // (flatcity-11, D573) the maker is chosen inside its step
     await page.getByTestId('build-layout').click();
     await click(-900, -520); await click(900, -520); await click(900, 40); await dblclick(-900, 40);
     await page.getByTestId('layout-keep').waitFor();
@@ -210,6 +218,7 @@ try {
   await step('Fill: a block filled with row houses; Strip: a main street along the road; Site: a park', async () => {
     // Fill: a click in the block tries the template; Keep puts its streets and buildings on the map.
     const before = await counts();
+    await page.getByTestId('build-buildings').click(); // (flatcity-11, D573) the maker is chosen inside its step
     await page.getByTestId('build-fill').click();
     await page.getByTestId('fill-template-rows').click();
     await click(block.x, block.y);
@@ -229,6 +238,7 @@ try {
     await undoIs(/^Fill/);
 
     // Strip: the main street's bands along the street drawn by hand.
+    await page.getByTestId('build-land').click(); // (flatcity-11, D573) the maker is chosen inside its step
     await page.getByTestId('build-strip').click();
     await page.getByTestId('strip-template-main-street').click();
     await click(-600, 300); await dblclick(600, 300);
@@ -250,6 +260,7 @@ try {
     await undoIs(/^Strip/);
 
     // Site: a park drawn in open land, with its paths and trees.
+    await page.getByTestId('build-land').click(); // (flatcity-11, D573) the maker is chosen inside its step
     await page.getByTestId('build-site').click();
     await page.getByTestId('site-template-park').click();
     await click(-950, 120); await click(-680, 120); await click(-680, 520); await dblclick(-950, 520);
@@ -297,6 +308,7 @@ try {
     assert.deepEqual(await sky(), { given: 0, tallest: 0 });
     assert.deepEqual(await flatNow(), { heights: false, tilt: false });
     await keepPicture('plain');
+    await page.getByTestId('build-buildings').click(); // (flatcity-11, D573) the maker is chosen inside its step
     await page.getByTestId('build-skyline').click();
     await page.getByTestId('skyline-height').fill('80');
     await page.getByTestId('skyline-reach').fill('500');
@@ -440,6 +452,7 @@ try {
   });
 
   await step('The side view: a line dragged across the filled block, its buildings counted', async () => {
+    await page.getByTestId('build-buildings').click(); // (flatcity-11, D573) the maker is chosen inside its step
     await page.getByTestId('build-skyline').click();
     await page.getByTestId('skyline-side').click();
     const x0 = block.x0 - 100, x1 = block.x1 + 100;

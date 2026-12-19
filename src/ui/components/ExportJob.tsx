@@ -11,6 +11,9 @@ import { startJob, jobFor, endOf, forgetEnd, guessSeconds, learnPace, timeWords,
 import { JobLine } from './Jobs.tsx';
 import type { ExportResult } from '../../presentation/export-driver.ts';
 
+/** (D570, present-41) The key of the export of several shots at once (one at a time on this computer). */
+export const SEVERAL = 'several-shots';
+
 export interface ShotExportRun {
   onProgress: (done: number, total: number) => void;
   isCancelled: () => boolean;
@@ -56,6 +59,62 @@ export function startShotExport(o: {
         // (longwork-5) Its half-made folder taken away; if it stays, where it is is said.
         const gone = folder && projectId ? await Api.cancelExport(projectId, folder.jobId).then((x) => x.removed, () => false) : true;
         job.stopped(gone ? `${name} stopped: its unfinished folder was taken away.` : `${name} stopped: its unfinished folder is at ${folder!.dir}.`);
+      } else job.failed(`${name} could not be finished: ${e.message}`, { label: 'Try again', run: again }, { error: e.message, again });
+    },
+  );
+}
+
+/**
+ * (D570, present-41) Several shots exported one after another in one go, as one long job: each in its own folder, or
+ * (`joined`) all in one film. Stopped, the shot under way has its half-made folder taken away; those done stay.
+ */
+export function startSeveralExport(o: {
+  count: number; frames: number; units: number; joined: boolean; open: () => void; here: () => boolean;
+  /** Each shot's export in turn (`i` of `count`), or the joined film's (`i` 0). */
+  run: (i: number, r: ShotExportRun) => Promise<ExportResult>;
+  /** Called after each shot is done (for "exported" marks). */
+  each?: (i: number) => void;
+}): void {
+  if (jobFor('film', SEVERAL)) return;
+  const projectId = store.projectId;
+  let cancelled = false, folder: { jobId: string; dir: string } | null = null;
+  const name = o.joined ? `${o.count} shots joined as one film` : `${o.count} shots`;
+  const job = startJob({
+    kind: 'film', key: SEVERAL, name, share: 0, step: 'Getting ready', guess: guessSeconds('film', o.units), projectId,
+    stop: () => { cancelled = true; }, losesWork: true, open: o.open, here: o.here,
+  });
+  const again = () => { o.open(); startSeveralExport(o); };
+  const t0 = performance.now();
+  void (async () => {
+    let last: ExportResult | null = null, framesDone = 0;
+    const runs = o.joined ? 1 : o.count;
+    for (let i = 0; i < runs; i++) {
+      folder = null;
+      const before = framesDone;
+      last = await o.run(i, {
+        onProgress: (done, total) => {
+          const share = total ? done / total : 0;
+          job.update({ share: o.joined ? share : (i + share) / o.count, step: o.joined ? `Frame ${Math.min(o.frames, done).toLocaleString('en')} of ${o.frames.toLocaleString('en')}` : `Shot ${i + 1} of ${o.count}` });
+        },
+        isCancelled: () => cancelled,
+        onStarted: (f) => { folder = f; },
+      });
+      framesDone = before + last.frames;
+      o.each?.(i);
+    }
+    return { ...last!, frames: framesDone, seconds: (performance.now() - t0) / 1000,
+      // (Each in its own folder: the folder they are all in.)
+      ...(o.joined ? {} : { dir: last!.dir.replace(/[\\/][^\\/]+$/, '') || last!.dir, file: undefined }) } as ExportResult;
+  })().then(
+    (r) => {
+      learnPace('film', o.units, (performance.now() - t0) / 1000);
+      job.done(o.joined ? `${name}: saved.` : `${name}: exported, each in its own folder.`,
+        { label: 'Show in folder', run: () => { if (projectId) void Api.showFolder(projectId, 'exports', r.dir); } }, r);
+    },
+    async (e: Error) => {
+      if (cancelled || e.message === 'Export cancelled.') {
+        const gone = folder && projectId ? await Api.cancelExport(projectId, folder.jobId).then((x) => x.removed, () => false) : true;
+        job.stopped(gone ? `${name} stopped: the unfinished folder was taken away.` : `${name} stopped: the unfinished folder is at ${folder!.dir}.`);
       } else job.failed(`${name} could not be finished: ${e.message}`, { label: 'Try again', run: again }, { error: e.message, again });
     },
   );

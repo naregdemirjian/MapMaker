@@ -61,6 +61,223 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D574. A small bar beside what is chosen on a flat or city map (flatcity-42, 19 December 2026)
+
+**Why.** Interface review, stage 4: the tools are at the far left and the settings at the far right, so the eye crosses
+the screen for every small change to the thing just drawn.
+**Plan (before building).** What the user sees: in Map Studio, with something chosen on a flat or city map, a dark bar
+just under it: its kind (roads, land, buildings, names), Copy, turn left and right by 15°, Delete; with several
+chosen, how many, Copy, the turns, Delete. The full settings stay at the right. How: `chosenOnScreen(view)` in
+`flat-tool.ts` gives the things and their box on the screen; the bar stands under the box's middle, clear of the size
+handle; with no room below, above the turn handle; never off the map. It hides while a thing is dragged, out of view,
+in Presentation, on the Timeline's small map, side by side, and while a picture is lined up. What could break: clicks
+on the map near the thing (the bar is a sibling of the map, so it takes only its own clicks), the handles (it stands
+clear of them), locked things (turn and delete greyed, as in the settings).
+**What.** `ui/components/FlatChosenBar.tsx` (in `MapView`), `ui/chosen-bar.ts` (`kindOf`, `barPlace`, `BAR_TURN`),
+`.flat-chosen-bar`. Its actions are the settings' own: `updateThing` for the kind and a symbol's or name's turn,
+`transformThings` about the middle, `pasteCopied`, `deleteFlat` (working in a year, deleting is "gone from" as ever).
+**Checked.** `test/chosen-bar.test.ts` (2). Scratch browser run at 1,916 × 1,118 on a new city: a house drawn and
+chosen: the bar under it, centred; kind House to Barn; turned; copied (the copy chosen); Ctrl+A: "2 chosen"; deleted,
+the bar gone; Undo brings it back. Two pictures looked at. `e2e/city-maps.e2e.ts` passes with the bar there.
+**Tried and not kept.** Placing the bar by an estimated width (it stood off centre by 25 px): it is centred by CSS now.
+
+### D573. Each city maker inside the step it makes (flatcity-11, 19 December 2026)
+
+**Why.** Interface review, stage 4: 22 buttons in the tool column, and streets found in a second list ("Made for you")
+rather than under Roads.
+**Plan (before building).** What the user sees: the column keeps the steps (Ground to Sheet), then Stamp, Repeat and
+Years, then the aids (about 15 buttons, was 22). At the top of Roads: Draw, Street grid, and under "Made for you"
+Layout, Connect; Buildings: Draw one, Along a road, Houses round a block, then Fill, Divide, Skyline; Land: Draw, then
+Strip, Site. Choosing a maker lights its step in the column and shows the step's name over the maker's choices. How:
+the makers stay steps of their own inside (`flatTool.step` is still `layout`, so every option, key and kept step works
+as before); `STEP_MAKERS` and `homeStep` (`flat-tool-state.ts`) say where each sits; `StepWays` (FlatBuild) draws the
+row, replacing the Roads and Buildings rows it had. What could break: tests and habits that clicked a maker in the
+column (now one click inside its step; the e2e test opens the step first), the top bar shown while the Tools panel is
+closed (unchanged: it still lists every maker), a remembered maker (opens in its step).
+**What.** `flat-tool-state.ts` (`STEP_MAKERS`, `homeStep`), `FlatBuild.tsx` (`OWN_MAKERS`, `StepWays`, the step lit by
+`homeStep`), `.step-ways`. On a region the "More makers" fold now holds Years alone.
+**Checked.** `test/flat-step-makers.test.ts` (no maker lost; Stamp, Repeat, Years stay). Scratch browser run: the column
+has no maker that sits in a step; Roads › Layout lights Roads; Street grid, Connect, Fill, Along a road, Strip, Site
+and Land's Draw each take their tool. Two pictures looked at. `e2e/city-maps.e2e.ts` passes.
+
+### D572. A planet or moon dragged on one's own solar system (space-38, 19 December 2026)
+
+**Why.** Interface review, stage 4: an orbit could only be typed as numbers in a window; shaping by hand keeps the flow.
+**Plan (before building).** What the user sees: in Map Studio, on a custom solar system, the pointer turns to a move
+cross over a planet or moon; a drag along the orbit slides it round to where the pointer is (on the date viewed); a
+drag out or in sets its distance, and it keeps its place round its star. A note by the pointer says where it goes
+("2.56 au from Star 1; once round in 4.1 years · Esc: not now"); letting go keeps it as one step of Undo. How: the
+first 4 pixels say which of the two (along the line from what it goes round, or across it); along, the point of the
+orbit nearest the pointer on the screen (360 samples, then finer) gives the start; out, the distance is found by
+halving on a log scale, kept to three figures, with the start moved so its year's change does not carry it round.
+What could break: a click on a body (still chooses it), a drag on empty space (still turns the view), the view
+jumping while dragging (the map's reach is held until let go), stars (not dragged), other pages (Map Studio only).
+**What.** `space/own-system.ts`: `orbitWithPlace`, `orbitWithDistance`, `bodyDrawer`; the catalogue, orbits and
+rings take a held reach; `scene.ts` passes it. `ui/own-drag.ts`: `dragWay`, `draggedAlong`, `draggedOut`.
+`SpaceView.tsx`: the drag (`kind: 'body'`), the shown draft, Escape, the note (`BodyDragNote`, `.own-drag-note`); a
+body's panel says it can be dragged. A moon on a compressed map is drawn a step out for each moon, so there its
+distance grows with the pointer's distance (the note gives the km).
+**Checked.** `test/own-drag.test.ts` (3): place and distance kept as asked, true and compressed scales, a moon, the
+limits. Scratch browser run at 1,916 × 1,118: a planet dragged out 1.6 times on the chart reads 2.56 au (compressed:
+the square), Undo brings 1 au back; dragged a quarter round, it turned 90° on the screen, distance kept; a click still
+chooses it; a drag on empty space changes nothing. In 3D the note followed the pointer (picture looked at).
+
+### D571. Today's countries chosen by clicking them on a small world map (dialogs-28) (18 December 2026)
+
+**Why.** The review (dialogs-28): picking by place is faster than scrolling a long list of names.
+**Plan.** What the user sees: in "Add today's countries", beside the list, a small world map (84° N to 70° S): the
+countries listed in a faint land colour, those ticked in the accent colour; the one under the pointer lighter and
+named under the map; a click ticks it (or takes the tick off) and brings its row into view; the wheel goes closer
+about the pointer, a drag moves the map, "The whole world" goes back. With territories "With their nation", a click
+on Greenland ticks Denmark (and Greenland shows ticked with it); territories left out are drawn faintest and tick
+nothing. How: the same Natural Earth shapes the list has; a point found in an outline and not in its holes. What
+could break: the list's ticks, search, continents and Add (the map only calls the same toggle); the window grew to
+1,000 points wide (96 % of a small screen) so both fit.
+**What.** `src/ui/country-pick.ts` (`countryAt`, `pickedName`, the view: `toPx`, `toLonLat`, `zoomAt`, `keepIn`);
+`components/CountryMap.tsx`; `AddCountries.tsx` sets the list and the map side by side (`.country-pick`).
+**Checked.** Unit tests: a country with a hole and one inside it, an island territory, the sea; a territory ticking
+its nation or nothing; a place and its pixel agree, zooming keeps the place under the pointer, the view never passes
+the world. In the test browser (a new Earth map, 1,916 × 1,118): Brazil named on hover, ticked by a click, the tick
+taken off by a second; Greenland ticks Denmark; zoomed into Europe, "The whole world" shows; a drag ticks nothing;
+Add made Brazil and Denmark. Type check, `npm test`, build. Pictures looked at (the whole world, Europe close).
+**Not kept.** Land in the panel's grey: too close to the sea's colour; the text colour, faint, reads on both looks.
+
+### D570. Several shots exported in one go, or joined as one film (present-41) (18 December 2026)
+
+**Why.** The review (present-41): one shot at a time is slow, and a story told in several shots had to be joined by
+hand in another program.
+**Plan.** What the user sees: on the Export page, a fold "Several shots at once…" under the export buttons (and on
+the page with no shot chosen): every shot with a tick, its length and size; All and None; "Join them in order as one
+film"; Quick test (¼ size) and "Export 2 shots" (or "… as one film"). How: one long job (the status bar's, with
+Stop) that runs each shot's own export in turn (its own file kind, size, parts and folder), or, joined, one export
+whose frames are the first shot's, then the next's, each drawn with its own map, look and camera, at the first
+shot's size, frame rate and file kind (a video, or the whole picture as one set of pictures). Shots of another size
+or frame rate cannot be joined, and the fold says which and why. What could break: the single shot's export (its
+data loading was moved into `shotData`, shared by both); a shot's own sound is not carried into a joined film.
+**What.** `joinProblem` (`sequence.ts`); `runJoinedExport` and `shotData` (`export-driver.ts`);
+`startSeveralExport` (`ExportJob.tsx`, one job at a time, kept running on other pages); `SeveralShots`
+(`Presentation.tsx`); the ticks and the join kept while the app is open, never in the project.
+**Checked.** Unit test of `joinProblem` (the same, one shot, another size, another frame rate). In the test browser
+(the Mongols, two shots made half a second long): the fold lists the nine shots; All ticks them; two shots at ¼ size
+made two folders of 15 pictures; joined, one folder of 30; as WebM films, one joined film (81 KB); another size gives
+the reason and the button waits; one shot alone still exports its 15 pictures. Type check, `npm test`, build.
+**Not kept.** Joining finished files afterwards (a second pass over the videos): it needs a muxer the app does not
+have, and pictures would be copied twice; drawing the shots into one export does it in one pass.
+
+### D569. The story line zoomed out uses the room above and below before gathering (storyline-35) (18 December 2026)
+
+**Why.** The review (storyline-35): after Fit, the Mongols' 117 events showed 13 stops, 12 of them gathered counts,
+while most of the area stood empty. The whole story at a glance said almost nothing.
+**Plan.** What the user sees: zoomed out, names stand two, three or more deep above and below the line, as far as
+the view has room, and only what still does not fit is gathered. How: the layout learns the room (`reach`, from the
+view's height shared among the lines with events) and, after laying the line with the usual cells, tries cells half
+as large, then half again, keeping each as long as no line's names reach further than that room (or than the usual
+cells took already). Cells stay powers of two, so zooming in still splits each gathered stop in two. What could
+break: nothing kept changes (a view only); names must still never meet; the picture saved and zooming must stay fast.
+**What.** `SLMetrics.reach` (0: as before) in `storyline-layout.ts`; `StoryLine.tsx` gives it from the view's height
+and lays the line again when that changes by 40 points.
+**Checked.** The Mongols at Fit, 1,916 × 1,118: 13 stops (12 gathered) before, 48 after (45 small gatherings, most
+"+ 1"), the line 719 of the view's 978 points tall; names do not meet (picture looked at). A unit test: 300 events,
+room 100 and 300, even and by time: every event in a stop, no names meet, within the room, three times as many
+named. 1,500 events lay out in under 60 ms. `npm test`, type check, build.
+**Not kept.** A fixed number of rows turned straight into smaller cells: names stacked greedily grow taller than
+the rows (a sixth of the events named took 590 points), so each finer size is now tried and measured instead. On
+histories whose longer events already fill the room, nothing changes.
+
+### D568. A note, picture or words pinned to an event on the story line (storyline-20) (18 December 2026)
+
+**Why.** The review (storyline-20): a caption kept its date and height when 'A line for: each group' or the spacing
+moved the events, and ended up over another line, away from the event it explains.
+**Plan.** What the user sees: right-click a note, picture or words, "Pin to "<the nearest event>"" (or in the Story
+line design panel, Chosen: "Pinned to … Unpin" / "Pin to the nearest event"); from then on it keeps its place beside
+that event's stop whatever moves the stop (lines for groups, spacing, folding, zoom, the stop gathered into a
+count); chosen, a faint dotted line shows which stop holds it. How: the thing keeps `pin: { event, dx, dy }`, its
+distance from the stop at the zoom it was placed at (shrunk with it further out, as the thing is), and its own date
+and height for where the event is not drawn (hidden, inside a folded event, deleted). Dragging, the arrow keys and
+Unpin change the distance or leave it where it is drawn. What could break: kept story lines (nothing is pinned until
+asked, so none change), drawn lines held to a pinned note (they follow it), copies (a duplicate is pinned 24 points
+lower; pasted into another story line, unpinned).
+**What.** `src/ui/story-pin.ts` (`pinAnchor`, `pinnedPlace`, `pinAt`, `moveTo`, `nearestEvent`); `StoryItem.pin`
+(`domain/story.ts`); `StoryLine.tsx` draws, moves and nudges things where they are drawn; the panel's row.
+**Checked.** A unit test on two layouts (one line, a line for each group): the pinned note beside its stop on both,
+half as far zoomed out to half size, its own place when the event is gone, dragged distance kept, by the gathered
+stop when gathered. In the test browser (the Mongols, two notes, one pinned by its menu): with a line for each group
+the event moved 183 points down; the pinned note moved with it to the point, the other kept its height; the dotted
+line shows; Unpin in the panel leaves it where it is; Pin again from the panel. Type check, `npm test`, build.
+**Not kept.** Pinning by dropping a thing on a stop: a drop already moves it, and a stop under a note is often met by
+chance; the menu asks plainly.
+
+### D567. Drawings over the whole map, on a layer, not cut by a country's borders (19 December 2026)
+
+**Why.** Interface review, stage 4 (looks-93): every drawing (pen, shapes, brush, text) belonged to one country and was
+cut at its borders; with nothing chosen the tools only showed a message. A symbol at sea or an arrow across borders
+could not be drawn.
+**Plan (before building).** The user sees: with a design tool on the Looks page, a press at sea (no country there and
+none chosen) draws over the whole map, on the layer worked on; a layer chosen in the Layers list draws on it the same
+way; with a country chosen, 'Draw over the whole map' in the options bar switches to its layer. The options bar says
+where it draws. Such a drawing is drawn over all the countries and their borders, under the names, shown with its
+layer. With Select a click on it chooses it (with its layer); its looks are those of any drawing (line, fill, opacity,
+blend, effects, texts), less 'pattern that follows the country'; it is among the layer's parts; Delete takes it away.
+Kept in the layer's style (`drawings`), so kept projects are as before. What could break: a country's drawings (same
+commands), the layer's other looks (kept), patterns (a layer has none).
+**What.** The drawing commands take a country or a layer (`drawnOn` returns the owner; `drawingsOfOwner`); a layer's
+drawing is always 'fixed' (a pattern refused). The renderer paints the layers' drawings before the areas, lines and
+points (the `features` pass), clipped only to the globe's disc. `drawingNow`, `drawTarget`, `store.drawOwner`, the
+Looks panel, the parts, the effects given to a drawing and the click that chooses one accept a layer.
+(With it, for D566: a country's Label part says 'placed by hand' and no longer counts a place as a look of its own.)
+**Checked.** `test/drawings.test.ts` (one test more: on a layer, its other looks kept, never a pattern). In the test
+browser on a project with countries: a rectangle drawn on unclaimed land with nothing chosen went to the layer, the
+options bar said so; a country chosen, 'Draw over the whole map', a rectangle across several countries drawn whole
+(picture looked at: not cut); with Select a click on the first chose it, its looks shown, Delete took it away. Type
+check, `npm test`, build.
+**Not done.** No separate 'map itself' owner: a map always has a layer, and the layer is what is shown or hidden.
+
+### D566. A country's label put by hand and turned, kept with the country (19 December 2026)
+
+**Why.** Interface review, stage 4 (looks-55): labels were placed only by the map; putting a name where you want it is
+basic map design.
+**Plan (before building).** The user sees, on the Looks page with Select: a press on any country's label chooses that
+country (its Label settings come forward, as D535) and picks the label up; let go, it stays there, at every zoom, in
+shots and exports. The chosen country's label has a faint dashed frame and a small round handle past its end: dragged,
+it turns the label (level within 4°, steps of 15° with Shift). The Label settings show 'Turned (°)' and, once placed by
+hand, a button to let the map place it again. Kept in the country's own label settings (`at`, `angle`), so one undo
+step each, and kept projects without them draw as before. What could break: the label search and the names moving
+apart (a placed label must not move), the globe and the exports (which place names again from the flat picture), a
+group's label settings (a place belongs to one country), 'Reset look' (it must keep the place).
+**What.** `CountryLabel` gains `at` and `angle`; `labelPlaceOf`, `turnedBox`, `onTurnedLabel`, `turnHandleAt`,
+`turnTowards` (pure, `label-style.ts`). The renderer: a placed label stands at its place at the size its land's area
+gives, one line, `pinned` (placed first; others move aside from it, never it); a turned label is drawn turned about its
+middle and takes its turned box. `LabelInfo` keeps the text's `w` and `h` for picking up. A group's label never carries
+a place or turn; 'Reset look' and 'its own look' leave them out. MapView: the drag (`label-edit`), its guide.
+**Checked.** `test/label-by-hand.test.ts` (3 tests). In the test browser on a project with 26 labels: the largest
+dragged 80 px right and 30 down (its country chosen, put exactly there, `pinned`), its handle dragged to 30°, the
+Looks panel saying it is placed by hand, Undo of the turn, and 'let the map place it' back at its old place. Pictures
+looked at: the label follows the pointer, turned it reads well. Type check, `npm test`, build.
+**Not done.** No placing by hand of city names (not asked). A placed label shows wherever the country holds land
+then, even if that place is no longer its land: 'let the map place it' undoes that.
+
+### D565. A stroke of the sculpted ground chosen again: moved, resized, deleted (19 December 2026)
+
+**Why.** Interface review, stage 4 (mapstudio-56): a mountain range or an island drawn earlier could be taken back only
+by Undo or 'Remove all'; rivers could already be chosen and changed (D220).
+**Plan (before building).** The user sees: with Select on Map Studio's map, a click on a stroke (near its line, or
+inside an outline) chooses it; its line shows dashed, the ground its brush reached faintly, a small square handle at its
+lower right. Dragging the stroke moves it whole; dragging the handle makes it larger or smaller about its middle (its
+path and brush width together, so a range keeps its look); Delete takes it away. Properties shows its brush, width,
+strength, Smaller, Larger, Remove. Each change is one undo step through the commands that already existed
+(`updateTerrainStamp`, `removeTerrainStamp`). What could break: clicks on the map that chose a place before (now a
+stroke under them is chosen first, only near its line), a disaster's crater (it moves with its disaster), rivers.
+**What.** `src/terrain/stroke-edit.ts` (pure): which stroke a click finds (the last made on top; within 8 px of its
+line or two fifths of its brush width; rivers and disasters' craters left out), a path moved (across the date line
+too), a stroke scaled about its middle (a twentieth to twenty times, a brush of at least 1 km), where its handle goes.
+MapView: the selection `stroke`, its guide, the drag (`stroke-edit`, worked out once when let go), Delete. Choosing
+only on Map Studio's page with Select; History keeps its clicks. `StrokePanel` beside `RiverPanel`.
+**Checked.** `test/stroke-edit.test.ts` (3 tests). In the test browser on an Earth map: a range over the Sahara chosen
+by a click, its panel shown, dragged 5° east (path moved exactly), its handle dragged out (120 to 146 km, path wider),
+Smaller, Undo, Delete, and a click on plain land still giving the place. Picture looked at: the guide is clear and
+quiet. Type check, `npm test` (1,320), build.
+**Not done.** No turning of a stroke (not asked); a stroke from a date on is changed for all its dates (as rivers).
+
 ### D564. Texts pass, list D: Earth maps, history, dialogs, panels, shell, commands, tools (18 December 2026)
 
 **Why.** Plan D486, stage 3's texts: the interface review chose shorter words (`texts-D.json`, 386 texts).
@@ -147,6 +364,7 @@ first-time, so the long words are always one hover away, not only the first time
 
 **Checked.** Type check, `npm test`, build; no e2e test looks for the old words (grepped). Not looked at in the
 app browser.
+
 ### D560. Stage 3j.9: the projects window and the gallery's forms made plainer (17 December 2026)
 
 **Why.** The last 32 points of stage 3j: the projects window and the New map gallery's forms said things twice,

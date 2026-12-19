@@ -328,6 +328,22 @@ function cornersShown(t: { kind: string; geom: number[] }, mpp: number): boolean
   return Math.min(x1 - x0, y1 - y0) / mpp >= 30;
 }
 
+/**
+ * (flatcity-42, D574) What is chosen on the flat map and where it stands on the view (pixels: left, top, right, bottom),
+ * for the small bar of its common actions beside it. Null while nothing is chosen, while it is being dragged, or when
+ * it is out of view.
+ */
+export function chosenOnScreen(view: View): { things: Thing[]; box: [number, number, number, number] } | null {
+  if (drag.kind !== 'none' || !flatHere()) return null;
+  const one = chosen(), things = store.flatMany.length ? many().things : one ? [one] : [];
+  if (!things.length || things.length > 3000) return null;
+  const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const t of things) { const q = bboxOf(t); b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[2]); b[3] = Math.max(b[3], q[3]); }
+  const corners = [toScreen(view, b[0], b[1]), toScreen(view, b[2], b[1]), toScreen(view, b[0], b[3]), toScreen(view, b[2], b[3])];
+  const box: [number, number, number, number] = [Math.min(...corners.map((c) => c[0])), Math.min(...corners.map((c) => c[1])), Math.max(...corners.map((c) => c[0])), Math.max(...corners.map((c) => c[1]))];
+  if (box[2] < 0 || box[3] < 0 || box[0] > view.width || box[1] > view.height) return null;
+  return { things, box };
+}
 /** (citybuild-37) The last click of Select: a second click on the same spot takes the next thing under it. */
 let lastClick: { p: Pt; id: string } | null = null;
 /** (flatcity-43) The handles of what is chosen: turn (above it) and size (its lower right corner), on the screen. */

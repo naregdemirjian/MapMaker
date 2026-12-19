@@ -213,6 +213,20 @@ export const EXPORT_FORMATS: Array<{ id: ExportFormat; name: string; note: strin
 /** Whether a shot exports a video file rather than image sequences (D121). */
 export const isVideoFormat = (f: ExportFormat | undefined): f is 'mp4' | 'webm' => f === 'mp4' || f === 'webm';
 
+/**
+ * (D570, present-41) Why shots cannot be joined in order as one film (null: they can). The first shot gives the film
+ * its size, frame rate and file kind; the others must share its size and frame rate.
+ */
+export function joinProblem(shots: ReadonlyArray<{ name: string; shot: ShotSettings }>): string | null {
+  if (shots.length < 2) return 'Tick two shots or more to join them.';
+  const a = shots[0].shot;
+  for (const { name, shot: b } of shots.slice(1)) {
+    if (b.width !== a.width || b.height !== a.height) return `To join, every shot must be the same size: "${name}" is ${b.width} × ${b.height}, the first ${a.width} × ${a.height}.`;
+    if (b.fps !== a.fps) return `To join, every shot must have the same frame rate: "${name}" has ${b.fps}, the first ${a.fps} a second.`;
+  }
+  return null;
+}
+
 export type TransitionEasing = 'linear' | 'smooth' | 'in' | 'out';
 
 /** How a shot shows border changes. Applied when drawing; history is never changed. */

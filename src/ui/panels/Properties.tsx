@@ -38,7 +38,7 @@ import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { StarPanel } from '../components/Stars.tsx';
 import { OwnBodiesGroup } from '../components/OwnSystem.tsx';
 import { ownSystemOn } from '../../domain/own-system.ts';
-import { RiverPanel } from '../components/RiverPanel.tsx';
+import { RiverPanel, StrokePanel } from '../components/RiverPanel.tsx';
 import { DisasterPanel } from '../components/Disasters.tsx';
 import { disasterThings } from '../../domain/disaster-things.ts';
 import { coastBorderOf, overSeaOf, COAST_BORDERS, type CoastBorder } from '../../render-engine/border-look.ts';
@@ -284,6 +284,7 @@ export function Inspector() {
       {sel?.kind === 'change' && <ChangePanel id={sel.id} />}
       {sel?.kind === 'star' && <StarPanel id={sel.id} />}
       {sel?.kind === 'river' && <RiverPanel id={sel.id} spaceId={sel.spaceId} />}
+      {sel?.kind === 'stroke' && <StrokePanel id={sel.id} spaceId={sel.spaceId} />}
       {sel?.kind === 'group' && <GroupPanel id={sel.id} />}
       {s.flatMany.length > 0 && <div className="panel"><FlatManyPanel /></div>}
       {sel?.kind === 'flat' && <div className="panel"><FlatThingProperties id={sel.id} /></div>}

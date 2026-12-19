@@ -51,7 +51,7 @@ export function targetsText(targets: Target[]): string {
     case 'layer': return `the layer “${w.get('layer', t.id)?.name ?? ''}”`;
     case 'event': return `the event “${w.get('event', t.id)?.name ?? ''}”`;
     case 'shot': return `the shot “${w.get('sequence', t.id)?.name ?? ''}”`;
-    case 'drawing': return `the drawing “${cmd.drawingsOfEntity(w.get('entity', t.owner)).find((x) => x.id === t.id)?.name ?? ''}”`;
+    case 'drawing': return `the drawing “${cmd.drawingsOfOwner(w, t.owner).find((x) => x.id === t.id)?.name ?? ''}”`;
   }
 }
 
@@ -72,7 +72,7 @@ export function give(item: EffectItem, targets: Target[]): { ok: boolean; messag
   const first = targets[0];
   // (A drawing takes the effects that cast from what it draws, D255.)
   if (first.kind === 'drawing') {
-    const d = cmd.drawingsOfEntity(w.get('entity', first.owner)).find((x) => x.id === first.id);
+    const d = cmd.drawingsOfOwner(w, first.owner).find((x) => x.id === first.id);
     if (!d) return { ok: false, message: 'That drawing is no longer there.' };
     if (item.folder !== 'countries' || !(DRAWING_EFFECTS as readonly string[]).includes(item.kind)) return { ok: false, message: 'A drawing takes a drop shadow or an outer glow.' };
     s.executeLooks((wd) => cmd.updateDrawing(wd, first.owner, first.id, { effects: [...d.effects, { ...EFFECT_DEFAULTS[item.kind as (typeof DRAWING_EFFECTS)[number]] }] }));

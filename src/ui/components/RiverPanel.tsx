@@ -7,6 +7,8 @@ import { sculptOf } from '../../world-model/world-settings.ts';
 import { LEGACY_RIVER, type RiverSpec } from '../../terrain/river-course.ts';
 import { NumberField, fmt } from '../inputs.tsx';
 import { fromStore } from '../../core-time/index.ts';
+import { SCULPT_TOOLS } from '../../terrain/sculpt.ts';
+import { scaledStroke } from '../../terrain/stroke-edit.ts';
 
 /** A slider that shows its value while dragged and sets it once, when let go (one undo step, one working out). */
 function CommitRange({ value, onCommit, testId, title, label }: { value: number; onCommit: (v: number) => void; testId: string; title: string; label: string }) {
@@ -57,6 +59,41 @@ export function RiverPanel({ id, spaceId }: { id: string; spaceId: string }) {
       <div className="buttons">
         <button onClick={() => update({ seed: 1 + Math.floor(Math.random() * 999_999) })} title="The same river winding and branching another way" data-testid="river-sel-reshape">Another shape</button>
         <button className="danger" onClick={() => { s.execute((wd) => cmd.removeTerrainStamp(wd, spaceId, id)); s.set({ selection: null }); }} data-testid="river-sel-delete">Remove the river</button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * (D565, mapstudio-56) Another stroke of the sculpting brush chosen on the map (a mountain range, an island): its brush,
+ * width and strength, made larger or smaller whole, or taken away. (Moved by dragging it with Select; its square handle
+ * resizes it.)
+ */
+export function StrokePanel({ id, spaceId }: { id: string; spaceId: string }) {
+  const s = useStore();
+  const st = sculptOf(s.world!.get('map_space', spaceId)).find((x) => x.id === id && x.tool !== 'river');
+  if (!st) return <div className="river-panel" data-testid="stroke-panel"><h3>Stroke</h3><p className="muted">This stroke is no longer on the map.</p></div>;
+  const tool = SCULPT_TOOLS.find((t) => t.id === st.tool);
+  const update = (patch: Parameters<typeof cmd.updateTerrainStamp>[3]) => s.execute((wd) => cmd.updateTerrainStamp(wd, spaceId, id, patch));
+  const resize = (f: number) => { const next = scaledStroke(st.path, st.radiusKm, f); update({ path: next.path, radiusKm: Math.round(next.radiusKm * 10) / 10 }); };
+  return (
+    <div className="river-panel" data-testid="stroke-panel">
+      <h3 title="With Select on the map, drag the stroke to move it, drag its square handle to make it larger or smaller; Delete takes it away." data-testid="stroke-title">{tool?.name ?? 'Stroke'}</h3>
+      <div className="river-sel">
+        <label className="inline" title="The brush's width, in kilometres">Width (km)
+          <NumberField min={1} max={5000} step={1} value={Math.round(st.radiusKm * 10) / 10} onCommit={(v) => update({ radiusKm: v })} testId="stroke-width" />
+        </label>
+        {(tool?.strength ?? 0) > 0 && (
+          <label className="inline" title="How high it raises or how deep it cuts, in metres">Strength (m)
+            <NumberField min={0} max={10000} step={50} value={Math.round(st.strength)} onCommit={(v) => update({ strength: v })} testId="stroke-strength" />
+          </label>
+        )}
+      </div>
+      <p className="muted" data-testid="stroke-when">{st.from ? `From ${fmt(fromStore(st.from.day, st.from.ms))} on.` : 'At every date.'}</p>
+      <div className="buttons">
+        <button onClick={() => resize(0.8)} title="The whole stroke smaller, about its middle" data-testid="stroke-smaller">Smaller</button>
+        <button onClick={() => resize(1.25)} title="The whole stroke larger, about its middle" data-testid="stroke-larger">Larger</button>
+        <button className="danger" onClick={() => { s.execute((wd) => cmd.removeTerrainStamp(wd, spaceId, id)); s.set({ selection: null }); }} data-testid="stroke-delete">Remove the stroke</button>
       </div>
     </div>
   );

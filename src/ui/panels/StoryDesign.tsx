@@ -301,6 +301,11 @@ export function StoryDesignPanel() {
         {itemField(it, 'Bend', 'curve', R(-2, 2, 0.05))}
         <p className="sd-note">Drag its ends to join, its middle to bend.<Help text="Drag an end onto an event, picture or note; drag the middle to bend." /></p>
       </>}
+      {it.kind !== 'link' && <Row label="Pinned to" tip="Pinned, it moves with its event wherever the story line puts it">
+        {it.pin ? <span className="sd-pin"><span data-testid="sd-item-pinned">{(world.get('event', it.pin.event)?.name ?? 'An event no longer here')}</span>{' '}
+          <button className="small" onClick={() => window.dispatchEvent(new CustomEvent('mapmaker:story-unpin', { detail: it.id }))} data-testid="sd-item-unpin">Unpin</button></span>
+          : <button className="small" onClick={() => window.dispatchEvent(new CustomEvent('mapmaker:story-pin', { detail: it.id }))} data-testid="sd-item-pin">Pin to the nearest event</button>}
+      </Row>}
       {it.kind !== 'link' && <Row label="Locked in place"><input type="checkbox" checked={!!it.locked} onChange={(e) => changeStory(setItem(it.id, { locked: e.target.checked } as Partial<StoryItem>), e.target.checked ? 'Lock in place' : 'Unlock')} data-testid="sd-item-locked" /></Row>}
       <div><button className="small danger" onClick={() => removeItems([it.id])} data-testid="sd-item-delete">Delete</button></div>
     </div>

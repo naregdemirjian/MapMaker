@@ -9,6 +9,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **Stage 4, big additions**: own solar system bodies dragged on the map (D572: `ui/own-drag.ts`, `orbitWithPlace`, `orbitWithDistance`, `bodyDrawer`); city makers inside their steps (D573: `STEP_MAKERS`, `homeStep`, `StepWays`); a bar beside what is chosen on a flat map (D574: `FlatChosenBar`, `chosenOnScreen`, `ui/chosen-bar.ts`).
 - **Texts, list A (D561)**: the flat and city map screens' 252 texts shortened to the review's words; longer ones behind a `<Help>` ?.
 - **The plan to build the whole interface review (17 December 2026, D486, `docs/UI_REVIEW_PLAN.md`)**: six stages,
   about 80 steps, a model and an effort for each. Stage 0 done (D494): the work list
@@ -111,6 +112,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 3f.5 (D544): the studio's `shortStatus`, `fromKind`, `landNotedOnce`; looks' amounts all `pct`.
   Step 3f.6 (D545): `SkyLook` `changedFromPreset`, `sky-seen` fold; Tools' `newOwner`; `SolarRow` words.
   Step 3f.7 (D546): `ownMenuItems` (an Add heading), `OwnBodyFacts` Distance; Settings' `land` (space maps: Sharpness only).
+- **Big additions (stage 4)**: storyline-35 (D569): `SLMetrics.reach`, the story line's names stacked in the view's room before gathering.
+  storyline-20 (D568): `story-pin.ts`, `StoryItem.pin`: a note, picture or words pinned to an event moves with its stop.
+  present-41 (D570): `SeveralShots` (Export page), `startSeveralExport`, `runJoinedExport`/`shotData`, `joinProblem`: several shots in one go, or joined as one film.
+  dialogs-28 (D571): `country-pick.ts`, `CountryMap.tsx`: today's countries ticked by clicking them on a small world map beside the list.
 - **Menus, start screen, windows (stage 3j, second half)**: step 3j.6 (D557): `dock.resetSizesAt`, `store.dialogBack`, `store.keepVersionNow`, Statistics `pastedValues`.
   Step 3j.7 (D558): `MenuBar.menuKeys`/`openBarMenu` (Alt+letter), `shell/arrangements.ts`, menu headings (`#`) and `note`, `Search` recent and Show all.
   Step 3j.8 (D559): `Bars.mapSign`, `UndoButtons icons`, `Shell.useAltHeld`, the tool's name tip, the View menu in `viewsNow` order.
@@ -118,6 +123,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Texts pass, flat star maps (D562): 215 texts in `src/ui/star/` shortened, moved into `Help` ?s or removed.
   Texts pass, list D (D564): about 370 words shortened or moved behind a faint ? (`Help`); `KindNote` takes a `tip`; `globeTip` (Links); the tool hints in `tools.ts` and the View hints in `map-views.ts` are the short ones.
   After the texts pass: with a side window open at the right, the messages stand beside it, no longer over its Done (styles.css, `.toasts`).
+  Stage 4, big additions: a sculpted stroke chosen with Select, moved, resized by its handle, deleted (D565: `terrain/stroke-edit.ts`, `StrokePanel`, selection `stroke`).
+  A country's label dragged and turned on the Looks page, kept as its label's `at` and `angle`, drawn `pinned` (D566).
+  Drawings on a layer, over the whole map, cut by no border (D567: `drawingsOfOwner`, `drawTarget`, the layer's `drawings`).
 - **Menus, bars, the start and windows (stage 3j)**: step 3j.1 (D552): `window-drag.ts` (every `.modal` moves by its
   title row, kept by name); `DialogFrame side`; `store.autoNamed`, `renameOpenProject`, `vertexAnswer`, `showPart`;
   `firstMapOnly` (Dock.tsx); `lastChoices`/`keepChoices` (AddCountries.tsx) keep a window's last choices.

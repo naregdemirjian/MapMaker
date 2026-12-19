@@ -1603,17 +1603,40 @@ export function drawingsOfEntity(e: { style?: string } | null | undefined): Draw
   return drawingsOf(entityStyle(e).drawings);
 }
 
-/** A country drawn on by hand (D251): one that exists, and a country or a faction. */
-function drawnOn(world: World, id: string) {
+/**
+ * Whose drawings by hand: a country's (D251: drawn on its land, cut by its borders) or a layer's (D567, looks-93: over the
+ * whole map, cut by nothing, shown with the layer). `name` as said in the steps to undo.
+ */
+interface DrawOwner { id: string; name: string; layer: boolean; drawings: Drawing[] }
+
+/** The drawings of a country or a layer (D567), checked; none for anything else. */
+export function drawingsOfOwner(world: World, id: string): Drawing[] {
   const e = world.get('entity', id);
-  if (!e) throw new Error('That country no longer exists.');
-  if (e.type_id !== 'polity' && e.type_id !== 'faction') throw new Error('Only a country is drawn on by hand.');
-  return e;
+  if (e) return drawingsOfEntity(e);
+  const l = world.get('layer', id);
+  return l ? drawingsOf(parseJSON<{ drawings?: unknown }>(l.style, {}).drawings) : [];
+}
+
+/** A country or a layer drawn on by hand: one that exists, and a country, a faction or a layer. */
+function drawnOn(world: World, id: string): DrawOwner {
+  const e = world.get('entity', id);
+  if (e) {
+    if (e.type_id !== 'polity' && e.type_id !== 'faction') throw new Error('Only a country is drawn on by hand.');
+    return { id, name: e.name, layer: false, drawings: drawingsOfEntity(e) };
+  }
+  const l = world.get('layer', id);
+  if (l) return { id, name: `"${l.name}"`, layer: true, drawings: drawingsOfOwner(world, id) };
+  throw new Error('That country no longer exists.');
 }
 
 function putDrawings(world: World, id: string, label: string, list: Drawing[]): CommandResult {
-  const e = drawnOn(world, id);
-  const next: EntityStyle = { ...entityStyle(e) };
+  const owner = drawnOn(world, id);
+  if (owner.layer) {
+    const style = parseJSON<Record<string, unknown>>(world.get('layer', id)!.style, {});
+    if (list.length) style.drawings = list; else delete style.drawings;
+    return run(world, label, (tx) => tx.patch('layer', id, { style: JSON.stringify(style) }));
+  }
+  const next: EntityStyle = { ...entityStyle(world.get('entity', id)) };
   if (list.length) next.drawings = list; else delete next.drawings;
   return run(world, label, (tx) => tx.patch('entity', id, { style: JSON.stringify(next) }));
 }
@@ -1626,7 +1649,7 @@ function freshDrawing(list: Drawing[], init: Partial<Omit<Drawing, 'id' | 'shape
 /** A new drawing, empty, over a country's others (D251); its id. */
 export function addDrawing(world: World, id: string, init: Partial<Omit<Drawing, 'id' | 'shapes'>> = {}): CommandResult<string> {
   const e = drawnOn(world, id);
-  const list = drawingsOfEntity(e), d = freshDrawing(list, init);
+  const list = e.drawings, d = freshDrawing(list, e.layer ? { ...init, mode: 'land' } : init);
   return { ...putDrawings(world, id, `A new drawing on ${e.name}`, [...list, d]), result: d.id };
 }
 
@@ -1638,10 +1661,10 @@ export function addDrawingShape(world: World, id: string, drawingId: string | nu
   const e = drawnOn(world, id);
   const clean = shapeOf(shape);
   if (!clean) throw new Error('That shape has too few points to draw.');
-  let list = drawingsOfEntity(e);
+  let list = e.drawings;
   let d = drawingId ? list.find((x) => x.id === drawingId) ?? null : null;
   if (drawingId && !d) throw new Error('That drawing no longer exists.');
-  if (!d) { d = freshDrawing(list, init); list = [...list, d]; }
+  if (!d) { d = freshDrawing(list, e.layer ? { ...init, mode: 'land' } : init); list = [...list, d]; }
   if (d.shapes.length >= MOST_SHAPES) throw new Error(`A drawing holds ${MOST_SHAPES} shapes at most: start another.`);
   const into = d.id;
   list = list.map((x) => (x.id === into ? { ...x, shapes: [...x.shapes, clean] } : x));
@@ -1651,7 +1674,7 @@ export function addDrawingShape(world: World, id: string, drawingId: string | nu
 /** One of a drawing's shapes changed (D252: its points or handles moved). */
 export function updateDrawingShape(world: World, id: string, drawingId: string, index: number, shape: DrawShape): CommandResult {
   const e = drawnOn(world, id);
-  const list = drawingsOfEntity(e), d = list.find((x) => x.id === drawingId);
+  const list = e.drawings, d = list.find((x) => x.id === drawingId);
   if (!d) throw new Error('That drawing no longer exists.');
   if (!d.shapes[index]) throw new Error('That shape is no longer in the drawing.');
   const clean = shapeOf(shape);
@@ -1662,7 +1685,7 @@ export function updateDrawingShape(world: World, id: string, drawingId: string, 
 /** One of a drawing's shapes taken away (the drawing kept, even with none left: drawn into again). */
 export function removeDrawingShape(world: World, id: string, drawingId: string, index: number): CommandResult {
   const e = drawnOn(world, id);
-  const list = drawingsOfEntity(e), d = list.find((x) => x.id === drawingId);
+  const list = e.drawings, d = list.find((x) => x.id === drawingId);
   if (!d?.shapes[index]) throw new Error('That shape is no longer in the drawing.');
   return putDrawings(world, id, `Take a shape away from the drawing "${d.name}"`, list.map((x) => (x.id === drawingId ? { ...x, shapes: x.shapes.filter((_, k) => k !== index) } : x)));
 }
@@ -1670,9 +1693,9 @@ export function removeDrawingShape(world: World, id: string, drawingId: string, 
 /** A drawing's name or looks changed (its shapes kept). */
 export function updateDrawing(world: World, id: string, drawingId: string, patch: Partial<Omit<Drawing, 'id' | 'shapes'>>): CommandResult {
   const e = drawnOn(world, id);
-  const list = drawingsOfEntity(e), d = list.find((x) => x.id === drawingId);
+  const list = e.drawings, d = list.find((x) => x.id === drawingId);
   if (!d) throw new Error('That drawing no longer exists.');
-  const next = drawingOf({ ...d, ...patch, id: d.id, shapes: d.shapes })!;
+  const next = drawingOf({ ...d, ...patch, ...(e.layer ? { mode: 'land' as const, tile: null } : {}), id: d.id, shapes: d.shapes })!;
   const label = patch.name !== undefined && next.name !== d.name ? `Rename the drawing "${d.name}" to "${next.name}"` : `Change the drawing "${d.name}" of ${e.name}`;
   return putDrawings(world, id, label, list.map((x) => (x.id === drawingId ? next : x)));
 }
@@ -1680,17 +1703,18 @@ export function updateDrawing(world: World, id: string, drawingId: string, patch
 /** A drawing put in place of itself, whole (D254: made a pattern that follows the country, or laid on the land). */
 export function setDrawing(world: World, id: string, drawingId: string, next: Drawing, label: string): CommandResult {
   const e = drawnOn(world, id);
-  const list = drawingsOfEntity(e);
+  const list = e.drawings;
   if (!list.some((x) => x.id === drawingId)) throw new Error('That drawing no longer exists.');
   const clean = drawingOf({ ...next, id: drawingId });
   if (!clean) throw new Error('That is not a drawing.');
+  if (e.layer && clean.mode === 'pattern') throw new Error('A drawing over the whole map follows no country: it stays where it is drawn.');
   return putDrawings(world, id, label, list.map((x) => (x.id === drawingId ? clean : x)));
 }
 
 /** A drawing taken away from a country's design. */
 export function removeDrawing(world: World, id: string, drawingId: string): CommandResult {
   const e = drawnOn(world, id);
-  const list = drawingsOfEntity(e), d = list.find((x) => x.id === drawingId);
+  const list = e.drawings, d = list.find((x) => x.id === drawingId);
   if (!d) throw new Error('That drawing no longer exists.');
   return putDrawings(world, id, `Remove the drawing "${d.name}" of ${e.name}`, list.filter((x) => x.id !== drawingId));
 }
@@ -1698,7 +1722,7 @@ export function removeDrawing(world: World, id: string, drawingId: string): Comm
 /** A drawing moved `by` places among a country's drawings (later ones are drawn over earlier ones). */
 export function moveDrawing(world: World, id: string, drawingId: string, by: number): CommandResult {
   const e = drawnOn(world, id);
-  const list = drawingsOfEntity(e), k = list.findIndex((x) => x.id === drawingId);
+  const list = e.drawings, k = list.findIndex((x) => x.id === drawingId);
   if (k < 0) throw new Error('That drawing no longer exists.');
   const to = Math.max(0, Math.min(list.length - 1, k + by));
   const next = list.slice();

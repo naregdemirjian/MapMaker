@@ -26,7 +26,50 @@ export interface CountryLabel extends Partial<LabelStyle> {
   hidden?: boolean;
   /** Text shown instead of the country's name. */
   text?: string;
+  /** (D566, looks-55) Where the label stands, put there by hand ([longitude, latitude]); none: placed by the map. */
+  at?: [number, number];
+  /** (D566) How far the label is turned, in degrees (clockwise on the screen); none: level. */
+  angle?: number;
 }
+
+/** (D566) A label's place and turn set by hand, checked (anything broken left out). */
+export function labelPlaceOf(own: CountryLabel | null | undefined): { at: [number, number] | null; angle: number } {
+  const a = own?.at;
+  const at = Array.isArray(a) && a.length === 2 && Number.isFinite(a[0]) && Number.isFinite(a[1]) && Math.abs(a[1]) <= 90 ? [a[0], a[1]] as [number, number] : null;
+  const g = Number(own?.angle);
+  return { at, angle: Number.isFinite(g) ? ((((g + 180) % 360) + 360) % 360) - 180 : 0 };
+}
+
+/** (D566) The box round a label `w` by `h` centred at x, y and turned by `angle` degrees: [x0, y0, x1, y1]. */
+export function turnedBox(x: number, y: number, w: number, h: number, angle: number): [number, number, number, number] {
+  const r = (angle * Math.PI) / 180, c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r));
+  const hw = (w * c + h * s) / 2, hh = (w * s + h * c) / 2;
+  return [x - hw, y - hh, x + hw, y + hh];
+}
+
+/** (D566) Whether a point is on a label `w` by `h` centred at x, y and turned by `angle` degrees (with `pad` pixels round it). */
+export function onTurnedLabel(px: number, py: number, x: number, y: number, w: number, h: number, angle: number, pad = 0): boolean {
+  const r = (-angle * Math.PI) / 180, dx = px - x, dy = py - y;
+  const u = dx * Math.cos(r) - dy * Math.sin(r), v = dx * Math.sin(r) + dy * Math.cos(r);
+  return Math.abs(u) <= w / 2 + pad && Math.abs(v) <= h / 2 + pad;
+}
+
+/** (D566) Where the handle that turns a label is drawn: just past the end of its text, along it. */
+export function turnHandleAt(x: number, y: number, w: number, size: number, angle: number): [number, number] {
+  const r = (angle * Math.PI) / 180, d = w / 2 + Math.max(10, size * 0.6);
+  return [x + d * Math.cos(r), y + d * Math.sin(r)];
+}
+
+/** (D566) The turn of a label whose handle is dragged to a point (degrees; within 4° of level: level; Shift: in steps of 15°). */
+export function turnTowards(px: number, py: number, x: number, y: number, steps = false): number {
+  let a = (Math.atan2(py - y, px - x) * 180) / Math.PI;
+  if (steps) a = Math.round(a / 15) * 15;
+  else if (Math.abs(a) < 4) a = 0;
+  return Math.round(a * 10) / 10;
+}
+
+/** (D566) Settings of a label that are its place, not its look. */
+export const LABEL_PLACE_KEYS: readonly string[] = ['at', 'angle'];
 
 export const DEFAULT_LABEL_STYLE: LabelStyle = {
   font: 'Segoe UI', weight: 600, italic: false, uppercase: false, letterSpacing: 0,
