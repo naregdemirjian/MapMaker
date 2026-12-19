@@ -23,11 +23,15 @@ export type StoryItem =
   | ItemBase & { kind: 'picture'; file: string; w: number; h: number; caption: string; reference: boolean; opacity: number; border: string; radius: number; /** (D522) The file's name, for lists. */ name?: string }
   | ItemBase & { kind: 'note'; w: number; title: string; text: string; file: string; fill: string; border: string; color: string; size: number; radius: number }
   | ItemBase & { kind: 'text'; text: string; size: number; color: string; font: string; bold: boolean; italic: boolean; align: 'start' | 'middle' | 'end' }
+  /** (D627) A heading that follows the story line: its name when `text` is empty; a line under it says the years and how many events (`sub`). */
+  | ItemBase & { kind: 'title'; text: string; sub: boolean; size: number; color: string; font: string; bold: boolean; italic: boolean; align: 'start' | 'middle' | 'end' }
+  /** (D627) A key that follows the story line: its lines (each group) and the types of events with their colour and icon. `rows`: most in a column. */
+  | ItemBase & { kind: 'key'; heading: string; lines: boolean; types: boolean; size: number; rows: number; color: string; fill: string; border: string; radius: number }
   | { id: string; kind: 'link'; from: StoryEnd; to: StoryEnd; curve: number; color: string; width: number; dash: 'solid' | 'dashed' | 'dotted'; arrow: 'none' | 'end' | 'both'; label: string };
 export type StoryItemKind = StoryItem['kind'];
 
 /** One event's look of its own in a story line. Anything left out follows the story line's look. */
-export interface EventLook { color?: string; shape?: string; size?: number; hidden?: boolean; name?: string; card?: 'on' | 'off'; side?: 'above' | 'below'; nameColor?: string; apart?: boolean }
+export interface EventLook { color?: string; shape?: string; size?: number; hidden?: boolean; name?: string; card?: 'on' | 'off'; side?: 'above' | 'below'; nameColor?: string; apart?: boolean; /** (D627) Words quoted on its card, in italics. */ quote?: string }
 /** One line's look of its own (a group's, or the single line). */
 export interface LineLook { color?: string; width?: number; dash?: 'solid' | 'dashed' | 'dotted'; hidden?: boolean }
 
@@ -37,6 +41,10 @@ export interface LineLook { color?: string; width?: number; dash?: 'solid' | 'da
  * section begins, or to the end of the story). On the story line it is drawn instead of its event.
  */
 export interface StorySection { id: string; name: string; event?: string; start?: number; end?: number; color?: string }
+
+/** (D627) The page a saved picture is made for: a size (see ui/story-pages.ts), turned upright or not, and the margin (a share of the page's shorter side). */
+export interface StoryPage { size: string; portrait: boolean; margin: number }
+export const DEFAULT_PAGE: StoryPage = { size: 'a4', portrait: false, margin: 0.06 };
 
 export interface StorySettings {
   lines: 'one' | 'groups';
@@ -54,9 +62,13 @@ export interface StorySettings {
   items: StoryItem[];
   /** (D623) Its sections (none in story lines kept before). */
   sections: StorySection[];
+  /** (D627) An icon for each type of event (by the type's id), drawn on its stops. None in story lines kept before. */
+  typeLooks: Record<string, { icon?: string }>;
+  /** (D627) The page "Save on the page" makes the picture for. */
+  page: StoryPage;
 }
 
-export const DEFAULT_STORY: StorySettings = { lines: 'one', ruler: 'even', folded: [], variants: 'hide', theme: 'night', style: {}, looks: {}, lineLooks: {}, items: [], sections: [] };
+export const DEFAULT_STORY: StorySettings = { lines: 'one', ruler: 'even', folded: [], variants: 'hide', theme: 'night', style: {}, looks: {}, lineLooks: {}, items: [], sections: [], typeLooks: {}, page: DEFAULT_PAGE };
 
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 /** (D623) Sections as kept: anything malformed left out. */
@@ -70,6 +82,21 @@ function readSections(got: unknown): StorySection[] {
     out.push({ id: x.id, name: typeof x.name === 'string' ? x.name : '', ...(event ? { event } : { start: x.start, ...(isNum(x.end) ? { end: x.end } : {}) }), ...(typeof x.color === 'string' && x.color ? { color: x.color } : {}) });
   }
   return out;
+}
+
+/** (D627) Icons of types as kept: anything malformed left out. */
+function readTypeLooks(got: unknown): Record<string, { icon?: string }> {
+  const out: Record<string, { icon?: string }> = {};
+  if (!got || typeof got !== 'object') return out;
+  for (const [k, v] of Object.entries(got as Record<string, unknown>)) {
+    const icon = v && typeof v === 'object' ? (v as { icon?: unknown }).icon : undefined;
+    if (typeof icon === 'string' && icon) out[k] = { icon };
+  }
+  return out;
+}
+function readPage(got: unknown): StoryPage {
+  const g = (got && typeof got === 'object' ? got : {}) as Partial<StoryPage>;
+  return { size: typeof g.size === 'string' ? g.size : DEFAULT_PAGE.size, portrait: g.portrait === true, margin: isNum(g.margin) ? Math.max(0, Math.min(0.25, g.margin)) : DEFAULT_PAGE.margin };
 }
 
 /** (D623) A section where it lies, in years (t1 null: to the end of the story), named. */
@@ -118,6 +145,8 @@ export function storySettings(world: World, id: string | null): StorySettings {
     lineLooks: got.lineLooks && typeof got.lineLooks === 'object' ? got.lineLooks : {},
     items: Array.isArray(got.items) ? got.items.filter((x) => x && typeof x === 'object' && typeof x.id === 'string') : [],
     sections: readSections(got.sections),
+    typeLooks: readTypeLooks(got.typeLooks),
+    page: readPage(got.page),
   };
 }
 
@@ -136,6 +165,17 @@ export function saveStory(world: World, id: string | null, change: (s: StorySett
     const sid = newId('story');
     tx.insert('story', { id: sid, name: 'Story line', created_seq: tx.world.nextSeq('story'), settings: next });
     return sid;
+  });
+}
+
+/** (D627) A new story line that starts from settings given (a ready-made chart's): one undo step. */
+export function createStoryWith(world: World, name: string, settings: StorySettings): CommandResult<string> {
+  const n = name.trim();
+  if (!n) throw new Error('Give the story line a name.');
+  return run(world, `New story line "${n}"`, (tx) => {
+    const id = newId('story');
+    tx.insert('story', { id, name: n, created_seq: tx.world.nextSeq('story'), settings: JSON.stringify(settings) });
+    return id;
   });
 }
 
@@ -171,6 +211,8 @@ export function newItem(kind: StoryItemKind, at: { t: number; y: number }, extra
   const made: StoryItem = kind === 'picture' ? { ...base, kind, file: '', w: 260, h: 180, caption: '', reference: false, opacity: 1, border: '#00000000', radius: 4 }
     : kind === 'note' ? { ...base, kind, w: 220, title: 'A note', text: '', file: '', fill: '', border: '', color: '', size: 13, radius: 8 }
     : kind === 'text' ? { ...base, kind, text: 'A title', size: 28, color: '', font: 'serif', bold: true, italic: false, align: 'start' }
+    : kind === 'title' ? { ...base, kind, text: '', sub: true, size: 34, color: '', font: 'serif', bold: true, italic: false, align: 'start' }
+    : kind === 'key' ? { ...base, kind, heading: 'Key', lines: true, types: true, size: 12, rows: 8, color: '', fill: '', border: '', radius: 8 }
     : { id, kind: 'link', from: at, to: { t: at.t, y: at.y + 60 }, curve: 0.2, color: '', width: 2, dash: 'dashed', arrow: 'end', label: '' };
   return { ...made, ...extra } as StoryItem;
 }
