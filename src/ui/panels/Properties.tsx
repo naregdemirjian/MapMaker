@@ -90,13 +90,13 @@ function MapSetup() {
         {/* (space-8, mapstudio-131) A solar system's distances here too (a way to see it, not a step of Undo). */}
         {currentSpace && spaceSettingsOf(currentSpace)?.catalogue === 'solar' && s.seenSpace(currentSpace)?.layout !== 'side-by-side' && <SolarScale spaceId={currentSpace.id} scale={s.seenSpace(currentSpace)?.scale === 'true' ? 'true' : 'compressed'} />}
         {currentSpace && spaceSettingsOf(currentSpace)?.galaxy?.kind === 'invented' && (
-          <button className="link pad-link" onClick={() => s.set({ dialog: 'galaxy-studio', studioSpaceId: currentSpace.id })} data-testid="open-galaxy-studio" title="Its shape, arms and star systems, in the Galaxy Studio">Edit the galaxy…</button>
+          <button className="small prop-act" onClick={() => s.set({ dialog: 'galaxy-studio', studioSpaceId: currentSpace.id })} data-testid="open-galaxy-studio" title="Its shape, arms and star systems, in the Galaxy Studio">Edit the galaxy…</button>
         )}
         {/* (planets-28) The Planet Studio from every page, not only Map Studio. */}
         {currentSpace && simOf(currentSpace) && <OpenPlanetStudio spaceId={currentSpace.id} />}
         {/* (mapstudio-123) The Terrain tool named where the map is described, besides its icon and key T. */}
         {currentSpace && source && currentSpace.kind === 'sphere' && !isSpaceMap(currentSpace) && !isGeologicalMap(currentSpace) && s.pageNow() === 'map' && s.tool !== 'sculpt' && (
-          <button className="link pad-link" onClick={() => s.set({ tool: 'sculpt' })} title="Raise and lower ground, draw ranges, valleys, rivers, paint land and sea (the Terrain tool, T)" data-testid="shape-terrain">Shape the terrain (T)</button>
+          <button className="small prop-act" onClick={() => s.set({ tool: 'sculpt' })} title="Raise and lower ground, draw ranges, valleys, rivers, paint land and sea (the Terrain tool, T)" data-testid="shape-terrain">Shape the terrain (T)</button>
         )}
         {/* (D530, mapstudio-6; planets-10) A blank planet given land of its own; a generated one's land made again. */}
         {currentSpace && !isGeologicalMap(currentSpace) && !isSpaceMap(currentSpace) && <PlanetLand spaceId={currentSpace.id} />}
@@ -137,7 +137,7 @@ function mapKindLine(sp: MapSpaceRow): string {
 
 /** (planets-28) The Planet Studio opened on a simulated planet's map. */
 function OpenPlanetStudio({ spaceId }: { spaceId: string }) {
-  return <button className="link pad-link" onClick={() => store.set({ dialog: 'planet-studio', studioSpaceId: spaceId })} data-testid="open-planet-studio" title="Change the planet's star, orbit, air, water or history, and simulate again">Open in the Planet Studio…</button>;
+  return <button className="small prop-act" onClick={() => store.set({ dialog: 'planet-studio', studioSpaceId: spaceId })} data-testid="open-planet-studio" title="Change the planet's star, orbit, air, water or history, and simulate again">Open in the Planet Studio…</button>;
 }
 
 /**
@@ -157,7 +157,7 @@ function PlanetLand({ spaceId }: { spaceId: string }) {
   const start = () => { setParams(was ?? planetParamsOf({ seed: newSeed(), preset: 'earthlike' })); setOpen(true); };
   if (!open || !params) return (
     <div className="planet-land-offer">
-      <button className="link pad-link" onClick={start} data-testid="planet-land-open" title={blank ? 'Continents, seas and mountains for this planet, from sliders, as a generated planet has (what you drew stays)' : 'Its continents, seas and mountains made again from the sliders, seed and preview it was made with'}>{blank ? 'Give it land…' : 'Change this planet\'s land…'}</button>
+      <button className="small prop-act" onClick={start} data-testid="planet-land-open" title={blank ? 'Continents, seas and mountains for this planet, from sliders, as a generated planet has (what you drew stays)' : 'Its continents, seas and mountains made again from the sliders, seed and preview it was made with'}>{blank ? 'Give it land…' : 'Change this planet\'s land…'}</button>
       {blank && <div className="muted small-note">A blank planet is all sea: give it land here, or draw on it in History.</div>}
     </div>
   );
@@ -253,7 +253,7 @@ function GroupPanel({ id }: { id: string }) {
         {!members.length && <p className="muted">Nothing yet: choose countries, right-click, Move to "{g.name}".</p>}
         {/* (D547, properties-35) All its members chosen, the group still shown: the right-click menu and Delete act on them. */}
         {members.length > 1 && (allChosen
-          ? <p className="muted small-text" data-testid="group-all-chosen">All {members.length} chosen on the map. <button className="link" onClick={() => s.set({ multi: null })}>Choose none</button></p>
+          ? <p className="muted small-text" data-testid="group-all-chosen">All {members.length} chosen on the map. <button className="small" onClick={() => s.set({ multi: null })}>Choose none</button></p>
           : <button className="small" onClick={() => s.set({ multi: { kind: 'entity', ids: members.map((e) => e.id) } })} data-testid="group-select-all">Select all {members.length}</button>)}
       </PropGroup>
       {/* (D547, properties-49) Deleting looks the same everywhere: a red button at the foot. */}
@@ -773,8 +773,8 @@ function EntityPanel({ id }: { id: string }) {
           {r.time ? <><span className="date">{fmt(r.time)}</span><span className="cut">{r.label}</span></> : <span className="cut">{r.label}</span>}
         </div>
       ))}
-      {shown.length < rows.length && <button className="link" onClick={() => setAllChanges(true)} data-testid="entity-changes-all">Show all ({rows.length})</button>}
-      {allChanges && rows.length > NEAREST + 1 && <button className="link" onClick={() => setAllChanges(false)}>Only the nearest</button>}
+      {shown.length < rows.length && <button className="small" onClick={() => setAllChanges(true)} data-testid="entity-changes-all">Show all ({rows.length})</button>}
+      {allChanges && rows.length > NEAREST + 1 && <button className="small" onClick={() => setAllChanges(false)}>Only the nearest</button>}
       {!changes.length && <div className="muted">None yet.</div>}
       {/* (D549, properties-62) The two rarer parts folded under "More". */}
       <details className="more-fold" data-testid="entity-territory-more"><summary>More</summary>

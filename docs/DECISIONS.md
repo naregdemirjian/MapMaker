@@ -61,6 +61,22 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D608. Actions are buttons, links only jumps (words-155; 19 December 2026)
+
+**Why.** Interface review: some actions were blue text links (in Properties, under the lists) and others buttons, with
+no clear rule ("Change…" a link beside a "+ Moon" button).
+
+**Plan.** What the user sees: what changes something or opens a window to change it is a small button; what goes
+somewhere (another page ↗, another map's Open, a country's name, a date, "go there", ← back) stays a blue link.
+Changed: Properties' "Edit the galaxy…", "Shape the terrain (T)", "Open in the Planet Studio…", the planet's land
+offer, "Choose none", "Show all (n)" and "Only the nearest"; the links of maps: "Link this map to another…", "Change
+the link…", "Unlink", "Place it", "Create a map of it", "Link a map to it…"; a system's "Change…"; the Events list's
+"show all"; the star map inspector's "give that name back", "+ New group…", "Select these n too". Kept as links: the
+jumps, the windows' ⧉ and Credits. Could break: a row that now wraps (the buttons are a little wider).
+
+**Checked.** Type check; `npm test` (new `test/buttons-links.test.ts`: the actions are buttons, the jumps links);
+build; one look at Map Studio's Properties in the test browser.
+
 ### D607. Timeline, Story line, Table and Outline as one row of tabs (timeline-136; 19 December 2026)
 
 **Why.** Interface review: the four ways to see the events were reached by two different switches: Tracks or Story

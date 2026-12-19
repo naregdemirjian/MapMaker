@@ -341,7 +341,7 @@ export function ListPanel({ list }: { list: ListKind }) {
       )}
       {/* (D519, scale-9) Events hidden by the group filter said under the filter box, not after the last event. */}
       {on('events') && hiddenEvents > 0 && (
-        <div className="muted pad" data-testid="events-hidden">{hiddenEvents} hidden by the group filter · <button className="link" onClick={() => s.set({ eventFilter: null })}>show all</button></div>
+        <div className="muted pad" data-testid="events-hidden">{hiddenEvents} hidden by the group filter · <button className="small" onClick={() => s.set({ eventFilter: null })}>show all</button></div>
       )}
       <div className="lists">
       {on('maps') && <Section title="Maps" onAdd={() => s.openGallery()} addLabel="Map" addHint="Choose a kind of map in the New map window" quiet>
