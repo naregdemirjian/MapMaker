@@ -958,7 +958,7 @@ export class AppStore {
   /** Many things of a flat map chosen at once (D396): Shift and a box, or Shift and a click, with Select. */
   flatMany: string[] = [];
   /** Connect (D398) on a flat map: the places the line is to pass, while its way is tried. */
-  flatConnect: { space: string; points: number[] } | null = null;
+  flatConnect: { space: string; points: number[]; /** (D635) Handed over from the road pen's tick: back to the road pen when kept or given up. */ from?: 'roads' } | null = null;
   /** Fill (D400) on a flat map: the area being filled while it is tried; `inset`: its outline lies so far inside the middles of the streets round it (a block clicked). */
   flatFill: { space: string; outline: number[]; inset: number; /** The remembered fill being changed (D407): its things count as not there. */ again?: string } | null = null;
   /** Strip (D409): the line the bands are tried along. */

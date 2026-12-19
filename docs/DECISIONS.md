@@ -61,6 +61,33 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D635. Flat maps, later plan step 8: starts of plain land, and Connect on the road pen (19 December 2026)
+
+**Why.** The plan's step 8, and the user's rule (D387): no whole town from one button. So the starts are plain land only.
+
+**What.**
+- The gallery's flat and region cards get a row "Start with": Empty (as before), Landscape, Island, Coast, Valley,
+  Open ground. A start is the Ground tool's own recipe with a seed (`domain/flat-starts.ts`: hills and ridges, island,
+  coast to one edge by the seed, river valley), made in the same step as the map: one Undo takes the whole map back.
+  The Ground tool is set to the recipe and variant, so "Another one" and every setting stay the user's. City maps
+  have no starts. Empty is chosen again after each map.
+- Open ground: gentle hills leaning from one side to the other, one river from the high side to the far edge (its
+  valley cut a little), and four woods clear of the river. Nothing else: no roads, houses or names.
+- Road pen: a tick "Find the way round hills". With it, the points clicked go to Connect (D398) in the road's kind
+  and width; the way found is shown; Keep (Enter) lays it as one ordinary road and the pen returns; Esc gives up and
+  returns. Off (the default, and every kept map): the pen draws as before. Connect stays under "more makers" too.
+
+**Checked.** Type check; `npm test` 1,414 pass (4 new: every start with two seeds, island and coast sea shares,
+open ground's river crossing for 3 seeds and nothing built, one undo); build; test browser at 1,916 x 1,118
+(scale 2): each start twice, no errors; a road over a landscape with the tick: 4.85 km against 4.59 km straight, steepest 6.9 %,
+kept as one road, pen back; without the tick a plain road. Pictures: flat/8-starts/.
+
+**Tried and mended.** The first river of Open ground ran out of the near edge (noise hills larger than the lean):
+the lean is now 2.2 times the relief and the source sits further in.
+
+**Not done.** Region maps get the same starts at their own size (not looked at in pictures); the variant is chosen
+by lot, not typed in the gallery.
+
 ### D631. Flat maps, later step 1a: the looks' drawn parts (19 December 2026)
 
 **Why.** Old map, Blueprint and Film were colours only (`docs/FLAT_MAPS_LATER_PLAN.md` 1a). A look should also be drawn

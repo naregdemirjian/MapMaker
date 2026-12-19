@@ -14,7 +14,7 @@ export interface FlatToolState {
   ground: { mode: 'brush' | 'make'; brush: GroundBrush; radius: number; strength: number; recipe: GroundRecipe; seed: number; relief: number; /** (flatcity-79) Typed by the user: else it follows the map's size. */ reliefSet?: boolean };
   water: { mode: 'river' | 'stream' | 'lake' | 'draw-lake'; follow: 'downhill' | 'line'; source: number; mouth: number; carve: number; rise: number };
   land: { cover: string };
-  roads: { mode: 'road' | 'grid'; cls: string; width: number; straight: boolean; join: boolean; bridges: boolean; spacing: number; angle: number; /** (citybuild-26) The street grid's own kind (Street at first). */ gridCls?: string };
+  roads: { mode: 'road' | 'grid'; cls: string; width: number; straight: boolean; join: boolean; bridges: boolean; spacing: number; angle: number; /** (D635) The road pen's tick "Find the way round hills": the points clicked go through Connect. */ findWay?: boolean; /** (citybuild-26) The street grid's own kind (Street at first). */ gridCls?: string };
   buildings: { mode: 'draw' | 'block' | 'along'; cls: string; frontage: number; depth: number; gap: number; /** (citybuild-6) Fill a block: a block clicked, or drawn round by hand. */ pick?: boolean };
   symbols: { sym: string; size: number };
   /** Names: the kind and text of a name placed by a click; and naming from a list (D412): the list, and how. */
