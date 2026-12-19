@@ -26,7 +26,7 @@ import { CountryLookSection, LayerLookSection } from '../components/LookEditor.t
 import { CountryBordersSection, LayerBordersSection } from '../components/BorderEditor.tsx';
 import { CharacterSection, placementMode } from '../components/Characters.tsx';
 import { changeSpanText } from '../components/RecordLength.tsx';
-import { ChangePanel, changesOf, describeEffect, animationName, changeOwners, aboutKm2, momentText } from '../components/ChangePanel.tsx';
+import { ChangePanel, changesOf, describeEffect, animationName, changeOwners, changeRings, aboutKm2, momentText } from '../components/ChangePanel.tsx';
 import { eventScreenSeconds, eventTransitionLook, TRANSITION_LOOKS } from '../../presentation/sequence.ts';
 import { CountryHistorySection } from '../components/CountryHistory.tsx';
 import { NamesSection, renameFromAsked } from '../components/Names.tsx';
@@ -457,7 +457,8 @@ function MapPanel() {
     <div className="panel" data-testid="map-panel">
       <h3 className="name-top"><NameInPlace value={sp.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => renameMap(wd, sp.id, n))} testId="map-name" title="The map's name: click to change it" /></h3>
       {brief ? <>
-        <p className="muted" data-testid="map-panel-hint">Click a country, a city or an event to see it here.</p>
+        {/* (shell-4) On the Timeline page, nothing chosen: one quiet line, the story's numbers and + New event only. */}
+        <p className="muted" data-testid="map-panel-hint">{page === 'timeline' ? 'Choose an event to see it here.' : 'Click a country, a city or an event to see it here.'}</p>
         {page === 'history' && <div className="map-brief">
           {guide}
           <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio…</button>
@@ -465,9 +466,9 @@ function MapPanel() {
         {page === 'timeline' && <StorySummary />}
         {/* (D550, properties-58) A new event in view on the Timeline page, at the date viewed. */}
         {page === 'timeline' && <button className="small" onClick={() => s.set({ dialog: 'new-event' })} data-testid="map-new-event" title="A new event starting on the date viewed (Ctrl+E)">+ New event on {momentText(s.time)}…</button>}
-        <PropGroup id="map:about" title="About this map" folded>{about}</PropGroup>
+        {page !== 'timeline' && <PropGroup id="map:about" title="About this map" folded>{about}</PropGroup>}
       </> : about}
-      <StartGroup />
+      {!(brief && page === 'timeline') && <StartGroup />}
       {studio && <button className="link faint-credits" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources" title="Where the map's data comes from (also Help › Data sources and credits…)">Credits</button>}
     </div>
   );
@@ -891,7 +892,7 @@ function EventPanel({ id }: { id: string }) {
         return (
           <div key={f.id} className="effect">
             <div className="change-line">
-              <button className="change-row" onClick={() => s.set({ selection: { kind: 'change', id: f.id } })} data-testid="change-row" title="Its animation, how long it takes and its border shifts, in Properties">
+              <button className="change-row" onClick={() => s.set({ selection: { kind: 'change', id: f.id }, hoverLand: null })} onPointerEnter={() => s.set({ hoverLand: changeRings(s, f) })} onPointerLeave={() => s.hoverLand && s.set({ hoverLand: null })} data-testid="change-row" title="Its animation, how long it takes and its border shifts, in Properties">
                 {isUntracked(f) && <span className="date">{momentText(fromStore(f.at_day!, f.at_ms ?? 0))} · </span>}{describeEffect(s, f)}
               </button>
               {base && isUntracked(f) && <button className="small" onClick={() => s.setTime(fromStore(f.at_day!, f.at_ms ?? 0))}>Go to</button>}

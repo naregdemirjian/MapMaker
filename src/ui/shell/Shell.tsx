@@ -182,6 +182,21 @@ function framingVisits(): number {
 const FOOTER_KEY = 'mapmaker.viewMenuOpened', FOOTER_TIMES = 3;
 function openedTimes(): number { try { return Number(localStorage.getItem(FOOTER_KEY)) || 0; } catch { return 0; } }
 
+// (looks-96) A drawing tool's long help in the status line the first few times it is taken; then its name and key,
+// the help behind a ? (counted per tool, on this computer).
+const TOOL_SEEN_KEY = 'mapmaker.toolHintSeen', TOOL_HINT_TIMES = 4;
+function toolSeen(): Record<string, number> { try { return JSON.parse(localStorage.getItem(TOOL_SEEN_KEY) ?? '{}') as Record<string, number>; } catch { return {}; } }
+function useToolSeen(id: string | undefined): number {
+  const [n, setN] = useState(() => (id ? toolSeen()[id] ?? 0 : 0));
+  useEffect(() => {
+    if (!id || id === 'select') return;
+    const all = toolSeen(), now = (all[id] ?? 0) + 1;
+    setN(now - 1);
+    try { localStorage.setItem(TOOL_SEEN_KEY, JSON.stringify({ ...all, [id]: now })); } catch { /* not kept */ }
+  }, [id]);
+  return n;
+}
+
 /** Along the bottom: what the tool in hand does (or the page, where there are no tools), and the state of the history. */
 export function StatusBar() {
   const s = useStore();
@@ -191,7 +206,8 @@ export function StatusBar() {
   const globeHere = s.globeShown() && page !== 'timeline';
   const solarGlobe = globeHere && globeScope(s.world?.get('map_space', s.spaceId)) === 'solar';
   // (D500, shell-42) With help texts off the line names the page or the tool in hand only; its hint waits behind a ?.
-  const quiet = !useHelp().on;
+  const seen = useToolSeen(s.tool);
+  const quiet = !useHelp().on || (!!tool && tool.id !== 'select' && !presents(page) && hasTools(page) && !globeHere && seen >= TOOL_HINT_TIMES);
   const hint = (
         // (present-70, D529) With no shot chosen, how to choose one; the framing hint steps aside after a few visits.
         presents(page) ? (!s.shotId ? 'Choose a shot on the left, or make one with + Shot.' : framingVisits() > 5 ? <><b>Presentation</b> · {page === 'shots' ? 'Shots' : 'Export'}</> : <>Drag to frame; drag the title, date and boxes to place them.<Help text="Drag and scroll to frame the shot; drag the title, date and boxes to place." /></>)

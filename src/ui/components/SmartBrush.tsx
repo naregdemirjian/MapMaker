@@ -71,7 +71,7 @@ export function SmartAdjustPanel() {
   const strategic = s.smart.mode === 'strategic';
   const outline = a.lines.every((l) => l.closed);
   return (
-    <div className="smart-adjust" data-testid="smart-adjust" onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`smart-adjust${s.pending?.kind === 'paint' && s.pending.smart ? ' with-question' : ''}`} data-testid="smart-adjust" onPointerDown={(e) => e.stopPropagation()}>
       <div className="smart-adjust-head">
         <strong>{strategic ? 'Strategic brush' : 'Geography-aware brush'}</strong>
         <span className="muted" data-testid="smart-status">
@@ -87,11 +87,12 @@ export function SmartAdjustPanel() {
           {!outline && <button className="small" onClick={() => s.set({ adjust: { ...a, side: a.side === 1 ? -1 : 1, result: null } })} data-testid="smart-swap">Swap sides</button>}
         </div>
       )}
-      <div className="modal-actions">
+      {/* (dialogs-43) With the question of what a drawing means open, its window applies the line: one step. */}
+      {s.pending?.kind === 'paint' && s.pending.smart ? <div className="muted small-note" data-testid="smart-in-question">Choose the line and what it means in the window at the side.</div> : <div className="modal-actions">
         <button onClick={() => s.adjustFinish('cancel')} data-testid="smart-cancel">Cancel <span className="key">Esc</span></button>
         <button onClick={() => s.adjustFinish('drawn')} data-testid="smart-keep">Keep my line</button>
         <button className="primary" disabled={!a.result} onClick={() => s.adjustFinish('adjusted')} data-testid="smart-use">Use this line <span className="key">Enter</span></button>
-      </div>
+      </div>}
     </div>
   );
 }

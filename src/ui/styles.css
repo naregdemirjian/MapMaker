@@ -806,7 +806,7 @@ label.indent { margin-left: 24px; }
 .type-row input[type=color] { width: 32px; height: 24px; padding: 0; border: none; background: none; }
 /* The Timeline studio's own panels (D241): narrow, so each type and branch takes two lines. */
 .type-table.compact { max-height: none; overflow: visible; }
-.type-table.compact .type-row { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "color name count" "spread spread length" "actions actions actions"; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.type-table.compact .type-row { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "color name count" "spread spread spread" "length length length" "actions actions actions"; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .type-table.compact .type-row > :nth-child(1) { grid-area: color; }
 .type-table.compact .type-row > :nth-child(2) { grid-area: name; min-width: 0; }
 .type-table.compact .type-row > :nth-child(3) { grid-area: spread; min-width: 0; }
@@ -940,6 +940,8 @@ table.et .et-type select { padding: 1px 4px; font-size: 12px; max-width: 140px; 
 table.et .et-shots { text-align: right; }
 .type-color { display: flex; align-items: center; gap: 2px; }
 .type-length { display: flex; gap: 4px; }
+.type-spread, .type-lasts { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.type-table.compact .type-lasts { flex-direction: row; align-items: center; gap: 6px; }
 .type-length input { width: 66px; }
 .type-length select { flex: 1; min-width: 0; }
 .type-actions { align-items: center; } .type-actions > button { margin: 0; vertical-align: middle; } /* (dialogs-156, D556) Copy and Delete on one line */
@@ -2574,3 +2576,15 @@ label.check:has(> .check-why) { flex-wrap: wrap; } label.check .check-why { flex
 input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 /* (dialogs-154, D556) A group's colour as a dot, unlike the tick box beside it. */
 .group-checks .swatch { width: 9px; height: 9px; border-radius: 50%; border: none; }
+/* (dialogs-124) Headings inside windows in one look: small capitals, quiet (the window's title stays large). */
+.modal h3, .modal h4, .modal thead th, .modal .type-row.head { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.modal h3, .modal h4 { margin: 12px 0 6px; }
+.modal .prop-body h3, .modal .prop-body h4, .modal .dataset h4 { text-transform: none; letter-spacing: 0; font-size: inherit; color: inherit; }
+/* (dialogs-44) What a restore takes back, asked under its row. */
+.version-row, .modal .list .row:has(.restore-ask) { flex-wrap: wrap; }
+.restore-ask { flex-basis: 100%; margin: 6px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2, rgba(128,128,128,0.08)); display: flex; flex-direction: column; gap: 4px; }
+.restore-changes { margin: 0; padding-left: 18px; font-size: 12px; }
+.restore-ask .buttons { justify-content: flex-end; }
+.smart-line-choice { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
+.type-table.compact .type-length input { width: 84px; }
+.smart-adjust.with-question { right: auto; left: 10px; }

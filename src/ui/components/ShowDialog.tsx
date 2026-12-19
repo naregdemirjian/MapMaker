@@ -29,7 +29,7 @@ export const sliderToLake = (v: number) => {
 
 /** (D533, looks-60) In a window, or in the Looks panel as "The map itself". */
 function Wrap({ inPanel, close, children }: { inPanel?: boolean; close: () => void; children: React.ReactNode }) {
-  return inPanel ? <div className="show-in-panel" data-testid="show-panel">{children}</div> : <DialogFrame title={'What is shown'} testId="show-dialog" onClose={close} beside>{children}</DialogFrame>;
+  return inPanel ? <div className="show-in-panel" data-testid="show-panel">{children}</div> : <DialogFrame title={'What the map shows'} testId="show-dialog" onClose={close} beside>{children}</DialogFrame>;
 }
 
 export function ShowDialog({ inPanel }: { inPanel?: boolean } = {}) {

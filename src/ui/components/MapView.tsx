@@ -91,6 +91,7 @@ import { flatten, hitTest, splitPiece, moveAnchor, moveHandle, mirror, type Anch
 import { wheelPixels, touchpadOn, spaceHeld, spaceUsed } from '../gestures.ts';
 import { openMenu, entityMenu } from './ContextMenu.tsx';
 import { vertexAnswered } from './Dialogs.tsx';
+import { keptAnswer } from '../answers.ts';
 
 type Drag =
   | { kind: 'none' }
@@ -1181,6 +1182,17 @@ export function MapView() {
       ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.setLineDash([7, 5]); ctx.stroke(shape);
       ctx.restore();
     }
+    // (properties-44) The land of the change the pointer rests on in Properties, outlined.
+    if (s.hoverLand?.length && document.querySelector('.change-row:hover')) {
+      const shape = new Path2D();
+      for (const r of s.hoverLand) { const q = toScreen(r); if (q.length < 3) continue; shape.moveTo(q[0][0], q[0][1]); for (const p of q.slice(1)) shape.lineTo(p[0], p[1]); shape.closePath(); }
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,209,102,0.22)'; ctx.fill(shape, 'evenodd');
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(10,16,24,0.85)'; ctx.lineWidth = 3.5; ctx.stroke(shape);
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.8; ctx.stroke(shape);
+      ctx.restore();
+    }
     // The zones a country's land would be divided into (D223), while the dialog asks: each in a colour of its own, cut
     // to the country's land, with its edges.
     const zd = s.dialog === 'zones' ? s.zonesDraft : null;
@@ -1330,7 +1342,7 @@ export function MapView() {
   /** Whether a pointer is over the other side of a side-by-side comparison (it only moves the map). */
   const onOtherSide = (e: { clientX: number }) => side && e.clientX - canvasRef.current!.getBoundingClientRect().left > frame.w;
 
-  function finishShape(screenRings: Pt[][], originScreen: Pt) {
+  function finishShape(screenRings: Pt[][], originScreen: Pt, smart = false) {
     const w = store.world!;
     const rings: ReturnType<typeof lonLatToVec>[][] = [];
     for (const r of screenRings) {
@@ -1356,7 +1368,7 @@ export function MapView() {
       }))) strokeNote(store.paintValue, ev.id);
       return;
     }
-    store.set({ pending: { kind: 'paint', spaceId: store.spaceId, layerId, rings, value: store.paintValue, sample: sampleLL, origin, snap: snapRadians() } });
+    store.set({ pending: { kind: 'paint', spaceId: store.spaceId, layerId, rings, value: store.paintValue, sample: sampleLL, origin, snap: snapRadians(), ...(smart ? { smart: true } : {}) } });
   }
 
   const snapRadians = () => Math.max(5e-9, 4 * radiansPerPixel(view));
@@ -2291,6 +2303,12 @@ export function MapView() {
       if (!store.smart.on) { altPins.current = []; finishShape(loops, screen[0]); force((n) => n + 1); return; }
       const origin = d.points[0];
       const back = (r: Pt[]) => r.map((q) => screenToLonLat(view, q[0], q[1])).filter((q): q is [number, number] => !!q);
+      // (dialogs-43) When the question of what it means will be asked, the adjusted line and the question are one
+      // step: the question opens at once (with the line as drawn), the line is tuned beside it, Apply uses either.
+      if (!store.recordEventId && !keptAnswer('paint')) {
+        startAdjust('lasso', loops.map((l) => ({ stroke: back(l), closed: true })), () => {});
+        if (store.adjust) { finishShape(loops, screen[0], true); force((n) => n + 1); return; }
+      }
       startAdjust('lasso', loops.map((l) => ({ stroke: back(l), closed: true })), (lines) => {
         if (!lines) return;
         const now = act.current;
@@ -2431,7 +2449,7 @@ export function MapView() {
       if (!presentation && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA' && brushKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); force((n) => n + 1); return; }
       if (!presentation && flatKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); force((n) => n + 1); return; }
       // (A line shown adjusted by the smart brush: Enter uses it, Esc drops the drawing.)
-      if (store.adjust && (e.key === 'Enter' || e.key === 'Escape')) {
+      if (store.adjust && !(store.pending?.kind === 'paint' && store.pending.smart) && (e.key === 'Enter' || e.key === 'Escape')) {
         if (tag === 'TEXTAREA') return;
         e.preventDefault();
         store.adjustFinish(e.key === 'Enter' ? (store.adjust.result ? 'adjusted' : 'drawn') : 'cancel');

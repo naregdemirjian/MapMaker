@@ -185,7 +185,7 @@ export type MeasureEnd = { starId: string } | { x: number; y: number };
 export interface ContextMenu { x: number; y: number; starId: string | null; at: [number, number] | null }
 
 export type PendingEdit =
-  | { kind: 'paint'; spaceId: string; layerId: string; rings: Vec3[][]; value: string | null; sample: [number, number] | null; origin: [number, number]; snap: number; draftId?: string; give?: ReachGive }
+  | { kind: 'paint'; spaceId: string; layerId: string; rings: Vec3[][]; value: string | null; sample: [number, number] | null; origin: [number, number]; snap: number; draftId?: string; give?: ReachGive; smart?: boolean }
   /** A border point dragged: moved for all time (refused with `blocked` when that would cross a border), or from the date viewed (D77). */
   | { kind: 'vertex'; spaceId: string; vertexId: number; to: Vec3; layerId?: string | null; blocked?: string | null }
   /** An area, line or point drawn with the features tool: a new feature, or a new shape for one (`reshape`). Parts in longitude, latitude. */
@@ -955,6 +955,8 @@ export class AppStore {
   reach: { mode: 'advance' | 'buffer' | 'zones'; km: number; mind: number } = { mode: 'advance', km: 50, mind: 0.6 };
   /** A country's land being divided among its cities (D223), while the dialog for it is open. */
   zonesDraft: ZonesDraft | null = null;
+  /** (properties-44) The land of the change a pointer rests on in Properties, outlined on the map (rings as lon, lat). */
+  hoverLand: Array<Array<[number, number]>> | null = null;
   /** The region picker (D78): which regions are offered, and those chosen (indices into them). */
   regionLevel: 'regions' | 'countries' = 'regions';
   regionPicks: number[] = [];

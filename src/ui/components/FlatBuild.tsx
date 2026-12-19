@@ -791,6 +791,39 @@ export function FlatThingProperties({ id }: { id: string }) {
   );
 }
 
+/**
+ * (looks-52) A flat or city map's thing chosen on the Looks page: what sets its look (its kind, its width, its colour),
+ * the same settings as in Properties; colours a kind takes from the map's look are one click away.
+ */
+export function FlatThingLooks({ id }: { id: string }) {
+  const s = useStore();
+  const here = useFlat();
+  const t = thingById(s.world!, id);
+  if (!here || !t) return <div className="muted pad">That is no longer on the map.</div>;
+  const up = (patch: Record<string, unknown>, label: string) => s.execute((w) => updateThing(w, t.id, { props: patch }, label));
+  return (
+    <div className="flat-thing flat-thing-looks" data-testid="flat-thing-looks">
+      <h3>{t.name || t.kind}</h3>
+      {t.kind === 'road' && <>
+        <label>Kind<select value={roadClass(t.props.cls).id} onChange={(e) => up({ cls: e.target.value, width: undefined }, 'Change the road')}>{kindOptions(s.world!, 'road', t.props.cls)}</select></label>
+        <label>Width (m)<NumberField min={0.5} step={0.5} def={roadClass(t.props.cls).width} value={Number(t.props.width ?? roadClass(t.props.cls).width)} onCommit={(n) => up({ width: num(String(n), 0.5, 500, 8) }, 'Change the width')} testId="flat-looks-road-width" /></label>
+      </>}
+      {t.kind === 'river' && <div className="two">
+        <label>At its source (m)<NumberField min={0.5} def={2} value={Number(t.props.source ?? 2)} onCommit={(n) => up({ source: num(String(n), 0.5, 20000, 2) }, 'Change the river')} /></label>
+        <label>At its mouth (m)<NumberField min={0.5} def={12} value={Number(t.props.mouth ?? 12)} onCommit={(n) => up({ mouth: num(String(n), 0.5, 20000, 12) }, 'Change the river')} /></label>
+      </div>}
+      {t.kind === 'area' && <label>Kind<select value={coverOf(t.props.cover).id} onChange={(e) => up({ cover: e.target.value }, 'Change the land')}>{kindOptions(s.world!, 'area', t.props.cover)}</select></label>}
+      {t.kind === 'building' && <>
+        <label>Kind<select value={buildingClass(t.props.cls).id} onChange={(e) => up({ cls: e.target.value }, 'Change the building')}>{kindOptions(s.world!, 'building', t.props.cls)}</select></label>
+        <label>Colour<input type="color" value={String(t.props.colour ?? buildingClass(t.props.cls).colour ?? '#8f7b69')} onChange={(e) => up({ colour: e.target.value }, 'Change the colour')} data-testid="flat-looks-building-colour" /></label>
+      </>}
+      {t.kind === 'symbol' && <label>Colour<input type="color" value={String(t.props.colour ?? '#2b2620')} onChange={(e) => up({ colour: e.target.value }, 'Change the colour')} /></label>}
+      <p className="muted small-hint">{t.kind === 'building' || t.kind === 'symbol' ? 'Its kind\'s other colours' : 'Its colours'} come from the map's look.</p>
+      <button className="small" onClick={() => s.set({ dialog: 'flat-look' })} data-testid="flat-looks-map-look">The map's look…</button>
+    </div>
+  );
+}
+
 function OwnPicture({ value, onChange }: { value: string; onChange: (file: string) => void }) {
   const s = useStore();
   const upload = async (file: File | undefined) => { if (!file || !s.projectId) return; try { onChange((await Api.uploadAsset(s.projectId, file)).file); } catch (e) { s.toast((e as Error).message, 'error'); } };

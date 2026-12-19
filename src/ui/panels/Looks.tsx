@@ -23,6 +23,8 @@ import { CharacterIconSection } from '../components/CharacterIcons.tsx';
 import { CityAlwaysShown } from '../components/Characters.tsx';
 import { FeatureLookSection } from '../components/Features.tsx';
 import { DrawingLooks, drawingNow } from './DrawingLooks.tsx';
+import { FlatThingLooks } from '../components/FlatBuild.tsx';
+import { RiverLooks } from '../components/RiverPanel.tsx';
 import { AllLabelsSection, AllCitiesSection, Slider } from '../components/LabelStyles.tsx';
 import { UnitSection } from '../components/CharacterIcons.tsx';
 import { SkyLookDialog } from '../components/SkyLook.tsx';
@@ -200,6 +202,8 @@ function EntityLooks({ id }: { id: string }) {
       {e.type_id === 'settlement' && <PropGroup id="entity:showing" title="Dot and name">
         <EntityColour id={id} />
         {!quick && <CityMarker id={id} />}
+        {/* (looks-8) A symbol or a picture of its own, in place of the dot, as a person's. */}
+        {!quick && <CharacterIconSection id={id} city />}
         <CityAlwaysShown id={id} />
         {/* (looks-10) How all cities are drawn. */}
         <button className="small link" onClick={() => { if (s.pageNow() === 'looks') s.set({ selection: null, multi: null, designAll: 'cities' }); else s.set({ dialog: 'label-style' }); }} data-testid="looks-all-cities">How all cities are drawn…</button>
@@ -500,7 +504,10 @@ export function LooksPanel() {
       {sel?.kind === 'feature' && <FeatureLooks id={sel.id} />}
       {sel?.kind === 'event' && <EventLooks id={sel.id} />}
       {sel?.kind === 'group' && <GroupLooks id={sel.id} />}
-      {sel && sel.kind !== 'entity' && sel.kind !== 'layer' && sel.kind !== 'feature' && sel.kind !== 'event' && sel.kind !== 'group' && <Hint />}
+      {/* (looks-52) A flat or city map's thing, or a river drawn on the map: its widths and colours. */}
+      {sel?.kind === 'flat' && <div className="panel"><FlatThingLooks id={sel.id} /></div>}
+      {sel?.kind === 'river' && <div className="panel"><RiverLooks id={sel.id} spaceId={sel.spaceId} /></div>}
+      {sel && sel.kind !== 'entity' && sel.kind !== 'layer' && sel.kind !== 'feature' && sel.kind !== 'event' && sel.kind !== 'group' && sel.kind !== 'flat' && sel.kind !== 'river' && <Hint />}
     </div>
   );
 }

@@ -104,7 +104,7 @@ export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
       <div className="modal wide" role="dialog" aria-label="Add today's cities" data-testid="add-cities">
         <div className="modal-head"><h2>Add today's cities</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
         <LeftOff draft={form} />
-        <p className="muted"><Help text={'7,289 present-day cities (Natural Earth), editable like yours; narrow later in What is shown.'} /></p>
+        <p className="muted"><Help text={'7,289 present-day cities (Natural Earth), editable like yours; narrow later in What the map shows.'} /></p>
         {error && <p className="error">{error}</p>}
         {!all && !error && <p className="muted">Loading…</p>}
         {all && <>
