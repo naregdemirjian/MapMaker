@@ -8,7 +8,7 @@ change it when the user changes a wish.
 - **The work is on the branch `claude/youthful-lovelace-81yw8i`** (14 December): every line folded there, to D481
   (D482). A pull request to `main` waits for the user. Base work on it, or on a branch from it named here.
   **`claude/new-features`** (16 December): D483 on.
-- **The interface review** (D485, D493, `docs/research/ui-review/`): 2,017 points; built to D622, 3 left (plan:
+- **The interface review** (D485, D493, `docs/research/ui-review/`): 2,017 points; built to D622; 2 left (the Galaxy Studio's) (plan:
   `docs/UI_REVIEW_PLAN.md`, D486). Check a screen there first.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
@@ -95,7 +95,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **Galaxy maps (D434, D435, D487)**: 3D photographs. **Galaxy Studio** (D488, `docs/research/galaxy-studio/`):
   another session's (leave it alone); steps 1–5c done (D489–D491, D900–D907).
 - **Star maps with borders (D452 to D482, `docs/STAR_MAPS_PLAN.md`)**: flat, in light-years, a screen of their own
-  (`src/ui/star/`); beside the 3D star maps (D110). Which to keep is the user's to say.
+  (`src/ui/star/`); beside the 3D star maps (D110). Both kept (the user, 19 December).
 
 ## The user
 

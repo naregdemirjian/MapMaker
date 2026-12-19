@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**1999 done, 15 not kept, 3 to do** of 2017.
+**2000 done, 15 not kept, 2 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -48,7 +48,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 3f.6 | Space maps, planets and the Galaxy Studio | 31 | 31 |
 | 3f.7 | Space maps, planets and the Galaxy Studio | 30 | 30 |
 | 3g.1 | Star maps | 35 | 35 |
-| 3g.2 | Star maps | 35 | 34 |
+| 3g.2 | Star maps | 35 | 35 |
 | 3g.3 | Star maps | 35 | 35 |
 | 3g.4 | Star maps | 34 | 34 |
 | 3h.1 | Flat maps, city maps, building a city | 31 | 31 |
@@ -1441,7 +1441,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `starmap-81` P3 change: With nothing typed, list the things used last and the common ones first, instead of a long A to Z list. — Done in step 3g.2
 - [x] `starmap-87` P3 words: The tab says 'Shots' but its panel is headed 'Presentation'; use one word for both. — Done in step 3g.2
 - [x] `starmap-88` P3 words: Give the jump-to-start and jump-to-end buttons tips that say what they do. — Done in step 3g.2
-- [ ] `starmap-89` P3 fault: The date stamp on the preview shows wide gaps between its words ('1   January   2010'); check it on the user's…
+- [x] `starmap-89` P3 fault: The date stamp on the preview shows wide gaps between its words ('1   January   2010'); check it on the user's… — The user, 19 December: the date spacing looks good on their computer
 - [x] `starmap-92` P3 change: Make the left panel narrow in Shots, where it holds only one line per shot, so the preview gets more room. — Done in step 3g.2
 - [x] `starmap-93` P3 add: Show 'Last change: … Undo' in the studios too; there the last change is named only in the Undo button's tip. — Done in step 3g.2
 - [-] `starmap-94` P3 add: Add an example with a finished star map with borders (powers, a few changes, a shot), so a first visit shows w… — example projects (the user's wish)
