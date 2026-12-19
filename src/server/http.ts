@@ -14,6 +14,7 @@ import { PosterFile, TileSetFile, type PosterSettings } from '../export/poster-f
 import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRelief, saveRelief } from './foundations.ts';
 import { CloseupStore, CLOSE_TILE_LIMIT } from './closeups.ts';
 import { readKept, changeKept } from './kept-settings.ts';
+import { Presence } from './presence.ts';
 import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-prepare.ts';
 import { EXAMPLES } from '../examples/index.ts';
 import { startStill, writeStillRows, finishStill, abortStill, type StillJob, type StillSettings } from '../export/still.ts';
@@ -181,6 +182,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     } catch { return null; }
   };
 
+  const presence = new Presence();
   const closeups = new CloseupStore(opts.closeupDir ?? join(opts.projectsDir, '.planet-closeups'), opts.closeupCap);
   const stills = new Map<string, StillJob>();
 
@@ -334,6 +336,23 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (!body.name || !body.name.trim()) throw new HttpError(400, 'Give the project a name.');
       return send(res, 200, registry.rename(id, body.name));
     }
+    // (D613, continuity-27) Which windows have it open: asked before opening, said every 15 seconds while open, and gone
+    // (a beacon as a window closes: always a POST, `gone`). Each answer says how many other windows work on it.
+    if (action === 'presence') {
+      const win = url.searchParams.get('window') ?? '';
+      if (!/^[\w-]{1,40}$/.test(win)) throw new HttpError(400, 'Which window?');
+      if (method === 'POST') {
+        const body = await json<{ looking?: boolean; gone?: boolean }>(req);
+        if (body.gone) presence.gone(id, win); else presence.here(id, win, !!body.looking);
+      } else if (method === 'DELETE') presence.gone(id, win);
+      else if (method !== 'GET') throw new HttpError(405, 'Not here');
+      return send(res, 200, { others: presence.others(id, win) });
+    }
+    // (D614, continuity-29) Save a copy elsewhere: the whole project into a folder the user chose.
+    if (action === 'copy-to' && method === 'POST') {
+      const body = await json<{ folder?: string }>(req);
+      return send(res, 200, registry.copyTo(id, String(body.folder ?? '')));
+    }
     if (action === 'duplicate' && method === 'POST') return send(res, 201, registry.duplicate(id));
     if (action === 'delete' && method === 'POST') return send(res, 200, registry.remove(id));
     if (action === 'details' && method === 'GET') return send(res, 200, registry.details(id));
@@ -349,6 +368,13 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       // (`?own=1`: a picture the user chose, D373; made a JPEG of at most 1,280 × 720 by the app before it is sent.)
       const own = url.searchParams.get('own') === '1';
       if (method === 'PUT') { registry.saveThumbnail(id, await readBody(req, 8 * 1024 * 1024), own); return send(res, 200, { ok: true }); }
+      // (D612, continuity-28) The picture sent by the closing window's beacon (always a POST): the app's own, a JPEG.
+      if (method === 'POST' && !own) {
+        const bytes = await readBody(req, 256 * 1024);
+        if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new HttpError(400, 'Not a picture.');
+        if (!registry.hasOwnThumbnail(id)) registry.saveThumbnail(id, bytes);
+        return send(res, 200, { ok: true });
+      }
       if (method === 'DELETE' && own) { registry.removeOwnThumbnail(id); return send(res, 200, { ok: true }); }
     }
     const db = registry.get(id);

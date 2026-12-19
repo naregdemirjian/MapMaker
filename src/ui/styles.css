@@ -650,6 +650,7 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
 .messages-list li.done .messages-mark { color: var(--accent-text); }
 .window-complaint { display: flex; align-items: flex-start; gap: 8px; justify-content: space-between; margin: 8px 0 0; padding: 6px 6px 6px 10px; border: 1px solid var(--danger-line); border-left: 3px solid var(--danger); background: var(--danger-bg); color: var(--danger-text); border-radius: 3px; font-size: 12.5px; }
 .not-saving-bar { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 62; display: flex; align-items: center; gap: 10px; padding: 4px 6px 4px 12px; background: var(--danger-bg); border: 1px solid var(--danger-line); border-top: none; border-radius: 0 0 4px 4px; font-size: 12.5px; }
+.not-saving-bar.looking-bar { background: var(--panel); border-color: var(--accent-line, var(--line)); }
 .offline-still { color: var(--danger-text); margin-top: 0; }
 .offline-unsaved ul { margin: 4px 0 8px; padding-left: 18px; max-height: 140px; overflow-y: auto; }
 .messages-list .messages-text { flex: 1; min-width: 0; word-break: break-word; }

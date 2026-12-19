@@ -61,6 +61,62 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D614. Save a copy elsewhere (continuity-29; 19 December 2026)
+
+**Plan.** What the user sees: in File › Versions and backups, beside "Back up now", "Save a copy elsewhere…": a folder
+is chosen (a USB stick, a synced folder; the one chosen last time offered first) and the whole project, its versions
+and all its backups, is copied there in one step as "<Name>.mapmaker"; a message says where, and that the folder can be
+dropped on the Projects window to open it on another computer (D616). How: the service copies the database as it is
+(its own connection, `VACUUM INTO`), the versions and backups (keeping their times, which date them) and the pictures
+into a half-made folder beside the target, then puts it in place; a copy made there before is replaced only once the
+new one is whole. What could break: Map Maker's own projects folder chosen (refused: Duplicate is for that), a folder
+inside the project (refused), a folder of that name that is no project (refused, nothing touched); exports are not
+copied (films can be large; they are made again from the project).
+
+**What.** `ProjectRegistry.copyTo`, the service's `copy-to` call, `Api.copyProjectTo`; the button in `VersionsDialog`
+(where the computer has no folder picker, the folder is typed).
+
+**Checked.** `test/copy-elsewhere.test.ts` (the copy opens as a project with its change, versions and every backup with
+its time; a second copy replaces the first, nothing half-made left; the three refusals).
+
+### D613. One project open in two windows: said, and offered to only look (continuity-27; 19 December 2026)
+
+**Plan.** What the user sees: opening a project that another window (another tab, or the browser version beside the
+desktop app) has open asks first: "“Atlas” is open in another window", with Only look (the default), Work on it here
+and Cancel. Only looking, a line at the top says so, with "Work on it here" (asked again if the other window still has
+it; the project is read again first); every change is refused with a note. A window working on a project hears within
+15 seconds that another works on it too: a red line at the top, with "Only look here". How: each window says to the
+service every 15 seconds that it has its project open (and whether only looking), and that it has gone when it closes
+the project or the page goes (by beacon); the service counts the other windows working on it (`server/presence.ts`; one
+not heard from for 45 seconds is gone). The window keeps its name across a reload (in the tab's storage), so reloading
+is not taken for a second window. What could break: a reload asking about itself (the kept name); a closed window still
+counted (45 seconds at most); opening from the Projects window (the question shows there too).
+
+**What.** `Presence` and the `presence` call of the service; `Api.presence`, `WINDOW_ID`; the store's `elsewhere`,
+`lookingOnly`, `alsoOpen`, `workHere`, `sayPresence`; `execute` and Undo/Redo refuse while only looking;
+`ElsewhereNotice` in Dialogs.
+
+**Checked.** `test/presence.test.ts`. A scratch browser run, two windows on one project: the second asked (picture
+looked at), Only look: the line, a change refused (nothing changed); both working: the first window's red line; gone
+once the second closed; a reload not asked about itself.
+
+### D612. A fresh picture when the window closes or reloads (continuity-28; 19 December 2026)
+
+**Plan.** What the user sees: a project left by closing or reloading the window shows on its Projects tile as it was
+at that moment, not as at the last pause in work (pictures every ten minutes) or a bare globe. How: the usual picture
+is drawn anew and takes a second, longer than a closing page has; so as the page goes (`pagehide`) the map already on
+screen (the largest map canvas) is drawn small at once (480 × 270, its middle), made a JPEG of at most 60 KB and sent
+by beacon, which the browser sends even as the page goes. What could break: a map not yet drawn (only after 3 seconds
+open); a picture the user chose (left alone, by the page and by the service); a beacon's 64 KB limit (the quality is
+lowered until it fits).
+
+**What.** `thumbnailOnLeave` in `ui/thumbnail.ts` (with `cover-crop.ts`); the service takes a POST of the app's own
+picture (a JPEG, at most 256 KB) and keeps it unless the user chose one.
+
+**Checked.** `test/thumbnail-leave.test.ts` (the crop; the service keeps a JPEG, refuses other bytes, leaves the user's
+own). A scratch browser run: a new Earth project reloaded after five seconds: its picture written as the page went
+(18 KB), seen on its tile.
+
 ### D611. The desktop app's settings not tied to its address (continuity-11; 19 December 2026)
 
 **Plan.** What the user sees: nothing, except that layouts, views, places and choices stay as they were when the desktop

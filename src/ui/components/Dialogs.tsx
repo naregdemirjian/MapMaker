@@ -576,6 +576,25 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
     await refresh();
     s.result('Backup written.');
   };
+  // (D614, continuity-29) The whole project (versions and backups with it) copied into a folder elsewhere in one step:
+  // a USB stick, a synced folder. The folder chosen last time is offered first; a copy made there before is replaced.
+  const copyElsewhere = async () => {
+    const KEY = `mapmaker.copyTo.${id}`;
+    let last: string | undefined;
+    try { last = localStorage.getItem(KEY) ?? undefined; } catch { /* none kept */ }
+    let folder: string | null = null;
+    try { folder = (await Api.chooseFolder(last)).path; } catch {
+      // (No folder picker on this computer: the folder typed.)
+      folder = await s.askText('Save a copy elsewhere', 'The folder to put the copy in (a USB stick, a synced folder)', last ?? '', 'Save the copy');
+    }
+    if (!folder?.trim()) return;
+    try {
+      if (!other) await s.flush();
+      const r = await Api.copyProjectTo(id!, folder.trim());
+      try { localStorage.setItem(KEY, folder.trim()); } catch { /* not kept */ }
+      s.result(`A copy of the whole project, its versions and backups, is in ${r.dir}${r.replaced ? ' (the copy made there before was replaced)' : ''}. To open it on another computer, drop that folder on the Projects window.`);
+    } catch (e) { s.toast(`The copy could not be saved: ${why(e)}`, 'error'); }
+  };
   const showFolder = async () => {
     try { await Api.showFolder(id!, 'project'); } catch (e) { s.toast(`The project's folder could not be shown: ${why(e)}`, 'error'); }
   };
@@ -657,6 +676,7 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
       <div className="list">{backups.map((b) => <div key={b.file} className="row" title={`${(b.bytes / 1024).toFixed(0)} KB`}><span>{new Date(b.created_at).toLocaleString()}</span><button className="small" onClick={() => restoreBackup(b)}>Restore</button>{askBox(b.file)}</div>)}{!backups.length && !unread && <div className="muted">No backups yet.</div>}{unread && <div className="muted">The backups could not be read: {unread}</div>}</div>
       <div className="modal-actions">
         <button onClick={backUp}>Back up now</button>
+        <button onClick={() => void copyElsewhere()} title="Copy the whole project, with its versions and backups, into a folder elsewhere: a USB stick or a synced folder, so that a broken disk does not take every copy" data-testid="versions-copy">Save a copy elsewhere…</button>
         {/* (dialogs-77, dialogs-127) The folder in a small ⋯ menu, named as everywhere: Show in folder. */}
         <button className="small" aria-label="More" title="More" data-testid="versions-more"
           onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => undefined }, [{ label: 'Show in folder', run: () => void showFolder(), testId: 'versions-show-folder' }]); }}>⋯</button>
@@ -841,6 +861,46 @@ export function OfflineNotice() {
       </div>
     </div>
   );
+}
+
+/**
+ * (D613, continuity-27) A project open in another window: asked before it opens here (only look, or work on it here),
+ * and, while it is open, a line at the top saying it is only looked at here, or that another window works on it too.
+ */
+export function ElsewhereNotice() {
+  const s = useStore();
+  const ask = s.elsewhere;
+  if (ask) {
+    const name = s.projects.find((p) => p.id === ask.id)?.name ?? ask.id;
+    return (
+      <div className="modal-back blocking">
+        <div className="modal" role="alertdialog" aria-label="Open in another window" data-testid="elsewhere-ask">
+          <div className="modal-head"><h2>“{name}” is open in another window</h2></div>
+          <p>Changes made in two windows at once throw each other away: each change in one makes the next one in the other be lost.</p>
+          <p className="muted">Look at it here without changing anything, or close it in the other window and work on it here.</p>
+          <div className="modal-actions">
+            <button onClick={() => ask.resolve(null)} data-testid="elsewhere-cancel">Cancel</button>
+            <button onClick={() => ask.resolve('work')} title="Open it here to change it: then change it in one window only" data-testid="elsewhere-work">Work on it here</button>
+            <button className="primary" autoFocus onClick={() => ask.resolve('look')} data-testid="elsewhere-look">Only look</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  if (!s.projectId) return null;
+  if (s.lookingOnly) return (
+    <div className="not-saving-bar looking-bar" role="status" data-testid="looking-bar">
+      <span>Only looking: this project is open in another window, so nothing is changed here.</span>
+      <button className="small" onClick={() => void s.workHere()} data-testid="looking-work">Work on it here</button>
+    </div>
+  );
+  if (s.alsoOpen > 0) return (
+    <div className="not-saving-bar" role="alert" data-testid="also-open-bar">
+      <span>This project is open in another window too: changes made in both throw each other away.</span>
+      <button className="small" onClick={() => s.set({ lookingOnly: true })} title="Change nothing here; work in the other window" data-testid="also-open-look">Only look here</button>
+    </div>
+  );
+  return null;
 }
 
 export { store };

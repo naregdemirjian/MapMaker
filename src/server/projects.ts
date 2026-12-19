@@ -1,7 +1,7 @@
 // The folder of projects. Each project is a folder "<Name>.mapmaker" holding project.db,
 // versions/, backups/ and exports/. Copying the folder moves the whole project.
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ProjectDb, isHealthyDatabase, listBackups } from './db.ts';
 import { BASE_EVENT_ID, type MapSpaceRow } from '../world-model/schema.ts';
@@ -200,6 +200,44 @@ export class ProjectRegistry {
     if (existsSync(join(from, 'versions'))) cpSync(join(from, 'versions'), join(dir, 'versions'), { recursive: true });
     for (const f of [THUMB, OWN_THUMB]) if (existsSync(join(from, f))) copyFileSync(join(from, f), join(dir, f));
     return { id: copy, name: copy, dir, modified: statSync(join(dir, 'project.db')).mtime.toISOString() };
+  }
+
+  /**
+   * (D614, continuity-29) The whole project (its world, versions, backups and pictures; not its exports) copied into a
+   * folder elsewhere (a USB stick, a synced folder) in one step, as "<Name>.mapmaker". A copy made there before is
+   * replaced (only once the new one is whole). Map Maker's own projects folder, or the project's own, is refused.
+   */
+  copyTo(id: string, folder: string): { dir: string; replaced: boolean } {
+    const from = this.existing(id);
+    if (!folder || !isAbsolute(folder) || !existsSync(folder) || !statSync(folder).isDirectory()) throw Object.assign(new Error('That folder cannot be found.'), { status: 400 });
+    const there = resolve(folder), root = resolve(this.root);
+    if (there === root) throw Object.assign(new Error('That is Map Maker\'s own projects folder: choose a folder elsewhere (or use Duplicate on the Projects window).'), { status: 400 });
+    if (there === resolve(from) || there.startsWith(resolve(from) + sep)) throw Object.assign(new Error('That folder is inside the project itself: choose one elsewhere.'), { status: 400 });
+    const target = join(there, safeFolderName(id) + EXT);
+    const part = `${target}.part-${process.pid}`;
+    rmSync(part, { recursive: true, force: true });
+    mkdirSync(part, { recursive: true });
+    try {
+      // (The database as it is now, open or not, on a connection of its own.)
+      const db = new DatabaseSync(join(from, 'project.db'));
+      try { db.prepare('VACUUM INTO ?').run(join(part, 'project.db')); } finally { db.close(); }
+      // (The backups keep their times: their dates are read from them.)
+      for (const d of ['versions', 'backups']) if (existsSync(join(from, d))) cpSync(join(from, d), join(part, d), { recursive: true, preserveTimestamps: true });
+      for (const f of [THUMB, OWN_THUMB, 'drafts.json']) if (existsSync(join(from, f))) copyFileSync(join(from, f), join(part, f));
+    } catch (e) {
+      rmSync(part, { recursive: true, force: true });
+      throw Object.assign(new Error(`The copy could not be written there: ${(e as Error).message}`), { status: 400 });
+    }
+    let replaced = false;
+    if (existsSync(target)) {
+      if (!existsSync(join(target, 'project.db'))) { rmSync(part, { recursive: true, force: true }); throw Object.assign(new Error(`There is already a folder called “${safeFolderName(id) + EXT}” there that is not a project.`), { status: 409 }); }
+      const old = `${target}.old-${process.pid}`;
+      renameSync(target, old);
+      renameSync(part, target);
+      rmSync(old, { recursive: true, force: true });
+      replaced = true;
+    } else renameSync(part, target);
+    return { dir: target, replaced };
   }
 
   /** A project moved to Recently deleted, where it is kept for 30 days and can be restored. */

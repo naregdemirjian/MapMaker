@@ -17,7 +17,7 @@ import { App } from './App.tsx';
 import { installNumberScrub } from './number-scrub.ts';
 import { installKeepTyped } from './keep-typed.ts';
 import { applyUiSize } from './ui-size.ts';
-import { windowClosing } from './api.ts';
+import { windowClosing, WINDOW_ID } from './api.ts';
 import { store } from './store.ts';
 import { guardWindow, jobsNow, resetJobs } from './jobs.ts';
 import { watchHeights } from './components/PrepareHeights.tsx';
@@ -304,6 +304,13 @@ installKeepTyped(document, window, { begin: () => store.beginGesture(), end: () 
 setInterval(() => { if (document.visibilityState === 'visible') void store.checkService(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void store.checkService(); });
 watchThumbnails();
+// (D613, continuity-27) This window says every 15 seconds that it has its project open (and hears of others working on
+// it), and that it has gone as the page goes.
+setInterval(() => store.sayPresence(), 15_000);
+window.addEventListener('pagehide', () => {
+  const id = store.projectId;
+  if (id) navigator.sendBeacon?.(`/api/projects/${encodeURIComponent(id)}/presence?window=${WINDOW_ID}`, new Blob([JSON.stringify({ gone: true })], { type: 'application/json' }));
+});
 // (D502, continuity-7) Closing the window while long jobs run asks first (the desktop app in its own words).
 guardWindow(() => store.appDesktop);
 watchHeights();
