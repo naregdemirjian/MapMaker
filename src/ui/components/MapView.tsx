@@ -52,6 +52,7 @@ import { compare, fromStore, gregorian, formatYear } from '../../core-time/index
 import { basemapSourceOf, shown, minLakeKm2, terrainLook, seaLevelPoints, planetOf, sculptOf, terrainSourceOf, isPaleoEarth, simOf } from '../../world-model/world-settings.ts';
 import { stampsAt, OUTLINE_TOOLS, isRoundTip, tipped } from '../../terrain/sculpt.ts';
 import { sculpted } from '../../terrain/sculpt-cache.ts';
+import { strokeAtScreen, strokeDistance, movedPath, scaledStroke, strokeCentre, resizeHandle } from '../../terrain/stroke-edit.ts';
 import { simplifyStroke, type RiverShape } from '../../terrain/river-course.ts';
 import { paintedCover } from '../../terrain/cover.ts';
 import { riversSoon } from '../../terrain/river-cache.ts';
@@ -132,7 +133,10 @@ type Drag =
   // A point of a river chosen (D220), dragged to a new place (map positions; the river is worked out again when let go).
   | { kind: 'river-point'; id: string; index: number; path: Array<[number, number]>; x: number; y: number; moved: number }
   // A disaster chosen (D363), dragged by its mark to a new place (a map position; moved when let go).
-  | { kind: 'disaster-move'; id: string; at: [number, number]; x: number; y: number; moved: number };
+  | { kind: 'disaster-move'; id: string; at: [number, number]; x: number; y: number; moved: number }
+  // (D565) A stroke of the sculpting brush chosen, moved whole or resized by its handle (map positions; worked out again
+  // when let go): its path and brush width as they would be.
+  | { kind: 'stroke-edit'; id: string; mode: 'move' | 'size'; from: [number, number]; centre: Pt; d0: number; base: Array<[number, number]>; baseKm: number; path: Array<[number, number]>; radiusKm: number; x: number; y: number; moved: number };
 
 /** Where the shot preview last drew its texts and the events box (frame pixels), to pick them up. */
 let overlayRects: OverlayRect[] = [];
@@ -222,6 +226,40 @@ function chosenRiver() {
   const s = store, sel = s.selection;
   if (sel?.kind !== 'river' || sel.spaceId !== s.spaceId || !s.world) return null;
   return sculptOf(s.world.get('map_space', s.spaceId)).find((st) => st.id === sel.id && st.tool === 'river') ?? null;
+}
+
+/** (D565) The stroke of the sculpting brush chosen on this map (not a river), if one is. */
+function chosenStroke() {
+  const s = store, sel = s.selection;
+  if (sel?.kind !== 'stroke' || sel.spaceId !== s.spaceId || !s.world) return null;
+  return sculptOf(s.world.get('map_space', s.spaceId)).find((st) => st.id === sel.id && st.tool !== 'river') ?? null;
+}
+
+/** (D565) Kilometres to screen pixels on this map. */
+const pxPerKm = (v: View) => 1 / (radiansPerPixel(v) * ((store.world?.get('map_space', store.spaceId)?.radius_m ?? 6371008.8) / 1000));
+
+/** (D565) A chosen stroke shown: its line dashed, the ground its brush reached faintly, and its handle for resizing. */
+function drawStrokeGuide(ctx: CanvasRenderingContext2D, v: View, tool: string, path: Array<[number, number]>, radiusKm: number): void {
+  const q = path.map(([lon, lat]) => lonLatToScreen(v, lon, lat));
+  const r = Math.max(2, radiusKm * pxPerKm(v));
+  const closed = OUTLINE_TOOLS.includes(tool as never);
+  const line = () => {
+    ctx.beginPath();
+    let on = false;
+    for (const p of q) { if (!p) { on = false; continue; } if (on) ctx.lineTo(p[0], p[1]); else { ctx.moveTo(p[0], p[1]); on = true; } }
+    if (closed && q[0] && on) ctx.lineTo(q[0][0], q[0][1]);
+  };
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (!closed && r < 600) {
+    line(); ctx.lineWidth = r * 2; ctx.strokeStyle = 'rgba(255, 209, 102, 0.16)'; ctx.stroke();
+    if (q.length === 1 && q[0]) { ctx.beginPath(); ctx.arc(q[0][0], q[0][1], r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255, 209, 102, 0.16)'; ctx.fill(); }
+  }
+  line(); ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.setLineDash([5, 4]); ctx.stroke();
+  ctx.setLineDash([]);
+  const h = resizeHandle(path, (ll) => lonLatToScreen(v, ll[0], ll[1]), closed ? 0 : r);
+  if (h) { ctx.fillStyle = '#ffd166'; ctx.strokeStyle = 'rgba(16, 22, 29, 0.85)'; ctx.lineWidth = 1.2; ctx.fillRect(h[0] - 5, h[1] - 5, 10, 10); ctx.strokeRect(h[0] - 5, h[1] - 5, 10, 10); }
+  ctx.restore();
 }
 
 function eraseBorders(stroke: Pt[], view: View): void {
@@ -788,6 +826,10 @@ export function MapView() {
     const riverPts = dr.kind === 'river-point' ? dr.path : chosenRiver()?.path ?? null;
     if (riverPts) drawRiverGuide(ctx, v, riverPts, dr.kind === 'river-point' ? dr.index : -1, null);
     if (s.tool === 'sculpt' && s.riverDraft.length) drawRiverGuide(ctx, v, s.riverDraft, -1, cursor);
+    // (D565) A stroke of the sculpting brush chosen: its line and handle (as it would be, while moved or resized).
+    const chosenSt = dr.kind === 'stroke-edit' ? null : chosenStroke();
+    if (dr.kind === 'stroke-edit') { const st = chosenStroke(); if (st) drawStrokeGuide(ctx, v, st.tool, dr.path, dr.radiusKm); }
+    else if (chosenSt) drawStrokeGuide(ctx, v, chosenSt.tool, chosenSt.path, chosenSt.radiusKm);
     // (D381) A flat map's line or area being drawn, its brush, the thing chosen.
     if (!presentation) drawFlatOverlay(ctx, v);
     // With the Disasters tool (D363): a small mark at every disaster that has struck by the date viewed, to choose it by.
@@ -1475,6 +1517,18 @@ export function MapView() {
       }
       if (at >= 0) { drag.current = { kind: 'river-point', id: river.id, index: at, path: river.path.map(([x, y]) => [x, y] as [number, number]), x: p[0], y: p[1], moved: 0 }; return; }
     }
+    // (D565) A stroke of the sculpting brush chosen, with Select: its handle resizes it, the stroke itself is dragged whole.
+    const stroke = !presentation && e.button === 0 && s.tool === 'select' ? chosenStroke() : null;
+    if (stroke) {
+      const proj = (ll: [number, number]) => lonLatToScreen(view, ll[0], ll[1]) as Pt | null;
+      const rPx = stroke.radiusKm * pxPerKm(view), closed = OUTLINE_TOOLS.includes(stroke.tool);
+      const h = resizeHandle(stroke.path, proj, closed ? 0 : rPx);
+      const c = strokeCentre(stroke.path), cs = proj(c), ll = screenToLonLat(view, p[0], p[1]);
+      const base = { id: stroke.id, from: (ll ?? c) as [number, number], centre: (cs ?? p) as Pt, base: stroke.path.map(([x, y]) => [x, y] as [number, number]), baseKm: stroke.radiusKm, path: stroke.path.map(([x, y]) => [x, y] as [number, number]), radiusKm: stroke.radiusKm, x: p[0], y: p[1], moved: 0 };
+      if (h && cs && Math.hypot(h[0] - p[0], h[1] - p[1]) <= 9) { drag.current = { kind: 'stroke-edit', mode: 'size', d0: Math.max(1, Math.hypot(p[0] - cs[0], p[1] - cs[1])), ...base }; return; }
+      const dist = strokeDistance(stroke, proj, p);
+      if (ll && dist !== null && dist <= Math.max(8, rPx * 0.4)) { drag.current = { kind: 'stroke-edit', mode: 'move', d0: 1, ...base }; return; }
+    }
     // The river pen (D220): each click a point of the river, from its source.
     if (!presentation && e.button === 0 && s.tool === 'sculpt' && s.sculpt.tool === 'river' && s.sculpt.river.drawn === 'pen') {
       const ll = screenToLonLat(view, p[0], p[1]);
@@ -1844,6 +1898,19 @@ export function MapView() {
       if (ll && d.moved > 3) { d.at = [ll[0], ll[1]]; force((n) => n + 1); }
       return;
     }
+    if (d.kind === 'stroke-edit') {
+      d.moved = Math.max(d.moved, Math.hypot(p[0] - d.x, p[1] - d.y));
+      if (d.moved <= 3) return;
+      if (d.mode === 'move') {
+        const ll = screenToLonLat(view, p[0], p[1]);
+        if (ll) { let dLon = ll[0] - d.from[0]; dLon -= Math.round(dLon / 360) * 360; d.path = movedPath(d.base, dLon, ll[1] - d.from[1]); }
+      } else {
+        const next = scaledStroke(d.base, d.baseKm, Math.hypot(p[0] - d.centre[0], p[1] - d.centre[1]) / d.d0);
+        d.path = next.path; d.radiusKm = next.radiusKm;
+      }
+      force((n) => n + 1);
+      return;
+    }
     if (store.riverDraft.length && s.tool === 'sculpt' && !presentation) setCursor(p);
     if (d.kind === 'bz') {
       d.moved = Math.max(d.moved, Math.hypot(p[0] - d.from[0], p[1] - d.from[1]));
@@ -1958,6 +2025,11 @@ export function MapView() {
     if (d.kind === 'sculpt') { sculptStroke(d.points, d.alt); force((n) => n + 1); return; }
     if (d.kind === 'river-point') { if (d.moved > 3) store.execute((wd) => cmd.updateTerrainStamp(wd, store.spaceId, d.id, { path: d.path })); force((n) => n + 1); return; }
     if (d.kind === 'disaster-move') { if (d.moved > 3) store.execute((wd) => cmd.moveDisaster(wd, d.id, d.at)); force((n) => n + 1); return; }
+    if (d.kind === 'stroke-edit') {
+      if (d.moved > 3) store.execute((wd) => cmd.updateTerrainStamp(wd, store.spaceId, d.id, d.mode === 'move' ? { path: d.path } : { path: d.path, radiusKm: Math.round(d.radiusKm * 10) / 10 }));
+      force((n) => n + 1);
+      return;
+    }
     // A character dropped: it is there from the date being viewed (a click just selects it).
     if (d.kind === 'character') {
       setCursor(null);
@@ -2028,6 +2100,17 @@ export function MapView() {
         const at = screenToLonLat(view, d.startX, d.startY), R = (store.world!.get('map_space', store.spaceId)?.radius_m ?? 6371008.8) / 1000;
         const hit = at ? disasterAt(store.world!, store.spaceId, store.time, at[0], at[1], 10 * radiansPerPixel(view) * R, R, compare) : null;
         if (hit) { store.set({ selection: { kind: 'disaster', id: hit }, multi: null }); return; }
+      }
+      // (D565, mapstudio-56) A stroke of the sculpting brush on Map Studio's map (a mountain range, an island): near its
+      // line, or inside an outline. (A disaster's crater moves with its disaster, and is left to it.)
+      if (s.tool === 'select' && store.pageNow() === 'map') {
+        const space = store.world!.get('map_space', store.spaceId);
+        const all = space && terrainSourceOf(space) ? stampsAt(sculptOf(space), store.time) : [];
+        if (all.length) {
+          const craters = new Set([...disasterThings(store.world!).values()].map((t) => t.crater).filter((c): c is string => !!c));
+          const hitStroke = strokeAtScreen(all, (ll) => lonLatToScreen(view, ll[0], ll[1]) as Pt | null, [d.startX, d.startY], pxPerKm(view), craters);
+          if (hitStroke) { store.set({ selection: { kind: 'stroke', id: hitStroke, spaceId: store.spaceId }, multi: null }); return; }
+        }
       }
       // In the Looks studio (D251): a drawing of the country designed, under the pointer, chosen; else the country
       // holding the place designed (the sea: nothing).
@@ -2298,6 +2381,11 @@ export function MapView() {
       if ((e.key === 'Delete' || (e.key === 'Backspace' && store.tool === 'select')) && !presentation && store.selection?.kind === 'river' && (store.tool === 'select' || store.tool === 'sculpt')) {
         const r = chosenRiver();
         if (r) { e.preventDefault(); store.execute((wd) => cmd.removeTerrainStamp(wd, store.spaceId, r.id)); store.set({ selection: null }); return; }
+      }
+      // (D565) The stroke of the sculpting brush chosen: Delete takes it away (one step, which can be undone).
+      if ((e.key === 'Delete' || (e.key === 'Backspace' && store.tool === 'select')) && !presentation && store.selection?.kind === 'stroke' && store.tool === 'select') {
+        const st = chosenStroke();
+        if (st) { e.preventDefault(); store.execute((wd) => cmd.removeTerrainStamp(wd, store.spaceId, st.id)); store.set({ selection: null }); return; }
       }
       // The disaster chosen (D363): Delete takes it away (one step, which can be undone).
       if ((e.key === 'Delete' || (e.key === 'Backspace' && store.tool === 'select')) && !presentation && store.selection?.kind === 'disaster' && (store.tool === 'select' || store.tool === 'disaster')) {

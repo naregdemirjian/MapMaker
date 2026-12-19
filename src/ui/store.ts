@@ -161,6 +161,8 @@ export type Selection =
   | { kind: 'star'; id: number }
   /** A river drawn on a map (D220): its points shown to be moved, its settings in Properties. */
   | { kind: 'river'; id: string; spaceId: string }
+  /** (D565) Another stroke of the sculpting brush (a mountain range, an island): moved, resized or taken away. */
+  | { kind: 'stroke'; id: string; spaceId: string }
   /** A group of countries (D237): what it holds in Properties, its looks (over its members') in the Looks panel. */
   | { kind: 'group'; id: string }
   | { kind: 'stars'; ids: string[] }

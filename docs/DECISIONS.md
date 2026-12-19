@@ -61,6 +61,28 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D565. A stroke of the sculpted ground chosen again: moved, resized, deleted (19 December 2026)
+
+**Why.** Interface review, stage 4 (mapstudio-56): a mountain range or an island drawn earlier could be taken back only
+by Undo or 'Remove all'; rivers could already be chosen and changed (D220).
+**Plan (before building).** The user sees: with Select on Map Studio's map, a click on a stroke (near its line, or
+inside an outline) chooses it; its line shows dashed, the ground its brush reached faintly, a small square handle at its
+lower right. Dragging the stroke moves it whole; dragging the handle makes it larger or smaller about its middle (its
+path and brush width together, so a range keeps its look); Delete takes it away. Properties shows its brush, width,
+strength, Smaller, Larger, Remove. Each change is one undo step through the commands that already existed
+(`updateTerrainStamp`, `removeTerrainStamp`). What could break: clicks on the map that chose a place before (now a
+stroke under them is chosen first, only near its line), a disaster's crater (it moves with its disaster), rivers.
+**What.** `src/terrain/stroke-edit.ts` (pure): which stroke a click finds (the last made on top; within 8 px of its
+line or two fifths of its brush width; rivers and disasters' craters left out), a path moved (across the date line
+too), a stroke scaled about its middle (a twentieth to twenty times, a brush of at least 1 km), where its handle goes.
+MapView: the selection `stroke`, its guide, the drag (`stroke-edit`, worked out once when let go), Delete. Choosing
+only on Map Studio's page with Select; History keeps its clicks. `StrokePanel` beside `RiverPanel`.
+**Checked.** `test/stroke-edit.test.ts` (3 tests). In the test browser on an Earth map: a range over the Sahara chosen
+by a click, its panel shown, dragged 5° east (path moved exactly), its handle dragged out (120 to 146 km, path wider),
+Smaller, Undo, Delete, and a click on plain land still giving the place. Picture looked at: the guide is clear and
+quiet. Type check, `npm test` (1,320), build.
+**Not done.** No turning of a stroke (not asked); a stroke from a date on is changed for all its dates (as rivers).
+
 ### D564. Texts pass, list D: Earth maps, history, dialogs, panels, shell, commands, tools (18 December 2026)
 
 **Why.** Plan D486, stage 3's texts: the interface review chose shorter words (`texts-D.json`, 386 texts).
