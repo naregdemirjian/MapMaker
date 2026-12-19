@@ -253,7 +253,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
             {target === 'new-event' && <>
               <label>Event name<input ref={nameBox} value={evName} onChange={(ev) => setEvName(ev.target.value)} data-testid="new-event-name" /></label>
               <label>Type<span className="row-inline"><TypeDot typeId={evType} /><TypeSelect value={evType} onChange={(t) => { setEvType(t); typeChanged('new-event', t); }} testId="new-event-type" /></span></label>
-              <label>Ends (optional, for animated changes)<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={s.time} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="new-event-end" /></label>
+              <label title="With an end, the change can be animated over the event">Ends (optional)<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={s.time} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="new-event-end" /></label>
             </>}
             {(target !== 'new-event' ? w.get('event', target)?.end_day !== null : !!end) && (
               <label>How it spreads

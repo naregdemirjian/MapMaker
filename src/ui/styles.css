@@ -180,6 +180,14 @@ a { color: var(--accent-text); cursor: pointer; }
 .tool-strip .tool:hover:not(:disabled) { background: var(--panel2); border-color: var(--line); }
 .tool-strip .tool.on, .tool-strip .tool.on:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .tool-strip .tool svg { pointer-events: none; }
+/* (words-10) Each tool's key in a corner; short names under the icons when turned on. */
+.tool-strip .tool { position: relative; }
+.tool-strip .tool .tool-key { position: absolute; left: 2px; top: 1px; font-size: 8px; line-height: 1; opacity: 0.55; pointer-events: none; }
+.tool-strip .tool .tool-short { display: none; }
+.tool-strip.named .tool { height: 38px; flex-direction: column; gap: 1px; width: 40px; }
+.tool-strip.named .tool .tool-short { display: block; font-size: 8.5px; line-height: 1; max-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.tool-strip .tool-names-switch { margin-top: auto; width: 28px; height: 18px; padding: 0; font-size: 9px; border-color: transparent; background: none; color: var(--text2, #aaa); flex: none; }
+.tool-strip .tool-names-switch:hover { border-color: var(--line); }
 .tool-name-tip { position: fixed; z-index: 60; transform: translateY(-50%); pointer-events: none; white-space: nowrap; background: var(--panel2); border: 1px solid var(--line, #445); border-radius: 2px; padding: 2px 7px; font-size: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.4); }
 /* Stacked tools (D205): a mark at the corner; the others slide out beside it. */
 .tool-stack { position: relative; display: block; }
@@ -981,14 +989,15 @@ table.et .et-shots { text-align: right; }
 .date-field .date-input { flex: 1; min-width: 0; padding-right: 26px; }
 /* A date that stays still as it changes (SteadyDate): the field's own text hidden under it until it is typed in. */
 .date-field .date-input.steady-under { color: transparent; }
-.steady-date { position: absolute; left: 8px; right: 26px; overflow: hidden; top: 0; bottom: 0; display: flex; align-items: center; gap: 0.32em; pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); }
+.steady-date { position: absolute; left: 8px; right: 26px; overflow: hidden; top: 0; bottom: 0; display: flex; align-items: center; gap: 0.25em; pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); }
 .steady-date .sd-cell { display: inline-grid; }
 .steady-date .sd-cell > span { grid-area: 1 / 1; }
 .steady-date .sd-size { visibility: hidden; }
 /* (The year next to its month, D209: it changes width only when its number of figures does.) */
 .steady-date .sd-day .sd-text, .steady-date .sd-time .sd-text { justify-self: end; }
 .steady-date .sd-year .sd-text { justify-self: start; }
-.steady-date .sd-month .sd-text { justify-self: center; }
+/* (words-157) The month against its day ("11 April"), not centred in its cell: one gap, before the year, not two. */
+.steady-date .sd-month .sd-text { justify-self: start; }
 .date-calendar-button { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); border: none; background: transparent; color: var(--muted, var(--muted2)); padding: 2px 4px; cursor: pointer; line-height: 0; }
 .date-calendar-button:hover { color: var(--accent2); }
 .date-popover { position: absolute; top: calc(100% + 4px); right: 0; z-index: 80; width: 268px; box-sizing: border-box; background: var(--panel, #252525); border: 1px solid var(--line, #363636); border-radius: 2px; padding: 8px; box-shadow: 0 12px 32px rgba(0,0,0,0.5); outline: none; }
@@ -2155,6 +2164,7 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .tl-new-here { position: absolute; z-index: 3; }
 .tl-new-here input { width: 220px; height: 20px; padding: 0 6px; font-size: 12px; border: 2px solid #ffd166; border-radius: 3px; background: #2b2b2b; color: var(--text); }
 .tl-empty { position: absolute; left: 0; right: 0; top: 45%; text-align: center; color: var(--muted); font-size: 13px; pointer-events: none; }
+.tl-empty button { pointer-events: auto; }
 .tl-lit { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #5fd3ff; white-space: nowrap; }
 .quiet-preview { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .event-groups-here { margin: 8px 0; }
@@ -2670,3 +2680,6 @@ input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 .tool-stack .tool-stack-more { position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; padding: 0; min-width: 0; border: none; background: transparent; cursor: pointer; z-index: 2; }
 .tool-stack .tool-stack-more::after { content: ''; position: absolute; right: 2px; bottom: 2px; border: 4px solid transparent; border-right-color: var(--text2, #ccc); border-bottom-color: var(--text2, #ccc); }
 .tool-stack .tool-stack-more:hover::after, .tool-stack .tool-stack-more[aria-expanded=true]::after { border-right-color: var(--accent, #4f9bd9); border-bottom-color: var(--accent, #4f9bd9); }
+/* (words-110) An event type with no colour of its own: an empty box until one is picked. */
+.swatch.unset { border: 1px dashed var(--muted, #888); }
+input[type=color].unset { opacity: 0.35; }

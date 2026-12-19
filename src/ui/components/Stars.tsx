@@ -99,7 +99,7 @@ export function StarPanel({ id }: { id: number }) {
       <label className="inline" title={`From ${fmt(s.time)}${s.recordEventId ? ' (in the event being recorded)' : ''}; the ${solar ? 'Planets' : 'Star systems'} tool gives several at once`}>Give to…
         <select value="" onChange={(e) => { const v = e.target.value; if (v === '') return; const all = solar ? [id] : systemOf(cat, id); s.execute((w) => cmd.holdStars(w, { spaceId: s.spaceId, stars: all, entity: v === '-' ? '' : v, mode: placementMode(), label: st.name })); }} data-testid="star-give">
           <option value="">Choose…</option>
-          {holder && <option value="-">Nobody (no longer held)</option>}
+          {holder && <option value="-" title="No longer held by anyone">Nobody</option>}
           {outlinerLists(s).political.filter((o) => o.id !== holder?.id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
       </label>

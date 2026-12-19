@@ -36,11 +36,11 @@ import { fmt } from '../inputs.tsx';
  * `quiet` (D530, mapstudio-97): no heading line where the panel's tab already names it; its + stays at the right.
  * (D537, history-45) `menu`: the section's rarer actions in a small ▾ beside its + button.
  */
-function Section({ title, onAdd, addLabel, addOff, addTestId, quiet, menu, menuTestId, children }: { title: string; onAdd?: () => void; addLabel?: string; addOff?: string; addTestId?: string; quiet?: boolean; menu?: () => MenuItem[]; menuTestId?: string; children: React.ReactNode }) {
+function Section({ title, onAdd, addLabel, addHint, addOff, addTestId, quiet, menu, menuTestId, children }: { title: string; onAdd?: () => void; addLabel?: string; addHint?: string; addOff?: string; addTestId?: string; quiet?: boolean; menu?: () => MenuItem[]; menuTestId?: string; children: React.ReactNode }) {
   return (
     <section className="section">
       {/* (D538, history-98) The heading on one line, cut with … where it must be (whole on hover). */}
-      <div className={`section-head list-head${quiet ? ' quiet' : ''}`}><span className="list-title" title={title}>{quiet ? '' : title}</span>{onAdd && <button className="small" onClick={onAdd} disabled={!!addOff} title={addOff ?? addLabel} data-testid={addTestId ?? (quiet ? `add-${title.toLowerCase()}` : undefined)}>+ {addLabel ?? 'New'}</button>}
+      <div className={`section-head list-head${quiet ? ' quiet' : ''}`}><span className="list-title" title={title}>{quiet ? '' : title}</span>{onAdd && <button className="small" onClick={onAdd} disabled={!!addOff} title={addOff ?? addHint} data-testid={addTestId ?? (quiet ? `add-${title.toLowerCase()}` : undefined)}>+ {addLabel ?? 'New'}</button>}
         {menu && <button className="small list-more" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => {} }, menu(), title); }} aria-haspopup="menu" title="More for this list" data-testid={menuTestId}>▾</button>}</div>
       <div className="section-body">{children}</div>
     </section>
@@ -344,13 +344,13 @@ export function ListPanel({ list }: { list: ListKind }) {
         <div className="muted pad" data-testid="events-hidden">{hiddenEvents} hidden by the group filter · <button className="link" onClick={() => s.set({ eventFilter: null })}>show all</button></div>
       )}
       <div className="lists">
-      {on('maps') && <Section title="Maps" onAdd={() => s.openGallery()} addLabel="Map" quiet>
+      {on('maps') && <Section title="Maps" onAdd={() => s.openGallery()} addLabel="Map" addHint="Choose a kind of map in the New map window" quiet>
         {/* (D441) Linked maps stand under the map they are on. */}
         <MapRows />
         {/* (D530, mapstudio-99) No map yet: said in the list. (dialogs-120) Export data is in the File menu only. */}
         {!w.all('map_space').length && <div className="muted pad" data-testid="maps-none">No map yet: choose one in the gallery.</div>}
       </Section>}
-      {on('layers') && <Section title="Layers" onAdd={looksPage ? undefined : () => s.set({ dialog: 'new-layer' })} addLabel="Layer" addOff={currentSpace ? undefined : 'Make a map first: a layer belongs to a map'} quiet>
+      {on('layers') && <Section title="Layers" onAdd={looksPage ? undefined : () => s.set({ dialog: 'new-layer' })} addLabel="Layer" addHint="Another layer of this map: borders, areas or terrain" addOff={currentSpace ? undefined : 'Make a map first: a layer belongs to a map'} quiet>
         {currentSpace?.kind === 'plane' && flatOf(currentSpace) && <FlatLayers />}
         {currentSpace?.kind === 'plane' && layers.length > 0 && <div className="flat-group-head flat-owners-head"><span className="flat-group-name">Districts and owners</span></div>}
         {layers.map((l) => <LayerRow key={l.id} id={l.id} />)}
@@ -370,36 +370,35 @@ export function ListPanel({ list }: { list: ListKind }) {
           ...(currentSpace && !isSpaceMap(currentSpace) ? [{ label: 'Import borders from files…', testId: 'open-import-borders', run: () => s.set({ dialog: 'import-borders' }) }] : []),
         ];
         const add = () => setNewEntity({ name: '', type: 'polity' });
-        return <Section title={plane ? 'Districts and owners' : space ? 'Powers' : 'Countries'} onAdd={looksPage ? undefined : add} addLabel={word} addTestId="new-country" menu={looksPage && !political.length ? undefined : more} menuTestId="countries-more">
+        return <Section title={plane ? 'Districts and owners' : space ? 'Powers' : 'Countries'} onAdd={looksPage ? undefined : add} addLabel={word} addHint={`A new ${word.toLowerCase()}; then draw its land`} addTestId="new-country" menu={looksPage && !political.length ? undefined : more} menuTestId="countries-more">
         {newEntityForm('countries')}
         {/* (D538, history-79) Empty: "None yet" and one clear button first. */}
-        {!political.length && !newEntity && <div className="muted pad list-empty" data-testid="countries-empty">None yet.{looksPage ? ' They are made in History.' : <> <button className="small primary" onClick={add} data-testid="new-country-first">+ New {word.toLowerCase()}</button></>}</div>}
+        {!political.length && !newEntity && <div className="muted pad list-empty" data-testid="countries-empty">No {plane ? 'districts' : space ? 'powers' : 'countries'} yet{looksPage ? ': they are made in History.' : <>: <button className="small primary" onClick={add} data-testid="new-country-first">+ {word}</button> makes one.</>}</div>}
         <EntityRows sig={entitySig} section="countries" filter={filter} />
       </Section>;
       })()}
       {/* (space-107, D583) A map of space draws no characters or cities: they are the project's, shown on its land maps. */}
       {on('places') && isSpaceMap(currentSpace) && <div className="muted pad" data-testid="places-space-note">Characters and cities are not drawn on a map of space: they belong to the whole project and show on its land maps.</div>}
-      {on('places') && <Section title="Characters" onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'character' })} addLabel="Character">
+      {on('places') && <Section title="Characters" onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'character' })} addLabel="Character" addHint="A new character, put on the map with a click">
         {newEntityForm('characters')}
         <EntityRows sig={entitySig} section="characters" filter={filter} />
         {!characters.length && !(newEntity?.type === 'character') && <div className="muted pad">None yet.{looksPage || isSpaceMap(currentSpace) ? '' : ' Characters are points on the map that move over time.'}</div>}
       </Section>}
       {/* (flatcity-77) On a flat or city map a place is "+ Place". */}
-      {on('places') && <Section title="Cities and others" onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'settlement' })} addLabel={currentSpace?.kind === 'plane' ? 'Place' : 'City'}>
+      {on('places') && <Section title="Cities and others" onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'settlement' })} addLabel={currentSpace?.kind === 'plane' ? 'Place' : 'City'} addHint="Put on the map with a click" menu={!looksPage && currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' ? () => [{ label: 'Add today\'s cities…', testId: 'open-add-cities', run: () => s.set({ dialog: 'add-cities' }) }] : undefined} menuTestId="cities-more">
         {newEntityForm('cities')}
         <EntityRows sig={entitySig} section="cities" filter={filter} />
         {!others.length && newEntity?.type !== 'settlement' && <div className="muted pad">None yet.{looksPage || isSpaceMap(currentSpace) ? '' : ' Cities are points on the map, founded and abandoned at dates.'}</div>}
-        {!looksPage && currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' && <button className="link pad-link" onClick={() => s.set({ dialog: 'add-cities' })} data-testid="open-add-cities" title="Present-day cities and capitals, picked by size and importance">Add today's cities…</button>}
       </Section>}
-      {on('areas') && <Section title="Areas, lines and points" onAdd={looksPage ? undefined : () => { if (!featureLayers(s).length) { s.set({ dialog: 'new-layer', newLayerKind: 'line' }); return; } if (s.pageNow() !== 'history') s.jumpTo('history'); s.set({ tool: 'feature' }); }} addLabel={s.pageNow() === 'history' ? 'Draw' : 'Draw in History ↗'}>
+      {on('areas') && <Section title="Areas, lines and points" onAdd={looksPage ? undefined : () => { if (!featureLayers(s).length) { s.set({ dialog: 'new-layer', newLayerKind: 'line' }); return; } if (s.pageNow() !== 'history') s.jumpTo('history'); s.set({ tool: 'feature' }); }} addLabel={!featureLayers(s).length ? 'Area…' : s.pageNow() === 'history' ? 'Area' : 'Area in History ↗'} addHint={!featureLayers(s).length ? 'First a layer to hold areas, lines and points (New layer), then draw' : 'Takes the Areas, lines and points tool'}>
         <FeatureRows filter={filter} />
       </Section>}
       {/* (D538, history-123) In History the Time bar has "+ Event": the list's own waits in its ▾ (elsewhere it keeps the button). */}
-      {on('events') && <Section title="Events" onAdd={looksPage || (s.pageNow() === 'history' && s.panelOpen('timebar')) ? undefined : () => s.set({ dialog: 'new-event' })} addLabel="Event"
-        menu={s.pageNow() === 'history' && s.panelOpen('timebar') ? () => [{ label: 'New event…', shortcut: 'Ctrl+E', testId: 'events-new', run: () => s.set({ dialog: 'new-event' }) }, { label: 'Event types…', run: () => s.panelOrDialog('types', 'event-types') }] : undefined} menuTestId="events-more">
+      {on('events') && <Section title="Events" onAdd={looksPage || (s.pageNow() === 'history' && s.panelOpen('timebar')) ? undefined : () => s.set({ dialog: 'new-event' })} addLabel="Event" addHint="A new event at the date being viewed"
+        // (words-28) The list's occasional commands in its ▾, not as links under it.
+        menu={looksPage ? undefined : () => [...(s.pageNow() === 'history' && s.panelOpen('timebar') ? [{ label: 'New event…', shortcut: 'Ctrl+E', testId: 'events-new', run: () => s.set({ dialog: 'new-event' }) }] : []), { label: 'Event types…', testId: 'open-event-types', run: () => s.panelOrDialog('types', 'event-types') }]} menuTestId="events-more">
         <EventRows sig={eventSig} filter={filter} />
         {!events.length && <div className="muted pad">No events yet.</div>}
-        <button className="link pad-link" onClick={() => s.panelOrDialog('types', 'event-types')} data-testid="open-event-types">Event types…</button>
       </Section>}
       </div>
     </div>

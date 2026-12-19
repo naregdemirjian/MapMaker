@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D595. Stage 5, part 1: the same names and keys for the land tools, Give to by keys, the lists' buttons (19 December 2026)
+
+**Why**: stage 5 of the interface plan, "Same words everywhere": one name for each thing, the same keys for the same
+jobs on every screen (the review's "words" points).
+
+**What**:
+- **Tools alike on both screens (words-16, starmap-120)**: the star map's land tools take the studios' names and keys:
+  Territory brush (B), Precise shape (G, was E), Border points (A, was D). Tool names say "and", not "&" (dialogs-163).
+- **The tool column (words-10, words-122)**: each tool's key in a corner of its button; a small "Aa" at the foot of
+  the column shows a short name under each icon (kept on this computer; off unless turned on, so the column keeps its
+  size). The hover gives the name, the key and one short line (the whole hint was said twice).
+- **Give to by keys (words-11, words-12)**: with a border tool in hand on History, 1 to 9 choose the countries chosen
+  last (then the Countries list's order), 0 nobody, I the country under the pointer, as star maps have for powers.
+  Elsewhere 1 to 9 still choose the views. Written in Help › Keyboard shortcuts and the tools' hints.
+- **What a stroke means, set once (words-1)**: the land tools' bar has "Each stroke": asks what it means (the window,
+  as before), from the date viewed with no event (kept at every date until set back), or in an event (recording into
+  it, as the Time bar's Record does). The window keeps its last answer and its sentence once (words-72, -73: D537).
+- **Keyboard shortcuts by where (words-21)**: the tools in groups "Tools: History", "Tools: Map Studio", "Tools: Looks"...
+- **One word per thing (words-46, starmap-142, words-84, words-83, words-86, shell-106)**: "Nobody" alone in every
+  owner chooser (its meaning on hover); the star screen's list "Powers" (+ Power); the Places tab "Characters and
+  cities"; "a character", not "a person"; "Select all 12" in Properties as on right-click; "Looks" for how things are
+  drawn: Edit › Looks of what is chosen… (Ctrl+D), Properties' "Looks…", the star screen's mode "Looks" (was Style).
+- **The lists' buttons (words-29, words-149, words-150, words-53, words-28)**: "+ Area" (with no layer yet "+ Area…",
+  which opens New layer first); each add button's hover says what it makes; an empty Countries list says "No
+  countries yet: + Country makes one"; Event types… and Add today's cities… in their list's ▾, not as links under it.
+- **Getting started (words-3)**: step 1 names the Countries list as a link that opens it (in History from other pages).
+- **Star map pace (words-165)**: its choices short enough not to be cut ("Gentle ends", "Steady", "Slow start"...).
+
+**Already done before**: words-69 (D537), words-72 and -73 (D537, D538), words-140 (the star map already writes "1 year"), words-23 (tabs
+wrap, D553), words-48 (no yes/no box left but the damaged project's).
+
+**Checked**: type check, `npm test`, build; a scratch browser script on the Mongols example at 1,440 × 900: keys in
+the corners and the names under the tools (picture looked at), 2 and 0 and I choosing Give to while the view stays,
+the stroke switch, the tabs and buttons, the Events ▾, the shortcuts grouped. Tests that look for the old words changed.
+
+**Not kept**: number keys for owners on every page (they choose the views there, D548): only with a border tool.
+
 ### D592. Leftovers L3, part 4: faults from the stages' notes mended (19 December 2026)
 
 **Why**: the faults noted during stages 1 to 4, each checked first; the small ones still there are mended here.

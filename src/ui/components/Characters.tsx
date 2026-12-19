@@ -57,8 +57,8 @@ export function CharacterSection({ id }: { id: string }) {
   const now = e.charactersAt(s.spaceId, s.time).find((c) => c.entity === id) ?? null;
   const when = (t: (typeof track)[number]['t']) => (t.day === -Infinity ? 'From the beginning' : fmt(t));
   const help = city
-    ? <>A city is a point, with no borders. Click the map with the Characters &amp; cities tool to found {ent.name} there on the date being viewed, or use “From the beginning” below; with Select, drag it to move it from that date.</>
-    : <>A character is a point, with no borders. Click the map with the Characters &amp; cities tool to put {ent.name} there from the date being viewed; with Select, drag the marker to move it. Between two places {ent.name} travels, unless set to appear.</>;
+    ? <>A city is a point, with no borders. Click the map with the Characters and cities tool to found {ent.name} there on the date being viewed, or use “From the beginning” below; with Select, drag it to move it from that date.</>
+    : <>A character is a point, with no borders. Click the map with the Characters and cities tool to put {ent.name} there from the date being viewed; with Select, drag the marker to move it. Between two places {ent.name} travels, unless set to appear.</>;
   return (
     <div className="character-section" data-testid="character-panel">
       <h4>On the map</h4>

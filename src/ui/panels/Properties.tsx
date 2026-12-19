@@ -157,7 +157,7 @@ function PlanetLand({ spaceId }: { spaceId: string }) {
   const start = () => { setParams(was ?? planetParamsOf({ seed: newSeed(), preset: 'earthlike' })); setOpen(true); };
   if (!open || !params) return (
     <div className="planet-land-offer">
-      <button className="link pad-link" onClick={start} data-testid="planet-land-open" title={blank ? 'Continents, seas and mountains for this planet, from sliders and a seed, as a generated planet has (what you drew stays)' : 'Its continents, seas and mountains made again from the sliders, seed and preview it was made with'}>{blank ? 'Give it land…' : 'Change this planet\'s land…'}</button>
+      <button className="link pad-link" onClick={start} data-testid="planet-land-open" title={blank ? 'Continents, seas and mountains for this planet, from sliders, as a generated planet has (what you drew stays)' : 'Its continents, seas and mountains made again from the sliders, seed and preview it was made with'}>{blank ? 'Give it land…' : 'Change this planet\'s land…'}</button>
       {blank && <div className="muted small-note">A blank planet is all sea: give it land here, or draw on it in History.</div>}
     </div>
   );
@@ -254,7 +254,7 @@ function GroupPanel({ id }: { id: string }) {
         {/* (D547, properties-35) All its members chosen, the group still shown: the right-click menu and Delete act on them. */}
         {members.length > 1 && (allChosen
           ? <p className="muted small-text" data-testid="group-all-chosen">All {members.length} chosen on the map. <button className="link" onClick={() => s.set({ multi: null })}>Choose none</button></p>
-          : <button className="small" onClick={() => s.set({ multi: { kind: 'entity', ids: members.map((e) => e.id) } })} data-testid="group-select-all">Choose all {members.length}</button>)}
+          : <button className="small" onClick={() => s.set({ multi: { kind: 'entity', ids: members.map((e) => e.id) } })} data-testid="group-select-all">Select all {members.length}</button>)}
       </PropGroup>
       {/* (D547, properties-49) Deleting looks the same everywhere: a red button at the foot. */}
       <button className="danger" onClick={() => { s.execute((wd) => cmd.deleteEntityGroup(wd, id)); s.set({ selection: null }); }} title="What is in it stays, in no group" data-testid="group-delete">Delete group only</button>
@@ -325,7 +325,7 @@ function StudioSummary({ kind, id }: { kind: 'entity' | 'event'; id: string }) {
       <h3>{e ? <span className="swatch big" style={{ background: e.color }} /> : <TypeDot typeId={ev!.type_id} />} {e?.name ?? ev?.name}</h3>
       <div className="muted">{type}{span ? ` · ${span}` : ''}</div>
       {e && e.type_id !== 'body' && <ThingMaps thing={{ entity: id }} />}
-      <button className="primary small" onClick={() => s.jumpTo('history')} data-testid="open-in-history">Open in History ›</button>
+      <button className="primary small" onClick={() => s.jumpTo('history')} data-testid="open-in-history">Open in History ↗</button>
     </div>
   );
 }
@@ -426,7 +426,7 @@ function MapPanel() {
           {/* (planets-28) The Planet Studio from every page, not only Map Studio. */}
           {simOf(sp) && <OpenPlanetStudio spaceId={sp.id} />}
           {page !== 'history' && guide}
-          {page !== 'history' && <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio…</button>}
+          {page !== 'history' && <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio ↗</button>}
         </>}
       </PropGroup>
       {/* (D451) A solar system of the user's own: what it holds. */}
@@ -461,7 +461,7 @@ function MapPanel() {
         <p className="muted" data-testid="map-panel-hint">{page === 'timeline' ? 'Choose an event to see it here.' : 'Click a country, a city or an event to see it here.'}</p>
         {page === 'history' && <div className="map-brief">
           {guide}
-          <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio…</button>
+          <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio ↗</button>
         </div>}
         {page === 'timeline' && <StorySummary />}
         {/* (D550, properties-58) A new event in view on the Timeline page, at the date viewed. */}
@@ -543,7 +543,7 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
         <li><b>Choose a first map</b> in the gallery: the Earth, a planet of your own, a city, the stars…</li>
         <li>Set it up here in Map Studio, then draw its history in <b>History</b>.</li>
       </ol>
-      <button className="small" onClick={() => store.openGallery()} data-testid="quick-start-gallery">Open the gallery</button>
+      <button className="small" onClick={() => store.openGallery()} data-testid="quick-start-gallery">New map…</button>
     </div>
   ) : ground ? (
     <div className="panel">
@@ -552,7 +552,7 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
         <li>Choose a map in <b>Maps</b>, or make another with <b>+ Map</b>.</li>
         <li>Shape its ground with the <b>Terrain</b> tool (T), and its look in <b>What the map shows</b>.</li>
         <li>Set its <b>sea level over time</b> and its <b>calendar</b>, if they are not the usual.</li>
-        <li>Then draw its history: <button className="link" onClick={() => store.jumpTo('history')} data-testid="quick-start-history">Go to History ›</button></li>
+        <li>Then draw its history: <button className="link" onClick={() => store.jumpTo('history')} data-testid="quick-start-history">Go to History ↗</button></li>
       </ol>
       <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')} {versions}</p>
     </div>
@@ -580,7 +580,7 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
     <div className="panel">
       <h3>Getting started</h3>
       <ol className="steps">
-        <li>Create a power under <Go to={() => store.openPanel('countries')}>Countries and factions</Go> (+ New).</li>
+        <li>Create a power under <Go to={() => store.openPanel('countries')}>Powers</Go> (+ Power).</li>
         <li>Pick the <b>Star systems</b> tool (S), choose the power, and click stars to give them to it ({keyWords('Ctrl and a drag for a box of them')}).</li>
         <li>Pick <b>Lanes</b> (N) and click a star, then another: a lane between them.</li>
         <li>Add an <b>event</b>, drag the red line in the Time bar at the bottom to a date, and give stars again: the realms now change at that date.</li>
@@ -611,8 +611,9 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
         <li>Give it a name, a type and its dates in this panel.</li>
         <li>Draw its changes in History: <b>Draw in History ↗</b> in its Properties.</li>
       </ol> : <ol className="steps">
-        <li>{sp?.kind === 'plane' ? <>Create a district or an owner under <b>Districts and owners</b> (+ New).</> : <>Create a country under <b>Countries and factions</b> (+ New).</>}</li>
-        <li>Pick the {store.pageNow() === 'history' ? <b>Territory brush</b> : <button className="link" onClick={() => store.takeTool({ tool: 'lasso' })} data-testid="start-brush" title="History, with the Territory brush in hand">Territory brush ↗</button>}, choose who gets the land, and draw around an area.</li>
+        {/* (words-3) The list named as a link that opens it (in History, from the pages without it). */}
+        <li>{sp?.kind === 'plane' ? <>Create a district under <Go to={() => { if (store.pageNow() === 'map') store.jumpTo('history'); store.openPanel('countries'); }}>Districts and owners</Go> (+ District).</> : <>Create a country under <Go to={() => { if (store.pageNow() !== 'history') store.jumpTo('history'); store.openPanel('countries'); }}>Countries{store.pageNow() === 'history' ? '' : ' ↗'}</Go> (+ Country).</>}</li>
+        <li>Pick the {store.pageNow() === 'history' ? <b>Territory brush</b> : <button className="link" onClick={() => store.takeTool({ tool: 'lasso' })} data-testid="start-brush" title="History, with the Territory brush in hand">Territory brush ↗</button>}, choose who gets the land in Give to, and draw around an area.</li>
         <li>Choose: a change, or a correction.<Help text="After drawing, say if it is a change from this date or a correction." /></li>
         <li>Add an <b>event</b>, drag the red line in the Time bar at the bottom to its date, and draw again: history now changes at that date.</li>
         <li>Drag the red line to see the map before and after.</li>

@@ -52,7 +52,7 @@ export function DesignButton() {
   // where it goes to the Looks page, it says so.
   const page = s.pageNow();
   if (page !== 'map' && s.mode === 'world' && visiblePanels(s.dockNow()).includes('looks')) return null;
-  return <button className="small design-button" onClick={() => store.design()} title={keyWords('How it is drawn: in the Looks panel (Ctrl+D)')} data-testid="open-looks">{page === 'map' ? 'Design in Looks ↗' : 'Design…'}</button>;
+  return <button className="small design-button" onClick={() => store.design()} title={keyWords('How it is drawn: in the Looks panel (Ctrl+D)')} data-testid="open-looks">{page === 'map' ? 'Looks ↗' : 'Looks…'}</button>;
 }
 
 /** (D533, looks-82, -74, -121) Nothing chosen: one short line, said here only. */
@@ -63,7 +63,7 @@ function Hint() {
   // (D537, history-16) The long words behind a small ? once the map has a country.
   // (flatcity-76, D584) A city's words on a flat or city map.
   const plane = s.world?.get('map_space', s.spaceId)?.kind === 'plane';
-  const words = plane ? 'Choose a district, a road, a house or a layer.' : 'Choose a country, city, person, group, layer, area, line, point or event.';
+  const words = plane ? 'Choose a district, a road, a house or a layer.' : 'Choose a country, city, character, group, layer, area, line, point or event.';
   const any = !!s.world?.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
   return <div className="panel"><p className="muted" data-testid="looks-hint">{shots ? 'Click a country on the preview to change how it looks in the shots.' : <>Choose something on the map or in the lists to design it.{any && <> <Help label="What the Looks panel is">{words}</Help></>}</>}</p></div>;
 }

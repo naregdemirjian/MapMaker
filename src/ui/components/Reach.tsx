@@ -48,7 +48,7 @@ export function ReachToolOptions() {
       {r.mode !== 'zones' && <>
       <label className="inline">{r.mode === 'advance' ? 'Who advances' : 'The zone goes to'}
         <select value={s.paintValue ?? ''} onChange={(e) => s.set({ paintValue: e.target.value || null })} data-testid="reach-owner">
-          <option value="">{r.mode === 'advance' ? 'Choose…' : 'Nobody (no man\'s land)'}</option>
+          <option value="">{r.mode === 'advance' ? 'Choose…' : 'Nobody'}</option>
           {owners.map((o) => { const locked = cmd.isLocked(w, o.id); return <option key={o.id} value={o.id} disabled={locked}>{o.name}{locked ? ' (locked)' : ''}</option>; })}
         </select>
       </label>
@@ -117,7 +117,7 @@ export function reachAt(view: View, ll: [number, number]): void {
       rank.set(ent.id, cityImportance(placeMetaOf(ent.style), cmd.entityStyle(ent).importance) ?? UNRATED_CITY);
     }
     cities.sort((a, b) => rank.get(b.id)! - rank.get(a.id)! || a.name.localeCompare(b.name));
-    if (cities.length < 2) { s.toast(`${name(C)} has ${cities.length ? 'only one city' : 'no cities'} on its land on ${fmt(s.time)}: place two or more (Characters & cities).`, 'refusal'); return; }
+    if (cities.length < 2) { s.toast(`${name(C)} has ${cities.length ? 'only one city' : 'no cities'} on its land on ${fmt(s.time)}: place two or more (Characters and cities).`, 'refusal'); return; }
     const chosen = cities.slice(0, Math.min(12, MOST_ZONES)).map((c) => c.id);
     s.set({ dialog: 'zones', zonesDraft: withZones({ country: C, cities, chosen, keep: chosen[0], zones: null, clip: landRings(arr, of, new Set([C])) }) });
     return;

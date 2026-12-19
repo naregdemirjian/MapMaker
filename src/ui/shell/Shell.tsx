@@ -28,8 +28,8 @@ import { globeScope } from '../map-views.ts';
 /** (D578, history-18) The keys of a drawing tool, for the bottom line (how it is used is said above the map). */
 function toolKeys(id: string): string {
   switch (id) {
-    case 'lasso': return 'Ctrl+Shift+click: take the owner under the pointer.';
-    case 'polygon': return 'Click its line: a point more.';
+    case 'lasso': return 'I: Give to the country under the pointer · 1–9: the last chosen · 0: nobody.';
+    case 'polygon': return 'Click its line: a point more · I, 1–9, 0: who gets it.';
     case 'pen': return 'Enter: finish · Ctrl+Z or Backspace: the last point back · Ctrl+Y: put it back.';
     case 'erase': return 'Drag across borders.';
     case 'vertex': return 'Double-click a border: a new point · Delete: the point under the pointer.';
@@ -226,7 +226,9 @@ export function StatusBar() {
         presents(page) ? (!s.shotId ? 'Choose a shot on the left, or make one with + Shot.' : framingVisits() > 5 ? <><b>Presentation</b> · {page === 'shots' ? 'Shots' : 'Export'}</> : <>Drag to frame; drag the title, date and boxes to place them.<Help text="Drag and scroll to frame the shot; drag the title, date and boxes to place." /></>)
           // (D548, timeline-97) The globe's help only where the globe is the page's map: on the Timeline its own help; on a
           // solar system its own views.
-          : globeHere ? <><b>Globe view</b> · {solarGlobe ? 'A planet of this solar system as a globe in space. Drag to turn it, right-drag to look around, scroll to come closer; Space runs its clock. To see the whole system again, choose View › Orbits or Side by side.' : 'This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Map or Terrain (or take a tool in hand).'}</>
+          : globeHere ? <><b>Globe view</b> · {solarGlobe ? 'A planet of this solar system as a globe in space. Drag to turn it, right-drag to look around, scroll to come closer; Space runs its clock. To see the whole system again, choose View › Orbits or Side by side.' : 'This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Plain map or Terrain (or take a tool in hand).'}</>
+          // (words-8) The Timeline's tracks: one short sentence, the best tip first; the rest on hover.
+          : page === 'timeline' && s.timelineView !== 'story' ? <><b>Timeline</b> · <span title={keyWords('Drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.')}>Double-click empty time on a track for a new event there.</span></>
           : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' && s.timelineView === 'story' ? keyWords(storyHint(s.storyTool)) : page === 'timeline' ? <span title={keyWords('Double-click empty time for a new event; drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.')}>{keyWords(' Double-click empty time for an event; drag one to move it, its ends to retime it; F zooms to it, Home shows all.')}</span> : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
           // (input-20) Every drawing tool's help says how to move the map with the tool in hand (not Shift+drag, which
           // draws); on a Mac the hints write the Command sign for Ctrl (input-32).

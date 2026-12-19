@@ -182,7 +182,7 @@ function kinds(w: World, s: ReturnType<typeof useStore>): Array<{ label: string;
     { label: 'A group…', testId: 'parts-kind-group', items: w.all('entity_group').map((g) => ({ name: g.name, kind: 'group', id: g.id })) },
     { label: 'A layer…', testId: 'parts-kind-layer', items: w.all('layer').filter((l) => l.space_id === s.spaceId).map((l) => ({ name: l.name, kind: 'layer', id: l.id })) },
     { label: 'A city…', testId: 'parts-kind-city', items: ents((t) => t === 'settlement') },
-    { label: 'A person…', testId: 'parts-kind-person', items: ents((t) => t === 'character') },
+    { label: 'A character…', testId: 'parts-kind-person', items: ents((t) => t === 'character') },
     { label: 'An area, a line or a point…', testId: 'parts-kind-feature', items: w.all('feature').map((f) => ({ name: f.name || 'Unnamed', kind: 'feature', id: f.id })) },
     { label: 'An event…', testId: 'parts-kind-event', items: w.all('event').filter((e) => !e.id.startsWith('evt_base')).map((e) => ({ name: e.name, kind: 'event', id: e.id })) },
   ].filter((k) => k.items.length);
@@ -283,7 +283,7 @@ export function LookPartsPanel() {
       ) : (
         <p className="muted" data-testid="parts-none">Nothing chosen.</p>
       )}
-      <div className="parts-sub muted">Design something else</div>
+      <div className="parts-sub muted">Looks of something else</div>
       <ul className="parts-list">
         {group && <li><button className="part-row" onClick={() => choose('group', group.id)} data-testid="parts-other-group"><span className="part-name">Its group: {group.name}</span></button></li>}
         {recent.map((r) => <li key={`${r.kind}:${r.id}`}><button className="part-row" onClick={() => choose(r.kind, r.id)} data-testid={`parts-recent-${r.kind}`}><span className="part-name">{r.name}</span><span className="part-holds muted">designed last</span></button></li>)}

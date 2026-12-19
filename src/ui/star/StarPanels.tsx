@@ -91,10 +91,10 @@ export function TopBar() {
       <select value={s.spaceId} onChange={(e) => s.switchSpace(e.target.value)} title="Switch map (other kinds open in the studios)" data-testid="world-select">
         {spaces.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
       </select>
-      {star && <button title="Add another map to this project: any kind (the gallery)" onClick={() => s.set({ dialog: 'new-world' })} data-testid="new-world">+ Map</button>}
+      {star && <button title="Add another map to this project, of any kind (New map)" onClick={() => s.set({ dialog: 'new-world' })} data-testid="new-world">+ Map</button>}
       {/* (starmap-59) In Shots the date stays, greyed (a shot keeps its own dates), so nothing shifts. */}
       {(s.mode === 'world' || star) && (
-        <div className={`datebar${s.mode !== 'world' ? ' off' : ''}`} title={s.mode !== 'world' ? "A shot shows the dates of its own history keys; the map's date is set in Stars, Territory and Style" : undefined}>
+        <div className={`datebar${s.mode !== 'world' ? ' off' : ''}`} title={s.mode !== 'world' ? "A shot shows the dates of its own history keys; the map's date is set in Stars, Territory and Looks" : undefined}>
           {/* (starmap-121) Grey when there is no earlier or later change. */}
           <button onClick={() => stepChange(-1)} title={hasChange(-1) ? 'Previous change' : 'No earlier change'} disabled={s.mode !== 'world' || !hasChange(-1)}>|◀</button>
           <DateField value={s.time} onChange={(t) => t && s.mode === 'world' && s.setTime(t)} testId="current-date" />
@@ -131,7 +131,7 @@ export function TopBar() {
 export const STAR_MODES: Array<{ id: StarMode; name: string; hint: string }> = [
   { id: 'stars', name: 'Stars', hint: 'Add, name, rank, group and arrange stars' },
   { id: 'territory', name: 'Territory', hint: 'Who holds what, and when it changes' },
-  { id: 'style', name: 'Style', hint: 'How the map is drawn' },
+  { id: 'style', name: 'Looks', hint: 'How the map is drawn' },
 ];
 
 /** The territory tools (the same on a planet and on a star map), with their one-letter keys on a star map. */
@@ -176,7 +176,7 @@ export function PaintOptions() {
         <>
           <label className="inline">Give to
             <select value={s.paintValue ?? ''} onChange={(e) => s.set({ paintValue: e.target.value || null })} data-testid="paint-owner">
-              <option value="">Nobody (clear territory)</option>
+              <option value="" title="The land is held by no one">Nobody</option>
               {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </label>
@@ -272,7 +272,7 @@ export function Outliner({ compact }: { compact?: boolean } = {}) {
         )}
       </Section>}
       <LayersSection />
-      <Section title="Countries and factions" onAdd={() => setNewEntity({ name: '', type: 'polity' })} addLabel="New">
+      <Section title="Powers" onAdd={() => setNewEntity({ name: '', type: 'polity' })} addLabel="Power">
         {newEntity && (
           <div className="new-entity">
             <input autoFocus placeholder="Name" value={newEntity.name} onChange={(e) => setNewEntity({ ...newEntity, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && createEntity()} data-testid="new-entity-name" />
@@ -284,7 +284,7 @@ export function Outliner({ compact }: { compact?: boolean } = {}) {
           </div>
         )}
         {political.map((e, i) => entityRow(e, i))}
-        {!political.length && !newEntity && <div className="muted pad">None yet.</div>}
+        {!political.length && !newEntity && <div className="muted pad">No powers yet: + Power makes one.</div>}
       </Section>
       {others.length > 0 && <Section title="Characters, cities and others">{others.map((e) => entityRow(e))}</Section>}
       <EventsSection />
@@ -360,7 +360,7 @@ export function QuickStart() {
       {/* (D508, history-14) A star map's own first steps: its stars, then who holds them. */}
       <ol className="steps">
         <li>On <b>Stars</b>: <b>Add star</b> (A) for stars of your own, or keep those the map was made with; <b>Route</b> (L) joins two.</li>
-        <li>On <b>Territory</b>: create a power under <b>Countries and factions</b> (+ New).</li>
+        <li>On <b>Territory</b>: create a power under <b>Powers</b> (+ Power).</li>
         <li>Pick the <b>Territory brush</b> (B), choose the power, and draw round its stars.</li>
         <li>Add an <b>event</b>, move the red playhead on the timeline, and draw again: the realms now change at that date.</li>
       </ol>

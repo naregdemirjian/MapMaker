@@ -96,7 +96,7 @@ function footText(targets: Target[], recv: Receiver | null): React.ReactNode {
   if (targets[0]?.kind === 'drawing') return <>Double-click a drop shadow or an outer glow to give it to <b>{targetsText(targets)}</b>; the other effects are for countries.</>;
   if (sel?.kind === 'entity' && !recv) {
     const e = w.get('entity', sel.id);
-    return <>{e?.type_id === 'settlement' ? 'A city' : e?.type_id === 'character' ? 'A person' : 'This'} takes no effects: its looks (colour, marker) are in the Looks panel.</>;
+    return <>{e?.type_id === 'settlement' ? 'A city' : e?.type_id === 'character' ? 'A character' : 'This'} takes no effects: its looks (colour, marker) are in the Looks panel.</>;
   }
   if (sel?.kind === 'feature') return 'An area, a line or a point takes no effects: its line, fill and marker are in the Looks panel.';
   if (targets.length) {

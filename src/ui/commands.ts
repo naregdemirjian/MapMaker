@@ -155,14 +155,14 @@ export const COMMANDS: Command[] = [
   { id: 'story-back', name: 'Send to the back', visible: (s) => storyItemChosen(s), run: (s) => { const it = storyPlaced(s); if (it) orderItem(it, false); } },
   { id: 'story-lock', name: 'Lock in place', visible: (s) => storyItemChosen(s), enabled: (s) => storyPlaced(s)?.kind !== 'link', checked: (s) => { const it = storyPlaced(s); return !!it && it.kind !== 'link' && !!it.locked; }, run: (s) => { const it = storyPlaced(s); if (it) lockItem(it); } },
   { id: 'merge', name: 'Merge countries…', nameNow: (s) => (space(s)?.kind === 'plane' ? 'Merge districts…' : 'Merge countries…'), enabled: (s) => world(s) && politicalChosen(s).length >= 2, run: (s) => s.set({ dialog: 'merge', mergeIds: politicalChosen(s) }) },
-  { id: 'design', name: 'Design…', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
+  { id: 'design', name: 'Looks of what is chosen…', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
   // (D533, looks-11, -63, -90) The look copied and pasted; on the Looks page, Alone, the framing, the next country.
   { id: 'copy-look', name: 'Copy look', shortcut: 'Ctrl+Alt+C', enabled: (s) => world(s) && politicalChosen(s).length > 0, run: (s) => { copyLook(s.selection?.kind === 'entity' ? s.selection.id : politicalChosen(s)[0]); s.notify(); } },
   { id: 'paste-look', name: 'Paste look', shortcut: 'Ctrl+Alt+V', enabled: (s) => world(s) && politicalChosen(s).length > 0 && !!lookCopied(), run: (s) => { pasteLook(politicalChosen(s)); } },
   { id: 'stage-alone', name: 'Alone, or on the map', shortcut: 'A', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world && framable(s.world, s.selection), run: (s) => s.set({ stageAlone: !s.stageAlone }) },
   { id: 'stage-frame', name: 'Frame what is designed', shortcut: 'F', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world && framable(s.world, s.selection), run: () => { frameThing('middle'); } },
-  { id: 'design-next', name: 'Design the next country', shortcut: ']', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world, run: () => designNext(1) },
-  { id: 'design-previous', name: 'Design the country before', shortcut: '[', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world, run: () => designNext(-1) },
+  { id: 'design-next', name: 'Looks of the next country', shortcut: ']', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world, run: () => designNext(1) },
+  { id: 'design-previous', name: 'Looks of the country before', shortcut: '[', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world, run: () => designNext(-1) },
   { id: 'settings', name: 'Settings…', run: dialog('settings') },
   // View
   // (D439) The views of the map open: the same choices as the View button's, only those the map offers.
@@ -228,7 +228,7 @@ export const COMMANDS: Command[] = [
   { id: 'own-add-planet', name: 'Add a planet…', visible: (s) => !!ownHere(s), enabled: world, run: (s) => s.askBody({ spaceId: s.spaceId, kind: 'planet' }) },
   { id: 'own-add-moon', name: 'Add a moon…', visible: (s) => !!ownHere(s), enabled: (s) => world(s) && !!ownHere(s)?.bodies.some((b) => b.kind === 'planet'), run: (s) => s.askBody({ spaceId: s.spaceId, kind: 'moon' }) },
   { id: 'space-look', name: 'How it looks…', visible: (s) => isSpaceMap(space(s)), run: (s) => s.set({ dialog: 'sky-look' }) },
-  { id: 'galaxy-render', name: 'Render…', visible: (s) => spaceSettingsOf(space(s))?.catalogue === 'galaxy', enabled: (s) => s.pageNow() === 'map' && !s.galaxyPicture(), run: () => window.dispatchEvent(new Event('mapmaker:render-panel')) },
+  { id: 'galaxy-render', name: 'Photo-like picture…', visible: (s) => spaceSettingsOf(space(s))?.catalogue === 'galaxy', enabled: (s) => s.pageNow() === 'map' && !s.galaxyPicture(), run: () => window.dispatchEvent(new Event('mapmaker:render-panel')) },
   { id: 'statistics', name: 'Statistics…', enabled: (s) => world(s) && !!space(s) && space(s)!.kind !== 'plane' && !isSpaceMap(space(s)), run: (s) => s.panelOrDialog('statistics', 'statistics') },
   // History
   { id: 'new-event', name: 'New event…', shortcut: 'Ctrl+E', enabled: world, run: dialog('new-event') },
@@ -383,6 +383,9 @@ export function commandForKey(e: KeyLike, s: AppStore = store): Command | null {
 export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['1 2 3', 'The map\'s views, in the View button\'s order (Map, Terrain, Globe; Orbits, Side by side, Globe…)'],
   ['`', 'The next view of the map'],
+  // (words-11, -12) As star maps have for powers.
+  ['1 to 9, 0', 'With a border tool in History: Give to the countries chosen last (0: nobody), instead of the views'],
+  ['I', 'With a border tool in History: Give to the country under the pointer'],
   ['← →', 'Previous / next day'],
   ['Ctrl+← →', 'Previous / next week (Shift: month; Shift+Alt: year)'],
   ['Page Up, Page Down', 'A year back or on'],

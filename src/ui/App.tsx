@@ -60,6 +60,7 @@ import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges } fr
 import { HistoryPlayer } from './components/Timeline.tsx';
 import { ShotPlayer } from './components/Presentation.tsx';
 import { currentShot } from './components/MapView.tsx';
+import { giveKey } from './give-keys.ts';
 import { deleteShot } from './shot-actions.ts';
 import { StarWorkspace, StarShotsScreen, starFoldClass } from './star/StarWorkspace.tsx';
 import { AddStarsDialog } from './star/StarDialogs.tsx';
@@ -230,6 +231,8 @@ export function App() {
         const page = store.pageNow();
         // (D548, shell-32) 1, 2, 3…: the map's views in the View button's order; ` the next one. (Not on the Timeline
         // page, whose small map has its views in its ☰.)
+        // (words-11, -12) With a tool that gives land in hand on History, 1–9 and 0 choose who gets it, I the country under the pointer.
+        if (!store.globeShown() && giveKey(e, page)) { e.preventDefault(); return; }
         if (store.world && !mod && !e.altKey && !e.shiftKey && page !== 'timeline' && (/^[1-9]$/.test(e.key) || e.key === '`')) {
           const views = store.viewsNow().filter((v) => !v.disabled);
           const all = store.viewsNow(), now = all.findIndex((v) => v.on);

@@ -327,7 +327,7 @@ export function lookMenuItems(who: string, ids: string[]): MenuItem[] {
 /** A country's menu on the Looks page: design it, its look copied or pasted, it alone. */
 export function looksMenu(who: string, ids: string[]): MenuItem[] {
   return [
-    { label: 'Design', shortcut: 'Ctrl+D', testId: 'menu-design', run: () => { store.set({ selection: { kind: 'entity', id: who }, multi: ids.length > 1 ? { kind: 'entity', ids } : null }); store.design(); } },
+    { label: 'Looks…', shortcut: 'Ctrl+D', testId: 'menu-design', run: () => { store.set({ selection: { kind: 'entity', id: who }, multi: ids.length > 1 ? { kind: 'entity', ids } : null }); store.design(); } },
     ...lookMenuItems(who, ids),
     { label: store.stageAlone ? 'On the map again' : 'Alone', shortcut: 'A', testId: 'menu-alone', run: () => store.set({ stageAlone: !store.stageAlone }) },
   ];

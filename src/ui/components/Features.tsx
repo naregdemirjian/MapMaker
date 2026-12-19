@@ -447,7 +447,7 @@ export function FeatureRows({ filter = '' }: { filter?: string } = {}) {
   const layers = featureLayers(s);
   // (flatcity-95) On a flat or city map this is a second, separate way to draw: the map's own roads, land and buildings are not in it.
   // (D538, history-101) The advice names the button the list really has.
-  if (!layers.length) return <div className="muted pad">None yet. Press <b>+ Draw</b> to make a layer of areas, lines or points, then draw with the <b>Areas, lines &amp; points</b> tool{s.pageNow() === 'history' ? '' : ' on the History page'}.{w.get('map_space', s.spaceId)?.kind === 'plane' ? ' On this map they are drawn apart from its own roads, land and buildings (Map Studio\'s building tools), which are not listed here.' : ''}</div>;
+  if (!layers.length) return <div className="muted pad">None yet. Press <b>+ Area…</b> to make a layer of areas, lines or points, then draw with the <b>Areas, lines and points</b> tool{s.pageNow() === 'history' ? '' : ' on the History page'}.{w.get('map_space', s.spaceId)?.kind === 'plane' ? ' On this map they are drawn apart from its own roads, land and buildings (Map Studio\'s building tools), which are not listed here.' : ''}</div>;
   // (D535, looks-146) Said once above the list: dimmed rows are not there at the date viewed.
   const someGone = layers.some((l) => { const here = new Set(e.featuresAt(l.id, s.time).map((x) => x.feature)); return w.all('feature').some((f) => f.layer_id === l.id && !here.has(f.id)); });
   let shown = 0;
