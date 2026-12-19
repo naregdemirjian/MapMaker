@@ -4234,8 +4234,8 @@
    "size": "medium",
    "where": "Map Studio › New map › the form",
    "text": "Offer an optional 'It is on: [map] as [a city, an area…]' in the New map form, so a city or region map is linked as it is made, as a country's or city's own Properties already do with 'Its map › Create a map…'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "mapstudio-44",
@@ -4414,8 +4414,8 @@
    "size": "medium",
    "where": "Map Studio page › clicking a place with Select",
    "text": "On Map Studio, a click on a place should show its ground: height or depth, land or sea, and the lake or river there. Now it shows only who owns it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "mapstudio-60",
@@ -5218,8 +5218,8 @@
    "size": "small",
    "where": "Map Studio › Properties (city or flat map, a road or other thing chosen) › heading and fields",
    "text": "In Properties on city and flat maps, stop the heading repeating the kind of a thing that has no name ('Main road · Main road · 14 km'); for a road also make 'Height (m)' and 'Make its close-up real' clear, and space the ticks like the boxes (now twice as far apart).",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "dialogs-57",
@@ -9286,8 +9286,8 @@
    "size": "medium",
    "where": "Projects › Examples",
    "text": "Add an example with a finished star map with borders (powers, a few changes, a shot), so a first visit shows what this screen can do.",
-   "state": "to do",
-   "note": ""
+   "state": "not kept",
+   "note": "example projects (the user's wish)"
   },
   {
    "pid": "starmap-95",
@@ -10510,8 +10510,8 @@
    "size": "medium",
    "where": "'How the stars look' › the look pictures (solar systems)",
    "text": "On a solar system, draw the look pictures with a small Sun and planets on their orbits, not with a star field and two coloured realms.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "space-59",
@@ -10594,8 +10594,8 @@
    "size": "small",
    "where": "Section headings of the look drawers (and the app)",
    "text": "Headings are written in capitals everywhere in the app (here BASIC, CHARTS, SEEN AS, STARS, REALMS, THE GALAXY, THE MAP). Write them in normal letters, the same way across the app.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "space-66",
@@ -10606,8 +10606,8 @@
    "size": "small",
    "where": "'How the stars look', 'How the galaxy looks', 'Side by side' › the reset ring by each slider",
    "text": "The little reset ring after each value is so faint it can hardly be seen; in 'Side by side' it sits alone under the slider.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "space-67",
@@ -10834,8 +10834,8 @@
    "size": "small",
    "where": "Map Studio › the map's bottom row (caption and buttons)",
    "text": "The buttons in one row have two heights: 'Distances true to scale', 'Side by side', 'Sizes and moons…' and 'Other star systems' are lower than 'Chart' and 'Look…', so their edges and words don't line up.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "space-88",
@@ -10954,8 +10954,8 @@
    "size": "medium",
    "where": "Looks page › Parts and Looks panels (every space map)",
    "text": "Give space maps their own look on the Looks page: list their parts (stars, Sun and planets, orbits and rings, names, realms, lanes) in the Parts panel, and with nothing chosen show the 'How the stars look' choices in the Looks panel instead of 'Choose a country, a person or a city…'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "space-104",
@@ -10966,8 +10966,8 @@
    "size": "small",
    "where": "Looks panel › a star, planet or moon of an own system chosen",
    "text": "Show the chosen body's colour (and size) in the Looks panel. Today its colour can be changed only in 'Change…', and the panel still says 'Choose a country…'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "space-105",
@@ -10978,8 +10978,8 @@
    "size": "small",
    "where": "History and Looks pages › Effects tab (every space map)",
    "text": "Fold the Effects tab on space maps. Its own instruction, 'Drag an effect onto a country on the map', cannot work there: a space map takes no drops, and realms there show only a name and a colour.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "space-106",
@@ -10990,8 +10990,8 @@
    "size": "small",
    "where": "History page › Layers and Areas tabs (every space map)",
    "text": "Fold Layers and Areas on space maps. No space tool draws on a layer ('Political · drawing here' means nothing on a star map), and the Areas text points to an 'Areas, lines & points' tool that is not on the rail.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "space-107",
@@ -11002,8 +11002,8 @@
    "size": "small",
    "where": "History page › Places tab (every space map)",
    "text": "On a space map, say at the top of Places that characters and cities are not drawn on this map (they belong to the whole project and show on land maps). Today '+ City' says 'Cities are points on the map'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "space-108",
@@ -11038,8 +11038,8 @@
    "size": "small",
    "where": "Map Studio page › tool rail and options row (every space map)",
    "text": "On a space map in Map Studio, hide the tool rail and the options row; together they hold only 'Select'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "space-116",
@@ -11254,8 +11254,8 @@
    "size": "medium",
    "where": "Map Studio › Timeline (bottom), on a flat map",
    "text": "Under a city that uses no dates yet, show a slim year bar like History's 'Time' bar instead of the full Timeline with Tracks, Story line, Snap, Move everything after, Groups and zoom.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "flatcity-6",
@@ -11290,8 +11290,8 @@
    "size": "small",
    "where": "Map Studio › top bar › Colours… (the look's colours)",
    "text": "Colours… shows no colours, only 'Make a look of my own from Topographic…', which then asks for a name. Show the colours at once and let the first change make the user's own look by itself, named after its base and renamed later.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "flatcity-10",
@@ -11302,8 +11302,8 @@
    "size": "small",
    "where": "Timeline page › Map (the small map)",
    "text": "The big + − ⌂ buttons sit over the small map of the city, beside a long “10 km” bar.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "flatcity-11",
@@ -11326,8 +11326,8 @@
    "size": "medium",
    "where": "Looks page (city)",
    "text": "On a city the Looks page offers only districts (Parts, Countries, Effects; 'Layer: Districts'). Show the map's Look and Colours… there too, and the kind settings of a chosen road or house.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "flatcity-13",
@@ -11350,8 +11350,8 @@
    "size": "medium",
    "where": "Map Studio › Maps and Layers (the left column)",
    "text": "On flat maps show Layers as a tab beside Properties, and fold the Maps column away by default so its width goes to the map.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "flatcity-15",
@@ -11638,8 +11638,8 @@
    "size": "small",
    "where": "Map Studio › Tools › Skyline › Side view along a line…",
    "text": "Offer 'Side view along a line…' also from the View button and from a chosen street or building, not only inside Skyline.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "flatcity-42",
@@ -12010,8 +12010,8 @@
    "size": "medium",
    "where": "New map gallery › Blank flat map, Region, City (cards and form)",
    "text": "The three flat cards share one grid picture and nearly the same words ('A flat map … km, blank'). Give each its own picture, say on the City card what is ready (streets, blocks of houses, parks, names), and in the form say 'the Tools panel at the left' instead of 'Map Studio's build bar'.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "flatcity-79",
@@ -12070,8 +12070,8 @@
    "size": "medium",
    "where": "Send to… window",
    "text": "Show a small picture of what will be sent, with the sheet if it is on.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "flatcity-86",
@@ -12646,8 +12646,8 @@
    "size": "small",
    "where": "Map Studio › top bar › 'Work in 2000' (city and flat maps)",
    "text": "Make 'Work in 2000' say what it does, for example 'Build from 2000 on' or 'New things start in 2000' (what is drawn then exists from that year), move it out of the look ticks to beside the date in the time strip, where its year comes from (or beside the building tools), and show a clear badge on the map while it is on.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "flatcity-76",
@@ -12658,8 +12658,8 @@
    "size": "medium",
    "where": "City maps › History's Countries tab, Window menu, Edit and Map menus, Looks page, Effects panel, help and status line",
    "text": "On a city map, use the map's own words ('Districts and owners', 'district') wherever 'country' still stands: the History tab 'Countries' (its list is already headed 'Districts and owners'), Window › Countries, 'Merge the countries chosen…', 'Label style for all countries…', 'Choose a country…' on Looks, the first Effects folder 'Countries', the help's 'a country', the status line's 'Several countries' and the Select hint.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "flatcity-58",
@@ -13450,8 +13450,8 @@
    "size": "medium",
    "where": "Planet Studio › 8 Edit",
    "text": "Mark the chosen place and every waiting edit on the picture.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "planets-42",
@@ -13474,8 +13474,8 @@
    "size": "medium",
    "where": "Planet Studio › picture (first opening)",
    "text": "While the first history and then its climate are worked out, the picture stays an empty dark box, and the climate step is said only far away in the right column. Say over the picture what is being worked out, and show the land's heights as soon as they exist.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "planets-44",
@@ -13522,8 +13522,8 @@
    "size": "medium",
    "where": "Planet Studio › picture › card after a click ('why is this here')",
    "text": "Open the place card beside the picture with a mark on the place it describes, and show its twelve months of warmth and rain as a small chart instead of 24 bare numbers.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "planets-48",
@@ -13606,8 +13606,8 @@
    "size": "medium",
    "where": "Planet Studio › 6 History and 8 Edit",
    "text": "An event added in step 6 shows up in step 8's 'Edits waiting to be worked out', as a lowercase 'rift'. It is one list with two names in two steps; make it one list.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "planets-57",
@@ -13642,8 +13642,8 @@
    "size": "small",
    "where": "Planet Studio › What follows and Why it looks like this",
    "text": "The readouts are physics jargon: 'G2, 5,772 K', 'W/m²', 'AU', 'albedo 0.31', 'escape speed 11.2 km/s', 'circulation cells', 'lithosphere'. Plain words first, numbers in a hint.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "planets-60",
@@ -13906,8 +13906,8 @@
    "size": "small",
    "where": "Planet Studio › 1 Star and orbit › bands under the sliders",
    "text": "The grey, orange and blue bands under 'Star's mass' and 'Distance' are explained only in hover hints and in a dense line ('seas boil away above 1.03 Suns · no air above 1.72 Suns'); put a small mark of each band's colour before its phrase, so the line becomes their key.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "planets-87",
@@ -14002,8 +14002,8 @@
    "size": "small",
    "where": "Planet Studio › What follows › Habitable zone and Open seas",
    "text": "Show one zone: the planet's own 'open seas' range (0.93 to 1.03 AU), with the textbook's habitable zone (0.98 to 1.69 AU) in its hint or on the orbit drawing.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "planets-95",
@@ -14074,8 +14074,8 @@
    "size": "small",
    "where": "New map gallery (first map of a project)",
    "text": "While the first map is being chosen, Properties shows 'Getting started' about countries, and a full Timeline panel shows with nothing on it.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "planets-107",
@@ -14206,8 +14206,8 @@
    "size": "small",
    "where": "What is shown window › Terrain › Relief shading",
    "text": "The light always comes from the north-west ('lit from the north-west'). Offer a choice of light direction.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "planets-119",
@@ -14698,8 +14698,8 @@
    "size": "small",
    "where": "Timeline page › Map panel",
    "text": "On the small map the overlays run into each other: the caption under the find box (text over text), 'Render…' over 'Find a star…', captions cut off, and on the Earth through time the scale at the top left.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "views-11",
@@ -14722,8 +14722,8 @@
    "size": "medium",
    "where": "Timeline page › Map panel",
    "text": "Let the small map follow the chosen event, as a tick in its ☰: it moves to where the event happens, the places or the land it changes.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "views-16",
@@ -14998,8 +14998,8 @@
    "size": "small",
    "where": "Map (our solar system, Side by side) › planet names",
    "text": "Write the planet names level, or less steep, where there is room; today they are tilted steeply.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "views-61",
@@ -15466,8 +15466,8 @@
    "size": "medium",
    "where": "Map › zoom buttons (+ − ⌂) and the map's own buttons (Look…, Chart), on every kind of map",
    "text": "Put the zoom buttons (+ − ⌂), with the map's own buttons such as Look… and Chart, in one fixed corner of the map on every kind of map, not after the caption or scale bar.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "already done by earlier steps"
   },
   {
    "pid": "planets-14",
@@ -22330,8 +22330,8 @@
    "size": "medium",
    "where": "Timeline page › Table › Involves; Properties of an event › Changes and its country lists",
    "text": "Name countries as they were called on the event's date: 'Hong Kong returned to China' (1997) says 'Republic of China' under Involves and in its change. In the event's country lists, add that name beside the given one: in 1997 'Republic of China' there means the People's Republic.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "scale-7",
@@ -22558,8 +22558,8 @@
    "size": "medium",
    "where": "History page › Events list",
    "text": "Put a small year heading over each year's events (a decade's in long stories), and leave only the day and month on each row; 243 events now make nine screens of full dates.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "scale-26",
@@ -22570,8 +22570,8 @@
    "size": "small",
    "where": "History page › Events list",
    "text": "Let the Events list show only some groups too (a small 'Groups ▾' beside its filter); today groups can be hidden only from the Timeline page.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D583-D588"
   },
   {
    "pid": "scale-27",

@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**1750 done, 12 not kept, 255 to do** of 2017.
+**1789 done, 13 not kept, 215 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -21,18 +21,18 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 2.3 | The worst faults | 11 | 11 |
 | 2.4 | The worst faults | 6 | 6 |
 | 3a.1 | Timeline and story line | 33 | 32 |
-| 3a.2 | Timeline and story line | 33 | 27 |
+| 3a.2 | Timeline and story line | 33 | 28 |
 | 3a.3 | Timeline and story line | 33 | 28 |
 | 3a.4 | Timeline and story line | 33 | 24 |
-| 3a.5 | Timeline and story line | 33 | 28 |
+| 3a.5 | Timeline and story line | 33 | 30 |
 | 3a.6 | Timeline and story line | 33 | 27 |
 | 3a.7 | Timeline and story line | 32 | 22 |
 | 3b.1 | History | 37 | 37 |
 | 3b.2 | History | 37 | 27 |
 | 3b.3 | History | 37 | 25 |
-| 3c.1 | Map Studio | 37 | 36 |
+| 3c.1 | Map Studio | 37 | 37 |
 | 3c.2 | Map Studio | 36 | 35 |
-| 3c.3 | Map Studio | 36 | 34 |
+| 3c.3 | Map Studio | 36 | 36 |
 | 3d.1 | Looks | 34 | 32 |
 | 3d.2 | Looks | 34 | 30 |
 | 3d.3 | Looks | 34 | 34 |
@@ -41,26 +41,26 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 3e.2 | Shots and Export | 36 | 36 |
 | 3e.3 | Shots and Export | 36 | 36 |
 | 3f.1 | Space maps, planets and the Galaxy Studio | 31 | 31 |
-| 3f.2 | Space maps, planets and the Galaxy Studio | 31 | 23 |
-| 3f.3 | Space maps, planets and the Galaxy Studio | 31 | 28 |
-| 3f.4 | Space maps, planets and the Galaxy Studio | 31 | 29 |
-| 3f.5 | Space maps, planets and the Galaxy Studio | 31 | 28 |
-| 3f.6 | Space maps, planets and the Galaxy Studio | 31 | 25 |
-| 3f.7 | Space maps, planets and the Galaxy Studio | 30 | 29 |
+| 3f.2 | Space maps, planets and the Galaxy Studio | 31 | 28 |
+| 3f.3 | Space maps, planets and the Galaxy Studio | 31 | 31 |
+| 3f.4 | Space maps, planets and the Galaxy Studio | 31 | 30 |
+| 3f.5 | Space maps, planets and the Galaxy Studio | 31 | 31 |
+| 3f.6 | Space maps, planets and the Galaxy Studio | 31 | 31 |
+| 3f.7 | Space maps, planets and the Galaxy Studio | 30 | 30 |
 | 3g.1 | Star maps | 35 | 35 |
-| 3g.2 | Star maps | 35 | 33 |
+| 3g.2 | Star maps | 35 | 34 |
 | 3g.3 | Star maps | 35 | 35 |
 | 3g.4 | Star maps | 34 | 34 |
-| 3h.1 | Flat maps, city maps, building a city | 31 | 25 |
-| 3h.2 | Flat maps, city maps, building a city | 30 | 26 |
-| 3h.3 | Flat maps, city maps, building a city | 31 | 30 |
+| 3h.1 | Flat maps, city maps, building a city | 31 | 30 |
+| 3h.2 | Flat maps, city maps, building a city | 30 | 28 |
+| 3h.3 | Flat maps, city maps, building a city | 31 | 31 |
 | 3h.4 | Flat maps, city maps, building a city | 30 | 30 |
-| 3h.5 | Flat maps, city maps, building a city | 30 | 28 |
+| 3h.5 | Flat maps, city maps, building a city | 30 | 30 |
 | 3i.1 | Views, the globe, Properties | 31 | 30 |
-| 3i.2 | Views, the globe, Properties | 31 | 25 |
+| 3i.2 | Views, the globe, Properties | 31 | 28 |
 | 3i.3 | Views, the globe, Properties | 31 | 31 |
 | 3i.4 | Views, the globe, Properties | 31 | 31 |
-| 3i.5 | Views, the globe, Properties | 31 | 29 |
+| 3i.5 | Views, the globe, Properties | 31 | 30 |
 | 3j.1 | Menus and bars, the start and projects, windows | 33 | 29 |
 | 3j.2 | Menus and bars, the start and projects, windows | 32 | 28 |
 | 3j.3 | Menus and bars, the start and projects, windows | 33 | 30 |
@@ -421,7 +421,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 - [ ] `scale-10` P2 fault: Names too big for their country are pushed onto the neighbours: 'Andorra' is written across southern France, '…
 - [x] `scale-3` P2 change: When a country is called otherwise on the date viewed, show that name in grey after the name it was given ('So… — Done in step 3a.2
-- [ ] `scale-4` P2 fault: Name countries as they were called on the event's date: 'Hong Kong returned to China' (1997) says 'Republic of…
+- [x] `scale-4` P2 fault: Name countries as they were called on the event's date: 'Hong Kong returned to China' (1997) says 'Republic of… — D583-D588
 - [x] `scale-7` P2 add: Dim the countries that hold no land on the date viewed, as the Areas list already dims areas not there; in 200… — Done in step 3a.2
 - [x] `scale-9` P2 fault: The note 'N hidden by the group filter · show all' comes after the last of 243 events, below 'Event types…', o… — Done in step 3a.2
 - [x] `session-10` P2 add: 'From the beginning' for a city's first place is only in Properties › On the map › Places, out of sight below … — Done in step 3a.2
@@ -531,8 +531,8 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `scale-13` P3 add: Let the filter also match the countries in the Involves column, so typing 'Kenya' lists every event Kenya take… — Done in step 3a.5
 - [x] `scale-22` P3 change: Keep each list's heading and its '+' button in place while the rows scroll, as the filter box already stays; i… — Done in step 3a.5
 - [x] `scale-23` P3 change: Keep each group's heading ('South Asia · 1947 to 1989 · 15 events') at the top while its rows scroll, as the O… — Done in step 3a.5
-- [ ] `scale-25` P3 add: Put a small year heading over each year's events (a decade's in long stories), and leave only the day and mont…
-- [ ] `scale-26` P3 add: Let the Events list show only some groups too (a small 'Groups ▾' beside its filter); today groups can be hidd…
+- [x] `scale-25` P3 add: Put a small year heading over each year's events (a decade's in long stories), and leave only the day and mont… — D583-D588
+- [x] `scale-26` P3 add: Let the Events list show only some groups too (a small 'Groups ▾' beside its filter); today groups can be hidd… — D583-D588
 - [x] `scale-27` P3 add: Number the shots by themselves; now the numbers are typed into the names, so a renamed shot loses its number (… — Done in step 3a.5
 - [x] `scale-31` P3 change: The Event list holds every event of the project in date order, 244 in End of Empires from 1945 on; put the eve… — Done in step 3a.5
 - [x] `session-16` P3 change: The whole-history shot opens on its first frame, a little before the first change (8 August 1798), so the prev… — Done in step 3a.5
@@ -783,7 +783,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `mapstudio-47` P2 add: Rename a layer by double-clicking its name in the list. — Done in step 3c.1
 - [x] `mapstudio-57` P2 change: When the Terrain tool is taken while the view is 'Map', switch to the Terrain view, or offer it in the options… — Done in step 3c.1
 - [x] `mapstudio-58` P2 add: Add a one-click 'Ground only' switch on Map Studio that hides countries, names, cities and characters while wo… — Done in step 3c.1
-- [ ] `mapstudio-59` P2 add: On Map Studio, a click on a place should show its ground: height or depth, land or sea, and the lake or river …
+- [x] `mapstudio-59` P2 add: On Map Studio, a click on a place should show its ground: height or depth, land or sea, and the lake or river … — already done by earlier steps
 - [x] `mapstudio-61` P2 add: Show the sea level as a small curve over time, with points that can be dragged, beside the table. — Done in step 3c.1
 - [x] `mapstudio-68` P2 change: On Map Studio, put the ground's rows first (Terrain, Lakes, Rivers, Coastlines, Latitude and longitude lines) … — Done in step 3c.1
 - [x] `mapstudio-73` P2 words: In the narrow panel, use short row names ('Conditions', 'Grid lines', 'Areas, lines, points') and short column… — Done in step 3c.1
@@ -838,7 +838,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `dialogs-164` P3 words: In the Sea level over time window, write the line 'On 19 December 1999: today's' as a whole sentence, for exam… — Done in step 3c.3
 - [x] `dialogs-57` P3 move: Take the notes on data sources out of the working windows (What is shown, Add today's cities, Add today's coun… — Done in step 3c.3
 - [x] `dialogs-85` P3 fault: Write the city rule as one sentence on one line above the slider: today 'Cities with at least / any share / of… — Done in step 3c.3
-- [ ] `flatcity-129` P3 words: In Properties on city and flat maps, stop the heading repeating the kind of a thing that has no name ('Main ro…
+- [x] `flatcity-129` P3 words: In Properties on city and flat maps, stop the heading repeating the kind of a thing that has no name ('Main ro… — D583-D588
 - [x] `flatcity-67` P3 words: Say the ground's size in plain words on flat and city maps: in Tools › Ground, '20 to 20 m · cells of 20 m' sh… — Done in step 3c.3
 - [x] `mapstudio-103` P3 hide: Hide a layer's 'Design…' button on Map Studio. — Done in step 3c.3
 - [x] `mapstudio-105` P3 add: Add a small '‹ Earth' (the map's name) at the top to go back to the map's settings. Today the user must click … — Done in step 3c.3
@@ -857,7 +857,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `mapstudio-33` P3 fault: Even out the spacing in Properties › This map: the ticks 'Earth's geography' and 'Present-day borders (guide)'… — Done in step 3c.3
 - [x] `mapstudio-39` P3 words: Write the grey heading 'STANDS ALONE' as 'Not linked yet', and give the greyed 'Link to another map…' its reas… — Done in step 3c.3
 - [x] `mapstudio-41` P3 add: Let maps be dragged up and down into the order the user wants; the map chooser and the map that opens first fo… — Done in step 3c.3
-- [ ] `mapstudio-43` P3 add: Offer an optional 'It is on: [map] as [a city, an area…]' in the New map form, so a city or region map is link…
+- [x] `mapstudio-43` P3 add: Offer an optional 'It is on: [map] as [a city, an area…]' in the New map form, so a city or region map is link… — D583-D588
 - [x] `mapstudio-49` P3 fault: Give the Coast settings room: put the label 'Borders at the coast' above its list instead of breaking it over … — Done in step 3c.3
 - [x] `mapstudio-55` P3 move: Move 'Remove all N strokes' from beside the help into a small ⋯ at the end of the Terrain bar, or ask first; s… — Done in step 3c.3
 - [x] `mapstudio-71` P3 words: Shorten the very long labels to a few words, with the rest in the hover hint: the climate one (about 40 words)… — Done in step 3c.3
@@ -1182,22 +1182,22 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [ ] `planets-38` P2 change: Let the planet's picture fill the free middle of the studio, drawn sharp at that size.
 - [x] `planets-39` P2 change: Group the 25 layers (Land, Plates, Climate, Water, Life) or offer quick buttons for the most used. — Done in step 3f.2
 - [x] `planets-40` P2 hide: Fold the 'What follows' list to its main lines (temperature, sea, year, gravity) with 'More' for the rest. — Done in step 3f.2
-- [ ] `planets-41` P2 add: Mark the chosen place and every waiting edit on the picture.
+- [x] `planets-41` P2 add: Mark the chosen place and every waiting edit on the picture. — D583-D588
 - [x] `planets-42` P2 words: Give the re-run one name everywhere (today 'Simulate again', 're-run the history (step 8)', shown even in step… — Done in step 3f.2
-- [ ] `planets-43` P2 fault: While the first history and then its climate are worked out, the picture stays an empty dark box, and the clim…
+- [x] `planets-43` P2 fault: While the first history and then its climate are worked out, the picture stays an empty dark box, and the clim… — already done by earlier steps
 - [ ] `planets-44` P2 hide: Put the 15 ready-made kinds in one 'Start from ▾' menu, each with a small picture, instead of a row of words a…
 - [x] `planets-45` P2 hide: Put the long help paragraphs of steps 7 and 8 (the climate rules, what is worked out at every point, the check… — Done in step 3f.2
 - [x] `planets-46` P2 words: Show step 4's values in plain units with few digits: carbon dioxide as '420 parts in a million' everywhere, ai… — Done in step 3f.2
-- [ ] `planets-47` P2 change: Open the place card beside the picture with a mark on the place it describes, and show its twelve months of wa…
+- [x] `planets-47` P2 change: Open the place card beside the picture with a mark on the place it describes, and show its twelve months of wa… — D583-D588
 - [x] `planets-48` P2 fault: An event's row breaks apart ('Ma' and 'Myr' alone on lines under their boxes, the × beside 'strength' as if it… — Done in step 3f.2
 - [x] `planets-49` P2 fault: On an invented planet the guide 'today's states and provinces' can be switched on (and stays on when coming fr… — Done in step 3f.2
 - [x] `planets-50` P2 fault: A biome of its own stacks into a tall column (units above the boxes, 'to' on a line of its own, the × beside t… — Done in step 3f.2
 - [x] `planets-52` P2 change: Make the eight full-width step bars more compact (for example two rows of numbered tabs). Today they take abou… — Done in step 3f.2
 - [x] `planets-54` P2 fault: 'More settings' shows on all eight steps but adds something only in steps 1 and 3. In step 2 it silently widen… — Done in step 3f.2
-- [ ] `planets-55` P2 change: An event added in step 6 shows up in step 8's 'Edits waiting to be worked out', as a lowercase 'rift'. It is o…
+- [x] `planets-55` P2 change: An event added in step 6 shows up in step 8's 'Edits waiting to be worked out', as a lowercase 'rift'. It is o… — D583-D588
 - [x] `planets-57` P2 change: The key is a five-line paragraph of totals and colour names ('95,900 km of spreading ridges… trenches blue wit… — Done in step 3f.2
 - [x] `planets-58` P2 fault: The card's heading is in capitals, which turns metres into 'M' ('3,764 M UNDER THE SEA'), and its text is cut … — Done in step 3f.2
-- [ ] `planets-59` P2 words: The readouts are physics jargon: 'G2, 5,772 K', 'W/m²', 'AU', 'albedo 0.31', 'escape speed 11.2 km/s', 'circul…
+- [x] `planets-59` P2 words: The readouts are physics jargon: 'G2, 5,772 K', 'W/m²', 'AU', 'albedo 0.31', 'escape speed 11.2 km/s', 'circul… — D583-D588
 - [x] `space-36` P2 change: Give each new body its own name ('Planet 2', or the star's name with b, c, d) instead of 'New planet' every ti… — Done in step 3f.2
 - [x] `space-37` P2 change: Show 'Distance from its star' in the dialog at once, already filled in, instead of only after choosing 'Its or… — Done in step 3f.2
 - [x] `space-57` P2 move: Put 'Planets' (As photographed, The Sun as a star) at the top of the drawer. Today it comes after 26 star look… — Done in step 3f.2
@@ -1208,9 +1208,9 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `history-76` P2 words: On a solar system, name the History tools 'Star systems' and 'Lanes' for what they do there: call the first 'P… — Done in step 3f.3
 - [x] `properties-95` P2 words: Write a star's facts in plain words: 'about 23 times as bright as the Sun' instead of 'absolute magnitude 1.45… — Done in step 3f.3
 - [x] `shell-44` P2 hide: Take the map's own find box ('Find a planet or moon…', 'Find a star…') off maps of space, or fold it into a sm… — Done in step 3f.3
-- [ ] `space-103` P2 add: Give space maps their own look on the Looks page: list their parts (stars, Sun and planets, orbits and rings, …
-- [ ] `space-105` P2 hide: Fold the Effects tab on space maps. Its own instruction, 'Drag an effect onto a country on the map', cannot wo…
-- [ ] `space-106` P2 hide: Fold Layers and Areas on space maps. No space tool draws on a layer ('Political · drawing here' means nothing …
+- [x] `space-103` P2 add: Give space maps their own look on the Looks page: list their parts (stars, Sun and planets, orbits and rings, … — D583-D588
+- [x] `space-105` P2 hide: Fold the Effects tab on space maps. Its own instruction, 'Drag an effect onto a country on the map', cannot wo… — D583-D588
+- [x] `space-106` P2 hide: Fold Layers and Areas on space maps. No space tool draws on a layer ('Political · drawing here' means nothing … — D583-D588
 - [x] `space-108` P2 fault: On a space map this opens borders, country names, cities, rivers and terrain choices that do nothing there, th… — Done in step 3f.3
 - [x] `space-110` P2 add: Add the space map's own actions to the Map menu: 'Add a star…', 'Add a planet…', 'Add a moon…', 'How the stars… — Done in step 3f.3
 - [x] `space-119` P2 fault: Give the solar system map its right kind in the search results (Ctrl+F): today the system itself is listed as … — Done in step 3f.3
@@ -1247,7 +1247,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `galaxystudio-30` P3 add: Offer 'Edit the galaxy…' in the Map menu and the map's right-click menu, as the review asks for the Planet Stu… — Done in step 3f.4
 - [x] `planets-101` P3 change: No size button stays marked after it is chosen. — Done in step 3f.4
 - [x] `planets-104` P3 words: Its note is jargon: 'PALEOMAP PaleoDEMs of C. R. Scotese and N. Wright, 2018', '250 Ma'. — Done in step 3f.4
-- [ ] `planets-105` P3 hide: While the first map is being chosen, Properties shows 'Getting started' about countries, and a full Timeline p…
+- [x] `planets-105` P3 hide: While the first map is being chosen, Properties shows 'Getting started' about countries, and a full Timeline p… — already done by earlier steps
 - [x] `planets-107` P3 words: The globe's 'Look' button sounds like the Looks page and the Looks panel. — Done in step 3f.4
 - [x] `planets-109` P3 fault: After 'Pictures and films' has been scrolled, the Look sheet opens scrolled down too, at Rings, so Your planet… — Done in step 3f.4
 - [x] `planets-110` P3 words: A tick box repeats its section's name: 'RINGS ☐ Rings' and 'THE AIR ☑ Air'. Put the tick on the heading. — Done in step 3f.4
@@ -1273,7 +1273,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 3f.5. Space maps, planets and the Galaxy Studio
 
-- [ ] `planets-118` P3 add: The light always comes from the north-west ('lit from the north-west'). Offer a choice of light direction.
+- [x] `planets-118` P3 add: The light always comes from the north-west ('lit from the north-west'). Offer a choice of light direction. — D583-D588
 - [x] `planets-119` P3 hide: Source jargon is always shown ('Terrain Tiles on AWS Open Data', 'Mapzen terrain tiles…Copernicus DEM'). — Done in step 3f.5
 - [x] `planets-65` P3 hide: Shorten the caption to the date ('Today' or '120 million years ago') and keep 'simulated with simplified model… — Done in step 3f.5
 - [x] `planets-67` P3 words: On deep-time maps, say the dates are in millions of years ago instead of 'Calendar: Gregorian'. — Done in step 3f.5
@@ -1287,7 +1287,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `planets-81` P3 add: Give the three views keys, so a look at the globe and back is one key each. — Done in step 3f.5
 - [x] `planets-83` P3 change: After any change, no kind stays marked. Show 'Earth-like (changed)' instead of losing the mark. — Done in step 3f.5
 - [x] `planets-84` P3 words: 'Set by hand' is said twice: in the tick box's label ('The star's light: set by hand') and again as an amber t… — Done in step 3f.5
-- [ ] `planets-86` P3 words: The grey, orange and blue bands under 'Star's mass' and 'Distance' are explained only in hover hints and in a …
+- [x] `planets-86` P3 words: The grey, orange and blue bands under 'Star's mass' and 'Distance' are explained only in hover hints and in a … — D583-D588
 - [x] `planets-87` P3 words: 'Water (km deep, were it spread over the whole planet)' wraps onto two lines, with '1.00 × the Earth's water' … — Done in step 3f.5
 - [x] `planets-88` P3 add: The note says 'Earlier biomes win where several fit', but biomes cannot be moved up or down. — Done in step 3f.5
 - [x] `planets-89` P3 words: 'EVENTS' and '+ Event' use the same words as the Timeline's history events, which are a different thing. Say '… — Done in step 3f.5
@@ -1295,7 +1295,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `planets-91` P3 remove: '2 edits are waiting' is said twice, once above the picture and once under it. — Done in step 3f.5
 - [x] `planets-92` P3 words: Months are 'First month', 'Second'… with '(January on an Earth-like orbit)' added. Say 'Month 1 (like January)… — Done in step 3f.5
 - [x] `planets-93` P3 add: Add '· click a place to ask why' to the caption. Today 'click to ask' is found only by resting the pointer on … — Done in step 3f.5
-- [ ] `planets-94` P3 words: Show one zone: the planet's own 'open seas' range (0.93 to 1.03 AU), with the textbook's habitable zone (0.98 …
+- [x] `planets-94` P3 words: Show one zone: the planet's own 'open seas' range (0.93 to 1.03 AU), with the textbook's habitable zone (0.98 … — D583-D588
 - [x] `planets-95` P3 fault: The Gravity line's end 't/m³)' wraps alone onto its own line. — Done in step 3f.5
 - [x] `planets-96` P3 hide: The 160 px orbit drawing heads the right column on every step, though it only concerns step 1. — Done in step 3f.5
 - [x] `planets-97` P3 change: Write the small headings in normal case instead of capitals (THIS MAP, YOUR PLANET, THE AIR, EVENTS, EDITS WAI… — Done in step 3f.5
@@ -1307,9 +1307,9 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 3f.6. Space maps, planets and the Galaxy Studio
 
-- [ ] `space-104` P3 add: Show the chosen body's colour (and size) in the Looks panel. Today its colour can be changed only in 'Change…'…
-- [ ] `space-107` P3 words: On a space map, say at the top of Places that characters and cities are not drawn on this map (they belong to …
-- [ ] `space-115` P3 hide: On a space map in Map Studio, hide the tool rail and the options row; together they hold only 'Select'.
+- [x] `space-104` P3 add: Show the chosen body's colour (and size) in the Looks panel. Today its colour can be changed only in 'Change…'… — D583-D588
+- [x] `space-107` P3 words: On a space map, say at the top of Places that characters and cities are not drawn on this map (they belong to … — D583-D588
+- [x] `space-115` P3 hide: On a space map in Map Studio, hide the tool rail and the options row; together they hold only 'Select'. — D583-D588
 - [x] `space-12` P3 words: Say in the box what it finds: 'Find the Sun, a planet or a moon…' on our solar system, 'Find a star, planet or… — Done in step 3f.6
 - [x] `space-17` P3 add: Add a small × that empties the box. Now only the Escape key clears it. — Done in step 3f.6
 - [x] `space-21` P3 hide: Leave 'Seen as: In three dimensions / As a flat chart' out of the look drawer, a third copy of the 3D or Chart… — Done in step 3f.6
@@ -1319,13 +1319,13 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `space-53` P3 fault: The choice is cut off and reads 'Nobody (no longer he'. Widen it or just say 'Nobody'. — Done in step 3f.6
 - [x] `space-54` P3 add: Add 'New country or faction…' at the end of the list, a shortcut to the '+ New' of the Countries and factions … — Done in step 3f.6
 - [x] `space-56` P3 words: Give solar systems their own words in the look drawer and Properties: title the drawer 'How the solar system l… — Done in step 3f.6
-- [ ] `space-58` P3 change: On a solar system, draw the look pictures with a small Sun and planets on their orbits, not with a star field …
+- [x] `space-58` P3 change: On a solar system, draw the look pictures with a small Sun and planets on their orbits, not with a star field … — D583-D588
 - [x] `space-60` P3 fault: On a solar system, 'Heights above the plane: As numbers (light-years)' and 'Every (light-years)' name the wron… — Done in step 3f.6
 - [x] `space-61` P3 words: Two presets in different groups have nearly the same name, and the second is cut to 'Through a telesco…'. — Done in step 3f.6
 - [x] `space-62` P3 words: Drop 'Chart:' from the front of all ten names; the heading 'Charts' already says it. — Done in step 3f.6
 - [x] `space-63` P3 fault: It shows even when nothing has changed since the look was picked (our solar system opens with it). Show it onl… — Done in step 3f.6
 - [x] `space-64` P3 words: Picking a 'Chart:' look also turns the map into a flat chart, and picking an ordinary look afterwards leaves i… — Done in step 3f.6
-- [ ] `space-66` P3 fault: The little reset ring after each value is so faint it can hardly be seen; in 'Side by side' it sits alone unde…
+- [x] `space-66` P3 fault: The little reset ring after each value is so faint it can hardly be seen; in 'Side by side' it sits alone unde… — D583-D588
 - [x] `space-68` P3 hide: Show the tint colour only once the tint is above 0 %. At 0 % it does nothing. — Done in step 3f.6
 - [x] `space-69` P3 hide: Move 'Each held star reaches out round it; where realms meet…' into the hover of the Realms heading. — Done in step 3f.6
 - [x] `space-70` P3 words: 'How the stars countries and factions hold are shown' is hard to read. Say 'How the stars held by countries an… — Done in step 3f.6
@@ -1335,7 +1335,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `space-80` P3 words: One shows '×1.0' and the other '×1.00', each on a line of its own under its label. Use one form, on the label'… — Done in step 3f.6
 - [x] `space-81` P3 words: The caption says 'The Sun, the planets and their large moons side by side' even when Moons is set to None (the… — Done in step 3f.6
 - [x] `space-86` P3 fault: Names shrink with the window: at a laptop's size they fall to their smallest, 8 pixels, against 11.5 on the us… — Done in step 3f.6
-- [ ] `space-87` P3 fault: The buttons in one row have two heights: 'Distances true to scale', 'Side by side', 'Sizes and moons…' and 'Ot…
+- [x] `space-87` P3 fault: The buttons in one row have two heights: 'Distances true to scale', 'Side by side', 'Sizes and moons…' and 'Ot… — already done by earlier steps
 - [x] `space-9` P3 hide: Shorten the caption to what helps at a glance (the date, or the ring spacing such as 'rings every 10 ly') and … — Done in step 3f.6
 - [x] `space-98` P3 words: It says 'Look' here but 'Look…' on the other space views, for the same kind of drawer. — Done in step 3f.6
 
@@ -1363,7 +1363,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `space-48` P3 change: 'Remove' is a plain blue link next to 'Change…' and 'Add a moon…', while the right-click menu shows it in red.… — Done in step 3f.7
 - [x] `space-49` P3 words: Name the row 'Distance' (its value is the distance on the date viewed) instead of using the date as the row's … — Done in step 3f.7
 - [x] `space-50` P3 words: In Map Studio, the line under 'Held by' sends the user to the Star systems tool, which is only on the History … — Done in step 3f.7
-- [ ] `space-65` P3 words: Headings are written in capitals everywhere in the app (here BASIC, CHARTS, SEEN AS, STARS, REALMS, THE GALAXY…
+- [x] `space-65` P3 words: Headings are written in capitals everywhere in the app (here BASIC, CHARTS, SEEN AS, STARS, REALMS, THE GALAXY… — D583-D588
 - [x] `space-83` P3 words: The rings read '10,000 LY' in capitals while the caption says 'ly', and they fade into the bright middle. — Done in step 3f.7
 - [x] `space-85` P3 words: These are astronomers' words. Say '→ spring equinox' and '→ middle of the galaxy', or show them only on hover. — Done in step 3f.7
 - [x] `space-88` P3 change: Draw these like the other buttons. Their permanent blue border makes them look chosen or focused. — Done in step 3f.7
@@ -1444,7 +1444,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [ ] `starmap-89` P3 fault: The date stamp on the preview shows wide gaps between its words ('1   January   2010'); check it on the user's…
 - [x] `starmap-92` P3 change: Make the left panel narrow in Shots, where it holds only one line per shot, so the preview gets more room. — Done in step 3g.2
 - [x] `starmap-93` P3 add: Show 'Last change: … Undo' in the studios too; there the last change is named only in the Undo button's tip. — Done in step 3g.2
-- [ ] `starmap-94` P3 add: Add an example with a finished star map with borders (powers, a few changes, a shot), so a first visit shows w…
+- [-] `starmap-94` P3 add: Add an example with a finished star map with borders (powers, a few changes, a shot), so a first visit shows w… — example projects (the user's wish)
 - [x] `starmap-95` P3 fault: When no more real stars fit, the dialog sends the user to “Style mode, Grid and size”, but that section is cal… — Done in step 3g.2
 - [x] `start-93` P3 fault: Shorten the cut-off grey hint in the star map's Stars search box ('Search stars by any of their…') to 'Search … — Done in step 3g.2
 
@@ -1527,10 +1527,10 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 - [x] `citybuild-4` P1 add: Light up what a click would take before the click: with Select, the outline of the thing under the pointer (th… — Done in step 3h.6
 - [x] `citybuild-5` P1 add: While the pointer rests on the map, outline the block a click would take; where there is none, mark why right … — Done in step 3h.6
-- [ ] `flatcity-4` P1 hide: Under a city that uses no dates yet, show a slim year bar like History's 'Time' bar instead of the full Timeli…
+- [x] `flatcity-4` P1 hide: Under a city that uses no dates yet, show a slim year bar like History's 'Time' bar instead of the full Timeli… — already done by earlier steps
 - [x] `flatcity-6` P1 change: Put Keep, Try another and Cancel in one fixed place that stays in view in every maker (a bar at the foot of th… — Done in step 3h.1
 - [x] `flatcity-7` P1 hide: Show the template pictures and the few numbers that matter most; fold the Streets and Buildings numbers (about… — Done in step 3h.1
-- [ ] `flatcity-8` P1 change: Colours… shows no colours, only 'Make a look of my own from Topographic…', which then asks for a name. Show th…
+- [x] `flatcity-8` P1 change: Colours… shows no colours, only 'Make a look of my own from Topographic…', which then asks for a name. Show th… — D583-D588
 - [x] `citybuild-10` P2 change: With Select the pointer is always the map-moving hand, even over a chosen thing or its corners; show a move po… — Done in step 3h.1
 - [x] `citybuild-11` P2 add: Show a small ring where the next point will land on a nearby road before the click, and none while Alt is held… — Done in step 3h.6
 - [x] `citybuild-12` P2 change: Draw the road being drawn, and Connect's tried way, at the chosen kind's true width and colour (a 12 m yellow … — Done in step 3h.6
@@ -1546,13 +1546,13 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `citybuild-7` P2 change: After anything is made, let go of the earlier choice and choose what was made when it is one thing, as a drawn… — Done in step 3h.6
 - [x] `citybuild-8` P2 fault: Let Esc let go of one chosen thing, as it already does for many (and a right-click let go of many, as it does … — Done in step 3h.1
 - [x] `citybuild-9` P2 fault: A click on the tool already in hand should change nothing, and a maker's try should wait while another tool is… — Done in step 3h.6
-- [ ] `flatcity-12` P2 change: On a city the Looks page offers only districts (Parts, Countries, Effects; 'Layer: Districts'). Show the map's…
-- [ ] `flatcity-14` P2 move: On flat maps show Layers as a tab beside Properties, and fold the Maps column away by default so its width goe…
+- [x] `flatcity-12` P2 change: On a city the Looks page offers only districts (Parts, Countries, Effects; 'Layer: Districts'). Show the map's… — D583-D588
+- [x] `flatcity-14` P2 move: On flat maps show Layers as a tab beside Properties, and fold the Maps column away by default so its width goe… — already done by earlier steps
 - [x] `flatcity-24` P2 add: Give each building tool a key (for example 1 to 9 for the Build steps) and show it in the tool's tooltip. — Done in step 3h.6
 - [x] `flatcity-26` P2 add: Remember the last tool and its settings for each map, so a city reopens where the user left off. — Done in step 3h.1
 - [x] `flatcity-27` P2 change: Open a new city on Layout (or Roads) rather than on Ground with 'Rolling hills' and 'Make it'. — Done in step 3h.1
 - [x] `flatcity-47` P2 hide: Cut each tool's always-on help to one line, with a '?' that opens the rest: Select's two paragraphs, Site's 11… — Done in step 3h.1
-- [ ] `flatcity-76` P2 words: On a city map, use the map's own words ('Districts and owners', 'district') wherever 'country' still stands: t…
+- [x] `flatcity-76` P2 words: On a city map, use the map's own words ('Districts and owners', 'district') wherever 'country' still stands: t… — D583-D588
 - [x] `flatcity-88` P2 fault: The Sheet's tick is on while the row says “off”. The real switch is “Show the sheet” in the Sheet tool. — Done in step 3h.1
 - [x] `flatcity-91` P2 fault: Put the unit on the Width and Height boxes of a city, region or flat map and show them in the unit the map was… — Done in step 3h.1
 - [ ] `flatcity-92` P2 fault: A map can be measured in feet or miles, but Relief, Sea, Width, Fronts, Size, a thing's “Width (m)” and Send's…
@@ -1561,7 +1561,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 - [x] `flatcity-13` P2 change: The bottom bar shows the same long 'Build (B) · Make a flat map with the building tools…' for every tool. Show… — Done in step 3h.2
 - [x] `flatcity-15` P2 change: Do not count ticking Close-up, Heights, the hour or Tilted as an edit; today Undo takes back the tick instead … — Done in step 3h.2
-- [ ] `flatcity-17` P2 change: Make 'Work in 2000' say what it does, for example 'Build from 2000 on' or 'New things start in 2000' (what is …
+- [x] `flatcity-17` P2 change: Make 'Work in 2000' say what it does, for example 'Build from 2000 on' or 'New things start in 2000' (what is … — D583-D588
 - [ ] `flatcity-21` P2 change: Join Stamp and Repeat into one 'Copies' tool: place once, or repeat along a line, in an area or a ring.
 - [x] `flatcity-22` P2 move: Rename the Find tool 'Choose by rule' and put it next to Select; it chooses things, it does not build them. — Done in step 3h.2
 - [x] `flatcity-23` P2 change: Make each library entry usable: a click on a kind, stamp, layout or Fill template takes its tool with it ready… — Done in step 3h.7
@@ -1579,7 +1579,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `flatcity-38` P2 change: Ground shows a full-width 'Sea from 2000 on…' button even before any ground exists, and while working in a yea… — Done in step 3h.2
 - [x] `flatcity-39` P2 change: Show Strip's twelve and Site's seven templates as a compact grid of small pictures, like Layout and Fill. — Done in step 3h.7
 - [x] `flatcity-40` P2 hide: Show only 'What' and a '+ Add a rule' button, and add the other rows (high, built, ground, steeper, within, ma… — Done in step 3h.7
-- [ ] `flatcity-41` P2 add: Offer 'Side view along a line…' also from the View button and from a chosen street or building, not only insid…
+- [x] `flatcity-41` P2 add: Offer 'Side view along a line…' also from the View button and from a chosen street or building, not only insid… — D583-D588
 - [x] `flatcity-48` P2 fault: Words and boxes are cut off at the right edge: 'Finds its way downh…', 'asked when you…', 'Yards and squa…', '… — Done in step 3h.2
 - [x] `flatcity-52` P2 words: 'Heights' means three things: buildings coloured by height (top bar), spot heights (Ground) and the height str… — Done in step 3h.2
 - [x] `flatcity-63` P2 move: Open a kind's settings beside the tools (a small window or Properties), not inside the narrow tool panel, wher… — Done in step 3h.7
@@ -1592,7 +1592,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 3h.3. Flat maps, city maps, building a city
 
-- [ ] `flatcity-10` P2 fault: The big + − ⌂ buttons sit over the small map of the city, beside a long “10 km” bar.
+- [x] `flatcity-10` P2 fault: The big + − ⌂ buttons sit over the small map of the city, beside a long “10 km” bar. — already done by earlier steps
 - [x] `flatcity-16` P2 change: Join Look and Colours… into one 'Look' button whose list ends with 'Change its colours…'. — Done in step 3h.3
 - [x] `flatcity-18` P2 move: Move 'Send to…' (Photoshop, Illustrator, Inkscape, After Effects) from the top bar of city and flat maps into … — Done in step 3h.7
 - [x] `flatcity-20` P2 fault: The search box cannot find the streets, parks and buildings named on a city map; it should find them and bring… — Done in step 3h.7
@@ -1684,10 +1684,10 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `flatcity-70` P3 change: Fold each band of a strip to one line (number, kind, width) that opens on a click. — Done in step 3h.7
 - [x] `flatcity-71` P3 hide: Fold 'Built' and 'Gone' under a small 'Years' heading until the map uses time. — Done in step 3h.7
 - [x] `flatcity-72` P3 hide: Put the rarer actions of a chosen thing ('Make its close-up real', 'Save as a kind', its level) behind a small… — Done in step 3h.7
-- [ ] `flatcity-78` P3 change: The three flat cards share one grid picture and nearly the same words ('A flat map … km, blank'). Give each it…
+- [x] `flatcity-78` P3 change: The three flat cards share one grid picture and nearly the same words ('A flat map … km, blank'). Give each it… — D583-D588
 - [x] `flatcity-81` P3 fault: On a small flat world (6 × 4 km) the zoom '+' button overlaps the sheet's bottom-left corner. — Done in step 3h.6
 - [x] `flatcity-82` P3 add: Remember the last program sent to and the size chosen. — Done in step 3h.5
-- [ ] `flatcity-83` P3 add: Show a small picture of what will be sent, with the sheet if it is on.
+- [x] `flatcity-83` P3 add: Show a small picture of what will be sent, with the sheet if it is on. — D583-D588
 - [x] `flatcity-86` P3 add: Show each look on the map while the mouse rests on it in the list (or a small picture beside its name), and go… — Done in step 3d.4
 
 ## 3i.1. Views, the globe, Properties
@@ -1728,7 +1728,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 - [x] `history-60` P2 words: Word 'Getting started' for the kind of map and the page: on city and flat maps say 'Create a district or an ow… — Done in step 3i.2
 - [x] `mapstudio-20` P2 change: Open a new Earth or planet map in the Terrain view on every page (once its heights are ready) until the user c… — Done in step 3j.1
-- [ ] `mapstudio-94` P2 change: Put the zoom buttons (+ − ⌂), with the map's own buttons such as Look… and Chart, in one fixed corner of the m…
+- [x] `mapstudio-94` P2 change: Put the zoom buttons (+ − ⌂), with the map's own buttons such as Look… and Chart, in one fixed corner of the m… — already done by earlier steps
 - [x] `planets-13` P2 hide: Turn the globe's frame meter ('Still: the sharp frame · …', bottom right) off by default. — Done in step 3i.2
 - [x] `planets-14` P2 hide: Show the Globe view's help line ('Drag to turn · right-drag to look around … Space runs the clock') only on th… — Done in step 3i.2
 - [x] `planets-51` P2 words: On a blank planet, show Terrain greyed in the View menu too (today it is left out), and let the greyed Terrain… — Done in step 3i.2
@@ -1740,9 +1740,9 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `space-20` P2 add: Add 'Chart' to the View button's menu on solar systems, ours and own ones: today the flat chart of the orbits … — Done in step 3i.2
 - [x] `space-26` P2 hide: Take the '3D view | The render' switch off the galaxy map, since the View button's '3D' and 'Picture' do the s… — Done in step 3i.2
 - [x] `timeline-97` P2 fault: With the Globe view, let the status line show each page's own help instead of the globe's ('Drag to turn it… T… — Done in step 3i.2
-- [ ] `views-10` P2 fault: On the small map the overlays run into each other: the caption under the find box (text over text), 'Render…' …
+- [x] `views-10` P2 fault: On the small map the overlays run into each other: the caption under the find box (text over text), 'Render…' … — already done by earlier steps
 - [ ] `views-11` P2 change: Give the small map its own framing and view, so zooming it or choosing Globe there does not change the map on …
-- [ ] `views-12` P2 add: Let the small map follow the chosen event, as a tick in its ☰: it moves to where the event happens, the places…
+- [x] `views-12` P2 add: Let the small map follow the chosen event, as a tick in its ☰: it moves to where the event happens, the places… — already done by earlier steps
 - [x] `views-16` P2 hide: Leave the 'Links to other maps' group out of Properties on the Timeline page. — Done in step 3i.2
 - [x] `views-17` P2 change: On the Presentation pages the same-looking View button decides what every shot and export of this map shows, a… — Done in step 3i.2
 - [x] `views-21` P2 hide: Take the 'Side by side' / 'Orbits' button off the map; the View button does the same. — Done in step 3i.2
@@ -1843,7 +1843,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `views-47` P3 hide: Show the footer 'Only how you see the map: nothing of it changes.' only the first few times. — Done in step 3i.5
 - [x] `views-49` P3 change: When the galaxy has no picture yet, let choosing the greyed 'Picture' open the 'Render…' choices, instead of t… — Done in step 3i.5
 - [x] `views-56` P3 words: The ⌂ button's hint is 'Whole map' on the Earth and 'Back to the start: the whole map in view…' on maps of spa… — Done in step 3i.5
-- [ ] `views-60` P3 change: Write the planet names level, or less steep, where there is room; today they are tilted steeply.
+- [x] `views-60` P3 change: Write the planet names level, or less steep, where there is room; today they are tilted steeply. — D583-D588
 - [x] `views-72` P3 change: Choosing Globe quietly stops History playing; say so in the bottom line, or let it play on. — Done in step 3i.5
 - [x] `views-73` P3 words: 'One of its planets as a globe in space' does not say which planet. Say 'A planet as a globe (the Earth; choos… — Done in step 3i.5
 - [x] `views-74` P3 fault: In the View menu, 'What the map shows…' and 'Prepare the Earth's heights…' start further left than the views a… — Done in step 3i.5
