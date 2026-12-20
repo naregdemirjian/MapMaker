@@ -39,12 +39,18 @@ export const RECIPES: Recipe[] = [
     // (D636) Time down the page now; who takes part is ticked by the user, the sections chosen by the user.
     after: () => 'Tick who takes part in each event (its Properties) for their lines; "Make it a section" on an event for a book.',
     make: () => base({ theme: 'paper', lines: 'takesPart', meet: true, direction: 'down' }) },
-  // (D642) Lasting events (a life, a reign) as bars with their names inside, on the lines of who takes part. Countries'
-  // own lines from the map's history come later (plan step 8); a line per group or one story works as well.
+  // (D642) Lasting events (a life, a reign) as bars with their names inside, on the lines of who takes part (D648: and
+  // for countries' own lines, the chart after it); a line per group or one story works as well.
   { id: 'lifespans', name: 'Lifespans', like: 'like the dwarves chart',
     answers: { lines: 'Who takes part; stay apart', ruler: 'By time, across', sections: 'Ages; a top line of reigns', look: 'Bars: a line as long as a life' },
     after: () => 'Tick who takes part in each event (its Properties) for their lines; an event that lasts, a life or a reign, is a bar with its name inside.',
     make: () => base({ theme: 'paper', lines: 'takesPart', meet: false, ruler: 'time', style: { layout: { form: 'bars' } } }) },
+  // (D648) The same chart for countries: each country's line from the map's history, as long as it held land, off the
+  // one it broke away from; lasting events (reigns, wars) bars on it.
+  { id: 'countries', name: 'Lifespans of countries', like: 'like the dwarves chart, for the map\'s countries',
+    answers: { lines: 'Each country (from the map); stay apart', ruler: 'By time, across', sections: 'Ages, if you add them', look: 'Bars: a line as long as a country held land' },
+    after: () => 'Each country\'s line runs from its first land on the map to its last; an event is on the lines of the countries its changes name, and of those ticked as taking part.',
+    make: () => base({ theme: 'paper', lines: 'countries', meet: false, ruler: 'time', style: { layout: { form: 'bars' } } }) },
 ];
 
 /** The charts that work now, and those that wait. */

@@ -61,6 +61,45 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D648. Story line step 8: a line for each country from the map's history; a moment sits on its own people's bar (20 December 2026)
+
+**Why.** `docs/STORYLINE_PLAN.md` step 8, the drawing (the reading is D625): "A line for: Each country", each from its
+first land to its last, starting off the one it broke away from and ending in the one it joined.
+
+**What.**
+- **A line for: Each country** (☰ menu and design panel; `lines: 'countries'`; missing in kept story lines: as before).
+  An event is on the lines of the countries ticked as taking part (D624) and of those its map changes name
+  (`suggestedTakesPartAll`, one pass); none: Other events. Chosen anew it sets "stay apart, bridged" (see below).
+- **Which countries**: those with events drawn (Mongols: 32 of 41); "Also countries without events" (`allCountries`) shows
+  every country of the time shown. Lines are hidden one by one as before.
+- **The layout** (`SLOptions.spans`): a country's line runs from its first land to its last (or its first and last stop,
+  where it has events outside them; from the beginning or to the end: the story's whole length), also without events,
+  clamped to the story's length (one wholly outside it is left out). It bends off the line it broke away from at its
+  start and into the line it joined at its end (`SLLine.from`, `into`; only where that line is drawn then; steeper where
+  room is short), and is dashed where it held no land for a while (`gaps`: Hungary). Renames stand along it (D629).
+- **The order** (`countryOrder`): breakaways below the one they left, the latest nearest; countries that came from no one
+  shown above the one they joined, the first to end nearest (each bend then passes where the lines between do not run
+  yet). Meeting keeps this order for countries (no reordering). Named before the bend; no end dot where it bends.
+- **Dragging** a stop onto a country's line: that country now takes part; it leaves the line it came from only if it was
+  there by who takes part. Refused, saying why: onto a line its changes name already, or onto Other events off one.
+- **Chart**: "Lifespans of countries" (paper, each country, bridged, true to time, Bars) beside Lifespans.
+- **Mend of D642**: in the Bars look a moment sits only on a bar it shares someone with (`SLEvent.who`: groups, who takes
+  part, countries); nobody's sits on the first bar, as before.
+
+**Checked.** `test/story-country-lines.test.ts` (6: order, own dates, bends and gaps, no bend where the other is not
+drawn, meeting keeps the order, the bar mend, the setting and chart, changes named at once, drops); `npm test` 1,484
+pass; type check; build. Test browser 1,916 × 1,118 on the Mongols example (`story/8-countries/`): 33 lines (32 countries
+and Other events), 14 breakaways, 17 joined, 2 with gaps; crossings 116 with the order by first land → 18 to 21 with
+`countryOrder`; down, wrapped (2 rows), meeting, the chart (23 bars) work; no page errors. A stop dragged from Uyghurs of
+Qocho onto Tibet: Tibet ticked, Ctrl+Z took it back. Four lives, one story, Bars: "Cato's pact with Dara" sat on Aria's
+bar before, on Cato's after.
+
+**Tried and not kept.** Meeting by default: crossings 21 → 77 and the genealogical order lost (hence bridged, and no
+reordering when asked). A line starting at its first name's edge: forks then stood up to 200 px before the breakaway's date.
+
+**Left.** 33 lines are about 4,000 px tall: Fit fits the length only, the user scrolls (or hides lines, or shows fewer
+events). Bends from far lines cross names on the line they reach. Down the page, Ctrl+wheel moves along time, not across.
+
 ### D647. Disasters on flat maps: sized in metres, a flood to a height on the map's own ground, fire, bombardment; what they took marked gone only when asked (flat maps step 6; 20 December 2026)
 
 **Why.** `docs/FLAT_MAPS_LATER_PLAN.md` step 6: disasters were offered on round maps only; a flat map's are metres, and a flood must read its own ground.

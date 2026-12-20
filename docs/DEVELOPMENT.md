@@ -9,6 +9,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D648** (20 December): story line step 8, the drawing: "A line for: Each country" (`lines: 'countries'`, `allCountries`), each country's line from its first land to its last, bending off the one it broke away from and into the one it joined, dashed without land (`SLOptions.spans`, `countryOrder` in `domain/story-countries.ts`); drops onto a country's line; chart "Lifespans of countries"; a moment in Bars sits only on its own people's bar (`SLEvent.who`).
 - **D642** (20 December): story line step 7: the look's shape (`layout.form`: Lines, Columns, Bars; design panel and ☰ menu), Columns and Lifespans charts ready, wrapped rows as tall as their contents (`rowBands`).
 - **D636** (20 December): story line step 6: time running down the page (`direction: 'down'`) and a long line wrapped onto rows or columns (`wrap`), settings of each story line (☰ menu, design panel); laid out across, turned when drawn (`ui/story-turn.ts`); pages fill upright; Metro wraps, Journeys ready.
 - **D633** (19 December): flat maps, later step 2, second part: the Bring in window (`ui/components/FlatBringIn.tsx`, `ui/flat-bring-files.ts`): files dropped on a flat map, File › Bring in…, or beside Send to…; a row per layer and type, what it becomes and its layer; in place or fitted, sized, true size; what was sent left out, folded; one undo, what came in chosen.

@@ -22,6 +22,11 @@ export interface SLEvent {
   apart?: boolean;
   /** (D642) The width its name (with its date, if shown) takes written inside a bar, along it. */
   barW?: number;
+  /**
+   * (D648) Whose it is (groups, who takes part, countries): in the Bars look a moment sits only on a bar it shares one
+   * with (or on any, where either has none).
+   */
+  who?: string[];
 }
 
 /** The sizes the look gives (D379): every distance the layout keeps. */
@@ -91,7 +96,18 @@ export interface SLOptions {
    * as before) each line has the stop and they are bridged.
    */
   meet?: boolean;
+  /**
+   * (D648) Lines with dates of their own (a country's: from its first land to its last), drawn that long even where
+   * they have no events (within the story's length), each perhaps starting from another line and ending in one.
+   */
+  spans?: ReadonlyMap<string, SLSpan>;
 }
+
+/**
+ * (D648) A line's own dates (years): from t0 to t1 (null: from the story's start, to its end); `from`, the line it
+ * starts from (a bend off it at its start); `into`, the line it ends in; `gaps`, stretches it is not there (dashed).
+ */
+export interface SLSpan { t0: number | null; t1: number | null; from?: string | null; into?: string | null; gaps?: Array<[number, number]> }
 
 /**
  * A stop: an event on a line (a dot, or a bar from x0 to x1 if it lasts), a longer event folded to one stop, or
@@ -127,7 +143,13 @@ export interface SLBridge { id: string; x: number; y0: number; y1: number }
 export interface SLMeet { id: string; host: string; lines: string[]; x0: number; x1: number; y0: number; y1: number }
 /** A long quiet gap squeezed (even ruler, or squeezed true time). */
 export interface SLGap { x: number; years: number }
-export interface SLLine { id: string; y: number; x0: number; x1: number; top: number; bottom: number }
+export interface SLLine {
+  id: string; y: number; x0: number; x1: number; top: number; bottom: number;
+  /** (D648) Where it bends off the line it starts from, and into the line it ends in (at that line's height). */
+  from?: { line: string; x: number; y: number }; into?: { line: string; x: number; y: number };
+  /** (D648) Stretches along it where it is not there (a country without land for a while), from x to x. */
+  gaps?: Array<[number, number]>;
+}
 export interface SLLaid {
   stops: SLStop[]; grounds: SLGround[]; paths: SLPath[]; bridges: SLBridge[]; gaps: SLGap[]; lines: SLLine[];
   /** (D629) Where lines meet (none unless asked). */
@@ -169,6 +191,8 @@ export function nestEvents(events: SLEvent[], flat = false): Node[] {
   order(top);
   return top;
 }
+/** (D648) Whether a moment may sit on a bar: either is nobody's, or they share someone. */
+const sameWho = (a: SLEvent, b: SLEvent) => !a.who?.length || !b.who?.length || a.who.some((k) => b.who!.includes(k));
 /** Whether two events belong together: one of them in no group, or both in one. */
 function together(a: SLEvent, b: SLEvent): boolean {
   return !a.kin?.length || !b.kin?.length || a.kin.some((k) => b.kin!.includes(k));
@@ -384,7 +408,8 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
     const laneBar: Array<Item | undefined> = [], onBar = new Map<number, Set<number>>();
     for (const it of cluster) {
       if (it.point && laneBar.length) {
-        const k = laneBar.findIndex((b, i) => !!b && b.x0 + 4 < it.x0 && b.x1 - 4 > it.x0 && !onBar.get(i)?.has(it.n.e.t0));
+        // (D648) Only on a bar of its own people (one they share), not on another's that happens to run then.
+        const k = laneBar.findIndex((b, i) => !!b && b.x0 + 4 < it.x0 && b.x1 - 4 > it.x0 && !onBar.get(i)?.has(it.n.e.t0) && sameWho(b.n.e, it.n.e));
         if (k >= 0) { it.lane = k; const set = onBar.get(k) ?? new Set<number>(); set.add(it.n.e.t0); onBar.set(k, set); continue; }
       }
       let l = laneEnd.findIndex((end, k) => end <= it.bx0 && !sameMoment(laneLast[k], it));
@@ -580,7 +605,8 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions, namedBelow: Rea
   const trees = new Map<string, Node[]>();
   // (D629) Lines that meet: in the order where those meeting often lie close; an event shared named on the highest of
   // its lines only (above it: the others come in under it), so the others keep no room for its name.
-  const order = o.meet ? orderLines(events, o.lines) : o.lines;
+  // (D648) Lines with dates of their own (countries) keep the order given: each beside the one it came from or joined.
+  const order = o.meet && !o.spans ? orderLines(events, o.lines) : o.lines;
   const rank = new Map(order.map((l, i) => [l, i]));
   const onLine = (e: SLEvent, line: string): SLEvent => {
     if (!o.meet || e.lines.length < 2) return e;
@@ -649,7 +675,7 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions, namedBelow: Rea
     cellOf = cells(level);
   }
   const ctx = (line: string, c: CellOf | null): Ctx => ({ even: o.ruler === 'even', line, xOf: r.xOf, m, folded: o.folded, auto, cellOf: c });
-  const layLines = (c: CellOf | null) => order.filter((line) => trees.get(line)!.length).map((line) => ({ line, b: sequence(trees.get(line)!, ctx(line, c), { n: 0 }) }));
+  const layLines = (c: CellOf | null) => order.filter((line) => trees.get(line)!.length || o.spans?.has(line)).map((line) => ({ line, b: sequence(trees.get(line)!, ctx(line, c), { n: 0 }) }));
   let blocks = layLines(cellOf);
   // (D569, storyline-35) Where the view has room above and below the line: smaller cells, each half the last, as long
   // as the names, stacked one over another, stay within that room (or within what the first cells took already).
@@ -680,8 +706,25 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions, namedBelow: Rea
   const top = rows ? rows * m.sectionHead + 4 : 0;
   const laid: SLLaid = { stops: [], grounds: [], paths: [], bridges: [], gaps: r.gaps, lines: [], meets: [], sections: [], top, width: r.width, height: 0, xOf: r.xOf, tOf: r.tOf, moments: r.ms.length };
   let y = 12 + top;
+  // (D648) The story's length (its events'), within which lines with dates of their own are drawn.
+  const full = blocks.filter(({ line }) => trees.get(line)!.length);
+  const sx0 = Math.min(...full.map(({ b }) => b.x0)) - 34, sx1 = Math.max(...full.map(({ b }) => b.x1)) + 34;
   for (const { line, b } of blocks) {
-    const at = y + b.up, x0 = b.x0 - 34, x1 = b.x1 + 34;
+    const has = trees.get(line)!.length > 0, sp = o.spans?.get(line);
+    let x0 = has ? b.x0 - 34 : Infinity, x1 = has ? b.x1 + 34 : -Infinity;
+    if (sp && full.length) {
+      // (Its ends at its own dates, or at its first and last stop where it has events beyond them; not at their names.)
+      if (has) {
+        const xs = [...b.stops.flatMap((q) => [q.x0, q.x1]), ...b.grounds.flatMap((g) => [g.x0, g.x1]), ...b.paths.flatMap((q) => q.pts.map((pt) => pt[0]))];
+        if (xs.length) { x0 = Math.min(...xs) - 34; x1 = Math.max(...xs) + 34; }
+      }
+      const clamp = (x: number) => Math.max(sx0, Math.min(sx1, x));
+      x0 = Math.min(x0, sp.t0 === null ? sx0 : clamp(r.xOf(sp.t0)));
+      x1 = Math.max(x1, sp.t1 === null ? sx1 : clamp(r.xOf(sp.t1)));
+    }
+    // (One with no events outside the story's time is left out.)
+    if (!has && !(x1 - x0 >= 24)) continue;
+    const at = y + b.up;
     laid.lines.push({ id: line, y: at, x0, x1, top: y, bottom: at + b.down });
     laid.paths.push({ line, strand: false, pts: [[x0, at], [x1, at]] });
     for (const p of b.paths) laid.paths.push({ ...p, pts: p.pts.map(([x, py]) => [x, py + at]) });
@@ -727,6 +770,32 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions, namedBelow: Rea
         if (host !== s.line && !has.has(`${s.id}|${host}`)) need.add(s.id);
       }
       if (need.size) return layoutStoryline(events, o, need);
+    }
+  }
+  // (D648) Lines with dates of their own: where they are not there, and their bends off the line they start from and
+  // into the one they end in (only where that line is drawn then, and the line starts or ends on its own level).
+  if (o.spans) {
+    const byId = new Map(laid.lines.map((l) => [l.id, l]));
+    for (const l of laid.lines) {
+      const sp = o.spans.get(l.id), path = laid.paths.find((p) => !p.strand && p.line === l.id);
+      if (!sp || !path) continue;
+      const gaps = (sp.gaps ?? []).map(([a, b]): [number, number] => [Math.max(l.x0, laid.xOf(a)), Math.min(l.x1, laid.xOf(b))]).filter(([a, b]) => b - a > 4);
+      if (gaps.length) l.gaps = gaps;
+      // (Where the other line ends or starts too near for a whole bend, a steeper one; the line's own end moved toward
+      // it when still clear of its own stops.)
+      const mine = laid.stops.filter((x) => x.line === l.id), lo = Math.min(Infinity, ...mine.map((x) => x.x0 - m.stop)), hi = Math.max(-Infinity, ...mine.map((x) => x.x1 + m.stop));
+      const P = sp.from ? byId.get(sp.from) : undefined, first = path.pts[0];
+      if (P && P !== l && sp.t0 !== null && Math.abs(first[1] - l.y) < 0.5) {
+        const dep = Math.max(P.x0, first[0] - m.bend);
+        const arr = Math.max(first[0], Math.min(dep + 12, lo, path.pts[1]?.[0] ?? Infinity));
+        if (dep <= P.x1 && arr - dep >= 8) { first[0] = arr; path.pts.unshift([dep, P.y]); l.from = { line: P.id, x: dep, y: P.y }; }
+      }
+      const Q = sp.into ? byId.get(sp.into) : undefined, last = path.pts[path.pts.length - 1];
+      if (Q && Q !== l && sp.t1 !== null && Math.abs(last[1] - l.y) < 0.5) {
+        const arr = Math.min(Q.x1, last[0] + m.bend);
+        const dep = Math.min(last[0], Math.max(arr - 12, hi, path.pts[path.pts.length - 2]?.[0] ?? -Infinity));
+        if (arr >= Q.x0 && arr - dep >= 8) { last[0] = dep; path.pts.push([arr, Q.y]); l.into = { line: Q.id, x: arr, y: Q.y }; }
+      }
     }
   }
   // One event on several lines: its stops joined.

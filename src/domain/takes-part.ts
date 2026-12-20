@@ -3,6 +3,7 @@
 // missing in old events (nobody chosen). Its changes on the map are only suggestions: nothing is filled in unasked.
 import { run, type CommandResult } from './commands.ts';
 import type { World } from '../world-model/world.ts';
+import type { EffectRow } from '../world-model/schema.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 
 /** One who takes part: a thing of the map (by its id), or a name typed in. */
@@ -80,6 +81,19 @@ export function toggled(list: TakesPart[], one: TakesPart): TakesPart[] {
  * who holds stars and lanes. Only suggestions, shown beside the list.
  */
 export function suggestedTakesPart(world: World, eventId: string): string[] {
+  return namedBy(world, world.all('effect').filter((f) => f.event_id === eventId));
+}
+
+/** (D648) What each event's changes name (as `suggestedTakesPart`), for all events at once: events naming none left out. */
+export function suggestedTakesPartAll(world: World): Map<string, string[]> {
+  const by = new Map<string, EffectRow[]>();
+  for (const f of world.all('effect')) { if (!f.event_id) continue; const l = by.get(f.event_id) ?? []; l.push(f); by.set(f.event_id, l); }
+  const out = new Map<string, string[]>();
+  for (const [id, fs] of by) { const l = namedBy(world, fs); if (l.length) out.set(id, l); }
+  return out;
+}
+
+function namedBy(world: World, given: readonly EffectRow[]): string[] {
   const out: string[] = [], seen = new Set<string>();
   const add = (id: unknown) => {
     if (typeof id !== 'string' || !id || seen.has(id)) return;
@@ -87,7 +101,7 @@ export function suggestedTakesPart(world: World, eventId: string): string[] {
     if (!e || !canTakePart(e.type_id)) return;
     seen.add(id); out.push(id);
   };
-  const effects = world.all('effect').filter((f) => f.event_id === eventId).sort((a, b) => a.ordinal - b.ordinal);
+  const effects = [...given].sort((a, b) => a.ordinal - b.ordinal);
   for (const f of effects) {
     const i = parseJSON<Record<string, unknown>>(f.intent, {}) ?? {};
     if (i.op === 'shift') continue;
