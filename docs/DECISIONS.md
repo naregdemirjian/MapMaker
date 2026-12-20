@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D639. Flat maps, later step 1b: hachures for the Old map look (20 December 2026)
+
+**Why.** `docs/FLAT_MAPS_LATER_PLAN.md` 1b: old engraved maps show hills as short strokes down the slope, heavier where
+steeper. Old map had shading and contours only.
+
+**What.** A sixth tick under the look's "Drawn parts", **Hachures** (`FlatSettings.marks.hachures`; missing: off, so
+every kept map is as before). A map newly set to Old map gets it with the shore lines and the rose (D631's rule).
+- `domain/flat-hachures.ts`: rows of strokes hang from contours every `1.2 · s · steep` metres of height (`s`: the
+  spacing; `steep`: the slope only a twentieth of the land exceeds, never under 1 in 12, so gentle ground stays light).
+  Along a row a stroke each time enough "ink" gathers (steep ground faster: spacing s to about 3s); each runs down the
+  fall line to just short of the next row (at most 2.6 s) and is a wedge, wider at the top, its width rising with the
+  slope. None where the slope is under a tenth of steep, none under the sea. The ground is smoothed to the strokes' size
+  first (forms smaller than the strokes are not drawn). A stroke whose foot or middle comes within 0.45 s of another's
+  is left out (no stars in hollows). Rows found by our own one-pass contours (`rowLines`, over ten times faster than
+  `contourLines`, same lines: tested).
+- Painter (`drawHachures`): the spacing is a cell times a power of two near 4.5 px; strokes made by tiles of 128
+  spacings, as they come into view, a Path2D of wedges each, kept while the heights stay (300 tiles at most). On the
+  screen some 10 ms of making a frame, the rest between frames (then drawn again); meanwhile the tile of the heights
+  before or of the next spacing stands in (sculpting does not blink). For exports all at once. Under the contours.
+
+**Checked.** `test/flat-hachures.test.ts` (7: a cone, strokes outwards and none on the plain round it; steeper heavier
+and closer; a ridge, strokes across it; flat and sea none, the same strokes twice; gentle ground, spacing; rows equal
+to the contours; kept maps off) and `flat-marks.test.ts` changed for the new tick. Type check, `npm test` (1,439 pass),
+build. Test browser at 1,916 × 1,118 (scale 2), Landscape, Valley, Island and Coast starts in Old map: with the tick off
+the screen is identical pixel for pixel to a build before this change (same ground by a fixed random seed). Dragging
+(middle button, 2.5 s, three runs each): frames median 16.7 ms and 95th 50 ms with and without hachures (the test
+browser draws in software); zooming out over nine steps the same 20 slow frames with and without. Pictures:
+`flat/1b-hachures/`.
+
+**Tried and not kept.** First try: strokes on the raw ground, rows every 1.8 s · steep, up to 3.6 s long: stars of
+strokes round every bump and hollow and long thin hairs (the ground of a Landscape start is bumpy at 5 m). Second try
+(kept): the ground smoothed to the strokes' size, shorter strokes, crowded ones left out. Not done: strokes thicker
+on the side away from the light (as some old maps), and hachures in Send to… layers (the drawn parts of D631 are not
+sent either).
+
 ### D638. Send to… a game engine: a Tiled map, 16-bit heights, a mask per kind of land (flat maps step 7b; 20 December 2026)
 
 **Why.** The plan's 7b: a map made here, used in Godot, Unity or Unreal. Godot and Unity read Tiled maps through their
