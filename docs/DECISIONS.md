@@ -63,60 +63,45 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ### D910. The Galaxy Studio, step 6b: shots, export layers and SVG frames through the one final path; "Draft (as today)" kept (20 December 2026)
 
-**Why.** The plan (D488), step 6's second part, run with no question to the user (PLAN §12). A galaxy map's shots drew
-each frame's galaxy as a quick still (32 samples on the working view's maps, D434), once for every layer that shows it;
-posters and renders had the one final path (D909), shots did not. An SVG frame of a galaxy map had no galaxy at all
-(found here, below).
+**Why.** The plan (D488), step 6's second part, with no question to the user (PLAN §12). A galaxy map's shots drew each
+frame's galaxy as a quick still (32 samples on the working view's maps, D434), again for every layer showing it.
 
-**What.** *Shots* (`presentation/galaxy-frames.ts`, `GalaxyFrames`): every export of a galaxy map's shot (pictures in
-PNG or TIFF, MP4 and WebM films, shots joined, "Save this frame as a picture…") draws its galaxy through the final path
-at full detail, in tiles of 256 of the whole frame, with the samples the shot asks for. One picture a frame, laid in
-every layer that shows the galaxy (the whole and the background: `drawSpaceFrame`'s prepared `picture`); a frame whose
-camera, galaxy and look are the last one's takes the picture as it is, so a still camera (every shot made now) draws
-the galaxy once for the whole shot, with one exposure; a see-through shot draws its two forms (light as opacity in the
-whole, on the sky in the background). The maps at full detail are painted once an export: `GalaxyVolume.finalAim` aims a
-begun final picture at the next frame's shot (its small copy, glow, exposure and close maps' grid; a close map on the
-same grid kept). An older shot whose camera moves draws every frame afresh, each metered from its own small copy (films
-were cut with step 17 on 20 December: a 6-second film took 14 to 65 hours), so such a shot takes Draft unless chosen.
-*The choice* (the plan's "you are told once"): Export page › Output quality › **The galaxy**: Draft (as today), Quick,
-Good, Best (Render…'s samples), on galaxy maps only; absent, Good (Draft where the camera moves); a new shot takes the
-last one's; a first-day note says so once ("Galaxies now come out at full detail… “Draft (as today)” gives the quicker picture made
-before"). **Draft (as today)** keeps each frame's `still` exactly as before. *SVG frames* of galaxy maps: the galaxy as
-a picture layer of its own on its sky ("The galaxy (a picture)", drawn as the frames draw it: the final path, Draft's
-still, the render seen flat, or the flat picture), the marks above in shapes and text ("Star systems, realms, lanes
-and names"). The final path's tiles and the tests' tiny pictures moved to `galaxy-tiles.ts` (shared by posters and
-frames). Kept renders and files already exported are untouched.
+**What.** *Shots* (`presentation/galaxy-frames.ts`): every export of a galaxy shot (PNG, TIFF, MP4, WebM, shots joined,
+"Save this frame as a picture…") draws its galaxy through the final path at full detail, in tiles of 256 of the whole
+frame; one picture a frame for every layer that shows it, and a frame whose camera, galaxy and look are the last one's
+takes it as it is: a still camera (every shot made now) draws the galaxy once for the shot, one exposure. The maps are
+painted once an export (`GalaxyVolume.finalAim`: a begun final picture aimed at the next frame). An older shot whose
+camera moves would need a picture a frame (films were cut on 20 December: hours a second), so it takes Draft unless
+chosen. *The choice* ("you are told once", the plan's way): Export page › Output quality › **The galaxy**: Draft (as
+today), Quick, Good, Best, galaxy maps only; absent, Good; a first-day note. Draft keeps each frame's `still` exactly.
+*SVG frames*: the galaxy a picture layer of its own on its sky ("The galaxy (a picture)"), the marks above as shapes.
 
-**Found and mended.** An SVG frame of a galaxy map left the galaxy out over a dark sky: the galaxy is added to the sky
-(`screen`), which a drawing program cannot do, and the SVG pen leaves such painting out without a word. Before (the
-code of 6a, a 960 × 540 frame of the Milky Way): 8,964 lit pixels of 518,400, the names, lines and date on an empty sky.
-**Found, not mended** (the overhaul's screen): on a map of space in Presentation the Shots and Export tabs are not over
-the preview (only the Earth maps' preview draws them); the Export page is reached by a shot's Export… or Alt+5.
+**Found.** *Mended:* an SVG frame of a galaxy map left the galaxy out: it is added to the sky, which a drawing program
+cannot do, and the SVG pen skips such painting without a word (before: 8,964 lit pixels of 518,400, names and lines on
+an empty sky). *Not mended* (the overhaul's screens): on a map of space no Shots and Export tabs over the preview (the
+Export page by a shot's Export… or Alt+5); its export offers only the background and the texts as layers (names,
+realms and lanes have passes but are not offered; star systems and places' symbols have none).
 
-**Measured** (the test browser, software drawing). *Pieces against the whole*: a frame of 640 × 360 in tiles of 256
-against the same drawn whole, the Milky Way tilted: on average 0.000 levels in 255, at most 1, nothing at the joins.
-*Layers*: a shot of three frames exported with the whole, the background and the texts (480 × 270, tiny pictures): the
-galaxy drawn once; the background the same in every frame; the background and the texts stacked as a video editor
-stacks them against the whole: on average 0.065 levels, 0.28 % of pixels more than a level apart, all under the places'
-symbols (Sagittarius A*, the clusters), which have no layer of their own on a map of space, as before. See-through: the
-galaxy's two forms, drawn twice. *Files opened again*: at 1,920 × 1,080 the SVG's picture of the galaxy against the
-background frame 0.000 on average, at most 0; the SVG drawn by the browser against the whole frame 0.002 levels on
-average, 99.99 % of pixels within 2 (the date drawn as text). *Draft*: nothing through the final path; a draft frame
-against today's still of 32 samples laid on the sky 0.22 levels on average, 0.28 % of pixels more than 2 apart (the
-places' symbols). *The new way against today*, the Milky Way at 960 × 540 (Good against Draft): [COMPARE]. A still
-camera's frames were identical both ways (so the plan's "without flicker" concerns moving cameras; not measured).
+**Measured** (test browser, software drawing). *Pieces*: a frame of 640 × 360 in tiles of 256 against it drawn whole:
+0.000 levels in 255 on average, at most 1. *Layers* (three frames, 480 × 270): the galaxy drawn once; the background and
+texts stacked against the whole 0.065 on average, 0.28 % of pixels more than a level apart, all under the places'
+symbols. *Files opened again* (1,920 × 1,080): the SVG's galaxy against the background frame 0 apart; the SVG drawn by
+the browser against the whole frame 99.99 % of pixels within 2. *Draft*: nothing through the final path; a frame
+against today's still 0.22 on average (the symbols apart). *New against today*, the Milky Way at 960 × 540, Quick
+(Good outran my time limit here): whole 0.30 apart, 99 % within 5, detail and brightness alike; close in 1.5 apart, a
+little less grain (power at 2 to 4 px 0.29 against 0.32). Seen: the same picture, no sharpening at this size (a pixel
+spans more than the maps' texel). Time here (*rough*): a Quick picture costs about 18 of Draft's frames, so a still
+shot past 18 frames (50 at Good, 2 s of film) is now quicker. A still camera's frames were identical both ways.
 
-**Not measured.** Windows and a graphics card (no Windows builds now); time on the user's computer (a still shot now
-costs one Good picture instead of a quick still a frame and a layer: slower for a short shot, quicker for a long one;
-estimates are 6d's).
+**Not measured.** Windows and a graphics card; time on the user's computer.
 
-**Checked.** Type check; `npm test` ([TESTS] pass; `galaxy-frames.test.ts` new, 5); the build; the studio's browser
-check: the new shots step ([E2E]); looked at the Export page, every frame and file.
+**Checked.** Type check; `npm test` (1,544 pass, `galaxy-frames.test.ts` new); the build; the studio's browser check on
+the committed code, 10 of 11 steps (the 18 stills identical; 6a's final path as before; the new shots step); `ride`
+timed out waiting for the map to sharpen after Apply, on the code before this part too (not looked into: not 6b's).
+Looked at the Export page, frames, layers and files (`step-6b/`).
 
-**Left** (the plan as the user trimmed it on 20 December, merged meanwhile): 6d, Stop and Resume, a plain progress label
-(a shot's first frame waits for its galaxy picture without a step of its own) and the map's photograph. Controls left
-for after the overhaul (2b's memory line, 3a's arm renaming, 3b's Map step's controls, 5b's amount of stars in front):
-none belongs to 6b.
+**Left** (the plan as trimmed on 20 December): 6d, Stop and Resume, a plain progress label (a shot's first frame waits
+for its galaxy without a step of its own), the map's photograph. Controls left for after the overhaul: none is 6b's.
 
 ### D909. The Galaxy Studio, step 6a: one final path for renders, posters and zoomable pictures; pieces that match the whole; the studio and a big picture sharing the card (20 December 2026)
 
