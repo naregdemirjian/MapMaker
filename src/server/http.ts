@@ -524,8 +524,8 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (!dir) throw new HttpError(404, 'This sending is over.');
       if (parts.length === 5 && method === 'POST') {
         const name = url.searchParams.get('file') ?? '';
-        // (D577, feedback-27) Also the story line's pictures and the globe's films.
-        if (!/^(layers\/|photos\/|map_files\/\d{1,2}\/)?[\w\- .]{1,120}\.(psd|psb|svg|jsx|json|png|mp4|webm|html|webp|jpe?g|gif)$/i.test(name) || name.includes('..') || /(^|\/)\./.test(name)) throw new HttpError(400, `Not a file name Map Maker writes: ${name.slice(0, 60)}`);
+        // (D577, feedback-27) Also the story line's pictures and the globe's films; (D638) a game's Tiled map, heights and masks.
+        if (!/^(layers\/|photos\/|masks\/|map_files\/\d{1,2}\/)?[\w\- .]{1,120}\.(psd|psb|svg|jsx|json|png|mp4|webm|html|webp|jpe?g|gif|tmx|tmj|raw|txt)$/i.test(name) || name.includes('..') || /(^|\/)\./.test(name)) throw new HttpError(400, `Not a file name Map Maker writes: ${name.slice(0, 60)}`);
         // (In pieces: `at` is where this piece goes; the first piece begins the file.)
         const at = Math.max(0, Number(url.searchParams.get('at')) || 0);
         const body = await readBody(req);

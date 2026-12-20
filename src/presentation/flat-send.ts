@@ -20,13 +20,18 @@ import { ZOOM_TILE } from '../export/poster-size.ts';
 import { zoomViewerPage, type ViewerPin } from '../export/zoom-viewer.ts';
 import { assetUrl } from '../render-engine/assets.ts';
 import { SvgPen, withSvgPaths, esc } from '../export/svg-pen.ts';
+import { greyPng, raw16, tmxOf, tmjOf } from '../export/game.ts';
+import { gameFlat, gameHeights, gameMasks, gameObjects, gameMap, gameNotes, gameFile, unrealScale, type GameHeights } from './flat-game.ts';
+import { heightsOf, heightAt } from '../domain/flat-ground.ts';
+import { calendarOfSpace } from '../world-model/world-settings.ts';
 
-export type SendTarget = 'photoshop' | 'drawing' | 'aftereffects' | 'web';
+export type SendTarget = 'photoshop' | 'drawing' | 'aftereffects' | 'web' | 'game';
 export const SEND_TARGETS: Array<{ id: SendTarget; name: string; apps: string; what: string; open: string }> = [
   { id: 'photoshop', name: 'Photoshop', apps: 'Photoshop, Affinity Photo, Krita, GIMP', what: 'A layered picture (PSD): a folder for each group, a layer for each layer; hill shading on Multiply.', open: 'Open the .psd file.' },
   { id: 'drawing', name: 'Illustrator or Inkscape', apps: 'Illustrator, Inkscape, Affinity Designer', what: 'A layered drawing (SVG): roads, buildings, names and lines as shapes and text you can edit; the ground as pictures.', open: 'Inkscape: open the .svg file. Illustrator: open the .svg file, then File → Scripts → Other Script… → make-layers.jsx (it makes the layers).' },
   { id: 'aftereffects', name: 'After Effects', apps: 'After Effects', what: 'A see-through picture (PNG) for each layer and a script that builds the composition from them, in order, blends set.', open: 'In After Effects: File → Scripts → Run Script File… → build-composition.jsx.' },
   { id: 'web', name: 'Web page', apps: 'any web browser', what: 'The map to zoom and drag in any browser, with its photo pins: click one to see the photo and its note. A folder; works offline.', open: 'Open the .html file in any web browser (put the whole folder on a web site to share it).' },
+  { id: 'game', name: 'Game engine', apps: 'Godot, Unity, Unreal, Tiled', what: 'A Tiled map: the picture, and everything on it as objects with names, heights and years. The ground\'s heights as a 16-bit picture; a mask for each kind of land.', open: 'Open the .tmx file in Tiled, or bring it into Godot or Unity with their Tiled importer; the heights make a terrain in Unreal or Unity. READ ME.txt in the folder says how, with the numbers each engine asks for.' },
 ];
 /** Sizes offered, pixels along the longer side. */
 export const SEND_SIZES = [2000, 4000, 8000] as const;
@@ -91,8 +96,8 @@ export function sendCamera(f: Sized, radiusM: number, w: number): Camera {
 }
 
 /** The where-file: which plan metres each pixel shows, and what was sent (JSON). */
-export function whereFile(world: World, spaceId: string, w: number, h: number, layers: Array<Pick<SendLayer, 'group' | 'name' | 'blend' | 'hidden'> & { file?: string }>, target: SendTarget, made = new Date()): string {
-  const sp = world.get('map_space', spaceId)!, f = flatOf(sp)!, u = unitOf(f), b = sheetBox(f);
+export function whereFile(world: World, spaceId: string, w: number, h: number, layers: Array<Pick<SendLayer, 'group' | 'name' | 'blend' | 'hidden'> & { file?: string }>, target: SendTarget, made = new Date(), extra: Record<string, unknown> = {}): string {
+  const sp = world.get('map_space', spaceId)!, f0 = flatOf(sp)!, f = target === 'game' ? gameFlat(f0) : f0, u = unitOf(f), b = sheetBox(f);
   const mpp = (b[2] - b[0]) / w;
   return JSON.stringify({
     made_with: 'Map Maker',
@@ -106,17 +111,18 @@ export function whereFile(world: World, spaceId: string, w: number, h: number, l
     how: 'Plan metres are east (x) and north (y) of the map\'s middle. A pixel\'s middle at column c, row r (from the top left, from 0) is at x = top_left_corner_m[0] + (c + 0.5) * metres_per_pixel, y = top_left_corner_m[1] - (r + 0.5) * metres_per_pixel.' + (f.sheet.on ? ' The picture shows the sheet round the map too.' : ''),
     top_left_corner_m: [b[0], b[3]],
     layers: layers.map((l) => ({ group: l.group, name: l.name, blend: l.blend, hidden: l.hidden, ...(l.file ? { file: l.file } : {}) })),
+    ...extra,
   }, null, 2) + '\n';
 }
 
 // ------------------------------------------------------------------------------------------------ drawing a layer
 
-export interface SendJob { world: World; engine: Engine; spaceId: string; time: Instant; width: number; height: number; /** (D634) Photo pins left undrawn (a web page draws its own). */ noPins?: boolean }
+export interface SendJob { world: World; engine: Engine; spaceId: string; time: Instant; width: number; height: number; /** (D634) Photo pins left undrawn (a web page draws its own). */ noPins?: boolean; /** (D638) The map alone, without its sheet (a game's picture). */ noSheet?: boolean; /** (D638) The height picture's size for a game (0: the ground's own cells). */ heights?: number }
 
 /** Draws one layer on `c` (a canvas context or an SVG pen): by the map's painter, or the districts by the renderer. */
 export function drawSendLayer(c: CanvasRenderingContext2D, l: SendLayer, job: SendJob): void {
   const sp = job.world.get('map_space', job.spaceId)!, f = flatOf(sp)!;
-  const camera = sendCamera(f, radiusOf(sp), job.width);
+  const camera = sendCamera(job.noSheet ? gameFlat(f) : f, radiusOf(sp), job.width);
   if (l.only.part === 'districts') {
     const shot = defaultShot(job.spaceId, camera, job.time, job.time, 24, 0);
     shot.width = job.width; shot.height = job.height; shot.overlays = [];
@@ -314,6 +320,8 @@ export async function sendFiles(job: SendJob, target: SendTarget, progress: (don
     }
     files.push({ name: `${name}.psd`, bytes: psdOf(W, H, drawn, cc.getImageData(0, 0, W, H).data) });
     files.push({ name: `${name}.where.json`, bytes: new TextEncoder().encode(whereFile(job.world, job.spaceId, W, H, layers.filter((l, i) => drawn[i].data && opaqueBox(drawn[i].data!, W, H)), target)) });
+  } else if (target === 'game') {
+    files.push(...await gameFiles(job, name, layers, (i) => tell(i)));
   } else if (target === 'web') {
     // The map as one picture (pins left out), cut into tiles; the pins and their photos beside, in a page.
     const noPins = { ...job, noPins: true };
@@ -375,6 +383,61 @@ export async function sendFiles(job: SendJob, target: SendTarget, progress: (don
     files.push({ name: 'build-composition.jsx', bytes: new TextEncoder().encode(afterEffectsScript(sp.name, W, H, written)) });
     files.push({ name: `${name}.where.json`, bytes: new TextEncoder().encode(whereFile(job.world, job.spaceId, W, H, written, target)) });
   }
+  return files;
+}
+
+// ------------------------------------------------------------------------------------------------ a game engine (D638)
+
+/**
+ * The files for a game: the map's picture without its sheet and pins, a Tiled map of it, the heights (16-bit PNG and
+ * raw) and a mask for each kind of land, a note on how each engine takes them, and the where-file.
+ */
+async function gameFiles(job: SendJob, name: string, layers: SendLayer[], tell: (i: number) => Promise<unknown>): Promise<SendFile[]> {
+  const sp = job.world.get('map_space', job.spaceId)!, f = flatOf(sp)!, files: SendFile[] = [];
+  const [W, H] = sendSize(gameFlat(f), Math.max(job.width, job.height)), k = W / f.width;
+  const one = { ...job, width: W, height: H, noPins: true, noSheet: true };
+  const year = calendarOfSpace(sp).toCivil(job.time).year;
+  // The picture: every shown layer but the sheet, blended as in Photoshop.
+  const comp = new OffscreenCanvas(W, H), cc = comp.getContext('2d')!;
+  for (let i = 0; i < layers.length; i++) {
+    const l = layers[i];
+    if (!l.hidden && l.only.part !== 'sheet') { const { canvas } = layerPixels(l, one); cc.globalCompositeOperation = l.blend === 'multiply' ? 'multiply' : 'source-over'; cc.drawImage(canvas, 0, 0); }
+    await tell(i + 1);
+  }
+  files.push({ name: `${name}.png`, bytes: await pngOf(comp) });
+  // The heights.
+  const hs = f.ground ? heightsOf(job.world, job.spaceId, year) : null;
+  const heights: GameHeights | null = hs ? gameHeights(hs, f, job.heights ?? 0) : null;
+  if (heights) {
+    files.push({ name: 'heights.png', bytes: await greyPng(heights.width, heights.height, heights.values, 16) });
+    files.push({ name: 'heights.raw', bytes: raw16(heights.values) });
+  }
+  // The masks: white where the kind lies, drawn as the map draws its shapes (soft at their edges).
+  const masks: Array<{ name: string; file: string }> = [], used = new Set<string>();
+  for (const m of gameMasks(job.world, job.spaceId, year)) {
+    const cv = new OffscreenCanvas(W, H), c = cv.getContext('2d')!;
+    c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#fff'; c.strokeStyle = '#fff'; c.lineJoin = 'round'; c.lineCap = 'round';
+    const X = (x: number) => (x + f.width / 2) * k, Y = (y: number) => (f.height / 2 - y) * k;
+    for (const r of m.rings) { c.beginPath(); for (let i = 0; i + 1 < r.length; i += 2) c.lineTo(X(r[i]), Y(r[i + 1])); c.closePath(); c.fill(); }
+    for (const l of m.lines) { c.beginPath(); for (let i = 0; i + 1 < l.geom.length; i += 2) c.lineTo(X(l.geom[i]), Y(l.geom[i + 1])); c.lineWidth = Math.max(1, l.width * k); c.stroke(); }
+    const d = c.getImageData(0, 0, W, H).data, v = new Uint8Array(W * H);
+    for (let i = 0; i < v.length; i++) v[i] = d[i * 4];
+    if (m.sea !== undefined && hs) for (let r = 0; r < H; r++) for (let q = 0; q < W; q++) if (heightAt(hs, (q + 0.5) / k - f.width / 2, f.height / 2 - (r + 0.5) / k) < m.sea) v[r * W + q] = 255;
+    let file = `masks/${gameFile(m.name)}.png`;
+    for (let n = 2; used.has(file); n++) file = `masks/${gameFile(m.name)} ${n}.png`;
+    used.add(file);
+    files.push({ name: file, bytes: await greyPng(W, H, v, 8) });
+    masks.push({ name: m.name, file });
+  }
+  // The Tiled map, and the notes.
+  const { layers: objects, things } = gameObjects(job.world, job.spaceId, year, W);
+  const map = gameMap({ world: job.world, spaceId: job.spaceId, year, width: W, height: H, picture: `${name}.png`, masks, heights, objects });
+  files.push({ name: `${name}.tmx`, bytes: new TextEncoder().encode(tmxOf(map)) });
+  files.push({ name: `${name}.tmj`, bytes: new TextEncoder().encode(tmjOf(map)) });
+  files.push({ name: 'READ ME.txt', bytes: new TextEncoder().encode(gameNotes({ title: sp.name, name, width: W, height: H, mpp: f.width / W, heights, masks, things, made: new Date() })) });
+  const extra = heights ? { heights: { file: 'heights.png', raw: 'heights.raw', pixels: [heights.width, heights.height], min_m: heights.min, max_m: heights.max, spacing_m: heights.spacing, how: 'height = min_m + value / 65535 * (max_m - min_m); pixel (0, 0) is the north-west corner.', unreal_cm: unrealScale(heights) } } : {};
+  files.push({ name: `${name}.where.json`, bytes: new TextEncoder().encode(whereFile(job.world, job.spaceId, W, H, [], 'game', new Date(), { year, ...extra })) });
   return files;
 }
 

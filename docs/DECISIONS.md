@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D638. Send to… a game engine: a Tiled map, 16-bit heights, a mask per kind of land (flat maps step 7b; 20 December 2026)
+
+**Why.** The plan's 7b: a map made here, used in Godot, Unity or Unreal. Godot and Unity read Tiled maps through their
+importers; Unreal and Unity make terrains of a 16-bit height picture.
+
+**What.** A fifth target in Send to…, "Game engine". A folder: `<map>.tmx` and `<map>.tmj` (the same Tiled map in its
+XML and JSON forms, file version 1.10, objects' classes as `type`, read by Tiled 1.0 on); `<map>.png` (the map's shown
+layers as one picture, **without the sheet** or photo pins: a game wants the map alone); `heights.png` (16-bit grey,
+lowest 0, highest 65,535) and `heights.raw` (the same, little-endian, for Unity's Import Raw); `masks/<kind>.png` (8-bit,
+white where it lies, the picture's size: each land cover by name, Water = lakes, rivers between their banks and the
+ground below the sea, Roads and paths without walls and hedges); `READ ME.txt` (what each file is; Godot, Unity and
+Unreal steps with the numbers each asks for: Unity's terrain size, Unreal's scale X, Y, Z and Location Z); the where-file
+with the heights' range. The Tiled map: the picture as an image layer, then a layer of objects for each kind as the
+GeoPackage has them ("Buildings: Hall", "Lines: Street", "Water: Lakes", "Names"…), each object named, its class the
+kind, its numbers as properties (height, floors, width, level, built, gone, layer) and `ground_m`, the ground under it;
+the masks as hidden image layers in a group. What stands in the date's year and is shown. Tiles of a size that divides
+the picture (32 down to 1), so the map is the picture's size. A "Heights" choice: as the ground is kept (one pixel a
+cell, exact), or a square of 1,009, 2,017, 4,033 (Unreal) or 1,025, 2,049, 4,097 (Unity) whose corners are the map's.
+The PNG writer is our own (deflate by `CompressionStream`, so the same code runs in the app and the tests).
+
+**Checked.** Unit tests (5): PNGs read back by hand, 8 and 16 bits; heights within one step of the ground, corners of
+the square on the map's corners, Unreal's formula gives min and max back; masks by kind, sea, hidden layers left out;
+objects in pixels with their numbers, gone things left out, TMX and JSON alike, markup in names kept as text. Test
+browser (1,916 × 1,118): a 2 × 4 km coast with 17 things sent twice (Unreal 1,009; the ground's 400 × 800, sheet on):
+**Tiled 1.8.2 itself** opened the TMX and the JSON (18 layers, 16 objects, names, classes, properties and shapes all as
+written; its export of the JSON as TMX held the same objects), and its `tmxrasterizer` drew both alike, matching our
+picture; Pillow read heights.png as 16-bit, 60 points each within 0.0007 m of the project's heights (one step 0.0015
+m), raw equal to the PNG; masks: 13 points inside and outside right, each cover's white area equal to its shapes'.
+The sheet on: the picture stayed the map alone. Pictures: `flat/7b-game/`.
+
+**Not done.** Not tried in Godot, Unity or Unreal themselves (none here); no tile layers or tilesets (the map is one
+picture); masks overlap where kinds overlap (not split to sum to one); pins not sent.
+
+
 ### D635. Flat maps, later plan step 8: starts of plain land, and Connect on the road pen (19 December 2026)
 
 **Why.** The plan's step 8, and the user's rule (D387): no whole town from one button. So the starts are plain land only.
