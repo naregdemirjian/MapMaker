@@ -3,6 +3,8 @@ import { useLive, store } from '../store.ts';
 import { toApproxYear, fromApproxYear, fromStore, instant, compare, MS_PER_DAY, type Instant } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { listedHere } from '../events-here.ts';
+import { branchTree, branchStart } from '../../temporal-engine/branches.ts';
+import { MAIN_BRANCH, isBaseEvent } from '../../world-model/schema.ts';
 import * as cmd from '../../domain/commands.ts';
 import { eventFilterSet, sortedGroups } from './EventGroups.tsx';
 import { layoutStoryline, labelRect, storyCrossings, lineCrossings, type SLEvent, type SLStop, type SLLaid, type SLMetrics } from '../storyline-layout.ts';
@@ -141,7 +143,7 @@ export function itemBox(i: StoryItem, xOf: (t: number) => number, stack: string,
   return { x0, y0: i.y, x1: x0 + w, y1: i.y + lines.length * i.size * 1.2 };
 }
 
-interface Built { laid: SLLaid; labels: Map<string, Label>; info: Map<string, LineInfo>; inactive: Set<string>; names: Map<string, string>; f: Fonts; m: Partial<SLMetrics>; spans: Map<string, SectionSpan & { head: string; date: string }>; secFont: string; sub: string; keyData: KeyData; /** (D628) Who each one's line is for. */ parts: Map<string, TakesPart>;
+interface Built { /** (D650) Lines drawn dashed (branches). */ dashed: Set<string>; laid: SLLaid; labels: Map<string, Label>; info: Map<string, LineInfo>; inactive: Set<string>; names: Map<string, string>; f: Fonts; m: Partial<SLMetrics>; spans: Map<string, SectionSpan & { head: string; date: string }>; secFont: string; sub: string; keyData: KeyData; /** (D628) Who each one's line is for. */ parts: Map<string, TakesPart>;
   /** (D648) What each event's map changes name (with a line for each country); (D649) whom its placements move (each character). */ named: Map<string, string[]>;
   /** (D649) Where characters are at one place at once: who, the place, the dates (with a line for each character). */ places: Map<string, PlaceMeet> }
 /** (D649) Characters at one place at one time, as drawn: the place's name, their names, the dates written. */
@@ -390,11 +392,17 @@ export function StoryLine() {
     // on the lines of the characters ticked as taking part and of those its placements move.
     const byChars = settings.lines === 'characters';
     const journeys: Journey[] = byChars && engine ? characterJourneys(world, engine) : [];
+    // (D650) A branch's line starts at the moment it splits, off its parent's line, and does not rejoin; dashed.
     const moves = new Map<string, string[]>();
     for (const j of journeys) for (const sy of j.stays) for (const id of sy.events) { const l = moves.get(id) ?? []; if (!l.includes(j.entity)) l.push(j.entity); moves.set(id, l); }
     const charFirst = new Map<string, number>();
+    // (D650) A line for each branch: the main timeline and each branch, every event on the line of its own timeline.
+    const byBranches = settings.lines === 'branches', brLine = (b: string) => `branch:${b}`;
+    const brTree = byBranches ? branchTree(world) : [], brKnown = new Set(brTree.map((b) => b.id));
+    const brSpans = new Map<string, SLSpan>(), dashed = new Set<string>();
+    for (const b of brTree) if (b.row) { const l = brLine(b.id); brSpans.set(l, { t0: toApproxYear(branchStart(b.row)), t1: null, from: brKnown.has(b.row.parent_id) ? brLine(b.row.parent_id) : brLine(MAIN_BRANCH) }); dashed.add(l); }
     for (const e of world.all('event')) {
-      if (!listedHere(e) || !cmd.eventShown(world, e.id, filter) || sectionEvents.has(e.id)) continue;
+      if (!(byBranches ? !isBaseEvent(e.id) : listedHere(e)) || !cmd.eventShown(world, e.id, filter) || sectionEvents.has(e.id)) continue;
       const look = settings.looks[e.id] ?? {};
       if (look.hidden) continue;
       if (e.variant_group && !e.variant_active) { if (settings.variants === 'hide') continue; inactive.add(e.id); }
@@ -424,7 +432,8 @@ export function StoryLine() {
       }
       const lines = settings.lines === 'groups' ? (gs.length ? gs : [cmd.UNGROUPED]) : byParts ? (parts.length ? parts.map(partLine) : [cmd.UNGROUPED])
         : byCountries ? (countries.length ? countries.map((c) => partLine({ entity: c })) : [cmd.UNGROUPED])
-        : byChars ? (chars.length ? chars.map((c) => partLine({ entity: c })) : [cmd.UNGROUPED]) : [ONE];
+        : byChars ? (chars.length ? chars.map((c) => partLine({ entity: c })) : [cmd.UNGROUPED])
+        : byBranches ? [brLine(brKnown.has(e.branch_id || MAIN_BRANCH) ? e.branch_id || MAIN_BRANCH : MAIN_BRANCH)] : [ONE];
       evs.push({
         // (D648) Whose it is: in the Bars look a moment sits only on a bar of someone it shares.
         who: [...new Set([...gs, ...ticked.map(partLine), ...countries.map((c) => partLine({ entity: c })), ...chars.map((c) => partLine({ entity: c }))])],
@@ -483,7 +492,8 @@ export function StoryLine() {
     }
     const lines = settings.lines === 'groups' ? [...groups.map((g) => g.id), cmd.UNGROUPED] : byParts ? [...partList.map((p) => p.line), cmd.UNGROUPED]
       : byCountries ? [...cShown.map((x) => partLine({ entity: x.entity })), cmd.UNGROUPED]
-      : byChars ? [...chShown.map((c) => partLine({ entity: c })), cmd.UNGROUPED] : [ONE];
+      : byChars ? [...chShown.map((c) => partLine({ entity: c })), cmd.UNGROUPED]
+      : byBranches ? brTree.map((b) => brLine(b.id)) : [ONE];
     const pxPerYear = last > first ? (Math.max(4, evs.length) * step * 1.5) / (last - first) : 1;
     const m: Partial<SLMetrics> = {
       stem: st.names.stem, stop: Math.max(st.stops.size, Object.values(settings.typeLooks).some((t) => iconPath(t.icon)) ? ICON_STOP : 0), line: st.lines.width, laneGap: st.layout.laneGap, lineGap: st.layout.lineGap, bend: st.layout.bendLength,
@@ -499,6 +509,7 @@ export function StoryLine() {
     // crowded events are gathered: the view's height shared among the lines that have events.
     const used = new Set([...evs, ...placeEvs].flatMap((e) => e.lines.filter((l) => !settings.lineLooks[l]?.hidden)));
     for (const l of chSpans.keys()) if (!settings.lineLooks[l]?.hidden) used.add(l);
+    for (const l of brSpans.keys()) if (!settings.lineLooks[l]?.hidden) used.add(l);
     // (D623) The sections: where each lies, its heading and dates, the room the heading takes.
     const secFont = `700 ${st.sections.titleSize}px ${f.stack}`;
     const spans = new Map<string, SectionSpan & { head: string; date: string }>();
@@ -517,7 +528,7 @@ export function StoryLine() {
     const sections = [...spans.values()].map((sp) => ({ id: sp.id, t0: sp.t0, t1: sp.t1, w: headW(sp) }));
     m.reach = Math.max(0, (vh - 40 - (sections.length ? m.sectionHead : 0)) / Math.max(1, used.size) - st.layout.lineGap) / 2;
     const laid = layoutStoryline([...evs, ...placeEvs].filter((e) => e.lines.some((l) => !settings.lineLooks[l]?.hidden)).map((e) => ({ ...e, lines: e.lines.filter((l) => !settings.lineLooks[l]?.hidden) })),
-      { ruler: settings.ruler, step, pxPerYear, lines: lines.filter((l) => !settings.lineLooks[l]?.hidden), folded: new Set(settings.folded), m, sections, meet: settings.meet === true && settings.lines !== 'one', ...(byCountries ? { spans: cSpans } : byChars ? { spans: chSpans, reorder: true } : {}) });
+      { ruler: settings.ruler, step, pxPerYear, lines: lines.filter((l) => !settings.lineLooks[l]?.hidden), folded: new Set(settings.folded), m, sections, meet: settings.meet === true && settings.lines !== 'one', ...(byCountries ? { spans: cSpans } : byBranches ? { spans: brSpans } : byChars ? { spans: chSpans, reorder: true } : {}) });
     const info = new Map<string, LineInfo>([[ONE, { name: '', color: st.lines.color }], [cmd.UNGROUPED, { name: 'Other events', color: st.lines.color }]]);
     for (const g of groups) info.set(g.id, { name: g.name, color: g.color });
     // (D628) Each one's line in its colour on the map. (D629) Named as the map names it at its first event (a typed
@@ -541,6 +552,7 @@ export function StoryLine() {
       const ent = world.get('entity', c), j = jOf.get(c), t = j?.stays[0]?.from ?? j?.stays[0]?.to ?? null;
       info.set(partLine({ entity: c }), { name: (t && engine ? engine.nameAt(c, t) : null) ?? ent?.name ?? 'Someone', color: ent?.color || st.lines.color });
     }
+    for (const b of brTree) info.set(brLine(b.id), { name: b.row?.name || 'Main timeline', color: b.row?.color || st.lines.color });
     // (D627) A title's second line, and the key: each group's line and each type of event drawn (a colour in use, or an icon).
     const sub = first < last || evs.length ? `${yearText(first)}${last > first ? ` \u2013 ${yearText(last)}` : ''} \u00B7 ${evs.length} ${evs.length === 1 ? 'event' : 'events'}` : '';
     const keyData: KeyData = { lines: [], types: [] };
@@ -550,7 +562,7 @@ export function StoryLine() {
       const icon = settings.typeLooks[t.id]?.icon, col = typeColor(world, t.id);
       if (icon || (st.stops.colorBy === 'type' && col)) keyData.types.push({ kind: 'type', label: t.name, color: colour(col ?? st.lines.color), ...(icon ? { icon } : {}) });
     }
-    return { laid, labels, info, inactive, names, f, m, spans, secFont, sub, keyData, parts: new Map<string, TakesPart>([...partList.map((p): [string, TakesPart] => [p.line, p.one]), ...cShown.map((x): [string, TakesPart] => [partLine({ entity: x.entity }), { entity: x.entity }]), ...chShown.map((c): [string, TakesPart] => [partLine({ entity: c }), { entity: c }])]), named: byChars ? moves : named, places };
+    return { dashed, laid, labels, info, inactive, names, f, m, spans, secFont, sub, keyData, parts: new Map<string, TakesPart>([...partList.map((p): [string, TakesPart] => [p.line, p.one]), ...cShown.map((x): [string, TakesPart] => [partLine({ entity: x.entity }), { entity: x.entity }]), ...chShown.map((c): [string, TakesPart] => [partLine({ entity: c }), { entity: c }])]), named: byChars ? moves : named, places };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const { laid, labels, info, inactive, names, f, spans, secFont } = built;
@@ -1495,7 +1507,7 @@ export function StoryLine() {
       })}
       {cut && laid.paths.map((p, i) => {
         const ll = settings.lineLooks[p.line] ?? {}, c = lineColour(p.line), w = p.strand ? (ll.width ?? st.lines.strandWidth) : (ll.width ?? st.lines.width);
-        const dash = dashOf(ll.dash ?? st.lines.dash, w), d = linePath(p.pts, st.lines);
+        const dash = dashOf(ll.dash ?? (built.dashed.has(p.line) ? 'dashed' : st.lines.dash), w), d = linePath(p.pts, st.lines);
         return (
           <g key={i} onPointerDown={(e) => { if (tool === 'select' && e.button === 0) { e.stopPropagation(); chooseItem(`line:${p.line}`); } }}>
             <path d={d} fill="none" stroke="transparent" strokeWidth={Math.max(12, w + 6)} className="sl-hit" />

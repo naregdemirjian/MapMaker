@@ -31,8 +31,11 @@ export const RECIPES: Recipe[] = [
   { id: 'metro', name: 'Metro map', like: 'like the hobbit trail',
     answers: { lines: 'A line for each group; meet', ruler: 'Even, across, wrapped onto rows', sections: 'None', look: 'Metro: thick lines, round stations' },
     make: () => base({ theme: 'metro', lines: 'groups', meet: true, wrap: true }) },
-  { id: 'branches', name: 'Branches', like: 'like the game-series chart', waits: 'What-ifs drawn as forks off the line (a later step).',
-    answers: { lines: 'What-ifs: a line starts from one, may rejoin', ruler: 'Even, across', sections: 'None', look: 'Plain: stops shown as pictures' } },
+  { id: 'branches', name: 'Branches', like: 'like the game-series chart',
+    answers: { lines: 'What-ifs: a line starts from one, may rejoin', ruler: 'Even, across', sections: 'None', look: 'Plain: stops shown as pictures' },
+    // (D650) A line for the main timeline and one for each branch, dashed, forking off at its date and not rejoining.
+    after: () => 'Make branches (Events, "Branches") for the what-ifs; each is a dashed line forking off the main one at its date.',
+    make: () => base({ theme: 'paper', lines: 'branches', meet: false }) },
   // (D642) Text beside each line, time down the page; the big headings are sections the user makes from events.
   { id: 'columns', name: 'Columns', like: 'like the Second Age chart',
     answers: { lines: 'Groups; stay apart, bridged', ruler: 'By time, down', sections: 'Chosen events (the big headings)', look: 'Columns: text beside each line' },

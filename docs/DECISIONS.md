@@ -61,6 +61,26 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D650. Story line step 10: what-ifs as forks, "A line for: Each branch"; the Branches chart is ready (20 December 2026)
+
+**Why.** `docs/STORYLINE_PLAN.md` step 10, the last ready-made chart. The user puts little weight on alternative timelines (9 December), so small.
+
+**What.**
+- **A line for: Each branch (what-ifs)** (`lines: 'branches'`; the lines menu and the design panel; missing in kept story lines: as before, where other
+  timelines' events stay hidden). It lists every event of every timeline: the main timeline's line and one line for each branch, an event on the line of
+  the timeline it belongs to. A branch's line starts at its date (`SLSpan.t0`), bends off its parent's line (`from`; a branch of a branch off that branch),
+  runs on dashed to the end and never rejoins (no `into`). Colour and name are the branch's; the stay-apart setting is set with it. Drawn dashed by
+  `Built.dashed` unless the line has a dash of its own set.
+- **Chart "Branches"** now ready (`story-recipes.ts`: paper, each branch, bridged); nothing is waiting any more.
+- The reading of the layout is step 8's (`spans`); no new layout code. Dropping a stop onto another line changes only its date here.
+
+**Checked.** `test/story-country-lines.test.ts` (+1: setting, forks, no rejoin, chart); `test/story-designs.test.ts` updated (branches now ready);
+type check; build; `npm test`. Test browser 1,916 x 1,118 (`story/10-forks/`): a new project with a main timeline of 5 events and two branches
+(one off the other): 3 lines, 2 forks, none rejoining, 10 stops (5 + 3 + 2); the same on viewing a branch; the chart works; no page errors.
+
+**Left.** Not done (cheap or not): piled place names where meetings of characters fall close together (D649 left), and the check that dropping an
+event onto a character's line ticks that character (the code is shared with countries', which was checked, D648; characters not tried in the browser).
+
 ### D649. Story line step 9: characters' journeys, their lines meeting where they are at one place; Fit sees it smaller (20 December 2026)
 
 **Why.** `docs/STORYLINE_PLAN.md` step 9, the drawing (the reading is D625): the classic story chart, a line per
