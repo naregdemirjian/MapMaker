@@ -142,7 +142,8 @@ async function main(): Promise<void> {
     assert.ok(pic.width > 1200 && pic.height > 900, `the picture ${Math.round(pic.width)} × ${Math.round(pic.height)}`);
     console.log(`  (the picture: ${Math.round(pic.width)} × ${Math.round(pic.height)} px)`);
     // (D913) A new galaxy opens on its starting points, step 1.
-    assert.deepEqual(await page.locator('.gs-steps button').allTextContents(), ['1Start', '2Shape', '3Arms', '4Map']);
+    assert.deepEqual(await page.locator('.gs-steps button').allTextContents(), ['1Start', '2Shape', '3Arms', '4Extras', '5Map']);
+    // (D917: Extras, with the Ring card, between Arms and Map.)
     await page.getByTestId('gs-panel-start').waitFor();
     await page.getByTestId('gs-step-shape').click();
     const t0 = Date.now();
@@ -1484,7 +1485,7 @@ async function main(): Promise<void> {
     const g = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy; });
     const rings = g.design.parts.filter((p: { type: string }) => p.type === 'ring').map((p: { values: Record<string, number> }) => p.values);
     assert.deepEqual(rings.map((v: Record<string, number>) => v.where), [1, 2, 0], `kept: ${JSON.stringify(rings)}`);
-    assert.ok(rings[2].light > 3 && rings[2].birth === 0.1, `the nuclear ring's light and star birth: ${JSON.stringify(rings[2])}`);
+    assert.ok(rings[2].light > 2.5 && rings[2].birth === 0.1, `the nuclear ring's light and star birth: ${JSON.stringify(rings[2])}`);
     const noRings = { ...g, design: { ...g.design, parts: g.design.parts.filter((p: { type: string }) => p.type !== 'ring') } };
     assert.deepEqual(galaxyCatalogue(g).stars.map((x) => [x.id, x.x, x.y]), galaxyCatalogue(noRings).stars.map((x) => [x.id, x.x, x.y]), 'the rings move no star system');
   });

@@ -61,6 +61,47 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D917. The Galaxy Studio, step 11a: rings (nuclear, inner, outer), the Extras step and its Ring card; start-92 checked zoomed in (20 December 2026)
+
+**Why.** The plan (D488), step 11 as trimmed on 20 December: rings in one part, the Ring card; lean (one sheet beside
+photographs, judged by eye). With it D916's open check: the two arm names start-92 leaves out on the Milky Way's first
+view must come back when zoomed in. No question asked (PLAN §12).
+
+**What.** A ring is a part of the design (`space/galaxy-rings.ts`; values only where set; at most four; shape 1 alone),
+placed by the bar's half-length or the one it would have (L25): nuclear 0.2 ×, inner 1.02 × along the bar (drawn out
+0.82), outer 2.2 × across it; faded with the disc; a lens-shaped galaxy's ring keeps a share of new stars of its own.
+Drawn as look 5 draws arms (`space/galaxy-ring-light.ts`): closed loops of the arms' pieces into a field of their own,
+read by `MAP5R_FS` (only for a galaxy with rings: young light not faded inside the bar, old light added to the disc's,
+the disc dimmer just inside an inner ring); complexes, groups and glowing regions round each ring at uneven gaps; a dust
+lane on its inner edge, broken; the painter reads a formula. `galaxyLookOf`: a galaxy with rings is look 5. The studio:
+the Extras step (4 of 5) with one Add picture, the Ring (the galaxy with the ring it would get: round the bar, then far
+out, then round the heart), its cards (one open; Where, Its light; More settings: 6; ×), named undo steps, (R)SB(r)bc in
+What it is. A galaxy without rings: model, keys, clouds and programs as before. Rings carry no star systems.
+
+**Decided without asking.** "Ring sizes against the bar": L25 as the plan has it, though the studio's bar is short.
+Where as a three-stop dial (the mock-up's track). Tilt left out (polar rings struck at step 13).
+
+**Measured.** Ring sizes against the bar (the test: nuclear ≤ ¼, inner 1 ± 0.08, outer 2.2 ± 0.15). Adding a ring moves
+no star system (the test, the browser check). The one exposure falls with a ring's light (renders, 480–560 px: the
+default spiral 7.7 → 5.0 with an outer ring, 9.8 → 7.5 with an inner one; a lens-shaped one 19.5 → 6.7 with two).
+start-92 (`spaceArmNames`): first view Perseus, Norma–Outer; zoomed in once Scutum–Centaurus, Sagittarius–Carina; twice
+Orion–Cygnus too. Nothing to mend.
+
+**Seen** (by eye, beside NGC 1512, NGC 1433, MCG+07-07-072). Close in the inner ring round the bar, its dust lane and the
+nuclear ring read as NGC 1433's; a lens-shaped galaxy's two rings show. In whole views the rings are fainter than
+Hubble's (the nuclear ring small and dim) and a spiral's outer ring is lost among its arms: the bar is short (17 % of
+the size), so the rings placed by it lie inside the arms.
+
+**Tried, not kept.** Four rounds of strength by eye; the last (the nuclear ring's young light 1.6 → 3.2, the outer
+ring's old 1.8 → 3.0, young 1.2 → 2.0): the galaxy darker (exposure 5.0 → 3.6), the rings no clearer. Arms starting
+evenly round an inner ring (L24): not built (it moves the arms and their star systems when a ring is added).
+
+**Checked.** Type check; `npm test` (1,585 pass); the build; the studio's browser check on a snapshot, 10 of 10:
+`stills` (today's galaxies identical: no rings, nothing changed), `studio` (now five steps), `keys`, `agree`, `face`,
+`starts`, `arms`, `smooth`, `rings` (new); the workflow check not run (no workflow step changed). Not measured: Windows. Pictures in `docs/research/galaxy-studio/step-11a/`.
+
+**Left**: 12a, 13a, 14a, 16a, 17b; rings in whole views (with the bar's length); rings as carriers; suggested cards.
+
 ### D916. The Galaxy Studio, step 9c: older galaxies' new look (look 5 on their own shapes); 9a's small faults; start-92, names near the Sun (20 December 2026)
 
 **Why.** The plan (D488), step 9 as trimmed on 20 December: older galaxies' new look (decision 1 (b), D908: looks
