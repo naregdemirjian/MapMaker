@@ -81,7 +81,11 @@ the same way as on the Mac.
 test now reads the screen's room (else Ctrl+Plus stays at 100 % and Ctrl+Minus goes to 90 %). Run here on a virtual
 1,024 × 768 screen: 9 of 9.
 
-**Checked.** The desktop test as above, at 1,180 × 760 and 1,024 × 768; the Mac build again on `main`.
+**Third Mac run:** the desktop test 9 of 9; the globe through Metal failed once at the app's start (Playwright's launch
+timed out with the app already serving; it passed in the two runs before), and passed on re-running that job: the run
+green (run 50599614408, its installer "Map Maker 0.2.0 arm64.dmg").
+
+**Checked.** The desktop test as above, at 1,180 × 760 and 1,024 × 768; the Mac build on `main`, green.
 
 ### D652. The two story line faults D651 left: names through stems where meetings crowd; the example's Dadu (20 December 2026)
 
