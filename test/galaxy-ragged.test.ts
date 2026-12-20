@@ -111,7 +111,10 @@ test('the lively starts: a ragged dwarf, a starburst, a blue compact dwarf, each
     assert.equal(twinOf(d).key, twins[s.id], s.id);
     assert.ok(studioShape(d).ragged, `${s.id}: ragged`);
     assert.ok(kindOf(d) > 7);
-    assert.ok(variations(d, 1, 'some').length >= 5, `${s.id}: variations`);
+    const vs = variations(d, 1, 'some');
+    assert.ok(vs.length >= 5, `${s.id}: variations`);
+    // (No arm to vary past Sm: none of its variations moves the arms.)
+    if (kindOf(d) > 9.5) assert.ok(vs.every((v) => !/arms|wound/.test(v.word) || /ragged|spiral/.test(v.word)), vs.map((v) => v.word).join('; '));
   }
   assert.equal(startById('starburst')!.side, undefined, 'pictured tilted: edge on its dust hides the burst');
   const bcd = studioShape(applyStart(fresh(), startById('bcd')!));

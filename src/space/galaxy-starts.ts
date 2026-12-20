@@ -263,7 +263,8 @@ export function variations(d: GalaxyDesign, round: number, how: HowDifferent = '
     if (!armsPart(n) && (m.key === 'arms' || m.key === 'reach' || m.key === 'winding' || m.key === 'start')) return null;
     // (D914: a galaxy whose arms the kind has faded away has none to vary; a spiral's middle as before keeps its shape.)
     const t = kindOf(n);
-    if (t < -0.5 && (m.key === 'arms' || m.key === 'reach' || m.key === 'winding' || m.key === 'start' || m.key === 'seed' || m.key === 'fleece')) return null;
+    // (D918: nor one past Sm, whose arms the kind has faded too.)
+    if ((t < -0.5 || t > 9.5) && (m.key === 'arms' || m.key === 'reach' || m.key === 'winding' || m.key === 'start' || m.key === 'seed' || m.key === 'fleece')) return null;
     if ((m.key === 'round' || m.key === 'sersic') && t >= 1 && n.dials[m.key] === undefined) return null;
     // (D918: where stars are born and how lopsided vary a ragged galaxy, or one where they were set.)
     if ((m.key === 'where' || m.key === 'lop') && t <= 7.5 && n.dials[m.key] === undefined) return null;
@@ -278,7 +279,8 @@ export function variations(d: GalaxyDesign, round: number, how: HowDifferent = '
   // (The moves in an order of their own for this round, each way at random; the seed's "other arms" last, at most once.)
   const order = MOVES.map((m) => ({ m, up: r() < 0.5, k: m.key === 'seed' ? 2 : r() })).sort((a, b) => a.k - b.k);
   // (D914: below the spirals the kind moves towards a spiral or a smoother galaxy, not looser or tighter arms.)
-  const said = (m: typeof MOVES[number], up: boolean) => (m.key === 'kind' && kindOf(d) < 1 ? (up ? 'nearer a spiral' : 'smoother') : up ? m.up : m.down);
+  // (D918: past Sd towards a spiral or more ragged.)
+  const said = (m: typeof MOVES[number], up: boolean) => (m.key === 'kind' && kindOf(d) < 1 ? (up ? 'nearer a spiral' : 'smoother') : m.key === 'kind' && kindOf(d) > 7.5 ? (up ? 'more ragged' : 'nearer a spiral') : up ? m.up : m.down);
   const out: GalaxyVariation[] = [], seen = new Set<string>();
   const same = (n: GalaxyDesign) => JSON.stringify([n.dials, n.parts, n.seeds.look]);
   seen.add(same(d));

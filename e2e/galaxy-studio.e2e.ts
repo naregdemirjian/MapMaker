@@ -1519,6 +1519,10 @@ async function main(): Promise<void> {
     assert.match(await text('gs-common'), /common: most ragged galaxies look like this/);
     assert.match((await page.getByTestId('gs-twin').textContent())!, /NGC 4449/);
     assert.match(await text('gs-about-birth'), /scattered everywhere; lopsided, its bar off centre/);
+    assert.doesNotMatch(await text('gs-about'), /later step/, 'ragged galaxies are here now');
+    // (No arm to vary in a galaxy without arms.)
+    const words = await page.locator('[data-testid=gs-variation] span').allTextContents();
+    assert.ok(words.length >= 5 && words.every((w) => !/more arms|fewer arms|longer arms|shorter arms|wound/.test(w)), words.join('; '));
     await page.getByTestId('gs-step-shape').click();
     assert.match(await text('gs-value-kind'), /^Im · ragged, no arms/);
     if (!(await page.getByTestId('gs-dial-where').isVisible())) await page.getByTestId('gs-more-button').click();

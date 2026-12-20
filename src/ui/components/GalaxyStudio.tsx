@@ -601,7 +601,7 @@ export function GalaxyStudio() {
           <li>{num(g.systems)} star systems {armless ? 'through the galaxy' : 'along the arms and in the disc'}, to give to countries and factions.</li>
           {fixed && <li>This map's arms, winding and pattern stay as they are for now, so that its realms stay whole.</li>}
           <li>Drag the picture to turn it, the wheel to zoom; the views above it show it from fixed places.</li>
-          <li>Ragged galaxies come in a later step.</li>
+          {/* (D918: ragged galaxies came with step 12a: the line saying they come later is gone.) */}
         </ol>
         <h4>{kept ? 'Apply to this map' : 'Use this galaxy'}</h4>
         <p className="gs-finish-line" data-testid="gs-finish-line">{busy ? 'Keeping a picture of it from above, for computers without 3D…' : kept && changes === 0 ? 'The map already has this galaxy: change a setting to apply it.' : finishLine}</p>

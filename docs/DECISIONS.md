@@ -91,12 +91,17 @@ knots everywhere; its knots whiter and its pink regions fewer than NGC 4449's, i
 edge on: a dusty disc with a warm bright middle (M82's red wind is step 14's). The blue compact dwarf: a burst in a faint
 body, with more scattered knots round it than I Zwicky 18. At Sm the one main arm hardly shows among the knots.
 
+**Faults found and mended.** About this still said "Ragged galaxies come in a later step"; variations offered more arms,
+longer arms and a tighter winding to an Im, which has none (now left out, and the kind said "more ragged", "nearer a
+spiral").
+
 **Tried, not kept.** Knots of 300–2,500 ly (a dozen in a dwarf, each too bright: the body went dark); the starburst at Im
 from the side (a thin line, its burst a blaze beside a dark disc); a burst of 0.08 radii in a dwarf (now up to 0.25).
 
-**Checked.** Type check; `npm test` (1,591 pass); the build; the studio's browser check on a snapshot, 10 of 10: `stills`
-(18 identical), `studio` (15 starts), `keys`, `agree`, `face`, `starts`, `arms`, `smooth`, `rings`, `lively` (new).
-Not measured: Windows. Pictures in `docs/research/galaxy-studio/step-12a/`.
+**Checked.** Type check; `npm test` (1,591 pass); the build; the studio's browser check on snapshots, 10 of 10: `stills`
+(18 identical), `studio` (15 starts), `keys`, `agree` (on the first commit; untouched since), `face`, `starts`, `arms`,
+`smooth`, `rings`, `lively` (new; the last run after the faults' mend). Not measured: Windows. Pictures in
+`docs/research/galaxy-studio/step-12a/` (the sheet; four of the studio).
 
 **Left**: 13a, 14a, 16a, 17b; Surprise me still makes spirals only (the Lively family not in it); a big galaxy at Sm is a
 round disc of knots (real Sm galaxies are dwarfs; the kind does not set the size).
