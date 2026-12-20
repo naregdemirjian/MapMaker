@@ -1528,7 +1528,7 @@ async function main(): Promise<void> {
     await sharp();
     await h.screenshot('lively-2-ragged-dwarf-shape-step');
     // Where stars are born moved by hand to the middle: a starburst; undo names it.
-    await page.getByTestId('gs-control-where').fill('40');
+    await page.getByTestId('gs-control-where').fill('0.04');
     assert.match(await text('gs-value-where'), /crowded in the middle/);
     assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Where stars are born/);
     assert.match(await text('gs-what'), /with a starburst/);
