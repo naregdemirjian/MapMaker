@@ -5,13 +5,13 @@ change it when the user changes a wish.
 
 ## Where things stand
 
-- **`main` holds everything to D652** (20 December, joined at the user's wish; a Mac build made from it). Work on
+- **`main` holds everything to D653** (20 December, joined at the user's wish; a Mac build made from it). Work on
   **`claude/new-features`**; join into `main` only when the user asks. The Galaxy Studio's session is not in yet.
 - **The interface review** (D485, D493, `docs/research/ui-review/`): 2,017 points; built to D622; 2 left (the Galaxy Studio's) (plan:
   `docs/UI_REVIEW_PLAN.md`, D486). Check a screen there first.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D653.**
+  trying a thing again. **The next number is D654.**
 - No pull requests unless the user asks.
 - **Checklist**: not wanted (19 December).
 

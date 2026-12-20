@@ -61,6 +61,23 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D653. All the work joined into `main`; the Mac build; the desktop test opens the folded lists (20 December 2026)
+
+**Why.** The user: join this work into the main version and make a Mac build to try it (the Galaxy Studio's session
+left out for now).
+
+**Joined.** `main` had nothing the branch lacked: moved forward to the branch (D652), with the two waiting pull
+requests' work (the Lovelace branch and the `left_face` fix), already in it.
+
+**The Mac build** (`mac.yml` on `main`): built, the installer made, the globe through Metal passed; the desktop test
+failed at its second step: it clicked the Countries tab, but in a small window the lists' column is folded to a strip
+at the side (D527), so the tab was not there. The app is right; the test predates the folding. Now the test opens the
+strip first where it is folded (`openTab`). Run here on Linux (a virtual screen, 1,180 × 760): 9 of 9 steps (the
+"window made full" check left out there only: a virtual screen has no window manager); before the change it failed
+the same way as on the Mac.
+
+**Checked.** The desktop test as above; the Mac build again on `main`.
+
 ### D652. The two story line faults D651 left: names through stems where meetings crowd; the example's Dadu (20 December 2026)
 
 **Why.** The user: "just quickly fix those small things now" (D651's "Left").

@@ -42,6 +42,17 @@ const windowNow = () => app.evaluate(({ BrowserWindow, screen }) => {
   return { size: w.getSize(), max: w.isMaximized(), area: [area.width, area.height] };
 });
 
+
+/** (D653) The lists: in a small window their column is folded to a strip at the side (D527); opened first where it is. */
+async function openTab(page: Page, id: string): Promise<void> {
+  const tab = page.getByTestId(`dock-tab-${id}`);
+  if (!(await tab.count())) {
+    const strip = page.locator('.dock-folded', { hasText: /Countries/ }).first();
+    if (await strip.count()) await strip.click();
+  }
+  await tab.click();
+}
+
 let passed = 0;
 const step = async (name: string, fn: () => Promise<void>) => {
   process.stdout.write(`• ${name} … `);
@@ -90,7 +101,7 @@ try {
     const full = await windowNow();
     assert.ok(full.max || (full.size[0] >= full.area[0] - 8 && full.size[1] >= full.area[1] - 8), `the window made full once a project is open (${JSON.stringify(full)})`);
     await page.waitForFunction(() => (window as any).__mapmaker.store.basemap, null, { timeout: 20000 });
-    await page.getByTestId('dock-tab-countries').click();
+    await openTab(page, 'countries');
     await page.getByTestId('new-country').click();
     await page.getByTestId('new-entity-name').fill('Desktop Country');
     await page.getByTestId('new-entity-create').click();
@@ -193,7 +204,7 @@ try {
     await row.waitFor();
     await row.dblclick();
     await page.getByTestId('map-canvas').waitFor();
-    await page.getByTestId('dock-tab-countries').click();
+    await openTab(page, 'countries');
     await page.locator('.list-panel .row', { hasText: 'Desktop Country' }).waitFor();
     await capture(page, join(OUT, '02-reopened.png'));
   });
