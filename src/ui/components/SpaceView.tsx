@@ -16,7 +16,7 @@ import { galaxyVolume, whenCardBack } from '../../space/galaxy-volume.ts';
 import { appearanceOf, currentRender } from '../../space/galaxy-look.ts';
 import { pictureView, panPicture, zoomPicture, turnPicture, pictureCamera, isPictureCamera, pictureFit, toPicture } from '../../space/galaxy-picture-view.ts';
 import { galaxyRenderJob, onGalaxyRender, renderGalaxy, RENDER_SIZES, RENDER_QUALITIES, RENDER_MOST, renderUnits } from '../galaxy-render-job.ts';
-import { jobFor, guessSeconds, timeWords, leftWords, secondsLeft } from '../jobs.ts';
+import { jobFor, guessSeconds, timeWords, leftWords, secondsLeft, useJobs } from '../jobs.ts';
 import { imageNow } from '../../render-engine/assets.ts';
 import '../galaxy-workers.ts';
 import { primaryOf as starPrimary, systemOf as starSystem, findStars, starKind, solarKind, type Star, type StarCatalogue } from '../../space/catalogue.ts';
@@ -149,6 +149,10 @@ export function SpaceView() {
   const view = rendering && job ? pictureView({ file: '', width: job.width, height: job.height, camera: { lon: s.camera.lon, lat: s.camera.lat, zoom: s.camera.zoom, rotation: 0, target: s.camera.target as [number, number, number] | undefined }, shape: '', appearance: appearanceOf(null), exposure: 1, samples: 0, at: '' }, pictureCamera(), frame.w, frame.h, scene.radius)
     : picture ? pictureView(picture, stored, frame.w, frame.h, scene.radius) : makeSpaceView(camera, frame.w, frame.h, scene.radius, chart);
   const volumeOk = !!galaxy && !picture && !!galaxyVolume();
+  // (D909) A poster of a galaxy, or another map's render, being made: this map's 3D view waits for it (the card is the
+  // final picture's), its latest picture held; said at the foot of the map.
+  const jobsNow = useJobs();
+  const finalElsewhere = !!galaxy && !rendering && !!galaxyVolume()?.finalBusy ? (jobsNow.running.some((j) => j.kind === 'poster') ? 'A poster is being drawn' : 'A render is being made') : null;
   // Realms and lanes at the moment shown (in a shot, a star newly held grows into its realm).
   // (In a shot, history as the shot's timeline has it, D150.)
   const eng = s.engine && shot ? s.engineFor(shot.branch) : s.engine;
@@ -478,7 +482,7 @@ export function SpaceView() {
       {/* (space-4) Not on the Timeline's small map: adding is Map Studio's and History's. */}
       {!bare && calm.adds && !calm.lookOnly && scene.own && space && <OwnBar spaceId={space.id} />}
       {!bare && !quiet && calm.remakes && galaxy && space && <div className="galaxy-bar" onPointerDown={(e) => e.stopPropagation()}>
-        <GalaxyButtons spaceId={space.id} picture={!!picture} hasRender={!!render} rendering={rendering} job={job} canRender={!!galaxyVolume()} open={renderPanel} setOpen={setRenderPanel}
+        <GalaxyButtons spaceId={space.id} picture={!!picture} hasRender={!!render} rendering={rendering} job={job} canRender={!!galaxyVolume() && !finalElsewhere} open={renderPanel} setOpen={setRenderPanel}
             start={(scale, samples) => {
               setRenderPanel(false);
               renderGalaxy({ spaceId: space.id, galaxy, look: appearanceOf(galaxy.appearance), camera: s.camera, w: frame.w * (window.devicePixelRatio || 1), h: frame.h * (window.devicePixelRatio || 1), radius: scene.radius, scale, samples })
@@ -489,6 +493,7 @@ export function SpaceView() {
         <div className="map-hud">
           {caption}
           {rendering && job && <RenderChip job={job} />}
+          {finalElsewhere && <div className="scalebar space-note galaxy-rendering" data-testid="galaxy-held" title="The graphics card is drawing the big picture; the 3D view goes on when it is done">{finalElsewhere} · the 3D view waits</div>}
           {remake}
         </div>
       )}

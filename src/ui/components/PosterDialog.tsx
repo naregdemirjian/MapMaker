@@ -5,6 +5,9 @@
 // (D375) The picture alone (no title, no credits on it). Or a size in pixels, the screen's shape, from 1,000 pixels
 // across to 10,000 million pixels, as a PNG or a zoomable picture (a folder any web browser opens); the ground a pixel
 // shows, the file's rough size, and the time left while it is drawn.
+// (D909, the Galaxy Studio's step 6a) On a galaxy map: the galaxy as seen now, drawn through the one final path (as the
+// map's Render…), at a quality (Quick, Good, Best, as Render…'s), without the map's marks; its small picture the
+// studio's quick picture.
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { Api } from '../api.ts';
@@ -17,6 +20,12 @@ import { estimatePreparing } from '../../terrain/prepared.ts';
 import { Help } from './Help.tsx';
 import { startJob, guessSeconds, learnPace, timeWords, stopJob, jobFor, type JobHandle } from '../jobs.ts';
 import { JobBar } from './Jobs.tsx';
+import { shownSpace } from './SpaceView.tsx';
+import { spaceSettingsOf } from '../../world-model/world-settings.ts';
+import { appearanceOf } from '../../space/galaxy-look.ts';
+import { galaxyVolume } from '../../space/galaxy-volume.ts';
+import { galaxyPosterPlan, drawGalaxyPosterPreview, makeGalaxyPoster, type GalaxyPosterPlan } from '../../presentation/galaxy-poster.ts';
+import { RENDER_QUALITIES, renderUnits, galaxyRenderJob } from '../galaxy-render-job.ts';
 
 const mmText = (mm: number) => `${Math.round(mm).toLocaleString()} mm`;
 const timeText = (s: number) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
@@ -28,7 +37,9 @@ const PREVIEW_W = 380;
 
 // (D527, present-42) The last choices, kept on this computer: the dialog starts from them.
 const POSTER_CHOICES = 'mapmaker.posterChoices';
-type PosterChoices = { paperId?: string; dpi?: number; paperFormat?: PosterFormat; byPixels?: boolean; pixelFormat?: PosterFormat };
+type PosterChoices = { paperId?: string; dpi?: number; paperFormat?: PosterFormat; byPixels?: boolean; pixelFormat?: PosterFormat; samples?: number };
+/** (D909) Light-years in a few digits. */
+const lyText = (ly: number) => `${ly >= 100 ? Math.round(ly).toLocaleString('en-GB') : ly >= 10 ? ly.toFixed(0) : ly.toFixed(1)} light-years`;
 function lastPosterChoices(): PosterChoices {
   try { return JSON.parse(localStorage.getItem(POSTER_CHOICES) ?? '{}') as PosterChoices; } catch { return {}; }
 }
@@ -37,10 +48,16 @@ export function PosterDialog() {
   const last = useState(lastPosterChoices)[0];
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
+  // (D909) A galaxy map's poster: the galaxy alone, through the final path.
+  const settings = space ? spaceSettingsOf(space) : null;
+  const galaxy = settings?.catalogue === 'galaxy' && settings.galaxy && galaxyVolume() ? settings.galaxy : null;
+  const seen = galaxy ? shownSpace() : null;
+  const [samples, setSamples] = useState<number>(() => (RENDER_QUALITIES.some((q) => q.key === last.samples) ? last.samples! : 128));
   const [paperId, setPaperId] = useState(() => (last.paperId && PAPERS.some((p) => p.id === last.paperId) ? last.paperId : 'a2'));
   const shown = shownMapView()?.view ?? null;
   const dpr = window.devicePixelRatio || 1;
-  const screen: [number, number] = shown ? [Math.round(shown.width * dpr), Math.round(shown.height * dpr)] : [1600, 900];
+  // (A galaxy map's view: the space map's frame.)
+  const screen: [number, number] = seen ? [Math.round(seen.frame.w * dpr), Math.round(seen.frame.h * dpr)] : shown ? [Math.round(shown.width * dpr), Math.round(shown.height * dpr)] : [1600, 900];
   const [landscape, setLandscape] = useState(screen[0] >= screen[1]);
   const [dpiAsked, setDpi] = useState<number>(last.dpi ?? 300);
   // (D375) The sharpness typed, or the pixels across typed and the sharpness worked out from them; each shows the other.
@@ -53,9 +70,10 @@ export function PosterDialog() {
   const [widthText, setWidthText] = useState(String(pixelsAsked));
   const [pixelFormat, setPixelFormat] = useState<PosterFormat>(last.pixelFormat ?? 'tiles');
   useEffect(() => {
-    try { localStorage.setItem(POSTER_CHOICES, JSON.stringify({ paperId, dpi: dpiAsked, paperFormat, byPixels, pixelFormat })); } catch { /* full or closed: nothing kept */ }
-  }, [paperId, dpiAsked, paperFormat, byPixels, pixelFormat]);
+    try { localStorage.setItem(POSTER_CHOICES, JSON.stringify({ paperId, dpi: dpiAsked, paperFormat, byPixels, pixelFormat, samples })); } catch { /* full or closed: nothing kept */ }
+  }, [paperId, dpiAsked, paperFormat, byPixels, pixelFormat, samples]);
   const [plan, setPlan] = useState<PosterPlan | null>(null);
+  const [gplan, setGplan] = useState<GalaxyPosterPlan | null>(null);
   const [heights, setHeights] = useState<{ bytes: number; tiles: number; kept: number } | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number; started: number } | null>(null);
   const [result, setResult] = useState<{ file: string; bytes: number; seconds: number; credits: string | null } | null>(null);
@@ -77,12 +95,20 @@ export function PosterDialog() {
   const elsewhere = !running && !!jobFor('poster');
 
   // The plan and the small picture, again whenever a choice changes (the camera and the date as they are now).
-  const key = [paperId, landscape, dpi, pixels, format, s.spaceId, JSON.stringify(s.camera), JSON.stringify(s.time), s.branch].join('|');
+  const key = [paperId, landscape, dpi, pixels, format, s.spaceId, JSON.stringify(s.camera), JSON.stringify(s.time), s.branch, galaxy ? samples : 0, JSON.stringify(galaxy?.appearance ?? null)].join('|');
   useEffect(() => {
     if (!s.world || !s.engine || !space) return;
     let gone = false;
     const timer = setTimeout(async () => {
-      const req: PosterRequest = { spaceId: s.spaceId, camera: s.camera, time: s.time, branch: s.branch, screen, paper, landscape, dpi, pixels, format, name };
+      // (A galaxy map: the camera as its view shows it, level as the 3D view is, D215; a flat chart as a chart.)
+      const camera = galaxy && seen ? seen.view.camera : s.camera;
+      const req: PosterRequest = { spaceId: s.spaceId, camera, time: s.time, branch: s.branch, screen, paper, landscape, dpi, pixels, format, name };
+      if (galaxy) {
+        const gp = galaxyPosterPlan(req, galaxy, appearanceOf(galaxy.appearance), samples, !!seen?.view.chart);
+        setGplan(gp);
+        if (preview.current) drawGalaxyPosterPreview(preview.current, gp, PREVIEW_W);
+        return;
+      }
       try {
         const p = await posterPlan(s.world!, req);
         if (gone) return;
@@ -102,6 +128,7 @@ export function PosterDialog() {
   }, [key]);
 
   const run = async () => {
+    if (galaxy) return runGalaxy();
     if (!plan || !s.world || !s.engine || !s.projectId || plan.request.paper.id !== paperId) return;
     setError(''); setResult(null); stop.current = false;
     const started = performance.now();
@@ -127,8 +154,36 @@ export function PosterDialog() {
     }
     setProgress(null);
   };
+  // (D909) A galaxy map's poster, through the final path; its pace a render's (both are drawn alike).
+  const runGalaxy = async () => {
+    if (!gplan || !s.projectId || !ready) return;
+    setError(''); setResult(null); stop.current = false;
+    const started = performance.now();
+    setProgress({ done: 0, total: 1, started });
+    const units = renderUnits(w, h, gplan.samples);
+    const handle: JobHandle = startJob({
+      kind: 'poster', key: 'poster', name: `Poster of ${name}`, share: 0, step: 'Getting the galaxy ready', guess: guessSeconds('render', units), projectId: s.projectId,
+      stop: () => { stop.current = true; }, losesWork: true, open: () => s.set({ dialog: 'poster' }), here: () => s.dialog === 'poster',
+    });
+    jobId.current = handle.id;
+    try {
+      const out = await makeGalaxyPoster({ projectId: s.projectId, plan: gplan, onProgress: (done, total) => { setProgress({ done, total, started }); handle.update({ share: done / Math.max(1, total), step: 'Drawing' }); }, isCancelled: () => stop.current });
+      setResult(out);
+      learnPace('render', units, (performance.now() - started) / 1000);
+      const projectId = s.projectId, file = out.file;
+      handle.done('Poster saved.', { label: 'Show in folder', run: () => void Api.showFolder(projectId, 'exports', folderOf(file)) });
+      setTimeout(() => document.querySelector('[data-testid=poster-result]')?.scrollIntoView({ block: 'nearest' }), 50);
+    } catch (e) {
+      setError(stop.current ? 'Stopped: nothing was kept.' : (e as Error).message);
+      if (stop.current) handle.stopped('The poster was stopped: nothing was kept.'); else handle.failed(`The poster could not be made: ${(e as Error).message}`);
+    }
+    setProgress(null);
+  };
   const folderOf = (file: string) => file.replace(/[\\/][^\\/]*$/, '');
-  const ready = !!plan && plan.request.paper.id === paperId && plan.width === w && plan.height === h && plan.request.format === format;
+  const ready = galaxy ? !!gplan && gplan.width === w && gplan.height === h && gplan.request.format === format && gplan.samples === samples
+    : !!plan && plan.request.paper.id === paperId && plan.width === w && plan.height === h && plan.request.format === format;
+  // (D909) One final picture at a time: a render under way is done first.
+  const renderElsewhere = !!galaxy && !running && !!galaxyRenderJob();
   const typeWidth = (text: string) => { setWidthText(text); const n = Number(text.replace(/[^\d]/g, '')); if (n > 0) setPixelsAsked(n); };
   const chooseMp = (mp: number) => { const wd = widthFor(mp, screen); setPixelsAsked(wd); setWidthText(wd.toLocaleString('en')); };
   const mpNow = PIXEL_SIZES.find((mp) => widthFor(mp, screen) === pixels) ?? '';
@@ -139,13 +194,19 @@ export function PosterDialog() {
     // (dialogs-20, D552) At the side, the map left clear: it can be moved and zoomed with the window open, and the
     // sheet's picture follows it.
     <DialogFrame title="Export a poster" testId="poster-dialog" onClose={close} wide side className="poster-dialog">
-      <p className="muted">The map as shown now, at this date: the picture alone.<Help text="Another sheet shape shows more around the view; drawn in pieces, so any size works." /></p>
+      {galaxy ? <p className="muted">The galaxy as seen now: the picture alone, without the map's marks.<Help text="Another sheet shape shows more around the view; drawn in pieces that meet without a seam, so any size works." /></p>
+        : <p className="muted">The map as shown now, at this date: the picture alone.<Help text="Another sheet shape shows more around the view; drawn in pieces, so any size works." /></p>}
       <div className="poster-body" style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
         <div style={{ flex: 1, minWidth: 260 }}>
           <div className="range-row">Size
             <label className="check"><input type="radio" name="poster-by" checked={!byPixels} disabled={running} onChange={() => setByPixels(false)} data-testid="poster-by-paper" /> A paper, to print</label>
             <label className="check"><input type="radio" name="poster-by" checked={byPixels} disabled={running} onChange={() => setByPixels(true)} data-testid="poster-by-pixels" /> Pixels, to zoom into on a screen</label>
           </div>
+          {galaxy && <label className="range-row">Quality
+            <select value={samples} disabled={running} onChange={(e) => setSamples(Number(e.target.value))} data-testid="poster-quality">
+              {RENDER_QUALITIES.map((q) => <option key={q.key} value={q.key}>{q.label}</option>)}
+            </select>
+          </label>}
           {byPixels ? (<>
             <label className="range-row">Pixels
               <select value={mpNow} disabled={running} onChange={(e) => e.target.value && chooseMp(Number(e.target.value))} data-testid="poster-mp">
@@ -195,11 +256,12 @@ export function PosterDialog() {
           {/* (dialogs-59, D555) The technical numbers under Details. */}
           <details className="more-fold poster-details" data-testid="poster-details"><summary>Details: {w.toLocaleString('en')} × {h.toLocaleString('en')} pixels</summary>
           <p className="muted" data-testid="poster-size">{w.toLocaleString()} × {h.toLocaleString()} pixels ({Math.round((w * h) / 1e6).toLocaleString()} million){byPixels ? '' : `, ${mmText(wMm)} × ${mmText(hMm)} at ${Number(dpiShown(dpi)).toLocaleString()} dots an inch`}.</p>
-          {plan?.metresPerPixel && ready && <p className="muted" data-testid="poster-ground">A pixel shows about {groundText(plan.metresPerPixel)} of ground (at the middle).</p>}
+          {!galaxy && plan?.metresPerPixel && ready && <p className="muted" data-testid="poster-ground">A pixel shows about {groundText(plan.metresPerPixel)} of ground (at the middle).</p>}
+          {galaxy && gplan && ready && <p className="muted" data-testid="poster-ground">A pixel spans about {lyText(gplan.lyPerPixel)} at the middle.</p>}
           <p className="muted" data-testid="poster-bytes">The {format === 'tiles' ? 'folder' : 'file'}: up to about {sizeText(posterBytesGuess(w, h, format))}.</p>
           </details>
           {format === 'png' && w * h > PNG_OPENS && <p className="muted" data-testid="poster-png-note">Too large for most programs: choose … instead.</p>}
-          {heights && heights.bytes > 0 && <p className="muted" data-testid="poster-heights">The Earth's heights for this picture: about {sizeText(heights.bytes)} to download first ({heights.tiles.toLocaleString()} pieces{heights.kept ? `, ${heights.kept.toLocaleString()} already here` : ''}).</p>}
+          {!galaxy && heights && heights.bytes > 0 && <p className="muted" data-testid="poster-heights">The Earth's heights for this picture: about {sizeText(heights.bytes)} to download first ({heights.tiles.toLocaleString()} pieces{heights.kept ? `, ${heights.kept.toLocaleString()} already here` : ''}).</p>}
         </div>
         <div className="poster-preview-side">
           <canvas ref={preview} width={PREVIEW_W} height={Math.round(PREVIEW_W * 0.7)} style={{ maxWidth: '100%', border: '1px solid rgba(128,128,128,0.4)', opacity: ready ? 1 : 0.5 }} data-testid="poster-preview" />
@@ -211,7 +273,7 @@ export function PosterDialog() {
         <JobBar share={progress.done / Math.max(1, progress.total)} testId="poster-progress" stopTestId="poster-stop" onStop={() => void stopJob(jobId.current)} stopTitle="Stop (nothing is kept)"
           words={progress.done === 0 ? 'Starting…' : `About ${Math.floor((100 * progress.done) / Math.max(1, progress.total))} % drawn${left !== null ? `, about ${timeText(left)} left` : ''}`} />
       ) : (
-        <div className="modal-actions">{(() => { const g = guessSeconds('poster', (w * h) / 1e6); return g ? <span className="muted" data-testid="poster-guess">It takes {timeWords(g)} here.</span> : null; })()}<span className="spacer" /><button onClick={close} data-testid="poster-close">Close</button><button className="primary" disabled={!ready || !s.projectId || elsewhere} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
+        <div className="modal-actions">{(() => { const g = galaxy ? guessSeconds('render', renderUnits(w, h, samples)) : guessSeconds('poster', (w * h) / 1e6); return g ? <span className="muted" data-testid="poster-guess">It takes {timeWords(g)} here.</span> : null; })()}<span className="spacer" /><button onClick={close} data-testid="poster-close">Close</button><button className="primary" disabled={!ready || !s.projectId || elsewhere || renderElsewhere} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
       )}
       {result && (
         <div className="ok-box" data-testid="poster-result">{/\.html$/.test(result.file) ? <>Saved the zoomable picture ({sizeText(result.bytes)}) in {timeText(result.seconds)}. Open this page in a web browser to see it:</> : <>Saved the poster ({sizeText(result.bytes)}) in {timeText(result.seconds)}.</>}<br />
@@ -226,6 +288,7 @@ export function PosterDialog() {
       {/* (dialogs-19) Close sits beside Export poster; while it is drawn, the bar's Stop is there instead. */}
       {running && <p className="muted small-note" data-testid="poster-runs-on">You can close this window: the poster goes on being drawn, its progress at the right of the status bar.</p>}
       {elsewhere && <p className="muted small-note">A poster is being drawn (see the status bar): another can be made when it is done.</p>}
+      {renderElsewhere && <p className="muted small-note" data-testid="poster-render-elsewhere">A render of the galaxy is being made (see the status bar): the poster can be made when it is done.</p>}
     </DialogFrame>
   );
 }

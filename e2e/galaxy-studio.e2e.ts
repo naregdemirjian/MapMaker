@@ -20,12 +20,17 @@
 // ages), joins them too (look 2's kept as one made at step 4b). Since step 5b (D906) one made now, drawn with look 4 (look 3
 // through a Hubble-like camera: stars in front, the sky's level and grain; one exposure for every view; the dust's clumps
 // never repeating), joins the stills, the agreement of the quick picture with the 3D and the face-on picture's check.
+// Then (D909, step 6a) GALAXY_STUDIO_ONLY=final: the one final path: a picture in tiles against the same drawn whole,
+// close in (close maps in use), from above and tilted; a poster (PNG) and a zoomable picture written in pieces and read
+// back against the render; the poster window on a galaxy map (tiny pictures, `setTinyFinals`); the studio beside a big
+// picture: its 3D waits, its quick picture follows a dial dragged, the big picture's pixels as beside the studio at
+// rest; the map's 3D waiting, said at its foot. GALAXY_FINAL_FROM=files starts at the files, =sharing at the studio.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { Harness, ROOT, encodePng } from './harness.ts';
+import { Harness, ROOT, encodePng, decodePNG } from './harness.ts';
 import { makeSpaceView } from '../src/space/space-view.ts';
 import { galaxyModel, galaxyCatalogue, heldMoves, type GalaxySettings, type HeldStar } from '../src/space/galaxy.ts';
 import { armNames, newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
@@ -707,6 +712,148 @@ async function main(): Promise<void> {
     await page.evaluate((cam) => (window as any).__mapmaker.store.setCamera(cam), above);
     await sharpMap(8);
     await h.screenshot('ride-3-realms-after');
+  });
+
+  if (!ONLY || ONLY === 'final') await h.step('one final path (D909): the pieces match the whole close in; a poster and a zoomable picture written and read back; the poster window on a galaxy map; the studio and a big picture sharing the card', async () => {
+    page.setDefaultTimeout(900000);
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    const MW = GALAXIES[0][1];
+    // The pieces match the whole: the Milky Way close in (its close maps in use), drawn as one tile and in tiles of 128.
+    // (GALAXY_FINAL_FROM=files starts at the files, =sharing at the studio beside a big picture.)
+    const from = process.env.GALAXY_FINAL_FROM ?? '';
+    if (!from) for (const [name, cam] of [
+      ['from above', { lon: -60, lat: 89.9, zoom: 4.6, rotation: 0, projection: 'equirectangular', target: [-12000, 9000, 0] }],
+      ['tilted', { lon: -60, lat: 35, zoom: 4.2, rotation: 0, projection: 'equirectangular', target: [-12000, 9000, 0] }],
+    ] as const) {
+      const r = await h.hook<{ mean: number; most: number; joins: number; away: number; wholeS: number; tiledS: number; rgb: number[] }>('galaxyTilesAgainstWhole', MW, cam, 640, 384, { samples: 4, tile: 128, pixels: true });
+      console.log(`  (${name}: tiles against the whole on average ${r.mean.toFixed(3)} levels, at most ${r.most}; within 3 px of the joins ${r.joins.toFixed(3)}, away ${r.away.toFixed(3)}; ${r.wholeS.toFixed(0)} s whole, ${r.tiledS.toFixed(0)} s in tiles)`);
+      writeFileSync(join(h.out, `final-tiles-${name.replace(' ', '-')}.png`), encodePng(640, 384, Uint8Array.from(r.rgb)));
+      assert.ok(r.most <= 1 && r.mean <= 0.02, `${name}: the pieces are the whole within a level (on average ${r.mean.toFixed(3)}, at most ${r.most})`);
+      assert.ok(r.joins <= r.away + 0.02, `${name}: no seam (${r.joins.toFixed(3)} at the joins, ${r.away.toFixed(3)} away)`);
+    }
+    // A poster and a zoomable picture, written in pieces and read back: the same pixels as the render.
+    if (from !== 'sharing') {
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Posters');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-milkyway').focus(); await page.keyboard.press('Space');
+    await page.getByTestId('new-map-create').click();
+    await page.getByTestId('map-canvas').waitFor();
+    const camT = { lon: -60, lat: 40, zoom: 0.6, rotation: 0, projection: 'equirectangular' };
+    const png = await h.hook<{ file: string; pieces: number; seconds: number; width: number; height: number; rgb: string }>('galaxyPosterTest', MW, camT, [1200, 700], 1000, 'png', { samples: 2, pieceSize: 512 });
+    const back = decodePNG(readFileSync(png.file)), want = Buffer.from(png.rgb, 'base64');
+    assert.deepEqual([back.width, back.height], [png.width, png.height]);
+    let sum = 0, most = 0, off = 0;
+    for (let i = 0; i < png.width * png.height; i++) for (let k = 0; k < 3; k++) { const d = Math.abs(back.data[i * 4 + k] - want[i * 3 + k]); sum += d; most = Math.max(most, d); if (d) off++; }
+    console.log(`  (a PNG of ${png.width} x ${png.height} in ${png.pieces} pieces, ${png.seconds.toFixed(0)} s: against the render on average ${(sum / (png.width * png.height * 3)).toFixed(4)} levels, at most ${most}, ${off} values of ${png.width * png.height * 3} apart)`);
+    // (Within a level: a tile may read a close map of another extent on the same grid of texels, its rounding apart.)
+    assert.ok(most <= 1 && sum / (png.width * png.height * 3) <= 0.01, `the file opens again with the render's pixels (at most ${most} apart)`);
+    const zoom = await h.hook<{ file: string; pieces: number; width: number; height: number; rgb: string }>('galaxyPosterTest', MW, camT, [1200, 700], 1000, 'tiles', { samples: 2, pieceSize: 512 });
+    const dir = join(dirname(zoom.file), 'map_files'), levels = Math.ceil(Math.log2(Math.max(zoom.width, zoom.height))) + 1;
+    assert.ok(existsSync(zoom.file) && existsSync(dir), `a page and its tiles (${zoom.file})`);
+    const top = join(dir, String(levels - 1)), wantZ = Buffer.from(zoom.rgb, 'base64');
+    let zs = 0, zn = 0;
+    for (const [col, row] of [[0, 0], [1, 1], [3, 2]]) {
+      const f = ['webp', 'jpg'].map((e) => join(top, `${col}_${row}.${e}`)).find((x) => existsSync(x));
+      assert.ok(f, `tile ${col}_${row} of the top level`);
+      const t = await h.hook<{ width: number; height: number; rgb: string }>('decodeTile', readFileSync(f!).toString('base64'));
+      const got = Buffer.from(t.rgb, 'base64');
+      for (let y = 0; y < t.height; y++) for (let x = 0; x < t.width; x++) for (let k = 0; k < 3; k++) { zs += Math.abs(got[(y * t.width + x) * 3 + k] - wantZ[((row * 256 + y) * zoom.width + col * 256 + x) * 3 + k]); zn++; }
+    }
+    for (let l = 0; l < levels; l++) assert.ok(existsSync(join(dir, String(l))), `level ${l}`);
+    console.log(`  (a zoomable picture of ${zoom.width} x ${zoom.height} in ${zoom.pieces} pieces, ${levels} levels: its tiles against the render on average ${(zs / zn).toFixed(2)} levels, as compressed)`);
+    assert.ok(zs / zn <= 2, 'the zoomable picture\'s tiles are the render\'s, as compressed');
+    // The poster window on the galaxy map: the quality, the light-years a pixel, the sheet's small picture, made.
+    await page.evaluate(() => (window as any).__mapmaker.setTinyFinals({ samples: 1, smallSamples: 2, map: 1024 }));
+    await page.getByTestId('menu-file').click(); await page.getByTestId('command-export-poster').click();
+    await page.getByTestId('poster-dialog').waitFor();
+    await page.getByTestId('poster-quality').waitFor();
+    await page.getByTestId('poster-by-pixels').check();
+    await page.getByTestId('poster-width').fill('1000');
+    await page.getByTestId('poster-format').selectOption('png');
+    await page.waitForFunction(() => { const c = document.querySelector('[data-testid=poster-preview]') as HTMLCanvasElement; if (c.style.opacity !== '1') return false; const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 90) n++; return n > 200; }, null, { timeout: 60000 });
+    await page.getByTestId('poster-details').locator('summary').click();
+    assert.match(await page.getByTestId('poster-ground').textContent() ?? '', /^A pixel spans about [\d,.]+ light-years at the middle\.$/);
+    await h.screenshot('final-poster-dialog');
+    await page.getByTestId('poster-export').click();
+    await page.getByTestId('poster-result').waitFor({ timeout: 600000 });
+    const made = (await page.getByTestId('poster-file').innerText()).trim();
+    const madeBack = decodePNG(readFileSync(made));
+    assert.equal(madeBack.width, 1000);
+    await h.screenshot('final-poster-made');
+    await page.getByTestId('poster-close').click();
+    await page.evaluate(() => (window as any).__mapmaker.setTinyFinals(null));
+    }
+    // The studio and a big picture sharing the card: a render of another galaxy begun, a dial dragged meanwhile; the
+    // studio's 3D waits, its quick picture follows; the render's pixels as when made with the studio at rest.
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Sharing');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
+    await page.getByTestId('new-map-name').fill('The Shared Card');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    await page.getByTestId('gs-step-arms').click();
+    await page.waitForFunction(() => /Sharpening/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? ''), undefined, { polling: 200 });
+    const camS = { lon: -60, lat: 30, zoom: 0.4, rotation: 0, projection: 'equirectangular' };
+    const run = async (drag: boolean) => {
+      assert.ok(await page.evaluate(([g, c]) => (window as any).__mapmaker.galaxyFinalStart(g, c, 384, 256, 3), [MW, camS] as const));
+      await page.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.getAttribute('data-held') === '1', undefined, { polling: 100, timeout: 10000 });
+      // (Both runs look at the studio's picture alike; only one moves the dial.)
+      const steps: number[] = [];
+      let changed = 0;
+      // (A small piece of the picture looked at, a step every tenth of a second or so: the test's own looking would
+      // otherwise take the page's time from the render.)
+      const pixels = () => page.evaluate(() => { const c = document.querySelector('[data-testid=gs-canvas]') as HTMLCanvasElement; return c.getContext('2d')!.getImageData((c.width >> 1) - 48, (c.height >> 1) - 48, 96, 96).data.reduce((a, v) => (a * 31 + v) >>> 0, 7); });
+      const frames = () => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+      const dial = (await page.getByTestId('gs-control-winding').boundingBox())!, y = dial.y + dial.height / 2;
+      let x = dial.x + 20, dir = 1, last = await pixels();
+      if (drag) { await page.mouse.move(x, y); await page.mouse.down(); }
+      const spent0 = await page.evaluate(() => (window as any).__mapmaker.galaxyHeldSpent()) as number;
+      while (await page.evaluate(() => (window as any).__mapmaker.galaxyFinalBusy())) {
+        const t = Date.now();
+        if (drag) { x += 10 * dir; if (x > dial.x + dial.width - 20 || x < dial.x + 20) dir = -dir; await page.mouse.move(x, y); }
+        await frames();
+        await page.waitForTimeout(80);
+        steps.push(Date.now() - t);
+        const now = await pixels(); if (now !== last) changed++; last = now;
+        if (drag && steps.length === 6) await h.screenshot('final-sharing-studio-held');
+      }
+      if (drag) await page.mouse.up();
+      const spent = ((await page.evaluate(() => (window as any).__mapmaker.galaxyHeldSpent()) as number) - spent0) / 1000;
+      const r = await page.evaluate(() => (window as any).__mapmaker.galaxyFinalDone()) as { seconds: number; rgba: string };
+      return { ...r, steps, changed, spent };
+    };
+    const atRest = await run(false), dragged = await run(true);
+    const a = Buffer.from(atRest.rgba, 'base64'), b = Buffer.from(dragged.rgba, 'base64');
+    let ds = 0, dm = 0;
+    for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); ds += d; dm = Math.max(dm, d); }
+    const sorted = [...dragged.steps].sort((x, y) => x - y);
+    console.log(`  (a render of 384 x 256 at 3 samples: ${atRest.seconds.toFixed(1)} s beside the studio at rest, ${dragged.seconds.toFixed(1)} s while a dial was dragged (${(100 * (dragged.seconds / atRest.seconds - 1)).toFixed(0)} % longer); the quick picture's own time ${dragged.spent.toFixed(1)} s (${(100 * dragged.spent / dragged.seconds).toFixed(1)} % of the render's); ${dragged.steps.length} steps, the quick picture new after ${dragged.changed}, the middle step ${sorted[sorted.length >> 1]} ms; the two renders on average ${(ds / a.length).toFixed(3)} levels apart, at most ${dm})`);
+    assert.ok(dm <= 1 && ds / a.length <= 0.01, 'the render beside a dragged dial is the render beside the studio at rest');
+    assert.ok(dragged.changed >= 3, `the quick picture follows the dial while the render is made (new ${dragged.changed} times)`);
+    // (The plan's rule: the flat picture follows only if it costs under 10 % of the big picture's time: its own time,
+    // its draft maps included. The dial's own work on the page, its words and settings, comes on top: reported.)
+    assert.ok(dragged.spent <= dragged.seconds * 0.11, `the quick picture takes at most a tenth of the render's time (${(100 * dragged.spent / dragged.seconds).toFixed(1)} %)`);
+    await page.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.getAttribute('data-held') === '0', undefined, { polling: 200 });
+    await page.waitForFunction(() => /Sharpening|Sharp/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? '') && document.querySelector('[data-testid=gs-status]')?.getAttribute('data-quick') === '0', undefined, { polling: 200 });
+    await h.screenshot('final-sharing-studio-after');
+    // The map's 3D view waits too, saying so, while a big picture is made.
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
+    await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 2, undefined, { polling: 500 });
+    await page.evaluate(([g, c]) => (window as any).__mapmaker.galaxyFinalStart(g, c, 256, 160, 2), [MW, camS] as const);
+    await page.getByTestId('galaxy-held').waitFor({ timeout: 10000 });
+    assert.equal(await page.getByTestId('galaxy-held').textContent(), 'A render is being made · the 3D view waits');
+    assert.ok(((await page.evaluate(() => (window as any).__mapmaker.galaxyVolume()?.drawn?.samples)) ?? 0) >= 2, 'the map keeps its picture meanwhile');
+    await h.screenshot('final-map-waits');
+    await page.evaluate(() => (window as any).__mapmaker.galaxyFinalDone());
+    await page.getByTestId('galaxy-held').waitFor({ state: 'detached' });
   });
 }
 type GalaxyModelWithRide = ReturnType<typeof galaxyModel> & { ride: { arms: Array<{ r0: number; r1: number }> } };

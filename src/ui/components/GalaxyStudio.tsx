@@ -280,7 +280,7 @@ export function GalaxyStudio() {
 function Picture({ g, camera, onCamera, radius }: { g: GalaxySettings; camera: Camera; onCamera: (c: Camera) => void; radius: number }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [state, setState] = useState({ samples: 0, done: false, waiting: 0, quick: false });
+  const [state, setState] = useState({ samples: 0, done: false, waiting: false, quick: false, held: false });
   const drag = useRef<{ x: number; y: number } | null>(null);
   useLayoutEffect(() => {
     const el = box.current!;
@@ -313,15 +313,19 @@ function Picture({ g, camera, onCamera, radius }: { g: GalaxySettings; camera: C
         ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
         ctx.drawImage(r.canvas, 0, 0, W, H);
       }
-      setState({ samples: r?.samples ?? 0, done: !!r?.done, waiting: performance.now() - t0, quick: !!r && r.shown < 1 });
+      // (D909) Set only when what it shows changes: a frame's render of the panel each frame took the page's time from a
+      // big picture being made meanwhile.
+      const next = { samples: r?.samples ?? 0, done: !!r?.done, waiting: performance.now() - t0 > 1000, quick: !!r && r.shown < 1, held: !!r?.held };
+      setState((was) => (was.samples === next.samples && was.done === next.done && was.waiting === next.waiting && was.quick === next.quick && was.held === next.held ? was : next));
       if (!r?.done) raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => { live = false; cancelAnimationFrame(raf); };
   }, [g, camera, size.w, size.h, radius]);
   const max = DETAIL.work.samples;
-  const word = state.done ? 'Sharp' : state.quick ? 'Quick picture' : state.samples ? 'Sharpening…' : 'Drawing…';
-  const tip = state.quick ? 'Drawn at once while things move; the full picture takes over when it is ready' : undefined;
+  const word = state.done ? 'Sharp' : state.held ? 'Quick picture (the sharp one waits)' : state.quick ? 'Quick picture' : state.samples ? 'Sharpening…' : 'Drawing…';
+  // (D909) While a render or poster is made, the sharp picture waits for it; the quick picture follows the dials.
+  const tip = state.held ? 'The sharp picture waits while a render or poster is being made; this one follows your changes' : state.quick ? 'Drawn at once while things move; the full picture takes over when it is ready' : undefined;
   return (
     <div className="gs-picture" ref={box} data-testid="gs-picture">
       <canvas ref={canvas} style={{ width: size.w, height: size.h, cursor: drag.current ? 'grabbing' : 'grab' }} data-testid="gs-canvas"
@@ -329,8 +333,8 @@ function Picture({ g, camera, onCamera, radius }: { g: GalaxySettings; camera: C
         onPointerMove={(e) => { const d = drag.current; if (!d) return; onCamera(orbitCamera(camera, e.clientX - d.x, e.clientY - d.y)); drag.current = { x: e.clientX, y: e.clientY }; }}
         onPointerUp={() => { drag.current = null; }}
         onWheel={(e) => onCamera({ ...camera, zoom: Math.max(-3, Math.min(8, camera.zoom - Math.sign(e.deltaY) * 0.25)) })} />
-      {!state.done && !state.quick && state.waiting > 1000 && <div className="gs-progress" data-testid="gs-progress"><i style={{ width: `${Math.min(100, (state.samples / max) * 100)}%` }} /></div>}
-      <div className="gs-status" data-testid="gs-status" data-done={state.done ? '1' : '0'} data-quick={state.quick ? '1' : '0'} title={tip}>{word}</div>
+      {!state.done && !state.quick && state.waiting && <div className="gs-progress" data-testid="gs-progress"><i style={{ width: `${Math.min(100, (state.samples / max) * 100)}%` }} /></div>}
+      <div className="gs-status" data-testid="gs-status" data-done={state.done ? '1' : '0'} data-quick={state.quick ? '1' : '0'} data-held={state.held ? '1' : '0'} title={tip}>{word}</div>
       <div className="gs-hint">Drag to turn · wheel to zoom</div>
     </div>
   );

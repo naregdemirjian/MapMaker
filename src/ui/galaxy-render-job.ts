@@ -8,7 +8,7 @@ import * as cmd from '../domain/commands.ts';
 import type { Camera } from '../render-engine/camera.ts';
 import type { GalaxySettings } from '../space/galaxy.ts';
 import { galaxyShapeKey, type GalaxyAppearance } from '../space/galaxy-look.ts';
-import { galaxyVolume, shotOf } from '../space/galaxy-volume.ts';
+import { galaxyVolume, shotOf, cardBack } from '../space/galaxy-volume.ts';
 import { makeSpaceView } from '../space/space-view.ts';
 import { startJob, guessSeconds, learnPace } from './jobs.ts';
 
@@ -46,17 +46,6 @@ export function onGalaxyRender(f: () => void): () => void {
 }
 /** Stops the render being made (nothing is kept). */
 export function stopGalaxyRender(): void { stopper?.abort(); }
-
-/** The galaxy's 3D once the graphics card is back after a reset (D900): asked again every half second, for up to 20 s. */
-async function cardBack(signal: AbortSignal): Promise<NonNullable<ReturnType<typeof galaxyVolume>>> {
-  for (let i = 0; i < 40; i++) {
-    if (signal.aborted) throw new DOMException('The render was stopped', 'AbortError');
-    await new Promise((r) => setTimeout(r, 500));
-    const v = galaxyVolume();
-    if (v?.ok) return v;
-  }
-  throw new Error('the graphics card did not come back after it was reset');
-}
 
 /**
  * Renders a galaxy map's galaxy as seen from `camera` in a view of w by h, `scale` times as large each way, with

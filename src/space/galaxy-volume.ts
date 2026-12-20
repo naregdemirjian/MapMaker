@@ -145,6 +145,82 @@ export function closeWanted(s: GalaxyShot, x0: number, y0: number, w: number, h:
   return { rect: [cx - side / 2, cy - side / 2, side], texel };
 }
 
+/**
+ * A final picture's tiles (D909, the plan's "One final path"): each drawn with this many pixels round it and only its
+ * middle kept, so that the single stars (points, which a card drops whole once their middle is outside what it draws)
+ * reach across the tiles' joins as across any other pixel.
+ */
+export const FINAL_GUARD = 8;
+/** (D909) A final picture's close maps: their corners and sides on this grid of their texels, so that all their smaller copies line up. */
+export const CLOSE_GRID = 128;
+/** (D909) A tile whose part of the disc a close map cannot hold is drawn in quarters, down to this many pixels a side. */
+export const FINAL_SMALLEST = 32;
+
+/**
+ * (D909) The texel of a final picture's close maps (light-years), one for the whole picture: from the finest a pixel spans
+ * over its disc, as the working view's close map takes it (three quarters of it), in halvings of the whole galaxy's
+ * map's texel `whole`, so that every tile's close map lies on one grid of texels; 0 where the whole map is nearly as
+ * fine (no close maps). At most a 64th of the whole map's.
+ */
+export function finalCloseTexel(s: GalaxyShot, q: VolumeParams, whole: number): number {
+  const f = discFootprint(s, 0, 0, s.width, s.height, q.h[0] * 3, q.rMax);
+  if (!f) return 0;
+  const want = f.foot * 0.75;
+  if (want * CLOSE_GAIN > whole) return 0;
+  const n = Math.max(1, Math.min(6, Math.round(Math.log2(whole / want))));
+  return whole / 2 ** n;
+}
+
+/**
+ * (D909) The part of the disc a final picture's tile (x0, y0, w by h px) wants a close map for: the square round where
+ * its rays cross the disc while a pixel there spans less than 1.45 of the whole map's texels `whole` (beyond, the
+ * volume reads the whole map alone: a close map's share is 0 from 1.4). Null where it wants none.
+ */
+export function closeNeed(s: GalaxyShot, x0: number, y0: number, w: number, h: number, q: VolumeParams, whole: number): { x: number; y: number; side: number } | null {
+  const zd = q.h[0] * 3, rMax = q.rMax, ortho = s.ortho[0] > 0.5;
+  if (ortho && 1 / s.ortho[3] >= whole * 1.45) return null;
+  const tMax = ortho ? Infinity : whole * 1.45 * s.focal;
+  let xa = Infinity, ya = Infinity, xb = -Infinity, yb = -Infinity;
+  const N = Math.max(10, Math.ceil(Math.max(w, h) / 32));
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+    const { ro, rd } = rayAt(s, x0 + (w * i) / N, y0 + (h * j) / N);
+    let t0 = 0, t1 = tMax;
+    if (Math.abs(rd[2]) > 1e-9) { const a = (-zd - ro[2]) / rd[2], b = (zd - ro[2]) / rd[2]; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
+    else if (Math.abs(ro[2]) > zd) continue;
+    const A = rd[0] * rd[0] + rd[1] * rd[1], B = ro[0] * rd[0] + ro[1] * rd[1], C = ro[0] * ro[0] + ro[1] * ro[1] - rMax * rMax;
+    if (A > 1e-12) { const qq = B * B - A * C; if (qq < 0) continue; const r = Math.sqrt(qq); t0 = Math.max(t0, (-B - r) / A); t1 = Math.min(t1, (-B + r) / A); }
+    else if (C > 0) continue;
+    if (!(t1 > t0)) continue;
+    for (const t of [t0, t1]) {
+      const x = ro[0] + rd[0] * t, y = ro[1] + rd[1] * t;
+      xa = Math.min(xa, x); xb = Math.max(xb, x); ya = Math.min(ya, y); yb = Math.max(yb, y);
+    }
+  }
+  if (!Number.isFinite(xa)) return null;
+  // (The rays sampled miss a little between them: one and a half of their gaps more each way.)
+  const pad = (Math.max(xb - xa, yb - ya) / N) * 1.5 + 1;
+  const side = Math.max(xb - xa, yb - ya) + 2 * pad;
+  return { x: (xa + xb) / 2 - side / 2, y: (ya + yb) / 2 - side / 2, side };
+}
+
+/**
+ * (D909) The close map that holds a tile's part of the disc `need` at texel `texel`: a square on the grid of CLOSE_GRID
+ * texels (its corner and side), wide enough that the part needed lies inside where the volume fades a close map in from
+ * its edges (6 % of its side), so that two tiles' close maps give the same light at every point they share. Null when
+ * it would be more than CLOSE_SIZE texels across.
+ */
+export function latticeRect(need: { x: number; y: number; side: number }, texel: number): { rect: [number, number, number]; size: number } | null {
+  const cell = CLOSE_GRID * texel, edge = 0.0625;
+  let n = Math.ceil(need.side / (1 - 2 * edge) / cell) + 1;
+  for (; n * CLOSE_GRID <= CLOSE_SIZE; n++) {
+    const side = n * cell, inset = side * edge;
+    const cx = need.x + need.side / 2, cy = need.y + need.side / 2;
+    const x = Math.floor((cx - side / 2) / cell) * cell, y = Math.floor((cy - side / 2) / cell) * cell;
+    if (x + inset <= need.x && y + inset <= need.y && x + side - inset >= need.x + need.side && y + side - inset >= need.y + need.side) return { rect: [x, y, side], size: n * CLOSE_GRID };
+  }
+  return null;
+}
+
 /** Whether a close map holds a wanted one: the same part of the disc or more, and nearly as fine. */
 const closeHolds = (c: Painted, want: { rect: [number, number, number]; texel: number }): boolean =>
   c.texel <= want.texel * 1.5 && c.rect[0] <= want.rect[0] + want.texel && c.rect[1] <= want.rect[1] + want.texel
@@ -191,6 +267,18 @@ interface Small { acc: Accumulator; glow: Target; tmp: Target; key: string; expo
 interface Painted { tex: WebGLTexture; fb: WebGLFramebuffer; size: number; rect: [number, number, number]; texel: number; rows: number; clouds: number; done: boolean }
 /** A close map, and which galaxy's it is. */
 interface CloseMap extends Painted { key: string; id: number }
+/**
+ * (D909) A final picture being made (the plan's "One final path"): renders, posters and zoomable pictures alike. Its
+ * size, its one exposure, and the texel of its close maps (light-years; 0: none).
+ */
+export interface FinalPass { readonly width: number; readonly height: number; readonly exposure: number; readonly closeTexel: number }
+/** (D909) What a final picture holds on the card while it is made: its own maps, its small copy's glow, its close map, its tile's targets. */
+interface FinalState extends FinalPass {
+  g: GalaxySettings; look: GalaxyAppearance; shot: GalaxyShot; p: Prepared; sm: Small;
+  samples: number; alpha: boolean; background: boolean;
+  closeMap: CloseMap | null; acc: Accumulator | null;
+  turn: () => Promise<void>; check: () => void;
+}
 /** A galaxy made ready on the card: its maps (painted in strips, then its clouds laid on) and its stars. */
 interface Prepared {
   key: string; size: number; tex: WebGLTexture; fb: WebGLFramebuffer; texel: number; rect: [number, number, number];
@@ -230,6 +318,8 @@ export interface DesignFrame {
   draft: 'quick' | 'low'; shown: number;
   /** Whether the full maps are painted (else the draft maps); whether the canvas holds a new picture (else as before). */
   full: boolean; fresh: boolean;
+  /** (D909) Whether the 3D waits for a final picture being made (the quick picture shown meanwhile). */
+  held?: boolean;
 }
 /** The quick picture's parts: its light, its small copy's (its glow drawn from it), and the exposure that calls for. */
 interface QuickParts {
@@ -309,8 +399,13 @@ export class GalaxyVolume {
   private cloudVao: WebGLVertexArrayObject;
   private cloudBuf: WebGLBuffer;
   private prepared: Prepared | null = null;
-  /** Close maps (D435): the working view's (the one in use, and the next being painted), a render's, a still's. */
-  private closes: { work: CloseMap | null; next: CloseMap | null; render: CloseMap | null; still: CloseMap | null } = { work: null, next: null, render: null, still: null };
+  /**
+   * Close maps (D435): the working view's (the one in use, and the next being painted), a still's. A final picture's are
+   * its own (D909), as are its maps, so that no view takes them from it.
+   */
+  private closes: { work: CloseMap | null; next: CloseMap | null; still: CloseMap | null } = { work: null, next: null, still: null };
+  /** (D909) The final pictures being made: while any is, the working view and the studio's 3D wait. */
+  private finals = new Set<FinalState>();
   private closeIds = 0;
   private aniso: { key: number; most: number } | null;
   private lost = false;
@@ -763,7 +858,7 @@ export class GalaxyVolume {
   }
   private freeCloses(): void {
     for (const c of Object.values(this.closes)) this.freeClose(c);
-    this.closes = { work: null, next: null, render: null, still: null };
+    this.closes = { work: null, next: null, still: null };
   }
 
   /**
@@ -789,17 +884,26 @@ export class GalaxyVolume {
     return c.work;
   }
 
-  /** A render's close map for a tile (D435), painted at once (with pauses): null where the whole galaxy's map will do. */
-  private async renderClose(p: Prepared, s: GalaxyShot, x0: number, y0: number, w: number, h: number, turn: () => Promise<void>): Promise<CloseMap | null> {
-    const want = closeWanted(s, x0, y0, w, h, p.params, p.texel);
-    if (!want) return null;
-    const c = this.closes;
-    if (c.render && c.render.done && closeHolds(c.render, want)) return c.render;
-    this.freeClose(c.render);
-    c.render = this.closeMap(p, want.rect, CLOSE_SIZE);
-    if (!c.render) return null;
-    while (!this.paintSlice(p, c.render, 'render')) await turn();
-    return c.render;
+  /**
+   * (D909) A final picture's close map for a tile's area (x0, y0, w by h px of the whole picture, its guard included):
+   * on the picture's one grid of texels, painted at once (with pauses; the one before kept while it holds the next
+   * tile's part); null where the whole map will do; 'split' where one cannot hold the tile's part (drawn in quarters).
+   */
+  private async finalClose(f: FinalState, x0: number, y0: number, w: number, h: number): Promise<CloseMap | null | 'split'> {
+    if (!f.closeTexel) return null;
+    const need = closeNeed(f.shot, x0, y0, w, h, f.p.params, f.p.texel);
+    if (!need) return null;
+    const at = latticeRect(need, f.closeTexel);
+    if (!at) return 'split';
+    const c = f.closeMap;
+    if (c?.done && c.texel === f.closeTexel && c.rect[0] <= at.rect[0] && c.rect[1] <= at.rect[1] && c.rect[0] + c.rect[2] >= at.rect[0] + at.rect[2] && c.rect[1] + c.rect[2] >= at.rect[1] + at.rect[2]) return c;
+    this.freeClose(c);
+    f.closeMap = this.closeMap(f.p, at.rect, at.size);
+    if (!f.closeMap) return null;
+    // (Its texel the picture's own, exactly: the volume's level of detail in it reads it.)
+    f.closeMap.texel = f.closeTexel;
+    while (!this.paintSlice(f.p, f.closeMap, 'final')) await f.turn();
+    return f.closeMap;
   }
 
   /** Paints rows y0..y1 of a galaxy's face-on maps (the whole galaxy's or a close one's). */
@@ -1454,8 +1558,11 @@ export class GalaxyVolume {
    * being made); `done` once it has enough. Moving, it is drawn at half the pixels, for speed. `k`: device pixels to
    * one of the view's; `alpha`: its light as its opacity.
    */
-  view(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, now = performance.now()): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number } | null {
+  view(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, now = performance.now()): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held?: boolean } | null {
     if (!this.ok) return null;
+    // (D909) While a final picture is made, the working view waits: the latest picture it made of this galaxy stays.
+    if (this.finals.size) return this.heldView(g, look, alpha);
+    this.heldDrawn = '';
     this.frame(now);
     const wk = this.work;
     // (The maps a slice at a time: D900. Look 4: its one exposure's too, meanwhile: D906.)
@@ -1489,6 +1596,27 @@ export class GalaxyVolume {
     this.display(this.mean(shown), look.glow > 0 ? sm.glow : null, look, exposure, shown.shot ?? shot, 0, 0, alpha, null, 7, GRAIN, { p, sky: !alpha });
     const done = !moving && acc.n >= max && this.smallDone(sm) && !this.closes.next && (p.look < 4 || this.metered(g, look));
     return { canvas: this.canvas, samples: acc.n, done, close: close?.texel ?? 0 };
+  }
+  /** (D909) What the working view showed while it waited for a final picture (drawn again only when that changes). */
+  private heldDrawn = '';
+  /**
+   * (D909) The working view while a final picture is made: no samples taken and no maps painted (the card is the final
+   * picture's), the latest picture it made of this galaxy shown as it was; null when it has none.
+   */
+  private heldView(g: GalaxySettings, look: GalaxyAppearance, alpha: boolean): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held: boolean } | null {
+    const p = this.prepared, shape = volumeKey(g);
+    if (!p || p.key !== shape) return null;
+    let best: Accumulator | null = null;
+    for (const a of this.work.accs) if (a.n > 0 && a.shot && a.key.startsWith(`${shape}|`) && (!best || a.at > best.at)) best = a;
+    if (!best) return null;
+    const sm = this.work.small, exposure = p.look >= 4 ? this.designExposure(g, look, 'last') : sm?.exposure ?? 1;
+    const key = `${best.key}|${best.n}|${exposure}|${look.exposure}|${look.glow}|${alpha ? 1 : 0}`;
+    if (key !== this.heldDrawn) {
+      this.heldDrawn = key;
+      if (this.canvas.width !== best.sample.w || this.canvas.height !== best.sample.h) { this.canvas.width = best.sample.w; this.canvas.height = best.sample.h; }
+      this.display(this.mean(best), look.glow > 0 && sm ? sm.glow : null, look, exposure, best.shot!, 0, 0, alpha, null, 7, GRAIN, { p, sky: !alpha });
+    }
+    return { canvas: this.canvas, samples: best.n, done: false, close: 0, held: true };
   }
   /**
    * The working view's accumulator to show (D900): this view's once it has a sample, else the one whose mean took a
@@ -1575,9 +1703,13 @@ export class GalaxyVolume {
   design(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, now = performance.now(), o: { draft?: 'quick' | 'low'; again?: boolean } = {}): DesignFrame | null {
     if (!this.ok) return null;
     this.frame(now);
+    this.heldDrawn = '';
     const gl = this.gl, wk = this.work, st = this.studio;
     if (o.again) st.drawn = '';
-    const draft = o.draft ?? (this.soft ? 'quick' : 'low');
+    // (D909) While a final picture is made, the 3D waits and the quick picture follows the dials (its slices shared
+    // with the final picture's): on a graphics card too, the low 3D being the 3D.
+    const held = this.finals.size > 0;
+    const draft = held ? 'quick' : o.draft ?? (this.soft ? 'quick' : 'low');
     const full = shotOf(view, k), shape = volumeKey(g);
     const key = `${shape}|${shotKey(full)}|${lightKey(look)}`;
     // (Moving until 0.3 s after the last change, or two and a half frames where frames are slower: a dial dragged on
@@ -1597,11 +1729,16 @@ export class GalaxyVolume {
       : !moving ? 1 : QUICK_SCALES.find((x) => (whole.width * whole.height * x * x * 1.1) / 1e6 * st.quickMs <= QUICK_BUDGET) ?? QUICK_SCALES[QUICK_SCALES.length - 1];
     // The maps: the full ones once painted (at rest, a strip or two a frame); until then, and while the shape moves, the
     // draft maps (for the quick picture, drawn small while moving, 256², a quarter of the time of 512²).
-    let big = this.prepared && this.prepared.key === shape && this.prepared.done ? this.prepared : null;
+    let big = !held && this.prepared && this.prepared.key === shape && this.prepared.done ? this.prepared : null;
     // (Begun once the studio has rested a moment longer than a dial's pause: making them holds the page about 0.2 s
     // without a graphics card (their single stars and clouds), and a drag's next step waited for it, D906.)
-    if (!big && !moving && now - wk.changed >= hold + DESIGN_SETTLE_MS) big = this.prepare(g, DETAIL.work.map, 'maps');
+    if (!big && !held && !moving && now - wk.changed >= hold + DESIGN_SETTLE_MS) big = this.prepare(g, DETAIL.work.map, 'maps');
     let dShot = scaledShot(whole, f);
+    // (D909) While a final picture is made, the quick picture follows a moving dial at most a tenth of the time (its
+    // draft maps and its drawing both): until then, the one before stays (the plan: "the flat picture follows only if it
+    // costs under 10 %").
+    if (held && moving && now < st.heldNext && st.quick.light) return { canvas: this.canvas, samples: 0, done: false, draft, shown: 0, full: false, fresh: false, held };
+    const tHeld = performance.now();
     const maps = big ?? this.prepareDraft(g, draft === 'quick' ? DRAFT_MAP / 2 : DRAFT_MAP);
     if (!maps) return null;
     // Close in, a close map (D435), the quick picture's too: painted at rest, a new one starting the 3D again.
@@ -1611,6 +1748,8 @@ export class GalaxyVolume {
     let draftLight: Target, draftGlow: Target | null, draftExposure: number, drawnDraft: string;
     if (draft === 'quick') {
       const q = st.quick;
+      // (D909) While a final picture is made, the quick picture follows a moving dial at most a tenth of the time: the
+      // one before shown until then (the plan: "the flat picture follows only if it costs under 10 %").
       if (q.for === dKey && (moving || q.whole) && q.light) dShot = q.shot!;
       else if (moving || !q.light) {
         const t0 = performance.now();
@@ -1618,6 +1757,7 @@ export class GalaxyVolume {
         // (Its time per million pixels, the small copy's included: the read-back waits for both, the maps being painted
         // before, and at most one batch of slices: D900.)
         st.quickMs = st.quickMs * 0.6 + ((performance.now() - t0) / ((dShot.width * dShot.height * 1.1) / 1e6)) * 0.4;
+        if (held) { const spent = performance.now() - tHeld; st.heldNext = performance.now() + spent * 9; this.heldSpent += spent; }
         q.for = dKey; q.shot = dShot; q.whole = !moving; q.drawn = ++st.quickDrawn;
         st.quickJob = null;
       } else {
@@ -1660,7 +1800,7 @@ export class GalaxyVolume {
     if (moving || !big) {
       const fresh = shows(`d|${drawnDraft}|${draftExposure}`);
       if (fresh) { fit(dShot); this.display(draftLight, draftGlow, look, draftExposure, dShot, 0, 0, false, null, 7, GRAIN, { p: maps, sky: true }); }
-      return { canvas: this.canvas, samples: 0, done: false, draft, shown: 0, full: !!big, fresh };
+      return { canvas: this.canvas, samples: 0, done: false, draft, shown: 0, full: !!big, fresh, held };
     }
     // At rest: the 3D gathers light; the draft stays until it is cleaner, then one cross-fade (no samples meanwhile, so
     // that the fade is seen without a graphics card too).
@@ -1709,7 +1849,9 @@ export class GalaxyVolume {
     shown: Target | null; sharp: Target | null; fadeKey: string; fadeFrom: number; drawn: string;
     /** When the last frame was asked for, and the time between frames (ms). */
     last: number; gap: number;
-  } = { draftMaps: null, quick: quickParts(), quickNext: quickParts(), quickJob: null, quickDrawn: 0, quickMs: 120, low: null, lowExposure: 1, lowDrawn: 0, shown: null, sharp: null, fadeKey: '', fadeFrom: 0, drawn: '', last: 0, gap: 16 };
+    /** (D909) While a final picture is made: the earliest the quick picture may be drawn again (its time a tenth of all). */
+    heldNext: number;
+  } = { draftMaps: null, quick: quickParts(), quickNext: quickParts(), quickJob: null, quickDrawn: 0, quickMs: 120, low: null, lowExposure: 1, lowDrawn: 0, shown: null, sharp: null, fadeKey: '', fadeFrom: 0, drawn: '', last: 0, gap: 16, heldNext: 0 };
 
   /** A target of this size kept (or made again at another). */
   private sized(t: Target | null, w: number, h: number, format: number, filter: number): Target {
@@ -2011,15 +2153,21 @@ export class GalaxyVolume {
     }
   }
 
+  /** (D909) Whether a final picture is being made (the working view and the studio's 3D wait meanwhile). */
+  get finalBusy(): boolean { return this.finals.size > 0; }
+  /** (D909) The time the studio's quick picture took while final pictures were made (ms, its draft maps included), for the tests. */
+  heldSpent = 0;
+
   /**
-   * A render: the galaxy in a shot, at full detail, `samples` samples a pixel, in tiles (each told to `onTile` as it is
-   * done, with how far the whole has come). Resolves to the picture, or rejects when `signal` aborts it, or the card is
-   * lost (an error named `CardLost`, D900: the tiles told so far stand, and a render given them as `done`, with the
-   * picture so far as `into`, makes only the rest). Drawn a slice at a time, each sent once the card has done the last.
-   * `smallSamples`: the samples of the small copy that sets its exposure and glow (fewer for the tests).
+   * (D909, the plan's "One final path") A final picture begun: renders, posters and zoomable pictures alike. The galaxy's
+   * maps at full detail, its own (no view takes them from it, as the working view's are taken by a view of another
+   * galaxy); its small copy, whose glow every tile adds and which meters its one exposure (look 4: the design's, D906);
+   * the texel of its close maps, one for the whole picture. Then each tile (`finalTile`) is drawn in the whole
+   * picture's own coordinates, so that the tiles meet without a seam, whatever pieces they are cut into. Rejects when
+   * `signal` aborts it or the card is lost (an error named `CardLost`, D900). End it with `finalEnd`.
    */
-  async render(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; tile?: number; alpha?: boolean; background?: boolean; map?: number; signal?: AbortSignal; onTile?: (x: number, y: number, pixels: ImageData, progress: number) => void; onCanvas?: (c: OffscreenCanvas) => void; pause?: () => Promise<void>; done?: ReadonlySet<string>; into?: OffscreenCanvas; smallSamples?: number } = {}): Promise<{ canvas: OffscreenCanvas; exposure: number }> {
-    const gl = this.gl, samples = o.samples ?? DETAIL.render.samples, T = o.tile ?? 512, alpha = !!o.alpha;
+  async finalBegin(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; alpha?: boolean; background?: boolean; map?: number; signal?: AbortSignal; pause?: () => Promise<void>; smallSamples?: number } = {}): Promise<FinalPass> {
+    const gl = this.gl, alpha = !!o.alpha;
     const pause = o.pause ?? (() => new Promise<void>((r) => setTimeout(r, 0)));
     const check = (): void => {
       if (o.signal?.aborted) throw new DOMException('The render was stopped', 'AbortError');
@@ -2027,23 +2175,23 @@ export class GalaxyVolume {
     };
     // (A turn: the next slice is sent once the card has done the last, D900.)
     const turn = async (): Promise<void> => { check(); await pause(); this.tick++; };
-    // The maps at full detail.
-    let p: Prepared | null = null;
-    for (;;) {
-      check();
-      this.tick++;
-      p = this.prepare(g, o.map ?? DETAIL.render.map, 'render');
-      if (p) break;
-      if (!this.prepared) throw new Error('The graphics card could not hold the galaxy');
-      await pause();
-    }
-    let sm: Small | null = null, a: Accumulator | null = null;
+    check();
+    const p = this.makePrepared(g, o.map ?? DETAIL.render.map, STAR_COUNT);
+    if (!p) throw new Error('The graphics card could not hold the galaxy');
+    const ss = this.small(shot);
+    const f: FinalState = {
+      width: shot.width, height: shot.height, exposure: 1, closeTexel: 0,
+      g, look, shot, p, sm: this.smallCopy(ss.width, ss.height), samples: Math.max(1, o.samples ?? DETAIL.render.samples), alpha, background: o.background ?? !alpha,
+      closeMap: null, acc: null, turn, check,
+    };
+    this.finals.add(f);
     try {
+      // The maps at full detail, a slice at a time.
+      while (!this.paintSlice(p, p, 'final')) await turn();
       // The small copy of the whole picture: its glow, and the exposure it calls for.
-      const ss = this.small(shot);
-      sm = this.smallCopy(ss.width, ss.height);
-      sm.acc.key = 'small';
-      for (let i = 0; i < (o.smallSamples ?? SMALL_SAMPLES * 2); i++) while (!this.sampleSlice('render', sm.acc, { key: 'small', p, look, shot: ss, x0: 0, y0: 0, detail: 'render', background: false, close: null })) await turn();
+      const sm = f.sm;
+      sm.acc.key = 'final small';
+      for (let i = 0; i < (o.smallSamples ?? SMALL_SAMPLES * 2); i++) while (!this.sampleSlice('final', sm.acc, { key: sm.acc.key, p, look, shot: ss, x0: 0, y0: 0, detail: 'render', background: false, close: null })) await turn();
       check();
       if (look.glow > 0) this.blurGlow(this.mean(sm.acc), sm.glow, sm.tmp);
       const t = this.mean(sm.acc), light = new Float32Array(t.w * t.h * 4);
@@ -2051,7 +2199,82 @@ export class GalaxyVolume {
       gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, light);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       // (Look 4: the design's one exposure, D906.)
-      const exposure = p.look >= 4 ? this.designExposure(g, look) : meterLight(light);
+      (f as { exposure: number }).exposure = p.look >= 4 ? this.designExposure(g, look) : meterLight(light);
+      (f as { closeTexel: number }).closeTexel = finalCloseTexel(shot, p.params, p.texel);
+      return f;
+    } catch (e) {
+      this.finalEnd(f);
+      throw e;
+    }
+  }
+
+  /**
+   * (D909) A tile of a final picture: x0, y0, w by h px of the whole picture; its pixels (red, green, blue, opacity),
+   * top row first. Drawn with FINAL_GUARD pixels round it in the whole picture's coordinates (its rays, its samples'
+   * places in their pixels, the stars in front, the grain and the glow all by where a pixel is in the whole picture);
+   * its close map on the picture's one grid of texels. A tile whose part of the disc no close map holds is drawn in
+   * quarters. Rejects as `finalBegin` does.
+   */
+  async finalTile(pass: FinalPass, x0: number, y0: number, w: number, h: number): Promise<Uint8ClampedArray<ArrayBuffer>> {
+    const f = pass as FinalState, G = FINAL_GUARD;
+    if (!this.finals.has(f)) throw new Error('This picture is no longer being made.');
+    f.check();
+    const X = x0 - G, Y = y0 - G, W = w + 2 * G, H = h + 2 * G;
+    const close = await this.finalClose(f, X, Y, W, H);
+    if (close === 'split' && Math.max(w, h) > FINAL_SMALLEST) {
+      // (In quarters, each with its own close map: the same pixels, as every tile's are the whole picture's.)
+      const out = new Uint8ClampedArray(w * h * 4), wa = Math.ceil(w / 2), ha = Math.ceil(h / 2);
+      for (const [qx, qy, qw, qh] of [[0, 0, wa, ha], [wa, 0, w - wa, ha], [0, ha, wa, h - ha], [wa, ha, w - wa, h - ha]] as const) {
+        if (qw < 1 || qh < 1) continue;
+        const px = await this.finalTile(f, x0 + qx, y0 + qy, qw, qh);
+        for (let r = 0; r < qh; r++) out.set(px.subarray(r * qw * 4, (r + 1) * qw * 4), ((qy + r) * w + qx) * 4);
+      }
+      return out;
+    }
+    const gl = this.gl;
+    if (!f.acc || f.acc.sample.w !== W || f.acc.sample.h !== H) { this.freeAccumulator(f.acc); f.acc = null; f.acc = this.accumulator(W, H, true); }
+    const a = f.acc;
+    a.n = 0; a.key = `final ${x0},${y0},${w}x${h}`; a.job = null;
+    const spec: SampleSpec = { key: a.key, p: f.p, look: f.look, shot: f.shot, x0: X, y0: Y, detail: 'render', background: f.background, close: close === 'split' ? null : close };
+    for (let i = 0; i < f.samples; i++) while (!this.sampleSlice('final', a, spec)) await f.turn();
+    f.check();
+    this.display(this.mean(a), f.look.glow > 0 ? f.sm.glow : null, f.look, f.exposure, f.shot, X, Y, f.alpha, a.out!.fb, 7, GRAIN, { p: f.p, sky: f.background });
+    const px = new Uint8ClampedArray(w * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, a.out!.fb);
+    // (Its middle, without the guard; the target's rows come bottom first.)
+    gl.readPixels(G, G, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    f.check();
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let r = 0; r < h; r++) out.set(px.subarray((h - 1 - r) * w * 4, (h - r) * w * 4), r * w * 4);
+    return out;
+  }
+
+  /** (D909) A final picture ended (made, stopped or failed): what it held on the card let go; the views go on. */
+  finalEnd(pass: FinalPass): void {
+    const f = pass as FinalState;
+    if (!this.finals.delete(f)) return;
+    if (this.ok) {
+      this.freeAccumulator(f.acc);
+      this.freeSmall(f.sm);
+      this.freeClose(f.closeMap);
+      this.freePrepared(f.p);
+    }
+    f.acc = null; f.closeMap = null;
+  }
+
+  /**
+   * A render: the galaxy in a shot, at full detail, `samples` samples a pixel, in tiles of `tile` px through the final
+   * path (D909: each in the whole picture's coordinates, so they meet without a seam; each told to `onTile` as it is
+   * done, with how far the whole has come), on a canvas. Resolves to the picture, or rejects when `signal` aborts it, or
+   * the card is lost (an error named `CardLost`, D900: the tiles told so far stand, and a render given them as `done`,
+   * with the picture so far as `into`, makes only the rest). Drawn a slice at a time, each sent once the card has done
+   * the last. `smallSamples`: the samples of the small copy that sets its exposure and glow (fewer for the tests).
+   */
+  async render(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; tile?: number; alpha?: boolean; background?: boolean; map?: number; signal?: AbortSignal; onTile?: (x: number, y: number, pixels: ImageData, progress: number) => void; onCanvas?: (c: OffscreenCanvas) => void; pause?: () => Promise<void>; done?: ReadonlySet<string>; into?: OffscreenCanvas; smallSamples?: number } = {}): Promise<{ canvas: OffscreenCanvas; exposure: number }> {
+    const T = o.tile ?? 512;
+    const pass = await this.finalBegin(g, look, shot, o);
+    try {
       const out = o.into && o.into.width === shot.width && o.into.height === shot.height ? o.into : new OffscreenCanvas(shot.width, shot.height);
       const ctx = out.getContext('2d')!;
       o.onCanvas?.(out);
@@ -2066,31 +2289,14 @@ export class GalaxyVolume {
         const x0 = i * T, y0 = j * T, w = Math.min(T, shot.width - x0), h = Math.min(T, shot.height - y0);
         // (Made before the card was lost: kept as it is, D900.)
         if (o.done?.has(`${x0},${y0}`) && out === o.into) { done++; continue; }
-        if (!a || a.sample.w !== w || a.sample.h !== h) { this.freeAccumulator(a); a = this.accumulator(w, h, true); }
-        a.n = 0; a.key = `tile ${x0},${y0}`; a.job = null;
-        // (Close in, the tile's own close map: D435.)
-        const close = await this.renderClose(p, shot, x0, y0, w, h, turn);
-        const spec: SampleSpec = { key: a.key, p, look, shot, x0, y0, detail: 'render', background: o.background ?? !alpha, close };
-        for (let sIdx = 0; sIdx < samples; sIdx++) while (!this.sampleSlice('render', a, spec)) await turn();
-        check();
-        this.display(this.mean(a), look.glow > 0 ? sm.glow : null, look, exposure, shot, x0, y0, alpha, a.out!.fb, 7, GRAIN, { p, sky: o.background ?? !alpha });
-        const px = new Uint8ClampedArray(w * h * 4);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, a.out!.fb);
-        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        // (Rows come bottom first.)
-        const img = new ImageData(w, h);
-        for (let r = 0; r < h; r++) img.data.set(px.subarray((h - 1 - r) * w * 4, (h - r) * w * 4), r * w * 4);
+        const img = new ImageData(await this.finalTile(pass, x0, y0, w, h), w, h);
         ctx.putImageData(img, x0, y0);
         done++;
         o.onTile?.(x0, y0, img, done / tiles);
       }
-      return { canvas: out, exposure };
+      return { canvas: out, exposure: pass.exposure };
     } finally {
-      this.freeAccumulator(a);
-      this.freeSmall(sm);
-      this.freeClose(this.closes.render);
-      this.closes.render = null;
+      this.finalEnd(pass);
     }
   }
 }
@@ -2135,6 +2341,19 @@ function waitForCard(): void {
 export function whenCardBack(f: () => void): () => void {
   backs.add(f);
   return () => { backs.delete(f); };
+}
+/**
+ * The galaxy's 3D once the graphics card is back after a reset (D900; D909: every final picture's): asked again every
+ * half second, for up to 20 s. Rejects when `signal` aborts the wait, or the card does not come back.
+ */
+export async function cardBack(signal?: AbortSignal): Promise<GalaxyVolume> {
+  for (let i = 0; i < 40; i++) {
+    if (signal?.aborted) throw new DOMException('The render was stopped', 'AbortError');
+    await new Promise((r) => setTimeout(r, 500));
+    const v = galaxyVolume();
+    if (v?.ok) return v;
+  }
+  throw new Error('the graphics card did not come back after it was reset');
 }
 /** The card lost on purpose, for the tests (D900: as a reset would). False where it cannot be. */
 export function loseCardForTest(): boolean { return shared?.loseForTest() ?? false; }
