@@ -108,7 +108,8 @@ export function studioShape(d: GalaxyDesign): StudioModel {
   const bar = hasBar ? { half, width: R * 0.05, angle: barAngle - 360 * Math.floor(barAngle / 360) } : null;
   return {
     name: 'A galaxy of your own', radiusLy: R * 1.2, arms, bar,
-    bulge: R * 0.045, disc: R * 0.17, thickness: R * 0.02, home: [0, 0, 0],
+    // (D912: the middle's light as its dial says, its size growing as the square root, so its light grows as the dial.)
+    bulge: R * 0.045 * Math.sqrt(d.dials.middle ?? 1), disc: R * 0.17, thickness: R * 0.02, home: [0, 0, 0],
     ride: {
       size: R, winding: p, base, rA: rRef, arms: ride,
       disc: `d${disc?.id ?? 2}`, middle: `m${middle?.id ?? 1}`, bar: bar && barPart ? `b${barPart.id}` : null,

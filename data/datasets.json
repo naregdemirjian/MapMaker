@@ -256,6 +256,17 @@
     "retrieved": "2026-11-20"
   },
   {
+    "id": "hubble-galaxies",
+    "name": "Hubble photographs of five galaxies (ESA/Hubble and NASA/STScI Hubble Heritage)",
+    "version": "screen-size JPEGs, cut to 552 x 300 px",
+    "source": "https://esahubble.org/images/heic0710a/ (M81), https://esahubble.org/images/heic0506a/ (M51), https://esahubble.org/images/opo9925a/ (NGC 4414), https://esahubble.org/images/heic0602a/ (M101), https://esahubble.org/images/opo0501a/ (NGC 1300)",
+    "licence": "CC BY 4.0 (ESA/Hubble: M81, M51, M101); NASA/STScI Hubble Heritage, not under copyright in the United States, credit asked (NGC 4414, NGC 1300)",
+    "credit": "M81: NASA, ESA and the Hubble Heritage Team (STScI/AURA). Acknowledgment: A. Zezas and J. Huchra (Harvard-Smithsonian Center for Astrophysics). M51: NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA). NGC 4414: Hubble Heritage Team (AURA/STScI/NASA/ESA). M101: European Space Agency & NASA. Acknowledgements: K.D. Kuntz (GSFC), F. Bresolin (University of Hawaii), J. Trauger (JPL), J. Mould (NOAO), Y.-H. Chu (University of Illinois, Urbana); image processing Davide De Martin (ESA/Hubble); CFHT image: Canada-France-Hawaii Telescope/J.-C. Cuillandre/Coelum; NOAO image: George Jacoby, Bruce Bohannan, Mark Hanna/NOAO/AURA/NSF. NGC 1300: NASA, ESA, and The Hubble Heritage Team (STScI/AURA).",
+    "usedFor": "A real galaxy like yours, in the Galaxy Studio's What it is (D912); each shown with its own credit",
+    "converted": "Cut to the middle and scaled to 552 x 300 px (M51: its left 72 %, its companion left out), JPEG at 82",
+    "retrieved": "2026-12-20"
+  },
+  {
     "id": "solar-system-scope",
     "name": "Solar System Scope planet textures (2k)",
     "version": "2k set",

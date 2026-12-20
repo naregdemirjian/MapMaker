@@ -10,7 +10,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
-import { galaxyModel, galaxyCatalogue, heldMoves, keepRealms, type GalaxySettings } from '../../space/galaxy.ts';
+import { galaxyModel, galaxyCatalogue, heldMoves, keepRealms, studioDesign, type GalaxySettings } from '../../space/galaxy.ts';
+import { galaxyOption, type GalaxyOption } from '../../space/galaxy-options.ts';
+import { armsPart, armNames, designLock, designSet, designUnhand, newRandomDetails, otherNames, summaryOf, type GalaxyDesign as Design } from '../../space/galaxy-design.ts';
+import { otherSystems } from '../../space/galaxy-ride.ts';
+import { aboutWords, dialState, followKind, howCommon, kindOf, kindStop, linked, starsAndBirth, twinOf, workedOut, KIND_LINKS } from '../../space/galaxy-links.ts';
+import { GalaxyDial } from './GalaxyDial.tsx';
+import { Help } from './Help.tsx';
 import { heldStarsOf } from '../../domain/commands.ts';
 import { galaxyVolume, designDraft, DETAIL } from '../../space/galaxy-volume.ts';
 import { appearanceOf } from '../../space/galaxy-look.ts';
@@ -22,7 +28,7 @@ import { emptyUndo, record, sealed, type UndoState } from '../undo.ts';
 import { UndoButtons, useUndoScope } from './UndoButtons.tsx';
 import { JobStops, useTick } from './Jobs.tsx';
 import { useJobs, progressWords } from '../jobs.ts';
-import { galaxyDifferences, designLabel, designSteps, leastWhy, applyLine, systemsLine, ridesGalaxy, type GalaxyDesign } from '../galaxy-studio-model.ts';
+import { galaxyDifferences, designLabel, designSteps, leastWhy, applyLine, systemsLine, ridesGalaxy, dialWord, type GalaxyDesign } from '../galaxy-studio-model.ts';
 import { dropDraft, targetOf } from '../drafts.ts';
 import { readStudioDraft, writeStudioDraft, galaxyCore, galaxyHeld, heldMeanRadius, finishGalaxy, newStudioGalaxy, type StudioDraft } from '../studio-drafts.ts';
 
@@ -56,7 +62,12 @@ function viewCamera(v: ViewId, home: [number, number, number]): Camera {
 }
 
 /** The step each setting is set at (undo shows the step of what it took back). */
-const STEP_OF: Record<string, StepId> = { bar: 'shape', size: 'shape', arms: 'arms', winding: 'arms', seed: 'arms', systems: 'map' };
+const STEP_OF: Record<string, StepId> = { kind: 'shape', middle: 'shape', bar: 'shape', size: 'shape', 'details-disc': 'shape', arms: 'arms', winding: 'arms', seed: 'arms', start: 'arms', reach: 'arms', 'details-arms': 'arms', 'arm-name': 'arms', systems: 'map', lie: 'map', clear: 'map', 'other-systems': 'map', 'other-names': 'map' };
+/** The dials of each step that a lock or "Back to worked out" reaches (D912). */
+const STEP_DIALS: Record<StepId, string[]> = { shape: ['kind', 'middle', 'bar', 'size'], arms: ['arms', 'winding', 'seed', 'start', 'reach'], map: ['systems', 'lie', 'clear'] };
+const opt = (k: string): GalaxyOption => galaxyOption(k)!;
+/** A design's six fields, as a galaxy map keeps them beside it. */
+const sixOf = (d: Design): Partial<GalaxySettings> => { const x = summaryOf(d); return { seed: x.seed, systems: x.systems, arms: x.arms, pitch: x.pitch, radiusLy: x.radiusLy, bar: x.bar }; };
 
 /** A new galaxy's settings: the New map page's (today's kind of galaxy), with its own record (D901). */
 const newGalaxy = (): GalaxySettings => newStudioGalaxy();
@@ -64,6 +75,9 @@ const newGalaxy = (): GalaxySettings => newStudioGalaxy();
 const num = (n: number) => Math.round(n).toLocaleString('en-GB');
 const windingWord = (p: number) => (p < 10 ? 'tight' : p < 20 ? 'medium' : p < 30 ? 'open' : 'very open');
 const sizeWord = (r: number) => (r < 8000 ? 'dwarf' : r < 30000 ? 'small' : r < 70000 ? 'like the Milky Way' : r < 150000 ? 'large' : 'giant');
+
+/** A worked-out value in words (for "set by hand · worked out it would be …"). */
+const wordOf = (key: string, v: number): string => (key === 'winding' ? `${Math.round(v)}° (${windingWord(v)})` : dialWord(key, v));
 
 /** One setting: its name and value, a track with a word at each end, and a line under it. */
 function Dial({ id, name, value, min, max, step = 1, at, from, left, right, line, locked, onChange }: {
@@ -176,6 +190,49 @@ export function GalaxyStudio() {
   const finishLine = kept ? applyLine(held, kept, g, meanR, moves) + (renamed && !differs.length ? ` Renamed "${name.trim()}".` : '')
     : `Makes a new galaxy map${name.trim() ? `, "${name.trim()}"` : ''}, with ${num(g.systems)} star systems to give to countries and factions (one step: Undo takes it back).`;
   const set = (key: string) => (patch: Partial<GalaxySettings>) => change(key, patch);
+  // (Step 7a, D912) The design as drawn, where the studio's shape draws it (galaxies made since step 3b): its dials set
+  // through it, so that a value set by hand is marked so, a worked-out one is not, and the six follow.
+  const d = studioDesign(g);
+  const d1 = d && d.gen.shape >= 1 ? d : null;
+  const putDesign = (key: string, next: Design) => change(key, { v: 2, design: next, ...sixOf(next) });
+  const worked = (dd: Design, k: string, v: number) => designSet(dd, k, v, false);
+  /** A dial moved by hand: the kind moves the dials it drives that are not set by hand; any other is set by hand. */
+  const setDial = (key: string, v: number) => {
+    if (!d) return;
+    putDesign(key, key === 'kind' ? followKind(d, v, worked) : designSet(d, key, v));
+  };
+  /** Its ↺: no longer set by hand, the kind sets it again. */
+  const handBack = (key: string) => { if (d1 && linked(key)) { const u = designUnhand(d1, key); putDesign(key, worked(u, key, workedOut(key, kindOf(u)))); } };
+  const lock = (key: string, on: boolean) => { if (d) putDesign(`lock-${key}`, designLock(d, key, on)); };
+  const stepKeys = STEP_DIALS[step];
+  const stepLocked = !!d && stepKeys.every((k) => d.locked.includes(k));
+  /** Lock this step (or unlock it): every dial of it. */
+  const lockStep = () => { if (!d) return; let n = d; for (const k of stepKeys) n = designLock(n, k, !stepLocked); putDesign(`lock-${step}`, n); };
+  /** Back to worked out: every dial of this step the kind drives, unless locked. */
+  const backStep = () => {
+    if (!d1) return;
+    let n = d1;
+    for (const k of KIND_LINKS) if (stepKeys.includes(k) && !n.locked.includes(k)) { n = designUnhand(n, k); n = worked(n, k, workedOut(k, kindOf(n))); }
+    putDesign(`worked-${step}`, n);
+  };
+  const stepWorkedOut = !!d1 && KIND_LINKS.some((k) => stepKeys.includes(k) && !d1.locked.includes(k) && dialState(d1, opt(k)).hand);
+  const [more, setMore] = useState(false);
+  /** A dial of the design (the kind's links, its bands and tick, its lock). */
+  const dial = (key: string, value: string, o2: { fixed?: string; line?: string; step?: number; tip?: string } = {}) => {
+    if (!d) return null;
+    const o = opt(key), st = dialState(d, o);
+    return <GalaxyDial key={key} o={o} state={st} value={value} worked={st.worked === null ? undefined : wordOf(key, st.worked)}
+      onChange={(v) => setDial(key, v)} onHandBack={() => handBack(key)} onLock={(on) => lock(key, on)} fixed={o2.fixed} line={o2.line} step={o2.step} tip={o2.tip} />;
+  };
+  // (Where the studio's shape does not draw the galaxy, a kept map's older one: the kind, the middle and the arms' course stay as made.)
+  const older = !d1 ? 'This map\'s galaxy was made before the studio\'s own shape: its kind, its middle and where its arms begin stay as made.' : undefined;
+  // (Where the arms begin counts only without a bar: with one they begin at its ends.)
+  const what = d ? howCommon(d, [opt('middle'), opt('size'), opt('arms'), opt('winding'), ...(g.bar || !d1 ? [] : [opt('start')])]) : null;
+  const twin = d ? twinOf(d) : null;
+  const kindCode = d ? `${g.bar ? 'SB' : 'S'}${kindStop(kindOf(d)).code.slice(1)}` : '';
+  const sb = d ? starsAndBirth(d) : null;
+  const armNameList = d1 && armsPart(d1) ? armNames(d1, g.arms) : [];
+  const [names, setNames] = useState<Record<number, string>>({});
 
   return (
     <div className={`gs ${whole ? 'whole' : ''}`} role="dialog" aria-label="Galaxy Studio" data-testid="galaxy-studio">
@@ -206,22 +263,29 @@ export function GalaxyStudio() {
         <div className="gs-panel" data-testid={`gs-panel-${step}`}>
           {step === 'shape' && <>
             <h4>What shape is it?</h4>
+            {d && dial('kind', `${kindStop(kindOf(d)).code} · ${kindStop(kindOf(d)).name}`, { fixed: older, step: 0.25, line: older ? undefined : 'the kind sets the middle, the winding and where the arms begin, unless you set them by hand' })}
+            {d && dial('middle', `${dialWord('middle', dialState(d, opt('middle')).value)}`, { fixed: older, step: 0.01 })}
             <div className="gs-dial" data-testid="gs-dial-bar">
-              <div className="gs-dial-name"><b>Bar</b> · <span data-testid="gs-value-bar">{g.bar ? 'a bar across the middle' : 'none'}</span></div>
+              <div className="gs-dial-name"><b>Bar</b> · <span data-testid="gs-value-bar">{g.bar ? 'a bar across the middle' : 'none'}</span><Help text="Old stars in a bar across the middle: two galaxies in three have one, the Milky Way among them." className="gs-q" /></div>
               <div className="gs-choice" role="radiogroup" aria-label="Bar">
                 <button className={!g.bar ? 'on' : ''} onClick={() => set('bar')({ bar: false })} data-testid="gs-bar-none">None</button>
                 <button className={g.bar ? 'on' : ''} onClick={() => set('bar')({ bar: true })} data-testid="gs-bar-bar">A bar</button>
               </div>
-              <div className="gs-dial-line">Two galaxies in three have a bar, the Milky Way among them.</div>
             </div>
-            <Dial id="size" name="Size" value={`${num(g.radiusLy * 2)} light-years across · ${sizeWord(g.radiusLy)}`} min={0} max={1000} at={Math.round((Math.log(g.radiusLy / 1000) / Math.log(500)) * 1000)}
-              from={(p) => Math.round((1000 * Math.pow(500, p / 1000)) / 500) * 500 || 1000} left="dwarf" right="giant" line="The Milky Way is about 100,000 light-years across." onChange={(v) => set('size')({ radiusLy: Math.max(1000, Math.min(500000, v)) })} />
+            {d ? dial('size', `${num(g.radiusLy * 2)} light-years across · ${sizeWord(g.radiusLy)}`, { step: 500, tip: 'Its width: the Milky Way is about 100,000 light-years across; the pale band is where spirals lie' })
+              : <Dial id="size" name="Size" value={`${num(g.radiusLy * 2)} light-years across · ${sizeWord(g.radiusLy)}`} min={0} max={1000} at={Math.round((Math.log(g.radiusLy / 1000) / Math.log(500)) * 1000)}
+                from={(p) => Math.round((1000 * Math.pow(500, p / 1000)) / 500) * 500 || 1000} left="dwarf" right="giant" line="The Milky Way is about 100,000 light-years across." onChange={(v) => set('size')({ radiusLy: Math.max(1000, Math.min(500000, v)) })} />}
+            {d1 && <MoreSettings open={more} onOpen={setMore} count={1}>
+              <div className="gs-more-row"><span>The disc's clouds, dust and single stars</span><button className="small" onClick={() => { const disc = d1.parts.find((p) => p.type === 'disc'); if (disc) putDesign('details-disc', newRandomDetails(d1, disc.id)); }} data-testid="gs-details-disc" title="New random details for the disc alone: the arms, the middle and the star systems stay">New random details</button></div>
+            </MoreSettings>}
           </>}
           {step === 'arms' && <>
             <h4>Its arms</h4>
             {fixed && <p className="gs-fixed" data-testid="gs-fixed">🔒 {fixed}</p>}
-            <Dial id="arms" name="Arms" value={String(g.arms)} min={1} max={8} at={g.arms} left="one" right="eight" locked={fixed} line="Most spirals have two to four." onChange={(v) => set('arms')({ arms: v })} />
-            <Dial id="winding" name="Winding" value={`${Math.round(g.pitch)}° · ${windingWord(g.pitch)}`} min={4} max={40} at={g.pitch} left="tight" right="open" locked={fixed} line="How far the arms open out as they go round." onChange={(v) => set('winding')({ pitch: v })} />
+            {d ? dial('arms', String(g.arms), { fixed, tip: 'How many arms: most spirals have two to four (the pale band)' })
+              : <Dial id="arms" name="Arms" value={String(g.arms)} min={1} max={8} at={g.arms} left="one" right="eight" locked={fixed} line="Most spirals have two to four." onChange={(v) => set('arms')({ arms: v })} />}
+            {d ? dial('winding', `${Math.round(g.pitch)}° · ${windingWord(g.pitch)}`, { fixed, step: 0.25, tip: 'How far the arms open out as they go round (degrees): tight in big-middled spirals, open in loose ones; the pale band is where spirals of this kind lie' })
+              : <Dial id="winding" name="Winding" value={`${Math.round(g.pitch)}° · ${windingWord(g.pitch)}`} min={4} max={40} at={g.pitch} left="tight" right="open" locked={fixed} line="How far the arms open out as they go round." onChange={(v) => set('winding')({ pitch: v })} />}
             <div className={`gs-dial ${fixed ? 'locked' : ''}`} data-testid="gs-dial-seed" title={fixed}>
               <div className="gs-dial-name"><b>Pattern number</b> · <span data-testid="gs-value-seed">{g.seed}</span>{fixed && <span className="gs-lock" aria-label="fixed">🔒</span>}</div>
               <div className="gs-seed">
@@ -230,12 +294,34 @@ export function GalaxyStudio() {
               </div>
               <div className="gs-dial-line">Where each arm starts and how it wanders: the same number, the same galaxy.</div>
             </div>
+            {d1 && <MoreSettings open={more} onOpen={setMore} count={4}>
+              {dial('start', dialWord('start', dialState(d1, opt('start')).value), { step: 0.005, tip: g.bar ? 'How far out the arms begin, as a share of the size: with a bar they begin at its ends, so this shows once the bar is gone' : undefined })}
+              {dial('reach', dialWord('reach', dialState(d1, opt('reach')).value), { step: 0.01 })}
+              <div className="gs-more-row"><span>The arms' wander</span><button className="small" onClick={() => { const a = armsPart(d1); if (a) putDesign('details-arms', newRandomDetails(d1, a.id)); }} disabled={!armsPart(d1)} data-testid="gs-details-arms" title="New random details for the arms alone: how each wanders; the rest stays">New random details</button></div>
+              {armNameList.length > 0 && <div className="gs-arm-names" data-testid="gs-arm-names">
+                <div className="gs-more-title">Names of the arms</div>
+                {armNameList.map((n, k) => <input key={k} value={names[k] ?? n} aria-label={`Arm ${k + 1}'s name`} data-testid={`gs-arm-name-${k}`}
+                  onChange={(e) => setNames({ ...names, [k]: e.target.value })}
+                  onBlur={(e) => { const v = e.target.value.trim(); setNames((x) => { const y = { ...x }; delete y[k]; return y; }); if (v && v !== n) { const a = armsPart(d1)!, next = { ...d1, parts: d1.parts.map((p) => (p.id === a.id ? { ...p, names: { ...p.names, [String(k)]: v.slice(0, 80) } } : p)) }; putDesign('arm-name', next); } }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />)}
+              </div>}
+            </MoreSettings>}
           </>}
           {step === 'map' && <>
             <h4>On the map</h4>
             <Dial id="systems" name="Star systems" value={num(g.systems)} min={0} max={5000} step={10} at={g.systems} left="none" right="5,000" line="Along the arms and in the disc, to give to countries and factions and join with lanes; each stands for a region of stars." onChange={(v) => set('systems')({ systems: Math.max(least, v) })} />
             {why && <p className="gs-fixed" data-testid="gs-least">🔒 {why}</p>}
+            {d1 && d1.gen.systems >= 1 && <MoreSettings open={more} onOpen={setMore} count={4}>
+              {dial('lie', dialWord('lie', dialState(d1, opt('lie')).value), { step: 0.01 })}
+              {dial('clear', dialWord('clear', dialState(d1, opt('clear')).value), { step: 0.01 })}
+              <div className="gs-more-row"><span>Where each star system lies</span><button className="small" onClick={() => putDesign('other-systems', otherSystems(d1, newSeed()))} data-testid="gs-other-systems" title="Places the star systems anew (new ones get new numbers); held ones and their realms stay where they are">Other star systems</button></div>
+              <div className="gs-more-row"><span>The arms' and star systems' names</span><button className="small" onClick={() => putDesign('other-names', otherNames(d1, newSeed()))} data-testid="gs-other-names" title="Names every arm and star system anew; arms you renamed keep their names">Other names</button></div>
+            </MoreSettings>}
           </>}
+          {d && step !== 'map' && <div className="gs-step-do">
+            <button className="small link" onClick={lockStep} data-testid="gs-lock-step" title={stepLocked ? 'Unlock every dial of this step' : 'Lock every dial of this step: Surprise me, variations, starting points and the kind leave them alone'}>{stepLocked ? '🔒 Unlock this step' : '🔓 Lock this step'}</button>
+            {d1 && <button className="small link" onClick={backStep} disabled={!stepWorkedOut} data-testid="gs-back-worked" title="The dials of this step the kind sets, set by it again (locked ones stay)">↺ Back to worked out</button>}
+          </div>}
         </div>
       </nav>
 
@@ -256,21 +342,35 @@ export function GalaxyStudio() {
 
       <aside className="gs-right" data-testid="gs-right">
         <h4>What it is</h4>
-        <p data-testid="gs-what"><b>Yours: {g.bar ? 'a barred spiral' : 'a spiral'}</b> · common<br />
-          <span className="muted" data-testid="gs-what-line">About {num(g.radiusLy * 2)} light-years across · {g.arms} {g.arms === 1 ? 'arm' : 'arms'} · {systemsLine(g.systems, kept?.systems)}</span></p>
+        {twin && <figure className="gs-twin" data-testid="gs-twin">
+          <img src={twin.file} alt={`${twin.name}, a real galaxy like yours`} />
+          <figcaption><b>A real galaxy like yours: {twin.name}</b> ({twin.kind}; Hubble photograph)<br /><span className="gs-credit" data-testid="gs-credit">Credit: {twin.credit} · {twin.licence}</span></figcaption>
+        </figure>}
+        <p data-testid="gs-what"><b>Yours: {g.bar ? 'a barred spiral' : 'a spiral'}{kindCode && ` (${kindCode})`}</b> · <span data-testid="gs-common" title={what ? (what.past.length ? `Past nature: ${what.past.join(', ')}` : what.odd.length ? `Outside the pale band of its kind: ${what.odd.join(', ')}` : 'Every dial within the pale band of its kind') : undefined}>{!what || what.word === 'common' ? 'common: most spirals look like this' : what.word === 'uncommon' ? 'uncommon: about 1 in 20' : what.word === 'rare' ? 'rare: about 1 in 1,000' : 'not seen in nature'}</span><br />
+          <span className="muted" data-testid="gs-what-line">About {num(g.radiusLy * 2)} light-years across · {g.arms} {g.arms === 1 ? 'arm' : 'arms'}{sb && ` · ${aboutWords(sb.stars)} stars · ${aboutWords(sb.suns)} Suns' worth of new stars a year`} · {systemsLine(g.systems, kept?.systems)}</span></p>
         <h4>About this</h4>
         <ol className="gs-about" data-testid="gs-about">
-          <li>A spiral with {g.arms} {g.arms === 1 ? 'arm' : 'arms'}, wound {windingWord(g.pitch)} ({Math.round(g.pitch)}°), {g.bar ? 'with a bar of old stars across the middle' : 'without a bar'}.</li>
+          <li>A spiral{kindCode && ` (${kindCode})`} with {g.arms} {g.arms === 1 ? 'arm' : 'arms'}, wound {windingWord(g.pitch)} ({Math.round(g.pitch)}°), {g.bar ? 'with a bar of old stars across the middle' : 'without a bar'}.</li>
           <li>Its size: {sizeWord(g.radiusLy)}.</li>
           <li>{num(g.systems)} star systems along the arms and in the disc, to give to countries and factions.</li>
           {fixed && <li>This map's arms, winding and pattern stay as they are for now, so that its realms stay whole.</li>}
           <li>Drag the picture to turn it, the wheel to zoom; the views above it show it from fixed places.</li>
-          <li>More settings, starting points, kinds of galaxy and finished pictures come in later steps.</li>
+          <li>Starting points, Surprise me and the smooth and ragged kinds of galaxy come in later steps.</li>
         </ol>
         <h4>{kept ? 'Apply to this map' : 'Use this galaxy'}</h4>
         <p className="gs-finish-line" data-testid="gs-finish-line">{busy ? 'Keeping a picture of it from above, for computers without 3D…' : kept && changes === 0 ? 'The map already has this galaxy: change a setting to apply it.' : finishLine}</p>
         <p className="muted gs-kept-line">Closing keeps your work: it waits here, and on the map, until you use it.</p>
       </aside>
+    </div>
+  );
+}
+
+/** "More settings: N ▸" under a step's first dials (the plan, section 2), folded until opened (kept open across steps). */
+function MoreSettings({ open, onOpen, count, children }: { open: boolean; onOpen: (v: boolean) => void; count: number; children: React.ReactNode }) {
+  return (
+    <div className="gs-more" data-testid="gs-more">
+      <button className="small link gs-more-button" aria-expanded={open} onClick={() => onOpen(!open)} data-testid="gs-more-button">More settings: {count} {open ? '▾' : '▸'}</button>
+      {open && <div className="gs-more-body">{children}</div>}
     </div>
   );
 }

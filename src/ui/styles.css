@@ -1807,6 +1807,37 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .gs-dial-line { font-size: 11px; color: var(--muted); line-height: 1.35; }
 .gs-dial.locked input { opacity: 0.55; }
 .gs-lock { margin-left: 6px; font-size: 11px; }
+/* (D912) A dial's track: the pale band where real galaxies of this kind lie, the tick where the studio would put it,
+   hatched past nature; the padlock on the row under the pointer, always once locked. */
+.gs-dial-name { display: flex; align-items: center; gap: 0; min-height: 18px; }
+.gs-dial-name > b { margin-right: 4px; }
+.gs-dial-name > span[data-testid^="gs-value"] { margin-left: 4px; }
+.gs-dial-gap { flex: 1; }
+.gs-padlock { visibility: hidden; padding: 0 2px; font-size: 12px; line-height: 1; }
+.gs-dial:hover .gs-padlock, .gs-dial:focus-within .gs-padlock, .gs-padlock.on { visibility: visible; }
+.gs-dial.held { box-shadow: inset 2px 0 0 var(--accent); padding-left: 6px; }
+.gs-track { position: relative; }
+.gs-track input[type=range] { position: relative; z-index: 1; width: 100%; margin: 2px 0 0; }
+.gs-track-bed { position: relative; height: 6px; margin: 0 7px; border-radius: 2px; background: rgba(255,255,255,0.06); }
+.gs-track-bed i { position: absolute; top: 0; bottom: 0; display: block; }
+.gs-band { background: rgba(150, 190, 255, 0.32); border-radius: 2px; }
+.gs-past { background: repeating-linear-gradient(135deg, rgba(255,255,255,0.20) 0 2px, transparent 2px 5px); }
+.gs-tick { width: 2px; margin-left: -1px; top: -3px !important; bottom: -3px !important; background: var(--text); border-radius: 1px; }
+.gs-handback { padding: 0 3px; font-size: 13px; }
+.gs-q { margin-left: 4px; }
+.gs-more { margin-top: 6px; }
+.gs-more-button { padding: 4px 0; color: var(--muted); }
+.gs-more-body { border-left: 2px solid var(--line); padding-left: 8px; }
+.gs-more-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.gs-more-title { font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+.gs-arm-names { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; }
+.gs-arm-names input { width: 100%; padding: 3px 6px; font-size: 12px; }
+.gs-step-do { display: flex; justify-content: space-between; margin-top: 8px; }
+.gs-step-do .link { padding: 4px 0; }
+.gs-twin { margin: 0 0 10px; }
+.gs-twin img { display: block; width: 100%; height: 150px; object-fit: cover; border: 1px solid var(--line); background: #000; }
+.gs-twin figcaption { margin-top: 4px; font-size: 12px; line-height: 1.35; }
+.gs-credit { font-size: 10.5px; color: var(--muted); }
 .gs-choice { display: flex; gap: 4px; }
 .gs-choice button { flex: 1; }
 .gs-choice button.on { background: var(--accent); border-color: var(--accent); color: #fff; }

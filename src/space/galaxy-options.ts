@@ -16,7 +16,7 @@ export interface GalaxyOption {
   /** A number (whole when `whole`), a choice of two (kept as 1 or 0), or a pattern number. */
   type: 'number' | 'choice' | 'seed';
   /** Where it is kept: in the design (D901), in the map's look (the Look… window's, D434). */
-  at: 'dials.bar' | 'dials.size' | 'dials.winding' | 'arms.count' | 'arms.start' | 'arms.reach' | 'seeds.look' | 'map.systems' | 'map.lie' | 'map.clear' | `look.${string}`;
+  at: 'dials.kind' | 'dials.middle' | 'dials.bar' | 'dials.size' | 'dials.winding' | 'arms.count' | 'arms.start' | 'arms.reach' | 'seeds.look' | 'map.systems' | 'map.lie' | 'map.clear' | `look.${string}`;
   /** The field of the six a galaxy map has always kept (kept for older readers, and read by today's generators), if any. */
   summary?: 'bar' | 'radiusLy' | 'pitch' | 'arms' | 'seed' | 'systems';
   /** Its place in today's key of a galaxy's shape ("own|seed|arms|pitch|radiusLy|bar"), which never changes. */
@@ -28,8 +28,10 @@ export interface GalaxyOption {
    * galaxies"), or why it has none; the band and the longer track come with step 7a (an *estimate* until then).
    */
   band?: [number, number]; past: [number, number] | string;
-  /** What it changes. */
+  /** What it changes (none for a dial that only sets others: the kind, D912). */
   tiers: GalaxyTier[];
+  /** The dials it sets worked-out values of (the plan's links; D912). */
+  drives?: string[];
   /** The studio's step it shows in (`look`: the map's Look… window), and First or More settings. */
   step: 'shape' | 'arms' | 'map' | 'look'; first: boolean;
   /** The build step that made it, and the steps that change it (the plan's section 3). */
@@ -40,8 +42,11 @@ export interface GalaxyOption {
 
 /** Every setting there is, in the order the studio and the Look… window show them. */
 export const GALAXY_OPTIONS: readonly GalaxyOption[] = [
+  // Step 7a (D912): the kind, the big dial that sets worked-out values of the others (galaxy-links.ts), and the middle.
+  { key: 'kind', name: 'Kind of galaxy', ends: ['big middle', 'loose arms'], type: 'number', at: 'dials.kind', min: 1, max: 7, default: 3.25, band: [1, 7], past: 'kinds, not amounts: the smooth, lens-shaped and ragged kinds join the track with their steps (8, 12)', tiers: [], drives: ['winding', 'middle', 'start'], step: 'shape', first: true, build: '7; 8, 12', tip: 'The master dial: from a big middle with tightly wound arms (Sa) to a small middle with loose arms (Sd); it sets the winding, the middle and where the arms begin, unless you set them by hand' },
+  { key: 'middle', name: 'The middle', ends: ['tiny', 'huge'], type: 'number', at: 'dials.middle', min: 0.05, max: 5, log: true, default: 1, band: [0.15, 3.6], past: [0.05, 5], tiers: ['shape', 'systems'], step: 'shape', first: true, build: '7', tip: 'How big and bright the old stars in the middle are: about a quarter of the light in big-middled spirals (Sa), a thirtieth in loose ones (Sd)' },
   // The studio's (today's six, D116).
-  { key: 'bar', name: 'Bar', ends: ['none', 'a bar'], type: 'choice', at: 'dials.bar', summary: 'bar', legacyKey: 5, min: 0, max: 1, whole: true, default: 1, past: 'a choice of two until the bar\'s strength (step 7a)', tiers: ['shape', 'systems'], step: 'shape', first: true, build: '1; 7', tip: 'Old stars in a bar across the middle: two galaxies in three have one' },
+  { key: 'bar', name: 'Bar', ends: ['none', 'a bar'], type: 'choice', at: 'dials.bar', summary: 'bar', legacyKey: 5, min: 0, max: 1, whole: true, default: 1, past: 'a choice of two: its strength not built yet (left at step 7a, D912)', tiers: ['shape', 'systems'], step: 'shape', first: true, build: '1; 7', tip: 'Old stars in a bar across the middle: two galaxies in three have one' },
   { key: 'size', name: 'Size', ends: ['dwarf', 'giant'], type: 'number', at: 'dials.size', summary: 'radiusLy', legacyKey: 4, min: 1000, max: 500000, whole: true, log: true, default: 50000, band: [1000, 500000], past: [250, 1500000], tiers: ['shape', 'systems'], step: 'shape', first: true, build: '1; 3', tip: 'Half its width across, in light-years: the Milky Way\'s is about 50,000' },
   { key: 'arms', name: 'Arms', ends: ['one', 'eight'], type: 'number', at: 'arms.count', summary: 'arms', legacyKey: 2, min: 1, max: 8, whole: true, default: 4, band: [0, 12], past: [0, 24], tiers: ['shape', 'systems', 'names'], step: 'arms', first: true, build: '1 (new maps only); 3; 9', tip: 'How many arms: most spirals have two to four' },
   { key: 'winding', name: 'Winding', ends: ['tight', 'open'], type: 'number', at: 'dials.winding', summary: 'pitch', legacyKey: 3, min: 4, max: 40, default: 14, band: [4, 40], past: [1, 70], tiers: ['shape', 'systems'], step: 'arms', first: true, build: '1 (new maps only); 3', tip: 'How far the arms open out as they go round (degrees)' },
@@ -58,7 +63,7 @@ export const GALAXY_OPTIONS: readonly GalaxyOption[] = [
   { key: 'dust', name: 'Dust', ends: ['none', 'much'], type: 'number', at: 'look.dust', min: 0, max: 4, default: 1, band: [0, 4], past: [0, 10], tiers: ['light'], step: 'look', first: true, build: '1; 5', tip: 'How much the dust dims and reddens the light behind it' },
   { key: 'young', name: 'Young stars', ends: ['none', 'many'], type: 'number', at: 'look.young', min: 0, max: 4, default: 1, past: 'set with star birth (step 4)', tiers: ['light'], step: 'look', first: false, build: '1; 4', tip: 'The blue-white light of young stars along the arms' },
   { key: 'gas', name: 'Glowing gas', ends: ['none', 'much'], type: 'number', at: 'look.gas', min: 0, max: 4, default: 1, past: 'set with star birth (step 4)', tiers: ['light'], step: 'look', first: false, build: '1; 4', tip: 'The pink glow of the gas where stars are being born' },
-  { key: 'core', name: 'Bulge and bar', ends: ['faint', 'bright'], type: 'number', at: 'look.core', min: 0, max: 4, default: 1, past: 'set with the middle\'s share of the light (step 7a)', tiers: ['light'], step: 'look', first: false, build: '1; 7', tip: 'The yellow light of the old stars in the middle' },
+  { key: 'core', name: 'Bulge and bar', ends: ['faint', 'bright'], type: 'number', at: 'look.core', min: 0, max: 4, default: 1, past: 'the map\'s look on top of the studio\'s middle (The middle, D912)', tiers: ['light'], step: 'look', first: false, build: '1; 7', tip: 'The yellow light of the old stars in the middle' },
   { key: 'stars', name: 'Single stars', ends: ['none', 'many'], type: 'number', at: 'look.stars', min: 0, max: 4, default: 1, past: 'set with the camera\'s stars (step 5)', tiers: ['light'], step: 'look', first: false, build: '1; 5', tip: 'The brightest single stars, as points' },
   { key: 'background', name: 'Far galaxies', ends: ['none', 'many'], type: 'number', at: 'look.background', min: 0, max: 4, default: 1, past: 'set with the camera\'s sky (step 5)', tiers: ['light'], step: 'look', first: false, build: '1; 5', tip: 'The faint stars and small far galaxies behind it' },
   { key: 'glow', name: 'Glow', ends: ['none', 'much'], type: 'number', at: 'look.glow', min: 0, max: 4, default: 1, past: 'set with the camera (step 10)', tiers: ['display'], step: 'look', first: false, build: '1; 10', tip: 'The soft glow a camera spreads round the bright parts' },

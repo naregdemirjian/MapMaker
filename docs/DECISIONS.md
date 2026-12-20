@@ -61,6 +61,56 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D912. The Galaxy Studio, step 7a: the dials' bands, ticks, "set by hand" and locks; the kind and the middle; What it is; the slice timer's floor eases down (20 December 2026)
+
+**Why.** The plan (D488), step 7 as the user trimmed it on 20 December: 7a is the dials' bands, ticks, "set by hand",
+locks and What it is (no tipping marks, About this or Find). Run with no question to the user (PLAN §12). A tick and
+"set by hand" need a dial that sets others: the plan's master dial, Kind of galaxy (§3), built here for spirals.
+
+**What.** *A dial* (`GalaxyDial.tsx`, §2 "A dial"): name and value, its sentence behind the app's ? (review
+galaxystudio-16), a track with its end words, a pale band where real spirals of this kind lie, a tick where the studio
+would put it, hatched past nature, a grey line "worked out from the kind" or "set by hand · worked out it would be 13° ↺"
+(↺ hands it back), a padlock on the row under the pointer, always once locked (open on others: storyline-58). *Kind of
+galaxy* (Shape, first): Sa to Sd (stage 1 to 7, quarter steps, named by look: "big middle, tight arms" … "small middle,
+loose arms"); it sets only the dials it drives that are neither set by hand nor locked (`galaxy-links.ts`): the winding
+(L3: Sa 5°, Sb 13°, Sc 21°, Sd 29°, band ±7°), the middle (L1: its share of the light Sa 0.25 to Sd 0.03, band ×/÷ 1.8)
+and where the arms begin (outside the middle). The default kind (3.25, between Sb and Sbc) gives today's galaxy exactly.
+*The middle* (Shape, first): a factor on its light (0.05 to 5, nature 0.15 to 3.6, hatched beyond), its size as the
+square root (`galaxy-shape.ts`). Bands without links: Arms 2 to 4, Size 15,000 to 200,000 light-years across.
+*Locks*: the kind leaves a locked dial (Surprise me, variations and starts, 7b, will too); Lock this step, Back to
+worked out under the dials. *Kept*: `dials.kind`, `dials.middle`, `hand`, `locked` in the design (any setting's key now);
+a design without them is drawn and keyed as before; the kind changes no key; a galaxy made before the links counts a
+linked dial off its kind's value as set by hand. Undo names every step ("Kind of galaxy: Sb · … → Sa · …", "Winding locked").
+*What it is*: a real galaxy like yours (NGC 1300 if barred; else M81, M51, NGC 4414 or M101 by kind and arms; Hubble
+photographs, 552 × 300 px in `data/galaxies/`, each with its exact credit beside it and in `data/datasets.json`; M81
+fetched for this, the rest the kit's), how common from the bands (common: "most spirals look like this", review
+galaxystudio-23; one dial outside its band uncommon, about 1 in 20; two rare, about 1 in 1,000; past nature "not seen in
+nature"), stars and new suns a year ("about": from the size and the kind's gas, L4). *Controls left for after the
+overhaul*, built here: the arms' course (Where they start, How far they reach), New random details (arms, disc), the
+arms' names (3a), Where they lie, Clear of the middle, Other star systems, Other names (3b), in More settings. Not built:
+Home put anywhere (a click on the picture: with 7b's picture work or later), 2b's memory line (Help's computer test, not
+this screen), 5b's amount of stars in front (the camera's step, cut). *The fault of D911*: the slice timer's floor
+(D900) now eases down by 2 % for each slice within its time, never below the costliest level lately nor so far that the
+costliest level ever seen would make a slice last over a second (`GUARD_MS`); a render's floor never comes down.
+
+**Measured.** `face` then `ride` in the test browser: both pass (386 s, 221 s; before, `ride` timed out after `face`).
+The kind swept from Sa to Sd from above (pictures). Not measured: Windows (the slice guard is reasoned, not timed there).
+
+**Found** (PLAN §11). With the kind at Sa a four-armed spiral reads as rings of blue knots: the kind does not drive star
+birth (L4), which is the map's look, not the studio's (real Sa arms are smooth and faint). The winding has no hatched zone.
+
+**Tried, not kept.** The winding's track widened past nature (1° to 70°): today's clamping of older galaxies would
+change (a test caught it); the track stays 4° to 40°, so its hatched zone waits. Raising the floor at once after one slow
+slice: D900 keeps one slow slice from making the rest tiny.
+
+**Checked.** Type check; `npm test` (1,554 pass; `galaxy-links.test.ts` new); the build; the studio's browser check on
+snapshots: `face,ride` (with the floor's mend) and `studio,keys` (with the dials: 221 s, 66 s, 104 s, all pass); a
+scratch walk through the dials (kind swept, a dial set by hand, ↺, a lock, the middle past nature, Use: the kind, the
+middle, the hand and lock marks kept with the map); pictures of the studio in `step-7a/`. Not run: the long `final`,
+`shots` and `resume` steps (untouched).
+
+**Left** (the plan as trimmed): 7b, 8a, 9a, 9c, 11a, 12a, 13a, 14a, 16a, 17b; planets-44 with 7b.
+
 ### D911. The Galaxy Studio, step 6d: Stop and Resume for long galaxy pictures, a plain progress label, the map's photograph; Presentation's tabs and layers on maps of space (20 December 2026)
 
 **Why.** The plan (D488), step 6 as the user trimmed it on 20 December: Stop and Resume, a plain progress label, the

@@ -21,7 +21,9 @@ test('the settings list: every setting on a track with its default, a band or a 
     assert.ok(!keys.has(o.key), `${o.key} once`);
     keys.add(o.key);
     assert.ok(o.min < o.max && o.default >= o.min && o.default <= o.max, `${o.key}: its default on its track`);
-    assert.ok(o.tiers.length && o.tiers.every((t) => GALAXY_TIERS.includes(t)), `${o.key}: its tiers`);
+    // (A dial that only sets others, the kind, D912, has no tiers of its own: what it drives has.)
+    assert.ok((o.tiers.length || o.drives?.length) && o.tiers.every((t) => GALAXY_TIERS.includes(t)), `${o.key}: its tiers`);
+    for (const k of o.drives ?? []) assert.ok(GALAXY_OPTIONS.some((x) => x.key === k), `${o.key} drives ${k}`);
     // (The plan, section 9: "a test checks `past` on every continuous option".)
     if (o.type === 'number') assert.ok(typeof o.past === 'string' ? o.past.length > 10 : o.past[0] <= o.min && o.past[1] >= o.max, `${o.key}: past nature, a range beyond its track or why it has none`);
     if (o.band) assert.ok(o.band[0] <= o.band[1], `${o.key}: its band`);

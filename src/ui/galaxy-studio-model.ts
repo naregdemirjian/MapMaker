@@ -3,7 +3,9 @@
 // so fewer would take held ones off the map); and what Apply does to the realms, said before it is pressed.
 import type { GalaxySettings, HeldMoves } from '../space/galaxy.ts';
 import { SYSTEM_ID_BASE, studioDesign } from '../space/galaxy.ts';
-import { SUMMARY_OPTIONS } from '../space/galaxy-options.ts';
+import { SUMMARY_OPTIONS, GALAXY_OPTIONS, galaxyOption, type GalaxyOption } from '../space/galaxy-options.ts';
+import { armsPart, designValue, type GalaxyDesign as Design } from '../space/galaxy-design.ts';
+import { kindOf, kindStop } from '../space/galaxy-links.ts';
 
 const num = (n: number) => Math.round(n).toLocaleString('en-GB');
 
@@ -20,9 +22,41 @@ const SAY: Record<string, (g: GalaxySettings) => string> = {
 export const GALAXY_FIELDS: Array<{ key: keyof GalaxySettings & string; name: string; say: (g: GalaxySettings) => string }> =
   SUMMARY_OPTIONS.map((o) => ({ key: o.summary, name: o.name, say: SAY[o.summary] }));
 
-/** Each setting that differs from `a` to `b`, in words ("Winding: 14° → 24°"). */
+/** How a value of a setting kept in the design alone is said (D912): the kind, the middle, the arms' course, where the star systems lie. */
+export function dialWord(key: string, v: number): string {
+  if (key === 'kind') { const k = kindStop(v); return `${k.code} · ${k.name}`; }
+  if (key === 'middle') return v < 0.25 ? 'tiny' : v < 0.6 ? 'small' : v < 1.6 ? 'medium' : v < 2.8 ? 'big' : 'huge';
+  if (key === 'start') return `${Math.round(v * 100)} % of the way out`;
+  if (key === 'reach') return `${Math.round(v * 100)} % of the size`;
+  if (key === 'lie') return v < 0.15 ? 'on the arms' : v > 0.85 ? 'everywhere' : `${Math.round((1 - v) * 100)} % on the arms`;
+  if (key === 'clear') return v > 0.85 ? 'clear of the middle' : v < 0.15 ? 'into the middle' : `${Math.round(v * 100)} % clear of the middle`;
+  return String(Math.round(v * 100) / 100);
+}
+/** The settings kept in the design alone, which the studio's controls set (D912). */
+export const DESIGN_ONLY: readonly GalaxyOption[] = GALAXY_OPTIONS.filter((o) => !o.summary && !o.at.startsWith('look.'));
+const dialValue = (d: Design | null, o: GalaxyOption): number => (o.key === 'kind' ? kindOf(d) : d ? designValue(d, o) : o.default);
+
+/** Each setting that differs from `a` to `b`, in words ("Winding: 14° → 24°"); from step 7a the design's own too (D912). */
 export function galaxyDifferences(a: GalaxySettings, b: GalaxySettings): string[] {
-  return GALAXY_FIELDS.filter((f) => a[f.key] !== b[f.key]).map((f) => `${f.name}: ${f.say(a)} → ${f.say(b)}`);
+  const out = GALAXY_FIELDS.filter((f) => a[f.key] !== b[f.key]).map((f) => `${f.name}: ${f.say(a)} → ${f.say(b)}`);
+  const da = studioDesign(a), db = studioDesign(b);
+  if (!db) return out;
+  for (const o of DESIGN_ONLY) {
+    const va = dialValue(da, o), vb = dialValue(db, o);
+    if (Math.abs(va - vb) > 1e-9 * Math.max(1, Math.abs(va))) out.push(`${o.name}: ${dialWord(o.key, va)} → ${dialWord(o.key, vb)}`);
+  }
+  const name = (k: string) => galaxyOption(k)?.name ?? k;
+  for (const k of db.locked) if (!da?.locked.includes(k)) out.push(`${name(k)} locked`);
+  for (const k of da?.locked ?? []) if (!db.locked.includes(k)) out.push(`${name(k)} unlocked`);
+  const na = (da && armsPart(da)?.names) ?? {}, nb = armsPart(db)?.names ?? {};
+  for (const [k, v] of Object.entries(nb)) if (na[k] !== v) out.push(`Arm renamed: “${v}”`);
+  for (const k of Object.keys(na)) if (!(k in nb)) out.push('Arm name given back');
+  const roll = (d: Design | null, type: string) => d?.parts.find((p) => p.type === type)?.values?.roll ?? 0;
+  if (roll(da, 'arms') !== roll(db, 'arms')) out.push('New random details: the arms');
+  if (roll(da, 'disc') !== roll(db, 'disc')) out.push('New random details: the disc');
+  if (da && db.gen.systems >= 1 && da.seeds.systems !== db.seeds.systems && da.seeds.look === db.seeds.look) out.push('Other star systems');
+  if (da && da.seeds.names !== db.seeds.names) out.push('Other names');
+  return out;
 }
 
 /**

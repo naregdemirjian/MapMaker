@@ -29,7 +29,7 @@
 //   galaxies of shape 1 made from step 5b on.
 import { seeded, nameMaker } from './legacy/frozen.ts';
 import { SYSTEM_ID_BASE } from './legacy/galaxy-v1.ts';
-import { clampOption, galaxyOption, legacyShapeKey, LOOK_OPTIONS, SUMMARY_OPTIONS, summaryClamped, type GalaxyOption, type GalaxySummary } from './galaxy-options.ts';
+import { clampOption, galaxyOption, GALAXY_OPTIONS, legacyShapeKey, LOOK_OPTIONS, SUMMARY_OPTIONS, summaryClamped, type GalaxyOption, type GalaxySummary } from './galaxy-options.ts';
 import { keyOf } from '../planet/state/hash.ts';
 
 /** The generators a new design is made with now. */
@@ -74,8 +74,12 @@ export interface GalaxyDesign {
   gen: { look: number; shape: number; systems: number; names: number };
   /** Where it began ('spiral': the New map page's kind of galaxy; the starting points come with step 7b). */
   start: string;
-  /** The big dials: the bar (none 0 or a bar 1, until its strength comes), the size (half the width, light-years), the winding (degrees). */
-  dials: { bar: number; size: number; winding: number };
+  /**
+   * The big dials: the bar (none 0 or a bar 1, until its strength comes), the size (half the width, light-years), the
+   * winding (degrees); from step 7a (D912, shape 1 alone) the kind (stage 1 Sa to 7 Sd: it only sets worked-out values of
+   * others, galaxy-links.ts; none: the kind its winding gives) and the middle (a factor on its light, 1 as before).
+   */
+  dials: { bar: number; size: number; winding: number; kind?: number; middle?: number };
   parts: GalaxyPart[];
   seeds: { look: number; systems: number; names: number };
   /**
@@ -167,7 +171,9 @@ export function designOf(o: unknown, g: GalaxySummary): GalaxyDesign {
   // (A design that does not say which look made it is look 1, the look before looks had versions: D904.)
   const gen = { look: whole(gen0.look, 1), shape: whole(gen0.shape, DESIGN_GEN.shape), systems: whole(gen0.systems, DESIGN_GEN.systems), names: whole(gen0.names, DESIGN_GEN.names) };
   const dials0 = obj(x.dials), seeds0 = obj(x.seeds), map0 = obj(x.map);
-  const dials = { bar: clampOption(opt('bar'), dials0.bar, g.bar ? 1 : 0), size: clampOption(opt('size'), dials0.size, clampOption(opt('size'), g.radiusLy)), winding: clampOption(opt('winding'), dials0.winding, clampOption(opt('winding'), g.pitch)) };
+  const dials: GalaxyDesign['dials'] = { bar: clampOption(opt('bar'), dials0.bar, g.bar ? 1 : 0), size: clampOption(opt('size'), dials0.size, clampOption(opt('size'), g.radiusLy)), winding: clampOption(opt('winding'), dials0.winding, clampOption(opt('winding'), g.pitch)) };
+  // (Step 7a, D912: the kind and the middle, kept only where set, and drawn by the studio's shape alone.)
+  if (gen.shape >= 1) for (const k of ['kind', 'middle'] as const) if (fin(dials0[k])) dials[k] = clampOption(opt(k), dials0[k]);
   const look = clampOption(opt('seed'), seeds0.look, clampOption(opt('seed'), g.seed));
   const seeds = { look, systems: gen.systems === 0 ? look : clampOption(opt('seed'), seeds0.systems, look), names: fin(seeds0.names) && seeds0.names >= 1 ? Math.floor(seeds0.names) >>> 0 || 1 : 1 };
   const map: GalaxyDesign['map'] = { systems: clampOption(opt('systems'), map0.systems, clampOption(opt('systems'), g.systems)) };
@@ -216,7 +222,8 @@ export function designOf(o: unknown, g: GalaxySummary): GalaxyDesign {
   // (Today's shape has one to eight arms: its arm pattern is always there. Shape 1 draws a galaxy without one too, but
   // a design with no parts at all is made from the six.)
   if ((gen.shape === 0 || !Array.isArray(x.parts)) && !parts.some((p) => p.type === 'arms') && g.arms > 0) add('arms', { count: clampOption(opt('arms'), g.arms), ...(gen.shape >= 1 ? { start: opt('start').default, reach: opt('reach').default } : {}) });
-  const options = new Set(SUMMARY_OPTIONS.map((s) => s.key));
+  // (Any setting's key: from step 7a the kind's links leave every dial set by hand, D912.)
+  const options = new Set(GALAXY_OPTIONS.filter((o) => !o.at.startsWith('look.')).map((s) => s.key));
   const keys = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).filter((k): k is string => typeof k === 'string' && options.has(k)))];
   const face = faceOf(x.face);
   const d: GalaxyDesign = { gen, start: typeof x.start === 'string' && x.start ? x.start.slice(0, 40) : 'spiral', dials, parts, seeds, map, hand: keys(x.hand), locked: keys(x.locked), ...(face ? { face } : {}), nextId };
@@ -257,17 +264,26 @@ export const designKnown = (d: GalaxyDesign): boolean => (Object.keys(KNOWN) as 
 
 // ---------- The studio's changes of a design (D902) ----------
 
-/** A setting set on a design where the settings list keeps it (marked as set by hand): the six, the arms' course, where the star systems lie. */
-export function designSet(d: GalaxyDesign, key: string, v: number): GalaxyDesign {
+/**
+ * A setting set on a design where the settings list keeps it, marked as set by hand (`byHand` false: a worked-out
+ * value, D912, which leaves the mark as it was): the six, the kind and the middle, the arms' course, where the star
+ * systems lie.
+ */
+export function designSet(d: GalaxyDesign, key: string, v: number, byHand = true): GalaxyDesign {
   const o = galaxyOption(key);
   if (!o || o.at.startsWith('look.')) return d;
   if (o.summary) {
     const six = summaryOf(d) as unknown as Record<string, number | boolean>;
     six[o.summary] = o.type === 'choice' ? v > 0 : v;
-    return designWith(d, six as unknown as GalaxySummary);
+    const next = designWith(d, six as unknown as GalaxySummary);
+    return byHand ? next : { ...next, hand: [...d.hand] };
   }
   const next = copyDesign(d), x = clampOption(o, v);
-  if (o.at === 'arms.start' || o.at === 'arms.reach') {
+  if (o.at === 'dials.kind' || o.at === 'dials.middle') {
+    if (next.gen.shape < 1) return d;
+    next.dials[o.key as 'kind' | 'middle'] = x;
+    if (o.at === 'dials.kind') return next;
+  } else if (o.at === 'arms.start' || o.at === 'arms.reach') {
     const arms = armsPart(next);
     if (!arms || next.gen.shape < 1) return d;
     arms.values = { ...arms.values, [o.at.slice(5)]: x };
@@ -275,12 +291,17 @@ export function designSet(d: GalaxyDesign, key: string, v: number): GalaxyDesign
     if (next.gen.systems < 1) return d;
     next.map[o.at.slice(4) as 'lie' | 'clear'] = x;
   } else return d;
-  if (!next.hand.includes(o.key)) next.hand = [...next.hand, o.key];
+  if (byHand && !next.hand.includes(o.key)) next.hand = [...next.hand, o.key];
   return next;
 }
+/** A dial handed back (its ↺, D912): no longer set by hand, so the links set it again. */
+export const designUnhand = (d: GalaxyDesign, key: string): GalaxyDesign => ({ ...copyDesign(d), hand: d.hand.filter((k) => k !== key), locked: d.locked.filter((k) => k !== key) });
+/** A dial locked or unlocked (its padlock, D912): Surprise me, variations and starting points leave a locked one alone, and so do the links. */
+export const designLock = (d: GalaxyDesign, key: string, on: boolean): GalaxyDesign => ({ ...copyDesign(d), locked: on ? [...new Set([...d.locked, key])] : d.locked.filter((k) => k !== key) });
 /** A setting's value as a design holds it (its default where it holds none). */
 export function designValue(d: GalaxyDesign, o: GalaxyOption): number {
   if (o.summary) { const v = summaryOf(d)[o.summary]; return typeof v === 'boolean' ? (v ? 1 : 0) : v; }
+  if (o.at === 'dials.kind' || o.at === 'dials.middle') return d.dials[o.key as 'kind' | 'middle'] ?? o.default;
   if (o.at === 'arms.start' || o.at === 'arms.reach') return armsPart(d)?.values?.[o.at.slice(5)] ?? o.default;
   if (o.at === 'map.lie' || o.at === 'map.clear') return d.map[o.at.slice(4) as 'lie' | 'clear'] ?? o.default;
   return o.default;
@@ -370,7 +391,9 @@ export function liveDesign(g: Pick<KeyedGalaxy, 'kind' | 'v' | 'design'> & Parti
  * What a shape 1 galaxy's shape is made from (its maps, pictures and render are kept under it): all but names, home and
  * the star systems; from look 2 on, the look that draws it too (its maps differ: D904; look 1's key is as it was).
  */
-const shapeOf1 = (d: GalaxyDesign) => ({ gen: d.gen.shape, dials: d.dials, look: d.seeds.look, parts: d.parts.map((p) => ({ id: p.id, type: p.type, values: p.values ?? {} })), ...(lookOf(d) >= 2 ? { looks: lookOf(d) } : {}) });
+const shapeOf1 = (d: GalaxyDesign) => ({ gen: d.gen.shape, dials: shapeDials(d), look: d.seeds.look, parts: d.parts.map((p) => ({ id: p.id, type: p.type, values: p.values ?? {} })), ...(lookOf(d) >= 2 ? { looks: lookOf(d) } : {}) });
+/** The dials that draw a shape (D912): not the kind (it only sets others), the middle only where it is not as before. */
+const shapeDials = (d: GalaxyDesign) => ({ bar: d.dials.bar, size: d.dials.size, winding: d.dials.winding, ...(d.dials.middle !== undefined && d.dials.middle !== 1 ? { middle: d.dials.middle } : {}) });
 /** The look that draws a design (D904 to D906): look 4 for shape 1's made from step 5b on, look 3 for those made at step 5a, look 2 at step 4b; else look 1. */
 export const lookOf = (d: GalaxyDesign | null | undefined): GalaxyLook => (d && d.gen.look >= 2 && d.gen.shape >= 1 ? (d.gen.look >= 4 ? 4 : d.gen.look >= 3 ? 3 : 2) : 1);
 /** The looks a galaxy can be drawn with (D904 to D906). */
