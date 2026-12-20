@@ -148,3 +148,10 @@ test('the smooth programs made from look 4\'s, each change found once; look 4\'s
   }
   assert.ok(GLSL.QUICK4S_FS.includes('vec3 bulgeAt(vec3 p)') && GLSL.QUICK4S_FS.includes('U = asinh('), 'the quick picture sums the smooth middle where the ray passes nearest it');
 });
+
+test('a smooth galaxy\'s huge middle and few new stars are nature\'s own: common, not past nature (D914)', async () => {
+  const { howCommon } = await import('../src/space/galaxy-links.ts');
+  const opts = ['middle', 'size', 'arms', 'winding', 'birth'].map((k) => galaxyOption(k)!);
+  for (const s of [...SMOOTH_STARTS, SOMBRERO_START]) assert.notEqual(howCommon(applyStart(fresh(), s), opts).word, 'not seen in nature', s.id);
+  assert.equal(howCommon(designSet(fresh(), 'middle', 4.5), opts).word, 'not seen in nature', 'a spiral\'s middle as huge: past nature, as before');
+});

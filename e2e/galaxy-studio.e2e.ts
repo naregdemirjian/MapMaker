@@ -1282,6 +1282,8 @@ async function main(): Promise<void> {
     page.setDefaultTimeout(300000);
     const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
     const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300 });
+    // (The pointer moved off the starts, so that no preview shows in the pictures.)
+    const away = async () => { await page.mouse.move(700, 1110); if (await page.getByTestId('gs-shown').count()) await page.getByTestId('gs-shown').waitFor({ state: 'detached' }); };
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
     await page.getByTestId('project-new').click();
     await page.getByTestId('project-name').fill('Smooth');
@@ -1300,7 +1302,9 @@ async function main(): Promise<void> {
     await h.screenshot('smooth-1-start-step-ten-starts');
     // Smooth and round: a smooth galaxy (E), like IC 2006; no arms; the middle's light worked out from the kind.
     await page.getByTestId('gs-start-smooth').click();
+    await away();
     assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Starting point: Smooth and round/);
+    assert.match(await text('gs-common'), /common: most smooth galaxies look like this/);
     assert.match(await text('gs-what'), /a smooth galaxy \(E\)/);
     assert.match((await page.getByTestId('gs-twin').textContent())!, /IC 2006/);
     await page.getByTestId('gs-step-shape').click();
@@ -1317,16 +1321,20 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-step-start').click();
     await page.getByTestId('gs-start-sombrero').click();
     assert.match((await page.getByTestId('gs-twin').textContent())!, /M104/);
+    assert.doesNotMatch(await text('gs-common'), /not seen in nature/, 'M104 is real');
     assert.equal(await page.locator('.gs-viewbar button.on').textContent(), 'From the side');
+    await away();
     await sharp();
     await h.screenshot('smooth-3-sombrero-from-the-side');
     // Lens-shaped, like NGC 5866; then back to a spiral start: a spiral again.
     await page.getByTestId('gs-start-lens').click();
     assert.match(await text('gs-what'), /a lens-shaped galaxy \(S0\)/);
+    await away();
     await sharp();
     await h.screenshot('smooth-4-lens-shaped');
     await page.getByTestId('gs-start-giant').click();
     assert.match((await page.getByTestId('gs-twin').textContent())!, /NGC 1132/);
+    await away();
     await sharp();
     await h.screenshot('smooth-5-giant');
     await page.getByTestId('gs-start-m51').click();

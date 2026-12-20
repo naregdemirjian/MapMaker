@@ -125,13 +125,20 @@ export function handOf(d: GalaxyDesign): Set<string> {
   return hand;
 }
 
+/** Nature's band of a dial at a kind: the setting's own, widened to hold the kind's pale band (D914). */
+function natureOf(o: GalaxyOption, t: number): [number, number] {
+  const b = o.band!, pale = linked(o.key) ? kindBand(o.key, t) : null;
+  return pale ? [Math.min(b[0], pale[0]), Math.max(b[1], pale[1])] : b;
+}
 export function dialState(d: GalaxyDesign, o: GalaxyOption): DialState {
   const t = kindOf(d), hand = handOf(d);
   return {
     value: o.key === 'kind' ? t : designValue(d, o),
     worked: linked(o.key) ? workedOut(o.key, t) : null,
     hand: hand.has(o.key), locked: d.locked.includes(o.key),
-    band: kindBand(o.key, t), nature: Array.isArray(o.past) && o.band ? o.band : null,
+    band: kindBand(o.key, t),
+    // (D914: nature's band holds the kind's pale band too: a smooth galaxy's huge middle, the few new stars of S0 and Sa.)
+    nature: Array.isArray(o.past) && o.band ? natureOf(o, t) : null,
   };
 }
 

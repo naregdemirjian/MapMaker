@@ -520,7 +520,7 @@ export function GalaxyStudio() {
         <ol className="gs-about" data-testid="gs-about">
           <li>{armless ? `${kindWords[0].toUpperCase()}${kindWords.slice(1)}${kindCode ? ` (${kindCode})` : ''}, its old stars in a smooth ${kindOf(d1!) < -3.5 ? 'body without a disc' : 'disc round its middle'}, ${g.bar ? 'with a bar across the middle' : 'without a bar'}.` : <>A spiral{kindCode && ` (${kindCode})`} with {g.arms} {g.arms === 1 ? 'arm' : 'arms'}, wound {windingWord(g.pitch)} ({Math.round(g.pitch)}°), {g.bar ? 'with a bar of old stars across the middle' : 'without a bar'}.</>}</li>
           <li>Its size: {sizeWord(g.radiusLy)}.</li>
-          <li>{num(g.systems)} star systems along the arms and in the disc, to give to countries and factions.</li>
+          <li>{num(g.systems)} star systems {armless ? 'through the galaxy' : 'along the arms and in the disc'}, to give to countries and factions.</li>
           {fixed && <li>This map's arms, winding and pattern stay as they are for now, so that its realms stay whole.</li>}
           <li>Drag the picture to turn it, the wheel to zoom; the views above it show it from fixed places.</li>
           <li>Ragged galaxies come in a later step.</li>
