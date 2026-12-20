@@ -5,7 +5,8 @@ import { makeSpaceView } from '../../../../src/space/space-view.ts';
 import { DEFAULT_APPEARANCE, type GalaxyAppearance } from '../../../../src/space/galaxy-look.ts';
 import { galaxyModel, type GalaxySettings } from '../../../../src/space/galaxy.ts';
 import { pictureExtent } from '../../../../src/space/galaxy-picture.ts';
-import { newDesign } from '../../../../src/space/galaxy-design.ts';
+import { designSet, newDesign, summaryOf } from '../../../../src/space/galaxy-design.ts';
+import { applyStart, startById } from '../../../../src/space/galaxy-starts.ts';
 
 /** Today's galaxies the kit measures, by name: the studio's new spiral at its defaults (pattern 1, names 1), and the three of the stills (D489); two more of the studio's (D905); the default as made at steps 4b and 5a (D905, D906). */
 function galaxyNamed(name: string): GalaxySettings {
@@ -13,6 +14,16 @@ function galaxyNamed(name: string): GalaxySettings {
   // (D907) Any design made in the studio now, by its six settings: "studio:pattern,arms,winding,bar 0 or 1,size,names".
   const m = /^studio:(\d+),(\d+),([\d.]+),([01]),(\d+),(\d+)$/.exec(name);
   if (m) { const g = { ...six(+m[1], +m[2], +m[3], m[4] === '1'), radiusLy: +m[5] }; return { ...g, v: 2, design: newDesign(g, +m[6]) }; }
+  // (D914) A starting point of the studio, taken on its new galaxy (pattern 1, names 1): "start:<id>", e.g. start:sombrero;
+  // "start:<id>:<Sérsic>" with the middle's light set by hand.
+  const st = /^start:([a-z0-9-]+)(?::([\d.]+))?$/.exec(name);
+  if (st) {
+    const s0 = startById(st[1]);
+    if (!s0) throw new Error(`no start ${st[1]}`);
+    let d = applyStart(newDesign(six(1, 4, 14, true), 1), s0);
+    if (st[2]) d = designSet(d, 'sersic', +st[2]);
+    return { kind: 'invented', ...summaryOf(d), v: 2, design: d };
+  }
   switch (name) {
     case 'studio-default': { const g = six(1, 4, 14, true); return { ...g, v: 2, design: newDesign(g, 1) }; }
     // (Step 5a, D905: two more made in the studio now, to see its look on other designs.)

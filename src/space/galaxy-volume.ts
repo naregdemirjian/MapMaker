@@ -1071,6 +1071,20 @@ export class GalaxyVolume {
     return this.look4;
   }
 
+  /**
+   * Look 4's programs for a smooth middle (D914: its 3D and quick picture; the rest look 4's), made when such a galaxy is
+   * first drawn and used once at once on a tiny one, as look 4's.
+   */
+  private look4s: { volume: Prog; quick: Prog } | null = null;
+  private fourSmooth(): { volume: Prog; quick: Prog } {
+    if (this.look4s) return this.look4s;
+    this.four();
+    this.look4s = { volume: this.program(GLSL.FULLSCREEN_VS, GLSL.VOLUME4S_FS, 'volume (look 4, smooth)'), quick: this.program(GLSL.FULLSCREEN_VS, GLSL.QUICK4S_FS, 'quick (look 4, smooth)') };
+    const small: GalaxySettings = { kind: 'invented', seed: 1, systems: 0, arms: 2, pitch: 14, radiusLy: 5000, bar: false }, d = newDesign(small, 1);
+    this.warmWith({ ...small, v: 2, design: { ...d, gen: { ...d.gen, look: 4 }, dials: { ...d.dials, kind: -5, sersic: 4, round: 1 } } });
+    return this.look4s;
+  }
+
   /** The camera's uniforms, for a tile at (x0, y0) of w by h of the shot. */
   private camera(P: Prog, s: GalaxyShot, x0: number, y0: number, w: number, h: number, jitter: [number, number]): void {
     const gl = this.gl;
@@ -1094,7 +1108,7 @@ export class GalaxyVolume {
     else gl.uniform4f(P.u('u_closeAt'), 0, 0, 0, 0);
     gl.uniform1f(P.u('u_E'), q.E); gl.uniform1f(P.u('u_R'), q.R); gl.uniform1f(P.u('u_texel'), p.texel);
     gl.uniform4fv(P.u('u_h'), q.h);
-    gl.uniform4f(P.u('u_dust'), q.dust[0] * look.dust, q.dust[1], q.dust[2], q.dust[3]);
+    gl.uniform4f(P.u('u_dust'), q.dust[0] * look.dust * (q.smooth ? q.smooth.dust : 1), q.dust[1], q.dust[2], q.dust[3]);
     gl.uniform3fv(P.u('u_kappa'), q.kappa);
     // (Look 4's flat clouds of dust, D906; other looks' programs have none.)
     gl.uniform2f(P.u('u_flat'), DUST4.flat, DUST4.born);
@@ -1112,7 +1126,11 @@ export class GalaxyVolume {
     const c = q.colours;
     gl.uniform3fv(P.u('u_cOld'), c.old); gl.uniform3fv(P.u('u_cOldOut'), c.oldOut); gl.uniform3fv(P.u('u_cYoung'), c.young); gl.uniform3fv(P.u('u_cHii'), c.hii);
     gl.uniform3fv(P.u('u_cBulge'), c.bulge); gl.uniform3fv(P.u('u_cBar'), c.bar); gl.uniform3fv(P.u('u_cCore'), c.core); gl.uniform3fv(P.u('u_cHalo'), c.halo);
-    gl.uniform4f(P.u('u_gain'), look.young * (q.birth ?? 1), look.gas * (q.birth ?? 1), 1, look.core);
+    // (D914: a smooth galaxy's middle, and the kind's fades: its disc's light and its dust.)
+    const sm = q.smooth;
+    if (sm) { gl.uniform4fv(P.u('u_mid'), sm.mid); gl.uniform4fv(P.u('u_mid2'), sm.mid2); }
+    const disc = sm ? sm.disc : 1;
+    gl.uniform4f(P.u('u_gain'), look.young * (q.birth ?? 1) * disc, look.gas * (q.birth ?? 1) * disc, disc, look.core);
   }
 
   /**
@@ -1127,7 +1145,7 @@ export class GalaxyVolume {
     this.accumulate(a, i, i);
   }
   /** The volume's light for rows y0..y1 of a sample's target (rows from the top, as the picture's), sample `i`. */
-  private volumeRows(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, a: Accumulator, x0: number, y0: number, detail: GalaxyDetail, background: boolean, close: Painted | null, i: number, r0: number, r1: number, P = p.look >= 4 ? this.four().volume : p.look >= 2 ? this.two().volume : this.prog.volume): void {
+  private volumeRows(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, a: Accumulator, x0: number, y0: number, detail: GalaxyDetail, background: boolean, close: Painted | null, i: number, r0: number, r1: number, P = p.look >= 4 ? (p.params.smooth ? this.fourSmooth().volume : this.four().volume) : p.look >= 2 ? this.two().volume : this.prog.volume): void {
     const gl = this.gl, q = p.params, w = a.sample.w, h = a.sample.h;
     const jitter: [number, number] = [halton(i, 2), halton(i, 3)];
     gl.bindFramebuffer(gl.FRAMEBUFFER, a.sample.fb);
@@ -1899,7 +1917,7 @@ export class GalaxyVolume {
    * r0..r1 of it (from the top; D900: a slice at a time at rest), else the whole.
    */
   private drawQuick(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, into: Target, background: boolean, close: Painted | null, r0 = 0, r1 = into.h, core = true): void {
-    const gl = this.gl, P = p.look >= 4 ? this.four().quick : p.look >= 2 ? this.two().quick : this.extras().quick, q = p.params;
+    const gl = this.gl, P = p.look >= 4 ? (p.params.smooth ? this.fourSmooth().quick : this.four().quick) : p.look >= 2 ? this.two().quick : this.extras().quick, q = p.params;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.fb);
     gl.viewport(0, 0, into.w, into.h);
     const part = r0 > 0 || r1 < into.h;

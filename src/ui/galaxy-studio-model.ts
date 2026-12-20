@@ -27,6 +27,9 @@ export function dialWord(key: string, v: number): string {
   if (key === 'kind') { const k = kindStop(v); return `${k.code} · ${k.name}`; }
   if (key === 'middle') return v < 0.25 ? 'tiny' : v < 0.6 ? 'small' : v < 1.6 ? 'medium' : v < 2.8 ? 'big' : 'huge';
   if (key === 'birth') return v < 0.4 ? 'very little' : v < 0.75 ? 'little' : v < 1.3 ? 'some' : v < 2 ? 'much' : 'very much';
+  // (D914) E0 round to E7 drawn out; the Sérsic index in words, its number beside.
+  if (key === 'round') { const e = Math.round(v); return `E${e} · ${e <= 1 ? 'round' : e <= 3 ? 'a little drawn out' : e <= 5 ? 'drawn out' : e <= 7 ? 'long and flat' : 'flatter than any real galaxy'}`; }
+  if (key === 'sersic') return `${v < 1.5 ? 'soft' : v < 3 ? 'in between' : v < 5 ? 'peaked' : 'very peaked'} · Sérsic ${v < 2 ? (Math.round(v * 10) / 10).toFixed(1) : Math.round(v * 2) / 2}`;
   if (key === 'start') return `${Math.round(v * 100)} % of the way out`;
   if (key === 'reach') return `${Math.round(v * 100)} % of the size`;
   if (key === 'lie') return v < 0.15 ? 'on the arms' : v > 0.85 ? 'everywhere' : `${Math.round((1 - v) * 100)} % on the arms`;

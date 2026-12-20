@@ -8,6 +8,7 @@ import { cloudsOf, pictureExtent } from './galaxy-picture.ts';
 import { MAX_ARMS } from './galaxy-glsl.ts';
 import { DEFAULT_APPEARANCE, type GalaxyAppearance } from './galaxy-look.ts';
 import { CAMERA, mixColour, PART_POPULATIONS } from './galaxy-ages.ts';
+import { smoothParams, smoothPoint, type SmoothParams, type SmoothPart } from './galaxy-smooth.ts';
 
 const RAD = Math.PI / 180;
 
@@ -52,8 +53,12 @@ export function starData(m: GalaxyModel, seed: number, count: number): Float32Ar
   const out = new Float32Array(count * 6);
   // (60,000 stars of about 33 light-years' light each were the painted picture's; more stars share as much light.)
   const share = (60000 / count) * 1.31 * (33 * S) ** 2;
+  // (D914: a smooth galaxy's stars lie as its smooth middle's light does, and in its disc as much as the disc is left.)
+  const sp = (m as { smooth?: SmoothPart }).smooth;
+  const q = sp ? smoothParams(sp, m.bulge, m.radiusLy, 1) : null, inMiddle = sp ? 1 - 0.92 * sp.disc : 0;
+  const barAngle = m.bar ? Math.PI - m.bar.angle * RAD : 0, bc = Math.cos(barAngle), bs = Math.sin(barAngle);
   for (let i = 0; i < count; i++) {
-    const { p, part } = samplePointOf(m, rnd, { bulge: 0.08, arms: 0.6 });
+    const { p, part } = q && rnd() < inMiddle ? { p: smoothPoint(q, bc, bs, rnd), part: 0 } : samplePointOf(m, rnd, { bulge: 0.08, arms: 0.6 });
     const b = Math.pow(rnd(), 7) * 1.5 + 0.06, t = rnd();
     const warm = part === 0 ? 0.75 : part === 1 ? 0.18 : 0.4;
     const col = t < warm * 0.25 ? [1, 0.55, 0.38] : t < warm ? [1, 0.86, 0.62] : t < warm + 0.25 ? [1, 0.98, 0.95] : [0.72, 0.82, 1];
@@ -86,6 +91,8 @@ export interface VolumeParams {
   inner: number; bulgeSize: number; discSize: number;
   /** Star birth (step 7b, D913): a factor on the young stars' and glowing gas's light, as the studio's design says (none: 1, as before). */
   birth?: number;
+  /** The smooth middle and the kind's fades (step 8a, D914; drawn by the smooth programs): none, drawn as before. */
+  smooth?: SmoothParams;
 }
 
 /**
@@ -116,12 +123,22 @@ export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_AP
     const lum = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     for (const k of Object.keys(PART_POPULATIONS) as Array<keyof typeof PART_POPULATIONS>) colours[k] = mixColour(PART_POPULATIONS[k]).map((x) => x * lum(colours[k]));
   }
+  // (D914: a smooth middle, in place of the old one's numbers, drawn by look 4's smooth programs alone; it reaches further,
+  // so the space the rays cross grows.)
+  const sp = (m as { smooth?: SmoothPart }).smooth, smooth = sp && version >= 4 ? smoothParams(sp, bulge, R, bulgeI * look.core) : undefined;
+  // (D914, L5: below the spirals the disc's old stars are as old and warm as the middle's, and its thick disc a larger
+  // share, as in lens-shaped galaxies; from Sa on as before.)
+  const early = smooth && sp!.t < 1 ? 1 - Math.max(0, Math.min(1, (sp!.t + 2) / 3)) ** 2 * (3 - 2 * Math.max(0, Math.min(1, (sp!.t + 2) / 3))) : 0;
+  if (early > 0) {
+    const lum = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    for (const k of ['old', 'oldOut'] as const) { const c = colours[k], b = colours.bulge, f = lum(c) / lum(b); colours[k] = c.map((x, i) => x * (1 - early) + b[i] * f * early); }
+  }
   return {
-    E, R, S, zMax: Math.max(th * 12, bulge * 4), rMax: R * 1.18,
+    E, R, S, zMax: Math.max(th * 12, bulge * 4, smooth ? smooth.mid2[2] : 0), rMax: Math.max(R * 1.18, smooth ? smooth.mid2[2] : 0),
     h,
-    thick: [0.14, th * 5.8, 0.03 * look.core, m.disc * 1.2],
+    thick: [0.14 + 0.2 * early, th * 5.8, 0.03 * look.core, m.disc * 1.2],
     disc: [m.disc * 1.6, innerOf(m), 0, 0],
-    bulge: [bulge, q, bulgeI * look.core, coreR],
+    bulge: smooth ? [bulge, smooth.az, smooth.intensity, coreR] : [bulge, q, bulgeI * look.core, coreR],
     bar: bar ? [bar.half, bar.width, Math.cos(barAngle), Math.sin(barAngle)] : [0, 0, 1, 0],
     barI: [bar ? (1 / (Math.sqrt(Math.PI) * barH)) * look.core : 0, barH, coreI * look.core, 0],
     dust: [look.dust, 0.85, 4200 * S, 0.12],
@@ -130,6 +147,7 @@ export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_AP
     inner: innerOf(m), bulgeSize: bulge, discSize: m.disc,
     // (Kept out where 1, so that today's galaxies' numbers stay as they were: the fingerprints of D489.)
     ...((m as { birth?: number }).birth !== undefined && (m as { birth?: number }).birth !== 1 ? { birth: (m as { birth?: number }).birth } : {}),
+    ...(smooth ? { smooth } : {}),
   };
 }
 

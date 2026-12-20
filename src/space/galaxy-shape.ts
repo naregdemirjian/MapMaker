@@ -14,6 +14,7 @@ import type { GalaxyArm, GalaxyModel } from './legacy/galaxy-v1.ts';
 import { armsPart, type GalaxyDesign, type GalaxyPart } from './galaxy-design.ts';
 import { galaxyOption } from './galaxy-options.ts';
 import { MAX_ARMS } from './galaxy-glsl.ts';
+import { kindFades, OLD_ROUND, OLD_SERSIC, type SmoothPart } from './galaxy-smooth.ts';
 
 const RAD = Math.PI / 180;
 
@@ -35,6 +36,8 @@ export interface StudioModel extends GalaxyModel {
   };
   /** Star birth (step 7b, D913): a factor on the young stars' and glowing gas's light (none: 1, as before). */
   birth?: number;
+  /** The smooth middle and a kind below the spirals (step 8a, D914; galaxy-smooth.ts): none, drawn as before. */
+  smooth?: SmoothPart;
 }
 
 /** A whole number from up to four (frozen with shape 1: do not change). */
@@ -84,6 +87,9 @@ export function studioShape(d: GalaxyDesign): StudioModel {
   const half = R * 0.17, r0 = hasBar ? half : R * start, r1 = Math.max(r0 * 1.25, R * reach), rRef = R * 0.45;
   const starts = armStarts(n, hasBar);
   const arms: GalaxyArm[] = [], ride: RideArm[] = [];
+  // (D914: below the spirals the kind fades the arms (gone by S0), the disc and the dust; the star systems keep riding
+  // the arms' carriers, which are kept whole.)
+  const t = d.dials.kind ?? 3.25, fades = kindFades(t);
   let barAngle = base;
   for (let k = 0; k < n; k++) {
     const u = (j: number) => partRandom(look, part!, 100 + k * 8 + j);
@@ -103,7 +109,7 @@ export function studioShape(d: GalaxyDesign): StudioModel {
     if (to - from > MOST_TURN) from = to - MOST_TURN;
     // (Turned by whole circles so that it starts within the first: the same arm, as the 3D reads it.)
     const shift = 360 * Math.floor(to / 360);
-    arms.push({ name: '', rRef, betaRef: betaRef - shift, pitch, from: from - shift, to: to - shift, width: R * (strong ? 0.042 : 0.036), weight });
+    if (fades.arms > 0.02) arms.push({ name: '', rRef, betaRef: betaRef - shift, pitch, from: from - shift, to: to - shift, width: R * (strong ? 0.042 : 0.036), weight: fades.arms < 1 ? weight * fades.arms : weight });
     ride.push({ key: `a${part!.id}.${k}`, r0, r1: Math.min(r1, rRef * Math.exp((betaRef - shift - (from - shift + 10)) * RAD * tan)) });
   }
   // (Without arms, a bar lies at the pattern's own angle.)
@@ -114,6 +120,9 @@ export function studioShape(d: GalaxyDesign): StudioModel {
     bulge: R * 0.045 * Math.sqrt(d.dials.middle ?? 1), disc: R * 0.17, thickness: R * 0.02, home: [0, 0, 0],
     // (D913: star birth as its dial says, the kind's worked-out value unless set by hand; none kept: as before.)
     ...(d.dials.birth !== undefined && d.dials.birth !== 1 ? { birth: d.dials.birth } : {}),
+    // (D914: the smooth middle and the kind's fades, only where the design keeps them: a spiral as before has none.)
+    ...(t < 1 || (d.dials.round !== undefined && d.dials.round !== OLD_ROUND) || (d.dials.sersic !== undefined && d.dials.sersic !== OLD_SERSIC)
+      ? { smooth: { sersic: d.dials.sersic ?? OLD_SERSIC, round: d.dials.round ?? OLD_ROUND, t, disc: fades.disc, dust: fades.dust } } : {}),
     ride: {
       size: R, winding: p, base, rA: rRef, arms: ride,
       disc: `d${disc?.id ?? 2}`, middle: `m${middle?.id ?? 1}`, bar: bar && barPart ? `b${barPart.id}` : null,

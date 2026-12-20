@@ -34,6 +34,7 @@
 // Then (D911, step 6d) GALAXY_STUDIO_ONLY=resume: Stop and Resume: a render held (its tiles kept, the card let go),
 // resumed from the studio's header, against the same made whole; a poster held and resumed against it made at once,
 // giving the map its photograph; Presentation's tabs and layers on a map of space.
+// Then (D913, step 7b) GALAXY_STUDIO_ONLY=starts; (D914, step 8a) GALAXY_STUDIO_ONLY=smooth: the round and lens-shaped starts.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -1151,10 +1152,11 @@ async function main(): Promise<void> {
     await page.getByTestId('new-map-name').fill('The First Wheel');
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
-    // A new galaxy opens on its starting points: six spirals, each a small picture; nothing to vary or compare yet.
+    // A new galaxy opens on its starting points: six spirals and the Sombrero, then three smooth ones (D914), each a small
+    // picture; nothing to vary or compare yet.
     await page.getByTestId('gs-panel-start').waitFor();
-    assert.equal(await page.locator('[data-testid^=gs-start-pic-]').count(), 6);
-    await thumbsReady('[data-testid=gs-starts]', 6);
+    assert.equal(await page.locator('[data-testid^=gs-start-pic-]').count(), 10);
+    await thumbsReady('[data-testid=gs-starts]', 7);
     assert.equal(await page.getByTestId('gs-variations').count(), 0, 'no variations before the first change');
     assert.equal(await page.getByTestId('gs-before').count(), 0, 'no Before before the first change');
     assert.ok((await box('gs-picture')).height > 900, 'the picture keeps its height above the strip');
@@ -1274,6 +1276,67 @@ async function main(): Promise<void> {
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const second = await keyOf();
     for (const k of ['kind', 'bar', 'size', 'winding', 'middle']) assert.equal(second[k], firstDials[k], `${k} as the first galaxy's`);
+  });
+
+  if (only('smooth')) await h.step('round and lens-shaped galaxies (D914): the smooth starts and the Sombrero; the kind before the spirals; Roundness and the middle\'s light', async () => {
+    page.setDefaultTimeout(300000);
+    const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
+    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300 });
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Smooth');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
+    await page.getByTestId('new-map-name').fill('The Round One');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    await page.getByTestId('gs-panel-start').waitFor();
+    // The smooth group's three pictures, and the Sombrero among the spirals.
+    await thumbsReady('[data-testid=gs-starts-smooth]', 3);
+    await page.getByTestId('gs-start-pic-sombrero').waitFor();
+    await sharp();
+    await h.screenshot('smooth-1-start-step-ten-starts');
+    // Smooth and round: a smooth galaxy (E), like IC 2006; no arms; the middle's light worked out from the kind.
+    await page.getByTestId('gs-start-smooth').click();
+    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Starting point: Smooth and round/);
+    assert.match(await text('gs-what'), /a smooth galaxy \(E\)/);
+    assert.match((await page.getByTestId('gs-twin').textContent())!, /IC 2006/);
+    await page.getByTestId('gs-step-shape').click();
+    assert.match(await text('gs-value-kind'), /^E · smooth and round/);
+    if (!(await page.getByTestId('gs-dial-sersic').isVisible())) await page.getByTestId('gs-more-button').click();
+    assert.match(await text('gs-value-sersic'), /peaked · Sérsic 4/);
+    assert.match(await text('gs-line-sersic'), /worked out from the kind/);
+    assert.match(await text('gs-value-round'), /^E1 · round/);
+    await sharp();
+    await h.screenshot('smooth-2-smooth-and-round');
+    await page.getByTestId('gs-step-arms').click();
+    await page.getByTestId('gs-armless').waitFor();
+    // The Sombrero: from the side, its huge, peaked middle set by hand; like M104.
+    await page.getByTestId('gs-step-start').click();
+    await page.getByTestId('gs-start-sombrero').click();
+    assert.match((await page.getByTestId('gs-twin').textContent())!, /M104/);
+    assert.equal(await page.locator('.gs-viewbar button.on').textContent(), 'From the side');
+    await sharp();
+    await h.screenshot('smooth-3-sombrero-from-the-side');
+    // Lens-shaped, like NGC 5866; then back to a spiral start: a spiral again.
+    await page.getByTestId('gs-start-lens').click();
+    assert.match(await text('gs-what'), /a lens-shaped galaxy \(S0\)/);
+    await sharp();
+    await h.screenshot('smooth-4-lens-shaped');
+    await page.getByTestId('gs-start-giant').click();
+    assert.match((await page.getByTestId('gs-twin').textContent())!, /NGC 1132/);
+    await sharp();
+    await h.screenshot('smooth-5-giant');
+    await page.getByTestId('gs-start-m51').click();
+    assert.match(await text('gs-what'), /a spiral \(Sbc\)/);
+    // Used for a map: kept with its kind and middle.
+    await page.getByTestId('gs-start-smooth').click();
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
+    const d = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design.dials; });
+    assert.ok(d && d.kind === -5 && d.sersic === 4 && d.round === 1, `kept: ${JSON.stringify(d)}`);
   });
 }
 /** A picture's red, green and blue. */

@@ -6,7 +6,7 @@ import { dialState, followKind, handOf, kindOf, workedOut, birthAt, KIND_DEFAULT
 import { galaxyOption, clampOption } from '../src/space/galaxy-options.ts';
 import { studioShape } from '../src/space/galaxy-shape.ts';
 import { volumeParams } from '../src/space/galaxy-content.ts';
-import { SPIRAL_STARTS, START_KEYS, applyStart, allWorkedOut, bringBack, fromDesign, ownChanges, rng, startValues, surprise, variations, HOW_DIFFERENT } from '../src/space/galaxy-starts.ts';
+import { SPIRAL_STARTS, SMOOTH_STARTS, SOMBRERO_START, START_KEYS, applyStart, allWorkedOut, bringBack, fromDesign, ownChanges, rng, startValues, surprise, variations, HOW_DIFFERENT } from '../src/space/galaxy-starts.ts';
 
 const SIX = { seed: 4242, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
 const fresh = (): GalaxyDesign => newDesign(SIX, 7);
@@ -120,11 +120,12 @@ test('six variations, each with its word, differing by "a little" to "a lot"; lo
     const a = r();
     if (a < 0.2) x = surprise(x, Math.floor(r() * 1e6), r() < 0.2);
     else if (a < 0.35) { const k = START_KEYS[Math.floor(r() * START_KEYS.length)]; x = designLock(x, k, r() < 0.5); }
-    else if (a < 0.55) { const k = START_KEYS[Math.floor(r() * START_KEYS.length)], o = opt(k); x = k === 'kind' ? followKind(x, 1 + r() * 6, worked) : designSet(x, k, o.min + r() * (o.max - o.min)); }
-    else if (a < 0.65) x = applyStart(x, SPIRAL_STARTS[Math.floor(r() * SPIRAL_STARTS.length)]);
+    else if (a < 0.55) { const k = START_KEYS[Math.floor(r() * START_KEYS.length)], o = opt(k); x = k === 'kind' ? followKind(x, -5 + r() * 12, worked) : designSet(x, k, o.min + r() * (o.max - o.min)); }
+    else if (a < 0.65) { const all = [...SPIRAL_STARTS, SOMBRERO_START, ...SMOOTH_STARTS]; x = applyStart(x, all[Math.floor(r() * all.length)]); }
     else { const v = variations(x, i, HOW_DIFFERENT[Math.floor(r() * 3)].id); if (v.length) x = v[Math.floor(r() * v.length)].design; }
     const v = variations(x, i, 'some');
-    const free = START_KEYS.filter((k) => !x.locked.includes(k)).length;
+    // (D914: Roundness and the middle's light vary a spiral only once reshaped by hand; a galaxy without arms has none to vary.)
+    const free = START_KEYS.filter((k) => !x.locked.includes(k) && !((k === 'round' || k === 'sersic') && kindOf(x) >= 1 && x.dials[k] === undefined) && !(kindOf(x) < -0.5 && ['arms', 'reach', 'winding', 'start', 'seed'].includes(k))).length;
     if (free >= 6) assert.ok(v.length >= 5, `${v.length} variations with ${free} dials free`);
     for (const y of v) { onTracks(y.design); for (const k of x.locked) assert.equal(k === 'kind' ? kindOf(y.design) : designValue(y.design, opt(k)), k === 'kind' ? kindOf(x) : designValue(x, opt(k)), `${k} locked`); }
     // The keys of a design held as kept are well formed.

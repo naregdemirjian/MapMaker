@@ -4,13 +4,17 @@
 // like it with its photograph, its stars and new suns a year). The engine reads stored values alone, so these can be
 // retuned without touching a kept galaxy. A value set by hand (or locked) is never moved by a link.
 //
-// The kinds (de Vaucouleurs' stage T): Sa 1, Sab 2, Sb 3, Sbc 4, Sc 5, Scd 6, Sd 7; the smooth, lens-shaped and ragged
-// kinds come with their steps (8 and 12). A galaxy that does not say its kind is taken to be the kind its winding gives.
+// The kinds (de Vaucouleurs' stage T): E −5, S0 −2, S0/a 0, Sa 1, Sab 2, Sb 3, Sbc 4, Sc 5, Scd 6, Sd 7 (the smooth and
+// lens-shaped from step 8a, D914); the ragged kinds come with step 12. A galaxy that does not say its kind is taken to be
+// the kind its winding gives.
 import { galaxyOption, type GalaxyOption } from './galaxy-options.ts';
 import { armsPart, designValue, type GalaxyDesign } from './galaxy-design.ts';
 
-/** The spiral kinds so far, by stage, with their names by look (the plan: "eight pictured stops named by look"; the smooth and ragged ones come later). */
+/** The kinds so far, by stage, with their names by look (the plan: "eight pictured stops named by look"; the ragged ones come later). */
 export const KIND_STOPS: ReadonlyArray<{ t: number; code: string; name: string }> = [
+  { t: -5, code: 'E', name: 'smooth and round' },
+  { t: -2, code: 'S0', name: 'lens-shaped' },
+  { t: 0, code: 'S0/a', name: 'lens-shaped, faint arms' },
   { t: 1, code: 'Sa', name: 'big middle, tight arms' },
   { t: 2, code: 'Sab', name: 'bright middle' },
   { t: 3, code: 'Sb', name: 'classic spiral' },
@@ -20,10 +24,12 @@ export const KIND_STOPS: ReadonlyArray<{ t: number; code: string; name: string }
   { t: 7, code: 'Sd', name: 'small middle, loose arms' },
 ];
 /** The stop nearest a stage. */
-export const kindStop = (t: number) => KIND_STOPS[Math.max(0, Math.min(KIND_STOPS.length - 1, Math.round(t) - 1))];
+export const kindStop = (t: number) => KIND_STOPS.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a));
+/** The lowest and highest stage on the Kind dial (E to Sd). */
+export const KIND_MIN = -5, KIND_MAX = 7;
 
-/** The dials the kind drives (L1: the middle and where the arms begin outside it; L3: the winding; L4: star birth, D913). */
-export const KIND_LINKS = ['winding', 'middle', 'start', 'birth'] as const;
+/** The dials the kind drives (L1: the middle and where the arms begin outside it; L3: the winding; L4: star birth, D913; L10: the middle's light below the spirals, D914). */
+export const KIND_LINKS = ['winding', 'middle', 'start', 'birth', 'sersic'] as const;
 export type LinkedKey = typeof KIND_LINKS[number];
 
 /** L1: the middle's share of the light by kind (Laurikainen 2007; Graham & Worley 2008): Sa 0.25 … Sd 0.03, between stops in log. */
@@ -33,7 +39,20 @@ const between = (a: number[], t: number, log = false): number => {
   return log ? Math.exp(Math.log(a[i]) * (1 - f) + Math.log(a[i + 1]) * f) : a[i] * (1 - f) + a[i + 1] * f;
 };
 /** The middle's share of the light at a stage. */
-export const middleShare = (t: number): number => between(SHARE, t, true);
+export const middleShare = (t: number): number => (t >= 1 ? between(SHARE, t, true) : below(t, [[-5, 0.58], [-2, 0.45], [0, 0.33], [1, 0.25]], true));
+/**
+ * (D914) Between stops below the spirals (stage < 1), in log where `log`: L1's shares there (S0 0.2 to 0.5; E all of it,
+ * its middle then a quarter of its width across at half its light), L4's new stars (S0 0.04 of the light, E almost none),
+ * L10's middles (Sérsic about 2.5 in lens-shaped galaxies, about 4 in smooth ones; Kormendy 2009).
+ */
+function below(t: number, pts: ReadonlyArray<readonly [number, number]>, log = false): number {
+  const x = Math.max(pts[0][0], Math.min(pts[pts.length - 1][0], t));
+  for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) {
+    const f = (x - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]), a = pts[i - 1][1], b = pts[i][1];
+    return log ? Math.exp(Math.log(a) * (1 - f) + Math.log(b) * f) : a * (1 - f) + b * f;
+  }
+  return pts[pts.length - 1][1];
+}
 /** The default kind (the New map page's galaxy: winding 14°, between Sb and Sbc). */
 export const KIND_DEFAULT = 3.25;
 const SHARE_DEFAULT = middleShare(KIND_DEFAULT);
@@ -46,13 +65,15 @@ const SHARE_DEFAULT = middleShare(KIND_DEFAULT);
 const BIRTH = [0.12, 0.3, 0.65, 1.0, 1.25, 1.35, 1.45];
 const BIRTH_DEFAULT = between(BIRTH, KIND_DEFAULT);
 /** Star birth's worked-out factor at a stage (1 at the default kind). */
-export const birthAt = (t: number): number => Math.round((between(BIRTH, t) / BIRTH_DEFAULT) * 100) / 100;
+export const birthAt = (t: number): number => Math.round(((t >= 1 ? between(BIRTH, t) : below(t, [[-5, 0.01], [-2, 0.04], [1, 0.12]])) / BIRTH_DEFAULT) * 100) / 100;
 
 /** The worked-out value of a linked dial at a stage (the middle as a factor on today's, 1 at the default kind). */
 export function workedOut(key: LinkedKey, t: number): number {
   const o = galaxyOption(key)!, clamp = (v: number) => Math.min(o.max, Math.max(o.min, v));
   if (key === 'winding') return clamp(Math.round((1 + 4 * t) * 4) / 4); // L3: Sa ≈ 5°, Sab ≈ 9°, Sb ≈ 13°, Sc ≈ 21°, Sd ≈ 29° (Kennicutt 1981)
   if (key === 'birth') return clamp(birthAt(t));
+  // (D914: the spirals' middles as drawn before, whatever their kind, so that every spiral stays as it was; below them, L10.)
+  if (key === 'sersic') return t >= 1 ? o.default : clamp(Math.round(below(t, [[-5, 4], [-2, 2.5], [1, o.default]], true) * 100) / 100);
   const m = middleShare(t) / SHARE_DEFAULT;
   if (key === 'middle') return clamp(Math.round(m * 100) / 100);
   return clamp(Math.round(0.15 * Math.sqrt(m) * 1000) / 1000); // the arms begin outside the middle, as wide as the square root of its light
@@ -74,8 +95,11 @@ export function kindBand(key: string, t: number): [number, number] | null {
   if (key === 'middle') { const m = workedOut('middle', t); return inTrack(m / 1.8, m * 1.8); }
   if (key === 'start') { const s = workedOut('start', t); return inTrack(s * 0.7, s * 1.4); }
   if (key === 'birth') { const b = workedOut('birth', t); return inTrack(b / 1.6, b * 1.6); }
-  if (key === 'arms') return [2, 4]; // most spirals have two to four
-  if (key === 'size') return [7500, 100000]; // spirals 15,000 to 200,000 light-years across (the Milky Way's about 100,000)
+  // (D914, L2 and L10: spirals' middles 0.5 to 2 from Sbc on, up to 4 in big-middled ones; smooth galaxies' about 2 to 8.)
+  if (key === 'sersic') { if (t >= 1) return inTrack(0.5, t < 2.5 ? 4 : 2); const n = workedOut('sersic', t); return inTrack(n / 1.6, Math.min(8, n * 1.8)); }
+  if (key === 'round') return [0, 7]; // E0 to E7: none is flatter
+  if (key === 'arms') return t < -0.5 ? null : [2, 4]; // most spirals have two to four (D914: none where the kind has faded them)
+  if (key === 'size') return t < -0.5 ? [1000, 200000] : [7500, 100000]; // spirals 15,000 to 200,000 light-years across (the Milky Way's about 100,000); smooth galaxies from dwarfs of 2,000 to giants of 400,000 (D914)
   return null;
 }
 
@@ -117,8 +141,14 @@ export function dialState(d: GalaxyDesign, o: GalaxyOption): DialState {
  */
 export function followKind(d: GalaxyDesign, t: number, set: (d: GalaxyDesign, key: string, v: number) => GalaxyDesign): GalaxyDesign {
   const hand = handOf(d);
-  let next: GalaxyDesign = { ...d, dials: { ...d.dials, kind: Math.max(1, Math.min(7, t)) }, hand: [...new Set([...d.hand, ...[...hand].filter((k) => !d.locked.includes(k))])] };
-  for (const k of KIND_LINKS) if (!hand.has(k)) next = set(next, k, workedOut(k, next.dials.kind!));
+  let next: GalaxyDesign = { ...d, dials: { ...d.dials, kind: Math.max(KIND_MIN, Math.min(KIND_MAX, t)) }, hand: [...new Set([...d.hand, ...[...hand].filter((k) => !d.locked.includes(k))])] };
+  for (const k of KIND_LINKS) {
+    if (hand.has(k)) continue;
+    const v = workedOut(k, next.dials.kind!);
+    // (D914: a spiral's middle as before keeps no value of its own, so that its design stays as it was.)
+    if (k === 'sersic' && next.dials.sersic === undefined && v === galaxyOption('sersic')!.default) continue;
+    next = set(next, k, v);
+  }
   return next;
 }
 
@@ -143,10 +173,19 @@ export const GALAXY_TWINS: readonly GalaxyTwin[] = [
   { key: 'ngc4414', name: 'NGC 4414', kind: 'Sc, fleecy arms', file: 'data/galaxies/ngc4414.jpg', credit: 'Hubble Heritage Team (AURA/STScI/NASA/ESA)', licence: 'NASA/STScI Hubble Heritage: not under copyright in the United States, credit asked', source: 'https://esahubble.org/images/opo9925a/' },
   { key: 'm101', name: 'M101, the Pinwheel', kind: 'Scd, many loose arms', file: 'data/galaxies/m101.jpg', credit: 'European Space Agency & NASA. Acknowledgements: K.D. Kuntz (GSFC), F. Bresolin (University of Hawaii), J. Trauger (JPL), J. Mould (NOAO), Y.-H. Chu (University of Illinois, Urbana); image processing Davide De Martin (ESA/Hubble); CFHT image: Canada-France-Hawaii Telescope/J.-C. Cuillandre/Coelum; NOAO image: George Jacoby, Bruce Bohannan, Mark Hanna/NOAO/AURA/NSF', licence: 'CC BY 4.0 (ESA/Hubble)', source: 'https://esahubble.org/images/heic0602a/' },
   { key: 'ngc1300', name: 'NGC 1300', kind: 'SBbc, a barred spiral', file: 'data/galaxies/ngc1300.jpg', credit: 'NASA, ESA, and The Hubble Heritage Team (STScI/AURA)', licence: 'NASA/STScI Hubble Heritage: not under copyright in the United States, credit asked', source: 'https://esahubble.org/images/opo0501a/' },
+  // (Step 8a, D914: the smooth and lens-shaped kinds, and the Sombrero.)
+  { key: 'ic2006', name: 'IC 2006', kind: 'E1, smooth and round', file: 'data/galaxies/ic2006.jpg', credit: 'ESA/Hubble & NASA. Image acknowledgement: Judy Schmidt and J. Blakeslee (Dominion Astrophysical Observatory)', licence: 'CC BY 4.0 (ESA/Hubble)', source: 'https://esahubble.org/images/heic1508a/' },
+  { key: 'ngc1132', name: 'NGC 1132', kind: 'E, a giant with a soft glow', file: 'data/galaxies/ngc1132.jpg', credit: 'NASA, ESA and the Hubble Heritage (STScI/AURA)-ESA/Hubble Collaboration. Acknowledgment: M. West (ESO, Chile)', licence: 'CC BY 4.0 (ESA/Hubble)', source: 'https://esahubble.org/images/heic0804a/' },
+  { key: 'ngc5866', name: 'NGC 5866', kind: 'S0, lens-shaped, seen edge on', file: 'data/galaxies/ngc5866.jpg', credit: 'NASA, ESA, and The Hubble Heritage Team (STScI/AURA)', licence: 'NASA/STScI Hubble Heritage: not under copyright in the United States, credit asked', source: 'https://esahubble.org/images/opo0624a/' },
+  { key: 'm104', name: 'M104, the Sombrero', kind: 'Sa, a huge middle and a dark lane', file: 'data/galaxies/m104.jpg', credit: 'NASA/ESA and The Hubble Heritage Team (STScI/AURA)', licence: 'NASA/STScI Hubble Heritage: not under copyright in the United States, credit asked', source: 'https://esahubble.org/images/opo0328a/' },
 ];
 /** The real galaxy most like a design: a barred one NGC 1300; else by kind and arms. */
 export function twinOf(d: GalaxyDesign): GalaxyTwin {
   const t = kindOf(d), by = (k: string) => GALAXY_TWINS.find((x) => x.key === k)!;
+  // (D914: smooth, by size and how peaked its middle is; lens-shaped; a spiral with a huge, peaked middle the Sombrero.)
+  if (t < -3.5) return (d.dials.sersic ?? 4) >= 5 || d.dials.size >= 90000 ? by('ngc1132') : by('ic2006');
+  if (t < 0.5) return by('ngc5866');
+  if ((d.dials.sersic ?? 0) >= 2.5 && (d.dials.middle ?? 1) >= 3) return by('m104');
   if (d.dials.bar > 0) return by('ngc1300');
   const arms = armsPart(d)?.values?.count ?? 2;
   if (t < 2.5) return by('m81');
@@ -162,7 +201,7 @@ export function twinOf(d: GalaxyDesign): GalaxyTwin {
  * about 1.7 Suns' worth a year).
  */
 export function starsAndBirth(d: GalaxyDesign): { stars: number; suns: number } {
-  const mass = Math.pow(d.dials.size / 50000, 2.5), gas = between([0.12, 0.165, 0.21, 0.25, 0.29, 0.325, 0.36], kindOf(d));
+  const t = kindOf(d), mass = Math.pow(d.dials.size / 50000, 2.5), gas = t >= 1 ? between([0.12, 0.165, 0.21, 0.25, 0.29, 0.325, 0.36], t) : below(t, [[-5, 0.005], [-2, 0.04], [1, 0.12]]);
   // (D913: and its star birth's dial, against what its kind gives.)
   const birth = (d.dials.birth ?? 1) / (d.dials.kind === undefined && d.dials.birth === undefined ? 1 : workedOut('birth', kindOf(d)));
   return { stars: 2e11 * mass, suns: 1.7 * mass * (gas / between([0.12, 0.165, 0.21, 0.25, 0.29, 0.325, 0.36], 4)) * birth };

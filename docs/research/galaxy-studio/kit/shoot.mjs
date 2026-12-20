@@ -25,7 +25,7 @@ const older = { name: 'older4', setup(b) {
 await build({ entryPoints: [join(here, 'render.ts')], bundle: true, format: 'iife', platform: 'browser', target: 'chrome120', outfile: join(out, 'render.js'), logLevel: 'warning', plugins: process.env.KIT_NO_OLDER ? [] : [older] });
 writeFileSync(join(out, 'index.html'), '<!doctype html><html><body style="background:#000"><script src="render.js"></script></body></html>');
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const browser = await chromium.launch({ ...(process.env.KIT_CHROME === '0' ? {} : { channel: 'chrome' }), headless: true });
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('[page error]', e.message));
 await page.goto('file://' + join(out, 'index.html'));

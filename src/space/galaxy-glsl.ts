@@ -1331,3 +1331,76 @@ vec3 grainAt(vec2 s) {
   }
 `],
 ]);
+
+// ---------- Step 8a (D914): round and lens-shaped galaxies ----------
+
+/** (D914) The smooth middle's uniforms (galaxy-smooth.ts: SmoothParams). */
+const SMOOTH_UNIFORMS = `uniform vec4 u_mid;         // (D914) the smooth middle: 1 over its axes face on, 1/nu, its half-light radius
+uniform vec4 u_mid2;        // its beta, its core, how far it reaches, the 3D's shortest step near the middle
+`;
+/** (D914) The smooth middle's light at a point, in the bar's frame (b) and its height (as galaxy-smooth.ts: smoothLight). */
+const SMOOTH_MIDDLE = `/** (D914) The smooth middle's light at a point, in the bar's frame and its height: Sersic's law seen in three dimensions. */
+float smoothMiddle(vec2 b, float z) {
+  float mb = length(vec3(b.x * u_mid.x, b.y * u_mid.y, z / u_bulge.y));
+  float m = sqrt(mb * mb + u_mid2.y * u_mid2.y);
+  return exp(-u_mid2.x * pow(m / u_mid.w, u_mid.z)) * u_bulge.z * (1.0 - sm(0.6 * u_mid2.z, u_mid2.z, mb / u_mid.x));
+}
+`;
+/**
+ * Look 4's 3D for a smooth middle (D914): look 4's, its middle the smooth one (reaching as far as it does, the march's
+ * steps near the middle as fine as its core, room for the steps a big round body takes). Used only for designs that keep
+ * a smooth middle or a kind below the spirals; every other galaxy keeps look 4's own program.
+ */
+export const VOLUME4S_FS = lookTwo(VOLUME4_FS, [
+  ['uniform vec4 u_bulge;       // bulge: size, flattening, brightness, the core\'s size\n', 'uniform vec4 u_bulge;       // bulge: size, flattening, brightness, the core\'s size\n' + SMOOTH_UNIFORMS],
+  ['float sm(float a, float b, float x) { return smoothstep(a, b, x); }\n', 'float sm(float a, float b, float x) { return smoothstep(a, b, x); }\n' + SMOOTH_MIDDLE],
+  ['if (i >= u_steps * 2 || t >= t1) break;', 'if (i >= u_steps * 2 + 96 || t >= t1) break;'],
+  ['dt = min(dt, max(0.22 * length(p0), 40.0));', 'dt = min(dt, max(0.22 * length(p0), u_mid2.w));'],
+  ['if (pr < u_bulge.x * 9.0 || (u_bar.x > 0.0 && r < u_bar.x * 1.6)) {', 'if (pr < u_mid2.z || (u_bar.x > 0.0 && r < u_bar.x * 1.6)) {'],
+  ['        float mb = length(vec3(b.x * 0.8, b.y * 1.15, p.z / u_bulge.y));\n        float bul = exp(-pow(mb / (u_bulge.x * 0.8), 0.9)) * u_bulge.z;\n', '        float bul = smoothMiddle(b, p.z);\n'],
+]);
+
+/** Look 4's quick picture's middle, the bulge and the bar apart (D914): the bulge smooth. */
+const MIDDLE_AT = QUICK4_FS.slice(QUICK4_FS.indexOf('/** The bulge\'s and the bar\'s light at a point (the bright core apart), as the 3D\'s. */\nvec3 middleAt('), QUICK4_FS.indexOf('vec3 haloAt('));
+const MIDDLE_AT_S = `${SMOOTH_MIDDLE}/** (D914) The smooth middle's light at a point. */
+vec3 bulgeAt(vec3 p) {
+  float fadeZ = 1.0 - sm(0.55, 1.0, abs(p.z) / u_Zmax);
+  vec2 b = vec2(p.x * u_bar.z + p.y * u_bar.w, -p.x * u_bar.w + p.y * u_bar.z);
+  return u_cBulge * (smoothMiddle(b, p.z) * u_gain.w * fadeZ);
+}
+/** The bar's light at a point, as the 3D's. */
+vec3 barAt(vec3 p) {
+  if (u_bar.x <= 0.0) return vec3(0.0);
+  float fadeZ = 1.0 - sm(0.55, 1.0, abs(p.z) / u_Zmax);
+  vec2 b = vec2(p.x * u_bar.z + p.y * u_bar.w, -p.x * u_bar.w + p.y * u_bar.z);
+  float mm = pow(pow(abs(b.x) / (u_bar.x * 0.78), 2.2) + pow(abs(b.y) / (u_bar.y * 0.95), 2.2), 1.0 / 2.2);
+  return u_cBar * (exp(-mm * mm * 1.15) * exp(-(p.z * p.z) / (u_barI.y * u_barI.y)) * u_barI.x * u_gain.w * fadeZ);
+}
+vec3 middleAt(vec3 p) { return bulgeAt(p) + barAt(p); }
+`;
+/**
+ * Look 4's quick picture for a smooth middle (D914): the bar as before (points crowded where the ray crosses the plane),
+ * the smooth middle along the ray at points crowded where it passes nearest the middle, as finely as it passes it (a
+ * pixel near the heart sums its light as finely as one far out), so that the bright heart has no ring or blotch; near
+ * edge on, the march's steps as fine as its core, with room for them.
+ */
+export const QUICK4S_FS = lookTwo(QUICK4_FS, [
+  ['uniform vec4 u_thick, u_disc, u_bulge, u_bar, u_barI;\n', 'uniform vec4 u_thick, u_disc, u_bulge, u_bar, u_barI;\n' + SMOOTH_UNIFORMS],
+  [MIDDLE_AT, MIDDLE_AT_S],
+  ['float reach = max(u_bulge.x * 9.0, u_bar.x * 1.7);', 'float reach = u_bar.x * 1.7;'],
+  ['          Lc += middleAt(p) * exp(-dustBefore(meets ? (t - tc) * rz : -1.0e9, dA, dB)) * dt;\n', '          Lc += barAt(p) * exp(-dustBefore(meets ? (t - tc) * rz : -1.0e9, dA, dB)) * dt;\n'],
+  ['      Lc += coreAlong(bN) * exp(-dustBefore(meets ? (tN - tc) * rz : -1.0e9, dA, dB));\n', `      if (bN < u_mid2.z) {
+        float sc = max(bN, u_mid2.y), U = asinh(sqrt(u_mid2.z * u_mid2.z - bN * bN) / sc);
+        for (int k = 0; k < 40; k++) {
+          float v = U * (-1.0 + (2.0 * float(k) + 1.0) / 40.0);
+          float t = tN + sc * sinh(v);
+          if (t < t0 || t > t1) continue;
+          Lc += bulgeAt(ro + rd * t) * exp(-dustBefore(meets ? (t - tc) * rz : -1.0e9, dA, dB)) * (sc * cosh(v) * U / 20.0);
+        }
+      }
+      Lc += coreAlong(bN) * exp(-dustBefore(meets ? (tN - tc) * rz : -1.0e9, dA, dB));
+`],
+  ['if (i >= steps * 2 || t >= t1) break;', 'if (i >= steps * 2 + 64 || t >= t1) break;'],
+  ['dt = min(dt, max(0.3 * length(p0), 40.0));', 'dt = min(dt, max(0.3 * length(p0), u_mid2.w));'],
+  ['if (pr < u_bulge.x * 9.0 || (u_bar.x > 0.0 && r < u_bar.x * 1.6)) e += middleAt(p);', 'if (pr < u_mid2.z || (u_bar.x > 0.0 && r < u_bar.x * 1.6)) e += middleAt(p);'],
+]);
