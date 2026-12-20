@@ -4,7 +4,7 @@
 // making way, the time off the map, and the setting and the Journeys chart.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutStoryline, orderLines, type SLEvent, type SLOptions, type SLSpan } from '../src/ui/storyline-layout.ts';
+import { layoutStoryline, orderLines, storyCrossings, labelRect, type SLEvent, type SLOptions, type SLSpan } from '../src/ui/storyline-layout.ts';
 import { storySettings, saveStory } from '../src/domain/story.ts';
 import { RECIPES } from '../src/domain/story-recipes.ts';
 import { World } from '../src/world-model/world.ts';
@@ -97,4 +97,58 @@ test('the setting: a line for each character kept and read back; missing: as bef
   assert.equal(r.make!({ eras: [], travellers: true }).lines, 'characters');
   assert.equal(r.make!({ eras: [] }).lines, 'takesPart', 'without characters placed: who takes part, as before');
   assert.match(r.after!({ eras: [], travellers: true }) ?? '', /meet where they are at one place/);
+});
+
+test('(D651) meetings close together: their names stagger above and below the bundle, no stem through a name, none overlapping', () => {
+  const spans = new Map<string, SLSpan>([['a', { t0: 1000, t1: 1100 }], ['b', { t0: 1000, t1: 1100 }], ['c', { t0: 1000, t1: 1100 }]]);
+  const events = [ev('a1', 1001, ['a']), ev('b1', 1002, ['b']), ev('c1', 1003, ['c']),
+    meeting('place:0', 1010, null, ['a', 'b']), meeting('place:1', 1011, null, ['a', 'b', 'c']), meeting('place:2', 1012, null, ['a', 'b']), meeting('place:3', 1013, null, ['a', 'b']), ev('b2', 1090, ['b'])];
+  const laid = layoutStoryline(events, opts({ lines: ['a', 'b', 'c'], spans, pxPerYear: 30, m: { gather: 0, stop: 13 } }));
+  const named = laid.stops.filter((s) => s.id.startsWith('place:') && s.line === 'a');
+  assert.equal(named.length, 4);
+  assert.ok(named.some((s) => s.side < 0) && named.some((s) => s.side > 0), 'on both sides');
+  assert.equal(storyCrossings(laid, 13).stems, 0, 'no stem through a name');
+  const rs = named.map(labelRect);
+  for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+    const p = rs[i], q = rs[j];
+    assert.ok(p.x1 <= q.x0 || q.x1 <= p.x0 || p.y1 <= q.y0 || q.y1 <= p.y0, `names ${i} and ${j} apart`);
+  }
+  // Below: past the lines that come in under it (the band), and the next line kept clear of it.
+  for (const s of named.filter((x) => x.side > 0)) {
+    const mt = laid.meets.find((x) => x.id === s.id)!;
+    assert.ok(labelRect(s).y0 > mt.y1 + 6, `${s.id} below its band`);
+    const next = laid.lines.find((l) => l.y > s.y + 1 && !mt.lines.includes(l.id));
+    if (next) assert.ok(labelRect(s).y1 < next.y, 'clear of the next line');
+  }
+  // No line's bend runs through a meeting's name (the lines run on under the band past a name below, then bend).
+  for (const p of laid.paths) for (let i = 1; i < p.pts.length; i++) {
+    const [ax, ay] = p.pts[i - 1], [bx, by] = p.pts[i];
+    if (Math.abs(ay - by) < 0.5) continue;
+    for (const r of rs) for (let k = 0; k <= 20; k++) {
+      const x = ax + ((bx - ax) * k) / 20, y = ay + ((by - ay) * k) / 20;
+      assert.ok(!(x > r.x0 + 1 && x < r.x1 - 1 && y > r.y0 + 1 && y < r.y1 - 1), `the bend of ${p.line} clear of a name`);
+    }
+  }
+  // Names above only (the look says so): as before, all above.
+  const above = layoutStoryline(events, opts({ lines: ['a', 'b', 'c'], spans, pxPerYear: 30, m: { gather: 0, place: 'above' } }));
+  assert.ok(above.stops.filter((s) => s.id.startsWith('place:') && s.line === 'a').every((s) => s.side < 0));
+});
+
+test('(D652) four meetings within a name\'s width: the names nearer the line slide off the stems of those further out', () => {
+  const spans = new Map<string, SLSpan>([['a', { t0: 1000, t1: 1100 }], ['b', { t0: 1000, t1: 1100 }], ['c', { t0: 1000, t1: 1100 }]]);
+  for (const gaps of [[0, 0.8, 1.6, 1.9], [0, 0.7, 1.5, 1.8, 2.3]]) {
+    const events = [ev('a1', 1001, ['a']), ev('b1', 1002, ['b']), ev('c1', 1003, ['c']),
+      ...gaps.map((g, i) => meeting(`place:${i}`, 1010 + g, null, ['a', 'b'])), ev('b2', 1090, ['b'])];
+    const laid = layoutStoryline(events, opts({ lines: ['a', 'b', 'c'], spans, pxPerYear: 30, m: { gather: 0, stop: 13 } }));
+    const named = laid.stops.filter((s) => s.id.startsWith('place:') && s.line === 'a');
+    assert.equal(named.length, gaps.length);
+    assert.deepEqual(storyCrossings(laid, 13).which, [], 'no stem through a name');
+    const rs = named.map(labelRect);
+    for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+      const p = rs[i], q = rs[j];
+      assert.ok(p.x1 <= q.x0 || q.x1 <= p.x0 || p.y1 <= q.y0 || q.y1 <= p.y0, `names ${i} and ${j} apart`);
+    }
+    // Each stem still under its own name.
+    for (const s of named) { const r = labelRect(s), x = s.at ?? s.labelX; assert.ok(x > r.x0 + 3 && x < r.x1 - 3, `${s.id}'s stem under its name`); }
+  }
 });

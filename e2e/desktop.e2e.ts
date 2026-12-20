@@ -42,6 +42,17 @@ const windowNow = () => app.evaluate(({ BrowserWindow, screen }) => {
   return { size: w.getSize(), max: w.isMaximized(), area: [area.width, area.height] };
 });
 
+
+/** (D653) The lists: in a small window their column is folded to a strip at the side (D527); opened first where it is. */
+async function openTab(page: Page, id: string): Promise<void> {
+  const tab = page.getByTestId(`dock-tab-${id}`);
+  if (!(await tab.count())) {
+    const strip = page.locator('.dock-folded', { hasText: /Countries/ }).first();
+    if (await strip.count()) await strip.click();
+  }
+  await tab.click();
+}
+
 let passed = 0;
 const step = async (name: string, fn: () => Promise<void>) => {
   process.stdout.write(`• ${name} … `);
@@ -90,7 +101,7 @@ try {
     const full = await windowNow();
     assert.ok(full.max || (full.size[0] >= full.area[0] - 8 && full.size[1] >= full.area[1] - 8), `the window made full once a project is open (${JSON.stringify(full)})`);
     await page.waitForFunction(() => (window as any).__mapmaker.store.basemap, null, { timeout: 20000 });
-    await page.getByTestId('dock-tab-countries').click();
+    await openTab(page, 'countries');
     await page.getByTestId('new-country').click();
     await page.getByTestId('new-entity-name').fill('Desktop Country');
     await page.getByTestId('new-entity-create').click();
@@ -109,14 +120,17 @@ try {
   // (D503, comfort-1, -2, -8) The interface size: the window zooms itself, its own buttons as tall as the top bar.
   await step('Ctrl+Plus, Ctrl+Minus and Ctrl+0 size the whole window, also while typing; kept on this computer', async () => {
     const zoom = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomFactor());
+    // (D653, D503) 110 % only where the screen has room for the smallest layout at it (the Mac runners' screens are
+    // 1,024 × 768: none there): else Ctrl+Plus stays at 100 % and Ctrl+Minus goes to 90 %.
+    const room = await page.evaluate(() => screen.availWidth / 1.1 >= 1000 && screen.availHeight / 1.1 >= 640);
     await page.getByTestId('search').click();
     await page.keyboard.press('Control+=');
     await page.waitForTimeout(300);
-    assert.ok(Math.abs(await zoom() - 1.1) < 0.001, `110 % (${await zoom()})`);
+    assert.ok(Math.abs(await zoom() - (room ? 1.1 : 1)) < 0.001, `${room ? 110 : 100} % (${await zoom()})`);
     assert.equal(await page.getByTestId('search').inputValue(), '', 'nothing typed into the box');
     await page.keyboard.press('Control+-');
     await page.waitForTimeout(300);
-    assert.ok(Math.abs(await zoom() - 1) < 0.001, `100 % (${await zoom()})`);
+    assert.ok(Math.abs(await zoom() - (room ? 1 : 0.9)) < 0.001, `${room ? 100 : 90} % (${await zoom()})`);
     await page.keyboard.press('Control+=');
     await page.keyboard.press('Control+0');
     await page.waitForTimeout(300);
@@ -193,7 +207,7 @@ try {
     await row.waitFor();
     await row.dblclick();
     await page.getByTestId('map-canvas').waitFor();
-    await page.getByTestId('dock-tab-countries').click();
+    await openTab(page, 'countries');
     await page.locator('.list-panel .row', { hasText: 'Desktop Country' }).waitFor();
     await capture(page, join(OUT, '02-reopened.png'));
   });

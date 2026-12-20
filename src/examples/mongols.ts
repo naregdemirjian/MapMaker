@@ -167,7 +167,11 @@ function places(b: Builder): void {
     ['Delhi', P.delhi], ['Kaesong', P.kaesong], ['Kashgar', P.kashgar], ['Almaliq', P.almaliq], ['Caffa', P.caffa], ['Konya', [32.48, 37.87]], ['Cairo', [31.24, 30.04]],
     ['Constantinople', P.constantinople], ['Thăng Long', P.hanoi], ['Kyoto', [135.76, 35.01]], ['Nanjing', P.nanjing], ['Shiraz', P.shiraz], ['Isfahan', P.isfahan],
   ];
-  for (const [n, at, founded] of cities) city(b, n, at, founded);
+  for (const [n, at, founded] of cities) {
+    const id = city(b, n, at, founded);
+    // (D652) Dadu was built beside Zhongdu's ruins and took its place: the old city leaves the map then.
+    if (n === 'Zhongdu') b.commit(cmd.characterLeaves(b.world, { spaceId: b.space, entity: id, mode: { kind: 'change', t: J(1267) } }));
+  }
 }
 
 function story(b: Builder, S: States, L: Layers): void {

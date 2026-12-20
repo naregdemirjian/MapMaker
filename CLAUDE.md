@@ -5,14 +5,13 @@ change it when the user changes a wish.
 
 ## Where things stand
 
-- **The work is on the branch `claude/youthful-lovelace-81yw8i`** (14 December): every line folded there, to D481
-  (D482). A pull request to `main` waits for the user. Base work on it, or on a branch from it named here.
-  **`claude/new-features`** (16 December): D483 on.
+- **`main` holds everything to D653** (20 December, joined at the user's wish; a Mac build made from it). Work on
+  **`claude/new-features`**; join into `main` only when the user asks. The Galaxy Studio's session is not in yet.
 - **The interface review** (D485, D493, `docs/research/ui-review/`): 2,017 points; built to D622; 2 left (the Galaxy Studio's) (plan:
   `docs/UI_REVIEW_PLAN.md`, D486). Check a screen there first.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D651.**
+  trying a thing again. **The next number is D654.**
 - No pull requests unless the user asks.
 - **Checklist**: not wanted (19 December).
 
@@ -78,7 +77,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - Posters of own maps: the picture alone, any size, zoomable (D354, D360, D375).
 - **The terrain view matters most to the user** (the Earth's: D355 to D360; planets' close-ups: D433). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
-- **Story line** (plan D377, `docs/STORYLINE_PLAN.md`): all built (D378, D379, D623 to D650). **Little weight on
+- **Story line** (plan D377, `docs/STORYLINE_PLAN.md`): all built (D378, D379, D623 to D652). **Little weight on
   alternative timelines** (the user, 9 December).
 - **Disasters**: done (D361–D367); pictures: `docs/research/disasters/`.
 - **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps done (D381, D382, D384 to D386);

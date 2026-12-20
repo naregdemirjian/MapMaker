@@ -71,8 +71,8 @@ frame's galaxy as a quick still (32 samples on the working view's maps, D434), a
 frame; one picture a frame for every layer that shows it, and a frame whose camera, galaxy and look are the last one's
 takes it as it is: a still camera (every shot made now) draws the galaxy once for the shot, one exposure. The maps are
 painted once an export (`GalaxyVolume.finalAim`: a begun final picture aimed at the next frame). An older shot whose
-camera moves would need a picture a frame (films were cut on 20 December: hours a second), so it takes Draft unless
-chosen. *The choice* ("you are told once", the plan's way): Export page › Output quality › **The galaxy**: Draft (as
+camera moves would need a picture a frame (hours a second of film here), so it takes Draft unless chosen; films through
+the final path with one exposure are step 17b's (brought back by the user the same day). *The choice* ("you are told once", the plan's way): Export page › Output quality › **The galaxy**: Draft (as
 today), Quick, Good, Best, galaxy maps only; absent, Good; a first-day note. Draft keeps each frame's `still` exactly.
 *SVG frames*: the galaxy a picture layer of its own on its sky ("The galaxy (a picture)"), the marks above as shapes.
 
@@ -101,7 +101,8 @@ timed out waiting for the map to sharpen after Apply, on the code before this pa
 Looked at the Export page, frames, layers and files (`step-6b/`).
 
 **Left** (the plan as trimmed on 20 December): 6d, Stop and Resume, a plain progress label (a shot's first frame waits
-for its galaxy without a step of its own), the map's photograph. Controls left for after the overhaul: none is 6b's.
+for its galaxy without a step of its own), the map's photograph; 17b, simple films (a moving camera's frames with one
+exposure and grain). Controls left for after the overhaul: none is 6b's.
 
 ### D909. The Galaxy Studio, step 6a: one final path for renders, posters and zoomable pictures; pieces that match the whole; the studio and a big picture sharing the card (20 December 2026)
 
@@ -507,6 +508,93 @@ another galaxy never ends (one galaxy's maps on the card at a time; older, the p
 
 **Checked:** type check; `npm test`; the build; test browser: stills (9 identical), studio, keys, agree, drag, slices
 (new); pictures in `docs/research/galaxy-studio/step-2b/`.
+
+### D653. All the work joined into `main`; the Mac build; the desktop test opens the folded lists (20 December 2026)
+
+**Why.** The user: join this work into the main version and make a Mac build to try it (the Galaxy Studio's session
+left out for now).
+
+**Joined.** `main` had nothing the branch lacked: moved forward to the branch (D652), with the two waiting pull
+requests' work (the Lovelace branch and the `left_face` fix), already in it.
+
+**The Mac build** (`mac.yml` on `main`): built, the installer made, the globe through Metal passed; the desktop test
+failed at its second step: it clicked the Countries tab, but in a small window the lists' column is folded to a strip
+at the side (D527), so the tab was not there. The app is right; the test predates the folding. Now the test opens the
+strip first where it is folded (`openTab`). Run here on Linux (a virtual screen, 1,180 × 760): 9 of 9 steps (the
+"window made full" check left out there only: a virtual screen has no window manager); before the change it failed
+the same way as on the Mac.
+
+**Second Mac run:** past that, the size step failed: Ctrl+Plus stayed at 100 %. The Mac runners' screens are 1,024 ×
+768, and since D503 110 % is offered only where the screen has room for the smallest layout at it: right again. The
+test now reads the screen's room (else Ctrl+Plus stays at 100 % and Ctrl+Minus goes to 90 %). Run here on a virtual
+1,024 × 768 screen: 9 of 9.
+
+**Third Mac run:** the desktop test 9 of 9; the globe through Metal failed once at the app's start (Playwright's launch
+timed out with the app already serving; it passed in the two runs before), and passed on re-running that job: the run
+green (run 50599614408, its installer "Map Maker 0.2.0 arm64.dmg").
+
+**Checked.** The desktop test as above, at 1,180 × 760 and 1,024 × 768; the Mac build on `main`, green.
+
+### D652. The two story line faults D651 left: names through stems where meetings crowd; the example's Dadu (20 December 2026)
+
+**Why.** The user: "just quickly fix those small things now" (D651's "Left").
+
+**Stems through names (mended).** Where three or four meetings fall within a name's width (the Mongols example's Kiev,
+Mongol Empire, Volga Bulgaria and Sarai, wrapped and true to time), a name farther out had nowhere its stem would miss
+the names nearer the line: stems are where their stops are. Now, where no place leaves a name's stem clear, a name
+nearer the line that the stem would run through slides along off it (just past the stem, its own stem still under its
+words, at least 4 px in), if it meets nothing there and covers no other stem; names of earlier clusters on the line too
+(`nudge`, `earlier`). And a name prefers a place where it lies over no stem of a name placed farther out
+(`coversStem`, after "its own stem clear", before the rest), and slides along for it.
+
+**Measured** in the test browser, the Mongols example's Journeys (1,916 × 1,118), the chart and the characters across,
+wrapped and true to time, each at fit and four steps closer (20 views), before → after: stems through place names
+10 → 0; stems through any name 55 → 12 (the 12 are bundled names on "Other events", at one zoom of across and one of
+wrapped); bends through names 51 → 32; names overlapping 0 → 0.
+
+**Dadu (mended, the example only).** Kublai's court read "Zhongdu": the old Jin capital stayed on the map, nearer the
+meeting than Dadu. Zhongdu now leaves the map in 1267, when Dadu is built beside its ruins.
+
+**Checked.** `test/story-journey-lines.test.ts` (+1: four and five meetings within a name's width, no stem through a
+name, none overlapping, every stem under its name; fails without the change); `test/example-mongols.test.ts` (Kublai
+and Marco Polo meet at Dadu); type check; `npm test`; build. Pictures: `e652/names-before-after.png`.
+
+**Left.** The 12 bundled-name stems above (old: also there, more of them).
+
+### D651. The four browser suites after the story line and flat maps steps (D623–D650); meeting names kept apart (20 December 2026)
+
+**Plan.** Run the four browser suites on one snapshot of the commit after the story line steps (D623–D650) and flat maps
+steps (D631–D647); mend what fails. With them the two story line faults D649 and D650 left open.
+
+**The suites.** Workflows 134 of 134, vertical slice 25 of 25, city maps 11 of 11, star map 20 of 20, on the first
+run: nothing failed, so nothing in the tests or the app was changed for them. No test browser or service of an earlier
+run was on the suites' ports (4395, 4396, 4399): three services of earlier helpers' scratch tours were still running
+on 4810–4812, apart from them.
+
+**Meeting names piled up (D649 left; mended).** On the Journeys view ("A line for: Each character", the Mongols
+example), meetings close together stacked their place names one over another on the side above the bundle (the only
+side they were allowed: the lines that come in run under it), each stem running through the names nearer the line
+(Kiev, Mongol Empire and Sarai 1242; Almaliq and Samarkand; Sarai twice). Now a meeting's name may also go on the other
+side, past the lines that come in under the band (`SLEvent.under`: their number × their spacing, half a stop and a
+stem), and goes there where it would stack or its stem cross a name; above stays first where it is free. A name below
+starts its stem at the band's edge. Where a name below lies where the lines come in or leave, they run on under the
+band past it and then bend (`meetAt`), not through it; never past the host line's end, nor so far that the bend back
+runs through a name of the line's own (it is steeper there). Names above only, or Columns: as before (all above).
+Measured on the Mongols example (D649's steps, 1,916 × 1,118): stems through place names across 4 → 0, two steps
+closer 3 → 0, wrapped 4 → 1, true to time 8 → 2; place names overlapping 0; down the page 0 as before.
+
+**Dropping an event onto a character's line (D650 left; checked, no fault).** In the test browser, "Karakorum walled"
+dragged from Other events onto Subutai's line: the tip "1 January 1235 · onto "Subutai"", Subutai ticked as taking
+part, the stop on his line; one Ctrl+Z takes it back (no one ticked).
+
+**Checked.** `test/story-journey-lines.test.ts` (+1: four meetings close together, names on both sides, no stem
+through a name, none overlapping, the names below past the band and clear of the next line, no bend through a name,
+names above only kept above; it fails without the change); type check; `npm test`; build. Pictures: before, D649's
+`story/9-journeys/after-3-characters-closer.png`; after, `e651/story/` (journeys chart, across, closer, wrapped, true
+to time, the drop).
+
+**Left.** Wrapped and true to time still have one and two stems through a place name where three meetings fall within
+a name's width; the example's Dadu still reads "Zhongdu" (D625).
 
 ### D650. Story line step 10: what-ifs as forks, "A line for: Each branch"; the Branches chart is ready (20 December 2026)
 

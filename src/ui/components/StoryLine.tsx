@@ -1356,7 +1356,8 @@ export function StoryLine() {
         onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (p) openMenu(e, [{ label: `Go to ${p.date || 'its date'}`, run: () => store.setTime(dayOf(p.t0)) }, { label: 'Show them on the map there', run: () => { store.setTime(dayOf(p.t0)); store.setPage('map'); } }], `${p.who.join(', ')} at ${p.place}`); }}>
         <title>{tip}</title>
         <rect x={x.x0 - r} y={y0 - r} width={x.x1 - x.x0 + 2 * r} height={y1 - y0 + 2 * r} rx={r} fill={ink} fillOpacity={0.08} stroke={ink} strokeOpacity={0.45} strokeWidth={1.2} />
-        {first && st.names.stemShow && <line x1={x.at ?? x.labelX} y1={x.y + x.side * r} x2={Math.max(rr.x0 + 4, Math.min(rr.x1 - 4, x.at ?? x.labelX))} y2={x.side < 0 ? rr.y1 : rr.y0} stroke={colour(st.names.stemColor)} />}
+        {/* (D651) A name below starts its stem at the band's edge, not across the lines that came in under it. */}
+        {first && st.names.stemShow && <line x1={x.at ?? x.labelX} y1={x.side < 0 ? y0 - r : y1 + r} x2={Math.max(rr.x0 + 4, Math.min(rr.x1 - 4, x.at ?? x.labelX))} y2={x.side < 0 ? rr.y1 : rr.y0} stroke={colour(st.names.stemColor)} />}
         {first && label(x, l, false)}
       </g>
     );
