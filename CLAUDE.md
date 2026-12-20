@@ -82,7 +82,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
   alternative timelines** (the user, 9 December).
 - **Disasters**: done (D361–D367); pictures: `docs/research/disasters/`.
 - **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps done (D381, D382, D384 to D386);
-  its "later" list (`docs/FLAT_MAPS_LATER_PLAN.md`) built, D631 to D647, but three costly steps.
+  its "later" list (`docs/FLAT_MAPS_LATER_PLAN.md`) built, D631 to D647 (three costly steps not wanted, 20 December).
 - **City maps** (design D387 to D389, `docs/CITY_MAPS_PLAN.md`): steps C0 to C6 done (D390–D427); since then
   speed, part exports, its test `e2e/city-maps.e2e.ts` (D428–D431). Real cities: `docs/research/city-maps/real/`.
 - **The globe** (D443 to D448, `docs/GLOBE_PLAN.md`): done. 60 fps first. A program reads 16 pictures at most
