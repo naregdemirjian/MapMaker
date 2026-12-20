@@ -120,14 +120,17 @@ try {
   // (D503, comfort-1, -2, -8) The interface size: the window zooms itself, its own buttons as tall as the top bar.
   await step('Ctrl+Plus, Ctrl+Minus and Ctrl+0 size the whole window, also while typing; kept on this computer', async () => {
     const zoom = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomFactor());
+    // (D653, D503) 110 % only where the screen has room for the smallest layout at it (the Mac runners' screens are
+    // 1,024 × 768: none there): else Ctrl+Plus stays at 100 % and Ctrl+Minus goes to 90 %.
+    const room = await page.evaluate(() => screen.availWidth / 1.1 >= 1000 && screen.availHeight / 1.1 >= 640);
     await page.getByTestId('search').click();
     await page.keyboard.press('Control+=');
     await page.waitForTimeout(300);
-    assert.ok(Math.abs(await zoom() - 1.1) < 0.001, `110 % (${await zoom()})`);
+    assert.ok(Math.abs(await zoom() - (room ? 1.1 : 1)) < 0.001, `${room ? 110 : 100} % (${await zoom()})`);
     assert.equal(await page.getByTestId('search').inputValue(), '', 'nothing typed into the box');
     await page.keyboard.press('Control+-');
     await page.waitForTimeout(300);
-    assert.ok(Math.abs(await zoom() - 1) < 0.001, `100 % (${await zoom()})`);
+    assert.ok(Math.abs(await zoom() - (room ? 1 : 0.9)) < 0.001, `${room ? 100 : 90} % (${await zoom()})`);
     await page.keyboard.press('Control+=');
     await page.keyboard.press('Control+0');
     await page.waitForTimeout(300);

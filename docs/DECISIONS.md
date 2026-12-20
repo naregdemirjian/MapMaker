@@ -76,7 +76,12 @@ strip first where it is folded (`openTab`). Run here on Linux (a virtual screen,
 "window made full" check left out there only: a virtual screen has no window manager); before the change it failed
 the same way as on the Mac.
 
-**Checked.** The desktop test as above; the Mac build again on `main`.
+**Second Mac run:** past that, the size step failed: Ctrl+Plus stayed at 100 %. The Mac runners' screens are 1,024 ×
+768, and since D503 110 % is offered only where the screen has room for the smallest layout at it: right again. The
+test now reads the screen's room (else Ctrl+Plus stays at 100 % and Ctrl+Minus goes to 90 %). Run here on a virtual
+1,024 × 768 screen: 9 of 9.
+
+**Checked.** The desktop test as above, at 1,180 × 760 and 1,024 × 768; the Mac build again on `main`.
 
 ### D652. The two story line faults D651 left: names through stems where meetings crowd; the example's Dadu (20 December 2026)
 
