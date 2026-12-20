@@ -61,6 +61,48 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D640. The round trip: Edit in…, files kept linked and in sync, Linked files (flat maps step 5; 20 December 2026)
+
+**Why.** The plan's step 5: a picture or a sent map worked on in another program comes back without bringing it in by
+hand each time; a sent file can follow the map.
+
+**What.**
+- **Edit in…** (a picture's Properties): a copy in the project's `linked` folder (the project's own files are named by
+  their content and never change), opened in the computer's program for its kind or a program chosen once through the
+  system's picker (Electron's in the desktop app; PowerShell, `osascript` or zenity in the browser version) and kept
+  for every project. Saved there, the map takes it in within a few seconds: a new project file, one step of Undo, the
+  width kept and the height following new proportions. Pictures only (not videos).
+- **Send to…**: ticks "Keep linked" and "Keep in sync" (off unless chosen). Kept linked, a PSD or SVG saved elsewhere is
+  said with "Bring in what's new": the Bring in window with only what was added (D632's where-file leaves out what was
+  sent; shapes brought before are left out by their signature); a picture layer brought before and painted further puts
+  its new pixels and box in place of the old (one step, no window). Kept in sync: sent again into the same folder and
+  names 3 s after the map last changed (a signature of the map's own rows, not other maps'), written beside and put in
+  place at the end, and **never over a file saved elsewhere since Map Maker wrote it** (the service refuses; "Send
+  again" asks first, then writes over it).
+- **Linked files…** (File menu, Send to…): each file, how it stands (as Map Maker wrote it; saved elsewhere at a time;
+  gone), Open (in a program of the list), Show in folder, Bring in what's new, Send again, Keep in sync, Stop linking.
+  The note: Photoshop and Illustrator do not reload a changed file; After Effects does.
+- The service: `linked.json` in the project folder (not in Undo; a project without it loads as before); the page asks
+  every 2 s while the project has links (no push channel), the service answers with each file's time and size; a
+  change is claimed once (two windows do not take it twice; a window open only to look leaves it). Programs start only
+  from Map Maker's own page (a request from another web page is refused) and only from the picker's list.
+- Mended: the system opener (`xdg-open` missing on a bare Linux) stopped the service with an unheard error.
+
+**Checked.** Unit tests (6): states, the map's signature, the store (copy, claim once, nothing outside its folder,
+a file saved and not yet taken in not written over), programs (named, started with the file, a missing one said), the
+service end to end (opened by the desktop opener and by a chosen program, another site refused, file read back with
+its state, sent again into place, 409 over a saved file, `force`), a PSD brought back three times (only the added layer;
+nothing new; painted further put in place within a pixel). `npm test` 1,446 pass. Test browser at 1,916 × 1,118
+(`flat/5-round-trip/`): Edit in… opened the copy (a stand-in opener noted it); a script saved an edited PNG: on the map
+2 s later, Undo named it. Sent to Photoshop kept linked and in sync: a road added, the PSD written again 7 s later; a
+script added a layer "Trees" as Photoshop would: told, only Trees offered, back **0.00 m** off; another road: the PSD
+left as it was; Trees painted wider: its picture 1,560 m wide at its new middle, exact, no window; Send again asked,
+then wrote; the PSD then held "Your pictures › Trees".
+
+**Not checked.** Photoshop, Illustrator, Krita and the desktop app's picker and opener themselves (none here); Windows
+and the Mac pickers. **Left**: SVG layers brought before and changed are left out, not changed in place; a link whose
+file is renamed elsewhere is lost ("gone"); sync uses the date shown when it was sent.
+
 ### D638. Send to… a game engine: a Tiled map, 16-bit heights, a mask per kind of land (flat maps step 7b; 20 December 2026)
 
 **Why.** The plan's 7b: a map made here, used in Godot, Unity or Unreal. Godot and Unity read Tiled maps through their

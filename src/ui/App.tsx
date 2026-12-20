@@ -4,6 +4,8 @@ import { CalendarDialog } from './components/CalendarDialog.tsx';
 import { StatisticsDialog } from './components/StatisticsDialog.tsx';
 import { FlatSendDialog } from './components/FlatSend.tsx';
 import { FlatBringInDialog } from './components/FlatBringIn.tsx';
+import { LinkedFilesDialog, EditInDialog } from './components/FlatLinked.tsx';
+import { watchLinks } from './linked.ts';
 import { FlatLibraryDialog } from './components/FlatLibrary.tsx';
 import { FlatLookDialog } from './components/FlatLooks.tsx';
 import { ColourSwatches } from './components/ColourSwatches.tsx';
@@ -155,6 +157,8 @@ export function App() {
     window.addEventListener(TILES_MISSING, said);
     return () => window.removeEventListener(TILES_MISSING, said);
   }, []);
+  // (D640) The linked files of the project open: asked after every two seconds while there are any.
+  useEffect(() => watchLinks(), []);
   useEffect(() => {
     s.loadApp().catch((e: Error) => s.toast(`Cannot reach the Map Maker service: ${e.message}`, 'error'));
     // The app's say in the shared routing of keys (keys.ts, D497), which decides whose each key is: with a window, a
@@ -398,6 +402,8 @@ export function App() {
       {s.dialog === 'statistics' && <StatisticsDialog />}
       {s.dialog === 'flat-send' && <FlatSendDialog />}
       {s.dialog === 'flat-bring' && <FlatBringInDialog />}
+      {s.dialog === 'flat-linked' && <LinkedFilesDialog />}
+      {s.dialog === 'flat-edit-in' && <EditInDialog />}
       {s.dialog === 'flat-library' && <FlatLibraryDialog />}
       {s.dialog === 'flat-look' && <FlatLookDialog />}
       {s.dialog === 'branches' && <BranchesDialog />}

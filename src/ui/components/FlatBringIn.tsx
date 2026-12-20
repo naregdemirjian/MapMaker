@@ -66,6 +66,7 @@ function BringOne({ b, more, view, onClose }: { b: Brought; more: number; view: 
     try {
       // Pictures first: each one added to the project as a file of its own.
       const pics = rows.filter((r) => choices.get(r.key)?.as === 'picture').flatMap((r) => rowShapes(b, r).map((sh) => ({ sh, layer: b.layers[r.layer].name })));
+      const pics0 = pics;
       for (const [i, { sh, layer }] of pics.entries()) {
         if (!sh.pic || sh.pic.file) continue;
         const blob = sh.pic.data ? await pngOf(sh.pic.data, sh.pic.pw!, sh.pic.ph!) : sh.pic.href ? await (await fetch(sh.pic.href)).blob() : null;
@@ -78,6 +79,16 @@ function BringOne({ b, more, view, onClose }: { b: Brought; more: number; view: 
       const plan = bringPlan(b, rows, choices, place, f, kinds);
       const ids = store.execute((w) => bringIn(w, spaceId, plan, `Bring in ${b.file}`, (t) => ontoHere(w, t)));
       if (ids) {
+        // (D640) A linked file: what came in noted, so that the next time it is not offered again.
+        const hooks = bringPending()?.hooks;
+        if (hooks?.after) {
+          const shapes = rows.filter((r) => { const a = choices.get(r.key)?.as; return a && a !== 'leave'; }).flatMap((r) => rowShapes(b, r));
+          const byFile = new Map<string, string>();
+          for (const id of ids) { const t = store.world?.get('flat_thing', id); if (t?.kind === 'picture') { const file = (JSON.parse(t.props) as { file?: string }).file; if (file) byFile.set(file, id); } }
+          const pics: Record<string, string> = {};
+          for (const { sh, layer } of pics0) if (sh.pic?.file && byFile.has(sh.pic.file)) pics[layer] = byFile.get(sh.pic.file)!;
+          void hooks.after(b, { shapes, pics });
+        }
         // (Chosen, so that it can be moved, turned or sized as one.)
         if (ids.length <= 20000) chooseFlat(ids);
         store.result(`Brought in ${ids.length.toLocaleString('en')} thing${ids.length === 1 ? '' : 's'} from ${b.file}${plan.layers.length ? `, on ${plan.layers.length} new layer${plan.layers.length === 1 ? '' : 's'}` : ''}${plan.skipped ? ` (${plan.skipped} left out: drawn twice alike, too few points, or a name with no words)` : ''}. Undo takes it all back.`);

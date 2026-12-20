@@ -105,6 +105,8 @@ export type DialogName =
   | 'galaxy-studio'
   | 'flat-send'
   | 'flat-bring'
+  | 'flat-linked'
+  | 'flat-edit-in'
   | 'flat-library'
   | 'flat-look'
   | 'getting-started'
