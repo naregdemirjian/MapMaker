@@ -1,6 +1,7 @@
 // Renders a shot frame by frame, pass by pass, offscreen at the exact output size, and streams the
 // pixels to the data service, which writes the image sequences. Frames are pure functions of
 // (project state, shot, frame number): nothing depends on the screen, the window or timing.
+import { mapFiles } from '../domain/flat-pack.ts';
 import { Api } from '../ui/api.ts';
 import type { World } from '../world-model/world.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
@@ -27,7 +28,6 @@ import { groupStyle } from '../domain/group-looks.ts';
 import { shotLooksAt } from './shot-looks.ts';
 import { isFeatureKind } from '../render-engine/feature-style.ts';
 import { preloadImages, prepareVideos, preloadAnimations, imageNow } from '../render-engine/assets.ts';
-import { thingsOf } from '../domain/flat.ts';
 import { makeLocator, wantsLocator } from './locator.ts';
 import { basemapSourceOf, loadBasemap, loadBasemapDetail, loadDatasetRecords, DEFAULT_BASEMAP_STYLE, type Basemap, type BasemapStyle } from '../render-engine/basemap.ts';
 import { shown, minLakeKm2, terrainLook, seaLevelPoints, planetOf, sculptOf, terrainSourceOf, isSpaceMap, spaceSettingsOf, isPaleoEarth, calendarOfSpace, simOf, statisticsOf } from '../world-model/world-settings.ts';
@@ -620,7 +620,7 @@ export async function preloadShot(world: World, shot: ShotSettings, frame: numbe
   const fills = [...looked.all('entity').map((e) => entityStyle(e).fill), ...looked.all('entity_group').map((g) => groupStyle(g).fill)].filter((f): f is NonNullable<typeof f> => !!f?.asset);
   const iconPictures = looked.all('entity').map((e) => entityStyle(e).icon?.asset);
   // A flat map's own pictures, animations, videos and symbols' pictures (D386).
-  const flat = isFlatMap(world.get('map_space', shot.spaceId)) ? thingsOf(world, shot.spaceId).filter((t) => (t.kind === 'picture' || t.kind === 'symbol') && t.props.file).map((t) => String(t.props.file)) : [];
+  const flat = isFlatMap(world.get('map_space', shot.spaceId)) ? mapFiles(world, shot.spaceId) : [];
   const flatVideos = flat.filter((f) => /\.(mp4|webm|mov)$/i.test(f));
   await preloadImages([eventsBoxOf(shot.eventsBox).image, ...fills.filter((f) => f.kind === 'image').map((f) => f.asset), ...iconPictures, ...flat.filter((f) => !flatVideos.includes(f))]);
   await preloadAnimations(flat);

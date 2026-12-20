@@ -2,6 +2,8 @@
 import type { RowDiff } from '../world-model/schema.ts';
 import type { Snapshot } from '../world-model/world.ts';
 import type { LinkView, LinkStat } from '../server/linked.ts';
+import type { LibraryPack } from '../server/library.ts';
+export type { LibraryPack };
 export type { LinkView, LinkStat };
 export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null; undoSeq?: number | null; redoSeq?: number | null }
 export interface ProjectInfo { id: string; name: string; dir: string; modified: string; ownThumb?: boolean }
@@ -99,6 +101,16 @@ export const Api = {
   projectDetails: (id: string) => call<ProjectDetails>('GET', `${p(id)}/details`),
   revealProject: (id: string) => call<{ ok: boolean }>('POST', `${p(id)}/reveal`),
   showProjectsFolder: () => call<{ ok: boolean }>('POST', '/api/projects-folder'),
+  /** (D646) The shared library: the packs every project sees. */
+  library: () => call<LibraryPack[]>('GET', '/api/library'),
+  libraryPack: async (file: string): Promise<string> => {
+    const res = await fetch(`/api/library/${encodeURIComponent(file)}`);
+    const text = await res.text();
+    if (!res.ok) { let msg = res.statusText; try { msg = JSON.parse(text).error ?? msg; } catch { /* plain */ } throw new ApiError(res.status, msg); }
+    return text;
+  },
+  saveLibraryPack: (name: string, text: string) => call<{ file: string }>('PUT', `/api/library?name=${encodeURIComponent(name)}`, undefined, new Blob([text])),
+  showLibraryFolder: () => call<{ ok: boolean }>('POST', '/api/library/folder'),
   /** (D440) A project is open: the desktop app's window, small while it showed the projects alone, is made full. */
   windowFull: () => call<{ ok: boolean }>('POST', '/api/window'),
   deletedProjects: () => call<DeletedProject[]>('GET', '/api/deleted'),

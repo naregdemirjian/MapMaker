@@ -61,39 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
-### D642. Story line step 7: the Columns and Bars shapes; Columns and Lifespans charts ready; wrapped rows as tall as their contents (20 December 2026)
+### D646. Packs, more: the user's maps as starts, pictures and picture patterns in packs, a shared library (flat maps step 9; 20 December 2026)
 
-**Why**: the plan's step 7 (D377's pictures): a column for each people with its events written beside it, and lives
-or reigns as bars, Priestley's way. Two faults of D636 were cheap to mend with it.
+**Why.** The plan's step 9, and the answer to town starts (D387: no whole town from one button): towns become starts
+only when the user saves their own.
 
-**What**:
-- **The look's Shape** (`layout.form`: Lines, the old way and the default; Columns; Bars), in the design panel's Layout
-  and the ☰ menu (one undo step each). A missing field is Lines, so kept story lines are unchanged.
-- **Columns**: every name on one side of its line, beside the event; across, text starts at the event. A name that
-  would be pushed far by its neighbours slides along the line with a slanted leader instead. A line that parts from
-  its group writes on its far side. Cards are drawn without a box (text in the column).
-- **Bars**: an event that lasts is a bar on its line, filled in its colour, the name (and date, if it fits) inside.
-  Too short for its name: the name beside it as before. Moments while a bar runs sit on the bar's line and cut the
-  name short before them. Bars do not nest one in another (each its own lane).
-- **Charts**: Columns (paper, groups, time down, Columns shape, cards shown) and Lifespans (paper, who takes part,
-  Bars) are ready. Lifespans is meaningful now: who takes part already gives each person a line. Branches waits.
-- **Wrapped rows** (D636's faults): each row is as tall as what is drawn in it (`rowBands` in `story-turn.ts`), not
-  the whole line's height; placed pictures and notes count in their row, and every row is cut at its own band.
+**What.**
+- **Save this map as a start…** (Library window): the flat map whole (settings, look, ground and the ground of years,
+  every thing, those kept by the square kilometre too) kept in the library under a name. The gallery's Start with row
+  shows them after the plain-land starts (D635) under "Yours", with those of the shared library ("· shared"). A new map
+  from one is a copy at the start's size (the size boxes give way to "Its own size"), under new numbers, one undo.
+  Kinds of the user's own it uses go with it: added where the project lacks them, and an app's kind as the start had
+  it where the project never changed it; what the project made or changed stays. Its own look likewise.
+- **Pictures in the library**: "Keep in the library…" in a picture's settings; a click in the library puts it in the
+  Pictures tool.
+- **Picture patterns**: a land kind's Pattern can be "A picture of my own", repeated every "One picture across" metres,
+  fixed to the ground; under 2 px a repeat the colour alone. Shown in the legend; loaded before posters, sendings, shots.
+- **Packs of version 2** carry the files their kinds, stamps, starts and pictures name (base 64, found by the files'
+  hash names); brought in, each file is put in the project first under the same name. Version 1 packs read as before;
+  an older app reads a version 2 pack's kinds and stamps and leaves the rest.
+- **The shared library**: a folder `Library` beside the projects. "Save to the shared library…", a list in the Library
+  window with Bring in, Show the folder; packs dropped there by hand show too.
+- **Fault mended on the way**: copying a map left behind its things kept by the square kilometre (a city's houses,
+  streets, land) and its ground of years; deleting one left them in the file. Both now go with the map.
+- Fonts are not carried (licences). Districts drawn with the border pen and shots are not part of a start.
 
-**Checked** (test browser, 1,916 × 1,118, Mongols and an invented history of four lives; no page errors):
-- Mongols by groups, down, Columns: stems or bends through names 1 and 0 (Lines before: 0 and 2).
-- Wrapped by groups: drawn height 3,623 → 2,323 px, three rows, nothing overlapping the next row.
-- Four lives: the Lifespans chart gives 6 bars with names inside; one story true to time stacks them Priestley's way;
-  Columns down works; undo three times brings back the old look.
-- Unit tests: 6 new (`test/story-shapes.test.ts`); type check, `npm test`, build clean.
-- Pictures: `story/7-columns-bars/` in the session's scratch folder (before from the commit before).
+**Checked.** Type check; `npm test` 1,467: 1,466 pass, the one failure the planet history's speed limit under load
+(21 s; passes alone); 7 new tests (start made, used, undone, through a pack into two other projects; version 1 and 2
+packs; pictures; copy and delete with packed things; the shared folder); build. Test browser, 1,916 x 1,118: a town
+with a brick-pattern square and a crest, saved as a start and to the shared library, a second project's gallery
+showing it, the new map with all 157 things, the crest and the bricks served there, the pack brought in. Pictures:
+flat/9-packs/.
 
-**Known**: Bars is busier than Lines on a dense history (Mongols in one story: stems through names 17 → 41) since
-the boxes become bars and names need room; in one story a moment sits on the first bar over it, even another
-person's. The crossing count treats slanted leaders roughly.
-
-**Tried and not kept**: the name of a short bar after its end, on the line (text on the line); a moment on the bar
-covering the date inside (the name now stops before it).
+**Not done.** Deleting a pack from the shared library (in its folder, by hand); a start's size cannot be changed as it
+is made; picture patterns not checked in the SVG and GeoPackage sendings.
 
 ### D645. Premiere and Resolve the quick way: picture sequences with a plain note; Send to… fits (flat maps step 10a; 20 December 2026)
 
@@ -147,6 +148,40 @@ Export data: **GDAL 3.12 reads the GeoPackage's layers as EPSG:4326 within 2.34�
 view, true on the globe of the map); it is not drawn in shots or posters of the wider map. A locator of a city that
 moves is made again only when the link changes. GDAL's GeoPackage checker was not run (no Python GDAL here; pyogrio read
 it). Not built: 4b (the shot flying down), a frame for a country's whole land.
+
+### D642. Story line step 7: the Columns and Bars shapes; Columns and Lifespans charts ready; wrapped rows as tall as their contents (20 December 2026)
+
+**Why**: the plan's step 7 (D377's pictures): a column for each people with its events written beside it, and lives
+or reigns as bars, Priestley's way. Two faults of D636 were cheap to mend with it.
+
+**What**:
+- **The look's Shape** (`layout.form`: Lines, the old way and the default; Columns; Bars), in the design panel's Layout
+  and the ☰ menu (one undo step each). A missing field is Lines, so kept story lines are unchanged.
+- **Columns**: every name on one side of its line, beside the event; across, text starts at the event. A name that
+  would be pushed far by its neighbours slides along the line with a slanted leader instead. A line that parts from
+  its group writes on its far side. Cards are drawn without a box (text in the column).
+- **Bars**: an event that lasts is a bar on its line, filled in its colour, the name (and date, if it fits) inside.
+  Too short for its name: the name beside it as before. Moments while a bar runs sit on the bar's line and cut the
+  name short before them. Bars do not nest one in another (each its own lane).
+- **Charts**: Columns (paper, groups, time down, Columns shape, cards shown) and Lifespans (paper, who takes part,
+  Bars) are ready. Lifespans is meaningful now: who takes part already gives each person a line. Branches waits.
+- **Wrapped rows** (D636's faults): each row is as tall as what is drawn in it (`rowBands` in `story-turn.ts`), not
+  the whole line's height; placed pictures and notes count in their row, and every row is cut at its own band.
+
+**Checked** (test browser, 1,916 × 1,118, Mongols and an invented history of four lives; no page errors):
+- Mongols by groups, down, Columns: stems or bends through names 1 and 0 (Lines before: 0 and 2).
+- Wrapped by groups: drawn height 3,623 → 2,323 px, three rows, nothing overlapping the next row.
+- Four lives: the Lifespans chart gives 6 bars with names inside; one story true to time stacks them Priestley's way;
+  Columns down works; undo three times brings back the old look.
+- Unit tests: 6 new (`test/story-shapes.test.ts`); type check, `npm test`, build clean.
+- Pictures: `story/7-columns-bars/` in the session's scratch folder (before from the commit before).
+
+**Known**: Bars is busier than Lines on a dense history (Mongols in one story: stems through names 17 → 41) since
+the boxes become bars and names need room; in one story a moment sits on the first bar over it, even another
+person's. The crossing count treats slanted leaders roughly.
+
+**Tried and not kept**: the name of a short bar after its end, on the line (text on the line); a moment on the bar
+covering the date inside (the name now stops before it).
 
 ### D640. The round trip: Edit in…, files kept linked and in sync, Linked files (flat maps step 5; 20 December 2026)
 

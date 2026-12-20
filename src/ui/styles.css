@@ -1616,6 +1616,11 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .flat-library .library-kind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; padding: 2px 0; }
 .flat-library .library-name, .flat-library .library-kind .muted { white-space: nowrap; }
 .flat-library .library-kind.gone .library-name { text-decoration: line-through; color: var(--muted); }
+/* (D646) Pictures in the library, starts, and the shared library. */
+.flat-library .library-thumb { width: 22px; height: 16px; object-fit: cover; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
+.flat-library .library-shared { border-top: 1px solid var(--line); padding-top: 8px; margin-bottom: 10px; }
+.flat-library .library-shared h4 { font-weight: 600; margin: 0 0 5px; font-size: 12px; color: var(--text2); }
+.flat-library .library-shared .library-kind { align-items: center; }
 /* Levels (D393), in the Layers panel; a thing's height, level and years in its settings. */
 .flat-levels { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
 .flat-level-row { display: flex; align-items: center; gap: 6px; padding: 2px 8px; }
@@ -2532,6 +2537,9 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 /* (start-72) A new flat map's size: width × height and the unit, in one row. */
 .flat-starts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .flat-starts > .muted { margin-right: 4px; }
+/* (D646) The user's own starts after the plain-land ones. */
+.flat-starts-own { display: contents; }
+.flat-starts-own > .muted { margin: 0 4px 0 8px; }
 .flat-size-row { display: flex; align-items: flex-end; gap: 8px; }
 .flat-size-row label { flex: 1; min-width: 0; }
 .flat-size-row label:last-child { flex: 0 0 auto; }

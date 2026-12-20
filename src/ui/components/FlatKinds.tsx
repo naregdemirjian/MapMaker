@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { Help } from './Help.tsx';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store.ts';
+import { Api } from '../api.ts';
+import { assetUrl, preloadImages } from '../../render-engine/assets.ts';
 import { flatOf, updateThing, thingById, type Thing } from '../../domain/flat.ts';
 import { ROOFS, roofOfKind } from '../../domain/flat-close.ts';
 import { kindsOf, addKind, changeKind, deleteKind, joinKind, resetKind, sizeForMap, overWater, meetsOf, KIND_BLOCKS, type KindBlock, type KindOf, type RoadClass, type Cover, type BuildingClass, type NameKind } from '../../domain/flat-kinds.ts';
@@ -91,8 +93,13 @@ function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id
       </>}
       {block === 'area' && <>
         <label>Colour<input type="color" value={hexOf(cover.fill)} onChange={(ev) => set({ fill: ev.target.value, own: true, film: undefined })} data-testid="kind-colour" /></label>
-        <label>Pattern<select value={cover.pattern} onChange={(ev) => set({ pattern: ev.target.value })} data-testid="kind-pattern">{PATTERNS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
-        {cover.pattern !== 'none' && <>
+        <label>Pattern<select value={cover.pattern} onChange={(ev) => set({ pattern: ev.target.value })} data-testid="kind-pattern">{PATTERNS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}<option value="picture">A picture of my own</option></select></label>
+        {/* (D646) A picture of the user's own, repeated: its size on the ground is one picture across. */}
+        {cover.pattern === 'picture' && <>
+          <PatternPicture value={cover.tile ?? ''} onChange={(tile) => set({ tile: tile || undefined })} />
+          <label title="How wide one picture is on the ground; it repeats every so far">One picture across<span className="with-unit"><LenInput min={0.1} max={100000} value={cover.spacing} onValue={(v) => set({ spacing: v })} testId="kind-tile-size" /></span></label>
+        </>}
+        {cover.pattern !== 'none' && cover.pattern !== 'picture' && <>
           <label>Pattern's colour<input type="color" value={hexOf(cover.mark)} onChange={(ev) => set({ mark: ev.target.value, treeEdge: ev.target.value, tree: mix(cover.fill, ev.target.value, 0.45), own: true })} /></label>
           <label>Spacing<span className="with-unit"><LenInput min={1} max={10000} value={cover.spacing} onValue={(v) => set({ spacing: v })} testId="kind-spacing" /></span></label>
         </>}
@@ -130,6 +137,21 @@ function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id
       <p className="muted small">Changes here reach everything of this kind. <Help text="Changes reach everything of this kind; a thing's own settings still win." /></p>
     </div>
   );
+}
+
+/** (D646) The picture a kind of land repeats: one of the user's own, put in the project. */
+function PatternPicture({ value, onChange }: { value: string; onChange: (file: string) => void }) {
+  const s = useStore();
+  const [busy, setBusy] = useState(false);
+  const upload = async (file: File | undefined) => {
+    if (!file || !s.projectId) return;
+    setBusy(true);
+    try { const r = await Api.uploadAsset(s.projectId, file); await preloadImages([r.file]); onChange(r.file); } catch (e) { s.toast((e as Error).message, 'error'); } finally { setBusy(false); }
+  };
+  return <div className="own-picture">
+    {value && <img className="flat-thumb" src={assetUrl(value)} alt="" data-testid="kind-tile-thumb" />}
+    <label className="file-button small">{busy ? 'Adding…' : value ? 'Another picture…' : 'Choose a picture…'}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} data-testid="kind-tile-upload" /></label>
+  </div>;
 }
 
 const BLOCK_OF: Partial<Record<Thing['kind'], KindBlock>> = { road: 'road', area: 'area', building: 'building', name: 'name' };

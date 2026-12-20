@@ -1,5 +1,6 @@
 // The flat maps' workspace (D381, D390): the building tools in a column at the left of Map Studio (the steps in
 // making order) with each step's options beside it, the look and Send to… along the top, the layers grouped by kind, and the properties of the map and of the thing chosen.
+import { savePicture } from '../../domain/flat-pack.ts';
 import { LenInput, LenField, useFieldUnit } from './LenInput.tsx';
 import { sideAlong } from '../flat-views.ts';
 import { useState } from 'react';
@@ -845,6 +846,8 @@ export function FlatThingProperties({ id }: { id: string }) {
         {t.props.file ? <Thumb file={String(t.props.file)} big /> : null}
         {/* (D640) The picture opened in a program of one's own; saved there, the map takes it in. */}
         {t.props.file && EDITABLE.test(String(t.props.file)) ? <button className="small" onClick={() => openEditIn(t.id)} title="Open it in Photoshop, Krita, GIMP or another program; save it there and the map takes it in" data-testid="flat-picture-edit-in">Edit in…</button> : null}
+        {/* (D646) Kept in the library: placed again from there, and carried in packs. */}
+        {t.props.file ? <button className="small" onClick={() => void keepPicture(t)} title="Into your library: placed again from there, in any map, and carried in packs" data-testid="flat-picture-keep">Keep in the library…</button> : null}
         {!t.props.pin && <>
           {t.props.on !== 'screen' ? <div className="two">
             <label>Width ({fu.short})<LenField min={0.1} value={Math.round(Number(t.props.w ?? 100) * 10) / 10} onCommit={(n) => { const w = num(String(n), 0.1, 1e7, 100), k = w / Number(t.props.w ?? 100); up({ w, h: Number(t.props.h ?? 100) * k }, 'Resize the picture'); }} testId="flat-picture-width" /></label>
@@ -917,6 +920,15 @@ export function FlatThingLooks({ id }: { id: string }) {
       <button className="small" onClick={() => s.set({ dialog: 'flat-look' })} data-testid="flat-looks-map-look">The map's look…</button>
     </div>
   );
+}
+
+/** (D646) A picture kept in the library under a name (its size on the ground with it). */
+async function keepPicture(t: { name: string; props: Record<string, unknown> }): Promise<void> {
+  const name = await store.askText('Keep in the library', 'Name of the picture', t.name || 'Picture', 'Keep');
+  if (!name?.trim()) return;
+  const ground = t.props.on !== 'screen' && !t.props.pin;
+  const id = store.execute((w) => savePicture(w, name, String(t.props.file), ground ? Number(t.props.w) || 0 : 0, ground ? Number(t.props.h) || 0 : 0));
+  if (id) store.result(`Kept “${name.trim()}” in your library.`);
 }
 
 function OwnPicture({ value, onChange }: { value: string; onChange: (file: string) => void }) {

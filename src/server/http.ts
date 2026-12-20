@@ -10,6 +10,7 @@ import { ProjectRegistry } from './projects.ts';
 import { writeGeoPackage, type GpkgLayerIn, type GpkgWritten } from './gpkg.ts';
 import { startJob, writeFrame, writeEncodedFrame, writeEncodedTiff, writeSvgFrame, writeVideoBytes, repeatFrame, finishJob, abortJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
 import { saveAsset, serveAsset } from './assets.ts';
+import { SharedLibrary } from './library.ts';
 import { PosterFile, TileSetFile, type PosterSettings } from '../export/poster-file.ts';
 import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRelief, saveRelief } from './foundations.ts';
 import { CloseupStore, CLOSE_TILE_LIMIT } from './closeups.ts';
@@ -160,6 +161,8 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
   /** (D640) Sendings into a linked file's folder: which link, and the map's signature as sent. */
   const linkSends = new Map<string, { link: string; sig?: string }>();
   const programs = new Programs(join(opts.projectsDir, '.programs.json'));
+  /** (D646) The shared library: packs every project sees, in a folder beside the projects. */
+  const library = new SharedLibrary(registry.root);
   const tileDir = opts.tileCacheDir ?? join(opts.projectsDir, '.terrain-tiles');
   const tileSource = opts.tileSource ?? TERRAIN_TILES;
 
@@ -350,6 +353,13 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     // The projects page (D372): the projects folder opened; Recently deleted listed, restored, emptied.
     if (parts[1] === 'window' && method === 'POST') { opts.windowFull?.(); return send(res, 200, { ok: true }); }
     if (parts[1] === 'projects-folder' && method === 'POST') { openInFileBrowser(registry.root); return send(res, 200, { ok: true }); }
+    // (D646) The shared library: its packs listed, one read, one saved (a name again: written over), its folder opened.
+    if (parts[1] === 'library') {
+      if (parts.length === 2 && method === 'GET') return send(res, 200, library.list());
+      if (parts.length === 2 && method === 'PUT') return send(res, 201, library.save(url.searchParams.get('name') ?? '', (await readBody(req, 2 * 1024 * 1024 * 1024)).toString('utf8')));
+      if (parts.length === 3 && method === 'GET') return sendText(res, 200, library.read(parts[2]));
+      if (parts.length === 3 && parts[2] === 'folder' && method === 'POST') { mkdirSync(library.dir, { recursive: true }); openInFileBrowser(library.dir); return send(res, 200, { ok: true }); }
+    }
     if (parts[1] === 'deleted') {
       if (parts.length === 2 && method === 'GET') return send(res, 200, registry.deleted());
       if (parts.length === 4 && parts[3] === 'restore' && method === 'POST') return send(res, 200, registry.restore(parts[2]));
