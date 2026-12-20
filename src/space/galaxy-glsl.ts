@@ -1487,7 +1487,7 @@ uniform vec2 u_ragDust;     // the dust that comes with the scattered light, and
   o = vec4(young, pink, tau, max(0.0, oldMod));`],
 ]);
 /** (D918) The dust that comes with the scattered new stars and with a starburst (the maps' units), chosen by eye. */
-export const RAGGED = { dust: 0.35, burstDust: 1.2 } as const;
+export const RAGGED = { dust: 0.35, burstDust: 3.0 } as const;
 export const MAP5G_FS = raggedMap(MAP5_FS);
 export const MAP5GR_FS = raggedMap(MAP5R_FS);
 /** Look 5's smooth share of the arms' young light at the default (look 4's), and the arms' old light (look 4's 0.35). */

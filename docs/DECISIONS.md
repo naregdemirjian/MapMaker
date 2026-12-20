@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D918. The Galaxy Studio, step 12a: ragged galaxies and starbursts (Kind past Sd, Lopsided, Where stars are born, the Lively starts); a ring or a burst no longer darkens the galaxy (20 December 2026)
+
+**Why.** The plan (D488), step 12 as trimmed on 20 December: ragged galaxies and starbursts in one part (old light apart,
+off-centre bars, star birth in the middle or scattered), one sheet beside photographs, judged by eye. With it D917's
+fault: a ring lowered the one exposure (the default spiral 7.7 → 5.0 with an outer ring). No question asked (PLAN §12).
+
+**What.** The Kind dial runs on to Sm and Im (`galaxy-ragged.ts`): the arms fade but one by Sm, all by Im (L9), the disc
+4 × thicker at Im (L13), its dust to half; the kind sets star birth (L4), the middle (L1), **Lopsided** and **Where stars
+are born** (two new dials in Shape's More settings, kept only where set). Lopsided moves the old disc's light off the
+middle (so the bar lies off centre) and the young light to another side; past Sd the old light drawn out and lumpy. Where
+stars are born shares the young light, its glowing gas and dust (L20) between the middle (a burst, more dust lifted, L23),
+the arms and clumps scattered over the disc (complexes, groups, clusters and glowing regions laid by its fall). Drawn by
+a map program of its own (`MAP5G_FS`, with rings `MAP5GR_FS`), only for a galaxy with a ragged part; the painter too
+(without clumps). Starts, group Lively: Ragged dwarf (twin NGC 4449), Starburst (M82), Blue compact dwarf (I Zwicky 18),
+their photographs in What it is (IBm, "a ragged galaxy", "with a starburst", "a blue compact dwarf"). *The exposure*: a
+galaxy with rings or a burst is metered as without them, its brightest pixels' limit from itself (`meterBase`, `caps`).
+
+**Decided without asking.** The Starburst start pictured tilted, not from the side: fully edge on its own dust hides the
+burst (as M82's hides most of it); the sheet shows it at M82's angle. Kind stops Sm 9 and Im 10 (de Vaucouleurs).
+
+**Measured.** The young light a spiral's arms hold, once (0.73 per unit of the maps' young disc; first guess 0.06: the
+knots 12 × too faint). Exposures (renders, 560 px): the default spiral with an outer ring 5.0 → 7.7 (without it 7.7); with
+its new stars in the middle (birth 2) 4.2, held by its brightest pixels; lopsided 0.45: 7.6. Galaxies without a ragged
+part: the same model, keys and clouds (the tests); the 18 kept stills identical.
+
+**Seen** (by eye, beside the photographs, `step-12a/`). The ragged dwarf reads as NGC 4449's kind: patchy, lopsided,
+knots everywhere; its knots whiter and its pink regions fewer than NGC 4449's, its middle not warm. The starburst nearly
+edge on: a dusty disc with a warm bright middle (M82's red wind is step 14's). The blue compact dwarf: a burst in a faint
+body, with more scattered knots round it than I Zwicky 18. At Sm the one main arm hardly shows among the knots.
+
+**Tried, not kept.** Knots of 300–2,500 ly (a dozen in a dwarf, each too bright: the body went dark); the starburst at Im
+from the side (a thin line, its burst a blaze beside a dark disc); a burst of 0.08 radii in a dwarf (now up to 0.25).
+
+**Checked.** Type check; `npm test` (1,591 pass); the build; the studio's browser check on a snapshot, 10 of 10: `stills`
+(18 identical), `studio` (15 starts), `keys`, `agree`, `face`, `starts`, `arms`, `smooth`, `rings`, `lively` (new).
+Not measured: Windows. Pictures in `docs/research/galaxy-studio/step-12a/`.
+
+**Left**: 13a, 14a, 16a, 17b; Surprise me still makes spirals only (the Lively family not in it); a big galaxy at Sm is a
+round disc of knots (real Sm galaxies are dwarfs; the kind does not set the size).
+
 ### D917. The Galaxy Studio, step 11a: rings (nuclear, inner, outer), the Extras step and its Ring card; start-92 checked zoomed in (20 December 2026)
 
 **Why.** The plan (D488), step 11 as trimmed on 20 December: rings in one part, the Ring card; lean (one sheet beside

@@ -90,7 +90,8 @@ export function workedOut(key: LinkedKey, t: number): number {
   if (key === 'winding') return clamp(Math.round((1 + 4 * t) * 4) / 4); // L3: Sa ≈ 5°, Sab ≈ 9°, Sb ≈ 13°, Sc ≈ 21°, Sd ≈ 29° (Kennicutt 1981)
   if (key === 'birth') return clamp(birthAt(t));
   if (key === 'lop') return Math.round(0.35 * raggedness(t) * 100) / 100;
-  if (key === 'where') return Math.round((0.5 + 0.4 * raggedness(t)) * 100) / 100;
+  // (Where stars are born follows the main arm's fading, so that Sm's one arm keeps its new stars: Sm 0.7, Im 0.9.)
+  if (key === 'where') return Math.round((0.5 + 0.4 * smoothStep(8, 10, t)) * 100) / 100;
   // (D914: the spirals' middles as drawn before, whatever their kind, so that every spiral stays as it was; below them, L10.)
   if (key === 'sersic') return t >= 1 ? o.default : clamp(Math.round(below(t, [[-5, 4], [-2, 2.5], [1, o.default]], true) * 100) / 100);
   const m = middleShare(t) / SHARE_DEFAULT;

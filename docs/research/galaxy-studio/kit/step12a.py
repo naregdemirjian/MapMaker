@@ -35,7 +35,7 @@ def main(renders, before, out, photos):
     izw = P('heic0716a').crop((300, 330, 1000, 710))
     pairs = [
         (R('a-ragged-face'), 'Ours: Ragged dwarf', 'IBm: bar off centre, new stars scattered', P('heic0711a').crop((180, 0, 1180, 825)), 'NGC 4449, Hubble', 'a ragged dwarf (IBm)'),
-        (R('c-starburst-side'), 'Ours: Starburst, from the side', 'new stars and dust crowded in the middle', P('heic0604a').crop((140, 120, 1140, 830)), 'M82, Hubble', 'a starburst (its red wind not built: step 14)'),
+        (R('c-starburst-side'), 'Ours: Starburst, nearly edge on', 'as M82 is seen: burst and dust in the middle', P('heic0604a').crop((140, 120, 1140, 830)), 'M82, Hubble', 'a starburst (its red wind not built: step 14)'),
         (R('d-bcd-face'), 'Ours: Blue compact dwarf', 'a burst in a small faint body', izw, 'I Zwicky 18, Hubble', 'a blue compact dwarf'),
     ]
     x = 16
@@ -47,7 +47,7 @@ def main(renders, before, out, photos):
     d.text((16, y2 - 22), 'More of ours', font=font(15, True), fill=INK)
     more = [
         (R('b-ragged-tilted'), 'The ragged dwarf, tilted', 'thick, uneven, lopsided'),
-        (R('i-sm'), 'Kind Sm: one main arm', 'the default spiral moved to Sm'),
+        (R('i-sm'), 'The ragged dwarf at Sm', 'its one main arm hardly shows (a fault)'),
         (R('e-starburst-face'), 'The starburst from above', 'its burst and the dust round it'),
         (R('f-spiral-where0'), 'A spiral with a starburst', 'Where stars are born: the middle'),
         (R('g-spiral-lop'), 'A lopsided spiral', 'Lopsided 0.45: old light apart'),

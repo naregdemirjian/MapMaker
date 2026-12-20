@@ -109,7 +109,7 @@ export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_AP
   // twice that, D487: half as thick before, a razor-thin line edge on.)
   const th = m.thickness;
   const rp = (m as { ragged?: RaggedPart }).ragged, ragDust = rp && version >= 5 ? raggedFades(rp.t).dust : 1;
-  const ragLift = rp && version >= 5 ? 0.25 * raggedShares(rp).middle * Math.min(1, Math.max(0, ((m as { birth?: number }).birth ?? 1) - 1) / 2) : 0;
+  const ragLift = rp && version >= 5 ? 0.5 * raggedShares(rp).middle * Math.min(1, Math.max(0, ((m as { birth?: number }).birth ?? 1) - 1) / 2) : 0;
   const h: [number, number, number, number] = [th * 1.8, th * 0.48, th * 0.4, th * 0.76];
   const bulge = m.bulge, q = 0.58;
   // (Brightnesses per light-year chosen so that, seen face on, each part is as bright as the painted picture's.)

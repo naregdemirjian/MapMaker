@@ -103,7 +103,7 @@ test('the clouds: scattered about the disc or crowded in the middle, as much you
   void g;
 });
 
-test('the lively starts: a ragged dwarf, a starburst seen from the side, a blue compact dwarf, each beside its twin (D918)', () => {
+test('the lively starts: a ragged dwarf, a starburst, a blue compact dwarf, each beside its twin (D918)', () => {
   assert.deepEqual(LIVELY_STARTS.map((s) => s.id), ['ragged', 'starburst', 'bcd']);
   const twins: Record<string, string> = { ragged: 'ngc4449', starburst: 'm82', bcd: 'izw18' };
   for (const s of LIVELY_STARTS) {
@@ -113,7 +113,7 @@ test('the lively starts: a ragged dwarf, a starburst seen from the side, a blue 
     assert.ok(kindOf(d) > 7);
     assert.ok(variations(d, 1, 'some').length >= 5, `${s.id}: variations`);
   }
-  assert.equal(startById('starburst')!.side, true);
+  assert.equal(startById('starburst')!.side, undefined, 'pictured tilted: edge on its dust hides the burst');
   const bcd = studioShape(applyStart(fresh(), startById('bcd')!));
   assert.ok(raggedShares(bcd.ragged!).middle > 0.8);
 });

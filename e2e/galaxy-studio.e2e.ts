@@ -1536,15 +1536,15 @@ async function main(): Promise<void> {
     assert.match(await text('gs-value-where'), /scattered everywhere/);
     await page.getByTestId('gs-step-arms').click();
     await page.getByTestId('gs-armless').waitFor();
-    // The starburst, from the side, like M82; the blue compact dwarf, like I Zwicky 18.
+    // The starburst, like M82 (tilted: edge on its dust hides the burst); the blue compact dwarf, like I Zwicky 18.
     await page.getByTestId('gs-step-start').click();
     await page.getByTestId('gs-start-starburst').click();
     assert.match((await page.getByTestId('gs-twin').textContent())!, /M82/);
     assert.match(await text('gs-what'), /with a starburst/);
-    assert.equal(await page.locator('.gs-viewbar button.on').textContent(), 'From the side');
+    await page.getByTestId('gs-view-tilted').click();
     await away();
     await sharp();
-    await h.screenshot('lively-3-starburst-from-the-side');
+    await h.screenshot('lively-3-starburst-tilted');
     await page.getByTestId('gs-start-bcd').click();
     assert.match((await page.getByTestId('gs-twin').textContent())!, /I Zwicky 18/);
     assert.match(await text('gs-what'), /a blue compact dwarf/);

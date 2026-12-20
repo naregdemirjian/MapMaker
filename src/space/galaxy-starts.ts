@@ -58,13 +58,14 @@ export const BEYOND_STARTS: readonly GalaxyStart[] = [
 ];
 /**
  * (Step 12a, D918) The lively starts (the plan's group Lively): a ragged dwarf with its bar off centre and new stars
- * scattered in clumps; a starburst seen nearly edge on, its new stars and dust crowded in the middle; a blue compact
- * dwarf, a small galaxy lit by a burst in its middle. Sizes half the width (*estimates* from the real galaxies'
+ * scattered in clumps; a starburst, its new stars and dust crowded in the middle; a blue compact
+ * dwarf, a small galaxy lit by a burst in its middle. (The starburst is pictured tilted: fully edge on its own dust hides
+ * the burst, as M82's hides most of it.) Sizes half the width (*estimates* from the real galaxies'
  * distances); star birth, Lopsided and the pattern numbers by eye.
  */
 export const LIVELY_STARTS: readonly GalaxyStart[] = [
   { id: 'ragged', name: 'Ragged dwarf', like: 'NGC 4449', about: 'a small ragged galaxy, its bar off centre, new stars and pink glowing gas scattered in clumps, about 20,000 light-years across (IBm)', values: { kind: 10, bar: 1, arms: 2, size: 10000, seed: 31 } },
-  { id: 'starburst', name: 'Starburst', like: 'M82', about: 'new stars born many times faster than in the Milky Way, crowded in its middle with dust, seen nearly edge on, about 37,000 light-years across (I0)', values: { kind: 9.5, bar: 1, arms: 2, size: 18500, seed: 37, where: 0.08, birth: 3.2, lop: 0.1 }, side: true },
+  { id: 'starburst', name: 'Starburst', like: 'M82', about: 'new stars born many times faster than in the Milky Way, crowded in its middle with their dust (fully edge on the dust hides them), about 37,000 light-years across (I0)', values: { kind: 8, bar: 1, arms: 2, size: 18500, seed: 37, where: 0.08, birth: 3.2, lop: 0.1 } },
   { id: 'bcd', name: 'Blue compact dwarf', like: 'I Zwicky 18', about: 'a tiny galaxy lit by a blaze of new stars in its middle, in a faint glow of older ones, about 5,000 light-years across', values: { kind: 10, bar: 0, arms: 2, size: 2500, seed: 43, where: 0.06, birth: 3.6, lop: 0.2 } },
 ];
 /** Every start, in the studio's groups: the spirals (the Sombrero last), the smooth ones, the lively ones, then those beyond real galaxies. */
