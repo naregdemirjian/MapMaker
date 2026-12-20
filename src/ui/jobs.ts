@@ -40,6 +40,14 @@ export interface JobInfo {
   ownWindow?: boolean;
   /** Shown only once it has run this long (ms): one that ends sooner (read from what is kept) says nothing. */
   quietFor?: number;
+  /**
+   * (D911, the Galaxy Studio's step 6d) A job that can be held and taken up again (a galaxy's render or poster): its
+   * Stop holds it, keeping what it has done (nothing is thrown away, so nothing is asked); Resume carries on from
+   * there. Its `stop` then throws it away (asked first past a minute, as any Stop that loses work).
+   */
+  hold?: { pause: () => void; resume: () => void };
+  /** (D911) Held by its Stop: it waits for Resume. */
+  paused?: boolean;
 }
 
 export interface Job extends JobInfo { id: number; started: number }
@@ -96,8 +104,9 @@ export function leftWords(s: number | null): string {
   return s < 50 ? 'less than a minute left' : `${timeWords(s)} left`;
 }
 
-/** How far, as the status bar says it: "37 %, about 4 min left". */
-export function progressWords(j: Pick<Job, 'share' | 'guess' | 'left' | 'started'>, now: number): string {
+/** How far, as the status bar says it: "37 %, about 4 min left"; held, "stopped at 37 %". */
+export function progressWords(j: Pick<Job, 'share' | 'guess' | 'left' | 'started' | 'paused'>, now: number): string {
+  if (j.paused) return `stopped at ${Math.floor((j.share ?? 0) * 100)} %`;
   const left = leftWords(secondsLeft(j, now));
   const pc = j.share != null ? `${Math.floor(j.share * 100)} %` : '';
   return [pc, left].filter(Boolean).join(', ');
@@ -112,6 +121,11 @@ export function stopAsks(j: Pick<Job, 'losesWork' | 'started'>, now: number): bo
 export function stopQuestion(name: string, seconds: number): string {
   const m = Math.round(seconds / 60);
   return `Stop ${name} and lose ${m <= 1 ? 'a minute' : `${m} minutes`} of work? Nothing of it is kept.`;
+}
+
+/** (D911) The question before a held job is thrown away: "Throw away the render of Veyra (37 % done)? Nothing of it is kept." */
+export function throwQuestion(name: string, share: number | null): string {
+  return `Throw away ${name.replace(/^./, (c) => c.toLowerCase())}${share != null ? ` (${Math.floor(share * 100)} % done)` : ''}? Nothing of it is kept.`;
 }
 
 /** (continuity-6, -7, longwork-30) What closing would stop, in words: "the land in detail of Veyra (37 %)". */
@@ -182,8 +196,11 @@ export function forgetEnd(kind: JobKind, key: string): void { if (ends.delete(`$
 
 export interface JobHandle {
   readonly id: number;
-  /** How far it is now, what it does, its guess. */
-  update(patch: Partial<Pick<JobInfo, 'share' | 'step' | 'guess' | 'left' | 'name' | 'stop'>>): void;
+  /**
+   * How far it is now, what it does, its guess; (D911) held or going on again (the time it was held is not counted in
+   * its pace).
+   */
+  update(patch: Partial<Pick<JobInfo, 'share' | 'step' | 'guess' | 'left' | 'name' | 'stop' | 'paused'>>): void;
   /** Done: said in its place if that is in view, else left as a note in the status bar, with its next step. */
   done(text: string, action?: JobAction, result?: unknown): void;
   /** Failed: its place says why; elsewhere a note in the status bar, with "Try again". */
@@ -209,6 +226,7 @@ export function startJob(info: JobInfo): JobHandle {
   ends.delete(`${info.kind}:${info.key}`);
   if (shown) show(); else setTimeout(() => { if (live) show(); }, info.quietFor);
   let live = true;
+  let heldAt = 0;
   const end = (how: JobEnd['how'] | 'gone', text: string, action?: JobAction, result?: unknown) => {
     if (!live) return;
     live = false;
@@ -237,7 +255,10 @@ export function startJob(info: JobInfo): JobHandle {
     get live() { return live; },
     update(patch) {
       if (!live) return;
-      job = { ...job, ...patch };
+      // (D911) The time it was held is left out of its pace: on going on again it starts that much later.
+      if (patch.paused === true && !job.paused) heldAt = now();
+      const started = patch.paused === false && job.paused && heldAt ? job.started + (now() - heldAt) : job.started;
+      job = { ...job, ...patch, started };
       if (!shown) return;
       running = running.map((j) => (j.id === id ? job : j));
       tell();
@@ -274,12 +295,21 @@ export async function stopJob(id: number): Promise<boolean> {
   if (!j?.stop) return false;
   const t = now();
   if (stopAsks(j, t)) {
-    const go = await ask({ title: 'Stop it?', text: stopQuestion(j.name, (t - j.started) / 1000), keep: 'Keep going', go: 'Stop and lose it' }, id);
+    // (D911) A held job is thrown away, not stopped: it waits already.
+    const go = await ask(j.paused ? { title: 'Throw it away?', text: throwQuestion(j.name, j.share), keep: 'Keep it', go: 'Throw it away' }
+      : { title: 'Stop it?', text: stopQuestion(j.name, (t - j.started) / 1000), keep: 'Keep going', go: 'Stop and lose it' }, id);
     if (!go) return false;
   }
   const still = running.find((x) => x.id === id);
   still?.stop?.();
   return !!still;
+}
+
+/** (D911) Holds a job that can be held (its Stop, keeping its work), or takes it up again. */
+export function holdJob(id: number, hold: boolean): void {
+  const j = running.find((x) => x.id === id);
+  if (!j?.hold || !!j.paused === hold) return;
+  if (hold) j.hold.pause(); else j.hold.resume();
 }
 
 /** The jobs that closing a project would end (those that can be stopped). */

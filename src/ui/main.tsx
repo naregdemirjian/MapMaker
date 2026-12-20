@@ -10,10 +10,11 @@ import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow } from '../space/g
 import { galaxyVolume, setGalaxyVolume, setDesignDraft, loseCardForTest, shotOf, faceShot } from '../space/galaxy-volume.ts';
 import { runGalaxyCardTest } from '../space/galaxy-card-test.ts';
 import { galaxyModel, galaxyCached, type GalaxySettings } from '../space/galaxy.ts';
-import { DEFAULT_APPEARANCE } from '../space/galaxy-look.ts';
+import { DEFAULT_APPEARANCE, appearanceOf } from '../space/galaxy-look.ts';
 import { makeSpaceView } from '../space/space-view.ts';
 import type { Camera } from '../render-engine/camera.ts';
-import { galaxyRenderJob } from './galaxy-render-job.ts';
+import { galaxyRenderJob, renderGalaxy, lastGalaxyRender } from './galaxy-render-job.ts';
+import { finalTiny } from '../presentation/galaxy-tiles.ts';
 import { lastMeter } from '../space/galaxy-content.ts';
 import { spaceSettingsOf as galaxySettingsOf } from '../world-model/world-settings.ts';
 import { App } from './App.tsx';
@@ -99,7 +100,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   resetJobs,
   /** The Galaxy Studio's draft for the tests (D491): 'quick', 'low' (the 3D at low detail, as on a graphics card) or null (by the card). */
   setDesignDraft,
-  galaxyVolume() { const v = galaxyVolume(); return v ? { ok: v.ok, meter: { ...lastMeter }, drawn: shownSpace()?.volume ?? null, picture: shownSpace()?.picture ?? false } : null; },
+  galaxyVolume() { const v = galaxyVolume(); return v ? { ok: v.ok, meter: { ...lastMeter }, drawn: shownSpace()?.volume ?? null, picture: shownSpace()?.picture ?? false, finalBusy: v.finalBusy } : null; },
   /**
    * A galaxy drawn at once by the graphics card (its `still`, as exports draw it) in a view, `w` by `h`, with the default
    * look: its pixels (red, green, blue), for the fingerprints of today's galaxies (D489). Null where the card cannot.
@@ -291,7 +292,32 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
     for (let i = 0; i < w * h; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
     return rgb;
   },
-  galaxyRenderJob() { const j = galaxyRenderJob(); return j ? { spaceId: j.spaceId, progress: j.progress, stage: j.stage, width: j.width, height: j.height } : null; },
+  galaxyRenderJob() { const j = galaxyRenderJob(); return j ? { spaceId: j.spaceId, progress: j.progress, stage: j.stage, width: j.width, height: j.height, paused: j.paused, finalBusy: !!galaxyVolume()?.finalBusy } : null; },
+  /**
+   * (D911) A render of the map shown, from its camera, w by h px in tiles of `tile`, begun through the map's own render
+   * job (its Stop holds it, Resume carries on); not waited for.
+   */
+  galaxyRenderBegin(w: number, h: number, tile = 128, samples = 48) {
+    const sp = store.world?.get('map_space', store.spaceId), g = sp ? galaxySettingsOf(sp)?.galaxy : null;
+    if (!sp || !g) return false;
+    void renderGalaxy({ spaceId: sp.id, galaxy: g, look: appearanceOf(g.appearance), camera: store.camera, w, h, radius: galaxyModel(g).radiusLy, scale: 1, samples, tile }).catch(() => undefined);
+    return true;
+  },
+  /**
+   * (D911) The last render kept against the same picture made whole now (the map's galaxy, `camera`, the tests' tiny
+   * finals as set): how far apart, levels in 255 (on average, at most).
+   */
+  async galaxyRenderAgainstWhole(camera: Camera, w: number, h: number, samples = 48) {
+    const sp = store.world?.get('map_space', store.spaceId), g = sp ? galaxySettingsOf(sp)?.galaxy : null, kept = lastGalaxyRender();
+    const v = galaxyVolume();
+    if (!g || !kept || !v) return null;
+    const t = finalTiny();
+    const whole = await v.render(g, appearanceOf(g.appearance), shotOf(makeSpaceView({ ...camera, rotation: 0 }, kept.width, kept.height, galaxyModel(g).radiusLy), 1), { samples: t?.samples ?? samples, smallSamples: t?.smallSamples, map: t?.map, tile: Math.max(kept.width, kept.height) });
+    const a = kept.getContext('2d')!.getImageData(0, 0, kept.width, kept.height).data, b = whole.canvas.getContext('2d')!.getImageData(0, 0, kept.width, kept.height).data;
+    let most = 0, sum = 0;
+    for (let i = 0; i < a.length; i++) { if ((i & 3) === 3) continue; const d = Math.abs(a[i] - b[i]); most = Math.max(most, d); sum += d; }
+    return { mean: sum / (a.length * 0.75), most, width: kept.width, height: kept.height };
+  },
   /** The picture the galaxy map shown draws now: how large, and whether it is the baked one. */
   galaxyPicture() {
     const g = galaxySettingsOf(store.world?.get('map_space', store.spaceId) ?? null)?.galaxy;

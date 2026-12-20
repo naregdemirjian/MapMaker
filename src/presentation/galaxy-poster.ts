@@ -71,31 +71,43 @@ export function drawGalaxyPosterPreview(canvas: HTMLCanvasElement | OffscreenCan
  * under way drawn again, D900), each piece made of the whole picture's tiles. `onTile` after each tile, with the
  * pixels drawn so far. Call `end` when done (made, stopped or failed).
  */
-export function finalPieces(o: { galaxy: GalaxySettings; look: GalaxyAppearance; shot: GalaxyShot; samples: number; signal?: AbortSignal; pause?: () => Promise<void>; onTile?: (pixels: number) => void; smallSamples?: number; map?: number }) {
+export function finalPieces(o: {
+  galaxy: GalaxySettings; look: GalaxyAppearance; shot: GalaxyShot; samples: number; signal?: AbortSignal | (() => AbortSignal); pause?: () => Promise<void>; onTile?: (pixels: number) => void; smallSamples?: number; map?: number;
+  /**
+   * (D911) After the card's work was stopped (an AbortError): the wait while it is held (the pass let go meanwhile, so
+   * the views go on; begun again after, the tile under way drawn again), or null when it was stopped for good.
+   */
+  held?: () => Promise<void> | null;
+}) {
   let vol: GalaxyVolume | null = null, pass: FinalPass | null = null, canvas: OffscreenCanvas | null = null;
+  const signal = (): AbortSignal | undefined => (typeof o.signal === 'function' ? o.signal() : o.signal);
   const begin = async (): Promise<FinalPass> => {
     vol = galaxyVolume();
     if (!vol) throw new Error('This computer cannot draw the galaxy in 3D.');
-    pass = await vol.finalBegin(o.galaxy, o.look, o.shot, { samples: o.samples, signal: o.signal, pause: o.pause, smallSamples: o.smallSamples, map: o.map });
+    pass = await vol.finalBegin(o.galaxy, o.look, o.shot, { samples: o.samples, signal: signal(), pause: o.pause, smallSamples: o.smallSamples, map: o.map });
     return pass;
   };
   /** The piece at x, y of w by h px, drawn: on a canvas of its own, from its corner. */
   const draw = async (x: number, y: number, w: number, h: number): Promise<PieceDrawn> => {
     if (!canvas || canvas.width < w || canvas.height < h) canvas = new OffscreenCanvas(Math.max(w, canvas?.width ?? 0), Math.max(h, canvas?.height ?? 0));
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-    for (let lost = 0; ;) {
+    const tiles = tilesIn(x, y, w, h);
+    for (let lost = 0, i = 0; ;) {
       try {
         const p = pass ?? await begin();
-        for (const [tx, ty, tw, th] of tilesIn(x, y, w, h)) {
+        for (; i < tiles.length; i++) {
+          const [tx, ty, tw, th] = tiles[i];
           ctx.putImageData(new ImageData(await vol!.finalTile(p, tx, ty, tw, th), tw, th), tx - x, ty - y);
           o.onTile?.(tw * th);
         }
         return { canvas, sx: 0, sy: 0 };
       } catch (e) {
-        if ((e as Error).name !== 'CardLost' || ++lost > 3) throw e;
+        const wait = (e as Error).name === 'AbortError' ? o.held?.() ?? null : null;
+        if (!wait && ((e as Error).name !== 'CardLost' || ++lost > 3)) throw e;
         if (vol && pass) (vol as GalaxyVolume).finalEnd(pass);
         pass = null;
-        await cardBack(o.signal);
+        // (D911) Held: the tiles drawn stay; the one under way is drawn again once it goes on.
+        if (wait) await wait; else await cardBack(signal());
       }
     }
   };
@@ -110,25 +122,73 @@ export function finalPieces(o: { galaxy: GalaxySettings; look: GalaxyAppearance;
 export async function makeGalaxyPoster(o: {
   projectId: string; plan: GalaxyPosterPlan; onProgress?: (done: number, total: number) => void; isCancelled?: () => boolean;
   pieceSize?: number; smallSamples?: number; map?: number;
-}): Promise<PosterResult> {
+  /**
+   * (D911) Held by its Stop: the card's work stops at its next slice and lets go of the card (the views go on); the
+   * file stays open with the pieces sent; `whenGoOn` resolves once Resume is pressed (or the poster is thrown away:
+   * `isCancelled`), and the drawing carries on from the tile under way.
+   */
+  isHeld?: () => boolean; whenGoOn?: () => Promise<void>;
+  /** (D911) "Also give the map this photograph": a copy at most `photoMost` px a side, gathered as the pieces are drawn. */
+  photoMost?: number;
+}): Promise<PosterResult & { photo?: { canvas: OffscreenCanvas; exposure: number } }> {
   const started = performance.now(), { plan } = o, total = plan.width * plan.height;
-  const stopper = new AbortController();
+  let stopper = new AbortController();
   // (Stop is looked at between the card's slices, so that a piece under way stops too.)
-  const pause = (): Promise<void> => { if (o.isCancelled?.()) stopper.abort(); return new Promise<void>((r) => setTimeout(r, 0)); };
+  const pause = (): Promise<void> => { if (o.isCancelled?.() || o.isHeld?.()) stopper.abort(); return new Promise<void>((r) => setTimeout(r, 0)); };
+  // (D911) While held, the time does not count.
+  let heldFor = 0;
+  const held = (): Promise<void> | null => {
+    if (o.isCancelled?.() || !o.isHeld?.()) return null;
+    const from = performance.now();
+    return (o.whenGoOn?.() ?? Promise.resolve()).then(() => {
+      heldFor += performance.now() - from;
+      if (o.isCancelled?.()) throw new Error('Poster stopped.');
+      stopper = new AbortController();
+    });
+  };
   let done = 0;
   const t = finalTiny();
-  const pieces = finalPieces({ galaxy: plan.galaxy, look: plan.look, shot: planShot(plan), samples: t?.samples ?? plan.samples, signal: stopper.signal, pause, smallSamples: o.smallSamples ?? t?.smallSamples, map: o.map ?? t?.map, onTile: (n) => { done += n; o.onProgress?.(done, total); } });
+  const pieces = finalPieces({ galaxy: plan.galaxy, look: plan.look, shot: planShot(plan), samples: t?.samples ?? plan.samples, signal: () => stopper.signal, pause, held, smallSamples: o.smallSamples ?? t?.smallSamples, map: o.map ?? t?.map, onTile: (n) => { done += n; o.onProgress?.(done, total); } });
+  const photo = o.photoMost ? photoGatherer(plan.width, plan.height, o.photoMost) : null;
+  let exposure = 0;
   try {
-    await pieces.begin();
+    for (;;) {
+      try { exposure = (await pieces.begin()).exposure; break; } catch (e) {
+        const wait = (e as Error).name === 'AbortError' ? held() : null;
+        if (!wait) throw e;
+        pieces.end();
+        await wait;
+      }
+    }
     const fin = await writePicture({
       projectId: o.projectId, width: plan.width, height: plan.height, format: plan.request.format, start: pictureStart(plan.request, []),
-      pieceSize: o.pieceSize, isCancelled: o.isCancelled, drawPiece: pieces.draw,
+      pieceSize: o.pieceSize, isCancelled: o.isCancelled,
+      drawPiece: async (x, y, w, h) => { const d = await pieces.draw(x, y, w, h); photo?.add(d.canvas, d.sx, d.sy, x, y, w, h); return d; },
     });
-    return { ...fin, seconds: (performance.now() - started) / 1000 };
+    return { ...fin, seconds: (performance.now() - started - heldFor) / 1000, ...(photo ? { photo: { canvas: photo.canvas, exposure } } : {}) };
   } catch (e) {
-    if (stopper.signal.aborted) throw new Error('Poster stopped.');
+    if (stopper.signal.aborted || o.isCancelled?.()) throw new Error('Poster stopped.');
     throw e;
   } finally {
     pieces.end();
   }
+}
+
+/**
+ * (D911) A picture's copy at most `most` px a side (the map's own render's limit), gathered piece by piece: the size
+ * divided by a whole number, each piece laid on whole pixels (rounded), so the pieces meet without a seam.
+ */
+export function photoGatherer(width: number, height: number, most: number) {
+  const k = Math.max(1, Math.ceil(Math.max(width, height) / most));
+  const W = Math.max(1, Math.round(width / k)), H = Math.max(1, Math.round(height / k));
+  const canvas = new OffscreenCanvas(W, H);
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  return {
+    canvas, k,
+    add(src: OffscreenCanvas | HTMLCanvasElement, sx: number, sy: number, x: number, y: number, w: number, h: number): void {
+      const x0 = Math.round(x / k), y0 = Math.round(y / k), x1 = Math.round((x + w) / k), y1 = Math.round((y + h) / k);
+      if (x1 > x0 && y1 > y0) ctx.drawImage(src, sx, sy, w, h, x0, y0, x1 - x0, y1 - y0);
+    },
+  };
 }

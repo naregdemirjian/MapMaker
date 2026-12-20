@@ -8,6 +8,9 @@
 // (D909, the Galaxy Studio's step 6a) On a galaxy map: the galaxy as seen now, drawn through the one final path (as the
 // map's Render…), at a quality (Quick, Good, Best, as Render…'s), without the map's marks; its small picture the
 // studio's quick picture.
+// (D911, step 6d) Its Stop holds it: the pieces sent and the tiles drawn are kept while Map Maker runs, Resume carries
+// on (the file stays open meanwhile), a × throws it away. "Also give the map this photograph": a copy of at most
+// 12,000 px a side, gathered as it is drawn, made the map's render once the poster is saved (one step: Undo takes it back).
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { Api } from '../api.ts';
@@ -19,14 +22,16 @@ import { posterBytesGuess } from '../../export/poster-size.ts';
 import { MOST_BLEED_MM } from '../../export/bleed.ts';
 import { estimatePreparing } from '../../terrain/prepared.ts';
 import { Help } from './Help.tsx';
-import { startJob, guessSeconds, learnPace, timeWords, stopJob, jobFor, type JobHandle } from '../jobs.ts';
-import { JobBar } from './Jobs.tsx';
+import { startJob, guessSeconds, learnPace, timeWords, stopJob, jobFor, useJobs, type JobHandle } from '../jobs.ts';
+import { JobBar, JobStops } from './Jobs.tsx';
+import { store } from '../store.ts';
+import * as cmd from '../../domain/commands.ts';
 import { shownSpace } from './SpaceView.tsx';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
-import { appearanceOf } from '../../space/galaxy-look.ts';
+import { appearanceOf, galaxyShapeKey } from '../../space/galaxy-look.ts';
 import { galaxyVolume } from '../../space/galaxy-volume.ts';
 import { galaxyPosterPlan, drawGalaxyPosterPreview, makeGalaxyPoster, type GalaxyPosterPlan } from '../../presentation/galaxy-poster.ts';
-import { RENDER_QUALITIES, renderUnits, galaxyRenderJob } from '../galaxy-render-job.ts';
+import { RENDER_QUALITIES, RENDER_MOST, renderUnits, galaxyRenderJob } from '../galaxy-render-job.ts';
 
 const mmText = (mm: number) => `${Math.round(mm).toLocaleString()} mm`;
 const timeText = (s: number) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
@@ -38,7 +43,7 @@ const PREVIEW_W = 380;
 
 // (D527, present-42) The last choices, kept on this computer: the dialog starts from them.
 const POSTER_CHOICES = 'mapmaker.posterChoices';
-type PosterChoices = { paperId?: string; dpi?: number; paperFormat?: PosterFormat; byPixels?: boolean; pixelFormat?: PosterFormat; bleed?: boolean; bleedMm?: number; samples?: number };
+type PosterChoices = { paperId?: string; dpi?: number; paperFormat?: PosterFormat; byPixels?: boolean; pixelFormat?: PosterFormat; bleed?: boolean; bleedMm?: number; samples?: number; photo?: boolean };
 /** (D909) Light-years in a few digits. */
 const lyText = (ly: number) => `${ly >= 100 ? Math.round(ly).toLocaleString('en-GB') : ly >= 10 ? ly.toFixed(0) : ly.toFixed(1)} light-years`;
 function lastPosterChoices(): PosterChoices {
@@ -54,6 +59,8 @@ export function PosterDialog() {
   const galaxy = settings?.catalogue === 'galaxy' && settings.galaxy && galaxyVolume() ? settings.galaxy : null;
   const seen = galaxy ? shownSpace() : null;
   const [samples, setSamples] = useState<number>(() => (RENDER_QUALITIES.some((q) => q.key === last.samples) ? last.samples! : 128));
+  // (D911) "Also give the map this photograph" (off unless ticked; remembered).
+  const [givePhoto, setGivePhoto] = useState(last.photo ?? false);
   const [paperId, setPaperId] = useState(() => (last.paperId && PAPERS.some((p) => p.id === last.paperId) ? last.paperId : 'a2'));
   const shown = shownMapView()?.view ?? null;
   const dpr = window.devicePixelRatio || 1;
@@ -75,16 +82,20 @@ export function PosterDialog() {
   const [bleedAsked, setBleedAsked] = useState<number>(last.bleedMm ?? 3);
   const [bleedText, setBleedText] = useState<string | null>(null);
   useEffect(() => {
-    try { localStorage.setItem(POSTER_CHOICES, JSON.stringify({ paperId, dpi: dpiAsked, paperFormat, byPixels, pixelFormat, bleed: bleedOn, bleedMm: bleedAsked, samples })); } catch { /* full or closed: nothing kept */ }
-  }, [paperId, dpiAsked, paperFormat, byPixels, pixelFormat, bleedOn, bleedAsked, samples]);
+    try { localStorage.setItem(POSTER_CHOICES, JSON.stringify({ paperId, dpi: dpiAsked, paperFormat, byPixels, pixelFormat, bleed: bleedOn, bleedMm: bleedAsked, samples, photo: givePhoto })); } catch { /* full or closed: nothing kept */ }
+  }, [paperId, dpiAsked, paperFormat, byPixels, pixelFormat, bleedOn, bleedAsked, samples, givePhoto]);
   const [plan, setPlan] = useState<PosterPlan | null>(null);
   const [gplan, setGplan] = useState<GalaxyPosterPlan | null>(null);
   const [heights, setHeights] = useState<{ bytes: number; tiles: number; kept: number } | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number; started: number } | null>(null);
-  const [result, setResult] = useState<{ file: string; bytes: number; seconds: number; credits: string | null } | null>(null);
+  const [result, setResult] = useState<{ file: string; bytes: number; seconds: number; credits: string | null; photo?: boolean } | null>(null);
   const [error, setError] = useState('');
   const stop = useRef(false);
   const jobId = useRef(0);
+  // (D911) Held by its Stop, and what Resume (or throwing it away) wakes.
+  const held = useRef(false);
+  const goOn = useRef<(() => void) | null>(null);
+  const jobs = useJobs();
   const preview = useRef<HTMLCanvasElement>(null);
   const paper = PAPERS.find((p) => p.id === paperId) ?? PAPERS[0];
   const dpi = clampDpi(dpiAsked, paper, landscape);
@@ -100,6 +111,9 @@ export function PosterDialog() {
   // (dialogs-22, D552) The window closes while the poster is drawn: the drawing goes on in the status bar (D502).
   const close = () => s.set({ dialog: null });
   const elsewhere = !running && !!jobFor('poster');
+  // (D911) This window's poster, held or under way (its own Stop, Resume, ×).
+  const myJob = running ? jobs.running.find((j) => j.id === jobId.current) ?? null : null;
+  const otherJob = elsewhere ? jobFor('poster') : null;
 
   // The plan and the small picture, again whenever a choice changes (the camera and the date as they are now).
   const key = [paperId, landscape, dpi, pixels, format, bleedMm, s.spaceId, JSON.stringify(s.camera), JSON.stringify(s.time), s.branch, galaxy ? samples : 0, JSON.stringify(galaxy?.appearance ?? null)].join('|');
@@ -168,22 +182,50 @@ export function PosterDialog() {
     const started = performance.now();
     setProgress({ done: 0, total: 1, started });
     const units = renderUnits(fw, fh, gplan.samples);
+    held.current = false; goOn.current = null;
+    // (D911) Stop holds it (nothing lost, nothing asked); Resume carries on; thrown away, the unfinished file goes.
+    const hold = {
+      pause: () => { if (held.current) return; held.current = true; handle.update({ paused: true, step: 'Stopped: Resume carries on' }); },
+      resume: () => { if (!held.current) return; held.current = false; handle.update({ paused: false, step: 'Drawing' }); goOn.current?.(); },
+    };
     const handle: JobHandle = startJob({
       kind: 'poster', key: 'poster', name: `Poster of ${name}`, share: 0, step: 'Getting the galaxy ready', guess: guessSeconds('render', units), projectId: s.projectId,
-      stop: () => { stop.current = true; }, losesWork: true, open: () => s.set({ dialog: 'poster' }), here: () => s.dialog === 'poster',
+      stop: () => { stop.current = true; goOn.current?.(); }, losesWork: true, hold, open: () => s.set({ dialog: 'poster' }), here: () => s.dialog === 'poster',
     });
     jobId.current = handle.id;
+    const photo = givePhoto && !gplan.chart, spaceId = s.spaceId, projectId = s.projectId, plan = gplan;
     try {
-      const out = await makeGalaxyPoster({ projectId: s.projectId, plan: gplan, onProgress: (done, total) => { setProgress({ done, total, started }); handle.update({ share: done / Math.max(1, total), step: 'Drawing' }); }, isCancelled: () => stop.current });
-      setResult(out);
-      learnPace('render', units, (performance.now() - started) / 1000);
-      const projectId = s.projectId, file = out.file;
-      handle.done('Poster saved.', { label: 'Show in folder', run: () => void Api.showFolder(projectId, 'exports', folderOf(file)) });
+      const out = await makeGalaxyPoster({
+        projectId, plan, onProgress: (done, total) => { setProgress({ done, total, started }); if (!held.current) handle.update({ share: done / Math.max(1, total), step: 'Drawing' }); }, isCancelled: () => stop.current,
+        isHeld: () => held.current, whenGoOn: () => new Promise<void>((r) => { goOn.current = r; }), photoMost: photo ? RENDER_MOST : undefined,
+      });
+      // (D911) The map's photograph: its copy kept with the project and made the map's render (one step of Undo).
+      let gave = false;
+      if (out.photo) {
+        handle.update({ step: 'Giving the map its photograph' });
+        const c = out.photo.canvas, exposure = out.photo.exposure, blob = await c.convertToBlob({ type: 'image/png' });
+        const up = await Api.uploadAsset(projectId, new File([blob], 'galaxy-photograph.png', { type: 'image/png' }));
+        if (store.projectId === projectId && store.world?.get('map_space', spaceId)) {
+          const cam = plan.camera;
+          store.execute((wd) => cmd.setGalaxyRender(wd, spaceId, {
+            file: up.file, width: c.width, height: c.height,
+            camera: { lon: cam.lon, lat: cam.lat, zoom: cam.zoom, rotation: 0, ...(cam.target ? { target: [cam.target[0], cam.target[1], cam.target[2]] as [number, number, number] } : {}) },
+            shape: galaxyShapeKey(plan.galaxy), appearance: plan.look, exposure, samples: plan.samples, at: new Date().toISOString(),
+          }));
+          store.setGalaxyMode(spaceId, 'picture', true);
+          gave = true;
+        }
+      }
+      setResult({ ...out, photo: gave });
+      learnPace('render', units, out.seconds);
+      const file = out.file;
+      handle.done(gave ? 'Poster saved; the map shows it as its photograph.' : 'Poster saved.', { label: 'Show in folder', run: () => void Api.showFolder(projectId, 'exports', folderOf(file)) });
       setTimeout(() => document.querySelector('[data-testid=poster-result]')?.scrollIntoView({ block: 'nearest' }), 50);
     } catch (e) {
       setError(stop.current ? 'Stopped: nothing was kept.' : (e as Error).message);
-      if (stop.current) handle.stopped('The poster was stopped: nothing was kept.'); else handle.failed(`The poster could not be made: ${(e as Error).message}`);
+      if (stop.current) handle.stopped('The poster was thrown away: nothing was kept.'); else handle.failed(`The poster could not be made: ${(e as Error).message}`);
     }
+    held.current = false; goOn.current = null;
     setProgress(null);
   };
   const folderOf = (file: string) => file.replace(/[\\/][^\\/]*$/, '');
@@ -213,6 +255,9 @@ export function PosterDialog() {
             <select value={samples} disabled={running} onChange={(e) => setSamples(Number(e.target.value))} data-testid="poster-quality">
               {RENDER_QUALITIES.map((q) => <option key={q.key} value={q.key}>{q.label}</option>)}
             </select>
+          </label>}
+          {galaxy && !seen?.view.chart && <label className="check" title={`Once the poster is saved, the map shows it flat as its render (at most ${RENDER_MOST.toLocaleString('en')} pixels a side); Undo takes it back`}>
+            <input type="checkbox" checked={givePhoto} disabled={running} onChange={(e) => setGivePhoto(e.target.checked)} data-testid="poster-photo" /> Also give the map this photograph
           </label>}
           {byPixels ? (<>
             <label className="range-row">Pixels
@@ -286,7 +331,13 @@ export function PosterDialog() {
       </div>
       {/* (longwork-15) In the whole poster's words, not its pieces'. */}
       {progress ? (
-        <JobBar share={progress.done / Math.max(1, progress.total)} testId="poster-progress" stopTestId="poster-stop" onStop={() => void stopJob(jobId.current)} stopTitle="Stop (nothing is kept)"
+        myJob?.hold ? <div className="poster-held-bar">
+          {/* (D911) A galaxy's poster: Stop holds it; held, Resume and × (throw it away). */}
+          <JobBar share={progress.done / Math.max(1, progress.total)} testId="poster-progress"
+            words={myJob.paused ? `Stopped at ${Math.floor((100 * progress.done) / Math.max(1, progress.total))} %: what is drawn is kept` : progress.done === 0 ? 'Starting…' : `About ${Math.floor((100 * progress.done) / Math.max(1, progress.total))} % drawn`} />
+          <JobStops j={myJob} prefix="poster" />
+        </div>
+        : <JobBar share={progress.done / Math.max(1, progress.total)} testId="poster-progress" stopTestId="poster-stop" onStop={() => void stopJob(jobId.current)} stopTitle="Stop (nothing is kept)"
           words={progress.done === 0 ? 'Starting…' : `About ${Math.floor((100 * progress.done) / Math.max(1, progress.total))} % drawn${left !== null ? `, about ${timeText(left)} left` : ''}`} />
       ) : (
         <div className="modal-actions">{(() => { const g = galaxy ? guessSeconds('render', renderUnits(fw, fh, samples)) : guessSeconds('poster', (w * h) / 1e6); return g ? <span className="muted" data-testid="poster-guess">It takes {timeWords(g)} here.</span> : null; })()}<span className="spacer" /><button onClick={close} data-testid="poster-close">Close</button><button className="primary" disabled={!ready || !s.projectId || elsewhere || renderElsewhere} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
@@ -295,7 +346,8 @@ export function PosterDialog() {
         <div className="ok-box" data-testid="poster-result">{/\.html$/.test(result.file) ? <>Saved the zoomable picture ({sizeText(result.bytes)}) in {timeText(result.seconds)}. Open this page in a web browser to see it:</> : <>Saved the poster ({sizeText(result.bytes)}) in {timeText(result.seconds)}.</>}<br />
           {/* (dialogs-82, D555) The path not written out: Show in folder opens the place. */}
           <span className="path" hidden data-testid="poster-file">{result.file}</span>
-          {result.credits && <><br /><span className="muted">Credits file saved beside it.</span></>}<br />
+          {result.credits && <><br /><span className="muted">Credits file saved beside it.</span></>}
+          {result.photo && <><br /><span data-testid="poster-photo-given">The map shows it now as its photograph (Undo takes it back).</span></>}<br />
           <button onClick={() => void Api.showFolder(s.projectId!, 'exports', folderOf(result.file))}>Show in folder</button>
           {/* (longwork-16) The result looked at: the poster, or the zoomable picture's page, in the computer's own program. */}
           <button onClick={() => void Api.openFile(s.projectId!, result.file).catch((e: Error) => s.toast(e.message, 'refusal'))} data-testid="poster-open">Open it</button></div>
@@ -303,8 +355,9 @@ export function PosterDialog() {
       {error && <p className="error" data-testid="poster-error">{error}</p>}
       {/* (dialogs-19) Close sits beside Export poster; while it is drawn, the bar's Stop is there instead. */}
       {running && <p className="muted small-note" data-testid="poster-runs-on">You can close this window: the poster goes on being drawn, its progress at the right of the status bar.</p>}
-      {elsewhere && <p className="muted small-note">A poster is being drawn (see the status bar): another can be made when it is done.</p>}
-      {renderElsewhere && <p className="muted small-note" data-testid="poster-render-elsewhere">A render of the galaxy is being made (see the status bar): the poster can be made when it is done.</p>}
+      {elsewhere && (otherJob?.paused ? <div className="poster-held-bar muted small-note" data-testid="poster-held-elsewhere">A poster is stopped at {Math.floor((otherJob.share ?? 0) * 100)} %: resume it, or throw it away to make another. <JobStops j={otherJob} prefix="poster" /></div>
+        : <p className="muted small-note">A poster is being drawn (see the status bar): another can be made when it is done.</p>)}
+      {renderElsewhere && <p className="muted small-note" data-testid="poster-render-elsewhere">{galaxyRenderJob()?.paused ? 'A render of the galaxy is stopped (see the status bar): resume it or throw it away first.' : 'A render of the galaxy is being made (see the status bar): the poster can be made when it is done.'}</p>}
     </DialogFrame>
   );
 }

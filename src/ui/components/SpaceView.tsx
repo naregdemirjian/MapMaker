@@ -16,6 +16,7 @@ import { galaxyVolume, whenCardBack } from '../../space/galaxy-volume.ts';
 import { appearanceOf, currentRender } from '../../space/galaxy-look.ts';
 import { pictureView, panPicture, zoomPicture, turnPicture, pictureCamera, isPictureCamera, pictureFit, toPicture } from '../../space/galaxy-picture-view.ts';
 import { galaxyRenderJob, onGalaxyRender, renderGalaxy, RENDER_SIZES, RENDER_QUALITIES, RENDER_MOST, renderUnits } from '../galaxy-render-job.ts';
+import { JobStops } from './Jobs.tsx';
 import { jobFor, guessSeconds, timeWords, leftWords, secondsLeft, useJobs } from '../jobs.ts';
 import { imageNow } from '../../render-engine/assets.ts';
 import '../galaxy-workers.ts';
@@ -26,6 +27,7 @@ import { cameraAt, timeAt, moveOverlay, withStillCamera, screenSecondsSince } fr
 import { drawShotOverlays, lookStyles } from '../../presentation/export-driver.ts';
 import { finishLook } from '../../presentation/looks.ts';
 import { currentShot, frameRect } from './MapView.tsx';
+import { PreviewExtras } from './Presentation.tsx';
 import { placementMode } from './Characters.tsx';
 import { holdingsAt, lanesFor, warsAmong } from '../../space/realms.ts';
 import { DEFAULT_SKY } from '../../space/sky-look.ts';
@@ -137,7 +139,9 @@ export function SpaceView() {
   const galaxy = settings?.catalogue === 'galaxy' ? settings.galaxy : undefined;
   const render = currentRender(galaxy);
   const job = galaxyRenderJob();
-  const rendering = !!job && job.spaceId === space?.id && !shot;
+  // (D911) A render held by its Stop holds nothing: the map is seen as before, with its Resume.
+  const rendering = !!job && job.spaceId === space?.id && !shot && !job.paused;
+  const renderHeld = !!job && job.spaceId === space?.id && !shot && job.paused;
   const picture = render && (shot ? isPictureCamera(stored) : !!s.galaxyPicture()) ? render : null;
   // (Side by side, D133: always flat.)
   const chart = !picture && (!!look?.chart || !!scene.row);
@@ -493,10 +497,13 @@ export function SpaceView() {
         <div className="map-hud">
           {caption}
           {rendering && job && <RenderChip job={job} />}
+          {renderHeld && job && <RenderHeldChip job={job} />}
           {finalElsewhere && <div className="scalebar space-note galaxy-rendering" data-testid="galaxy-held" title="The graphics card is drawing the big picture; the 3D view goes on when it is done">{finalElsewhere} · the 3D view waits</div>}
           {remake}
         </div>
       )}
+      {/* (D911) In Presentation the Shots | Export switch over the preview, as on the Earth's maps (D529; it was missing here). */}
+      {s.mode === 'present' && <PreviewExtras frame={frame} />}
       {/* (space-25, looks-140) Look… and + − ⌂ in one fixed corner of the map, as on every map. */}
       {!bare && !quiet && <div className="hud-corner">{!empty && lookButton}{zoom}</div>}
     </div>
@@ -530,6 +537,17 @@ function RenderChip({ job }: { job: NonNullable<ReturnType<typeof galaxyRenderJo
   );
 }
 
+/** (D911) A render held by its Stop: how far it came, Resume, and a × that throws it away (asked first past a minute). */
+function RenderHeldChip({ job }: { job: NonNullable<ReturnType<typeof galaxyRenderJob>> }) {
+  const rj = jobFor('render', job.spaceId);
+  return (
+    <div className="scalebar space-note galaxy-rendering galaxy-render-held" data-testid="galaxy-render-held" data-progress={job.progress.toFixed(3)} onPointerDown={(e) => e.stopPropagation()}>
+      <span>Render stopped at {Math.floor(job.progress * 100)}%: what is done is kept</span>
+      {rj && <JobStops j={rj} prefix="galaxy-render" />}
+    </div>
+  );
+}
+
 /**
  * A galaxy map's own buttons (D434): its render made from the view (how large, how fine), its progress and a way to
  * stop it; and between the render, seen flat as the map, and the galaxy in three dimensions to work in.
@@ -544,20 +562,22 @@ function GalaxyButtons(p: { spaceId: string; picture: boolean; hasRender: boolea
   const f = Math.min(scale, most), W = Math.round(p.viewSize[0] * f), H = Math.round(p.viewSize[1] * f);
   // (space-31) A render under way is said small at the bottom of the map, its Stop in the status bar.
   if (p.rendering && p.job) return null;
+  // (D911) This map's render held: its Resume is at the foot of the map, no new render meanwhile.
+  const heldHere = !!p.job && p.job.spaceId === p.spaceId;
   // (D499, longwork-29) One render at a time: while another map's runs, this says so, with how far and a way there,
   // instead of a Render… that would be refused.
   const other = p.job && p.job.spaceId !== p.spaceId ? p.job : null;
   return <>
     {other && !p.picture && <div className="galaxy-rendering" data-testid="galaxy-render-elsewhere">
-      <span>A render of “{store.world?.get('map_space', other.spaceId)?.name ?? 'another map'}” is under way: {Math.round(other.progress * 100)}%</span>
+      <span>A render of “{store.world?.get('map_space', other.spaceId)?.name ?? 'another map'}” is {other.paused ? 'stopped at' : 'under way:'} {Math.round(other.progress * 100)}%</span>
       <button className="small" onClick={() => store.openMap(other.spaceId)} data-testid="galaxy-render-go">Go to it</button>
     </div>}
     {p.hasRender && <div className="seg galaxy-seen">
       <button className={!p.picture ? 'on' : ''} onClick={() => store.setGalaxyMode(p.spaceId, '3d')} data-testid="galaxy-to-3d" title="Turn the galaxy in 3D to frame a new render; this one is kept. The View button does the same">3D</button>
       <button className={p.picture ? 'on' : ''} onClick={() => store.setGalaxyMode(p.spaceId, 'picture')} data-testid="galaxy-to-picture" title="The render, seen flat as the map">Picture</button>
     </div>}
-    {!p.picture && p.canRender && !other && <button className={`galaxy-render-button ${p.open ? 'on' : ''}`} onClick={() => p.setOpen(!p.open)} data-testid="galaxy-render" title="Make a photo-like picture of this view, kept with the project.">Photo-like picture…</button>}
-    {p.open && !p.picture && <div className="galaxy-render-panel" data-testid="galaxy-render-panel">
+    {!p.picture && p.canRender && !other && !heldHere && <button className={`galaxy-render-button ${p.open ? 'on' : ''}`} onClick={() => p.setOpen(!p.open)} data-testid="galaxy-render" title="Make a photo-like picture of this view, kept with the project.">Photo-like picture…</button>}
+    {p.open && !p.picture && !heldHere && <div className="galaxy-render-panel" data-testid="galaxy-render-panel">
       <label>Size <select value={scale} onChange={(e) => setScale(Number(e.target.value))} data-testid="galaxy-render-size">
         {RENDER_SIZES.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
       </select></label>

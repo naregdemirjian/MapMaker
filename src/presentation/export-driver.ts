@@ -89,6 +89,21 @@ export const PASS_DEFS: ExportPassDef[] = [
 ];
 
 /**
+ * (D911) A map of space's passes (a galaxy, the stars near the Sun, a solar system; drawn by space-renderer.ts), bottom
+ * to top, with the Earth maps' names: the sky with the galaxy, the stars and the grid; the realms; the lanes; the names;
+ * the texts. (Before, only the background and the texts were offered, though the three between were drawn.) The places'
+ * symbols have no pass of their own: they are in "All" only.
+ */
+export const SPACE_PASS_DEFS: ExportPassDef[] = [
+  PASS_DEFS[0],
+  { name: 'background', label: 'Background', blend: 'Normal', passes: ['background', 'terrain', 'graticule'], overlays: false, background: true, note: 'the sky, the galaxy or the stars, and the grid' },
+  { name: 'fills', label: 'Realms', blend: 'Normal', passes: ['fills'], overlays: false, background: false, note: 'the realms of those who hold star systems' },
+  { name: 'features', label: 'Lanes', blend: 'Normal', passes: ['features'], overlays: false, background: false, note: 'the lanes between star systems' },
+  { name: 'labels', label: 'Names', blend: 'Normal', passes: ['labels'], overlays: false, background: false, note: 'the names of stars, arms and realms' },
+  PASS_DEFS[PASS_DEFS.length - 1],
+];
+
+/**
  * A star map's passes (see star-map-renderer.ts), bottom to top: stacked in this order with Normal blending they
  * give back "All". (Formerly the star maps' own build's list; its combined pass, "beauty", is called "all" here.)
  */
@@ -132,6 +147,7 @@ export function layerPassDefs(world: World, shot: ShotSettings): ExportPassDef[]
 /** Every pass a shot can export, in stacking order (bottom first; "All" first, as the list shows it): the kinds, with each layer's own after the land. */
 export function passDefsFor(world: World, shot: ShotSettings): ExportPassDef[] {
   if (isStarMap(world.get('map_space', shot.spaceId))) return STAR_PASS_DEFS;
+  if (isSpaceMap(world.get('map_space', shot.spaceId))) return SPACE_PASS_DEFS;
   const at = PASS_DEFS.findIndex((d) => d.name === 'land') + 1;
   return [...PASS_DEFS.slice(0, at), ...layerPassDefs(world, shot), ...PASS_DEFS.slice(at)];
 }

@@ -324,7 +324,8 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
   const fromEvent = shot.fromEvent ? w.get('event', shot.fromEvent) : null;
   const goToEvent = () => { if (!fromEvent) return; store.jumpTo('timeline'); store.set({ selection: { kind: 'event', id: fromEvent.id }, multi: null }); };
   // (present-55) A map in space lists only what it has: no land, borders, cities or people of the Earth's maps.
-  const separate = spaceMap ? PASS_DEFS.filter((d) => d.name === 'background' || d.name === 'overlays') : PASS_DEFS.filter((d) => d.name !== 'all');
+  // (D911) Its realms, lanes and names too, which it draws apart.
+  const separate = spaceMap ? passDefsFor(w, shot).filter((d) => d.name !== 'all') : PASS_DEFS.filter((d) => d.name !== 'all');
   const exportPage = only === 'export';
   const groupsShown = exportPage ? EXPORT_GROUPS : SHOT_TABS.find((t) => t.id === tab)?.groups ?? null;
   const frameShape = (

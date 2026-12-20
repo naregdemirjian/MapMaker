@@ -20,6 +20,8 @@ import { newSeed } from './Dialogs.tsx';
 import { useStudioKeys, keyWords } from '../keys.ts';
 import { emptyUndo, record, sealed, type UndoState } from '../undo.ts';
 import { UndoButtons, useUndoScope } from './UndoButtons.tsx';
+import { JobStops, useTick } from './Jobs.tsx';
+import { useJobs, progressWords } from '../jobs.ts';
 import { galaxyDifferences, designLabel, designSteps, leastWhy, applyLine, systemsLine, ridesGalaxy, type GalaxyDesign } from '../galaxy-studio-model.ts';
 import { dropDraft, targetOf } from '../drafts.ts';
 import { readStudioDraft, writeStudioDraft, galaxyCore, galaxyHeld, heldMeanRadius, finishGalaxy, newStudioGalaxy, type StudioDraft } from '../studio-drafts.ts';
@@ -182,6 +184,7 @@ export function GalaxyStudio() {
         <span className="beta" title={GALAXY_BETA} data-testid="gs-beta">Beta <span className="beta-q">?</span></span>
         <input className="gs-name" value={name} placeholder="Its name, e.g. The Far Spiral" onChange={(e) => typeName(e.target.value)} onBlur={() => setUndo(sealed)} data-testid="gs-name" aria-label="Name" />
         <span className="gs-head-gap" />
+        <BigPictureLabel />
         {/* (D498) The app's own Undo and Redo, where the app's are: at the right of the bar. */}
         <UndoButtons ids={['gs-undo', 'gs-redo']} className="gs-undo" arrows />
         <button className="primary" onClick={finish} disabled={busy || (kept ? changes === 0 : false)} title={kept && changes === 0 ? 'The map already has this galaxy' : finishLine} data-testid="gs-finish">{kept ? 'Apply to this map' : 'Use this galaxy for a new map'}</button>
@@ -337,5 +340,25 @@ function Picture({ g, camera, onCamera, radius }: { g: GalaxySettings; camera: C
       <div className="gs-status" data-testid="gs-status" data-done={state.done ? '1' : '0'} data-quick={state.quick ? '1' : '0'} data-held={state.held ? '1' : '0'} title={tip}>{word}</div>
       <div className="gs-hint">Drag to turn · wheel to zoom</div>
     </div>
+  );
+}
+
+/**
+ * (D911, the plan's header: "a progress label during big pictures") A galaxy's render or poster under way while the
+ * studio is open (it covers the status bar): its name, how far, Stop (what is done is kept) and, once stopped, Resume
+ * and × (throw it away). Nothing when none is made.
+ */
+function BigPictureLabel() {
+  const { running } = useJobs();
+  const j = [...running].reverse().find((x) => (x.kind === 'render' || x.kind === 'poster') && x.hold);
+  useTick(!!j);
+  if (!j) return null;
+  return (
+    <span className={`gs-big ${j.paused ? 'held' : ''}`} data-testid="gs-big" data-paused={j.paused ? '1' : '0'}>
+      <span className="gs-big-name">{j.name}</span>
+      <span className="job-track mini" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, (j.share ?? 0) * 100))}%` }} /></span>
+      <span className="gs-big-how" data-testid="gs-big-how">{progressWords(j, performance.now())}</span>
+      <JobStops j={j} prefix="gs-big" />
+    </span>
   );
 }

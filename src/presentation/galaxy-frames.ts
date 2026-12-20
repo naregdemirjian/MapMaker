@@ -6,6 +6,8 @@
 // is (a still camera, as every shot made now has: one picture for the whole shot, one exposure). The maps at full detail
 // are painted once for the whole export. "Draft (as today)" keeps today's quick picture of each frame (`still`, D434).
 // Pictures already kept (renders, exported files) are never touched.
+// (D911, step 6d) An export stopped while its galaxy is drawn keeps the tiles drawn (the last picture, while Map Maker
+// runs): the same shot exported again carries on from them, the same picture as one drawn whole.
 import type { GalaxySettings } from '../space/galaxy.ts';
 import type { GalaxyAppearance } from '../space/galaxy-look.ts';
 import { galaxyShapeKey } from '../space/galaxy-look.ts';
@@ -40,6 +42,10 @@ export interface GalaxyNeed { galaxy: GalaxySettings; look: GalaxyAppearance; vi
 export const needKey = (n: GalaxyNeed): string => `${galaxyShapeKey(n.galaxy)}|${JSON.stringify(n.look)}|${shotKey(shotOf(n.view, 1))}|${n.alpha ? 'a' : 's'}`;
 
 let picturesDrawn = 0;
+/** (D911) The last picture begun, with the tiles drawn: an export stopped meanwhile carries on from them next time. */
+let leftOver: { key: string; samples: number; canvas: OffscreenCanvas; done: Set<number> } | null = null;
+/** (For the tests) Whether a picture's tiles are kept from an export stopped, and how many. */
+export const galaxyLeftOver = (): { key: string; tiles: number } | null => (leftOver ? { key: leftOver.key, tiles: leftOver.done.size } : null);
 /** (For the tests) How many frames' galaxy pictures have been drawn through the final path since the page opened. */
 export const galaxyPicturesDrawn = (): number => picturesDrawn;
 
@@ -77,10 +83,16 @@ export class GalaxyFrames {
     const shot = shotOf(n.view, 1), t = finalTiny();
     const samples = t?.samples ?? this.samples;
     const pause = (): Promise<void> => { if (this.o.isCancelled?.()) this.stopper.abort(); return new Promise<void>((r) => setTimeout(r, 0)); };
-    const out = new OffscreenCanvas(shot.width, shot.height);
+    // (D911) Tiles kept from an export stopped while this picture was drawn: only the rest are drawn.
+    const lo = leftOver && leftOver.key === key && leftOver.samples === samples && leftOver.canvas.width === shot.width && leftOver.canvas.height === shot.height ? leftOver : null;
+    const out = lo?.canvas ?? new OffscreenCanvas(shot.width, shot.height);
+    const done = lo?.done ?? new Set<number>();
+    leftOver = { key, samples, canvas: out, done };
+    const tiles = tilesIn(0, 0, shot.width, shot.height, FRAME_TILE);
+    for (const i of done) this.o.onTile?.(tiles[i][2] * tiles[i][3]);
     const ctx = out.getContext('2d')!;
     const passFor = `${galaxyShapeKey(n.galaxy)}|${JSON.stringify(n.look)}`;
-    for (let lost = 0; ;) {
+    for (let lost = 0; done.size < tiles.length;) {
       try {
         if (!this.pass || this.passFor !== passFor) {
           this.endPass();
@@ -89,11 +101,13 @@ export class GalaxyFrames {
           this.pass = await this.vol.finalBegin(n.galaxy, n.look, shot, { samples, alpha: n.alpha, signal: this.stopper.signal, pause, smallSamples: t?.smallSamples, map: t?.map });
           this.passFor = passFor;
         } else this.pass = await this.vol!.finalAim(this.pass, shot, { alpha: n.alpha });
-        for (const [x, y, w, h] of tilesIn(0, 0, shot.width, shot.height, FRAME_TILE)) {
+        for (let i = 0; i < tiles.length; i++) {
+          if (done.has(i)) continue;
+          const [x, y, w, h] = tiles[i];
           ctx.putImageData(new ImageData(await this.vol!.finalTile(this.pass, x, y, w, h), w, h), x, y);
+          done.add(i);
           this.o.onTile?.(w * h);
         }
-        break;
       } catch (e) {
         if (this.stopper.signal.aborted) throw new Error('Export cancelled.');
         if ((e as Error).name !== 'CardLost' || ++lost > 3) throw e;
@@ -102,7 +116,7 @@ export class GalaxyFrames {
         this.vol = await cardBack(this.stopper.signal);
       }
     }
-    this.exposure = this.pass!.exposure;
+    if (this.pass) this.exposure = this.pass.exposure;
     this.drawn++; picturesDrawn++;
     // (A frame needs its see-through form and its form on the sky at most: older pictures go.)
     if (this.kept.size >= 2) this.kept.delete(this.kept.keys().next().value!);
