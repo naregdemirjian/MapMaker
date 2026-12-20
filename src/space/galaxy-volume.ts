@@ -44,7 +44,7 @@ export function faceShot(size: number, extent: number): GalaxyShot {
   return { width: size, height: size, eye: [0, 0, 1e7], right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1], focal: 1, centre: [size / 2, size / 2], rot: [1, 0], ortho: [1, 0, 0, size / (2 * extent)] };
 }
 /** A shot's camera and size, as a key. */
-const shotKey = (s: GalaxyShot): string => `${s.width}x${s.height}|${s.eye.join(',')}|${s.fwd.join(',')}|${s.focal}|${s.rot.join(',')}|${s.ortho.join(',')}`;
+export const shotKey = (s: GalaxyShot): string => `${s.width}x${s.height}|${s.eye.join(',')}|${s.fwd.join(',')}|${s.focal}|${s.rot.join(',')}|${s.ortho.join(',')}`;
 /** What the light gathered depends on of a look: all but its brightness and glow, which act on the picture alone (D491). */
 export const lightKey = (look: GalaxyAppearance): string => JSON.stringify({ ...look, exposure: 0, glow: 0 });
 
@@ -278,6 +278,8 @@ interface FinalState extends FinalPass {
   samples: number; alpha: boolean; background: boolean;
   closeMap: CloseMap | null; acc: Accumulator | null;
   turn: () => Promise<void>; check: () => void;
+  /** The small copy's samples (fewer for the tests). */
+  smallSamples: number;
 }
 /** A galaxy made ready on the card: its maps (painted in strips, then its clouds laid on) and its stars. */
 interface Prepared {
@@ -2169,7 +2171,7 @@ export class GalaxyVolume {
    * `signal` aborts it or the card is lost (an error named `CardLost`, D900). End it with `finalEnd`.
    */
   async finalBegin(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; alpha?: boolean; background?: boolean; map?: number; signal?: AbortSignal; pause?: () => Promise<void>; smallSamples?: number } = {}): Promise<FinalPass> {
-    const gl = this.gl, alpha = !!o.alpha;
+    const alpha = !!o.alpha;
     const pause = o.pause ?? (() => new Promise<void>((r) => setTimeout(r, 0)));
     const check = (): void => {
       if (o.signal?.aborted) throw new DOMException('The render was stopped', 'AbortError');
@@ -2184,30 +2186,62 @@ export class GalaxyVolume {
     const f: FinalState = {
       width: shot.width, height: shot.height, exposure: 1, closeTexel: 0,
       g, look, shot, p, sm: this.smallCopy(ss.width, ss.height), samples: Math.max(1, o.samples ?? DETAIL.render.samples), alpha, background: o.background ?? !alpha,
-      closeMap: null, acc: null, turn, check,
+      closeMap: null, acc: null, turn, check, smallSamples: o.smallSamples ?? SMALL_SAMPLES * 2,
     };
     this.finals.add(f);
     try {
       // The maps at full detail, a slice at a time.
       while (!this.paintSlice(p, p, 'final')) await turn();
-      // The small copy of the whole picture: its glow, and the exposure it calls for.
-      const sm = f.sm;
-      sm.acc.key = 'final small';
-      for (let i = 0; i < (o.smallSamples ?? SMALL_SAMPLES * 2); i++) while (!this.sampleSlice('final', sm.acc, { key: sm.acc.key, p, look, shot: ss, x0: 0, y0: 0, detail: 'render', background: false, close: null })) await turn();
-      check();
-      if (look.glow > 0) this.blurGlow(this.mean(sm.acc), sm.glow, sm.tmp);
-      const t = this.mean(sm.acc), light = new Float32Array(t.w * t.h * 4);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
-      gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, light);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      // (Look 4: the design's one exposure, D906.)
-      (f as { exposure: number }).exposure = p.look >= 4 ? this.designExposure(g, look) : meterLight(light);
-      (f as { closeTexel: number }).closeTexel = finalCloseTexel(shot, p.params, p.texel);
+      await this.finalSmall(f);
       return f;
     } catch (e) {
       this.finalEnd(f);
       throw e;
     }
+  }
+
+  /**
+   * (D910, step 6b) A final picture begun, aimed at another shot: the next frame of a shot whose camera or picture
+   * moves on, or the same view drawn with its light as its opacity (a see-through frame). The maps at full detail are
+   * kept (painted once for every picture of a shot); the small copy, its glow and its one exposure are the new shot's
+   * (look 4: the design's, the same for every view, D906), and the close maps' grid of texels too (a close map on the
+   * same grid is kept). Rejects as `finalBegin` does.
+   */
+  async finalAim(pass: FinalPass, shot: GalaxyShot, o: { alpha?: boolean; background?: boolean } = {}): Promise<FinalPass> {
+    const f = pass as FinalState;
+    if (!this.finals.has(f)) throw new Error('This picture is no longer being made.');
+    f.check();
+    const alpha = o.alpha ?? f.alpha;
+    Object.assign(f, { alpha, background: o.background ?? !alpha });
+    if (shotKey(shot) === shotKey(f.shot)) return f;
+    f.shot = shot;
+    Object.assign(f as { width: number; height: number }, { width: shot.width, height: shot.height });
+    const ss = this.small(shot);
+    if (f.sm.acc.sample.w !== ss.width || f.sm.acc.sample.h !== ss.height) { this.freeSmall(f.sm); f.sm = this.smallCopy(ss.width, ss.height); }
+    try {
+      await this.finalSmall(f);
+    } catch (e) {
+      this.finalEnd(f);
+      throw e;
+    }
+    return f;
+  }
+
+  /** (D909) A final picture's small copy of its whole shot: its glow, and the one exposure it calls for; the close maps' texel. */
+  private async finalSmall(f: FinalState): Promise<void> {
+    const gl = this.gl, { p, look, g, shot } = f, ss = this.small(shot), sm = f.sm;
+    sm.acc.key = 'final small';
+    sm.acc.n = 0; sm.acc.job = null;
+    for (let i = 0; i < f.smallSamples; i++) while (!this.sampleSlice('final', sm.acc, { key: sm.acc.key, p, look, shot: ss, x0: 0, y0: 0, detail: 'render', background: false, close: null })) await f.turn();
+    f.check();
+    if (look.glow > 0) this.blurGlow(this.mean(sm.acc), sm.glow, sm.tmp);
+    const t = this.mean(sm.acc), light = new Float32Array(t.w * t.h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
+    gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, light);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    // (Look 4: the design's one exposure, D906.)
+    (f as { exposure: number }).exposure = p.look >= 4 ? this.designExposure(g, look) : meterLight(light);
+    (f as { closeTexel: number }).closeTexel = finalCloseTexel(shot, p.params, p.texel);
   }
 
   /**

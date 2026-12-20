@@ -39,6 +39,7 @@ import * as flatThings from '../domain/flat-things.ts';
 import { runExport, renderFrame, terrainFor, detailForFrame, PASS_DEFS } from '../presentation/export-driver.ts';
 import { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf } from '../presentation/poster.ts';
 import { galaxyPosterPlan, makeGalaxyPoster, planShot, setTinyFinals, drawGalaxyPosterPreview } from '../presentation/galaxy-poster.ts';
+import { galaxyPicturesDrawn } from '../presentation/galaxy-frames.ts';
 import { svgFrame } from '../presentation/svg-frame.ts';
 import { decodeCountries, COUNTRY_GROUP_COLORS } from '../domain/countries.ts';
 import { MapRenderer, EXPORT_QUALITY } from '../render-engine/map-renderer.ts';
@@ -173,6 +174,8 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   },
   /** (D909) Final pictures with a few samples and small maps, for the tests (null: as asked). */
   setTinyFinals,
+  /** (D910) How many frames' galaxy pictures shots have drawn through the final path since the page opened. */
+  galaxyPicturesDrawn,
   /**
    * (D909) A galaxy poster made through the final path (not the window): a size in pixels of a view of `screen`, as a PNG
    * or a zoomable picture, in pieces of `pieceSize`; then the same picture drawn by a render (tiles of 512, on a canvas):

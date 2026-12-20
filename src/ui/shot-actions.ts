@@ -93,6 +93,7 @@ export function createShot(from?: string): string | null {
     settings.width = before.width; settings.height = before.height; settings.graticule = before.graticule;
     if (before.format) settings.format = before.format;
     if (before.videoQuality) settings.videoQuality = before.videoQuality;
+    if (before.galaxyDrawing) settings.galaxyDrawing = before.galaxyDrawing;
     const p = before.overlays.find((o) => o.kind === 'date')?.datePrecision;
     if (p) settings.overlays = settings.overlays.map((o) => (o.kind === 'date' ? { ...o, datePrecision: p } : o));
     if (!before.overlays.some((o) => o.kind === 'date')) settings.overlays = settings.overlays.filter((o) => o.kind !== 'date');

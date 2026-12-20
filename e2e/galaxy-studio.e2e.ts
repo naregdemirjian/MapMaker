@@ -25,12 +25,18 @@
 // back against the render; the poster window on a galaxy map (tiny pictures, `setTinyFinals`); the studio beside a big
 // picture: its 3D waits, its quick picture follows a dial dragged, the big picture's pixels as beside the studio at
 // rest; the map's 3D waiting, said at its foot. GALAXY_FINAL_FROM=files starts at the files, =sharing at the studio.
+// Then (D910, step 6b) GALAXY_STUDIO_ONLY=shots: a galaxy map's shots through the one final path: a frame in pieces against
+// the same frame drawn whole; a shot of three frames exported with its layers (the whole, the background, the texts):
+// the galaxy drawn once, the background and the texts stacked giving back the whole, the galaxy the same pixels in both;
+// see-through, the galaxy's two forms; at full size, an SVG frame whose picture of the galaxy is the frame's, opened
+// again by the browser as the frame; "Draft (as today)": nothing through the final path, a frame as today's still.
+// GALAXY_SHOTS_FROM=export starts at the export, =draft at the draft.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { Harness, ROOT, encodePng, decodePNG } from './harness.ts';
+import { Harness, ROOT, encodePng, decodePNG, compositeOver } from './harness.ts';
 import { makeSpaceView } from '../src/space/space-view.ts';
 import { galaxyModel, galaxyCatalogue, heldMoves, type GalaxySettings, type HeldStar } from '../src/space/galaxy.ts';
 import { armNames, newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
@@ -855,7 +861,170 @@ async function main(): Promise<void> {
     await page.evaluate(() => (window as any).__mapmaker.galaxyFinalDone());
     await page.getByTestId('galaxy-held').waitFor({ state: 'detached' });
   });
+
+  if (!ONLY || ONLY === 'shots') await h.step('shots through the one final path (D910): a frame in pieces as drawn whole; the galaxy drawn once for every frame and layer, the layers lining up with the whole; the files and an SVG frame opened again; "Draft (as today)" as before', async () => {
+    page.setDefaultTimeout(900000);
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    const MW = GALAXIES[0][1];
+    // A frame in pieces against the same frame drawn whole: the frames' grid of 256 px, a shot's view tilted.
+    const camF = { lon: -60, lat: 30, zoom: 0.4, rotation: 0, projection: 'equirectangular' };
+    // (GALAXY_SHOTS_FROM=export starts at the export, =draft at the draft.)
+    if (!process.env.GALAXY_SHOTS_FROM) {
+    const t = await h.hook<{ mean: number; most: number; joins: number; away: number }>('galaxyTilesAgainstWhole', MW, camF, 640, 360, { samples: 4, tile: 256 });
+    console.log(`  (a frame of 640 x 360 in tiles of 256 against the whole: on average ${t.mean.toFixed(3)} levels, at most ${t.most}; at the joins ${t.joins.toFixed(3)}, away ${t.away.toFixed(3)})`);
+    assert.ok(t.most <= 1 && t.mean <= 0.02 && t.joins <= t.away + 0.02, 'a frame\'s pieces are the whole');
+    }
+    // A Milky Way map and a shot of it: its marks off (no star systems, names or grid), its date on, three frames.
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Shots');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-milkyway').focus(); await page.keyboard.press('Space');
+    await page.getByTestId('new-map-create').click();
+    await page.getByTestId('map-canvas').waitFor();
+    await page.evaluate(() => {
+      const s = (window as any).__mapmaker.store, c = (window as any).__mapmaker.bench.commands;
+      const sp = s.world.get('map_space', s.spaceId), o = JSON.parse(sp.settings);
+      s.execute((w: any) => c.setSkyLook(w, sp.id, { ...(o.space?.look ?? {}), galaxySystems: 'none' }, 'No star systems'));
+    });
+    // (On a map of space the Shots and Export tabs are not over the preview: the shot's own Export… goes there.)
+    await page.getByTestId('studio-present').click();
+    await page.getByTestId('new-shot').click();
+    await page.getByTestId('shot-editor').waitFor();
+    const setShot = (patch: Record<string, unknown>) => page.evaluate((p) => {
+      const s = (window as any).__mapmaker.store, c = (window as any).__mapmaker.bench.commands;
+      const row = s.world.all('sequence')[0], st = JSON.parse(row.settings);
+      const frames = (p.frames as number | undefined) ?? st.frames;
+      const k = <K extends { frame: number }>(a: K[]) => a.map((x, i) => ({ ...x, frame: i === a.length - 1 ? frames - 1 : x.frame }));
+      s.execute((w: any) => c.updateSequence(w, row.id, { settings: { ...st, ...p, time: k(st.time), camera: k(st.camera), overlays: st.overlays.map((x: any) => ({ ...x, inFrame: 0, outFrame: frames - 1 })) } }));
+      return s.flush();
+    }, patch);
+    await setShot({ frames: 3, labels: false, graticule: false });
+    await page.getByTestId('go-export').click();
+    // The galaxy's choice, Good at first, and the note told once.
+    await page.getByTestId('export-galaxy').waitFor();
+    assert.equal(await page.getByTestId('export-galaxy').inputValue(), 'good');
+    assert.deepEqual(await page.getByTestId('export-galaxy').locator('option').allTextContents(), ['Draft (as today)', 'Quick', 'Good', 'Best']);
+    assert.equal(await page.getByTestId('export-galaxy-note').getAttribute('data-help'), 'full');
+    await h.screenshot('shots-export-page');
+    await page.locator('[data-testid=separate-passes] > summary').click();
+    for (const p of ['background', 'overlays']) await page.getByTestId(`pass-${p}`).check();
+    await page.evaluate(() => (window as any).__mapmaker.setTinyFinals({ samples: 2, smallSamples: 4, map: 1024 }));
+    const exportNow = async (button: 'export-preview' | 'export-full'): Promise<string> => {
+      await page.evaluate(() => (window as any).__mapmaker.store.flush());
+      const before = await page.getByTestId('export-result').count() ? await page.getByTestId('export-result').innerText() : '';
+      await page.getByTestId(button).click();
+      await page.waitForFunction((b) => { const e = document.querySelector('[data-testid=export-result]'); return !!e && (e as HTMLElement).innerText !== b && !!e.querySelector('.path')?.textContent; }, before, { timeout: 3600000, polling: 500 });
+      const dir = ((await page.locator('[data-testid=export-result] .path').textContent()) ?? '').trim();
+      assert.ok(existsSync(dir), `export folder ${dir}`);
+      return dir;
+    };
+    const drawn = () => page.evaluate(() => (window as any).__mapmaker.galaxyPicturesDrawn() as number);
+    const frameOf = (dir: string, pass: string, f: number) => decodePNG(readFileSync(join(dir, pass, readdirSync(join(dir, pass)).filter((x) => x.endsWith('.png')).sort()[f])));
+    // Three frames, three layers (the whole, the background, the texts): the galaxy drawn once.
+    let n0 = await drawn();
+    if (process.env.GALAXY_SHOTS_FROM !== 'draft') {
+    const dir = await exportNow('export-preview');
+    const once = (await drawn()) - n0;
+    const all = [0, 1, 2].map((f) => frameOf(dir, 'all', f)), back = [0, 1, 2].map((f) => frameOf(dir, 'background', f)), texts = [0, 1, 2].map((f) => frameOf(dir, 'overlays', f));
+    const W4 = all[0].width, H4 = all[0].height;
+    assert.equal(once, 1, `the galaxy drawn once for three frames and two layers (${once})`);
+    assert.ok(Buffer.compare(Buffer.from(back[0].data), Buffer.from(back[2].data)) === 0, 'the background the same in every frame');
+    // The layers stacked as a video editor stacks them give back the whole.
+    // (The places' symbols, Sagittarius A* and the clusters, have no layer of their own on a map of space, as before: the
+    // whole differs from the stack only under them. Everywhere else the galaxy is the same pixels.)
+    let sum = 0, most = 0, lit = 0, apart = 0;
+    const mask = new Uint8Array(W4 * H4 * 3);
+    for (let f = 0; f < 3; f++) {
+      const st = compositeOver([back[f], texts[f]], W4 * H4);
+      for (let i = 0; i < W4 * H4; i++) {
+        let d = 0;
+        for (let k = 0; k < 3; k++) { const e = Math.abs(st[i * 4 + k] - all[f].data[i * 4 + k]); sum += e; d = Math.max(d, e); if (back[f].data[i * 4 + k] > 40) lit++; }
+        most = Math.max(most, d);
+        if (d > 1) { apart++; if (f === 0) mask[i * 3] = mask[i * 3 + 1] = mask[i * 3 + 2] = 255; }
+      }
+    }
+    console.log(`  (preview ${W4} x ${H4}: the background and the texts stacked against the whole, on average ${(sum / (3 * W4 * H4 * 3)).toFixed(4)} levels; ${(100 * apart / (3 * W4 * H4)).toFixed(3)} % of pixels more than a level apart, at most ${most.toFixed(0)}: the places' symbols; ${lit} lit values)`);
+    writeFileSync(join(h.out, 'shots-layers-apart.png'), encodePng(W4, H4, mask));
+    assert.ok(lit > 1000, 'the galaxy is in the frames');
+    assert.ok(apart / (3 * W4 * H4) < 0.005, `the layers stacked give back the whole but for the places' symbols (${apart} pixels apart)`);
+    writeFileSync(join(h.out, 'shots-layers-all.png'), encodePng(W4, H4, rgbOf(all[0])));
+    writeFileSync(join(h.out, 'shots-layers-background.png'), encodePng(W4, H4, rgbOf(back[0])));
+    // A see-through frame: the galaxy's light as its opacity in the whole, on the sky in the background.
+    await page.getByTestId('export-transparent').check();
+    n0 = await drawn();
+    const dirT = await exportNow('export-preview');
+    assert.equal((await drawn()) - n0, 2, 'two forms of the galaxy: see-through and on the sky');
+    const allT = frameOf(dirT, 'all', 0);
+    let clear = 0, solid = 0;
+    for (let i = 0; i < W4 * H4; i++) { if (allT.data[i * 4 + 3] === 0) clear++; else if (allT.data[i * 4 + 3] === 255) solid++; }
+    assert.ok(clear > W4 * H4 * 0.05, `the whole is see-through round the galaxy (${clear} clear pixels, ${solid} solid)`);
+    await page.getByTestId('export-transparent').uncheck();
+    // The whole shot at full size; an SVG frame opened again: the galaxy as a picture of its own, the same as the frame's.
+    n0 = await drawn();
+    const dirF = await exportNow('export-full');
+    const allF = frameOf(dirF, 'all', 0), backF = frameOf(dirF, 'background', 0), WF = allF.width, HF = allF.height;
+    await page.getByTestId('frame-slider').fill('0').catch(() => undefined);
+    await page.getByTestId('export-svg').click();
+    await page.getByTestId('svg-result').waitFor({ timeout: 3600000 });
+    const svgFile = ((await page.locator('[data-testid=svg-result] .path').textContent()) ?? '').trim();
+    const svg = readFileSync(svgFile, 'utf8');
+    assert.match(svg, /<g id="galaxy" inkscape:groupmode="layer" inkscape:label="The galaxy \(a picture\)">\s*<image /);
+    const galaxyHref = /<g id="galaxy"[^>]*>\s*<image [^>]*xlink:href="data:image\/png;base64,([^"]+)"/.exec(svg)?.[1];
+    assert.ok(galaxyHref, 'the galaxy\'s picture in the SVG');
+    const gpic = decodePNG(Buffer.from(galaxyHref!, 'base64'));
+    let gm = 0, gs = 0;
+    for (let i = 0; i < WF * HF; i++) for (let k = 0; k < 3; k++) { const d = Math.abs(gpic.data[i * 4 + k] - backF.data[i * 4 + k]); gm = Math.max(gm, d); gs += d; }
+    console.log(`  (full size ${WF} x ${HF}, the galaxy drawn ${(await drawn()) - n0} times for the export and the SVG; the SVG's picture of the galaxy against the background frame: on average ${(gs / (WF * HF * 3)).toFixed(4)}, at most ${gm})`);
+    assert.ok(gm <= 1, 'the SVG\'s galaxy is the frame\'s');
+    // The SVG drawn by the browser, as a drawing program opens it, against the whole frame (the date drawn as text).
+    const opened = await page.evaluate(async (text) => {
+      const img = new Image(); img.src = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+      await img.decode();
+      const c = new OffscreenCanvas(img.naturalWidth, img.naturalHeight), x = c.getContext('2d')!;
+      x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height).data;
+      let bin = ''; for (let i = 0; i < d.length; i += 0x8000) bin += String.fromCharCode(...d.subarray(i, i + 0x8000));
+      return { w: c.width, h: c.height, b64: btoa(bin) };
+    }, svg);
+    assert.deepEqual([opened.w, opened.h], [WF, HF]);
+    const op = Buffer.from(opened.b64, 'base64');
+    let os = 0, within = 0;
+    for (let i = 0; i < WF * HF; i++) { let d = 0; for (let k = 0; k < 3; k++) d = Math.max(d, Math.abs(op[i * 4 + k] - allF.data[i * 4 + k])); os += d; if (d <= 2) within++; }
+    console.log(`  (the SVG opened again against the whole frame: on average ${(os / (WF * HF)).toFixed(3)} levels, ${(100 * within / (WF * HF)).toFixed(2)} % of pixels within 2)`);
+    assert.ok(within / (WF * HF) >= 0.99, 'the SVG opened again is the frame');
+    writeFileSync(join(h.out, 'shots-svg-opened.png'), encodePng(WF, HF, rgbOf({ data: op, width: WF, height: HF })));
+    }
+    // "Draft (as today)": each frame's quick picture, as before: nothing through the final path, the pixels of a still.
+    await page.getByTestId('export-galaxy').selectOption('draft');
+    await page.getByTestId('pass-background').uncheck(); await page.getByTestId('pass-overlays').uncheck();
+    await setShot({ frames: 2 });
+    n0 = await drawn();
+    const dirD = await exportNow('export-preview');
+    assert.equal((await drawn()) - n0, 0, 'a draft draws nothing through the final path');
+    const draft = frameOf(dirD, 'all', 0);
+    const cam = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.all('sequence')[0].settings).camera[0].camera; });
+    const still = await h.hook<number[]>('galaxyStill', MW, cam, draft.width, draft.height, 32);
+    const sky = await page.evaluate(() => { const s = (window as any).__mapmaker.store; const o = JSON.parse(s.world.get('map_space', s.spaceId).settings); return o.space?.look?.background ?? '#04070d'; });
+    const sk = [1, 3, 5].map((j) => parseInt(sky.slice(j, j + 2), 16));
+    // (Above the date; the places' symbols, drawn over the galaxy, apart.)
+    let dsum = 0, dfar = 0, dn = 0;
+    for (let y = 0; y < Math.round(draft.height * 0.8); y++) for (let x = 0; x < draft.width; x++) {
+      const i = y * draft.width + x;
+      let d = 0;
+      for (let k = 0; k < 3; k++) d = Math.max(d, Math.abs(draft.data[i * 4 + k] - (255 - ((255 - sk[k]) * (255 - still[i * 3 + k])) / 255)));
+      dsum += d; dn++; if (d > 2) dfar++;
+    }
+    console.log(`  (a draft frame against today's still of 32 samples laid on the sky: on average ${(dsum / dn).toFixed(3)} levels, ${(100 * dfar / dn).toFixed(3)} % of pixels more than 2 apart: the places' symbols)`);
+    assert.ok(dfar / dn < 0.005 && dsum / dn < 0.5, 'a draft frame is today\'s');
+    await page.getByTestId('export-galaxy').selectOption('good');
+    await page.evaluate(() => (window as any).__mapmaker.setTinyFinals(null));
+    await h.screenshot('shots-export-done');
+  });
 }
+/** A picture's red, green and blue. */
+const rgbOf = (img: { data: Uint8Array; width: number; height: number }): Uint8Array => { const n = img.width * img.height, o = new Uint8Array(n * 3); for (let i = 0; i < n; i++) { o[i * 3] = img.data[i * 4]; o[i * 3 + 1] = img.data[i * 4 + 1]; o[i * 3 + 2] = img.data[i * 4 + 2]; } return o; };
 type GalaxyModelWithRide = ReturnType<typeof galaxyModel> & { ride: { arms: Array<{ r0: number; r1: number }> } };
 
 main().then(() => h.finish(), (e) => h.finish(e));

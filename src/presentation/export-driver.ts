@@ -33,7 +33,8 @@ import { basemapSourceOf, loadBasemap, loadBasemapDetail, loadDatasetRecords, DE
 import { shown, minLakeKm2, terrainLook, seaLevelPoints, planetOf, sculptOf, terrainSourceOf, isSpaceMap, spaceSettingsOf, isPaleoEarth, calendarOfSpace, simOf, statisticsOf } from '../world-model/world-settings.ts';
 import { simTerrain, simCovers, simRunoff, simCoverFrame, quickPlanetCover } from '../ui/planet-engine.ts';
 import type { RiverRain } from '../terrain/rivers.ts';
-import { makeSpaceView } from '../space/space-view.ts';
+import { makeSpaceView, type SpaceView } from '../space/space-view.ts';
+import type { SkyLook } from '../space/sky-look.ts';
 import { SpaceRenderer } from '../space/space-renderer.ts';
 import { loadNearbyStars } from '../space/catalogue.ts';
 import { loadExoplanets } from '../space/exoplanets.ts';
@@ -42,6 +43,8 @@ import { galaxyImageNow, galaxyImageReady } from '../space/galaxy-pictures.ts';
 import { galaxyVolume } from '../space/galaxy-volume.ts';
 import { appearanceOf, currentRender } from '../space/galaxy-look.ts';
 import { isPictureCamera, pictureView } from '../space/galaxy-picture-view.ts';
+import { galaxyAlpha } from '../space/space-renderer.ts';
+import { galaxyFramesFor, type GalaxyFrames, type GalaxyNeed } from './galaxy-frames.ts';
 import type { GalaxySettings } from '../space/galaxy.ts';
 import { holdingsAt, lanesFor, warsAmong } from '../space/realms.ts';
 import { loadPaleo, paleoGridAt, ageOf, glacialSeaAt, type PaleoSet } from '../terrain/paleo.ts';
@@ -418,11 +421,11 @@ export async function detailForFrame(world: World, shot: ShotSettings, frame: nu
 }
 
 /** Render one frame of one pass into a 2D context of the given size (`detail`: from detailForFrame). */
-export function renderFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, world0: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null = null, ground: Ground | null = null, detail: CloseUp | null = null, lookPx = 1): void {
+export function renderFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, world0: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null = null, ground: Ground | null = null, detail: CloseUp | null = null, lookPx = 1, galaxy: GalaxyFrames | null = null): void {
   // (With the shot's own looks, and its keyed settings at the frame, D239, D240.)
   const world = shotLooksAt(world0, shot, frame);
   const space = world.get('map_space', shot.spaceId);
-  if (isSpaceMap(space)) { drawSpaceFrame(ctx, world, engine, shot, frame, def, width, height); return; }
+  if (isSpaceMap(space)) { drawSpaceFrame(ctx, world, engine, shot, frame, def, width, height, true, galaxy); return; }
   if (isStarMap(space)) { ctx.clearRect(0, 0, width, height); drawStarFrame(ctx, renderer, world, engine, shot, frame, def, makeView(cameraAt(shot, frame), width, height)); return; }
   const { view, t, options, ls } = frameSetup(world, shot, frame, def, width, height, basemap, ground, detail, engine, lookPx);
   ctx.clearRect(0, 0, width, height);
@@ -438,17 +441,19 @@ export function renderFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer
  * A frame as exported: with the shot's motion blur (D185), the average of pictures drawn at moments about it
  * (each with its videos at that moment); without, the frame itself.
  */
-async function exportFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, world: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null, ground: Ground | null, detail: CloseUp | null, videoFills: Parameters<typeof prepareVideos>[0]): Promise<void> {
+async function exportFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, world: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null, ground: Ground | null, detail: CloseUp | null, videoFills: Parameters<typeof prepareVideos>[0], galaxy: GalaxyFrames | null = null): Promise<void> {
   const blur = motionBlurOf(shot.motionBlur);
   if (!blur) {
     if (videoFills.length) await prepareVideos(videoFills, frame / shot.fps);
-    renderFrame(ctx, renderer, world, engine, shot, frame, def, width, height, basemap, ground, detail);
+    await galaxyFrameReady(galaxy, world, shot, frame, def, width, height);
+    renderFrame(ctx, renderer, world, engine, shot, frame, def, width, height, basemap, ground, detail, 1, galaxy);
     return;
   }
   const avg = new FrameAverage(width * height * 4);
   for (const at of blurMoments(frame, blur, shot.frames)) {
     if (videoFills.length) await prepareVideos(videoFills, at / shot.fps);
-    renderFrame(ctx, renderer, world, engine, shot, at, def, width, height, basemap, ground, detail);
+    await galaxyFrameReady(galaxy, world, shot, at, def, width, height);
+    renderFrame(ctx, renderer, world, engine, shot, at, def, width, height, basemap, ground, detail, 1, galaxy);
     avg.add(ctx.getImageData(0, 0, width, height).data);
   }
   const out = ctx.createImageData(width, height);
@@ -538,6 +543,45 @@ export async function galaxyFramesReady(galaxy: GalaxySettings | undefined, shot
   else if (!galaxyVolume()) await galaxyImageReady(galaxy, true).catch(() => null);
 }
 
+/** (D910) What a frame's galaxy in three dimensions is drawn with: as the renderer lays it (light as opacity on a see-through frame or a light sky). */
+function galaxyNeedOf(galaxy: GalaxySettings, sky: SkyLook | undefined, view: SpaceView, transparent: boolean): GalaxyNeed {
+  return { galaxy, look: appearanceOf(galaxy.appearance), view, alpha: galaxyAlpha(sky, transparent) };
+}
+
+/**
+ * (D910) What a pass's frame needs of its galaxy through the one final path: null where it draws none in three
+ * dimensions (another kind of map; the render seen flat; a pass of names, realms or lanes; no graphics card).
+ * `world` with the shot's looks at the frame.
+ */
+export function galaxyNeedAt(world: World, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, transparent?: boolean): GalaxyNeed | null {
+  const settings = spaceSettingsOf(world.get('map_space', shot.spaceId));
+  if (!isSpaceMap(world.get('map_space', shot.spaceId)) || settings?.catalogue !== 'galaxy' || !settings.galaxy || !galaxyVolume()) return null;
+  const all = def.name === 'all';
+  if (!all && !def.passes.includes('background')) return null;
+  const scene = spaceScene(settings, timeAt(shot, frame));
+  const camera = cameraAt(shot, frame), galaxy = scene.galaxy;
+  if (!galaxy || (currentRender(galaxy) && isPictureCamera(camera))) return null;
+  const view = makeSpaceView(camera, width, height, scene.radius, !!settings.look?.chart || !!scene.row);
+  return galaxyNeedOf(galaxy, settings.look, view, transparent ?? (all ? shot.transparent : !def.background));
+}
+
+/** (D910) A frame's galaxy drawn through the one final path before the frame is drawn, where the shot asks for it. */
+async function galaxyFrameReady(frames: GalaxyFrames | null, world0: World, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number): Promise<void> {
+  if (!frames) return;
+  const need = galaxyNeedAt(shotLooksAt(world0, shot, frame), shot, frame, def, width, height);
+  if (need) await frames.ready(need);
+}
+
+/**
+ * (D910) A shot's galaxy frames for one export, where its map is a galaxy drawn in three dimensions and the shot asks for
+ * the one final path (not "Draft (as today)"); end them when the export ends.
+ */
+export function galaxyFramesOfShot(world: World, shot: ShotSettings, isCancelled?: () => boolean): GalaxyFrames | null {
+  const space = world.get('map_space', shot.spaceId);
+  if (!isSpaceMap(space) || spaceSettingsOf(space)?.catalogue !== 'galaxy' || !galaxyVolume()) return null;
+  return galaxyFramesFor(shot, { isCancelled });
+}
+
 /** One space renderer for exports (it keeps nothing between frames but where it drew). */
 let spaceRenderer: SpaceRenderer | null = null;
 
@@ -546,28 +590,33 @@ let spaceRenderer: SpaceRenderer | null = null;
  * background pass the dark sky, the far stars and the rings; the labels pass the names; the texts
  * pass the texts. Other passes are empty on a space map.
  */
-export function drawSpaceFrame(ctx: CanvasRenderingContext2D, world: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, finish = true): void {
+export function drawSpaceFrame(ctx: CanvasRenderingContext2D, world: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, finish = true, frames: GalaxyFrames | null = null, bare = false): void {
   const t = timeAt(shot, frame);
   const settings = spaceSettingsOf(world.get('map_space', shot.spaceId));
   const scene = spaceScene(settings, t);
   const look = settings?.look;
   // A galaxy (D434): its render where the shot looks at it flat, else in three dimensions (its flat picture where the
-  // graphics card cannot draw that).
+  // graphics card cannot draw that). (D910) In three dimensions, the frame's picture drawn through the one final path
+  // where the shot asks for it (the same picture in every pass), else today's quick picture ("Draft (as today)").
   const camera = cameraAt(shot, frame), galaxy = scene.galaxy;
   const render = galaxy ? currentRender(galaxy) : null;
   const flat = render && isPictureCamera(camera) ? render : null;
   const view = flat ? pictureView(flat, camera, width, height, scene.radius) : makeSpaceView(camera, width, height, scene.radius, !!look?.chart || !!scene.row);
-  const photo = flat ? imageNow(flat.file) : null;
-  const volume = galaxy && !flat && galaxyVolume() ? { galaxy, look: appearanceOf(galaxy.appearance), still: GALAXY_STILL_SAMPLES } : undefined;
   const all = def.name === 'all', back = def.passes.includes('background'), names = def.passes.includes('labels');
+  const transparent = bare || (all ? shot.transparent : !def.background);
+  // (bare, D910: an SVG frame's marks over its picture of the galaxy: no sky and no galaxy.)
+  const photo = flat && !bare ? imageNow(flat.file) : null;
+  const need = galaxy && !flat && !bare && frames ? galaxyNeedOf(galaxy, look, view, transparent) : null;
+  const final = need ? frames!.pictureOf(need) : null;
+  const volume = galaxy && !flat && !bare && galaxyVolume() ? (final ? { galaxy, look: need!.look, picture: final } : { galaxy, look: appearanceOf(galaxy.appearance), still: GALAXY_STILL_SAMPLES }) : undefined;
   const realms = !all && def.passes.includes('fills'), lanes = !all && def.passes.includes('features');
   ctx.clearRect(0, 0, width, height);
   if (all || back || (names && shot.labels) || realms || lanes) {
     spaceRenderer ??= new SpaceRenderer();
     spaceRenderer.render(ctx, view, scene.cat, {
       rings: scene.rings, axisLabel: scene.axisLabel, orbits: scene.orbits, realmReach: scene.realmReach, armNames: scene.armNames, atlas: scene.atlas, planets: all ? scene.planets : undefined,
-      photo, volume, dust: photo || volume ? undefined : scene.dust, picture: galaxy && !photo && !volume ? galaxyImageNow(galaxy, true) : undefined,
-      transparent: all ? shot.transparent : !def.background, grid: !scene.row && shot.graticule && (all || back), dropLines: all && scene.dropLines !== false, names: shot.labels && (all || names) ? 'auto' : 'none', row: scene.row,
+      photo, volume, dust: photo || volume || bare ? undefined : scene.dust, picture: galaxy && !photo && !volume && !bare ? galaxyImageNow(galaxy, true) : undefined,
+      transparent, grid: !scene.row && shot.graticule && (all || back), dropLines: all && scene.dropLines !== false, names: shot.labels && (all || names) ? 'auto' : 'none', row: scene.row,
       only: all ? undefined : back ? 'background' : realms ? 'realms' : lanes ? 'lanes' : 'names',
       holdings: holdingsAt(world, engine, shot.spaceId, t, (t0) => screenSecondsSince(shot, frame, t0)), lanes: lanesFor(world, engine, shot.spaceId, t),
       look, wars: warsAmong(world, engine, t), seconds: frame / shot.fps,
@@ -701,7 +750,23 @@ export async function runExport(o: {
   const renderer = new MapRenderer();
   renderer.quality = { ...EXPORT_QUALITY };
   renderer.caching = 'always';
-  if (plan) return exportVideo(o, plan, job.jobId, renderer, { basemap, terrain, videoFills, f0, f1, started });
+  // (D910) A galaxy's frames through the one final path, each picture drawn once for every pass.
+  const galaxy = galaxyFramesOfShot(o.world, o.shot, o.isCancelled);
+  try {
+    if (plan) return await exportVideo(o, plan, job.jobId, renderer, { basemap, terrain, videoFills, f0, f1, started, galaxy });
+    return await exportPictures(o, job.jobId, renderer, { basemap, terrain, videoFills, f0, f1, started, galaxy, defs, width, height, tiff, zipped });
+  } finally {
+    galaxy?.end();
+  }
+}
+
+/** A shot's frames as image sequences, a set for each pass (runExport). */
+async function exportPictures(
+  o: Parameters<typeof runExport>[0], jobId: string, renderer: MapRenderer,
+  p: { basemap: Basemap | null; terrain: Ground | null; videoFills: Parameters<typeof prepareVideos>[0]; f0: number; f1: number; started: number; galaxy: GalaxyFrames | null; defs: ExportPassDef[]; width: number; height: number; tiff: boolean; zipped: boolean },
+): Promise<ExportResult> {
+  const { basemap, terrain, videoFills, f0, f1, started, galaxy, defs, width, height, tiff, zipped } = p;
+  const job = { jobId };
   const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d', { willReadFrequently: true }) as unknown as CanvasRenderingContext2D;
   const total = (f1 - f0 + 1) * defs.length;
@@ -731,7 +796,7 @@ export async function runExport(o: {
     for (const def of defs) {
       if (failure) throw failure;
       if (o.isCancelled?.()) { await Promise.allSettled(pending); throw new Error('Export cancelled.'); }
-      await exportFrame(ctx, renderer, o.world, o.engine, o.shot, frame, def, width, height, basemap, terrain, detail, videoFills);
+      await exportFrame(ctx, renderer, o.world, o.engine, o.shot, frame, def, width, height, basemap, terrain, detail, videoFills, galaxy);
       const pixels = ctx.getImageData(0, 0, width, height).data;
       const [a, b] = pixelHash(pixels);
       const before = last.get(def.name);
@@ -765,7 +830,7 @@ export async function runExport(o: {
  */
 async function exportVideo(
   o: Parameters<typeof runExport>[0], plan: VideoPlan, jobId: string, renderer: MapRenderer,
-  p: { basemap: Basemap | null; terrain: Ground | null; videoFills: Parameters<typeof prepareVideos>[0]; f0: number; f1: number; started: number },
+  p: { basemap: Basemap | null; terrain: Ground | null; videoFills: Parameters<typeof prepareVideos>[0]; f0: number; f1: number; started: number; galaxy: GalaxyFrames | null },
 ): Promise<ExportResult> {
   const { width, height } = plan;
   const canvas = new OffscreenCanvas(width, height);
@@ -779,7 +844,7 @@ async function exportVideo(
     for (let frame = p.f0; frame <= p.f1; frame++) {
       if (o.isCancelled?.()) throw new Error('Export cancelled.');
       const detail = await detailForFrame(o.world, shot, frame, width, height, p.terrain);
-      await exportFrame(ctx, renderer, o.world, o.engine, shot, frame, all, width, height, p.basemap, p.terrain, detail, p.videoFills);
+      await exportFrame(ctx, renderer, o.world, o.engine, shot, frame, all, width, height, p.basemap, p.terrain, detail, p.videoFills, p.galaxy);
       await encoder.add(canvas);
       await sink.room();
       o.onProgress?.(frame - p.f0 + 1, total);
@@ -846,11 +911,14 @@ export async function runJoinedExport(o: {
       const renderer = new MapRenderer();
       renderer.quality = { ...EXPORT_QUALITY };
       renderer.caching = 'always';
+      // (D910) A galaxy shot's frames through the one final path, as its own export would draw them.
+      const galaxy = galaxyFramesOfShot(o.world, p.shot, o.isCancelled);
+      try {
       for (let frame = 0; frame < p.shot.frames; frame++, at++) {
         if (failure) throw failure;
         if (o.isCancelled?.()) throw new Error('Export cancelled.');
         const detail = await detailForFrame(o.world, p.shot, frame, w, h, p.data.terrain);
-        await exportFrame(ctx, renderer, o.world, p.engine, p.shot, frame, p.all, w, h, p.data.basemap, p.data.terrain, detail, p.data.videoFills);
+        await exportFrame(ctx, renderer, o.world, p.engine, p.shot, frame, p.all, w, h, p.data.basemap, p.data.terrain, detail, p.data.videoFills, galaxy);
         if (encoder && sink) { await encoder.add(canvas); await sink.room(); o.onProgress?.(++done, total); continue; }
         const pixels = ctx.getImageData(0, 0, w, h).data, [a, b] = pixelHash(pixels), n = at;
         if (before && before.a === a && before.b === b) { const same = before.frame; send(() => Api.repeatFrame(o.projectId, job.jobId, 'all', n, same)); }
@@ -859,6 +927,7 @@ export async function runJoinedExport(o: {
         // (Not too many waiting: the queue is drawn level with the drawing every few frames.)
         if (at % 6 === 5) await queue;
       }
+      } finally { galaxy?.end(); }
     }
     if (encoder && sink) { await encoder.finish(); await sink.done(); }
     await queue;
@@ -958,9 +1027,11 @@ export async function runFramePicture(o: {
   const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d', { willReadFrequently: true }) as unknown as CanvasRenderingContext2D;
   const all = passDefsFor(o.world, shot).find((d) => d.name === 'all')!;
+  // (D910) A galaxy's frame through the one final path, unless the shot asks for "Draft (as today)".
+  const galaxy = galaxyFramesOfShot(o.world, shot);
   try {
     const detail = await detailForFrame(o.world, shot, o.frame, width, height, terrain);
-    await exportFrame(ctx, renderer, o.world, o.engine, shot, o.frame, all, width, height, basemap, terrain, detail, videoFills);
+    await exportFrame(ctx, renderer, o.world, o.engine, shot, o.frame, all, width, height, basemap, terrain, detail, videoFills, galaxy);
     const rowsPer = Math.max(16, Math.min(height, Math.floor(STRIP_PIXELS / width)));
     for (let y0 = 0; y0 < height; y0 += rowsPer) {
       const rows = Math.min(rowsPer, height - y0);
@@ -970,6 +1041,8 @@ export async function runFramePicture(o: {
   } catch (e) {
     await Api.cancelStill(o.projectId, job.stillId).catch(() => undefined);
     throw e;
+  } finally {
+    galaxy?.end();
   }
   const fin = await Api.finishStill(o.projectId, job.stillId);
   return { file: fin.file, bytes: fin.bytes, width, height, seconds: (performance.now() - started) / 1000 };

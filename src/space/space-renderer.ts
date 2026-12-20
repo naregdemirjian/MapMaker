@@ -63,7 +63,12 @@ export interface SpaceDrawOptions {
    * where the card cannot): a sample more each frame while the view rests, or with `still`, that many at once (an
    * export's frame).
    */
-  volume?: { galaxy: GalaxySettings; look: GalaxyAppearance; still?: number };
+  /**
+   * A galaxy in three dimensions (D434): drawn by the card in the view (as it gathers samples), at once with `still`
+   * samples (an export's draft frame), or (D910) its `picture` already drawn through the one final path for this view
+   * (as `galaxyAlpha` asks: light as opacity or on the sky), laid as it is.
+   */
+  volume?: { galaxy: GalaxySettings; look: GalaxyAppearance; still?: number; picture?: CanvasImageSource };
   /** A galaxy map's render (D434), under everything else: the view is then its picture view. */
   photo?: CanvasImageSource | null;
   armNames?: Array<{ name: string; at: Vec3; path?: Vec3[] }>;
@@ -91,6 +96,15 @@ const FRONT_COLOUR = '#ff5c3a';
 const MEAN_STAR = 3.2;
 /** A number between 0 and 1 for a star (its twinkle's own pace and phase). */
 const hashOf = (id: number) => (Math.imul(id + 0x9e3779b9, 2654435761) >>> 0) / 4294967296;
+/**
+ * Whether a galaxy's light is laid as its opacity (on a see-through frame or a light sky) rather than added to the sky
+ * (D434); a picture drawn for a frame is drawn so (D910).
+ */
+export function galaxyAlpha(look: Pick<SkyLook, 'background'> | undefined, transparent: boolean): boolean {
+  const [br, bg, bb] = hexRgb((look ?? DEFAULT_SKY).background);
+  return transparent || 0.299 * br + 0.587 * bg + 0.114 * bb > 128;
+}
+
 const rgba = (hex: string, a: number) => { const [r, g, b] = hexRgb(hex); return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, a)).toFixed(3)})`; };
 /** The holder of a star now (a star just given up to nobody has none: only its former holder's space shrinks). */
 const heldBy = (holdings: Map<number, Holding> | undefined, id: number): Holding | null => { const h = holdings?.get(id); return h && h.owner ? h : null; };
@@ -658,8 +672,12 @@ export class SpaceRenderer {
     const vol = galaxyVolume();
     if (!vol) return false;
     const m = ctx.getTransform(), k = Math.max(0.25, Math.hypot(m.a, m.b));
-    const [br, bg, bb] = hexRgb(look.background);
-    const alpha = transparent || 0.299 * br + 0.587 * bg + 0.114 * bb > 128;
+    const alpha = galaxyAlpha(look, transparent);
+    if (v.picture) {
+      this.lastVolume = { samples: 0, done: true, ready: true };
+      this.lay(ctx, v.picture, view, alpha);
+      return true;
+    }
     if (v.still) {
       const c = vol.still(v.galaxy, v.look, view, k, alpha, v.still);
       if (!c) return false;
@@ -702,8 +720,7 @@ export class SpaceRenderer {
   /** A galaxy map's render (D434), laid flat where its picture view puts it. */
   private photo(ctx: CanvasRenderingContext2D, view: PictureView, img: CanvasImageSource, look: SkyLook, transparent: boolean): void {
     const f = view.picture.fit;
-    const [br, bg, bb] = hexRgb(look.background);
-    const alpha = transparent || 0.299 * br + 0.587 * bg + 0.114 * bb > 128;
+    const alpha = galaxyAlpha(look, transparent);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, view.width, view.height); ctx.clip();
     if (!alpha) ctx.globalCompositeOperation = 'screen';
