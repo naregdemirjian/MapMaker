@@ -11,8 +11,9 @@ import { Api } from '../api.ts';
 import { DialogFrame } from '../shell/DialogFrame.tsx';
 import { shownMapView } from './MapView.tsx';
 import { sizeText } from './PrepareHeights.tsx';
-import { PAPERS, PRINT_DPI, PIXEL_SIZES, clampDpi, dpiForAcross, mostDpi, LEAST_DPI, sheetMm, posterPlan, drawPosterPreview, makePoster, requestPixels, widthFor, clampWidth, type PosterFormat, type PosterPlan, type PosterRequest } from '../../presentation/poster.ts';
+import { PAPERS, PRINT_DPI, PIXEL_SIZES, clampDpi, dpiForAcross, mostDpi, LEAST_DPI, sheetMm, posterPlan, drawPosterPreview, makePoster, requestPixels, fullPixels, widthFor, clampWidth, type PosterFormat, type PosterPlan, type PosterRequest } from '../../presentation/poster.ts';
 import { posterBytesGuess } from '../../export/poster-size.ts';
+import { MOST_BLEED_MM } from '../../export/bleed.ts';
 import { estimatePreparing } from '../../terrain/prepared.ts';
 import { Help } from './Help.tsx';
 import { startJob, guessSeconds, learnPace, timeWords, stopJob, jobFor, type JobHandle } from '../jobs.ts';
@@ -28,7 +29,7 @@ const PREVIEW_W = 380;
 
 // (D527, present-42) The last choices, kept on this computer: the dialog starts from them.
 const POSTER_CHOICES = 'mapmaker.posterChoices';
-type PosterChoices = { paperId?: string; dpi?: number; paperFormat?: PosterFormat; byPixels?: boolean; pixelFormat?: PosterFormat };
+type PosterChoices = { paperId?: string; dpi?: number; paperFormat?: PosterFormat; byPixels?: boolean; pixelFormat?: PosterFormat; bleed?: boolean; bleedMm?: number };
 function lastPosterChoices(): PosterChoices {
   try { return JSON.parse(localStorage.getItem(POSTER_CHOICES) ?? '{}') as PosterChoices; } catch { return {}; }
 }
@@ -52,9 +53,13 @@ export function PosterDialog() {
   const [pixelsAsked, setPixelsAsked] = useState(() => widthFor(1000, screen));
   const [widthText, setWidthText] = useState(String(pixelsAsked));
   const [pixelFormat, setPixelFormat] = useState<PosterFormat>(last.pixelFormat ?? 'tiles');
+  // (D637) A PDF with bleed and crop marks, for a printer: the picture runs this far beyond the paper's edge, marks at its corners.
+  const [bleedOn, setBleedOn] = useState(last.bleed ?? false);
+  const [bleedAsked, setBleedAsked] = useState<number>(last.bleedMm ?? 3);
+  const [bleedText, setBleedText] = useState<string | null>(null);
   useEffect(() => {
-    try { localStorage.setItem(POSTER_CHOICES, JSON.stringify({ paperId, dpi: dpiAsked, paperFormat, byPixels, pixelFormat })); } catch { /* full or closed: nothing kept */ }
-  }, [paperId, dpiAsked, paperFormat, byPixels, pixelFormat]);
+    try { localStorage.setItem(POSTER_CHOICES, JSON.stringify({ paperId, dpi: dpiAsked, paperFormat, byPixels, pixelFormat, bleed: bleedOn, bleedMm: bleedAsked })); } catch { /* full or closed: nothing kept */ }
+  }, [paperId, dpiAsked, paperFormat, byPixels, pixelFormat, bleedOn, bleedAsked]);
   const [plan, setPlan] = useState<PosterPlan | null>(null);
   const [heights, setHeights] = useState<{ bytes: number; tiles: number; kept: number } | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number; started: number } | null>(null);
@@ -68,7 +73,9 @@ export function PosterDialog() {
   const dpiShown = (d: number) => String(Math.round(d * 10) / 10);
   const pixels = byPixels ? clampWidth(pixelsAsked, screen) : null;
   const format: PosterFormat = byPixels ? pixelFormat : paperFormat;
+  const bleedMm = !byPixels && format === 'pdf' && bleedOn ? Math.min(MOST_BLEED_MM, Math.max(0.5, bleedAsked)) : null;
   const [w, h] = requestPixels({ paper, landscape, dpi, pixels, screen });
+  const [fw, fh] = fullPixels({ paper, landscape, dpi, pixels, screen, bleedMm, format });
   const name = space?.name || 'Map';
   const [wMm, hMm] = sheetMm(paper, landscape);
   const running = !!progress;
@@ -77,12 +84,12 @@ export function PosterDialog() {
   const elsewhere = !running && !!jobFor('poster');
 
   // The plan and the small picture, again whenever a choice changes (the camera and the date as they are now).
-  const key = [paperId, landscape, dpi, pixels, format, s.spaceId, JSON.stringify(s.camera), JSON.stringify(s.time), s.branch].join('|');
+  const key = [paperId, landscape, dpi, pixels, format, bleedMm, s.spaceId, JSON.stringify(s.camera), JSON.stringify(s.time), s.branch].join('|');
   useEffect(() => {
     if (!s.world || !s.engine || !space) return;
     let gone = false;
     const timer = setTimeout(async () => {
-      const req: PosterRequest = { spaceId: s.spaceId, camera: s.camera, time: s.time, branch: s.branch, screen, paper, landscape, dpi, pixels, format, name };
+      const req: PosterRequest = { spaceId: s.spaceId, camera: s.camera, time: s.time, branch: s.branch, screen, paper, landscape, dpi, pixels, format, name, bleedMm };
       try {
         const p = await posterPlan(s.world!, req);
         if (gone) return;
@@ -128,7 +135,7 @@ export function PosterDialog() {
     setProgress(null);
   };
   const folderOf = (file: string) => file.replace(/[\\/][^\\/]*$/, '');
-  const ready = !!plan && plan.request.paper.id === paperId && plan.width === w && plan.height === h && plan.request.format === format;
+  const ready = !!plan && plan.request.paper.id === paperId && plan.width === fw && plan.height === fh && plan.request.format === format;
   const typeWidth = (text: string) => { setWidthText(text); const n = Number(text.replace(/[^\d]/g, '')); if (n > 0) setPixelsAsked(n); };
   const chooseMp = (mp: number) => { const wd = widthFor(mp, screen); setPixelsAsked(wd); setWidthText(wd.toLocaleString('en')); };
   const mpNow = PIXEL_SIZES.find((mp) => widthFor(mp, screen) === pixels) ?? '';
@@ -191,12 +198,21 @@ export function PosterDialog() {
                 <option value="png">PNG picture</option>
               </select>
             </label>
+            {/* (D637) For a print shop: the picture runs past the paper's edge so a cut that is a hair off shows no white; the marks show where to cut. */}
+            {paperFormat === 'pdf' && <div className="range-row">Printer's marks
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <label className="check"><input type="checkbox" checked={bleedOn} disabled={running} onChange={(e) => setBleedOn(e.target.checked)} data-testid="poster-bleed" /> Bleed and crop marks</label>
+                {bleedOn && <><input value={bleedText ?? String(bleedAsked)} disabled={running} inputMode="decimal" style={{ width: 52 }} data-testid="poster-bleed-mm" title="How far the picture runs past the paper's edge: 3 mm is usual"
+                  onChange={(e) => { setBleedText(e.target.value); const n = Number(e.target.value.replace(',', '.')); if (n > 0) setBleedAsked(n); }} onBlur={() => setBleedText(null)} /> mm of bleed</>}
+              </span>
+            </div>}
+            {bleedMm && <p className="muted" style={{ fontSize: '0.85em' }} data-testid="poster-bleed-note">The page is the paper with {Number(bleedMm.toFixed(1))} mm of picture beyond each edge and crop marks outside that (a little larger than {mmText(wMm)} × {mmText(hMm)}); the PDF names the trim.</p>}
           </>)}
           {/* (dialogs-59, D555) The technical numbers under Details. */}
-          <details className="more-fold poster-details" data-testid="poster-details"><summary>Details: {w.toLocaleString('en')} × {h.toLocaleString('en')} pixels</summary>
-          <p className="muted" data-testid="poster-size">{w.toLocaleString()} × {h.toLocaleString()} pixels ({Math.round((w * h) / 1e6).toLocaleString()} million){byPixels ? '' : `, ${mmText(wMm)} × ${mmText(hMm)} at ${Number(dpiShown(dpi)).toLocaleString()} dots an inch`}.</p>
+          <details className="more-fold poster-details" data-testid="poster-details"><summary>Details: {fw.toLocaleString('en')} × {fh.toLocaleString('en')} pixels</summary>
+          <p className="muted" data-testid="poster-size">{fw.toLocaleString()} × {fh.toLocaleString()} pixels ({Math.round((fw * fh) / 1e6).toLocaleString()} million){byPixels ? '' : `, ${mmText(wMm)} × ${mmText(hMm)} at ${Number(dpiShown(dpi)).toLocaleString()} dots an inch`}.</p>
           {plan?.metresPerPixel && ready && <p className="muted" data-testid="poster-ground">A pixel shows about {groundText(plan.metresPerPixel)} of ground (at the middle).</p>}
-          <p className="muted" data-testid="poster-bytes">The {format === 'tiles' ? 'folder' : 'file'}: up to about {sizeText(posterBytesGuess(w, h, format))}.</p>
+          <p className="muted" data-testid="poster-bytes">The {format === 'tiles' ? 'folder' : 'file'}: up to about {sizeText(posterBytesGuess(fw, fh, format))}.</p>
           </details>
           {format === 'png' && w * h > PNG_OPENS && <p className="muted" data-testid="poster-png-note">Too large for most programs: choose … instead.</p>}
           {heights && heights.bytes > 0 && <p className="muted" data-testid="poster-heights">The Earth's heights for this picture: about {sizeText(heights.bytes)} to download first ({heights.tiles.toLocaleString()} pieces{heights.kept ? `, ${heights.kept.toLocaleString()} already here` : ''}).</p>}

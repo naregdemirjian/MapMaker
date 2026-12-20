@@ -5,6 +5,7 @@ import { sideAlong } from '../flat-views.ts';
 import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
+import { indexOfMap, indexCsv } from '../../domain/flat-index.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, seaYearMoved, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, fieldUnit, toField, fromField, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, contourIntervalOf, hasGroundTiles, groundYears, groundYearGone } from '../../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
@@ -617,6 +618,21 @@ function Thumb({ file, big = false }: { file: string; big?: boolean }) {
   return /\.(mp4|webm|mov)$/i.test(file) ? <video className={cls} src={assetUrl(file)} autoPlay loop muted playsInline /> : <img className={cls} src={assetUrl(file)} alt="" />;
 }
 
+/** (D637) The index of the map's named streets and places, saved as a CSV in the project's exports. */
+async function saveIndexFile(spaceId: string): Promise<void> {
+  const st = store, w = st.world;
+  if (!w) return;
+  const entries = indexOfMap(w, spaceId);
+  if (!entries.length) { st.toast('Nothing on the map has a name yet: name a street or a place first.', 'refusal'); return; }
+  const name = (w.get('map_space', spaceId)?.name || 'Map').replace(/[^\w\- ]+/g, ' ').trim() || 'Map';
+  const pid = st.projectId;
+  if (!pid) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([indexCsv(entries)], { type: 'text/csv' })); a.download = `${name} index.csv`; a.click(); window.setTimeout(() => URL.revokeObjectURL(a.href), 60000); st.result('The index handed to the browser to save.'); return; }
+  try {
+    const out = await Api.exportData(pid, `${name} index`, [{ name: `${name} index.csv`, text: indexCsv(entries) }]);
+    st.result(`Saved the index of ${entries.length.toLocaleString('en')} names in the project's exports.`, { label: 'Show in folder', run: () => void Api.showFolder(pid, 'exports', out.dir) });
+  } catch (e) { st.toast(`The index could not be saved: ${(e as Error).message}`, 'error'); }
+}
+
 function SheetOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   const s = useStore();
   const sh = f.sheet;
@@ -630,6 +646,9 @@ function SheetOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       {([['frame', 'Frame'], ['legend', 'Legend'], ['scale', 'Scale bar'], ['north', 'North arrow'], ['grid', 'Grid']] as const).map(([k, name]) => (
         <label key={k} className="check inline"><input type="checkbox" checked={sh[k]} onChange={(e) => set({ [k]: e.target.checked }, `${e.target.checked ? 'Show' : 'Hide'} the ${name.toLowerCase()}`)} data-testid={`sheet-${k}`} /> {name}</label>
       ))}
+      {/* (D637) The index of named streets and places, with their squares of the grid (which it shows too). */}
+      <label className="check inline" title="A column at the right of the sheet: each named street and place with its square of the grid (B3, C2–C4). The grid letters and numbers show with it."><input type="checkbox" checked={sh.index} onChange={(e) => set({ index: e.target.checked }, `${e.target.checked ? 'Show' : 'Hide'} the index`)} data-testid="sheet-index" /> Index of streets and places</label>
+      <button className="small" onClick={() => void saveIndexFile(spaceId)} title="The same index as a spreadsheet file (CSV): name, kind, grid reference, every square it touches" data-testid="sheet-index-csv">Save the index (CSV)</button>
     </div>
     {/* (flatcity-18) The map's layers to other software, from the sheet too. */}
     <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names (also File › Send to…)" data-testid="sheet-send">Send to…</button>

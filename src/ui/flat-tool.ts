@@ -4,6 +4,7 @@ import { useKinds, kindOfThing, meetsOf } from '../domain/flat-kinds.ts';
 import { GROUND_LEVEL, BUILD_STEPS, MAKE_STEPS, HELP_STEPS } from '../domain/flat.ts';
 import type { World } from '../world-model/world.ts';
 import { controlsKey } from './keys.ts';
+import { barPlace } from './chosen-bar.ts';
 import { store } from './store.ts';
 import type { View } from '../render-engine/camera.ts';
 import { rotatePoint } from '../render-engine/camera.ts';
@@ -2369,8 +2370,13 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
     if (keys) { const sc = toScreen(view, cursor[0], cursor[1]); label(keys, sc[0] + 16, sc[1] + 26, true); }
   }
   if ((store.tool === 'select' || ctrlHeld) && drag.kind === 'none' && (chosen() || store.flatMany.length)) {
-    const one = chosen(), b = one ? bboxOf(one) : (() => { const m = many(); const a = [Infinity, Infinity, -Infinity, -Infinity]; for (const x of m.boxes) { a[0] = Math.min(a[0], x[0]); a[1] = Math.min(a[1], x[1]); a[2] = Math.max(a[2], x[2]); a[3] = Math.max(a[3], x[3]); } return a; })();
-    if (Number.isFinite(b[0])) { const sc = toScreen(view, b[0], b[1]); label(`Esc lets go · Delete · arrows nudge · Ctrl+C, Ctrl+V${one && one.geom.length > 2 ? ' · Alt+click a corner takes it away' : ''}`, sc[0], sc[1] + 22, true); }
+    const one = chosen(), at = chosenOnScreen(view);
+    if (at) {
+      // (D637) The hint stands on the side of what is chosen where the Copy / turn / Delete bar is not: the bar is under it
+      // (over it when there is no room below), so the hint is over it, above its turn handle, or under it.
+      const bx = at.box, barBelow = barPlace(bx, view.width, view.height, 380).top >= bx[3];
+      label(`Esc lets go · Delete · arrows nudge · Ctrl+C, Ctrl+V${one && one.geom.length > 2 ? ' · Alt+click a corner takes it away' : ''}`, bx[0], barBelow ? bx[1] - 46 : bx[3] + 22, true);
+    }
   }
   // (flatcity-93) The message about a click, by the place clicked.
   if (note && note.until > Date.now()) { const sc = toScreen(view, note.at[0], note.at[1]); label(note.text, sc[0] + 14, sc[1] - 16); }
