@@ -304,19 +304,19 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
     return true;
   },
   /**
-   * (D911) The last render kept against the same picture made whole now (the map's galaxy, `camera`, the tests' tiny
-   * finals as set): how far apart, levels in 255 (on average, at most).
+   * (D911) The last render kept against the same picture made at once now (the map's galaxy, `camera`, the tests' tiny
+   * finals as set; in tiles of `tile`, else whole): how far apart, levels in 255 (on average, at most, values apart).
    */
-  async galaxyRenderAgainstWhole(camera: Camera, w: number, h: number, samples = 48) {
+  async galaxyRenderAgainstWhole(camera: Camera, w: number, h: number, samples = 48, tile?: number) {
     const sp = store.world?.get('map_space', store.spaceId), g = sp ? galaxySettingsOf(sp)?.galaxy : null, kept = lastGalaxyRender();
     const v = galaxyVolume();
     if (!g || !kept || !v) return null;
     const t = finalTiny();
-    const whole = await v.render(g, appearanceOf(g.appearance), shotOf(makeSpaceView({ ...camera, rotation: 0 }, kept.width, kept.height, galaxyModel(g).radiusLy), 1), { samples: t?.samples ?? samples, smallSamples: t?.smallSamples, map: t?.map, tile: Math.max(kept.width, kept.height) });
+    const whole = await v.render(g, appearanceOf(g.appearance), shotOf(makeSpaceView({ ...camera, rotation: 0 }, kept.width, kept.height, galaxyModel(g).radiusLy), 1), { samples: t?.samples ?? samples, smallSamples: t?.smallSamples, map: t?.map, tile: tile ?? Math.max(kept.width, kept.height) });
     const a = kept.getContext('2d')!.getImageData(0, 0, kept.width, kept.height).data, b = whole.canvas.getContext('2d')!.getImageData(0, 0, kept.width, kept.height).data;
-    let most = 0, sum = 0;
-    for (let i = 0; i < a.length; i++) { if ((i & 3) === 3) continue; const d = Math.abs(a[i] - b[i]); most = Math.max(most, d); sum += d; }
-    return { mean: sum / (a.length * 0.75), most, width: kept.width, height: kept.height };
+    let most = 0, sum = 0, off = 0;
+    for (let i = 0; i < a.length; i++) { if ((i & 3) === 3) continue; const d = Math.abs(a[i] - b[i]); most = Math.max(most, d); sum += d; if (d) off++; }
+    return { mean: sum / (a.length * 0.75), most, off, width: kept.width, height: kept.height };
   },
   /** The picture the galaxy map shown draws now: how large, and whether it is the baked one. */
   galaxyPicture() {

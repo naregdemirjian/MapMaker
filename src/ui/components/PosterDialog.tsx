@@ -354,7 +354,7 @@ export function PosterDialog() {
       )}
       {error && <p className="error" data-testid="poster-error">{error}</p>}
       {/* (dialogs-19) Close sits beside Export poster; while it is drawn, the bar's Stop is there instead. */}
-      {running && <p className="muted small-note" data-testid="poster-runs-on">You can close this window: the poster goes on being drawn, its progress at the right of the status bar.</p>}
+      {running && <p className="muted small-note" data-testid="poster-runs-on">{myJob?.paused ? 'You can close this window: the poster waits, its Resume also at the right of the status bar.' : 'You can close this window: the poster goes on being drawn, its progress at the right of the status bar.'}</p>}
       {elsewhere && (otherJob?.paused ? <div className="poster-held-bar muted small-note" data-testid="poster-held-elsewhere">A poster is stopped at {Math.floor((otherJob.share ?? 0) * 100)} %: resume it, or throw it away to make another. <JobStops j={otherJob} prefix="poster" /></div>
         : <p className="muted small-note">A poster is being drawn (see the status bar): another can be made when it is done.</p>)}
       {renderElsewhere && <p className="muted small-note" data-testid="poster-render-elsewhere">{galaxyRenderJob()?.paused ? 'A render of the galaxy is stopped (see the status bar): resume it or throw it away first.' : 'A render of the galaxy is being made (see the status bar): the poster can be made when it is done.'}</p>}

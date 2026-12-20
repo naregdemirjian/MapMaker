@@ -46,7 +46,8 @@ import { armNames, newDesign, type GalaxyDesign } from '../src/space/galaxy-desi
 import { galaxyShapeKey } from '../src/space/galaxy-look.ts';
 
 process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
-const h = new Harness('galaxy-studio', 4431);
+// (D911: GALAXY_PORT for a second run beside another.)
+const h = new Harness('galaxy-studio', Number(process.env.GALAXY_PORT ?? 4431));
 const REF = join(ROOT, 'e2e', 'reference', 'galaxy-stills');
 const WRITE = process.env.GALAXY_FINGERPRINTS === 'write', ADD = process.env.GALAXY_FINGERPRINTS === 'add';
 const ONLY = process.env.GALAXY_STUDIO_ONLY;
@@ -1055,7 +1056,9 @@ async function main(): Promise<void> {
     console.log(`  (held at ${(held.progress * 100).toFixed(0)} %: the card let go, the 3D goes on)`);
     await page.getByTestId('galaxy-render-held').waitFor();
     assert.match(await page.getByTestId('jobs-how').textContent() ?? '', /^stopped at \d+ %$/);
-    await page.waitForTimeout(1500);
+    // (The map's 3D goes on meanwhile: it sharpens.)
+    const sharpMap = (n: number) => page.waitForFunction((k) => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= k, n, { polling: 500 });
+    await sharpMap(4);
     assert.equal((await job())!.progress, held.progress, 'nothing drawn while held');
     await h.screenshot('resume-1-render-stopped');
     // The studio open meanwhile: its header says how far, with Resume; resumed there, the render goes on behind it.
@@ -1072,8 +1075,9 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-close').click();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     await page.waitForFunction(() => !(window as any).__mapmaker.galaxyRenderJob(), undefined, { polling: 500 });
-    const cmp = await h.hook<{ mean: number; most: number; width: number; height: number }>('galaxyRenderAgainstWhole', camera, 768, 448);
-    console.log(`  (the render held and resumed against the same made whole: on average ${cmp.mean.toFixed(4)} levels, at most ${cmp.most})`);
+    // (Against the same made at once in the same tiles: what holding changes; the tiles against one whole are 6a's measure.)
+    const cmp = await h.hook<{ mean: number; most: number; off: number }>('galaxyRenderAgainstWhole', camera, 768, 448, 48, 128);
+    console.log(`  (the render held and resumed against the same made at once: on average ${cmp.mean.toFixed(4)} levels, at most ${cmp.most}, ${cmp.off} values apart)`);
     assert.ok(cmp.most <= 1 && cmp.mean <= 0.01, `held and resumed, the same picture (at most ${cmp.most} apart)`);
     // A poster made at once, then the same held and resumed, with "Also give the map this photograph".
     await page.evaluate(() => (window as any).__mapmaker.store.setGalaxyMode((window as any).__mapmaker.store.spaceId, '3d'));
@@ -1096,7 +1100,7 @@ async function main(): Promise<void> {
     await page.getByTestId('poster-resume').waitFor();
     await page.waitForFunction(() => !(window as any).__mapmaker.galaxyVolume()?.finalBusy, undefined, { polling: 100 });
     const shareHeld = Number(await page.getByTestId('poster-progress').getAttribute('data-share'));
-    await page.waitForTimeout(1500);
+    await sharpMap(4);
     assert.equal(Number(await page.getByTestId('poster-progress').getAttribute('data-share')), shareHeld, 'nothing drawn while held');
     await h.screenshot('resume-5-poster-stopped');
     await page.getByTestId('poster-resume').click();
@@ -1108,7 +1112,7 @@ async function main(): Promise<void> {
     for (let i = 0; i < first.data.length; i++) { if ((i & 3) === 3) continue; const d = Math.abs(first.data[i] - second.data[i]); ps += d; pm = Math.max(pm, d); }
     console.log(`  (a poster of ${first.width} x ${first.height} held at ${(shareHeld * 100).toFixed(0)} % and resumed, against it made at once: on average ${(ps / (first.data.length * 0.75)).toFixed(4)} levels, at most ${pm})`);
     assert.ok(pm <= 1, `the poster held and resumed is the poster made at once (at most ${pm} apart)`);
-    const render = await page.evaluate(() => { const s = (window as any).__mapmaker.store; const o = JSON.parse(s.world.get('map_space', s.spaceId).settings); return { r: o.space?.galaxy?.render ?? null, picture: s.galaxyPicture() }; });
+    const render = await page.evaluate(() => { const s = (window as any).__mapmaker.store; const o = JSON.parse(s.world.get('map_space', s.spaceId).settings); return { r: o.space?.galaxy?.render ?? null, picture: !!s.galaxyPicture() }; });
     console.log(`  (the map's photograph: ${render.r?.width} x ${render.r?.height}, shown: ${render.picture})`);
     assert.deepEqual([render.r?.width, render.r?.height], [first.width, first.height]);
     assert.equal(render.picture, true);

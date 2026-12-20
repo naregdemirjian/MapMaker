@@ -61,6 +61,61 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D911. The Galaxy Studio, step 6d: Stop and Resume for long galaxy pictures, a plain progress label, the map's photograph; Presentation's tabs and layers on maps of space (20 December 2026)
+
+**Why.** The plan (D488), step 6 as the user trimmed it on 20 December: Stop and Resume, a plain progress label, the
+map's photograph; no 16-bit, no unprocessed light, no estimates, no Save sheet, no Until clean, no 1:1 check. Run with no
+question to the user (PLAN §12). Before, a galaxy's render or poster could only be stopped, losing everything.
+
+**What.** *Stop holds* (`jobs.ts`: a job's `hold`, `paused`, `holdJob`; `Jobs.tsx` `JobStops`): on a galaxy's render
+(Render…, "Photo-like picture…") and its posters and zoomable pictures, Stop keeps what is done and asks nothing; the
+card is let go at its next slice, so every 3D view goes on meanwhile; Resume carries on from the tiles made (the tile
+under way drawn again); a × throws it away (asked first past a minute: "Throw away render of … (37 % done)?"). The time
+held is left out of the job's pace. A poster's file stays open meanwhile with the pieces sent. Held work lives while
+Map Maker runs (the plan's journal kept in memory, not on disk: closing Map Maker or the project asks first, as for any
+job under way; lean, not built: Resume after a restart). Shots' exports keep their Stop; their galaxy's tiles drawn
+before a stop are kept, and the same shot exported again carries on from them (`galaxy-frames.ts`). *Where*: the status
+bar (Stop; held: "stopped at 37 %", Resume, ×), the map's foot ("Render stopped at 16 %: what is done is kept", Resume,
+×; no new render meanwhile), the poster window. *The progress label* (the plan's header): in the Galaxy Studio's
+header, while a galaxy's render or poster is under way or held: its name, a small bar, "37 %, about 4 min left" (the
+status bar's words; no new estimate) or "stopped at 16 %", with Stop, Resume, × (the studio covers the status bar).
+*The map's photograph* (the plan's "Also give the map this photograph", recommended there, taken as it stands): a tick in
+the poster window of galaxy maps (off unless ticked, remembered); a copy of at most 12,000 px a side gathered as the
+pieces are drawn (the size divided by a whole number, each piece on whole pixels, `photoGatherer`), kept with the
+project and made the map's render once the poster is saved (one step: Undo takes it back); the map shows it flat.
+*Faults of section 11* (6b's, not its own): **Presentation on a map of space** now has its Shots | Export tabs over the
+preview (`PreviewExtras`, as the Earth's maps, D529); **its export** offers Background, Realms, Lanes, Names and Texts
+(`SPACE_PASS_DEFS`: the three between were drawn by the space map's frame but not offered); the places' symbols still have
+no layer of their own (in "All" only: a new pass of the space renderer, not small). **The browser check's `ride` step**:
+see Found.
+
+**Measured** (test browser, software drawing, tiny final pictures). A render of 768 × 448 in 24 tiles held at 16 % by
+the status bar's Stop: the card let go at once, nothing drawn while held, the map's 3D sharpening meanwhile; resumed from
+the studio's header: against the same made whole 0.0000 levels in 255 on average, at most 1. A poster of 1,100 × 697
+held at 34 % and resumed against the same poster made at once: 0 apart (every value). The map's photograph 1,100 × 697,
+shown flat.
+
+**Found.** *The browser check's `ride` step* (6b's report): not the studio's Apply. Alone it passes (206 s); after the
+`face` step it times out at its first wait, before the studio opens: the map's 3D gathers 4 to 6 samples in five minutes.
+Cause, measured: the slice timer (`SliceCosts`, D900) keeps half the costliest level it has ever seen as a floor that
+never comes down; after the face step's heavy work the map's sample cost stood at 8 times its first guess (0.078 ms a
+unit against 0.0093), the quick picture's at 41 times, so every later slice did an eighth of the work or less. The same
+would slow a user's 3D for the rest of a session after one slow spell. Not mended: the floor is D900's guard against
+slices cut too coarse after empty sky (and Windows' 2-second limit), not timeable here; the mend (the floor lowered
+slowly while slices stay cheap) wants a part that can time it on Windows. *The check itself*: `GALAXY_STUDIO_ONLY` takes
+several steps (`face,ride` shows it), `GALAXY_PORT` a second run beside another.
+
+**Not measured.** Windows and a graphics card; time on the user's computer; Resume after closing Map Maker (not built).
+
+**Checked.** Type check; `npm test` (1,550 pass; `galaxy-resume.test.ts` new: holding, the time held, throwing away,
+the space map's layers); the build; the studio's browser check on the committed code: the new step `resume` (223 s); `face` with `ride` on the code
+before this part, with a probe (the fault above). Not run here: the long `final` and `shots` steps (6a's and 6b's, untouched but for
+the shared Stop). Looked at the map, the studio's header, the
+poster window and Presentation (`step-6d/`).
+
+**Left** (the plan as trimmed): 7a, 7b, 8a, 9a, 9c, 11a, 12a, 13a, 14a, 16a, 17b. Controls left for after the overhaul
+(2b's memory line, 3a's arm renaming, 3b's Map step's controls, 5b's amount of stars in front): none is 6d's.
+
 ### D910. The Galaxy Studio, step 6b: shots, export layers and SVG frames through the one final path; "Draft (as today)" kept (20 December 2026)
 
 **Why.** The plan (D488), step 6's second part, with no question to the user (PLAN §12). A galaxy map's shots drew each
