@@ -36,7 +36,7 @@ import type { TerrainNest } from '../../render-engine/terrain-gl.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { finishFeatureDrawing } from './Features.tsx';
 import { placementMode } from './Characters.tsx';
-import { placedSources, disasterLook } from './Fields.tsx';
+import { placedSources, disasterLook, disasterSize } from './Fields.tsx';
 import { disasterThings, disasterAt, disasterOfFeature, type DisasterThing } from '../../domain/disaster-things.ts';
 import { regionIndex } from './Regions.tsx';
 import { drawStateGuides } from '../guides.ts';
@@ -1689,11 +1689,12 @@ export function MapView() {
     if (!presentation && e.button === 0 && s.tool === 'disaster') {
       const ll = screenToLonLat(view, p[0], p[1]);
       if (!ll) return;
-      const d = s.disaster;
+      // (D647: on a flat map, one at a click, sized as it sizes them.)
+      const flatMap = s.world.get('map_space', s.spaceId)?.kind === 'plane', d = flatMap ? { ...s.disaster, many: false } : s.disaster;
       // Many with a brush (D233): scattered along the stroke when let go.
       if (d.many) { drag.current = { kind: 'scatter', points: [ll] }; force((n) => n + 1); return; }
       let made: string[] = [];
-      const ev = store.execute((wd) => placedSources(cmd.addDisaster(wd, { spaceId: s.spaceId, disaster: d.id, size: d.size, windDeg: d.windDeg, at: ll, t: s.time, eventId: s.recordEventId, seed: 1 + Math.floor(Math.random() * 9973), look: disasterLook(d) }), (ids) => { made = ids; }));
+      const ev = store.execute((wd) => placedSources(cmd.addDisaster(wd, { spaceId: s.spaceId, disaster: d.id, size: disasterSize(d, flatMap), windDeg: d.windDeg, at: ll, t: s.time, eventId: s.recordEventId, seed: 1 + Math.floor(Math.random() * 9973), look: disasterLook(d) }), (ids) => { made = ids; }));
       // (Chosen as one thing, D363: its settings, stages and mark at once.)
       const thing = made.length ? disasterOfFeature(store.world!, made[0]) : null;
       if (ev) store.set({ selection: thing ? { kind: 'disaster', id: thing.id } : { kind: 'event', id: ev }, lastDisaster: made });
@@ -2206,7 +2207,7 @@ export function MapView() {
       if (s.tool === 'select' && flatTakes()) { store.set({ selection: null, multi: null }); return; }
       // (A disaster, D363: one whose conditions are seen under the pointer at the date viewed, or whose place is.)
       if (s.tool === 'select' && store.pageNow() !== 'looks') {
-        const at = screenToLonLat(view, d.startX, d.startY), R = (store.world!.get('map_space', store.spaceId)?.radius_m ?? 6371008.8) / 1000;
+        const at = screenToLonLat(view, d.startX, d.startY), sp = store.world!.get('map_space', store.spaceId), R = (sp?.kind === 'plane' ? radiusOf(sp) : sp?.radius_m ?? 6371008.8) / 1000;
         const hit = at ? disasterAt(store.world!, store.spaceId, store.time, at[0], at[1], 10 * radiansPerPixel(view) * R, R, compare) : null;
         if (hit) { store.set({ selection: { kind: 'disaster', id: hit }, multi: null }); return; }
       }

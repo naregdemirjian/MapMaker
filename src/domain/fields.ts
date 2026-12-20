@@ -110,6 +110,13 @@ export interface FieldSource {
   even?: true;
   /** A flood whose water's surface slopes down away from its source (D367): it stops along the lie of the land, not on a circle. */
   slope?: true;
+  /**
+   * A flood on a flat map (D647): the water rises to `intensity` metres on the map's own heights (not by so much), from
+   * the ground where it starts, filling what it reaches and lies lower, over the whole map.
+   */
+  level?: true;
+  /** A circle of the shapes of D362 broken into spots (D647: a bombardment's hits and fires), 0 to 1. */
+  spots?: number;
 }
 
 /** Each kind's usual source (what a click places before anything is changed). */
@@ -157,6 +164,8 @@ export function fieldSourceOf(raw: unknown, type: FieldType = 'custom'): FieldSo
     ...(typeof r.crests === 'number' && r.crests >= 2 && r.crests <= 8 ? { crests: Math.round(r.crests) } : {}),
     ...(r.even === true ? { even: true as const } : {}),
     ...(r.slope === true ? { slope: true as const } : {}),
+    ...(r.level === true ? { level: true as const } : {}),
+    ...(typeof r.spots === 'number' && r.spots > 0 ? { spots: Math.min(1, r.spots) } : {}),
   };
 }
 
@@ -251,7 +260,14 @@ export function blobAt(s: FieldSource, x: number, y: number, r: number): number 
   const ux = qx + warp * shapeNoise(qx * scale, qy * scale, seedHash(n, 4)), uy = qy + warp * shapeNoise(qx * scale + 31.7, qy * scale + 11.3, seedHash(n, 5));
   const u2 = ux * ux + uy * uy;
   if (u2 >= 1) return 0;
-  return (1 - u2) ** 2 * Math.max(0, 1 + 0.3 * s.noise * shapeNoise(qx * 2.7 * scale, qy * 2.7 * scale, seedHash(n, 6)));
+  const v = (1 - u2) ** 2 * Math.max(0, 1 + 0.3 * s.noise * shapeNoise(qx * 2.7 * scale, qy * 2.7 * scale, seedHash(n, 6)));
+  // (In spots, D647: broken into spots of its own, a bombardment's hits, as strong all over but near its edge.)
+  return s.spots ? Math.min(1, 4 * v) * spotsAt(s.spots, qx * scale, qy * scale, seedHash(n, 8)) : v;
+}
+/** How much of a circle in spots is left at a place (D647): 0 between its spots, 1 in them; `p` how much in spots (0 to 1). */
+export function spotsAt(p: number, x: number, y: number, sm: number): number {
+  const v = shapeNoise(6 * x + 1.7, 6 * y + 0.3, sm), e = Math.max(0, Math.min(1, (v - 0.05) / 0.2));
+  return 1 - p + p * e * e * (3 - 2 * e);
 }
 
 /** Segments of a bent plume's path (D362). */

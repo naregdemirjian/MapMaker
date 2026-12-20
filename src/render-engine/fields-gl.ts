@@ -219,6 +219,8 @@ const NEW_BODY = `
     vec2 u = qq + warp * vec2(shapeNoise(qq * scale, seedHash(n, 4u)), shapeNoise(qq * scale + vec2(31.7, 11.3), seedHash(n, 5u)));
     float u2 = dot(u, u);
     f = u2 >= 1.0 ? 0.0 : (1.0 - u2) * (1.0 - u2) * max(0.0, 1.0 + 0.3 * noise * shapeNoise(qq * 2.7 * scale, seedHash(n, 6u)));
+    // (In spots, D647: \`v_p.z\`, a bombardment's hits; domain/fields.ts spotsAt.)
+    if (v_p.z > 0.0) { float e = clamp((shapeNoise(6.0 * qq * scale + vec2(1.7, 0.3), seedHash(n, 8u)) - 0.05) / 0.2, 0.0, 1.0); f = min(1.0, 4.0 * f) * (1.0 - v_p.z + v_p.z * e * e * (3.0 - 2.0 * e)); }
   }
   }`;
 /** The sum at a pixel of a source of the shapes before (domain/fields.ts sourceValue). */
