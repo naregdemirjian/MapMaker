@@ -9,6 +9,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D642** (20 December): story line step 7: the look's shape (`layout.form`: Lines, Columns, Bars; design panel and ☰ menu), Columns and Lifespans charts ready, wrapped rows as tall as their contents (`rowBands`).
 - **D636** (20 December): story line step 6: time running down the page (`direction: 'down'`) and a long line wrapped onto rows or columns (`wrap`), settings of each story line (☰ menu, design panel); laid out across, turned when drawn (`ui/story-turn.ts`); pages fill upright; Metro wraps, Journeys ready.
 - **D633** (19 December): flat maps, later step 2, second part: the Bring in window (`ui/components/FlatBringIn.tsx`, `ui/flat-bring-files.ts`): files dropped on a flat map, File › Bring in…, or beside Send to…; a row per layer and type, what it becomes and its layer; in place or fitted, sized, true size; what was sent left out, folded; one undo, what came in chosen.
 - **D632** (19 December): flat maps, later step 2, first part: GeoJSON, DXF (text), SVG and PSD read as layers of shapes by our own readers (`domain/flat-bring.ts`, `bring-svg.ts`, `bring-dxf.ts`; PSD by `ag-psd`); first guesses by kind names, OSM tags and words; the app's own files back in place (GeoJSON by metres, SVG and PSD by the where-file), what came from the map left out at first; one undo step (`bringIn`).

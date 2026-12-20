@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D642. Story line step 7: the Columns and Bars shapes; Columns and Lifespans charts ready; wrapped rows as tall as their contents (20 December 2026)
+
+**Why**: the plan's step 7 (D377's pictures): a column for each people with its events written beside it, and lives
+or reigns as bars, Priestley's way. Two faults of D636 were cheap to mend with it.
+
+**What**:
+- **The look's Shape** (`layout.form`: Lines, the old way and the default; Columns; Bars), in the design panel's Layout
+  and the ☰ menu (one undo step each). A missing field is Lines, so kept story lines are unchanged.
+- **Columns**: every name on one side of its line, beside the event; across, text starts at the event. A name that
+  would be pushed far by its neighbours slides along the line with a slanted leader instead. A line that parts from
+  its group writes on its far side. Cards are drawn without a box (text in the column).
+- **Bars**: an event that lasts is a bar on its line, filled in its colour, the name (and date, if it fits) inside.
+  Too short for its name: the name beside it as before. Moments while a bar runs sit on the bar's line and cut the
+  name short before them. Bars do not nest one in another (each its own lane).
+- **Charts**: Columns (paper, groups, time down, Columns shape, cards shown) and Lifespans (paper, who takes part,
+  Bars) are ready. Lifespans is meaningful now: who takes part already gives each person a line. Branches waits.
+- **Wrapped rows** (D636's faults): each row is as tall as what is drawn in it (`rowBands` in `story-turn.ts`), not
+  the whole line's height; placed pictures and notes count in their row, and every row is cut at its own band.
+
+**Checked** (test browser, 1,916 × 1,118, Mongols and an invented history of four lives; no page errors):
+- Mongols by groups, down, Columns: stems or bends through names 1 and 0 (Lines before: 0 and 2).
+- Wrapped by groups: drawn height 3,623 → 2,323 px, three rows, nothing overlapping the next row.
+- Four lives: the Lifespans chart gives 6 bars with names inside; one story true to time stacks them Priestley's way;
+  Columns down works; undo three times brings back the old look.
+- Unit tests: 6 new (`test/story-shapes.test.ts`); type check, `npm test`, build clean.
+- Pictures: `story/7-columns-bars/` in the session's scratch folder (before from the commit before).
+
+**Known**: Bars is busier than Lines on a dense history (Mongols in one story: stems through names 17 → 41) since
+the boxes become bars and names need room; in one story a moment sits on the first bar over it, even another
+person's. The crossing count treats slanted leaders roughly.
+
+**Tried and not kept**: the name of a short bar after its end, on the line (text on the line); a moment on the bar
+covering the date inside (the name now stops before it).
+
 ### D645. Premiere and Resolve the quick way: picture sequences with a plain note; Send to… fits (flat maps step 10a; 20 December 2026)
 
 **Why.** A film editor wants a layer as a row of numbered pictures with see-through. The shot export already writes exactly that (a folder for each pass, PNG with straight alpha, `Shot_pass_000000.png`...), but its only note (COMPOSITING_GUIDE) spoke of Premiere alone. Also the Send to… window (D638, D640) had grown to 916 px of 1,118 and its buttons scrolled away with the middle.

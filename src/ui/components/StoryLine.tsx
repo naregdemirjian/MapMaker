@@ -26,7 +26,7 @@ import { pageOf, pageShape, pageFit, pagePixels } from '../story-pages.ts';
 import { pinAnchor, pinnedPlace, pinAt, moveTo, nearestEvent, type Anchor } from '../story-pin.ts';
 import { snapNear, dateAt, dropAt, planStopDrop, applyDrop, pullOut, type Snap, type DropPlan } from '../story-move.ts';
 import { takesPartOf, partLine, partLines, type TakesPart } from '../../domain/takes-part.ts';
-import { rowBreaks, makeTurn, pageRowWidth, turnBox, type Span } from '../story-turn.ts';
+import { rowBreaks, makeTurn, pageRowWidth, turnBox, rowBands, type Span, type Drawn } from '../story-turn.ts';
 
 const ONE = '__story';
 /** (D627) The least a stop is drawn when a type has an icon on it (the icon needs room). */
@@ -382,6 +382,8 @@ export function StoryLine() {
         // (D636) Down the page a name's box lies across the line as it is wide, and along it as it is high.
         id: e.id, t0, t1: t1 !== null && t1 > t0 ? t1 : null, lines, kin: gs, box: down ? { w: label.h, h: label.w } : { w: label.w, h: label.h },
         titleW: textWidth(name, f.title) + (st.names.dates ? textWidth(date, f.date) + 12 : 0) + 30, pillW: textWidth(label.pill, f.name),
+        // (D642) Inside a bar: its whole name (no wider than the look lets names be).
+        barW: Math.min(textWidth(name, f.name), st.names.maxWidth),
         side: look.side === 'above' ? -1 : look.side === 'below' ? 1 : undefined,
         apart: look.apart === true || cmd.eventApart(e.presentation) || gs.some((g) => flat.has(g)),
       });
@@ -392,7 +394,9 @@ export function StoryLine() {
     const pxPerYear = last > first ? (Math.max(4, evs.length) * step * 1.5) / (last - first) : 1;
     const m: Partial<SLMetrics> = {
       stem: st.names.stem, stop: Math.max(st.stops.size, Object.values(settings.typeLooks).some((t) => iconPath(t.icon)) ? ICON_STOP : 0), line: st.lines.width, laneGap: st.layout.laneGap, lineGap: st.layout.lineGap, bend: st.layout.bendLength,
-      groundPad: st.grounds.pad, head: st.grounds.titleSize + 12, pill: Math.max(22, st.names.size + 12), pillText: down ? Math.ceil(textWidth('8888 \u2013 8888 \u00B7 888 events', f.date)) + 8 : f.dateLine, place: st.layout.place,
+      groundPad: st.grounds.pad, head: st.grounds.titleSize + 12, pill: Math.max(22, st.names.size + 12), pillText: down ? Math.ceil(textWidth('8888 \u2013 8888 \u00B7 888 events', f.date)) + 8 : f.dateLine,
+      // (D642) Columns: every name on one side (down the page: at the right), across starting at its stop. Bars: as thick as a name.
+      place: st.layout.form === 'columns' ? 'below' : st.layout.place, form: st.layout.form, bar: Math.ceil(f.nameLine + 8), align: st.layout.form === 'columns' && !down ? 'start' : 'middle',
       // (D636) Down the page a name needs along the line only its height.
       gather: st.collapse.on && !(namesAll && exporting) ? (down ? Math.max(40, st.collapse.room * 0.4) : st.collapse.room) : 0,
       gatherBox: { w: Math.ceil(Math.max(Math.min(st.names.maxWidth, 150), textWidth('888 events', f.name), st.names.dates ? textWidth('8888 – 8888', f.date) * 1.3 : 0)) + 4, h: f.nameLine + (st.names.dates ? f.dateLine : 0) },
@@ -459,7 +463,8 @@ export function StoryLine() {
   const boxOf = (it: StoryItem, withStep = true) => itemBox(it, laid.xOf, f.stack, withStep ? step : undefined, down);
   // (D636) Wrapped: the rows, each cut where nothing straddles; a row as long as the view has room for (on a page saved,
   // as near the page's shape as can be).
-  const ROW_GAP = 36, pitch = laid.height + ROW_GAP;
+  // (D642) LEAD: how far a line reaches before its first stop and after its last (the layout's 34 px), and a little.
+  const ROW_GAP = 36, LEAD = 34 + 8, pitch = laid.height + ROW_GAP;
   const leadF = wrapOn && !down ? lead + 50 : lead;
   let turn = makeTurn(down, null, pitch), rowW = 0;
   if (wrapOn) {
@@ -471,19 +476,43 @@ export function StoryLine() {
     for (const mt of laid.meets) spans.push({ x0: mt.x0 - 14, x1: mt.x1 + 14, w: 4 });
     for (const b of laid.bridges) spans.push({ x0: b.x - 12, x1: b.x + 12, w: 4 });
     const start = Math.min(0, ...spans.map((b) => b.x0)), end = Math.max(laid.width, ...spans.map((b) => b.x1));
+    // (D642) Each row as tall as what is drawn in it: what is cut at its ends (lines, boxes, side lines, meetings,
+    // bridges) where it reaches into it, the stops with their names and the things placed in the row they start in.
+    const mm = built.m, drawn: Drawn[] = [];
+    const thick = Math.max(mm.stop ?? 13, mm.form === 'bars' ? mm.bar ?? 0 : 0);
+    for (const x of laid.stops) { const r = labelRect(x); drawn.push({ x0: x.x0, x1: x.x1, y0: Math.min(r.y0, x.y - thick / 2 - 6), y1: Math.max(r.y1, x.y + thick / 2 + 6), at: x.x0 }); }
+    // (A line's lead before its first stop and after its last does not count: cut off a row, it is not missed.)
+    const ends = new Map(laid.lines.map((l) => [l.id, l]));
+    for (const p of laid.paths) {
+      const ys = p.pts.map((q) => q[1]), xs = p.pts.map((q) => q[0]), w = Math.max(st.lines.width, thick) / 2 + 4, l = p.strand ? null : ends.get(p.line);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs);
+      drawn.push({ x0: l ? Math.max(x0, l.x0 + LEAD) : x0, x1: l ? Math.min(x1, l.x1 - LEAD) : x1, y0: Math.min(...ys) - w, y1: Math.max(...ys) + w });
+    }
+    for (const g of laid.grounds) drawn.push({ x0: g.x0, x1: g.x1, y0: g.y0 - 2, y1: g.y1 + 2 });
+    for (const mt of laid.meets) drawn.push({ x0: mt.x0 - 14, x1: mt.x1 + 14, y0: mt.y0 - thick, y1: mt.y1 + thick });
+    for (const b of laid.bridges) drawn.push({ x0: b.x - 10, x1: b.x + 10, y0: b.y0 - 10, y1: b.y1 + 10 });
+    for (const l of laid.lines) for (const r of info.get(l.id)?.renames ?? []) { const x = laid.xOf(r.t); drawn.push({ x0: x, x1: x + 120, y0: l.y - 22, y1: l.y + 8 }); }
+    for (const it of placed) { if (it.kind === 'link') continue; const b = boxOf(it); if (b) drawn.push({ ...b, y1: b.y1 + (it.kind === 'picture' && it.caption ? 22 : 0), at: laid.xOf(it.t) }); }
+    const bandsOf = (br: number[]) => rowBands(br, drawn, laid.top > 0 ? 0 : null, { y0: 0, y1: laid.height });
     const ask = exporting ? exportAsk.current : null;
+    let br: number[];
     if (ask?.page && ask.part !== 'view') {
-      const sh = pageShape(pageOf(settings.page.size), settings.page.portrait);
-      rowW = pageRowWidth(end - start, pitch, leadF, down ? sh.h / sh.w : sh.w / sh.h);
-    } else rowW = vw - leadF - 24;
-    turn = makeTurn(down, rowBreaks(start, end, rowW, spans), pitch);
+      // (On a page: the row length for the page's shape, tried with rows as tall as the whole, then with the rows' own heights.)
+      const sh = pageShape(pageOf(settings.page.size), settings.page.portrait), aspect = down ? sh.h / sh.w : sh.w / sh.h;
+      rowW = pageRowWidth(end - start, pitch, leadF, aspect);
+      br = rowBreaks(start, end, rowW, spans);
+      const t1 = makeTurn(down, br, pitch, bandsOf(br), ROW_GAP), avg = (t1.end - t1.top[0] + ROW_GAP) / t1.rows;
+      rowW = pageRowWidth(end - start, avg, leadF, aspect);
+      br = rowBreaks(start, end, rowW, spans);
+    } else { rowW = vw - leadF - 24; br = rowBreaks(start, end, rowW, spans); }
+    turn = makeTurn(down, br, pitch, bandsOf(br), ROW_GAP);
   }
   const breaks = turn.breaks;
   const rowsLong = breaks ? Math.max(...breaks.slice(1).map((b, i) => b - breaks[i])) : 0;
   const maxX = breaks ? 0 : Math.max(0, laid.width + lead - vw), ox = breaks ? -leadF : Math.max(0, Math.min(maxX, pan.x)) - lead;
   // (D519, storyline-70) Up and down as far as the things placed reach too: one dragged past the edge can be reached.
   // (D636: down the page, room at the left for the tools.)
-  let top = down ? -50 : 0, bottom = breaks ? turn.rows * pitch - ROW_GAP : laid.height;
+  let top = down ? -50 : 0, bottom = breaks ? turn.end : laid.height;
   for (const it of placed) { const b = it.kind === 'link' ? null : boxOf(it); if (b) { const a = turn.toFlat(b.x0, b.y0), c = turn.toFlat(b.x1, b.y1); top = Math.min(top, a[1] - 20); bottom = Math.max(bottom, c[1] + 20); } }
   // (D636: down the page, the view starts clear of the tools: its across offset is the pan's less that room.)
   const PY = down ? 50 : 0;
@@ -493,7 +522,7 @@ export function StoryLine() {
     viewNow.current = { ox: cx - vw / 2, oy: cy - vh / 2, w: vw, h: vh };
   }
   /** (D636) The length of story line the view shows when fitted: its length, or as many rows as it holds. */
-  const fitLen = breaks ? rowW * 0.92 * Math.max(1, Math.floor((vh - 20 + ROW_GAP) / pitch)) : vw - 40 - lead;
+  const fitLen = breaks ? rowW * 0.92 * Math.max(1, Math.floor((vh - 20 + ROW_GAP) / ((turn.end - turn.top[0] + ROW_GAP) / turn.rows))) : vw - 40 - lead;
   useLayoutEffect(() => {
     if (fitting > 0) {
       fitting--;
@@ -505,7 +534,7 @@ export function StoryLine() {
     }
     // (After a zoom: the date that was under the pointer is under it still; wrapped, its row.)
     const h = hold.current;
-    if (h) { hold.current = null; if (breaks) setPan((p) => ({ ...p, y: turn.rowOf(laid.xOf(h.t)) * pitch + h.fy - h.sy + PY })); else setPan((p) => ({ ...p, x: laid.xOf(h.t) - h.sx + lead })); }
+    if (h) { hold.current = null; if (breaks) setPan((p) => ({ ...p, y: turn.shift[turn.rowOf(laid.xOf(h.t))] + h.fy - h.sy + PY })); else setPan((p) => ({ ...p, x: laid.xOf(h.t) - h.sx + lead })); }
   }, [laid]);
   showItem.current = (given) => {
     const it = placed.find((i) => i.id === given.id) ?? given;
@@ -516,7 +545,7 @@ export function StoryLine() {
   const screenOf = (x: number, y: number) => { const [u, v] = turn.toFlat(x, y); return down ? { x: v - oy, y: u - ox } : { x: u - ox, y: v - oy }; };
   const sceneAt = (sx: number, sy: number) => { const [x, y] = turn.toScene((down ? sy : sx) + ox, (down ? sx : sy) + oy); return { x, y }; };
   /** The drawing's size as saved (whole). */
-  const drawnW = breaks ? leadF + rowsLong + 24 : laid.width, drawnH = breaks ? turn.rows * pitch - ROW_GAP : laid.height;
+  const drawnW = breaks ? leadF + rowsLong + 24 : laid.width, drawnH = breaks ? turn.end : laid.height;
   store.storyLaid = {
     stops: laid.stops, grounds: laid.grounds, lines: laid.lines, sections: laid.sections, top: laid.top, paths: laid.paths.length, strands: laid.paths.filter((p) => p.strand).length, gaps: laid.gaps.length,
     bridges: laid.bridges.length, meets: laid.meets.length, order: laid.lines.map((l) => l.id), tangles: () => lineCrossings(laid), ox, oy, width: laid.width, height: laid.height, moments: laid.moments, view: size,
@@ -525,7 +554,7 @@ export function StoryLine() {
     // (D623, for the tests) Where a date lies along the story line.
     xOf: laid.xOf, tOf: laid.tOf,
     // (D636) Fitted, the length shown; the drawing's size (turned); the rows; a point of the view on the story line.
-    fit: fitLen, drawn: down ? { w: drawnH, h: drawnW } : { w: drawnW, h: drawnH }, rows: turn.rows, down,
+    fit: fitLen, drawn: down ? { w: drawnH, h: drawnW } : { w: drawnW, h: drawnH }, rows: turn.rows, rowTops: turn.top, rowEnd: turn.end, down,
     place: (sx: number, sy: number) => { const p = sceneAt(sx, sy); return { t: laid.tOf(p.x), y: p.y }; },
     screenOf,
   };
@@ -551,7 +580,7 @@ export function StoryLine() {
       const r = el.getBoundingClientRect(), qx = e.clientX - r.left, qy = e.clientY - r.top;
       // (D636) The date under the pointer, and where it is along the view and across (down the page: turned; wrapped: in its row).
       const at = sceneAt(qx, qy), sx = down ? qy : qx, sy = down ? qx : qy;
-      const keep = () => ({ t: laid.tOf(at.x), sx, sy, fy: sy + oy - turn.rowOf(at.x) * pitch });
+      const keep = () => ({ t: laid.tOf(at.x), sx, sy, fy: sy + oy - turn.shift[turn.rowOf(at.x)] });
       /** A move on the screen, as a move of the view along and across. */
       const by = (mx: number, my: number) => setPan((p) => { const [fx, fy] = down ? [my, mx] : [mx, my]; return { x: Math.max(0, Math.min(maxX, p.x)) + fx, y: p.y + fy }; });
       // (D504, input-1) A pinch zooms the years, by how far the fingers move.
@@ -1052,6 +1081,7 @@ export function StoryLine() {
     if (shape === 'bar') { const t = Math.max(3, z / 3); return <rect {...common} x={x.x0 - t / 2} y={x.y - z * 0.7} width={t} height={z * 1.4} rx={1} />; }
     return <circle {...common} cx={x.x0} cy={x.y} r={r} />;
   };
+  const columns = st.layout.form === 'columns';
   /** A name's words (or card) in its box. */
   const label = (x: SLStop, l: Label, sel: boolean, nameColour?: string) => {
     // (D636) Down the page: drawn upright beside the line, towards it (right-aligned on its left, left-aligned on its right).
@@ -1062,12 +1092,15 @@ export function StoryLine() {
     const nameText = (top: number, cx: number, anchor: 'middle' | 'start' | 'end') => l.lines.map((t, i) => <text key={`n${i}`} x={cx} y={top + f.nameLine * (i + 0.78)} textAnchor={anchor} style={{ font: f.name, fill: nameFill, ...rim }}>{t}</text>);
     const dateText = (top: number, cx: number, anchor: 'middle' | 'start' | 'end') => st.names.dates ? <text x={cx} y={top + f.dateLine * 0.76} textAnchor={anchor} style={{ font: f.date, fill: dateFill, ...rim }}>{l.date}</text> : null;
     if (!l.card) {
-      const nh = l.lines.length * f.nameLine, an = down ? (x.side < 0 ? 'end' : 'start') : 'middle', ax = down ? (x.side < 0 ? r.x1 : r.x0) : x.labelX;
+      // (D642) Columns across: the text reads on from its stop (left-aligned in its box).
+      const nh = l.lines.length * f.nameLine, an = down ? (x.side < 0 ? 'end' : 'start') : columns ? 'start' : 'middle', ax = down ? (x.side < 0 ? r.x1 : r.x0) : columns ? r.x0 : x.labelX;
       return wrapUp(st.names.dateFirst ? <>{dateText(r.y0, ax, an)}{nameText(r.y0 + (st.names.dates ? f.dateLine : 0), ax, an)}</> : <>{nameText(r.y0, ax, an)}{dateText(r.y0 + nh, ax, an)}</>);
     }
     const cx = r.x0 + 8, inner = st.cards.width - 16;
     let y = r.y0 + 8;
-    const out: React.ReactNode[] = [<rect key="c" x={r.x0} y={r.y0} width={r.x1 - r.x0} height={r.y1 - r.y0} rx={st.cards.radius} fill={colour(st.cards.fill)} stroke={sel ? selC : colour(st.cards.border)} />];
+    // (D642) Columns: a card is bare text beside its line (its box shown only when it is chosen).
+    const out: React.ReactNode[] = [columns ? <rect key="c" x={r.x0} y={r.y0} width={r.x1 - r.x0} height={r.y1 - r.y0} rx={st.cards.radius} fill="transparent" stroke={sel ? selC : 'none'} strokeDasharray="4 3" />
+      : <rect key="c" x={r.x0} y={r.y0} width={r.x1 - r.x0} height={r.y1 - r.y0} rx={st.cards.radius} fill={colour(st.cards.fill)} stroke={sel ? selC : colour(st.cards.border)} />];
     if (l.pic) { out.push(<image key="p" href={assetUrl(l.pic)} x={cx} y={y} width={inner} height={l.picH} preserveAspectRatio="xMidYMid slice" />); y += l.picH + 6; }
     if (st.names.dateFirst && st.names.dates) { out.push(<g key="d">{dateText(y, cx, 'start')}</g>); y += f.dateLine; }
     out.push(<g key="n">{nameText(y, cx, 'start')}</g>); y += l.lines.length * f.nameLine;
@@ -1194,7 +1227,7 @@ export function StoryLine() {
           <title>{`${x.within} events gathered: click to go closer in on them\n${list}${x.within > 14 ? '\n…' : ''}`}</title>
           <rect className="sl-mark" x={x.x0 - h / 2 + GAP} y={x.y - h / 2} width={Math.max(h - 2 * GAP, x.x1 - x.x0 + h - 2 * GAP)} height={h} rx={h / 2} fill={colour(st.collapse.fill)} stroke={sel ? selC : c} strokeWidth={Math.max(1.5, st.stops.outline * 0.7)} />
           {x.x1 - x.x0 + h > 28 && <text transform={up((x.x0 + x.x1) / 2, x.y)} x={(x.x0 + x.x1) / 2} y={x.y + 4} textAnchor="middle" style={{ font: `700 ${Math.min(11, h - 4)}px ${stack}`, fill: colour(st.collapse.text) }}>{x.within}</text>}
-          {st.names.stemShow && <line x1={x.labelX} y1={x.y + x.side * (h / 2)} x2={x.labelX} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
+          {st.names.stemShow && <line x1={x.at ?? x.labelX} y1={x.y + x.side * (h / 2)} x2={Math.max(r.x0 + 4, Math.min(r.x1 - 4, x.at ?? x.labelX))} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
           <g transform={gu.tf}>
             <text x={gax} y={r.y0 + f.nameLine * 0.78} textAnchor={gan} style={{ font: f.name, fill: sel ? selC : colour(st.names.color) }}>{gatheredName(x)}</text>
             {st.names.dates && <text x={gax} y={r.y0 + f.nameLine + f.dateLine * 0.76} textAnchor={gan} style={{ font: f.date, fill: colour(st.names.dateColor) }}>{yearText(x.t0) === yearText(x.t1) ? yearText(x.t0) : `${yearText(x.t0)} – ${yearText(x.t1)}`}</text>}
@@ -1227,10 +1260,32 @@ export function StoryLine() {
     const typeId = world.get('event', x.id)?.type_id ?? '', iconD = iconPath(settings.typeLooks[typeId]?.icon);
     const stopSize = own.size ?? (iconD ? Math.max(st.stops.size, ICON_STOP) : st.stops.size);
     const r = labelRect(x), mr = stopSize / 2, first = named.get(x.id) === x.y;
+    // (D642) A bar: as thick as a name, filled with its colour; its name (and dates, where they fit) inside, along it.
+    if (x.bar) {
+      const bh = built.m.bar ?? 22, len = x.x1 - x.x0, ink = lightness(c) > 0.6 ? '#10161d' : '#ffffff';
+      const pad = 8 + (iconD ? bh * 0.8 : 0), room = Math.min(len, x.room ?? len) - pad - 8, nm = names.get(x.id) ?? '', dt = st.names.dates ? l.date : '';
+      const both = dt && textWidth(nm, f.name) + 10 + textWidth(dt, f.date) <= room;
+      const tx = x.x0 + pad, base = x.y + st.names.size * 0.36;
+      return (
+        <g key={key} className="sl-stop sl-bar" opacity={dim(x.id) * (moving?.ids.includes(x.id) ? 0.35 : 1)} {...common} data-testid={`sl-stop-${name}`}>
+          <title>{`${nm}${l.date ? `, ${l.date}` : ''}`}</title>
+          {meetMark(x, c, bh)}
+          <rect className="sl-mark" x={x.x0} y={x.y - bh / 2} width={len} height={bh} rx={Math.min(5, bh / 2)} fill={c} fillOpacity={0.92} stroke={c} strokeWidth={1} />
+          {iconD && <path d={iconD} transform={`${up(x.x0 + bh / 2 + 2, x.y) ?? ''} ${iconTransform(x.x0 + bh / 2 + 2, x.y, bh * 0.62)}`.trim()} fill="none" stroke={ink} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
+          {x.bar === 'in' && room > 12 && <text {...along(tx, base, x.y)} style={{ font: f.name, fill: ink }} pointerEvents="none">
+            {fitText(nm, f.name, both ? room - 10 - textWidth(dt, f.date) : room)}{both && <tspan dx={10} style={{ font: f.date, fill: ink, fillOpacity: 0.8 }}>{dt}</tspan>}
+          </text>}
+          {sel && <rect className="sl-halo" style={{ stroke: selC }} x={x.x0 - 4} y={x.y - bh / 2 - 4} width={len + 8} height={bh + 8} rx={Math.min(5, bh / 2) + 4} />}
+          {x.bar === 'out' && first && st.names.stemShow && <line x1={x.at ?? x.labelX} y1={x.y + x.side * (bh / 2)} x2={x.at ?? x.labelX} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
+          {x.bar === 'out' && first && label(x, l, sel, own.nameColor)}
+        </g>
+      );
+    }
     return (
       <g key={key} className="sl-stop" opacity={dim(x.id) * (moving?.ids.includes(x.id) ? 0.35 : 1)} {...common} data-testid={`sl-stop-${name}`}>
         {x.kind === 'folded' && <title>{`${x.within} events inside: zoom in to open it (double-click)`}</title>}
-        {first && st.names.stemShow && <line x1={x.at ?? x.labelX} y1={x.y + x.side * mr} x2={x.at ?? x.labelX} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
+        {/* (D642) A name slid along further than its own width (columns): its tick leads to the name's near corner. */}
+        {first && st.names.stemShow && <line x1={x.at ?? x.labelX} y1={x.y + x.side * mr} x2={Math.max(r.x0 + 4, Math.min(r.x1 - 4, x.at ?? x.labelX))} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
         {meetMark(x, c, stopSize)}
         {x.kind === 'folded' && <rect x={x.x0 + 3} y={x.y - mr - 3} width={x.x1 - x.x0} height={mr * 2} rx={Math.min(mr, 4)} fill={fillOf(c)} stroke={c} strokeWidth={1.5} opacity={0.6} />}
         {mark(x, c, own.shape, stopSize)}
@@ -1256,7 +1311,8 @@ export function StoryLine() {
       {/* (D623) Sections: a band behind all the lines (every other one paler), a line at each edge where the story goes on. */}
       {cut && laid.sections.filter((sc) => visible(sc.x0, sc.x1)).map((sc) => {
         const sp = spans.get(sc.id), i = laid.sections.indexOf(sc);
-        const y0 = !win.stick ? 0 : Math.min(0, win.y0), y1 = !win.stick ? laid.height : Math.max(laid.height, win.y1);
+        // (D642) Wrapped: within its row.
+        const y0 = !win.stick ? (breaks ? win.y0 : 0) : Math.min(0, win.y0), y1 = !win.stick ? (breaks ? win.y1 : laid.height) : Math.max(laid.height, win.y1);
         return (
           <g key={`sec${sc.id}`} className="sl-section-band" pointerEvents="none">
             {st.sections.bands && <rect x={sc.x0} y={y0} width={sc.x1 - sc.x0} height={y1 - y0} fill={colour(sp?.color ?? st.sections.fill)} fillOpacity={st.sections.opacity * (i % 2 ? 0.45 : 1)} />}
@@ -1267,10 +1323,10 @@ export function StoryLine() {
       })}
       {cut && st.canvas.gaps && gaps.filter((g) => visible(g.x, g.x)).map((g) => {
         // (D636) Down the page its words stand upright, left, over its line.
-        const gy = (!win.stick ? 14 : Math.max(14, win.y0 + 14 + (down ? 50 : 0))) + laid.top, gx = down ? g.x - 5 : g.x;
+        const gy = (!win.stick ? (breaks ? win.y0 : 0) + 14 : Math.max(14, win.y0 + 14 + (down ? 50 : 0))) + laid.top, gx = down ? g.x - 5 : g.x;
         return (
           <g key={`gap${g.x}`} className="sl-gap">
-            <line x1={g.x} y1={!win.stick ? 0 : Math.min(0, win.y0)} x2={g.x} y2={!win.stick ? laid.height : Math.max(laid.height, win.y1)} stroke={colour(st.names.dateColor)} strokeOpacity={0.4} strokeDasharray="3 5" />
+            <line x1={g.x} y1={!win.stick ? (breaks ? win.y0 : 0) : Math.min(0, win.y0)} x2={g.x} y2={!win.stick ? (breaks ? win.y1 : laid.height) : Math.max(laid.height, win.y1)} stroke={colour(st.names.dateColor)} strokeOpacity={0.4} strokeDasharray="3 5" />
             <text transform={up(gx, gy)} x={gx} y={gy} textAnchor={down ? 'start' : 'middle'} style={{ fill: colour(st.names.dateColor), font: `italic 400 11px ${stack}` }}>{`${Math.round(g.years).toLocaleString('en')} quiet years`}</text>
           </g>
         );
@@ -1407,7 +1463,8 @@ export function StoryLine() {
     const a = breaks[k], b = breaks[k + 1], font = `700 12px ${stack}`;
     return laid.lines.map((l) => {
       const li = info.get(l.id);
-      if (!li?.name || l.x1 < a || l.x0 > b) return null;
+      // (D642) Not before a row that only its lead reaches into.
+      if (!li?.name || l.x1 - LEAD < a || l.x0 + LEAD > b) return null;
       const at = Math.max(l.x0, a);
       let name = li.name;
       for (const r of li.renames ?? []) if (laid.xOf(r.t) <= at + 6) name = r.name;
@@ -1421,12 +1478,14 @@ export function StoryLine() {
     const out: React.ReactNode[] = [];
     for (let k = 0; k < turn.rows; k++) {
       const a = breaks[k], b = breaks[k + 1];
-      if (!exp && (k * pitch > oy + vh + 100 || k * pitch + laid.height < oy - 100)) continue;
+      // (D642) Each row as tall as what is in it: what is cut at its ends cut at its top and bottom too.
+      const y0 = turn.top[k] - turn.shift[k], y1 = (k + 1 < turn.rows ? turn.top[k + 1] - ROW_GAP : turn.end) - turn.shift[k];
+      if (!exp && (turn.top[k] > oy + vh + 100 || turn.top[k] + y1 - y0 < oy - 100)) continue;
       out.push(
-        <g key={`row${k}`} data-row={k} data-a={a} data-b={b} data-dy={k * pitch} transform={`translate(${-a},${k * pitch})`}>
-          <defs><clipPath id={`${pre}${k}`}><rect x={a} y={-100000} width={b - a} height={200000} /></clipPath></defs>
-          <g clipPath={`url(#${pre}${k})`}>{sceneFor({ x0: a, x1: b, y0: 0, y1: laid.height, stick: false, layer: 'cut' })}</g>
-          <g>{sceneFor({ x0: a, x1: b, y0: 0, y1: laid.height, stick: false, layer: 'whole', last: k === turn.rows - 1 })}</g>
+        <g key={`row${k}`} data-row={k} data-a={a} data-b={b} data-dy={turn.shift[k]} data-y0={y0} data-y1={y1} transform={`translate(${-a},${turn.shift[k]})`}>
+          <defs><clipPath id={`${pre}${k}`}><rect x={a} y={y0 - 4} width={b - a} height={y1 - y0 + 8} /></clipPath></defs>
+          <g clipPath={`url(#${pre}${k})`}>{sceneFor({ x0: a, x1: b, y0, y1, stick: false, layer: 'cut' })}</g>
+          <g>{sceneFor({ x0: a, x1: b, y0, y1, stick: false, layer: 'whole', last: k === turn.rows - 1 })}</g>
           <g>{rowNames(k)}</g>
         </g>);
     }
@@ -1565,13 +1624,15 @@ function rowsBox(svg: SVGSVGElement, down: boolean): { x: number; y: number; wid
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const row of Array.from(svg.querySelectorAll('g[data-export] g[data-row]')) as SVGGElement[]) {
     const a = Number(row.dataset.a), b = Number(row.dataset.b), dy = Number(row.dataset.dy);
+    // (D642) What is cut at a row's ends is cut at its top and bottom too.
+    const top = row.dataset.y0 !== undefined ? Number(row.dataset.y0) - 4 : -Infinity, foot = row.dataset.y1 !== undefined ? Number(row.dataset.y1) + 4 : Infinity;
     const [cut, ...whole] = Array.from(row.children).filter((c) => c.tagName === 'g') as SVGGElement[];
-    const add = (bb: DOMRect, lo: number, hi: number) => {
-      const u0 = Math.max(bb.x, lo), u1 = Math.min(bb.x + bb.width, hi);
-      if (!(bb.width || bb.height) || u1 <= u0) return;
-      x0 = Math.min(x0, u0 - a); x1 = Math.max(x1, u1 - a); y0 = Math.min(y0, bb.y + dy); y1 = Math.max(y1, bb.y + bb.height + dy);
+    const add = (bb: DOMRect, lo: number, hi: number, ya = -Infinity, yb = Infinity) => {
+      const u0 = Math.max(bb.x, lo), u1 = Math.min(bb.x + bb.width, hi), v0 = Math.max(bb.y, ya), v1 = Math.min(bb.y + bb.height, yb);
+      if (!(bb.width || bb.height) || u1 <= u0 || v1 < v0) return;
+      x0 = Math.min(x0, u0 - a); x1 = Math.max(x1, u1 - a); y0 = Math.min(y0, v0 + dy); y1 = Math.max(y1, v1 + dy);
     };
-    try { if (cut) add(cut.getBBox(), a, b); for (const g of whole) add(g.getBBox(), -Infinity, Infinity); } catch { /* not drawn */ }
+    try { if (cut) add(cut.getBBox(), a, b, top, foot); for (const g of whole) add(g.getBBox(), -Infinity, Infinity); } catch { /* not drawn */ }
   }
   if (!Number.isFinite(x0)) return null;
   return down ? { x: y0, y: x0, width: y1 - y0, height: x1 - x0 } : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
