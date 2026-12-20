@@ -5,10 +5,11 @@ import { DialogFrame } from '../shell/DialogFrame.tsx';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { flatOf, fieldUnit, toField } from '../../domain/flat.ts';
-import { SEND_TARGETS, SEND_SIZES, sendLayers, sendSize, sendFiles, drawSendLayer, type SendTarget } from '../../presentation/flat-send.ts';
+import { SEND_TARGETS, SEND_SIZES, sendLayers, sendSize, drawSendLayer, type SendTarget } from '../../presentation/flat-send.ts';
 import { GAME_HEIGHTS, gameFlat } from '../../presentation/flat-game.ts';
 import { gridSize } from '../../domain/flat-ground.ts';
-import { startJob, jobFor, endOf, useJobs } from '../jobs.ts';
+import { jobFor, endOf, useJobs } from '../jobs.ts';
+import { runSend } from '../flat-send-run.ts';
 import { JobLine } from './Jobs.tsx';
 
 /** (flatcity-83, D584) A small picture of what will be sent: its layers as shown, with the sheet when it is on. */
@@ -65,32 +66,15 @@ export function FlatSendDialog() {
   const layers = sendLayers(s.world, s.spaceId);
   const groups = [...new Set(layers.map((l) => l.group))].reverse();
   const t = SEND_TARGETS.find((x) => x.id === shownTarget)!;
+  // (D640) Kept linked: listed in Linked files; a picture or drawing saved elsewhere brings back what was painted there;
+  // kept in sync: sent again when the map changes, until it is saved elsewhere. Off unless chosen (nothing unasked).
+  const [keep, setKeepNow] = useState(() => localStorage.getItem('mapmaker.send.keep') === '1');
+  const [sync, setSyncNow] = useState(() => localStorage.getItem('mapmaker.send.sync') === '1');
+  const setKeep = (v: boolean) => { localStorage.setItem('mapmaker.send.keep', v ? '1' : '0'); setKeepNow(v); };
+  const setSync = (v: boolean) => { localStorage.setItem('mapmaker.send.sync', v ? '1' : '0'); setSyncNow(v); };
   const go = () => {
-    const world = s.world!, engine = s.engine!, spaceId = s.spaceId, time = s.time, projectId = s.projectId!, name = sp.name, to = target;
-    let stopped = false, writing = false;
-    const handle = startJob({
-      kind: 'send', key: sp.id, name: `Sending “${name}” to ${t.name}`, share: 0, step: 'Starting', projectId,
-      stop: () => { if (!writing) stopped = true; }, open: () => { store.openMap(spaceId); store.set({ dialog: 'flat-send' }); }, here: () => store.dialog === 'flat-send' && store.spaceId === spaceId,
-    });
-    held.set(sp.id, { to, across, heights });
-    void (async () => {
-      try {
-        const files = await sendFiles({ world, engine, spaceId, time, width: w, height: h, heights }, to, (i, n) => {
-          if (stopped) throw new Error('stopped');
-          handle.update({ share: (0.85 * i) / Math.max(1, n), step: `Drawing the layers: ${i} of ${n}` });
-        });
-        if (stopped) throw new Error('stopped');
-        writing = true;
-        handle.update({ share: 0.85, step: 'Writing the files', stop: undefined });
-        const { job: jid, dir } = await Api.startSend(projectId, name);
-        for (const [k, file] of files.entries()) { await Api.sendFile(projectId, jid, file.name, file.bytes); handle.update({ share: 0.85 + (0.15 * (k + 1)) / files.length }); }
-        await Api.endSend(projectId, jid);
-        handle.done(`Sent to ${SEND_TARGETS.find((x) => x.id === to)!.name}.`, { label: 'Show in folder', run: () => void Api.showFolder(projectId, 'exports', dir) }, { dir, target: to, files: files.map((x) => x.name) });
-      } catch (e) {
-        if (stopped) handle.stopped('Send to… stopped: nothing was written.');
-        else handle.failed(`Could not send the map: ${(e as Error).message}`, { label: 'Try again', run: () => { store.openMap(spaceId); store.set({ dialog: 'flat-send' }); } });
-      }
-    })();
+    held.set(sp.id, { to: target, across, heights });
+    runSend({ spaceId: s.spaceId, to: target, across, heights, ...(keep ? { keep: { sync } } : {}) });
   };
   return (
     <DialogFrame title="Send to…" testId="flat-send-dialog" onClose={close} wide>
@@ -119,6 +103,11 @@ export function FlatSendDialog() {
         {game
           ? <p className="muted" data-testid="send-layers">The map as one picture (its shown layers, without the sheet); everything on it as objects in a Tiled map, a layer for each kind; {f.ground ? 'the heights; ' : 'no heights (the map has no ground); '}a mask for each kind of land. A note in the folder says how Godot, Unity and Unreal take them.</p>
           : <p className="muted" data-testid="send-layers">{layers.length} layers in {groups.length} groups, the same as in Layers: {groups.join(', ')}. Hidden layers go too, hidden. A where-file goes beside, saying which metres each pixel shows.</p>}
+        <div className="send-keep" data-testid="send-keep-box">
+          <label className="check" title="Listed in Linked files (File menu); Map Maker watches the file while the project is open"><input type="checkbox" checked={keep} disabled={!!job} onChange={(e) => setKeep(e.target.checked)} data-testid="send-keep" /> Keep linked{shownTarget === 'photoshop' || shownTarget === 'drawing' ? ': what you add there and save comes back here, in place' : ''}</label>
+          {keep && <label className="check" title="Only while nobody has saved the file elsewhere: what was saved there is never written over"><input type="checkbox" checked={sync} disabled={!!job} onChange={(e) => setSync(e.target.checked)} data-testid="send-sync" /> Keep in sync: send it again when the map changes</label>}
+          {keep && sync && (shownTarget === 'photoshop' || shownTarget === 'drawing') && <p className="muted small-text">{shownTarget === 'photoshop' ? 'Photoshop' : 'Illustrator'} does not reload a file changed on the disk: open it again there to see the map as it is now.</p>}
+        </div>
         {job && <JobLine job={job} testId="send-busy" stopTestId="send-stop" stopTitle="Stop sending (nothing is written)" />}
         {done && !job && <div className="send-done" data-testid="send-done">
           <p><b>Sent.</b> {done.files.length} files in <code>{done.dir}</code></p>
@@ -126,6 +115,7 @@ export function FlatSendDialog() {
           <button onClick={() => void Api.showFolder(s.projectId!, 'exports', done.dir)}>Show in folder</button>
         </div>}
         <div className="modal-actions">
+          <button className="link" onClick={() => s.set({ dialog: 'flat-linked' })} data-testid="send-linked">Linked files…</button>
           <button onClick={close}>Close</button>
           <button className="primary" disabled={!!job} onClick={go} data-testid="send-go">Send to {t.name}</button>
         </div>

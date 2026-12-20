@@ -19,6 +19,7 @@ import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-pr
 import { EXAMPLES } from '../examples/index.ts';
 import { startStill, writeStillRows, finishStill, abortStill, type StillJob, type StillSettings } from '../export/still.ts';
 import type { RowDiff } from '../world-model/schema.ts';
+import { LinkStore, LinkError, Programs, openWith, systemOpen, systemProgramPicker, sameStat, statOf } from './linked.ts';
 
 export interface ServerOptions {
   projectsDir: string; staticDir: string; appVersion: string;
@@ -43,6 +44,13 @@ export interface ServerOptions {
   windowFull?: () => void;
   /** (D611, continuity-11) The desktop app: the interface's kept settings also in this file (not tied to the address). */
   settingsFile?: string;
+  /**
+   * (D640) Opens a file in the computer's own program for it, resolving with why not (or null). The desktop app gives
+   * Electron's (it says when no program is set for the file's kind); the browser version starts the system's opener.
+   */
+  openFile?: (path: string) => Promise<string | null>;
+  /** (D640) The system's picker for a program to open files with (the desktop app gives Electron's); the chosen path or null. */
+  chooseProgram?: () => Promise<string | null>;
 }
 
 /** The system folder picker for the browser version: Windows' own dialog, or zenity on Linux. */
@@ -109,15 +117,25 @@ function sendText(res: ServerResponse, status: number, text: string): void {
   res.end(text);
 }
 
+/**
+ * (D640) What starts a program on this computer is asked only by Map Maker's own page: a web page elsewhere may send a
+ * request to this service, but its browser says where it came from.
+ */
+function sameOrigin(req: IncomingMessage): void {
+  const o = req.headers.origin;
+  if (o && o !== `http://${req.headers.host ?? ''}`) throw new HttpError(403, 'Forbidden');
+}
+
 export function openInFileBrowser(path: string): void {
   const cmd = process.platform === 'win32' ? 'explorer' : process.platform === 'darwin' ? 'open' : 'xdg-open';
-  try { spawn(cmd, [path], { detached: true, stdio: 'ignore' }).unref(); } catch { /* best effort */ }
+  // (D640: a missing opener, xdg-open on a bare Linux, said as an 'error' event; unheard, it stopped the service.)
+  try { spawn(cmd, [path], { detached: true, stdio: 'ignore' }).on('error', () => undefined).unref(); } catch { /* best effort */ }
 }
 
 /** The folder holding `path` opened with `path` chosen in it (where the system allows; else the folder alone). */
 export function revealInFileBrowser(path: string): void {
   const [cmd, args] = process.platform === 'win32' ? ['explorer', [`/select,${path}`]] : process.platform === 'darwin' ? ['open', ['-R', path]] : ['xdg-open', [dirname(path)]];
-  try { spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref(); } catch { /* best effort */ }
+  try { spawn(cmd, args, { detached: true, stdio: 'ignore' }).on('error', () => undefined).unref(); } catch { /* best effort */ }
 }
 
 /** The Terrain Tiles on AWS Open Data, "terrarium" encoding (the source of Earth's bundled heights, D94). */
@@ -139,6 +157,9 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
   const posters = new Map<string, { id: string; file: PosterFile | TileSetFile }>();
   /** (D384) Sendings under way: the folder of each. */
   const sends = new Map<string, string>();
+  /** (D640) Sendings into a linked file's folder: which link, and the map's signature as sent. */
+  const linkSends = new Map<string, { link: string; sig?: string }>();
+  const programs = new Programs(join(opts.projectsDir, '.programs.json'));
   const tileDir = opts.tileCacheDir ?? join(opts.projectsDir, '.terrain-tiles');
   const tileSource = opts.tileSource ?? TERRAIN_TILES;
 
@@ -296,6 +317,19 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'max-age=604800' });
       res.end(jpg);
       return;
+    }
+    // (D640) The programs chosen to open linked files with: listed, one more chosen in the system's picker, one forgotten.
+    if (parts[1] === 'programs') {
+      if (parts.length === 2 && method === 'GET') return send(res, 200, programs.list().map(({ id, name }) => ({ id, name })));
+      if (parts[2] === 'choose' && method === 'POST') {
+        sameOrigin(req);
+        const pick = opts.chooseProgram ? opts.chooseProgram() : systemProgramPicker();
+        if (!pick) throw new HttpError(501, 'This computer has no picker Map Maker can open to choose a program with.');
+        const path = await pick;
+        if (path) programs.add(path);
+        return send(res, 200, { chosen: path ? programs.list().find((p) => p.path === path)?.id ?? null : null, programs: programs.list().map(({ id, name }) => ({ id, name })) });
+      }
+      if (parts.length === 3 && method === 'DELETE') { programs.remove(parts[2]); return send(res, 200, programs.list().map(({ id, name }) => ({ id, name }))); }
     }
     if (parts[1] === 'choose-folder' && method === 'POST') {
       const body = await json<{ start?: string }>(req);
@@ -477,6 +511,45 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       openInFileBrowser(file);
       return send(res, 200, { ok: true });
     }
+    // (D640) The round trip: the project's linked files (edited in another program, or sent and kept linked).
+    if (action === 'linked') {
+      const store = new LinkStore(db.dir);
+      try {
+        if (parts.length === 4 && method === 'GET') return send(res, 200, store.list());
+        if (parts.length === 4 && method === 'POST') {
+          const body = await json<{ kind?: string; asset?: string; name?: string; thing?: string; space?: string; dir?: string; file?: string; target?: string; across?: number; heights?: number; time?: { day: number; ms: number }; sync?: boolean; sig?: string }>(req);
+          if (body.kind === 'edit') return send(res, 201, store.edit({ asset: String(body.asset ?? ''), name: String(body.name ?? ''), thing: String(body.thing ?? ''), space: String(body.space ?? '') }));
+          if (body.kind === 'send') return send(res, 201, store.send({ dir: String(body.dir ?? ''), file: String(body.file ?? ''), name: body.name, space: String(body.space ?? ''), target: String(body.target ?? ''), across: Number(body.across) || 0, heights: Number(body.heights) || 0, time: body.time, sync: !!body.sync, sig: body.sig }));
+          throw new HttpError(400, 'Edit in… or Send to… only.');
+        }
+        const lid = parts[4];
+        if (parts.length === 5 && method === 'PATCH') return send(res, 200, store.patch(lid, await json(req)));
+        if (parts.length === 5 && method === 'DELETE') { store.remove(lid); return send(res, 200, { ok: true }); }
+        if (parts[5] === 'claim' && method === 'POST') {
+          const b = await json<{ now?: { mtimeMs?: number; size?: number } }>(req);
+          return send(res, 200, { ok: store.claim(lid, { mtimeMs: Number(b.now?.mtimeMs), size: Number(b.now?.size) }) });
+        }
+        if (parts[5] === 'file' && method === 'GET') {
+          const file = store.fileOf(lid, url.searchParams.get('name'));
+          const bytes = readFileSync(file);
+          res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': bytes.length, 'cache-control': 'no-store', 'x-file-stat': JSON.stringify(statOf(file)) });
+          res.end(bytes);
+          return;
+        }
+        if (parts[5] === 'open' && method === 'POST') {
+          sameOrigin(req);
+          const body = await json<{ program?: string }>(req);
+          const file = store.fileOf(lid);
+          const prog = body.program ? programs.list().find((p) => p.id === body.program) : null;
+          if (body.program && !prog) throw new HttpError(404, 'That program is no longer in the list: choose it again.');
+          const why = prog ? await openWith(prog.path, file) : opts.openFile ? await opts.openFile(file) : await systemOpen(file);
+          if (why) throw new HttpError(500, why);
+          store.patch(lid, { program: prog?.id ?? '' });
+          return send(res, 200, { ok: true, program: prog?.name ?? null });
+        }
+        if (parts[5] === 'reveal' && method === 'POST') { revealInFileBrowser(store.fileOf(lid)); return send(res, 200, { ok: true }); }
+      } catch (e) { if (e instanceof LinkError) throw new HttpError(e.status, e.message); throw e; }
+    }
     if (action === 'show-folder' && method === 'POST') {
       const which = url.searchParams.get('which');
       const custom = url.searchParams.get('dir');
@@ -509,7 +582,22 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     // pictures of layers, scripts for other software, the where-file).
     if (action === 'send') {
       if (parts.length === 4 && method === 'POST') {
-        const body = await json<{ name?: string }>(req);
+        const body = await json<{ name?: string; link?: string; force?: boolean; sig?: string }>(req);
+        // (D640) Into a linked file's own folder (Keep in sync, Send again): written beside, put in place at the end, so
+        // that a program that reloads never reads half a file. Not over a file saved elsewhere since, unless asked.
+        if (body.link) {
+          const store = new LinkStore(db.dir);
+          let l;
+          try { l = store.get(String(body.link)); } catch (e) { throw new HttpError(404, (e as Error).message); }
+          const now = statOf(store.pathOf(l));
+          if (!body.force && now && !sameStat(now, l.wrote)) throw Object.assign(new HttpError(409, `${l.file} was saved in another program since Map Maker wrote it: it is left as it is.`), { code: 'saved-elsewhere' });
+          const job = Math.random().toString(36).slice(2, 10);
+          const staged = join(store.dirOf(l), `.sending-${job}`);
+          mkdirSync(staged, { recursive: true });
+          sends.set(`${id}/${job}`, staged);
+          linkSends.set(`${id}/${job}`, { link: l.id, sig: typeof body.sig === 'string' ? body.sig : undefined });
+          return send(res, 201, { job, dir: store.dirOf(l) });
+        }
         const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         const base = `${(body.name ?? 'map').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'map'}_${stamp}`;
         const root = join(db.dir, 'exports');
@@ -535,7 +623,15 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
         try { writeSync(fd, new Uint8Array(body.buffer, body.byteOffset, body.byteLength), 0, body.byteLength, at); } finally { closeSync(fd); }
         return send(res, 201, { file });
       }
-      if (parts.length === 5 && method === 'DELETE') { sends.delete(`${id}/${parts[4]}`); return send(res, 200, { dir }); }
+      if (parts.length === 5 && method === 'DELETE') {
+        sends.delete(`${id}/${parts[4]}`);
+        const ls = linkSends.get(`${id}/${parts[4]}`);
+        if (ls) {
+          linkSends.delete(`${id}/${parts[4]}`);
+          try { const v = new LinkStore(db.dir).sent(ls.link, dir, ls.sig); return send(res, 200, { dir: dirname(v.path), link: v }); } catch (e) { if (e instanceof LinkError) throw new HttpError(e.status, e.message); throw e; }
+        }
+        return send(res, 200, { dir });
+      }
     }
     // An SVG frame of a shot (D115): written into the export folder.
     if (action === 'svg-frame' && method === 'POST') {

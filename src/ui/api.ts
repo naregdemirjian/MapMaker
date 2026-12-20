@@ -1,7 +1,8 @@
 // Client for the local data service.
 import type { RowDiff } from '../world-model/schema.ts';
 import type { Snapshot } from '../world-model/world.ts';
-
+import type { LinkView, LinkStat } from '../server/linked.ts';
+export type { LinkView, LinkStat };
 export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null; undoSeq?: number | null; redoSeq?: number | null }
 export interface ProjectInfo { id: string; name: string; dir: string; modified: string; ownThumb?: boolean }
 export interface DeletedProject { key: string; name: string; deleted: string; dir: string }
@@ -192,7 +193,8 @@ export const Api = {
   cancelExport: (id: string, job: string) => call<{ ok: boolean; removed: boolean }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/cancel`),
   finishExport: (id: string, job: string) => call<{ dir: string; manifest: string; guide: string; video?: string; checksums: Record<string, Record<number, string>> }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/finish`),
   /** (D384) Send to…: a folder begun, a file written into it, the folder done with. */
-  startSend: (id: string, name: string) => call<{ job: string; dir: string }>('POST', `${p(id)}/send`, { name }),
+  /** (D640) Into a linked file's folder: `link`, over a file saved elsewhere since only with `force`, the map's signature kept. */
+  startSend: (id: string, name: string, link?: { link: string; force?: boolean; sig?: string }) => call<{ job: string; dir: string }>('POST', `${p(id)}/send`, { name, ...(link ?? {}) }),
   sendFile: async (id: string, job: string, file: string, bytes: Uint8Array) => {
     // (In pieces of 32 MB: a layered picture can be hundreds.)
     const piece = 32 * 1024 * 1024;
@@ -201,6 +203,25 @@ export const Api = {
     return out;
   },
   endSend: (id: string, job: string) => call<{ dir: string }>('DELETE', `${p(id)}/send/${encodeURIComponent(job)}`),
+  /** (D640) The round trip: the project's linked files, made, changed, claimed, read, opened, shown, forgotten. */
+  links: (id: string) => call<LinkView[]>('GET', `${p(id)}/linked`),
+  linkEdit: (id: string, o: { asset: string; name: string; thing: string; space: string }) => call<LinkView>('POST', `${p(id)}/linked`, { kind: 'edit', ...o }),
+  linkSend: (id: string, o: { dir: string; file: string; name?: string; space: string; target: string; across: number; heights?: number; time?: { day: number; ms: number }; sync?: boolean; sig?: string }) => call<LinkView>('POST', `${p(id)}/linked`, { kind: 'send', ...o }),
+  linkPatch: (id: string, lid: string, patch: { sync?: boolean; sig?: string; brought?: LinkView['brought']; asset?: string; seen?: boolean; wrote?: boolean }) => call<LinkView>('PATCH', `${p(id)}/linked/${encodeURIComponent(lid)}`, patch),
+  linkClaim: (id: string, lid: string, now: LinkStat) => call<{ ok: boolean }>('POST', `${p(id)}/linked/${encodeURIComponent(lid)}/claim`, { now }),
+  linkForget: (id: string, lid: string) => call<{ ok: boolean }>('DELETE', `${p(id)}/linked/${encodeURIComponent(lid)}`),
+  linkOpen: (id: string, lid: string, program: string) => call<{ ok: boolean; program: string | null }>('POST', `${p(id)}/linked/${encodeURIComponent(lid)}/open`, { program }),
+  linkReveal: (id: string, lid: string) => call<{ ok: boolean }>('POST', `${p(id)}/linked/${encodeURIComponent(lid)}/reveal`),
+  linkFile: async (id: string, lid: string, name?: string): Promise<{ bytes: Uint8Array; stat: LinkStat | null }> => {
+    const res = await fetch(`${p(id)}/linked/${encodeURIComponent(lid)}/file${name ? `?name=${encodeURIComponent(name)}` : ''}`);
+    if (!res.ok) { const b = await res.json().catch(() => ({})); throw new ApiError(res.status, b.error ?? `The file could not be read (${res.status})`); }
+    let stat: LinkStat | null = null;
+    try { stat = JSON.parse(res.headers.get('x-file-stat') ?? 'null'); } catch { /* not said */ }
+    return { bytes: new Uint8Array(await res.arrayBuffer()), stat };
+  },
+  programs: () => call<Array<{ id: string; name: string }>>('GET', '/api/programs'),
+  chooseProgram: () => call<{ chosen: string | null; programs: Array<{ id: string; name: string }> }>('POST', '/api/programs/choose'),
+  forgetProgram: (pid: string) => call<Array<{ id: string; name: string }>>('DELETE', `/api/programs/${encodeURIComponent(pid)}`),
   /** (D360) A poster's file begun (a new one stops one being made), its pieces (RGBA, a band at a time, left to right), finished, or stopped. */
   startPoster: (id: string, settings: unknown) => call<{ jobId: string; file: string }>('POST', `${p(id)}/posters`, settings),
   sendPosterPiece: (id: string, job: string, x: number, y: number, w: number, h: number, rgba: Uint8Array | Blob) =>

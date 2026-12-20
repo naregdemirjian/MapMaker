@@ -176,7 +176,7 @@ async function pngOf(cv: OffscreenCanvas): Promise<Uint8Array> {
 /** A file to write, its path within the export's folder. */
 export interface SendFile { name: string; bytes: Uint8Array }
 
-const fileSafe = (s: string) => s.replace(/[^\w\- ]+/g, ' ').replace(/\s+/g, ' ').trim() || 'map';
+export const fileSafe = (s: string) => s.replace(/[^\w\- ]+/g, ' ').replace(/\s+/g, ' ').trim() || 'map';
 
 // ------------------------------------------------------------------------------------------------ Photoshop
 

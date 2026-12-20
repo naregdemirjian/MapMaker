@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { indexOfMap, indexCsv } from '../../domain/flat-index.ts';
+import { openEditIn, EDITABLE } from '../linked.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, seaYearMoved, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, fieldUnit, toField, fromField, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, contourIntervalOf, hasGroundTiles, groundYears, groundYearGone } from '../../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
@@ -833,6 +834,8 @@ export function FlatThingProperties({ id }: { id: string }) {
       </>}
       {t.kind === 'picture' && <>
         {t.props.file ? <Thumb file={String(t.props.file)} big /> : null}
+        {/* (D640) The picture opened in a program of one's own; saved there, the map takes it in. */}
+        {t.props.file && EDITABLE.test(String(t.props.file)) ? <button className="small" onClick={() => openEditIn(t.id)} title="Open it in Photoshop, Krita, GIMP or another program; save it there and the map takes it in" data-testid="flat-picture-edit-in">Edit in…</button> : null}
         {!t.props.pin && <>
           {t.props.on !== 'screen' ? <div className="two">
             <label>Width ({fu.short})<LenField min={0.1} value={Math.round(Number(t.props.w ?? 100) * 10) / 10} onCommit={(n) => { const w = num(String(n), 0.1, 1e7, 100), k = w / Number(t.props.w ?? 100); up({ w, h: Number(t.props.h ?? 100) * k }, 'Resize the picture'); }} testId="flat-picture-width" /></label>

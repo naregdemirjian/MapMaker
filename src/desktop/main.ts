@@ -47,6 +47,14 @@ if (!app.requestSingleInstanceLock()) {
       : await dialog.showOpenDialog({ title: 'Where should Map Maker export?', defaultPath: start, properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : r.filePaths[0] ?? null;
   };
+  // (D640) A linked file opened in the computer's own program for its kind (Electron says when there is none), and a
+  // program chosen to open files with: on Windows a program file, on the Mac an application.
+  const openFile = async (path: string) => { const why = await shell.openPath(path); return why ? `It could not be opened: ${why}` : null; };
+  const chooseProgram = async () => {
+    const o = { title: 'Which program should open the file?', defaultPath: process.platform === 'darwin' ? '/Applications' : process.platform === 'win32' ? process.env.ProgramFiles : '/usr/bin', properties: ['openFile' as const], ...(process.platform === 'win32' ? { filters: [{ name: 'Programs', extensions: ['exe'] }] } : {}) };
+    const r = window ? await dialog.showOpenDialog(window, o) : await dialog.showOpenDialog(o);
+    return r.canceled ? null : r.filePaths[0] ?? null;
+  };
   // Downloaded terrain tiles (D101) are kept with the app's own data, not among the projects.
   // (And the satellite photographs' tiles, D138.)
   // (D440) The window opens small, with the projects alone in it, and is made full once a project is open.
@@ -86,7 +94,7 @@ if (!app.requestSingleInstanceLock()) {
       if (window && !window.isDestroyed() && !window.isMaximized() && !window.isFullScreen()) window.setBounds(screen.getDisplayMatching(window.getBounds()).workArea);
     }, 500);
   };
-  const { server, registry } = createAppServer({ projectsDir, staticDir, appVersion: version, chooseFolder, windowFull, settingsFile: join(app.getPath('userData'), 'kept-settings.json'), tileCacheDir: join(app.getPath('userData'), 'terrain-tiles'), photoCacheDir: join(app.getPath('userData'), 'photo-tiles') });
+  const { server, registry } = createAppServer({ projectsDir, staticDir, appVersion: version, chooseFolder, chooseProgram, openFile, windowFull, settingsFile: join(app.getPath('userData'), 'kept-settings.json'), tileCacheDir: join(app.getPath('userData'), 'terrain-tiles'), photoCacheDir: join(app.getPath('userData'), 'photo-tiles') });
 
   const listen = (port: number, attempts = 20): Promise<string> => new Promise((resolve, reject) => {
     const onError = (e: NodeJS.ErrnoException) => {
