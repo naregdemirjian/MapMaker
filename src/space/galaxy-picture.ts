@@ -10,6 +10,7 @@ import { seeded } from '../presentation/looks.ts';
 import { samplePointOf, type GalaxyArm, type GalaxyModel } from './galaxy.ts';
 import { cornerFactor, strandsOf, type ArmPattern, type Strand } from './galaxy-arms.ts';
 import type { StudioModel } from './galaxy-shape.ts';
+import { ringLightAt } from './galaxy-ring-light.ts';
 
 const RAD = Math.PI / 180;
 
@@ -226,6 +227,8 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
   const rows = (y0: number, y1: number): Uint8ClampedArray => {
     const h = y1 - y0, n = size * h;
     const lum = new Float32Array(n * 3), tauOf = new Float32Array(n);
+    // (Step 11a, D917: the rings, as the maps read their field; none without rings.)
+    const rings = (m as Partial<StudioModel>).rings?.length ? (m as StudioModel).rings! : null;
     for (let j = y0; j < y1; j++) {
       const y = E - (j + 0.5) * px;
       for (let i = 0; i < size; i++) {
@@ -275,7 +278,10 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
           }
         }
         const insideBar = smooth(inner * 0.55, inner * 1.7, r);
-        armLight = Math.min(1.5, armLight) * insideBar; armBroad = Math.min(1.6, armBroad) * insideBar; lane = Math.min(1.5, lane) * smooth(inner * 0.45, inner * 1.2, r) * (0.15 + 0.85 * smooth(-0.2, 0.3, cloudy(warp, wx + 31000 * S, wy, 6500, 2, false)));
+        armLight = Math.min(1.5, armLight) * insideBar; armBroad = Math.min(1.6, armBroad) * insideBar;
+        const rl = rings ? ringLightAt(rings, wx, wy) : null;
+        if (rl) armLight += rl.young;
+        lane = Math.min(1.5, lane) * smooth(inner * 0.45, inner * 1.2, r) * (0.15 + 0.85 * smooth(-0.2, 0.3, cloudy(warp, wx + 31000 * S, wy, 6500, 2, false)));
 
         // Clouds: drawn out along the arms, feathers more open than they are, and round ones of every size.
         const phiA = lr * cotA + betaRad, cA = Math.cos(phiA), sA_ = Math.sin(phiA);
@@ -318,11 +324,11 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
 
         // Light, before the dust: red, green, blue. Old stars warm (bluer far out), young ones blue-white.
         const young = ((armLight * (0.42 + 0.8 * clump) + armBroad * 0.1 * flock) * mid * 2.3 + mid * flock * flock * 0.1) * discK;
-        const old = (disc * (0.62 + 0.3 * puff + 0.2 * sA) * 0.95 + armBroad * disc * 0.35) * discK;
+        const old = (disc * (0.62 + 0.3 * puff + 0.2 * sA) * 0.95 + armBroad * disc * 0.35 + (rl ? rl.old * disc : 0)) * discK;
         const haze = Math.exp(-r / (m.disc * 6)) * (1 - smooth(0.9, 1.17, rho)) * 0.08 * (0.6 + 0.6 * flock) * discK;
         // Glowing gas along the arms' inner edges, in ragged patches.
         const pinkN = cloudy(fine, wx - 9100 * S, wy + 4700 * S, 1700, 4, false);
-        const pink = Math.min(1.3, glowBand) * insideBar * Math.pow(Math.max(0, pinkN + 0.05), 2) * mid * 9 * discK;
+        const pink = (rl ? Math.min(1.3, glowBand) * insideBar + rl.glow : Math.min(1.3, glowBand) * insideBar) * Math.pow(Math.max(0, pinkN + 0.05), 2) * mid * 9 * discK;
         const cool = smooth(0.15, 0.6, rho);
         let cr = old * (1.0 - 0.2 * cool) + young * 0.66 + haze * 0.42 + bulge * 1.2 + barLight * 1.7 + core * 3.4;
         let cg = old * (0.85 - 0.05 * cool) + young * 0.78 + haze * 0.55 + bulge * 1.02 + barLight * 1.42 + core * 3.2;

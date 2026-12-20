@@ -12,6 +12,7 @@ import type { GalaxyLook } from './galaxy-design.ts';
 import { starCloudsOf, CLOUD_FLOATS } from './galaxy-clouds.ts';
 import { cloudsAndDustOf, cloudsAndDust5Of } from './galaxy-dust.ts';
 import { armPieces, patternOf, ARM_PIECE_FLOATS } from './galaxy-arms.ts';
+import { ringPieces } from './galaxy-ring-light.ts';
 import { cloudShare } from './galaxy-clouds.ts';
 import { CAMERA4, DUST4, FRONT_FLOATS, FRONT_STARS, frontCellCones, frontCellStarts, frontReach, frontStars, grainSeedOf } from './galaxy-camera.ts';
 import { newDesign } from './galaxy-design.ts';
@@ -296,6 +297,8 @@ interface Prepared {
   look: GalaxyLook; cloud2: { buf: WebGLBuffer; n: number; data: Float32Array } | null;
   /** (Look 5, D915) The arms' field: each strand laid as pieces (galaxy-arms.ts), read by the maps in place of the arms' formula. */
   field: ArmField | null;
+  /** (Step 11a, D917) The rings' field (galaxy-ring-light.ts), read beside the arms' by MAP5R_FS; none without rings. */
+  rings: ArmField | null;
 }
 /**
  * (Look 5, D915) The arms' share of the old disc's light (look 4's 0.35): more where few stars are born (tidy arms are in
@@ -794,8 +797,10 @@ export class GalaxyVolume {
     }
     // (Look 5, D915: the arms' field, painted at once: a few thousand pieces at most.)
     const field = look >= 5 ? this.paintArmField(model as StudioModel, Math.min(ARM_FIELD, size), [-params.E, -params.E, 2 * params.E]) : null;
-    if (gl.getError() !== gl.NO_ERROR) { gl.deleteTexture(tex); gl.deleteFramebuffer(fb); gl.deleteBuffer(starBuf); gl.deleteVertexArray(vao); if (cloud2) gl.deleteBuffer(cloud2.buf); if (field) gl.deleteTexture(field.tex); return null; }
-    return { key, size, tex, fb, texel: (2 * params.E) / size, rect: [-params.E, -params.E, 2 * params.E], model, params, seed, rows: 0, clouds: 0, done: false, stars: vao, starBuf, starCount: stars, look, cloud2, field };
+    // (Step 11a, D917: the rings' field beside it, only for a galaxy with rings.)
+    const rings = look >= 5 && (model as StudioModel).rings?.length ? this.paintRingField(model as StudioModel, Math.min(ARM_FIELD, size), [-params.E, -params.E, 2 * params.E]) : null;
+    if (gl.getError() !== gl.NO_ERROR) { gl.deleteTexture(tex); gl.deleteFramebuffer(fb); gl.deleteBuffer(starBuf); gl.deleteVertexArray(vao); if (cloud2) gl.deleteBuffer(cloud2.buf); if (field) gl.deleteTexture(field.tex); if (rings) gl.deleteTexture(rings.tex); return null; }
+    return { key, size, tex, fb, texel: (2 * params.E) / size, rect: [-params.E, -params.E, 2 * params.E], model, params, seed, rows: 0, clouds: 0, done: false, stars: vao, starBuf, starCount: stars, look, cloud2, field, rings };
   }
   private freePrepared(p: Prepared | null): void {
     if (!p) return;
@@ -803,6 +808,7 @@ export class GalaxyVolume {
     gl.deleteTexture(p.tex); gl.deleteFramebuffer(p.fb); gl.deleteBuffer(p.starBuf); gl.deleteVertexArray(p.stars);
     if (p.cloud2) gl.deleteBuffer(p.cloud2.buf);
     if (p.field) gl.deleteTexture(p.field.tex);
+    if (p.rings) gl.deleteTexture(p.rings.tex);
   }
 
   /**
@@ -810,7 +816,19 @@ export class GalaxyVolume {
    * `size` texels across the square `rect`, read by the face-on maps (whole and close) where the push takes each texel.
    */
   private paintArmField(m: StudioModel, size: number, rect: [number, number, number]): ArmField | null {
-    const gl = this.gl, f = this.five(), data = armPieces(m);
+    return this.paintPieces([{ data: armPieces(m) }], size, rect);
+  }
+  /**
+   * (Step 11a, D917) A galaxy's rings' field: their pieces (galaxy-ring-light.ts `ringPieces`) laid with the arms'
+   * program, their young light and glowing band in one pass, their old light in another.
+   */
+  private paintRingField(m: StudioModel, size: number, rect: [number, number, number]): ArmField | null {
+    const r = ringPieces(m);
+    return this.paintPieces([{ data: r.young, mask: [true, false, true, false] }, { data: r.old, mask: [false, true, false, false] }], size, rect);
+  }
+  /** Pieces laid into a field of their own (the arms' program), each pass into the channels its mask says. */
+  private paintPieces(passes: Array<{ data: Float32Array; mask?: [boolean, boolean, boolean, boolean] }>, size: number, rect: [number, number, number]): ArmField | null {
+    const gl = this.gl, f = this.five();
     const tex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, size, size);
@@ -825,8 +843,10 @@ export class GalaxyVolume {
     gl.disable(gl.SCISSOR_TEST);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    const n = data.length / ARM_PIECE_FLOATS;
-    if (n > 0) {
+    for (const { data, mask } of passes) {
+      const n = data.length / ARM_PIECE_FLOATS;
+      if (!(n > 0)) continue;
+      if (mask) gl.colorMask(...mask);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.blendEquation(gl.FUNC_ADD);
@@ -838,6 +858,7 @@ export class GalaxyVolume {
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
       gl.bindVertexArray(null);
       gl.disable(gl.BLEND);
+      if (mask) gl.colorMask(true, true, true, true);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.deleteFramebuffer(fb);
@@ -967,7 +988,7 @@ export class GalaxyVolume {
 
   /** Paints rows y0..y1 of a galaxy's face-on maps (the whole galaxy's or a close one's). */
   private paintStrip(p: Prepared, into: Painted, y0: number, y1: number): void {
-    const gl = this.gl, P = p.look >= 5 ? this.five().map : p.look >= 3 ? this.three().map : p.look >= 2 ? this.two().map : this.prog.map, m = p.model, q = p.params;
+    const gl = this.gl, P = p.rings ? this.fiveRings() : p.look >= 5 ? this.five().map : p.look >= 3 ? this.three().map : p.look >= 2 ? this.two().map : this.prog.map, m = p.model, q = p.params;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.fb);
     gl.viewport(0, 0, into.size, into.size);
     gl.enable(gl.SCISSOR_TEST);
@@ -995,6 +1016,18 @@ export class GalaxyVolume {
       gl.uniform4f(P.u('u_armsRect'), f.rect[0], f.rect[1], f.rect[2], 0);
       gl.uniform1f(P.u('u_smooth'), GLSL.LOOK5.smooth);
       gl.uniform1f(P.u('u_oldArms'), armsOldLight(sm));
+    }
+    if (p.rings) {
+      // (D917: the rings' field beside the arms', on the same square.)
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, p.rings.tex);
+      gl.uniform1i(P.u('u_rings'), 1);
+      gl.activeTexture(gl.TEXTURE0);
+      const rs = ((m as StudioModel).rings ?? []).slice(0, GLSL.MAX_RINGS), A = new Float32Array(GLSL.MAX_RINGS * 4), gap = new Float32Array(GLSL.MAX_RINGS);
+      rs.forEach((r, i) => { A.set([r.r, r.axis, Math.cos(r.angle), Math.sin(r.angle)], i * 4); gap[i] = r.gap; });
+      gl.uniform1i(P.u('u_nRings'), rs.length);
+      gl.uniform4fv(P.u('u_ringA[0]'), A);
+      gl.uniform1fv(P.u('u_ringGap[0]'), gap);
     }
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1154,6 +1187,13 @@ export class GalaxyVolume {
     const small: GalaxySettings = { kind: 'invented', seed: 1, systems: 0, arms: 2, pitch: 14, radiusLy: 5000, bar: true };
     this.warmWith({ ...small, v: 2, design: newDesign(small, 1) });
     return this.look5;
+  }
+
+  /** (Step 11a, D917) Look 5's maps with rings (MAP5R_FS), made when a galaxy with rings is first drawn. */
+  private look5r: Prog | null = null;
+  private fiveRings(): Prog {
+    this.five();
+    return this.look5r ??= this.program(GLSL.FULLSCREEN_VS, GLSL.MAP5R_FS, 'map (look 5, rings)');
   }
 
   /**

@@ -35,7 +35,8 @@
 // Then (D911, step 6d) GALAXY_STUDIO_ONLY=resume: Stop and Resume: a render held (its tiles kept, the card let go),
 // resumed from the studio's header, against the same made whole; a poster held and resumed against it made at once,
 // giving the map its photograph; Presentation's tabs and layers on a map of space.
-// Then (D913, step 7b) GALAXY_STUDIO_ONLY=starts; (D914, step 8a) GALAXY_STUDIO_ONLY=smooth: the round and lens-shaped starts.
+// Then (D913, step 7b) GALAXY_STUDIO_ONLY=starts; (D914, step 8a) GALAXY_STUDIO_ONLY=smooth: the round and lens-shaped starts;
+// (D917, step 11a) GALAXY_STUDIO_ONLY=rings: the Extras step and its Ring card.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -1410,6 +1411,82 @@ async function main(): Promise<void> {
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const d = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design.dials; });
     assert.ok(d && d.kind === -5 && d.sersic === 4 && d.round === 1, `kept: ${JSON.stringify(d)}`);
+  });
+
+  if (only('rings')) await h.step('rings (D917): the Extras step and its Ring card: an inner ring where the bar gathers gas, then an outer and a nuclear one; Where, Its light and More settings; taken away and brought back; kept with the map', async () => {
+    page.setDefaultTimeout(300000);
+    const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
+    const undoTitle = async () => (await page.getByTestId('gs-undo').getAttribute('title')) ?? '';
+    const away = async () => { await page.mouse.move(700, 1110); if (await page.getByTestId('gs-shown').count()) await page.getByTestId('gs-shown').waitFor({ state: 'detached' }); };
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Rings');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
+    await page.getByTestId('new-map-name').fill('The Ringed One');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    await page.getByTestId('gs-panel-start').waitFor();
+    await page.getByTestId('gs-start-ngc1300').click();
+    await away();
+    // Extras, the fourth step: one Add picture so far, the Ring (the galaxy with the ring it would get).
+    await page.getByTestId('gs-step-extras').click();
+    await page.getByTestId('gs-add-ring-pic').waitFor();
+    assert.equal(await page.getByTestId('gs-ring-card').count(), 0);
+    assert.match(await text('gs-extras-note'), /round the bar first/);
+    await page.getByTestId('gs-add-ring').click();
+    await away();
+    assert.match(await undoTitle(), /Ring added: inner ring/);
+    assert.equal(await page.getByTestId('gs-ring-card').count(), 1);
+    assert.match(await text('gs-value-ringWhere'), /^Inner ring · round the bar/);
+    assert.match(await text('gs-what'), /\(SB\(r\)bc\)/);
+    assert.match(await text('gs-about-rings'), /inner ring round the bar/);
+    await sharp();
+    await h.screenshot('rings-1-inner-ring-round-the-bar');
+    // Then an outer ring and a nuclear one, each placed to suit the galaxy; its card the one open.
+    await page.getByTestId('gs-add-ring').click();
+    assert.match(await undoTitle(), /Ring added: outer ring/);
+    assert.match(await text('gs-value-ringWhere'), /^Outer ring · far out/);
+    await page.getByTestId('gs-add-ring').click();
+    await away();
+    assert.match(await undoTitle(), /Ring added: nuclear ring/);
+    assert.equal(await page.getByTestId('gs-ring-card').count(), 3);
+    assert.equal(await page.locator('[data-testid=gs-ring-card].on').count(), 1, 'only the card being edited is open');
+    assert.match(await text('gs-what'), /\(\(R\)SB\(r\)bc\)/);
+    await sharp();
+    await h.screenshot('rings-2-three-rings');
+    // The open card's dials: Its light, then More settings: its star birth.
+    await page.getByTestId('gs-control-ringLight').fill('850');
+    assert.match(await text('gs-value-ringLight'), /very bright/);
+    assert.match(await undoTitle(), /Nuclear ring: Its light: as usual → very bright/);
+    if (!(await page.getByTestId('gs-dial-ringBirth').isVisible())) await page.getByTestId('gs-more-button').click();
+    await page.getByTestId('gs-control-ringBirth').fill('0');
+    assert.match(await text('gs-value-ringBirth'), /old stars only/);
+    // Where: the nuclear ring moved out round the bar (a second inner ring), then back.
+    await page.getByTestId('gs-control-ringWhere').fill('1');
+    assert.match(await undoTitle(), /Ring: nuclear ring → inner ring/);
+    await page.getByTestId('gs-undo').click();
+    assert.match(await text('gs-value-ringWhere'), /^Nuclear ring/);
+    // Taken away, and brought back by Undo.
+    await page.getByTestId('gs-ring-remove').first().click();
+    assert.equal(await page.getByTestId('gs-ring-card').count(), 2);
+    assert.match(await undoTitle(), /Ring taken away: inner ring/);
+    await page.getByTestId('gs-undo').click();
+    assert.equal(await page.getByTestId('gs-ring-card').count(), 3);
+    await away();
+    await sharp();
+    await h.screenshot('rings-3-bright-nuclear-ring-old-stars');
+    // Used for a map: its rings kept with it, its star systems as without them.
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
+    const g = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy; });
+    const rings = g.design.parts.filter((p: { type: string }) => p.type === 'ring').map((p: { values: Record<string, number> }) => p.values);
+    assert.deepEqual(rings.map((v: Record<string, number>) => v.where), [1, 2, 0], `kept: ${JSON.stringify(rings)}`);
+    assert.ok(rings[2].light > 3 && rings[2].birth === 0.1, `the nuclear ring's light and star birth: ${JSON.stringify(rings[2])}`);
+    const noRings = { ...g, design: { ...g.design, parts: g.design.parts.filter((p: { type: string }) => p.type !== 'ring') } };
+    assert.deepEqual(galaxyCatalogue(g).stars.map((x) => [x.id, x.x, x.y]), galaxyCatalogue(noRings).stars.map((x) => [x.id, x.x, x.y]), 'the rings move no star system');
   });
 }
 /** A picture's red, green and blue. */

@@ -41,7 +41,7 @@ import { QuietMenu, QuietViews, mapCalm } from './QuietMenu.tsx';
 import type { OverlayRect } from '../../presentation/sequence.ts';
 import type { Camera } from '../../render-engine/camera.ts';
 
-let shown: { view: View3; frame: { x: number; y: number; w: number; h: number }; stars: DrawnStar[]; names: string[]; volume: { samples: number; done: boolean; ready: boolean } | null; picture: boolean } | null = null;
+let shown: { view: View3; frame: { x: number; y: number; w: number; h: number }; stars: DrawnStar[]; names: string[]; arms: string[]; volume: { samples: number; done: boolean; ready: boolean } | null; picture: boolean } | null = null;
 let overlayRects: OverlayRect[] = [];
 /** Where the stars were last drawn (page-independent: canvas pixels of the frame), for tests. */
 export function shownSpace() { return shown; }
@@ -221,7 +221,7 @@ export function SpaceView() {
       ctx.lineWidth = 1;
       ctx.strokeRect(frame.x - 0.5, frame.y - 0.5, frame.w + 1, frame.h + 1);
     } else overlayRects = [];
-    shown = { view, frame, stars: renderer.current.lastStars, names: renderer.current.lastNames, volume: renderer.current.lastVolume, picture: !!picture };
+    shown = { view, frame, stars: renderer.current.lastStars, names: renderer.current.lastNames, arms: renderer.current.lastArms, volume: renderer.current.lastVolume, picture: !!picture };
   });
 
   const local = (e: { clientX: number; clientY: number }): [number, number] => {

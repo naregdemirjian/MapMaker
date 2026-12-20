@@ -159,11 +159,14 @@ export class SpaceRenderer {
   lastStars: DrawnStar[] = [];
   /** Names drawn in the last frame (for tests). */
   lastNames: string[] = [];
+  /** (D917) The arms' names written in the last frame (for tests: start-92's names come back when zoomed in). */
+  lastArms: string[] = [];
 
   render(ctx: CanvasRenderingContext2D, view: SpaceView, cat: StarCatalogue | null, o: SpaceDrawOptions): void {
     const { width: W, height: H, unit: u } = view;
     this.lastStars = [];
     this.lastNames = [];
+    this.lastArms = [];
     const look = o.look ?? DEFAULT_SKY;
     this.look = look;
     ctx.save();
@@ -205,7 +208,7 @@ export class SpaceRenderer {
           const box = this.armBox(ctx, view, a.name.toUpperCase(), a.at, Math.max(9, 13.5 * view.unit), NAME_FONTS[look.nameFont]);
           if (!box || this.armBoxes.some((b) => overlaps(b, box))) continue;
           const letters = armTitle(ctx, view, a.name, a.at, a.path, rgba(mix(look.names, '#c4d4ff', 0.35), 0.8), NAME_FONTS[look.nameFont], [...avoid, ...this.armBoxes]);
-          if (letters) this.armBoxes.push(...letters);
+          if (letters) { this.armBoxes.push(...letters); this.lastArms.push(a.name); }
         }
       } else this.armNames(ctx, view, o.armNames);
     }

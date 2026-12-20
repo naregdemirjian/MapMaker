@@ -31,6 +31,7 @@ import { seeded, nameMaker } from './legacy/frozen.ts';
 import { SYSTEM_ID_BASE } from './legacy/galaxy-v1.ts';
 import { clampOption, galaxyOption, GALAXY_OPTIONS, legacyShapeKey, LOOK_OPTIONS, SUMMARY_OPTIONS, summaryClamped, type GalaxyOption, type GalaxySummary } from './galaxy-options.ts';
 import { keyOf } from '../planet/state/hash.ts';
+import { MOST_RINGS, ringValuesOf } from './galaxy-rings.ts';
 
 /** The generators a new design is made with now. */
 export const DESIGN_GEN = { look: 5, shape: 1, systems: 1, names: 2 } as const;
@@ -45,8 +46,9 @@ const KNOWN = { look: [1, 2, 3, 4, 5], shape: [0, 1], systems: [0, 1], names: [0
  */
 export const FACE_LOOK = 3;
 
-export type GalaxyPartType = 'middle' | 'disc' | 'bar' | 'arms';
-const PART_TYPES: readonly GalaxyPartType[] = ['middle', 'disc', 'bar', 'arms'];
+export type GalaxyPartType = 'middle' | 'disc' | 'bar' | 'arms' | 'ring';
+/** (Step 11a, D917: rings, galaxy-rings.ts; shape 1 alone, at most MOST_RINGS.) */
+const PART_TYPES: readonly GalaxyPartType[] = ['middle', 'disc', 'bar', 'arms', 'ring'];
 /**
  * A part of a design: its number (never reused), its kind, its own values and, for an arm pattern, its arms' names as
  * renamed (by arm, from 0). With shape 1 an arm pattern's values are its count, where its arms start and how far they
@@ -215,9 +217,12 @@ export function designOf(o: unknown, g: GalaxySummary): GalaxyDesign {
     if (id < 1 || seen.has(id) || !PART_TYPES.includes(type)) continue;
     if ((type === 'middle' || type === 'disc' || type === 'arms') && parts.some((q) => q.type === type)) continue;
     if (type === 'bar' && parts.filter((q) => q.type === 'bar').length >= 2) continue;
+    if (type === 'ring' && (gen.shape < 1 || parts.filter((q) => q.type === 'ring').length >= MOST_RINGS)) continue;
     seen.add(id);
     const part: GalaxyPart = { id, type };
     const vals = obj(p.values);
+    // (Step 11a, D917: a ring's values, each held on its track, only those set.)
+    if (type === 'ring') part.values = ringValuesOf(vals);
     if (type === 'arms') part.values = { count: clampOption(opt('arms'), vals.count, clampOption(opt('arms'), g.arms)) };
     if (type === 'arms' && gen.shape >= 1) Object.assign(part.values!, { start: clampOption(opt('start'), vals.start), reach: clampOption(opt('reach'), vals.reach) });
     // (Step 9a, D915: the pattern's shape, only where one is kept: a spiral as before keeps none.)

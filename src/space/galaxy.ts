@@ -103,7 +103,9 @@ export function galaxyCatalogue(g: GalaxySettings): StarCatalogue {
  * galaxy of the app now. (`lookOf` still says the look a design was made with: its shape's key keeps it.)
  */
 export function galaxyLookOf(g: GalaxySettings): GalaxyLook {
-  return galaxyModel(g).arms.length > 0 ? 5 : 4;
+  // (D917: a galaxy with rings is drawn by look 5, which draws them, a lens-shaped one too.)
+  const m = galaxyModel(g) as GalaxyModel & { rings?: unknown[] };
+  return m.arms.length > 0 || (m.rings?.length ?? 0) > 0 ? 5 : 4;
 }
 
 /**

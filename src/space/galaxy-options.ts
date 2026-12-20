@@ -16,7 +16,7 @@ export interface GalaxyOption {
   /** A number (whole when `whole`), a choice of two (kept as 1 or 0), or a pattern number. */
   type: 'number' | 'choice' | 'seed';
   /** Where it is kept: in the design (D901), in the map's look (the Look… window's, D434). */
-  at: 'dials.kind' | 'dials.middle' | 'dials.birth' | 'dials.round' | 'dials.sersic' | 'dials.bar' | 'dials.size' | 'dials.winding' | 'arms.count' | 'arms.start' | 'arms.reach' | 'arms.fleece' | 'arms.branch' | 'arms.angular' | 'arms.corners' | 'seeds.look' | 'map.systems' | 'map.lie' | 'map.clear' | `look.${string}`;
+  at: 'dials.kind' | 'dials.middle' | 'dials.birth' | 'dials.round' | 'dials.sersic' | 'dials.bar' | 'dials.size' | 'dials.winding' | 'arms.count' | 'arms.start' | 'arms.reach' | 'arms.fleece' | 'arms.branch' | 'arms.angular' | 'arms.corners' | 'seeds.look' | 'map.systems' | 'map.lie' | 'map.clear' | `look.${string}` | `ring.${string}`;
   /** The field of the six a galaxy map has always kept (kept for older readers, and read by today's generators), if any. */
   summary?: 'bar' | 'radiusLy' | 'pitch' | 'arms' | 'seed' | 'systems';
   /** Its place in today's key of a galaxy's shape ("own|seed|arms|pitch|radiusLy|bar"), which never changes. */
@@ -33,7 +33,7 @@ export interface GalaxyOption {
   /** The dials it sets worked-out values of (the plan's links; D912). */
   drives?: string[];
   /** The studio's step it shows in (`look`: the map's Look… window), and First or More settings. */
-  step: 'shape' | 'arms' | 'map' | 'look'; first: boolean;
+  step: 'shape' | 'arms' | 'map' | 'look' | 'extras'; first: boolean;
   /** The build step that made it, and the steps that change it (the plan's section 3). */
   build: string;
   /** A tip. */

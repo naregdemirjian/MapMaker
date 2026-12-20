@@ -14,6 +14,7 @@ import { galaxyModel, galaxyCatalogue, heldMoves, keepRealms, studioDesign, type
 import { galaxyOption, type GalaxyOption } from '../../space/galaxy-options.ts';
 import { armsPart, armNames, designLock, designSet, designUnhand, newRandomDetails, otherNames, summaryOf, type GalaxyDesign as Design } from '../../space/galaxy-design.ts';
 import { otherSystems } from '../../space/galaxy-ride.ts';
+import { addRing, removeRing, ringLetters, ringOption, ringParts, ringValue, ringWhere, setRing, RING_KINDS, RING_OPTIONS, MOST_RINGS } from '../../space/galaxy-rings.ts';
 import { aboutWords, dialState, followKind, howCommon, kindOf, kindStop, linked, starsAndBirth, twinOf, workedOut, KIND_LINKS } from '../../space/galaxy-links.ts';
 import { GalaxyDial } from './GalaxyDial.tsx';
 import { GalaxyThumb } from './GalaxyThumb.tsx';
@@ -38,12 +39,14 @@ import { readStudioDraft, writeStudioDraft, galaxyCore, galaxyHeld, heldMeanRadi
 /** The badge's explanation, as on the New map page (D489). */
 export const GALAXY_BETA = 'In beta: the Galaxy Studio is being built, step by step (the plan of 16 December 2026). What it makes works and is kept; more settings, kinds of galaxy and finished pictures come as it grows.';
 
-type StepId = 'start' | 'shape' | 'arms' | 'map';
+type StepId = 'start' | 'shape' | 'arms' | 'extras' | 'map';
 /** The steps built so far, in the plan's order (Stars and dust, Extras and Photograph come in later steps; Start, D913). */
 const STEPS: Array<{ id: StepId; name: string }> = [
   { id: 'start', name: 'Start' },
   { id: 'shape', name: 'Shape' },
   { id: 'arms', name: 'Arms' },
+  // (Step 11a, D917: Extras, with the Ring card, its first card; the plan's other cards come with their steps.)
+  { id: 'extras', name: 'Extras' },
   { id: 'map', name: 'Map' },
 ];
 type ViewId = 'above' | 'tilted' | 'side' | 'close' | 'whole';
@@ -69,7 +72,7 @@ function viewCamera(v: ViewId, home: [number, number, number]): Camera {
 /** The step each setting is set at (undo shows the step of what it took back). */
 const STEP_OF: Record<string, StepId> = { 'from-start': 'start', 'from-mine': 'start', 'bring-back': 'start', birth: 'shape', kind: 'shape', middle: 'shape', round: 'shape', sersic: 'shape', bar: 'shape', size: 'shape', 'details-disc': 'shape', arms: 'arms', winding: 'arms', seed: 'arms', start: 'arms', reach: 'arms', 'details-arms': 'arms', 'arm-name': 'arms', systems: 'map', lie: 'map', clear: 'map', 'other-systems': 'map', 'other-names': 'map' };
 /** The dials of each step that a lock or "Back to worked out" reaches (D912). */
-const STEP_DIALS: Record<StepId, string[]> = { start: [], shape: ['kind', 'middle', 'bar', 'size', 'birth', 'round', 'sersic'], arms: ['arms', 'winding', 'fleece', 'seed', 'start', 'reach', 'branch', 'angular', 'corners'], map: ['systems', 'lie', 'clear'] };
+const STEP_DIALS: Record<StepId, string[]> = { start: [], extras: [], shape: ['kind', 'middle', 'bar', 'size', 'birth', 'round', 'sersic'], arms: ['arms', 'winding', 'fleece', 'seed', 'start', 'reach', 'branch', 'angular', 'corners'], map: ['systems', 'lie', 'clear'] };
 const opt = (k: string): GalaxyOption => galaxyOption(k)!;
 /** A design's six fields, as a galaxy map keeps them beside it. */
 const sixOf = (d: Design): Partial<GalaxySettings> => { const x = summaryOf(d); return { seed: x.seed, systems: x.systems, arms: x.arms, pitch: x.pitch, radiusLy: x.radiusLy, bar: x.bar }; };
@@ -168,7 +171,7 @@ export function GalaxyStudio() {
     setUndo(r.state);
     setG(r.value.g);
     setName(r.value.name);
-    const st = STEP_OF[r.entry.key];
+    const st = STEP_OF[r.entry.key] ?? (r.entry.key.startsWith('ring') ? 'extras' : undefined);
     if (st) setStep(st);
   });
 
@@ -244,7 +247,9 @@ export function GalaxyStudio() {
   // (D916, D915's fault: a galaxy past nature has no real twin: the Square spiral was shown beside M51.)
   const twin = d && what?.word !== 'not seen in nature' ? twinOf(d) : null;
   // (D914: E has no bar's letter; S0 and the spirals SB with a bar.)
-  const kindCode = d ? (kindStop(kindOf(d)).code.startsWith('S') ? `${g.bar ? 'SB' : 'S'}${kindStop(kindOf(d)).code.slice(1)}` : kindStop(kindOf(d)).code) : '';
+  // (D917: with rings, de Vaucouleurs' letters: (R) for an outer ring, (r) for an inner one, (nr) for a nuclear one alone.)
+  const rl = ringLetters(d && d.gen.shape >= 1 ? d : null);
+  const kindCode = d ? (kindStop(kindOf(d)).code.startsWith('S') ? `${rl.before}${g.bar ? 'SB' : 'S'}${rl.inner}${kindStop(kindOf(d)).code.slice(1)}` : kindStop(kindOf(d)).code) : '';
   /** (D914) The kind has faded the arms away (S0 and smooth galaxies): the Arms step says so. */
   const armless = !!d1 && kindOf(d1) < -0.5;
   /** (D914) What kind of galaxy it is, in words. */
@@ -252,6 +257,26 @@ export function GalaxyStudio() {
   const kindPlural = d1 && kindOf(d1) < -3.5 ? 'smooth galaxies' : armless ? 'lens-shaped galaxies' : 'spirals';
   const sb = d ? starsAndBirth(d) : null;
   const armNameList = d1 && armsPart(d1) ? armNames(d1, g.arms) : [];
+
+  // ---- Step 11a (D917): Extras, the Ring card ----
+  const rings = d1 ? ringParts(d1) : [];
+  /** The card being edited (only one is open: the plan, section 2). */
+  const [openRing, setOpenRing] = useState<number | null>(null);
+  /** Where a new ring goes, worked out to suit the galaxy (L25): round the bar first, then far out, then round the heart. */
+  const nextWhere = (dd: Design): 0 | 1 | 2 => { const w = ringParts(dd).map(ringWhere); return !w.includes(1) ? 1 : !w.includes(2) ? 2 : !w.includes(0) ? 0 : 1; };
+  const ringAdded = d1 && rings.length < MOST_RINGS ? addRing(d1, nextWhere(d1)) : null;
+  const ringName = (w: 0 | 1 | 2) => RING_KINDS[w].name;
+  const ringPlace = (w: 0 | 1 | 2) => (w === 1 && !g.bar ? 'a sixth of the way out' : w === 0 && !g.bar ? 'round the heart' : RING_KINDS[w].word);
+  const addOne = () => { if (!d1 || !ringAdded) return; const id = d1.nextId; putDesign('ring-add', ringAdded); setOpenRing(id); setPreview(null); };
+  /** A ring's dial (its card's: no kind drives it, so no tick, hand or lock). */
+  const ringDial = (id: number, key: string, o2: { step?: number } = {}) => {
+    const p = rings.find((x) => x.id === id), o = ringOption(key);
+    if (!d1 || !p || !o) return null;
+    const v = ringValue(p, o);
+    return <GalaxyDial key={key} o={o} state={{ value: v, worked: null, hand: false, locked: false, band: o.band ?? null, nature: Array.isArray(o.past) ? o.band ?? null : null }}
+      value={key === 'ringWhere' ? `${ringName(ringWhere(p))} · ${ringPlace(Math.round(v) as 0 | 1 | 2)}` : dialWord(key, v)} step={o2.step}
+      onChange={(x) => putDesign(`ring-${id}-${key}`, setRing(d1, id, key, x))} />;
+  };
   const [names, setNames] = useState<Record<number, string>>({});
 
   // ---- Step 7b (D913): starting points, Surprise me, variations, Before, My galaxies and this project's galaxies ----
@@ -459,7 +484,40 @@ export function GalaxyStudio() {
               <div className="gs-more-row"><span>The arms' and star systems' names</span><button className="small" onClick={() => putDesign('other-names', otherNames(d1, newSeed()))} data-testid="gs-other-names" title="Names every arm and star system anew; arms you renamed keep their names">Other names</button></div>
             </MoreSettings>}
           </>}
-          {d && step !== 'map' && step !== 'start' && <div className="gs-step-do">
+          {step === 'extras' && <>
+            <h4>Anything else?</h4>
+            {!d1 ? <p className="gs-fixed" data-testid="gs-extras-older">{older}</p> : <>
+              <div className="gs-starts" role="list" aria-label="Add" data-testid="gs-adds">
+                <button role="listitem" className="gs-start" onClick={addOne} disabled={!ringAdded} data-testid="gs-add-ring"
+                  onPointerEnter={() => ringAdded && hover({ g: gOf(ringAdded), label: `Preview: ${ringName(nextWhere(d1)).toLowerCase()} added` })} onPointerLeave={unhover}
+                  title={ringAdded ? `Add a ring: ${ringName(nextWhere(d1)).toLowerCase()}, ${ringPlace(nextWhere(d1))} (worked out to suit the galaxy; Undo takes it back)` : `At most ${MOST_RINGS} rings`}>
+                  {ringAdded ? <GalaxyThumb g={gOf(ringAdded)} view="above" w={66} h={50} testId="gs-add-ring-pic" /> : <span className="gs-thumb-none" />}
+                  <span>Ring</span>
+                </button>
+              </div>
+              {rings.map((p) => { const w = ringWhere(p), on = openRing === p.id; return (
+                <div key={p.id} className={`gs-card ${on ? 'on' : ''}`} data-testid="gs-ring-card">
+                  <div className="gs-card-head">
+                    <button className="link gs-card-open" aria-expanded={on} onClick={() => setOpenRing(on ? null : p.id)} data-testid="gs-ring-open" title={on ? 'Fold this card' : 'Change this ring'}><b>{ringName(w)}</b> <span className="muted">{ringPlace(w)}</span> {on ? '▾' : '▸'}</button>
+                    <button className="close small" onClick={() => { putDesign('ring-remove', removeRing(d1, p.id)); if (on) setOpenRing(null); }} aria-label={`Take the ${ringName(w).toLowerCase()} away`} title="Take this ring away (Undo brings it back)" data-testid="gs-ring-remove">×</button>
+                  </div>
+                  {on && <div className="gs-card-body">
+                    {ringDial(p.id, 'ringWhere')}
+                    {ringDial(p.id, 'ringLight', { step: 0.01 })}
+                    <MoreSettings open={more} onOpen={setMore} count={RING_OPTIONS.length - 2}>
+                      {ringDial(p.id, 'ringSize', { step: 0.01 })}
+                      {ringDial(p.id, 'ringBirth', { step: 0.01 })}
+                      {ringDial(p.id, 'ringWidth', { step: 0.01 })}
+                      {ringDial(p.id, 'ringClumps', { step: 0.01 })}
+                      {ringDial(p.id, 'ringOval', { step: 0.01 })}
+                      {ringDial(p.id, 'ringDust', { step: 0.01 })}
+                    </MoreSettings>
+                  </div>}
+                </div>); })}
+              <p className="gs-note" data-testid="gs-extras-note">{rings.length ? 'Rings lie where the bar gathers gas, measured by its length; the star systems stay where they are.' : 'A ring is placed to suit your galaxy: round the bar first, then far out, then round the heart. Point at it to see it.'}</p>
+            </>}
+          </>}
+          {d && step !== 'map' && step !== 'start' && step !== 'extras' && <div className="gs-step-do">
             <button className="small link" onClick={lockStep} data-testid="gs-lock-step" title={stepLocked ? 'Unlock every dial of this step' : 'Lock every dial of this step: Surprise me, variations, starting points and the kind leave them alone'}>{stepLocked ? '🔒 Unlock this step' : '🔓 Lock this step'}</button>
             {d1 && <button className="small link" onClick={backStep} disabled={!stepWorkedOut} data-testid="gs-back-worked" title="The dials of this step the kind sets, set by it again (locked ones stay)">↺ Back to worked out</button>}
           </div>}
@@ -530,6 +588,7 @@ export function GalaxyStudio() {
         <ol className="gs-about" data-testid="gs-about">
           <li>{armless ? `${kindWords[0].toUpperCase()}${kindWords.slice(1)}${kindCode ? ` (${kindCode})` : ''}, its old stars in a smooth ${kindOf(d1!) < -3.5 ? 'body without a disc' : 'disc round its middle'}, ${g.bar ? 'with a bar across the middle' : 'without a bar'}.` : <>A spiral{kindCode && ` (${kindCode})`} with {g.arms} {g.arms === 1 ? 'arm' : 'arms'}, wound {windingWord(g.pitch)} ({Math.round(g.pitch)}°), {g.bar ? 'with a bar of old stars across the middle' : 'without a bar'}.</>}</li>
           <li>Its size: {sizeWord(g.radiusLy)}.</li>
+          {rings.length > 0 && <li data-testid="gs-about-rings">{rings.length === 1 ? 'A ring' : `${rings.length} rings`}: {rings.map((p) => `${ringName(ringWhere(p)).toLowerCase()} ${ringPlace(ringWhere(p))}`).join('; ')}.</li>}
           <li>{num(g.systems)} star systems {armless ? 'through the galaxy' : 'along the arms and in the disc'}, to give to countries and factions.</li>
           {fixed && <li>This map's arms, winding and pattern stay as they are for now, so that its realms stay whole.</li>}
           <li>Drag the picture to turn it, the wheel to zoom; the views above it show it from fixed places.</li>

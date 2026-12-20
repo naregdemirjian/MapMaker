@@ -22,6 +22,7 @@ import { hash4 } from './galaxy-shape.ts';
 import { armOf, armLight, clamp, drawnAt, gauss, onArm as onArm0, radiusAt, sm, starClouds, stream, cloudShare, CLOUD_FLOATS, type Complex } from './galaxy-clouds.ts';
 import { bendOf, strandsOf } from './galaxy-arms.ts';
 import { noise2 } from './galaxy-ride.ts';
+import { ringClouds } from './galaxy-ring-light.ts';
 
 const RAD = Math.PI / 180;
 
@@ -401,9 +402,12 @@ export function cloudsAndDust5(m: StudioModel, seed: number, clusters = true): F
   // as flocculent spirals' are; a tidy pattern's as before.)
   const fleece = Math.max(0, Math.min(1, m.pattern?.fleece ?? 0));
   if (fleece > 0) for (let o = 4; o < dust.length; o += CLOUD_FLOATS) dust[o] *= 1 + DUST5.fleecy * fleece;
-  const out = new Float32Array(clouds.length + dust.length);
+  // (D917: the rings' clouds and dust after the rest, only where there are rings: every other galaxy's list as before.)
+  const rings = m.rings?.length ? ringClouds(m, seed) : new Float32Array(0);
+  const out = new Float32Array(clouds.length + dust.length + rings.length);
   out.set(clouds);
   out.set(dust, clouds.length);
+  out.set(rings, clouds.length + dust.length);
   return out;
 }
 const made5 = new Map<string, Float32Array>();

@@ -471,6 +471,8 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   starRadius(id: number) { return shownSpace()?.stars.find((x) => x.id === id)?.r ?? null; },
   /** The star names written on the space map (D110). */
   spaceNames() { return shownSpace()?.names ?? []; },
+  /** (D917) The arms' names written on a galaxy map's last frame. */
+  spaceArmNames() { return shownSpace()?.arms ?? []; },
   /** The middle of the space map's picture on the page (D110), or null. */
   spaceMiddle() {
     const v = shownSpace();

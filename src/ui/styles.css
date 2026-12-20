@@ -1903,6 +1903,14 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .gs-start-wrap:hover .gs-start-drop, .gs-start-drop:focus { visibility: visible; }
 .gs-thumb { display: block; margin: 0 auto; background: #000; border-radius: 2px; }
 .gs-note { margin: 8px 0 4px; font-size: 11px; line-height: 1.4; color: var(--muted); }
+/* (Step 11a, D917) The Extras step's cards: one row each, only the card being edited open. */
+.gs-card { margin-top: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); }
+.gs-card.on { border-color: var(--accent); }
+.gs-card-head { display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; }
+.gs-card-open { flex: 1; text-align: left; height: auto; padding: 4px 0; color: var(--text); }
+.gs-card-open .muted { font-weight: normal; }
+.gs-card-body { padding: 0 8px 6px; }
+.gs-thumb-none { display: block; width: 66px; height: 50px; margin: 0 auto; background: #000; border-radius: 2px; }
 .gs-bring { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 3px; font-size: 12px; line-height: 1.4; }
 .gs-middle { gap: 6px; }
 .gs-strip { flex: none; height: 94px; display: flex; align-items: center; gap: 12px; padding: 0 2px; }

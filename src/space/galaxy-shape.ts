@@ -16,6 +16,7 @@ import { galaxyOption } from './galaxy-options.ts';
 import { MAX_ARMS } from './galaxy-glsl.ts';
 import { kindFades, OLD_ROUND, OLD_SERSIC, type SmoothPart } from './galaxy-smooth.ts';
 import type { ArmPattern } from './galaxy-arms.ts';
+import { ringsOfDesign, type RingModel } from './galaxy-rings.ts';
 
 const RAD = Math.PI / 180;
 
@@ -41,6 +42,8 @@ export interface StudioModel extends GalaxyModel {
   smooth?: SmoothPart;
   /** The arm pattern's shape (step 9a, D915; galaxy-arms.ts): fleecy, branching, angular; none kept: tidy and curved. */
   pattern?: ArmPattern;
+  /** The rings (step 11a, D917; galaxy-rings.ts): none kept, none drawn (as before). */
+  rings?: RingModel[];
 }
 
 /** The arm pattern's shape a design keeps (step 9a, D915): only where it is not tidy and curved, so a spiral as before keeps none. */
@@ -125,6 +128,8 @@ export function studioShape(d: GalaxyDesign): StudioModel {
   }
   // (Without arms, a bar lies at the pattern's own angle.)
   const bar = hasBar ? { half, width: R * 0.05, angle: barAngle - 360 * Math.floor(barAngle / 360) } : null;
+  // (D917: the rings, placed and turned by the bar (or the one it would have), only where the design keeps any.)
+  const rings = d.parts.some((x) => x.type === 'ring') ? ringsOfDesign(d, R, bar ? Math.PI - bar.angle * RAD : null, fades.disc, d.dials.birth ?? 1) : [];
   return {
     name: 'A galaxy of your own', radiusLy: R * 1.2, arms, bar,
     // (D912: the middle's light as its dial says, its size growing as the square root, so its light grows as the dial.)
@@ -136,6 +141,7 @@ export function studioShape(d: GalaxyDesign): StudioModel {
       ? { smooth: { sersic: d.dials.sersic ?? OLD_SERSIC, round: d.dials.round ?? OLD_ROUND, t, disc: fades.disc, dust: fades.dust } } : {}),
     // (D915: the arm pattern's shape, only where the design keeps one.)
     ...(pattern ? { pattern } : {}),
+    ...(rings.length ? { rings } : {}),
     ride: {
       size: R, winding: p, base, rA: rRef, arms: ride,
       disc: `d${disc?.id ?? 2}`, middle: `m${middle?.id ?? 1}`, bar: bar && barPart ? `b${barPart.id}` : null,

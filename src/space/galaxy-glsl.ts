@@ -1423,6 +1423,30 @@ export const MAP5_FS = lookTwo(MAP3_FS, [
   [` * mid * 1.6 * ${(LOOK2.smooth * 0.68).toFixed(4)} + mid * flock * flock * 0.03;`, ' * mid * 1.6 * u_smooth + mid * flock * flock * 0.03;'],
   ['+ armBroad * 0.35;', '+ armBroad * u_oldArms;'],
 ]);
+/**
+ * (Step 11a, D917) Look 5's maps with rings: look 5's, and the rings' own field (galaxy-ring-light.ts `ringPieces`,
+ * laid with the arms' program into a map of their own) read beside the arms': its young light added to the arms' (not
+ * faded inside the bar, so a nuclear ring shows), its glowing band to theirs, its old light to the old disc's. Used only
+ * for a galaxy with rings: every other is drawn by MAP5_FS, unchanged.
+ */
+/** (D917) The most rings a galaxy holds (galaxy-rings.ts MOST_RINGS). */
+export const MAX_RINGS = 4;
+export const MAP5R_FS = lookTwo(MAP5_FS, [
+  ['uniform float u_smooth, u_oldArms;\n', `uniform float u_smooth, u_oldArms;\nuniform sampler2D u_rings;\nuniform int u_nRings;\nuniform vec4 u_ringA[${MAX_RINGS}];   // each ring: its radius (ly), short axis over long, its long axis' cos and sin\nuniform float u_ringGap[${MAX_RINGS}];\n`],
+  ['  armLight = min(1.5, armLight) * insideBar;\n', `  // (D917) The rings: their field; the dimmer zone just inside an inner ring (the disc beside the bar swept into it).
+  vec4 rf = texture(u_rings, (vec2(wx, wy) - u_armsRect.xy) / u_armsRect.z);
+  float ringGap = 1.0;
+  for (int i = 0; i < ${MAX_RINGS}; i++) {
+    if (i >= u_nRings) break;
+    vec4 A = u_ringA[i];
+    float ru = wx * A.z + wy * A.w, rv = -wx * A.w + wy * A.z, re = length(vec2(ru / A.x, rv / (A.x * A.y)));
+    ringGap *= 1.0 - u_ringGap[i] * sm(0.4, 0.8, re) * (1.0 - sm(0.86, 0.98, re));
+  }
+  armLight = min(1.5, armLight) * insideBar * ringGap + rf.r;
+`],
+  ['float pink = min(1.3, glowBand) * insideBar * mid', 'float pink = (min(1.3, glowBand) * insideBar + rf.b) * mid'],
+  ['+ armBroad * u_oldArms;', '+ armBroad * u_oldArms;\n  oldMod = oldMod * ringGap + rf.g;'],
+]);
 /** Look 5's smooth share of the arms' young light at the default (look 4's), and the arms' old light (look 4's 0.35). */
 export const LOOK5 = { smooth: LOOK2.smooth * 0.68, oldArms: 0.35 } as const;
 

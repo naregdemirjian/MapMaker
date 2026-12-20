@@ -8,6 +8,7 @@ import { pictureExtent } from '../../../../src/space/galaxy-picture.ts';
 import { designSet, newDesign, summaryOf } from '../../../../src/space/galaxy-design.ts';
 import { applyStart, startById } from '../../../../src/space/galaxy-starts.ts';
 import { followKind } from '../../../../src/space/galaxy-links.ts';
+import { addRing, ringParts, setRing } from '../../../../src/space/galaxy-rings.ts';
 
 /** Today's galaxies the kit measures, by name: the studio's new spiral at its defaults (pattern 1, names 1), and the three of the stills (D489); two more of the studio's (D905); the default as made at steps 4b and 5a (D905, D906). */
 function galaxyNamed(name: string): GalaxySettings {
@@ -27,13 +28,16 @@ function galaxyNamed(name: string): GalaxySettings {
   }
   // (D915) A design with dials set: "set:<start id or default>;<key>=<value>;…" (the kind as the studio moves it,
   // its linked dials following; any other dial set by hand), e.g. set:default;kind=1 or set:m51;fleece=0.8.
-  const sd = /^set:([a-z0-9-]+)((?:;[a-z]+=-?[\d.]+)*)$/.exec(name);
+  // (D917) ring=<0 nuclear, 1 inner, 2 outer> adds a ring; a ring setting after it (ringLight=1.5, ringBirth=0.3, …) sets the
+  // last one added; bar=0 takes the bar away.
+  const sd = /^set:([a-z0-9-]+)((?:;[a-zA-Z]+=-?[\d.]+)*)$/.exec(name);
   if (sd) {
     let d = newDesign(six(1, 4, 14, true), 1);
     if (sd[1] !== 'default') { const s0 = startById(sd[1]); if (!s0) throw new Error(`no start ${sd[1]}`); d = applyStart(d, s0); }
     for (const kv of sd[2].split(';').filter(Boolean)) {
       const [k, v] = kv.split('=');
-      d = k === 'kind' ? followKind(d, +v, (dd, kk, vv) => designSet(dd, kk, vv, false)) : designSet(d, k, +v);
+      const last = ringParts(d).at(-1);
+      d = k === 'kind' ? followKind(d, +v, (dd, kk, vv) => designSet(dd, kk, vv, false)) : k === 'ring' ? addRing(d, +v as 0 | 1 | 2) : k.startsWith('ring') && last ? setRing(d, last.id, k, +v) : designSet(d, k, +v);
     }
     return { kind: 'invented', ...summaryOf(d), v: 2, design: d };
   }

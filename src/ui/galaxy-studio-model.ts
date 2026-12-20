@@ -6,6 +6,7 @@ import { SYSTEM_ID_BASE, studioDesign } from '../space/galaxy.ts';
 import { SUMMARY_OPTIONS, GALAXY_OPTIONS, galaxyOption, type GalaxyOption } from '../space/galaxy-options.ts';
 import { armsPart, designValue, type GalaxyDesign as Design } from '../space/galaxy-design.ts';
 import { kindOf, kindStop } from '../space/galaxy-links.ts';
+import { ringParts, ringValue, ringWhere, RING_KINDS, RING_OPTIONS } from '../space/galaxy-rings.ts';
 
 const num = (n: number) => Math.round(n).toLocaleString('en-GB');
 
@@ -38,6 +39,15 @@ export function dialWord(key: string, v: number): string {
   if (key === 'fleece') return v < 0.15 ? 'tidy, long arms' : v < 0.45 ? 'a little fleecy' : v < 0.75 ? 'fleecy' : 'very fleecy, many pieces';
   if (key === 'branch') return v < 0.05 ? 'none' : v < 0.4 ? 'a few branches' : v < 0.75 ? 'branching' : 'much branching';
   if (key === 'angular') return v < 0.05 ? 'curved' : v <= 0.3 ? 'a little angular' : v < 0.75 ? 'angular' : 'straight between corners';
+  // (D917) The Ring card's settings in words.
+  if (key === 'ringWhere') return ['round the heart', 'round the bar', 'far out'][Math.max(0, Math.min(2, Math.round(v)))];
+  if (key === 'ringLight') return v < 0.45 ? 'very faint' : v < 0.8 ? 'faint' : v < 1.3 ? 'as usual' : v < 2.2 ? 'bright' : 'very bright';
+  if (key === 'ringSize') return `${Math.round(v * 100)} % of the usual`;
+  if (key === 'ringBirth') return v < 0.3 ? 'old stars only' : v < 0.7 ? 'mostly old stars' : v < 1.4 ? 'some new stars' : v < 2.5 ? 'many new stars' : 'a blaze of new stars';
+  if (key === 'ringWidth') return v < 0.7 ? 'thin' : v < 1.4 ? 'as usual' : 'broad';
+  if (key === 'ringClumps') return v < 0.2 ? 'smooth' : v < 0.5 ? 'a little clumpy' : v < 0.8 ? 'clumpy' : 'knots with gaps';
+  if (key === 'ringOval') return `${(1 - v).toFixed(2)} as wide as long · ${v < 0.08 ? 'round' : v < 0.3 ? 'a little oval' : 'oval'}`;
+  if (key === 'ringDust') return v < 0.05 ? 'none' : v < 0.6 ? 'faint' : v < 1.5 ? 'some' : 'much';
   if (key === 'corners') { const n = Math.round(v); return `${n} · ${n === 3 ? 'three-sided' : n === 4 ? 'square' : n === 5 ? 'five-sided' : n === 6 ? 'six-sided' : n === 8 ? 'eight-sided' : `${n}-sided`}`; }
   return String(Math.round(v * 100) / 100);
 }
@@ -60,6 +70,14 @@ export function galaxyDifferences(a: GalaxySettings, b: GalaxySettings): string[
   const na = (da && armsPart(da)?.names) ?? {}, nb = armsPart(db)?.names ?? {};
   for (const [k, v] of Object.entries(nb)) if (na[k] !== v) out.push(`Arm renamed: “${v}”`);
   for (const k of Object.keys(na)) if (!(k in nb)) out.push('Arm name given back');
+  // (D917) Rings added, taken away, changed.
+  const ra = da ? ringParts(da) : [], rb = ringParts(db), rname = (p: (typeof rb)[number]) => RING_KINDS[ringWhere(p)].name;
+  for (const p of rb) {
+    const q = ra.find((x) => x.id === p.id);
+    if (!q) { out.push(`Ring added: ${rname(p).toLowerCase()}`); continue; }
+    for (const o of RING_OPTIONS) { const k = o.at.slice(5), va = ringValue(q, o), vb = ringValue(p, o); if (q.values?.[k] !== p.values?.[k] && Math.abs(va - vb) > 1e-9 * Math.max(1, Math.abs(va))) out.push(`${o.key === 'ringWhere' ? 'Ring' : rname(p)}: ${o.key === 'ringWhere' ? `${rname(q).toLowerCase()} → ${rname(p).toLowerCase()}` : `${o.name}: ${dialWord(o.key, va)} → ${dialWord(o.key, vb)}`}`); }
+  }
+  for (const q of ra) if (!rb.some((x) => x.id === q.id)) out.push(`Ring taken away: ${rname(q).toLowerCase()}`);
   const roll = (d: Design | null, type: string) => d?.parts.find((p) => p.type === type)?.values?.roll ?? 0;
   if (roll(da, 'arms') !== roll(db, 'arms')) out.push('New random details: the arms');
   if (roll(da, 'disc') !== roll(db, 'disc')) out.push('New random details: the disc');

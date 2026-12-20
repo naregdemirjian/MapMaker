@@ -162,6 +162,14 @@ renders of the code before and after (the same jobs: the Milky Way at 924 × 500
 custom galaxies and the studio's made at steps 4b and 5a tilted at 840 × 490, 12 samples; Fleecy and Sa face on at 640 px,
 8 samples) and two screenshots of the Milky Way's first view (start-92). The table of the look kit: `results/starts-9c.md`.
 
+## Step 11a's sheet (D917)
+
+`render.ts`'s `set:` takes rings too: `ring=<0 nuclear, 1 inner, 2 outer>` adds one, a ring setting after it
+(`ringLight=1.5`, `ringBirth=0.3`, …) sets the last one added. `step11a.py <renders> <out> <photographs folder>` makes the
+page of `../step-11a/` from renders of `step11a.json` (560 px, 10 samples) beside three ESA/Hubble photographs of ringed
+galaxies (downloaded for the sheet only, credited on it: `heic1712a` NGC 1512, `potw1427a` NGC 1433, `potw2433a`
+MCG+07-07-072; `fetch11a.sh <folder>` gets them again).
+
 ## The photographs and their credits
 
 For measuring and the sheets only, never in the app. Each is ESA/Hubble's 1,280 px picture as published (`twins.json`
