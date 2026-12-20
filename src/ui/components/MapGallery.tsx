@@ -8,7 +8,10 @@ import { useEffect, useRef, useState } from 'react';
 import { NumberField } from '../inputs.tsx';
 import { createFlatPlan, addThings } from '../../domain/flat.ts';
 import { createFlatStart, FLAT_STARTS, startRecipe, startRelief, type StartId } from '../../domain/flat-starts.ts';
-import { Api } from '../api.ts';
+import { Api, type LibraryPack } from '../api.ts';
+import { myStarts, startById, createFromStart, type MyStart } from '../../domain/flat-pack.ts';
+import { sharedPacks, sharedStart } from '../packs.ts';
+import { formatLength, unitOf } from '../../domain/flat.ts';
 import { NewFlatForm, newFlatSize } from './FlatBuild.tsx';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
@@ -177,6 +180,16 @@ export function MapGallery() {
   // (D635) Plain land to begin with: the start chosen (Empty: as before), and the variant it was made from.
   const [start, setStart] = useState<StartId>('blank');
   const startSeed = useRef(1 + Math.floor(Math.random() * 99999));
+  // (D646) A start of the user's own (a map saved as a start, in this project or the shared library), chosen in place
+  // of a plain-land start; one from the shared library is made ready (its pictures put in the project) when chosen.
+  const [ownStart, setOwnStart] = useState<{ key: string; name: string; w: number; h: number; start: MyStart | null } | null>(null);
+  const [shared, setShared] = useState<LibraryPack[]>([]);
+  useEffect(() => { let on = true; void sharedPacks().then((l) => { if (on) setShared(l); }); return () => { on = false; }; }, []);
+  const chooseOwn = async (key: string, name: string, w: number, h: number, get: () => Promise<MyStart | null>) => {
+    setOwnStart({ key, name, w, h, start: null });
+    try { const st = await get(); if (!st) throw new Error('That start is no longer there.'); setOwnStart((o) => (o && o.key === key ? { ...o, start: st } : o)); }
+    catch (e) { setOwnStart(null); s.toast((e as Error).message, 'error'); }
+  };
   const [planet, setPlanet] = useState<PlanetParams>(() => planetParamsOf({ seed: newSeed(), preset: 'earthlike' })!);
   const empty = !s.world?.all('map_space').length;
   // (start-12, D552) A project made without a name: an optional name here; left empty, the first map's.
@@ -199,7 +212,8 @@ export function MapGallery() {
       : kind === 'stars' || kind === 'solar' || kind === 'customsolar' || kind === 'invented'
       ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), kind === 'stars' ? 'nearby' : kind === 'customsolar' ? 'solar' : kind, kind === 'invented' ? inv : undefined, undefined, kind === 'customsolar'))
       : kind === 'flat' || kind === 'region' || kind === 'city'
-      ? (() => { const size = newFlatSize(flatForm); if (!size) { s.toast('Give the map a width and a height (and its unit a name and a length).', 'refusal'); return null; } if (start !== 'blank' && kind !== 'city') { startSeed.current = 1 + Math.floor(Math.random() * 99999); const sd = startSeed.current; return s.execute((w) => createFlatStart(w, { name: nameFor(kind, name), width: size.width, height: size.height, unit: size.unit }, start, sd)); } return s.execute((w) => createFlatPlan(w, { name: nameFor(kind, name), ...size, ground: flatForm.ground })); })()
+      ? ownStart && kind !== 'city' ? (() => { if (!ownStart.start) { s.toast('The start is still being made ready.', 'refusal'); return null; } const st = ownStart.start; return s.execute((w) => createFromStart(w, { name: nameFor(kind, name), startName: ownStart.name }, st)); })()
+      : (() => { const size = newFlatSize(flatForm); if (!size) { s.toast('Give the map a width and a height (and its unit a name and a length).', 'refusal'); return null; } if (start !== 'blank' && kind !== 'city') { startSeed.current = 1 + Math.floor(Math.random() * 99999); const sd = startSeed.current; return s.execute((w) => createFlatStart(w, { name: nameFor(kind, name), width: size.width, height: size.height, unit: size.unit }, start, sd)); } return s.execute((w) => createFlatPlan(w, { name: nameFor(kind, name), ...size, ground: flatForm.ground })); })()
       : kind === 'paleo'
       ? s.execute((w) => cmd.createPaleoEarth(w, nameFor(kind, name)))
       : kind === 'planet'
@@ -216,7 +230,7 @@ export function MapGallery() {
     const space = isSpaceKind(kind);
     const flat = kind === 'flat' || kind === 'region' || kind === 'city';
     // (D635) The Ground tool is set to the start's recipe and variant, so "Another one" makes a variant of the same land.
-    const fromStart = flat && kind !== 'city' && start !== 'blank';
+    const fromStart = flat && kind !== 'city' && start !== 'blank' && !ownStart;
     const startGround = fromStart ? (() => { const sz = newFlatSize(flatForm); return { ...s.flatTool.ground, recipe: startRecipe(start, startSeed.current), seed: startSeed.current, ...(sz ? { relief: startRelief(sz.width, sz.height) } : {}) }; })() : null;
     s.set({ spaceId: id, layerId: s.world!.all('layer').find((l) => l.space_id === id && l.kind === 'partition')?.id ?? s.world!.all('layer').find((l) => l.space_id === id)?.id ?? '', selection: null, ...(space ? { tool: 'select' as const } : {}),
       // (D381) A new flat map opens on the build bar's first step; (flatcity-27) a new city on Layout, its streets first.
@@ -237,6 +251,7 @@ export function MapGallery() {
     firstStep(kind, empty);
     setName('');
     setStart('blank');
+    setOwnStart(null);
     if (s.dialog === 'new-world') s.set({ dialog: null });
     shown();
     // (start-81) A new Earth's ground is ready-made: it opens in History, where its story is drawn (planets and flat
@@ -391,10 +406,20 @@ export function MapGallery() {
         : kind === 'stars' ? <KindNote testId="new-map-stars-note" tip={"982 real stars. Drag to turn, scroll to zoom, click a star."}></KindNote>
         : kind === 'earth' ? <KindNote testId="new-map-earth-note" tip={"Today's land, seas and rivers, with today's borders as a guide to draw over."}>Set up its ground in Map Studio; draw its history in History.</KindNote>
         : kind === 'flat' || kind === 'region' || kind === 'city' ? <>
-          <NewFlatForm value={flatForm} onChange={setFlatForm} />
+          {ownStart && kind !== 'city' ? <p className="muted" data-testid="new-map-own-size">Its own size: {formatLength(ownStart.w, unitOf(ownStart.start?.flat.unit))} × {formatLength(ownStart.h, unitOf(ownStart.start?.flat.unit))}{ownStart.start ? '' : ' (making it ready…)'}</p> : <NewFlatForm value={flatForm} onChange={setFlatForm} />}
           {kind !== 'city' && <div className="flat-starts" data-testid="flat-starts" role="group" aria-label="Start with">
             <span className="muted">Start with</span>
-            {FLAT_STARTS.map((st) => <button key={st.id} type="button" className={`small${start === st.id ? ' on' : ''}`} aria-pressed={start === st.id} title={st.hint} onClick={() => setStart(st.id)} data-testid={`flat-start-${st.id}`}>{st.name}</button>)}
+            {FLAT_STARTS.map((st) => <button key={st.id} type="button" className={`small${start === st.id && !ownStart ? ' on' : ''}`} aria-pressed={start === st.id && !ownStart} title={st.hint} onClick={() => { setStart(st.id); setOwnStart(null); }} data-testid={`flat-start-${st.id}`}>{st.name}</button>)}
+            {/* (D646) The user's own starts: this project's, then the shared library's. */}
+            {(() => {
+              const mine = s.world ? myStarts(s.world) : [];
+              const theirs = shared.flatMap((p) => p.starts.map((st) => ({ ...st, file: p.file, pack: p.name })));
+              if (!mine.length && !theirs.length) return null;
+              return <span className="flat-starts-own" data-testid="flat-starts-own"><span className="muted">Yours</span>
+                {mine.map((st) => { const key = `p:${st.id}`; return <button key={key} type="button" className={`small${ownStart?.key === key ? ' on' : ''}`} aria-pressed={ownStart?.key === key} title={`Your map saved as a start: ${st.n.toLocaleString('en')} things; a new map is a copy of it to change`} onClick={() => void chooseOwn(key, st.name, st.w, st.h, async () => startById(s.world!, st.id))} data-testid={`flat-start-own-${st.id}`}>{st.name}</button>; })}
+                {theirs.map((st) => { const key = `s:${st.file}:${st.id}`; return <button key={key} type="button" className={`small${ownStart?.key === key ? ' on' : ''}`} aria-pressed={ownStart?.key === key} title={`From the shared library (${st.pack}); a new map is a copy of it to change`} onClick={() => { if (!s.projectId) return; const pid = s.projectId; void chooseOwn(key, st.name, st.w, st.h, () => sharedStart(st.file, st.id, pid)); }} data-testid={`flat-start-shared-${st.id}`}>{st.name}<span className="muted"> · shared</span></button>; })}
+              </span>;
+            })()}
           </div>}
           {(() => {
             const maps = (s.world?.all('map_space') ?? []).filter((m) => mapSort(m) === 'planet' || mapSort(m) === 'flat');

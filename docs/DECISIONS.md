@@ -76,8 +76,8 @@ out); close maps on one grid of texels for the whole picture (`finalCloseTexel` 
 the 6 % fade); a tile no close map holds drawn in quarters. *Files*: `writePicture` (`poster.ts`), the one way pieces
 reach the data service's writers, the map's posters unchanged; `galaxy-poster.ts`: File › Export a poster… on galaxy
 maps drawn in 3D (the view all on the sheet; paper or pixels; PNG, PDF or zoomable; Quality Quick, Good, Best as
-Render…'s; the small picture the studio's quick picture; light-years a pixel; the galaxy alone, without the map's marks);
-a card's reset survived. *Sharing*: while a final picture is made the 3D waits; the studio's quick picture follows the
+Render…'s; the small picture the studio's quick picture; light-years a pixel; the galaxy alone, without the map's marks;
+bleed and crop marks, D637, merged meanwhile: the picture past the paper at its scale); a card's reset survived. *Sharing*: while a final picture is made the 3D waits; the studio's quick picture follows the
 dials at most a tenth of the time, its draft maps counted ("Quick picture (the sharp one waits)"); a galaxy map keeps its
 picture and says so. Older renders and pictures are untouched; only new ones take the path.
 
@@ -86,7 +86,7 @@ picture and says so. Older renders and pictures are untouched; only new ones tak
 apart; now 0.000, at most 1, nothing at the joins. *Files read back*: a PNG in 4 pieces against a render, 8 values in
 1.75 million one level apart; a zoomable picture's tiles 1.0 level apart, as compressed (WebP), all levels there.
 *Sharing* (a render of 384 × 256 beside the open studio, a dial dragged throughout against the studio at rest): the
-quick picture's own share 9.1–9.4 % (new about every 2 s), the render 3–31 % longer in five runs (the rest the dial's
+quick picture's own share 9.1–9.5 % (new about every 2 s), the render 3–31 % longer in six runs (the rest the dial's
 own work on the page), the same pixels. Not kept: the quick picture for every step (the render not done in 40 minutes);
 limited by its drawing alone (657 % longer: each new shape's draft maps were the rest); a tenth by nine times its cost
 (10.1 % once). Found: until a view has its own first sample it shows the latest picture drawn anywhere (D900); a waiting
@@ -465,6 +465,303 @@ another galaxy never ends (one galaxy's maps on the card at a time; older, the p
 
 **Checked:** type check; `npm test`; the build; test browser: stills (9 identical), studio, keys, agree, drag, slices
 (new); pictures in `docs/research/galaxy-studio/step-2b/`.
+
+### D646. Packs, more: the user's maps as starts, pictures and picture patterns in packs, a shared library (flat maps step 9; 20 December 2026)
+
+**Why.** The plan's step 9, and the answer to town starts (D387: no whole town from one button): towns become starts
+only when the user saves their own.
+
+**What.**
+- **Save this map as a start…** (Library window): the flat map whole (settings, look, ground and the ground of years,
+  every thing, those kept by the square kilometre too) kept in the library under a name. The gallery's Start with row
+  shows them after the plain-land starts (D635) under "Yours", with those of the shared library ("· shared"). A new map
+  from one is a copy at the start's size (the size boxes give way to "Its own size"), under new numbers, one undo.
+  Kinds of the user's own it uses go with it: added where the project lacks them, and an app's kind as the start had
+  it where the project never changed it; what the project made or changed stays. Its own look likewise.
+- **Pictures in the library**: "Keep in the library…" in a picture's settings; a click in the library puts it in the
+  Pictures tool.
+- **Picture patterns**: a land kind's Pattern can be "A picture of my own", repeated every "One picture across" metres,
+  fixed to the ground; under 2 px a repeat the colour alone. Shown in the legend; loaded before posters, sendings, shots.
+- **Packs of version 2** carry the files their kinds, stamps, starts and pictures name (base 64, found by the files'
+  hash names); brought in, each file is put in the project first under the same name. Version 1 packs read as before;
+  an older app reads a version 2 pack's kinds and stamps and leaves the rest.
+- **The shared library**: a folder `Library` beside the projects. "Save to the shared library…", a list in the Library
+  window with Bring in, Show the folder; packs dropped there by hand show too.
+- **Fault mended on the way**: copying a map left behind its things kept by the square kilometre (a city's houses,
+  streets, land) and its ground of years; deleting one left them in the file. Both now go with the map.
+- Fonts are not carried (licences). Districts drawn with the border pen and shots are not part of a start.
+
+**Checked.** Type check; `npm test` 1,467: 1,466 pass, the one failure the planet history's speed limit under load
+(21 s; passes alone); 7 new tests (start made, used, undone, through a pack into two other projects; version 1 and 2
+packs; pictures; copy and delete with packed things; the shared folder); build. Test browser, 1,916 x 1,118: a town
+with a brick-pattern square and a crest, saved as a start and to the shared library, a second project's gallery
+showing it, the new map with all 157 things, the crest and the bricks served there, the pack brought in. Pictures:
+flat/9-packs/.
+
+**Not done.** Deleting a pack from the shared library (in its folder, by hand); a start's size cannot be changed as it
+is made; picture patterns not checked in the SVG and GeoPackage sendings.
+
+### D645. Premiere and Resolve the quick way: picture sequences with a plain note; Send to… fits (flat maps step 10a; 20 December 2026)
+
+**Why.** A film editor wants a layer as a row of numbered pictures with see-through. The shot export already writes exactly that (a folder for each pass, PNG with straight alpha, `Shot_pass_000000.png`...), but its only note (COMPOSITING_GUIDE) spoke of Premiere alone. Also the Send to… window (D638, D640) had grown to 916 px of 1,118 and its buttons scrolled away with the middle.
+
+**What.** (1) Every picture-sequence export now also writes `READ ME - Premiere and Resolve.txt`: the real first and last file names, the count, the size, the frame rate, the see-through, step by step for each program (Premiere: Import, tick Image Sequence, Interpret Footage; Resolve: Media page, Clip Attributes frame rate and Alpha Mode Straight). `sequenceReadMe` in `export/writer.ts`. The names stay as they were (a name ending in six digits is what both programs join), so kept checksums and old exports are unchanged. (2) Send to…: the small picture now stands beside the size, a little smaller (200 px), and the buttons are the window's own foot (they stay in view, the middle scrolls): 916 px to 845 px high at 1,916 x 1,118; nothing hidden.
+
+**Checked.** Unit test `test/sequence-names.test.ts`: names, count, size, colour type 6, a PNG read back with a small decoder: see-through pixels have alpha 0, half see-through kept, the note names the true files. In the app (test browser): a quick-test export of a flat map's shot as PNG with see-through: 144 files for 144 pictures, 000000 to 000143, 480 x 270, read back: 16,544 of 129,600 pixels alpha 0, the rest opaque; the note beside it. tsc, build.
+
+**Not built, not kept.** A Send to… target "Premiere" writing a still map as 120 identical pictures a layer: it only multiplies the disk use; the After Effects target's see-through PNGs already import as stills there. Not checked: opening the files in Premiere or Resolve (none here); the Resolve steps are from its manual, one phrase hedged ("the image-sequence choice in the view menu").
+
+### D643. Flat maps, later step 4a: maps inside maps (a place and a turn on the wider map, its frame there, a locator, real coordinates) (20 December 2026)
+
+**Why.** `docs/FLAT_MAPS_LATER_PLAN.md` 4a: a linked flat map (D441, D450, D618) said what it is on the wider map but not
+where it lies there, how it is turned, or how big; its GIS files lay at latitude 0, longitude 0.
+
+**What.** Built on the links, nothing doubled: the link gains `at` (`MapLink.at`): on a planet map the middle in degrees,
+on a wider flat map in its plan metres; `turn` in degrees clockwise. **Missing (every link made before): at its city,
+or its area's middle, unturned, following it as the city moves**; a country or a place of its own has no spot until
+placed. Relinking forgets it; Unlink takes it with the link. `domain/map-place.ts`: `placeOf`, `toWider`/`fromWider`
+(the flat map's metres onto a planet by the gnomonic projection about its middle, as a flat map's own hidden sphere is
+made, D381; onto a flat map by a turn and a shift), `frameRing`, `placeMap` (one undo), `realPlace` (up through flat
+maps on flat maps to the planet).
+- **On the wider map** (`components/MapFrames.tsx`, one SVG over the view for planet and flat maps: the outline is
+  worked out in the wider map's coordinates and put through the view): the outline dashed, its name along its top edge.
+  With Select, its edge or name dragged moves it, the round handle turns it (Shift: 15°); a click on the name opens it.
+  Smaller than 10 px: left to the D618 sign. Working only; off with the signs (What the map shows).
+- **Properties** of the flat map ("Links to other maps"): where it sits, Turned (a number), Show it on ⟨map⟩ (opens it
+  at the frame), Back to ⟨city⟩; with no spot, Place it on ⟨map⟩ (middle of that map's view). The wider map's "Maps
+  linked to it" rows offer Place here for one with no spot.
+- **The sheet**: a tick **Locator (⟨wider map⟩)** (`sheet.locator`, missing: off, so kept maps are unchanged). The wider
+  map drawn small round the place (a planet: 12 times the map across, at least 250 km; a flat map: all of it), the
+  outline in red (a dot in a ring when too small), its name. Made apart (`presentation/locator.ts`, kept in
+  `render-engine/locator-cache.ts`; the sheet draws the one ready and the map is drawn again when it comes); exports
+  make it first in `preloadShot`, up to 2,400 px.
+- **Export data**: under a planet map a tick **At its real place on ⟨planet⟩** (on): the GeoJSON, the GeoPackage
+  (EPSG:4326; the service takes `srs`) and the OSM file in longitude and latitude, turned as placed; the 3D file stays in
+  metres. Such a GeoJSON names its size `size_m`, not `width_m`, so Bring in reads it as degrees (true size, fitted to
+  the view) and not as plan metres.
+
+**Checked.** `test/map-place.test.ts` (5: at its city and following it, none for a place of its own; placed, turned,
+undone, relinked; metres onto the Earth and back at every corner, 1 km a km, the turn's bearing, the far side refused;
+a quarter on a town on a region on the Earth through every step; the three files in degrees at Paris, the GeoPackage
+read back as EPSG:4326). Type check, `npm test` (1,458 pass), build. Test browser at 1,916 × 1,118 (scale 2), no page
+errors: a 6 × 4 km city map linked to the Earth as Paris; Show it on Earth framed it; turned by its handle and moved by
+its name (link written; undo back); a quarter placed on the city map, its frame drawn turned −20°; the sheet's locator;
+Export data: **GDAL 3.12 reads the GeoPackage's layers as EPSG:4326 within 2.34–2.43° E, 48.82–48.87° N**. Pictures:
+`flat/4a-inside/` (before: the frames hidden, as drawn before).
+
+**Limits.** The frame on a planet follows the planet map's projection (a parallelogram on the plain equirectangular
+view, true on the globe of the map); it is not drawn in shots or posters of the wider map. A locator of a city that
+moves is made again only when the link changes. GDAL's GeoPackage checker was not run (no Python GDAL here; pyogrio read
+it). Not built: 4b (the shot flying down), a frame for a country's whole land.
+
+### D642. Story line step 7: the Columns and Bars shapes; Columns and Lifespans charts ready; wrapped rows as tall as their contents (20 December 2026)
+
+**Why**: the plan's step 7 (D377's pictures): a column for each people with its events written beside it, and lives
+or reigns as bars, Priestley's way. Two faults of D636 were cheap to mend with it.
+
+**What**:
+- **The look's Shape** (`layout.form`: Lines, the old way and the default; Columns; Bars), in the design panel's Layout
+  and the ☰ menu (one undo step each). A missing field is Lines, so kept story lines are unchanged.
+- **Columns**: every name on one side of its line, beside the event; across, text starts at the event. A name that
+  would be pushed far by its neighbours slides along the line with a slanted leader instead. A line that parts from
+  its group writes on its far side. Cards are drawn without a box (text in the column).
+- **Bars**: an event that lasts is a bar on its line, filled in its colour, the name (and date, if it fits) inside.
+  Too short for its name: the name beside it as before. Moments while a bar runs sit on the bar's line and cut the
+  name short before them. Bars do not nest one in another (each its own lane).
+- **Charts**: Columns (paper, groups, time down, Columns shape, cards shown) and Lifespans (paper, who takes part,
+  Bars) are ready. Lifespans is meaningful now: who takes part already gives each person a line. Branches waits.
+- **Wrapped rows** (D636's faults): each row is as tall as what is drawn in it (`rowBands` in `story-turn.ts`), not
+  the whole line's height; placed pictures and notes count in their row, and every row is cut at its own band.
+
+**Checked** (test browser, 1,916 × 1,118, Mongols and an invented history of four lives; no page errors):
+- Mongols by groups, down, Columns: stems or bends through names 1 and 0 (Lines before: 0 and 2).
+- Wrapped by groups: drawn height 3,623 → 2,323 px, three rows, nothing overlapping the next row.
+- Four lives: the Lifespans chart gives 6 bars with names inside; one story true to time stacks them Priestley's way;
+  Columns down works; undo three times brings back the old look.
+- Unit tests: 6 new (`test/story-shapes.test.ts`); type check, `npm test`, build clean.
+- Pictures: `story/7-columns-bars/` in the session's scratch folder (before from the commit before).
+
+**Known**: Bars is busier than Lines on a dense history (Mongols in one story: stems through names 17 → 41) since
+the boxes become bars and names need room; in one story a moment sits on the first bar over it, even another
+person's. The crossing count treats slanted leaders roughly.
+
+**Tried and not kept**: the name of a short bar after its end, on the line (text on the line); a moment on the bar
+covering the date inside (the name now stops before it).
+
+### D640. The round trip: Edit in…, files kept linked and in sync, Linked files (flat maps step 5; 20 December 2026)
+
+**Why.** The plan's step 5: a picture or a sent map worked on in another program comes back without bringing it in by
+hand each time; a sent file can follow the map.
+
+**What.**
+- **Edit in…** (a picture's Properties): a copy in the project's `linked` folder (the project's own files are named by
+  their content and never change), opened in the computer's program for its kind or a program chosen once through the
+  system's picker (Electron's in the desktop app; PowerShell, `osascript` or zenity in the browser version) and kept
+  for every project. Saved there, the map takes it in within a few seconds: a new project file, one step of Undo, the
+  width kept and the height following new proportions. Pictures only (not videos).
+- **Send to…**: ticks "Keep linked" and "Keep in sync" (off unless chosen). Kept linked, a PSD or SVG saved elsewhere is
+  said with "Bring in what's new": the Bring in window with only what was added (D632's where-file leaves out what was
+  sent; shapes brought before are left out by their signature); a picture layer brought before and painted further puts
+  its new pixels and box in place of the old (one step, no window). Kept in sync: sent again into the same folder and
+  names 3 s after the map last changed (a signature of the map's own rows, not other maps'), written beside and put in
+  place at the end, and **never over a file saved elsewhere since Map Maker wrote it** (the service refuses; "Send
+  again" asks first, then writes over it).
+- **Linked files…** (File menu, Send to…): each file, how it stands (as Map Maker wrote it; saved elsewhere at a time;
+  gone), Open (in a program of the list), Show in folder, Bring in what's new, Send again, Keep in sync, Stop linking.
+  The note: Photoshop and Illustrator do not reload a changed file; After Effects does.
+- The service: `linked.json` in the project folder (not in Undo; a project without it loads as before); the page asks
+  every 2 s while the project has links (no push channel), the service answers with each file's time and size; a
+  change is claimed once (two windows do not take it twice; a window open only to look leaves it). Programs start only
+  from Map Maker's own page (a request from another web page is refused) and only from the picker's list.
+- Mended: the system opener (`xdg-open` missing on a bare Linux) stopped the service with an unheard error.
+
+**Checked.** Unit tests (6): states, the map's signature, the store (copy, claim once, nothing outside its folder,
+a file saved and not yet taken in not written over), programs (named, started with the file, a missing one said), the
+service end to end (opened by the desktop opener and by a chosen program, another site refused, file read back with
+its state, sent again into place, 409 over a saved file, `force`), a PSD brought back three times (only the added layer;
+nothing new; painted further put in place within a pixel). `npm test` 1,446 pass. Test browser at 1,916 × 1,118
+(`flat/5-round-trip/`): Edit in… opened the copy (a stand-in opener noted it); a script saved an edited PNG: on the map
+2 s later, Undo named it. Sent to Photoshop kept linked and in sync: a road added, the PSD written again 7 s later; a
+script added a layer "Trees" as Photoshop would: told, only Trees offered, back **0.00 m** off; another road: the PSD
+left as it was; Trees painted wider: its picture 1,560 m wide at its new middle, exact, no window; Send again asked,
+then wrote; the PSD then held "Your pictures › Trees".
+
+**Not checked.** Photoshop, Illustrator, Krita and the desktop app's picker and opener themselves (none here); Windows
+and the Mac pickers. **Left**: SVG layers brought before and changed are left out, not changed in place; a link whose
+file is renamed elsewhere is lost ("gone"); sync uses the date shown when it was sent.
+
+### D639. Flat maps, later step 1b: hachures for the Old map look (20 December 2026)
+
+**Why.** `docs/FLAT_MAPS_LATER_PLAN.md` 1b: old engraved maps show hills as short strokes down the slope, heavier where
+steeper. Old map had shading and contours only.
+
+**What.** A sixth tick under the look's "Drawn parts", **Hachures** (`FlatSettings.marks.hachures`; missing: off, so
+every kept map is as before). A map newly set to Old map gets it with the shore lines and the rose (D631's rule).
+- `domain/flat-hachures.ts`: rows of strokes hang from contours every `1.2 · s · steep` metres of height (`s`: the
+  spacing; `steep`: the slope only a twentieth of the land exceeds, never under 1 in 12, so gentle ground stays light).
+  Along a row a stroke each time enough "ink" gathers (steep ground faster: spacing s to about 3s); each runs down the
+  fall line to just short of the next row (at most 2.6 s) and is a wedge, wider at the top, its width rising with the
+  slope. None where the slope is under a tenth of steep, none under the sea. The ground is smoothed to the strokes' size
+  first (forms smaller than the strokes are not drawn). A stroke whose foot or middle comes within 0.45 s of another's
+  is left out (no stars in hollows). Rows found by our own one-pass contours (`rowLines`, over ten times faster than
+  `contourLines`, same lines: tested).
+- Painter (`drawHachures`): the spacing is a cell times a power of two near 4.5 px; strokes made by tiles of 128
+  spacings, as they come into view, a Path2D of wedges each, kept while the heights stay (300 tiles at most). On the
+  screen some 10 ms of making a frame, the rest between frames (then drawn again); meanwhile the tile of the heights
+  before or of the next spacing stands in (sculpting does not blink). For exports all at once. Under the contours.
+
+**Checked.** `test/flat-hachures.test.ts` (7: a cone, strokes outwards and none on the plain round it; steeper heavier
+and closer; a ridge, strokes across it; flat and sea none, the same strokes twice; gentle ground, spacing; rows equal
+to the contours; kept maps off) and `flat-marks.test.ts` changed for the new tick. Type check, `npm test` (1,439 pass),
+build. Test browser at 1,916 × 1,118 (scale 2), Landscape, Valley, Island and Coast starts in Old map: with the tick off
+the screen is identical pixel for pixel to a build before this change (same ground by a fixed random seed). Dragging
+(middle button, 2.5 s, three runs each): frames median 16.7 ms and 95th 50 ms with and without hachures (the test
+browser draws in software); zooming out over nine steps the same 20 slow frames with and without. Pictures:
+`flat/1b-hachures/`.
+
+**Tried and not kept.** First try: strokes on the raw ground, rows every 1.8 s · steep, up to 3.6 s long: stars of
+strokes round every bump and hollow and long thin hairs (the ground of a Landscape start is bumpy at 5 m). Second try
+(kept): the ground smoothed to the strokes' size, shorter strokes, crowded ones left out. Not done: strokes thicker
+on the side away from the light (as some old maps), and hachures in Send to… layers (the drawn parts of D631 are not
+sent either).
+
+### D638. Send to… a game engine: a Tiled map, 16-bit heights, a mask per kind of land (flat maps step 7b; 20 December 2026)
+
+**Why.** The plan's 7b: a map made here, used in Godot, Unity or Unreal. Godot and Unity read Tiled maps through their
+importers; Unreal and Unity make terrains of a 16-bit height picture.
+
+**What.** A fifth target in Send to…, "Game engine". A folder: `<map>.tmx` and `<map>.tmj` (the same Tiled map in its
+XML and JSON forms, file version 1.10, objects' classes as `type`, read by Tiled 1.0 on); `<map>.png` (the map's shown
+layers as one picture, **without the sheet** or photo pins: a game wants the map alone); `heights.png` (16-bit grey,
+lowest 0, highest 65,535) and `heights.raw` (the same, little-endian, for Unity's Import Raw); `masks/<kind>.png` (8-bit,
+white where it lies, the picture's size: each land cover by name, Water = lakes, rivers between their banks and the
+ground below the sea, Roads and paths without walls and hedges); `READ ME.txt` (what each file is; Godot, Unity and
+Unreal steps with the numbers each asks for: Unity's terrain size, Unreal's scale X, Y, Z and Location Z); the where-file
+with the heights' range. The Tiled map: the picture as an image layer, then a layer of objects for each kind as the
+GeoPackage has them ("Buildings: Hall", "Lines: Street", "Water: Lakes", "Names"…), each object named, its class the
+kind, its numbers as properties (height, floors, width, level, built, gone, layer) and `ground_m`, the ground under it;
+the masks as hidden image layers in a group. What stands in the date's year and is shown. Tiles of a size that divides
+the picture (32 down to 1), so the map is the picture's size. A "Heights" choice: as the ground is kept (one pixel a
+cell, exact), or a square of 1,009, 2,017, 4,033 (Unreal) or 1,025, 2,049, 4,097 (Unity) whose corners are the map's.
+The PNG writer is our own (deflate by `CompressionStream`, so the same code runs in the app and the tests).
+
+**Checked.** Unit tests (5): PNGs read back by hand, 8 and 16 bits; heights within one step of the ground, corners of
+the square on the map's corners, Unreal's formula gives min and max back; masks by kind, sea, hidden layers left out;
+objects in pixels with their numbers, gone things left out, TMX and JSON alike, markup in names kept as text. Test
+browser (1,916 × 1,118): a 2 × 4 km coast with 17 things sent twice (Unreal 1,009; the ground's 400 × 800, sheet on):
+**Tiled 1.8.2 itself** opened the TMX and the JSON (18 layers, 16 objects, names, classes, properties and shapes all as
+written; its export of the JSON as TMX held the same objects), and its `tmxrasterizer` drew both alike, matching our
+picture; Pillow read heights.png as 16-bit, 60 points each within 0.0007 m of the project's heights (one step 0.0015
+m), raw equal to the PNG; masks: 13 points inside and outside right, each cover's white area equal to its shapes'.
+The sheet on: the picture stayed the map alone. Pictures: `flat/7b-game/`.
+
+**Not done.** Not tried in Godot, Unity or Unreal themselves (none here); no tile layers or tilesets (the map is one
+picture); masks overlap where kinds overlap (not split to sum to one); pins not sent.
+
+### D637. The full sheet: an index with grid references, and a print PDF with bleed and crop marks (flat maps, later step 3a)
+Why: the plan's step 3a. The sheet had a grid of letters and numbers but nothing to look a street up by, and a printed
+sheet could not go to a print shop (no bleed, no marks). Also a fault: with something chosen, the faint hint ("Esc lets
+go · Delete · arrows nudge · Ctrl+C, Ctrl+V") lay under the chosen thing, on the Copy / turn / Delete bar.
+What:
+- `domain/flat-index.ts` (pure): the grid as the sheet draws it (`gridOf`: squares of an eighth of the longer side rounded
+  down, letters from the west, numbers from the north), `indexOf` (roads under Streets; every other named thing under
+  Places; a name once, squares joined; lines and outlines by every square they cross, points by theirs; off the map
+  dropped), references as printed (up to 3 squares as they are, else the range "B2–B5"), `indexCsv` (name, kind, grid
+  reference, every square; BOM, quoted).
+- Sheet: a tick "Index of streets and places" (off for maps made before; the grid letters show with it). The paper grows
+  to the right by 42 % of the longer side (`SHEET_INDEX`, in `sheetBox`, so Whole map, posters and exports all follow);
+  the column is one or two columns, the letters down to 60 % to fit, "and N more: in the index file" past that.
+  Button "Save the index (CSV)" writes the same index into the project's exports (all shown things, whatever the year;
+  the sheet's column is of the date shown).
+- Poster, PDF of a paper: tick "Bleed and crop marks" (3 mm, 0.5 to 20). The picture is the paper plus the bleed on each
+  side at the same scale (camera zoom corrected for the wider picture); the page is the paper plus bleed plus 6 mm each
+  side, with eight 0.25 pt marks at the trim's corners in the room beyond the bleed (1 mm gap, 4 mm long); the PDF
+  names its TrimBox and BleedBox. `export/bleed.ts` (pure, shared); without the tick the PDF is as before.
+- The hint stands on the side of the chosen thing where the bar is not (over it, above the turn handle, when the bar is
+  under it).
+Checked: `test/flat-sheet-index.test.ts` (8 tests: grid cells and edges, references, index of roads, places, buildings,
+a name twice, off-map, CSV quoting, the sheet's width and a kept map's settings, the page's boxes and marks, a PDF written
+and its boxes, content and picture size read back; bleed refused for a PNG or above 20 mm). The PDF read again with pypdf:
+A4 landscape, 150 dpi, 3 mm: MediaBox 315 × 228 mm, TrimBox 297 × 210, BleedBox 303 × 216, eight marks; rendered with
+pdftoppm (marks outside the picture). Test browser at 1,916 × 1,118 (`flat/3a-sheet/`): 31 names indexed, CSV saved, hint
+clear of the bar for a road low and high on the map.
+Not kept / left: names truncated at one narrow column (widened the column from 30 % to 42 % instead). Left: the
+subtitle and the grid's letters overlap on the sheet when both are on (older, noticed); the index is not in Send to… files;
+marks are black, not a registration colour; no CMYK.
+
+### D636. Story line step 6: time running down the page, and a long line wrapped onto rows (20 December 2026)
+
+**Why.** The plan's step 6 (`docs/STORYLINE_PLAN.md`): an upright page, a book or a phone shows a story line better
+with time going down, and a long story line printed on one page reads better continued on the next row, like text.
+
+**What.** Two settings of each story line (`direction: 'down'`, `wrap: true`; missing = across, one long line, so kept
+story lines are unchanged), in the bar's ☰ menu ("Time runs": Across, Downwards, Wrapped onto rows / columns) and in
+the design panel ("Time runs", "A long line"). The layout stays the one across; only the drawing turns:
+- **Downwards**: label boxes are laid out with width and height swapped, then the whole scene is drawn transposed;
+  every text is turned back upright (names left and right of the lines, aligned toward them), and text that runs
+  along a line (section headings, group titles, folded groups' names) reads top to bottom. Clicks, dragging stops,
+  resizing, guides, selection boxes, the scroll bars, the wheel and keys follow the turn (`story-turn.ts` maps scene,
+  rows and screen).
+- **Wrapped**: rows are cut where least is cut through (`rowBreaks`: stops, meetings and bridges count 4, group
+  boxes 2, lines 1, within the last three fifths of a row's length); lines and boxes are clipped at a row's ends,
+  stops and their names drawn whole in the row they start in; line names and section headings repeat on each row.
+  Down and wrapped together gives columns.
+- **Pages** (D627): a wrapped story line picks its row length so the rows fill the chosen page's shape
+  (`pageRowWidth`); a downward one is zoomed for the export so its length matches an upright page.
+- Sections (D623), drags (D626), designs, title, key (D627), lines per who takes part (D628) and meetings (D629)
+  work in each direction. The "Metro" chart now wraps; "Journeys" is ready (down, lines per who takes part, meeting).
+
+**Checked.** Type check, `npm test`, build; 6 new unit tests (`test/story-turn.test.ts`: settings kept and missing,
+row cuts, the turn's round trip, row length for a page, swapped boxes never meet). In the test browser at
+1,916 × 1,118 on the Mongols example: down and wrapped, groups, sections, a click chooses an event, a stop dragged down
+changes its date and Ctrl+Z restores it, A4 upright pages fill for down and wrapped, columns. No page errors.
+
+**Tried and not kept.** Cutting rows only at free gaps: dense stories have none, so names were cut at row ends;
+clipping names at the row's edge: replaced by drawing each stop whole in its row.
+
+**Left.** In very dense stories a row's end can still split a line's side names; a wrapped row is as tall as the
+whole story (gaps possible); pictures and notes placed on a wrapped story are not clipped to their row; meetings
+with wrap were not seen in a story that has meetings.
 
 ### D635. Flat maps, later plan step 8: starts of plain land, and Connect on the road pen (19 December 2026)
 

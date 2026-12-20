@@ -4,12 +4,22 @@
 import { readPsd } from 'ag-psd';
 import { store } from './store.ts';
 import { flatOf, sheetBox, GROUPS, type FlatSettings } from '../domain/flat.ts';
-import { readBrought, readWhere, withWhere, psdBrought, type Brought, type Box, type PsdNode, type Where } from '../domain/flat-bring.ts';
+import { readBrought, readWhere, withWhere, psdBrought, type Brought, type BroughtShape, type Box, type PsdNode, type Where } from '../domain/flat-bring.ts';
 import { toPlan } from './flat-tool.ts';
 import type { View } from '../render-engine/camera.ts';
 
 /** The files waiting in the window, one at a time, and the part of the map in view when they came. */
-export interface BringPending { list: Brought[]; view: Box | null }
+export interface BringPending { list: Brought[]; view: Box | null; hooks?: BringHooks }
+/**
+ * (D640) A linked file brought back: what was brought before taken out first (`prepare`; null: nothing left to offer),
+ * and told what came in (its shapes, and the thing each picture layer made) once it has.
+ */
+export interface BringHooks {
+  prepare?: (b: Brought) => Promise<Brought | null>;
+  after?: (b: Brought, came: { shapes: BroughtShape[]; pics: Record<string, string> }) => Promise<void> | void;
+  /** Nothing said when nothing is left to bring in (the caller says it). */
+  quietIfNone?: boolean;
+}
 let pending: BringPending | null = null;
 export const bringPending = (): BringPending | null => pending;
 export function bringNext(): void { if (pending) { pending = { ...pending, list: pending.list.slice(1) }; if (!pending.list.length) pending = null; } }
@@ -40,7 +50,7 @@ export function guessWhere(b: Brought, f: FlatSettings, mapName: string): Where 
 }
 
 /** Reads files and opens the window (or says plainly what could not be read). */
-export async function bringInFiles(files: File[], view: View | null): Promise<void> {
+export async function bringInFiles(files: File[], view: View | null, hooks?: BringHooks): Promise<void> {
   const sp = store.world?.get('map_space', store.spaceId), f = flatOf(sp);
   if (!sp || !f) { store.toast('Open a flat map first: files are brought in onto a flat map.', 'refusal'); return; }
   const wheres = new Map<string, Where>();
@@ -62,11 +72,12 @@ export async function bringInFiles(files: File[], view: View | null): Promise<vo
       const w = wheres.get(stem(file.name)) ?? (wheres.size === 1 && (b.format === 'svg' || b.format === 'psd') ? [...wheres.values()][0] : null);
       if (w && (b.format === 'svg' || b.format === 'psd')) b = withWhere(b, w);
       else { const g = guessWhere(b, f, sp.name); if (g) b = withWhere(b, g); }
+      if (hooks?.prepare) { const left = await hooks.prepare(b); if (!left) continue; b = left; }
       read.push(b);
     } catch (e) { refused.push(`${file.name}: ${(e as Error).message}`); }
   }
   if (refused.length) store.toast(refused.join(' '), 'refusal');
-  if (!read.length) { if (!refused.length) store.toast('Drop GeoJSON, DXF, SVG or PSD files (with the where-file sent beside them, if they came from Send to…).', 'refusal'); return; }
-  pending = { list: read, view: viewBox(view) };
+  if (!read.length) { if (!refused.length && !hooks?.quietIfNone) store.toast('Drop GeoJSON, DXF, SVG or PSD files (with the where-file sent beside them, if they came from Send to…).', 'refusal'); return; }
+  pending = { list: read, view: viewBox(view), ...(hooks ? { hooks } : {}) };
   store.set({ dialog: 'flat-bring' });
 }

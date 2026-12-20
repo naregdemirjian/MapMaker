@@ -10,6 +10,8 @@ import { worldSettings } from '../world-model/world-settings.ts';
 import { hashFaces } from '../temporal-engine/engine.ts';
 import { run, type CommandResult } from './commands.ts';
 
+/** The year part of a ground of years' space (`#ground@1850`). */
+const yearPart = (space: string): string => space.slice(space.lastIndexOf('#ground@'));
 const parse = <T>(text: string, or: T): T => { try { return (JSON.parse(text) as T) ?? or; } catch { return or; } };
 
 /** What a map holds besides itself, counted (for saying what goes with it). */
@@ -45,7 +47,9 @@ export function deleteMap(world: World, spaceId: string): CommandResult<true> {
     for (const f of w.all('feature')) if (layers.has(f.layer_id)) tx.remove('feature', f.id);
     for (const id of layers) tx.remove('layer', id);
     for (const t of w.all('flat_thing')) if (t.space_id === spaceId) tx.remove('flat_thing', t.id);
-    for (const t of w.all('flat_tile')) if (t.space_id === spaceId) tx.remove('flat_tile', t.id);
+    // (D646) Its ground of years (D426) and the things kept by the square kilometre (D391) go too.
+    for (const t of w.all('flat_tile')) if (t.space_id === spaceId || t.space_id.startsWith(`${spaceId}#ground@`)) tx.remove('flat_tile', t.id);
+    for (const t of w.all('flat_chunk')) if (t.space_id === spaceId) tx.remove('flat_chunk', t.id);
     for (const q of w.all('sequence')) if (parse<{ spaceId?: string }>(q.settings, {}).spaceId === spaceId) tx.remove('sequence', q.id);
     // Its parcels: borders first, then parcels, then points (brought back in the opposite order by undo). Recorded,
     // not taken one by one: the parcel map goes whole with the map's row.
@@ -110,6 +114,10 @@ export function copyMap(world: World, spaceId: string, name?: string): CommandRe
     // A flat map's things and ground.
     for (const t of w.all('flat_thing').filter((x) => x.space_id === spaceId)) tx.insert('flat_thing', { ...t, id: newId('thing'), space_id: id, created_seq: w.nextSeq('flat_thing') });
     for (const t of w.all('flat_tile').filter((x) => x.space_id === spaceId)) tx.insert('flat_tile', { ...t, id: `${id}:${t.i}:${t.j}`, space_id: id });
+    // (D646) Its ground of years (D426), and the things kept by the square kilometre (D391): a city's houses, streets
+    // and land were left behind before.
+    for (const t of w.all('flat_tile').filter((x) => x.space_id.startsWith(`${spaceId}#ground@`))) { const sid = id + yearPart(t.space_id); tx.insert('flat_tile', { ...t, id: `${sid}:${t.i}:${t.j}`, space_id: sid }); }
+    for (const t of w.all('flat_chunk').filter((y) => y.space_id === spaceId)) tx.insert('flat_chunk', { ...t, id: `${id}:${t.i}:${t.j}`, space_id: id });
     // Its changes of history, in the same events, after those the events have: the parcels, areas and changes they
     // speak of under their new numbers.
     const mine = w.all('effect').filter((e) => e.space_id === spaceId || (e.layer_id !== null && layer.has(e.layer_id)))

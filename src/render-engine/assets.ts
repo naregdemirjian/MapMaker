@@ -16,6 +16,9 @@ export function setAssetBase(url: string, loaded: () => void = () => {}): void {
   onLoaded = loaded;
 }
 
+/** (D643) Something drawn from apart has arrived (a sheet's locator): kept pictures are drawn again, as for a picture. */
+export function noteAssetArrived(): void { epoch++; onLoaded(); }
+
 /** The address of a project asset, or of a file shipped with the app (paths starting with 'data/'). */
 export function assetUrl(file: string): string {
   return file.startsWith('data/') || file.includes('/') ? file : `${base}${file}`;

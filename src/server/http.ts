@@ -10,6 +10,7 @@ import { ProjectRegistry } from './projects.ts';
 import { writeGeoPackage, type GpkgLayerIn, type GpkgWritten } from './gpkg.ts';
 import { startJob, writeFrame, writeEncodedFrame, writeEncodedTiff, writeSvgFrame, writeVideoBytes, repeatFrame, finishJob, abortJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
 import { saveAsset, serveAsset } from './assets.ts';
+import { SharedLibrary } from './library.ts';
 import { PosterFile, TileSetFile, type PosterSettings } from '../export/poster-file.ts';
 import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRelief, saveRelief } from './foundations.ts';
 import { CloseupStore, CLOSE_TILE_LIMIT } from './closeups.ts';
@@ -19,6 +20,7 @@ import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-pr
 import { EXAMPLES } from '../examples/index.ts';
 import { startStill, writeStillRows, finishStill, abortStill, type StillJob, type StillSettings } from '../export/still.ts';
 import type { RowDiff } from '../world-model/schema.ts';
+import { LinkStore, LinkError, Programs, openWith, systemOpen, systemProgramPicker, sameStat, statOf } from './linked.ts';
 
 export interface ServerOptions {
   projectsDir: string; staticDir: string; appVersion: string;
@@ -43,6 +45,13 @@ export interface ServerOptions {
   windowFull?: () => void;
   /** (D611, continuity-11) The desktop app: the interface's kept settings also in this file (not tied to the address). */
   settingsFile?: string;
+  /**
+   * (D640) Opens a file in the computer's own program for it, resolving with why not (or null). The desktop app gives
+   * Electron's (it says when no program is set for the file's kind); the browser version starts the system's opener.
+   */
+  openFile?: (path: string) => Promise<string | null>;
+  /** (D640) The system's picker for a program to open files with (the desktop app gives Electron's); the chosen path or null. */
+  chooseProgram?: () => Promise<string | null>;
 }
 
 /** The system folder picker for the browser version: Windows' own dialog, or zenity on Linux. */
@@ -109,15 +118,25 @@ function sendText(res: ServerResponse, status: number, text: string): void {
   res.end(text);
 }
 
+/**
+ * (D640) What starts a program on this computer is asked only by Map Maker's own page: a web page elsewhere may send a
+ * request to this service, but its browser says where it came from.
+ */
+function sameOrigin(req: IncomingMessage): void {
+  const o = req.headers.origin;
+  if (o && o !== `http://${req.headers.host ?? ''}`) throw new HttpError(403, 'Forbidden');
+}
+
 export function openInFileBrowser(path: string): void {
   const cmd = process.platform === 'win32' ? 'explorer' : process.platform === 'darwin' ? 'open' : 'xdg-open';
-  try { spawn(cmd, [path], { detached: true, stdio: 'ignore' }).unref(); } catch { /* best effort */ }
+  // (D640: a missing opener, xdg-open on a bare Linux, said as an 'error' event; unheard, it stopped the service.)
+  try { spawn(cmd, [path], { detached: true, stdio: 'ignore' }).on('error', () => undefined).unref(); } catch { /* best effort */ }
 }
 
 /** The folder holding `path` opened with `path` chosen in it (where the system allows; else the folder alone). */
 export function revealInFileBrowser(path: string): void {
   const [cmd, args] = process.platform === 'win32' ? ['explorer', [`/select,${path}`]] : process.platform === 'darwin' ? ['open', ['-R', path]] : ['xdg-open', [dirname(path)]];
-  try { spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref(); } catch { /* best effort */ }
+  try { spawn(cmd, args, { detached: true, stdio: 'ignore' }).on('error', () => undefined).unref(); } catch { /* best effort */ }
 }
 
 /** The Terrain Tiles on AWS Open Data, "terrarium" encoding (the source of Earth's bundled heights, D94). */
@@ -139,6 +158,11 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
   const posters = new Map<string, { id: string; file: PosterFile | TileSetFile }>();
   /** (D384) Sendings under way: the folder of each. */
   const sends = new Map<string, string>();
+  /** (D640) Sendings into a linked file's folder: which link, and the map's signature as sent. */
+  const linkSends = new Map<string, { link: string; sig?: string }>();
+  const programs = new Programs(join(opts.projectsDir, '.programs.json'));
+  /** (D646) The shared library: packs every project sees, in a folder beside the projects. */
+  const library = new SharedLibrary(registry.root);
   const tileDir = opts.tileCacheDir ?? join(opts.projectsDir, '.terrain-tiles');
   const tileSource = opts.tileSource ?? TERRAIN_TILES;
 
@@ -297,6 +321,19 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       res.end(jpg);
       return;
     }
+    // (D640) The programs chosen to open linked files with: listed, one more chosen in the system's picker, one forgotten.
+    if (parts[1] === 'programs') {
+      if (parts.length === 2 && method === 'GET') return send(res, 200, programs.list().map(({ id, name }) => ({ id, name })));
+      if (parts[2] === 'choose' && method === 'POST') {
+        sameOrigin(req);
+        const pick = opts.chooseProgram ? opts.chooseProgram() : systemProgramPicker();
+        if (!pick) throw new HttpError(501, 'This computer has no picker Map Maker can open to choose a program with.');
+        const path = await pick;
+        if (path) programs.add(path);
+        return send(res, 200, { chosen: path ? programs.list().find((p) => p.path === path)?.id ?? null : null, programs: programs.list().map(({ id, name }) => ({ id, name })) });
+      }
+      if (parts.length === 3 && method === 'DELETE') { programs.remove(parts[2]); return send(res, 200, programs.list().map(({ id, name }) => ({ id, name }))); }
+    }
     if (parts[1] === 'choose-folder' && method === 'POST') {
       const body = await json<{ start?: string }>(req);
       const pick = opts.chooseFolder ? opts.chooseFolder(body.start) : systemFolderPicker(body.start);
@@ -316,6 +353,13 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     // The projects page (D372): the projects folder opened; Recently deleted listed, restored, emptied.
     if (parts[1] === 'window' && method === 'POST') { opts.windowFull?.(); return send(res, 200, { ok: true }); }
     if (parts[1] === 'projects-folder' && method === 'POST') { openInFileBrowser(registry.root); return send(res, 200, { ok: true }); }
+    // (D646) The shared library: its packs listed, one read, one saved (a name again: written over), its folder opened.
+    if (parts[1] === 'library') {
+      if (parts.length === 2 && method === 'GET') return send(res, 200, library.list());
+      if (parts.length === 2 && method === 'PUT') return send(res, 201, library.save(url.searchParams.get('name') ?? '', (await readBody(req, 2 * 1024 * 1024 * 1024)).toString('utf8')));
+      if (parts.length === 3 && method === 'GET') return sendText(res, 200, library.read(parts[2]));
+      if (parts.length === 3 && parts[2] === 'folder' && method === 'POST') { mkdirSync(library.dir, { recursive: true }); openInFileBrowser(library.dir); return send(res, 200, { ok: true }); }
+    }
     if (parts[1] === 'deleted') {
       if (parts.length === 2 && method === 'GET') return send(res, 200, registry.deleted());
       if (parts.length === 4 && parts[3] === 'restore' && method === 'POST') return send(res, 200, registry.restore(parts[2]));
@@ -477,6 +521,45 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       openInFileBrowser(file);
       return send(res, 200, { ok: true });
     }
+    // (D640) The round trip: the project's linked files (edited in another program, or sent and kept linked).
+    if (action === 'linked') {
+      const store = new LinkStore(db.dir);
+      try {
+        if (parts.length === 4 && method === 'GET') return send(res, 200, store.list());
+        if (parts.length === 4 && method === 'POST') {
+          const body = await json<{ kind?: string; asset?: string; name?: string; thing?: string; space?: string; dir?: string; file?: string; target?: string; across?: number; heights?: number; time?: { day: number; ms: number }; sync?: boolean; sig?: string }>(req);
+          if (body.kind === 'edit') return send(res, 201, store.edit({ asset: String(body.asset ?? ''), name: String(body.name ?? ''), thing: String(body.thing ?? ''), space: String(body.space ?? '') }));
+          if (body.kind === 'send') return send(res, 201, store.send({ dir: String(body.dir ?? ''), file: String(body.file ?? ''), name: body.name, space: String(body.space ?? ''), target: String(body.target ?? ''), across: Number(body.across) || 0, heights: Number(body.heights) || 0, time: body.time, sync: !!body.sync, sig: body.sig }));
+          throw new HttpError(400, 'Edit in… or Send to… only.');
+        }
+        const lid = parts[4];
+        if (parts.length === 5 && method === 'PATCH') return send(res, 200, store.patch(lid, await json(req)));
+        if (parts.length === 5 && method === 'DELETE') { store.remove(lid); return send(res, 200, { ok: true }); }
+        if (parts[5] === 'claim' && method === 'POST') {
+          const b = await json<{ now?: { mtimeMs?: number; size?: number } }>(req);
+          return send(res, 200, { ok: store.claim(lid, { mtimeMs: Number(b.now?.mtimeMs), size: Number(b.now?.size) }) });
+        }
+        if (parts[5] === 'file' && method === 'GET') {
+          const file = store.fileOf(lid, url.searchParams.get('name'));
+          const bytes = readFileSync(file);
+          res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': bytes.length, 'cache-control': 'no-store', 'x-file-stat': JSON.stringify(statOf(file)) });
+          res.end(bytes);
+          return;
+        }
+        if (parts[5] === 'open' && method === 'POST') {
+          sameOrigin(req);
+          const body = await json<{ program?: string }>(req);
+          const file = store.fileOf(lid);
+          const prog = body.program ? programs.list().find((p) => p.id === body.program) : null;
+          if (body.program && !prog) throw new HttpError(404, 'That program is no longer in the list: choose it again.');
+          const why = prog ? await openWith(prog.path, file) : opts.openFile ? await opts.openFile(file) : await systemOpen(file);
+          if (why) throw new HttpError(500, why);
+          store.patch(lid, { program: prog?.id ?? '' });
+          return send(res, 200, { ok: true, program: prog?.name ?? null });
+        }
+        if (parts[5] === 'reveal' && method === 'POST') { revealInFileBrowser(store.fileOf(lid)); return send(res, 200, { ok: true }); }
+      } catch (e) { if (e instanceof LinkError) throw new HttpError(e.status, e.message); throw e; }
+    }
     if (action === 'show-folder' && method === 'POST') {
       const which = url.searchParams.get('which');
       const custom = url.searchParams.get('dir');
@@ -487,7 +570,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     }
     // Data export (GeoJSON, CSV; a flat map as glTF and as an OpenStreetMap file, D425, and as a GeoPackage, D427): files written into a new folder of the project's exports.
     if (action === 'data-export' && method === 'POST') {
-      const body = await json<{ name?: string; files?: Array<{ name: string; text: string }>; gpkg?: { name: string; layers: GpkgLayerIn[] } }>(req);
+      const body = await json<{ name?: string; files?: Array<{ name: string; text: string }>; gpkg?: { name: string; layers: GpkgLayerIn[]; srs?: number } }>(req);
       const files = Array.isArray(body.files) ? body.files : [];
       // (D427) A flat map's layers, written beside the text files as a GeoPackage (a database: made here, not sent as text).
       const gpkg = body.gpkg && typeof body.gpkg.name === 'string' && Array.isArray(body.gpkg.layers) ? body.gpkg : null;
@@ -502,14 +585,29 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       mkdirSync(dir, { recursive: true });
       for (const f of files) writeFileSync(join(dir, f.name), f.text, 'utf8');
       let wrote: GpkgWritten | null = null;
-      if (gpkg) { try { wrote = writeGeoPackage(join(dir, gpkg.name), gpkg.layers); } catch (e) { throw new HttpError(400, `The GeoPackage could not be written: ${(e as Error).message}`); } }
+      if (gpkg) { try { wrote = writeGeoPackage(join(dir, gpkg.name), gpkg.layers, gpkg.srs === 4326 ? 4326 : undefined); } catch (e) { throw new HttpError(400, `The GeoPackage could not be written: ${(e as Error).message}`); } }
       return send(res, 201, { dir, files: [...files.map((f) => f.name), ...(gpkg ? [gpkg.name] : [])], ...(wrote ? { gpkg: wrote } : {}) });
     }
     // (D384) Send to…: a folder of the project's exports, then its files one by one (a layered picture or drawing,
     // pictures of layers, scripts for other software, the where-file).
     if (action === 'send') {
       if (parts.length === 4 && method === 'POST') {
-        const body = await json<{ name?: string }>(req);
+        const body = await json<{ name?: string; link?: string; force?: boolean; sig?: string }>(req);
+        // (D640) Into a linked file's own folder (Keep in sync, Send again): written beside, put in place at the end, so
+        // that a program that reloads never reads half a file. Not over a file saved elsewhere since, unless asked.
+        if (body.link) {
+          const store = new LinkStore(db.dir);
+          let l;
+          try { l = store.get(String(body.link)); } catch (e) { throw new HttpError(404, (e as Error).message); }
+          const now = statOf(store.pathOf(l));
+          if (!body.force && now && !sameStat(now, l.wrote)) throw Object.assign(new HttpError(409, `${l.file} was saved in another program since Map Maker wrote it: it is left as it is.`), { code: 'saved-elsewhere' });
+          const job = Math.random().toString(36).slice(2, 10);
+          const staged = join(store.dirOf(l), `.sending-${job}`);
+          mkdirSync(staged, { recursive: true });
+          sends.set(`${id}/${job}`, staged);
+          linkSends.set(`${id}/${job}`, { link: l.id, sig: typeof body.sig === 'string' ? body.sig : undefined });
+          return send(res, 201, { job, dir: store.dirOf(l) });
+        }
         const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         const base = `${(body.name ?? 'map').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'map'}_${stamp}`;
         const root = join(db.dir, 'exports');
@@ -524,8 +622,8 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (!dir) throw new HttpError(404, 'This sending is over.');
       if (parts.length === 5 && method === 'POST') {
         const name = url.searchParams.get('file') ?? '';
-        // (D577, feedback-27) Also the story line's pictures and the globe's films.
-        if (!/^(layers\/|photos\/|map_files\/\d{1,2}\/)?[\w\- .]{1,120}\.(psd|psb|svg|jsx|json|png|mp4|webm|html|webp|jpe?g|gif)$/i.test(name) || name.includes('..') || /(^|\/)\./.test(name)) throw new HttpError(400, `Not a file name Map Maker writes: ${name.slice(0, 60)}`);
+        // (D577, feedback-27) Also the story line's pictures and the globe's films; (D638) a game's Tiled map, heights and masks.
+        if (!/^(layers\/|photos\/|masks\/|map_files\/\d{1,2}\/)?[\w\- .]{1,120}\.(psd|psb|svg|jsx|json|png|mp4|webm|html|webp|jpe?g|gif|tmx|tmj|raw|txt)$/i.test(name) || name.includes('..') || /(^|\/)\./.test(name)) throw new HttpError(400, `Not a file name Map Maker writes: ${name.slice(0, 60)}`);
         // (In pieces: `at` is where this piece goes; the first piece begins the file.)
         const at = Math.max(0, Number(url.searchParams.get('at')) || 0);
         const body = await readBody(req);
@@ -535,7 +633,15 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
         try { writeSync(fd, new Uint8Array(body.buffer, body.byteOffset, body.byteLength), 0, body.byteLength, at); } finally { closeSync(fd); }
         return send(res, 201, { file });
       }
-      if (parts.length === 5 && method === 'DELETE') { sends.delete(`${id}/${parts[4]}`); return send(res, 200, { dir }); }
+      if (parts.length === 5 && method === 'DELETE') {
+        sends.delete(`${id}/${parts[4]}`);
+        const ls = linkSends.get(`${id}/${parts[4]}`);
+        if (ls) {
+          linkSends.delete(`${id}/${parts[4]}`);
+          try { const v = new LinkStore(db.dir).sent(ls.link, dir, ls.sig); return send(res, 200, { dir: dirname(v.path), link: v }); } catch (e) { if (e instanceof LinkError) throw new HttpError(e.status, e.message); throw e; }
+        }
+        return send(res, 200, { dir });
+      }
     }
     // An SVG frame of a shot (D115): written into the export folder.
     if (action === 'svg-frame' && method === 'POST') {

@@ -304,7 +304,41 @@ export function finishJob(job: ExportJob): { manifest: string; guide: string; vi
   ];
   const guidePath = join(job.dir, 'COMPOSITING_GUIDE.txt');
   writeFileSync(guidePath, lines.join('\r\n'));
+  writeFileSync(join(job.dir, 'READ ME - Premiere and Resolve.txt'), sequenceReadMe(job).join('\r\n'));
   return { manifest: manifestPath, guide: guidePath };
+}
+
+/**
+ * (D645) A short plain note on bringing the picture sequences into Premiere Pro and DaVinci Resolve: the real first
+ * and last file names, how many files, the size, the frame rate and the see-through, step by step for each program.
+ * Both programs join files whose names end in a number into one clip; the frames are named so (shot, pass, six digits).
+ */
+export function sequenceReadMe(job: ExportJob): string[] {
+  const s = job.settings, n = s.frameEnd - s.frameStart + 1, ext = s.format === 'tiff' ? 'tif' : 'png', kind = ext === 'tif' ? 'TIFF' : 'PNG';
+  const first = frameFileName(job, s.passes[0]?.name ?? 'all', s.frameStart), last = frameFileName(job, s.passes[0]?.name ?? 'all', s.frameEnd);
+  return [
+    `READ ME: bringing the pictures into Premiere Pro or DaVinci Resolve (${s.shotName})`,
+    '',
+    `Each folder here is one layer of the shot, as a row of ${n} ${kind} picture${n === 1 ? '' : 's'}, ${s.width} x ${s.height} pixels, for ${s.fps} frames a second.`,
+    `The files are numbered in order (the first is "${first}", the last "${last}"), so both programs take a folder as ONE clip.`,
+    s.transparent ? 'Where nothing is drawn the pictures are see-through (a straight alpha channel, not premultiplied).' : 'The background is part of the first layer.',
+    '',
+    'PREMIERE PRO',
+    '  1. File > Import. Open one layer\'s folder and click the first picture.',
+    '  2. Tick "Image Sequence" at the bottom of the window, then Open. The whole folder comes in as one clip.',
+    `  3. If the speed is wrong: right-click the clip > Modify > Interpret Footage > Assume this frame rate: ${s.fps}.`,
+    '  4. See-through: leave Alpha Channel on "Straight" (Interpret Footage > Alpha Channel).',
+    '',
+    'DAVINCI RESOLVE',
+    '  1. Media page: in the folder list on the left, open one layer\'s folder. The pictures show as ONE clip.',
+    '     (Single pictures instead? Look for the image-sequence choice in the Media page view menu.)',
+    '  2. Drag the clip to the Media Pool, then to the timeline.',
+    `  3. If the speed is wrong: right-click the clip > Clip Attributes > Video > Frame rate: ${s.fps}.`,
+    '  4. See-through: Clip Attributes > Alpha Mode > Straight (not Premultiplied).',
+    '',
+    'LAYERS: bring in each folder the same way and stack them, the first layer at the bottom (COMPOSITING_GUIDE.txt lists the order and blend modes).',
+    '',
+  ];
 }
 
 /** A video export's manifest and guide (D121): the file, its codec and checksum, the credits. */

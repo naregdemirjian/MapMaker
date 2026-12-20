@@ -1616,6 +1616,11 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .flat-library .library-kind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; padding: 2px 0; }
 .flat-library .library-name, .flat-library .library-kind .muted { white-space: nowrap; }
 .flat-library .library-kind.gone .library-name { text-decoration: line-through; color: var(--muted); }
+/* (D646) Pictures in the library, starts, and the shared library. */
+.flat-library .library-thumb { width: 22px; height: 16px; object-fit: cover; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
+.flat-library .library-shared { border-top: 1px solid var(--line); padding-top: 8px; margin-bottom: 10px; }
+.flat-library .library-shared h4 { font-weight: 600; margin: 0 0 5px; font-size: 12px; color: var(--text2); }
+.flat-library .library-shared .library-kind { align-items: center; }
 /* Levels (D393), in the Layers panel; a thing's height, level and years in its settings. */
 .flat-levels { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
 .flat-level-row { display: flex; align-items: center; gap: 6px; padding: 2px 8px; }
@@ -1675,6 +1680,11 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 
 /* Send to… (D384) */
 .flat-send { min-width: 0; }
+/* (D645) Send to…: the small picture beside the size and what it makes, not above them. */
+.send-top { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 8px; }
+.send-top .send-preview { margin: 0; flex: none; }
+.send-top-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.send-top-side p { margin: 0; }
 /* (The flat maps' later step 2) Bring in: the preview beside where it lands; the rows scroll, the buttons stay. */
 .flat-bring-top { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 8px; }
 .flat-bring-preview { display: block; border: 1px solid var(--line); background: #fff; flex: none; }
@@ -2527,6 +2537,9 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 /* (start-72) A new flat map's size: width × height and the unit, in one row. */
 .flat-starts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .flat-starts > .muted { margin-right: 4px; }
+/* (D646) The user's own starts after the plain-land ones. */
+.flat-starts-own { display: contents; }
+.flat-starts-own > .muted { margin: 0 4px 0 8px; }
 .flat-size-row { display: flex; align-items: flex-end; gap: 8px; }
 .flat-size-row label { flex: 1; min-width: 0; }
 .flat-size-row label:last-child { flex: 0 0 auto; }
@@ -2730,6 +2743,17 @@ input[type=color].unset { opacity: 0.35; }
 /* (D618, views-39) The sign on a place with a map of its own. */
 .own-map-sign { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 2px; height: 18px; min-width: 18px; padding: 0 3px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.45); background: rgba(22, 28, 36, 0.82); color: #e8eef6; font-size: 10.5px; line-height: 1; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
 .own-map-sign:hover { background: var(--accent, #4f8fe6); border-color: #fff; }
+/* (D643) Maps inside maps: a linked flat map's outline on the wider map, its name, its turning handle. */
+.map-frames { position: absolute; z-index: 2; pointer-events: none; overflow: visible; }
+.map-frame-under { fill: none; stroke: rgba(10, 14, 20, 0.55); stroke-width: 3.5; stroke-linejoin: round; }
+.map-frame-line { fill: rgba(255, 196, 64, 0.06); stroke: #ffc440; stroke-width: 1.6; stroke-dasharray: 7 4; stroke-linejoin: round; }
+.map-frame.dragging .map-frame-line { stroke: #fff; stroke-dasharray: none; }
+.map-frame-hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: move; }
+.map-frame-name { font: 600 12px "Inter", system-ui, sans-serif; fill: #ffe7a8; stroke: rgba(10, 14, 20, 0.8); stroke-width: 3px; paint-order: stroke; user-select: none; }
+.map-frame-name.live { pointer-events: auto; cursor: move; }
+.map-frame-stalk { stroke: #ffc440; stroke-width: 1.2; }
+.map-frame-turn { fill: #1b222c; stroke: #ffc440; stroke-width: 2; pointer-events: auto; cursor: grab; }
+.map-frame-turn:hover { fill: #ffc440; }
 .sea-flat { display: flex; flex-direction: column; gap: 4px; flex-basis: 100%; }
 .sea-flat-head { font-weight: 600; font-size: 12px; }
 .sea-flat .sea-level-table { table-layout: fixed; margin: 2px 0; }

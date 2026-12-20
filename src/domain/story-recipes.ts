@@ -25,17 +25,26 @@ export const RECIPES: Recipe[] = [
     after: (c) => (c.eras.length ? null : 'This map\'s calendar has no eras: add the ages under Sections.'),
     make: (c) => base({ theme: 'parchment', ruler: 'squeezed', style: { cards: { show: 'pictures', lines: 3 } }, sections: sectionsFromEras([], c.eras) }) },
   { id: 'metro', name: 'Metro map', like: 'like the hobbit trail',
-    answers: { lines: 'A line for each group; meet', ruler: 'Even, across', sections: 'None', look: 'Metro: thick lines, round stations' },
-    after: () => 'Lines do not yet wrap onto rows.',
-    make: () => base({ theme: 'metro', lines: 'groups', meet: true }) },
+    answers: { lines: 'A line for each group; meet', ruler: 'Even, across, wrapped onto rows', sections: 'None', look: 'Metro: thick lines, round stations' },
+    make: () => base({ theme: 'metro', lines: 'groups', meet: true, wrap: true }) },
   { id: 'branches', name: 'Branches', like: 'like the game-series chart', waits: 'What-ifs drawn as forks off the line (a later step).',
     answers: { lines: 'What-ifs: a line starts from one, may rejoin', ruler: 'Even, across', sections: 'None', look: 'Plain: stops shown as pictures' } },
-  { id: 'columns', name: 'Columns', like: 'like the Second Age chart', waits: 'Time running down the page, and text beside each line.',
-    answers: { lines: 'Groups; stay apart, bridged', ruler: 'By time, down', sections: 'Chosen events (the big headings)', look: 'Columns: text beside each line' } },
-  { id: 'journeys', name: 'Journeys', like: 'like the storyline chart', waits: 'Time running down the page (lines of who takes part meet already).',
-    answers: { lines: 'Who takes part; meet', ruler: 'Even, down', sections: 'Chosen events (the three books)', look: 'Plain: thin lines, marks for battles' } },
-  { id: 'lifespans', name: 'Lifespans', like: 'like the dwarves chart', waits: 'Lasting stops drawn as bars, and lines of who takes part.',
-    answers: { lines: 'Who takes part; stay apart', ruler: 'By time, across', sections: 'Ages; a top line of reigns', look: 'Bars: a line as long as a life' } },
+  // (D642) Text beside each line, time down the page; the big headings are sections the user makes from events.
+  { id: 'columns', name: 'Columns', like: 'like the Second Age chart',
+    answers: { lines: 'Groups; stay apart, bridged', ruler: 'By time, down', sections: 'Chosen events (the big headings)', look: 'Columns: text beside each line' },
+    after: () => 'Right-click an event, "Make it a section", for a heading across all the columns.',
+    make: () => base({ theme: 'paper', lines: 'groups', meet: false, ruler: 'time', direction: 'down', style: { layout: { form: 'columns' }, cards: { show: 'all', width: 200, lines: 3 }, names: { stem: 12 } } }) },
+  { id: 'journeys', name: 'Journeys', like: 'like the storyline chart',
+    answers: { lines: 'Who takes part; meet', ruler: 'Even, down', sections: 'Chosen events (the three books)', look: 'Plain: thin lines, marks for battles' },
+    // (D636) Time down the page now; who takes part is ticked by the user, the sections chosen by the user.
+    after: () => 'Tick who takes part in each event (its Properties) for their lines; "Make it a section" on an event for a book.',
+    make: () => base({ theme: 'paper', lines: 'takesPart', meet: true, direction: 'down' }) },
+  // (D642) Lasting events (a life, a reign) as bars with their names inside, on the lines of who takes part. Countries'
+  // own lines from the map's history come later (plan step 8); a line per group or one story works as well.
+  { id: 'lifespans', name: 'Lifespans', like: 'like the dwarves chart',
+    answers: { lines: 'Who takes part; stay apart', ruler: 'By time, across', sections: 'Ages; a top line of reigns', look: 'Bars: a line as long as a life' },
+    after: () => 'Tick who takes part in each event (its Properties) for their lines; an event that lasts, a life or a reign, is a bar with its name inside.',
+    make: () => base({ theme: 'paper', lines: 'takesPart', meet: false, ruler: 'time', style: { layout: { form: 'bars' } } }) },
 ];
 
 /** The charts that work now, and those that wait. */

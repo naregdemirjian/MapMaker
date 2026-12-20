@@ -20,9 +20,9 @@ import { isBaseEvent, baseEventOf, MAIN_BRANCH } from '../../world-model/schema.
 import { isGeologicalMap } from '../../world-model/world-settings.ts';
 import { typeColor } from '../../domain/event-types.ts';
 import { StoryLine, storyZoom, storyFoldAll, storyFit } from './StoryLine.tsx';
-import { storyNow, storyIdOf, changeStory } from '../story-state.ts';
+import { storyNow, storyIdOf, changeStory, styleOf, withForm } from '../story-state.ts';
 import { holderOf } from '../shell/dock.ts';
-import { storiesOf } from '../../domain/story.ts';
+import { storiesOf, withDirection, withWrap } from '../../domain/story.ts';
 import { eventFacts } from '../../domain/event-table.ts';
 import { defaultEnd } from '../../domain/event-types.ts';
 
@@ -1191,6 +1191,15 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
         { label: 'True to time', checked: st.ruler === 'time', testId: 'story-ruler-time', run: () => changeStory((x) => ({ ...x, ruler: 'time' }), 'Spacing by time') },
         // (D623) The third spacing: true distances, long quiet gaps given little room (the "Ages" chart).
         { label: 'True to time, long gaps squeezed', checked: st.ruler === 'squeezed', testId: 'story-ruler-squeezed', run: () => changeStory((x) => ({ ...x, ruler: 'squeezed' }), 'Spacing by time, gaps squeezed') },
+        // (D636) Time across or down the page; a long line wrapped onto rows (down: columns), like text.
+        { heading: 'Time runs' },
+        { label: 'Across', checked: st.direction !== 'down', testId: 'story-across', run: () => changeStory((x) => withDirection(x, false), 'Story line across') },
+        { label: 'Downwards', checked: st.direction === 'down', testId: 'story-down', note: 'names left and right', run: () => changeStory((x) => withDirection(x, true), 'Story line downwards') },
+        { label: st.direction === 'down' ? 'Wrapped onto columns' : 'Wrapped onto rows', checked: st.wrap === true, testId: 'story-wrap', note: 'a long line goes on in the next, like text', run: () => changeStory((x) => withWrap(x, x.wrap !== true), st.wrap ? 'Story line in one long line' : 'Story line wrapped') },
+        // (D642) The shape of the look: names above and below; text beside each line; lasting events as bars.
+        { heading: 'Shape' },
+        ...([['lines', 'Lines', 'names above and below'], ['columns', 'Columns', 'text beside each line'], ['bars', 'Bars', 'lasting events as bars, names inside']] as const).map(([form, label, note]) => (
+          { label, note, checked: styleOf(st).layout.form === form, testId: `story-form-${form}`, run: () => changeStory((x) => withForm(x, form), `Story line shape: ${label.toLowerCase()}`) })),
         'divider',
         { label: 'Fold long events', testId: 'story-fold', run: () => storyFoldAll(true) },
         { label: 'Open all', disabled: !st.folded.length, testId: 'story-open', run: () => storyFoldAll(false) },

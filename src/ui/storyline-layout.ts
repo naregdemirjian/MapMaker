@@ -20,6 +20,8 @@ export interface SLEvent {
   kin?: string[];
   /** (D519, storyline-41) Never drawn inside a longer event that holds it by its dates alone. */
   apart?: boolean;
+  /** (D642) The width its name (with its date, if shown) takes written inside a bar, along it. */
+  barW?: number;
 }
 
 /** The sizes the look gives (D379): every distance the layout keeps. */
@@ -47,8 +49,16 @@ export interface SLMetrics {
   reach: number;
   /** (D623) The height of a row of section headings, over the lines. */
   sectionHead: number;
+  /**
+   * (D642) The shape of the look: lines (names above and below), columns (names on one side, `place` below) or bars
+   * (a lasting event as a bar `bar` thick with its name inside, or after its end where it is too short).
+   */
+  form: 'lines' | 'columns' | 'bars';
+  bar: number;
+  /** (D642) A name's box centred over its stop, or starting at it (columns across: text that reads from the line on). */
+  align: 'middle' | 'start';
 }
-export const METRICS: SLMetrics = { stem: 14, stop: 13, line: 4.5, laneGap: 14, lineGap: 34, bend: 40, groundPad: 16, head: 24, pill: 26, pillText: 15, place: 'alternate', gather: 120, gatherBox: { w: 100, h: 30 }, reach: 0, sectionHead: 26 };
+export const METRICS: SLMetrics = { stem: 14, stop: 13, line: 4.5, laneGap: 14, lineGap: 34, bend: 40, groundPad: 16, head: 24, pill: 26, pillText: 15, place: 'alternate', gather: 120, gatherBox: { w: 100, h: 30 }, reach: 0, sectionHead: 26, form: 'lines', bar: 22, align: 'middle' };
 
 /**
  * (D623) A section as the layout takes it: a named stretch across all the lines (an age, a book), from t0 to t1 (null:
@@ -99,6 +109,10 @@ export interface SLStop {
   auto?: boolean;
   /** The events gathered (and all inside them). */
   gathered?: string[];
+  /** (D642) Drawn as a bar (the Bars look): its name inside it, or (too short, or a moment on it there) above or below. */
+  bar?: 'in' | 'out';
+  /** (D642) A bar's length free for its name and dates: up to the first moment on it. */
+  room?: number;
 }
 /** The ground of a longer event, open: what is inside it is laid on it. */
 export interface SLGround { id: string; line: string; x0: number; x1: number; y0: number; y1: number; y: number; within: number }
@@ -138,14 +152,17 @@ export function labelRect(s: SLStop): { x0: number; y0: number; x1: number; y1: 
 interface Node { e: SLEvent; kids: Node[]; end: number; gathered?: string[] }
 const endOf = (e: SLEvent) => e.t1 ?? e.t0;
 
-/** The events of one line as a tree: each inside the shortest longer event that holds it (D211's rule). */
-export function nestEvents(events: SLEvent[]): Node[] {
+/**
+ * The events of one line as a tree: each inside the shortest longer event that holds it (D211's rule). (D642) `flat`
+ * (the Bars look): none inside another; an event that lasts is a bar, and what happens meanwhile sits on it.
+ */
+export function nestEvents(events: SLEvent[], flat = false): Node[] {
   const nodes = events.map((e) => ({ e, kids: [] as Node[], end: endOf(e) }));
   const byLength = [...nodes].sort((a, b) => (a.end - a.e.t0) - (b.end - b.e.t0));
   const top: Node[] = [];
   for (const n of nodes) {
     const len = n.end - n.e.t0;
-    const holder = n.e.apart ? undefined : byLength.find((c) => c !== n && c.end - c.e.t0 > len && c.e.t0 <= n.e.t0 && n.end <= c.end && together(c.e, n.e));
+    const holder = n.e.apart || flat ? undefined : byLength.find((c) => c !== n && c.end - c.e.t0 > len && c.e.t0 <= n.e.t0 && n.end <= c.end && together(c.e, n.e));
     if (holder) holder.kids.push(n); else top.push(n);
   }
   const order = (l: Node[]) => { l.sort((a, b) => a.e.t0 - b.e.t0 || (b.end - b.e.t0) - (a.end - a.e.t0) || (a.e.id < b.e.id ? -1 : 1)); l.forEach((n) => order(n.kids)); };
@@ -309,7 +326,7 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
   const out: Block = { stops: [], grounds: [], paths: [], up: m.stop / 2 + 6, down: m.stop / 2 + 6, x0: Infinity, x1: -Infinity };
   const nodes = gather(given, c);
   // Each event's item: its extent along the ruler (bx0 to bx1), what it holds.
-  interface Item { n: Node; kind: 'stop' | 'folded' | 'gathered' | 'ground'; x0: number; x1: number; bx0: number; bx1: number; point: boolean; inner: Block | null; lane: number; up: number; down: number; stop: SLStop | null }
+  interface Item { n: Node; kind: 'stop' | 'folded' | 'gathered' | 'ground'; x0: number; x1: number; bx0: number; bx1: number; point: boolean; inner: Block | null; lane: number; up: number; down: number; stop: SLStop | null; bar?: 'in' | 'out'; room?: number }
   const items: Item[] = nodes.map((n) => {
     const x0 = xOf(n.e.t0);
     const folded = n.kids.length > 0 && c.folded.has(n.e.id), auto = n.kids.length > 0 && c.auto.has(n.e.id);
@@ -329,6 +346,11 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
     }
     // (Folded by itself, zoomed out: a lasting stop with its name, that may be gathered with others.)
     const lasting = n.end > n.e.t0, x1 = lasting ? Math.max(xOf(n.end), x0 + 16) : x0;
+    // (D642) Bars: a lasting event (holding nothing) a bar, its name inside where it fits, else after its end.
+    if (m.form === 'bars' && lasting && !n.kids.length) {
+      const inside = x1 - x0 >= Math.min(n.e.barW ?? Infinity, n.e.pillW ?? n.e.box.w) + 16;
+      return { n, kind: 'stop', x0, x1, bx0: x0, bx1: x1, point: false, inner: null, lane: 0, up: 0, down: 0, stop: null, bar: inside ? 'in' : 'out' };
+    }
     return { n, kind: 'stop', x0, x1, bx0: x0, bx1: x1, point: !lasting, inner: null, lane: 0, up: 0, down: 0, stop: null };
   });
   items.sort((a, b) => a.bx0 - b.bx0 || a.n.e.t0 - b.n.e.t0);
@@ -358,10 +380,25 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
     const before = placed.length;
     // Lanes: each item on the first where nothing runs any more.
     const laneEnd: number[] = [], laneLast: Item[] = [];
+    // (D642) Bars: a moment while a bar runs sits on the bar (the first lane whose bar covers it, one a moment).
+    const laneBar: Array<Item | undefined> = [], onBar = new Map<number, Set<number>>();
     for (const it of cluster) {
+      if (it.point && laneBar.length) {
+        const k = laneBar.findIndex((b, i) => !!b && b.x0 + 4 < it.x0 && b.x1 - 4 > it.x0 && !onBar.get(i)?.has(it.n.e.t0));
+        if (k >= 0) { it.lane = k; const set = onBar.get(k) ?? new Set<number>(); set.add(it.n.e.t0); onBar.set(k, set); continue; }
+      }
       let l = laneEnd.findIndex((end, k) => end <= it.bx0 && !sameMoment(laneLast[k], it));
       if (l < 0) l = laneEnd.length;
-      laneEnd[l] = it.bx1; laneLast[l] = it; it.lane = l;
+      laneEnd[l] = it.bx1; laneLast[l] = it; it.lane = l; laneBar[l] = it.bar ? it : undefined;
+      onBar.delete(l);
+    }
+    // (A bar with a moment on it where its name would be written is named above or below instead.)
+    for (const it of cluster) {
+      if (it.bar !== 'in') continue;
+      const textEnd = it.x0 + 16 + Math.min(it.n.e.barW ?? Infinity, it.n.e.pillW ?? it.n.e.box.w);
+      const on = cluster.filter((o) => o.point && o.lane === it.lane && o.x0 >= it.x0 && o.x0 <= it.x1).map((o) => o.x0);
+      if (on.some((x) => x <= textEnd)) it.bar = 'out';
+      else if (on.length) it.room = Math.min(...on) - it.x0 - 8;
     }
     const lanes = laneEnd.length;
     // Beside each lane, by distance from it: this cluster's grounds and folded stops, then its names as placed.
@@ -405,14 +442,26 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
         it.up = m.pill / 2 + 4; it.down = m.pill / 2 + m.pillText + 6;
         continue;
       }
+      // (D642) A bar with its name in it: its box is the bar; nothing else may come into its height. (One too short for
+      // its name is named above or below as any stop, from the bar's edge.)
+      if (it.bar === 'in') {
+        it.stop = { id: n.e.id, line, kind: 'stop', x0: it.x0, x1: it.x1, y: 0, t0: n.e.t0, t1: n.end, lasting: true, side: 1, off: -m.bar / 2, labelX: (it.x0 + it.x1) / 2, w: it.x1 - it.x0, h: m.bar, within: 0, bar: 'in', ...(it.room !== undefined ? { room: it.room } : {}) };
+        const half = m.bar / 2 + 3;
+        it.up = half; it.down = half;
+        putName(`${it.lane}|1`, { x0: it.x0, x1: it.x1, d0: 0, d1: half }); put(`${it.lane}|-1`, { x0: it.x0, x1: it.x1, d0: 0, d1: half });
+        continue;
+      }
       // Its name: over the stop (the middle of a lasting one: the first part of a long one), on the side and at the
       // distance where it meets nothing; above and below in turn where either will do.
       const gathered = it.kind === 'gathered', box = gathered ? m.gatherBox : n.e.box;
       const cx = it.point ? it.x0 : (it.x0 + Math.min(it.x1, it.x0 + 120)) / 2;
-      const lx0 = cx - box.w / 2 - 6, lx1 = cx + box.w / 2 + 6;
-      const least = (gathered ? m.stop / 2 + 3 : m.stop / 2) + m.stem;
+      // (D642) Columns across: the name's box starts at its stop (the text reads on from the line), its stem at its left.
+      const lc = m.align === 'start' && !gathered ? cx + box.w / 2 - 8 : cx;
+      const lx0 = lc - box.w / 2 - 6, lx1 = lc + box.w / 2 + 6;
+      const th = it.bar ? m.bar : m.stop, least = (gathered ? m.stop / 2 + 3 : th / 2) + m.stem;
       const strand = lanes > 1 && it.lane > 0;
-      const wanted: -1 | 1 = n.e.side ?? (m.place === 'above' ? -1 : m.place === 'below' ? 1 : strand ? (it.lane % 2 ? -1 : 1) : (turn.n++ % 2 ? 1 : -1));
+      // (D642) Columns: a side line's names on its far side (not between it and the line, where other bends pass).
+      const wanted: -1 | 1 = n.e.side ?? (m.form === 'columns' && strand ? (it.lane % 2 ? -1 : 1) : m.place === 'above' ? -1 : m.place === 'below' ? 1 : strand ? (it.lane % 2 ? -1 : 1) : (turn.n++ % 2 ? 1 : -1));
       const sides: Array<-1 | 1> = !n.e.side && m.place === 'alternate' && !strand ? [wanted, -wanted as -1 | 1] : [wanted];
       // (storyline-39) A place where the stem runs through no name comes first; then one whose name lies over fewer
       // stems of what follows in the cluster (they would run through it); then the nearest.
@@ -432,12 +481,20 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
           if (better(o, best)) { side = sd; best = o; shift = dx; }
         }
       }
+      // (D642) Columns: a name stays beside its line, slid along to the nearest free place (a leader to it), rather
+      // than standing far out in the next column's way.
+      if (m.form === 'columns' && best.d > least + 0.5) {
+        for (const k of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 8, -8]) {
+          const o = at(wanted, k * (box.w / 2 + 3));
+          if (o.d <= least + 0.5) { best = o; side = wanted; shift = k * (box.w / 2 + 3); break; }
+        }
+      }
       const off = best.d;
       putName(`${it.lane}|${side}`, { x0: lx0 + shift, x1: lx1 + shift, d0: off, d1: off + box.h });
 
       const auto = c.auto.has(n.e.id) && n.kids.length > 0;
-      it.stop = { id: n.e.id, line, kind: gathered ? 'gathered' : auto ? 'folded' : 'stop', x0: it.x0, x1: it.x1, y: 0, t0: n.e.t0, t1: n.end, lasting: !it.point, side, off, labelX: cx + shift, at: shift ? cx : undefined, w: box.w, h: box.h, within: gathered ? n.gathered!.length : auto ? countIn(n) : 0, gathered: n.gathered, auto: auto || undefined };
-      const bare = (gathered ? m.stop + 4 : m.stop) / 2 + 6;
+      it.stop = { id: n.e.id, line, kind: gathered ? 'gathered' : auto ? 'folded' : 'stop', x0: it.x0, x1: it.x1, y: 0, t0: n.e.t0, t1: n.end, lasting: !it.point, side, off, labelX: lc + shift, at: shift || lc !== cx ? cx : undefined, w: box.w, h: box.h, within: gathered ? n.gathered!.length : auto ? countIn(n) : 0, gathered: n.gathered, auto: auto || undefined, ...(it.bar ? { bar: it.bar } : {}) };
+      const bare = (gathered ? m.stop + 4 : th) / 2 + 6;
       it.up = side < 0 ? off + box.h + 2 : bare; it.down = side > 0 ? off + box.h + 2 : bare;
     }
     // The lanes' heights: 0 on the line, odd ones above it, even ones below; a strand moved further out where it
@@ -467,7 +524,8 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
         out.stops.push(s);
         if (s.kind === 'folded' && !s.auto) placed.push({ x0: s.x0 - 6, x1: s.x1 + 6, y0: dy - m.pill / 2, y1: dy + m.pill / 2 + m.pillText + 6 });
         else {
-          placed.push({ x0: r.x0 - 6, x1: r.x1 + 6, y0: r.y0, y1: r.y1 }, { x0: s.x0 - m.stop / 2, x1: s.x1 + m.stop / 2, y0: dy - m.stop / 2 - 2, y1: dy + m.stop / 2 + 2 });
+          const th = s.bar ? m.bar : m.stop;
+          placed.push({ x0: r.x0 - 6, x1: r.x1 + 6, y0: r.y0, y1: r.y1 }, { x0: s.x0 - th / 2, x1: s.x1 + th / 2, y0: dy - th / 2 - 2, y1: dy + th / 2 + 2 });
           namesPlaced.push({ x0: r.x0 - 6, x1: r.x1 + 6, y0: r.y0, y1: r.y1 });
 
           // (A ground holds the names of what is inside it.)
@@ -529,7 +587,7 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions, namedBelow: Rea
     const host = e.lines.reduce((a, b) => ((rank.get(b) ?? Infinity) < (rank.get(a) ?? Infinity) ? b : a));
     return host === line ? (e.side ? e : { ...e, side: -1 }) : namedBelow.has(e.id) ? e : { ...e, box: { w: m.stop, h: 1 }, side: undefined };
   };
-  for (const line of order) trees.set(line, nestEvents(events.filter((e) => e.lines.includes(line)).map((e) => onLine(e, line))));
+  for (const line of order) trees.set(line, nestEvents(events.filter((e) => e.lines.includes(line)).map((e) => onLine(e, line)), m.form === 'bars'));
   // Zoomed out: longer events too short to show what is in them (or their title) folded by themselves. (Judged on
   // the room the ruler would give them with every event shown.)
   const auto = new Set<string>();

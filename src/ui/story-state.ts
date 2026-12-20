@@ -3,6 +3,7 @@
 import { store } from './store.ts';
 import { storySettings, saveStory, storiesOf, newItem, type StorySettings, type StoryItem } from '../domain/story.ts';
 import { THEMES, mergeStyle, type StoryStyle } from './story-style.ts';
+export { withForm } from './story-style.ts';
 import type { World } from '../world-model/world.ts';
 import { chosenOf } from './story-chosen.ts';
 export { chosenOf };

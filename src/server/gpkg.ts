@@ -67,7 +67,9 @@ export function gpkgBlob(shape: GpkgShape, geom: number[], srs = GPKG_SRS): { bl
 }
 
 /** Write the layers as a GeoPackage at `file` (a file there before is replaced). */
-export function writeGeoPackage(file: string, layers: GpkgLayerIn[]): GpkgWritten {
+/** (D643) `srs` 4326: the shapes are longitudes and latitudes (a flat map placed on a planet map); else plan metres. */
+export function writeGeoPackage(file: string, layers: GpkgLayerIn[], srs: number = GPKG_SRS): GpkgWritten {
+  const srsId = srs === 4326 ? 4326 : GPKG_SRS;
   if (existsSync(file)) rmSync(file);
   const db = new DatabaseSync(file);
   const out: GpkgWritten = { layers: [], index: true };
@@ -100,7 +102,7 @@ export function writeGeoPackage(file: string, layers: GpkgLayerIn[]): GpkgWritte
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, n = 0;
       db.exec('BEGIN');
       for (const r of l.rows) {
-        const b = gpkgBlob(l.shape, r.geom);
+        const b = gpkgBlob(l.shape, r.geom, srsId);
         if (!b) continue;
         const values = cols.map((c, i) => { const v = r.values?.[i]; return v === null || v === undefined ? null : c.type === 'TEXT' ? String(v) : typeof v === 'number' && Number.isFinite(v) ? (c.type === 'INTEGER' ? Math.round(v) : v) : null; });
         const id = Number(ins.run(b.blob, ...values).lastInsertRowid);
@@ -110,8 +112,8 @@ export function writeGeoPackage(file: string, layers: GpkgLayerIn[]): GpkgWritte
       }
       db.exec('COMMIT');
       const box = n ? [x0, y0, x1, y1] : [null, null, null, null];
-      db.prepare('INSERT INTO gpkg_contents (table_name, data_type, identifier, description, min_x, min_y, max_x, max_y, srs_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(t, 'features', t, 'written by Map Maker', box[0], box[1], box[2], box[3], GPKG_SRS);
-      db.prepare('INSERT INTO gpkg_geometry_columns (table_name, column_name, geometry_type_name, srs_id, z, m) VALUES (?, ?, ?, ?, 0, 0)').run(t, 'geom', l.shape, GPKG_SRS);
+      db.prepare('INSERT INTO gpkg_contents (table_name, data_type, identifier, description, min_x, min_y, max_x, max_y, srs_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(t, 'features', t, 'written by Map Maker', box[0], box[1], box[2], box[3], srsId);
+      db.prepare('INSERT INTO gpkg_geometry_columns (table_name, column_name, geometry_type_name, srs_id, z, m) VALUES (?, ?, ?, ?, 0, 0)').run(t, 'geom', l.shape, srsId);
       if (rt) {
         // (The standard's triggers, made after the rows are in: they call functions that only a GIS tool has.)
         db.prepare('INSERT INTO gpkg_extensions (table_name, column_name, extension_name, definition, scope) VALUES (?, ?, ?, ?, ?)').run(t, 'geom', 'gpkg_rtree_index', 'http://www.geopackage.org/spec120/#extension_rtree', 'write-only');

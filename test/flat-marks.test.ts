@@ -18,10 +18,10 @@ test('a map made before has no drawn parts; a map newly set to a look takes that
   const { w, id, f } = map();
   assert.deepEqual(f().marks, NO_MARKS);
   setFlat(w, id, { look: 'old' });
-  assert.deepEqual(f().marks, { ...NO_MARKS, lining: true, rose: true });
+  assert.deepEqual(f().marks, { ...NO_MARKS, lining: true, rose: true, hachures: true });
   setFlat(w, id, { marks: { rose: false } });
   setFlat(w, id, { look: 'old' }); // already in it: nothing is turned on again
-  assert.deepEqual(f().marks, { ...NO_MARKS, lining: true });
+  assert.deepEqual(f().marks, { ...NO_MARKS, lining: true, hachures: true });
   setFlat(w, id, { look: 'blueprint' });
   assert.deepEqual(f().marks, { ...NO_MARKS, grid: true, measures: true });
   setFlat(w, id, { look: 'film' });

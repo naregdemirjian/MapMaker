@@ -10,7 +10,7 @@ import { galaxyModel, type GalaxySettings } from '../space/galaxy.ts';
 import type { GalaxyAppearance } from '../space/galaxy-look.ts';
 import { galaxyVolume, cardBack, shotOf, type FinalPass, type GalaxyShot, type GalaxyVolume } from '../space/galaxy-volume.ts';
 import { makeSpaceView } from '../space/space-view.ts';
-import { writePicture, pictureStart, requestPixels, type PieceDrawn, type PosterRequest, type PosterResult } from './poster.ts';
+import { writePicture, pictureStart, requestPixels, fullPixels, type PieceDrawn, type PosterRequest, type PosterResult } from './poster.ts';
 
 /** The final path's tiles (px a side): the whole picture's grid, whatever pieces its file is cut into. */
 export const FINAL_TILE = 512;
@@ -36,10 +36,16 @@ export interface GalaxyPosterPlan {
   lyPerPixel: number;
 }
 
-/** A galaxy poster's plan from its request (the paper and sharpness, or the pixels; the screen's view), the galaxy, its look and its samples a pixel. */
+/**
+ * A galaxy poster's plan from its request (the paper and sharpness, or the pixels; the screen's view), the galaxy, its
+ * look and its samples a pixel. With bleed (D637: a PDF for a print shop) the picture runs past the paper's edges, at the
+ * paper's scale.
+ */
 export function galaxyPosterPlan(r: PosterRequest, galaxy: GalaxySettings, look: GalaxyAppearance, samples: number, chart = false): GalaxyPosterPlan {
-  const [width, height] = requestPixels(r);
-  const camera = galaxyPosterCamera(r.camera, r.screen, [width, height]);
+  const [tw, th] = requestPixels(r), [width, height] = fullPixels(r);
+  let camera = galaxyPosterCamera(r.camera, r.screen, [tw, th]);
+  // (A space view's scale follows its shorter side: kept on the larger picture.)
+  if (width !== tw || height !== th) camera = { ...camera, zoom: camera.zoom + Math.log2(Math.min(tw, th) / Math.min(width, height)) };
   const view = makeSpaceView(camera, width, height, galaxyModel(galaxy).radiusLy, chart);
   return { request: r, galaxy, look, width, height, samples, camera, chart, lyPerPixel: 1 / view.scale };
 }

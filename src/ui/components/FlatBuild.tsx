@@ -1,10 +1,15 @@
 // The flat maps' workspace (D381, D390): the building tools in a column at the left of Map Studio (the steps in
 // making order) with each step's options beside it, the look and Send to… along the top, the layers grouped by kind, and the properties of the map and of the thing chosen.
+import { savePicture } from '../../domain/flat-pack.ts';
 import { LenInput, LenField, useFieldUnit } from './LenInput.tsx';
 import { sideAlong } from '../flat-views.ts';
 import { useState } from 'react';
 import { useStore, store } from '../store.ts';
+import { canPlace, placeOf } from '../../domain/map-place.ts';
+import { linkOf } from '../../domain/links.ts';
 import { Api } from '../api.ts';
+import { indexOfMap, indexCsv } from '../../domain/flat-index.ts';
+import { openEditIn, EDITABLE } from '../linked.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, seaYearMoved, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, fieldUnit, toField, fromField, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, contourIntervalOf, hasGroundTiles, groundYears, groundYearGone } from '../../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
@@ -617,6 +622,21 @@ function Thumb({ file, big = false }: { file: string; big?: boolean }) {
   return /\.(mp4|webm|mov)$/i.test(file) ? <video className={cls} src={assetUrl(file)} autoPlay loop muted playsInline /> : <img className={cls} src={assetUrl(file)} alt="" />;
 }
 
+/** (D637) The index of the map's named streets and places, saved as a CSV in the project's exports. */
+async function saveIndexFile(spaceId: string): Promise<void> {
+  const st = store, w = st.world;
+  if (!w) return;
+  const entries = indexOfMap(w, spaceId);
+  if (!entries.length) { st.toast('Nothing on the map has a name yet: name a street or a place first.', 'refusal'); return; }
+  const name = (w.get('map_space', spaceId)?.name || 'Map').replace(/[^\w\- ]+/g, ' ').trim() || 'Map';
+  const pid = st.projectId;
+  if (!pid) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([indexCsv(entries)], { type: 'text/csv' })); a.download = `${name} index.csv`; a.click(); window.setTimeout(() => URL.revokeObjectURL(a.href), 60000); st.result('The index handed to the browser to save.'); return; }
+  try {
+    const out = await Api.exportData(pid, `${name} index`, [{ name: `${name} index.csv`, text: indexCsv(entries) }]);
+    st.result(`Saved the index of ${entries.length.toLocaleString('en')} names in the project's exports.`, { label: 'Show in folder', run: () => void Api.showFolder(pid, 'exports', out.dir) });
+  } catch (e) { st.toast(`The index could not be saved: ${(e as Error).message}`, 'error'); }
+}
+
 function SheetOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   const s = useStore();
   const sh = f.sheet;
@@ -630,6 +650,16 @@ function SheetOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       {([['frame', 'Frame'], ['legend', 'Legend'], ['scale', 'Scale bar'], ['north', 'North arrow'], ['grid', 'Grid']] as const).map(([k, name]) => (
         <label key={k} className="check inline"><input type="checkbox" checked={sh[k]} onChange={(e) => set({ [k]: e.target.checked }, `${e.target.checked ? 'Show' : 'Hide'} the ${name.toLowerCase()}`)} data-testid={`sheet-${k}`} /> {name}</label>
       ))}
+      {/* (D637) The index of named streets and places, with their squares of the grid (which it shows too). */}
+      <label className="check inline" title="A column at the right of the sheet: each named street and place with its square of the grid (B3, C2–C4). The grid letters and numbers show with it."><input type="checkbox" checked={sh.index} onChange={(e) => set({ index: e.target.checked }, `${e.target.checked ? 'Show' : 'Hide'} the index`)} data-testid="sheet-index" /> Index of streets and places</label>
+      <button className="small" onClick={() => void saveIndexFile(spaceId)} title="The same index as a spreadsheet file (CSV): name, kind, grid reference, every square it touches" data-testid="sheet-index-csv">Save the index (CSV)</button>
+      {/* (D643) The locator: the wider map small, with this map's place on it (a map linked on a planet or a flat map). */}
+      {(() => {
+        const w = s.world, sp = w?.get('map_space', spaceId), on = w && canPlace(w, sp) ? linkOf(w, sp)!.on : null, placed = !!(on && placeOf(w!, sp, s.engine, s.time));
+        if (!on && !sh.locator) return null;
+        return <label className="check inline" title={on ? (placed ? `A small map of ${on.name} at the top left, with this map's place on it` : `This map has no place on ${on.name} yet: place it there (Properties, Links to other maps)`) : 'Shown once this map is linked to a planet map or a wider flat map'}>
+          <input type="checkbox" checked={sh.locator} disabled={!on} onChange={(e) => set({ locator: e.target.checked }, `${e.target.checked ? 'Show' : 'Hide'} the locator`)} data-testid="sheet-locator" /> Locator{on ? ` (${on.name})` : ''}</label>;
+      })()}
     </div>
     {/* (flatcity-18) The map's layers to other software, from the sheet too. */}
     <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names (also File › Send to…)" data-testid="sheet-send">Send to…</button>
@@ -814,6 +844,10 @@ export function FlatThingProperties({ id }: { id: string }) {
       </>}
       {t.kind === 'picture' && <>
         {t.props.file ? <Thumb file={String(t.props.file)} big /> : null}
+        {/* (D640) The picture opened in a program of one's own; saved there, the map takes it in. */}
+        {t.props.file && EDITABLE.test(String(t.props.file)) ? <button className="small" onClick={() => openEditIn(t.id)} title="Open it in Photoshop, Krita, GIMP or another program; save it there and the map takes it in" data-testid="flat-picture-edit-in">Edit in…</button> : null}
+        {/* (D646) Kept in the library: placed again from there, and carried in packs. */}
+        {t.props.file ? <button className="small" onClick={() => void keepPicture(t)} title="Into your library: placed again from there, in any map, and carried in packs" data-testid="flat-picture-keep">Keep in the library…</button> : null}
         {!t.props.pin && <>
           {t.props.on !== 'screen' ? <div className="two">
             <label>Width ({fu.short})<LenField min={0.1} value={Math.round(Number(t.props.w ?? 100) * 10) / 10} onCommit={(n) => { const w = num(String(n), 0.1, 1e7, 100), k = w / Number(t.props.w ?? 100); up({ w, h: Number(t.props.h ?? 100) * k }, 'Resize the picture'); }} testId="flat-picture-width" /></label>
@@ -886,6 +920,15 @@ export function FlatThingLooks({ id }: { id: string }) {
       <button className="small" onClick={() => s.set({ dialog: 'flat-look' })} data-testid="flat-looks-map-look">The map's look…</button>
     </div>
   );
+}
+
+/** (D646) A picture kept in the library under a name (its size on the ground with it). */
+async function keepPicture(t: { name: string; props: Record<string, unknown> }): Promise<void> {
+  const name = await store.askText('Keep in the library', 'Name of the picture', t.name || 'Picture', 'Keep');
+  if (!name?.trim()) return;
+  const ground = t.props.on !== 'screen' && !t.props.pin;
+  const id = store.execute((w) => savePicture(w, name, String(t.props.file), ground ? Number(t.props.w) || 0 : 0, ground ? Number(t.props.h) || 0 : 0));
+  if (id) store.result(`Kept “${name.trim()}” in your library.`);
 }
 
 function OwnPicture({ value, onChange }: { value: string; onChange: (file: string) => void }) {

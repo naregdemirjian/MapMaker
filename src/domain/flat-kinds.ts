@@ -30,7 +30,7 @@ export const ROAD_CLASSES: RoadClass[] = [
   { id: 'trees', name: 'Row of trees', width: 5, rank: 0, style: 'hedge', fill: '#6f9f58', minPx: 1, hideBelow: 0.25 },
 ];
 
-export interface Cover { id: string; name: string; fill: string; mark: string; pattern: 'trees' | 'rows' | 'dots' | 'tufts' | 'marsh' | 'rocks' | 'none'; spacing: number; tree?: string; treeEdge?: string; edge?: string; edgeWidth?: number; dash?: number[]; film?: string; /** The close-up (D417): a hedge so wide round its edge, m; a tree every so many metres round its edge. */ hedge?: number; edgeTrees?: number; /** Its colours are the user's: no look recolours it. */ own?: boolean; level?: string }
+export interface Cover { id: string; name: string; fill: string; mark: string; pattern: 'trees' | 'rows' | 'dots' | 'tufts' | 'marsh' | 'rocks' | 'picture' | 'none'; spacing: number; /** (D646) The picture of the pattern 'picture' (a project file), repeated every `spacing` metres. */ tile?: string; tree?: string; treeEdge?: string; edge?: string; edgeWidth?: number; dash?: number[]; film?: string; /** The close-up (D417): a hedge so wide round its edge, m; a tree every so many metres round its edge. */ hedge?: number; edgeTrees?: number; /** Its colours are the user's: no look recolours it. */ own?: boolean; level?: string }
 export const COVERS: Cover[] = [
   { id: 'wood', name: 'Wood', fill: '#cfe2b6', mark: '#7da462', pattern: 'trees', spacing: 11, tree: '#a9cc8d', treeEdge: '#6c9856', film: '#1e3524' },
   { id: 'pine', name: 'Pine wood', fill: '#c4dab4', mark: '#5f8a55', pattern: 'trees', spacing: 8, tree: '#8fb87f', treeEdge: '#4f7d48', film: '#1a3122' },
@@ -282,16 +282,19 @@ export function resetKind(world: World, block: KindBlock, id: string): CommandRe
 
 // ------------------------------------------------------------------------------------------------ the library, and packs (D393)
 
-/** A pack: a library in one file, to bring into another project. (Kinds today; stamps, recipes, looks and names later.) */
+/** A pack: a library in one file, to bring into another project: kinds, and what else was saved. */
 export const PACK_KIND = 'mapmaker-pack';
 export interface Pack {
-  kind: typeof PACK_KIND; version: 1; name: string;
+  /** Version 2 (D646): the files its pictures and patterns use go with it. A pack of version 1 is read as before. */
+  kind: typeof PACK_KIND; version: 1 | 2; name: string;
   kinds: Array<{ block: KindBlock; id: string; name: string; settings: Record<string, unknown> }>;
   /** What else was saved (D396): stamps and layouts, each as it is kept. */
   saved?: Array<{ block: SavedBlock; id: string; name: string; props: Record<string, unknown> }>;
+  /** (D646) The project files it uses (pictures, own symbols, picture patterns), by their name, in base 64. */
+  files?: Array<{ name: string; data: string }>;
 }
-/** The other things a library keeps beside kinds, as rows of the same table: stamps (D396), layouts (D394), Fill's templates (D403), lists of names (D412) and looks (D413). */
-export const SAVED_BLOCKS = ['stamp', 'layout', 'recipe', 'names', 'look'] as const;
+/** The other things a library keeps beside kinds, as rows of the same table: stamps (D396), layouts (D394), Fill's templates (D403), lists of names (D412), looks (D413), and (D646) starts of the user's own and pictures. */
+export const SAVED_BLOCKS = ['stamp', 'layout', 'recipe', 'names', 'look', 'start', 'picture'] as const;
 export type SavedBlock = (typeof SAVED_BLOCKS)[number];
 const isSaved = (b: unknown): b is SavedBlock => (SAVED_BLOCKS as readonly unknown[]).includes(b);
 /** A project's library as a pack: the kinds the user made, and the app's kinds as the user changed them. */
@@ -320,7 +323,9 @@ export function packFrom(json: unknown): Pack | null {
     .map((x) => ({ block: x.block, id: x.id, name: cleanName(x.name), settings: { ...x.settings } }));
   const saved = (Array.isArray(j.saved) ? j.saved : []).filter((x) => x && isSaved(x.block) && typeof x.id === 'string' && /^[\w-]{1,40}$/.test(x.id) && typeof x.name === 'string' && cleanName(x.name) && x.props && typeof x.props === 'object' && !Array.isArray(x.props))
     .map((x) => ({ block: x.block, id: x.id, name: cleanName(x.name).slice(0, 60), props: x.props }));
-  return { kind: PACK_KIND, version: 1, name: typeof j.name === 'string' ? cleanName(j.name) : 'Library', kinds, ...(saved.length ? { saved } : {}) };
+  const files = (Array.isArray(j.files) ? j.files : []).filter((x) => x && typeof x.name === 'string' && /^[a-f0-9]{24}\.[a-z0-9]{2,5}$/.test(x.name) && typeof x.data === 'string' && x.data.length > 0)
+    .map((x) => ({ name: x.name, data: x.data }));
+  return { kind: PACK_KIND, version: files.length ? 2 : 1, name: typeof j.name === 'string' ? cleanName(j.name) : 'Library', kinds, ...(saved.length ? { saved } : {}), ...(files.length ? { files } : {}) };
 }
 /**
  * Bring a pack into a project (one undo step): a kind the project does not have is added; one it has (the same

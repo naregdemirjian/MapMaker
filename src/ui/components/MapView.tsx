@@ -21,6 +21,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FrameMeter } from '../frame-meter.ts';
 import { useLive, useStore, store } from '../store.ts';
 import { OwnMapSigns } from './OwnMapSigns.tsx';
+import { MapFrames } from './MapFrames.tsx';
 import { MAP_DRAG_TYPE, placeAt, ownMapsHere, openOwnMap, linkDropped, placesCanHaveMaps } from '../own-maps.ts';
 import { brushKey } from '../sculpt-brush.ts';
 import { controlsKey } from '../keys.ts';
@@ -2630,6 +2631,7 @@ export function MapView() {
       {/* (flatcity-42, D574) What is done most to the thing chosen, beside it on the map. */}
       {!presentation && !quiet && !side && <FlatChosenBar view={view} frame={frame} />}
       {!presentation && <WorkYearBadge />}
+      {!presentation && !lookOnly && !side && <MapFrames view={view} frame={frame} />}
       {!presentation && !lookOnly && !side && <OwnMapSigns view={view} frame={frame} />}
       {!presentation && !quiet && <FlatSideView />}
       {!presentation && !quiet && <EmptySheetLine />}

@@ -3,16 +3,20 @@
 // in the order of its group, each group a pass of its own (so exports give the same layers by the same names).
 // Everything is kept in plan metres and laid on the view by one straight transform (the plan is the gnomonic
 // projection times the hidden sphere's radius, D44).
+import { locatorNow, type Locator } from './locator-cache.ts';
+import { linkOf } from '../domain/links.ts';
 import type { World } from '../world-model/world.ts';
 import type { View } from './camera.ts';
 import { paintRegionNow } from './blocks.ts';
-import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, indexWidth, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
 import { gridStep } from '../domain/flat-marks.ts';
+import { indexOf, colLetter, type IndexEntry } from '../domain/flat-index.ts';
+import { slopeField, hachuresIn, hachureSpacing, hachureBlur, type SlopeField } from '../domain/flat-hachures.ts';
 import { heightStep, shadowOf, lightOf as lightFrom, HEIGHT_STEPS, TILT } from '../domain/flat-skyline.ts';
 import { closeUpOf, laneLines, closePlaces, closeSpots, roofOf, roofOfKind, edgeSpots, insetRing, type CloseUp } from '../domain/flat-close.ts';
 import { symbolPaths } from './flat-symbols.ts';
@@ -176,6 +180,8 @@ function ghostOf(c: CanvasRenderingContext2D): CanvasRenderingContext2D {
 export class FlatPainter {
   private ground = new Map<string, GroundPicture>();
   private groundKept = new Map<string, GroundPicture>();
+  /** (D639) The hachures of the ground drawn: its steep slope, and its strokes by tile (a Path2D of wedges), made as seen. */
+  private hach: { key: string; fields: Map<number, SlopeField>; tiles: Map<string, { path: Path2D; used: number }>; stale: Map<string, { path: Path2D; used: number }>; wanted: Map<string, () => void>; timer: ReturnType<typeof setTimeout> | null; clock: number } | null = null;
   /** Set while sending to other software (D384): only this layer or part is drawn (hidden layers too). */
   only: FlatOnly | null = null;
   /** (D634) Photo pins left undrawn: a web page draws them itself, at one size whatever the zoom. */
@@ -576,6 +582,75 @@ export class FlatPainter {
     return gp;
   }
 
+  /**
+   * (D639) Hachures: wedges down the slope, drawn in the plan's transform. Made by tiles of 128 strokes' spacing, at a
+   * spacing of a cell times a power of two (some 4 to 5 pixels), kept while the heights stay; on the screen some 10 ms
+   * of making a drawing and the rest between drawings (the tiles of the next spacing up or down, or of the heights
+   * before, stand in meanwhile); for a picture made of the map, all at once.
+   */
+  private drawHachures(c: CanvasRenderingContext2D, hs: Heights, sea: number, pal: FlatPalette, x: PlanXform, vb: BBox): void {
+    const key = `${hs.key}|${sea}`;
+    let H = this.hach;
+    if (!H || H.key !== key) {
+      // (Another ground: what was made stands in until the new is made, so sculpting does not blink.)
+      const stale = H ? new Map([...H.stale, ...H.tiles]) : new Map();
+      if (H?.timer) clearTimeout(H.timer);
+      H = this.hach = { key, fields: new Map(), tiles: new Map(), stale, wanted: new Map(), timer: null, clock: H?.clock ?? 0 };
+    }
+    const hh = H, stamp = ++hh.clock, exact = this.mediaChannel === 'export' && !this.sketch, t0 = performance.now();
+    const W0 = hs.x0, N0 = hs.y0 - hs.rows * hs.cell, E0 = hs.x0 + hs.cols * hs.cell, S0 = hs.y0;
+    // (A very large picture of a large map: strokes farther apart rather than thousands of tiles.)
+    let s = Math.max(hs.cell / 4, hachureSpacing(hs.cell, 1 / x.a));
+    while (((Math.min(vb[2], E0) - Math.max(vb[0], W0)) / (s * 128) + 2) * ((Math.min(vb[3], S0) - Math.max(vb[1], N0)) / (s * 128) + 2) > 400) s *= 2;
+    const T = s * 128, pad = s * 4;
+    let field = hh.fields.get(s);
+    if (!field) hh.fields.set(s, (field = slopeField(hs, sea, hachureBlur(s, hs.cell))));
+    const fieldS = field;
+    const i0 = Math.floor((Math.max(vb[0], W0) - pad - W0) / T), i1 = Math.floor((Math.min(vb[2], E0) + pad - W0) / T);
+    const j0 = Math.floor((Math.max(vb[1], N0) - pad - N0) / T), j1 = Math.floor((Math.min(vb[3], S0) + pad - N0) / T);
+    if (i1 < i0 || j1 < j0) return;
+    const idOf = (sp: number, i: number, j: number) => `${sp}|${i}|${j}`;
+    c.save();
+    c.fillStyle = pal.ink; c.globalAlpha *= 0.82;
+    for (let j = Math.max(0, j0); j <= j1; j++) for (let i = Math.max(0, i0); i <= i1; i++) {
+      const id = idOf(s, i, j);
+      let tile = hh.tiles.get(id);
+      const make = () => {
+        if (this.hach !== hh) return;
+        const box: [number, number, number, number] = [W0 + i * T, N0 + j * T, W0 + (i + 1) * T, N0 + (j + 1) * T];
+        const st = hachuresIn(hs, fieldS, sea, s, box), p = new Path2D(), a = st.strokes;
+        for (let k = 0; k < st.count * 5; k += 5) {
+          const dx = a[k + 2] - a[k], dy = a[k + 3] - a[k + 1], l = Math.hypot(dx, dy) || 1, nx = (-dy / l) * a[k + 4] * 0.5, ny = (dx / l) * a[k + 4] * 0.5;
+          p.moveTo(a[k] + nx, a[k + 1] + ny); p.lineTo(a[k + 2] + nx * 0.55, a[k + 3] + ny * 0.55); p.lineTo(a[k + 2] - nx * 0.55, a[k + 3] - ny * 0.55); p.lineTo(a[k] - nx, a[k + 1] - ny); p.closePath();
+        }
+        const made = { path: p, used: hh.clock };
+        hh.tiles.set(id, made); hh.stale.delete(id);
+        return made;
+      };
+      if (!tile) { if (exact || performance.now() - t0 < 10) tile = make(); else hh.wanted.set(id, make); }
+      if (tile) { tile.used = stamp; c.fill(tile.path); continue; }
+      // Meanwhile: the same tile of the heights before, or the tile of twice the spacing that holds it, or the four of half.
+      const old = hh.stale.get(id) ?? hh.tiles.get(idOf(s * 2, i >> 1, j >> 1)) ?? hh.stale.get(idOf(s * 2, i >> 1, j >> 1));
+      if (old) { c.fill(old.path); continue; }
+      for (let q = 0; q < 4; q++) { const k = hh.tiles.get(idOf(s / 2, 2 * i + (q & 1), 2 * j + (q >> 1))); if (k) c.fill(k.path); }
+    }
+    c.restore();
+    if (hh.wanted.size && !hh.timer && typeof setTimeout === 'function') {
+      const step = () => {
+        hh.timer = null;
+        if (this.hach !== hh) return;
+        const s0 = performance.now();
+        while (hh.wanted.size && performance.now() - s0 < 20) { const [id, mk] = hh.wanted.entries().next().value!; hh.wanted.delete(id); mk(); }
+        if (hh.wanted.size) hh.timer = setTimeout(step, 0);
+        else { this.tilesEpoch++; this.onTiles?.(); }
+      };
+      hh.timer = setTimeout(step, 0);
+    }
+    // (The tiles longest unused go when there are many; those of the heights before as soon as nothing needs them.)
+    if (hh.tiles.size > 300) { const old = [...hh.tiles].sort((a, b) => a[1].used - b[1].used); for (const [k] of old.slice(0, hh.tiles.size - 240)) hh.tiles.delete(k); }
+    if (!hh.wanted.size) hh.stale.clear();
+  }
+
   /** (D631) The drawing grid: fine lines at round lengths, every fifth stronger, over the map's rectangle. */
   private drawGrid(c: CanvasRenderingContext2D, f: FlatSettings, pal: FlatPalette, x: PlanXform, view: View): void {
     const W = f.width / 2, H = f.height / 2, step = gridStep(1 / x.a, 56, f.unit);
@@ -638,6 +713,7 @@ export class FlatPainter {
     c.save();
     c.transform(x.a, 0, 0, -x.a, x.e, x.f);
     c.lineJoin = 'round';
+    if (f.marks.hachures && !part) this.drawHachures(c, hs, g.sea, pal, x, vb);
     // (Sent apart, D384: the contours whether shown or not, so that the other software can show them.)
     const contoursOn = g.contours || part === 'contours';
     if (part !== 'heights') for (const l of lines) {
@@ -774,7 +850,15 @@ export class FlatPainter {
       c.clip(p);
       const spacing = Number(t.props.spacing ?? cov.spacing);
       // Patterns and scattered symbols, where they would show (a tree of 1.2 px or more).
-      if (cov.pattern === 'rows') {
+      if (cov.pattern === 'picture') {
+        // (D646) A picture of the user's own, repeated every `spacing` metres, fixed to the ground (it does not swim as
+        // the map moves); too small to see (under 2 px a repeat): the colour alone.
+        const img = cov.tile ? imageNow(cov.tile) : null, wide = (img as HTMLImageElement | null)?.naturalWidth || 0, tall = (img as HTMLImageElement | null)?.naturalHeight || 0;
+        if (img && wide > 0 && tall > 0 && spacing * x.a >= 2) {
+          const pat = c.createPattern(img as CanvasImageSource, 'repeat');
+          if (pat) { const k = (spacing * x.a) / wide; pat.setTransform(new DOMMatrix([k, 0, 0, k, x.e, x.f])); c.fillStyle = pat; c.fill(p); }
+        }
+      } else if (cov.pattern === 'rows') {
         const rows = fieldRows(t, spacing);
         if (spacing * x.a >= 2.5) {
           c.strokeStyle = ink; c.lineWidth = 0.7;
@@ -1366,6 +1450,90 @@ export class FlatPainter {
 
   // ---------------------------------------------------------------------------------------------- the sheet
 
+  /**
+   * (D637) The index in the box (x0, y0)–(x1, y1): "Streets" then "Places", each name with its squares at the right,
+   * in one column, or two when it is long (the letters smaller down to 60 %); what does not fit is said as a count
+   * ("and 12 more: in the index file").
+   */
+  private indexCache: { key: string; entries: IndexEntry[] } | null = null;
+  /** The index of the things shown, kept while nothing it reads changes (the sheet is drawn at every frame). */
+  private indexFor(world: World, spaceId: string, f: FlatSettings, things: readonly Thing[]): IndexEntry[] {
+    const key = `${spaceId}|${things.length}|${world.tableRevision('flat_thing')}|${world.tableRevision('flat_chunk')}|${world.tableRevision('map_space')}`;
+    if (this.indexCache?.key !== key) this.indexCache = { key, entries: indexOf(things, f) };
+    return this.indexCache.entries;
+  }
+
+  private drawIndex(c: CanvasRenderingContext2D, entries: readonly IndexEntry[], x0: number, y0: number, x1: number, y1: number, m: number, ink: string): void {
+    const base = Math.max(8, m * 0.2), head = base * 1.6;
+    c.save();
+    c.fillStyle = ink; c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.font = `600 ${base * 1.25}px "Georgia", serif`;
+    c.fillText('Index', x0, y0 + base * 0.8);
+    const top = y0 + base * 2;
+    if (!entries.length) { c.font = `italic ${base}px "Georgia", serif`; c.fillText('(nothing has a name yet)', x0, top + base); c.restore(); return; }
+    // The rows: a heading before each section.
+    type Row = { head?: string; e?: IndexEntry };
+    const rows: Row[] = [];
+    let last = '';
+    for (const e of entries) { if (e.section !== last) { rows.push({ head: e.section }); last = e.section; } rows.push({ e }); }
+    let scale = 1, cols = 1, fit = rows.length;
+    for (const s of [1, 0.9, 0.8, 0.7, 0.6]) {
+      scale = s;
+      const per = Math.max(1, Math.floor((y1 - top) / (base * s * 1.45)));
+      if (rows.length <= per) { cols = 1; fit = rows.length; break; }
+      if (rows.length <= 2 * per) { cols = 2; fit = rows.length; break; }
+      cols = 2; fit = 2 * per - 1;
+    }
+    const fs = base * scale, rh = fs * 1.45, per = Math.max(1, Math.floor((y1 - top) / rh)), gap = fs * 1.2, colW = (x1 - x0 - (cols - 1) * gap) / cols;
+    const shown = fit < rows.length ? rows.slice(0, fit) : rows;
+    const more = fit < rows.length ? rows.slice(fit).filter((r) => r.e).length : 0;
+    const fitText = (text: string, w: number) => { if (c.measureText(text).width <= w) return text; let t = text; while (t.length > 1 && c.measureText(`${t}…`).width > w) t = t.slice(0, -1); return `${t}…`; };
+    shown.forEach((r, i) => {
+      const col = Math.floor(i / per), x = x0 + col * (colW + gap), y = top + (i % per) * rh + rh / 2;
+      if (r.head) { c.font = `600 ${fs}px "Inter", system-ui, sans-serif`; c.textAlign = 'left'; c.fillStyle = ink; c.fillText(r.head.toUpperCase(), x, y); return; }
+      c.font = `${fs}px "Inter", system-ui, sans-serif`;
+      c.textAlign = 'right'; const refW = c.measureText(r.e!.ref).width; c.fillText(r.e!.ref, x + colW, y);
+      c.textAlign = 'left'; c.fillText(fitText(r.e!.name, colW - refW - fs * 0.6), x, y);
+    });
+    if (more) { c.font = `italic ${fs}px "Inter", system-ui, sans-serif`; c.textAlign = 'left'; const i = shown.length; c.fillText(`and ${more.toLocaleString('en')} more: in the index file`, x0 + Math.floor(i / per) * (colW + gap), top + (i % per) * rh + rh / 2); }
+    c.restore();
+  }
+
+  /** (D643) A sheet's locator in the map's top left corner: the wider map's picture, framed, this map's outline in red. */
+  private drawLocator(c: CanvasRenderingContext2D, loc: Locator, L: number, T: number, Rr: number, B: number, m: number, ink: string, name: string): void {
+    const pw = loc.picture.width, ph = loc.picture.height;
+    if (!pw || !ph) return;
+    const lw = Math.max(40, Math.min((Rr - L) * 0.26, ((B - T) * 0.34 * pw) / ph)), lh = (lw * ph) / pw, k = lw / pw;
+    const x0 = L + m * 0.22, y0 = T + m * 0.22;
+    c.save();
+    c.fillStyle = '#ffffff'; c.fillRect(x0 - 2, y0 - 2, lw + 4, lh + 4);
+    c.drawImage(loc.picture, x0, y0, lw, lh);
+    c.beginPath(); c.rect(x0, y0, lw, lh); c.clip();
+    let a = Infinity, b = Infinity, cx = -Infinity, cy = -Infinity;
+    for (let i = 0; i + 1 < loc.ring.length; i += 2) { a = Math.min(a, loc.ring[i]); cx = Math.max(cx, loc.ring[i]); b = Math.min(b, loc.ring[i + 1]); cy = Math.max(cy, loc.ring[i + 1]); }
+    c.strokeStyle = '#d7261e'; c.fillStyle = 'rgba(215,38,30,0.18)'; c.lineJoin = 'round';
+    if (loc.ring.length >= 6 && Math.max(cx - a, cy - b) * k >= 7) {
+      c.lineWidth = Math.max(1.5, lw * 0.008);
+      c.beginPath();
+      for (let i = 0; i + 1 < loc.ring.length; i += 2) { const px = x0 + loc.ring[i] * k, py = y0 + loc.ring[i + 1] * k; if (i) c.lineTo(px, py); else c.moveTo(px, py); }
+      c.closePath(); c.fill(); c.stroke();
+    } else if (loc.ring.length >= 2) {
+      // (Too small to show as a frame: a dot in a ring.)
+      const px = x0 + ((a + cx) / 2) * k, py = y0 + ((b + cy) / 2) * k, r = Math.max(4, lw * 0.03);
+      c.lineWidth = Math.max(1.5, lw * 0.01);
+      c.beginPath(); c.arc(px, py, r, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = '#d7261e'; c.beginPath(); c.arc(px, py, r * 0.35, 0, Math.PI * 2); c.fill();
+    }
+    if (name) {
+      const fs = Math.max(8, Math.min(m * 0.17, lw * 0.07));
+      c.font = `600 ${fs}px "Inter", system-ui, sans-serif`; c.textAlign = 'left'; c.textBaseline = 'bottom';
+      c.lineWidth = fs * 0.28; c.strokeStyle = 'rgba(255,255,255,0.85)'; c.strokeText(name, x0 + fs * 0.4, y0 + lh - fs * 0.3);
+      c.fillStyle = '#1d1d1d'; c.fillText(name, x0 + fs * 0.4, y0 + lh - fs * 0.3);
+    }
+    c.restore();
+    c.strokeStyle = ink; c.lineWidth = Math.max(1, m * 0.02); c.strokeRect(x0 - 2, y0 - 2, lw + 4, lh + 4);
+  }
+
   private drawSheet(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, f: FlatSettings, things: readonly Thing[], pal: FlatPalette, x: PlanXform): void {
     const sh = f.sheet, W = f.width / 2, H = f.height / 2, long = Math.max(f.width, f.height);
     const m = long * SHEET_MARGIN * x.a; // the margin, px
@@ -1374,19 +1542,21 @@ export class FlatPainter {
     // The margin of paper round the map (sheetBox), the neat line and the outer frame; the title above the map, the
     // scale bar and the legend below it, inside the frame (D386).
     c.fillStyle = sheetPaper(pal);
-    c.beginPath(); c.rect(L - m, T - m * SHEET_TOP, Rr - L + 2 * m, B - T + m * (SHEET_TOP + SHEET_BOTTOM)); c.rect(L, T, Rr - L, B - T); c.fill('evenodd');
+    // (D637) With the index on, the paper reaches further to the right, for its column.
+    const E = indexWidth(f) * x.a;
+    c.beginPath(); c.rect(L - m, T - m * SHEET_TOP, Rr - L + 2 * m + E, B - T + m * (SHEET_TOP + SHEET_BOTTOM)); c.rect(L, T, Rr - L, B - T); c.fill('evenodd');
     if (sh.frame) {
       c.strokeStyle = pal.frame; c.lineWidth = Math.max(1, m * 0.02); c.strokeRect(L, T, Rr - L, B - T);
-      c.lineWidth = Math.max(1.5, m * 0.05); c.strokeRect(L - m * 0.5, T - m * 1.1, Rr - L + m, B - T + m * 2.1);
+      c.lineWidth = Math.max(1.5, m * 0.05); c.strokeRect(L - m * 0.5, T - m * 1.1, Rr - L + m + E, B - T + m * 2.1);
     }
     const ink = pal.paper === '#1f3b57' ? '#2b2620' : pal.ink;
     // A grid of letters and numbers along the edges.
-    if (sh.grid) {
+    if (sh.grid || sh.index) {
       const step = roundLength(long / 8, f.unit).metres;
       c.strokeStyle = 'rgba(60,60,60,0.35)'; c.lineWidth = 0.8; c.fillStyle = ink;
       c.font = `${Math.max(8, m * 0.16)}px "Inter", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
       let k = 0;
-      for (let gx = -W; gx < W - 1e-6; gx += step, k++) { const px = x.e + gx * x.a; if (k) { c.beginPath(); c.moveTo(px, T); c.lineTo(px, B); c.stroke(); } c.fillText(String.fromCharCode(65 + (k % 26)), px + (step * x.a) / 2, T - m * 0.25); }
+      for (let gx = -W; gx < W - 1e-6; gx += step, k++) { const px = x.e + gx * x.a; if (k) { c.beginPath(); c.moveTo(px, T); c.lineTo(px, B); c.stroke(); } c.fillText(colLetter(k), px + (step * x.a) / 2, T - m * 0.25); }
       k = 0;
       for (let gy = H; gy > -H + 1e-6; gy -= step, k++) { const py = x.f - gy * x.a; if (k) { c.beginPath(); c.moveTo(L, py); c.lineTo(Rr, py); c.stroke(); } c.fillText(String(k + 1), L - m * 0.25, py + (step * x.a) / 2); }
     }
@@ -1417,6 +1587,13 @@ export class FlatPainter {
       c.font = `600 ${Math.max(8, s * 0.32)}px "Inter", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText('N', 0, -s * 0.52);
       c.restore();
     }
+    // (D643) The locator: the wider map small, at the top left of the map, with this map's outline on it.
+    if (sh.locator) {
+      const loc = locatorNow(world, spaceId);
+      if (loc) this.drawLocator(c, loc, L, T, Rr, B, m, ink, linkOf(world, world.get('map_space', spaceId))?.on.name ?? '');
+    }
+    // (D637) The index: the streets and places with their squares, in a column at the right of the map.
+    if (sh.index && E > 0) this.drawIndex(c, this.indexFor(world, spaceId, f, things), Rr + m * 0.8, T, Rr + m * 0.5 + E - m * 0.3, B, m, ink);
     // The legend, made from what the map shows, at the bottom right under the map.
     if (sh.legend) {
       const items = legendItems(things, f);
@@ -1700,7 +1877,7 @@ function legendItems(things: readonly Thing[], f: FlatSettings): Array<{ name: s
   for (const k of [...lines.filter((e) => e.starter).reverse(), ...lines.filter((e) => !e.starter)].map((e) => e.kind)) if (roads.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h, pal) => { c.save(); c.lineCap = 'butt'; c.strokeStyle = k.casing ?? pal.roadCasing; c.lineWidth = h * 0.8; c.beginPath(); c.moveTo(x, y + h / 2); c.lineTo(x + w, y + h / 2); c.stroke(); if (k.style === 'road') { c.strokeStyle = k.fill; c.lineWidth = h * 0.5; c.stroke(); } if (k.style === 'dash') { c.strokeStyle = pal.paper; c.lineWidth = h * 0.85; c.setLineDash([2, 3]); c.stroke(); } c.restore(); } });
   if (buildings) out.push({ name: 'Buildings', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.building; c.fillRect(x + w * 0.2, y, w * 0.6, h); } });
   if (landmarks) out.push({ name: 'Landmarks', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.landmark; c.fillRect(x + w * 0.2, y, w * 0.6, h); } });
-  for (const k of kindsInUse().all('area')) if (covers.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h) => { c.fillStyle = k.fill; c.fillRect(x, y, w, h); c.strokeStyle = k.mark; c.lineWidth = 0.6; c.strokeRect(x, y, w, h); if (k.pattern === 'trees') { c.fillStyle = k.tree ?? '#a6c98c'; for (const dx of [0.25, 0.6]) { c.beginPath(); c.arc(x + w * dx, y + h / 2, h * 0.28, 0, Math.PI * 2); c.fill(); } } } });
+  for (const k of kindsInUse().all('area')) if (covers.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h) => { c.fillStyle = k.fill; c.fillRect(x, y, w, h); c.strokeStyle = k.mark; c.lineWidth = 0.6; c.strokeRect(x, y, w, h); if (k.pattern === 'trees') { c.fillStyle = k.tree ?? '#a6c98c'; for (const dx of [0.25, 0.6]) { c.beginPath(); c.arc(x + w * dx, y + h / 2, h * 0.28, 0, Math.PI * 2); c.fill(); } } const img = k.pattern === 'picture' && k.tile ? imageNow(k.tile) : null; if (img) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); const s = Math.max(w, h); c.drawImage(img, x, y, s, s * (img.naturalHeight / Math.max(1, img.naturalWidth))); c.restore(); c.strokeRect(x, y, w, h); } } });
   if (rivers) out.push({ name: 'River', draw: (c, x, y, w, h, pal) => { c.strokeStyle = pal.bank; c.lineWidth = h * 0.35; c.beginPath(); c.moveTo(x, y + h * 0.7); c.quadraticCurveTo(x + w / 2, y, x + w, y + h * 0.5); c.stroke(); } });
   if (lakes) out.push({ name: 'Lake', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.water; c.strokeStyle = pal.bank; c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); c.fill(); c.stroke(); } });
   if (f.ground?.contours) out.push({ name: `Contours${f.ground.interval ? ` every ${Math.round(f.ground.interval / fieldUnit(f.unit).metres * 100) / 100} ${fieldUnit(f.unit).short}` : ''}`, draw: (c, x, y, w, h, pal) => { c.strokeStyle = pal.contour; c.lineWidth = 0.8; for (const k of [0.25, 0.6, 0.95]) { c.beginPath(); c.moveTo(x, y + h * k); c.quadraticCurveTo(x + w / 2, y + h * (k - 0.3), x + w, y + h * k); c.stroke(); } } });

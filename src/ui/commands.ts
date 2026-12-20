@@ -143,6 +143,8 @@ export const COMMANDS: Command[] = [
   { id: 'flat-send', name: 'Send to…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-send') },
   // (The flat maps' later step 2) GeoJSON, DXF, SVG and PSD files brought in as the map's things.
   { id: 'flat-bring', name: 'Bring in drawings and data…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-bring') },
+  // (D640) The round trip: pictures edited in other programs and files sent and kept linked.
+  { id: 'flat-linked', name: 'Linked files…', enabled: (s) => !!s.projectId && !!s.world, run: dialog('flat-linked') },
   // (D909, the Galaxy Studio's step 6a) Galaxy maps too, where they are drawn in 3D: the galaxy through the final path.
   { id: 'export-poster', name: 'Export a poster…', enabled: (s) => !!s.world && !!space(s) && (!isSpaceMap(space(s)) || galaxyPosters(s)), run: dialog('poster') },
   // (session-23) The films, posters and data exported, found from any page (before, only right after an export).
@@ -314,7 +316,7 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s: AppStore) => boolean }> = [
   // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
-  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'show-exports', '-', 'prepare-heights'] },
+  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states'] },
   // (shell-76) Delete this map at the foot, set apart, in red.

@@ -9,7 +9,7 @@ import { useLive, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { assetUrl } from '../../render-engine/assets.ts';
 import * as cmd from '../../domain/commands.ts';
-import { storiesOf, createStory, createStoryWith, DEFAULT_PAGE, renameStory, deleteStory, sectionsFromEras, type StoryItem, type StoryEnd, type StorySettings, type EventLook, type LineLook, type StorySection } from '../../domain/story.ts';
+import { storiesOf, createStory, createStoryWith, DEFAULT_PAGE, withDirection, withWrap, renameStory, deleteStory, sectionsFromEras, type StoryItem, type StoryEnd, type StorySettings, type EventLook, type LineLook, type StorySection } from '../../domain/story.ts';
 import { DateField } from '../inputs.tsx';
 import { instant } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
@@ -189,7 +189,7 @@ export function StoryDesignPanel() {
       <button className="small" title="Save as a picture (reference pictures left out), into the project's exports" onClick={(e) => {
         // (D577, storyline-47, -48, -51) The size of the picture said and chosen, the part in view or the whole, and
         // a drawing's words as pictures that look the same anywhere.
-        const laid = store.storyLaid, whole = laid ? `${Math.round(laid.width + 56).toLocaleString('en')} × ${Math.round(laid.height + 56).toLocaleString('en')}` : '';
+        const laid = store.storyLaid, dw = laid?.drawn?.w ?? laid?.width ?? 0, dh = laid?.drawn?.h ?? laid?.height ?? 0, whole = laid ? `${Math.round(dw + 56).toLocaleString('en')} × ${Math.round(dh + 56).toLocaleString('en')}` : '';
         const view = laid ? `${Math.round(laid.view.w).toLocaleString('en')} × ${Math.round(laid.view.h).toLocaleString('en')}` : '';
         openMenu(below(e), [
           { heading: 'The whole story line' },
@@ -261,6 +261,9 @@ export function StoryDesignPanel() {
             <Row label="A line for" tip="Each who takes part: a line for each country, character or name ticked in an event's Properties (Who takes part); an event with several is on each of their lines, joined"><select value={settings.lines} onChange={(e) => { const v = e.target.value as StorySettings['lines']; changeStory((x) => ({ ...x, lines: v, ...(v === 'takesPart' ? { meet: x.meet ?? true } : {}) }), v === 'takesPart' ? 'A line for each who takes part' : 'A line per group'); }} data-testid="sd-lines"><option value="one">The whole story</option><option value="groups">Each group</option><option value="takesPart">Each who takes part</option></select></Row>
             {settings.lines !== 'one' && <Row label="Where lines share a stop" tip="They meet: the lines come together into one stop and part after it (lines that meet often are put side by side). They stay apart, bridged: each line has the stop, joined across"><select value={settings.meet ? 'meet' : 'bridge'} onChange={(e) => { const v = e.target.value === 'meet'; changeStory((x) => ({ ...x, meet: v }), v ? 'Story line: lines meet' : 'Story line: lines bridged'); }} data-testid="sd-meet"><option value="meet">They meet</option><option value="bridge">They stay apart, bridged</option></select></Row>}
             <Row label="Spacing" tip="True to time, long gaps squeezed: true distances, but a long quiet stretch given little room (and marked)"><select value={settings.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as StorySettings['ruler'] }), 'Spacing of the story line')} data-testid="sd-ruler"><option value="even">Even, in order</option><option value="time">True to time</option><option value="squeezed">True to time, long gaps squeezed</option></select></Row>
+            {/* (D636) Time across or down the page; a long line wrapped onto rows (down: columns), like text. */}
+            <Row label="Time runs" tip="Downwards: time runs down the page, names left and right of the lines"><select value={settings.direction === 'down' ? 'down' : 'across'} onChange={(e) => { const d = e.target.value === 'down'; changeStory((x) => withDirection(x, d), d ? 'Story line downwards' : 'Story line across'); }} data-testid="sd-direction"><option value="across">Across</option><option value="down">Downwards</option></select></Row>
+            <Row label="A long line" tip={`Wrapped: it goes on in the next ${settings.direction === 'down' ? 'column' : 'row'}, like text (saved on a page, as many as fill the page best)`}><select value={settings.wrap ? 'wrap' : 'one'} onChange={(e) => { const w = e.target.value === 'wrap'; changeStory((x) => withWrap(x, w), w ? 'Story line wrapped' : 'Story line in one long line'); }} data-testid="sd-wrap"><option value="one">Goes on (scroll to see it)</option><option value="wrap">{settings.direction === 'down' ? 'Wrapped onto columns' : 'Wrapped onto rows'}</option></select></Row>
             <Row label="Other versions of events" tip="Events kept as other versions in alternative timelines (not the one in use)"><select value={settings.variants} onChange={(e) => changeStory((x) => ({ ...x, variants: e.target.value as 'hide' | 'faint' }), 'Story line: other versions')} data-testid="sd-variants"><option value="hide">Left out</option><option value="faint">Shown faint</option></select></Row>
             {hidden.length > 0 && <Row label={`${hidden.length} ${hidden.length === 1 ? 'event' : 'events'} hidden`}><button className="small" onClick={() => changeStory((x) => ({ ...x, looks: Object.fromEntries(Object.entries(x.looks).map(([k, l]) => [k, { ...l, hidden: undefined }])) }), 'Show the hidden events')} data-testid="sd-unhide">Show them again</button></Row>}
             {/* (D522, storyline-64) Each hidden event by name, to show one again. */}
@@ -477,7 +480,9 @@ export function StoryDesignPanel() {
     // (The view's top moves as things are added above: the key goes under the title's own place, not a fixed distance from the top.)
     const title = storyNow(store.world!).items.find((i) => i.kind === 'title');
     const x = laid.ox + 110, y = kind === 'key' && title ? titleBox(title as Extract<StoryItem, { kind: 'title' }>, 0).y1 + 16 : laid.oy + 24;
-    const at = { t: laid.tOf(x), y };
+    // (D636) Down the page or wrapped: at the view's top left as the screen shows it (the key under the title's height).
+    const tb = title ? titleBox(title as Extract<StoryItem, { kind: 'title' }>, 0) : null;
+    const at = (laid.down || (laid.rows ?? 1) > 1) && laid.place ? laid.place(110, 24 + (kind === 'key' && tb ? tb.y1 - tb.y0 + 16 : 0)) : { t: laid.tOf(x), y };
     const it = newItem(kind, at, { z: store.story.step });
     changeStory((x) => ({ ...x, items: [...x.items, it] }), kind === 'title' ? 'Add a title' : 'Add a key');
     store.set({ storyItem: it.id, storyTab: 'chosen', selection: null, multi: null });

@@ -8,7 +8,12 @@ export type FontId = 'sans' | 'serif' | 'oldstyle' | 'mono' | 'narrow' | 'rounde
 
 export interface StoryStyle {
   canvas: { background: string; picture: string; pictureOpacity: number; pictureFit: 'cover' | 'tile' | 'stretch'; playhead: boolean; gaps: boolean };
-  layout: { place: 'alternate' | 'above' | 'below'; laneGap: number; lineGap: number; bendLength: number; lineNames: boolean };
+  /**
+   * (D642) `form`: the shape of the look. Lines: names above and below the stops (as before). Columns: text beside each
+   * line, all on one side (down the page: at the right), cards as bare text. Bars: a lasting event as a bar with its
+   * name inside (outside, after its end, where the bar is too short). Missing in kept story lines: lines.
+   */
+  layout: { form: 'lines' | 'columns' | 'bars'; place: 'alternate' | 'above' | 'below'; laneGap: number; lineGap: number; bendLength: number; lineNames: boolean };
   lines: { width: number; strandWidth: number; bend: Bend; curve: number; corner: number; cap: 'round' | 'butt' | 'square'; dash: 'solid' | 'dashed' | 'dotted'; opacity: number; colorBy: 'group' | 'one'; color: string; glow: number; ends: 'none' | 'arrow' | 'dot' };
   stops: { shape: StopShape; size: number; outline: number; fill: 'background' | 'solid' | 'own'; colorBy: 'type' | 'line' | 'one'; color: string; fillColor: string };
   names: { font: FontId; size: number; weight: 'normal' | 'bold'; color: string; upper: boolean; maxWidth: number; stem: number; stemShow: boolean; stemColor: string; dates: boolean; dateSize: number; dateColor: string; dateFirst: boolean; italic: boolean };
@@ -22,7 +27,7 @@ export interface StoryStyle {
 /** What the look starts as: the app's dark colours. */
 export const DEFAULT_STYLE: StoryStyle = {
   canvas: { background: '#10161d', picture: '', pictureOpacity: 0.35, pictureFit: 'cover', playhead: true, gaps: true },
-  layout: { place: 'alternate', laneGap: 14, lineGap: 34, bendLength: 40, lineNames: true },
+  layout: { form: 'lines', place: 'alternate', laneGap: 14, lineGap: 34, bendLength: 40, lineNames: true },
   lines: { width: 4.5, strandWidth: 4, bend: 'smooth', curve: 0.5, corner: 14, cap: 'round', dash: 'solid', opacity: 1, colorBy: 'group', color: '#6b9bd1', glow: 0, ends: 'none' },
   stops: { shape: 'circle', size: 13, outline: 3, fill: 'background', colorBy: 'type', color: '#6b9bd1', fillColor: '#10161d' },
   names: { font: 'sans', size: 13, weight: 'bold', color: '#e8eef4', upper: false, maxWidth: 190, stem: 14, stemShow: true, stemColor: '#ffffff47', dates: true, dateSize: 11, dateColor: '#8a97a6', dateFirst: false, italic: false },
@@ -65,6 +70,12 @@ export const THEMES: Array<{ id: string; name: string; style: StoryStyle }> = [
     cards: { fill: '#0e3152', border: '#d6ecff66', text: '#cfe6ff' }, grounds: { fill: '#d6ecff', opacity: 0.05, border: '#d6ecff55', titleColor: '#ffffff', radius: 0 },
     collapse: { fill: '#0e3152', text: '#ffffff' }, sections: { fill: '#d6ecff', opacity: 0.06, edgeColor: '#d6ecff66', titleColor: '#ffffff' } }) },
 ];
+
+/** (D642) The look's shape (lines, columns, bars) set over the theme; lines, the theme's own, leaves the setting out. */
+export function withForm<S extends { style: Record<string, Record<string, unknown>> }>(s: S, form: StoryStyle['layout']['form']): S {
+  const { form: _f, ...layout } = s.style.layout ?? {};
+  return { ...s, style: { ...s.style, layout: form === 'lines' ? layout : { ...layout, form } } };
+}
 
 /** A look with changes laid over it, section by section; anything missing or of the wrong kind keeps the look's. */
 export function mergeStyle(base: StoryStyle, over: unknown): StoryStyle {
@@ -158,8 +169,10 @@ export const STYLE_SECTIONS: Array<{ id: keyof StoryStyle; name: string; hint: s
     { key: 'titleColor', label: 'Title colour', type: 'color' },
     { key: 'pad', label: 'Room inside', type: 'range', min: 4, max: 60, step: 1, unit: 'px' },
   ] },
-  { id: 'layout', name: 'Layout', hint: 'where names go, spacing', fields: [
-    { key: 'place', label: 'Names', type: 'choice', options: [['alternate', 'Above and below in turn'], ['above', 'All above'], ['below', 'All below']] },
+  { id: 'layout', name: 'Layout', hint: 'shape, where names go, spacing', fields: [
+    { key: 'form', label: 'Shape', type: 'choice', options: [['lines', 'Lines: names above and below'], ['columns', 'Columns: text beside each line'], ['bars', 'Bars: lasting events as bars']],
+      tip: 'Columns: every name and card on one side of its line (down the page, at the right), cards as plain text. Bars: an event that lasts drawn as a bar with its name inside (a life, a reign)' },
+    { key: 'place', label: 'Names', type: 'choice', options: [['alternate', 'Above and below in turn'], ['above', 'All above'], ['below', 'All below']], when: (s) => s.layout.form !== 'columns' },
     { key: 'bendLength', label: 'Length of a bend', type: 'range', min: 8, max: 200, step: 1, unit: 'px' },
     { key: 'laneGap', label: 'Room between side lines', type: 'range', min: 0, max: 120, step: 1, unit: 'px' },
     { key: 'lineGap', label: 'Room between lines', type: 'range', min: 0, max: 200, step: 1, unit: 'px' },
