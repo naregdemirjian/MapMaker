@@ -1321,7 +1321,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 - **The Galaxy Studio, step 6b, 20 December** (D910): a galaxy map's shots through the one final path
   (`presentation/galaxy-frames.ts`): every export of a shot (pictures in PNG or TIFF, MP4 and WebM films, shots joined,
   "Save this frame as a picture…") draws its galaxy at full detail with the samples the shot asks for (Export page ›
-  Output quality › The galaxy: Draft (as today), Quick, Good, Best; absent, Good; told once in a first-day note); one
+  Output quality › The galaxy: Draft (as today), Quick, Good, Best; absent, Good, but Draft for an older shot whose
+  camera moves, every frame a picture of its own; told once in a first-day note); one
   picture a frame, laid in every layer that shows the galaxy (the whole, the background), and a frame whose camera and
   galaxy are the last one's takes it as it is: a still camera draws the galaxy once for the whole shot, one exposure.
   The maps at full detail are painted once an export (`GalaxyVolume.finalAim` aims a begun final picture at the next

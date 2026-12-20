@@ -180,8 +180,8 @@ export interface ShotSettings {
   motionBlur?: import('./motion-blur.ts').MotionBlur;
   /**
    * (D910) A galaxy map's shot: how its galaxy is drawn in exports, through the one final path at full detail with the
-   * samples of Quick, Good or Best, or as each frame's quick picture before step 6b ('draft'). Absent: Good. See
-   * galaxy-frames.ts.
+   * samples of Quick, Good or Best, or as each frame's quick picture before step 6b ('draft'). Absent: Good (Draft where
+   * an older shot's camera moves). See galaxy-frames.ts.
    */
   galaxyDrawing?: import('./galaxy-frames.ts').GalaxyDrawing;
   /**

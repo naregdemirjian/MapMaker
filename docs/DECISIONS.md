@@ -76,10 +76,11 @@ camera, galaxy and look are the last one's takes the picture as it is, so a stil
 the galaxy once for the whole shot, with one exposure; a see-through shot draws its two forms (light as opacity in the
 whole, on the sky in the background). The maps at full detail are painted once an export: `GalaxyVolume.finalAim` aims a
 begun final picture at the next frame's shot (its small copy, glow, exposure and close maps' grid; a close map on the
-same grid kept). An older shot whose camera moves meters each frame from its own small copy; easing between camera keys
-is step 17b's. *The choice* (the plan's "you are told once"): Export page › Output quality › **The galaxy**: Draft (as
-today), Quick, Good, Best (Render…'s samples), on galaxy maps only; absent, Good; a new shot takes the last one's; a
-first-day note says so once ("Galaxies now come out at full detail… “Draft (as today)” gives the quicker picture made
+same grid kept). An older shot whose camera moves draws every frame afresh, each metered from its own small copy (films
+were cut with step 17 on 20 December: a 6-second film took 14 to 65 hours), so such a shot takes Draft unless chosen.
+*The choice* (the plan's "you are told once"): Export page › Output quality › **The galaxy**: Draft (as today), Quick,
+Good, Best (Render…'s samples), on galaxy maps only; absent, Good (Draft where the camera moves); a new shot takes the
+last one's; a first-day note says so once ("Galaxies now come out at full detail… “Draft (as today)” gives the quicker picture made
 before"). **Draft (as today)** keeps each frame's `still` exactly as before. *SVG frames* of galaxy maps: the galaxy as
 a picture layer of its own on its sky ("The galaxy (a picture)", drawn as the frames draw it: the final path, Draft's
 still, the render seen flat, or the flat picture), the marks above in shapes and text ("Star systems, realms, lanes
@@ -112,10 +113,10 @@ estimates are 6d's).
 **Checked.** Type check; `npm test` ([TESTS] pass; `galaxy-frames.test.ts` new, 5); the build; the studio's browser
 check: the new shots step ([E2E]); looked at the Export page, every frame and file.
 
-**Left.** 16-bit and raw light (6c); Stop and Resume, estimates, the progress label (a shot's first frame waits for its
-galaxy picture without a step of its own), the Save sheet (6d); Until clean, the map's photograph, the 1:1 check (6e);
-films' exposure eased between camera keys (17b). Controls left for after the overhaul (2b's memory line, 3a's arm
-renaming, 3b's Map step's controls, 5b's amount of stars in front): none belongs to 6b.
+**Left** (the plan as the user trimmed it on 20 December, merged meanwhile): 6d, Stop and Resume, a plain progress label
+(a shot's first frame waits for its galaxy picture without a step of its own) and the map's photograph. Controls left
+for after the overhaul (2b's memory line, 3a's arm renaming, 3b's Map step's controls, 5b's amount of stars in front):
+none belongs to 6b.
 
 ### D909. The Galaxy Studio, step 6a: one final path for renders, posters and zoomable pictures; pieces that match the whole; the studio and a big picture sharing the card (20 December 2026)
 

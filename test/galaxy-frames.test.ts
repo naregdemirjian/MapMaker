@@ -26,11 +26,16 @@ test('the choices: Draft (as today) first, then Quick, Good and Best with the sa
   assert.deepEqual(GALAXY_DRAWINGS.map((d) => d.samples), [0, 48, 128, 320]);
 });
 
-test('a shot\'s choice read safely: absent or unknown, Good; each choice kept', () => {
+test('a shot\'s choice read safely: absent or unknown, Good (Draft where an older shot\'s camera moves); each choice kept', () => {
   assert.equal(galaxyDrawingOf(undefined), 'good');
   assert.equal(galaxyDrawingOf({}), 'good');
   assert.equal(galaxyDrawingOf({ galaxyDrawing: 'sharpest' }), 'good');
   for (const d of GALAXY_DRAWINGS) assert.equal(galaxyDrawingOf({ galaxyDrawing: d.id }), d.id);
+  // (An older shot whose camera moves: Draft, unless chosen: each frame would need a full picture of its own.)
+  const still = defaultShot('m', cam(), instant(0), instant(365)), moving = { ...still, camera: [still.camera[0], { ...still.camera[1], camera: cam(50) }] };
+  assert.equal(galaxyDrawingOf(still), 'good');
+  assert.equal(galaxyDrawingOf(moving), 'draft');
+  assert.equal(galaxyDrawingOf({ ...moving, galaxyDrawing: 'quick' }), 'quick');
   // (Draft makes no galaxy frames: each frame's quick picture, as before step 6b.)
   assert.equal(galaxyFramesFor({ galaxyDrawing: 'draft' }), null);
   assert.equal(galaxyFramesFor({})?.samples, 128);

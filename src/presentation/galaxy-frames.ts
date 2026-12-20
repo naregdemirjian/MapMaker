@@ -12,8 +12,9 @@ import { galaxyShapeKey } from '../space/galaxy-look.ts';
 import { galaxyVolume, cardBack, shotOf, shotKey, type FinalPass, type GalaxyVolume } from '../space/galaxy-volume.ts';
 import type { SpaceView } from '../space/space-view.ts';
 import { tilesIn, finalTiny } from './galaxy-tiles.ts';
+import { cameraMoves, type ShotSettings } from './sequence.ts';
 
-/** How a shot draws its galaxy (absent: Good). Draft: as before step 6b, each frame's quick picture. */
+/** How a shot draws its galaxy (absent: Good, or Draft where the camera moves). Draft: as before step 6b, each frame's quick picture. */
 export type GalaxyDrawing = 'draft' | 'quick' | 'good' | 'best';
 /** The choices, with the samples a pixel each takes through the final path (the map's Render… and posters' own). */
 export const GALAXY_DRAWINGS: ReadonlyArray<{ id: GalaxyDrawing; label: string; samples: number }> = [
@@ -22,10 +23,14 @@ export const GALAXY_DRAWINGS: ReadonlyArray<{ id: GalaxyDrawing; label: string; 
   { id: 'good', label: 'Good', samples: 128 },
   { id: 'best', label: 'Best', samples: 320 },
 ];
-/** A shot's galaxy drawing, read safely (absent or unknown: Good). */
-export function galaxyDrawingOf(shot: { galaxyDrawing?: unknown } | null | undefined): GalaxyDrawing {
+/**
+ * A shot's galaxy drawing, read safely. Absent or unknown: Good; but Draft for an older shot whose camera moves (shots
+ * made now keep it still), where every frame would need a full picture of its own (hours a second of film, D910).
+ */
+export function galaxyDrawingOf(shot: { galaxyDrawing?: unknown; camera?: ShotSettings['camera'] } | null | undefined): GalaxyDrawing {
   const v = shot?.galaxyDrawing;
-  return GALAXY_DRAWINGS.some((d) => d.id === v) ? (v as GalaxyDrawing) : 'good';
+  if (GALAXY_DRAWINGS.some((d) => d.id === v)) return v as GalaxyDrawing;
+  return shot?.camera?.length && cameraMoves(shot as Pick<ShotSettings, 'camera'> as ShotSettings) ? 'draft' : 'good';
 }
 
 /** What a frame's galaxy is drawn with: the galaxy, its look, the frame's view, and its light as opacity or on the sky. */
@@ -115,7 +120,7 @@ export class GalaxyFrames {
 }
 
 /** A shot's galaxy frames, or null for "Draft (as today)" (each frame's quick picture, as before step 6b). */
-export function galaxyFramesFor(shot: { galaxyDrawing?: unknown }, o: { isCancelled?: () => boolean; onTile?: (pixels: number) => void } = {}): GalaxyFrames | null {
+export function galaxyFramesFor(shot: { galaxyDrawing?: unknown; camera?: ShotSettings['camera'] }, o: { isCancelled?: () => boolean; onTile?: (pixels: number) => void } = {}): GalaxyFrames | null {
   const d = GALAXY_DRAWINGS.find((x) => x.id === galaxyDrawingOf(shot))!;
   return d.samples ? new GalaxyFrames(d.samples, o) : null;
 }
