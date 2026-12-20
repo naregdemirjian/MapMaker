@@ -100,7 +100,9 @@ export function startValues(d: GalaxyDesign): Record<StartKey, number> {
  */
 export function ownChanges(before: GalaxyDesign, after: GalaxyDesign): { names: string[]; keys: StartKey[] } {
   const hand = handOf(before), a = startValues(before), b = startValues(after), keys: StartKey[] = [];
-  for (const k of START_KEYS) if (hand.has(k) && !before.locked.includes(k) && Math.abs(a[k] - b[k]) > 1e-9 * Math.max(1, Math.abs(a[k]))) keys.push(k);
+  // (D914: a value a start set by hand itself, the Sombrero's huge middle, is the start's, not your own change.)
+  const st = startById(before.start), fromStart = (k: StartKey) => { const v = st?.values[k as keyof GalaxyStart['values']]; return v !== undefined && Math.abs(a[k] - v) < 1e-9 * Math.max(1, Math.abs(v)); };
+  for (const k of START_KEYS) if (hand.has(k) && !before.locked.includes(k) && !fromStart(k) && Math.abs(a[k] - b[k]) > 1e-9 * Math.max(1, Math.abs(a[k]))) keys.push(k);
   return { keys, names: keys.map((k) => opt(k).name) };
 }
 export function bringBack(before: GalaxyDesign, now: GalaxyDesign, keys: readonly StartKey[]): GalaxyDesign {

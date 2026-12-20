@@ -155,3 +155,11 @@ test('a smooth galaxy\'s huge middle and few new stars are nature\'s own: common
   for (const s of [...SMOOTH_STARTS, SOMBRERO_START]) assert.notEqual(howCommon(applyStart(fresh(), s), opts).word, 'not seen in nature', s.id);
   assert.equal(howCommon(designSet(fresh(), 'middle', 4.5), opts).word, 'not seen in nature', 'a spiral\'s middle as huge: past nature, as before');
 });
+
+test('a start after the Sombrero offers no "own changes" of the Sombrero\'s own middle (D914)', async () => {
+  const { ownChanges } = await import('../src/space/galaxy-starts.ts');
+  const s = applyStart(fresh(), SOMBRERO_START);
+  assert.deepEqual(ownChanges(s, applyStart(s, SMOOTH_STARTS[1])).keys, []);
+  const mine = designSet(s, 'middle', 2);
+  assert.deepEqual(ownChanges(mine, applyStart(mine, SMOOTH_STARTS[1])).keys, ['middle'], 'one set by you: offered back');
+});

@@ -63,47 +63,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ### D914. The Galaxy Studio, step 8a: round and lens-shaped galaxies; the smooth middle in 3D; the Smooth and round, Lens-shaped, Giant and Sombrero starts (20 December 2026)
 
-**Why.** The plan (D488), step 8 as the user trimmed it on 20 December: one part, smooth round shapes in 3D and the
-smooth, lens-shaped, giant and Sombrero starts; no light table per peak, no Windows timings, no systems sliding with the
-kind. Lean: one sheet beside photographs, judged by eye. Run with no question to the user (PLAN §12).
+**Why.** The plan (D488), step 8 as trimmed on 20 December: one part, smooth round shapes in 3D and four starts; no
+light table per peak, no Windows timings, no systems sliding with the kind; one sheet beside photographs, judged by eye.
+Run with no question to the user (PLAN §12).
 
-**What.** *The smooth middle* (`space/galaxy-smooth.ts`): Sérsic's law seen from outside, made in three dimensions as
-exp(−β (r/r½)^(1/ν)) (β the gamma median; ν from the index by a table fitted once to the light summed along each line of
-sight: index 0.95 is today's middle, ν 1/0.9), with the old middle's light in all and its half-light radius at the same
-size, drawn out face on by Roundness (axes' product kept), flattened by the kind (E nearly round, from S0 the spirals'
-0.58), a core of r½/200 and a soft edge within the galaxy. New dials in Shape › More settings: **Roundness** (E0–E7,
-past nature E9) and **Middle's light** (Sérsic 0.5–8, past nature 0.3–12). *The Kind dial* begins at E (−5, smooth and
-round), S0 (−2, lens-shaped), S0/a (0): the arms fade out by S0, the disc and its dust by E; below Sa the disc's old stars
-take the middle's colour and the thick disc a larger share (L5); the kind sets the middle (L1: S0 0.45 of the light, E
-all), star birth (L4) and the middle's light (L10: S0 2.5, E 4). *Drawn* by two programs made from look 4's by exact edits
-(`VOLUME4S_FS`: its steps near the middle as fine as the core, 96 more allowed; `QUICK4S_FS`: the smooth middle summed at
-40 points crowded where the ray passes nearest the middle, as finely as it passes, the bar as before), only for a design
-keeping a kind below 1 or a reshaped middle; the single stars lie in the round body; the painter draws it face on.
-*Starts*: Sombrero (M104, set by hand: a huge middle, Sérsic 4) among the spirals, and a group Smooth and lens-shaped:
-Smooth and round (IC 2006), Lens-shaped (NGC 5866), Giant with a soft glow (NGC 1132); their Hubble twins in What it is.
+**What.** *The smooth middle* (`space/galaxy-smooth.ts`): Sérsic's law made three-dimensional, exp(−β (r/r½)^(1/ν)) (β
+the gamma median; ν from the index by a table fitted once to the summed light: index 0.95 is today's middle), with the
+old middle's light in all and half-light radius at the same size, drawn out by Roundness, flattened by the kind (E nearly
+round, from S0 the spirals' 0.58), a core of r½/200, a soft edge within the galaxy. New dials (Shape › More settings):
+**Roundness** (E0–E7, past nature E9), **Middle's light** (Sérsic 0.5–8, past nature 0.3–12). *The Kind dial* begins at
+E (−5), S0 (−2), S0/a (0): the arms fade out by S0, the disc and its dust by E; below Sa the disc takes the middle's
+colour and a thicker share (L5); the kind sets the middle (L1), star birth (L4) and the middle's light (L10: S0 2.5, E
+4). Nature's band of a dial now holds the kind's pale band (a smooth galaxy's huge middle is nature's). *Drawn* by two
+programs made from look 4's by exact edits (`VOLUME4S_FS`: steps near the middle as fine as the core; `QUICK4S_FS`: the
+middle summed at 40 points crowded where the ray passes nearest it), only for designs keeping a kind below 1 or a
+reshaped middle; single stars in the round body; the painter likewise. *Starts*: Sombrero (M104) among the spirals; a
+group Smooth and lens-shaped: Smooth and round (IC 2006), Lens-shaped (NGC 5866), Giant with a soft glow (NGC 1132);
+each twin's Hubble photograph in What it is, credited exactly (heic1508a, opo0624a, heic0804a, opo0328a).
 
-**Kept as they were.** Every spiral: a spiral keeps no Roundness or middle's light unless set by hand, the kind's link
-gives today's index from Sa on (L2's peaked middles of Sa–Sab left out on purpose), look 4's programs and every
-fingerprint unchanged; the spiral starts, Surprise me and spirals' variations as before.
+**Kept as they were.** Every spiral: none keeps Roundness or the middle's light unless set by hand (the kind gives
+today's index from Sa on: L2's peaked Sa middles left out on purpose); look 4's programs and every fingerprint unchanged;
+the spiral starts, Surprise me (spirals only) and spirals' variations as before.
 
-**Decided without asking.** The plan's twins "where a credited photograph exists": IC 2006 (heic1508a), NGC 1132
-(heic0804a), NGC 5866 (opo0624a), M104 (opo0328a), credited exactly. The Sombrero and Lens-shaped starts seen from the
-side (the studio's From the side, 0.5°; M104 is 6° from edge on). Surprise me stays with spirals.
+**Decided without asking.** The twins above; Sombrero and Lens-shaped seen From the side (0.5°; M104 is 6° off).
 
-**Measured** (test browser, no graphics card). Close in on Smooth and round's heart at Sérsic 4 and 8, at 1, 8 and 40
-samples: smooth, no blotch or ring, the same at every count (`step-8a/2-…`). Burnt-out pixels (any colour at 254 or
-more): whole views 0.002–0.04 %, close in 0.31–0.37 % (the mark 0.5 %). Not measured: the drawing programs' preparing time on
-Windows.
+**Measured** (test browser, no graphics card). Smooth and round's heart close in at Sérsic 4 and 8, 1, 8 and 40 samples:
+no blotch or ring, alike at every count. Burnt-out pixels (a colour at 254 or more): whole views 0.002–0.06 %, close in
+0.31–0.37 % (the mark 0.5 %). Not measured: the programs' preparing time on Windows.
 
-**Tried, not kept.** S0's disc in the spirals' colours: blue-white against NGC 5866's warm glow (now the middle's). S0's
-dust at three tenths: its lane too faint beside NGC 5866's (now 0.55).
+**Tried, not kept.** S0's disc in the spirals' colours (blue-white beside NGC 5866); S0's dust at three tenths (lane too
+faint; now 0.55).
 
-**Found.** The workflow check 7b left undone (`e2e/workflows.e2e.ts`, its Planet Studio steps opening "Start from ▾"),
-run once on a snapshot of 7b's code: 134 of 134 steps pass, the seven Planet Studio steps and the Milky Way's among them;
-nothing to mend. Section 11's two middle faults of the barred spiral are left: spirals must stay as they are.
+**Found.** The workflow check 7b left undone, run once on a snapshot of 7b's code: 134 of 134 steps pass (its seven
+Planet Studio steps among them); nothing to mend. By eye beside the photographs: the smooth ones' faint glow ends sooner;
+Lens-shaped's lane fainter than NGC 5866's; the Sombrero exactly edge on. Section 11's middle faults of the barred
+spiral left (spirals stay as they are). Mended: a start after the Sombrero offered its own middle back as "your" change.
 
 **Checked.** Type check; `npm test` (1,566 pass); the build; the studio's browser check (`studio`, `keys`, `starts`,
-`smooth`, new) on a snapshot; the workflow check once. Pictures in `docs/research/galaxy-studio/step-8a/`.
+`smooth`) on a snapshot; the workflow check once. Pictures in `docs/research/galaxy-studio/step-8a/`.
 
 ### D913. The Galaxy Studio, step 7b: starting points, Surprise me, six variations, Before, My galaxies and this project's galaxies; star birth set by the kind; planets-44, the Planet Studio's kinds in a "Start from ▾" menu with pictures (20 December 2026)
 
