@@ -3,7 +3,7 @@
 // on the card in the test browser: e2e/galaxy-studio.e2e.ts, GALAXY_STUDIO_ONLY=slices.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { guessCosts, keepCosts, seedCosts, SLICE_AIM, SliceCosts, sliceRows, sliceUnits, splitTime } from '../src/space/galaxy-slices.ts';
+import { guessCosts, GUARD_MS, keepCosts, seedCosts, SLICE_AIM, SliceCosts, sliceRows, sliceUnits, splitTime } from '../src/space/galaxy-slices.ts';
 import { estimates } from '../src/space/galaxy-card-test.ts';
 
 test('a slice holds as many rows as fit its time: by the rows\' measured costs where known, else at the costliest pixel lately (D900)', () => {
@@ -41,9 +41,23 @@ test('the costs learned: the costliest lately (the 90th percentile of the last 6
   // A costlier part, many slices of it: taken.
   for (let i = 0; i < 20; i++) c.learn('work', 90, 1000);
   assert.ok(Math.abs(c.unit('work') - 0.09) < 1e-9);
-  // A long stretch of empty sky after it: never less than half the costliest level seen.
-  for (let i = 0; i < 200; i++) c.learn('work', 2, 1000);
-  assert.ok(Math.abs(c.unit('work') - 0.045) < 1e-9, `half the costliest (${c.unit('work')})`);
+  // A render's long stretch of empty sky after it: never less than half the costliest level seen (D900).
+  const r = new SliceCosts(guessCosts(true));
+  for (let i = 0; i < 40; i++) r.learn('render', 90, 1000);
+  assert.ok(Math.abs(r.unit('render') - 0.09) < 1e-9);
+  for (let i = 0; i < 200; i++) r.learn('render', 2, 1000);
+  assert.ok(Math.abs(r.unit('render') - 0.045) < 1e-9, `half the costliest (${r.unit('render')})`);
+  // (D912) Other work's floor comes back down while slices stay within their time: not at once (a short stretch of
+  // sky keeps most of it), and never so far that the costliest level ever seen would make a slice last over a second.
+  for (let i = 0; i < 8; i++) c.learn('work', 2, 1000);
+  assert.ok(c.unit('work') > 0.035, `most of it kept a while (${c.unit('work')})`);
+  for (let i = 0; i < 400; i++) c.learn('work', 2, 1000);
+  assert.ok(Math.abs(c.unit('work') - (0.09 * SLICE_AIM) / GUARD_MS) < 1e-9, `down to the guard (${c.unit('work')})`);
+  // After a slow spell, cheaper work at its own cost again: the 3D does not stay slow for the session (D911).
+  const after = new SliceCosts(guessCosts(true));
+  for (let i = 0; i < 64; i++) after.learn('map', 40, 1000);
+  for (let i = 0; i < 300; i++) after.learn('map', 5, 1000);
+  assert.ok(Math.abs(after.unit('map') - 0.005) < 1e-9, `its own cost (${after.unit('map')})`);
   // (A card faster than the guess: after 64 slices, its own.)
   const fast = new SliceCosts(guessCosts(true));
   for (let i = 0; i < 64; i++) fast.learn('work', 1, 1000);

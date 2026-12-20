@@ -36,10 +36,21 @@ export function guessCosts(soft: boolean): Record<SliceKind, number> {
  * sky, cheap, and the next would run into its middle too large (measured: 98 to 150 ms). And never less than half the
  * costliest level seen here: a render's tiles of empty sky would otherwise leave the next tile's middle cut far too
  * coarsely (measured: 0.4 to 0.6 s).
+ *
+ * (D912) That floor comes back down slowly while the slices stay under their time: by FLOOR_EASE each slice that lands
+ * within SLICE_AIM, never below the costliest level lately. Before, it never came down: after one slow spell (the
+ * studio's face-on picture, a dial dragged during other work) the 3D stayed slow for the rest of the session (D911:
+ * the map's 3D sharpened about eight times slower after the studio). Whatever it eases to, no slice is cut so that the
+ * costliest level ever seen here would make it last more than GUARD_MS (well inside Windows' two seconds), and a
+ * render's floor never comes down (D900's case: its tiles of empty sky).
  */
+/** How much the floor comes down for each slice that lands within its time (D912: halved in about 35 slices). */
+export const FLOOR_EASE = 0.98;
+/** The longest a slice could last if its every unit cost the costliest level ever seen here (D912). */
+export const GUARD_MS = 1000;
 export class SliceCosts {
   private last = new Map<SliceKind, number[]>();
-  private seen = new Map<SliceKind, { n: number; costly: boolean; best: number }>();
+  private seen = new Map<SliceKind, { n: number; costly: boolean; best: number; ever: number }>();
   private seed: Record<SliceKind, number>;
   constructor(seed: Record<SliceKind, number>) { this.seed = seed; }
   /** ms a unit of this kind. */
@@ -48,17 +59,22 @@ export class SliceCosts {
     if (!l || !l.length || !s) return seed;
     const sorted = [...l].sort((a, b) => a - b);
     const top = l.length < 8 ? sorted[sorted.length - 1] : sorted[Math.floor(sorted.length * 0.9)];
-    if (l.length >= 8) s.best = Math.max(s.best, top);
-    return Math.max(!s.costly && s.n < 64 ? Math.max(top, seed) : top, s.best * 0.5);
+    if (l.length >= 8) { s.best = Math.max(s.best, top); s.ever = Math.max(s.ever, top); }
+    return Math.max(!s.costly && s.n < 64 ? Math.max(top, seed) : top, s.best * 0.5, (s.ever * SLICE_AIM) / GUARD_MS);
   }
   /** A slice of `units` of this kind took `ms`. */
   learn(kind: SliceKind, ms: number, units: number): void {
     if (!(units > 0) || !(ms >= 0)) return;
-    const v = ms / units, l = this.last.get(kind) ?? [], s = this.seen.get(kind) ?? { n: 0, costly: false, best: 0 };
+    const v = ms / units, l = this.last.get(kind) ?? [], s = this.seen.get(kind) ?? { n: 0, costly: false, best: 0, ever: 0 };
     l.push(v);
     if (l.length > 64) l.shift();
     s.n++;
     if (v >= this.seed[kind] * 0.5) s.costly = true;
+    // (D912) A slice within its time eases the floor down, never below the costliest level lately (a render's kept whole).
+    if (ms <= SLICE_AIM && kind !== 'render' && s.best > 0 && l.length >= 8) {
+      const sorted = [...l].sort((a, b) => a - b);
+      s.best = Math.max(sorted[Math.floor(sorted.length * 0.9)], s.best * FLOOR_EASE);
+    }
     this.last.set(kind, l);
     this.seen.set(kind, s);
   }
