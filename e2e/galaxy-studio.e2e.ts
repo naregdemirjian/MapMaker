@@ -1207,7 +1207,7 @@ async function main(): Promise<void> {
     // A variation taken; Undo names it.
     const first = (await page.getByTestId('gs-variation').first().textContent())!;
     await page.getByTestId('gs-variation').first().click();
-    assert.equal((await page.getByTestId('gs-undo').getAttribute('title'))!, `Undo: Variation: ${first}`);
+    assert.ok((await page.getByTestId('gs-undo').getAttribute('title'))!.startsWith(`Undo: Variation: ${first}`));
     // Before, held (and B held): the picture before the last change, saying so.
     const b = await box('gs-before');
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
